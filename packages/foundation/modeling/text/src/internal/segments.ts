@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+
 import type { AlignedSegment } from "../LocatorMap.schema.ts"
 import type { Position } from "../OffsetUnit.ts"
 
@@ -56,12 +57,7 @@ export const coveringSegments: {
     start: number,
     end: number
   ): (segments: ReadonlyArray<AlignedSegment>) => O.Option<readonly [number, number]>
-  (
-    segments: ReadonlyArray<AlignedSegment>,
-    side: Side,
-    start: number,
-    end: number
-  ): O.Option<readonly [number, number]>
+  (segments: ReadonlyArray<AlignedSegment>, side: Side, start: number, end: number): O.Option<readonly [number, number]>
 } = dual(
   4,
   (

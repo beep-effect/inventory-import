@@ -12,5 +12,5 @@ export const capture = ({ name, text }: { readonly name: string; readonly text: 
     sourceDigest: textDigestOf(sha256)(text),
     textDigest: textDigestOf(sha256)(text),
     extractor: SourceTextExtractor.make({ name: "utf8", version: "1" }),
-    normalizationVersion: "1",
-  });
+    normalizationVersion: "1"
+  })

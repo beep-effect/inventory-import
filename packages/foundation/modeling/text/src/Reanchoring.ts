@@ -1,3 +1,27 @@
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as Num from "effect/Number"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import type * as Digest from "effect/crypto/Digest"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type { LocatorMap } from "./LocatorMap.schema.ts"
+import { AlignedSegment } from "./LocatorMap.schema.ts"
+import type { PreimageMintError } from "./Occurrence.ts"
+import { Anchored, OccurrenceId, mintOccurrenceId } from "./Occurrence.ts"
+import { SourceTextIdentity } from "./SourceTextIdentity.ts"
+import { TextAnchor } from "./TextAnchor.ts"
+import type { VerifiedSourceText } from "./VerifiedTextAnchor.ts"
+import {
+  VerifyTextAnchorAgainstVerifiedSourceInput,
+  toTextAnchorVerificationReceipt,
+  verifyTextAnchorAgainstVerifiedSource
+} from "./VerifiedTextAnchor.ts"
 /**
  * Re-anchoring: carrying one occurrence from a text capture to a later one
  * through a recorded locator map.
@@ -15,30 +39,7 @@
  * @since 0.0.0
  */
 import { $I } from "./internal/identity.ts"
-import { LiteralKit } from "@beep/schema/LiteralKit";
-import * as A from "effect/Array";
-import * as Effect from "effect/Effect";
-import { dual } from "effect/Function";
-import * as N from "effect/Number";
-import * as O from "effect/Option";
-import * as Result from "effect/Result";
-import * as S from "effect/Schema";
-import * as Str from "effect/String";
-import { coveringSegments, fromSide } from "./internal/segments.ts";
-import { AlignedSegment } from "./LocatorMap.schema.ts";
-import { Anchored, mintOccurrenceId, OccurrenceId } from "./Occurrence.ts";
-import { SourceTextIdentity } from "./SourceTextIdentity.ts";
-import { TextAnchor } from "./TextAnchor.ts";
-import {
-  toTextAnchorVerificationReceipt,
-  VerifyTextAnchorAgainstVerifiedSourceInput,
-  verifyTextAnchorAgainstVerifiedSource,
-} from "./VerifiedTextAnchor.ts";
-import type * as Digest from "effect/crypto/Digest";
-import type { LocatorMap } from "./LocatorMap.schema.ts";
-import type { PreimageMintError } from "./Occurrence.ts";
-import type { VerifiedSourceText } from "./VerifiedTextAnchor.ts";
-
+import { coveringSegments, fromSide } from "./internal/segments.ts"
 
 /**
  * Why an occurrence did not map: the captures are not the map's, part of the
@@ -50,17 +51,17 @@ import type { VerifiedSourceText } from "./VerifiedTextAnchor.ts";
  * ```ts import.meta.vitest name="Check an unmapped reason"
  * import { UnmappedReason } from "@beep/text/Reanchoring"
  *
- * UnmappedReason.is["outside-map"]("outside-map") // => true
+ * UnmappedReason.is["OutsideMap"]("OutsideMap") // => true
  * ```
  *
  * @category models
  * @since 0.0.0
  */
-export const UnmappedReason = LiteralKit(["capture-mismatch", "outside-map", "SplitBoundary", "quote-mismatch"]).pipe(
+export const UnmappedReason = LiteralKit(["CaptureMismatch", "OutsideMap", "SplitBoundary", "QuoteMismatch"]).pipe(
   $I.annotate("UnmappedReason", {
-    description: "Why an occurrence did not map to the later capture.",
+    description: "Why an occurrence did not map to the later capture."
   })
-);
+)
 
 /**
  * Type for {@link UnmappedReason}.
@@ -70,14 +71,14 @@ export const UnmappedReason = LiteralKit(["capture-mismatch", "outside-map", "Sp
  * ```ts
  * import type { UnmappedReason } from "@beep/text/Reanchoring"
  *
- * const reason: UnmappedReason = "capture-mismatch"
- * reason // => "capture-mismatch"
+ * const reason: UnmappedReason = "CaptureMismatch"
+ * reason // => "CaptureMismatch"
  * ```
  *
  * @category models
  * @since 0.0.0
  */
-export type UnmappedReason = typeof UnmappedReason.Type;
+export type UnmappedReason = typeof UnmappedReason.Type
 
 /**
  * The outcome of re-anchoring one occurrence: `Exact` or `Widened` with the
@@ -92,13 +93,13 @@ export type UnmappedReason = typeof UnmappedReason.Type;
  *
  * const unmapped = Reanchoring.cases.Unmapped.make({
  *   from: OccurrenceId.make("sha256:654d949fc9259fd7b3b3d90ef96c270b444cfece9feb03f15dfe29013001a06d"),
- *   reason: "outside-map",
+ *   reason: "OutsideMap",
  * })
  * Reanchoring.match(unmapped, {
  *   Exact: () => "exact",
  *   Widened: () => "widened",
  *   Unmapped: ({ reason }) => reason,
- * }) // => "outside-map"
+ * }) // => "OutsideMap"
  * ```
  *
  * @category models
@@ -107,12 +108,12 @@ export type UnmappedReason = typeof UnmappedReason.Type;
 export const Reanchoring = S.TaggedUnion({
   Exact: { from: OccurrenceId, to: Anchored },
   Widened: { from: OccurrenceId, to: Anchored },
-  Unmapped: { from: OccurrenceId, reason: UnmappedReason },
+  Unmapped: { from: OccurrenceId, reason: UnmappedReason }
 }).pipe(
   $I.annotate("Reanchoring", {
-    description: "An occurrence carried to a later capture exactly, widened to segment edges, or not mapped.",
+    description: "An occurrence carried to a later capture exactly, widened to segment edges, or not mapped."
   })
-);
+)
 
 /**
  * Type for {@link Reanchoring}.
@@ -129,13 +130,13 @@ export const Reanchoring = S.TaggedUnion({
  * @category models
  * @since 0.0.0
  */
-export type Reanchoring = typeof Reanchoring.Type;
+export type Reanchoring = typeof Reanchoring.Type
 
-const sourceTextIdentityEquivalence = S.toEquivalence(SourceTextIdentity);
+const sourceTextIdentityEquivalence = S.toEquivalence(SourceTextIdentity)
 
-type Image = { readonly start: number; readonly end: number; readonly widened: boolean };
+type Image = { readonly start: number; readonly end: number; readonly widened: boolean }
 
-const textOf = (text: string, start: number, end: number): string => Str.slice(start, end)(text);
+const textOf = (text: string, start: number, end: number): string => Str.slice(start, end)(text)
 
 const imageOf = (
   segments: ReadonlyArray<AlignedSegment>,
@@ -143,39 +144,39 @@ const imageOf = (
   targetText: string
 ): Result.Result<Image, UnmappedReason> =>
   O.match(coveringSegments(segments, fromSide, range.start, range.end), {
-    onNone: () => Result.fail("outside-map" as const),
+    onNone: () => Result.fail("OutsideMap" as const),
     onSome: ([first, last]) => {
-      const covering = A.take(A.drop(segments, first), last - first + 1);
-      const head = A.getUnsafe(segments, first);
-      const tail = A.getUnsafe(segments, last);
+      const covering = A.take(A.drop(segments, first), last - first + 1)
+      const head = A.getUnsafe(segments, first)
+      const tail = A.getUnsafe(segments, last)
       const start = AlignedSegment.match(head, {
         Kept: ({ from, to }) => to.start + (range.start - from.start),
-        Rewritten: ({ to }) => to.start,
-      });
+        Rewritten: ({ to }) => to.start
+      })
       const end = AlignedSegment.match(tail, {
         Kept: ({ from, to }) => to.start + (range.end - from.start),
-        Rewritten: ({ to }) => to.end,
-      });
+        Rewritten: ({ to }) => to.end
+      })
       const cutsRewritten =
         (AlignedSegment.guards.Rewritten(head) && head.from.start < range.start) ||
-        (AlignedSegment.guards.Rewritten(tail) && range.end < tail.from.end);
+        (AlignedSegment.guards.Rewritten(tail) && range.end < tail.from.end)
       const spansInsertion = A.some(
         A.zip(covering, A.drop(covering, 1)),
         ([before, after]) => before.to.end < after.to.start
-      );
+      )
       const keptMatches = A.every(A.filter(covering, AlignedSegment.guards.Kept), ({ from, to }) => {
-        const low = N.max(range.start, from.start);
-        const high = N.min(range.end, from.end);
+        const low = Num.max(range.start, from.start)
+        const high = Num.min(range.end, from.end)
         return (
           textOf(targetText, to.start + (low - from.start), to.start + (high - from.start)) ===
           textOf(range.quote, low - range.start, high - range.start)
-        );
-      });
+        )
+      })
       return keptMatches
         ? Result.succeed({ start, end, widened: cutsRewritten || spansInsertion })
-        : Result.fail("quote-mismatch" as const);
-    },
-  });
+        : Result.fail("QuoteMismatch" as const)
+    }
+  })
 
 /**
  * Carry an occurrence to a later capture through a recorded locator map.
@@ -184,13 +185,13 @@ const imageOf = (
  *
  * 1. `from` is the occurrence id of `anchored`.
  * 2. `anchored`'s capture must be `map.from` and `target`'s must be `map.to`,
- *    else `Unmapped{capture-mismatch}`.
- * 3. A part of the range no segment covers is `Unmapped{outside-map}`.
+ *    else `Unmapped{CaptureMismatch}`.
+ * 3. A part of the range no segment covers is `Unmapped{OutsideMap}`.
  * 4. A boundary inside a `Kept` segment maps pointwise; one strictly inside a
  *    `Rewritten` segment moves to the segment edge and the result is
  *    `Widened`, as it is when the image spans text the target inserted.
  * 5. A `Kept` part whose target text differs from the same part of the quote
- *    is `Unmapped{quote-mismatch}`.
+ *    is `Unmapped{QuoteMismatch}`.
  * 6. The target anchor is verified against `target`; a refusal, or a range the
  *    target text cannot hold, is `Unmapped{SplitBoundary}`. The proof is
  *    projected to its receipt.
@@ -219,12 +220,12 @@ export const reanchor: {
   (
     map: LocatorMap,
     target: VerifiedSourceText
-  ): (anchored: Anchored) => Effect.Effect<Reanchoring, PreimageMintError, Digest.Digest>;
+  ): (anchored: Anchored) => Effect.Effect<Reanchoring, PreimageMintError, Digest.Digest>
   (
     anchored: Anchored,
     map: LocatorMap,
     target: VerifiedSourceText
-  ): Effect.Effect<Reanchoring, PreimageMintError, Digest.Digest>;
+  ): Effect.Effect<Reanchoring, PreimageMintError, Digest.Digest>
 } = dual(
   3,
   Effect.fn("Reanchoring.reanchor")(function* (
@@ -232,36 +233,36 @@ export const reanchor: {
     map: LocatorMap,
     target: VerifiedSourceText
   ): Effect.fn.Return<Reanchoring, PreimageMintError, Digest.Digest> {
-    const from = yield* mintOccurrenceId(anchored);
-    const unmapped = (reason: UnmappedReason): Reanchoring => Reanchoring.cases.Unmapped.make({ from, reason });
+    const from = yield* mintOccurrenceId(anchored)
+    const unmapped = (reason: UnmappedReason): Reanchoring => Reanchoring.cases.Unmapped.make({ from, reason })
     if (
       !sourceTextIdentityEquivalence(Anchored.source(anchored), map.from) ||
       !sourceTextIdentityEquivalence(target.source, map.to)
     ) {
-      return unmapped("capture-mismatch");
+      return unmapped("CaptureMismatch")
     }
-    const targetText = target.sourceText;
-    const range = Anchored.range(anchored);
-    const image = imageOf(map.segments, { ...range, quote: Anchored.quote(anchored) }, targetText);
+    const targetText = target.sourceText
+    const range = Anchored.range(anchored)
+    const image = imageOf(map.segments, { ...range, quote: Anchored.quote(anchored) }, targetText)
     if (Result.isFailure(image)) {
-      return unmapped(image.failure);
+      return unmapped(image.failure)
     }
-    const { start, end, widened } = image.success;
+    const { start, end, widened } = image.success
     if (end > Str.length(targetText)) {
-      return unmapped("SplitBoundary");
+      return unmapped("SplitBoundary")
     }
     const verified = yield* Effect.result(
       verifyTextAnchorAgainstVerifiedSource(
         VerifyTextAnchorAgainstVerifiedSourceInput.make({
           anchor: TextAnchor.make({ startChar: start, endChar: end, quote: textOf(targetText, start, end) }),
-          verifiedSource: target,
+          verifiedSource: target
         })
       )
-    );
+    )
     if (Result.isFailure(verified)) {
-      return unmapped("SplitBoundary");
+      return unmapped("SplitBoundary")
     }
-    const to = Anchored.make({ receipt: toTextAnchorVerificationReceipt(verified.success) });
-    return widened ? Reanchoring.cases.Widened.make({ from, to }) : Reanchoring.cases.Exact.make({ from, to });
+    const to = Anchored.make({ receipt: toTextAnchorVerificationReceipt(verified.success) })
+    return widened ? Reanchoring.cases.Widened.make({ from, to }) : Reanchoring.cases.Exact.make({ from, to })
   })
-);
+)

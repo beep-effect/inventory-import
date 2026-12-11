@@ -1,3 +1,11 @@
+import * as A from "effect/Array"
+import * as Num from "effect/Number"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+
+import { Position } from "./OffsetUnit.ts"
+import { SourceTextIdentity } from "./SourceTextIdentity.ts"
 /**
  * Locator maps between two text captures: the aligned segments a recorded
  * normalization or re-extraction uses to say which part of one text became
@@ -14,16 +22,8 @@
  * @since 0.0.0
  */
 import { $I } from "./internal/identity.ts"
-import * as A from "effect/Array";
-import * as N from "effect/Number";
-import * as O from "effect/Option";
-import * as Result from "effect/Result";
-import * as S from "effect/Schema";
-import { coveringSegments, fromSide, segmentStartingAt, toSide } from "./internal/segments.ts";
-import { Position } from "./OffsetUnit.ts";
-import { SourceTextIdentity } from "./SourceTextIdentity.ts";
-import type { Side } from "./internal/segments.ts";
-
+import type { Side } from "./internal/segments.ts"
+import { coveringSegments, fromSide, segmentStartingAt, toSide } from "./internal/segments.ts"
 
 /**
  * One aligned segment: the range `from` in the earlier text and the range
@@ -50,12 +50,12 @@ import type { Side } from "./internal/segments.ts";
  */
 export const AlignedSegment = S.TaggedUnion({
   Kept: { from: Position, to: Position },
-  Rewritten: { from: Position, to: Position },
+  Rewritten: { from: Position, to: Position }
 }).pipe(
   $I.annotate("AlignedSegment", {
-    description: "A range of one text and the range of another it became: kept unchanged or rewritten as a whole.",
+    description: "A range of one text and the range of another it became: kept unchanged or rewritten as a whole."
   })
-);
+)
 
 /**
  * Type for {@link AlignedSegment}.
@@ -74,9 +74,9 @@ export const AlignedSegment = S.TaggedUnion({
  * @category models
  * @since 0.0.0
  */
-export type AlignedSegment = typeof AlignedSegment.Type;
+export type AlignedSegment = typeof AlignedSegment.Type
 
-const sourceTextIdentityEquivalence = S.toEquivalence(SourceTextIdentity);
+const sourceTextIdentityEquivalence = S.toEquivalence(SourceTextIdentity)
 
 /**
  * Two captures that should be one, `left` and `right`. Composing locator maps
@@ -102,26 +102,26 @@ export class CaptureMismatch extends S.TaggedError<CaptureMismatch, { readonly b
   "CaptureMismatch",
   {
     left: SourceTextIdentity,
-    right: SourceTextIdentity,
+    right: SourceTextIdentity
   },
   {
     description:
-      "Two different text captures where one was required: locator maps that do not meet, or documents to merge.",
+      "Two different text captures where one was required: locator maps that do not meet, or documents to merge."
   }
 ) {}
 
-type SegmentList = ReadonlyArray<AlignedSegment>;
+type SegmentList = ReadonlyArray<AlignedSegment>
 
-const isUtf16 = (position: Position): boolean => position.unit === "Utf16CodeUnit";
+const isUtf16 = (position: Position): boolean => position.unit === "Utf16CodeUnit"
 
 const isOrderedOn = (segments: SegmentList, side: Side): boolean =>
-  A.every(A.zip(segments, A.drop(segments, 1)), ([before, after]) => side(before).end <= side(after).start);
+  A.every(A.zip(segments, A.drop(segments, 1)), ([before, after]) => side(before).end <= side(after).start)
 
 const keepsWidth = (segment: AlignedSegment): boolean =>
   AlignedSegment.match(segment, {
     Kept: ({ from, to }) => from.end - from.start === to.end - to.start,
-    Rewritten: () => true,
-  });
+    Rewritten: () => true
+  })
 
 /**
  * The invariant of a locator map: every position is `Utf16CodeUnit`, the
@@ -155,11 +155,11 @@ export const LocatorMapCheck = S.makeFilter(
     title: "Locator Map",
     description:
       "Checks that every position is UTF-16, the segments are ordered and disjoint on both sides, and a kept segment keeps its width.",
-    message: "Expected UTF-16 segments, ordered and disjoint on both sides, with kept segments of equal width.",
+    message: "Expected UTF-16 segments, ordered and disjoint on both sides, with kept segments of equal width."
   }
-);
+)
 
-const utf16 = (start: number, end: number): Position => Position.make({ unit: "Utf16CodeUnit", start, end });
+const utf16 = (start: number, end: number): Position => Position.make({ unit: "Utf16CodeUnit", start, end })
 
 const imageOf = (
   segment: AlignedSegment,
@@ -170,17 +170,17 @@ const imageOf = (
 ): number =>
   AlignedSegment.match(segment, {
     Kept: () => other(segment).start + (offset - side(segment).start),
-    Rewritten: () => other(segment)[rewrittenEdge],
-  });
+    Rewritten: () => other(segment)[rewrittenEdge]
+  })
 
 const isInsideRewritten = (segments: SegmentList, side: Side, offset: number): boolean =>
   segmentStartingAt(segments, side, offset).pipe(
     O.flatMap((index) => A.get(segments, index)),
     O.exists((segment) => AlignedSegment.guards.Rewritten(segment) && side(segment).start < offset)
-  );
+  )
 
 const edgesOn = (segments: SegmentList, side: Side): ReadonlyArray<number> =>
-  A.flatMap(segments, (segment) => [side(segment).start, side(segment).end]);
+  A.flatMap(segments, (segment) => [side(segment).start, side(segment).end])
 
 // decision: native-scan-hot-paths
 const composeSegments = (first: SegmentList, second: SegmentList): SegmentList => {
@@ -190,40 +190,35 @@ const composeSegments = (first: SegmentList, second: SegmentList): SegmentList =
         A.appendAll(edgesOn(first, toSide), edgesOn(second, fromSide)),
         (offset) => !isInsideRewritten(first, toSide, offset) && !isInsideRewritten(second, fromSide, offset)
       ),
-      N.Order
+      Num.Order
     )
-  );
-  const pieces: Array<AlignedSegment> = [];
+  )
+  const pieces: Array<AlignedSegment> = []
   for (const [start, end] of A.zip(cuts, A.drop(cuts, 1))) {
-    const covered = O.all([
-      coveringSegments(first, toSide, start, end),
-      coveringSegments(second, fromSide, start, end),
-    ]);
+    const covered = O.all([coveringSegments(first, toSide, start, end), coveringSegments(second, fromSide, start, end)])
     if (O.isNone(covered)) {
-      continue;
+      continue
     }
-    const [[firstStart, firstEnd], [secondStart, secondEnd]] = covered.value;
-    const before = A.getUnsafe(first, firstStart);
-    const after = A.getUnsafe(second, secondStart);
+    const [[firstStart, firstEnd], [secondStart, secondEnd]] = covered.value
+    const before = A.getUnsafe(first, firstStart)
+    const after = A.getUnsafe(second, secondStart)
     const from = utf16(
       imageOf(before, toSide, fromSide, start, "start"),
       imageOf(A.getUnsafe(first, firstEnd), toSide, fromSide, end, "end")
-    );
+    )
     const to = utf16(
       imageOf(after, fromSide, toSide, start, "start"),
       imageOf(A.getUnsafe(second, secondEnd), fromSide, toSide, end, "end")
-    );
+    )
     const kept =
       firstStart === firstEnd &&
       secondStart === secondEnd &&
       AlignedSegment.guards.Kept(before) &&
-      AlignedSegment.guards.Kept(after);
-    pieces.push(
-      kept ? AlignedSegment.cases.Kept.make({ from, to }) : AlignedSegment.cases.Rewritten.make({ from, to })
-    );
+      AlignedSegment.guards.Kept(after)
+    pieces.push(kept ? AlignedSegment.cases.Kept.make({ from, to }) : AlignedSegment.cases.Rewritten.make({ from, to }))
   }
-  return pieces;
-};
+  return pieces
+}
 
 /**
  * A recorded map from one text capture to another: the aligned segments of
@@ -254,13 +249,13 @@ export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique sy
     from: SourceTextIdentity,
     to: SourceTextIdentity,
     segments: S.Array(AlignedSegment).annotateKey({
-      description: "The aligned segments, ordered and disjoint on both sides; uncovered text is a gap.",
-    }),
+      description: "The aligned segments, ordered and disjoint on both sides; uncovered text is a gap."
+    })
   })
     .check(LocatorMapCheck)
     .pipe(
       $I.annotate("LocatorMap", {
-        description: "A recorded map of aligned segments from one text capture to another.",
+        description: "A recorded map of aligned segments from one text capture to another."
       })
     )
 ) {
@@ -286,8 +281,8 @@ export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique sy
     LocatorMap.make({
       from: capture,
       to: capture,
-      segments: length > 0 ? [AlignedSegment.cases.Kept.make({ from: utf16(0, length), to: utf16(0, length) })] : [],
-    });
+      segments: length > 0 ? [AlignedSegment.cases.Kept.make({ from: utf16(0, length), to: utf16(0, length) })] : []
+    })
 
   /**
    * The map that runs `first` then `second`, or `CaptureMismatch` when
@@ -321,8 +316,8 @@ export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique sy
           LocatorMap.make({
             from: first.from,
             to: second.to,
-            segments: composeSegments(first.segments, second.segments),
+            segments: composeSegments(first.segments, second.segments)
           })
         )
-      : Result.fail(CaptureMismatch.make({ left: first.to, right: second.from }));
+      : Result.fail(CaptureMismatch.make({ left: first.to, right: second.from }))
 }

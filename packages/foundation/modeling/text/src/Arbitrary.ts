@@ -18,31 +18,33 @@
  * @packageDocumentation
  * @since 0.0.0
  */
-import * as Arbitrary from "effect/Arbitrary";
-import * as A from "effect/Array";
-import * as Hex from "effect/encoding/Hex";
-import { dual } from "effect/Function";
-import * as N from "effect/Number"
-import * as S from "effect/Schema";
-import * as Str from "effect/String";
-import { Anchored } from "./Occurrence.ts";
-import { SourceTextDigest, SourceTextExtractor, SourceTextIdentity, SourceTextLocator } from "./SourceTextIdentity.ts";
-import { TextAnchor } from "./TextAnchor.ts";
-import { TextAnchorVerificationReceipt } from "./VerifiedTextAnchor.ts";
-import type { JsoncDigest } from "@beep/jsonc/JsoncFingerprint";
-import type { OffsetUnit } from "./OffsetUnit.ts";
+import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as Num from "effect/Number"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as Hex from "effect/encoding/Hex"
+
+import type { JsoncDigest } from "@beep/jsonc/JsoncFingerprint"
+
+import { Anchored } from "./Occurrence.ts"
+import type { OffsetUnit } from "./OffsetUnit.ts"
+import { SourceTextDigest, SourceTextExtractor, SourceTextIdentity, SourceTextLocator } from "./SourceTextIdentity.ts"
+import { TextAnchor } from "./TextAnchor.ts"
+import { TextAnchorVerificationReceipt } from "./VerifiedTextAnchor.ts"
 
 // decision: law-generators-well-formed-text
-const CodePointPick = S.Int.check(S.isBetween({ minimum: 0x20, maximum: 0x2fff + 64 }));
+const CodePointPick = S.Int.check(S.isBetween({ minimum: 0x20, maximum: 0x2fff + 64 }))
 
-const toCodePoint = (pick: number): number => (pick > 0x2fff ? 0x1f600 + (pick - 0x3000) : pick);
+const toCodePoint = (pick: number): number => (pick > 0x2fff ? 0x1f600 + (pick - 0x3000) : pick)
 
-const utf16Width = (codePoint: number): number => (codePoint > 0xffff ? 2 : 1);
+const utf16Width = (codePoint: number): number => (codePoint > 0xffff ? 2 : 1)
 
 const utf8Width = (codePoint: number): number =>
-  codePoint < 0x80 ? 1 : codePoint < 0x800 ? 2 : codePoint < 0x10000 ? 3 : 4;
+  codePoint < 0x80 ? 1 : codePoint < 0x800 ? 2 : codePoint < 0x10000 ? 3 : 4
 
-const between = (minimum: number, maximum: number) => Arbitrary.schema(S.Int.check(S.isBetween({ minimum, maximum })));
+const between = (minimum: number, maximum: number) => Arbitrary.schema(S.Int.check(S.isBetween({ minimum, maximum })))
 
 /**
  * The text of well-formed code points, with its scalar boundaries in each
@@ -72,11 +74,11 @@ export const wellFormedTextOf = (codePoints: ReadonlyArray<number>) => ({
   ),
   codePoints,
   boundaries: {
-    "Utf16CodeUnit": A.scan(codePoints, 0, (offset, codePoint) => offset + utf16Width(codePoint)),
-    "UnicodeCodePoint": A.scan(codePoints, 0, N.increment),
-    "Utf8Byte": A.scan(codePoints, 0, (offset, codePoint) => offset + utf8Width(codePoint)),
-  } satisfies { readonly [Unit in OffsetUnit]: A.NonEmptyReadonlyArray<number> },
-});
+    Utf16CodeUnit: A.scan(codePoints, 0, (offset, codePoint) => offset + utf16Width(codePoint)),
+    UnicodeCodePoint: A.scan(codePoints, 0, Num.increment),
+    Utf8Byte: A.scan(codePoints, 0, (offset, codePoint) => offset + utf8Width(codePoint))
+  } satisfies { readonly [Unit in OffsetUnit]: A.NonEmptyReadonlyArray<number> }
+})
 
 /**
  * Generated well-formed text of a bounded number of scalars, with its scalar
@@ -99,7 +101,7 @@ export const wellFormedTextOf = (codePoints: ReadonlyArray<number>) => ({
 export const wellFormedTextWith = (options: { readonly minLength: number; readonly maxLength: number }) =>
   Arbitrary.map(Arbitrary.array(Arbitrary.schema(CodePointPick), options), (picks) =>
     wellFormedTextOf(A.map(picks, toCodePoint))
-  );
+  )
 
 /**
  * A non-empty range of scalar indexes `[first, last]` into a text of
@@ -122,7 +124,7 @@ export const wellFormedTextWith = (options: { readonly minLength: number; readon
 export const scalarRangeIn = (scalars: number) =>
   Arbitrary.flatMap(between(0, scalars - 1), (first) =>
     Arbitrary.map(between(first + 1, scalars), (last) => ({ first, last }))
-  );
+  )
 
 /**
  * The offsets of a scalar-index range in one unit's boundary list.
@@ -145,10 +147,10 @@ export const rangeIn =
   (boundaries: A.NonEmptyReadonlyArray<number>) =>
   (range: { readonly first: number; readonly last: number }): { readonly start: number; readonly end: number } => ({
     start: A.getUnsafe(boundaries, range.first),
-    end: A.getUnsafe(boundaries, range.last),
-  });
+    end: A.getUnsafe(boundaries, range.last)
+  })
 
-const utf8 = new TextEncoder();
+const utf8 = new TextEncoder()
 
 /**
  * The `sha256:<hex>` digest of a text's UTF-8 bytes, as a capture's
@@ -172,9 +174,9 @@ const utf8 = new TextEncoder();
 export const textDigestOf =
   (digest: JsoncDigest) =>
   (text: string): SourceTextDigest =>
-    SourceTextDigest.make(`sha256:${Hex.encode(digest(utf8.encode(text)))}`);
+    SourceTextDigest.make(`sha256:${Hex.encode(digest(utf8.encode(text)))}`)
 
-const nonEmptyFieldText = Arbitrary.map(wellFormedTextWith({ minLength: 1, maxLength: 12 }), ({ text }) => text);
+const nonEmptyFieldText = Arbitrary.map(wellFormedTextWith({ minLength: 1, maxLength: 12 }), ({ text }) => text)
 
 const CaptureFields = Arbitrary.all({
   scopeRef: nonEmptyFieldText,
@@ -183,8 +185,8 @@ const CaptureFields = Arbitrary.all({
   sourceBytes: nonEmptyFieldText,
   name: nonEmptyFieldText,
   version: nonEmptyFieldText,
-  normalizationVersion: nonEmptyFieldText,
-});
+  normalizationVersion: nonEmptyFieldText
+})
 
 /**
  * A capture of `text`: generated well-formed fields, a backslash-free locator
@@ -206,7 +208,7 @@ const CaptureFields = Arbitrary.all({
  * @since 0.0.0
  */
 export const sourceFor = (digest: JsoncDigest) => {
-  const digestOf = textDigestOf(digest);
+  const digestOf = textDigestOf(digest)
   return (text: string) =>
     Arbitrary.map(CaptureFields, (fields) =>
       SourceTextIdentity.make({
@@ -216,12 +218,12 @@ export const sourceFor = (digest: JsoncDigest) => {
         sourceDigest: digestOf(fields.sourceBytes),
         textDigest: digestOf(text),
         extractor: SourceTextExtractor.make({ name: fields.name, version: fields.version }),
-        normalizationVersion: fields.normalizationVersion,
+        normalizationVersion: fields.normalizationVersion
       })
-    );
-};
+    )
+}
 
-type Utf16Range = { readonly start: number; readonly end: number };
+type Utf16Range = { readonly start: number; readonly end: number }
 
 /**
  * The anchors row of a UTF-16 range of `text` in `source`; the quote is the
@@ -242,19 +244,17 @@ type Utf16Range = { readonly start: number; readonly end: number };
  * @since 0.0.0
  */
 export const anchoredOn: {
-  (text: string, range: Utf16Range): (source: SourceTextIdentity) => Anchored;
-  (source: SourceTextIdentity, text: string, range: Utf16Range): Anchored;
-} = dual(
-  3,
-  (source: SourceTextIdentity, text: string, range: Utf16Range): Anchored =>
-    Anchored.make({
-      receipt: TextAnchorVerificationReceipt.make({
-        anchor: TextAnchor.make({
-          startChar: range.start,
-          endChar: range.end,
-          quote: Str.slice(range.start, range.end)(text),
-        }),
-        source,
+  (text: string, range: Utf16Range): (source: SourceTextIdentity) => Anchored
+  (source: SourceTextIdentity, text: string, range: Utf16Range): Anchored
+} = dual(3, (source: SourceTextIdentity, text: string, range: Utf16Range): Anchored =>
+  Anchored.make({
+    receipt: TextAnchorVerificationReceipt.make({
+      anchor: TextAnchor.make({
+        startChar: range.start,
+        endChar: range.end,
+        quote: Str.slice(range.start, range.end)(text)
       }),
+      source
     })
-);
+  })
+)

@@ -1,3 +1,15 @@
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as S from "effect/Schema"
+import type * as Digest from "effect/crypto/Digest"
+
+import type { PreimageMintError } from "@beep/jsonc/Mint"
+import { definePreimage } from "@beep/jsonc/Mint"
+import { ContentHash, DomainTag } from "@beep/schema/ContentHash"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+import { WellFormedText } from "@beep/schema/WellFormedText"
+
+import { normalizeText } from "./TextNormalization.ts"
 /**
  * Quote keys: a grouping key over a normalized quote, which gathers repeated
  * passages and never identifies one.
@@ -20,17 +32,6 @@
  * @since 0.0.0
  */
 import { $I } from "./internal/identity.ts"
-import { definePreimage } from "@beep/jsonc/Mint";
-import { ContentHash, DomainTag } from "@beep/schema/ContentHash";
-import { LiteralKit } from "@beep/schema/LiteralKit";
-import { WellFormedText } from "@beep/schema/WellFormedText";
-import * as Effect from "effect/Effect";
-import { dual } from "effect/Function";
-import * as S from "effect/Schema";
-import { normalizeText } from "./TextNormalization.ts";
-import type { PreimageMintError } from "@beep/jsonc/Mint";
-import type * as Digest from "effect/crypto/Digest";
-
 
 /**
  * The versioned quote normalizations a key can be minted under.
@@ -49,9 +50,9 @@ import type * as Digest from "effect/crypto/Digest";
  */
 export const QuoteNormalization = LiteralKit(["nfkc-dehyphenate/v1"]).pipe(
   $I.annotate("QuoteNormalization", {
-    description: "Versioned normalization a quote key is minted under; not SourceTextIdentity.normalizationVersion.",
+    description: "Versioned normalization a quote key is minted under; not SourceTextIdentity.normalizationVersion."
   })
-);
+)
 
 /**
  * Type for {@link QuoteNormalization}.
@@ -68,7 +69,7 @@ export const QuoteNormalization = LiteralKit(["nfkc-dehyphenate/v1"]).pipe(
  * @category models
  * @since 0.0.0
  */
-export type QuoteNormalization = typeof QuoteNormalization.Type;
+export type QuoteNormalization = typeof QuoteNormalization.Type
 
 /**
  * Grouping key of a normalized quote, encoded `sha256:<64 hex>`. Not
@@ -90,9 +91,9 @@ export type QuoteNormalization = typeof QuoteNormalization.Type;
 export const QuoteKey = ContentHash.pipe(
   S.brand("QuoteKey"),
   $I.annotate("QuoteKey", {
-    description: "Content hash of a normalized quote, used to group repeated passages, never to identify one.",
+    description: "Content hash of a normalized quote, used to group repeated passages, never to identify one."
   })
-);
+)
 
 /**
  * Type for {@link QuoteKey}.
@@ -110,7 +111,7 @@ export const QuoteKey = ContentHash.pipe(
  * @category identifiers
  * @since 0.0.0
  */
-export type QuoteKey = typeof QuoteKey.Type;
+export type QuoteKey = typeof QuoteKey.Type
 
 /**
  * The `quote-key/v1` preimage: the quote normalization and the normalized
@@ -132,13 +133,13 @@ export const QuoteKeyPreimage = definePreimage({
   schema: S.Tuple([QuoteNormalization, WellFormedText]),
   golden: {
     preimage: ["nfkc-dehyphenate/v1", "1 U.S. 1"],
-    hash: ContentHash.make("sha256:4d35c407eaeb249dd409c6f6e33515178a35b09ce1bfc6f088dfdf459c69c7ab"),
-  },
-});
+    hash: ContentHash.make("sha256:4d35c407eaeb249dd409c6f6e33515178a35b09ce1bfc6f088dfdf459c69c7ab")
+  }
+})
 
 /**
  * Normalize a quote under a quote normalization, text only.
- * `nfkc-dehyphenate/v1` is `dehyphenate` after `nfkc`.
+ * `nfkc-dehyphenate/v1` is `Dehyphenate` after `Nfkc`.
  *
  * **Example** (Normalize a broken ligature word)
  *
@@ -153,13 +154,13 @@ export const QuoteKeyPreimage = definePreimage({
  * @since 0.0.0
  */
 export const normalizeQuote: {
-  (normalization: QuoteNormalization): (quote: string) => string;
-  (quote: string, normalization: QuoteNormalization): string;
+  (normalization: QuoteNormalization): (quote: string) => string
+  (quote: string, normalization: QuoteNormalization): string
 } = dual(2, (quote: string, normalization: QuoteNormalization): string =>
   QuoteNormalization.match(normalization, {
-    "nfkc-dehyphenate/v1": () => normalizeText(normalizeText(quote, "nfkc").text, "dehyphenate").text,
+    "nfkc-dehyphenate/v1": () => normalizeText(normalizeText(quote, "Nfkc").text, "Dehyphenate").text
   })
-);
+)
 
 /**
  * Mint the quote key of a quote: normalize it, then hash the normalization
@@ -193,6 +194,6 @@ export const mintQuoteKey = Effect.fn("QuoteKey.mint")(function* (
   quote: string,
   normalization: QuoteNormalization
 ): Effect.fn.Return<QuoteKey, PreimageMintError, Digest.Digest> {
-  const hash = yield* QuoteKeyPreimage.mint([normalization, normalizeQuote(quote, normalization)]);
-  return QuoteKey.make(hash);
-});
+  const hash = yield* QuoteKeyPreimage.mint([normalization, normalizeQuote(quote, normalization)])
+  return QuoteKey.make(hash)
+})
