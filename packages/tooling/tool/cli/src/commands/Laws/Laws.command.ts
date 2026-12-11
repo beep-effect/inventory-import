@@ -17,6 +17,7 @@ import { runTool } from "../../Tool.task.ts"
 import { tools } from "../../Tools.data.ts"
 import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
 import { AtomNamesFinding, atomNames } from "./AtomNames.check.ts"
+import { authTableWrites, authTableWritesSentence } from "./AuthTableWrites.check.ts"
 import { CiPartitionsFinding, ciPartitions } from "./CiPartitions.check.ts"
 import { collections, collectionsSentence } from "./Collections.check.ts"
 import {
@@ -205,6 +206,26 @@ export const atomNamesCommand = Command.make("atom-names", {}, () =>
     "No exported name of a UI package's .atoms.ts file ends in Atom: each is named for what it is, a keyed atom's ending in Of and a scoped one's in Scope (`docs/ui.md`, \"State is atoms\")"
   ),
   example({ does: "Checks that no exported name of an atoms file ends in Atom" })
+)
+
+/**
+ * `laws auth-table-writes [file...]`: no access-host source file writes Better Auth's tables through Drizzle or raw
+ * SQL outside the named exceptions. Given files it reads only those, which is how an edit is answered at once.
+ *
+ * @category programs
+ */
+export const authTableWritesCommand = Command.make("auth-table-writes", { files }, (flags) =>
+  Effect.flatMap(authTableWrites(flags.files), emit(authTableWritesSentence))
+).pipe(
+  Command.withShortDescription(
+    "No Drizzle or raw SQL write to Better Auth's tables in the access host outside named exceptions"
+  ),
+  Command.withDescription(
+    "No Drizzle or raw SQL write to Better Auth's tables (user, member, organization, team, teamMember, organizationRole, apikey) in packages/access/host/src outside the named exceptions: write through Better Auth's server api instead (`docs/laws.md`)"
+  ),
+  example({
+    does: "Checks that the access host writes Better Auth's tables only through Better Auth's api or named exceptions"
+  })
 )
 
 /**
@@ -1861,6 +1882,7 @@ export const lawsCommand = Command.make("laws").pipe(
     assertionsCommand.pipe(withReach("offered to beep-effect")),
     atomBuildsCommand.pipe(withReach("own")),
     atomNamesCommand.pipe(withReach("own")),
+    authTableWritesCommand.pipe(withReach("own")),
     blockFilesCommand.pipe(withReach("offered to beep-effect")),
     boundariesCommand.pipe(withReach("offered to beep-effect")),
     causeStringCommand.pipe(withReach("offered to beep-effect")),
