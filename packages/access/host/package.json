@@ -35,6 +35,7 @@
     "./ApiKeyItems": "./src/ApiKeyItems.adapter.ts",
     "./McpRegistration": "./src/McpRegistration.config.ts",
     "./DeviceGrant": "./src/DeviceGrant.config.ts",
+    "./KeyItems": "./src/KeyItems.http.ts",
     "./McpItems": "./src/McpItems.http.ts",
     "./AuthReference": "./src/AuthReference.config.ts",
     "./TestAccounts": "./src/TestAccounts.config.ts",

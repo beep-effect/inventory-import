@@ -30,6 +30,7 @@ import type { ImportLineSourceShape } from "@inventory/access-domain/Activity/Im
 import { ImportLineSource } from "@inventory/access-domain/Activity/ImportLineSource.port"
 import { authReferenceUrl } from "@inventory/access-host/AuthReference"
 import type { AccessLive } from "@inventory/access-host/Host"
+import { KeyItemsRoute } from "@inventory/access-host/KeyItems"
 import type { McpItemSourceShape } from "@inventory/access-host/McpItems"
 import { McpItemSource, McpRoute } from "@inventory/access-host/McpItems"
 import { readerMiddleware } from "@inventory/access-host/ReaderMiddleware"
@@ -144,6 +145,7 @@ export const makeRoutes = <E, R>(options: {
     HttpApiBuilder.layer(Api, { openapiPath: openApiPath }),
     SignInRoute,
     McpRoute,
+    KeyItemsRoute,
     options.docs ? DocsRoute : Layer.empty,
     OtlpProxyRoute,
     ModelRoute,
