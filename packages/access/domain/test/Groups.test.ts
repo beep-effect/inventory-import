@@ -197,17 +197,16 @@ layer(App)("operator refusals on teams and defined roles", (it) => {
         as(dana)(revokeRole(dana.member.id))
       ]
 
-      const checkRefused = (
+      const checkRefused = Effect.fnUntraced(function* (
         provide: (
           effect: Effect.Effect<unknown, Failure, Layer.Success<typeof App>>
         ) => Effect.Effect<Result.Result<unknown, Failure>, never, Layer.Success<typeof App>>
-      ) =>
-        Effect.gen(function* () {
-          for (const write of writes) {
-            const outcome = yield* provide(write)
-            expect(refusalReason(outcome)).toBe(sentence)
-          }
-        })
+      ): Effect.fn.Return<void, never, Layer.Success<typeof App>> {
+        for (const write of writes) {
+          const outcome = yield* provide(write)
+          expect(refusalReason(outcome)).toBe(sentence)
+        }
+      })
 
       const actingName = DisplayName.make("Casey Operator")
       yield* checkRefused((effect) =>

@@ -133,13 +133,13 @@ const TestPeopleLive = HttpApiBuilder.group(
   })
 )
 
-const impersonationRejection = (method: string, cause: unknown) =>
-  Invariant.make({ message: `${method} against TestPeopleApi failed: ${String(cause)}` })
+const impersonationRejection = (request: { readonly path: string; readonly cause: unknown }) =>
+  Invariant.make({ message: `${request.path} against TestPeopleApi failed: ${String(request.cause)}` })
 
 it.effect(
   "refuses membership, team and defined-role writes with 403 OperatorMembership when impersonating an organization admin through SessionIdentityLive",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    const danaAdmin = Member.make(Struct.assign(dana, { role: "admin" }))
+    const danaAdmin = Member.make(Struct.assign(dana, { role: "admin" as const }))
     const danaAdminMembership = MemoryMembership.make({
       member: danaAdmin,
       link: MembershipLink.cases.Linked.make({ userId: UserId.make(danaAccount.userId) }),
@@ -181,14 +181,14 @@ it.effect(
     yield* Effect.acquireUseRelease(
       Effect.sync(() => HttpRouter.toWebHandler(mounted, { disableLogger: true })),
       Effect.fnUntraced(function* ({ handler }): Effect.fn.Return<void, S.SchemaError> {
-        const call = (path: string, init?: RequestInit) =>
+        const call = (request: { readonly path: string; readonly init: RequestInit }) =>
           Effect.tryPromise({
-            try: () => handler(new Request(`http://localhost${path}`, init)),
-            catch: (cause) => impersonationRejection(path, cause)
+            try: () => handler(new Request(`http://localhost${request.path}`, request.init)),
+            catch: (cause) => impersonationRejection({ path: request.path, cause })
           }).pipe(Effect.orDie)
 
         for (const readPath of ["/people", "/people/teams"]) {
-          const response = yield* call(readPath, { method: "GET" })
+          const response = yield* call({ path: readPath, init: { method: "GET" } })
           expect(response.status).toBe(200)
         }
 
@@ -223,11 +223,11 @@ it.effect(
             onNone: () => ({ method: entry.method }),
             onSome: (body) => ({ method: entry.method, headers: jsonHeaders, body })
           })
-          const response = yield* call(entry.path, init)
+          const response = yield* call({ path: entry.path, init })
           expect(response.status).toBe(403)
           const body: unknown = yield* Effect.tryPromise({
             try: () => response.json(),
-            catch: (cause) => impersonationRejection(entry.path, cause)
+            catch: (cause) => impersonationRejection({ path: entry.path, cause })
           }).pipe(Effect.orDie)
           const refusal = yield* Forbidden.decodeUnknownEffect(body)
           expect(refusal).toEqual(expected)
