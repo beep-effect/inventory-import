@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it, layer } from "@effect/vitest"
+import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -70,7 +70,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { failingClient } from "./support/binding.ts"
-import { dana as danaFixture, danaAccount, danaMembership, danaSession, sevenDayExpiry } from "./support/dana.ts"
+import { danaAccount, dana as danaFixture, danaMembership, danaSession, sevenDayExpiry } from "./support/dana.ts"
 
 /** What the database says when it is down: never on the wire, only in the log. */
 const down = new Error("D1_ERROR: the database is unavailable")
@@ -337,76 +337,90 @@ layer(
   )
 })
 
-const preferencesOverUpdateUser = (updateUser: BetterAuthDriverApi["updateUser"]) => {
-  const auth = Layer.effect(
-    BetterAuth,
-    Effect.gen(function* () {
-      const base = yield* BetterAuth.memoryApi
-      return BetterAuth.of({
-        handle: () => Effect.die(down),
-        endpoint: () => "unknown",
-        session: () => Effect.succeed(O.some(danaSession(sevenDayExpiry))),
-        api: { ...base, updateUser },
-        adapter: {
-          findOne: () =>
-            Effect.succeed(
-              O.some({
-                id: danaFixture.id,
-                organizationId: danaFixture.organizationId,
-                userId: danaAccount.userId,
-                name: danaFixture.name,
-                role: danaFixture.role,
-                createdAt: null,
-                removedAt: null,
-                definedRole: null
-              })
-            ),
-          findMany: () => Effect.succeed([]),
-          count: () => Effect.succeed(0)
-        },
-        publicOrigin: O.none()
-      })
-    })
-  )
-  return ReaderPreferencesD1.pipe(Layer.provide(auth))
+const signedInDana = danaSession(sevenDayExpiry)
+
+const storedDanaMember = {
+  id: danaFixture.id,
+  organizationId: danaFixture.organizationId,
+  userId: danaAccount.userId,
+  name: danaFixture.name,
+  role: danaFixture.role,
+  createdAt: null,
+  removedAt: null,
+  definedRole: null
 }
 
-const saveWithUpdateUser = Effect.fnUntraced(function* (
-  updateUser: BetterAuthDriverApi["updateUser"]
-): Effect.fn.Return<StorageUnavailable | NotSignedIn, void> {
-  return yield* refusal(
-    ReaderPreferences.pipe(
-      Effect.flatMap((preferences) => preferences.save({ member: danaFixture, language: readerTags.spanish })),
-      withActingHeaders(new globalThis.Headers())
+const failingUpdateUser: BetterAuthDriverApi["updateUser"] = Effect.fnUntraced(function* (
+  input: Parameters<BetterAuthDriverApi["updateUser"]>[0]
+): Effect.fn.Return<unknown, BetterAuthApiError> {
+  const mode = input.headers.get("x-update-failure")
+  if (mode === "unauthorized") {
+    return yield* Effect.fail(
+      BetterAuthApiError.fromAPIError(new APIError("UNAUTHORIZED", { message: "Unauthorized" }))
     )
-  ).pipe(Effect.provide(preferencesOverUpdateUser(updateUser)))
+  }
+  if (mode === "defect") {
+    return yield* Effect.die(down)
+  }
+  return yield* Effect.fail(
+    BetterAuthApiError.fromAPIError(new APIError("INTERNAL_SERVER_ERROR", { message: down.message }))
+  )
 })
 
-describe("ReaderPreferences.save when BetterAuth.api.updateUser fails", () => {
+const healthyChecksFailingUpdateUser = Layer.effect(
+  BetterAuth,
+  Effect.gen(function* () {
+    const fails = BetterAuthError.make({ operation: "Handle", cause: down })
+    const handle: BetterAuthShape["handle"] = () => Effect.fail(fails)
+    const endpoint: BetterAuthShape["endpoint"] = () => "unknown"
+    const session: BetterAuthShape["session"] = () => Effect.succeedSome(signedInDana)
+    const publicOrigin: BetterAuthShape["publicOrigin"] = O.none()
+    const base = yield* BetterAuth.memoryApi
+    const updateUser: BetterAuthDriverApi["updateUser"] = failingUpdateUser
+    const api: BetterAuthShape["api"] = { ...base, updateUser }
+    const adapter: BetterAuthShape["adapter"] = {
+      findOne: () => Effect.succeedSome(storedDanaMember),
+      findMany: () => Effect.succeed([]),
+      count: () => Effect.succeed(0)
+    }
+    return BetterAuth.of({ handle, endpoint, session, api, adapter, publicOrigin })
+  })
+)
+
+const preferencesWhenUpdateUserFails = ReaderPreferencesD1.pipe(Layer.provide(healthyChecksFailingUpdateUser))
+
+const saveRefusal = Effect.fnUntraced(function* (
+  mode: "server" | "unauthorized" | "defect"
+): Effect.fn.Return<StorageUnavailable | NotSignedIn, void, ReaderPreferences> {
+  const preferences = yield* ReaderPreferences
+  return yield* refusal(
+    preferences
+      .save({ member: danaFixture, language: readerTags.spanish })
+      .pipe(withActingHeaders(new globalThis.Headers({ "x-update-failure": mode })))
+  )
+})
+
+layer(preferencesWhenUpdateUserFails)("ReaderPreferences.save when BetterAuth.api.updateUser fails", (it) => {
   it.effect(
     "maps a 500 API error to StorageUnavailable(Write)",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
-      const actual = yield* saveWithUpdateUser(() =>
-        Effect.fail(BetterAuthApiError.fromAPIError(new APIError("INTERNAL_SERVER_ERROR", { message: down.message })))
-      )
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void, ReaderPreferences> {
+      const actual = yield* saveRefusal("server")
       expect(actual).toEqual(write)
     })
   )
 
   it.effect(
     "maps a 401 API error to NotSignedIn(SignIn)",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
-      const actual = yield* saveWithUpdateUser(() =>
-        Effect.fail(BetterAuthApiError.fromAPIError(new APIError("UNAUTHORIZED", { message: "Unauthorized" })))
-      )
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void, ReaderPreferences> {
+      const actual = yield* saveRefusal("unauthorized")
       expect(actual).toEqual(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
     })
   )
 
   it.effect(
     "maps a defect from updateUser to StorageUnavailable(Write)",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
-      const actual = yield* saveWithUpdateUser(() => Effect.die(down))
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void, ReaderPreferences> {
+      const actual = yield* saveRefusal("defect")
       expect(actual).toEqual(write)
     })
   )
