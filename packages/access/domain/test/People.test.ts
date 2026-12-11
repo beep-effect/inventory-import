@@ -51,6 +51,7 @@ import { actorOf, sessionState } from "@inventory/access-domain/Session/Session.
 import { AccessReason, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import type { CurrentActor } from "@inventory/kernel/Actor"
+import { ActingOperator } from "@inventory/kernel/Actor"
 import { ActivityId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
@@ -202,6 +203,12 @@ describe("people", () => {
         yield* refusedAs(add("sam@example.test", "editor").pipe(as(marcus)), Forbidden)
         const held = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
           effect.pipe(as(dana), Effect.provideService(OperatorMembership, { held: true }), Effect.result)
+        const acting = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+          effect.pipe(
+            as(dana),
+            Effect.provideService(ActingOperator, { name: DisplayName.make("Casey Operator") }),
+            Effect.result
+          )
         const refusal = (outcome: Result.Result<unknown, unknown>) =>
           Result.match(outcome, {
             onFailure: (error) => (Forbidden.is(error) ? error.reason : ""),
@@ -217,6 +224,15 @@ describe("people", () => {
         expect(refusal(added)).toBe(sentence)
         expect(refusal(changed)).toBe(sentence)
         expect(refusal(removed)).toBe(sentence)
+
+        const addedActing = yield* acting(add("sam@example.test", "editor"))
+        const changedActing = yield* acting(
+          changeRole({ member: marcus.member.id, command: ChangeRole.make({ role: "viewer" }) })
+        )
+        const removedActing = yield* acting(removePerson(marcus.member.id))
+        expect(refusal(addedActing)).toBe(sentence)
+        expect(refusal(changedActing)).toBe(sentence)
+        expect(refusal(removedActing)).toBe(sentence)
 
         const now = DateTime.makeUnsafe("2026-02-03T04:05:06.000Z")
         yield* now.pipe(DateTime.toEpochMillis, TestClock.setTime)

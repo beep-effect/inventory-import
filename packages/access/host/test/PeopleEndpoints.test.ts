@@ -5,23 +5,44 @@
  * @packageDocumentation
  */
 
-import { expect, layer } from "@effect/vitest"
+import { expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
+import type * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as HttpApi from "effect/http-api/HttpApi"
+import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
+import type * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
+import type * as HttpApiGroup from "effect/http-api/HttpApiGroup"
+import * as HttpRouter from "effect/http/HttpRouter"
+import * as HttpServer from "effect/http/HttpServer"
 
+import { AuthEmail, AuthOrganizationId, AuthSession, AuthUserId } from "@beep/better-auth/BetterAuthSession"
+import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
+import { UnknownValue } from "@beep/schema/Wire"
+
+import { PeopleApi } from "@inventory/access-contract/Access.contract"
+import { adminPluginPermissions } from "@inventory/access-contract/People/values/PluginPermissions.value"
 import type { Team } from "@inventory/access-contract/People/values/Team.value"
-import { accessMemory } from "@inventory/access-domain/Access.memory"
+import { MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
 import type { GroupStoreShape } from "@inventory/access-domain/People/GroupStore.port"
 import { GroupStore } from "@inventory/access-domain/People/GroupStore.port"
 import { peopleEndpoints } from "@inventory/access-host/Http"
+import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
+import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import type { OrganizationId } from "@inventory/kernel/Ids"
+import { MemberId, UserId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
+import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { dana, danaAccount, danaMembership } from "./support/dana.ts"
@@ -90,3 +111,129 @@ layer(twins)("peopleEndpoints request scope", (it) => {
     })
   )
 })
+
+class TestPeopleApi extends HttpApi.make("test-people").add(PeopleApi) {}
+
+type Implemented<Group extends HttpApiGroup.Constraint> = HttpApiBuilder.Handlers<
+  HttpApiEndpoint.Middleware<HttpApiGroup.Endpoints<Group>>,
+  Group["endpoints"],
+  keyof Group["endpoints"]
+>
+
+const TestPeopleLive = HttpApiBuilder.group(
+  TestPeopleApi,
+  "people",
+  Effect.fnUntraced(function* (handlers): Effect.fn.Return<
+    Implemented<(typeof TestPeopleApi.groups)["people"]>,
+    never,
+    Effect.Services<typeof peopleEndpoints>
+  > {
+    const endpoints = yield* peopleEndpoints
+    return handlers.handleAll(endpoints)
+  })
+)
+
+const impersonationRejection = (request: { readonly path: string; readonly cause: unknown }) =>
+  Invariant.make({ message: `${request.path} against TestPeopleApi failed: ${String(request.cause)}` })
+
+it.effect(
+  "refuses membership, team and defined-role writes with 403 OperatorMembership when impersonating an organization admin through SessionIdentityLive",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const danaAdmin = Member.make(Struct.assign(dana, { role: "admin" as const }))
+    const danaAdminMembership = MemoryMembership.make({
+      member: danaAdmin,
+      link: MembershipLink.cases.Linked.make({ userId: UserId.make(danaAccount.userId) }),
+      joinedAt: O.none()
+    })
+    const marcusMembership = MemoryMembership.make({
+      member: Member.make({
+        id: MemberId.make("mem_marcus"),
+        name: "Marcus Oyelaran",
+        role: "editor",
+        organizationId: dana.organizationId,
+        organizationName: dana.organizationName
+      }),
+      link: MembershipLink.cases.Linked.make({ userId: UserId.make("usr_mem_marcus") }),
+      joinedAt: O.none()
+    })
+    const impersonatedTwins = accessMemory({
+      accounts: [danaAccount, { userId: "usr_mem_sam", name: "Sam Okafor", email: "sam@example.com" }],
+      memberships: [danaAdminMembership, marcusMembership]
+    })
+    const impersonatedSession = BetterAuthTest.signedIn(
+      AuthSession.make({
+        userId: AuthUserId.make(danaAccount.userId),
+        email: Result.getOrThrow(AuthEmail.decodeResult(danaAccount.email)),
+        activeOrganizationId: O.some(AuthOrganizationId.make(dana.organizationId)),
+        expiresAt: DateTime.makeUnsafe("1970-01-08T00:00:00.000Z"),
+        impersonatorName: O.some("Casey Operator")
+      })
+    )
+    const services = Layer.mergeAll(impersonatedTwins, impersonatedSession, SecureRandom.layerWebCrypto)
+    const mounted = TestPeopleApi.pipe(
+      HttpApiBuilder.layer,
+      Layer.provide(TestPeopleLive),
+      Layer.provide(SessionIdentityLive),
+      Layer.provide(HttpServer.layerServices),
+      Layer.provide(services)
+    )
+
+    yield* Effect.acquireUseRelease(
+      Effect.sync(() => HttpRouter.toWebHandler(mounted, { disableLogger: true })),
+      Effect.fnUntraced(function* ({ handler }): Effect.fn.Return<void, S.SchemaError> {
+        const call = (request: { readonly path: string; readonly init: RequestInit }) =>
+          Effect.tryPromise({
+            try: () => handler(new Request(`http://localhost${request.path}`, request.init)),
+            catch: (cause) => impersonationRejection({ path: request.path, cause })
+          }).pipe(Effect.orDie)
+
+        for (const readPath of ["/people", "/people/teams"]) {
+          const response = yield* call({ path: readPath, init: { method: "GET" } })
+          expect(response.status).toBe(200)
+        }
+
+        const expected = Forbidden.make({
+          detail: AccessReason.cases.OperatorMembership.make({ organization: dana.organizationName }),
+          required: "admin"
+        })
+        const jsonHeaders = { "content-type": "application/json" }
+        const refusedRequests: ReadonlyArray<{
+          readonly path: string
+          readonly method: "POST" | "DELETE"
+          readonly body: O.Option<unknown>
+        }> = [
+          { path: "/people", method: "POST", body: O.some({ email: "sam@example.com", role: "editor" }) },
+          { path: "/people/mem_marcus/role", method: "POST", body: O.some({ role: "viewer" }) },
+          { path: "/people/mem_marcus", method: "DELETE", body: O.none() },
+          { path: "/people/teams", method: "POST", body: O.some({ name: "Floor" }) },
+          {
+            path: "/people/roles",
+            method: "POST",
+            body: O.some({ name: "floor-lead", base: "admin", permissions: adminPluginPermissions })
+          },
+          {
+            path: "/people/roles/grants",
+            method: "POST",
+            body: O.some({ memberId: "mem_marcus", name: "floor-lead" })
+          }
+        ]
+        for (const entry of refusedRequests) {
+          const encodedBody = yield* O.map(entry.body, UnknownValue.FromJson.encodeEffect).pipe(Effect.transposeOption)
+          const init: RequestInit = O.match(encodedBody, {
+            onNone: () => ({ method: entry.method }),
+            onSome: (body) => ({ method: entry.method, headers: jsonHeaders, body })
+          })
+          const response = yield* call({ path: entry.path, init })
+          expect(response.status).toBe(403)
+          const body: unknown = yield* Effect.tryPromise({
+            try: () => response.json(),
+            catch: (cause) => impersonationRejection({ path: entry.path, cause })
+          }).pipe(Effect.orDie)
+          const refusal = yield* Forbidden.decodeUnknownEffect(body)
+          expect(refusal).toEqual(expected)
+        }
+      }),
+      ({ dispose }) => Effect.promise(() => dispose())
+    )
+  })
+)

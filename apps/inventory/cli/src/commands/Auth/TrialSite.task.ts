@@ -147,7 +147,7 @@ export const launchTrialChromium = Effect.fn("TrialSite.launchTrialChromium")(fu
 /** One request to the site, and the status it must answer with. */
 type Call = {
   readonly origin: string
-  readonly method: "GET" | "POST" | "DELETE"
+  readonly method: "GET" | "POST" | "PUT" | "DELETE"
   readonly path: string
   readonly status: number
   readonly what: string

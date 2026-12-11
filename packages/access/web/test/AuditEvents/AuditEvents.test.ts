@@ -24,6 +24,7 @@ import { vi } from "vitest"
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { auditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.atoms"
 import { AuditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.component"
+import { auditEventColumns } from "@inventory/access-web/AuditEvents/AuditEvents.data"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId, TraceId } from "@inventory/kernel/Ids"
 import { DisplayName } from "@inventory/kernel/Text"
@@ -97,3 +98,25 @@ it.effect(
     expect(ReactDOMServer.renderToStaticMarkup(whenCell.value(matchingRow))).toContain("Nov 30")
   })
 )
+
+it("names the acting operator beside the actor in the Who column", () => {
+  const whoColumn = A.findFirst(auditEventColumns, (column) => column.id === "who")
+  assert(O.isSome(whoColumn), "Who column is present")
+  const accessor = whoColumn.value.value
+  assert(O.isSome(accessor), "Who has an accessor")
+  const base = Activity.json.make({
+    id: ActivityId.make("b1f05f3b-ea49-4b81-8800-1908e74824fb"),
+    organizationId: OrganizationId.make("org_prairie"),
+    actorId: MemberId.make("mem_reviewer"),
+    actorName: DisplayName.make("Trial reviewer"),
+    action: "CreatedTeam",
+    detail: "Created team Floor.",
+    reference: O.none(),
+    agent: O.none(),
+    operator: O.none(),
+    createdAt: DateTime.makeUnsafe("2026-12-11T10:00:00Z")
+  })
+  const attributed = Activity.json.make({ ...base, operator: O.some(DisplayName.make("Trial operator")) })
+  expect(accessor.value(base)).toBe("Trial reviewer")
+  expect(accessor.value(attributed)).toBe("Trial reviewer (signed in by Trial operator)")
+})

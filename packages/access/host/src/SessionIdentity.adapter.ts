@@ -73,9 +73,10 @@ export const SessionIdentityLive: Layer.Layer<Identity, never, BetterAuth | Memb
           Span.under(who),
           Span.logAnnotations(who)
         )
-        const withOperator = verdict.operator
-          ? provided.pipe(Effect.provideService(OperatorMembership, { held: true }))
-          : provided
+        const withOperator =
+          verdict.operator || O.isSome(verdict.impersonator)
+            ? provided.pipe(Effect.provideService(OperatorMembership, { held: true }))
+            : provided
         return yield* O.match(verdict.impersonator, {
           onNone: () => withOperator,
           onSome: (name) => withOperator.pipe(Effect.provideService(ActingOperator, { name }))

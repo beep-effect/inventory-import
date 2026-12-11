@@ -15,7 +15,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
-import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
+import type { Forbidden } from "@inventory/kernel/AccessError"
 import { Activity, withActingOperator } from "@inventory/kernel/Activity"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { MemberId } from "@inventory/kernel/Ids"
@@ -24,27 +24,16 @@ import { Role } from "@inventory/kernel/Role"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { activityLine } from "../internal/activityLine.ts"
+import { refuseOperator } from "../internal/operatorRefusal.ts"
 import type { Said } from "../internal/peopleAudit.ts"
 import { PeopleChange, saidOf } from "../internal/peopleAudit.ts"
 import { alreadyMember, noAccount } from "./AddPerson.rules.ts"
 import { lastAdminSentence, personNotFoundSentence } from "./LastAdmin.rules.ts"
-import { OperatorMembership } from "./OperatorMembership.port.ts"
 import type { PeopleStoreShape } from "./PeopleStore.port.ts"
 import { AddPersonWrite, PeopleStore, RemovePersonWrite, RoleLine, SetRoleWrite } from "./PeopleStore.port.ts"
 import { AddWrite } from "./values/AddWrite.value.ts"
 import { RemoveWrite } from "./values/RemoveWrite.value.ts"
 import { RoleWrite } from "./values/RoleWrite.value.ts"
-
-/** An account on the operator list cannot change memberships, in any organization. */
-const refuseOperator = Effect.fn("People.operator")(function* (): Effect.fn.Return<void, Forbidden, CurrentActor> {
-  const operator = yield* Effect.serviceOption(OperatorMembership)
-  if (O.isNone(operator)) return
-  const actor = yield* CurrentActor
-  return yield* Forbidden.make({
-    detail: AccessReason.cases.OperatorMembership.make({ organization: actor.organizationName }),
-    required: "admin"
-  })
-})
 
 // A write refused for leaving the organization with no admin, named for the person and the organization.
 const leavesNoAdmin = (input: { readonly person: string; readonly organization: string }) =>
