@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3e1bd7ad007b508ba64f63ab57156770c665419d83fef697fa1411125d7140f5",
+  "review_key": "similar-code:review:v1:cca1fdac9607ebb659fbe5bbac23eec616fd766b81c96d942e0dc24a0762f108",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "hook returns Promise<A> for Better Auth slots typed to accept a Promise; hookAwaited returns unknown for plugin callbacks whose signatures widen to unknown, and must invoke runPromise directly on its own line inside this promiseEntryPoints boundary so Promises.check.ts exempts it."
+}

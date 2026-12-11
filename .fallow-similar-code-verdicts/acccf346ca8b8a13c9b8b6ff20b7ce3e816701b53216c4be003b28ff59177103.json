@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:acccf346ca8b8a13c9b8b6ff20b7ce3e816701b53216c4be003b28ff59177103",
+  "review_key": "similar-code:review:v1:ff91dcf15767263c11101cbc22b06575d523a1028c0bdb64df4c45fe524f2b31",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "prepareHook builds the boundary-bound Effect without executing it; hookAwaited executes the prepared Effect via runPromise and widens its static return type to unknown for awaited plugin callbacks."
+}

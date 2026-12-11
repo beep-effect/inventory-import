@@ -15,7 +15,6 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
@@ -118,6 +117,8 @@ class AgentErrorReply extends S.Opaque<AgentErrorReply, { readonly brand: unique
 
 const shortGrantTtlSeconds = 3
 const pastShortGrantTtl = Duration.seconds(4)
+const longGrantTtlSeconds = 300
+const prairieReadGrant = { name: agentListItemsCapability, constraints: { organizationId: { eq: prairieId } } } as const
 
 const newKeyPair = generateAgentKeyPair.pipe(
   Effect.mapError(() => failed("Generating an Ed25519 Agent Auth key pair failed."))
@@ -142,9 +143,10 @@ const issueJwt = Effect.fn("TrialAgent.issueJwt")(function* (input: {
       iat,
       exp: iat + 60,
       jti: SecureRandom.uuidV4Unsafe(),
-      ...R.getSomes({
-        sub: O.fromUndefinedOr(input.sub),
-        agent_public_key: O.fromUndefinedOr(input.agentPublicKey)
+      ...O.match(O.fromUndefinedOr(input.sub), { onNone: () => ({}), onSome: (sub) => ({ sub }) }),
+      ...O.match(O.fromUndefinedOr(input.agentPublicKey), {
+        onNone: () => ({}),
+        onSome: (agent_public_key) => ({ agent_public_key })
       })
     }
   }).pipe(Effect.mapError(() => failed(`Signing an Agent Auth ${input.typ} token failed.`)))
@@ -182,10 +184,11 @@ const registerAgent = Effect.fn("TrialAgent.registerAgent")(function* (input: {
   return registered.agent_id
 })
 
-const grantPrairieRead = Effect.fn("TrialAgent.grantPrairieRead")(function* (input: {
+const grantCapability = Effect.fn("TrialAgent.grantCapability")(function* (input: {
   readonly origin: string
   readonly cookies: Cookies.Cookies
   readonly agentId: string
+  readonly capability: string | { readonly name: string; readonly constraints: Readonly<Record<string, unknown>> }
   readonly ttl: number
   readonly what: string
 }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
@@ -197,7 +200,7 @@ const grantPrairieRead = Effect.fn("TrialAgent.grantPrairieRead")(function* (inp
     cookies: input.cookies,
     body: {
       agent_id: input.agentId,
-      capabilities: [{ name: agentListItemsCapability, constraints: { organizationId: { eq: prairieId } } }],
+      capabilities: [input.capability],
       ttl: input.ttl
     },
     what: input.what
@@ -206,6 +209,28 @@ const grantPrairieRead = Effect.fn("TrialAgent.grantPrairieRead")(function* (inp
   yield* holds({
     ok: A.contains(granted.added, agentListItemsCapability),
     message: `${input.what} did not grant ${agentListItemsCapability}.`
+  })
+})
+
+const revokeAgent = Effect.fn("TrialAgent.revokeAgent")(function* (input: {
+  readonly origin: string
+  readonly cookies: Cookies.Cookies
+  readonly agentId: string
+  readonly what: string
+}): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
+  const response = yield* send({
+    origin: input.origin,
+    method: "POST",
+    path: "/api/auth/agent/revoke",
+    status: 200,
+    cookies: input.cookies,
+    body: { agent_id: input.agentId },
+    what: input.what
+  })
+  const revoked = yield* decoded({ response, schema: RevokeReply, what: input.what })
+  yield* holds({
+    ok: AgentRecordStatus.is.revoked(revoked.status),
+    message: `${input.what} did not report status revoked.`
   })
 })
 
@@ -322,13 +347,37 @@ const verify = Effect.fn("TrialAgent.verify")(
       message: "The created Agent Auth host did not become active."
     })
 
+    const refuseBothOrganizations = (agent: {
+      readonly agentId: string
+      readonly agentKeys: AgentKeyPair
+      readonly label: string
+    }) =>
+      Effect.forEach(
+        [
+          { id: prairieId, name: "Prairie" },
+          { id: northlineId, name: "Northline" }
+        ],
+        (org) =>
+          executeRefused({
+            origin,
+            hostId: host.hostId,
+            agentId: agent.agentId,
+            agentKeys: agent.agentKeys,
+            organizationId: org.id,
+            error: "constraint_violated",
+            what: `Executing list_items on ${org.name} as ${agent.label}`,
+            message: `${agent.label} was not refused on ${org.name} with constraint_violated.`
+          }),
+        { concurrency: 1, discard: true }
+      )
+
     const agentAKeys = yield* newKeyPair
     const agentAId = yield* registerAgent({
       origin,
       hostId: host.hostId,
       hostKeys,
       agentKeys: agentAKeys,
-      name: "Trial expiry agent",
+      name: "Trial scoped agent",
       what: "Registering delegated Agent A"
     })
     yield* executeRefused({
@@ -341,12 +390,13 @@ const verify = Effect.fn("TrialAgent.verify")(
       what: "Executing list_items before capability grant",
       message: "An ungranted agent was not refused with capability_not_granted."
     })
-    yield* grantPrairieRead({
+    yield* grantCapability({
       origin,
       cookies,
       agentId: agentAId,
-      ttl: shortGrantTtlSeconds,
-      what: "Granting short-TTL list_items to Agent A"
+      capability: prairieReadGrant,
+      ttl: longGrantTtlSeconds,
+      what: "Granting Prairie list_items to Agent A"
     })
     yield* executeOk({
       origin,
@@ -366,18 +416,83 @@ const verify = Effect.fn("TrialAgent.verify")(
       what: "Executing list_items on Northline as Prairie-scoped Agent A",
       message: "Cross-organization execution was not refused with constraint_violated."
     })
+
+    const unconstrainedKeys = yield* newKeyPair
+    const unconstrainedId = yield* registerAgent({
+      origin,
+      hostId: host.hostId,
+      hostKeys,
+      agentKeys: unconstrainedKeys,
+      name: "Trial unconstrained agent",
+      what: "Registering unconstrained Agent U"
+    })
+    yield* grantCapability({
+      origin,
+      cookies,
+      agentId: unconstrainedId,
+      capability: agentListItemsCapability,
+      ttl: longGrantTtlSeconds,
+      what: "Granting unconstrained list_items to Agent U"
+    })
+    yield* refuseBothOrganizations({
+      agentId: unconstrainedId,
+      agentKeys: unconstrainedKeys,
+      label: "an unconstrained grant"
+    })
+
+    const twoOrgKeys = yield* newKeyPair
+    const twoOrgId = yield* registerAgent({
+      origin,
+      hostId: host.hostId,
+      hostKeys,
+      agentKeys: twoOrgKeys,
+      name: "Trial two-org agent",
+      what: "Registering two-organization Agent M"
+    })
+    yield* grantCapability({
+      origin,
+      cookies,
+      agentId: twoOrgId,
+      capability: { name: agentListItemsCapability, constraints: { organizationId: { in: [prairieId, northlineId] } } },
+      ttl: longGrantTtlSeconds,
+      what: "Granting two-organization list_items to Agent M"
+    })
+    yield* refuseBothOrganizations({
+      agentId: twoOrgId,
+      agentKeys: twoOrgKeys,
+      label: "a two-organization grant"
+    })
+
     if (input.expiry) {
+      const expiryKeys = yield* newKeyPair
+      const expiryId = yield* registerAgent({
+        origin,
+        hostId: host.hostId,
+        hostKeys,
+        agentKeys: expiryKeys,
+        name: "Trial expiry agent",
+        what: "Registering short-TTL Agent E"
+      })
+      yield* grantCapability({
+        origin,
+        cookies,
+        agentId: expiryId,
+        capability: prairieReadGrant,
+        ttl: shortGrantTtlSeconds,
+        what: "Granting short-TTL list_items to Agent E"
+      })
       yield* Effect.sleep(pastShortGrantTtl)
       yield* executeRefused({
         origin,
         hostId: host.hostId,
-        agentId: agentAId,
-        agentKeys: agentAKeys,
+        agentId: expiryId,
+        agentKeys: expiryKeys,
         organizationId: prairieId,
         error: "capability_not_granted",
         what: "Executing list_items after short-TTL grant expiry",
         message: "An expired capability grant was not refused with capability_not_granted."
       })
+      yield* revokeAgent({ origin, cookies, agentId: expiryId, what: "Cleaning up short-TTL Agent E" })
     }
 
     const agentBKeys = yield* newKeyPair
@@ -389,11 +504,12 @@ const verify = Effect.fn("TrialAgent.verify")(
       name: "Trial revoke agent",
       what: "Registering delegated Agent B"
     })
-    yield* grantPrairieRead({
+    yield* grantCapability({
       origin,
       cookies,
       agentId: agentBId,
-      ttl: 300,
+      capability: prairieReadGrant,
+      ttl: longGrantTtlSeconds,
       what: "Granting list_items to Agent B"
     })
     yield* executeOk({
@@ -404,20 +520,7 @@ const verify = Effect.fn("TrialAgent.verify")(
       organizationId: prairieId,
       what: "Executing list_items on Prairie as Agent B"
     })
-    const revokeBResponse = yield* send({
-      origin,
-      method: "POST",
-      path: "/api/auth/agent/revoke",
-      status: 200,
-      cookies,
-      body: { agent_id: agentBId },
-      what: "Revoking Agent B"
-    })
-    const revokedB = yield* decoded({ response: revokeBResponse, schema: RevokeReply, what: "Revoking Agent B" })
-    yield* holds({
-      ok: AgentRecordStatus.is.revoked(revokedB.status),
-      message: "Revoking Agent B did not report status revoked."
-    })
+    yield* revokeAgent({ origin, cookies, agentId: agentBId, what: "Revoking Agent B" })
     yield* executeRefused({
       origin,
       hostId: host.hostId,
@@ -429,15 +532,9 @@ const verify = Effect.fn("TrialAgent.verify")(
       message: "A revoked agent was not refused with agent_revoked."
     })
 
-    yield* send({
-      origin,
-      method: "POST",
-      path: "/api/auth/agent/revoke",
-      status: 200,
-      cookies,
-      body: { agent_id: agentAId },
-      what: "Cleaning up Agent A"
-    })
+    yield* revokeAgent({ origin, cookies, agentId: agentAId, what: "Cleaning up Agent A" })
+    yield* revokeAgent({ origin, cookies, agentId: unconstrainedId, what: "Cleaning up Agent U" })
+    yield* revokeAgent({ origin, cookies, agentId: twoOrgId, what: "Cleaning up Agent M" })
     yield* send({
       origin,
       method: "POST",
@@ -447,8 +544,9 @@ const verify = Effect.fn("TrialAgent.verify")(
       body: { host_id: host.hostId },
       what: "Cleaning up trial Agent Auth host"
     })
+    const expiryNote = input.expiry ? "short-TTL grant expiry refusal (HTTP 403), " : ""
     yield* Console.log(
-      "Verified Agent Auth discovery (HTTP 200), capability grant, Prairie list_items execution, Northline constraint refusal, short-TTL grant expiry refusal (HTTP 403), and agent revocation refusal (HTTP 403)."
+      `Verified Agent Auth discovery (HTTP 200), capability grant, Prairie list_items execution, Northline constraint refusal, unconstrained and two-organization grant refusal (HTTP 403), ${expiryNote}and agent revocation refusal (HTTP 403).`
     )
   },
   Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" })

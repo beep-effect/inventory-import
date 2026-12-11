@@ -15,7 +15,8 @@ import * as KeyFormat from "effect/crypto/KeyFormat"
 import * as Signature from "effect/crypto/Signature"
 import * as Base64Url from "effect/encoding/Base64Url"
 
-import { agentAuth } from "@better-auth/agent-auth"
+import type { AgentCapabilityGrant } from "@better-auth/agent-auth"
+import { AGENT_AUTH_ERROR_CODES, agentAuth, agentError } from "@better-auth/agent-auth"
 import type { GenericEndpointContext } from "@better-auth/core"
 import type { BetterAuthPlugin } from "better-auth"
 import { APIError } from "better-auth/api"
@@ -36,6 +37,13 @@ import { $I } from "./internal/identity.ts"
  * @category constants
  */
 export const agentListItemsCapability = "list_items"
+
+/**
+ * Default lifetime in seconds for an Agent Auth capability grant when a caller omits `ttl`.
+ *
+ * @category constants
+ */
+export const defaultAgentGrantTtlSeconds = 3600
 
 /**
  * The public well-known discovery path serving Agent Auth metadata.
@@ -94,6 +102,25 @@ class ListItemsArgs extends S.Opaque<ListItemsArgs, { readonly brand: unique sym
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 
+class SingleOrganizationGrant extends S.Opaque<SingleOrganizationGrant, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: S.Union([
+      OrganizationId,
+      S.Struct({
+        eq: OrganizationId.pipe(
+          S.annotateKey({ description: "The single organization identifier authorized by the grant" })
+        )
+      })
+    ]).pipe(S.annotateKey({ description: "The exact organization scope recorded on the capability grant" }))
+  }).pipe(
+    $I.annotate("SingleOrganizationGrant", {
+      description: "Capability grant constraints scoped to exactly one organization"
+    })
+  )
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this, { onExcessProperty: "error" })
+}
+
 class StoredMemberRow extends S.Opaque<StoredMemberRow, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.NonEmptyString.pipe(S.annotateKey({ description: "The membership identifier" })),
@@ -109,6 +136,9 @@ const decodeUserId = S.decodeUnknownEffect(UserId)
 const encodeSegment = (value: UnknownValue) =>
   UnknownValue.FromJson.encodeEffect(value).pipe(Effect.map(Base64Url.encode))
 const refused = (message: string) => HookRefused.make({ message })
+
+const constraintViolated = (message: string): APIError =>
+  agentError("FORBIDDEN", AGENT_AUTH_ERROR_CODES.CONSTRAINT_VIOLATED, message)
 
 /**
  * Generates an Ed25519 host or agent key pair and its public JWK for Agent Auth registration and JWT signing.
@@ -151,6 +181,7 @@ export const signAgentJwt = Effect.fn("AgentAuth.signJwt")(function* (input: {
 const executeListItems = Effect.fn("AgentAuth.executeListItems")(function* (input: {
   readonly capability: string
   readonly args: Readonly<Record<string, unknown>> | undefined
+  readonly grant: AgentCapabilityGrant
   readonly userId: string | null
   readonly ctx: GenericEndpointContext
   readonly readItems: O.Option<AgentItemsReader>
@@ -164,6 +195,16 @@ const executeListItems = Effect.fn("AgentAuth.executeListItems")(function* (inpu
   const parsedArgs = yield* ListItemsArgs.decodeUnknownEffect(input.args).pipe(
     Effect.mapError(() => refused("Provide the organizationId to list items for."))
   )
+  const grantScope = yield* SingleOrganizationGrant.decodeUnknownOption(input.grant.constraints).pipe(
+    Effect.fromOption,
+    Effect.mapError(() => constraintViolated("The capability grant must authorize exactly one organization."))
+  )
+  const authorizedOrganizationId = OrganizationId.is(grantScope.organizationId)
+    ? grantScope.organizationId
+    : grantScope.organizationId.eq
+  if (authorizedOrganizationId !== parsedArgs.organizationId) {
+    return yield* Effect.fail(constraintViolated("The requested organization does not match the capability grant."))
+  }
   const userId = yield* decodeUserId(input.userId).pipe(
     Effect.mapError(() => refused("An agent execution requires a delegating member."))
   )
@@ -173,7 +214,7 @@ const executeListItems = Effect.fn("AgentAuth.executeListItems")(function* (inpu
         model: "member",
         where: [
           { field: "userId", value: userId },
-          { field: "organizationId", value: parsedArgs.organizationId }
+          { field: "organizationId", value: authorizedOrganizationId }
         ]
       }),
     catch: () => refused("Membership could not be verified.")
@@ -190,7 +231,7 @@ const executeListItems = Effect.fn("AgentAuth.executeListItems")(function* (inpu
   const readItems = yield* Effect.fromOption(input.readItems).pipe(
     Effect.mapError(() => refused("Item listing is not configured on this handler."))
   )
-  const items = yield* readItems(parsedArgs.organizationId).pipe(
+  const items = yield* readItems(authorizedOrganizationId).pipe(
     Effect.mapError(() =>
       APIError.from("SERVICE_UNAVAILABLE", {
         code: "STORAGE_UNAVAILABLE",
@@ -198,7 +239,7 @@ const executeListItems = Effect.fn("AgentAuth.executeListItems")(function* (inpu
       })
     )
   )
-  return { organizationId: parsedArgs.organizationId, items }
+  return { organizationId: authorizedOrganizationId, items }
 })
 
 /**
@@ -215,11 +256,14 @@ export const agentAccess = (input: { readonly readItems: O.Option<AgentItemsRead
     modes: ["delegated"],
     defaultHostCapabilities: [],
     allowedKeyAlgorithms: ["Ed25519"],
+    resolveGrantTTL: ({ capability }) =>
+      capability === agentListItemsCapability ? defaultAgentGrantTtlSeconds : undefined,
     capabilities: [
       {
         name: agentListItemsCapability,
         description: "List the items of one organization the delegating member belongs to.",
         requiredConstraints: ["organizationId"],
+        grantTTL: defaultAgentGrantTtlSeconds,
         input: {
           type: "object",
           properties: {
@@ -232,10 +276,11 @@ export const agentAccess = (input: { readonly readItems: O.Option<AgentItemsRead
         }
       }
     ],
-    onExecute: ({ capability, arguments: args, agentSession, ctx }) =>
+    onExecute: ({ capability, arguments: args, agentSession, grant, ctx }) =>
       executeListItems({
         capability,
         args,
+        grant,
         userId: agentSession.userId,
         ctx,
         readItems: input.readItems

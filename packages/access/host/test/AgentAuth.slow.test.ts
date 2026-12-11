@@ -13,6 +13,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -35,6 +36,7 @@ import {
   agentAccess,
   agentConfigurationPath,
   agentListItemsCapability,
+  defaultAgentGrantTtlSeconds,
   generateAgentKeyPair,
   signAgentJwt
 } from "@inventory/access-host/AgentAuth"
@@ -77,10 +79,12 @@ class CreatedHostReply extends S.Opaque<CreatedHostReply, { readonly brand: uniq
   }).pipe($I.annotate("CreatedHostReply", { description: "Response returned after creating an agent host" }))
 ) {}
 
-const RegisteredAgentReply = S.Struct({
-  agent_id: S.String.pipe(S.annotateKey({ description: "The registered agent identifier" })),
-  status: S.String.pipe(S.annotateKey({ description: "The registered agent status" }))
-}).pipe($I.annotate("RegisteredAgentReply", { description: "Response returned after registering a delegated agent" }))
+class RegisteredAgentReply extends S.Opaque<RegisteredAgentReply, { readonly brand: unique symbol }>()(
+  S.Struct({
+    agent_id: S.String.pipe(S.annotateKey({ description: "The registered agent identifier" })),
+    status: S.String.pipe(S.annotateKey({ description: "The registered agent status" }))
+  }).pipe($I.annotate("RegisteredAgentReply", { description: "Response returned after registering a delegated agent" }))
+) {}
 
 class GrantedReply extends S.Opaque<GrantedReply, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -155,6 +159,13 @@ const seedRows = Effect.fnUntraced(function* (): Effect.fn.Return<MemoryDB, Auth
         organizationId: prairie,
         role: "admin",
         createdAt: timestamp
+      },
+      {
+        id: "mem_ana_northline",
+        userId: anaId,
+        organizationId: northline,
+        role: "admin",
+        createdAt: timestamp
       }
     ],
     team: [],
@@ -209,7 +220,11 @@ const registerDelegatedAgent = Effect.fnUntraced(function* (input: {
   readonly hostKeys: AgentKeyPair
   readonly agentKeys: AgentKeyPair
   readonly name: string
-}): Effect.fn.Return<typeof RegisteredAgentReply.Type, AuthCallFailed | S.SchemaError, Signature.Signature> {
+}): Effect.fn.Return<
+  { readonly agent_id: string; readonly status: string },
+  AuthCallFailed | S.SchemaError,
+  Signature.Signature
+> {
   const iat = nowSeconds()
   const hostJwt = yield* signAgentJwt({
     privateKey: input.hostKeys.privateKey,
@@ -263,6 +278,89 @@ const executeWithAgent = Effect.fnUntraced(function* (input: {
     bearer: O.some(agentJwt),
     body: O.some({ capability: agentListItemsCapability, arguments: { organizationId: input.organizationId } })
   })
+})
+
+const openAgentHost = Effect.fnUntraced(function* (): Effect.fn.Return<
+  {
+    readonly rows: MemoryDB
+    readonly builtAuth: BetterAuth["Service"]
+    readonly cookies: Cookies.Cookies
+    readonly createdHost: { readonly hostId: string; readonly status: string }
+    readonly hostKeys: AgentKeyPair
+    readonly storageDown: Ref.Ref<boolean>
+  },
+  AuthCallFailed | S.SchemaError,
+  Scope.Scope | Signature.Signature
+> {
+  const publicUrl = yield* S.decodeEffect(PublicUrl)(new URL(issuer))
+  const rows = yield* seedRows()
+  const storageDown = yield* Ref.make(false)
+  const readItems = (organizationId: OrganizationId) =>
+    Ref.get(storageDown).pipe(
+      Effect.flatMap((down) =>
+        down
+          ? Effect.fail(StorageUnavailable.make({ during: "Read" }))
+          : Effect.succeed(organizationId === prairie ? ["prairie-bolt"] : ["northline-bolt"])
+      )
+    )
+  const auth = BetterAuth.layer(
+    BetterAuthSettings.make({ production: false, secret: O.some(secret), publicUrl: O.some(publicUrl) }),
+    ({ baseURL, issuer: authIssuer }) =>
+      composeAuth({
+        rules: authRules({ ...choices, baseURL, rateLimit: false }),
+        store: AuthStore.Enum.Postgres,
+        declared: authPlugins({
+          agent: agentAccess({ readItems: O.some(readItems) }),
+          challenge: O.none(),
+          usernames: O.none(),
+          signInCodes: O.none(),
+          directory: O.none(),
+          passkeySite: O.none(),
+          issuer: authIssuer
+        })
+      })
+  ).pipe(Layer.provide(Memory(rows)))
+  const authContext = yield* Layer.build(auth).pipe(Effect.mapError(rejectedAuthCall))
+  const builtAuth = Context.get(authContext, BetterAuth)
+
+  const signInResponse = yield* callAuth({
+    auth: builtAuth,
+    method: "POST",
+    path: "/sign-in/email",
+    cookies: Cookies.empty,
+    bearer: O.none(),
+    body: O.some({ email: anaEmail, password })
+  })
+  expect(signInResponse.status).toBe(200)
+  const cookies = Cookies.fromSetCookie(signInResponse.headers.getSetCookie())
+
+  const hostKeys = yield* generateAgentKeyPair.pipe(Effect.mapError(rejectedAuthCall))
+  const hostResponse = yield* callAuth({
+    auth: builtAuth,
+    method: "POST",
+    path: "/host/create",
+    cookies,
+    bearer: O.none(),
+    body: O.some({ name: "Test Host", public_key: hostKeys.publicKey, default_capabilities: [] })
+  })
+  expect(hostResponse.status).toBe(200)
+  const createdHost = yield* readJson(CreatedHostReply)(hostResponse)
+  expect(createdHost.status).toBe("active")
+
+  return { rows, builtAuth, cookies, createdHost, hostKeys, storageDown }
+})
+
+const expectScopeRefused = Effect.fnUntraced(function* (input: {
+  readonly auth: BetterAuth["Service"]
+  readonly hostId: string
+  readonly agentId: string
+  readonly agentKeys: AgentKeyPair
+  readonly organizationId: OrganizationId
+}): Effect.fn.Return<void, AuthCallFailed | S.SchemaError, Signature.Signature> {
+  const response = yield* executeWithAgent(input)
+  expect(response.status).toBe(403)
+  const body = yield* readJson(AgentProtocolError)(response)
+  expect(body.error).toBe("constraint_violated")
 })
 
 layer(cryptoLayer)("AgentAuth", (it) => {
@@ -329,60 +427,7 @@ layer(cryptoLayer)("AgentAuth", (it) => {
       AuthCallFailed | S.SchemaError,
       Scope.Scope | Signature.Signature
     > {
-      const publicUrl = yield* S.decodeEffect(PublicUrl)(new URL(issuer))
-      const rows = yield* seedRows()
-      const storageDown = yield* Ref.make(false)
-      const readItems = (organizationId: OrganizationId) =>
-        Ref.get(storageDown).pipe(
-          Effect.flatMap((down) =>
-            down
-              ? Effect.fail(StorageUnavailable.make({ during: "Read" }))
-              : Effect.succeed(organizationId === prairie ? ["prairie-bolt"] : ["northline-bolt"])
-          )
-        )
-      const auth = BetterAuth.layer(
-        BetterAuthSettings.make({ production: false, secret: O.some(secret), publicUrl: O.some(publicUrl) }),
-        ({ baseURL, issuer: authIssuer }) =>
-          composeAuth({
-            rules: authRules({ ...choices, baseURL, rateLimit: false }),
-            store: AuthStore.Enum.Postgres,
-            declared: authPlugins({
-              agent: agentAccess({ readItems: O.some(readItems) }),
-              challenge: O.none(),
-              usernames: O.none(),
-              signInCodes: O.none(),
-              directory: O.none(),
-              passkeySite: O.none(),
-              issuer: authIssuer
-            })
-          })
-      ).pipe(Layer.provide(Memory(rows)))
-      const authContext = yield* Layer.build(auth).pipe(Effect.mapError(rejectedAuthCall))
-      const builtAuth = Context.get(authContext, BetterAuth)
-
-      const signInResponse = yield* callAuth({
-        auth: builtAuth,
-        method: "POST",
-        path: "/sign-in/email",
-        cookies: Cookies.empty,
-        bearer: O.none(),
-        body: O.some({ email: anaEmail, password })
-      })
-      expect(signInResponse.status).toBe(200)
-      const cookies = Cookies.fromSetCookie(signInResponse.headers.getSetCookie())
-
-      const hostKeys = yield* generateAgentKeyPair.pipe(Effect.mapError(rejectedAuthCall))
-      const hostResponse = yield* callAuth({
-        auth: builtAuth,
-        method: "POST",
-        path: "/host/create",
-        cookies,
-        bearer: O.none(),
-        body: O.some({ name: "Test Host", public_key: hostKeys.publicKey, default_capabilities: [] })
-      })
-      expect(hostResponse.status).toBe(200)
-      const createdHost = yield* readJson(CreatedHostReply)(hostResponse)
-      expect(createdHost.status).toBe("active")
+      const { rows, builtAuth, cookies, createdHost, hostKeys, storageDown } = yield* openAgentHost()
 
       const agentAKeys = yield* generateAgentKeyPair.pipe(Effect.mapError(rejectedAuthCall))
       const agentA = yield* registerDelegatedAgent({
@@ -541,6 +586,108 @@ layer(cryptoLayer)("AgentAuth", (it) => {
       expect(revokedExecute.status).toBe(403)
       const revokedError = yield* readJson(AgentProtocolError)(revokedExecute)
       expect(revokedError.error).toBe("agent_revoked")
+    })
+  )
+
+  it.effect(
+    "refuses unconstrained and two-organization grants and assigns a default expiry when ttl is omitted",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      AuthCallFailed | S.SchemaError,
+      Scope.Scope | Signature.Signature
+    > {
+      const { rows, builtAuth, cookies, createdHost, hostKeys } = yield* openAgentHost()
+
+      const unconstrainedKeys = yield* generateAgentKeyPair.pipe(Effect.mapError(rejectedAuthCall))
+      const unconstrainedAgent = yield* registerDelegatedAgent({
+        auth: builtAuth,
+        hostId: createdHost.hostId,
+        hostKeys,
+        agentKeys: unconstrainedKeys,
+        name: "Unconstrained Agent"
+      })
+      const beforeGrant = yield* DateTime.now
+      const unconstrainedGrant = yield* callAuth({
+        auth: builtAuth,
+        method: "POST",
+        path: "/agent/grant-capability",
+        cookies,
+        bearer: O.none(),
+        body: O.some({
+          agent_id: unconstrainedAgent.agent_id,
+          capabilities: [agentListItemsCapability]
+        })
+      })
+      expect(unconstrainedGrant.status).toBe(200)
+      const grants = rows["agentCapabilityGrant"]
+      assertDefined(grants)
+      const storedDefaultGrant = yield* A.findFirst(
+        grants,
+        (row) => P.isObject(row) && row["agentId"] === unconstrainedAgent.agent_id
+      ).pipe(Effect.fromOption, Effect.mapError(rejectedAuthCall))
+      const expiresAt = storedDefaultGrant["expiresAt"]
+      expect(expiresAt instanceof Date).toBe(true)
+      if (expiresAt instanceof Date) {
+        const afterGrant = yield* DateTime.now
+        const beforeMs = DateTime.toEpochMillis(beforeGrant)
+        const afterMs = DateTime.toEpochMillis(afterGrant)
+        expect(expiresAt.getTime()).toBeGreaterThanOrEqual(beforeMs + (defaultAgentGrantTtlSeconds - 5) * 1000)
+        expect(expiresAt.getTime()).toBeLessThanOrEqual(afterMs + (defaultAgentGrantTtlSeconds + 5) * 1000)
+      }
+
+      yield* expectScopeRefused({
+        auth: builtAuth,
+        hostId: createdHost.hostId,
+        agentId: unconstrainedAgent.agent_id,
+        agentKeys: unconstrainedKeys,
+        organizationId: prairie
+      })
+      yield* expectScopeRefused({
+        auth: builtAuth,
+        hostId: createdHost.hostId,
+        agentId: unconstrainedAgent.agent_id,
+        agentKeys: unconstrainedKeys,
+        organizationId: northline
+      })
+
+      const twoOrgKeys = yield* generateAgentKeyPair.pipe(Effect.mapError(rejectedAuthCall))
+      const twoOrgAgent = yield* registerDelegatedAgent({
+        auth: builtAuth,
+        hostId: createdHost.hostId,
+        hostKeys,
+        agentKeys: twoOrgKeys,
+        name: "Two Org Agent"
+      })
+      const twoOrgGrant = yield* callAuth({
+        auth: builtAuth,
+        method: "POST",
+        path: "/agent/grant-capability",
+        cookies,
+        bearer: O.none(),
+        body: O.some({
+          agent_id: twoOrgAgent.agent_id,
+          capabilities: [
+            { name: agentListItemsCapability, constraints: { organizationId: { in: [prairie, northline] } } }
+          ],
+          ttl: 60
+        })
+      })
+      expect(twoOrgGrant.status).toBe(200)
+
+      yield* expectScopeRefused({
+        auth: builtAuth,
+        hostId: createdHost.hostId,
+        agentId: twoOrgAgent.agent_id,
+        agentKeys: twoOrgKeys,
+        organizationId: prairie
+      })
+      yield* expectScopeRefused({
+        auth: builtAuth,
+        hostId: createdHost.hostId,
+        agentId: twoOrgAgent.agent_id,
+        agentKeys: twoOrgKeys,
+        organizationId: northline
+      })
     })
   )
 })

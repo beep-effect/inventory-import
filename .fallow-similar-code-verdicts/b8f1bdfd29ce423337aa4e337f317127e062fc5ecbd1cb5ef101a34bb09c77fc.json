@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b8f1bdfd29ce423337aa4e337f317127e062fc5ecbd1cb5ef101a34bb09c77fc",
+  "review_key": "similar-code:review:v1:6aa0a3f04b0ce7d18f85538b63111bd466f677cade423c4e25f7a694f9665cc8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "prepareHook prepares the HookBoundary and mapped Effect without running it; hook runs the prepared Effect through runPromise and returns Promise<A>."
+}
