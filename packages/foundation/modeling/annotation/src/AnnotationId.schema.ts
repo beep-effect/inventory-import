@@ -27,8 +27,9 @@ import { OccurrenceId } from "@beep/text/Occurrence"
 import { $I } from "./internal/identity.ts"
 
 /**
- * Content id of one annotation, encoded `sha256:<64 hex>`. Attribution is
- * outside it: two activities that read the same content mint the same id.
+ * Content hash of one annotation: its target set, kind IRI and encoded body.
+ *
+ * Two activities that read the same annotation content mint the same identifier.
  *
  * **Example** (Check an annotation id)
  *
@@ -40,16 +41,6 @@ import { $I } from "./internal/identity.ts"
  * S.is(AnnotationId)("8a816f6d") // => false
  * ```
  *
- * @category identifiers
- */
-export const AnnotationId = ContentHash.pipe(
-  S.brand("AnnotationId"),
-  $I.annotate("AnnotationId", {
-    description: "Content hash of one annotation: its target set, kind IRI and encoded body."
-  })
-)
-
-/**
  * **Example** (Annotate an annotation id)
  *
  * ```ts
@@ -62,8 +53,15 @@ export const AnnotationId = ContentHash.pipe(
  * S.is(AnnotationId)(id) // => true
  * ```
  *
- * @category identifiers
+ * @category models
  */
+export const AnnotationId = ContentHash.pipe(
+  S.brand("AnnotationId"),
+  $I.annotate("AnnotationId", {
+    description: "Content hash of one annotation: its target set, kind IRI and encoded body."
+  })
+)
+
 export type AnnotationId = typeof AnnotationId.Type
 
 export declare namespace AnnotationId {
@@ -72,9 +70,9 @@ export declare namespace AnnotationId {
 }
 
 /**
- * Id of the run-specific entity one activity generated for one annotation
- * content, encoded `sha256:<64 hex>`. It carries its own brand, so it never
- * stands in for the content id.
+ * Content hash of one (annotation content, activity) pair: the generated run entity.
+ *
+ * The brand distinguishes a run-specific entity from its annotation content.
  *
  * **Example** (Check a run-entity id)
  *
@@ -85,16 +83,6 @@ export declare namespace AnnotationId {
  * S.is(RunEntityId)("sha256:e1303854ed5d9fddcba55d0d0ae4e4dd5d9ca20c4e4738e0ba643f5696575acd") // => true
  * ```
  *
- * @category identifiers
- */
-export const RunEntityId = ContentHash.pipe(
-  S.brand("RunEntityId"),
-  $I.annotate("RunEntityId", {
-    description: "Content hash of one (annotation content, activity) pair: the generated run entity."
-  })
-)
-
-/**
  * **Example** (Annotate a run-entity id)
  *
  * ```ts
@@ -107,8 +95,15 @@ export const RunEntityId = ContentHash.pipe(
  * S.is(RunEntityId)(run) // => true
  * ```
  *
- * @category identifiers
+ * @category models
  */
+export const RunEntityId = ContentHash.pipe(
+  S.brand("RunEntityId"),
+  $I.annotate("RunEntityId", {
+    description: "Content hash of one (annotation content, activity) pair: the generated run entity."
+  })
+)
+
 export type RunEntityId = typeof RunEntityId.Type
 
 export declare namespace RunEntityId {
@@ -117,8 +112,7 @@ export declare namespace RunEntityId {
 }
 
 /**
- * The target set of an annotation: a non-empty `HashSet` of occurrence ids,
- * encoded as the ascending array of its members.
+ * The non-empty occurrence set an annotation targets, encoded ascending.
  *
  * **Details**
  *
@@ -138,7 +132,7 @@ export declare namespace RunEntityId {
  * targets.pipe(Result.flatMap(S.encodeResult(AnnotationTargets)), Result.getOrThrow) // => [a, b]
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const AnnotationTargets = CanonicalHashSet(OccurrenceId)
   .check(
