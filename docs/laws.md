@@ -276,6 +276,19 @@ copied tests included, with no override.
   or a version while its schema decodes to a primitive, with the schema to use, once for a field in a session.
   `bun run beep schema-idioms hint <file>` says the same for a whole file, and `lookup <topic>` lists what
   `effect/Schema` ships for a wire type. It refuses nothing: a hint you decline is not repeated.
+- **Better Auth's tables in the access host are written through Better Auth's api** (`auth-table-writes:check`,
+  `bun run beep laws auth-table-writes [file…]`; `goals/better-auth-api/SPEC.md`): no file of
+  `packages/access/host/src/` writes `user`, `member`, `organization`, `team`, `teamMember`, `organizationRole` or
+  `apikey` through Drizzle (`.insert`, `.update`, `.delete`, across imported, aliased, namespaced and local table
+  bindings) or raw SQL (`INSERT INTO`, `REPLACE INTO`, `UPDATE ... SET`, `DELETE FROM`, `TRUNCATE`, across literals,
+  templates, `sql` tagged templates and static concatenations). Reads, writes to application-owned tables (`activity`,
+  `directoryLink`, `accountRecovery`), Better Auth adapter calls and prose strings pass. No ledger. Four files hold
+  named exceptions at exact place counts: `PeopleStore.adapter.ts` (1, soft unlink in `remove`;
+  `goals/better-auth-api/decisions/2026-12-09-removing-a-member-stays-our-own-write.md`), `GroupStore.adapter.ts` (1,
+  custom `member.definedRole` in `grant`/`revoke`), `DirectoryHandoff.adapter.ts` (2, `relinkRemoved` and
+  `grantDirectoryViewer`; `goals/better-auth-api/decisions/2026-12-10-directory-handoff-role-grant-stays-ours.md`) and
+  `internal/recoveryActivity.ts` (1, atomic operator two-factor recovery CTE;
+  `goals/better-auth-api/decisions/2026-12-11-account-recovery-user-write-stays-ours.md`).
 - **Comments carry the why, never who, when or where** (the documentation exploration's decisions "a comment
   carries no provenance", "no path in a comment", "a path into other people's code is a path", "a decision lists what
   it governs" and "the hazard form";

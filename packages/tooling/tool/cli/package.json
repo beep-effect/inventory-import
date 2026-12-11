@@ -18,6 +18,7 @@
     "assertions:check": "bun src/bin.main.ts laws assertions",
     "atom-builds:check": "bun src/bin.main.ts laws atom-builds",
     "atom-names:check": "bun src/bin.main.ts laws atom-names",
+    "auth-table-writes:check": "bun src/bin.main.ts laws auth-table-writes",
     "block-files:check": "bun src/bin.main.ts laws block-files",
     "boundaries:check": "bun src/bin.main.ts laws boundaries",
     "cause-string:check": "bun src/bin.main.ts laws cause-string",

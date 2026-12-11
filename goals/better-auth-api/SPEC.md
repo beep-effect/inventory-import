@@ -69,6 +69,7 @@ Each write below is replaced by the endpoint named, called through the driver's 
 | | `directoryLink` reads and writes (Postgres pool and Better Auth's adapter) | Stays ours: our own plugin table, already written through Better Auth's adapter in the SCIM hooks |
 | `ApiKeyItems.adapter.ts` (211) | None: it already calls `verifyApiKey`, from an `api: unknown` decoded by the `KeyApi` schema | `api.verifyApiKey` typed from the driver; `KeyApi` and its decode go |
 | `ReaderPreferences.adapter.ts` | `change`: update `user.language` | `api.updateUser` with the person's headers, `language` declared as an additional field ([decision](decisions/2026-12-09-the-readers-language-goes-through-update-user.md)) |
+| `internal/recoveryActivity.ts` | `resetAuthenticator`: raw PostgreSQL CTE `UPDATE "user" SET "twoFactorEnabled"=false` | Stays ours: Better Auth's two-factor plugin has no operator-initiated recovery endpoint, and one PostgreSQL CTE carries the atomic authority, idempotency, revocation and recovery-record invariant ([decision](decisions/2026-12-11-account-recovery-user-write-stays-ours.md)) |
 
 The app's own tables stay ours and keep their Drizzle: `activity`, the catalog's and the import's tables,
 `directoryLink`, and every other table Better Auth does not declare.
@@ -152,6 +153,7 @@ raised by dialog.
 ## Decisions
 
 - This goal's own decisions: the eight answers above and [the hook runtime](decisions/2026-12-09-auth-callbacks-run-on-a-managed-runtime.md).
+- [AccountRecovery keeps its atomic raw SQL user write as a named exception](decisions/2026-12-11-account-recovery-user-write-stays-ours.md).
 - [Server-side auth operations go through Better Auth's api; a new goal now, step 20 waits](../../explorations/ideal-architecture/decisions/2026-12-09-server-auth-operations-go-through-better-auth-api.md).
 - [The site's driver is built on Alchemy's Better Auth now](../../explorations/ideal-architecture/decisions/2026-12-09-the-site-driver-is-built-on-alchemy-better-auth-now.md).
 - [Better Auth: Alchemy's package at move 2, the driver stays the seam](../../explorations/ideal-architecture/DECISIONS.md) (2026-11-26), whose part 2 this goal carries out for the site; its I3 (`migrate: false`) stands.

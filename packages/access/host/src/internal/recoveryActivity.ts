@@ -44,6 +44,14 @@ const operator = `SELECT u.id, u.name FROM "user" u JOIN session s ON s."userId"
  * Revoke the target's sessions, factor, pending challenges and trusted devices together with the activity record.
  * A retry with the same operation ID never resets a newly enrolled factor.
  *
+ * **Details**
+ *
+ * Stays our own raw SQL write on `user`: Better Auth's two-factor plugin has no operator-initiated passwordless
+ * recovery endpoint, and one PostgreSQL CTE carries the atomic authority check, idempotency guard, factor deletion,
+ * `user.twoFactorEnabled` reset, session and challenge revocation, and recovery record together.
+ *
+ * decision: 2026-12-11-account-recovery-user-write-stays-ours
+ *
  * @category programs
  */
 export const resetAuthenticator = Effect.fn("AccountRecovery.reset")(function* (input: {
