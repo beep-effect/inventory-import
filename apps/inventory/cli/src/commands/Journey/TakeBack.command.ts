@@ -21,6 +21,7 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { Page } from "playwright-core"
 
@@ -84,10 +85,11 @@ const cutOffTakeBack = Effect.fn("journey.takeBack.cutOffTakeBack")(function* (i
   if (P.isNull(id)) return yield* JourneyFailed.make({ message: "the Result step's address names no import" })
   const view: unknown = yield* step(() => page.request.get(`${origin}/api/v1/imports/${id}`).then((got) => got.json()))
   const { press } = yield* S.decodeUnknownEffect(PressSeen)(view).pipe(JourneyFailed.mapError())
+  const commandId = yield* Effect.sync(() => SecureRandom.uuidV4Unsafe())
   return yield* step(() =>
     page.request
       .post(`${origin}/api/v1/imports/${id}/take-back`, {
-        data: { seen: press.seen, commandId: crypto.randomUUID() },
+        data: { seen: press.seen, commandId },
         headers: { origin },
         timeout: limit
       })

@@ -955,11 +955,14 @@ export const ImportCommandsOverCatalog = Layer.effect(
             )
         )
       )
-      return O.match(O.filter(held, ImportState.guards.TakenBack), {
-        onNone: () => TakeBackHeld.Enum.NotHeld,
-        onSome: (state) =>
-          ImportState.itemsBeingTakenBack(state) ? TakeBackHeld.Enum.Walking : TakeBackHeld.Enum.Walked
-      })
+      return held.pipe(
+        O.filter(ImportState.guards.TakenBack),
+        O.match({
+          onNone: () => TakeBackHeld.Enum.NotHeld,
+          onSome: (state) =>
+            ImportState.itemsBeingTakenBack(state) ? TakeBackHeld.Enum.Walking : TakeBackHeld.Enum.Walked
+        })
+      )
     }, Effect.scoped)
 
     const reopen: ImportCommandsShape["reopen"] = Effect.fn("ImportCommands.reopen")(function* ({
