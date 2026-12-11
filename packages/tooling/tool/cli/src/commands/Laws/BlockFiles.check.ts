@@ -970,7 +970,6 @@ const pickedByName: {
  * **Details**
  *
  * decision: 2026-11-29-a-web-state-file-has-one-shape
- *
  */
 const machined: {
   (exported: ReadonlyArray<string>): (file: string) => ReadonlyArray<BlockFilesFinding>
@@ -1148,7 +1147,6 @@ const maybes: ReadonlyArray<readonly [kind: string, what: string]> = [
  * **Details**
  *
  * decision: 2026-11-30-an-export-its-layer-holds-no-kind-for-is-refused
- *
  */
 const goesTo: {
   (at: {
