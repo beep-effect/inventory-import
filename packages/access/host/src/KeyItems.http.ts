@@ -10,7 +10,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 import * as Headers from "effect/http/Headers"
 import * as HttpRouter from "effect/http/HttpRouter"
 import type * as HttpServerRequest from "effect/http/HttpServerRequest"
@@ -61,6 +60,10 @@ class OrganizationParam extends S.Opaque<OrganizationParam, { readonly brand: un
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 
+const ApiKeyHeader = S.Trim.check(S.isNonEmpty()).pipe(
+  $I.annotate("ApiKeyHeader", { description: "A trimmed, non-empty API key header value" })
+)
+
 const refusalStatus: Record<ApiKeyRefused["reason"], number> = {
   Invalid: 401,
   Expired: 401,
@@ -106,7 +109,7 @@ const answerApiKeyItems = ({
   Effect.fn("KeyItems.call")(function* (
     request: HttpServerRequest.HttpServerRequest
   ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, HttpRouter.RouteContext> {
-    const key = Headers.get(request.headers, apiKeyHeader).pipe(O.map(Str.trim), O.filter(Str.isNonEmpty))
+    const key = Headers.get(request.headers, apiKeyHeader).pipe(O.flatMap(S.decodeOption(ApiKeyHeader)))
     if (O.isNone(key)) return yield* refused(ApiKeyRefused.make({ reason: "Invalid" }))
     const params = yield* HttpRouter.params
     const parsed = yield* OrganizationParam.decodeUnknownEffect(params).pipe(Effect.option)

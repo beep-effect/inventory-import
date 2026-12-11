@@ -66,17 +66,13 @@ class IssuedKey extends S.Opaque<IssuedKey, { readonly brand: unique symbol }>()
     id: S.String.pipe(S.annotateKey({ description: "The issued key identifier" })),
     key: S.String.pipe(S.annotateKey({ description: "The clear API key secret" }))
   }).pipe($I.annotate("IssuedKey", { description: "Issued API key response payload" }))
-) {
-  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
-}
+) {}
 
 class ItemsBody extends S.Opaque<ItemsBody, { readonly brand: unique symbol }>()(
   S.Struct({
     items: S.Array(S.Json).pipe(S.annotateKey({ description: "The organization items list" }))
   }).pipe($I.annotate("ItemsBody", { description: "Items response returned by KeyItemsRoute" }))
-) {
-  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
-}
+) {}
 
 const buildSeedRows = Effect.fnUntraced(function* (): Effect.fn.Return<MemoryDB, AuthCallFailed> {
   const hashed = yield* Effect.tryPromise({ try: () => hashPassword(routePassword), catch: rejectedAuthCall })
@@ -192,40 +188,34 @@ const signInCookies = Effect.fnUntraced(function* (input: {
   return Cookies.fromSetCookie(response.headers.getSetCookie())
 })
 
-const decodeResponse = <A>(decode: (body: unknown) => Effect.Effect<A, S.SchemaError>) =>
-  Effect.fnUntraced(function* (response: Response): Effect.fn.Return<A, AuthCallFailed | S.SchemaError> {
-    const body = yield* Effect.tryPromise({ try: () => response.json(), catch: rejectedAuthCall })
-    return yield* decode(body)
-  })
+type RouteSend = (request: Request) => Effect.Effect<Response, AuthCallFailed>
 
 const issueKey = Effect.fnUntraced(function* (input: {
   readonly auth: BetterAuth["Service"]
   readonly jar: Cookies.Cookies
   readonly body: UnknownValue
-}): Effect.fn.Return<IssuedKey, AuthCallFailed | S.SchemaError> {
+}): Effect.fn.Return<{ readonly id: string; readonly key: string }, AuthCallFailed | S.SchemaError> {
   const response = yield* authPost({ ...input, path: "/api-key/create" })
   expect(response.status).toBe(200)
-  return yield* decodeResponse(IssuedKey.decodeUnknownEffect)(response)
+  return yield* readJson(IssuedKey)(response)
 })
 
-const callItems = Effect.fnUntraced(function* (input: {
-  readonly handler: (request: Request) => Promise<Response>
+const callItems = (input: {
+  readonly send: RouteSend
   readonly organizationId: string
-  readonly apiKey: O.Option<string>
-}): Effect.fn.Return<Response, AuthCallFailed> {
-  const headers = new Headers({ origin: issuer })
-  if (O.isSome(input.apiKey)) headers.set(apiKeyHeader, input.apiKey.value)
-  const url = `${issuer}${apiKeyItemsPathOf(input.organizationId)}`
-  return yield* Effect.tryPromise({
-    try: () => input.handler(new Request(url, { method: "GET", headers })),
-    catch: rejectedAuthCall
-  })
-})
+  readonly headers: Readonly<Record<string, string>>
+}) =>
+  input.send(
+    new Request(`${issuer}${apiKeyItemsPathOf(input.organizationId)}`, {
+      method: "GET",
+      headers: new Headers({ origin: issuer, ...input.headers })
+    })
+  )
 
 const expectRefusal = Effect.fnUntraced(function* (input: {
-  readonly handler: (request: Request) => Promise<Response>
+  readonly send: RouteSend
   readonly organizationId: string
-  readonly apiKey: O.Option<string>
+  readonly headers: Readonly<Record<string, string>>
   readonly status: number
   readonly reason: ApiKeyRefused["reason"]
 }): Effect.fn.Return<void, AuthCallFailed> {
@@ -236,18 +226,18 @@ const expectRefusal = Effect.fnUntraced(function* (input: {
 })
 
 const expectItems = Effect.fnUntraced(function* (input: {
-  readonly handler: (request: Request) => Promise<Response>
+  readonly send: RouteSend
   readonly organizationId: string
   readonly apiKey: string
   readonly expected: ReadonlyArray<S.Json>
-}): Effect.fn.Return<void, AuthCallFailed | S.SchemaError> {
+}): Effect.fn.Return<void, AuthCallFailed> {
   const response = yield* callItems({
-    handler: input.handler,
+    send: input.send,
     organizationId: input.organizationId,
-    apiKey: O.some(input.apiKey)
+    headers: { [apiKeyHeader]: input.apiKey }
   })
   expect(response.status).toBe(200)
-  const body = yield* decodeResponse(ItemsBody.decodeUnknownEffect)(response)
+  const body = yield* readJson(ItemsBody)(response)
   expect(body.items).toEqual(input.expected)
 })
 
@@ -295,11 +285,13 @@ describe("KeyItemsRoute", () => {
       yield* Effect.acquireUseRelease(
         Effect.sync(() => HttpRouter.toWebHandler(mounted, { disableLogger: true })),
         Effect.fnUntraced(function* ({ handler }): Effect.fn.Return<void, AuthCallFailed | S.SchemaError> {
-          yield* expectRefusal({ handler, organizationId: prairie, apiKey: O.none(), status: 401, reason: "Invalid" })
+          const send: RouteSend = (request) =>
+            Effect.tryPromise({ try: () => handler(request), catch: rejectedAuthCall })
+          yield* expectRefusal({ send, organizationId: prairie, headers: {}, status: 401, reason: "Invalid" })
           yield* expectRefusal({
-            handler,
+            send,
             organizationId: prairie,
-            apiKey: O.some("inv_not_a_real_key"),
+            headers: { [apiKeyHeader]: "inv_not_a_real_key" },
             status: 401,
             reason: "Invalid"
           })
@@ -316,15 +308,15 @@ describe("KeyItemsRoute", () => {
             }
           })
           yield* expectItems({
-            handler,
+            send,
             organizationId: prairie,
             apiKey: firstOrgKey.key,
             expected: ["prairie-bolt"]
           })
           yield* expectRefusal({
-            handler,
+            send,
             organizationId: northline,
-            apiKey: O.some(firstOrgKey.key),
+            headers: { [apiKeyHeader]: firstOrgKey.key },
             status: 403,
             reason: "WrongOrganization"
           })
@@ -347,14 +339,14 @@ describe("KeyItemsRoute", () => {
           })
           expect(deletedFirst.status).toBe(200)
           yield* expectRefusal({
-            handler,
+            send,
             organizationId: prairie,
-            apiKey: O.some(firstOrgKey.key),
+            headers: { [apiKeyHeader]: firstOrgKey.key },
             status: 401,
             reason: "Invalid"
           })
           yield* expectItems({
-            handler,
+            send,
             organizationId: prairie,
             apiKey: secondOrgKey.key,
             expected: ["prairie-bolt"]
@@ -367,15 +359,15 @@ describe("KeyItemsRoute", () => {
             body: { configId: personalKeyConfigId, organizationId: prairie, name: "Ben personal reader" }
           })
           yield* expectItems({
-            handler,
+            send,
             organizationId: prairie,
             apiKey: personalKey.key,
             expected: ["prairie-bolt"]
           })
           yield* expectRefusal({
-            handler,
+            send,
             organizationId: northline,
-            apiKey: O.some(personalKey.key),
+            headers: { [apiKeyHeader]: personalKey.key },
             status: 403,
             reason: "WrongOrganization"
           })
@@ -391,18 +383,18 @@ describe("KeyItemsRoute", () => {
             AccessMemoryState.make({ accounts: state.accounts, memberships: retired, lines: state.lines })
           )
           yield* expectRefusal({
-            handler,
+            send,
             organizationId: prairie,
-            apiKey: O.some(personalKey.key),
+            headers: { [apiKeyHeader]: personalKey.key },
             status: 403,
             reason: "MemberRemoved"
           })
 
           yield* Ref.set(storageDown, true)
           const unavailable = yield* callItems({
-            handler,
+            send,
             organizationId: prairie,
-            apiKey: O.some(secondOrgKey.key)
+            headers: { [apiKeyHeader]: secondOrgKey.key }
           })
           expect(unavailable.status).toBe(503)
         }),
