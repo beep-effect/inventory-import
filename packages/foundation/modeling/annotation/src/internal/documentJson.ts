@@ -39,15 +39,13 @@ const DocumentEnvelope = S.StructWithRest(
 /**
  * The document JSON as far as key handling needs it: the three keyed tables
  * as entry arrays, every other field unread.
- *
- * @internal
  */
 type DocumentEnvelope = typeof DocumentEnvelope.Type
 
 /**
  * Decode unknown input as a document envelope.
  *
- * @internal
+ * @category converting
  */
 export const decodeEnvelope = (input: unknown): Effect.Effect<DocumentEnvelope, S.SchemaError> =>
   S.decodeUnknownEffect(DocumentEnvelope)(input)
@@ -59,7 +57,7 @@ const byRun = Order.mapInput(Order.String, (generation: { readonly run: string }
 /**
  * Sort every table by its encoded key and every generation set by its run id.
  *
- * @internal
+ * @category combinators
  */
 export const canonicalDocumentJson = (envelope: DocumentEnvelope): DocumentEnvelope => ({
   ...envelope,
@@ -82,7 +80,7 @@ const tables: ReadonlyArray<DocumentTable> = ["anchors", "annotations", "attribu
  * The first table, in the order anchors, annotations, attribution, that holds
  * a repeated key, with its least repeated key.
  *
- * @internal
+ * @category getters
  */
 export const refuseRepeatedKeys = (
   envelope: DocumentEnvelope
