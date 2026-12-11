@@ -82,11 +82,9 @@ export declare namespace AlignedSegment {
    *
    * @category models
    */
-  export type Encoded = {
-    readonly _tag: "Kept" | "Rewritten"
-    readonly from: Position.Encoded
-    readonly to: Position.Encoded
-  }
+  export type Encoded =
+    | { readonly _tag: "Kept"; readonly from: Position.Encoded; readonly to: Position.Encoded }
+    | { readonly _tag: "Rewritten"; readonly from: Position.Encoded; readonly to: Position.Encoded }
 }
 
 const sourceTextIdentityEquivalence = S.toEquivalence(SourceTextIdentity)

@@ -148,7 +148,8 @@ export declare namespace Reanchoring {
    * @category models
    */
   export type Encoded =
-    | { readonly _tag: "Exact" | "Widened"; readonly from: OccurrenceId.Encoded; readonly to: Anchored.Encoded }
+    | { readonly _tag: "Exact"; readonly from: OccurrenceId.Encoded; readonly to: Anchored.Encoded }
+    | { readonly _tag: "Widened"; readonly from: OccurrenceId.Encoded; readonly to: Anchored.Encoded }
     | { readonly _tag: "Unmapped"; readonly from: OccurrenceId.Encoded; readonly reason: UnmappedReason.Encoded }
 }
 
