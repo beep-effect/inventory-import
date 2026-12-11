@@ -367,7 +367,6 @@ const plain: ReadonlyArray<Layer> = [...words, ...outside]
  * **Details**
  *
  * decision: 2026-11-29-a-ui-shape-is-a-file-for-each-exported-shape
- *
  */
 const plainButTheReview: ReadonlyArray<Layer> = A.filter(plain, (layer) => layer !== "review")
 /**
@@ -383,7 +382,6 @@ const plainButTheReview: ReadonlyArray<Layer> = A.filter(plain, (layer) => layer
  * decision: 2026-11-30-a-slices-web-package-opens-the-kinds-the-app-reads
  * decision: 2026-12-02-access-web-opens-its-value-and-browser-files
  * decision: 2026-11-30-each-ui-package-opens-the-kinds-others-read-of-it
- *
  */
 const opensToTheApp: ReadonlyArray<Layer> = ["web"]
 /**
@@ -451,7 +449,6 @@ const placed: {
  * **Details**
  *
  * decision: 2026-11-29-a-ui-shape-is-a-file-for-each-exported-shape
- *
  */
 const aUiShape = "one exported UI shape, the file named for it, with its helpers and the lists only it uses"
 
@@ -462,7 +459,6 @@ const aUiShape = "one exported UI shape, the file named for it, with its helpers
  *
  * decision: 2026-11-29-the-ui-layers-batch-of-kinds
  * decision: 2026-11-30-a-hook-file-also-holds-the-react-contexts-its-hooks-read
- *
  */
 const useFunctions = "use<X> functions, each a React hook, and the React contexts they read"
 
