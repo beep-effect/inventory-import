@@ -611,3 +611,9 @@ its six jobs passed (`proofs`, `explore`, `usage-mutants`, `story-mutants` and `
 
 The workflow updated [issue #822](https://github.com/beep-effect/inventory-import/issues/822). This ends the five-night
 scheduled proof streak (December 4 to December 8) and resets the count to zero of seven.
+
+[Pull request #1554](https://github.com/beep-effect/inventory-import/pull/1554) fixed the regression by keeping
+`Level.seal` on the prover's uninterpreted integer-to-string term (merged at `61e8983749b54402064906cc61bdd50d60d622bb`
+on December 10). The [next scheduled proof run](https://github.com/beep-effect/inventory-import/actions/runs/48692535655)
+(started 2026-12-11 01:44:04 UTC on `b1ad7b055ac21e534d372865bb13f0bd23c22de3`) passed all six jobs: **one consecutive
+night of seven**.
