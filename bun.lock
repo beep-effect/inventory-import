@@ -627,6 +627,7 @@
         "@beep/rdf": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/text": "workspace:*",
+        "@inventory/kernel": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {

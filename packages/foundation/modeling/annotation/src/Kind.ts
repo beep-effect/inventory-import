@@ -12,9 +12,11 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import type * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Digest from "effect/crypto/Digest"
@@ -22,6 +24,8 @@ import type * as Digest from "effect/crypto/Digest"
 import type { PreimageMintError } from "@beep/jsonc/Mint"
 import type { TermIri } from "@beep/rdf/Term"
 import type { OccurrenceId } from "@beep/text/Occurrence"
+
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import { AnnotationId, AnnotationPreimage, AnnotationTargets } from "./AnnotationId.schema.ts"
 
@@ -204,7 +208,13 @@ export const mintAnnotationId = (kinds: KindRegistry) => {
   return Effect.fn("Annotation.mint")(function* (
     annotation: AnnotationShape
   ): Effect.fn.Return<AnnotationId, PreimageMintError, Digest.Digest> {
-    const kind = yield* R.get(encoders, annotation._tag).pipe(Effect.fromOption, Effect.orDie)
+    const entry = R.findFirst(encoders, (_, name) => P.isTagged(annotation, name))
+    if (O.isNone(entry)) {
+      return yield* Effect.die(
+        Invariant.make({ message: "The annotation kind is missing from the document registry." })
+      )
+    }
+    const [, kind] = entry.value
     const body = yield* kind.encode(annotation.body)
     const hash = yield* AnnotationPreimage.mint([annotation.targets, kind.iri, body])
     return AnnotationId.make(hash)
