@@ -355,16 +355,12 @@ const failingUpdateUser: BetterAuthDriverApi["updateUser"] = Effect.fnUntraced(f
 ): Effect.fn.Return<unknown, BetterAuthApiError> {
   const mode = input.headers.get("x-update-failure")
   if (mode === "unauthorized") {
-    return yield* Effect.fail(
-      BetterAuthApiError.fromAPIError(new APIError("UNAUTHORIZED", { message: "Unauthorized" }))
-    )
+    return yield* BetterAuthApiError.fromAPIError(new APIError("UNAUTHORIZED", { message: "Unauthorized" }))
   }
   if (mode === "defect") {
     return yield* Effect.die(down)
   }
-  return yield* Effect.fail(
-    BetterAuthApiError.fromAPIError(new APIError("INTERNAL_SERVER_ERROR", { message: down.message }))
-  )
+  return yield* BetterAuthApiError.fromAPIError(new APIError("INTERNAL_SERVER_ERROR", { message: down.message }))
 })
 
 const healthyChecksFailingUpdateUser = Layer.effect(
