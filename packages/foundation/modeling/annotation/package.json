@@ -9,6 +9,7 @@
   "exports": {
     "./AnnotationId": "./src/AnnotationId.schema.ts",
     "./Generation": "./src/Generation.ts",
+    "./Kind": "./src/Kind.ts",
     "./package.json": "./package.json"
   },
   "scripts": {
