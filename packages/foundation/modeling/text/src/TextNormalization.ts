@@ -186,7 +186,7 @@ const utf16WidthOfScalarStartingAt = (text: string, offset: number): number =>
 // decision: native-scan-hot-paths
 const dehyphenateRewrites = (text: string): ReadonlyArray<Rewrite> => {
   const rewrites: Array<Rewrite> = []
-  for (const match of text.matchAll(hyphenBreak)) {
+  for (const match of Str.matchAll(hyphenBreak)(text)) {
     const runStart = match.index
     const runEnd = runStart + match[0].length
     const start = runStart - utf16WidthOfScalarEndingAt(text, runStart)
