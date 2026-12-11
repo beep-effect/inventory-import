@@ -5,6 +5,8 @@
  * rule's places. Each rule runs through `ledgerAgainst` itself, for a ledger kept in one package's part, in a
  * repository whose main holds the ledger before the change.
  *
+ * **Details**
+ *
  * decision: 2026-11-30-a-ledger-may-rise-once-when-its-law-reads-a-new-rule
  *
  * @packageDocumentation

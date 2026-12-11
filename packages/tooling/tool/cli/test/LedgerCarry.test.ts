@@ -3,6 +3,8 @@
  * (`ledger.ts`, `carriedAgainst`: a moved or split file's entries follow it, and the count never grows). Each rule runs through a law that keeps a plain ledger (`laws diagnostics`), in a repository
  * whose main holds the file before the split, as `Diagnostics.test.ts` builds one.
  *
+ * **Details**
+ *
  * decision: 2026-11-29-a-moved-files-ledger-entries-follow-it-and-never-grow
  *
  * @packageDocumentation

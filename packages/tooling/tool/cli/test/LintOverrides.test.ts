@@ -4,6 +4,8 @@
  * them, so the restated list could drift from the rule's and let an import through by accident. This holds each one
  * equal to `.oxlintrc.atoms.jsonc`'s list but for its one exception, and holds the exception to be there to lift.
  *
+ * **Details**
+ *
  * decision: 2026-12-01-the-form-reads-tanstacks-store-by-an-override
  *
  * @packageDocumentation
