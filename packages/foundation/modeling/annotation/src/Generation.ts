@@ -93,19 +93,18 @@ export declare namespace Generation {
  * Requires core's `Digest.Digest` service. `GenerationPreimage.mintResult`
  * is the synchronous twin.
  *
- * **Example** (Mint the generation golden)
+ * **Example** (Construct the effect that mints the generation identifier)
  *
  * ```ts
  * import { mintRunEntityId } from "@beep/annotation/Generation"
  * import { AnnotationId } from "@beep/annotation/AnnotationId"
  * import { ActivityId } from "@beep/schema/ContentHash"
- * import * as Digest from "effect/crypto/Digest"
  * import * as Effect from "effect/Effect"
  *
  * const run = mintRunEntityId(
  *   AnnotationId.make("sha256:8a816f6d07f571cb31aba23d9650d0cb67c72ce6832c12b6c89f388b6fd9ddb9"),
  *   ActivityId.make("sha256:2a2b259a63e6402ee336c2e1d4f1023b98bee9880bfa586fface844bca277388")
- * ).pipe(Effect.provide(Digest.layerWebCrypto))
+ * )
  * Effect.isEffect(run) // => true
  * ```
  *
