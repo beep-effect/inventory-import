@@ -71,6 +71,15 @@ export const QuoteNormalization = LiteralKit(["nfkc-dehyphenate/v1"]).pipe(
  */
 export type QuoteNormalization = typeof QuoteNormalization.Type
 
+export declare namespace QuoteNormalization {
+  /**
+   * Encoded representation of {@link QuoteNormalization}.
+   *
+   * @category models
+   */
+  export type Encoded = "nfkc-dehyphenate/v1"
+}
+
 /**
  * Grouping key of a normalized quote, encoded `sha256:<64 hex>`. Not
  * injective: it groups repeated passages and never identifies an occurrence.
@@ -112,6 +121,15 @@ export const QuoteKey = ContentHash.pipe(
  * @since 0.0.0
  */
 export type QuoteKey = typeof QuoteKey.Type
+
+export declare namespace QuoteKey {
+  /**
+   * Encoded representation of {@link QuoteKey}.
+   *
+   * @category models
+   */
+  export type Encoded = `sha256:${string}`
+}
 
 /**
  * The `quote-key/v1` preimage: the quote normalization and the normalized

@@ -76,6 +76,19 @@ export const AlignedSegment = S.TaggedUnion({
  */
 export type AlignedSegment = typeof AlignedSegment.Type
 
+export declare namespace AlignedSegment {
+  /**
+   * Encoded representation of {@link AlignedSegment}.
+   *
+   * @category models
+   */
+  export type Encoded = {
+    readonly _tag: "Kept" | "Rewritten"
+    readonly from: Position.Encoded
+    readonly to: Position.Encoded
+  }
+}
+
 const sourceTextIdentityEquivalence = S.toEquivalence(SourceTextIdentity)
 
 /**
@@ -109,6 +122,19 @@ export class CaptureMismatch extends S.TaggedError<CaptureMismatch, { readonly b
       "Two different text captures where one was required: locator maps that do not meet, or documents to merge."
   }
 ) {}
+
+export declare namespace CaptureMismatch {
+  /**
+   * Encoded representation of {@link CaptureMismatch}.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "CaptureMismatch"
+    readonly left: SourceTextIdentity.Encoded
+    readonly right: SourceTextIdentity.Encoded
+  }
+}
 
 type SegmentList = ReadonlyArray<AlignedSegment>
 
@@ -320,4 +346,17 @@ export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique sy
           })
         )
       : Result.fail(CaptureMismatch.make({ left: first.to, right: second.from }))
+}
+
+export declare namespace LocatorMap {
+  /**
+   * Encoded representation of {@link LocatorMap}.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly from: SourceTextIdentity.Encoded
+    readonly to: SourceTextIdentity.Encoded
+    readonly segments: ReadonlyArray<AlignedSegment.Encoded>
+  }
 }

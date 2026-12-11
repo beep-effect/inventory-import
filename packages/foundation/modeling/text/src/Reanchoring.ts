@@ -80,6 +80,15 @@ export const UnmappedReason = LiteralKit(["CaptureMismatch", "OutsideMap", "Spli
  */
 export type UnmappedReason = typeof UnmappedReason.Type
 
+export declare namespace UnmappedReason {
+  /**
+   * Encoded representation of {@link UnmappedReason}.
+   *
+   * @category models
+   */
+  export type Encoded = "CaptureMismatch" | "OutsideMap" | "SplitBoundary" | "QuoteMismatch"
+}
+
 /**
  * The outcome of re-anchoring one occurrence: `Exact` or `Widened` with the
  * target receipt, or `Unmapped` with its reason. Each names the source
@@ -131,6 +140,17 @@ export const Reanchoring = S.TaggedUnion({
  * @since 0.0.0
  */
 export type Reanchoring = typeof Reanchoring.Type
+
+export declare namespace Reanchoring {
+  /**
+   * Encoded representation of {@link Reanchoring}.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "Exact" | "Widened"; readonly from: OccurrenceId.Encoded; readonly to: Anchored.Encoded }
+    | { readonly _tag: "Unmapped"; readonly from: OccurrenceId.Encoded; readonly reason: UnmappedReason.Encoded }
+}
 
 const sourceTextIdentityEquivalence = S.toEquivalence(SourceTextIdentity)
 

@@ -109,6 +109,15 @@ export const VerifiedTextAnchorErrorReason = LiteralKit([
  */
 export type VerifiedTextAnchorErrorReason = typeof VerifiedTextAnchorErrorReason.Type
 
+export declare namespace VerifiedTextAnchorErrorReason {
+  /**
+   * Encoded representation of {@link VerifiedTextAnchorErrorReason}.
+   *
+   * @category models
+   */
+  export type Encoded = "CrossScope" | "InvalidAnchor" | "QuoteMismatch" | "StaleSource"
+}
+
 /**
  * **Example** (Create error from reason)
  *
@@ -149,6 +158,19 @@ export class VerifiedTextAnchorError extends S.TaggedError<VerifiedTextAnchorErr
     })
 }
 
+export declare namespace VerifiedTextAnchorError {
+  /**
+   * Encoded representation of {@link VerifiedTextAnchorError}.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "VerifiedTextAnchorError"
+    readonly message: string
+    readonly reason: VerifiedTextAnchorErrorReason.Encoded
+  }
+}
+
 /**
  * Inputs required to prove one resolved raw-text manifestation against its
  * authorized source identity.
@@ -179,6 +201,19 @@ export class VerifySourceTextIdentityInput extends S.Opaque<
     })
   )
 ) {}
+
+export declare namespace VerifySourceTextIdentityInput {
+  /**
+   * Encoded representation of {@link VerifySourceTextIdentityInput}.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly expectedSource: SourceTextIdentity.Encoded
+    readonly source: SourceTextIdentity.Encoded
+    readonly sourceText: string
+  }
+}
 
 class VerifiedSourceTextValue {
   declare private readonly verifiedSourceTextCapability: void
@@ -238,6 +273,15 @@ const issueVerifiedSourceText = (source: SourceTextIdentity, sourceText: string)
  */
 export type VerifiedSourceText = VerifiedSourceTextValue
 
+export declare namespace VerifiedSourceText {
+  /**
+   * Encoded representation of {@link VerifiedSourceText}.
+   *
+   * @category models
+   */
+  export type Encoded = VerifiedSourceText
+}
+
 /**
  * **Example** (Reject structural source data)
  *
@@ -285,6 +329,18 @@ export class VerifyTextAnchorAgainstVerifiedSourceInput extends S.Opaque<
   )
 ) {}
 
+export declare namespace VerifyTextAnchorAgainstVerifiedSourceInput {
+  /**
+   * Encoded representation of {@link VerifyTextAnchorAgainstVerifiedSourceInput}.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly anchor: TextAnchor.Encoded
+    readonly verifiedSource: VerifiedSourceText.Encoded
+  }
+}
+
 /**
  * Inputs required to bind an anchor to an expected source identity.
  *
@@ -319,6 +375,20 @@ export class VerifyTextAnchorInput extends S.Opaque<VerifyTextAnchorInput, { rea
     })
   )
 ) {}
+
+export declare namespace VerifyTextAnchorInput {
+  /**
+   * Encoded representation of {@link VerifyTextAnchorInput}.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly anchor: TextAnchor.Encoded
+    readonly expectedSource: SourceTextIdentity.Encoded
+    readonly source: SourceTextIdentity.Encoded
+    readonly sourceText: string
+  }
+}
 
 /**
  * Persistable receipt recording an anchor and the source identity against which
@@ -356,6 +426,18 @@ export class TextAnchorVerificationReceipt extends S.Opaque<
     })
   )
 ) {}
+
+export declare namespace TextAnchorVerificationReceipt {
+  /**
+   * Encoded representation of {@link TextAnchorVerificationReceipt}.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly anchor: TextAnchor.Encoded
+    readonly source: SourceTextIdentity.Encoded
+  }
+}
 
 class VerifiedTextAnchorValue {
   declare private readonly verifiedTextAnchorCapability: void
@@ -421,6 +503,15 @@ const issueVerifiedTextAnchor = (anchor: TextAnchor, source: SourceTextIdentity)
  * @since 0.0.0
  */
 export type VerifiedTextAnchor = VerifiedTextAnchorValue
+
+export declare namespace VerifiedTextAnchor {
+  /**
+   * Encoded representation of {@link VerifiedTextAnchor}.
+   *
+   * @category models
+   */
+  export type Encoded = VerifiedTextAnchor
+}
 
 /**
  * **Details**

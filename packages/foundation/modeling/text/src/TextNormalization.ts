@@ -64,6 +64,15 @@ export const TextNormalization = LiteralKit(["Nfkc", "Dehyphenate"]).pipe(
  */
 export type TextNormalization = typeof TextNormalization.Type
 
+export declare namespace TextNormalization {
+  /**
+   * Encoded representation of {@link TextNormalization}.
+   *
+   * @category models
+   */
+  export type Encoded = "Nfkc" | "Dehyphenate"
+}
+
 /**
  * A normalized text and its aligned segments from the input: ordered,
  * disjoint, and covering both texts without a gap.
@@ -94,6 +103,18 @@ export class NormalizedText extends S.Opaque<NormalizedText, { readonly brand: u
     })
   )
 ) {}
+
+export declare namespace NormalizedText {
+  /**
+   * Encoded representation of {@link NormalizedText}.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly text: string
+    readonly segments: ReadonlyArray<AlignedSegment.Encoded>
+  }
+}
 
 const normalizeNfkc = Str.normalize("NFKC")
 

@@ -148,6 +148,17 @@ export class Anchored extends S.Opaque<Anchored, { readonly brand: unique symbol
   static readonly source = (anchored: Anchored): SourceTextIdentity => anchored.receipt.source
 }
 
+export declare namespace Anchored {
+  /**
+   * Encoded representation of {@link Anchored}.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly receipt: TextAnchorVerificationReceipt.Encoded
+  }
+}
+
 /**
  * The only occurrence identity: the content hash of the `occurrence/v1`
  * preimage, encoded `sha256:<64 hex>`.
@@ -191,6 +202,15 @@ export const OccurrenceId = ContentHash.pipe(
  * @since 0.0.0
  */
 export type OccurrenceId = typeof OccurrenceId.Type
+
+export declare namespace OccurrenceId {
+  /**
+   * Encoded representation of {@link OccurrenceId}.
+   *
+   * @category models
+   */
+  export type Encoded = `sha256:${string}`
+}
 
 // decision: occurrence-preimage-elements
 // The occurrence/v1 digest commits to the upstream spelling of the unit.
