@@ -4,10 +4,10 @@
  * by its shape and its name, never by what its file is called or exports, so every law that reads it counts the same
  * components.
  *
+ * **Details**
+ *
  * decision: 2026-11-30-every-capitalised-function-at-the-top-of-a-ui-tsx-is-a-component
  * decision: 2026-11-30-a-lazy-screen-constant-is-a-second-component
- *
- * **Details**
  *
  * A component is declared at the top of the module, exported or not, or, when the caller asks for every depth
  * (`depth: "Any"`), inside a function too (`function Outer() { function Inner() { return <b /> } … }`), where it is

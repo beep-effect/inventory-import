@@ -3,9 +3,9 @@
  * file exports (`uiComponentsCode.ts`, the one finder) whose first parameter has a type, held to the rule that the type
  * is named `<Component>Props` and declared in the same file, as a type alias or an interface, exported or not.
  *
- * decision: 2026-11-29-four-smaller-conventions-join-the-ui-grammar
- *
  * **Details**
+ *
+ * decision: 2026-11-29-four-smaller-conventions-join-the-ui-grammar
  *
  * - The component's name is the one it is declared under, whatever it is exported as (`export { Later as Shown }`
  *   takes `LaterProps`); a default export is read as a named one is.

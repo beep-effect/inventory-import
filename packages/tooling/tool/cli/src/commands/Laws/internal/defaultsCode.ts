@@ -13,6 +13,8 @@
  * out of a comment or a string, so the tree is read; the read is one parse and one walk, so a whole repository takes
  * about a second and one file a few milliseconds.
  *
+ * **Details**
+ *
  * decision: 2026-12-01-an-option-match-identity-is-a-fallback
  *
  * @packageDocumentation
