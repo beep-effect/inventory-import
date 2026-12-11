@@ -25,6 +25,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { Page } from "playwright-core"
 
+import { $I } from "../../../../src/internal/identity.ts"
 import { examples } from "../../Door.data.ts"
 import { judged, opened, play, shot, step, stepLimit } from "./ImportSample.command.ts"
 import { differences, sampleFile, seenLines, spaced } from "./ImportSample.rules.ts"
@@ -68,7 +69,24 @@ const resultHeading = Effect.fn("journey.takeBack.resultHeading")(function* (
 })
 
 /** The part of an import's view the cut-off take-back sends back: the last change the screen had read. */
-const PressSeen = S.Struct({ press: S.Struct({ seen: S.Int }) })
+class PressSeen extends S.Opaque<PressSeen, { readonly brand: unique symbol }>()(
+  S.Struct({
+    press: S.Struct({
+      seen: S.Int.pipe(S.annotateKey({ description: "The last change of the import the screen had read" }))
+    }).pipe(S.annotateKey({ description: "What the Result step's press sends with a take-back" }))
+  }).pipe($I.annotate("PressSeen", { description: "The part of an import's view a take-back is sent with" }))
+) {}
+
+export declare namespace PressSeen {
+  /**
+   * The view's part as the API sends it.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly press: { readonly seen: number }
+  }
+}
 
 /**
  * The take-back sent as the Result step sends it, from the signed-in page, by a client that hangs up after `limit` ms:
