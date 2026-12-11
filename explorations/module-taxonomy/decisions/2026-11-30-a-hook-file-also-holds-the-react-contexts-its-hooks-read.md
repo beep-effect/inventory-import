@@ -7,6 +7,7 @@ governs:
   - packages/foundation/ui-system/form/src/Form.hook.ts
   - packages/tooling/tool/cli/src/commands/Laws/internal/uiHoldsCode.ts
   - packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts
+  - packages/tooling/tool/cli/test/BlockFiles.test.ts
 ---
 
 Step 8 of [goals/ui-grammar](../../../goals/ui-grammar/PLAN.md) splits the form package's `FormHook.component.tsx`.

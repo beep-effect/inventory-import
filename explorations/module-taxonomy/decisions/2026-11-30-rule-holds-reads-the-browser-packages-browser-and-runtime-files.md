@@ -5,6 +5,7 @@ date: 2026-11-30
 state: answered
 governs:
   - packages/tooling/tool/cli/src/commands/Laws/BlockFiles.check.ts
+  - packages/tooling/tool/cli/test/BlockFiles.test.ts
 ---
 
 Step 7 of [goals/ui-grammar](../../../goals/ui-grammar/PLAN.md) made `@beep/browser`, a foundation package of the

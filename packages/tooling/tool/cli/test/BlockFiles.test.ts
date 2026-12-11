@@ -111,8 +111,7 @@ describe("laws block-files", () => {
     })
   )
 
-  // Each case below passed before the law held every kind of block to its file (Benjamin, 2026-11-26, "Hold all
-  // kinds").
+  // Each case below passed before the law held every kind of block to its file.
   it.effect(
     "refuses an aggregate, a decision, a model or a request context outside its own ending",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -454,7 +453,7 @@ describe("laws block-files", () => {
   )
 
   // Both passed until every model's events and commands had files of their own: usage's `Allowance` was the last
-  // aggregate that declared its event and its command inline (goals/module-kinds-everywhere, step 2).
+  // aggregate that declared its event and its command inline.
   it.effect(
     "refuses an event or a command in the file of the aggregate or decision that decides it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -586,7 +585,7 @@ describe("laws block-files", () => {
     })
   )
 
-  // Each case below passed before the law read the registry of kinds (goals/module-kinds, steps 1 and 2).
+  // Each case below passed before the law read the registry of kinds.
   it.effect(
     "refuses an ending that is no kind, a file with none, and one that says what another kind says",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -645,8 +644,7 @@ describe("laws block-files", () => {
     })
   )
 
-  // Each case below passed before the law held decisions 2 and 8 and the kinds of decisions 7 and 9 to 11
-  // (goals/module-kinds, steps 5 and 6).
+  // Each case below passed before the law held the deciders' files and their kinds.
   const event = (tag: string): string =>
     `${domain}export class Event extends Domain.Event("${tag}", {}) {}\nexport const evolve = (state: unknown) => state\n`
   const command = (tag: string): string =>
@@ -831,7 +829,7 @@ describe("laws block-files", () => {
     })
   )
 
-  // Each case below passed before the registry had a layer for every package (goals/module-kinds-everywhere, step 5).
+  // Each case below passed before the registry had a layer for every package.
   const everywhere = {
     "packages/drivers/sql/package.json": json({ name: "@x/sql", beep: { family: "drivers" } }),
     "packages/drivers/sql/src/Sql.service.ts": `${context}export class Sql extends Context.Service<Sql, {}>()("Sql") {}\n`,
@@ -891,7 +889,8 @@ describe("laws block-files", () => {
     })
   )
 
-  // The UI layers' batch of kinds (explorations/module-taxonomy, 2026-11-29; the app's value and hook, 2026-11-30).
+  // The UI layers' batch of kinds, and the app's value and hook after it.
+  // decision: 2026-11-29-the-ui-layers-batch-of-kinds
   // Each case below was refused before the registry learned it. No file was renamed with it.
   const batch = {
     "packages/shop/web/package.json": json({ name: "@x/shop-web", beep: { layer: "web" } }),
@@ -993,8 +992,10 @@ describe("laws block-files", () => {
   )
 })
 
-// In a UI package internal/ is no exemption, and src/internal/ holds identity.ts and nothing else (explorations/
-// ideal-architecture, decisions of 2026-11-29). Each refusal below passed before the law read it.
+// In a UI package internal/ is no exemption, and the source's internal folder holds identity.ts and nothing else.
+// Each refusal below passed before the law read it.
+// decision: 2026-11-29-internal-is-no-exemption-in-a-ui-package
+// decision: 2026-11-29-identity-ts-is-the-one-file-internal-holds-in-a-ui-package
 describe("laws block-files: internal/ in a UI package", () => {
   /** The law's report once main holds the tree and the branch has run each of `commands` and written `after`. */
   const onBranch = Effect.fn("onBranch")(function* ({
@@ -1042,11 +1043,11 @@ describe("laws block-files: internal/ in a UI package", () => {
       name: "@x/ui",
       beep: { family: "ui-system", layer: "library" }
     }),
-    // The kit's vendored folders are not UI files (internal/uiPackages.ts): what the registry put there stays.
+    // The kit's vendored folders are not UI files (uiPackages.ts): what the registry put there stays.
     "packages/foundation/ui-system/ui/src/components/internal/slot.tsx": "export const Slot = () => null\n",
     "apps/shop/package.json": json({ name: "@x/shop-app" }),
     "apps/shop/src/web/Shell.component.tsx": "export const Shell = () => null\n",
-    // An app's UI is src/web/ alone: its server and its own identity keep the exemption.
+    // An app's UI is its web source folder alone: its server and its own identity keep the exemption.
     "apps/shop/src/server/internal/rows.ts": "export const rows = 1\n",
     "apps/shop/src/internal/identity.ts": identity,
     "packages/shop/domain/package.json": json({ name: "@x/shop-model", beep: { layer: "domain" } }),
@@ -1095,7 +1096,7 @@ describe("laws block-files: internal/ in a UI package", () => {
           "packages/foundation/ui-system/form/src/internal/errorMessage.ts": "export const message = 1\n",
           "packages/foundation/ui-system/ui/src/internal/browser.ts": "export const browser = 1\n",
           "apps/shop/src/web/internal/Shell.rules.ts": "export const rule = 1\n",
-          // Only src/internal/identity.ts is held: a module's own internal/ holds nothing, its identity.ts included.
+          // Only the source's own identity.ts is held: a module's own internal/ holds nothing, its identity.ts included.
           "packages/shop/web/src/Items/internal/identity.ts": identity
         },
         judged
@@ -1483,7 +1484,7 @@ layer(here)("the pilot's real files against rule state", (it) => {
   )
 })
 
-// goals/ui-grammar, step 6, rule holds: each UI file exports what its kind's row says it holds (`Kind.uiHolds`).
+// Rule holds: each UI file exports what its kind's row says it holds (`Kind.uiHolds`).
 describe("laws block-files: a UI file exports what its kind holds", () => {
   const errorClass = `${schema}export class Failed extends S.TaggedError<Failed, { readonly brand: unique symbol }>()("Failed", {}) {}\n`
   const atom = 'import * as Atom from "effect/reactivity/Atom"\n'
@@ -1591,7 +1592,7 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
     ])
   })
 
-  // Benjamin, 2026-11-30: "a runtime file refuses a literal constant and a schema".
+  // decision: 2026-11-30-a-runtime-file-refuses-a-literal-constant-and-a-schema
   it("refuses a literal constant and a schema in a runtime file, each sent to its own kind's file", () => {
     expect(
       said(
@@ -1605,7 +1606,8 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
     ])
   })
 
-  // Benjamin, 2026-11-30: "an export its layer holds no kind for is refused". The client holds no data and no hook
+  // decision: 2026-11-30-an-export-its-layer-holds-no-kind-for-is-refused
+  // The client holds no data and no hook
   // kind, so neither has a file beside the atoms file to move to.
   it("refuses an export its layer holds no kind for, and sends it to the package that uses it", () => {
     expect(
@@ -1737,7 +1739,8 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
     ).toEqual([])
   })
 
-  // Benjamin, 2026-11-30: "a hook file also holds the React contexts its hooks read". The syntax tells a context by a
+  // decision: 2026-11-30-a-hook-file-also-holds-the-react-contexts-its-hooks-read
+  // The syntax tells a context by a
   // call of createContext, or by a name destructured from a call beside a use<X> name; beside no hook it is a value.
   it("passes the React contexts a hook file's hooks read, and refuses them in a hook file with no hook", () => {
     const hook = "packages/shop/web/src/Form.hook.ts"
@@ -1843,7 +1846,7 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
     })
   )
 
-  // Benjamin, 2026-11-30: "rule holds reads the browser package's browser and runtime files".
+  // decision: 2026-11-30-rule-holds-reads-the-browser-packages-browser-and-runtime-files
   it.effect(
     "reads the .browser.ts and .runtime.ts files of a foundation package of the kind browser, and no other library's",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
