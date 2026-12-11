@@ -26,6 +26,7 @@ import type * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
+import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 
 import { $I } from "../../../../src/internal/identity.ts"
 import type { CommandFailed } from "../../Cli.errors.ts"
@@ -399,7 +400,6 @@ const assertRefusal = Effect.fn("TrialAccounts.assertRefusal")(function* (input:
   readonly status: number
   readonly code: string
   readonly cookies?: Cookies.Cookies
-  readonly headers?: Readonly<Record<string, string>>
   readonly body?: unknown
   readonly what: string
 }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
@@ -409,7 +409,6 @@ const assertRefusal = Effect.fn("TrialAccounts.assertRefusal")(function* (input:
     path: input.path,
     status: input.status,
     ...(P.isUndefined(input.cookies) ? {} : { cookies: input.cookies }),
-    ...(P.isUndefined(input.headers) ? {} : { headers: input.headers }),
     ...(P.isUndefined(input.body) ? {} : { body: input.body }),
     what: input.what
   })
@@ -447,15 +446,23 @@ const verifyBrowserHandoff = Effect.fn("TrialAccounts.verifyBrowserHandoff")(fun
   const sender = yield* signInReviewerPrairie({ origin: input.origin, password: input.reviewerPassword })
   const token = yield* startHandoff({ origin: input.origin, cookies: sender, what: "Starting browser handoff" })
 
-  yield* assertRefusal({
+  const crossOrigin = yield* send({
     origin: input.origin,
     method: "POST",
     path: "/api/auth/browser-handoff/redeem",
     status: 403,
-    code: "HANDOFF_ORIGIN",
     headers: { origin: "https://evil.example.test" },
     body: { token: Redacted.value(token) },
     what: "Cross-origin browser handoff redemption"
+  })
+  yield* decoded({
+    response: crossOrigin,
+    schema: CrossSiteRequest,
+    what: "Cross-origin browser handoff redemption"
+  })
+  yield* holds({
+    ok: Cookies.isEmpty(crossOrigin.cookies),
+    message: "Cross-origin browser handoff redemption set a cookie."
   })
 
   const redeemOnce = (label: string) =>
