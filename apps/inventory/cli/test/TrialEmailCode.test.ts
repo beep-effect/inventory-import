@@ -90,6 +90,7 @@ const createStageTwin = (options?: {
   const verifiedUsers: Record<string, boolean> = { [baseMailbox]: true, [reviewerEmail]: true }
   const passwords: Record<string, string> = { [reviewerEmail]: reviewerPassword }
   const otps: Record<string, { readonly code: string }> = {}
+  const leakSignIn = options?.sendUnverifiedSignInCode === true
   const mails: Array<MailRecord> = []
   let otpCounter = 100000
   let mailCounter = 0
@@ -146,13 +147,12 @@ const createStageTwin = (options?: {
     const email = fieldText({ record: ctx.body, key: "email", lower: true })
     const type = fieldText({ record: ctx.body, key: "type" })
     const known = knownUsers[email] === true || email === verifyUserEmail
-    if (!known) return Response.json({ success: true })
-    if (type === "sign-in" && (verifiedUsers[email] === true || options?.sendUnverifiedSignInCode === true)) {
-      issueCode({ key: `sign-in:${email}`, to: email })
-      return Response.json({ success: true })
+    const allowed: Record<string, boolean> = {
+      "sign-in": verifiedUsers[email] === true || leakSignIn,
+      "email-verification": true
     }
-    if (type === "email-verification") {
-      issueCode({ key: `email-verification:${email}`, to: email })
+    if (known && allowed[type] === true) {
+      issueCode({ key: `${type}:${email}`, to: email })
     }
     return Response.json({ success: true })
   }
