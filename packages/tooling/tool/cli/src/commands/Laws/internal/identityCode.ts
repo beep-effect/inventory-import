@@ -1098,7 +1098,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     return [schemaSeen(read)]
   }
 
-  /** A block of @alchemy.run/domain: its maker, under a namespace, a picked name or its own module. */
+  /** A block of the `@alchemy.run/domain` library: its maker, under a namespace, a picked name or its own module. */
   const isBlockCall = (call: Node): boolean =>
     isBlockCallOf({
       call,
@@ -1152,7 +1152,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
   const isBareRecord = ({ record, slot }: { readonly record: O.Option<Node>; readonly slot: Slot }): boolean =>
     O.isSome(record) && (slot.naming === "None" || slot.naming === "Literal")
 
-  /** A block of @alchemy.run/domain, read as a declaration named by its literal, or a Decision by its binding. */
+  /** A block of the `@alchemy.run/domain` library, read as a declaration named by its literal, or a Decision by its binding. */
   const blockSeen = (at: { readonly call: Node; readonly scope: Scope }): ReadonlyArray<Seen> => {
     const { call, scope } = at
     const decision = isDecisionCall(call)

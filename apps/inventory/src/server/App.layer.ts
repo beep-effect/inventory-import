@@ -90,7 +90,7 @@ export const authReferenceTitle = "Authentication"
  *   logs a console warning that it is "trying to add a Cookie header": it does that for any scheme sent in a cookie,
  *   with this option or without it, and a browser never lets a page set that header. The request still carries the
  *   real session cookie, which the browser adds itself, so "Try it" works; the warning is Scalar's, and harmless.
- *   Better Auth's document names its scheme the same (`sessionCookieScheme` in @inventory/access-host/AuthReference).
+ *   Better Auth's document names its scheme the same (`sessionCookieScheme` in the access host's `AuthReference` module).
  * - `sources`: two documents on one page, picked from the page's document selector. "Inventory API" is the document
  *   Effect embeds (the helper always adds `content`, and a source without its own takes it); "Authentication" is
  *   Better Auth's, fetched from this origin (`authReferenceUrl`, served in development only), with `content: null`
