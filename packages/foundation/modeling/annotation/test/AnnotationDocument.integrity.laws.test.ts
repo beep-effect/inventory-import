@@ -43,7 +43,7 @@ it("rejects a generation whose annotation is absent", () => {
     run: "sha256:e1303854ed5d9fddcba55d0d0ae4e4dd5d9ca20c4e4738e0ba643f5696575acd"
   }
   const wire = { text, anchors: [], annotations: [], attribution: [[content, [generation]]] }
-  const decoded = S.decodeUnknownResult(S.toCodecJson(fields))(wire).pipe(Result.getOrThrow)
+  const decoded = S.decodeResult(S.toCodecJson(fields))(wire).pipe(Result.getOrThrow)
   expect(HashMap.size(decoded.attribution)).toBe(1)
   expect(Result.isFailure(decodeDocument(wire))).toBe(true)
 })
