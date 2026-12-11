@@ -3,6 +3,8 @@ type: Decision
 title: "the UI layers' batch of kinds: no new kind, more holders, the one-off endings renamed, the kit's files take endings"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts
 ---
 
 Raised by the decision of the same day that `internal/` is no exemption in a UI package: every UI file then needs a

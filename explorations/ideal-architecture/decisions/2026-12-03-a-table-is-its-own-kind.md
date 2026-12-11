@@ -3,6 +3,8 @@ type: Decision
 title: "a Drizzle table is its own kind, one a file, exported under its SQL name"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts
 ---
 
 Raised by [goals/drizzle](../../../goals/drizzle/SPEC.md). No `table` kind existed, and a new kind is Benjamin's word

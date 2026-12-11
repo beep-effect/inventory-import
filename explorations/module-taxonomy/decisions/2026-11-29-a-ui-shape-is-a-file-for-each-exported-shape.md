@@ -3,6 +3,8 @@ type: Decision
 title: "a UI shape: a values file for each exported shape, carrying its helpers and the lists only it uses"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts
 ---
 
 Raised by the dry run of the same day ([research 07](../research/07-the-review-region-and-the-kit-placed.md)), which

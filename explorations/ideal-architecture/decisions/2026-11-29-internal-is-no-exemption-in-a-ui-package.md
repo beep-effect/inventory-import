@@ -3,6 +3,8 @@ type: Decision
 title: "in a UI package internal/ is no exemption: every file carries a kind, and private means not exported"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts
 ---
 
 Raised by Benjamin's question of 2026-11-29 on the consistency of the UI packages. The "file naming" decision of

@@ -1,7 +1,7 @@
 /**
  * The registry of kinds: what the ending of a file in a package says the file is, which layer may hold it, which
  * layers may import it from another package, and, for an ending that names a block of a model, what declares that
- * block and what else its file may hold (goals/module-kinds, step 1; explorations/module-taxonomy, decisions 3 and 4).
+ * block and what else its file may hold.
  *
  * **Details**
  *
@@ -9,15 +9,18 @@
  * imports a kind, of each import of a context's package. An ending that says what another
  * kind says is listed under `renamed`, so the refusal names the ending to write.
  *
- * Every package of the workspace has a layer (goals/module-kinds-everywhere, step 5; decisions 14 and 26 to 31): the
+ * Every package of the workspace has a layer: the
  * four of a context, and one each for the kernel, a driver, the client, the review kit, the infrastructure, the
- * ontology, a tool, an app and a library. A library's file may be named for its module, with no ending (decision 15),
- * but a UI library's (the kit's and the form package's) since the UI layers' batch of kinds (2026-11-29), and one
- * vendored from beep-effect is not asked (decision 29). The twelve kinds of the UI grammar each say what a UI file of
- * theirs exports (`uiHolds`), which `laws block-files` reads. The registry names no file by its path
- * (goals/module-kinds-everywhere, step 15), but one: in a UI package `src/internal/` holds `identity.ts` and nothing
- * else (explorations/ideal-architecture, decisions of 2026-11-29: internal/ is no exemption in a UI package, and
- * identity.ts is the one file it holds), so `place` is told whether a file is UI.
+ * ontology, a tool, an app and a library. A library's file may be named for its module, with no ending,
+ * but a UI library's (the kit's and the form package's) since the UI layers' batch of kinds, and one vendored from
+ * beep-effect is not asked. The twelve kinds of the UI grammar each say what a UI file of
+ * theirs exports (`uiHolds`), which `laws block-files` reads. The registry names no file by its path,
+ * but one: in a UI package the source's `internal` folder holds `identity.ts` and nothing else (`internal/` is no
+ * exemption in a UI package, and `identity.ts` is the one file it holds), so `place` is told whether a file is UI.
+ *
+ * decision: 2026-11-29-the-ui-layers-batch-of-kinds
+ * decision: 2026-11-29-internal-is-no-exemption-in-a-ui-package
+ * decision: 2026-11-29-identity-ts-is-the-one-file-internal-holds-in-a-ui-package
  *
  * @packageDocumentation
  */
@@ -150,7 +153,7 @@ export declare namespace Importer {
  * **Details**
  *
  * The extension a kind's file takes: `ts`, or `tsx` for a kind whose file draws JSX (a screen, a component). A
- * pattern key's target names it, so one kind has one extension (goals/ui-grammar, step 6).
+ * pattern key's target names it, so one kind has one extension.
  *
  * @category models
  */
@@ -177,11 +180,12 @@ export declare namespace Extension {
  *
  * **Details**
  *
- * What a UI file of a kind holds, as `laws block-files`' rule `holds` reads it from the file's syntax tree (goals/
- * ui-grammar, "The grammar"; explorations/module-taxonomy, the UI layers' batch of kinds of 2026-11-29 and the rulings
- * of 2026-11-30): `Components` (a screen's and a component file's), `Atoms`, `Runtime`, `Machine` (a web state file's,
+ * What a UI file of a kind holds, as `laws block-files`' rule `holds` reads it from the file's syntax tree (the UI
+ * grammar's sentences, and the UI layers' batch of kinds): `Components` (a screen's and a component file's), `Atoms`, `Runtime`, `Machine` (a web state file's,
  * which rule `state` reads), `Shape` (a UI value's), `Functions` (a rules file's), `Constants` (a data file's),
  * `Browser`, `Hooks`, `Form` and `Entry` (a main file's, which exports nothing).
+ *
+ * decision: 2026-11-29-the-ui-layers-batch-of-kinds
  *
  * @category models
  */
@@ -244,7 +248,7 @@ const blockKinds = (description: string) =>
  * and a contract and by `laws pattern-keys` for a UI package: each exports by one pattern key for each kind it opens
  * (`patternKey`, whose target takes the kind's `extension`), and a kind its layer is not listed for has none.
  * `uiHolds` is set on the twelve kinds of the UI grammar alone and read by `laws block-files`' rule `holds` for a UI
- * file (`internal/uiPackages.ts`) alone: a kind of the domain, the contract, the host or a package outside the UI leaves
+ * file (`uiPackages.ts`) alone: a kind of the domain, the contract, the host or a package outside the UI leaves
  * it at none, and no other law reads it.
  *
  * @category models
@@ -357,41 +361,43 @@ const outside: ReadonlyArray<Layer> = [
 /** A kind every package may hold but a context's host and web: schemas and functions that ask for no service. */
 const plain: ReadonlyArray<Layer> = [...words, ...outside]
 /**
- * `plain` but the review region, for `schema`: the UI layers stop holding `schema` once their files are values
- * (explorations/module-taxonomy, 2026-11-29, a UI shape is a file for each exported shape), and the review region's
- * are since step 10 of goals/ui-grammar.
+ * `plain` but the review region, for `schema`: the UI layers stop holding `schema` once their files are values,
+ * and the review region's are since its files split, one for each shape.
+ *
+ * decision: 2026-11-29-a-ui-shape-is-a-file-for-each-exported-shape
  */
 const plainButTheReview: ReadonlyArray<Layer> = A.filter(plain, (layer) => layer !== "review")
 /**
  * A slice's web package opens the kinds the app reads of it, and only those: screen, component, atoms, runtime, rules,
- * data and state (explorations/ideal-architecture, 2026-11-30, a slice's web package opens the kinds the app reads),
- * and value and browser since step 11 of goals/ui-grammar, where the app reads access-web's `SessionView` and its
- * sign-in and storage calls (explorations/module-taxonomy, 2026-12-02, access-web opens its value and browser files).
- * Its hook, main and form files stay closed. The review region, the client, the kit and the form
- * package each open the kinds other packages read of them, counted at each one's step of goals/ui-grammar (8 to 10;
- * the same log, 2026-11-30, each UI package opens the kinds others read of it): the kit and the form package at step 8
- * (`opensToOthers`), the client at step 9 (`opensFromTheClient`), the review region at step 10 (`opensFromTheReview`);
- * the app's web folder opens none.
+ * data and state, and value and browser, since the app reads access-web's `SessionView` and its sign-in and storage
+ * calls. Its hook, main and form files stay closed. The review region, the client, the kit and the form package each
+ * open the kinds other packages read of them, counted package by package: the kit and the form package
+ * (`opensToOthers`), the client (`opensFromTheClient`), the review region (`opensFromTheReview`); the app's web folder
+ * opens none.
+ *
+ * decision: 2026-11-30-a-slices-web-package-opens-the-kinds-the-app-reads
+ * decision: 2026-12-02-access-web-opens-its-value-and-browser-files
+ * decision: 2026-11-30-each-ui-package-opens-the-kinds-others-read-of-it
  */
 const opensToTheApp: ReadonlyArray<Layer> = ["web"]
 /**
- * The client opens the kinds other packages read of it, counted at step 9 of goals/ui-grammar: atoms, runtime, rules,
+ * The client opens the kinds other packages read of it, counted when its files were sorted: atoms, runtime, rules,
  * browser and schema (catalog-web reads `Commit` and `PredictAt`, two wire shapes). It is the one package of its layer,
  * so the layer's row is its row.
  */
 const opensFromTheClient: ReadonlyArray<Layer> = ["client"]
 /**
- * The review region opens the kinds other packages read of it, counted at step 10 of goals/ui-grammar: value, rules,
+ * The review region opens the kinds other packages read of it, counted when its files were sorted: value, rules,
  * component (`ReviewRegion`), data (`defaultReviewWords`, read by catalog-web's tests), atoms (`kept`, `progressOf`),
  * hook (`useSavedProgress`) and browser (`dropFile`). Its runtime files stay closed. It is the one package of its layer,
  * so the layer's row is its row.
  */
 const opensFromTheReview: ReadonlyArray<Layer> = ["review"]
 /**
- * A library opens the kinds other packages read of the kit and the form package (goals/ui-grammar, step 8): the kit
+ * A library opens the kinds other packages read of the kit and the form package: the kit
  * opens component, atoms, rules, browser, data and hook (its `./*.hook` key, which no longer holds a file), the form
  * package rules, value, runtime, atoms and browser. The union is the layer's, the most a library may open; each of the
- * two packages opens only its own row (`libraryOpens`, `internal/uiPackages.ts`), which `laws pattern-keys` reads
+ * two packages opens only its own row (`libraryOpens`, `uiPackages.ts`), which `laws pattern-keys` reads
  * before this one, so the form package's `./*.component` is refused. `@beep/browser`, a library too, opens browser and
  * runtime.
  */
@@ -433,12 +439,18 @@ const placed: {
     })
 )
 
-/** What a UI layer's `.value.ts` declares: a shape another file imports (2026-11-29, a UI shape is a file for each). */
+/**
+ * What a UI layer's `.value.ts` declares: a shape another file imports.
+ *
+ * decision: 2026-11-29-a-ui-shape-is-a-file-for-each-exported-shape
+ */
 const aUiShape = "one exported UI shape, the file named for it, with its helpers and the lists only it uses"
 
 /**
- * What a UI layer's `.hook.ts` declares: React hooks (the UI layers' batch of kinds, 2026-11-29), and the React contexts
- * they read (explorations/module-taxonomy, 2026-11-30, a hook file also holds the React contexts its hooks read).
+ * What a UI layer's `.hook.ts` declares: React hooks, and the React contexts they read.
+ *
+ * decision: 2026-11-29-the-ui-layers-batch-of-kinds
+ * decision: 2026-11-30-a-hook-file-also-holds-the-react-contexts-its-hooks-read
  */
 const useFunctions = "use<X> functions, each a React hook, and the React contexts they read"
 
@@ -447,7 +459,7 @@ const itsCommands = ["command", "event", "rejection"]
 
 /**
  * What a decider's file holds beside its aggregate or decision: a rejection, and nothing else. A command is in its
- * own `.command.ts` and an event in its own `.event.ts` (explorations/module-taxonomy, decisions 1 and 20).
+ * own `.command.ts` and an event in its own `.event.ts`.
  */
 const itsRejections = ["rejection"]
 
@@ -465,7 +477,7 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     folder: O.some("values")
   }),
   // A value object: one to a file named for it, with what is worked out of it (decision 22). A UI layer holds one too
-  // since the UI layers' batch of kinds (2026-11-29; the app's, 2026-11-30): a shape another file imports.
+  // since the UI layers' batch of kinds, and the app since: a shape another file imports.
   value: Kind.make({
     declares: "one value object, the file named for it, with what is worked out of it",
     heldBy: [...words, "web", "review", "app", "library"],
@@ -515,7 +527,7 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
   }),
   // A command and an external system are kept for their block in a contract as in a model (decision 32). A tool's
   // `.command.ts` is a command of the terminal, which the same word names (decision 27); so is the ontology's, whose
-  // two commands sit on its own `bin.main.ts` (goals/commands-only, step 5).
+  // two commands sit on its own `bin.main.ts`.
   command: Kind.make({
     declares: "one Domain.Command, its events and its rejections",
     heldBy: [...words, "ontology", "tool"],
@@ -541,7 +553,8 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     folder: O.some("events"),
     holds: ["event"]
   }),
-  // A web package's is one machine, read whole as `<Stem>State` (2026-11-29, a web state file has one shape).
+  // A web package's is one machine, read whole as `<Stem>State`.
+  // decision: 2026-11-29-a-web-state-file-has-one-shape
   state: Kind.make({
     declares: "the tagged union of the states a subject is in, with the pure functions over it",
     heldBy: ["domain", "web"],
@@ -588,7 +601,7 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     beside: itsRejections
   }),
   // A handler's own default. Never a `.context.ts`: the model's proofs read every one of those, and a default
-  // imports the rule it defaults to (Benjamin, 2026-11-26 and 2026-11-27).
+  // imports the rule it defaults to.
   reference: Kind.make({
     declares: "one Context.Reference and its default",
     heldBy: ["domain"],
@@ -693,8 +706,11 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     elsewhere: { driver: "the settings a driver is made with, as schemas a host fills from its Config" },
     importedBy: ["host", "app"]
   }),
-  // What is stored, declared with Drizzle, in its context's host (explorations/ideal-architecture, decisions of
-  // 2026-12-03: a table is its own kind, and tables live in each context's host). Another context's host may import a
+  // What is stored, declared with Drizzle, in its context's host: a table is its own kind, and tables live in each
+  // context's host.
+  // decision: 2026-12-03-a-table-is-its-own-kind
+  // decision: 2026-12-03-tables-live-in-each-contexts-host
+  // Another context's host may import a
   // `.table.ts` and nothing else of it, so a foreign key across contexts is typed (`laws boundaries`), and the app may
   // load one, as it loads a host. drizzle-kit reads them by a glob of `*.table.ts`, never a barrel.
   table: Kind.make({
@@ -708,8 +724,9 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     heldBy: ["host"],
     importedBy: ["host", "app"]
   }),
-  // Screens. What each UI kind's file holds is the sentence of goals/ui-grammar, "The grammar"; the layers that hold
-  // each are the UI layers' batch of kinds (explorations/module-taxonomy, 2026-11-29 and 2026-11-30).
+  // Screens. What each UI kind's file holds is the UI grammar's sentence; the layers that hold each are the UI layers'
+  // batch of kinds.
+  // decision: 2026-11-29-the-ui-layers-batch-of-kinds
   screen: Kind.make({
     declares: "one component, the screen, which places components and reads atoms: no other component, no atom built",
     heldBy: ["web", "app"],
@@ -718,7 +735,8 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     extension: "tsx",
     uiHolds: O.some(UiHolds.Enum.Components)
   }),
-  // No atom is built outside an atoms file or a runtime file (2026-11-29, the atoms rule refined after the dry run).
+  // No atom is built outside an atoms file or a runtime file.
+  // decision: 2026-11-29-the-atoms-rule-refined-after-the-dry-run
   atoms: Kind.make({
     declares: "atoms, write atoms and functions that answer an atom",
     heldBy: ["web", "client", "review", "app", "library"],
@@ -798,8 +816,8 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     importedBy: everyone,
     exportedBy: ["domain"]
   }),
-  // A flat compound: the root named for the stem, each part starting with it (2026-11-29, a house compound component
-  // is spelled flat).
+  // A flat compound: the root named for the stem, each part starting with it.
+  // decision: 2026-11-29-a-house-compound-component-is-spelled-flat
   component: Kind.make({
     declares:
       "React components that are no screen, a flat compound: each named <Stem> or starting with it, its props <Component>Props",
@@ -852,8 +870,8 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
 export const kinds: Readonly<Record<string, Kind>> = kindRecords
 
 /**
- * The one export key of a kind a package opens, and its target, with the kind's extension: `"./*.event":
- * "./src/*.event.ts"` (decision 25b), `"./*.component": "./src/*.component.tsx"` (goals/ui-grammar, step 6). An import
+ * The one export key of a kind a package opens, and its target, with the kind's extension: the event's
+ * pattern key targets its `.event.ts` files under `src`, and the component's its `.component.tsx` files. An import
  * then names the file's path and kind: `@inventory/catalog-domain/Import/events/ActCounted.event`. A name the registry
  * does not know takes `ts`.
  *
@@ -916,7 +934,7 @@ export declare namespace KindKey {
   export type Encoded = string
 }
 
-/** The word an import specifier ends in before any extension: `view` of `./X.view.ts`, `./X.view.js` and `./X.view`. */
+/** The word an import specifier ends in before any extension: `view` of `X.view.ts`, `X.view.js` and `X.view`. */
 const specifierEnding = (written: string): O.Option<string> => {
   const specifier = Str.replace(/\.jsx?$/, "")(written)
   return O.orElse(endingOf(specifier), () =>
@@ -929,8 +947,8 @@ const specifierEnding = (written: string): O.Option<string> => {
  *
  * **Details**
  *
- * The kind an import specifier names by its ending, when the registry knows it: `view` of `./X.view.ts`, `./X.view.js`
- * and `./X.view`; none for a specifier whose ending names no kind. Read one way: a specifier is not written from its
+ * The kind an import specifier names by its ending, when the registry knows it: `view` of `X.view.ts`, `X.view.js`
+ * and `X.view`; none for a specifier whose ending names no kind. Read one way: a specifier is not written from its
  * kind.
  *
  * @category models
@@ -1234,8 +1252,11 @@ export const registeredKind = (file: string): O.Option<Kind> =>
 
 /**
  * The one file `internal/` holds in a UI package: the package's identity strings, which `beep create-package` writes
- * at `src/internal/identity.ts` (explorations/ideal-architecture/decisions/
- * 2026-11-29-identity-ts-is-the-one-file-internal-holds-in-a-ui-package.md).
+ * as `identity.ts` in the source's `internal` folder.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-identity-ts-is-the-one-file-internal-holds-in-a-ui-package
  *
  * **Example** (Identifying the identity module inside a UI package)
  *
@@ -1251,13 +1272,13 @@ export const registeredKind = (file: string): O.Option<Kind> =>
 export const isUiIdentity = (file: string): boolean => /(^|\/)src\/internal\/identity\.ts$/.test(file)
 
 /**
- * What the registry says of a file a layer holds. `ui` says the file is UI (`isUiFile`, `internal/uiPackages.ts`): a
- * slice's web package, the client, the review kit, the kit and the form package, an app's `src/web/`. Outside UI a file
- * under `internal/` is its package's own and is not asked. In UI `internal/` is no exemption: `src/internal/identity.ts`
- * is held, and every other file under an `internal/` folder, a nested one included, is `Internal`. A library's file
+ * What the registry says of a file a layer holds. `ui` says the file is UI (`isUiFile`, `uiPackages.ts`): a
+ * slice's web package, the client, the review kit, the kit and the form package, an app's `web` source folder. Outside UI a file
+ * under `internal/` is its package's own and is not asked. In UI `internal/` is no exemption: the source's `identity.ts`
+ * there is held, and every other file under an `internal/` folder, a nested one included, is `Internal`. A library's file
  * with no ending is named for its module and is held, but in UI (the kit and the form package): there it takes an
- * ending like every other UI file (explorations/module-taxonomy, the UI layers' batch of kinds, 2026-11-29: "the kit's
- * seven files named for their module take endings", which changes the second half of decision 29), so it is `NoEnding`.
+ * ending like every other UI file (the UI layers' batch of kinds: "the kit's seven files named for their module take
+ * endings"), so it is `NoEnding`.
  * A host holds only its canonical process entry.
  *
  * **Example** (Classifying a review helper in an internal folder)
