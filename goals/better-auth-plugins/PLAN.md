@@ -16,7 +16,7 @@ The [SPEC](SPEC.md) holds the capabilities and their acceptance checks. A step t
 | 4 | The hosted proof stage: bring the dedicated integration stage back through Alchemy with PostgreSQL, Resend and a Turnstile widget, a harness that records a receipt, and a teardown readback. | 3 | done [stage & teardown receipt](history/2026-12-11-integration-trial-baseline-receipts.md) |
 | 5 | CAPTCHA with Turnstile on sign-in, sign-up and code requests; Have I Been Pwned on every password-setting route added by this goal. | 4 | done [challenge & HIBP checks](history/2026-12-11-integration-trial-baseline-receipts.md) |
 | 6 | Username, Two Factor, Multi Session and One-Time Token, with their screens. | 3, 12 for the operator's reset | done [API & 4-screen receipts](history/2026-12-11-integration-trial-accounts.md) |
-| 7 | Email OTP's remaining flows: address verification, password reset and invitation delivery. | 4 | doing |
+| 7 | Email OTP's remaining flows: address verification, password reset and invitation delivery. | 4 | done [email-code & invitation receipts](history/2026-12-11-integration-trial-email-code.md) |
 | 8 | Passkey, bound to each stage's exact host. | 4 | doing |
 | 9 | Google and Microsoft sign-in, then Google One Tap. | 4 | doing [Google hand sign-in](history/2026-12-09-google-and-entra-hand-sign-in.md) |
 | 10 | Phone Number. | Nothing | dropped [decision](../../decisions/2026-12-05-phone-number-is-out-of-the-better-auth-goal.md) |
