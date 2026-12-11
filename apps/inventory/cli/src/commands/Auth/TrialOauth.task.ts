@@ -29,7 +29,7 @@ import { decoded, holds, send, signInReviewerPrairie } from "./TrialSite.task.ts
 export const trialOauthRedirectUri = "http://127.0.0.1/callback"
 
 /**
- * An issued OAuth access token returned from `/api/auth/oauth2/token`.
+ * A token response from /api/auth/oauth2/token
  *
  * @category models
  */
