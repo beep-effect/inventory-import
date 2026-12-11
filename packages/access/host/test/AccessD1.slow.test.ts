@@ -923,6 +923,23 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       expect(refusals).toEqual(A.makeBy(4, () => StorageUnavailable.make({ during: "Write" })))
     })
   )
+
+  it.effect(
+    "keeps team and grant reads working when an unrelated member row stores an overlong name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, GroupStore | SqlClient.SqlClient> {
+      const groups = yield* GroupStore
+      const sql = yield* SqlClient.SqlClient
+      const longName = A.join(
+        A.makeBy(250, () => "a"),
+        ""
+      )
+      yield* sql`INSERT INTO member (id, organizationId, name, role, createdAt)
+        VALUES ('mem_long_name', ${prairie}, ${longName}, 'viewer', '2026-11-14T00:00:00.000Z')`.pipe(Effect.orDie)
+
+      expect(yield* groups.listTeams(prairie)).toEqual([])
+      expect(yield* groups.listGrants(prairie)).toEqual([])
+    })
+  )
 })
 
 layer(

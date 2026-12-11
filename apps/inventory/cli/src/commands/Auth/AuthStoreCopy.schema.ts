@@ -78,8 +78,9 @@ const identity: Readonly<Record<TableName, ReadonlyArray<string>>> = {
 }
 
 /**
- * D1 columns PostgreSQL leaves out on purpose, with the reason. Any other D1 column without a PostgreSQL one refuses
- * the copy, so no stored value is dropped without a word.
+ * D1 columns kept out of copy and readback on purpose, with the reason — even when PostgreSQL declares a nullable
+ * column for schema parity. Any other D1 column without a PostgreSQL one refuses the copy, so no stored value is
+ * dropped without a word.
  */
 const keptInD1: Readonly<Partial<Record<TableName, Readonly<Record<string, string>>>>> = {
   member: { removedAt: "membership reads stay on D1, the roster's one authority" }

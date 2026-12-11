@@ -35,7 +35,7 @@ class AdapterMember extends S.Opaque<AdapterMember, { readonly brand: unique sym
       S.annotateKey({ description: "The linked user identifier, when present" }),
       S.OptionFromOptionalNullOr
     ),
-    name: DisplayName.pipe(
+    name: S.String.pipe(
       S.annotateKey({ description: "The member display name stored on the row" }),
       S.OptionFromOptionalNullOr
     ),
@@ -91,6 +91,7 @@ class AdapterTeam extends S.Opaque<AdapterTeam, { readonly brand: unique symbol 
 
 class AdapterTeamMember extends S.Opaque<AdapterTeamMember, { readonly brand: unique symbol }>()(
   S.Struct({
+    id: S.String.pipe(S.annotateKey({ description: "The team membership identifier" })),
     teamId: TeamId.pipe(S.annotateKey({ description: "The team identifier" })),
     userId: UserId.pipe(S.annotateKey({ description: "The user identifier in the team" }))
   }).pipe($I.annotate("AdapterTeamMember", { description: "A team member link read through Better Auth's adapter" }))
@@ -100,6 +101,7 @@ class AdapterTeamMember extends S.Opaque<AdapterTeamMember, { readonly brand: un
 
 class AdapterOrganizationRole extends S.Opaque<AdapterOrganizationRole, { readonly brand: unique symbol }>()(
   S.Struct({
+    id: S.String.pipe(S.annotateKey({ description: "The organization role identifier" })),
     role: DefinedRoleName.pipe(S.annotateKey({ description: "The defined role name" })),
     base: Role.pipe(S.annotateKey({ description: "The built-in base role narrowed by this role" })),
     permission: S.Union([PluginPermissions.FromJson, PluginPermissions]).pipe(
@@ -123,7 +125,7 @@ export interface StoredMember {
   readonly id: MemberId
   readonly organizationId: OrganizationId
   readonly userId: O.Option<UserId>
-  readonly name: O.Option<DisplayName>
+  readonly name: O.Option<string>
   readonly role: Role
   readonly createdAt: O.Option<Instant>
   readonly removedAt: O.Option<string>
@@ -168,6 +170,7 @@ export interface StoredTeam {
  * @category models
  */
 export interface StoredTeamMember {
+  readonly id: string
   readonly teamId: TeamId
   readonly userId: UserId
 }
@@ -178,6 +181,7 @@ export interface StoredTeamMember {
  * @category models
  */
 export interface StoredOrganizationRole {
+  readonly id: string
   readonly role: DefinedRoleName
   readonly base: Role
   readonly permission: PluginPermissions
@@ -235,7 +239,7 @@ const idChunkSize = 50
 /**
  * Finds one decoded Better Auth model row matching `where` through Better Auth's adapter.
  *
- * @category getters
+ * @category programs
  */
 export const findAuthRow = Effect.fnUntraced(function* <A>(options: {
   readonly adapter: BetterAuthReadAdapter
@@ -252,11 +256,11 @@ export const findAuthRow = Effect.fnUntraced(function* <A>(options: {
 })
 
 /**
- * Finds all decoded Better Auth model rows matching `where` through Better Auth's adapter, paging until exhausted.
+ * Finds all decoded Better Auth model rows matching `where` through Better Auth's adapter, keyset-paged by `id` ascending.
  *
- * @category getters
+ * @category programs
  */
-export const findAuthRows = Effect.fnUntraced(function* <A>(options: {
+export const findAuthRows = Effect.fnUntraced(function* <A extends { readonly id: string }>(options: {
   readonly adapter: BetterAuthReadAdapter
   readonly spec: {
     readonly model: string
@@ -265,27 +269,32 @@ export const findAuthRows = Effect.fnUntraced(function* <A>(options: {
   readonly where: ReadonlyArray<BetterAuthWhere>
 }): Effect.fn.Return<ReadonlyArray<A>, BetterAuthError | S.SchemaError> {
   let collected: ReadonlyArray<A> = []
-  let offset = 0
+  let cursor: O.Option<string> = O.none()
   for (;;) {
+    const where: ReadonlyArray<BetterAuthWhere> = O.isSome(cursor)
+      ? A.append(options.where, { field: "id", operator: "gt", value: cursor.value })
+      : options.where
     const page = yield* options.adapter.findMany({
       model: options.spec.model,
-      where: options.where,
-      limit: pageLimit,
-      offset
+      where,
+      sortBy: { field: "id", direction: "asc" },
+      limit: pageLimit
     })
     const decoded = yield* options.spec.many(page)
     collected = A.appendAll(collected, decoded)
     if (page.length < pageLimit) return collected
-    offset += pageLimit
+    const last = A.last(decoded)
+    if (O.isNone(last)) return collected
+    cursor = O.some(last.value.id)
   }
 })
 
 /**
  * Finds all decoded Better Auth model rows whose `field` matches any value in `ids`, chunked for D1 bind limits.
  *
- * @category getters
+ * @category programs
  */
-export const findAuthRowsByIds = Effect.fnUntraced(function* <A>(options: {
+export const findAuthRowsByIds = Effect.fnUntraced(function* <A extends { readonly id: string }>(options: {
   readonly adapter: BetterAuthReadAdapter
   readonly spec: {
     readonly model: string
@@ -313,7 +322,7 @@ export const findAuthRowsByIds = Effect.fnUntraced(function* <A>(options: {
 /**
  * Indexes decoded Better Auth model rows by their `id` field.
  *
- * @category getters
+ * @category programs
  */
 export const indexAuthRowsById = <A extends { readonly id: string }>(options: {
   readonly adapter: BetterAuthReadAdapter
@@ -333,7 +342,7 @@ export const indexAuthRowsById = <A extends { readonly id: string }>(options: {
 /**
  * Loads and indexes every linked `user` record referenced by `rows`.
  *
- * @category getters
+ * @category programs
  */
 export const usersForMembers = (options: {
   readonly adapter: BetterAuthReadAdapter
@@ -357,7 +366,7 @@ export const resolveMemberName = (options: {
 }): Effect.Effect<DisplayName> =>
   options.user.pipe(
     O.map((user) => user.name),
-    O.orElse(() => options.member.name),
+    O.orElse(() => options.member.name.pipe(O.flatMap(DisplayName.decodeOption))),
     O.match({
       onNone: () =>
         Effect.die(Invariant.make({ message: "Member row has neither a user name nor a stored member name" })),

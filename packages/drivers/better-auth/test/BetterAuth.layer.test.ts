@@ -721,6 +721,17 @@ layer(
       })
       const foundUser = yield* Effect.fromOption(foundOne)
       expect(foundUser).toMatchObject({ id: created.user.id, email: "ada@example.test" })
+      const caseSensitiveMiss = yield* auth.adapter.findOne({
+        model: "user",
+        where: [{ field: "email", value: "ADA@EXAMPLE.TEST" }]
+      })
+      assertNone(caseSensitiveMiss)
+      const foundInsensitive = yield* auth.adapter.findOne({
+        model: "user",
+        where: [{ field: "email", value: "ADA@EXAMPLE.TEST", mode: "insensitive" }]
+      })
+      const foundInsensitiveUser = yield* Effect.fromOption(foundInsensitive)
+      expect(foundInsensitiveUser).toMatchObject({ id: created.user.id, email: "ada@example.test" })
       const foundMany = yield* auth.adapter.findMany({
         model: "user",
         where: [{ field: "email", value: "ada@example.test" }]

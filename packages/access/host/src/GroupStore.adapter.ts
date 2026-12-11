@@ -601,8 +601,10 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, BetterAuth | D1 | D1Cl
     const revoke: GroupStoreShape["revoke"] = Effect.fn("GroupStore.revoke")(function* (
       input: Parameters<GroupStoreShape["revoke"]>[0]
     ): Effect.fn.Return<void, GroupNotFound | StorageUnavailable> {
-      const holding = yield* listGrants(input.organization)
-      if (!A.some(holding, (grant) => grant.memberId === input.member)) {
+      const found = yield* findMember({ organization: input.organization, member: input.member }).pipe(
+        readRefused("GroupStore.revoke")
+      )
+      if (O.isNone(found) || O.isNone(found.value.definedRole)) {
         return yield* missing("That person does not hold a defined role.")
       }
       yield* batch([writeGrant({ organization: input.organization, member: input.member, name: null })]).pipe(
