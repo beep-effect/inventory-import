@@ -29,6 +29,8 @@ import { $I } from "./internal/identity.ts"
 /**
  * Content hash of one annotation: its target set, kind IRI and encoded body.
  *
+ * **Details**
+ *
  * Two activities that read the same annotation content mint the same identifier.
  *
  * **Example** (Check an annotation id)
@@ -71,6 +73,8 @@ export declare namespace AnnotationId {
 
 /**
  * Content hash of one (annotation content, activity) pair: the generated run entity.
+ *
+ * **Details**
  *
  * The brand distinguishes a run-specific entity from its annotation content.
  *
