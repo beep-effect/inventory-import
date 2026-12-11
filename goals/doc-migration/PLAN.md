@@ -12,7 +12,7 @@ Status is `todo`, `doing`, `done` or `dropped`. The table tracks verification on
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
 | 1 | The fixers over every package: refused tags out, categories generated, twins folded, annotation leads written | `doc-standard` | doing [category twins](history/2026-12-10-category-twins.md) |
-| 2 | Provenance and paths rewritten; decisions given their pointer and `governs` | 1 | doing [multi-hit rows](history/2026-12-10-multi-hit-ledgers.md) |
+| 2 | Provenance and paths rewritten; decisions given their pointer and `governs` | 1 | done [multi-hit rows](history/2026-12-10-multi-hit-ledgers.md) |
 | 3 | `@example` tags rewritten as run fences or deleted | 1 | done [the last four fences](history/2026-12-10-example-fences.md) |
 | 4 | Overload blocks written on every dual | 1 | done [zero on main](history/2026-12-10-overload-blocks.md) |
 | 5 | The loop's pass, package by package: written categories and comments | `doc-loop`, 1 | doing [package review on #1087](history/2026-12-04-verified-package-review.md) |

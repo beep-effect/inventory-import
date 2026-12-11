@@ -49,3 +49,8 @@ files: #1704 (commands), #1705 (`Laws/internal`), #1706 (`Laws`), #1707, #1708 a
 parts). With the sixth, both ledgers of `@beep/repo-cli` read `{}`, like the root parts, and every pointer the slices
 wrote names a decision whose `governs:` lists its file. The step is done when the last of them is on `main`; the
 empty ledger files go with step 6.
+
+## Closed
+
+The six slices are on `main`: #1704, #1705, #1706, #1707, #1708 and #1709, the last merged on 2026-12-11. Step 2 is
+done. The empty ledger files stay for step 6.
