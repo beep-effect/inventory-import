@@ -151,6 +151,8 @@ jobs:
         run: bun run --silent beep app auth trial-device
       - name: Issue, read back and remove a Prairie organization key (step 17)
         run: bun run --silent beep app auth trial-keys
+      - name: Grant, execute, expire and revoke a delegated Prairie agent (step 17)
+        run: bun run --silent beep app auth trial-agent
       - name: Refuse an organization admin and record the operator's sign-in as Dana (step 12)
         run: bun run --silent beep app auth trial-operators
       - name: Rename Prairie, read it back, refuse a non-admin and keep delete closed (step 10)

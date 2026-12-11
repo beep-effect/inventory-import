@@ -10,9 +10,11 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 import type * as HttpClient from "effect/http/HttpClient"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { D1 } from "@beep/d1/D1"
 
 import { trialDirectory } from "@inventory/access-host/DirectoryHandoff"
 import type { AccessLive } from "@inventory/access-host/Host"
@@ -21,8 +23,10 @@ import { integrationSwitches } from "@inventory/access-host/IntegrationStage"
 import { trialConnection } from "@inventory/access-host/TrialPostgres"
 import { trialSignIn } from "@inventory/access-host/TrialSignIn"
 import { trialTurnstile } from "@inventory/access-host/TrialTurnstile"
+import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { Invariant } from "@inventory/kernel/Invariant"
 
+import { McpItemsFromImports } from "./App.layer.ts"
 import { trialMail } from "./SignInCodeDelivery.layer.ts"
 
 const hasText = S.is(S.NonEmptyString)
@@ -77,6 +81,11 @@ export const trialSite = ({
     sitekey: bindings.AUTH_TURNSTILE_SITE_KEY,
     secret: O.map(O.fromUndefinedOr(bindings.AUTH_TURNSTILE_SECRET), Redacted.make)
   })
+  const agentItems = McpItemsFromImports.pipe(
+    Layer.provide(ImportStoreD1),
+    Layer.provide(D1.layer({ db: bindings.DB })),
+    Layer.provide(SecureRandom.layerWebCrypto)
+  )
   const auth =
     ready && Result.isSuccess(widget) && Result.isSuccess(switches) && hasText(bindings.AUTH_SCIM_TOKEN)
       ? trialSignIn({
@@ -86,7 +95,8 @@ export const trialSite = ({
           credential: Redacted.make(bindings.AUTH_SCIM_TOKEN),
           challenge: widget.success,
           pluginRoutes: switches.success.pluginRoutes,
-          delivery
+          delivery,
+          agentItems
         })
       : Invariant.make({ message: "The authentication trial is missing a required binding." }).pipe(
           Effect.die,

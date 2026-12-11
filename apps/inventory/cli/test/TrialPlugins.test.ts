@@ -11,12 +11,14 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
 
+import { agentConfigurationPath, agentListItemsCapability } from "@inventory/access-host/AgentAuth"
 import { deviceOrganizationRefusal } from "@inventory/access-host/DeviceGrant"
 import { apiKeyItemsPathOf } from "@inventory/access-host/KeyItems"
 import { registrationRefusal } from "@inventory/access-host/McpRegistration"
 import { organizationKeyConfigId } from "@inventory/access-host/OrganizationKeys"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
+import { authTrialAgentCommand } from "../src/commands/Auth/AuthTrialAgent.command.ts"
 import { authTrialDeviceCommand } from "../src/commands/Auth/AuthTrialDevice.command.ts"
 import { authTrialGroupsCommand } from "../src/commands/Auth/AuthTrialGroups.command.ts"
 import { authTrialKeysCommand } from "../src/commands/Auth/AuthTrialKeys.command.ts"
@@ -649,5 +651,187 @@ it.effect(
       ran.result,
       CommandFailed.make({ message: "A restricted Prairie team update returned an unexpected refusal code." })
     )
+  })
+)
+
+const agentAnswers = [
+  () =>
+    Response.json({
+      provider_name: "inventory",
+      endpoints: {
+        register: `${origin}/api/auth/agent/register`,
+        execute: `${origin}/api/auth/capability/execute`,
+        revoke: `${origin}/api/auth/agent/revoke`
+      }
+    }),
+  session(),
+  () => Response.json({ hostId: "host_1", status: "active" }),
+  () => Response.json({ agent_id: "agent_a", status: "active" }),
+  () => Response.json({ error: "capability_not_granted" }, { status: 403 }),
+  () => Response.json({ agent_id: "agent_a", added: [agentListItemsCapability] }),
+  () => Response.json({ data: { organizationId: "org_prairie", items: [] } }),
+  () => Response.json({ error: "constraint_violated" }, { status: 403 }),
+  () => Response.json({ agent_id: "agent_u", status: "active" }),
+  () => Response.json({ agent_id: "agent_u", added: [agentListItemsCapability] }),
+  () => Response.json({ error: "constraint_violated" }, { status: 403 }),
+  () => Response.json({ error: "constraint_violated" }, { status: 403 }),
+  () => Response.json({ agent_id: "agent_m", status: "active" }),
+  () => Response.json({ agent_id: "agent_m", added: [agentListItemsCapability] }),
+  () => Response.json({ error: "constraint_violated" }, { status: 403 }),
+  () => Response.json({ error: "constraint_violated" }, { status: 403 }),
+  () => Response.json({ agent_id: "agent_e", status: "active" }),
+  () => Response.json({ agent_id: "agent_e", added: [agentListItemsCapability] }),
+  () => Response.json({ error: "capability_not_granted" }, { status: 403 }),
+  () => Response.json({ agent_id: "agent_e", status: "revoked" }),
+  () => Response.json({ agent_id: "agent_b", status: "active" }),
+  () => Response.json({ agent_id: "agent_b", added: [agentListItemsCapability] }),
+  () => Response.json({ data: { organizationId: "org_prairie", items: [] } }),
+  () => Response.json({ agent_id: "agent_b", status: "revoked" }),
+  () => Response.json({ error: "agent_revoked" }, { status: 403 }),
+  () => Response.json({ agent_id: "agent_a", status: "revoked" }),
+  () => Response.json({ agent_id: "agent_u", status: "revoked" }),
+  () => Response.json({ agent_id: "agent_m", status: "revoked" }),
+  () => Response.json({ status: "revoked" })
+]
+
+const agentAnswersNoExpiry = [...A.take(agentAnswers, 16), ...A.drop(agentAnswers, 20)]
+
+it.effect(
+  "step 17: discovers Agent Auth, grants, executes, checks constraint, unconstrained/two-org refusal and revocation without expiry wait",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const fetch = answering({ answers: agentAnswersNoExpiry })
+    const ran = yield* ranAgainst({ command: authTrialAgentCommand, words: ["trial-agent", "--no-expiry"], env, fetch })
+    assertSuccess(ran.result, undefined)
+    expect(A.some(ran.out, Str.includes("short-TTL grant expiry refusal"))).toBe(false)
+    expect(sentPaths(fetch)).toEqual([
+      agentConfigurationPath,
+      "/api/auth/sign-in/email",
+      "/api/auth/host/create",
+      "/api/auth/agent/register",
+      "/api/auth/capability/execute",
+      "/api/auth/agent/grant-capability",
+      "/api/auth/capability/execute",
+      "/api/auth/capability/execute",
+      "/api/auth/agent/register",
+      "/api/auth/agent/grant-capability",
+      "/api/auth/capability/execute",
+      "/api/auth/capability/execute",
+      "/api/auth/agent/register",
+      "/api/auth/agent/grant-capability",
+      "/api/auth/capability/execute",
+      "/api/auth/capability/execute",
+      "/api/auth/agent/register",
+      "/api/auth/agent/grant-capability",
+      "/api/auth/capability/execute",
+      "/api/auth/agent/revoke",
+      "/api/auth/capability/execute",
+      "/api/auth/agent/revoke",
+      "/api/auth/agent/revoke",
+      "/api/auth/agent/revoke",
+      "/api/auth/host/revoke"
+    ])
+  })
+)
+
+it.live(
+  "step 17: discovers Agent Auth, grants, executes, checks constraint, unconstrained/two-org refusal, expiry and revocation",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const fetch = answering({ answers: agentAnswers })
+    const ran = yield* ranAgainst({ command: authTrialAgentCommand, words: ["trial-agent"], env, fetch })
+    assertSuccess(ran.result, undefined)
+    expect(A.some(ran.out, Str.includes("short-TTL grant expiry refusal (HTTP 403)"))).toBe(true)
+    expect(sentPaths(fetch)).toEqual([
+      agentConfigurationPath,
+      "/api/auth/sign-in/email",
+      "/api/auth/host/create",
+      "/api/auth/agent/register",
+      "/api/auth/capability/execute",
+      "/api/auth/agent/grant-capability",
+      "/api/auth/capability/execute",
+      "/api/auth/capability/execute",
+      "/api/auth/agent/register",
+      "/api/auth/agent/grant-capability",
+      "/api/auth/capability/execute",
+      "/api/auth/capability/execute",
+      "/api/auth/agent/register",
+      "/api/auth/agent/grant-capability",
+      "/api/auth/capability/execute",
+      "/api/auth/capability/execute",
+      "/api/auth/agent/register",
+      "/api/auth/agent/grant-capability",
+      "/api/auth/capability/execute",
+      "/api/auth/agent/revoke",
+      "/api/auth/agent/register",
+      "/api/auth/agent/grant-capability",
+      "/api/auth/capability/execute",
+      "/api/auth/agent/revoke",
+      "/api/auth/capability/execute",
+      "/api/auth/agent/revoke",
+      "/api/auth/agent/revoke",
+      "/api/auth/agent/revoke",
+      "/api/auth/host/revoke"
+    ])
+  })
+)
+
+it.live(
+  "step 17: fails when an expired agent grant still executes",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const fetch = answering({
+      answers: agentAnswers,
+      overrides: { 18: () => Response.json({ error: "other_error" }, { status: 403 }) }
+    })
+    const ran = yield* ranAgainst({ command: authTrialAgentCommand, words: ["trial-agent"], env, fetch })
+    assertFailure(
+      ran.result,
+      CommandFailed.make({ message: "An expired capability grant was not refused with capability_not_granted." })
+    )
+  })
+)
+
+it.effect(
+  "step 17: fails when an unconstrained or two-organization grant is not refused",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const unconstrainedAllowed = answering({
+      answers: agentAnswersNoExpiry,
+      overrides: { 10: () => Response.json({ error: "other_error" }, { status: 403 }) }
+    })
+    const first = yield* ranAgainst({
+      command: authTrialAgentCommand,
+      words: ["trial-agent", "--no-expiry"],
+      env,
+      fetch: unconstrainedAllowed
+    })
+    assertFailure(
+      first.result,
+      CommandFailed.make({ message: "an unconstrained grant was not refused on Prairie with constraint_violated." })
+    )
+
+    const twoOrgAllowed = answering({
+      answers: agentAnswersNoExpiry,
+      overrides: { 15: () => Response.json({ error: "other_error" }, { status: 403 }) }
+    })
+    const second = yield* ranAgainst({
+      command: authTrialAgentCommand,
+      words: ["trial-agent", "--no-expiry"],
+      env,
+      fetch: twoOrgAllowed
+    })
+    assertFailure(
+      second.result,
+      CommandFailed.make({ message: "a two-organization grant was not refused on Northline with constraint_violated." })
+    )
+  })
+)
+
+it.effect(
+  "step 17: fails when a revoked agent returns the wrong error code",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const fetch = answering({
+      answers: agentAnswersNoExpiry,
+      overrides: { 20: () => Response.json({ error: "capability_not_granted" }, { status: 403 }) }
+    })
+    const ran = yield* ranAgainst({ command: authTrialAgentCommand, words: ["trial-agent", "--no-expiry"], env, fetch })
+    assertFailure(ran.result, CommandFailed.make({ message: "A revoked agent was not refused with agent_revoked." }))
   })
 )

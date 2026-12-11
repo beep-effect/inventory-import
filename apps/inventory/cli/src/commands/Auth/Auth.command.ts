@@ -11,6 +11,7 @@ import { authSchemaCommand } from "./AuthSchema.command.ts"
 import { authStoreCommand } from "./AuthStore.command.ts"
 import { authTrialCommand } from "./AuthTrial.command.ts"
 import { authTrialAccountsCommand } from "./AuthTrialAccounts.command.ts"
+import { authTrialAgentCommand } from "./AuthTrialAgent.command.ts"
 import { authTrialAvailableCommand } from "./AuthTrialAvailable.command.ts"
 import { authTrialChallengeCommand } from "./AuthTrialChallenge.command.ts"
 import { authTrialDeviceCommand } from "./AuthTrialDevice.command.ts"
@@ -42,6 +43,7 @@ export const authCommand = Command.make("auth").pipe(
     authStoreCommand,
     authTrialCommand,
     authTrialAccountsCommand,
+    authTrialAgentCommand,
     authTrialAvailableCommand,
     authTrialChallengeCommand,
     authTrialDeviceCommand,

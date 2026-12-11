@@ -28,6 +28,7 @@ import type { OpenRouter } from "@beep/openrouter/OpenRouter"
 
 import type { ImportLineSourceShape } from "@inventory/access-domain/Activity/ImportLineSource.port"
 import { ImportLineSource } from "@inventory/access-domain/Activity/ImportLineSource.port"
+import { AgentConfigurationRoute } from "@inventory/access-host/AgentConfiguration"
 import { authReferenceUrl } from "@inventory/access-host/AuthReference"
 import type { AccessLive } from "@inventory/access-host/Host"
 import { KeyItemsRoute } from "@inventory/access-host/KeyItems"
@@ -145,6 +146,7 @@ export const makeRoutes = <E, R>(options: {
     HttpApiBuilder.layer(Api, { openapiPath: openApiPath }),
     SignInRoute,
     McpRoute,
+    AgentConfigurationRoute,
     KeyItemsRoute,
     options.docs ? DocsRoute : Layer.empty,
     OtlpProxyRoute,
