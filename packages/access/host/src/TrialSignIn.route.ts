@@ -124,10 +124,11 @@ const pluginPrefixes = [
 const pluginPaths = HashSet.fromIterable(["/api/auth/jwks", "/api/auth/token", "/api/auth/change-password"])
 
 /**
- * Organization writes the trial keeps closed under the plugin prefix: the browser driver writes an organization to
- * PostgreSQL but reads organizations from D1, so a renamed or removed organization would not read back.
+ * Organization deletion stays off site-wide until every organization-scoped inventory table is audited and protected
+ * (decision: the-trial-reopens-organization-update-only). `/api/auth/organization/update` is reopened because
+ * `trialBrowserDatabase` reads and writes `organization` rows on PostgreSQL together.
  */
-const closedPaths = HashSet.fromIterable(["/api/auth/organization/update", "/api/auth/organization/delete"])
+const closedPaths = HashSet.fromIterable(["/api/auth/organization/delete"])
 
 /** The browser list always; the plugin routes too while the stage's switch is on, but the closed writes. */
 const servedPaths = (pluginRoutes: boolean) => (path: string) =>

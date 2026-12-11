@@ -772,6 +772,7 @@ Sign-in's tables
 | `bun run beep app auth trial-inbox` | Verify the controlled inbox domain and record Resend account usage. |
 | `bun run beep app auth trial-keys` | Check step 17's API key rows that the stage serves over HTTP |
 | `bun run beep app auth trial-operators` | Check step 12's admin rows on the integration stage's seeded accounts |
+| `bun run beep app auth trial-organization` | Check step 10's organization update and closed delete on the integration stage |
 | `bun run beep app auth trial-outputs` | Read the authentication trial's identifiers from the deployed Alchemy stage |
 | `bun run beep app auth trial-passkey` | Check step 8's passkey rows on the integration stage in Chromium |
 | `bun run beep app auth trial-providers` | Check the configured preview Cloudflare account and free Neon organization. |

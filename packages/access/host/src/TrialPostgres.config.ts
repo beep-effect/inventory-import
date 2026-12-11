@@ -4,18 +4,24 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 
 import type { DatabaseService as DatabaseShape } from "@alchemy.run/better-auth/Database"
 import { Database } from "@alchemy.run/better-auth/Database"
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
 import type { D1Database } from "@cloudflare/workers-types"
-import type { DBAdapterInstance, DBTransactionAdapter } from "better-auth"
+import type { DBAdapterInstance, DBTransactionAdapter, JoinOption } from "better-auth"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { pgTable } from "drizzle-orm/pg-core"
 import { Pool } from "pg"
+
+import { hook } from "@beep/better-auth/Hooks"
 
 import { authAdapterOptions, authDatabase } from "./AuthDatabase.config.ts"
 import { directoryLink } from "./DirectoryHandoff.adapter.ts"
@@ -73,9 +79,88 @@ export const directorySessionView = `CREATE OR REPLACE VIEW "directorySession" A
     AND d."organizationId"=s."activeOrganizationId" AND NOT d.active)
   WITH LOCAL CHECK OPTION`
 
+const hasJoin = (join: JoinOption | undefined, model: string): boolean =>
+  join !== undefined && join[model] !== undefined && join[model] !== false
+
+const joinLimit = (join: JoinOption | undefined, model: string): O.Option<number> => {
+  if (join === undefined) return O.none()
+  const entry = join[model]
+  if (!P.isObject(entry)) return O.none()
+  const limit: unknown = entry["limit"]
+  return typeof limit === "number" ? O.some(limit) : O.none()
+}
+
+const hydrateOrganizationMembers = <T>(input: {
+  readonly writer: DBTransactionAdapter
+  readonly roster: DBTransactionAdapter
+  readonly query: Parameters<DBTransactionAdapter["findOne"]>[0]
+}): Effect.Effect<T | null> =>
+  Effect.gen(function* () {
+    const row = yield* Effect.promise(() => input.writer.findOne<T>(input.query))
+    if (row === null || !P.isObject(row)) return row
+    const id: unknown = row["id"]
+    if (typeof id !== "string") return row
+    const members = yield* Effect.promise(() =>
+      input.roster.findMany<Record<string, unknown>>({
+        model: "member",
+        where: [{ field: "organizationId", value: id }]
+      })
+    )
+    // Skip directory and removed rows (`userId IS NULL`): Better Auth expects every joined member to reference a user.
+    const linked = A.filter(members, (member) => {
+      const userId: unknown = member["userId"]
+      return typeof userId === "string"
+    })
+    const limited = O.match(joinLimit(input.query.join, "member"), {
+      onNone: () => linked,
+      onSome: (limit) => A.take(linked, limit)
+    })
+    return Object.assign(row, { member: limited })
+  })
+
+const hydrateMemberOrganizations = <T>(input: {
+  readonly writer: DBTransactionAdapter
+  readonly roster: DBTransactionAdapter
+  readonly query: Parameters<DBTransactionAdapter["findMany"]>[0]
+}): Effect.Effect<Array<T>> =>
+  Effect.gen(function* () {
+    const rows = yield* Effect.promise(() => input.roster.findMany<T>(input.query))
+    const ids = A.dedupe(
+      A.filterMap(rows, (row) => {
+        if (!P.isObject(row)) return O.none()
+        const organizationId: unknown = row["organizationId"]
+        return typeof organizationId === "string" ? O.some(organizationId) : O.none()
+      })
+    )
+    if (A.isReadonlyArrayEmpty(ids)) return rows
+    const organizations = yield* Effect.promise(() =>
+      input.writer.findMany<Record<string, unknown>>({
+        model: "organization",
+        where: [{ field: "id", operator: "in", value: ids }]
+      })
+    )
+    const byId = R.fromEntries(
+      A.filterMap(organizations, (org) => {
+        const id: unknown = org["id"]
+        return typeof id === "string" ? O.some([id, org] as const) : O.none()
+      })
+    )
+    return A.map(rows, (row) => {
+      if (!P.isObject(row)) return row
+      const organizationId: unknown = row["organizationId"]
+      if (typeof organizationId !== "string") return row
+      return O.match(R.get(byId, organizationId), {
+        onNone: () => row,
+        onSome: (organization) => Object.assign(row, { organization })
+      })
+    })
+  })
+
 /**
- * Browser sign-in and organization selection consult the existing D1 roster. Authentication writes and
- * native transactions stay on PostgreSQL. The directory uses its own PostgreSQL adapter.
+ * Browser sign-in consults the existing D1 member roster so SCIM tombstones and foreign keys stay anchored in D1.
+ * Organization reads and writes, authentication writes, and native transactions run together on PostgreSQL so
+ * `/organization/update` reads back immediately, and cross-store joins hydrate members or organizations across both.
+ * The directory uses its own PostgreSQL adapter.
  *
  * @category constructors
  */
@@ -84,11 +169,22 @@ export const trialBrowserDatabase =
   (options) => {
     const primary = drizzleAdapter(trialDatabase(pool), trialAdapterOptions)(options)
     const roster = drizzleAdapter(authDatabase(binding), authAdapterOptions)(options)
-    const readRoster = (model: string) => model === "member" || model === "organization"
+    const readRoster = (model: string) => model === "member"
     const reads = (writer: DBTransactionAdapter): DBTransactionAdapter => ({
       ...writer,
-      findOne: (query) => (readRoster(query.model) ? roster : writer).findOne(query),
-      findMany: (query) => (readRoster(query.model) ? roster : writer).findMany(query),
+      findOne: (query) => {
+        if (readRoster(query.model)) return roster.findOne(query)
+        if (query.model === "organization" && hasJoin(query.join, "member")) {
+          return hook(hydrateOrganizationMembers({ writer, roster, query }))
+        }
+        return writer.findOne(query)
+      },
+      findMany: (query) => {
+        if (query.model === "member" && hasJoin(query.join, "organization")) {
+          return hook(hydrateMemberOrganizations({ writer, roster, query }))
+        }
+        return (readRoster(query.model) ? roster : writer).findMany(query)
+      },
       count: (query) => (readRoster(query.model) ? roster : writer).count(query)
     })
     return {

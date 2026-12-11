@@ -149,6 +149,8 @@ jobs:
         run: bun run --silent beep app auth trial-keys
       - name: Refuse an organization admin and record the operator's sign-in as Dana (step 12)
         run: bun run --silent beep app auth trial-operators
+      - name: Rename Prairie, read it back, refuse a non-admin and keep delete closed (step 10)
+        run: bun run --silent beep app auth trial-organization
       - name: Add, use and remove a passkey through a virtual authenticator (step 8)
         run: bun run --silent beep app auth trial-passkey
         env:

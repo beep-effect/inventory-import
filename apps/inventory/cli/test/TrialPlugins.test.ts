@@ -15,6 +15,7 @@ import { organizationKeyConfigId } from "@inventory/access-host/OrganizationKeys
 import { CommandFailed } from "../src/Cli.errors.ts"
 import { authTrialKeysCommand } from "../src/commands/Auth/AuthTrialKeys.command.ts"
 import { authTrialOperatorsCommand } from "../src/commands/Auth/AuthTrialOperators.command.ts"
+import { authTrialOrganizationCommand } from "../src/commands/Auth/AuthTrialOrganization.command.ts"
 import { authTrialReferenceCommand } from "../src/commands/Auth/AuthTrialReference.command.ts"
 import { authTrialTokensCommand } from "../src/commands/Auth/AuthTrialTokens.command.ts"
 import { ranAgainst } from "./support/folder.ts"
@@ -189,5 +190,73 @@ it.effect(
     const fetch = answering({ answers: operators, overrides: { 1: session("as-dana") } })
     const ran = yield* ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch })
     expect(ran.result._tag).toBe("Failure")
+  })
+)
+
+const organization = [
+  session("reviewer"),
+  () => Response.json({ id: "org_prairie" }),
+  () => Response.json({ status: "Ready", actor: { organizationId: "org_prairie", organizationName: "Prairie" } }),
+  () => Response.json({ id: "org_prairie", name: "Prairie Updated" }),
+  () => Response.json({ id: "org_prairie", name: "Prairie Updated", members: [{ userId: "usr_reviewer" }] }),
+  () =>
+    Response.json([
+      { id: "org_prairie", name: "Prairie Updated" },
+      { id: "org_northline", name: "Northline" }
+    ]),
+  () =>
+    Response.json({ status: "Ready", actor: { organizationId: "org_prairie", organizationName: "Prairie Updated" } }),
+  session("operator"),
+  session("as-dana"),
+  () => Response.json({ id: "org_prairie" }),
+  () =>
+    Response.json({ code: "YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION", message: "Forbidden" }, { status: 403 }),
+  session("operator-again"),
+  () => new Response(null, { status: 404 }),
+  () => Response.json({ id: "org_prairie", name: "Prairie" }),
+  () => Response.json({ status: "Ready", actor: { organizationId: "org_prairie", organizationName: "Prairie" } })
+]
+
+it.effect(
+  "step 10: renames Prairie, reads it back, refuses a non-admin, keeps delete closed and restores",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const fetch = answering({ answers: organization })
+    const ran = yield* ranAgainst({ command: authTrialOrganizationCommand, words: ["trial-organization"], env, fetch })
+    assertSuccess(ran.result, undefined)
+    expect(sentPaths(fetch)).toEqual([
+      "/api/auth/sign-in/email",
+      "/api/auth/organization/set-active",
+      "/api/v1/identity/session",
+      "/api/auth/organization/update",
+      "/api/auth/organization/get-full-organization?organizationId=org_prairie",
+      "/api/auth/organization/list",
+      "/api/v1/identity/session",
+      "/api/auth/sign-in/email",
+      "/api/auth/admin/impersonate-user",
+      "/api/auth/organization/set-active",
+      "/api/auth/organization/update",
+      "/api/auth/admin/stop-impersonating",
+      "/api/auth/organization/delete",
+      "/api/auth/organization/update",
+      "/api/v1/identity/session"
+    ])
+  })
+)
+
+it.effect(
+  "step 10: fails when /api/v1/identity/session returns the stale organization name",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const fetch = answering({
+      answers: organization,
+      overrides: {
+        6: () =>
+          Response.json({ status: "Ready", actor: { organizationId: "org_prairie", organizationName: "Prairie" } })
+      }
+    })
+    const ran = yield* ranAgainst({ command: authTrialOrganizationCommand, words: ["trial-organization"], env, fetch })
+    assertFailure(
+      ran.result,
+      CommandFailed.make({ message: "Reading /api/v1/identity/session did not return the updated Prairie name." })
+    )
   })
 )
