@@ -140,14 +140,10 @@ export declare namespace RunEntityId {
  */
 export const AnnotationTargets = CanonicalHashSet(OccurrenceId)
   .check(
-    S.makeFilter(
-      (targets: HashSet.HashSet<OccurrenceId>) => !HashSet.isEmpty(targets),
-      $I.named("AnnotationTargetsNonEmpty", {
-        title: "Annotation Targets Non-Empty",
-        description: "A standoff annotation targets at least one occurrence.",
-        message: "Expected at least one target."
-      })
-    )
+    S.makeFilter((targets: HashSet.HashSet<OccurrenceId>) => !HashSet.isEmpty(targets), {
+      description: "A standoff annotation targets at least one occurrence.",
+      message: "Expected at least one target."
+    })
   )
   .pipe(
     $I.annotate("AnnotationTargets", {
