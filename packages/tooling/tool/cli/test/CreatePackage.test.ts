@@ -3,6 +3,8 @@
  * it cannot make with a sentence that says what to write instead (a package with module
  * folders names its first module).
  *
+ * **Details**
+ *
  * decision: 2026-11-30-create-package-names-a-new-module-packages-first-module
  *
  * @packageDocumentation
