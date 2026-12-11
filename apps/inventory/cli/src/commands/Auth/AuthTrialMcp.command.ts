@@ -43,6 +43,7 @@ import {
   impersonateInOrganization,
   kept,
   northlineId,
+  postRefusedAsDanaOnNorthline,
   prairieId,
   selectOrganization,
   send,
@@ -104,19 +105,10 @@ const verifyNonAdminRefusal = Effect.fn("AuthTrialMcp.verifyNonAdminRefusal")(fu
   readonly origin: string
   readonly operatorPassword: Redacted.Redacted<string>
 }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
-  const danaOnNorthline = yield* impersonateInOrganization({
+  const refused = yield* postRefusedAsDanaOnNorthline({
     origin: input.origin,
     operatorPassword: input.operatorPassword,
-    userId: "usr_dana",
-    organizationId: northlineId,
-    what: "Dana's impersonated session"
-  })
-  const refused = yield* send({
-    origin: input.origin,
-    method: "POST",
     path: "/api/auth/oauth2/create-client",
-    status: 403,
-    cookies: danaOnNorthline,
     body: {
       client_name: "Refused items reader",
       redirect_uris: [trialOauthRedirectUri],
@@ -133,11 +125,6 @@ const verifyNonAdminRefusal = Effect.fn("AuthTrialMcp.verifyNonAdminRefusal")(fu
   yield* holds({
     ok: Str.includes(registrationRefusal)(body),
     message: "Non-admin OAuth client registration did not return the expected refusal message."
-  })
-  yield* stopImpersonating({
-    origin: input.origin,
-    cookies: danaOnNorthline,
-    what: "Stopping Dana's impersonation"
   })
 })
 

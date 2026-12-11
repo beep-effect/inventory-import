@@ -22,13 +22,12 @@ import { example } from "../../Door.data.ts"
 import {
   decoded,
   holds,
-  impersonateInOrganization,
   northlineId,
+  postRefusedAsDanaOnNorthline,
   prairieId,
   refusalOf,
   send,
   signInReviewerPrairie,
-  stopImpersonating,
   trialCredentials
 } from "./TrialSite.task.ts"
 
@@ -204,19 +203,10 @@ const verifyNonAdminRefusal = Effect.fn("AuthTrialOrganization.verifyNonAdminRef
   readonly origin: string
   readonly operatorPassword: Redacted.Redacted<string>
 }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
-  const danaOnNorthline = yield* impersonateInOrganization({
+  const refused = yield* postRefusedAsDanaOnNorthline({
     origin: input.origin,
     operatorPassword: input.operatorPassword,
-    userId: "usr_dana",
-    organizationId: northlineId,
-    what: "Dana's impersonated session"
-  })
-  const refused = yield* send({
-    origin: input.origin,
-    method: "POST",
     path: "/api/auth/organization/update",
-    status: 403,
-    cookies: danaOnNorthline,
     body: { organizationId: northlineId, data: { name: "Northline Refused" } },
     what: "A non-admin update to Northline"
   })
@@ -224,11 +214,6 @@ const verifyNonAdminRefusal = Effect.fn("AuthTrialOrganization.verifyNonAdminRef
   yield* holds({
     ok: refusal.code === "YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION",
     message: "The non-admin organization update returned an unexpected refusal code."
-  })
-  yield* stopImpersonating({
-    origin: input.origin,
-    cookies: danaOnNorthline,
-    what: "Stopping Dana's impersonation"
   })
 })
 
