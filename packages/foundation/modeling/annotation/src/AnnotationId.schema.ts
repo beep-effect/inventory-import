@@ -54,11 +54,12 @@ export const AnnotationId = ContentHash.pipe(
  *
  * ```ts
  * import { AnnotationId } from "@beep/annotation/AnnotationId"
+ * import * as S from "effect/Schema"
  *
  * const id: AnnotationId = AnnotationId.make(
  *   "sha256:8a816f6d07f571cb31aba23d9650d0cb67c72ce6832c12b6c89f388b6fd9ddb9"
  * )
- * console.log(id)
+ * S.is(AnnotationId)(id) // => true
  * ```
  *
  * @category identifiers
@@ -67,7 +68,7 @@ export type AnnotationId = typeof AnnotationId.Type
 
 export declare namespace AnnotationId {
   /** Serialized SHA-256 identifier. @category models */
-  export type Encoded = ContentHash.Encoded
+  export type Encoded = `sha256:${string}`
 }
 
 /**
@@ -98,11 +99,12 @@ export const RunEntityId = ContentHash.pipe(
  *
  * ```ts
  * import { RunEntityId } from "@beep/annotation/AnnotationId"
+ * import * as S from "effect/Schema"
  *
  * const run: RunEntityId = RunEntityId.make(
  *   "sha256:e1303854ed5d9fddcba55d0d0ae4e4dd5d9ca20c4e4738e0ba643f5696575acd"
  * )
- * console.log(run)
+ * S.is(RunEntityId)(run) // => true
  * ```
  *
  * @category identifiers
@@ -111,7 +113,7 @@ export type RunEntityId = typeof RunEntityId.Type
 
 export declare namespace RunEntityId {
   /** Serialized SHA-256 identifier. @category models */
-  export type Encoded = ContentHash.Encoded
+  export type Encoded = `sha256:${string}`
 }
 
 /**
@@ -127,12 +129,13 @@ export declare namespace RunEntityId {
  *
  * ```ts
  * import { AnnotationTargets } from "@beep/annotation/AnnotationId"
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  *
  * const b = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
  * const a = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
- * const targets = S.decodeUnknownSync(AnnotationTargets)([b, a, b])
- * S.encodeSync(AnnotationTargets)(targets).join(" ") === `${a} ${b}` // => true
+ * const targets = S.decodeResult(AnnotationTargets)([b, a, b])
+ * Result.getOrThrow(Result.flatMap(targets, S.encodeResult(AnnotationTargets))) // => [a, b]
  * ```
  *
  * @category schemas
