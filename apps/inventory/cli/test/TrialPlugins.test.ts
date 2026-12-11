@@ -371,6 +371,16 @@ it.effect(
       "/mcp",
       "/mcp"
     ])
+    const authorizeRequests = A.filter(
+      sentRequests(fetch),
+      (request) => new URL(request.url).pathname === "/api/auth/oauth2/authorize"
+    )
+    expect(A.map(authorizeRequests, (request) => request.headers.get("accept"))).toEqual([
+      "text/html",
+      "text/html",
+      "text/html",
+      "text/html"
+    ])
   })
 )
 
