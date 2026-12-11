@@ -8,7 +8,7 @@ import { rootCommand } from "@beep/repo-cli/Root"
 import { Group } from "../src/Group.schema.ts"
 import { docsModelCommand } from "../src/commands/Docs/DocsModel.command.ts"
 
-// The entry loads a group alone when the first word of a call names it (`src/Groups.command.ts`), so a group the root
+// The entry loads a group alone when the first word of a call names it (`Groups.command.ts`), so a group the root
 // lists and `Group` does not is reached only through the whole tree, and a name `Group` lists that the root does not
 // would load a group no call can find.
 describe("the groups a call can name", () => {

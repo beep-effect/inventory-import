@@ -5,6 +5,7 @@ date: 2026-12-03
 state: answered
 governs:
   - packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts
+  - packages/tooling/tool/cli/test/Kinds.test.ts
 ---
 
 Raised by [goals/drizzle](../../../goals/drizzle/SPEC.md). No `table` kind existed, and a new kind is Benjamin's word

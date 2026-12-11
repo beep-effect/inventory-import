@@ -1,5 +1,5 @@
 /**
- * The `laws` group lists its commands in the order of their names (goals/ui-grammar, step 6): a new law goes where its
+ * The `laws` group lists its commands in the order of their names: a new law goes where its
  * name sorts, so laws built side by side add their lines at different places and never meet on one hunk.
  *
  * @packageDocumentation

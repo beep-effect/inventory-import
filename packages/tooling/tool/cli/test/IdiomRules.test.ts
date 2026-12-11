@@ -1,5 +1,5 @@
 /**
- * The idiom-rules laws (goals/idiom-rules, I2 and I3): each refuses a broken case and passes the form it asks for.
+ * The idiom-rules laws (I2 and I3): each refuses a broken case and passes the form it asks for.
  *
  * @packageDocumentation
  */

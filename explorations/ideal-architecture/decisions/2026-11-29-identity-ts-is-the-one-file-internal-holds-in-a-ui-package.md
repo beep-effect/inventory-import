@@ -6,6 +6,7 @@ state: answered
 governs:
   - packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts
   - packages/tooling/tool/cli/test/BlockFiles.test.ts
+  - packages/tooling/tool/cli/test/Kinds.test.ts
 ---
 
 Left open by [internal/ is no exemption in a UI package](2026-11-29-internal-is-no-exemption-in-a-ui-package.md).
