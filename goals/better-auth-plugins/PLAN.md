@@ -24,8 +24,8 @@ The [SPEC](SPEC.md) holds the capabilities and their acceptance checks. A step t
 | 12 | Admin: operators named in a stage setting, with marked impersonation of at most an hour. | 3 | doing |
 | 13 | SSO with OIDC and SAML, domain verification and provisioning, with the Prairie and Northline proof repeated. | 4, 9 | doing [Entra hand sign-ins](history/2026-12-09-google-and-entra-hand-sign-in.md) |
 | 14 | The remaining SCIM lifecycle: reactivation, deletion, group changes and a second directory. | 4 | doing [workflow check](history/2026-12-09-integration-workflow-checks.md) |
-| 15 | OAuth Provider, JWT and the read-only MCP client, with consent revoked and the member removed. | 4 | doing |
-| 16 | Device Authorization and CIMD. | 15 | doing |
+| 15 | OAuth Provider, JWT and the read-only MCP client, with consent revoked and the member removed. | 4 | done [MCP & device checks](history/2026-12-11-integration-trial-mcp-device.md) |
+| 16 | Device Authorization and CIMD. | 15 | doing [device check](history/2026-12-11-integration-trial-mcp-device.md) |
 | 17 | API Key and Agent Auth. | 15 | doing |
 | 18 | Stripe in test mode. | 4 | doing |
 | 19 | Dub. | 4 | doing |
