@@ -84,7 +84,7 @@ const mailDelivery = ({
   return { deliver, deliverInvitation }
 }
 
-const resendDelivery = ({
+const resendSend = ({
   from,
   recipient,
   key,
@@ -94,52 +94,20 @@ const resendDelivery = ({
   readonly recipient: string
   readonly key: Redacted.Redacted<string>
   readonly http: HttpClient.HttpClient
-}): SignInCodeDeliveryShape => {
+}) => {
   const provider = Context.make(HttpClient.HttpClient, http).pipe(
     Context.add(Resend.Credentials, Effect.succeed({ apiKey: key, apiBaseUrl: Resend.DEFAULT_API_BASE_URL })),
     Context.add(Resend.Retry.Retry, { while: () => false })
   )
   const refused = () => SignInCodeUndelivered.make({ provider: "Resend" })
-  const built = mailDelivery({
-    prefix: "Resend",
-    send: (mail) => {
-      if (!allowedTrialRecipient({ recipient, to: mail.to })) return Effect.fail(refused())
-      return Resend.createEmail({ from, to: [mail.to], subject: mail.subject, text: mail.text }).pipe(
-        Effect.provideContext(provider),
-        Effect.asVoid,
-        Effect.mapError(refused)
-      )
-    }
-  })
-  const deliver: SignInCodeDeliveryShape["deliver"] = built.deliver
-  const deliverInvitation: SignInCodeDeliveryShape["deliverInvitation"] = built.deliverInvitation
-  return { deliver, deliverInvitation }
-}
-
-/**
- * Delivers the code to the verified account that requested it. The binding enforces the allowed sender and
- * destination. A provider failure reaches the caller with only the provider name.
- *
- * @category constructors
- */
-const emailSignInDelivery = ({
-  binding,
-  from
-}: {
-  readonly binding: SendEmail
-  readonly from: string
-}): SignInCodeDeliveryShape => {
-  const built = mailDelivery({
-    prefix: "CloudflareEmail",
-    send: (mail) =>
-      Effect.tryPromise({
-        try: () => binding.send({ from, to: mail.to, subject: mail.subject, text: mail.text }),
-        catch: () => SignInCodeUndelivered.make({ provider: "Cloudflare Email" })
-      }).pipe(Effect.asVoid)
-  })
-  const deliver: SignInCodeDeliveryShape["deliver"] = built.deliver
-  const deliverInvitation: SignInCodeDeliveryShape["deliverInvitation"] = built.deliverInvitation
-  return { deliver, deliverInvitation }
+  return (mail: OutboundMail): Effect.Effect<void, SignInCodeUndelivered> => {
+    if (!allowedTrialRecipient({ recipient, to: mail.to })) return Effect.fail(refused())
+    return Resend.createEmail({ from, to: [mail.to], subject: mail.subject, text: mail.text }).pipe(
+      Effect.provideContext(provider),
+      Effect.asVoid,
+      Effect.mapError(refused)
+    )
+  }
 }
 
 /**
@@ -177,16 +145,25 @@ export const trialMail = ({
               key: key.pipe(O.filter(hasText), O.map(Redacted.make)),
               http: O.fromUndefinedOr(http)
             }),
-            resendDelivery
+            (target) => mailDelivery({ prefix: "Resend", send: resendSend(target) })
           )
     return { ready: O.isSome(delivery), delivery }
   }
   if (accessOnly) {
     return { ready: P.isUndefined(binding) && P.isUndefined(from), delivery: O.none<SignInCodeDeliveryShape>() }
   }
+  // Cloudflare SendEmail binding enforces allowed sender and destination; failures surface only the provider name.
   const delivery = O.map(
     O.all({ binding: O.fromUndefinedOr(binding), from: O.liftPredicate(from, S.is(S.NonEmptyString)) }),
-    emailSignInDelivery
+    (target) =>
+      mailDelivery({
+        prefix: "CloudflareEmail",
+        send: (mail) =>
+          Effect.tryPromise({
+            try: () => target.binding.send({ from: target.from, to: mail.to, subject: mail.subject, text: mail.text }),
+            catch: () => SignInCodeUndelivered.make({ provider: "Cloudflare Email" })
+          }).pipe(Effect.asVoid)
+      })
   )
   return { ready: O.isSome(delivery), delivery }
 }
