@@ -7,16 +7,19 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Cookies from "effect/http/Cookies"
 import type * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { itemsReadScope } from "@inventory/access-host/McpIssuer"
 
 import { $I } from "../../../../src/internal/identity.ts"
 import type { CommandFailed } from "../../Cli.errors.ts"
-import { decoded, holds, send } from "./TrialSite.task.ts"
+import { decoded, holds, send, signInReviewerPrairie } from "./TrialSite.task.ts"
 
 /**
  * The loopback callback URI registered for the trial's public native OAuth clients.
@@ -33,7 +36,7 @@ export const trialOauthRedirectUri = "http://127.0.0.1/callback"
 export class IssuedToken extends S.Opaque<IssuedToken, { readonly brand: unique symbol }>()(
   S.Struct({
     access_token: S.String.pipe(S.annotateKey({ description: "The issued JWT access token" }))
-  }).pipe($I.annotate("TrialIssuedToken", { description: "A token response from /api/auth/oauth2/token" }))
+  }).pipe($I.annotate("IssuedToken", { description: "A token response from /api/auth/oauth2/token" }))
 ) {}
 
 export declare namespace IssuedToken {
@@ -49,13 +52,13 @@ export declare namespace IssuedToken {
 
 class RegisteredClient extends S.Opaque<RegisteredClient, { readonly brand: unique symbol }>()(
   S.Struct({ client_id: S.String }).pipe(
-    $I.annotate("TrialRegisteredClient", { description: "A registered OAuth client identifier" })
+    $I.annotate("RegisteredClient", { description: "A registered OAuth client identifier" })
   )
 ) {}
 
 class StoredConsent extends S.Opaque<StoredConsent, { readonly brand: unique symbol }>()(
   S.Struct({ id: S.String }).pipe(
-    $I.annotate("TrialStoredConsent", { description: "A stored OAuth consent row for deletion" })
+    $I.annotate("StoredConsent", { description: "A stored OAuth consent row for deletion" })
   )
 ) {}
 
@@ -72,7 +75,7 @@ class McpListResult extends S.Opaque<McpListResult, { readonly brand: unique sym
         })
       )
     })
-  }).pipe($I.annotate("TrialMcpListResult", { description: "An MCP tools/call result payload" }))
+  }).pipe($I.annotate("McpListResult", { description: "An MCP tools/call result payload" }))
 ) {}
 
 class McpErrorResponse extends S.Opaque<McpErrorResponse, { readonly brand: unique symbol }>()(
@@ -81,17 +84,17 @@ class McpErrorResponse extends S.Opaque<McpErrorResponse, { readonly brand: uniq
       code: S.Finite,
       message: S.String
     })
-  }).pipe($I.annotate("TrialMcpErrorResponse", { description: "An MCP error payload returned on refusal" }))
+  }).pipe($I.annotate("McpErrorResponse", { description: "An MCP error payload returned on refusal" }))
 ) {}
 
-const JsonArray = S.fromJsonString(S.Array(S.Unknown))
+const JsonArray = S.Unknown.pipe(
+  S.Array,
+  S.fromJsonString,
+  withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
+)
 
-/**
- * Register a public native PKCE client with read-only items scope for the admin's active organization.
- *
- * @category programs
- */
-export const registerOauthClient = Effect.fn("TrialOauth.registerOauthClient")(function* (input: {
+/** Register a public native PKCE client with read-only items scope for the admin's active organization. */
+const registerOauthClient = Effect.fn("TrialOauth.registerOauthClient")(function* (input: {
   readonly origin: string
   readonly cookies: Cookies.Cookies
   readonly name: string
@@ -118,6 +121,33 @@ export const registerOauthClient = Effect.fn("TrialOauth.registerOauthClient")(f
   })
   const client = yield* decoded({ response, schema: RegisteredClient, what: input.what })
   return client.client_id
+})
+
+/**
+ * Sign in as the Prairie reviewer, open Prairie and register a public native OAuth client.
+ *
+ * @category programs
+ */
+export const openOauthTrialClient = Effect.fn("TrialOauth.openOauthTrialClient")(function* (input: {
+  readonly origin: string
+  readonly reviewerPassword: Redacted.Redacted<string>
+  readonly name: string
+  readonly grantTypes: ReadonlyArray<string>
+  readonly what: string
+}): Effect.fn.Return<
+  { readonly cookies: Cookies.Cookies; readonly clientId: string },
+  CommandFailed,
+  HttpClient.HttpClient
+> {
+  const cookies = yield* signInReviewerPrairie({ origin: input.origin, password: input.reviewerPassword })
+  const clientId = yield* registerOauthClient({
+    origin: input.origin,
+    cookies,
+    name: input.name,
+    grantTypes: input.grantTypes,
+    what: input.what
+  })
+  return { cookies, clientId }
 })
 
 /**
@@ -173,7 +203,7 @@ export const assertMcpListOk = Effect.fn("TrialOauth.assertMcpListOk")(function*
   const listed = yield* decoded({ response, schema: McpListResult, what: input.what })
   const first = A.head(listed.result.content)
   yield* holds({
-    ok: O.exists(first, (entry) => O.isSome(S.decodeUnknownOption(JsonArray)(entry.text))),
+    ok: O.exists(first, (entry) => O.isSome(JsonArray.decodeOption(entry.text))),
     message: `${input.what} did not return a JSON array of items.`
   })
 })

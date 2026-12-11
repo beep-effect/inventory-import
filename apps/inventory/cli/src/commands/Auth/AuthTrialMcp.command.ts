@@ -1,5 +1,5 @@
 /**
- * On the deployed integration stage, verify step 15's OAuth and MCP flow: non-admin registration refusal, denied and
+ * On the deployed integration stage, verify the OAuth and MCP flow: non-admin registration refusal, denied and
  * approved PKCE authorization, JWKS verification of the issued JWT, tampered-token refusal, `/mcp` listing, consent
  * revocation, and Prairie member removal ending Prairie MCP access while keeping Northline working.
  *
@@ -7,7 +7,6 @@
  */
 
 import * as A from "effect/Array"
-import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -20,6 +19,8 @@ import type * as Cookies from "effect/http/Cookies"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { itemsReadScope, mcpResourceOf } from "@inventory/access-host/McpIssuer"
 import { registrationRefusal } from "@inventory/access-host/McpRegistration"
 
@@ -31,7 +32,7 @@ import {
   assertMcpListOk,
   assertMcpRefused,
   callMcp,
-  registerOauthClient,
+  openOauthTrialClient,
   revokeAllConsents,
   trialOauthRedirectUri
 } from "./TrialOauth.task.ts"
@@ -39,23 +40,21 @@ import {
   decoded,
   failed,
   holds,
-  impersonate,
+  impersonateInOrganization,
   kept,
   northlineId,
   prairieId,
-  reviewer,
   selectOrganization,
   send,
-  signIn,
   stopImpersonating,
-  trialOrigin
+  trialCredentials
 } from "./TrialSite.task.ts"
 
 const pkceVerifier = Str.repeat(48)("a")
 
 class Redirected extends S.Opaque<Redirected, { readonly brand: unique symbol }>()(
   S.Struct({ url: S.String }).pipe(
-    $I.annotate("TrialOauthRedirected", { description: "Consent redirect URL returned by Better Auth" })
+    $I.annotate("Redirected", { description: "Consent redirect URL returned by Better Auth" })
   )
 ) {}
 
@@ -64,31 +63,36 @@ class McpToolsList extends S.Opaque<McpToolsList, { readonly brand: unique symbo
     result: S.Struct({
       tools: S.Array(S.Struct({ name: S.String }))
     })
-  }).pipe($I.annotate("TrialMcpToolsList", { description: "The tools/list answer from /mcp" }))
+  }).pipe($I.annotate("McpToolsList", { description: "The tools/list answer from /mcp" }))
 ) {}
 
 class TokenHeader extends S.Opaque<TokenHeader, { readonly brand: unique symbol }>()(
   S.Struct({ kid: S.String, alg: S.String }).pipe(
-    $I.annotate("TrialMcpTokenHeader", { description: "The JWT header decoded from an issued MCP access token" })
+    $I.annotate("TokenHeader", { description: "The JWT header decoded from an issued MCP access token" })
   )
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(TokenHeader).pipe(
+    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+  )
+}
 
 class TokenClaims extends S.Opaque<TokenClaims, { readonly brand: unique symbol }>()(
   S.Struct({
     iss: S.String,
     scope: S.String,
     organization_id: S.String
-  }).pipe($I.annotate("TrialMcpTokenClaims", { description: "The JWT claims decoded from an issued MCP access token" }))
-) {}
+  }).pipe($I.annotate("TokenClaims", { description: "The JWT claims decoded from an issued MCP access token" }))
+) {
+  static readonly FromJson = S.fromJsonString(TokenClaims).pipe(
+    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+  )
+}
 
 class JwksKeySet extends S.Opaque<JwksKeySet, { readonly brand: unique symbol }>()(
   S.Struct({
     keys: S.Array(S.Struct({ kid: S.String, kty: S.String }))
-  }).pipe($I.annotate("TrialMcpJwksKeySet", { description: "The stage's published JWKS key entries" }))
+  }).pipe($I.annotate("JwksKeySet", { description: "The stage's published JWKS key entries" }))
 ) {}
-
-const TokenHeaderJson = S.fromJsonString(TokenHeader)
-const TokenClaimsJson = S.fromJsonString(TokenClaims)
 
 const pkceChallenge = Effect.tryPromise({
   try: () => crypto.subtle.digest("SHA-256", new TextEncoder().encode(pkceVerifier)),
@@ -100,17 +104,12 @@ const verifyNonAdminRefusal = Effect.fn("AuthTrialMcp.verifyNonAdminRefusal")(fu
   readonly origin: string
   readonly operatorPassword: Redacted.Redacted<string>
 }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
-  const asDana = yield* impersonate({
+  const danaOnNorthline = yield* impersonateInOrganization({
     origin: input.origin,
     operatorPassword: input.operatorPassword,
     userId: "usr_dana",
-    what: "Opening Dana's impersonated session"
-  })
-  const danaOnNorthline = yield* selectOrganization({
-    origin: input.origin,
-    cookies: asDana,
     organizationId: northlineId,
-    what: "Selecting Northline as Dana"
+    what: "Dana's impersonated session"
   })
   const refused = yield* send({
     origin: input.origin,
@@ -246,12 +245,12 @@ const verifyTokenAgainstJwks = Effect.fn("AuthTrialMcp.verifyTokenAgainstJwks")(
   if (!P.isString(rawHeader) || !P.isString(rawPayload) || !P.isString(rawSignature)) {
     return yield* failed("The issued MCP token was not a signed three-part JWT.")
   }
-  const header = yield* S.decodeUnknownEffect(TokenHeaderJson)(
-    Buffer.from(rawHeader, "base64url").toString("utf8")
-  ).pipe(Effect.mapError(() => failed("Could not decode the issued JWT header.")))
-  const claims = yield* S.decodeUnknownEffect(TokenClaimsJson)(
-    Buffer.from(rawPayload, "base64url").toString("utf8")
-  ).pipe(Effect.mapError(() => failed("Could not decode the issued JWT claims.")))
+  const header = yield* TokenHeader.FromJson.decodeEffect(Buffer.from(rawHeader, "base64url").toString("utf8")).pipe(
+    Effect.mapError(() => failed("Could not decode the issued JWT header."))
+  )
+  const claims = yield* TokenClaims.FromJson.decodeEffect(Buffer.from(rawPayload, "base64url").toString("utf8")).pipe(
+    Effect.mapError(() => failed("Could not decode the issued JWT claims."))
+  )
   const jwksResponse = yield* send({
     origin: input.origin,
     method: "GET",
@@ -278,17 +277,12 @@ const verifyMemberRemoval = Effect.fn("AuthTrialMcp.verifyMemberRemoval")(functi
   readonly clientId: string
   readonly challenge: string
 }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
-  const asMcpMember = yield* impersonate({
+  const onPrairie = yield* impersonateInOrganization({
     origin: input.origin,
     operatorPassword: input.operatorPassword,
     userId: "usr_mcp_member",
-    what: "Opening MCP member's impersonated session"
-  })
-  const onPrairie = yield* selectOrganization({
-    origin: input.origin,
-    cookies: asMcpMember,
     organizationId: prairieId,
-    what: "Selecting Prairie as MCP member"
+    what: "MCP member's impersonated session"
   })
   const prairieToken = yield* obtainPkceToken({
     origin: input.origin,
@@ -353,24 +347,15 @@ const verifyMemberRemoval = Effect.fn("AuthTrialMcp.verifyMemberRemoval")(functi
 })
 
 const verify = Effect.gen(function* () {
-  const origin = yield* trialOrigin
-  const reviewerPassword = yield* Config.Redacted("AUTH_INTEGRATION_REVIEWER_PASSWORD")
-  const operatorPassword = yield* Config.Redacted("AUTH_INTEGRATION_OPERATOR_PASSWORD")
+  const { origin, reviewerPassword, operatorPassword } = yield* trialCredentials
   const challenge = yield* pkceChallenge
 
   yield* verifyNonAdminRefusal({ origin, operatorPassword })
   yield* Console.log("Refused a non-admin OAuth client registration (HTTP 403).")
 
-  const signedIn = yield* signIn({ origin, email: reviewer, password: reviewerPassword, what: "Reviewer sign-in" })
-  const reviewerPrairie = yield* selectOrganization({
+  const { cookies: reviewerPrairie, clientId } = yield* openOauthTrialClient({
     origin,
-    cookies: signedIn,
-    organizationId: prairieId,
-    what: "Selecting Prairie as reviewer"
-  })
-  const clientId = yield* registerOauthClient({
-    origin,
-    cookies: reviewerPrairie,
+    reviewerPassword,
     name: "Trial items reader",
     grantTypes: ["authorization_code"],
     what: "Registering the PKCE OAuth client"
@@ -427,14 +412,14 @@ const verify = Effect.gen(function* () {
 }).pipe(Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }))
 
 /**
- * Exercise step 15's OAuth PKCE, JWT/JWKS, `/mcp`, consent revocation and member-removal lifecycle on the stage.
+ * Exercise the OAuth PKCE, JWT/JWKS, `/mcp`, consent revocation and member-removal lifecycle on the stage.
  *
  * @category commands
  */
 export const authTrialMcpCommand = Command.make("trial-mcp", {}, () => verify).pipe(
   Command.provide(FetchHttpClient.layer),
   Command.withDescription(
-    "Check step 15's OAuth PKCE consent, JWKS verification, /mcp reads, revocation and member removal on the integration stage"
+    "Check OAuth PKCE consent, JWKS verification, /mcp reads, revocation and member removal on the integration stage"
   ),
   example({ does: "Verifies PKCE OAuth, JWKS, /mcp reads, revocation and member removal" })
 )

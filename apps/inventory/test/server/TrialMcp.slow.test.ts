@@ -116,7 +116,7 @@ const openTrialApp = Effect.fn("TrialMcpTest.openTrialApp")(function* (input: {
   readonly pluginRoutes: boolean
 }): Effect.fn.Return<
   AppServer,
-  PlatformError.PlatformError | Effect.Error<typeof temporaryPostgres>,
+  PlatformError.PlatformError | S.SchemaError | Effect.Error<typeof temporaryPostgres>,
   D1Binding | FileSystem.FileSystem | Scope.Scope
 > {
   const source = yield* D1Binding
@@ -186,7 +186,7 @@ const callSite = Effect.fn("TrialMcpTest.callSite")(function* (input: {
     onNone: () => O.as(jsonBody, "application/json")
   })
   const encodedBody = yield* O.match(formBody, {
-    onSome: (form) => Effect.succeed(O.some(new URLSearchParams(form).toString())),
+    onSome: (form) => Effect.succeedSome(new URLSearchParams(form).toString()),
     onNone: () =>
       jsonBody.pipe(
         O.map((value) => UnknownValue.FromJson.encodeEffect(value).pipe(Effect.orDie)),
@@ -262,10 +262,9 @@ const pkceTokenFor = Effect.fn("TrialMcpTest.pkceTokenFor")(function* (input: {
     cookie: Cookies.toCookieHeader(input.jar)
   })
   expect(authz.status).toBe(302)
-  const location = O.fromNullishOr(authz.headers.get("location"))
-  if (O.isNone(location)) return yield* Effect.die(Invariant.make({ message: "Missing authorize redirect location" }))
+  const location = yield* O.fromNullishOr(authz.headers.get("location")).pipe(Effect.fromOption, Effect.orDie)
   const jar = mergeCookies({ held: input.jar, response: authz })
-  const query = new URL(location.value, testOrigin).searchParams.toString()
+  const query = new URL(location, testOrigin).searchParams.toString()
   const consented = yield* callSite({
     site: input.site,
     method: "POST",
@@ -275,15 +274,17 @@ const pkceTokenFor = Effect.fn("TrialMcpTest.pkceTokenFor")(function* (input: {
   })
   expect(consented.status).toBe(200)
   const redirect = yield* readJson({ schema: RedirectAnswer, response: consented })
-  const code = O.fromNullishOr(new URL(redirect.url).searchParams.get("code"))
-  if (O.isNone(code)) return yield* Effect.die(Invariant.make({ message: "Missing authorization code" }))
+  const code = yield* O.fromNullishOr(new URL(redirect.url).searchParams.get("code")).pipe(
+    Effect.fromOption,
+    Effect.orDie
+  )
   const traded = yield* callSite({
     site: input.site,
     method: "POST",
     path: "/api/auth/oauth2/token",
     formBody: {
       grant_type: "authorization_code",
-      code: code.value,
+      code,
       redirect_uri: redirectUri,
       client_id: input.clientId,
       code_verifier: verifier,
@@ -319,7 +320,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
       "keeps /mcp and /api/auth/device/* closed when pluginRoutes is false",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        PlatformError.PlatformError | Effect.Error<typeof temporaryPostgres>,
+        PlatformError.PlatformError | S.SchemaError | Effect.Error<typeof temporaryPostgres>,
         D1Binding | FileSystem.FileSystem | Scope.Scope
       > {
         const site = yield* openTrialApp({ pluginRoutes: false })
@@ -395,14 +396,13 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         })
         expect(consents.status).toBe(200)
         const consentRows = yield* readJson({ schema: S.Array(ConsentEntry), response: consents })
-        const firstConsent = A.head(consentRows)
-        if (O.isNone(firstConsent)) return yield* Effect.die(Invariant.make({ message: "Missing stored consent" }))
+        const firstConsent = yield* A.head(consentRows).pipe(Effect.fromOption, Effect.orDie)
         const deletedConsent = yield* callSite({
           site,
           method: "POST",
           path: "/api/auth/oauth2/delete-consent",
           cookie: Cookies.toCookieHeader(danaPrairie),
-          jsonBody: { id: firstConsent.value.id }
+          jsonBody: { id: firstConsent.id }
         })
         expect(deletedConsent.status).toBe(200)
         const revoked = yield* listItemsCall({ site, bearer: danaToken, id: "dana-revoked" })

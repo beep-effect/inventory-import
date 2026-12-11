@@ -7,7 +7,6 @@
  */
 
 import * as A from "effect/Array"
-import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import type * as Redacted from "effect/Redacted"
@@ -23,16 +22,14 @@ import { example } from "../../Door.data.ts"
 import {
   decoded,
   holds,
-  impersonate,
+  impersonateInOrganization,
   northlineId,
   prairieId,
   refusalOf,
-  reviewer,
-  selectOrganization,
   send,
-  signIn,
+  signInReviewerPrairie,
   stopImpersonating,
-  trialOrigin
+  trialCredentials
 } from "./TrialSite.task.ts"
 
 const reviewerId = "usr_reviewer"
@@ -207,17 +204,12 @@ const verifyNonAdminRefusal = Effect.fn("AuthTrialOrganization.verifyNonAdminRef
   readonly origin: string
   readonly operatorPassword: Redacted.Redacted<string>
 }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
-  const asDana = yield* impersonate({
+  const danaOnNorthline = yield* impersonateInOrganization({
     origin: input.origin,
     operatorPassword: input.operatorPassword,
     userId: "usr_dana",
-    what: "Opening Dana's impersonated session"
-  })
-  const danaOnNorthline = yield* selectOrganization({
-    origin: input.origin,
-    cookies: asDana,
     organizationId: northlineId,
-    what: "Selecting Northline as Dana"
+    what: "Dana's impersonated session"
   })
   const refused = yield* send({
     origin: input.origin,
@@ -241,21 +233,8 @@ const verifyNonAdminRefusal = Effect.fn("AuthTrialOrganization.verifyNonAdminRef
 })
 
 const verify = Effect.gen(function* () {
-  const origin = yield* trialOrigin
-  const reviewerPassword = yield* Config.Redacted("AUTH_INTEGRATION_REVIEWER_PASSWORD")
-  const operatorPassword = yield* Config.Redacted("AUTH_INTEGRATION_OPERATOR_PASSWORD")
-  const signedIn = yield* signIn({
-    origin,
-    email: reviewer,
-    password: reviewerPassword,
-    what: "The reviewer's sign-in"
-  })
-  const cookies = yield* selectOrganization({
-    origin,
-    cookies: signedIn,
-    organizationId: prairieId,
-    what: "Selecting Prairie as reviewer"
-  })
+  const { origin, reviewerPassword, operatorPassword } = yield* trialCredentials
+  const cookies = yield* signInReviewerPrairie({ origin, password: reviewerPassword })
   const before = yield* readSession({
     origin,
     cookies,

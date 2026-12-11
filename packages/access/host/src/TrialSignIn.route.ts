@@ -367,7 +367,7 @@ export const trialSignIn = (input: {
           })
         )
       }, Effect.scoped)
-      const mcpBearer: McpBearer = {
+      const mcpBearer: BetterAuthShape["mcpBearer"] = {
         issuer: resolved.issuer,
         verify: dual(2, (request: Request, options: BearerOptions) => verifyMcp({ request, options })),
         consentStands
@@ -421,14 +421,9 @@ export const trialSignIn = (input: {
         return yield* settled({ pool, directory, request, response })
       }, Effect.scoped)
       // The request opens the selected driver. Until then there is no registered route to report.
-      return BetterAuth.of({
-        publicOrigin,
-        handle,
-        endpoint,
-        session,
-        api,
-        adapter,
-        ...(input.pluginRoutes ? { mcpBearer } : {})
-      })
+      if (input.pluginRoutes) {
+        return BetterAuth.of({ publicOrigin, handle, endpoint, session, api, adapter, mcpBearer })
+      }
+      return BetterAuth.of({ publicOrigin, handle, endpoint, session, api, adapter })
     })
   )

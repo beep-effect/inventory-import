@@ -9,6 +9,7 @@ import { expect, it } from "@effect/vitest"
 import { assertDefined, assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Str from "effect/String"
 
 import { deviceOrganizationRefusal } from "@inventory/access-host/DeviceGrant"
 import { registrationRefusal } from "@inventory/access-host/McpRegistration"
@@ -332,7 +333,7 @@ it.effect(
     const fetch = answering({ answers: mcp })
     const ran = yield* ranAgainst({ command: authTrialMcpCommand, words: ["trial-mcp"], env, fetch })
     assertSuccess(ran.result, undefined)
-    expect(A.map(sentPaths(fetch), (path) => path.split("?")[0])).toEqual([
+    expect(A.map(sentPaths(fetch), (path) => A.headNonEmpty(Str.split("?")(path)))).toEqual([
       "/api/auth/sign-in/email",
       "/api/auth/admin/impersonate-user",
       "/api/auth/organization/set-active",

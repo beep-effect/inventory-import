@@ -280,11 +280,77 @@ export const selectOrganization = Effect.fn("TrialSite.selectOrganization")(func
 })
 
 /**
- * Sign in as the named operator and open an impersonated session for `userId`.
+ * Read the integration stage origin and the reviewer and operator passwords from the environment.
  *
  * @category programs
  */
-export const impersonate = Effect.fn("TrialSite.impersonate")(function* (input: {
+export const trialCredentials: Effect.Effect<
+  {
+    readonly origin: string
+    readonly reviewerPassword: Redacted.Redacted<string>
+    readonly operatorPassword: Redacted.Redacted<string>
+  },
+  CommandFailed | Config.ConfigError
+> = Effect.gen(function* () {
+  const origin = yield* trialOrigin
+  const reviewerPassword = yield* Config.Redacted("AUTH_INTEGRATION_REVIEWER_PASSWORD")
+  const operatorPassword = yield* Config.Redacted("AUTH_INTEGRATION_OPERATOR_PASSWORD")
+  return { origin, reviewerPassword, operatorPassword }
+})
+
+/**
+ * Sign in as the Prairie reviewer and open Prairie as the active organization.
+ *
+ * @category programs
+ */
+export const signInReviewerPrairie = Effect.fn("TrialSite.signInReviewerPrairie")(function* (input: {
+  readonly origin: string
+  readonly password: Redacted.Redacted<string>
+}): Effect.fn.Return<Cookies.Cookies, CommandFailed, HttpClient.HttpClient> {
+  const signedIn = yield* signIn({
+    origin: input.origin,
+    email: reviewer,
+    password: input.password,
+    what: "The reviewer's sign-in"
+  })
+  return yield* selectOrganization({
+    origin: input.origin,
+    cookies: signedIn,
+    organizationId: prairieId,
+    what: "Selecting Prairie as reviewer"
+  })
+})
+
+/**
+ * Impersonate `userId` via the named operator and select `organizationId` on that session.
+ *
+ * @category programs
+ */
+export const impersonateInOrganization = Effect.fn("TrialSite.impersonateInOrganization")(function* (input: {
+  readonly origin: string
+  readonly operatorPassword: Redacted.Redacted<string>
+  readonly userId: string
+  readonly organizationId: string
+  readonly what: string
+}): Effect.fn.Return<Cookies.Cookies, CommandFailed, HttpClient.HttpClient> {
+  const impersonated = yield* impersonate({
+    origin: input.origin,
+    operatorPassword: input.operatorPassword,
+    userId: input.userId,
+    what: `Opening ${input.what}`
+  })
+  return yield* selectOrganization({
+    origin: input.origin,
+    cookies: impersonated,
+    organizationId: input.organizationId,
+    what: `Selecting ${input.organizationId} for ${input.what}`
+  })
+})
+
+/**
+ * Sign in as the named operator and open an impersonated session for `userId`.
+ */
+const impersonate = Effect.fn("TrialSite.impersonate")(function* (input: {
   readonly origin: string
   readonly operatorPassword: Redacted.Redacted<string>
   readonly userId: string
@@ -328,4 +394,72 @@ export const stopImpersonating = Effect.fn("TrialSite.stopImpersonating")(functi
     what: input.what
   })
   return kept({ held: input.cookies, response })
+})
+
+/**
+ * Read the integration stage origin and the reviewer and operator passwords from the environment.
+ *
+ * @category programs
+ */
+export const trialCredentials: Effect.Effect<
+  {
+    readonly origin: string
+    readonly reviewerPassword: Redacted.Redacted<string>
+    readonly operatorPassword: Redacted.Redacted<string>
+  },
+  CommandFailed | Config.ConfigError
+> = Effect.gen(function* () {
+  const origin = yield* trialOrigin
+  const reviewerPassword = yield* Config.Redacted("AUTH_INTEGRATION_REVIEWER_PASSWORD")
+  const operatorPassword = yield* Config.Redacted("AUTH_INTEGRATION_OPERATOR_PASSWORD")
+  return { origin, reviewerPassword, operatorPassword }
+})
+
+/**
+ * Sign in as the Prairie reviewer and open Prairie as the active organization.
+ *
+ * @category programs
+ */
+export const signInReviewerPrairie = Effect.fn("TrialSite.signInReviewerPrairie")(function* (input: {
+  readonly origin: string
+  readonly password: Redacted.Redacted<string>
+}): Effect.fn.Return<Cookies.Cookies, CommandFailed, HttpClient.HttpClient> {
+  const signedIn = yield* signIn({
+    origin: input.origin,
+    email: reviewer,
+    password: input.password,
+    what: "The reviewer's sign-in"
+  })
+  return yield* selectOrganization({
+    origin: input.origin,
+    cookies: signedIn,
+    organizationId: prairieId,
+    what: "Selecting Prairie as reviewer"
+  })
+})
+
+/**
+ * Impersonate `userId` via the named operator and select `organizationId` on that session.
+ *
+ * @category programs
+ */
+export const impersonateInOrganization = Effect.fn("TrialSite.impersonateInOrganization")(function* (input: {
+  readonly origin: string
+  readonly operatorPassword: Redacted.Redacted<string>
+  readonly userId: string
+  readonly organizationId: string
+  readonly what: string
+}): Effect.fn.Return<Cookies.Cookies, CommandFailed, HttpClient.HttpClient> {
+  const impersonated = yield* impersonate({
+    origin: input.origin,
+    operatorPassword: input.operatorPassword,
+    userId: input.userId,
+    what: `Opening ${input.what}`
+  })
+  return yield* selectOrganization({
+    origin: input.origin,
+    cookies: impersonated,
+    organizationId: input.organizationId,
+    what: `Selecting ${input.organizationId} for ${input.what}`
+  })
 })

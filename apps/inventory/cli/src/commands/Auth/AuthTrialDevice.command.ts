@@ -1,5 +1,5 @@
 /**
- * On the deployed integration stage, verify step 16's OAuth device authorization grant: denying a code returns
+ * On the deployed integration stage, verify the OAuth device authorization grant: denying a code returns
  * `access_denied`, approving without an active organization is refused, approving in Prairie keeps `/device/token`
  * closed, exchanges once for a token that reads `/mcp`, refuses a second exchange with `invalid_grant`, and stops
  * once consent is revoked.
@@ -7,7 +7,6 @@
  * @packageDocumentation
  */
 
-import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import type * as Redacted from "effect/Redacted"
@@ -29,39 +28,33 @@ import {
   IssuedToken,
   assertMcpListOk,
   assertMcpRefused,
-  registerOauthClient,
+  openOauthTrialClient,
   revokeAllConsents
 } from "./TrialOauth.task.ts"
-import {
-  decoded,
-  holds,
-  operator,
-  prairieId,
-  reviewer,
-  selectOrganization,
-  send,
-  signIn,
-  trialOrigin
-} from "./TrialSite.task.ts"
+import { decoded, holds, operator, send, signIn, trialCredentials } from "./TrialSite.task.ts"
 
 class IssuedCode extends S.Opaque<IssuedCode, { readonly brand: unique symbol }>()(
   S.Struct({
     device_code: S.String,
     user_code: S.String
-  }).pipe($I.annotate("TrialDeviceIssuedCode", { description: "A device authorization response payload" }))
+  }).pipe($I.annotate("IssuedCode", { description: "A device authorization response payload" }))
 ) {}
 
 class ProtocolError extends S.Opaque<ProtocolError, { readonly brand: unique symbol }>()(
   S.Struct({
     error: S.String
-  }).pipe($I.annotate("TrialDeviceProtocolError", { description: "An OAuth error returned by /oauth2/token" }))
+  }).pipe($I.annotate("ProtocolError", { description: "An OAuth error returned by /oauth2/token" }))
 ) {}
 
 const requestDeviceCode = Effect.fn("AuthTrialDevice.requestDeviceCode")(function* (input: {
   readonly origin: string
   readonly clientId: string
   readonly what: string
-}): Effect.fn.Return<IssuedCode, CommandFailed, HttpClient.HttpClient> {
+}): Effect.fn.Return<
+  { readonly device_code: string; readonly user_code: string },
+  CommandFailed,
+  HttpClient.HttpClient
+> {
   const response = yield* send({
     origin: input.origin,
     method: "POST",
@@ -184,20 +177,10 @@ const verifyNoOrgRefusal = Effect.fn("AuthTrialDevice.verifyNoOrgRefusal")(funct
 })
 
 const verify = Effect.gen(function* () {
-  const origin = yield* trialOrigin
-  const reviewerPassword = yield* Config.Redacted("AUTH_INTEGRATION_REVIEWER_PASSWORD")
-  const operatorPassword = yield* Config.Redacted("AUTH_INTEGRATION_OPERATOR_PASSWORD")
-
-  const signedIn = yield* signIn({ origin, email: reviewer, password: reviewerPassword, what: "Reviewer sign-in" })
-  const reviewerPrairie = yield* selectOrganization({
+  const { origin, reviewerPassword, operatorPassword } = yield* trialCredentials
+  const { cookies: reviewerPrairie, clientId } = yield* openOauthTrialClient({
     origin,
-    cookies: signedIn,
-    organizationId: prairieId,
-    what: "Selecting Prairie as reviewer"
-  })
-  const clientId = yield* registerOauthClient({
-    origin,
-    cookies: reviewerPrairie,
+    reviewerPassword,
     name: "Trial device reader",
     grantTypes: ["authorization_code", deviceGrantType],
     what: "Registering the device OAuth client"
@@ -284,14 +267,14 @@ const verify = Effect.gen(function* () {
 }).pipe(Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }))
 
 /**
- * Exercise step 16's OAuth device authorization grant against `/mcp` on the deployed stage.
+ * Exercise the OAuth device authorization grant against `/mcp` on the deployed stage.
  *
  * @category commands
  */
 export const authTrialDeviceCommand = Command.make("trial-device", {}, () => verify).pipe(
   Command.provide(FetchHttpClient.layer),
   Command.withDescription(
-    "Check step 16's OAuth device authorization grant, denial, reuse refusal and /mcp read on the integration stage"
+    "Check the OAuth device authorization grant, denial, reuse refusal and /mcp read on the integration stage"
   ),
   example({ does: "Approves, denies and exchanges a device authorization grant against /mcp" })
 )
