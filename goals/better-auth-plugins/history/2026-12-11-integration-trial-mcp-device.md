@@ -6,7 +6,7 @@ description: "Hosted auth-integration.yml run 48741401651 proof for step 15 (tri
 
 # MCP and device authorization hosted checks (steps 15 and 16)
 
-On 2026-12-11, `auth-integration.yml` (`proof=plugin-checks`) passed all three jobs on `main` (`d3f63a8736a1d01f715df1877f13c964fd671db9`) in run [`48741401651`](https://github.com/beep-effect/inventory-import/actions/runs/48741401651), completing the hosted proof for Step 15 and the Device Authorization half of Step 16.
+On 2026-12-11, `auth-integration.yml` (`proof=plugin-checks`) passed all three jobs on `main` (`d3f63a8736a1d01f715df1877f13c964fd671db9`) in run [`48741401651`](https://github.com/beep-effect/inventory-import/actions/runs/48741401651), completing the hosted proof for Step 15 (`trial-tokens` and `trial-mcp`) and proving the approve, deny, second-use, and revocation flows of Device Authorization in Step 16 (`trial-device`, with the hosted expired-code check still open).
 
 ## Prior failure and fix
 
@@ -40,7 +40,7 @@ In run [`48736198331`](https://github.com/beep-effect/inventory-import/actions/r
    - `Refused device approval when no organization was open (HTTP 403).`
    - `Approved device code listed /mcp (200), refused reuse (invalid_grant) and respected revocation.`
 
-Step 15 (`OAuth Provider`, `JWT`, and the read-only `MCP` client) now has hosted evidence for every check and moves to `done`. Step 16 remains `doing` because Client ID Metadata Document (CIMD) stays open under [the CIMD transport decision](../../../decisions/2026-12-05-cimd-waits-for-a-worker-transport.md).
+Step 15 (`OAuth Provider`, `JWT`, and the read-only `MCP` client) now has hosted evidence for every check and moves to `done`. Step 16 remains `doing`: the hosted expired-code check for Device Authorization (`trial-device` verifies approve, deny, second use, and revocation, but not expiry) stays open alongside Client ID Metadata Document (CIMD), which waits on [the CIMD transport decision](../../../decisions/2026-12-05-cimd-waits-for-a-worker-transport.md).
 
 ## Teardown readback
 
