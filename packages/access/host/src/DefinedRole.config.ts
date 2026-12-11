@@ -15,7 +15,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { GenericEndpointContext } from "@better-auth/core"
+import type { GenericEndpointContext, HookEndpointContext } from "@better-auth/core"
 import type { BetterAuthPlugin } from "better-auth"
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api"
 
@@ -272,11 +272,11 @@ export const definedRoleLimits = {
   hooks: {
     before: [
       {
-        matcher: (context) => context.path === "/organization/create-role",
+        matcher: (context: HookEndpointContext) => context.path === "/organization/create-role",
         handler: createAuthMiddleware((ctx) => hook(guardCreateRoleRequest(ctx)))
       },
       ...A.map(["/organization/create-team", "/organization/update-team", "/organization/remove-team"], (path) => ({
-        matcher: (context) => context.path === path,
+        matcher: (context: HookEndpointContext) => context.path === path,
         handler: createAuthMiddleware((ctx) => hook(guardTeamRequest({ ctx, path })))
       }))
     ]
