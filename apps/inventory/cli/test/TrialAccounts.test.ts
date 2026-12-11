@@ -324,7 +324,7 @@ const makeStageFetch = (intercept: (input: InterceptInput) => O.Option<Response>
 
   const handleHandoffRedeem = (ctx: RouteContext): Response => {
     if (ctx.request.headers.get("origin") !== origin) {
-      return Response.json({ code: "HANDOFF_ORIGIN", message: "Open Inventory on the issuing site." }, { status: 403 })
+      return Response.json({ _tag: "CrossSiteRequest" }, { status: 403 })
     }
     return O.match(
       textField({ body: ctx.body, key: "token" }).pipe(
@@ -859,5 +859,24 @@ it.effect(
       ran.result,
       CommandFailed.make({ message: "Organization activity feed leaked private account recovery details." })
     )
+  })
+)
+
+it.effect(
+  "fails when a cross-origin browser handoff redemption sets a cookie",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    let redeemed = false
+    const ran = yield* runAccounts(({ method, pathname }) => {
+      if (redeemed || method !== "POST" || pathname !== "/api/auth/browser-handoff/redeem") return O.none()
+      redeemed = true
+      return O.some(
+        jsonWithCookies({
+          body: { _tag: "CrossSiteRequest" },
+          status: 403,
+          cookies: [`${sessionCookieName}=leaked; Path=/; HttpOnly; Secure`]
+        })
+      )
+    })
+    assertFailure(ran.result, CommandFailed.make({ message: "Cross-origin browser handoff redemption set a cookie." }))
   })
 )
