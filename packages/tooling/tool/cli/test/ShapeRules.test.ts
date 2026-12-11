@@ -1,5 +1,5 @@
 /**
- * The shape-rules laws (goals/shape-rules, R1 to R6): each refuses a broken case and passes the form it asks for.
+ * The shape-rules laws (R1 to R6): each refuses a broken case and passes the form it asks for.
  *
  * @packageDocumentation
  */

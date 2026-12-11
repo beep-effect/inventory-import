@@ -1,5 +1,5 @@
 /**
- * The CLI's text codecs of schema-and-unions step 7: a tool's lines and NUL-ended entries, one trimmed line, a quoted
+ * The CLI's text codecs: a tool's lines and NUL-ended entries, one trimmed line, a quoted
  * line collapsed, a path taken apart, JSON with comments, a file's frontmatter and a row of a Markdown table, each
  * read as the hand code it replaces read it.
  *

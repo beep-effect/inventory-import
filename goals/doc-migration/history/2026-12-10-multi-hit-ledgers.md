@@ -41,3 +41,11 @@ and a file at zero with a key still listed fails.
 A comment that cited a decision with a file of its own now ends in its `decision:` pointer, and the decision's
 `governs:` names the file. A citation of a frozen log's entry, which has no file, was dropped and the reason stayed,
 as in the one-hit slice. No decision file was added.
+
+## Where the slices stand
+
+All six slices were written on 2026-12-10, each stacked on the one before, since they lower the same two ledger
+files: #1704 (commands), #1705 (`Laws/internal`), #1706 (`Laws`), #1707, #1708 and the sixth (`test`, in three
+parts). With the sixth, both ledgers of `@beep/repo-cli` read `{}`, like the root parts, and every pointer the slices
+wrote names a decision whose `governs:` lists its file. The step is done when the last of them is on `main`; the
+empty ledger files go with step 6.

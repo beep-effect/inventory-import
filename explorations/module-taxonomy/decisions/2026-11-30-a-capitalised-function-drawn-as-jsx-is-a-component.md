@@ -3,6 +3,8 @@ type: Decision
 title: "a capitalised function drawn as JSX is a component, whether or not its own body draws JSX"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/test/UiComponents.test.ts
 ---
 
 Met by step 6 of [goals/ui-grammar](../../../goals/ui-grammar/PLAN.md). The finder the laws of names and props read

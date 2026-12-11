@@ -3,6 +3,8 @@ type: Decision
 title: "the client holds no word tables"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/test/Words.test.ts
 ---
 
 [Four smaller conventions join the UI grammar](2026-11-29-four-smaller-conventions-join-the-ui-grammar.md) puts a

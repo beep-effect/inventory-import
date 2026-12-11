@@ -1,5 +1,5 @@
 /**
- * The shared turbo cache in `ci.yml` (goals/ci-cache, step 5), read from the file GitHub runs and parsed as YAML: each
+ * The shared turbo cache in `ci.yml`, read from the file GitHub runs and parsed as YAML: each
  * job that runs a cached turbo task takes "The shared cache" step (`bun run beep ci shared-cache`) before its first
  * turbo step, with the four settings word for word, and names the write environment only for a merge group and a push
  * to main the merge queue did not make, once the repository's stack wrote the settings. A job that runs turbo and is
@@ -85,8 +85,8 @@ const readOnlySettings = {
 const forced = ["laws", "parts", "model"] as const
 
 /**
- * The jobs that run turbo and take no shared cache. `reason`: its one task is never cached (packages/ontology/
- * turbo.json), and no run forces it, so a write there could keep a workstation's result.
+ * The jobs that run turbo and take no shared cache. `reason`: its one task is never cached (the ontology
+ * package's `turbo.json`), and no run forces it, so a write there could keep a workstation's result.
  */
 const localOnly = ["reason"] as const
 
