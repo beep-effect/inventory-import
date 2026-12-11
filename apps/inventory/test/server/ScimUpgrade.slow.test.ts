@@ -423,7 +423,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       expect(Result.isFailure(blocked) && NotSignedIn.is(blocked.failure)).toBe(true)
       const authority = yield* AccessAdaptersD1.pipe(
         Layer.provide(shared.database),
-        Layer.provide(Layer.orDie(browserAuth)),
+        Layer.provideMerge(Layer.orDie(browserAuth)),
         Layer.merge(SecureRandom.layerWebCrypto),
         Layer.build
       )

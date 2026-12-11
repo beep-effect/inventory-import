@@ -31,6 +31,7 @@ import { APIError } from "better-auth"
 import { boolean, integer, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core"
 import type { Pool } from "pg"
 
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { hook } from "@beep/better-auth/Hooks"
 import { D1Binding } from "@beep/d1/D1"
 
@@ -50,10 +51,13 @@ import { DisplayName } from "@inventory/kernel/Text"
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
 import { MemberDirectoryD1 } from "./MemberDirectory.adapter.ts"
+import { AuthModels, findAuthRow } from "./internal/authRead.ts"
 import { $I } from "./internal/identity.ts"
+import { readRefused } from "./internal/storage.ts"
 
 /**
  * The operator-approved link, its desired role and the last revision applied to D1.
+ * Stays ours: app-owned SCIM plugin table tracking operator-approved directory links outside Better Auth's core schema.
  *
  * @category constants
  */
@@ -280,32 +284,45 @@ export const trialDirectory = (connection: Effect.Effect<Pool, never, Scope.Scop
   ).pipe(Layer.provide(MemberDirectoryD1))
 
 /**
- * Look up the linked D1 member under the directory actor. A removal replay may use its retained tombstone.
+ * Look up the linked member under the directory actor through Better Auth's adapter. A removal replay may use its
+ * retained tombstone.
  *
  * @category programs
  */
 const memberAlreadyRemoved = Effect.fn("Access.memberAlreadyRemoved")(function* (
   row: Link
-): Effect.fn.Return<boolean, APIError, D1Binding> {
-  const source = yield* D1Binding
-  const member = yield* Effect.promise(() =>
-    source
-      .prepare(`SELECT who.userId, who.removedAt FROM member who
-      JOIN member connection ON connection.organizationId=who.organizationId
-      WHERE who.organizationId=? AND who.id=?
-      AND connection.id=? AND connection.userId IS NULL AND connection.removedAt IS NULL`)
-      .bind(row.organizationId, row.memberId, row.actorId)
-      .first<{ readonly userId: string | null; readonly removedAt: string | null }>()
-  )
-  if (P.isNull(member)) return yield* Effect.fail(notBound())
-  if (P.isNull(member.removedAt) && member.userId === row.userId) return false
+): Effect.fn.Return<boolean, APIError | StorageUnavailable, BetterAuth> {
+  const { adapter } = yield* BetterAuth
+  const connection = yield* findAuthRow({
+    adapter,
+    spec: AuthModels.member,
+    where: [
+      { field: "organizationId", value: row.organizationId },
+      { field: "id", value: row.actorId },
+      { field: "userId", value: null },
+      { field: "removedAt", value: null }
+    ]
+  }).pipe(readRefused("Access.memberAlreadyRemoved"))
+  if (O.isNone(connection)) return yield* Effect.fail(notBound())
+  const who = yield* findAuthRow({
+    adapter,
+    spec: AuthModels.member,
+    where: [
+      { field: "organizationId", value: row.organizationId },
+      { field: "id", value: row.memberId }
+    ]
+  }).pipe(readRefused("Access.memberAlreadyRemoved"))
+  if (O.isNone(who)) return yield* Effect.fail(notBound())
+  if (O.isNone(who.value.removedAt) && O.exists(who.value.userId, (userId) => userId === row.userId)) return false
   // The row is the retained tombstone. Deactivation skips a second removal; reactivation links it again.
-  if (!P.isNull(member.removedAt) && P.isNull(member.userId)) return true
+  if (O.isSome(who.value.removedAt) && O.isNone(who.value.userId)) return true
   return yield* Effect.fail(notBound())
 })
 
 /**
- * Link the retained membership back to its account. The role column stays as it was when the directory removed them.
+ * Stays ours: links the retained membership back to its account so `member.id` referenced by activity and imports is
+ * unchanged; `api.addMember` would create a new member with a new id. The role column stays as it was when the
+ * directory removed them.
  *
  * @category programs
  */
@@ -369,9 +386,9 @@ class DirectoryTargetName extends S.Opaque<DirectoryTargetName, { readonly brand
 }
 
 /**
- * Grant `"viewer"` through a named directory-actor write on D1 alongside `relinkRemoved`. The SCIM directory actor
- * (`mem_directory`) has `userId IS NULL` and no Better Auth session, while the split-store trial also keeps `member`
- * on D1.
+ * Stays ours: grant `"viewer"` through a named directory-actor write on D1 alongside `relinkRemoved`. The SCIM
+ * directory actor (`mem_directory`) has `userId IS NULL` and no Better Auth session, while `api.updateMemberRole`
+ * requires acting-person headers and the split-store trial also keeps `member` on D1.
  * decision: 2026-12-10-directory-handoff-role-grant-stays-ours
  */
 const grantDirectoryViewer = Effect.fn("Access.grantDirectoryViewer")(function* (input: {
@@ -474,7 +491,7 @@ export const applyDirectoryIntent = Effect.fn("Access.applyDirectoryIntent")(fun
 }): Effect.fn.Return<
   void,
   APIError | StorageUnavailable | Forbidden | PersonNotFound | LastAdmin,
-  D1Binding | MemberDirectory | PeopleStore | SecureRandom.SecureRandom | Scope.Scope
+  BetterAuth | D1Binding | MemberDirectory | PeopleStore | SecureRandom.SecureRandom | Scope.Scope
 > {
   const client = yield* Effect.acquireRelease(
     Effect.promise(() => input.pool.connect()),
@@ -485,7 +502,7 @@ export const applyDirectoryIntent = Effect.fn("Access.applyDirectoryIntent")(fun
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       APIError | StorageUnavailable | Forbidden | PersonNotFound | LastAdmin,
-      D1Binding | MemberDirectory | PeopleStore | SecureRandom.SecureRandom
+      BetterAuth | D1Binding | MemberDirectory | PeopleStore | SecureRandom.SecureRandom
     > {
       const read = yield* Effect.promise(() =>
         client.query<Link>('SELECT * FROM "directoryLink" WHERE id=$1 FOR UPDATE', [input.bindingId])

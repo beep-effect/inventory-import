@@ -312,7 +312,7 @@ export const trialSignIn = (input: {
       const api: BetterAuthShape["api"] = apiAuth.api
       const adapter: BetterAuthShape["adapter"] = apiAuth.adapter
       const authority = Layer.merge(AccessAdaptersD1, SecureRandom.layerWebCrypto).pipe(
-        Layer.provide(Layer.succeedContext(apiContext)),
+        Layer.provideMerge(Layer.succeedContext(apiContext)),
         Layer.provideMerge(D1.layer({ db: input.d1 }))
       )
       const services = yield* Layer.build(authority)
@@ -330,7 +330,7 @@ export const trialSignIn = (input: {
         ): Effect.fn.Return<
           boolean,
           never,
-          D1Binding | MemberDirectory | PeopleStore | SecureRandom.SecureRandom | Scope.Scope
+          BetterAuth | D1Binding | MemberDirectory | PeopleStore | SecureRandom.SecureRandom | Scope.Scope
         > {
           const pending = yield* Effect.promise(() =>
             pool.query<{ readonly id: string }>(
