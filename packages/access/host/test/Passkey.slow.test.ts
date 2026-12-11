@@ -5,21 +5,73 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as Base64Url from "effect/encoding/Base64Url"
 
 import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
+import { hashPassword } from "better-auth/crypto"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
 
-import { choices, secret } from "./support/authOptions.ts"
+import type { AuthCallFailed } from "./support/authOptions.ts"
+import { choices, readJson, rejectedAuthCall, secret } from "./support/authOptions.ts"
 
 const origin = new URL("https://inventory-trial.example.test")
+const previewOrigin = "https://inventory-website-pr-999.example.test"
 const optionsPath = "/api/auth/passkey/generate-authenticate-options"
-const handler = (store: AuthStore) =>
+const at = (millis: number) => DateTime.makeUnsafe(millis).pipe(DateTime.toDateUtc)
+const reviewer = { id: "user_reviewer", email: "reviewer@example.test", password: "reviewer-long-password" }
+
+type Store = Parameters<typeof memoryAdapter>[0]
+
+const makeStore = Effect.fnUntraced(function* (): Effect.fn.Return<Store, AuthCallFailed> {
+  const hash = yield* Effect.tryPromise({ try: () => hashPassword(reviewer.password), catch: rejectedAuthCall })
+  return {
+    user: [
+      {
+        id: reviewer.id,
+        name: "Reviewer",
+        email: reviewer.email,
+        emailVerified: true,
+        createdAt: at(0),
+        updatedAt: at(0)
+      }
+    ],
+    account: [
+      {
+        id: "acct_reviewer",
+        userId: reviewer.id,
+        accountId: reviewer.id,
+        providerId: "credential",
+        password: hash,
+        createdAt: at(0),
+        updatedAt: at(0)
+      }
+    ],
+    session: [],
+    verification: [],
+    passkey: [],
+    member: [],
+    organization: [],
+    invitation: [],
+    organizationRole: [],
+    team: [],
+    teamMember: []
+  }
+})
+
+const makeHandler = ({ store, authStore }: { readonly store: Store; readonly authStore: AuthStore }) =>
   betterAuth(
     composeAuth({
       rules: authOptions({
@@ -27,9 +79,9 @@ const handler = (store: AuthStore) =>
         secret,
         baseURL: O.some(origin.origin),
         rateLimit: false,
-        database: memoryAdapter({ verification: [], passkey: [], session: [], user: [], account: [] })
+        database: memoryAdapter(store)
       }),
-      store,
+      store: authStore,
       declared: authPlugins({
         passkeySite: O.some(origin),
         challenge: O.none(),
@@ -39,6 +91,55 @@ const handler = (store: AuthStore) =>
       })
     })
   ).handler
+
+const handler = (authStore: AuthStore) =>
+  makeHandler({
+    authStore,
+    store: { verification: [], passkey: [], session: [], user: [], account: [] }
+  })
+
+const JsonRecord = S.fromJsonString(S.Record(S.String, S.Unknown)).pipe(
+  withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
+)
+
+const ClientDataJson = S.fromJsonString(S.Struct({ type: S.String, challenge: S.String, origin: S.String })).pipe(
+  withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
+)
+
+const ChallengeReply = S.Struct({ challenge: S.String })
+
+const cookieHeaderOf = (cookies: ReadonlyArray<string>): string =>
+  A.map(cookies, (line) => A.headNonEmpty(Str.split(line, ";"))).pipe(A.join("; "))
+
+const callAuth = Effect.fnUntraced(function* (input: {
+  readonly app: ReturnType<typeof handler>
+  readonly method: "GET" | "POST"
+  readonly path: string
+  readonly originHeader: string
+  readonly cookie?: string
+  readonly body?: Record<string, unknown>
+}): Effect.fn.Return<
+  { readonly status: number; readonly text: string; readonly cookieHeader: string },
+  AuthCallFailed
+> {
+  const headers = new Headers({ "content-type": "application/json", origin: input.originHeader })
+  O.fromNullishOr(input.cookie).pipe(
+    O.filter(Str.isNonEmpty),
+    O.toArray,
+    A.forEach((value) => headers.set("cookie", value))
+  )
+  const body =
+    input.body === undefined
+      ? O.none<string>()
+      : yield* JsonRecord.encodeEffect(input.body).pipe(Effect.mapError(rejectedAuthCall), Effect.map(O.some))
+  const request = O.match(body, {
+    onNone: () => new Request(new URL(input.path, origin), { method: input.method, headers }),
+    onSome: (text) => new Request(new URL(input.path, origin), { method: input.method, headers, body: text })
+  })
+  const response = yield* Effect.tryPromise({ try: () => input.app(request), catch: rejectedAuthCall })
+  const text = yield* Effect.tryPromise({ try: () => response.text(), catch: rejectedAuthCall })
+  return { status: response.status, text, cookieHeader: cookieHeaderOf(response.headers.getSetCookie()) }
+})
 
 it.effect(
   "the trial issues a user-verified passkey challenge only for its own relying-party ID",
@@ -59,5 +160,113 @@ it.effect(
     const ordinary = handler(AuthStore.Enum.D1)
     const absent = yield* Effect.promise(() => ordinary(new Request(new URL(optionsPath, origin))))
     expect(absent.status).toBe(404)
+  })
+)
+
+it.effect(
+  "refuses preview origins on verify-registration, verify-authentication, and clientDataJSON origin",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+    const store = yield* makeStore()
+    const app = makeHandler({ store, authStore: AuthStore.Enum.Postgres })
+    const signedIn = yield* callAuth({
+      app,
+      method: "POST",
+      path: "/api/auth/sign-in/email",
+      originHeader: origin.origin,
+      body: { email: reviewer.email, password: reviewer.password }
+    })
+    expect(signedIn.status).toBe(200)
+    expect(signedIn.cookieHeader).toContain("session_token=")
+
+    const regOpts = yield* Effect.tryPromise({
+      try: () =>
+        app(
+          new Request(new URL("/api/auth/passkey/generate-register-options", origin), {
+            headers: { origin: origin.origin, cookie: signedIn.cookieHeader }
+          })
+        ),
+      catch: rejectedAuthCall
+    })
+    expect(regOpts.status).toBe(200)
+    const regCookie = `${signedIn.cookieHeader}; ${cookieHeaderOf(regOpts.headers.getSetCookie())}`
+    const { challenge: regChallenge } = yield* readJson(ChallengeReply)(regOpts)
+    const previewRegClientData = yield* ClientDataJson.encodeEffect({
+      type: "webauthn.create",
+      challenge: regChallenge,
+      origin: previewOrigin
+    }).pipe(Effect.mapError(rejectedAuthCall), Effect.map(Base64Url.encode))
+    const previewRegBody = {
+      name: "Preview key",
+      response: {
+        id: "cred_preview",
+        rawId: "cred_preview",
+        type: "public-key",
+        clientExtensionResults: {},
+        response: {
+          clientDataJSON: previewRegClientData,
+          attestationObject: Base64Url.encode("preview-attestation")
+        }
+      }
+    }
+    const crossSiteReg = yield* callAuth({
+      app,
+      method: "POST",
+      path: "/api/auth/passkey/verify-registration",
+      originHeader: previewOrigin,
+      cookie: regCookie,
+      body: previewRegBody
+    })
+    expect(crossSiteReg.status).toBe(403)
+    expect(crossSiteReg.text).toContain("INVALID_ORIGIN")
+    const forgedReg = yield* callAuth({
+      app,
+      method: "POST",
+      path: "/api/auth/passkey/verify-registration",
+      originHeader: origin.origin,
+      cookie: regCookie,
+      body: previewRegBody
+    })
+    expect(forgedReg.status).toBe(400)
+    expect(forgedReg.text).toContain("FAILED_TO_VERIFY_REGISTRATION")
+    expect(store["passkey"]).toEqual([])
+
+    const authOpts = yield* Effect.tryPromise({
+      try: () => app(new Request(new URL(optionsPath, origin), { headers: { origin: origin.origin } })),
+      catch: rejectedAuthCall
+    })
+    expect(authOpts.status).toBe(200)
+    const authCookie = cookieHeaderOf(authOpts.headers.getSetCookie())
+    const { challenge: authChallenge } = yield* readJson(ChallengeReply)(authOpts)
+    const previewAuthClientData = yield* ClientDataJson.encodeEffect({
+      type: "webauthn.get",
+      challenge: authChallenge,
+      origin: previewOrigin
+    }).pipe(Effect.mapError(rejectedAuthCall), Effect.map(Base64Url.encode))
+    const crossSiteAuth = yield* callAuth({
+      app,
+      method: "POST",
+      path: "/api/auth/passkey/verify-authentication",
+      originHeader: previewOrigin,
+      cookie: authCookie,
+      body: {
+        response: {
+          id: "cred_preview",
+          rawId: "cred_preview",
+          type: "public-key",
+          clientExtensionResults: {},
+          response: {
+            clientDataJSON: previewAuthClientData,
+            authenticatorData: Base64Url.encode("auth-data"),
+            signature: Base64Url.encode("sig")
+          }
+        }
+      }
+    })
+    expect(crossSiteAuth.status).toBe(403)
+    expect(crossSiteAuth.text).toContain("INVALID_ORIGIN")
+    expect(crossSiteAuth.cookieHeader).not.toContain("session_token=")
+    const sessions = store["session"]
+    assertDefined(sessions)
+    expect(sessions).toHaveLength(1)
   })
 )

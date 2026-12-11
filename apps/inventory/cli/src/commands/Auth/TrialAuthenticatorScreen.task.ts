@@ -9,7 +9,6 @@
 import * as A from "effect/Array"
 import type * as Config from "effect/Config"
 import * as Console from "effect/Console"
-import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -17,115 +16,22 @@ import * as Redacted from "effect/Redacted"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
-import type { Locator, Page, Response } from "playwright-core"
+import type { Locator, Page } from "playwright-core"
 
 import type { CommandFailed } from "../../Cli.errors.ts"
 import { step } from "../Journey/Journey.service.ts"
-import { failed, holds, launchTrialChromium, northlineOnly, operator, retryAfterDelay } from "./TrialSite.task.ts"
+import { closeDialog, openMenuDialog, signInOnScreen, signOutAccountMenu } from "./TrialBrowser.task.ts"
+import { failed, holds, launchTrialChromium, northlineOnly, operator } from "./TrialSite.task.ts"
 
 const memberMenuButton = /^Northline member\. Theme and sign out$/
 const resetEntryText = "Trial operator reset the authenticator."
-const maxSignInAttempts = 3
 
-const waitForChallenge = Effect.fn("TrialAuthenticatorScreen.waitForChallenge")(function* (
-  page: Page
-): Effect.fn.Return<void, CommandFailed> {
-  const iframe = page.locator("iframe[data-sign-in-verification]")
-  yield* step("The Turnstile verification iframe did not appear on the sign-in screen.")(() =>
-    iframe.waitFor({ state: "attached", timeout: 30_000 })
-  )
-  const field = page.frameLocator("iframe[data-sign-in-verification]").locator('input[name="cf-turnstile-response"]')
-  let fieldSeen = false
-  for (let attempt = 0; attempt < 120; attempt += 1) {
-    const value = yield* step("Could not read the Turnstile response field.")(() =>
-      field.inputValue({ timeout: 1_000 })
-    ).pipe(Effect.option)
-    if (O.isSome(value)) {
-      fieldSeen = true
-      if (Str.isNonEmpty(value.value)) return
-    }
-    yield* Duration.millis(250).pipe(Effect.sleep)
-  }
-  return yield* failed(
-    fieldSeen
-      ? "The Turnstile verification field appeared but stayed empty for 30 seconds."
-      : "The Turnstile verification iframe loaded but never mounted input[name=cf-turnstile-response] within 30 seconds."
-  )
-})
+const signOutMemberMenu = (page: Page) => signOutAccountMenu({ page, menuButton: memberMenuButton })
 
-const submitSignIn = (page: Page): Effect.Effect<readonly [Response, void], CommandFailed> =>
-  Effect.all(
-    [
-      step("The browser sign-in request did not answer.")(() =>
-        page.waitForResponse(
-          (response: Response) =>
-            new URL(response.url()).pathname === "/api/auth/sign-in/email" && response.request().method() === "POST",
-          { timeout: 30_000 }
-        )
-      ),
-      step("Could not submit the browser sign-in form.")(() =>
-        page.getByRole("button", { name: "Sign in", exact: true }).click()
-      )
-    ],
-    { concurrency: 2 }
-  )
+const openMemberAuthenticator = (page: Page) =>
+  openMenuDialog({ page, menuButton: memberMenuButton, item: "Authenticator app", dialog: "Authenticator app" })
 
-const signInOnScreen = Effect.fn("TrialAuthenticatorScreen.signInOnScreen")(function* (input: {
-  readonly page: Page
-  readonly email: string
-  readonly password: Redacted.Redacted<string>
-}): Effect.fn.Return<void, CommandFailed> {
-  const emailField = input.page.getByLabel("Email or username", { exact: true })
-  const passwordField = input.page.getByLabel("Password", { exact: true })
-  yield* step("The sign-in email field did not appear.")(() => emailField.waitFor())
-  yield* step("The sign-in email field could not be filled.")(() => emailField.fill(input.email))
-  yield* step("The sign-in password field could not be filled.")(() =>
-    passwordField.fill(Redacted.value(input.password))
-  )
-  for (let attempt = 0; attempt < maxSignInAttempts; attempt += 1) {
-    yield* waitForChallenge(input.page)
-    const [response] = yield* submitSignIn(input.page)
-    if (response.status() !== 429) return
-    const headers = yield* step("Could not read the rate-limit response headers.")(() => response.allHeaders())
-    yield* retryAfterDelay(headers).pipe(Effect.sleep)
-  }
-  return yield* failed("Browser sign-in remained rate-limited after retries.")
-})
-
-const signOutMemberMenu = Effect.fn("TrialAuthenticatorScreen.signOutMemberMenu")(function* (
-  page: Page
-): Effect.fn.Return<void, CommandFailed> {
-  yield* step("Could not open Northline member's account menu.")(() =>
-    page.getByRole("button", { name: memberMenuButton }).click()
-  )
-  yield* step("Could not sign out from Northline member's account menu.")(() =>
-    page.getByRole("menuitem", { name: "Sign out of all accounts on this browser", exact: true }).click()
-  )
-  yield* step("Signing out did not return the browser to the sign-in screen.")(() =>
-    page.getByLabel("Email or username", { exact: true }).waitFor()
-  )
-})
-
-const openMemberAuthenticator = Effect.fn("TrialAuthenticatorScreen.openMemberAuthenticator")(function* (
-  page: Page
-): Effect.fn.Return<Locator, CommandFailed> {
-  yield* step("Could not open Northline member's account menu.")(() =>
-    page.getByRole("button", { name: memberMenuButton }).click()
-  )
-  yield* step("The account menu did not offer Authenticator app.")(() =>
-    page.getByRole("menuitem", { name: "Authenticator app", exact: true }).click()
-  )
-  const dialog = page.getByRole("dialog", { name: "Authenticator app" })
-  yield* step("The Authenticator app dialog did not open.")(() => dialog.waitFor())
-  return dialog
-})
-
-const closeAuthenticatorDialog = Effect.fn("TrialAuthenticatorScreen.closeAuthenticatorDialog")(function* (
-  dialog: Locator
-): Effect.fn.Return<void, CommandFailed> {
-  yield* step("Could not dismiss the Authenticator app dialog.")(() => dialog.press("Escape"))
-  yield* step("The Authenticator app dialog stayed open after Escape.")(() => dialog.waitFor({ state: "hidden" }))
-})
+const closeAuthenticatorDialog = (dialog: Locator) => closeDialog({ dialog, name: "Authenticator app" })
 
 const countOperatorResets = Effect.fn("TrialAuthenticatorScreen.countOperatorResets")(function* (
   activityRegion: Locator
