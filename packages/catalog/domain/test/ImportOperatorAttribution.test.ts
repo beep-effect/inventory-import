@@ -19,8 +19,6 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 
-import { UnknownValue } from "@beep/schema/Wire"
-
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
@@ -59,6 +57,7 @@ import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/Import
 import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { Digest } from "@inventory/catalog-domain/Import/values/Digest.value"
+import { ColumnAt, ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { ItemWriteTotals } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
 import { TakeBackWalk } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
@@ -85,17 +84,6 @@ const actorWithOperator = Actor.make({
   operator: O.some(casey)
 })
 
-const decodeWireJson = <Sc extends S.ConstraintDecoder<unknown>>(
-  schema: Sc,
-  json: string
-): Effect.Effect<Sc["Type"], S.SchemaError> =>
-  UnknownValue.FromJson.decodeEffect(json).pipe(Effect.flatMap(S.decodeUnknownEffect(schema)))
-
-const decodeEncoded = <Sc extends S.ConstraintDecoder<unknown>>(
-  schema: Sc,
-  value: Sc["Encoded"]
-): Effect.Effect<Sc["Type"], S.SchemaError> => S.decodeEffect(schema)(value)
-
 const decideOne = Effect.fnUntraced(function* <Event, E>(
   decided: Effect.Effect<ReadonlyArray<Event>, E, CurrentActor>
 ): Effect.fn.Return<Event, E | Cause.NoSuchElementError> {
@@ -106,39 +94,38 @@ const decideOne = Effect.fnUntraced(function* <Event, E>(
 const operatorOfWrite = (write: O.Option<DraftWrite>): O.Option<DisplayName> =>
   O.flatMap(write, (entry) => O.flatMap(A.head(DraftWrite.linesOf(entry)), (line) => line.operator))
 
-const inputOf = (entry: {
-  readonly event: DraftRowsInput["event"]
-  readonly seq: number
-  readonly commandId: string
-}): DraftRowsInput => ({
-  key: Import.ref(importId),
-  route: undefined,
-  source: Import.ref(importId),
-  event: entry.event,
-  envelope: {
-    id: importId,
-    stream: `Import/${importId}`,
-    seq: entry.seq,
-    at,
-    commandId: entry.commandId,
-    correlationId: `corr-${entry.seq}`
-  },
-  state: undefined,
-  position: entry.seq
-})
+const runOperatorLifecycle = Effect.fnUntraced(function* (): Effect.fn.Return<{
+  readonly events: readonly [
+    ImportStaged.Event,
+    ColumnMatched.Event,
+    ImportConfirmed.Event,
+    ImportTakenBack.Event,
+    ImportReopened.Event,
+    ImportRemoved.Event
+  ]
+  readonly writes: ReadonlyArray<DraftWrite>
+}> {
+  const initialColumns = yield* ColumnsText.encodeEffect({
+    ...fieldColumnsOf([]),
+    sku: ColumnAt.make({ index: 0 })
+  }).pipe(Effect.orDie)
+  const matchedColumns = yield* ColumnsText.encodeEffect({
+    ...fieldColumnsOf([]),
+    sku: ColumnAt.make({ index: 0 }),
+    name: ColumnAt.make({ index: 1 })
+  }).pipe(Effect.orDie)
 
-const runOperatorLifecycle = Effect.fnUntraced(function* () {
   const unstaged = ImportState.Unstaged.make({})
   const stagedEvent = yield* decideOne(
     StageImport.decide(
       unstaged,
-      StageImport.Command.make({ importId, fileName: "items.csv", rows: 1, columns: "sku=A" })
+      StageImport.Command.make({ importId, fileName: "items.csv", rows: 1, columns: initialColumns })
     )
   )
   const stagedState = ImportStaged.evolve(unstaged, stagedEvent)
 
   const matchedEvent = yield* decideOne(
-    MatchColumn.decide(stagedState, MatchColumn.Command.make({ importId, opening: 0, saw: 0, columns: "sku=B" }))
+    MatchColumn.decide(stagedState, MatchColumn.Command.make({ importId, opening: 0, saw: 0, columns: matchedColumns }))
   )
   const matchedState = ColumnMatched.evolve(stagedState, matchedEvent)
 
@@ -195,8 +182,19 @@ const runOperatorLifecycle = Effect.fnUntraced(function* () {
     kind: "Csv",
     sheet: O.none(),
     headerRowNumber: 1,
-    columns: [StagedColumn.make({ index: 0, letter: "A", label: "SKU" })],
-    rows: [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "SKU-0001", shown: O.none() })] })],
+    columns: [
+      StagedColumn.make({ index: 0, letter: "A", label: "SKU" }),
+      StagedColumn.make({ index: 1, letter: "B", label: "Name" })
+    ],
+    rows: [
+      StagedRow.make({
+        rowNumber: 2,
+        cells: [
+          StagedCell.make({ text: "SKU-0001", shown: O.none() }),
+          StagedCell.make({ text: "Bolt", shown: O.none() })
+        ]
+      })
+    ],
     notes: []
   })
 
@@ -205,12 +203,34 @@ const runOperatorLifecycle = Effect.fnUntraced(function* () {
     names: { mem_dana: "Dana Whitfield" },
     stored: [],
     compared: { table: O.some(table), storedItems: [], createdIds: [], suggestions: [] },
-    batch: [
-      inputOf({ event: stagedEvent, seq: 1, commandId: importId }),
-      inputOf({ event: matchedEvent, seq: 2, commandId: "cmd-2" }),
-      inputOf({ event: reopenedEvent, seq: 3, commandId: "cmd-3" }),
-      inputOf({ event: removedEvent, seq: 4, commandId: "cmd-4" })
-    ]
+    batch: A.map(
+      [
+        { event: stagedEvent, seq: 1, commandId: importId },
+        { event: matchedEvent, seq: 2, commandId: "cmd-2" },
+        { event: reopenedEvent, seq: 3, commandId: "cmd-3" },
+        { event: removedEvent, seq: 4, commandId: "cmd-4" }
+      ],
+      (entry: {
+        readonly event: DraftRowsInput["event"]
+        readonly seq: number
+        readonly commandId: string
+      }): DraftRowsInput => ({
+        key: Import.ref(importId),
+        route: undefined,
+        source: Import.ref(importId),
+        event: entry.event,
+        envelope: {
+          id: importId,
+          stream: `Import/${importId}`,
+          seq: entry.seq,
+          at,
+          commandId: entry.commandId,
+          correlationId: `corr-${entry.seq}`
+        },
+        state: undefined,
+        position: entry.seq
+      })
+    )
   })
 
   return {
@@ -223,78 +243,28 @@ describe("Catalog operator attribution", () => {
   it.effect(
     "decodes stored Actor, import events and ImportLine without an operator field as None, and preserves named operators",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const legacyActor = yield* decodeWireJson(
-        Actor,
-        JSON.stringify({
-          organizationId,
-          memberId: "mem_dana",
-          name: "Dana Whitfield",
-          role: "admin"
-        })
+      const legacyActor = yield* S.decodeEffect(S.fromJsonString(Actor))(
+        '{"organizationId":"org_prairie","memberId":"mem_dana","name":"Dana Whitfield","role":"admin"}'
       )
-      const legacyStaged = yield* decodeWireJson(
-        ImportStaged.Event,
-        JSON.stringify({
-          _tag: "ImportStaged",
-          organizationId,
-          fileName: "legacy.csv",
-          rows: 1,
-          columns: "sku=A",
-          by: "mem_dana"
-        })
+      const legacyStaged = yield* S.decodeEffect(S.fromJsonString(ImportStaged.Event))(
+        '{"_tag":"ImportStaged","organizationId":"org_prairie","fileName":"legacy.csv","rows":1,"columns":"sku=A","by":"mem_dana"}'
       )
-      const legacyMatched = yield* decodeWireJson(
-        ColumnMatched.Event,
-        JSON.stringify({
-          _tag: "ColumnMatched",
-          change: 1,
-          matching: 1,
-          columns: "sku=B",
-          by: "mem_dana"
-        })
+      const legacyMatched = yield* S.decodeEffect(S.fromJsonString(ColumnMatched.Event))(
+        '{"_tag":"ColumnMatched","change":1,"matching":1,"columns":"sku=B","by":"mem_dana"}'
       )
-      const legacyConfirmed = yield* decodeWireJson(
-        ImportConfirmed.Event,
-        JSON.stringify({
-          _tag: "ImportConfirmed",
-          change: 2,
-          plan: planId,
-          created: 1,
-          updated: 0,
-          already: 0,
-          notImported: 0,
-          by: "mem_dana"
-        })
+      const legacyConfirmed = yield* S.decodeEffect(S.fromJsonString(ImportConfirmed.Event))(
+        '{"_tag":"ImportConfirmed","change":2,"plan":"0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c89","created":1,"updated":0,"already":0,"notImported":0,"by":"mem_dana"}'
       )
-      const legacyTakenBack = yield* decodeWireJson(
-        ImportTakenBack.Event,
-        JSON.stringify({
-          _tag: "ImportTakenBack",
-          change: 3,
-          removed: 1,
-          kept: 0,
-          restored: 0,
-          keptReplaced: 0,
-          by: "mem_dana"
-        })
+      const legacyTakenBack = yield* S.decodeEffect(S.fromJsonString(ImportTakenBack.Event))(
+        '{"_tag":"ImportTakenBack","change":3,"removed":1,"kept":0,"restored":0,"keptReplaced":0,"by":"mem_dana"}'
       )
-      const legacyReopened = yield* decodeWireJson(
-        ImportReopened.Event,
-        JSON.stringify({
-          _tag: "ImportReopened",
-          change: 4,
-          by: "mem_dana"
-        })
+      const legacyReopened = yield* S.decodeEffect(S.fromJsonString(ImportReopened.Event))(
+        '{"_tag":"ImportReopened","change":4,"by":"mem_dana"}'
       )
-      const legacyRemoved = yield* decodeWireJson(
-        ImportRemoved.Event,
-        JSON.stringify({
-          _tag: "ImportRemoved",
-          change: 5,
-          by: "mem_dana"
-        })
+      const legacyRemoved = yield* S.decodeEffect(S.fromJsonString(ImportRemoved.Event))(
+        '{"_tag":"ImportRemoved","change":5,"by":"mem_dana"}'
       )
-      const legacyLine = yield* decodeEncoded(ImportLine, {
+      const legacyLine = yield* S.decodeEffect(ImportLine)({
         id: ActivityId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c90"),
         organizationId,
         actorId: MemberId.make("mem_dana"),
@@ -318,26 +288,13 @@ describe("Catalog operator attribution", () => {
         assertNone(decoded.operator)
       }
 
-      const markedActor = yield* decodeWireJson(
-        Actor,
-        JSON.stringify({
-          organizationId,
-          memberId: "mem_dana",
-          name: "Dana Whitfield",
-          role: "admin",
-          operator: "Casey Operator"
-        })
+      const markedActor = yield* S.decodeEffect(S.fromJsonString(Actor))(
+        '{"organizationId":"org_prairie","memberId":"mem_dana","name":"Dana Whitfield","role":"admin","operator":"Casey Operator"}'
       )
-      const markedRemoved = yield* decodeWireJson(
-        ImportRemoved.Event,
-        JSON.stringify({
-          _tag: "ImportRemoved",
-          change: 5,
-          by: "mem_dana",
-          operator: "Casey Operator"
-        })
+      const markedRemoved = yield* S.decodeEffect(S.fromJsonString(ImportRemoved.Event))(
+        '{"_tag":"ImportRemoved","change":5,"by":"mem_dana","operator":"Casey Operator"}'
       )
-      const markedLine = yield* decodeEncoded(ImportLine, {
+      const markedLine = yield* S.decodeEffect(ImportLine)({
         id: ActivityId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c90"),
         organizationId,
         actorId: MemberId.make("mem_dana"),
@@ -447,9 +404,9 @@ describe("Catalog operator attribution", () => {
         ["ImportedItems", O.some(casey)],
         ["TookBackAnImport", O.some(casey)]
       ])
-      // ModelLineStoreMemory.recent hides TookBackAnImport while takeBackLineKept is WithTheWrite; state.lines proves both lines carry O.some(casey).
+      // ModelLineStoreMemory.recent hides TookBackAnImport while takeBackLineKept is WithTheWrite and maps stored facts to their fact._tag ("Imported"); state.lines proves both lines carry O.some(casey).
       const readLines = yield* modelLines.recent({ organizationId, most: 10 })
-      expect(A.map(readLines.lines, (line) => [line.action, line.operator])).toEqual([["ImportedItems", O.some(casey)]])
+      expect(A.map(readLines.lines, (line) => [line.action, line.operator])).toEqual([["Imported", O.some(casey)]])
     })
   )
 })

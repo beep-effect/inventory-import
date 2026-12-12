@@ -7,13 +7,13 @@
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
-import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { $I } from "../../internal/identity.ts"
+import { operatorOf } from "../../internal/operatorOf.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { ImportNotFound, NotPermitted, ReviewMovedOn, requireOwnedImport } from "../Import.rejection.ts"
@@ -218,7 +218,7 @@ export const decide: {
         keptReplaced: cmd.keptReplaced,
         by: actor.memberId,
         since: s.tookBackAt,
-        ...Struct.pick(actor, ["operator"])
+        ...operatorOf(actor)
       })
     ]
   })

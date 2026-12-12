@@ -220,27 +220,37 @@ const sendWhileConflict = Effect.fn("AuthTrialOperators.sendWhileConflict")(func
   return response
 })
 
-const latestSeen = Effect.fn("AuthTrialOperators.latestSeen")(function* (input: {
+const latestPress = Effect.fn("AuthTrialOperators.latestPress")(function* (input: {
   readonly origin: string
   readonly cookies: Cookies.Cookies
   readonly uploadId: string
   readonly what: string
-}): Effect.fn.Return<number, CommandFailed, HttpClient.HttpClient> {
-  const response = yield* send({
+}): Effect.fn.Return<OperatorPressPicture, CommandFailed, HttpClient.HttpClient> {
+  const press = yield* send({
     origin: input.origin,
     method: "GET",
     path: `/api/v1/imports/${input.uploadId}`,
     status: 200,
     cookies: input.cookies,
     what: `Reading latest press picture for ${input.what}`
-  })
-  const view = yield* decoded({
-    response,
-    schema: OperatorImportView,
-    what: `Reading latest press picture for ${input.what}`
-  })
-  const press = yield* requirePress({ view, what: `Reading latest press picture for ${input.what}` })
-  return press.seen
+  }).pipe(
+    Effect.flatMap((response) =>
+      decoded({
+        response,
+        schema: OperatorImportView,
+        what: `Reading latest press picture for ${input.what}`
+      })
+    ),
+    Effect.map((view) => view.press),
+    Effect.repeat({
+      schedule: Schedule.spaced("1 second"),
+      times: 15,
+      until: O.isSome
+    })
+  )
+  return yield* Effect.fromOption(press).pipe(
+    Effect.mapError(() => failed(`Reading latest press picture for ${input.what} returned no press picture.`))
+  )
 })
 
 const pressImport = Effect.fn("AuthTrialOperators.pressImport")(function* (input: {
@@ -260,7 +270,12 @@ const pressImport = Effect.fn("AuthTrialOperators.pressImport")(function* (input
     Effect.flatMap(
       O.match({
         onNone: () =>
-          latestSeen({ origin: input.origin, cookies: input.cookies, uploadId: input.uploadId, what: input.what }),
+          latestPress({
+            origin: input.origin,
+            cookies: input.cookies,
+            uploadId: input.uploadId,
+            what: input.what
+          }).pipe(Effect.map((press) => press.seen)),
         onSome: Effect.succeed
       })
     ),
@@ -827,9 +842,15 @@ const verifyImpersonatedActivityAndStop = Effect.fn("AuthTrialOperators.verifyIm
       schema: OperatorImportView,
       what: "Confirming the temporary Prairie import while impersonating an admin"
     })
-    const confirmedPress = yield* requirePress({
-      view: confirmed,
-      what: "Confirming the temporary Prairie import while impersonating an admin"
+    const confirmedPress = yield* O.match(confirmed.press, {
+      onSome: Effect.succeed,
+      onNone: () =>
+        latestPress({
+          origin: input.origin,
+          cookies: input.asReviewerPrairie,
+          uploadId,
+          what: "Confirming the temporary Prairie import while impersonating an admin"
+        })
     })
 
     yield* waitForAttributedActivity({

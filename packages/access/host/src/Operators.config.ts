@@ -332,7 +332,7 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
           ctx.context.internalAdapter.createSession(
             target.id,
             true,
-            { impersonatedBy: actor.user.id, impersonatorName: actor.user.name, expiresAt },
+            { impersonatedBy: actor.user.id, impersonatorName: actor.user.name, createdAt, expiresAt },
             true
           ),
         catch: kept

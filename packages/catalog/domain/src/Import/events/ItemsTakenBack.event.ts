@@ -39,6 +39,7 @@ export class Event extends Domain.Event(
   $I.named("ItemsTakenBack", { description: "A take-back's items were walked: what was removed, put back and kept" })
 ) {
   static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+  static readonly is = S.is(this)
 }
 
 export declare namespace Event {

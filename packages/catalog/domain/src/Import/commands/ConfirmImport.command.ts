@@ -8,13 +8,13 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { $I } from "../../internal/identity.ts"
+import { operatorOf } from "../../internal/operatorOf.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import type { OpenImportRefusal } from "../Import.rejection.ts"
@@ -261,7 +261,7 @@ export const decide: {
         already: cmd.already,
         notImported: cmd.notImported,
         by: actor.memberId,
-        ...Struct.pick(actor, ["operator"])
+        ...operatorOf(actor)
       })
     ]
   })

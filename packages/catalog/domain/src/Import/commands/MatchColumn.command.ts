@@ -8,7 +8,6 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -16,6 +15,7 @@ import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { commandText } from "../../CommandText.rules.ts"
 import { $I } from "../../internal/identity.ts"
+import { operatorOf } from "../../internal/operatorOf.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import type { OpenImportRefusal } from "../Import.rejection.ts"
 import { ConfirmedSince, ImportNotFound, MatchedSince, NotOpen, NotPermitted, openImport } from "../Import.rejection.ts"
@@ -140,7 +140,7 @@ export const decide: {
         columns: cmd.columns,
         byName: O.some(actor.name),
         by: actor.memberId,
-        ...Struct.pick(actor, ["operator"])
+        ...operatorOf(actor)
       })
     ]
   })

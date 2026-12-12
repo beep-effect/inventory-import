@@ -12,6 +12,7 @@ import { expect, layer } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -413,6 +414,7 @@ layer(signInApp({ ...signInStart, settings: { AUTH_OPERATOR_EMAILS: "dana@exampl
       TestFetch | SqlClient.SqlClient
     > {
       const sql = yield* SqlClient.SqlClient
+      yield* DateTime.nowUnsafe().pipe(DateTime.toEpochMillis, TestClock.setTime)
       const operatorBrowser = browser("10.0.0.41")
       const signedIn = yield* operatorBrowser.signIn("dana@example-works.test")
       expect(signedIn.status).toBe(200)
@@ -532,8 +534,8 @@ layer(signInApp({ ...signInStart, settings: { AUTH_OPERATOR_EMAILS: "dana@exampl
         times: 1000
       })
       expect(storedModelLines).toEqual([
-        { action: "ImportedItems", operator: "Dana Whitfield" },
-        { action: "TookBackAnImport", operator: "Dana Whitfield" }
+        { action: "Imported", operator: "Dana Whitfield" },
+        { action: "TookBack", operator: "Dana Whitfield" }
       ])
 
       const storedBatches = yield* SqlSchema.findAll({

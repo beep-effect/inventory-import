@@ -814,7 +814,7 @@ export const browser = (address: string) => {
           ...R.getSomes({ body: payload })
         })
       )
-      const setCookie = A.findFirst(response.headers.getSetCookie(), (line) =>
+      const setCookie = A.findLast(response.headers.getSetCookie(), (line) =>
         Str.includes("inventory.session_token=")(line)
       )
       MutableRef.set(

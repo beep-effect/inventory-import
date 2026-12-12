@@ -51,7 +51,9 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-import { ImportEvent } from "@inventory/catalog-domain/Import/events/ImportEvent.union"
+import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
+import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -90,14 +92,11 @@ const tick = Effect.gen(function* () {
 const delivering = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.raceFirst(effect, TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.forever))
 
-/**
- * Whether an event a read answers is the import's event of each kind: a read answers each event's fields, not its
- * class, so it is told apart by decoding it as that event.
- */
+/** Whether an event a read answers is the import's event of each kind. */
 const isA = {
-  ImportConfirmed: ImportEvent.guards.ImportConfirmed,
-  ItemsWritten: ImportEvent.guards.ItemsWritten,
-  ItemsTakenBack: ImportEvent.guards.ItemsTakenBack
+  ImportConfirmed: ImportConfirmed.Event.is,
+  ItemsWritten: ItemsWritten.Event.is,
+  ItemsTakenBack: ItemsTakenBack.Event.is
 }
 
 /**
@@ -110,7 +109,7 @@ const receiptOf = Effect.fn("test.receiptOf")(function* ({
   is
 }: {
   readonly importId: ImportId
-  readonly is: (event: ImportEvent) => boolean
+  readonly is: (event: unknown) => boolean
 }): Effect.fn.Return<AtLeastInput, never, Models | Scope.Scope> {
   const models = yield* Models
   const member = yield* models.catalogMember
