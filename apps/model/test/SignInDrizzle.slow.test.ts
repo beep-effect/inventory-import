@@ -66,17 +66,21 @@ const postSiteJson = Effect.fnUntraced(function* ({
   siteAuth,
   path,
   payload,
-  cookie
+  headers
 }: {
   readonly siteAuth: BetterAuthShape
   readonly path: string
   readonly payload: unknown
-  readonly cookie: O.Option<string>
+  readonly headers: Readonly<Record<string, string>>
 }): Effect.fn.Return<Response, BetterAuthError> {
   const body = yield* Effect.orDie(UnknownValue.FromJson.encodeEffect(payload))
-  const headers = new Headers({ "content-type": "application/json", origin: "http://localhost" })
-  if (O.isSome(cookie)) headers.set("cookie", cookie.value)
-  const response = yield* siteAuth.handle(new Request(`http://localhost${path}`, { method: "POST", headers, body }))
+  const response = yield* siteAuth.handle(
+    new Request(`http://localhost${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "http://localhost", ...headers },
+      body
+    })
+  )
   expect(response.status).toBe(200)
   return response
 })
@@ -96,7 +100,7 @@ layer(database, { timeout: "60 seconds" })("shared auth database", (it) => {
           siteAuth,
           path: "/api/auth/sign-up/email",
           payload: { name: "Ada Park", email: "ada@example.test", password: "a local example password" },
-          cookie: O.none()
+          headers: {}
         })
         const cookie = cookieOf(signed)
         const read = modelAuth.session(new Headers({ cookie })).pipe(Effect.scoped)
@@ -137,13 +141,13 @@ layer(database, { timeout: "60 seconds" })("shared auth database", (it) => {
           siteAuth,
           path: "/api/auth/sign-up/email",
           payload: { name: "Casey Operator", email: "casey@example.test", password },
-          cookie: O.none()
+          headers: {}
         })
         const dana = yield* postSiteJson({
           siteAuth,
           path: "/api/auth/sign-up/email",
           payload: { name: "Dana Park", email: "dana@example.test", password },
-          cookie: O.none()
+          headers: {}
         })
         yield* sql`UPDATE user SET emailVerified = 1 WHERE email = ${"casey@example.test"}`
         const danaSession = yield* siteAuth.session(new Headers({ cookie: cookieOf(dana) })).pipe(Effect.scoped)
@@ -152,7 +156,7 @@ layer(database, { timeout: "60 seconds" })("shared auth database", (it) => {
           siteAuth,
           path: "/api/auth/admin/impersonate-user",
           payload: { userId: danaSigned.userId },
-          cookie: O.some(cookieOf(casey))
+          headers: { cookie: cookieOf(casey) }
         })
         const impersonated = yield* modelAuth
           .session(new Headers({ cookie: cookieOf(impersonatedResponse) }))
