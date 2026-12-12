@@ -7,6 +7,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as Base64 from "effect/encoding/Base64"
 
@@ -25,7 +26,7 @@ const decodeXml = (encoded: string) =>
   )
 
 describe("TrialSamlIdp", () => {
-  it.effect(
+  it.live(
     "generates distinct ephemeral certificates per IdP and never exposes the private key",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, CommandFailed> {
       const first = yield* makeTrialSamlIdp({
@@ -54,7 +55,7 @@ describe("TrialSamlIdp", () => {
     assertNone(extractRelayState("https://idp.prairie-sso.invalid/sso?SAMLRequest=payload&RelayState="))
   })
 
-  it.effect(
+  it.live(
     "signs valid SAML assertions for ServiceProvider redirects with generated or explicit assertion ids",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, CommandFailed> {
       const idp = yield* makeTrialSamlIdp({
@@ -83,7 +84,10 @@ describe("TrialSamlIdp", () => {
 
       const parsed = yield* Effect.tryPromise({
         try: () => sp.parseLoginResponse(idpMeta, "post", { body: { SAMLResponse: generated.response } }),
-        catch: () => CommandFailed.make({ message: "ServiceProvider rejected signed SAML assertion." })
+        catch: (cause) =>
+          CommandFailed.make({
+            message: `ServiceProvider rejected signed SAML assertion: ${Formatter.format(cause)}`
+          })
       })
       expect(parsed.extract.nameID).toBe("sso-member@prairie-sso.invalid")
 

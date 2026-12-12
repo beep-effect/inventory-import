@@ -1108,8 +1108,9 @@ const run = Effect.gen(function* () {
       idp: prairieIdp,
       tracked
     })
+    const verificationToken = Redacted.value(registered.domainVerificationToken)
     yield* holds({
-      ok: !registered.domainVerified && Str.isNonEmpty(Redacted.value(registered.domainVerificationToken)),
+      ok: !registered.domainVerified && Str.isNonEmpty(verificationToken),
       message: "New Prairie SAML provider must start unverified with a TXT verification token."
     })
 

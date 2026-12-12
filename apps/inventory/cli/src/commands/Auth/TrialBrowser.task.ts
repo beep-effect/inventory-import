@@ -75,15 +75,6 @@ export const submitAndWaitPost = (input: {
     { concurrency: 2 }
   )
 
-const submitSignIn = (page: Page): Effect.Effect<readonly [Response, void], CommandFailed> =>
-  submitAndWaitPost({
-    page,
-    pathname: "/api/auth/sign-in/email",
-    buttonName: "Sign in",
-    responseError: "The browser sign-in request did not answer.",
-    clickError: "Could not submit the browser sign-in form."
-  })
-
 /**
  * Fill the password sign-in form, wait for the Turnstile response token, and submit with rate-limit retries.
  *
@@ -103,7 +94,13 @@ export const signInOnScreen = Effect.fn("TrialBrowser.signInOnScreen")(function*
   )
   for (let attempt = 0; attempt < maxSignInAttempts; attempt += 1) {
     yield* waitForChallenge(input.page)
-    const [response] = yield* submitSignIn(input.page)
+    const [response] = yield* submitAndWaitPost({
+      page: input.page,
+      pathname: "/api/auth/sign-in/email",
+      buttonName: "Sign in",
+      responseError: "The browser sign-in request did not answer.",
+      clickError: "Could not submit the browser sign-in form."
+    })
     if (response.status() !== 429) return
     const headers = yield* step("Could not read the rate-limit response headers.")(() => response.allHeaders())
     yield* retryAfterDelay(headers).pipe(Effect.sleep)

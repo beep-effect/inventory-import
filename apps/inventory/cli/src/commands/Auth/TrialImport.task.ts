@@ -20,8 +20,7 @@ import type { CommandFailed } from "../../Cli.errors.ts"
 import { decoded, exchange, failed, holds, send } from "./TrialSite.task.ts"
 
 class UploadStarted extends S.Opaque<UploadStarted, { readonly brand: unique symbol }>()(
-  S.Struct({
-    _tag: S.Literal("Success"),
+  S.TaggedStruct("Success", {
     success: S.Struct({ id: S.String }).pipe(S.annotateKey({ description: "The staged upload identifier" }))
   }).pipe(
     $I.annotate("UploadStarted", {
@@ -85,8 +84,7 @@ export declare namespace TrialImportView {
 }
 
 class UploadFinished extends S.Opaque<UploadFinished, { readonly brand: unique symbol }>()(
-  S.Struct({
-    _tag: S.Literal("Success"),
+  S.TaggedStruct("Success", {
     success: TrialImportView
   }).pipe(
     $I.annotate("UploadFinished", {
