@@ -12,17 +12,17 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Redacted from "effect/Redacted"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import * as x509 from "@peculiar/x509"
-import { Constants, IdentityProvider, SamlLib, ServiceProvider, setSchemaValidator } from "samlify"
+import { Constants, IdentityProvider, SamlLib, ServiceProvider } from "samlify"
+
+import { organizationSso } from "@inventory/access-host/Sso"
 
 import type { CommandFailed } from "../../Cli.errors.ts"
 import { failed } from "./TrialSite.task.ts"
-
-// Synthetic SAML XML comes from fixed templates; skip DOM XSD schema loading inside the CLI runtime.
-setSchemaValidator({ validate: () => Promise.resolve("SUCCESS_VALIDATE_XML") })
 
 const redirectBinding = "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect"
 const emailNameIdFormat = "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress"
@@ -30,7 +30,7 @@ const signingParams = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256", publicExpone
 const statusSuccess = "urn:oasis:names:tc:SAML:2.0:status:Success"
 
 interface SigningKeyPair {
-  readonly privateKeyPem: string
+  readonly privateKeyPem: Redacted.Redacted<string>
   readonly certificatePem: string
   readonly certificateBody: string
 }
@@ -85,7 +85,7 @@ const createSigningKeyPair = Effect.fn("TrialSamlIdp.createSigningKeyPair")(func
     catch: samlProblem("Could not export the ephemeral SAML signing key.")
   })
   return {
-    privateKeyPem: x509.PemConverter.encode(pkcs8, "PRIVATE KEY"),
+    privateKeyPem: Redacted.make(x509.PemConverter.encode(pkcs8, "PRIVATE KEY")),
     certificatePem: certificate.toString("pem"),
     certificateBody: certificate.toString("base64")
   }
@@ -93,22 +93,29 @@ const createSigningKeyPair = Effect.fn("TrialSamlIdp.createSigningKeyPair")(func
 
 /** Render an IdP SAML 2.0 metadata document embedding only the public certificate and SSO redirect endpoint. */
 const buildIdpMetadata = (input: { readonly issuer: string; readonly certificateBody: string }): string =>
-  [
-    `<md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" entityID="${input.issuer}">`,
-    '<md:IDPSSODescriptor protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">',
-    '<md:KeyDescriptor use="signing">',
-    '<ds:KeyInfo xmlns:ds="http://www.w3.org/2000/09/xmldsig#">',
-    `<ds:X509Data><ds:X509Certificate>${input.certificateBody}</ds:X509Certificate></ds:X509Data>`,
-    "</ds:KeyInfo>",
-    "</md:KeyDescriptor>",
-    `<md:NameIDFormat>${emailNameIdFormat}</md:NameIDFormat>`,
-    `<md:SingleSignOnService Binding="${redirectBinding}" Location="${input.issuer}/sso"/>`,
-    "</md:IDPSSODescriptor>",
-    "</md:EntityDescriptor>"
-  ].join("")
+  A.join(
+    [
+      `<md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" entityID="${input.issuer}">`,
+      '<md:IDPSSODescriptor protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">',
+      '<md:KeyDescriptor use="signing">',
+      '<ds:KeyInfo xmlns:ds="http://www.w3.org/2000/09/xmldsig#">',
+      `<ds:X509Data><ds:X509Certificate>${input.certificateBody}</ds:X509Certificate></ds:X509Data>`,
+      "</ds:KeyInfo>",
+      "</md:KeyDescriptor>",
+      `<md:NameIDFormat>${emailNameIdFormat}</md:NameIDFormat>`,
+      `<md:SingleSignOnService Binding="${redirectBinding}" Location="${input.issuer}/sso"/>`,
+      "</md:IDPSSODescriptor>",
+      "</md:EntityDescriptor>"
+    ],
+    ""
+  )
 
-const resolveAssertionConsumer = (acs: string | ReadonlyArray<string>): O.Option<string> =>
-  Str.isString(acs) ? O.some(acs).pipe(O.filter(Str.isNonEmpty)) : A.head(acs)
+const resolveAssertionConsumer = (acs: unknown): O.Option<string> =>
+  Str.isString(acs)
+    ? O.some(acs).pipe(O.filter(Str.isNonEmpty))
+    : A.isArray(acs)
+      ? A.findFirst(acs, (item): item is string => Str.isString(item) && Str.isNonEmpty(item))
+      : O.none()
 
 /**
  * Extract the non-empty `RelayState` query parameter from an IdP redirect URL, when present.
@@ -128,12 +135,16 @@ export const makeTrialSamlIdp = Effect.fn("TrialSamlIdp.makeTrialSamlIdp")(funct
   readonly issuer: string
   readonly commonName: string
 }): Effect.fn.Return<TrialSamlIdp, CommandFailed> {
+  // Loading `@inventory/access-host/Sso` evaluates `@better-auth/sso`, which registers samlify's XML schema validator.
+  if (Str.isEmpty(organizationSso.id)) {
+    return yield* failed("The organization SSO plugin did not initialize samlify schema validation.")
+  }
   const { privateKeyPem, certificatePem, certificateBody } = yield* createSigningKeyPair(input.commonName)
   const metadata = buildIdpMetadata({ issuer: input.issuer, certificateBody })
   const responseContext = Str.replace("{AuthnStatement}", "")(SamlLib.defaultLoginResponseTemplate.context)
   const idp = IdentityProvider({
     entityID: input.issuer,
-    privateKey: privateKeyPem,
+    privateKey: Redacted.value(privateKeyPem),
     signingCert: certificatePem,
     isAssertionEncrypted: false,
     wantAuthnRequestsSigned: false,

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:737a808da45a6983bc40df97ada893f5219e32bb1a79c4115fe65b81d01b2514",
+  "review_key": "similar-code:review:v1:17ca69d1147d8e4f77d01b0e92b3d9c6c9da8eaed4bc2b74db4251dc01d3e637",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "metadataFor lives in packages/access/host/test/support/signedSaml.ts (private vitest test support in @inventory/access-host), whereas buildIdpMetadata lives in apps/inventory/cli/src/commands/Auth/TrialSamlIdp.task.ts (@inventory/app runtime CLI code) which cannot import another package's test support."
+}

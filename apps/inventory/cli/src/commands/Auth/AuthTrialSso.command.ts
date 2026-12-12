@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Context from "effect/Context"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
@@ -33,24 +34,23 @@ import type * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as Socket from "effect/socket/Socket"
 
-import type { Credentials as CfCredentials } from "@distilled.cloud/cloudflare/Credentials"
 import { CredentialsFromEnv as cloudflareCredentials } from "@distilled.cloud/cloudflare/Credentials"
-import type { Credentials as NeonCredentials } from "@distilled.cloud/neon/Credentials"
 import { CredentialsFromEnv as neonCredentials } from "@distilled.cloud/neon/Credentials"
-import type { Browser, Page, Response } from "playwright-core"
+import type { Browser, Page, Route } from "playwright-core"
 
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
+import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 
 import { $I } from "../../../../src/internal/identity.ts"
 import type { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { step } from "../Journey/Journey.service.ts"
-import { waitForChallenge } from "./TrialBrowser.task.ts"
+import { submitAndWaitPost, waitForChallenge } from "./TrialBrowser.task.ts"
 import { pressImport, pressOf, stageTemporaryImport, temporaryUploadBody } from "./TrialImport.task.ts"
 import { extractRelayState, makeTrialSamlIdp } from "./TrialSamlIdp.task.ts"
 import {
@@ -94,25 +94,23 @@ class RegisteredProviders extends S.Opaque<RegisteredProviders, { readonly brand
         providerId: S.String.pipe(S.annotateKey({ description: "Registered SSO provider id" }))
       })
     ).pipe(S.annotateKey({ description: "All SSO providers visible to the signed-in admin" }))
-  }).pipe(
-    $I.annotate("TrialSsoRegisteredProviders", { description: "SSO providers listed by /api/auth/sso/providers" })
-  )
+  }).pipe($I.annotate("RegisteredProviders", { description: "SSO providers listed by /api/auth/sso/providers" }))
 ) {}
 
 class RegisteredSsoProvider extends S.Opaque<RegisteredSsoProvider, { readonly brand: unique symbol }>()(
   S.Struct({
     domainVerified: S.Boolean.pipe(S.annotateKey({ description: "Whether the provider domain is verified" })),
-    domainVerificationToken: S.NonEmptyString.pipe(
+    domainVerificationToken: S.RedactedFromValue(S.NonEmptyString).pipe(
       S.annotateKey({ description: "DNS TXT token issued for domain verification" })
     )
-  }).pipe($I.annotate("TrialSsoRegisteredProvider", { description: "Response returned by /api/auth/sso/register" }))
+  }).pipe($I.annotate("RegisteredSsoProvider", { description: "Response returned by /api/auth/sso/register" }))
 ) {}
 
 class StartedSso extends S.Opaque<StartedSso, { readonly brand: unique symbol }>()(
   S.Struct({
     url: S.NonEmptyString.pipe(S.annotateKey({ description: "Identity-provider redirect URL" })),
     redirect: S.Boolean.pipe(S.annotateKey({ description: "Whether the client follows the redirect" }))
-  }).pipe($I.annotate("TrialSsoStarted", { description: "Response returned by /api/auth/sign-in/sso" }))
+  }).pipe($I.annotate("StartedSso", { description: "Response returned by /api/auth/sign-in/sso" }))
 ) {}
 
 class SessionReady extends S.Opaque<SessionReady, { readonly brand: unique symbol }>()(
@@ -122,13 +120,13 @@ class SessionReady extends S.Opaque<SessionReady, { readonly brand: unique symbo
       id: S.String.pipe(S.annotateKey({ description: "Active organization member identifier" })),
       organizationId: S.String.pipe(S.annotateKey({ description: "Active organization identifier" }))
     }).pipe(S.annotateKey({ description: "Active member summary" }))
-  }).pipe($I.annotate("TrialSsoSessionReady", { description: "Ready /api/v1/identity/session envelope" }))
+  }).pipe($I.annotate("SessionReady", { description: "Ready /api/v1/identity/session envelope" }))
 ) {}
 
 class PrairiePeople extends S.Opaque<PrairiePeople, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.String.pipe(S.annotateKey({ description: "Member identifier" }))
-  }).pipe($I.annotate("TrialSsoPerson", { description: "Member entry from /api/v1/people" }))
+  }).pipe($I.annotate("PrairiePeople", { description: "Member entry from /api/v1/people" }))
 ) {}
 
 const PrairiePeopleList = S.Array(PrairiePeople)
@@ -136,20 +134,21 @@ const ParsedUrl = S.URLFromString.pipe(
   withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
 )
 
-type SyntheticIdp = Effect.Effect.Success<ReturnType<typeof makeTrialSamlIdp>>
+type SyntheticIdp = Effect.Success<ReturnType<typeof makeTrialSamlIdp>>
 
 const cookieHeaderOf = (cookies: Cookies.Cookies): string => Cookies.toCookieHeader(cookies)
 
 const locationOf = (response: HttpClientResponse.HttpClientResponse): O.Option<string> =>
   O.fromUndefinedOr(response.headers["location"]).pipe(O.filter(Str.isNonEmpty))
 
-const redirectsWith = (location: O.Option<string>, part: string): boolean => O.exists(location, Str.includes(part))
+const redirectsWith = ({ location, part }: { readonly location: O.Option<string>; readonly part: string }): boolean =>
+  O.exists(location, Str.includes(part))
 
 const isSamlRefusal = (response: HttpClientResponse.HttpClientResponse): boolean =>
   response.status === 400 ||
   response.status === 401 ||
   response.status === 403 ||
-  redirectsWith(locationOf(response), "error")
+  redirectsWith({ location: locationOf(response), part: "error" })
 
 const socketsWithHeaders = Effect.fnUntraced(function* (
   headers: Readonly<Record<string, string>>
@@ -448,22 +447,14 @@ const openWorkAccountForm = Effect.fn("AuthTrialSso.openWorkAccountForm")(functi
   )
 })
 
-const waitSsoSignInAnswer = (page: Page): Effect.Effect<readonly [Response, void], CommandFailed> =>
-  Effect.all(
-    [
-      step("WorkAccountSignIn /api/auth/sign-in/sso request did not answer.")(() =>
-        page.waitForResponse(
-          (response: Response) =>
-            new URL(response.url()).pathname === "/api/auth/sign-in/sso" && response.request().method() === "POST",
-          { timeout: 30_000 }
-        )
-      ),
-      step(`Could not click "${workSubmitButton}" on WorkAccountSignIn.`)(() =>
-        page.getByRole("button", { name: workSubmitButton, exact: true }).click()
-      )
-    ],
-    { concurrency: 2 }
-  )
+const submitWorkAccountSso = (page: Page) =>
+  submitAndWaitPost({
+    page,
+    pathname: "/api/auth/sign-in/sso",
+    buttonName: workSubmitButton,
+    responseError: "WorkAccountSignIn /api/auth/sign-in/sso request did not answer.",
+    clickError: `Could not click "${workSubmitButton}" on WorkAccountSignIn.`
+  })
 
 const submitPendingWorkEmail = Effect.fn("AuthTrialSso.submitPendingWorkEmail")(function* (
   page: Page
@@ -472,7 +463,7 @@ const submitPendingWorkEmail = Effect.fn("AuthTrialSso.submitPendingWorkEmail")(
     page.getByLabel(workEmailLabel, { exact: true }).fill(ssoMember)
   )
   yield* waitForChallenge(page)
-  const [answered] = yield* waitSsoSignInAnswer(page)
+  const [answered] = yield* submitWorkAccountSso(page)
   yield* holds({
     ok: answered.status() === 401,
     message: `Pending WorkAccountSignIn returned HTTP ${answered.status()} instead of 401.`
@@ -492,17 +483,34 @@ const submitPendingWorkEmail = Effect.fn("AuthTrialSso.submitPendingWorkEmail")(
 const submitVerifiedWorkEmail = Effect.fn("AuthTrialSso.submitVerifiedWorkEmail")(function* (
   page: Page
 ): Effect.fn.Return<void, CommandFailed> {
+  const idpRoute = yield* Deferred.make<Route>()
   yield* step("Could not register synthetic IdP Playwright route intercept.")(() =>
-    page.route(`${prairieTrialIssuer}/**`, (route) =>
-      route.fulfill({ status: 200, contentType: "text/html", body: "<html><body>SSO IdP reached</body></html>" })
+    page.route(
+      `${prairieTrialIssuer}/**`,
+      (route) => {
+        Deferred.doneUnsafe(idpRoute, Effect.succeed(route))
+      },
+      { times: 1 }
     )
   )
   yield* waitForChallenge(page)
-  const [answered] = yield* waitSsoSignInAnswer(page)
+  const [answered] = yield* submitWorkAccountSso(page)
   yield* holds({
     ok: answered.status() === 200,
     message: `Verified WorkAccountSignIn returned HTTP ${answered.status()} instead of 200.`
   })
+  const intercepted = yield* Deferred.await(idpRoute).pipe(
+    Effect.timeoutOption("30 seconds"),
+    Effect.flatMap(Effect.fromOption),
+    Effect.mapError(() => failed("Browser did not request the synthetic IdP endpoint."))
+  )
+  yield* step("Could not fulfill intercepted synthetic IdP route.")(() =>
+    intercepted.fulfill({
+      status: 200,
+      contentType: "text/html",
+      body: "<html><body>SSO IdP reached</body></html>"
+    })
+  )
   yield* step("Browser did not follow SSO redirect to the synthetic IdP endpoint.")(() =>
     page.waitForURL(`${prairieTrialIssuer}/**`, { timeout: 30_000 })
   )
@@ -592,7 +600,10 @@ const verifySamlSignInAndReplays = Effect.fn("AuthTrialSso.verifySamlSignInAndRe
   })
   const firstLocation = locationOf(first.response)
   yield* holds({
-    ok: first.response.status === 302 && !redirectsWith(firstLocation, "error") && hasSessionCookie(first.cookies),
+    ok:
+      first.response.status === 302 &&
+      !redirectsWith({ location: firstLocation, part: "error" }) &&
+      hasSessionCookie(first.cookies),
     message: `Initial Prairie SAML sign-in did not establish a session (status ${first.response.status}).`
   })
   yield* assertReadySession({
@@ -627,7 +638,9 @@ const verifySamlSignInAndReplays = Effect.fn("AuthTrialSso.verifySamlSignInAndRe
     what: "SAML Assertion ID replay"
   })
   yield* holds({
-    ok: redirectsWith(locationOf(idReplay.response), "error=replay_detected") && !hasSessionCookie(idReplay.cookies),
+    ok:
+      redirectsWith({ location: locationOf(idReplay.response), part: "error=replay_detected" }) &&
+      !hasSessionCookie(idReplay.cookies),
     message: "Reusing the SAML Assertion/@ID on a fresh InResponseTo did not fail with error=replay_detected."
   })
 
@@ -702,10 +715,23 @@ const verifyProvisioningRefusals = Effect.fn("AuthTrialSso.verifyProvisioningRef
   })
 })
 
+type MemberClient = Effect.Success<ReturnType<typeof CatalogMemberApi.clientHttp>>
+
+interface WatchedDraft {
+  readonly uploadId: string
+  readonly importId: ImportId
+  readonly initialSeen: number
+  readonly memberHttp: MemberClient
+  readonly sockets: Socket.WebSocketConstructor["Service"]
+  readonly frames: Queue.Queue<boolean>
+  readonly watching: Fiber.Fiber<boolean>
+  readonly rpcHeaders: Readonly<Record<string, string>>
+}
+
 const openWatchedDraft = Effect.fn("AuthTrialSso.openWatchedDraft")(function* (input: {
   readonly origin: string
   readonly prairieSsoCookies: Cookies.Cookies
-}) {
+}): Effect.fn.Return<WatchedDraft, CommandFailed, HttpClient.HttpClient | Scope.Scope> {
   const { uploadId, finished } = yield* stageTemporaryImport({
     origin: input.origin,
     cookies: input.prairieSsoCookies,
@@ -748,9 +774,12 @@ const openWatchedDraft = Effect.fn("AuthTrialSso.openWatchedDraft")(function* (i
   const frames = yield* Queue.unbounded<boolean>()
   const watching = yield* memberWs.ImportStatus.watch(importId).pipe(
     Stream.runForEach(({ state }) =>
-      Queue.offer(frames, O.fromNullishOr(state).pipe(O.exists((value) => value.status === "Open")))
+      Queue.offer(frames, O.fromNullishOr(state).pipe(O.exists(ImportState.guards.Open)))
     ),
     Effect.result,
+    Effect.map(
+      (outcome) => Result.isFailure(outcome) && (ImportNotFound.is(outcome.failure) || NotSignedIn.is(outcome.failure))
+    ),
     Effect.forkScoped
   )
   const opened = yield* Effect.raceFirst(
@@ -758,21 +787,21 @@ const openWatchedDraft = Effect.fn("AuthTrialSso.openWatchedDraft")(function* (i
     Fiber.join(watching).pipe(
       Effect.andThen(Effect.fail(failed("Prairie ImportStatus watch closed before its Open frame.")))
     )
-  ).pipe(Effect.timeoutOption("30 seconds"), Effect.map(O.getOrElse(() => false)))
-  yield* holds({ ok: opened, message: "Prairie ImportStatus watch did not emit an initial Open frame." })
+  ).pipe(Effect.timeoutOption("30 seconds"))
+  yield* holds({
+    ok: O.contains(opened, true),
+    message: "Prairie ImportStatus watch did not emit an initial Open frame."
+  })
 
   return { uploadId, importId, initialSeen: initialPress.seen, memberHttp, sockets, frames, watching, rpcHeaders }
 })
 
-const assertPrairieRevoked = Effect.fn("AuthTrialSso.assertPrairieRevoked")(function* (input: {
+const assertPrairieHttpAndRpcRevoked = Effect.fn("AuthTrialSso.assertPrairieHttpAndRpcRevoked")(function* (input: {
   readonly origin: string
-  readonly reviewerPrairie: Cookies.Cookies
   readonly prairieSsoCookies: Cookies.Cookies
-  readonly prairieSpMetadata: string
-  readonly prairieIdp: SyntheticIdp
-  readonly drafted: Effect.Effect.Success<ReturnType<typeof openWatchedDraft>>
-}) {
-  const { uploadId, importId, initialSeen, memberHttp, sockets, frames, watching, rpcHeaders } = input.drafted
+  readonly drafted: WatchedDraft
+}): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
+  const { uploadId, importId, memberHttp, sockets, rpcHeaders } = input.drafted
   yield* send({
     origin: input.origin,
     method: "GET",
@@ -809,46 +838,54 @@ const assertPrairieRevoked = Effect.fn("AuthTrialSso.assertPrairieRevoked")(func
       NotSignedIn.is(reconnectResult.value.failure),
     message: "Removed Prairie SSO member's fresh WebSocket reconnect was not refused NotSignedIn."
   })
-
-  yield* pressImport({
-    origin: input.origin,
-    cookies: input.reviewerPrairie,
-    uploadId,
-    method: "DELETE",
-    pathSuffix: "",
-    initialSeen,
-    commandId: SecureRandom.uuidV4Unsafe(),
-    status: 204,
-    what: "Reviewer deleting temporary Prairie SSO draft after member removal"
-  })
-  const ended = yield* Fiber.join(watching).pipe(Effect.timeoutOption("90 seconds"))
-  yield* holds({
-    ok:
-      O.isSome(ended) &&
-      Result.isFailure(ended.value) &&
-      (ImportNotFound.is(ended.value.failure) || NotSignedIn.is(ended.value.failure)),
-    message: "Open Prairie SSO ImportStatus watch did not close with ImportNotFound or NotSignedIn after removal."
-  })
-  const extraFrames = yield* Queue.size(frames)
-  yield* holds({
-    ok: extraFrames === 0,
-    message: `Open Prairie SSO watch emitted ${extraFrames} unexpected post-removal frame(s).`
-  })
-
-  const reLogin = yield* attemptSamlSignIn({
-    origin: input.origin,
-    providerId: prairieTrialProviderId,
-    serviceProvider: input.prairieSpMetadata,
-    idp: input.prairieIdp,
-    email: ssoMember,
-    assertionId: O.none(),
-    what: "Removed Prairie SSO member re-authentication"
-  })
-  yield* holds({
-    ok: isSamlRefusal(reLogin.response) && !hasSessionCookie(reLogin.cookies),
-    message: "Removed Prairie member was still able to sign in through Prairie SAML."
-  })
 })
+
+const assertPrairieWatchClosedAndReloginRefused = Effect.fn("AuthTrialSso.assertPrairieWatchClosedAndReloginRefused")(
+  function* (input: {
+    readonly origin: string
+    readonly reviewerPrairie: Cookies.Cookies
+    readonly prairieSpMetadata: string
+    readonly prairieIdp: SyntheticIdp
+    readonly drafted: WatchedDraft
+  }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
+    const { uploadId, initialSeen, frames, watching } = input.drafted
+    yield* pressImport({
+      origin: input.origin,
+      cookies: input.reviewerPrairie,
+      uploadId,
+      method: "DELETE",
+      pathSuffix: "",
+      initialSeen,
+      commandId: SecureRandom.uuidV4Unsafe(),
+      status: 204,
+      what: "Reviewer deleting temporary Prairie SSO draft after member removal"
+    })
+    const ended = yield* Fiber.join(watching).pipe(Effect.timeoutOption("90 seconds"))
+    yield* holds({
+      ok: O.contains(ended, true),
+      message: "Open Prairie SSO ImportStatus watch did not close with ImportNotFound or NotSignedIn after removal."
+    })
+    const extraFrames = yield* Queue.size(frames)
+    yield* holds({
+      ok: extraFrames === 0,
+      message: `Open Prairie SSO watch emitted ${extraFrames} unexpected post-removal frame(s).`
+    })
+
+    const reLogin = yield* attemptSamlSignIn({
+      origin: input.origin,
+      providerId: prairieTrialProviderId,
+      serviceProvider: input.prairieSpMetadata,
+      idp: input.prairieIdp,
+      email: ssoMember,
+      assertionId: O.none(),
+      what: "Removed Prairie SSO member re-authentication"
+    })
+    yield* holds({
+      ok: isSamlRefusal(reLogin.response) && !hasSessionCookie(reLogin.cookies),
+      message: "Removed Prairie member was still able to sign in through Prairie SAML."
+    })
+  }
+)
 
 const assertNorthlineKept = Effect.fn("AuthTrialSso.assertNorthlineKept")(function* (input: {
   readonly origin: string
@@ -947,7 +984,7 @@ const openNorthlineSsoSession = Effect.fn("AuthTrialSso.openNorthlineSsoSession"
   yield* holds({
     ok:
       attempt.response.status === 302 &&
-      !redirectsWith(locationOf(attempt.response), "error") &&
+      !redirectsWith({ location: locationOf(attempt.response), part: "error" }) &&
       hasSessionCookie(attempt.cookies),
     message: "Northline SAML sign-in did not establish a session."
   })
@@ -969,7 +1006,7 @@ const verifyPrairieRemovalWithSso = Effect.fn("AuthTrialSso.verifyPrairieRemoval
   readonly prairieSpMetadata: string
   readonly prairieIdp: SyntheticIdp
   readonly tracked: Ref.Ref<ReadonlyArray<string>>
-}) {
+}): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
   const northlineSsoCookies = yield* openNorthlineSsoSession(input)
   yield* Effect.gen(function* () {
     const drafted = yield* openWatchedDraft({
@@ -984,10 +1021,14 @@ const verifyPrairieRemovalWithSso = Effect.fn("AuthTrialSso.verifyPrairieRemoval
       cookies: input.reviewerPrairie,
       what: "Removing sso-member Prairie membership"
     })
-    yield* assertPrairieRevoked({
+    yield* assertPrairieHttpAndRpcRevoked({
+      origin: input.origin,
+      prairieSsoCookies: input.prairieSsoCookies,
+      drafted
+    })
+    yield* assertPrairieWatchClosedAndReloginRefused({
       origin: input.origin,
       reviewerPrairie: input.reviewerPrairie,
-      prairieSsoCookies: input.prairieSsoCookies,
       prairieSpMetadata: input.prairieSpMetadata,
       prairieIdp: input.prairieIdp,
       drafted
@@ -1068,7 +1109,7 @@ const run = Effect.gen(function* () {
       tracked
     })
     yield* holds({
-      ok: !registered.domainVerified && Str.isNonEmpty(registered.domainVerificationToken),
+      ok: !registered.domainVerified && Str.isNonEmpty(Redacted.value(registered.domainVerificationToken)),
       message: "New Prairie SAML provider must start unverified with a TXT verification token."
     })
 

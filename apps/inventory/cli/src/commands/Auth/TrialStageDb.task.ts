@@ -29,6 +29,7 @@ import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { turnstileTestKeys } from "@inventory/access-host/IntegrationStage"
 
+import { $I } from "../../../../src/internal/identity.ts"
 import type { CommandFailed } from "../../Cli.errors.ts"
 import { trialMailProblem } from "./TrialMailBindings.rules.ts"
 import { failed, labeledTrialMailbox } from "./TrialSite.task.ts"
@@ -37,10 +38,14 @@ import { trialWidgetBindingProblem } from "./TrialWidget.rules.ts"
 
 const unverifiedFallback = "unverified@inventory-trial.invalid"
 
-// No provider response or SQL parameter is attached to the CLI error.
-const read =
+/**
+ * Map provider and SDK errors to a plain CLI failure without forwarding raw response bodies or SQL parameters.
+ *
+ * @category constructors
+ */
+export const readStage =
   (operation: string) =>
-  <A, E, R>(task: Effect.Effect<A, E, R>) =>
+  <A, E, R>(task: Effect.Effect<A, E, R>): Effect.Effect<A, CommandFailed, R> =>
     Effect.mapError(task, () => failed(operation))
 
 /**
@@ -79,7 +84,7 @@ const emailSite = Effect.fn("TrialStageDb.emailSite")(function* (
   const mailbox = yield* Config.schema(Email, "AUTH_INTEGRATION_MAILBOX")
   const hostname = `auth-integration.${zone}`
   const domains = yield* Workers.listDomains({ accountId, hostname }).pipe(
-    read("Cloudflare could not confirm the integration hostname.")
+    readStage("Cloudflare could not confirm the integration hostname.")
   )
   const site = A.findFirst(
     domains.result,
@@ -88,7 +93,7 @@ const emailSite = Effect.fn("TrialStageDb.emailSite")(function* (
   if (O.isNone(site)) return yield* failed("The integration hostname has no enabled attachment in the preview account.")
   const subdomainId = yield* Config.NonEmptyString("AUTH_INTEGRATION_SENDER_ID")
   const sender = yield* EmailSending.getSubdomain({ zoneId: site.value.zoneId, subdomainId }).pipe(
-    read("Cloudflare could not read the sending subdomain.")
+    readStage("Cloudflare could not read the sending subdomain.")
   )
   if (
     sender.tag !== subdomainId ||
@@ -105,10 +110,10 @@ const accessSite = Effect.fn("TrialStageDb.accessSite")(function* (
 ): Effect.fn.Return<TrialSite, CommandFailed | Config.ConfigError, CfCredentials | HttpClient.HttpClient> {
   const site = yield* Config.NonEmptyString("AUTH_INTEGRATION_SITE_WORKER")
   const domain = yield* Workers.getSubdomain({ accountId }).pipe(
-    read("Cloudflare could not read the account Worker address.")
+    readStage("Cloudflare could not read the account Worker address.")
   )
   const route = yield* Workers.getScriptSubdomain({ accountId, scriptName: site }).pipe(
-    read("Cloudflare could not read the access trial route.")
+    readStage("Cloudflare could not read the access trial route.")
   )
   if (!route.enabled) return yield* failed("The access trial has no enabled workers.dev route.")
   return {
@@ -160,11 +165,15 @@ const checkWidget = Effect.fn("TrialStageDb.checkWidget")(function* ({
   yield* Console.log(`Verified ${hostname} binds Cloudflare's always-pass Turnstile test keys; no widget exists.`)
 })
 
-const ServiceBinding = S.Struct({
-  // literal-case: Cloudflare spells the service binding discriminator in lower case.
-  type: S.Literal("service"),
-  service: S.String
-}).pipe(withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) })))
+class ServiceBinding extends S.Opaque<ServiceBinding, { readonly brand: unique symbol }>()(
+  S.Struct({
+    // literal-case: Cloudflare spells the service binding discriminator in lower case.
+    type: S.Literal("service"),
+    service: S.String.pipe(S.annotateKey({ description: "The bound Worker script name" }))
+  }).pipe($I.annotate("ServiceBinding", { description: "A Cloudflare Worker service binding entry" }))
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
 
 /** Follow the site's model binding and verify both Workers before preparing a fixture or reading Postgres. */
 const checkWorkers = Effect.fn("TrialStageDb.checkWorkers")(function* ({
@@ -188,8 +197,8 @@ const checkWorkers = Effect.fn("TrialStageDb.checkWorkers")(function* ({
 }): Effect.fn.Return<string, CommandFailed | Config.ConfigError, CfCredentials | HttpClient.HttpClient> {
   const bindingsFor = (scriptName: string) =>
     Workers.getScriptScriptAndVersionSetting({ accountId, scriptName }).pipe(
-      read("Cloudflare could not read the Worker bindings."),
-      Effect.map((settings) => O.fromUndefinedOr(settings.bindings).pipe(O.getOrElse(() => [])))
+      readStage("Cloudflare could not read the Worker bindings."),
+      Effect.map((settings) => O.fromNullishOr(settings.bindings).pipe(O.getOrElse((): TrialBindings => [])))
     )
   const siteBindings = yield* bindingsFor(site)
   const model = O.flatMap(
@@ -201,7 +210,7 @@ const checkWorkers = Effect.fn("TrialStageDb.checkWorkers")(function* ({
   if (!A.every([siteBindings, modelBindings], (bindings) => hasTrialStores({ bindings, databaseId, hyperdriveId })))
     return yield* failed("The two Workers must bind the same stage roster and Hyperdrive.")
   const route = yield* Workers.getScriptSubdomain({ accountId, scriptName: model.value.service }).pipe(
-    read("Cloudflare could not confirm the private model route.")
+    readStage("Cloudflare could not confirm the private model route.")
   )
   if (route.enabled) return yield* failed("The integration model must remain private.")
   const problem = trialMailProblem({ siteBindings, modelBindings, accessOnly, hostname, mailbox, resendFrom })
@@ -246,12 +255,14 @@ const verifyAncestry = Effect.fn("TrialStageDb.verifyAncestry")(function* (
   ids: TrialBranch
 ): Effect.fn.Return<void, CommandFailed, NeonCredentials | HttpClient.HttpClient> {
   const { projectId, parentId, branchId } = ids
-  const project = yield* Neon.getProject({ project_id: projectId }).pipe(read("Neon could not read the trial project."))
+  const project = yield* Neon.getProject({ project_id: projectId }).pipe(
+    readStage("Neon could not read the trial project.")
+  )
   const branch = yield* Neon.getProjectBranch({ project_id: projectId, branch_id: branchId }).pipe(
-    read("Neon could not read the trial branch.")
+    readStage("Neon could not read the trial branch.")
   )
   const parent = yield* Neon.getProjectBranch({ project_id: projectId, branch_id: parentId }).pipe(
-    read("Neon could not read the synthetic parent.")
+    readStage("Neon could not read the synthetic parent.")
   )
   if (project.project.id !== projectId || project.project.org_id !== ids.orgId)
     return yield* failed("The Neon project or organization differs from the deployment.")
@@ -266,7 +277,7 @@ const checkBranch = Effect.fn("TrialStageDb.checkBranch")(function* (
   yield* verifyAncestry(ids)
   const { projectId, branchId, accountId, hyperdriveId } = ids
   const hd = yield* Hyperdrive.getConfig({ accountId, hyperdriveId }).pipe(
-    read("Cloudflare could not read the Hyperdrive configuration.")
+    readStage("Cloudflare could not read the Hyperdrive configuration.")
   )
   const connection = yield* Neon.getConnectionURI({
     project_id: projectId,
@@ -274,7 +285,7 @@ const checkBranch = Effect.fn("TrialStageDb.checkBranch")(function* (
     database_name: hd.origin.database,
     role_name: hd.origin.user,
     pooled: false
-  }).pipe(read("Neon could not resolve the trial endpoint."))
+  }).pipe(readStage("Neon could not resolve the trial endpoint."))
   if (hd.id !== hyperdriveId) return yield* failed("Cloudflare returned a different Hyperdrive configuration.")
   if (!hd.caching.disabled || !("host" in hd.origin) || new URL(connection.uri).hostname !== hd.origin.host) {
     return yield* failed("Hyperdrive must point at the trial branch with caching disabled.")
@@ -358,13 +369,13 @@ export const verifiedTrialBranch = Effect.fn("TrialStageDb.verifiedTrialBranch")
 /**
  * Execute an effect with a short-lived PostgreSQL pool pointing at the verified Neon trial branch.
  */
-const withTrialPool = <A>(
-  connection: Redacted.Redacted<string>,
-  use: (pool: Pool) => Effect.Effect<A, CommandFailed>
-): Effect.Effect<A, CommandFailed> =>
+const withTrialPool = <A>(input: {
+  readonly connection: Redacted.Redacted<string>
+  readonly use: (pool: Pool) => Effect.Effect<A, CommandFailed>
+}): Effect.Effect<A, CommandFailed> =>
   Effect.acquireUseRelease(
-    Effect.sync(() => new Pool({ connectionString: Redacted.value(connection), max: 1 })),
-    use,
+    Effect.sync(() => new Pool({ connectionString: Redacted.value(input.connection), max: 1 })),
+    input.use,
     (pool) => Effect.promise(() => pool.end())
   )
 
@@ -377,9 +388,12 @@ const withTrialPool = <A>(
 export const markSsoVerifiedOnBranch =
   (connection: Redacted.Redacted<string>): MarkVerified =>
   ({ providerIds, organizationId, domain }) =>
-    withTrialPool(
+    withTrialPool({
       connection,
-      Effect.fnUntraced(function* (pool) {
+      use: Effect.fnUntraced(function* (pool): Effect.fn.Return<
+        { readonly marked: number; readonly verified: number },
+        CommandFailed
+      > {
         const params = [providerIds, organizationId, Redacted.value(domain)]
         const marked = yield* Effect.tryPromise({
           try: () =>
@@ -404,9 +418,13 @@ export const markSsoVerifiedOnBranch =
           verified: O.fromNullishOr(verified.rowCount).pipe(O.getOrElse(() => 0))
         }
       })
-    )
+    })
 
-const UserCountRow = S.Struct({ total: S.Int })
+class UserCountRow extends S.Opaque<UserCountRow, { readonly brand: unique symbol }>()(
+  S.Struct({ total: S.Int.pipe(S.annotateKey({ description: "Count of matching stored users" })) }).pipe(
+    $I.annotate("UserCountRow", { description: "A PostgreSQL user count row" })
+  )
+) {}
 const UserCountRows = S.Array(UserCountRow).pipe(
   withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
 )
@@ -420,9 +438,9 @@ export const countUsersByEmailOnBranch = (input: {
   readonly connection: Redacted.Redacted<string>
   readonly email: string
 }): Effect.Effect<number, CommandFailed> =>
-  withTrialPool(
-    input.connection,
-    Effect.fnUntraced(function* (pool) {
+  withTrialPool({
+    connection: input.connection,
+    use: Effect.fnUntraced(function* (pool): Effect.fn.Return<number, CommandFailed> {
       const answered = yield* Effect.tryPromise({
         try: () => pool.query('SELECT COUNT(*)::int AS total FROM "user" WHERE lower(email)=lower($1)', [input.email]),
         catch: () => failed("PostgreSQL could not count users for that email address.")
@@ -435,7 +453,7 @@ export const countUsersByEmailOnBranch = (input: {
         O.getOrElse(() => 0)
       )
     })
-  )
+  })
 
 /**
  * Check a D1 database identifier against the stage roster setting.
@@ -447,7 +465,7 @@ export const confirmTrialD1Database = Effect.fn("TrialStageDb.confirmTrialD1Data
   readonly databaseId: string
 }): Effect.fn.Return<void, CommandFailed, CfCredentials | HttpClient.HttpClient> {
   const roster = yield* D1.getDatabase({ accountId: input.accountId, databaseId: input.databaseId }).pipe(
-    read("Could not read the deployed D1 roster.")
+    readStage("Could not read the deployed D1 roster.")
   )
   if (roster.uuid !== input.databaseId) return yield* failed("The D1 roster does not match the deployment.")
 })

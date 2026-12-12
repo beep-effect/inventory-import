@@ -19,13 +19,16 @@ import { $I } from "../../../../src/internal/identity.ts"
 import type { CommandFailed } from "../../Cli.errors.ts"
 import { decoded, exchange, failed, holds, send } from "./TrialSite.task.ts"
 
-const UploadStarted = S.TaggedStruct("Success", {
-  success: S.Struct({ id: S.String }).pipe(S.annotateKey({ description: "The staged upload identifier" }))
-}).pipe(
-  $I.annotate("TrialUploadStarted", {
-    description: "A successful start-upload outcome from /api/v1/imports/uploads"
-  })
-)
+class UploadStarted extends S.Opaque<UploadStarted, { readonly brand: unique symbol }>()(
+  S.Struct({
+    _tag: S.Literal("Success"),
+    success: S.Struct({ id: S.String }).pipe(S.annotateKey({ description: "The staged upload identifier" }))
+  }).pipe(
+    $I.annotate("UploadStarted", {
+      description: "A successful start-upload outcome from /api/v1/imports/uploads"
+    })
+  )
+) {}
 
 /**
  * The import press picture used to advance an import
@@ -81,13 +84,16 @@ export declare namespace TrialImportView {
   }
 }
 
-const UploadFinished = S.TaggedStruct("Success", {
-  success: TrialImportView.pipe(S.annotateKey({ description: "The finished import view" }))
-}).pipe(
-  $I.annotate("TrialUploadFinished", {
-    description: "A successful finish-upload outcome from /api/v1/imports/uploads/:id/finish"
-  })
-)
+class UploadFinished extends S.Opaque<UploadFinished, { readonly brand: unique symbol }>()(
+  S.Struct({
+    _tag: S.Literal("Success"),
+    success: TrialImportView
+  }).pipe(
+    $I.annotate("UploadFinished", {
+      description: "A successful finish-upload outcome from /api/v1/imports/uploads/:id/finish"
+    })
+  )
+) {}
 
 const auditHeaders = [
   "sku",

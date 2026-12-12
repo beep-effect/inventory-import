@@ -38,15 +38,9 @@ import { examples } from "../../Door.data.ts"
 import { RemovalRecord, trialRun } from "./TrialRemoval.task.ts"
 import { ssoMember, ssoNorthline } from "./TrialSite.task.ts"
 import { entraSettings, registerEntraSso } from "./TrialSso.task.ts"
-import { confirmTrialD1Database, markSsoVerifiedOnBranch, verifiedTrialBranch } from "./TrialStageDb.task.ts"
+import { confirmTrialD1Database, markSsoVerifiedOnBranch, readStage, verifiedTrialBranch } from "./TrialStageDb.task.ts"
 
 const failed = (message: string) => CommandFailed.make({ message })
-
-// No provider response or SQL parameter is attached to the CLI error.
-const read =
-  (operation: string) =>
-  <A, E, R>(task: Effect.Effect<A, E, R>) =>
-    Effect.mapError(task, () => failed(operation))
 
 // The workflow supplies each seeded password as a masked random value; without one, an account gets 32 random bytes
 // nobody sees.
@@ -119,7 +113,7 @@ const handMember = Effect.fn("auth.handMember")(function* (input: {
       },
       { sql: 'SELECT 1 AS present FROM "user" WHERE id=? AND email=?', params: [userId, email] }
     ]
-  }).pipe(read(`The ${name} could not be added to the roster.`))
+  }).pipe(readStage(`The ${name} could not be added to the roster.`))
   if (roster.result[2]?.results?.length !== 1 || !A.every(roster.result, (result) => result.success === true))
     return yield* failed(`D1 did not acknowledge the ${name}.`)
   yield* Effect.tryPromise({
@@ -233,7 +227,7 @@ const prepareD1Roster = Effect.fn("auth.prepareD1Roster")(function* (input: {
         ]
       }
     ]
-  }).pipe(read("The integration roster could not be prepared."))
+  }).pipe(readStage("The integration roster could not be prepared."))
   if (
     roster.result.length !== 4 ||
     roster.result[3]?.results?.length !== 9 ||
@@ -452,7 +446,7 @@ const recordDeployment = Effect.fn("auth.recordDeployment")(function* ({
   const identifiers = { ...(yield* trialRun), ...ids, sitekey }
   const observedAt = yield* DateTime.now
   const encoded = yield* S.encodeEffect(RemovalRecord)({ observedAt, identifiers }).pipe(
-    read("Could not encode the trial removal record.")
+    readStage("Could not encode the trial removal record.")
   )
   yield* Console.log(`removalRecord=${encoded}`)
 })

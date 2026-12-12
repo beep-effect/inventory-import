@@ -49,22 +49,40 @@ export const waitForChallenge = Effect.fn("TrialBrowser.waitForChallenge")(funct
   )
 })
 
-const submitSignIn = (page: Page): Effect.Effect<readonly [Response, void], CommandFailed> =>
+/**
+ * Click `buttonName` and wait concurrently for a `POST` response on `pathname` within 30 seconds.
+ *
+ * @category programs
+ */
+export const submitAndWaitPost = (input: {
+  readonly page: Page
+  readonly pathname: string
+  readonly buttonName: string
+  readonly responseError: string
+  readonly clickError: string
+}): Effect.Effect<readonly [Response, void], CommandFailed> =>
   Effect.all(
     [
-      step("The browser sign-in request did not answer.")(() =>
-        page.waitForResponse(
+      step(input.responseError)(() =>
+        input.page.waitForResponse(
           (response: Response) =>
-            new URL(response.url()).pathname === "/api/auth/sign-in/email" && response.request().method() === "POST",
+            new URL(response.url()).pathname === input.pathname && response.request().method() === "POST",
           { timeout: 30_000 }
         )
       ),
-      step("Could not submit the browser sign-in form.")(() =>
-        page.getByRole("button", { name: "Sign in", exact: true }).click()
-      )
+      step(input.clickError)(() => input.page.getByRole("button", { name: input.buttonName, exact: true }).click())
     ],
     { concurrency: 2 }
   )
+
+const submitSignIn = (page: Page): Effect.Effect<readonly [Response, void], CommandFailed> =>
+  submitAndWaitPost({
+    page,
+    pathname: "/api/auth/sign-in/email",
+    buttonName: "Sign in",
+    responseError: "The browser sign-in request did not answer.",
+    clickError: "Could not submit the browser sign-in form."
+  })
 
 /**
  * Fill the password sign-in form, wait for the Turnstile response token, and submit with rate-limit retries.

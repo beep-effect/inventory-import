@@ -12,6 +12,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
@@ -253,6 +254,37 @@ const storeFor = (hash: string): Store => ({
   ]
 })
 
+const rowsOf = (input: { readonly store: Store; readonly model: string }): ReadonlyArray<Record<string, unknown>> => {
+  const rows = input.store[input.model]
+  assertDefined(rows)
+  return rows
+}
+
+const duplicateVerification = vi.fn().mockRejectedValue(new Error("duplicate verification id"))
+
+// Better Auth's reserveVerificationValue relies on the database primary-key gate rejecting a duplicate `id` insert on
+// `verification` and then confirming the collision via `findOne`. The in-memory adapter skips primary-key checks.
+const uniqueVerificationDatabase = (store: Store): ReturnType<typeof memoryAdapter> => {
+  const base = memoryAdapter(store)
+  return (options) => {
+    const adapter = base(options)
+    return {
+      ...adapter,
+      create: (input) => {
+        if (
+          input.model === "verification" &&
+          P.hasProperty(input.data, "id") &&
+          Str.isString(input.data.id) &&
+          A.some(rowsOf({ store, model: "verification" }), (row) => row["id"] === input.data.id)
+        ) {
+          return duplicateVerification()
+        }
+        return adapter.create(input)
+      }
+    }
+  }
+}
+
 // Better Auth refuses an OIDC endpoint whose host is not publicly routable unless its origin is trusted, and
 // `.test` is a reserved name, so the test's identity provider is trusted beside the app's own origin.
 const makeAuth = (store: Store) =>
@@ -261,7 +293,7 @@ const makeAuth = (store: Store) =>
       rules: authOptions({
         ...choices,
         secret,
-        database: memoryAdapter(store),
+        database: uniqueVerificationDatabase(store),
         baseURL: O.some(origin),
         rateLimit: false,
         mayCreateAccount: O.some(known)
@@ -436,10 +468,10 @@ const samlAttempt = Effect.fnUntraced(function* (input: {
     readonly serviceProvider: string
     readonly redirect: string
     readonly email: string
-    readonly assertionId?: O.Option<string>
+    readonly assertionId: string
   }) => Effect.Effect<string, AuthCallFailed>
   readonly email: string
-  readonly assertionId: O.Option<string>
+  readonly assertionId: string
 }): Effect.fn.Return<
   {
     readonly startedJar: Cookies.Cookies
@@ -451,17 +483,12 @@ const samlAttempt = Effect.fnUntraced(function* (input: {
   AuthCallFailed
 > {
   const { jar: startedJar, redirect } = yield* startSaml({ auth: input.auth, providerId: input.providerId })
-  const assertion = yield* input.sign(
-    O.match(input.assertionId, {
-      onNone: () => ({ serviceProvider: input.serviceProvider, redirect, email: input.email }),
-      onSome: (id) => ({
-        serviceProvider: input.serviceProvider,
-        redirect,
-        email: input.email,
-        assertionId: O.some(id)
-      })
-    })
-  )
+  const assertion = yield* input.sign({
+    serviceProvider: input.serviceProvider,
+    redirect,
+    email: input.email,
+    assertionId: input.assertionId
+  })
   const state = yield* Effect.fromOption(relayState(redirect)).pipe(Effect.mapError(rejectedAuthCall))
   const finished = yield* postSamlAcs({
     auth: input.auth,
@@ -472,12 +499,6 @@ const samlAttempt = Effect.fnUntraced(function* (input: {
   })
   return { startedJar, state, assertion, response: finished.response, jar: finished.jar }
 })
-
-const rowsOf = (input: { readonly store: Store; readonly model: string }): ReadonlyArray<Record<string, unknown>> => {
-  const rows = input.store[input.model]
-  assertDefined(rows)
-  return rows
-}
 
 const linked = (input: { readonly store: Store; readonly organizationId: string; readonly userId: string }) =>
   A.filter(
@@ -744,7 +765,7 @@ layer(cryptoLayer)("organization single sign-on", (it) => {
         serviceProvider,
         sign: fixture.sign,
         email: "dana@prairie.test",
-        assertionId: O.some(reusedAssertionId)
+        assertionId: reusedAssertionId
       })
       expect(firstAttempt.response.status).toBe(302)
       expect(redirectsTo({ response: firstAttempt.response, part: "/done" })).toBe(true)
@@ -772,7 +793,7 @@ layer(cryptoLayer)("organization single sign-on", (it) => {
         serviceProvider,
         sign: fixture.sign,
         email: "dana@prairie.test",
-        assertionId: O.some(reusedAssertionId)
+        assertionId: reusedAssertionId
       })
       expect(redirectsTo({ response: idReplay.response, part: "error=replay_detected" })).toBe(true)
       expect(hasSessionCookie(idReplay.response)).toBe(false)
@@ -785,7 +806,7 @@ layer(cryptoLayer)("organization single sign-on", (it) => {
         serviceProvider,
         sign: fixture.sign,
         email: "sam@prairie.test",
-        assertionId: O.none()
+        assertionId: `_${SecureRandom.uuidV4Unsafe()}`
       })
       expect(refused(unlisted.response)).toBe(true)
       expect(hasSessionCookie(unlisted.response)).toBe(false)
@@ -799,7 +820,7 @@ layer(cryptoLayer)("organization single sign-on", (it) => {
         serviceProvider,
         sign: fixture.sign,
         email: "elena@prairie.test",
-        assertionId: O.none()
+        assertionId: `_${SecureRandom.uuidV4Unsafe()}`
       })
       expect(refused(wrongOrg.response)).toBe(true)
       expect(hasSessionCookie(wrongOrg.response)).toBe(false)
@@ -818,7 +839,7 @@ layer(cryptoLayer)("organization single sign-on", (it) => {
         serviceProvider,
         sign: fixture.sign,
         email: "dana@prairie.test",
-        assertionId: O.none()
+        assertionId: `_${SecureRandom.uuidV4Unsafe()}`
       })
       expect(refused(afterRemoval.response)).toBe(true)
       expect(hasSessionCookie(afterRemoval.response)).toBe(false)

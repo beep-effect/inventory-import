@@ -66,7 +66,7 @@ describe("TrialSamlIdp", () => {
         entityID: spEntityId,
         wantAssertionsSigned: true,
         authnRequestsSigned: false,
-        assertionConsumerService: [{ Binding: Constants.wording.binding.post, Location: spAcsUrl }]
+        assertionConsumerService: [{ Binding: Constants.namespace.binding.post, Location: spAcsUrl }]
       })
       const request = sp.createLoginRequest(idpMeta, "redirect", { relayState: "relay-step-13" })
       const serviceProvider = sp.getMetadata()
