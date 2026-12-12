@@ -125,7 +125,7 @@ class SessionReady extends S.Opaque<SessionReady, { readonly brand: unique symbo
 
 class PrairiePeople extends S.Opaque<PrairiePeople, { readonly brand: unique symbol }>()(
   S.Struct({
-    id: S.String.pipe(S.annotateKey({ description: "Member identifier" }))
+    memberId: S.String.pipe(S.annotateKey({ description: "Member identifier" }))
   }).pipe($I.annotate("PrairiePeople", { description: "Member entry from /api/v1/people" }))
 ) {}
 
