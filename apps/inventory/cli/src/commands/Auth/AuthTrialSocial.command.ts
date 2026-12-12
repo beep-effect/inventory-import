@@ -36,7 +36,8 @@ import {
   openBrowserContext,
   signInOnScreen,
   signOutAccountMenu,
-  submitAndWaitPost
+  submitAndWaitPost,
+  waitForChallenge
 } from "./TrialBrowser.task.ts"
 import {
   decoded,
@@ -131,6 +132,7 @@ const verifySocialStart = Effect.fn("AuthTrialSocial.verifySocialStart")(functio
     waitUrlError: `Browser did not arrive at ${input.providerName} authorize URL.`,
     markerError: `Intercepted ${input.providerName} authorize marker did not render.`,
     trigger: Effect.gen(function* () {
+      yield* waitForChallenge(input.page)
       const [answered] = yield* submitAndWaitPost({
         page: input.page,
         pathname: "/api/auth/sign-in/social",
