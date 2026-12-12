@@ -49,7 +49,11 @@ import { readRefused } from "./internal/storage.ts"
 export class StoredActivity extends S.Opaque<StoredActivity, { readonly brand: unique symbol }>()(
   S.Struct({
     ...Struct.omit(Activity.fields, ["actionLabel"]),
-    fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr)
+    fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr),
+    pressId: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The confirm or take-back press id when the line records one" }),
+      S.OptionFromNullOr
+    )
   }).pipe(
     $I.annotate("StoredActivity", {
       description: "The columns of an Activity line before wording it for the reader"
@@ -79,6 +83,7 @@ export declare namespace StoredActivity {
     readonly reference: string | null
     readonly createdAt: string
     readonly fact: string | null
+    readonly pressId: string | null
   }
 }
 
@@ -157,8 +162,9 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, D1Client.D1C
         )
       )
       const render = sayActivity(words)
-      const worded = ({ fact, ...row }: StoredActivity): Activity =>
-        fact.pipe(
+      const worded = (stored: StoredActivity): Activity => {
+        const row = Struct.omit(stored, ["fact", "pressId"])
+        return stored.fact.pipe(
           O.match({
             onNone: () => row,
             onSome: (entry) => {
@@ -168,9 +174,10 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, D1Client.D1C
           }),
           (activity) => Activity.make(activity)
         )
+      }
       // The model's lines carry no agent or reference, and are worded as the trail's are.
       const kept = A.map(model.lines, (line) =>
-        worded(StoredActivity.make(Struct.assign(line, { agent: O.none(), reference: O.none() })))
+        worded(StoredActivity.make(Struct.assign(line, { agent: O.none(), reference: O.none(), pressId: O.none() })))
       )
       return newestTrail({ own: A.map(rows, worded), model: kept, standIn: model.standIn })
     })

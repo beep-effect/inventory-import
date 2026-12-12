@@ -114,7 +114,8 @@ export const catalogFixtures = {
     removed: 0,
     restored: 0,
     kept: 0,
-    takenBackLate: 0
+    takenBackLate: 0,
+    confirmedOperator: null
   },
   importOutcome: {
     reasonFormat: null,

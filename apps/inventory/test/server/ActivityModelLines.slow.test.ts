@@ -44,7 +44,7 @@ import { TypedApp, answerAs, as, browser, signInApp, signInStart } from "./suppo
 import { stage } from "./support/files.ts"
 import { marcus as marcusMember } from "./support/members.ts"
 import { itemsTakenBack, itemsWritten, statusOf } from "./support/model.ts"
-import { pressed, takeBackOf } from "./support/press.ts"
+import { pressed, removeOf, takeBackOf } from "./support/press.ts"
 import { trailHolding } from "./support/trail.ts"
 import { beginUpload, sendChunk, upload } from "./support/upload.ts"
 
@@ -57,6 +57,8 @@ type Failure =
   | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
   | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
   | Effect.Error<ReturnType<TestClient["imports"]["takeBack"]>>
+  | Effect.Error<ReturnType<TestClient["imports"]["reopen"]>>
+  | Effect.Error<ReturnType<TestClient["imports"]["remove"]>>
   | Effect.Error<ReturnType<TestClient["activity"]["recent"]>>
   | ImportView
   | Cause.NoSuchElementError
@@ -328,38 +330,57 @@ const cleanAuditHeaders = [
   "vendors"
 ] as const
 
-const cleanAuditRow = [
-  "OPA-9992",
-  "Operator Audit Bolt",
-  "Temporary operator audit check item.",
-  "components",
-  "EA",
-  "12.50",
-  "10",
-  "2",
-  "true",
-  "false",
-  "",
-  "2026-01-01",
-  "",
-  "",
-  ""
-] as const
+const cleanAuditRowWith = (input: { readonly sku: string; readonly name: string }) =>
+  [
+    input.sku,
+    input.name,
+    "Temporary operator audit check item.",
+    "components",
+    "EA",
+    "12.50",
+    "10",
+    "2",
+    "true",
+    "false",
+    "",
+    "2026-01-01",
+    "",
+    "",
+    ""
+  ] as const
+
+const oneRowCsv = (input: { readonly sku: string; readonly name: string }): string =>
+  `${A.join(cleanAuditHeaders, ",")}\n${A.join(cleanAuditRowWith(input), ",")}`
 
 const columnLetter = (index: number): string => String.fromCharCode(65 + index)
 
 const preRemoveAuditActions = ["UploadedAFile", "ImportedItems", "TookBackAnImport", "ReopenedAnImport"] as const
 
-const postRemoveAuditActions = ["UploadedAFile", "TookBackAnImport", "ReopenedAnImport", "RemovedAnImport"] as const
+const postRemoveAuditActions = [
+  "UploadedAFile",
+  "ImportedItems",
+  "TookBackAnImport",
+  "ReopenedAnImport",
+  "RemovedAnImport"
+] as const
 
-const hasOperatorAuditAction = (input: { readonly lines: AuditTrail.Encoded; readonly action: string }): boolean =>
+const trailHasConfirmFor =
+  (fileName: string) =>
+  (line: AuditTrail.Encoded[number]): boolean =>
+    line.action === "ImportedItems" && Str.includes(fileName)(line.detail)
+
+const hasOperatorAuditAction = (input: {
+  readonly lines: AuditTrail.Encoded
+  readonly action: string
+  readonly fileName: string
+}): boolean =>
   A.some(
     input.lines,
     (line) =>
       line.action === input.action &&
       line.actorName === "Marcus Oyelaran" &&
       line.operator === "Dana Whitfield" &&
-      Str.includes("operator_model_audit.csv")(line.detail)
+      Str.includes(input.fileName)(line.detail)
   )
 
 const waitUntil = Effect.fnUntraced(function* <A, E, R>(input: {
@@ -399,6 +420,144 @@ const pressWithLatest = Effect.fnUntraced(function* (input: {
   })
 })
 
+const retryPress = (input: {
+  readonly send: ReturnType<typeof browser>["send"]
+  readonly importId: ImportId
+  // literal-case: HTTP method names.
+  readonly method: "POST" | "DELETE"
+  readonly pathSuffix: string
+}) =>
+  waitUntil({
+    read: pressWithLatest({
+      send: input.send,
+      importId: input.importId,
+      method: input.method,
+      pathSuffix: input.pathSuffix,
+      commandId: SecureRandom.uuidV4Unsafe()
+    }),
+    until: (answer) => answer.status !== 409,
+    times: 200
+  })
+
+const retryReopen = (input: { readonly send: ReturnType<typeof browser>["send"]; readonly importId: ImportId }) =>
+  waitUntil({
+    read: input.send(`/api/v1/imports/${input.importId}/reopen`, {
+      method: "POST",
+      body: O.none(),
+      extra: {}
+    }),
+    until: (answer) => answer.status !== 409,
+    times: 200
+  })
+
+const setupOperatorUploadConfirm = Effect.fnUntraced(function* (input: {
+  readonly ip: string
+  readonly fileName: string
+  readonly sku: string
+}): Effect.fn.Return<
+  {
+    readonly operatorBrowser: ReturnType<typeof browser>
+    readonly id: ImportId
+    readonly commandId: ConfirmId
+    readonly readTrail: Effect.Effect<AuditTrail.Encoded, Cause.NoSuchElementError | S.SchemaError, TestFetch>
+  },
+  Cause.NoSuchElementError | FileProblem | S.SchemaError,
+  TestFetch
+> {
+  yield* DateTime.nowUnsafe().pipe(DateTime.toEpochMillis, TestClock.setTime)
+  const operatorBrowser = browser(input.ip)
+  const signedIn = yield* operatorBrowser.signIn("dana@example-works.test")
+  expect(signedIn.status).toBe(200)
+  const impersonated = yield* operatorBrowser.send("/api/auth/admin/impersonate-user", {
+    method: "POST",
+    body: O.some({ userId: "usr_marcus" }),
+    extra: {}
+  })
+  expect(impersonated.status).toBe(200)
+  const activeOrg = yield* operatorBrowser.send("/api/auth/organization/set-active", {
+    method: "POST",
+    body: O.some({ organizationId: "org_prairie" }),
+    extra: {}
+  })
+  expect(activeOrg.status).toBe(200)
+
+  const begun = yield* operatorBrowser.send("/api/v1/imports/uploads", {
+    method: "POST",
+    body: O.some({
+      key: `operator-model-audit-${SecureRandom.uuidV4Unsafe()}`,
+      head: {
+        fileName: input.fileName,
+        kind: "Csv",
+        sheet: null,
+        headerRowNumber: 1,
+        columns: A.map(cleanAuditHeaders, (label, index) => ({
+          index,
+          letter: columnLetter(index),
+          label
+        })),
+        notes: []
+      },
+      rowCount: 1,
+      chunkCount: 1
+    }),
+    extra: {}
+  })
+  expect(begun.status).toBe(200)
+  const started = yield* S.decodeUnknownEffect(S.Struct({ id: ImportId }).pipe(StagingOutcome, S.toCodecJson))(
+    begun.json
+  )
+  const { id } = yield* Effect.fromResult(started)
+
+  const chunked = yield* operatorBrowser.send(`/api/v1/imports/uploads/${id}/chunks`, {
+    method: "PUT",
+    body: O.some({
+      seq: 0,
+      rows: [
+        {
+          rowNumber: 2,
+          cells: A.map(cleanAuditRowWith({ sku: input.sku, name: "Operator Audit Bolt" }), (text) => ({ text }))
+        }
+      ]
+    }),
+    extra: {}
+  })
+  expect(chunked.status).toBe(200)
+
+  const finishedAnswer = yield* operatorBrowser.send(`/api/v1/imports/uploads/${id}/finish`, {
+    method: "POST",
+    body: O.none(),
+    extra: {}
+  })
+  expect(finishedAnswer.status).toBe(200)
+  const finished = yield* S.decodeUnknownEffect(ImportView.pipe(StagingOutcome, S.toCodecJson))(finishedAnswer.json)
+  const finishedView = yield* Effect.fromResult(finished)
+  const stagedPress = yield* Effect.fromOption(finishedView.press)
+
+  const commandId = ConfirmId.make(SecureRandom.uuidV4Unsafe())
+  const committedAnswer = yield* operatorBrowser.send(`/api/v1/imports/${id}/commit`, {
+    method: "POST",
+    body: O.some({
+      commandId,
+      seen: stagedPress.seen,
+      shown: stagedPress.shown,
+      revision: finishedView.revision,
+      madeOn: {},
+      set: {},
+      clear: []
+    }),
+    extra: {}
+  })
+  expect(committedAnswer.status).toBe(200)
+  const confirmed = yield* ImportView.decodeUnknownEffect(committedAnswer.json)
+  expect(confirmed.status).toBe("Imported")
+
+  const readTrail = Effect.flatMap(
+    operatorBrowser.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} }),
+    answerAs(AuditTrail)
+  )
+  return { operatorBrowser, id, commandId, readTrail }
+})
+
 layer(signInApp({ ...signInStart, settings: { AUTH_OPERATOR_EMAILS: "dana@example-works.test" } }), {
   timeout: "60 seconds"
 })("an operator signed in as a person", (it) => {
@@ -410,108 +569,28 @@ layer(signInApp({ ...signInStart, settings: { AUTH_OPERATOR_EMAILS: "dana@exampl
       TestFetch | SqlClient.SqlClient
     > {
       const sql = yield* SqlClient.SqlClient
-      yield* DateTime.nowUnsafe().pipe(DateTime.toEpochMillis, TestClock.setTime)
-      const operatorBrowser = browser("10.0.0.41")
-      const signedIn = yield* operatorBrowser.signIn("dana@example-works.test")
-      expect(signedIn.status).toBe(200)
-      const impersonated = yield* operatorBrowser.send("/api/auth/admin/impersonate-user", {
-        method: "POST",
-        body: O.some({ userId: "usr_marcus" }),
-        extra: {}
+      const fileName = "operator_model_audit.csv"
+      const { operatorBrowser, id, readTrail } = yield* setupOperatorUploadConfirm({
+        ip: "10.0.0.41",
+        fileName,
+        sku: "OPA-9992"
       })
-      expect(impersonated.status).toBe(200)
-      const activeOrg = yield* operatorBrowser.send("/api/auth/organization/set-active", {
-        method: "POST",
-        body: O.some({ organizationId: "org_prairie" }),
-        extra: {}
-      })
-      expect(activeOrg.status).toBe(200)
 
-      const begun = yield* operatorBrowser.send("/api/v1/imports/uploads", {
-        method: "POST",
-        body: O.some({
-          key: `operator-model-audit-${SecureRandom.uuidV4Unsafe()}`,
-          head: {
-            fileName: "operator_model_audit.csv",
-            kind: "Csv",
-            sheet: null,
-            headerRowNumber: 1,
-            columns: A.map(cleanAuditHeaders, (label, index) => ({
-              index,
-              letter: columnLetter(index),
-              label
-            })),
-            notes: []
-          },
-          rowCount: 1,
-          chunkCount: 1
-        }),
-        extra: {}
-      })
-      expect(begun.status).toBe(200)
-      const started = yield* S.decodeUnknownEffect(S.Struct({ id: ImportId }).pipe(StagingOutcome, S.toCodecJson))(
-        begun.json
-      )
-      const { id } = yield* Effect.fromResult(started)
-
-      const chunked = yield* operatorBrowser.send(`/api/v1/imports/uploads/${id}/chunks`, {
-        method: "PUT",
-        body: O.some({ seq: 0, rows: [{ rowNumber: 2, cells: A.map(cleanAuditRow, (text) => ({ text })) }] }),
-        extra: {}
-      })
-      expect(chunked.status).toBe(200)
-
-      const finishedAnswer = yield* operatorBrowser.send(`/api/v1/imports/uploads/${id}/finish`, {
-        method: "POST",
-        body: O.none(),
-        extra: {}
-      })
-      expect(finishedAnswer.status).toBe(200)
-      const finished = yield* S.decodeUnknownEffect(ImportView.pipe(StagingOutcome, S.toCodecJson))(finishedAnswer.json)
-      const finishedView = yield* Effect.fromResult(finished)
-      const stagedPress = yield* Effect.fromOption(finishedView.press)
-
-      const committedAnswer = yield* operatorBrowser.send(`/api/v1/imports/${id}/commit`, {
-        method: "POST",
-        body: O.some({
-          commandId: ConfirmId.make(SecureRandom.uuidV4Unsafe()),
-          seen: stagedPress.seen,
-          shown: stagedPress.shown,
-          revision: finishedView.revision,
-          madeOn: {},
-          set: {},
-          clear: []
-        }),
-        extra: {}
-      })
-      expect(committedAnswer.status).toBe(200)
-      const confirmed = yield* ImportView.decodeUnknownEffect(committedAnswer.json)
-      expect(confirmed.status).toBe("Imported")
-
-      const readTrail = Effect.flatMap(
-        operatorBrowser.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} }),
-        answerAs(AuditTrail)
-      )
       const afterCommitTrail = yield* waitUntil({
         read: readTrail,
         until: (lines) =>
-          hasOperatorAuditAction({ lines, action: "UploadedAFile" }) &&
-          hasOperatorAuditAction({ lines, action: "ImportedItems" }),
+          hasOperatorAuditAction({ lines, action: "UploadedAFile", fileName }) &&
+          hasOperatorAuditAction({ lines, action: "ImportedItems", fileName }),
         times: 1000
       })
-      expect(hasOperatorAuditAction({ lines: afterCommitTrail, action: "UploadedAFile" })).toBe(true)
-      expect(hasOperatorAuditAction({ lines: afterCommitTrail, action: "ImportedItems" })).toBe(true)
+      expect(hasOperatorAuditAction({ lines: afterCommitTrail, action: "UploadedAFile", fileName })).toBe(true)
+      expect(hasOperatorAuditAction({ lines: afterCommitTrail, action: "ImportedItems", fileName })).toBe(true)
 
-      const takenBackAnswer = yield* waitUntil({
-        read: pressWithLatest({
-          send: operatorBrowser.send,
-          importId: id,
-          method: "POST",
-          pathSuffix: "/take-back",
-          commandId: SecureRandom.uuidV4Unsafe()
-        }),
-        until: (answer) => answer.status !== 409,
-        times: 200
+      const takenBackAnswer = yield* retryPress({
+        send: operatorBrowser.send,
+        importId: id,
+        method: "POST",
+        pathSuffix: "/take-back"
       })
       expect(takenBackAnswer.status).toBe(200)
       const takenBackView = yield* ImportView.decodeUnknownEffect(takenBackAnswer.json)
@@ -534,6 +613,14 @@ layer(signInApp({ ...signInStart, settings: { AUTH_OPERATOR_EMAILS: "dana@exampl
         { action: "TookBack", operator: "Dana Whitfield" }
       ])
 
+      const storedImportBatches = yield* SqlSchema.findAll({
+        Request: S.Void,
+        Result: S.Struct({ confirmedOperator: S.NullOr(S.String) }),
+        execute: () => sql`SELECT confirmedOperator FROM importBatch
+          WHERE organizationId = 'org_prairie' AND importId = ${id}`
+      })(undefined)
+      expect(storedImportBatches).toEqual([{ confirmedOperator: "Dana Whitfield" }])
+
       const storedBatches = yield* SqlSchema.findAll({
         Request: S.Void,
         Result: S.Struct({ confirmedOperator: S.NullOr(S.String), takenBackOperator: S.NullOr(S.String) }),
@@ -542,49 +629,275 @@ layer(signInApp({ ...signInStart, settings: { AUTH_OPERATOR_EMAILS: "dana@exampl
       })(undefined)
       expect(storedBatches).toEqual([{ confirmedOperator: "Dana Whitfield", takenBackOperator: "Dana Whitfield" }])
 
-      const reopenedAnswer = yield* waitUntil({
-        read: operatorBrowser.send(`/api/v1/imports/${id}/reopen`, {
-          method: "POST",
-          body: O.none(),
-          extra: {}
-        }),
-        until: (answer) => answer.status !== 409,
-        times: 200
-      })
+      const reopenedAnswer = yield* retryReopen({ send: operatorBrowser.send, importId: id })
       expect(reopenedAnswer.status).toBe(200)
       const reopened = yield* ImportView.decodeUnknownEffect(reopenedAnswer.json)
       expect(reopened.status).toBe("Open")
 
       const beforeRemoveTrail = yield* waitUntil({
         read: readTrail,
-        until: (lines) => A.every(preRemoveAuditActions, (action) => hasOperatorAuditAction({ lines, action })),
+        until: (lines) =>
+          A.every(preRemoveAuditActions, (action) => hasOperatorAuditAction({ lines, action, fileName })),
         times: 1000
       })
       expect(
-        A.filter(preRemoveAuditActions, (action) => !hasOperatorAuditAction({ lines: beforeRemoveTrail, action }))
+        A.filter(
+          preRemoveAuditActions,
+          (action) => !hasOperatorAuditAction({ lines: beforeRemoveTrail, action, fileName })
+        )
       ).toEqual([])
 
-      const removedAnswer = yield* waitUntil({
-        read: pressWithLatest({
-          send: operatorBrowser.send,
-          importId: id,
-          method: "DELETE",
-          pathSuffix: "",
-          commandId: SecureRandom.uuidV4Unsafe()
-        }),
-        until: (answer) => answer.status !== 409,
-        times: 200
+      const removedAnswer = yield* retryPress({
+        send: operatorBrowser.send,
+        importId: id,
+        method: "DELETE",
+        pathSuffix: ""
       })
       expect(removedAnswer.status).toBe(204)
 
       const fullTrail = yield* waitUntil({
         read: readTrail,
-        until: (lines) => A.every(postRemoveAuditActions, (action) => hasOperatorAuditAction({ lines, action })),
+        until: (lines) =>
+          A.every(postRemoveAuditActions, (action) => hasOperatorAuditAction({ lines, action, fileName })),
         times: 1000
       })
       expect(
-        A.filter(postRemoveAuditActions, (action) => !hasOperatorAuditAction({ lines: fullTrail, action }))
+        A.filter(postRemoveAuditActions, (action) => !hasOperatorAuditAction({ lines: fullTrail, action, fileName }))
       ).toEqual([])
+      expect(A.filter(fullTrail, trailHasConfirmFor(fileName)).length).toBe(1)
+    })
+  )
+
+  it.effect(
+    "keeps operator attribution on removal even when both importLineRow and importBatchRow are absent, with no double if importLineRow arrives later",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Cause.NoSuchElementError | FileProblem | S.SchemaError | SqlError.SqlError,
+      TestFetch | SqlClient.SqlClient
+    > {
+      const sql = yield* SqlClient.SqlClient
+      const fileName = "operator_lag_audit.csv"
+      const { operatorBrowser, id, commandId, readTrail } = yield* setupOperatorUploadConfirm({
+        ip: "10.0.0.42",
+        fileName,
+        sku: "OPA-9993"
+      })
+
+      const storedImportBatches = yield* SqlSchema.findAll({
+        Request: S.Void,
+        Result: S.Struct({ confirmedOperator: S.NullOr(S.String) }),
+        execute: () => sql`SELECT confirmedOperator FROM importBatch
+          WHERE organizationId = 'org_prairie' AND importId = ${id}`
+      })(undefined)
+      expect(storedImportBatches).toEqual([{ confirmedOperator: "Dana Whitfield" }])
+
+      const readModelConfirm = SqlSchema.findAll({
+        Request: S.Void,
+        Result: S.Struct({ id: S.String }),
+        execute: () => sql`SELECT id FROM importLineRow
+          WHERE organizationId = 'org_prairie' AND pressId = ${commandId}`
+      })(undefined)
+      yield* waitUntil({
+        read: readModelConfirm,
+        until: A.isReadonlyArrayNonEmpty,
+        times: 1000
+      })
+
+      yield* sql`DELETE FROM importLineRow WHERE organizationId = 'org_prairie' AND pressId = ${commandId}`
+      yield* sql`DELETE FROM importBatchRow WHERE organizationId = 'org_prairie' AND id = ${commandId}`
+
+      const takenBackAnswer = yield* retryPress({
+        send: operatorBrowser.send,
+        importId: id,
+        method: "POST",
+        pathSuffix: "/take-back"
+      })
+      expect(takenBackAnswer.status).toBe(200)
+
+      const reopenedAnswer = yield* retryReopen({ send: operatorBrowser.send, importId: id })
+      expect(reopenedAnswer.status).toBe(200)
+
+      const removedAnswer = yield* retryPress({
+        send: operatorBrowser.send,
+        importId: id,
+        method: "DELETE",
+        pathSuffix: ""
+      })
+      expect(removedAnswer.status).toBe(204)
+
+      const fullTrail = yield* waitUntil({
+        read: readTrail,
+        until: (lines) => hasOperatorAuditAction({ lines, action: "RemovedAnImport", fileName }),
+        times: 1000
+      })
+      const confirmLines = A.filter(fullTrail, trailHasConfirmFor(fileName))
+      expect(A.map(confirmLines, (line) => ({ actorName: line.actorName, operator: line.operator }))).toEqual([
+        { actorName: "Marcus Oyelaran", operator: "Dana Whitfield" }
+      ])
+
+      const lateLineId = SecureRandom.uuidV4Unsafe()
+      yield* sql`INSERT INTO importLineRow (organizationId, id, actorId, actorName, action, detail, createdAt, fact,
+        operator, pressId) VALUES ('org_prairie', ${lateLineId}, 'mem_marcus', 'Marcus Oyelaran',
+        'ImportedItems', 'operator_lag_audit.csv: late model line', '2030-01-01T00:00:00.000Z', NULL,
+        'Dana Whitfield', ${commandId})`
+      const afterLate = yield* readTrail
+      expect(A.filter(afterLate, trailHasConfirmFor(fileName)).length).toBe(1)
+    })
+  )
+})
+
+const takeBackReopenAndRemove = Effect.fnUntraced(function* (input: {
+  readonly client: Pick<TestClient, "imports">
+  readonly id: ImportId
+  readonly confirmed: ImportView
+}): Effect.fn.Return<void, Failure, Models> {
+  const marcus = as("mem_marcus")
+  const back = yield* input.client.imports
+    .takeBack({ params: { id: input.id }, payload: takeBackOf(input.confirmed) })
+    .pipe(marcus)
+  expect(back.status).toBe("TakenBack")
+  yield* itemsTakenBack({ importId: input.id, memberId: "mem_marcus" })
+  const reopened = yield* input.client.imports.reopen({ params: { id: input.id } }).pipe(marcus)
+  expect(reopened.status).toBe("Open")
+  yield* input.client.imports.remove({ params: { id: input.id }, payload: removeOf(reopened) }).pipe(marcus)
+})
+
+const waitRemovedTrail = (input: { readonly client: Pick<TestClient, "activity">; readonly fileName: string }) =>
+  trailHolding({
+    read: input.client.activity.recent().pipe(as("mem_marcus")),
+    holds: (lines) =>
+      A.some(lines, (line) => line.action === "RemovedAnImport" && Str.includes(input.fileName)(line.detail))
+  })
+
+layer(TypedApp)("an import confirmed through the model and later removed", (it) => {
+  it.effect(
+    "keeps its confirm line once after take-back, reopen and remove, and never leaks a refused press",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Failure,
+      // literal-case: HttpApi group names.
+      TestApiNeeds<"activity" | "imports"> | Models | SqlClient.SqlClient
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
+      const sql = yield* SqlClient.SqlClient
+      const marcus = as("mem_marcus")
+      const file = yield* stage(new File([clean], "removed_after_confirm.csv"))
+      const staged = yield* upload({ client, table: file }).pipe(marcus)
+      const refusedLineId = SecureRandom.uuidV4Unsafe()
+      const refusedPressId = SecureRandom.uuidV4Unsafe()
+      yield* sql`INSERT INTO importLineRow (organizationId, id, actorId, actorName, action, detail, createdAt, fact,
+        pressId) VALUES ('org_prairie', ${refusedLineId}, 'mem_marcus', 'Marcus Oyelaran',
+        'ImportedItems', 'removed_after_confirm.csv: the refused press', '2030-01-01T00:00:00.000Z', NULL,
+        ${refusedPressId})`
+      const payload = confirmOf(staged)
+      const confirmed = yield* client.imports.commit({ params: { id: staged.id }, payload }).pipe(marcus)
+      expect(confirmed.status).toBe("Imported")
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+      const beforeRemove = yield* trailHolding({
+        read: client.activity.recent().pipe(marcus),
+        holds: (lines) => A.some(lines, importedFrom("removed_after_confirm.csv"))
+      })
+      const initialLines = A.filter(beforeRemove, importedFrom("removed_after_confirm.csv"))
+      expect([
+        initialLines.length,
+        A.some(initialLines, (line) => Str.includes("the refused press")(line.detail))
+      ]).toEqual([1, false])
+
+      yield* takeBackReopenAndRemove({ client, id: staged.id, confirmed })
+      const afterRemove = yield* waitRemovedTrail({ client, fileName: "removed_after_confirm.csv" })
+      const keptLines = A.filter(afterRemove, importedFrom("removed_after_confirm.csv"))
+      expect([keptLines.length, A.some(keptLines, (line) => Str.includes("the refused press")(line.detail))]).toEqual([
+        1,
+        false
+      ])
+    })
+  )
+
+  it.effect(
+    "preserves the confirm line from importBatch when removed before importLineRow is written, with no double if importLineRow arrives later",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Failure,
+      // literal-case: HttpApi group names.
+      TestApiNeeds<"activity" | "imports"> | Models | SqlClient.SqlClient
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
+      const sql = yield* SqlClient.SqlClient
+      const marcus = as("mem_marcus")
+      const file = yield* stage(new File([clean], "removed_before_line.csv"))
+      const staged = yield* upload({ client, table: file }).pipe(marcus)
+      const payload = confirmOf(staged)
+      const confirmed = yield* client.imports.commit({ params: { id: staged.id }, payload }).pipe(marcus)
+      expect(confirmed.status).toBe("Imported")
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+      yield* trailHolding({
+        read: client.activity.recent().pipe(marcus),
+        holds: (lines) => A.some(lines, importedFrom("removed_before_line.csv"))
+      })
+
+      yield* sql`DELETE FROM importLineRow WHERE organizationId = 'org_prairie' AND pressId = ${payload.commandId}`
+      yield* takeBackReopenAndRemove({ client, id: staged.id, confirmed })
+      const preserved = yield* waitRemovedTrail({ client, fileName: "removed_before_line.csv" })
+      expect(A.filter(preserved, importedFrom("removed_before_line.csv")).length).toBe(1)
+
+      const lateLineId = SecureRandom.uuidV4Unsafe()
+      yield* sql`INSERT INTO importLineRow (organizationId, id, actorId, actorName, action, detail, createdAt, fact,
+        pressId) VALUES ('org_prairie', ${lateLineId}, 'mem_marcus', 'Marcus Oyelaran',
+        'ImportedItems', 'removed_before_line.csv: late model line', '2030-01-01T00:00:00.000Z', NULL,
+        ${payload.commandId})`
+      const afterLateLine = yield* client.activity.recent().pipe(marcus)
+      expect(A.filter(afterLateLine, importedFrom("removed_before_line.csv")).length).toBe(1)
+    })
+  )
+
+  it.effect(
+    "preserves both confirm lines when one member confirms two imports in the same millisecond and removes both",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Failure,
+      // literal-case: HttpApi group names.
+      TestApiNeeds<"activity" | "imports"> | Models | SqlClient.SqlClient
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
+      const sql = yield* SqlClient.SqlClient
+      const marcus = as("mem_marcus")
+      const tableA = yield* stage(new File([oneRowCsv({ sku: "SMS-1001", name: "Same ms A" })], "same_ms_a.csv"))
+      const tableB = yield* stage(new File([oneRowCsv({ sku: "SMS-1002", name: "Same ms B" })], "same_ms_b.csv"))
+      const stagedA = yield* upload({ client, table: tableA }).pipe(marcus)
+      const stagedB = yield* upload({ client, table: tableB }).pipe(marcus)
+
+      const confirmedA = yield* client.imports
+        .commit({ params: { id: stagedA.id }, payload: confirmOf(stagedA) })
+        .pipe(marcus)
+      const confirmedB = yield* client.imports
+        .commit({ params: { id: stagedB.id }, payload: confirmOf(stagedB) })
+        .pipe(marcus)
+      expect([confirmedA.status, confirmedB.status]).toEqual(["Imported", "Imported"])
+
+      const batches = yield* SqlSchema.findAll({
+        Request: S.Void,
+        Result: S.Struct({ importId: S.String, confirmedAt: S.String }),
+        execute: () => sql`SELECT importId, confirmedAt FROM importBatch
+          WHERE organizationId = 'org_prairie' AND importId IN (${stagedA.id}, ${stagedB.id})`
+      })(undefined)
+      const stamps = A.map(batches, (row) => row.confirmedAt)
+      expect([batches.length, A.dedupe(stamps).length]).toEqual([2, 1])
+
+      yield* itemsWritten({ importId: stagedA.id, memberId: "mem_marcus" })
+      yield* itemsWritten({ importId: stagedB.id, memberId: "mem_marcus" })
+      yield* takeBackReopenAndRemove({ client, id: stagedA.id, confirmed: confirmedA })
+      yield* takeBackReopenAndRemove({ client, id: stagedB.id, confirmed: confirmedB })
+
+      const trail = yield* trailHolding({
+        read: client.activity.recent().pipe(marcus),
+        holds: (lines) =>
+          A.some(lines, (line) => line.action === "RemovedAnImport" && Str.includes("same_ms_a.csv")(line.detail)) &&
+          A.some(lines, (line) => line.action === "RemovedAnImport" && Str.includes("same_ms_b.csv")(line.detail))
+      })
+      expect([
+        A.filter(trail, importedFrom("same_ms_a.csv")).length,
+        A.filter(trail, importedFrom("same_ms_b.csv")).length
+      ]).toEqual([1, 1])
     })
   )
 })

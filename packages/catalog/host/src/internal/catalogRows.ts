@@ -554,6 +554,10 @@ class ImportBatchStorageRow extends S.Opaque<ImportBatchStorageRow, { readonly b
       S.annotateKey({ description: "The edition of the catalogs at Confirm" }),
       S.OptionFromNullOr
     ),
+    confirmedOperator: DisplayName.pipe(
+      S.annotateKey({ description: "Operator signed in as the member who confirmed" }),
+      S.OptionFromNullOr
+    ),
     ...scope,
     confirmedById: MemberId.annotateKey({ description: "Member who confirmed the import" }),
     takenBackById: nullableMember.annotateKey({ description: "Member who took back the import" })

@@ -11,7 +11,8 @@
  *
  * A model line names its press (`pressId`): the confirm's batch id, or the take-back's command id. It is read once
  * `importBatch` holds that press, so a confirm or take-back the model took and D1 then refused shows its failure line
- * and no model line. A take-back's line is read only once `takeBackLineKept` says the model keeps it: until `EditItem`,
+ * and no model line; removing an import preserves committed confirm lines into `activity` before erasing `importBatch`.
+ * A take-back's line is read only once `takeBackLineKept` says the model keeps it: until `EditItem`,
  * today's take-back writes its own line, which the person reads.
  *
  * An `activity` line carries no import, so it is found by what its write stored beside it: today's confirm writes its
@@ -57,6 +58,7 @@ import { DisplayName } from "@inventory/kernel/Text"
 import { importBatch } from "./ImportBatch.table.ts"
 import { importLineRow } from "./ImportLineRow.table.ts"
 import { $I } from "./internal/identity.ts"
+import { confirmActions } from "./internal/preserveConfirmLines.ts"
 import { decodeStoredRows, storageRefused } from "./internal/storage.ts"
 
 /** One organization's newest lines, as many as asked. */
@@ -109,8 +111,7 @@ export const ModelLineStoreD1: Layer.Layer<ModelLineStore, never, D1Client.D1Cli
   Effect.gen(function* () {
     const query = yield* drizzleReads
 
-    // The stored action of a confirm's line, and of a take-back's: the fact's tag, or the title on a line with none.
-    const confirmActions = ["Imported", "ImportedItems"]
+    // The stored action of a take-back line: the fact's tag, or the title on a line with none.
     const takeBackActions = ["TookBack", "TookBackAnImport"]
     // A model take-back line is read only where the model keeps take-back lines; until `EditItem` it keeps none.
     const takeBacksRead = LineKept.is.ByTheModel(takeBackLineKept)

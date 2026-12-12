@@ -38,7 +38,8 @@ export const activity = sqliteTable(
     createdAt: text("createdAt").notNull(),
     reference: text("reference"),
     fact: text("fact"),
-    operator: text("operator")
+    operator: text("operator"),
+    pressId: text("pressId")
   },
   (t) => [
     ...activityChecks(t),
@@ -48,6 +49,7 @@ export const activity = sqliteTable(
       "activity_reference_trace",
       sql`${t.reference} IS NULL OR (length(${t.reference}) = 32 AND ${t.reference} NOT GLOB '*[^0-9a-f]*')`
     ),
-    index("activity_org_createdAt").on(t.organizationId, desc(t.createdAt))
+    index("activity_org_createdAt").on(t.organizationId, desc(t.createdAt)),
+    index("activity_org_press").on(t.organizationId, t.pressId)
   ]
 )
