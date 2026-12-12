@@ -18,7 +18,12 @@ import { failed, retryAfterDelay } from "./TrialSite.task.ts"
 
 const maxSignInAttempts = 3
 
-const waitForChallenge = Effect.fn("TrialBrowser.waitForChallenge")(function* (
+/**
+ * Wait until the mounted Turnstile challenge iframe populates its non-empty response input.
+ *
+ * @category programs
+ */
+export const waitForChallenge = Effect.fn("TrialBrowser.waitForChallenge")(function* (
   page: Page
 ): Effect.fn.Return<void, CommandFailed> {
   const iframe = page.locator("iframe[data-sign-in-verification]")
@@ -44,19 +49,28 @@ const waitForChallenge = Effect.fn("TrialBrowser.waitForChallenge")(function* (
   )
 })
 
-const submitSignIn = (page: Page): Effect.Effect<readonly [Response, void], CommandFailed> =>
+/**
+ * Click `buttonName` and wait concurrently for a `POST` response on `pathname` within 30 seconds.
+ *
+ * @category programs
+ */
+export const submitAndWaitPost = (input: {
+  readonly page: Page
+  readonly pathname: string
+  readonly buttonName: string
+  readonly responseError: string
+  readonly clickError: string
+}): Effect.Effect<readonly [Response, void], CommandFailed> =>
   Effect.all(
     [
-      step("The browser sign-in request did not answer.")(() =>
-        page.waitForResponse(
+      step(input.responseError)(() =>
+        input.page.waitForResponse(
           (response: Response) =>
-            new URL(response.url()).pathname === "/api/auth/sign-in/email" && response.request().method() === "POST",
+            new URL(response.url()).pathname === input.pathname && response.request().method() === "POST",
           { timeout: 30_000 }
         )
       ),
-      step("Could not submit the browser sign-in form.")(() =>
-        page.getByRole("button", { name: "Sign in", exact: true }).click()
-      )
+      step(input.clickError)(() => input.page.getByRole("button", { name: input.buttonName, exact: true }).click())
     ],
     { concurrency: 2 }
   )
@@ -80,7 +94,13 @@ export const signInOnScreen = Effect.fn("TrialBrowser.signInOnScreen")(function*
   )
   for (let attempt = 0; attempt < maxSignInAttempts; attempt += 1) {
     yield* waitForChallenge(input.page)
-    const [response] = yield* submitSignIn(input.page)
+    const [response] = yield* submitAndWaitPost({
+      page: input.page,
+      pathname: "/api/auth/sign-in/email",
+      buttonName: "Sign in",
+      responseError: "The browser sign-in request did not answer.",
+      clickError: "Could not submit the browser sign-in form."
+    })
     if (response.status() !== 429) return
     const headers = yield* step("Could not read the rate-limit response headers.")(() => response.allHeaders())
     yield* retryAfterDelay(headers).pipe(Effect.sleep)

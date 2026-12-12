@@ -139,6 +139,11 @@ jobs:
           AUTH_INTEGRATION_ENTRA_OIDC_CLIENT_SECRET: ${{ secrets.AUTH_INTEGRATION_ENTRA_OIDC_CLIENT_SECRET }}
           AUTH_INTEGRATION_ENTRA_SAML_METADATA_URL: ${{ secrets.AUTH_INTEGRATION_ENTRA_SAML_METADATA_URL }}
           AUTH_INTEGRATION_ENTRA_DOMAIN: ${{ secrets.AUTH_INTEGRATION_ENTRA_DOMAIN }}
+      - name: Prove SSO domain refusals, WorkAccountSignIn, SAML replay/provisioning and Prairie removal (step 13)
+        timeout-minutes: 10
+        run: bun run --silent beep app auth trial-sso
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
       - name: Run the directory lifecycle and read the roster back (step 14)
         run: bun run --silent beep app auth trial-directory
       - name: Read the reference documents, the refusal languages and the last login mark (step 2)

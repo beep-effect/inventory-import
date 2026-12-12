@@ -12,6 +12,8 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -252,6 +254,37 @@ const storeFor = (hash: string): Store => ({
   ]
 })
 
+const rowsOf = (input: { readonly store: Store; readonly model: string }): ReadonlyArray<Record<string, unknown>> => {
+  const rows = input.store[input.model]
+  assertDefined(rows)
+  return rows
+}
+
+const duplicateVerification = vi.fn().mockRejectedValue(new Error("duplicate verification id"))
+
+// Better Auth's reserveVerificationValue relies on the database primary-key gate rejecting a duplicate `id` insert on
+// `verification` and then confirming the collision via `findOne`. The in-memory adapter skips primary-key checks.
+const uniqueVerificationDatabase = (store: Store): ReturnType<typeof memoryAdapter> => {
+  const base = memoryAdapter(store)
+  return (options) => {
+    const adapter = base(options)
+    return {
+      ...adapter,
+      create: (input) => {
+        if (
+          input.model === "verification" &&
+          P.hasProperty(input.data, "id") &&
+          Str.isString(input.data.id) &&
+          A.some(rowsOf({ store, model: "verification" }), (row) => row["id"] === input.data.id)
+        ) {
+          return duplicateVerification()
+        }
+        return adapter.create(input)
+      }
+    }
+  }
+}
+
 // Better Auth refuses an OIDC endpoint whose host is not publicly routable unless its origin is trusted, and
 // `.test` is a reserved name, so the test's identity provider is trusted beside the app's own origin.
 const makeAuth = (store: Store) =>
@@ -260,7 +293,7 @@ const makeAuth = (store: Store) =>
       rules: authOptions({
         ...choices,
         secret,
-        database: memoryAdapter(store),
+        database: uniqueVerificationDatabase(store),
         baseURL: O.some(origin),
         rateLimit: false,
         mayCreateAccount: O.some(known)
@@ -391,11 +424,81 @@ const redirectsTo = (input: { readonly response: Response; readonly part: string
 const refused = (response: Response) =>
   response.status === 401 || response.status === 403 || redirectsTo({ response, part: "error" })
 
-const rowsOf = (input: { readonly store: Store; readonly model: string }): ReadonlyArray<Record<string, unknown>> => {
-  const rows = input.store[input.model]
-  assertDefined(rows)
-  return rows
-}
+const hasSessionCookie = (response: Response): boolean =>
+  Cookies.fromSetCookie(response.headers.getSetCookie()).pipe(
+    Cookies.toRecord,
+    R.toEntries,
+    A.some(([name, value]) => Str.endsWith("session_token")(name) && Str.isNonEmpty(value))
+  )
+
+const startSaml = Effect.fnUntraced(function* (input: {
+  readonly auth: Auth
+  readonly providerId: string
+}): Effect.fn.Return<{ readonly jar: Cookies.Cookies; readonly redirect: string }, AuthCallFailed> {
+  const started = yield* post({
+    auth: input.auth,
+    jar: Cookies.empty,
+    path: "/api/auth/sign-in/sso",
+    body: { providerId: input.providerId, callbackURL: "/done", errorCallbackURL: "/done" }
+  })
+  const startedText = yield* text(started.response)
+  const redirect = yield* Started.FromJson.decodeEffect(startedText).pipe(Effect.mapError(rejectedAuthCall))
+  return { jar: started.jar, redirect: redirect.url }
+})
+
+const postSamlAcs = (input: {
+  readonly auth: Auth
+  readonly jar: Cookies.Cookies
+  readonly providerId: string
+  readonly assertion: string
+  readonly state: string
+}) =>
+  post({
+    auth: input.auth,
+    jar: input.jar,
+    path: `/api/auth/sso/saml2/sp/acs/${input.providerId}`,
+    body: { SAMLResponse: input.assertion, RelayState: input.state }
+  })
+
+const samlAttempt = Effect.fnUntraced(function* (input: {
+  readonly auth: Auth
+  readonly providerId: string
+  readonly serviceProvider: string
+  readonly sign: (input: {
+    readonly serviceProvider: string
+    readonly redirect: string
+    readonly email: string
+    readonly assertionId: string
+  }) => Effect.Effect<string, AuthCallFailed>
+  readonly email: string
+  readonly assertionId: string
+}): Effect.fn.Return<
+  {
+    readonly startedJar: Cookies.Cookies
+    readonly state: string
+    readonly assertion: string
+    readonly response: Response
+    readonly jar: Cookies.Cookies
+  },
+  AuthCallFailed
+> {
+  const { jar: startedJar, redirect } = yield* startSaml({ auth: input.auth, providerId: input.providerId })
+  const assertion = yield* input.sign({
+    serviceProvider: input.serviceProvider,
+    redirect,
+    email: input.email,
+    assertionId: input.assertionId
+  })
+  const state = yield* Effect.fromOption(relayState(redirect)).pipe(Effect.mapError(rejectedAuthCall))
+  const finished = yield* postSamlAcs({
+    auth: input.auth,
+    jar: startedJar,
+    providerId: input.providerId,
+    assertion,
+    state
+  })
+  return { startedJar, state, assertion, response: finished.response, jar: finished.jar }
+})
 
 const linked = (input: { readonly store: Store; readonly organizationId: string; readonly userId: string }) =>
   A.filter(
@@ -494,6 +597,27 @@ layer(cryptoLayer)("organization single sign-on", (it) => {
       const pending = yield* oidc({ auth, email: "dana@prairie.test" })
       expect(refused(pending)).toBe(true)
       expect(linked({ store, organizationId: prairie, userId: "user_dana" })).toHaveLength(1)
+      const missingTxt = yield* post({
+        auth,
+        jar: admin,
+        path: "/api/auth/sso/verify-domain",
+        body: { providerId: "prairie-oidc" }
+      })
+      expect(missingTxt.response.status).toBe(502)
+      const missingTxtBody = yield* text(missingTxt.response)
+      expect(missingTxtBody).toContain("DOMAIN_VERIFICATION_FAILED")
+      dns.resolveTxt.mockResolvedValueOnce([["wrong-token"]])
+      const wrongTxt = yield* post({
+        auth,
+        jar: admin,
+        path: "/api/auth/sso/verify-domain",
+        body: { providerId: "prairie-oidc" }
+      })
+      expect(wrongTxt.response.status).toBe(502)
+      const wrongTxtBody = yield* text(wrongTxt.response)
+      expect(wrongTxtBody).toContain("DOMAIN_VERIFICATION_FAILED")
+      const stillPending = yield* oidc({ auth, email: "dana@prairie.test" })
+      expect(refused(stillPending)).toBe(true)
       const verified = yield* verify({
         auth,
         jar: admin,
@@ -501,6 +625,15 @@ layer(cryptoLayer)("organization single sign-on", (it) => {
         token: body.domainVerificationToken
       })
       expect(verified.status).toBe(204)
+      const alreadyVerified = yield* post({
+        auth,
+        jar: admin,
+        path: "/api/auth/sso/verify-domain",
+        body: { providerId: "prairie-oidc" }
+      })
+      expect(alreadyVerified.response.status).toBe(409)
+      const alreadyVerifiedBody = yield* text(alreadyVerified.response)
+      expect(alreadyVerifiedBody).toContain("DOMAIN_VERIFIED")
     })
   )
 
@@ -595,6 +728,21 @@ layer(cryptoLayer)("organization single sign-on", (it) => {
       })
       expect(registered.status).toBe(200)
       const body = yield* decodeRegistered(registered.text)
+      expect(body.domainVerified).toBe(false)
+      const pendingSaml = yield* post({
+        auth,
+        jar: Cookies.empty,
+        path: "/api/auth/sign-in/sso",
+        body: { providerId: "prairie-saml", callbackURL: "/done", errorCallbackURL: "/done" }
+      })
+      expect(pendingSaml.response.status).toBe(401)
+      const pendingAcs = yield* post({
+        auth,
+        jar: Cookies.empty,
+        path: "/api/auth/sso/saml2/sp/acs/prairie-saml",
+        body: { SAMLResponse: "dummy" }
+      })
+      expect(pendingAcs.response.status).toBe(401)
       const verified = yield* verify({
         auth,
         jar: admin,
@@ -602,14 +750,6 @@ layer(cryptoLayer)("organization single sign-on", (it) => {
         token: body.domainVerificationToken
       })
       expect(verified.status).toBe(204)
-      const started = yield* post({
-        auth,
-        jar: Cookies.empty,
-        path: "/api/auth/sign-in/sso",
-        body: { providerId: "prairie-saml", callbackURL: "/done", errorCallbackURL: "/done" }
-      })
-      const startedText = yield* text(started.response)
-      const redirect = yield* Started.FromJson.decodeEffect(startedText).pipe(Effect.mapError(rejectedAuthCall))
       const metadata = yield* send({
         auth,
         jar: Cookies.empty,
@@ -618,19 +758,95 @@ layer(cryptoLayer)("organization single sign-on", (it) => {
         })
       })
       const serviceProvider = yield* text(metadata.response)
-      const assertion = yield* fixture.sign({ serviceProvider, redirect: redirect.url, email: "dana@prairie.test" })
-      const state = yield* Effect.fromOption(relayState(redirect.url)).pipe(Effect.mapError(rejectedAuthCall))
-      const finished = yield* post({
+      const reusedAssertionId = `_${SecureRandom.uuidV4Unsafe()}`
+      const firstAttempt = yield* samlAttempt({
         auth,
-        jar: started.jar,
-        path: "/api/auth/sso/saml2/sp/acs/prairie-saml",
-        body: { SAMLResponse: assertion, RelayState: state }
+        providerId: "prairie-saml",
+        serviceProvider,
+        sign: fixture.sign,
+        email: "dana@prairie.test",
+        assertionId: reusedAssertionId
       })
-      expect(finished.response.status).toBe(302)
-      expect(redirectsTo({ response: finished.response, part: "/done" })).toBe(true)
+      expect(firstAttempt.response.status).toBe(302)
+      expect(redirectsTo({ response: firstAttempt.response, part: "/done" })).toBe(true)
+      expect(redirectsTo({ response: firstAttempt.response, part: "error" })).toBe(false)
+      expect(hasSessionCookie(firstAttempt.response)).toBe(true)
       expect(linked({ store, organizationId: prairie, userId: "user_dana" })).toHaveLength(1)
-      const opened = yield* activeOrganization({ auth, jar: finished.jar })
+      const opened = yield* activeOrganization({ auth, jar: firstAttempt.jar })
       expect(opened).toEqual(O.some(prairie))
+
+      // Replaying the exact signed SAML response and RelayState is refused without opening a session.
+      const exactReplay = yield* postSamlAcs({
+        auth,
+        jar: firstAttempt.startedJar,
+        providerId: "prairie-saml",
+        assertion: firstAttempt.assertion,
+        state: firstAttempt.state
+      })
+      expect(refused(exactReplay.response)).toBe(true)
+      expect(hasSessionCookie(exactReplay.response)).toBe(false)
+
+      // Reusing the same Assertion ID on a fresh InResponseTo is refused as replay_detected.
+      const idReplay = yield* samlAttempt({
+        auth,
+        providerId: "prairie-saml",
+        serviceProvider,
+        sign: fixture.sign,
+        email: "dana@prairie.test",
+        assertionId: reusedAssertionId
+      })
+      expect(redirectsTo({ response: idReplay.response, part: "error=replay_detected" })).toBe(true)
+      expect(hasSessionCookie(idReplay.response)).toBe(false)
+
+      // An unlisted SAML subject is refused and creates no user or membership.
+      const usersBefore = rowsOf({ store, model: "user" }).length
+      const unlisted = yield* samlAttempt({
+        auth,
+        providerId: "prairie-saml",
+        serviceProvider,
+        sign: fixture.sign,
+        email: "sam@prairie.test",
+        assertionId: `_${SecureRandom.uuidV4Unsafe()}`
+      })
+      expect(refused(unlisted.response)).toBe(true)
+      expect(hasSessionCookie(unlisted.response)).toBe(false)
+      expect(rowsOf({ store, model: "user" })).toHaveLength(usersBefore)
+      expect(linked({ store, organizationId: prairie, userId: "user_sam" })).toHaveLength(0)
+
+      // A verified Northline member on the domain with no Prairie membership is refused for Prairie.
+      const wrongOrg = yield* samlAttempt({
+        auth,
+        providerId: "prairie-saml",
+        serviceProvider,
+        sign: fixture.sign,
+        email: "elena@prairie.test",
+        assertionId: `_${SecureRandom.uuidV4Unsafe()}`
+      })
+      expect(refused(wrongOrg.response)).toBe(true)
+      expect(hasSessionCookie(wrongOrg.response)).toBe(false)
+      expect(linked({ store, organizationId: prairie, userId: "user_elena" })).toHaveLength(0)
+
+      // Removing Dana's Prairie membership refuses Prairie SAML sign-in while her Northline session stays open.
+      const danaNorthline = yield* signIn({ auth, email: "dana@prairie.test" })
+      const danaBeforeRemoval = yield* activeOrganization({ auth, jar: danaNorthline })
+      expect(danaBeforeRemoval).toEqual(O.some(northline))
+      store["member"] = A.map(rowsOf({ store, model: "member" }), (row) =>
+        row["id"] === "mem_dana" ? { ...row, userId: "removed" } : row
+      )
+      const afterRemoval = yield* samlAttempt({
+        auth,
+        providerId: "prairie-saml",
+        serviceProvider,
+        sign: fixture.sign,
+        email: "dana@prairie.test",
+        assertionId: `_${SecureRandom.uuidV4Unsafe()}`
+      })
+      expect(refused(afterRemoval.response)).toBe(true)
+      expect(hasSessionCookie(afterRemoval.response)).toBe(false)
+      expect(linked({ store, organizationId: prairie, userId: "user_dana" })).toHaveLength(0)
+      expect(linked({ store, organizationId: northline, userId: "user_dana" })).toHaveLength(1)
+      const danaAfterRemoval = yield* activeOrganization({ auth, jar: danaNorthline })
+      expect(danaAfterRemoval).toEqual(O.some(northline))
     })
   )
 })
