@@ -348,13 +348,9 @@ const cleanAuditRow = [
 
 const columnLetter = (index: number): string => String.fromCharCode(65 + index)
 
-const auditTrailActions = [
-  "UploadedAFile",
-  "ImportedItems",
-  "TookBackAnImport",
-  "ReopenedAnImport",
-  "RemovedAnImport"
-] as const
+const preRemoveAuditActions = ["UploadedAFile", "ImportedItems", "TookBackAnImport", "ReopenedAnImport"] as const
+
+const postRemoveAuditActions = ["UploadedAFile", "TookBackAnImport", "ReopenedAnImport", "RemovedAnImport"] as const
 
 const hasOperatorAuditAction = (input: { readonly lines: AuditTrail.Encoded; readonly action: string }): boolean =>
   A.some(
@@ -559,6 +555,15 @@ layer(signInApp({ ...signInStart, settings: { AUTH_OPERATOR_EMAILS: "dana@exampl
       const reopened = yield* ImportView.decodeUnknownEffect(reopenedAnswer.json)
       expect(reopened.status).toBe("Open")
 
+      const beforeRemoveTrail = yield* waitUntil({
+        read: readTrail,
+        until: (lines) => A.every(preRemoveAuditActions, (action) => hasOperatorAuditAction({ lines, action })),
+        times: 1000
+      })
+      expect(
+        A.filter(preRemoveAuditActions, (action) => !hasOperatorAuditAction({ lines: beforeRemoveTrail, action }))
+      ).toEqual([])
+
       const removedAnswer = yield* waitUntil({
         read: pressWithLatest({
           send: operatorBrowser.send,
@@ -574,10 +579,12 @@ layer(signInApp({ ...signInStart, settings: { AUTH_OPERATOR_EMAILS: "dana@exampl
 
       const fullTrail = yield* waitUntil({
         read: readTrail,
-        until: (lines) => A.every(auditTrailActions, (action) => hasOperatorAuditAction({ lines, action })),
+        until: (lines) => A.every(postRemoveAuditActions, (action) => hasOperatorAuditAction({ lines, action })),
         times: 1000
       })
-      expect(A.every(auditTrailActions, (action) => hasOperatorAuditAction({ lines: fullTrail, action }))).toBe(true)
+      expect(
+        A.filter(postRemoveAuditActions, (action) => !hasOperatorAuditAction({ lines: fullTrail, action }))
+      ).toEqual([])
     })
   )
 })

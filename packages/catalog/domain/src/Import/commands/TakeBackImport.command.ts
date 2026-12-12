@@ -210,7 +210,7 @@ export const decide: {
     if (s.writtenAt !== s.confirmedAt) return yield* ItemsStillBeingWritten.make({})
     yield* keptFits({ s, cmd })
     return [
-      ImportTakenBack.Event.make({
+      new ImportTakenBack.Event({
         change: s.changes + 1,
         removed: s.inForce - cmd.kept,
         kept: cmd.kept,

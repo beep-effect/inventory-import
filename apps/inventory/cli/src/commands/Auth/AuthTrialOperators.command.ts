@@ -907,7 +907,7 @@ const verifyImpersonatedActivityAndStop = Effect.fn("AuthTrialOperators.verifyIm
     yield* waitForAttributedActivity({
       origin: input.origin,
       cookies: input.asReviewerPrairie,
-      actions: ["UploadedAFile", "ImportedItems", "TookBackAnImport", "ReopenedAnImport", "RemovedAnImport"]
+      actions: ["UploadedAFile", "TookBackAnImport", "ReopenedAnImport", "RemovedAnImport"]
     })
 
     const returned = yield* stopImpersonating({

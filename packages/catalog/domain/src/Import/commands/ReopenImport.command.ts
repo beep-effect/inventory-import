@@ -167,6 +167,6 @@ export const decide: {
     if (s.tookBackAt !== s.walkedAt) return yield* StillBeingTakenBack.make({})
     if (cmd.seen !== s.changes) return yield* ReviewMovedOn.make({ last: s.changes })
     if (ImportState.guards.Imported(s) && s.writtenAt !== s.confirmedAt) return yield* ItemsStillBeingWritten.make({})
-    return [ImportReopened.Event.make({ change: s.changes + 1, by: actor.memberId, ...operatorOf(actor) })]
+    return [new ImportReopened.Event({ change: s.changes + 1, by: actor.memberId, ...operatorOf(actor) })]
   })
 )

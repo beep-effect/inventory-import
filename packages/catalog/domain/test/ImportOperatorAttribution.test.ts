@@ -19,6 +19,8 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
@@ -243,27 +245,27 @@ describe("Catalog operator attribution", () => {
   it.effect(
     "decodes stored Actor, import events and ImportLine without an operator field as None, and preserves named operators",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const legacyActor = yield* S.decodeEffect(S.fromJsonString(Actor))(
+      const legacyActor = yield* UnknownValue.FromJson.decodeEffect(
         '{"organizationId":"org_prairie","memberId":"mem_dana","name":"Dana Whitfield","role":"admin"}'
-      )
-      const legacyStaged = yield* S.decodeEffect(S.fromJsonString(ImportStaged.Event))(
+      ).pipe(Effect.flatMap(S.decodeUnknownEffect(Actor)))
+      const legacyStaged = yield* UnknownValue.FromJson.decodeEffect(
         '{"_tag":"ImportStaged","organizationId":"org_prairie","fileName":"legacy.csv","rows":1,"columns":"sku=A","by":"mem_dana"}'
-      )
-      const legacyMatched = yield* S.decodeEffect(S.fromJsonString(ColumnMatched.Event))(
+      ).pipe(Effect.flatMap(S.decodeUnknownEffect(ImportStaged.Event)))
+      const legacyMatched = yield* UnknownValue.FromJson.decodeEffect(
         '{"_tag":"ColumnMatched","change":1,"matching":1,"columns":"sku=B","by":"mem_dana"}'
-      )
-      const legacyConfirmed = yield* S.decodeEffect(S.fromJsonString(ImportConfirmed.Event))(
+      ).pipe(Effect.flatMap(S.decodeUnknownEffect(ColumnMatched.Event)))
+      const legacyConfirmed = yield* UnknownValue.FromJson.decodeEffect(
         '{"_tag":"ImportConfirmed","change":2,"plan":"0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c89","created":1,"updated":0,"already":0,"notImported":0,"by":"mem_dana"}'
-      )
-      const legacyTakenBack = yield* S.decodeEffect(S.fromJsonString(ImportTakenBack.Event))(
+      ).pipe(Effect.flatMap(S.decodeUnknownEffect(ImportConfirmed.Event)))
+      const legacyTakenBack = yield* UnknownValue.FromJson.decodeEffect(
         '{"_tag":"ImportTakenBack","change":3,"removed":1,"kept":0,"restored":0,"keptReplaced":0,"by":"mem_dana"}'
-      )
-      const legacyReopened = yield* S.decodeEffect(S.fromJsonString(ImportReopened.Event))(
+      ).pipe(Effect.flatMap(S.decodeUnknownEffect(ImportTakenBack.Event)))
+      const legacyReopened = yield* UnknownValue.FromJson.decodeEffect(
         '{"_tag":"ImportReopened","change":4,"by":"mem_dana"}'
-      )
-      const legacyRemoved = yield* S.decodeEffect(S.fromJsonString(ImportRemoved.Event))(
+      ).pipe(Effect.flatMap(S.decodeUnknownEffect(ImportReopened.Event)))
+      const legacyRemoved = yield* UnknownValue.FromJson.decodeEffect(
         '{"_tag":"ImportRemoved","change":5,"by":"mem_dana"}'
-      )
+      ).pipe(Effect.flatMap(S.decodeUnknownEffect(ImportRemoved.Event)))
       const legacyLine = yield* S.decodeEffect(ImportLine)({
         id: ActivityId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c90"),
         organizationId,
@@ -288,12 +290,12 @@ describe("Catalog operator attribution", () => {
         assertNone(decoded.operator)
       }
 
-      const markedActor = yield* S.decodeEffect(S.fromJsonString(Actor))(
+      const markedActor = yield* UnknownValue.FromJson.decodeEffect(
         '{"organizationId":"org_prairie","memberId":"mem_dana","name":"Dana Whitfield","role":"admin","operator":"Casey Operator"}'
-      )
-      const markedRemoved = yield* S.decodeEffect(S.fromJsonString(ImportRemoved.Event))(
+      ).pipe(Effect.flatMap(S.decodeUnknownEffect(Actor)))
+      const markedRemoved = yield* UnknownValue.FromJson.decodeEffect(
         '{"_tag":"ImportRemoved","change":5,"by":"mem_dana","operator":"Casey Operator"}'
-      )
+      ).pipe(Effect.flatMap(S.decodeUnknownEffect(ImportRemoved.Event)))
       const markedLine = yield* S.decodeEffect(ImportLine)({
         id: ActivityId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c90"),
         organizationId,

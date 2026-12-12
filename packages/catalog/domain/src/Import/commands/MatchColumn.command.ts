@@ -134,7 +134,7 @@ export const decide: {
     // Every field reads this already, by its heading or by hand: nothing is recorded, and nothing is taken back.
     if (s.columns === cmd.columns) return []
     return [
-      ColumnMatched.Event.make({
+      new ColumnMatched.Event({
         change: s.changes + 1,
         matching: s.matching + 1,
         columns: cmd.columns,

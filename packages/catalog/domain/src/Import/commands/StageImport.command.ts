@@ -143,7 +143,7 @@ export const decide: {
     }
     if (!ImportState.guards.Unstaged(s)) return yield* AlreadyStaged.make({})
     return [
-      ImportStaged.Event.make({
+      new ImportStaged.Event({
         organizationId: actor.organizationId,
         fileName: cmd.fileName,
         rows: cmd.rows,

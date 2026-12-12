@@ -321,7 +321,6 @@ const operators = [
   () =>
     Response.json([
       attributedActivity("UploadedAFile"),
-      attributedActivity("ImportedItems"),
       attributedActivity("TookBackAnImport"),
       attributedActivity("ReopenedAnImport"),
       attributedActivity("RemovedAnImport")

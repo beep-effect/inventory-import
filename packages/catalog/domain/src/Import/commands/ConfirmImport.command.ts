@@ -253,7 +253,7 @@ export const decide: {
     if (cmd.plan !== cmd.shown) return yield* NotWhatWasShown.make({})
     yield* countsHold({ s, cmd })
     return [
-      ImportConfirmed.Event.make({
+      new ImportConfirmed.Event({
         change: s.changes + 1,
         plan: cmd.planId,
         created: cmd.created,

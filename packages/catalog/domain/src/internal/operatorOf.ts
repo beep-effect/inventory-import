@@ -13,7 +13,9 @@ import type { Actor } from "../Actor/Actor.context.ts"
 
 /**
  * Returns a plain single-key object holding `actor.operator` by rest-destructuring the other keys, keeping an
- * unread `Pending` option intact across `Event.make` spreads.
+ * unread `Pending` option intact across `new Event({ ..., ...operatorOf(actor) })` construction.
+ *
+ * @category constructors
  */
 export const operatorOf = (actor: Actor): { readonly operator: O.Option<DisplayName> } => {
   const {
