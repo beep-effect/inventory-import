@@ -429,18 +429,33 @@ const UserCountRows = S.Array(UserCountRow).pipe(
   withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
 )
 
-const readUserCount = (input: {
+/**
+ * Count stored `user` rows on the verified Neon trial branch, optionally filtered by case-insensitive `email`.
+ *
+ * @category programs
+ */
+export const countUsersOnBranch = (input: {
   readonly connection: Redacted.Redacted<string>
-  readonly query: string
-  readonly params: ReadonlyArray<string>
-  readonly failure: string
-}): Effect.Effect<number, CommandFailed> =>
-  withTrialPool({
+  readonly email: O.Option<string>
+}): Effect.Effect<number, CommandFailed> => {
+  const { sql, params, failure } = O.match(input.email, {
+    onNone: () => ({
+      sql: 'SELECT COUNT(*)::int AS total FROM "user"',
+      params: A.empty<string>(),
+      failure: "PostgreSQL could not count users on the integration branch."
+    }),
+    onSome: (email) => ({
+      sql: 'SELECT COUNT(*)::int AS total FROM "user" WHERE lower(email)=lower($1)',
+      params: [email],
+      failure: "PostgreSQL could not count users for that email address."
+    })
+  })
+  return withTrialPool({
     connection: input.connection,
     use: Effect.fnUntraced(function* (pool): Effect.fn.Return<number, CommandFailed> {
       const answered = yield* Effect.tryPromise({
-        try: () => pool.query(input.query, [...input.params]),
-        catch: () => failed(input.failure)
+        try: () => pool.query(sql, [...params]),
+        catch: () => failed(failure)
       })
       const rows = yield* UserCountRows.decodeUnknownEffect(answered.rows).pipe(
         Effect.mapError(() => failed("PostgreSQL returned an unexpected user count row."))
@@ -451,35 +466,7 @@ const readUserCount = (input: {
       )
     })
   })
-
-/**
- * Count how many stored `user` rows on the verified Neon trial branch match `email`.
- *
- * @category programs
- */
-export const countUsersByEmailOnBranch = (input: {
-  readonly connection: Redacted.Redacted<string>
-  readonly email: string
-}): Effect.Effect<number, CommandFailed> =>
-  readUserCount({
-    connection: input.connection,
-    query: 'SELECT COUNT(*)::int AS total FROM "user" WHERE lower(email)=lower($1)',
-    params: [input.email],
-    failure: "PostgreSQL could not count users for that email address."
-  })
-
-/**
- * Count all stored `user` rows on the verified Neon trial branch.
- *
- * @category programs
- */
-export const countAllUsersOnBranch = (connection: Redacted.Redacted<string>): Effect.Effect<number, CommandFailed> =>
-  readUserCount({
-    connection,
-    query: 'SELECT COUNT(*)::int AS total FROM "user"',
-    params: [],
-    failure: "PostgreSQL could not count users on the integration branch."
-  })
+}
 
 /**
  * Check a D1 database identifier against the stage roster setting.

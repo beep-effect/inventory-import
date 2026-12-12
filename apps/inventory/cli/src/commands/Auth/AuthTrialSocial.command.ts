@@ -7,18 +7,19 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Cookies from "effect/http/Cookies"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as Headers from "effect/http/Headers"
 import type * as HttpClient from "effect/http/HttpClient"
 
 import { CredentialsFromEnv as cloudflareCredentials } from "@distilled.cloud/cloudflare/Credentials"
@@ -48,7 +49,7 @@ import {
   send,
   trialOrigin
 } from "./TrialSite.task.ts"
-import { countAllUsersOnBranch, verifiedTrialBranch } from "./TrialStageDb.task.ts"
+import { countUsersOnBranch, verifiedTrialBranch } from "./TrialStageDb.task.ts"
 
 const gsiClientUrl = "https://accounts.google.com/gsi/client"
 const socialRefusedAlert =
@@ -56,14 +57,6 @@ const socialRefusedAlert =
 const reviewerMenuButton = /^Trial reviewer\. Theme and sign out$/
 const expectedStaticCsp =
   "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://accounts.google.com/gsi/; frame-src 'self' https://accounts.google.com/gsi/; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
-
-const hasGsiPrompt = (page: Page) =>
-  page.evaluate(() => {
-    const root = Reflect.get(globalThis, "google")
-    const accounts = root && typeof root === "object" ? Reflect.get(root, "accounts") : false
-    const id = accounts && typeof accounts === "object" ? Reflect.get(accounts, "id") : false
-    return typeof (id && typeof id === "object" ? Reflect.get(id, "prompt") : false) === "function"
-  })
 
 const verifySessionFeatures = Effect.fn("AuthTrialSocial.verifySessionFeatures")(function* (input: {
   readonly origin: string
@@ -110,7 +103,7 @@ const verifyDeployedHeaders = Effect.fn("AuthTrialSocial.verifyDeployedHeaders")
     ["x-frame-options", "DENY"]
   ] as const
   for (const [headerName, expectedValue] of expectedHeaders) {
-    const actual = R.get(pageResponse.headers, headerName)
+    const actual = Headers.get(pageResponse.headers, headerName)
     yield* holds({
       ok: O.contains(actual, expectedValue),
       message: `Deployed / returned ${headerName} "${O.getOrElse(actual, () => "<missing>")}" instead of "${expectedValue}".`
@@ -206,9 +199,9 @@ const walkSocialScreens = Effect.fn("AuthTrialSocial.walkSocialScreens")(functio
     let gisReady = false
     for (let attempt = 0; attempt < 60; attempt += 1) {
       const promptDefined = yield* step("Could not inspect Google One Tap script readiness in the browser.")(() =>
-        hasGsiPrompt(page)
+        page.evaluate('typeof globalThis.google?.accounts?.id?.prompt === "function"')
       )
-      if (gsiStatus === 200 && promptDefined) {
+      if (gsiStatus === 200 && promptDefined === true) {
         gisReady = true
         break
       }
@@ -219,8 +212,8 @@ const walkSocialScreens = Effect.fn("AuthTrialSocial.walkSocialScreens")(functio
       message: `Google Identity Services script did not become ready (status=${gsiStatus}).`
     })
     yield* holds({
-      ok: cspErrors.length === 0 && pageErrors.length === 0,
-      message: `Browser reported CSP/COEP or uncaught page errors: ${[...cspErrors, ...pageErrors].join("; ")}`
+      ok: A.isReadonlyArrayEmpty(cspErrors) && A.isReadonlyArrayEmpty(pageErrors),
+      message: `Browser reported CSP/COEP or uncaught page errors: ${A.join([...cspErrors, ...pageErrors], "; ")}`
     })
     yield* Console.log(
       `Screen [social-one-tap-gis]: loaded ${gsiClientUrl} (HTTP 200) with window.google.accounts.id.prompt mounted and 0 CSP/COEP or page errors.`
@@ -273,8 +266,8 @@ const walkSocialScreens = Effect.fn("AuthTrialSocial.walkSocialScreens")(functio
     )
     yield* signOutAccountMenu({ page, menuButton: reviewerMenuButton })
     yield* holds({
-      ok: cspErrors.length === 0 && pageErrors.length === 0,
-      message: `Browser reported CSP/COEP or uncaught page errors during social walkthrough: ${[...cspErrors, ...pageErrors].join("; ")}`
+      ok: A.isReadonlyArrayEmpty(cspErrors) && A.isReadonlyArrayEmpty(pageErrors),
+      message: `Browser reported CSP/COEP or uncaught page errors during social walkthrough: ${A.join([...cspErrors, ...pageErrors], "; ")}`
     })
     yield* Console.log(
       'Screen [social-form-after-one-tap]: sign-in form stayed active alongside Google One Tap, signed in as "Trial reviewer", and signed back out cleanly.'
@@ -286,7 +279,7 @@ const verifyApiRefusals = Effect.fn("AuthTrialSocial.verifyApiRefusals")(functio
   readonly origin: string
   readonly connection: Redacted.Redacted<string>
 }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
-  const usersBefore = yield* countAllUsersOnBranch(input.connection)
+  const usersBefore = yield* countUsersOnBranch({ connection: input.connection, email: O.none() })
   for (const provider of ["google", "microsoft"] as const) {
     const rejected = yield* send({
       origin: input.origin,
@@ -315,7 +308,7 @@ const verifyApiRefusals = Effect.fn("AuthTrialSocial.verifyApiRefusals")(functio
     ok: !hasSessionCookie(kept({ held: Cookies.empty, response: invalidOneTap })),
     message: "Invalid /api/auth/one-tap/callback set a session cookie."
   })
-  const usersAfter = yield* countAllUsersOnBranch(input.connection)
+  const usersAfter = yield* countUsersOnBranch({ connection: input.connection, email: O.none() })
   yield* holds({
     ok: usersAfter === usersBefore,
     message: `Refused social callbacks changed stored Neon user count (${usersBefore} -> ${usersAfter}).`

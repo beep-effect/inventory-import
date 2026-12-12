@@ -73,7 +73,7 @@ import {
   ssoUnlisted,
   trialOrigin
 } from "./TrialSite.task.ts"
-import { countUsersByEmailOnBranch, markSsoVerifiedOnBranch, verifiedTrialBranch } from "./TrialStageDb.task.ts"
+import { countUsersOnBranch, markSsoVerifiedOnBranch, verifiedTrialBranch } from "./TrialStageDb.task.ts"
 
 const prairieTrialProviderId = "prairie-trial-saml"
 const northlineTrialProviderId = "northline-trial-saml"
@@ -639,7 +639,7 @@ const verifyProvisioningRefusals = Effect.fn("AuthTrialSso.verifyProvisioningRef
     ok: isSamlRefusal(unlisted.response) && !hasSessionCookie(unlisted.cookies),
     message: "Unlisted SAML subject was not refused."
   })
-  const storedUnlisted = yield* countUsersByEmailOnBranch({ connection: input.connection, email: ssoUnlisted })
+  const storedUnlisted = yield* countUsersOnBranch({ connection: input.connection, email: O.some(ssoUnlisted) })
   yield* holds({
     ok: storedUnlisted === 0,
     message: `Unlisted SAML subject created ${storedUnlisted} user row(s) on the integration branch.`
