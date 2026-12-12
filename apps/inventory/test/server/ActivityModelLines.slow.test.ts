@@ -9,21 +9,27 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertNone } from "@effect/vitest/utils"
+import { assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import * as TestClock from "effect/testing/TestClock"
 
+import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { StagingOutcome } from "@inventory/catalog-contract/Staging/FileProblem.read"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { itemsOfRow, needsAtStart } from "@inventory/catalog-domain/Review/Review.rules"
 import type { Activity } from "@inventory/kernel/Activity"
@@ -32,8 +38,8 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { Models } from "../../src/server/Models.service.ts"
-import type { TestApiNeeds, TestClient } from "./support/app.ts"
-import { TypedApp, as } from "./support/app.ts"
+import type { BrowserAnswer, TestApiNeeds, TestClient, TestFetch } from "./support/app.ts"
+import { TypedApp, answerAs, as, browser, signInApp, signInStart } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { marcus as marcusMember } from "./support/members.ts"
 import { itemsTakenBack, itemsWritten, statusOf } from "./support/model.ts"
@@ -299,6 +305,280 @@ layer(TypedApp)("a page of Activity over both tables", (it) => {
       // The 600 newest are these; the page is the 500 newest of them, the model's line of each second pair first.
       const expected = A.flatMap(A.reverse(A.range(51, 300)), (i) => [`model ${i}`, `own ${i}`])
       expect(A.map(trail, (line) => line.detail)).toEqual(expected)
+    })
+  )
+})
+
+const cleanAuditHeaders = [
+  "sku",
+  "name",
+  "description",
+  "category",
+  "uom",
+  "unit_cost",
+  "quantity_on_hand",
+  "reorder_point",
+  "is_active",
+  "lot_tracked",
+  "tags",
+  "first_received_on",
+  "discontinued_on",
+  "dimensions",
+  "vendors"
+] as const
+
+const cleanAuditRow = [
+  "OPA-9992",
+  "Operator Audit Bolt",
+  "Temporary operator audit check item.",
+  "components",
+  "EA",
+  "12.50",
+  "10",
+  "2",
+  "true",
+  "false",
+  "",
+  "2026-01-01",
+  "",
+  "",
+  ""
+] as const
+
+const columnLetter = (index: number): string => String.fromCharCode(65 + index)
+
+const auditTrailActions = [
+  "UploadedAFile",
+  "ImportedItems",
+  "TookBackAnImport",
+  "ReopenedAnImport",
+  "RemovedAnImport"
+] as const
+
+const hasOperatorAuditAction = (input: { readonly lines: AuditTrail.Encoded; readonly action: string }): boolean =>
+  A.some(
+    input.lines,
+    (line) =>
+      line.action === input.action &&
+      line.actorName === "Marcus Oyelaran" &&
+      line.operator === "Dana Whitfield" &&
+      Str.includes("operator_model_audit.csv")(line.detail)
+  )
+
+const waitUntil = Effect.fnUntraced(function* <A, E, R>(input: {
+  readonly read: Effect.Effect<A, E, R>
+  readonly until: (value: A) => boolean
+  readonly times: number
+}): Effect.fn.Return<A, E, R> {
+  const first = yield* input.read
+  if (input.until(first)) return first
+  return yield* TestClock.adjust("25 millis").pipe(
+    Effect.andThen(Effect.yieldNow),
+    Effect.andThen(input.read),
+    Effect.repeat({ until: input.until, times: input.times })
+  )
+})
+
+const pressWithLatest = (input: {
+  readonly send: ReturnType<typeof browser>["send"]
+  readonly importId: ImportId
+  // literal-case: HTTP method names.
+  readonly method: "POST" | "DELETE"
+  readonly pathSuffix: string
+  readonly commandId: string
+}): Effect.Effect<BrowserAnswer, Cause.NoSuchElementError | S.SchemaError, TestFetch> =>
+  input.send(`/api/v1/imports/${input.importId}`, { method: "GET", body: O.none(), extra: {} }).pipe(
+    Effect.flatMap((viewAnswer) =>
+      viewAnswer.status !== 200
+        ? Effect.succeed(viewAnswer)
+        : ImportView.decodeUnknownEffect(viewAnswer.json).pipe(
+            Effect.flatMap((view) => Effect.fromOption(view.press)),
+            Effect.flatMap((press) =>
+              input.send(`/api/v1/imports/${input.importId}${input.pathSuffix}`, {
+                method: input.method,
+                body: O.some({ commandId: input.commandId, seen: press.seen }),
+                extra: {}
+              })
+            )
+          )
+    )
+  )
+
+layer(signInApp({ ...signInStart, settings: { AUTH_OPERATOR_EMAILS: "dana@example-works.test" } }), {
+  timeout: "60 seconds"
+})("an operator signed in as a person", (it) => {
+  it.effect(
+    "records operator attribution through the catalog model across upload, confirm, take-back, reopen and remove",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Cause.NoSuchElementError | S.SchemaError | SqlError.SqlError,
+      TestFetch | SqlClient.SqlClient
+    > {
+      const sql = yield* SqlClient.SqlClient
+      const operatorBrowser = browser("10.0.0.41")
+      const signedIn = yield* operatorBrowser.signIn("dana@example-works.test")
+      expect(signedIn.status).toBe(200)
+      const impersonated = yield* operatorBrowser.send("/api/auth/admin/impersonate-user", {
+        method: "POST",
+        body: O.some({ userId: "usr_marcus" }),
+        extra: {}
+      })
+      expect(impersonated.status).toBe(200)
+      const activeOrg = yield* operatorBrowser.send("/api/auth/organization/set-active", {
+        method: "POST",
+        body: O.some({ organizationId: "org_prairie" }),
+        extra: {}
+      })
+      expect(activeOrg.status).toBe(200)
+
+      const begun = yield* operatorBrowser.send("/api/v1/imports/uploads", {
+        method: "POST",
+        body: O.some({
+          key: `operator-model-audit-${SecureRandom.uuidV4Unsafe()}`,
+          head: {
+            fileName: "operator_model_audit.csv",
+            kind: "Csv",
+            sheet: null,
+            headerRowNumber: 1,
+            columns: A.map(cleanAuditHeaders, (label, index) => ({
+              index,
+              letter: columnLetter(index),
+              label
+            })),
+            notes: []
+          },
+          rowCount: 1,
+          chunkCount: 1
+        }),
+        extra: {}
+      })
+      expect(begun.status).toBe(200)
+      const started = yield* S.decodeUnknownEffect(S.Struct({ id: ImportId }).pipe(StagingOutcome, S.toCodecJson))(
+        begun.json
+      )
+      assertTrue(Result.isSuccess(started), "expected operator audit upload to begin")
+      const id = started.success.id
+
+      const chunked = yield* operatorBrowser.send(`/api/v1/imports/uploads/${id}/chunks`, {
+        method: "PUT",
+        body: O.some({ seq: 0, rows: [{ rowNumber: 2, cells: A.map(cleanAuditRow, (text) => ({ text })) }] }),
+        extra: {}
+      })
+      expect(chunked.status).toBe(200)
+
+      const finishedAnswer = yield* operatorBrowser.send(`/api/v1/imports/uploads/${id}/finish`, {
+        method: "POST",
+        body: O.none(),
+        extra: {}
+      })
+      expect(finishedAnswer.status).toBe(200)
+      const finished = yield* S.decodeUnknownEffect(ImportView.pipe(StagingOutcome, S.toCodecJson))(finishedAnswer.json)
+      assertTrue(Result.isSuccess(finished), "expected operator audit upload to finish")
+      const stagedPress = yield* Effect.fromOption(finished.success.press)
+
+      const committedAnswer = yield* operatorBrowser.send(`/api/v1/imports/${id}/commit`, {
+        method: "POST",
+        body: O.some({
+          commandId: ConfirmId.make(SecureRandom.uuidV4Unsafe()),
+          seen: stagedPress.seen,
+          shown: stagedPress.shown,
+          revision: finished.success.revision,
+          madeOn: {},
+          set: {},
+          clear: []
+        }),
+        extra: {}
+      })
+      expect(committedAnswer.status).toBe(200)
+      const confirmed = yield* ImportView.decodeUnknownEffect(committedAnswer.json)
+      expect(confirmed.status).toBe("Imported")
+
+      const readTrail = Effect.flatMap(
+        operatorBrowser.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} }),
+        answerAs(AuditTrail)
+      )
+      const afterCommitTrail = yield* waitUntil({
+        read: readTrail,
+        until: (lines) =>
+          hasOperatorAuditAction({ lines, action: "UploadedAFile" }) &&
+          hasOperatorAuditAction({ lines, action: "ImportedItems" }),
+        times: 1000
+      })
+      expect(hasOperatorAuditAction({ lines: afterCommitTrail, action: "UploadedAFile" })).toBe(true)
+      expect(hasOperatorAuditAction({ lines: afterCommitTrail, action: "ImportedItems" })).toBe(true)
+
+      const takenBackAnswer = yield* waitUntil({
+        read: pressWithLatest({
+          send: operatorBrowser.send,
+          importId: id,
+          method: "POST",
+          pathSuffix: "/take-back",
+          commandId: SecureRandom.uuidV4Unsafe()
+        }),
+        until: (answer) => answer.status !== 409,
+        times: 200
+      })
+      expect(takenBackAnswer.status).toBe(200)
+      const takenBackView = yield* ImportView.decodeUnknownEffect(takenBackAnswer.json)
+      expect(takenBackView.status).toBe("TakenBack")
+
+      const readModelLines = SqlSchema.findAll({
+        Request: S.Void,
+        Result: S.Struct({ action: S.String, operator: S.NullOr(S.String) }),
+        execute: () => sql`SELECT action, operator FROM importLineRow
+          WHERE organizationId = 'org_prairie' AND json_extract(fact, '$.fileName') = 'operator_model_audit.csv'
+          ORDER BY action ASC`
+      })(undefined)
+      const storedModelLines = yield* waitUntil({
+        read: readModelLines,
+        until: (rows) => rows.length >= 2,
+        times: 1000
+      })
+      expect(storedModelLines).toEqual([
+        { action: "ImportedItems", operator: "Dana Whitfield" },
+        { action: "TookBackAnImport", operator: "Dana Whitfield" }
+      ])
+
+      const storedBatches = yield* SqlSchema.findAll({
+        Request: S.Void,
+        Result: S.Struct({ confirmedOperator: S.NullOr(S.String), takenBackOperator: S.NullOr(S.String) }),
+        execute: () => sql`SELECT confirmedOperator, takenBackOperator FROM importBatchRow
+          WHERE organizationId = 'org_prairie' AND importId = ${id}`
+      })(undefined)
+      expect(storedBatches).toEqual([{ confirmedOperator: "Dana Whitfield", takenBackOperator: "Dana Whitfield" }])
+
+      const reopenedAnswer = yield* waitUntil({
+        read: operatorBrowser.send(`/api/v1/imports/${id}/reopen`, {
+          method: "POST",
+          body: O.none(),
+          extra: {}
+        }),
+        until: (answer) => answer.status !== 409,
+        times: 200
+      })
+      expect(reopenedAnswer.status).toBe(200)
+      const reopened = yield* ImportView.decodeUnknownEffect(reopenedAnswer.json)
+      expect(reopened.status).toBe("Open")
+
+      const removedAnswer = yield* waitUntil({
+        read: pressWithLatest({
+          send: operatorBrowser.send,
+          importId: id,
+          method: "DELETE",
+          pathSuffix: "",
+          commandId: SecureRandom.uuidV4Unsafe()
+        }),
+        until: (answer) => answer.status !== 409,
+        times: 200
+      })
+      expect(removedAnswer.status).toBe(204)
+
+      const fullTrail = yield* waitUntil({
+        read: readTrail,
+        until: (lines) => A.every(auditTrailActions, (action) => hasOperatorAuditAction({ lines, action })),
+        times: 1000
+      })
+      expect(A.every(auditTrailActions, (action) => hasOperatorAuditAction({ lines: fullTrail, action }))).toBe(true)
     })
   )
 })

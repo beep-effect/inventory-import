@@ -168,9 +168,9 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, D1Client.D1C
           }),
           (activity) => Activity.make(activity)
         )
-      // The model's lines carry no agent, operator or reference, and are worded as the trail's are.
+      // The model's lines carry no agent or reference, and are worded as the trail's are.
       const kept = A.map(model.lines, (line) =>
-        worded(StoredActivity.make(Struct.assign(line, { agent: O.none(), operator: O.none(), reference: O.none() })))
+        worded(StoredActivity.make(Struct.assign(line, { agent: O.none(), reference: O.none() })))
       )
       return newestTrail({ own: A.map(rows, worded), model: kept, standIn: model.standIn })
     })

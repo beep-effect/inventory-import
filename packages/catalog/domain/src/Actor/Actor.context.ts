@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -16,6 +17,7 @@ import { absentAsNone } from "@beep/schema/Wire"
 
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { Role } from "@inventory/kernel/Role"
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { $I } from "../internal/identity.ts"
 
@@ -48,6 +50,12 @@ export class Actor extends S.Opaque<Actor, { readonly brand: unique symbol }>()(
     role: Role.pipe(S.annotateKey({ description: "What they may do there: a viewer changes nothing" })),
     agent: AgentRun.pipe(
       absentAsNone({ description: "The agent acting for them, when one is, and the most it may do" })
+    ),
+    operator: DisplayName.pipe(
+      absentAsNone({
+        description: "The operator signed in as the person, when one is; left out when the person acts themselves"
+      }),
+      S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe($I.annotate("Actor", { description: "The person a command of the catalog's model acts as" }))
 ) {
@@ -65,6 +73,7 @@ export declare namespace Actor {
     readonly name: string
     readonly role: Role.Encoded
     readonly agent?: AgentRun.Encoded
+    readonly operator?: DisplayName.Encoded
   }
 }
 

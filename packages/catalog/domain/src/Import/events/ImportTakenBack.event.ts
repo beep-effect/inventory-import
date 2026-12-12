@@ -11,6 +11,10 @@ import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { absentAsNone } from "@beep/schema/Wire"
+
+import { DisplayName } from "@inventory/kernel/Text"
+
 import { evolveBy } from "../../internal/evolveBy.ts"
 import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
@@ -45,6 +49,12 @@ export class Event extends Domain.Event(
       S.annotateKey({ description: "The change of the take-back before this one; 0 when there was none" }),
       S.withConstructorDefault(Effect.succeed(0)),
       S.withDecodingDefaultTypeKey(Effect.succeed(0))
+    ),
+    operator: DisplayName.pipe(
+      absentAsNone({
+        description: "The operator signed in as the member at the press, left out when the member acted themselves"
+      }),
+      S.withConstructorDefault(Effect.succeedNone)
     )
   },
   $I.named("ImportTakenBack", { description: "The import was taken back: what was removed, put back and kept" })

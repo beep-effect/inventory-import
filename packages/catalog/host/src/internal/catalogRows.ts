@@ -35,6 +35,7 @@ import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.val
 import { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { storedChange } from "./changeInsert.ts"
 import { PieceKind, piecePayloads } from "./confirmPlanPieces.ts"
@@ -288,6 +289,10 @@ class ImportBatchRowFields extends S.Opaque<ImportBatchRowFields, { readonly bra
     importId: S.String.pipe(S.annotateKey({ description: "Import this row belongs to" })),
     confirmedById: MemberId.pipe(S.annotateKey({ description: "Member who confirmed the import" })),
     confirmedByName: S.String.pipe(S.annotateKey({ description: "Name of the member at confirm" })),
+    confirmedOperator: DisplayName.pipe(
+      S.annotateKey({ description: "Operator signed in as the member who confirmed" }),
+      S.OptionFromNullOr
+    ),
     confirmedAt: D1Instant.pipe(S.annotateKey({ description: "When the member confirmed" })),
     created: S.Natural.pipe(
       S.annotateKey({ description: "Number of items created after writing completes" }),
@@ -309,6 +314,10 @@ class ImportBatchRowFields extends S.Opaque<ImportBatchRowFields, { readonly bra
       S.OptionFromNullOr
     ),
     takenBackByName: S.String.pipe(S.annotateKey({ description: "Name recorded at take-back" }), S.OptionFromNullOr),
+    takenBackOperator: DisplayName.pipe(
+      S.annotateKey({ description: "Operator signed in as the member who took the import back" }),
+      S.OptionFromNullOr
+    ),
     takenBackAt: D1Instant.pipe(S.annotateKey({ description: "When the take-back was recorded" }), S.OptionFromNullOr),
     removed: S.Natural.pipe(
       S.annotateKey({ description: "Number of items removed by the take-back" }),
@@ -422,6 +431,10 @@ class ImportLineRowRecord extends S.Opaque<ImportLineRowRecord, { readonly brand
     id: BatchLine.fields.id,
     actorId: BatchLine.fields.by,
     actorName: BatchLine.fields.byName,
+    operator: DisplayName.pipe(
+      S.annotateKey({ description: "Operator signed in as the member who acted" }),
+      S.OptionFromNullOr
+    ),
     action: S.Union([BatchLine.fields.action, S.Literals(["Imported", "TookBack"])]),
     fact: ActivityFact.pipe(S.fromJsonString, S.NullOr),
     detail: BatchLine.fields.detail,

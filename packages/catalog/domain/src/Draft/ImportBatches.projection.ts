@@ -183,7 +183,8 @@ export const ImportBatchesLive = ImportBatches.toLayer(
                 plan: confirmed.plan,
                 by: confirmed.by,
                 byName,
-                at
+                at,
+                operator: confirmed.operator
               })
             )
           ),
@@ -219,7 +220,8 @@ export const ImportBatchesLive = ImportBatches.toLayer(
                 change: taken.change,
                 by: taken.by,
                 byName,
-                at
+                at,
+                operator: taken.operator
               })
             )
           )

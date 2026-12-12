@@ -8,8 +8,10 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { absentAsNone } from "@beep/schema/Wire"
 
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -30,7 +32,13 @@ export class DraftActivity extends S.Opaque<DraftActivity, { readonly brand: uni
     action: LiteralKit(["ReopenedAnImport", "RemovedAnImport"]).pipe(
       S.annotateKey({ description: "The title shown in Activity" })
     ),
-    detail: S.String.pipe(S.annotateKey({ description: "The file and what happened to it, as shown in Activity" }))
+    detail: S.String.pipe(S.annotateKey({ description: "The file and what happened to it, as shown in Activity" })),
+    operator: DisplayName.pipe(
+      absentAsNone({
+        description: "The operator signed in as the member, left out when the member acted themselves"
+      }),
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   }).pipe($I.annotate("DraftActivity", { description: "The Activity line for reopening or removing an import" }))
 ) {}
 
@@ -46,5 +54,6 @@ export declare namespace DraftActivity {
     readonly by: string
     readonly action: "ReopenedAnImport" | "RemovedAnImport"
     readonly detail: string
+    readonly operator?: DisplayName.Encoded
   }
 }

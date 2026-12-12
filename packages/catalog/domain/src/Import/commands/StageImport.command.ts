@@ -147,7 +147,8 @@ export const decide: {
         fileName: cmd.fileName,
         rows: cmd.rows,
         columns: cmd.columns,
-        by: actor.memberId
+        by: actor.memberId,
+        operator: actor.operator
       })
     ]
   })

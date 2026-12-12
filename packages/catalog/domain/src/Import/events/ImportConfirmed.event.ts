@@ -4,11 +4,16 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
+
+import { absentAsNone } from "@beep/schema/Wire"
+
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
@@ -38,7 +43,13 @@ export class Event extends Domain.Event(
     updated: S.Natural,
     already: S.Natural,
     notImported: S.Natural,
-    by: S.String
+    by: S.String,
+    operator: DisplayName.pipe(
+      absentAsNone({
+        description: "The operator signed in as the member at the press, left out when the member acted themselves"
+      }),
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   },
   $I.named("ImportConfirmed", {
     description: "The import was confirmed: how many rows were created, updated, already there and not imported"

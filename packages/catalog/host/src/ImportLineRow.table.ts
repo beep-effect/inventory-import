@@ -32,7 +32,8 @@ export const importLineRow = sqliteTable(
     detail: text("detail").notNull(),
     createdAt: text("createdAt").notNull(),
     fact: text("fact"),
-    pressId: text("pressId")
+    pressId: text("pressId"),
+    operator: text("operator")
   },
   (t) => [
     ...catalogChecks({ table: "importLineRow", columns: t }),

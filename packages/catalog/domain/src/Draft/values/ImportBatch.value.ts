@@ -7,8 +7,13 @@
  */
 
 import type * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
+
+import { absentAsNone } from "@beep/schema/Wire"
+
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
@@ -115,6 +120,10 @@ export class BatchTakeBack extends S.Opaque<BatchTakeBack, { readonly brand: uni
       })
     ),
     at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the take-back was recorded" })),
+    operator: DisplayName.pipe(
+      absentAsNone({ description: "The operator signed in as the member who took the import back" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     counts: S.Option(TakeBackCounts).pipe(
       S.annotateKey({ description: "What its walk did across every confirm it reversed; none until the walk is done" })
     )
@@ -132,6 +141,7 @@ export declare namespace BatchTakeBack {
     readonly by: string
     readonly byName: string
     readonly at: DateTime.Utc
+    readonly operator?: DisplayName.Encoded
     readonly counts: O.Option<TakeBackCounts.Encoded>
   }
 }
@@ -161,6 +171,10 @@ export class ImportBatch extends S.Opaque<ImportBatch, { readonly brand: unique 
       })
     ),
     confirmedAt: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the confirm was recorded" })),
+    confirmedOperator: DisplayName.pipe(
+      absentAsNone({ description: "The operator signed in as the member who confirmed" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     counts: S.Option(BatchCounts).pipe(
       S.annotateKey({ description: "What the confirm did; none while its items are being written" })
     ),
@@ -184,6 +198,7 @@ export declare namespace ImportBatch {
     readonly confirmedBy: string
     readonly confirmedByName: string
     readonly confirmedAt: DateTime.Utc
+    readonly confirmedOperator?: DisplayName.Encoded
     readonly counts: O.Option<BatchCounts.Encoded>
     readonly takeBack: O.Option<BatchTakeBack.Encoded>
   }

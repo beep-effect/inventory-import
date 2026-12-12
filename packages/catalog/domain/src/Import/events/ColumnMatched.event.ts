@@ -12,6 +12,8 @@ import * as Domain from "@alchemy.run/domain"
 
 import { absentAsNone } from "@beep/schema/Wire"
 
+import { DisplayName } from "@inventory/kernel/Text"
+
 import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import * as ImportState from "../Import.state.ts"
@@ -36,6 +38,12 @@ export class Event extends Domain.Event(
     by: S.String,
     byName: S.String.pipe(
       absentAsNone({ description: "The matcher’s display name at the press" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    operator: DisplayName.pipe(
+      absentAsNone({
+        description: "The operator signed in as the member at the press, left out when the member acted themselves"
+      }),
       S.withConstructorDefault(Effect.succeedNone)
     )
   },

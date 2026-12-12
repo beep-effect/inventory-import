@@ -279,7 +279,8 @@ export const asCatalogMember: {
           memberId: verdict.member.id,
           name: verdict.member.name,
           role: verdict.member.role,
-          agent: O.none()
+          agent: O.none(),
+          operator: verdict.impersonator
         })
       ),
       Span.under(who),

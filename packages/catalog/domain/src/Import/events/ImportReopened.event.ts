@@ -4,9 +4,14 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
+
+import { absentAsNone } from "@beep/schema/Wire"
+
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { evolveBy } from "../../internal/evolveBy.ts"
 import { $I } from "../../internal/identity.ts"
@@ -24,7 +29,16 @@ import * as ImportState from "../Import.state.ts"
  */
 export class Event extends Domain.Event(
   "ImportReopened",
-  { change: Change, by: S.String },
+  {
+    change: Change,
+    by: S.String,
+    operator: DisplayName.pipe(
+      absentAsNone({
+        description: "The operator signed in as the member at the press, left out when the member acted themselves"
+      }),
+      S.withConstructorDefault(Effect.succeedNone)
+    )
+  },
   $I.named("ImportReopened", { description: "A confirmed or taken-back import was opened again" })
 ) {}
 

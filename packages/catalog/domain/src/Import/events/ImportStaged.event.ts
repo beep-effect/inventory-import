@@ -4,10 +4,15 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
+
+import { absentAsNone } from "@beep/schema/Wire"
+
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { evolveBy } from "../../internal/evolveBy.ts"
 import { $I } from "../../internal/identity.ts"
@@ -32,7 +37,13 @@ export class Event extends Domain.Event(
     fileName: StagedFileName.annotateKey({ description: "The file's name when it was staged" }),
     rows: S.Natural,
     columns: Columns,
-    by: S.String
+    by: S.String,
+    operator: DisplayName.pipe(
+      absentAsNone({
+        description: "The operator signed in as the member at the press, left out when the member acted themselves"
+      }),
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   },
   $I.named("ImportStaged", { description: "A file was staged for review" })
 ) {

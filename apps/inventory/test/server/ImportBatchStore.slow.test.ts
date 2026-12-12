@@ -350,6 +350,7 @@ class StoredBatch extends S.Opaque<StoredBatch, { readonly brand: unique symbol 
     organizationId: S.String,
     confirmedById: S.String,
     confirmedByName: S.String,
+    confirmedOperator: S.OptionFromNullOr(S.String),
     confirmedAt: S.DateTimeUtcFromString,
     created: S.OptionFromNullOr(S.Int),
     updated: S.OptionFromNullOr(S.Int),
@@ -359,6 +360,7 @@ class StoredBatch extends S.Opaque<StoredBatch, { readonly brand: unique symbol 
     takeBackChange: S.OptionFromNullOr(S.Int),
     takenBackById: S.OptionFromNullOr(S.String),
     takenBackByName: S.OptionFromNullOr(S.String),
+    takenBackOperator: S.OptionFromNullOr(S.String),
     takenBackAt: S.OptionFromNullOr(S.DateTimeUtcFromString),
     removed: S.OptionFromNullOr(S.Int),
     restored: S.OptionFromNullOr(S.Int),
@@ -385,6 +387,7 @@ class StoredLine extends S.Opaque<StoredLine, { readonly brand: unique symbol }>
     organizationId: S.String,
     by: S.String,
     byName: S.String,
+    operator: S.OptionFromNullOr(S.String),
     press: S.String,
     fact: S.Union([ActivityFact.cases.Imported, ActivityFact.cases.TookBack]).pipe(
       S.fromJsonString,
@@ -411,6 +414,7 @@ const batchOf = (row: StoredBatch): ImportBatch =>
     organizationId: row.organizationId,
     confirmedBy: row.confirmedById,
     confirmedByName: row.confirmedByName,
+    confirmedOperator: row.confirmedOperator,
     confirmedAt: row.confirmedAt,
     counts: O.map(
       O.all({ created: row.created, updated: row.updated, already: row.already, notImported: row.notImported }),
@@ -422,6 +426,7 @@ const batchOf = (row: StoredBatch): ImportBatch =>
         change: row.takeBackChange,
         by: row.takenBackById,
         byName: row.takenBackByName,
+        operator: row.takenBackOperator,
         at: row.takenBackAt
       }),
       (back) =>
@@ -473,7 +478,8 @@ const heldOnD1 = Effect.fn("ImportBatchStoreTest.heldOnD1")(function* (of: {
   const stored = yield* SqlSchema.findAll({
     Request: S.Void,
     Result: StoredLine,
-    execute: () => sql`SELECT id, organizationId, actorId AS "by", actorName AS byName, pressId AS press, action,
+    execute:
+      () => sql`SELECT id, organizationId, actorId AS "by", actorName AS byName, operator, pressId AS press, action,
         detail, fact, createdAt AS at
       FROM importLineRow WHERE organizationId = ${organizationId} AND id IN ${sql.in(lines)}`
   })(undefined)

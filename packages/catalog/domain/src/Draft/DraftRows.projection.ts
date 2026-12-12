@@ -499,7 +499,8 @@ const factsOf: {
         change: event.change,
         columns: event.columns,
         by: O.some(event.by),
-        byName: event.byName
+        byName: event.byName,
+        operator: event.operator
       }),
       counted(event.change)
     ],
@@ -657,7 +658,8 @@ const matchedLineOf = (input: {
           id,
           by,
           byName,
-          ...line
+          ...line,
+          operator: match.operator
         })
       )
     }
@@ -713,7 +715,8 @@ export const writesOf = (input: {
               needsAtStart: needsAtStartOf(input.compared.table),
               activity: DraftUploadActivity.make({
                 by: event.by,
-                ...uploadedLine({ fileName: event.fileName, rowCount: event.rows })
+                ...uploadedLine({ fileName: event.fileName, rowCount: event.rows }),
+                operator: event.operator
               })
             }),
             fromUpload: one.envelope.commandId === one.key.id
@@ -725,7 +728,8 @@ export const writesOf = (input: {
                 ...reopenedLine({
                   fileName: fileSays(input.compared).fileName,
                   takenBack: standingAt(facts, event.change - 1) === "TakenBack"
-                })
+                }),
+                operator: event.operator
               })
             })
           : eventGuards.ImportRemoved(event)
@@ -739,7 +743,8 @@ export const writesOf = (input: {
                       stoodOf(facts),
                       (fact) => fact.change < event.change && fact.standing === "Imported"
                     )
-                  })
+                  }),
+                  operator: event.operator
                 })
               })
             : ActedWrite.make({})

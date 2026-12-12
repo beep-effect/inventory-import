@@ -10,8 +10,10 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { absentAsNone } from "@beep/schema/Wire"
 
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -73,7 +75,13 @@ export class BatchLine extends S.Opaque<BatchLine, { readonly brand: unique symb
     ),
     action: BatchAction.pipe(S.annotateKey({ description: "The title shown in Activity" })),
     detail: S.String.pipe(S.annotateKey({ description: "What was done, counted from what is stored" })),
-    at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When what it says was stored" }))
+    at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When what it says was stored" })),
+    operator: DisplayName.pipe(
+      absentAsNone({
+        description: "The operator signed in as the member, left out when the member acted themselves"
+      }),
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   }).pipe($I.annotate("BatchLine", { description: "One line of Activity for a confirm or a take-back" }))
 ) {}
 export declare namespace BatchLine {
@@ -92,5 +100,6 @@ export declare namespace BatchLine {
     readonly action: BatchAction.Encoded
     readonly detail: string
     readonly at: DateTime.Utc
+    readonly operator?: DisplayName.Encoded
   }
 }
