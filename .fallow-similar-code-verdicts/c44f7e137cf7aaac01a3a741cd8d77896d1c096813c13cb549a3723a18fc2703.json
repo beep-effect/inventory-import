@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c44f7e137cf7aaac01a3a741cd8d77896d1c096813c13cb549a3723a18fc2703",
+  "review_key": "similar-code:review:v1:9b046a9797745263385dc759a9c57d7b99930e75aeb692cfa0ab3a075e00b3c5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "importFailed.insertLine inserts a failed confirm/take-back audit row with notExists(landed) and RETURNING id; preserveConfirmLines copies or synthesizes committed confirm lines into activity with pressId and ON CONFLICT DO NOTHING before erasing importBatch."
+}

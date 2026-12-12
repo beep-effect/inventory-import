@@ -699,7 +699,7 @@ layer(signInApp({ ...signInStart, settings: { AUTH_OPERATOR_EMAILS: "dana@exampl
       })(undefined)
       yield* waitUntil({
         read: readModelConfirm,
-        until: (rows) => rows.length >= 1,
+        until: A.isReadonlyArrayNonEmpty,
         times: 1000
       })
 

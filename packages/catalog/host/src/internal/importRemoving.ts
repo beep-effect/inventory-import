@@ -125,30 +125,15 @@ export const removingOf = Effect.fnUntraced(function* (
           .delete(from)
           .where(and(eq(from.organizationId, r.org), eq(from.importId, r.id), removable({ db, org: r.org, id: r.id })))
     })
-  const preserveModelLines = yield* Drizzle.statement({
-    Request: Scope,
-    Result: NoRows,
-    build: ({ request: r, db }) =>
-      preserveConfirmLines({
-        db,
-        organizationId: r.org,
-        importId: r.id,
-        guard: removable({ db, org: r.org, id: r.id }),
-        source: "Model"
-      })
-  })
-  const preserveBatchLines = yield* Drizzle.statement({
-    Request: Scope,
-    Result: NoRows,
-    build: ({ request: r, db }) =>
-      preserveConfirmLines({
-        db,
-        organizationId: r.org,
-        importId: r.id,
-        guard: removable({ db, org: r.org, id: r.id }),
-        source: "Batch"
-      })
-  })
+  const preserveLines = (source: "Model" | "Batch") =>
+    Drizzle.statement({
+      Request: Scope,
+      Result: NoRows,
+      build: ({ request: { org, id }, db }) =>
+        preserveConfirmLines({ db, organizationId: org, importId: id, guard: removable({ db, org, id }), source })
+    })
+  const preserveModelLines = yield* preserveLines("Model")
+  const preserveBatchLines = yield* preserveLines("Batch")
   const removeChildren = yield* Effect.forEach(children, removeFrom, { concurrency: 1 })
   const removeDraft = yield* Drizzle.statement({
     Request: Scope,
