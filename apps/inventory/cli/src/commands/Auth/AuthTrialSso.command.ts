@@ -12,7 +12,6 @@ import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Context from "effect/Context"
-import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
@@ -36,9 +35,7 @@ import * as Socket from "effect/socket/Socket"
 
 import { CredentialsFromEnv as cloudflareCredentials } from "@distilled.cloud/cloudflare/Credentials"
 import { CredentialsFromEnv as neonCredentials } from "@distilled.cloud/neon/Credentials"
-import type { Browser, Page, Route } from "playwright-core"
-
-import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+import type { Page } from "playwright-core"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
@@ -50,7 +47,7 @@ import { $I } from "../../../../src/internal/identity.ts"
 import type { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { step } from "../Journey/Journey.service.ts"
-import { submitAndWaitPost, waitForChallenge } from "./TrialBrowser.task.ts"
+import { interceptRedirect, openBrowserContext, submitAndWaitPost, waitForChallenge } from "./TrialBrowser.task.ts"
 import { pressImport, pressOf, stageTemporaryImport, temporaryUploadBody } from "./TrialImport.task.ts"
 import { extractRelayState, makeTrialSamlIdp } from "./TrialSamlIdp.task.ts"
 import {
@@ -61,6 +58,7 @@ import {
   holds,
   kept,
   launchTrialChromium,
+  locationOf,
   northlineId,
   northlineOnly,
   prairieId,
@@ -130,16 +128,10 @@ class PrairiePeople extends S.Opaque<PrairiePeople, { readonly brand: unique sym
 ) {}
 
 const PrairiePeopleList = S.Array(PrairiePeople)
-const ParsedUrl = S.URLFromString.pipe(
-  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
-)
 
 type SyntheticIdp = Effect.Success<ReturnType<typeof makeTrialSamlIdp>>
 
 const cookieHeaderOf = (cookies: Cookies.Cookies): string => Cookies.toCookieHeader(cookies)
-
-const locationOf = (response: HttpClientResponse.HttpClientResponse): O.Option<string> =>
-  O.fromUndefinedOr(response.headers["location"]).pipe(O.filter(Str.isNonEmpty))
 
 const redirectsWith = ({ location, part }: { readonly location: O.Option<string>; readonly part: string }): boolean =>
   O.exists(location, Str.includes(part))
@@ -478,65 +470,33 @@ const submitPendingWorkEmail = Effect.fn("AuthTrialSso.submitPendingWorkEmail")(
 const submitVerifiedWorkEmail = Effect.fn("AuthTrialSso.submitVerifiedWorkEmail")(function* (
   page: Page
 ): Effect.fn.Return<void, CommandFailed> {
-  const idpRoute = yield* Deferred.make<Route>()
-  yield* step("Could not register synthetic IdP Playwright route intercept.")(() =>
-    page.route(
-      `${prairieTrialIssuer}/**`,
-      (route) => {
-        Deferred.doneUnsafe(idpRoute, Effect.succeed(route))
-      },
-      { times: 1 }
-    )
-  )
-  yield* waitForChallenge(page)
-  const [answered] = yield* submitWorkAccountSso(page)
-  yield* holds({
-    ok: answered.status() === 200,
-    message: `Verified WorkAccountSignIn returned HTTP ${answered.status()} instead of 200.`
-  })
-  const intercepted = yield* Deferred.await(idpRoute).pipe(
-    Effect.timeoutOption("30 seconds"),
-    Effect.flatMap(Effect.fromOption),
-    Effect.mapError(() => failed("Browser did not request the synthetic IdP endpoint."))
-  )
-  yield* step("Could not fulfill intercepted synthetic IdP route.")(() =>
-    intercepted.fulfill({
-      status: 200,
-      contentType: "text/html",
-      body: "<html><body>SSO IdP reached</body></html>"
+  const parsed = yield* interceptRedirect({
+    page,
+    urlPattern: `${prairieTrialIssuer}/**`,
+    marker: "SSO IdP reached",
+    registerError: "Could not register synthetic IdP Playwright route intercept.",
+    interceptError: "Browser did not request the synthetic IdP endpoint.",
+    fulfillError: "Could not fulfill intercepted synthetic IdP route.",
+    waitUrlError: "Browser did not follow SSO redirect to the synthetic IdP endpoint.",
+    markerError: "Intercepted synthetic IdP page did not render.",
+    trigger: Effect.gen(function* () {
+      yield* waitForChallenge(page)
+      const [answered] = yield* submitWorkAccountSso(page)
+      yield* holds({
+        ok: answered.status() === 200,
+        message: `Verified WorkAccountSignIn returned HTTP ${answered.status()} instead of 200.`
+      })
     })
-  )
-  yield* step("Browser did not follow SSO redirect to the synthetic IdP endpoint.")(() =>
-    page.waitForURL(`${prairieTrialIssuer}/**`, { timeout: 30_000 })
-  )
-  yield* step("Intercepted synthetic IdP page did not render.")(() => page.getByText("SSO IdP reached").waitFor())
-  const parsed = ParsedUrl.decodeUnknownOption(page.url())
-  const samlRequest = O.flatMap(parsed, (url) => O.fromNullishOr(url.searchParams.get("SAMLRequest"))).pipe(
-    O.exists(Str.isNonEmpty)
-  )
-  const relayState = O.flatMap(parsed, (url) => O.fromNullishOr(url.searchParams.get("RelayState"))).pipe(
-    O.exists(Str.isNonEmpty)
-  )
+  })
+  const samlRequest = O.fromNullishOr(parsed.searchParams.get("SAMLRequest")).pipe(O.exists(Str.isNonEmpty))
+  const relayState = O.fromNullishOr(parsed.searchParams.get("RelayState")).pipe(O.exists(Str.isNonEmpty))
   yield* holds({
-    ok:
-      O.exists(parsed, (url) => url.origin === prairieTrialIssuer && url.pathname === "/sso") &&
-      samlRequest &&
-      relayState,
+    ok: parsed.origin === prairieTrialIssuer && parsed.pathname === "/sso" && samlRequest && relayState,
     message: "WorkAccountSignIn did not redirect to the IdP with both SAMLRequest and RelayState."
   })
   yield* Console.log(
     `Screen [work-account-redirect]: after stage domain verification, submitted ${ssoMember} in "${workEmailLabel}", observed POST /api/auth/sign-in/sso HTTP 200 and browser redirect to ${prairieTrialIssuer}/sso with SAMLRequest and RelayState.`
   )
-})
-
-const openBrowserContext = Effect.fn("AuthTrialSso.openBrowserContext")(function* (
-  browser: Browser
-): Effect.fn.Return<Page, CommandFailed, Scope.Scope> {
-  const context = yield* Effect.acquireRelease(
-    step("Could not create Chromium browser context.")(() => browser.newContext()),
-    (opened) => Effect.promise(() => opened.close())
-  )
-  return yield* step("Could not open browser page.")(() => context.newPage())
 })
 
 const walkWorkAccountScreen = Effect.fn("AuthTrialSso.walkWorkAccountScreen")(function* (input: {

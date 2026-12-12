@@ -323,6 +323,14 @@ export const refusalOf = (input: { readonly response: HttpClientResponse.HttpCli
   decoded({ ...input, schema: Refusal })
 
 /**
+ * The non-empty `Location` redirect target carried by an HTTP response, when present.
+ *
+ * @category getters
+ */
+export const locationOf = (response: HttpClientResponse.HttpClientResponse): O.Option<string> =>
+  R.get(response.headers, "location").pipe(O.filter(Str.isNonEmpty))
+
+/**
  * Whether `cookies` holds an active Better Auth session token cookie.
  *
  * @category predicates

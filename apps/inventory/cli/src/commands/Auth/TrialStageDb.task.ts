@@ -429,21 +429,18 @@ const UserCountRows = S.Array(UserCountRow).pipe(
   withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
 )
 
-/**
- * Count how many stored `user` rows on the verified Neon trial branch match `email`.
- *
- * @category programs
- */
-export const countUsersByEmailOnBranch = (input: {
+const readUserCount = (input: {
   readonly connection: Redacted.Redacted<string>
-  readonly email: string
+  readonly query: string
+  readonly params: ReadonlyArray<string>
+  readonly failure: string
 }): Effect.Effect<number, CommandFailed> =>
   withTrialPool({
     connection: input.connection,
     use: Effect.fnUntraced(function* (pool): Effect.fn.Return<number, CommandFailed> {
       const answered = yield* Effect.tryPromise({
-        try: () => pool.query('SELECT COUNT(*)::int AS total FROM "user" WHERE lower(email)=lower($1)', [input.email]),
-        catch: () => failed("PostgreSQL could not count users for that email address.")
+        try: () => pool.query(input.query, [...input.params]),
+        catch: () => failed(input.failure)
       })
       const rows = yield* UserCountRows.decodeUnknownEffect(answered.rows).pipe(
         Effect.mapError(() => failed("PostgreSQL returned an unexpected user count row."))
@@ -453,6 +450,35 @@ export const countUsersByEmailOnBranch = (input: {
         O.getOrElse(() => 0)
       )
     })
+  })
+
+/**
+ * Count how many stored `user` rows on the verified Neon trial branch match `email`.
+ *
+ * @category programs
+ */
+export const countUsersByEmailOnBranch = (input: {
+  readonly connection: Redacted.Redacted<string>
+  readonly email: string
+}): Effect.Effect<number, CommandFailed> =>
+  readUserCount({
+    connection: input.connection,
+    query: 'SELECT COUNT(*)::int AS total FROM "user" WHERE lower(email)=lower($1)',
+    params: [input.email],
+    failure: "PostgreSQL could not count users for that email address."
+  })
+
+/**
+ * Count all stored `user` rows on the verified Neon trial branch.
+ *
+ * @category programs
+ */
+export const countAllUsersOnBranch = (connection: Redacted.Redacted<string>): Effect.Effect<number, CommandFailed> =>
+  readUserCount({
+    connection,
+    query: 'SELECT COUNT(*)::int AS total FROM "user"',
+    params: [],
+    failure: "PostgreSQL could not count users on the integration branch."
   })
 
 /**

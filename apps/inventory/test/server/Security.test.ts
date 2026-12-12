@@ -18,6 +18,7 @@ import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
+import staticHeaders from "../../public/_headers?raw"
 import { logRefused } from "../../src/server/SameOrigin.layer.ts"
 import { SafeRedirectPath } from "../../src/server/Security.rules.ts"
 import {
@@ -507,3 +508,45 @@ it.effect(
     expect(A.drop(lines, 1)).toEqual(["Refused a write from another site", { "http.sec_fetch_site": "same-site" }])
   })
 )
+
+const expectedStaticCsp =
+  "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://accounts.google.com/gsi/; frame-src 'self' https://accounts.google.com/gsi/; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+
+const parseRootHeaderBlock = (raw: string): Record<string, string> => {
+  const lines = Str.split(raw, "\n")
+  const rootStart = A.findFirstIndex(lines, (line) => Str.trim(line) === "/*").pipe(O.getOrElse(() => lines.length))
+  const tail = A.drop(lines, rootStart + 1)
+  const block = A.takeWhile(tail, (line) => !Str.startsWith(Str.trim(line), "/"))
+  return A.reduce(block, {} as Record<string, string>, (acc, line) => {
+    const trimmed = Str.trim(line)
+    if (Str.isEmpty(trimmed) || Str.startsWith(trimmed, "#")) return acc
+    const colon = Str.indexOf(trimmed, ":")
+    if (O.isNone(colon)) return acc
+    const name = Str.toLowerCase(Str.trim(Str.slice(trimmed, 0, colon.value)))
+    const value = Str.trim(Str.slice(trimmed, colon.value + 1))
+    return { ...acc, [name]: value }
+  })
+}
+
+it("pins the static SPA security headers and keeps Google GIS strictly narrowed", () => {
+  const headers = parseRootHeaderBlock(staticHeaders)
+  expect(headers).toEqual({
+    "content-security-policy": expectedStaticCsp,
+    "strict-transport-security": "max-age=63072000; includeSubDomains",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+    "cross-origin-opener-policy": "same-origin-allow-popups",
+    "cross-origin-embedder-policy": "require-corp",
+    "cross-origin-resource-policy": "same-origin"
+  })
+  const directives = A.map(Str.split(expectedStaticCsp, ";"), Str.trim)
+  const scriptSrc = A.findFirst(directives, Str.startsWith("script-src "))
+  expect(scriptSrc).toEqual(O.some("script-src 'self' https://accounts.google.com/gsi/client"))
+  const scriptSrcValue = O.getOrElse(scriptSrc, () => "")
+  expect(scriptSrcValue).not.toContain("'unsafe-inline'")
+  expect(scriptSrcValue).not.toContain("'unsafe-eval'")
+  expect(scriptSrcValue).not.toContain("*")
+  expect(scriptSrcValue).not.toMatch(/\bhttps:(?!\/\/accounts\.google\.com\/gsi\/client)/)
+})

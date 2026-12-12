@@ -87,16 +87,18 @@ const makeProvider = Effect.fnUntraced(function* (): Effect.fn.Return<Provider, 
   return { keys, sign }
 })
 
-/** The claims of an ID token for `email`, valid for ten minutes from the real clock Better Auth checks against. */
+/** The claims of an ID token for `emailAddress`, valid for ten minutes from the real clock Better Auth checks against. */
 const claims = ({
   provider,
-  verified
+  verified,
+  emailAddress
 }: {
   readonly provider: ProviderName
   readonly verified: boolean
+  readonly emailAddress: string
 }): UnknownValue => {
   const now = Math.floor(DateTime.toEpochMillis(DateTime.nowUnsafe()) / 1000)
-  const shared = { email, email_verified: verified, name: "Ada", iat: now, exp: now + 600 }
+  const shared = { email: emailAddress, email_verified: verified, name: "Ada", iat: now, exp: now + 600 }
   return ProviderName.match(provider, {
     microsoft: () => ({ ...shared, oid: "microsoft-subject", aud: microsoftClient }),
     google: () => ({ ...shared, sub: "google-subject", aud: googleClient, iss: "https://accounts.google.com" })
@@ -224,6 +226,12 @@ const providerAccounts: {
   return A.filter(rows, (row) => row["providerId"] === provider)
 })
 
+const sessionOwners = (store: Store): ReadonlyArray<unknown> => {
+  const rows = store["session"]
+  assertDefined(rows)
+  return A.map(rows, (row) => row["userId"])
+}
+
 /** What Better Auth answers when a social sign-in starts: the provider's address to send the browser to. */
 class StartBody extends S.Opaque<StartBody, { readonly brand: unique symbol }>()(
   S.Struct({ url: S.NonEmptyString.pipe(S.annotateKey({ description: "The provider's sign-in address" })) }).pipe(
@@ -253,14 +261,16 @@ const send = Effect.fnUntraced(function* ({
 const callback = Effect.fnUntraced(function* ({
   auth,
   provider,
-  verified
+  verified,
+  emailAddress
 }: {
   readonly auth: ReturnType<typeof makeAuth>
   readonly provider: ProviderName
   readonly verified: boolean
+  readonly emailAddress: string
 }): Effect.fn.Return<Response, AuthCallFailed, Signature.Signature> {
   const stub = yield* makeProvider()
-  const token = yield* stub.sign(claims({ provider, verified }))
+  const token = yield* stub.sign(claims({ provider, verified, emailAddress }))
   const body = yield* jsonBody({ provider, callbackURL: "/done", errorCallbackURL: "/done" })
   const started = yield* send({
     auth,
@@ -289,6 +299,34 @@ const callback = Effect.fnUntraced(function* ({
     stubbed
   )
   return finished.response
+})
+
+const oneTapCallback = Effect.fnUntraced(function* ({
+  auth,
+  verified,
+  emailAddress
+}: {
+  readonly auth: ReturnType<typeof makeAuth>
+  readonly verified: boolean
+  readonly emailAddress: string
+}): Effect.fn.Return<Response, AuthCallFailed, Signature.Signature> {
+  const provider = yield* makeProvider()
+  const token = yield* provider.sign(claims({ provider: "google", verified, emailAddress }))
+  const signedToken = yield* jsonBody({ idToken: token })
+  const stubbed = yield* stubOf({ token, provider })
+  const accepted = yield* withStub(
+    send({
+      auth,
+      jar: Cookies.empty,
+      request: new Request(`${origin}/api/auth/one-tap/callback`, {
+        method: "POST",
+        headers: { origin, "content-type": "application/json" },
+        body: signedToken
+      })
+    }),
+    stubbed
+  )
+  return accepted.response
 })
 
 layer(cryptoLayer)("social sign-in against a stubbed provider", (it) => {
@@ -321,7 +359,7 @@ layer(cryptoLayer)("social sign-in against a stubbed provider", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, Signature.Signature> {
       for (const provider of ProviderName.literals) {
         const store = emptyStore()
-        const response = yield* callback({ auth: makeAuth(store), provider, verified: true })
+        const response = yield* callback({ auth: makeAuth(store), provider, verified: true, emailAddress: email })
         expect(response.status).toBe(302)
         expect(response.headers.get("location")).toContain("signup_disabled")
         expect(store["user"]).toHaveLength(0)
@@ -335,7 +373,7 @@ layer(cryptoLayer)("social sign-in against a stubbed provider", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, Signature.Signature> {
       for (const provider of ProviderName.literals) {
         const store = accountStore(true)
-        const response = yield* callback({ auth: makeAuth(store), provider, verified: true })
+        const response = yield* callback({ auth: makeAuth(store), provider, verified: true, emailAddress: email })
         expect(response.status).toBe(302)
         expect(response.headers.get("location")).toContain("/done")
         expect(providerAccounts(store, provider)).toHaveLength(1)
@@ -353,7 +391,8 @@ layer(cryptoLayer)("social sign-in against a stubbed provider", (it) => {
       const providerRefused = yield* callback({
         auth: makeAuth(unverifiedProvider),
         provider: "google",
-        verified: false
+        verified: false,
+        emailAddress: email
       })
       expect(providerRefused.status).toBe(302)
       expect(providerRefused.headers.get("location")).toContain("account_not_linked")
@@ -363,11 +402,37 @@ layer(cryptoLayer)("social sign-in against a stubbed provider", (it) => {
       const accountRefused = yield* callback({
         auth: makeAuth(unverifiedAccount),
         provider: "microsoft",
-        verified: true
+        verified: true,
+        emailAddress: email
       })
       expect(accountRefused.headers.get("location")).toContain("account_not_linked")
       expect(providerAccounts(unverifiedAccount, "microsoft")).toHaveLength(0)
       expect(unverifiedAccount["member"]).toHaveLength(1)
+    })
+  )
+
+  it.effect(
+    "Microsoft sign-in keeps the same person when the account's email address changes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, Signature.Signature> {
+      const store = accountStore(true)
+      const auth = makeAuth(store)
+      const first = yield* callback({ auth, provider: "microsoft", verified: true, emailAddress: email })
+      expect(first.status).toBe(302)
+      expect(first.headers.get("location")).toContain("/done")
+
+      const renamed = yield* callback({
+        auth,
+        provider: "microsoft",
+        verified: true,
+        emailAddress: "ada.renamed@example.test"
+      })
+      expect(renamed.status).toBe(302)
+      expect(renamed.headers.get("location")).toContain("/done")
+      expect(A.join(renamed.headers.getSetCookie(), ";")).toContain("session_token")
+      expect(store["user"]).toHaveLength(1)
+      expect(store["member"]).toHaveLength(1)
+      expect(providerAccounts(store, "microsoft")).toHaveLength(1)
+      expect(sessionOwners(store)).toEqual(["user_ada", "user_ada"])
     })
   )
 
@@ -389,26 +454,80 @@ layer(cryptoLayer)("social sign-in against a stubbed provider", (it) => {
       expect(absent["user"]).toHaveLength(0)
 
       const store = accountStore(true)
-      const provider = yield* makeProvider()
-      const token = yield* provider.sign(claims({ provider: "google", verified: true }))
-      const signedToken = yield* jsonBody({ idToken: token })
-      const stubbed = yield* stubOf({ token, provider })
-      const accepted = yield* withStub(
-        send({
-          auth: makeAuth(store),
-          jar: Cookies.empty,
-          request: new Request(`${origin}/api/auth/one-tap/callback`, {
-            method: "POST",
-            headers: { origin, "content-type": "application/json" },
-            body: signedToken
-          })
-        }),
-        stubbed
-      )
-      expect(accepted.response.status).toBe(200)
+      const accepted = yield* oneTapCallback({ auth: makeAuth(store), verified: true, emailAddress: email })
+      expect(accepted.status).toBe(200)
       expect(providerAccounts(store, "google")).toHaveLength(1)
       expect(store["member"]).toHaveLength(1)
-      expect(A.join(accepted.response.headers.getSetCookie(), ";")).toContain("session_token")
+      expect(A.join(accepted.headers.getSetCookie(), ";")).toContain("session_token")
+    })
+  )
+
+  it.effect(
+    "Google One Tap and ordinary Google sign-in reach the same user, and One Tap refuses unknown or unverified accounts",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, Signature.Signature> {
+      const unknownStore = emptyStore()
+      const unknownRefused = yield* oneTapCallback({
+        auth: makeAuth(unknownStore),
+        verified: true,
+        emailAddress: email
+      })
+      expect(unknownRefused.status).toBe(401)
+      expect(unknownStore["user"]).toHaveLength(0)
+      expect(unknownStore["member"]).toHaveLength(0)
+      expect(A.join(unknownRefused.headers.getSetCookie(), ";")).not.toContain("session_token")
+
+      const unverifiedAccount = accountStore(false)
+      const accountRefused = yield* oneTapCallback({
+        auth: makeAuth(unverifiedAccount),
+        verified: true,
+        emailAddress: email
+      })
+      expect(accountRefused.status).toBe(401)
+      expect(providerAccounts(unverifiedAccount, "google")).toHaveLength(0)
+      expect(A.join(accountRefused.headers.getSetCookie(), ";")).not.toContain("session_token")
+
+      const unverifiedProvider = accountStore(true)
+      const providerRefused = yield* oneTapCallback({
+        auth: makeAuth(unverifiedProvider),
+        verified: false,
+        emailAddress: email
+      })
+      expect(providerRefused.status).toBe(401)
+      expect(providerAccounts(unverifiedProvider, "google")).toHaveLength(0)
+      expect(A.join(providerRefused.headers.getSetCookie(), ";")).not.toContain("session_token")
+
+      const oauthFirst = accountStore(true)
+      const authOauthFirst = makeAuth(oauthFirst)
+      const oauthRes = yield* callback({
+        auth: authOauthFirst,
+        provider: "google",
+        verified: true,
+        emailAddress: email
+      })
+      expect(oauthRes.status).toBe(302)
+      const tapAfterOauth = yield* oneTapCallback({ auth: authOauthFirst, verified: true, emailAddress: email })
+      expect(tapAfterOauth.status).toBe(200)
+      expect(A.join(tapAfterOauth.headers.getSetCookie(), ";")).toContain("session_token")
+      expect(oauthFirst["user"]).toHaveLength(1)
+      expect(providerAccounts(oauthFirst, "google")).toHaveLength(1)
+      expect(sessionOwners(oauthFirst)).toEqual(["user_ada", "user_ada"])
+
+      const tapFirst = accountStore(true)
+      const authTapFirst = makeAuth(tapFirst)
+      const tapRes = yield* oneTapCallback({ auth: authTapFirst, verified: true, emailAddress: email })
+      expect(tapRes.status).toBe(200)
+      const oauthAfterTap = yield* callback({
+        auth: authTapFirst,
+        provider: "google",
+        verified: true,
+        emailAddress: email
+      })
+      expect(oauthAfterTap.status).toBe(302)
+      expect(oauthAfterTap.headers.get("location")).toContain("/done")
+      expect(A.join(oauthAfterTap.headers.getSetCookie(), ";")).toContain("session_token")
+      expect(tapFirst["user"]).toHaveLength(1)
+      expect(providerAccounts(tapFirst, "google")).toHaveLength(1)
+      expect(sessionOwners(tapFirst)).toEqual(["user_ada", "user_ada"])
     })
   )
 })

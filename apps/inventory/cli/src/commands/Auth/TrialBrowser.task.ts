@@ -4,19 +4,28 @@
  * @packageDocumentation
  */
 
+import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
-import type { Locator, Page, Response } from "playwright-core"
+import type { Browser, Locator, Page, Response, Route } from "playwright-core"
+
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import type { CommandFailed } from "../../Cli.errors.ts"
 import { step } from "../Journey/Journey.service.ts"
 import { failed, retryAfterDelay } from "./TrialSite.task.ts"
 
 const maxSignInAttempts = 3
+
+const ParsedUrl = S.URLFromString.pipe(
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+)
 
 /**
  * Wait until the mounted Turnstile challenge iframe populates its non-empty response input.
@@ -161,4 +170,67 @@ export const closeDialog = Effect.fn("TrialBrowser.closeDialog")(function* (inpu
 }): Effect.fn.Return<void, CommandFailed> {
   yield* step(`Could not dismiss the ${input.name} dialog.`)(() => input.dialog.press("Escape"))
   yield* step(`The ${input.name} dialog stayed open after Escape.`)(() => input.dialog.waitFor({ state: "hidden" }))
+})
+
+/**
+ * Open a fresh Playwright browser context and page, closing the context when the scope closes.
+ *
+ * @category programs
+ */
+export const openBrowserContext = Effect.fn("TrialBrowser.openBrowserContext")(function* (
+  browser: Browser
+): Effect.fn.Return<Page, CommandFailed, Scope.Scope> {
+  const context = yield* Effect.acquireRelease(
+    step("Could not create Chromium browser context.")(() => browser.newContext()),
+    (opened) => Effect.promise(() => opened.close())
+  )
+  return yield* step("Could not open browser page.")(() => context.newPage())
+})
+
+/**
+ * Intercept a one-shot external navigation matching `urlPattern`, fulfill it with a local marker page, and return the
+ * parsed destination URL after Chromium arrives there.
+ *
+ * @category programs
+ */
+export const interceptRedirect = Effect.fn("TrialBrowser.interceptRedirect")(function* (input: {
+  readonly page: Page
+  readonly urlPattern: string
+  readonly marker: string
+  readonly trigger: Effect.Effect<void, CommandFailed>
+  readonly registerError: string
+  readonly interceptError: string
+  readonly fulfillError: string
+  readonly waitUrlError: string
+  readonly markerError: string
+}): Effect.fn.Return<URL, CommandFailed> {
+  const interceptedRoute = yield* Deferred.make<Route>()
+  yield* step(input.registerError)(() =>
+    input.page.route(
+      input.urlPattern,
+      (route) => {
+        Deferred.doneUnsafe(interceptedRoute, Effect.succeed(route))
+      },
+      { times: 1 }
+    )
+  )
+  yield* input.trigger
+  const intercepted = yield* Deferred.await(interceptedRoute).pipe(
+    Effect.timeoutOption("30 seconds"),
+    Effect.flatMap(Effect.fromOption),
+    Effect.mapError(() => failed(input.interceptError))
+  )
+  yield* step(input.fulfillError)(() =>
+    intercepted.fulfill({
+      status: 200,
+      contentType: "text/html",
+      body: `<html><body>${input.marker}</body></html>`
+    })
+  )
+  yield* step(input.waitUrlError)(() => input.page.waitForURL(input.urlPattern, { timeout: 30_000 }))
+  yield* step(input.markerError)(() => input.page.getByText(input.marker).waitFor())
+  return yield* ParsedUrl.decodeUnknownOption(input.page.url()).pipe(
+    Effect.fromOption,
+    Effect.mapError(() => failed(input.waitUrlError))
+  )
 })
