@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8190f43bd675260e99ff0cd02a5080da83e3662a038166ba61a14491f09123f2",
+  "review_key": "similar-code:review:v1:5e8f5eaa4bc5de89242b249a429cbb566c7b2ab1e0eaa166b288a26a267ce185",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "everyTargetResolves checks annotation targets against anchor keys. attributionWellKeyed validates attribution keys, generation content IDs and activity uniqueness. A document with an orphan attribution row and no annotations passes target resolution and fails attribution integrity."
+}

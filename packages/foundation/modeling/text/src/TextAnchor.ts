@@ -223,6 +223,7 @@ export class TextAnchor extends S.Class<TextAnchor, { readonly brand: unique sym
 
   static readonly is = S.is(TextAnchor)
   static readonly decodeEffect = S.decodeEffect(TextAnchor)
+  static readonly decodeUnknownResult = S.decodeUnknownResult(TextAnchor)
   static readonly decodeResult = S.decodeResult(TextAnchor)
   static readonly encodeUnknownResult = S.encodeUnknownResult(TextAnchor)
   static readonly equivalence = S.toEquivalence(TextAnchor)
