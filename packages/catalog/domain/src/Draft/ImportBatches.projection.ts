@@ -36,6 +36,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { Import } from "../Import/Import.aggregate.ts"
 import * as ImportState from "../Import/Import.state.ts"
@@ -183,7 +184,8 @@ export const ImportBatchesLive = ImportBatches.toLayer(
                 plan: confirmed.plan,
                 by: confirmed.by,
                 byName,
-                at
+                at,
+                operator: DisplayName.decodeOption(confirmed.operator)
               })
             )
           ),
@@ -219,7 +221,8 @@ export const ImportBatchesLive = ImportBatches.toLayer(
                 change: taken.change,
                 by: taken.by,
                 byName,
-                at
+                at,
+                operator: DisplayName.decodeOption(taken.operator)
               })
             )
           )

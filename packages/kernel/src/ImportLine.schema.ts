@@ -8,8 +8,11 @@
  */
 
 import type * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
+
+import { absentAsNone } from "@beep/schema/Wire"
 
 import { ActivityFact } from "./Activity.catalog.ts"
 import { ActivityId, MemberId, OrganizationId } from "./Ids.id.ts"
@@ -23,7 +26,7 @@ import { $I } from "./internal/identity.ts"
  *
  * The line as it is stored, before it is worded for the reader: who pressed, the action and detail as written (the
  * fact's tag and no detail, beside a fact), the recorded fact and when the items it speaks of were written. It has no
- * agent, operator or reference: the model's lines carry none.
+ * agent or reference: the model's lines carry neither.
  *
  * @category models
  */
@@ -36,6 +39,13 @@ export class ImportLine extends S.Opaque<ImportLine, { readonly brand: unique sy
       S.annotateKey({
         description: 'Their name as the member record held it when the line was written, or "A former member"'
       })
+    ),
+    operator: DisplayName.pipe(
+      absentAsNone({
+        description:
+          "The operator signed in as the member when the line was written; left out when the member acted themselves"
+      }),
+      S.withConstructorDefault(Effect.succeedNone)
     ),
     action: S.String.pipe(S.annotateKey({ description: "The stored action: the fact's tag, or a historical title" })),
     detail: S.String.pipe(S.annotateKey({ description: "The stored detail: empty beside a fact" })),
@@ -56,6 +66,7 @@ export declare namespace ImportLine {
     readonly organizationId: OrganizationId.Encoded
     readonly actorId: MemberId.Encoded
     readonly actorName: DisplayName.Encoded
+    readonly operator?: DisplayName.Encoded
     readonly action: string
     readonly detail: string
     readonly fact: O.Option<ActivityFact.Encoded>

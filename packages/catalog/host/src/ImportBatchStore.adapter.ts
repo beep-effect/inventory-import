@@ -56,6 +56,7 @@ import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.va
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { importBatchRow } from "./ImportBatchRow.table.ts"
 import { importChangeRow } from "./ImportChangeRow.table.ts"
@@ -127,7 +128,11 @@ class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
 
 class Reversed extends S.Opaque<Reversed, { readonly brand: unique symbol }>()(
   S.Struct({
-    takeBackId: S.String.pipe(S.annotateKey({ description: "The take-back's command id, the press its line says" }))
+    takeBackId: S.String.pipe(S.annotateKey({ description: "The take-back's command id, the press its line says" })),
+    takenBackOperator: DisplayName.pipe(
+      S.annotateKey({ description: "The operator signed in as the member who took the import back" }),
+      S.OptionFromNullOr
+    )
   }).pipe($I.annotate("Reversed", { description: "A confirm a take-back reversed, by the take-back's command id" }))
 ) {}
 
@@ -140,7 +145,11 @@ class BatchAsked extends S.Opaque<BatchAsked, { readonly brand: unique symbol }>
 ) {}
 
 class ConfirmerRow extends S.Opaque<ConfirmerRow, { readonly brand: unique symbol }>()(
-  S.Struct({ confirmedById: S.String, confirmedByName: S.String }).pipe(
+  S.Struct({
+    confirmedById: S.String,
+    confirmedByName: S.String,
+    confirmedOperator: S.OptionFromNullOr(DisplayName)
+  }).pipe(
     $I.annotate("ConfirmerRow", {
       description: "Who confirmed, as importBatchRow holds them"
     })
@@ -294,7 +303,8 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
             db
               .select({
                 confirmedById: importBatchRow.confirmedById,
-                confirmedByName: importBatchRow.confirmedByName
+                confirmedByName: importBatchRow.confirmedByName,
+                confirmedOperator: importBatchRow.confirmedOperator
               })
               .from(importBatchRow)
               .where(
@@ -312,7 +322,10 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
         execute: ({ organizationId, importId, change }) =>
           query((db) =>
             db
-              .select({ takeBackId: importBatchRow.takeBackId })
+              .select({
+                takeBackId: importBatchRow.takeBackId,
+                takenBackOperator: importBatchRow.takenBackOperator
+              })
               .from(importBatchRow)
               .where(
                 and(
@@ -483,7 +496,8 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
             ...BatchLine.fields,
             action: S.String,
             fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr),
-            at: D1Instant
+            at: D1Instant,
+            operator: S.OptionFromNullOr(DisplayName)
           })
         }),
         Result: NoRows,
@@ -497,6 +511,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
                   id: sql`${l.id}`.as("id"),
                   actorId: sql`${l.by}`.as("actorId"),
                   actorName: sql`${l.byName}`.as("actorName"),
+                  operator: sql`${l.operator}`.as("operator"),
                   action: sql`${l.action}`.as("action"),
                   detail: sql`${l.detail}`.as("detail"),
                   createdAt: sql`${l.at}`.as("createdAt"),
@@ -541,7 +556,14 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
             })
       })
       const confirmInsert = yield* Drizzle.statement({
-        Request: S.Struct({ marked: MarkedAt, plan: S.String, by: S.String, byName: S.String, at: D1Instant }),
+        Request: S.Struct({
+          marked: MarkedAt,
+          plan: S.String,
+          by: S.String,
+          byName: S.String,
+          operator: S.OptionFromNullOr(DisplayName),
+          at: D1Instant
+        }),
         Result: NoRows,
         build: ({ request: r, db }) =>
           db
@@ -554,6 +576,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
                   importId: sql`${r.marked.importId}`.as("importId"),
                   confirmedById: sql`${r.by}`.as("confirmedById"),
                   confirmedByName: sql`${r.byName}`.as("confirmedByName"),
+                  confirmedOperator: sql`${r.operator}`.as("confirmedOperator"),
                   confirmedAt: sql`${r.at}`.as("confirmedAt")
                 })
                 .from(sql`(SELECT 1)`)
@@ -583,6 +606,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
           change: S.Int,
           by: S.String,
           byName: S.String,
+          operator: S.OptionFromNullOr(DisplayName),
           at: D1Instant
         }),
         Result: NoRows,
@@ -594,6 +618,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
               takeBackChange: r.change,
               takenBackById: r.by,
               takenBackByName: r.byName,
+              takenBackOperator: r.operator,
               takenBackAt: r.at
             })
             .where(
@@ -644,7 +669,16 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
           yield* batch(
             marked({
               at,
-              made: [confirmInsert({ marked: at, plan: write.plan, by: write.by, byName: write.byName, at: write.at })]
+              made: [
+                confirmInsert({
+                  marked: at,
+                  plan: write.plan,
+                  by: write.by,
+                  byName: write.byName,
+                  operator: write.operator,
+                  at: write.at
+                })
+              ]
             })
           )
         },
@@ -687,7 +721,8 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
               byName: confirmer.value.confirmedByName,
               press: plan.id,
               ...importedLine({ created: counts.created, updated: counts.updated, fileName: file.value.fileName }),
-              at: write.at
+              at: write.at,
+              operator: confirmer.value.confirmedOperator
             })
           )
           const outcomes = yield* outcomeRows({ at, outcomes: wrote.outcomes })
@@ -722,6 +757,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
                   change: write.change,
                   by: write.by,
                   byName: write.byName,
+                  operator: write.operator,
                   at: write.at
                 })
               ]
@@ -750,7 +786,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
           const stored = yield* decodeOutcomes(findOutcomes(Asked.make({ organizationId, importId })))
           const after = A.map(stored, (row) => afterWalk(BatchOutcome.make({ ...row }), walk))
           // Every confirm the take-back reversed holds its command id: the press its line says.
-          const line = O.flatMap(A.head(reversed), ({ takeBackId }) =>
+          const line = O.flatMap(A.head(reversed), ({ takeBackId, takenBackOperator }) =>
             O.map(batchLineId(place), (id) =>
               BatchLine.make({
                 id,
@@ -759,7 +795,8 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
                 byName: write.byName,
                 press: takeBackId,
                 ...takenBackLine(Struct.assign(counts, { fileName: file.value.fileName })),
-                at: write.at
+                at: write.at,
+                operator: takenBackOperator
               })
             )
           )

@@ -933,12 +933,20 @@ export const DraftStoreD1 = Layer.effect(
         })
       })
       const now = yield* DateTime.now
-      const operator = yield* actingOperatorName
+      const acting = yield* actingOperatorName
       const line = Effect.fnUntraced(function* (
         entry: DraftUploadActivity | DraftActivity
       ): Effect.fn.Return<D1Query<NoRows>, D1Error> {
         const id = yield* random.uuidV4()
-        return yield* insertLine({ at, id, by: entry.by, now, ...auditColumns(entry), fact: entry.fact, operator })
+        return yield* insertLine({
+          at,
+          id,
+          by: entry.by,
+          now,
+          ...auditColumns(entry),
+          fact: entry.fact,
+          operator: O.orElse(entry.operator, () => acting)
+        })
       })
       const draftLines = DraftWrite.linesOf(input)
       yield* batch([
@@ -965,7 +973,7 @@ export const DraftStoreD1 = Layer.effect(
             now,
             ...auditColumns(matched),
             fact: matched.fact,
-            operator
+            operator: O.orElse(matched.operator, () => acting)
           })
         ),
         ...A.map(input.facts, (payload, position) =>

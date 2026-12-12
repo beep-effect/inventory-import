@@ -271,17 +271,19 @@ export const asCatalogMember: {
     const verdict = yield* verdictOn(headers)
     const who = SessionVerdict.annotations(verdict)
     yield* Span.note(who)
+    const baseActor = {
+      organizationId: verdict.member.organizationId,
+      memberId: verdict.member.id,
+      name: verdict.member.name,
+      role: verdict.member.role,
+      agent: O.none()
+    }
+    const actor = O.match(verdict.impersonator, {
+      onNone: () => CatalogActor.Actor.make(baseActor),
+      onSome: (operator) => CatalogActor.Actor.make({ ...baseActor, operator })
+    })
     const provided = self.pipe(
-      Effect.provideService(
-        CatalogActor.CurrentActor,
-        CatalogActor.Actor.make({
-          organizationId: verdict.member.organizationId,
-          memberId: verdict.member.id,
-          name: verdict.member.name,
-          role: verdict.member.role,
-          agent: O.none()
-        })
-      ),
+      Effect.provideService(CatalogActor.CurrentActor, actor),
       Span.under(who),
       Span.logAnnotations(who)
     )

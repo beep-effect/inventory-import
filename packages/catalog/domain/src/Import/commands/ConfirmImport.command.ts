@@ -259,7 +259,8 @@ export const decide: {
         updated: cmd.updated,
         already: cmd.already,
         notImported: cmd.notImported,
-        by: actor.memberId
+        by: actor.memberId,
+        operator: actor.operator
       })
     ]
   })

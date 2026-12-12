@@ -10,6 +10,7 @@ import { assertDefined, assertFailure, assertSuccess } from "@effect/vitest/util
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
+import * as TestClock from "effect/testing/TestClock"
 
 import { agentConfigurationPath, agentListItemsCapability } from "@inventory/access-host/AgentAuth"
 import { deviceOrganizationRefusal } from "@inventory/access-host/DeviceGrant"
@@ -237,6 +238,27 @@ const membershipForbidden = () =>
 const changeMembershipForbidden = () =>
   Response.json({ code: "OPERATOR_CANNOT_CHANGE_MEMBERSHIP", message: "Forbidden" }, { status: 403 })
 
+const attributedActivity = (action: string) => ({
+  actorId: "mem_reviewer",
+  actorName: "Trial reviewer",
+  action,
+  operator: "Trial operator"
+})
+
+const operatorImportView =
+  (input: { readonly revision: number; readonly seen: number; readonly shown: string }) => () =>
+    Response.json({ revision: input.revision, press: { seen: input.seen, shown: input.shown } })
+
+const unattributedActivity = () =>
+  Response.json([
+    {
+      actorId: "mem_reviewer",
+      actorName: "Trial reviewer",
+      action: "UploadedAFile",
+      operator: null
+    }
+  ])
+
 const operators = [
   session("admin"),
   operatorForbidden,
@@ -290,16 +312,18 @@ const operators = [
   membershipForbidden,
   () => Response.json({ _tag: "Success", success: { id: "imp_audit" } }),
   () => Response.json({ _tag: "Success", success: { seq: 0, rows: 1 } }),
-  () => Response.json({ _tag: "Success", success: { press: { seen: 0 } } }),
+  () => Response.json({ _tag: "Success", success: { revision: 0, press: { seen: 0, shown: "digest-1" } } }),
+  operatorImportView({ revision: 1, seen: 1, shown: "digest-2" }),
+  () => Response.json([attributedActivity("UploadedAFile"), attributedActivity("ImportedItems")]),
+  operatorImportView({ revision: 2, seen: 2, shown: "digest-3" }),
+  operatorImportView({ revision: 3, seen: 3, shown: "digest-4" }),
   () => new Response(null, { status: 204 }),
   () =>
     Response.json([
-      {
-        actorId: "mem_reviewer",
-        actorName: "Trial reviewer",
-        action: "UploadedAFile",
-        operator: "Trial operator"
-      }
+      attributedActivity("UploadedAFile"),
+      attributedActivity("TookBackAnImport"),
+      attributedActivity("ReopenedAnImport"),
+      attributedActivity("RemovedAnImport")
     ]),
   session("operator-again"),
   () =>
@@ -355,6 +379,10 @@ it.effect(
       "/api/v1/imports/uploads",
       "/api/v1/imports/uploads/imp_audit/chunks",
       "/api/v1/imports/uploads/imp_audit/finish",
+      "/api/v1/imports/imp_audit/commit",
+      "/api/v1/activity",
+      "/api/v1/imports/imp_audit/take-back",
+      "/api/v1/imports/imp_audit/reopen",
       "/api/v1/imports/imp_audit",
       "/api/v1/activity",
       "/api/auth/admin/stop-impersonating",
@@ -439,27 +467,40 @@ it.effect(
 )
 
 it.effect(
-  "step 12: fails when upload activity lacks operator attribution while impersonating",
+  "step 12: fails when import activity lacks operator attribution while impersonating",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const fetch = answering({
-      answers: operators,
-      overrides: {
-        39: () =>
-          Response.json([
-            {
-              actorId: "mem_reviewer",
-              actorName: "Trial reviewer",
-              action: "UploadedAFile",
-              operator: null
-            }
-          ])
-      }
+      answers: [...A.take(operators, 39), ...A.map(A.range(1, 21), () => unattributedActivity)]
     })
-    const ran = yield* ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch })
+    const ran = yield* Effect.raceFirst(
+      ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch }),
+      TestClock.adjust("1 second").pipe(Effect.andThen(Effect.yieldNow), Effect.forever)
+    )
     assertFailure(
       ran.result,
-      CommandFailed.make({ message: "Prairie activity did not name Trial operator beside Trial reviewer." })
+      CommandFailed.make({
+        message: "Prairie activity did not name Trial operator beside Trial reviewer for: UploadedAFile, ImportedItems."
+      })
     )
+  })
+)
+
+it.effect(
+  "step 12: retries take-back after 409 using the refreshed press.seen",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const fetch = answering({
+      answers: [
+        ...A.take(operators, 40),
+        () => Response.json({ _tag: "DraftMoved" }, { status: 409 }),
+        operatorImportView({ revision: 1, seen: 7, shown: "digest-refreshed" }),
+        ...A.drop(operators, 40)
+      ]
+    })
+    const ran = yield* Effect.raceFirst(
+      ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch }),
+      TestClock.adjust("1 second").pipe(Effect.andThen(Effect.yieldNow), Effect.forever)
+    )
+    assertSuccess(ran.result, undefined)
   })
 )
 

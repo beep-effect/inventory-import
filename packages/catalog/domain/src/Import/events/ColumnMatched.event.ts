@@ -12,6 +12,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { absentAsNone } from "@beep/schema/Wire"
 
+import { OperatorField } from "../../Actor/Actor.context.ts"
 import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import * as ImportState from "../Import.state.ts"
@@ -37,10 +38,12 @@ export class Event extends Domain.Event(
     byName: S.String.pipe(
       absentAsNone({ description: "The matcher’s display name at the press" }),
       S.withConstructorDefault(Effect.succeedNone)
-    )
+    ),
+    operator: OperatorField
   },
   $I.named("ColumnMatched", { description: "A column was matched to a field: every field's column after it" })
 ) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
   static readonly is = S.is(this)
 }
 

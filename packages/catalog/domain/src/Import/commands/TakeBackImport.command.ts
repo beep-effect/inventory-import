@@ -216,7 +216,8 @@ export const decide: {
         restored: s.replaced - cmd.keptReplaced,
         keptReplaced: cmd.keptReplaced,
         by: actor.memberId,
-        since: s.tookBackAt
+        since: s.tookBackAt,
+        operator: actor.operator
       })
     ]
   })

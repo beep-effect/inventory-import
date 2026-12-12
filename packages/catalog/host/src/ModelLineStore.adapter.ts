@@ -81,6 +81,10 @@ class StoredLineRow extends S.Opaque<StoredLineRow, { readonly brand: unique sym
     id: ActivityId.pipe(S.annotateKey({ description: "The line's id" })),
     actorId: MemberId.pipe(S.annotateKey({ description: "The member who pressed" })),
     actorName: DisplayName.pipe(S.annotateKey({ description: "Their name when the line was written" })),
+    operator: DisplayName.pipe(
+      S.OptionFromNullOr,
+      S.annotateKey({ description: "The operator signed in as the member who acted" })
+    ),
     action: S.String.pipe(S.annotateKey({ description: "The stored action" })),
     detail: S.String.pipe(S.annotateKey({ description: "The stored detail" })),
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When the items the line speaks of were written" })),
@@ -130,6 +134,7 @@ export const ModelLineStoreD1: Layer.Layer<ModelLineStore, never, D1Client.D1Cli
               id: importLineRow.id,
               actorId: importLineRow.actorId,
               actorName: importLineRow.actorName,
+              operator: importLineRow.operator,
               action: importLineRow.action,
               detail: importLineRow.detail,
               createdAt: importLineRow.createdAt,

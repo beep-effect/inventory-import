@@ -225,6 +225,7 @@ export const confirmedOnce: {
               confirmedBy: write.by,
               confirmedByName: write.byName,
               confirmedAt: write.at,
+              confirmedOperator: write.operator,
               counts: O.none(),
               takeBack: O.none()
             })
@@ -374,7 +375,8 @@ export const writtenOnce: {
               byName: batch.confirmedByName,
               press: batch.id,
               ...importedLine({ created: counts.created, updated: counts.updated, fileName: file.fileName }),
-              at: write.at
+              at: write.at,
+              operator: batch.confirmedOperator
             })
           )
           return {
@@ -476,6 +478,7 @@ export const tookBackOnce: {
                   by: write.by,
                   byName: write.byName,
                   at: write.at,
+                  operator: write.operator,
                   counts: O.none()
                 })
               )
@@ -600,22 +603,23 @@ export const walkedOnce: {
     })
     const outcomes = now.outcomes.pipe(HashMap.get(write.importId), O.map(A.map(afterWalk(walk))))
     // The take-back's command id, which every confirm it reversed holds: the press its line says.
-    const press = O.flatMap(A.head(reversed), (batch) => O.map(batch.takeBack, (takeBack) => takeBack.id))
-    const line = O.flatMap(press, (takeBack) =>
+    const takeBack = O.flatMap(A.head(reversed), (batch) => batch.takeBack)
+    const line = O.flatMap(takeBack, (undo) =>
       O.map(batchLineId(write.place), (id) =>
         BatchLine.make({
           id,
           organizationId: reversed[0].organizationId,
           by: write.by,
           byName: write.byName,
-          press: takeBack,
+          press: undo.id,
           ...takenBackLine({
             removed: counts.removed,
             restored: counts.restored,
             kept: counts.kept,
             fileName: file.value.fileName
           }),
-          at: write.at
+          at: write.at,
+          operator: undo.operator
         })
       )
     )

@@ -42,6 +42,7 @@ import type * as Projection from "@alchemy.run/domain/Projection"
 import type { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { Group } from "../Group/Group.aggregate.ts"
 import * as GroupDecided from "../Group/events/GroupDecided.event.ts"
@@ -499,7 +500,8 @@ const factsOf: {
         change: event.change,
         columns: event.columns,
         by: O.some(event.by),
-        byName: event.byName
+        byName: event.byName,
+        operator: DisplayName.decodeOption(event.operator)
       }),
       counted(event.change)
     ],
@@ -657,7 +659,8 @@ const matchedLineOf = (input: {
           id,
           by,
           byName,
-          ...line
+          ...line,
+          operator: match.operator
         })
       )
     }
@@ -713,7 +716,8 @@ export const writesOf = (input: {
               needsAtStart: needsAtStartOf(input.compared.table),
               activity: DraftUploadActivity.make({
                 by: event.by,
-                ...uploadedLine({ fileName: event.fileName, rowCount: event.rows })
+                ...uploadedLine({ fileName: event.fileName, rowCount: event.rows }),
+                operator: DisplayName.decodeOption(event.operator)
               })
             }),
             fromUpload: one.envelope.commandId === one.key.id
@@ -725,7 +729,8 @@ export const writesOf = (input: {
                 ...reopenedLine({
                   fileName: fileSays(input.compared).fileName,
                   takenBack: standingAt(facts, event.change - 1) === "TakenBack"
-                })
+                }),
+                operator: DisplayName.decodeOption(event.operator)
               })
             })
           : eventGuards.ImportRemoved(event)
@@ -739,7 +744,8 @@ export const writesOf = (input: {
                       stoodOf(facts),
                       (fact) => fact.change < event.change && fact.standing === "Imported"
                     )
-                  })
+                  }),
+                  operator: DisplayName.decodeOption(event.operator)
                 })
               })
             : ActedWrite.make({})

@@ -11,6 +11,7 @@ import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { OperatorField } from "../../Actor/Actor.context.ts"
 import { evolveBy } from "../../internal/evolveBy.ts"
 import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
@@ -45,10 +46,12 @@ export class Event extends Domain.Event(
       S.annotateKey({ description: "The change of the take-back before this one; 0 when there was none" }),
       S.withConstructorDefault(Effect.succeed(0)),
       S.withDecodingDefaultTypeKey(Effect.succeed(0))
-    )
+    ),
+    operator: OperatorField
   },
   $I.named("ImportTakenBack", { description: "The import was taken back: what was removed, put back and kept" })
 ) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
   static readonly is = S.is(this)
 }
 

@@ -6,7 +6,12 @@
  */
 
 import type * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import { absentAsNone } from "@beep/schema/Wire"
+
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
@@ -40,7 +45,13 @@ export class BatchConfirmed extends S.Opaque<BatchConfirmed, { readonly brand: u
         description: 'Their name, read from the member record now; "A former member" once there is none'
       })
     ),
-    at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the confirm was recorded" }))
+    at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the confirm was recorded" })),
+    operator: DisplayName.pipe(
+      absentAsNone({
+        description: "The operator signed in as the member, left out when the member acted themselves"
+      }),
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   }).pipe($I.annotate("BatchConfirmed", { description: "A confirm recorded: written as writing, with no count" }))
 ) {}
 export declare namespace BatchConfirmed {
@@ -57,5 +68,6 @@ export declare namespace BatchConfirmed {
     readonly by: string
     readonly byName: string
     readonly at: DateTime.Utc
+    readonly operator?: DisplayName.Encoded
   }
 }

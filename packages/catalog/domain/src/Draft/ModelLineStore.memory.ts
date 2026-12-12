@@ -38,6 +38,7 @@ const storedOf = (line: BatchLine): ImportLine =>
     organizationId: OrganizationId.make(line.organizationId),
     actorId: MemberId.make(line.by),
     actorName: line.byName,
+    operator: line.operator,
     ...O.match(line.fact, {
       onNone: () => ({ action: line.action, detail: line.detail }),
       onSome: (fact) => ({ action: fact._tag, detail: "" })

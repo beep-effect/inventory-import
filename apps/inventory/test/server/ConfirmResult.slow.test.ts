@@ -92,14 +92,11 @@ const tick = Effect.gen(function* () {
 const delivering = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.raceFirst(effect, TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.forever))
 
-/**
- * Whether an event a read answers is the import's event of each kind: a read answers each event's fields, not its
- * class, so it is told apart by decoding it as that event.
- */
+/** Whether an event a read answers is the import's event of each kind. */
 const isA = {
-  ImportConfirmed: (event: unknown) => O.isSome(ImportConfirmed.Event.decodeUnknownOption(event)),
-  ItemsWritten: (event: unknown) => O.isSome(ItemsWritten.Event.decodeUnknownOption(event)),
-  ItemsTakenBack: (event: unknown) => O.isSome(ItemsTakenBack.Event.decodeUnknownOption(event))
+  ImportConfirmed: ImportConfirmed.Event.is,
+  ItemsWritten: ItemsWritten.Event.is,
+  ItemsTakenBack: ItemsTakenBack.Event.is
 }
 
 /**
@@ -168,45 +165,47 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
       const table = yield* stage(new File([messy], "items_messy.csv"))
       const staged = yield* delivering(upload({ client, table }).pipe(marcus))
       yield* host.batchesWritten.close
-      yield* delivering(
-        client.imports
-          .commit({
-            params: { id: staged.id },
-            payload: ConfirmRequest.make({
-              ...pressed(staged),
-              revision: staged.revision,
-              madeOn: {},
-              set: {},
-              clear: []
+      yield* Effect.gen(function* () {
+        yield* delivering(
+          client.imports
+            .commit({
+              params: { id: staged.id },
+              payload: ConfirmRequest.make({
+                ...pressed(staged),
+                revision: staged.revision,
+                madeOn: {},
+                set: {},
+                clear: []
+              })
             })
-          })
-          .pipe(marcus)
-      )
-      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
-      const stored = yield* client.items.list().pipe(as("mem_priya"))
-      expect(stored.length).toBe(155)
+            .pipe(marcus)
+        )
+        yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+        const stored = yield* client.items.list().pipe(as("mem_priya"))
+        expect(stored.length).toBe(155)
 
-      // With the confirm's receipt: who and when, and no count, while the items' counts are not written.
-      const confirmed = yield* receiptOf({ importId: staged.id, is: isA.ImportConfirmed })
-      const atConfirm = yield* countsAfter({ importId: staged.id, receipt: confirmed })
-      expect(atConfirm.kind).toBe("Writing")
+        // With the confirm's receipt: who and when, and no count, while the items' counts are not written.
+        const confirmed = yield* receiptOf({ importId: staged.id, is: isA.ImportConfirmed })
+        const atConfirm = yield* countsAfter({ importId: staged.id, receipt: confirmed })
+        expect(atConfirm.kind).toBe("Writing")
 
-      // With the receipt of the items written: it waits for their counts, and answers nothing while the gate is shut.
-      const written = yield* receiptOf({ importId: staged.id, is: isA.ItemsWritten })
-      const asked = yield* Effect.forkChild(countsAfter({ importId: staged.id, receipt: written }))
-      yield* TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.repeat({ times: 40 }))
-      const meanwhile = yield* Effect.sync(() => asked.pollUnsafe())
-      expect(meanwhile).toBeUndefined()
-      yield* host.batchesWritten.open
-      const counts = yield* asked.pipe(Fiber.join, delivering)
-      assertTrue(ResultCounts.guards.Written(counts), `expected the counts, read ${counts.kind}`)
-      expect([counts.created, counts.updated, counts.already, counts.notImported, counts.takenBack]).toEqual([
-        155, 0, 0, 45, 0
-      ])
-      expect([
-        counts.created + counts.updated + counts.already + counts.notImported + counts.takenBack,
-        counts.rows
-      ]).toEqual([200, 200])
+        // With the receipt of the items written: it waits for their counts, and answers nothing while the gate is shut.
+        const written = yield* receiptOf({ importId: staged.id, is: isA.ItemsWritten })
+        const asked = yield* Effect.forkChild(countsAfter({ importId: staged.id, receipt: written }))
+        yield* TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.repeat({ times: 40 }))
+        const meanwhile = yield* Effect.sync(() => asked.pollUnsafe())
+        expect(meanwhile).toBeUndefined()
+        yield* host.batchesWritten.open
+        const counts = yield* asked.pipe(Fiber.join, delivering)
+        assertTrue(ResultCounts.guards.Written(counts), `expected the counts, read ${counts.kind}`)
+        expect([counts.created, counts.updated, counts.already, counts.notImported, counts.takenBack]).toEqual([
+          155, 0, 0, 45, 0
+        ])
+        expect([
+          counts.created + counts.updated + counts.already + counts.notImported + counts.takenBack,
+          counts.rows
+        ]).toEqual([200, 200])
+      }).pipe(Effect.ensuring(host.batchesWritten.open))
     })
   )
 
