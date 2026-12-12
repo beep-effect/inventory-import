@@ -430,20 +430,32 @@ const UserCountRows = S.Array(UserCountRow).pipe(
 )
 
 /**
- * Count how many stored `user` rows on the verified Neon trial branch match `email`.
+ * Count stored `user` rows on the verified Neon trial branch, optionally filtered by case-insensitive `email`.
  *
  * @category programs
  */
-export const countUsersByEmailOnBranch = (input: {
+export const countUsersOnBranch = (input: {
   readonly connection: Redacted.Redacted<string>
-  readonly email: string
-}): Effect.Effect<number, CommandFailed> =>
-  withTrialPool({
+  readonly email: O.Option<string>
+}): Effect.Effect<number, CommandFailed> => {
+  const { sql, params, failure } = O.match(input.email, {
+    onNone: () => ({
+      sql: 'SELECT COUNT(*)::int AS total FROM "user"',
+      params: A.empty<string>(),
+      failure: "PostgreSQL could not count users on the integration branch."
+    }),
+    onSome: (email) => ({
+      sql: 'SELECT COUNT(*)::int AS total FROM "user" WHERE lower(email)=lower($1)',
+      params: [email],
+      failure: "PostgreSQL could not count users for that email address."
+    })
+  })
+  return withTrialPool({
     connection: input.connection,
     use: Effect.fnUntraced(function* (pool): Effect.fn.Return<number, CommandFailed> {
       const answered = yield* Effect.tryPromise({
-        try: () => pool.query('SELECT COUNT(*)::int AS total FROM "user" WHERE lower(email)=lower($1)', [input.email]),
-        catch: () => failed("PostgreSQL could not count users for that email address.")
+        try: () => pool.query(sql, [...params]),
+        catch: () => failed(failure)
       })
       const rows = yield* UserCountRows.decodeUnknownEffect(answered.rows).pipe(
         Effect.mapError(() => failed("PostgreSQL returned an unexpected user count row."))
@@ -454,6 +466,7 @@ export const countUsersByEmailOnBranch = (input: {
       )
     })
   })
+}
 
 /**
  * Check a D1 database identifier against the stage roster setting.

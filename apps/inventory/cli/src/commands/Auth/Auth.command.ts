@@ -28,6 +28,7 @@ import { authTrialPasskeyCommand } from "./AuthTrialPasskey.command.ts"
 import { authTrialProvidersCommand } from "./AuthTrialProviders.command.ts"
 import { authTrialReferenceCommand } from "./AuthTrialReference.command.ts"
 import { authTrialRemovedCommand } from "./AuthTrialRemoved.command.ts"
+import { authTrialSocialCommand } from "./AuthTrialSocial.command.ts"
 import { authTrialSsoCommand } from "./AuthTrialSso.command.ts"
 import { authTrialTokensCommand } from "./AuthTrialTokens.command.ts"
 
@@ -61,6 +62,7 @@ export const authCommand = Command.make("auth").pipe(
     authTrialProvidersCommand,
     authTrialReferenceCommand,
     authTrialRemovedCommand,
+    authTrialSocialCommand,
     authTrialSsoCommand,
     authTrialTokensCommand
   ])

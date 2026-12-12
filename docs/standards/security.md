@@ -10,16 +10,17 @@ reach: kit
 ## Headers
 
 - **Production headers on every response** (`public/_headers` for the app, `src/server/Security.rules.ts` for the API): a
-  content security policy with no inline script and no outside origin, HSTS in production, `X-Content-Type-Options:
-  nosniff`, `X-Frame-Options: DENY` with `frame-ancestors 'none'`, a strict `Referrer-Policy`, same-origin
-  `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy`, and `Cross-Origin-Embedder-Policy: require-corp`.
-  Check: `curl -sI` on `/` and on `/api/...` under `bun run start` shows each one.
+  content security policy with no inline script and no outside origin, except the narrow Google Identity Services (GIS)
+  allowances in `apps/inventory/public/_headers` for Google One Tap ([GIS header decision](../../goals/better-auth-plugins/decisions/2026-12-12-google-gis-header-exception.md)): exact `https://accounts.google.com/gsi/client` in `script-src`, `https://accounts.google.com/gsi/style` in `style-src`, `https://accounts.google.com/gsi/` in `frame-src` and `connect-src`, and `Cross-Origin-Opener-Policy: same-origin-allow-popups` (because GIS scripts and frames carry `CORP: cross-origin` and need popup/FedCM interaction while keeping `COEP: require-corp`, `CORP: same-origin`, `X-Frame-Options: DENY`, `frame-ancestors 'none'`, and API headers in `src/server/Security.rules.ts` unchanged; pinned by test in `apps/inventory/test/server/Security.test.ts`). Reversal if Google One Tap is removed: delete the `https://accounts.google.com/gsi/*` allowances from `public/_headers`, restore `Cross-Origin-Opener-Policy: same-origin`, update the pinning test, and remove `googleOneTap`.
+  Check: `curl -sI` on `/` and on `/api/...` under `bun run start` shows each header.
 - **No cross-origin access**: the API sends no `Access-Control-Allow-Origin`, so another site's script cannot read
   it. Check: a request with `Origin: https://example.org` gets no such header back.
 - **No redirect to anywhere but our own pages**: a return address is checked against our own origin, and plain HTTP
   goes to HTTPS on the deployed copy. Check: a foreign return address is refused.
-- **Subresource integrity is considered**: every script is served from our own origin under `script-src 'self'`, so
-  there is no third-party script to pin; one added later carries `integrity`. Check: no outside script in the build.
+- **Subresource integrity is considered**: every application script is served from our own origin under `script-src 'self'`, so
+  there is no application third-party script to pin; the sole external script exception is Google's dynamically rotated
+  `https://accounts.google.com/gsi/client` for One Tap, which cannot carry a fixed SRI hash and is therefore isolated
+  to that single script URL under `public/_headers`. Any static external script added later carries `integrity`. Check: no other outside script in the build or `public/_headers`.
 - **API responses are `Cache-Control: no-store`.** Check: the header on any `/api/...` answer.
 - **The deployed copy is scanned once** with the Mozilla Observatory, and its grade is reported. Without a deployed
   copy the grade is "not checked", never guessed. Check: the write-up names the grade or says "not checked".

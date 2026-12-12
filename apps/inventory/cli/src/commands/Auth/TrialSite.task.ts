@@ -16,6 +16,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Cookies from "effect/http/Cookies"
+import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
@@ -321,6 +322,14 @@ export declare namespace Refusal {
  */
 export const refusalOf = (input: { readonly response: HttpClientResponse.HttpClientResponse; readonly what: string }) =>
   decoded({ ...input, schema: Refusal })
+
+/**
+ * The non-empty `Location` redirect target carried by an HTTP response, when present.
+ *
+ * @category getters
+ */
+export const locationOf = (response: HttpClientResponse.HttpClientResponse): O.Option<string> =>
+  Headers.get(response.headers, "location").pipe(O.filter(Str.isNonEmpty))
 
 /**
  * Whether `cookies` holds an active Better Auth session token cookie.

@@ -1,16 +1,17 @@
 # Security headers for every static response (the HTML shell, scripts, styles, fonts).
 # API responses get theirs in src/server/Security.rules.ts. Applied by the production runtime;
 # the Vite dev server does not apply them, because hot reload needs inline scripts.
-# Cross-origin isolation: COOP, COEP require-corp and CORP. Every resource the app loads is from this origin, so
-# require-corp blocks nothing; a later image, font or script from another origin would need its own CORP or CORS.
+# Cross-origin isolation and narrow GIS exception: Google One Tap (decision: 2026-12-12-google-gis-header-exception)
+# loads Google Identity Services (/gsi/client, /gsi/style, /gsi/iframe/*), whose responses carry CORP cross-origin
+# (and COEP require-corp on /gsi/iframe/select), so COEP require-corp and CORP same-origin remain enforced here.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://accounts.google.com/gsi/; frame-src 'self' https://accounts.google.com/gsi/; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   Strict-Transport-Security: max-age=63072000; includeSubDomains
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
-  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
   Cross-Origin-Embedder-Policy: require-corp
   Cross-Origin-Resource-Policy: same-origin
 
