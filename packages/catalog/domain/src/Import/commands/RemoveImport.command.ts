@@ -12,7 +12,6 @@ import * as Domain from "@alchemy.run/domain"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { $I } from "../../internal/identity.ts"
-import { operatorOf } from "../../internal/operatorOf.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import type { OpenImportRefusal } from "../Import.rejection.ts"
@@ -139,6 +138,6 @@ export const decide: {
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
     const { actor, state: s } = yield* openSeenImport(before, cmd)
     if (s.inForce !== 0 || s.standing !== 0) return yield* HasItemsInForce.make({})
-    return [new ImportRemoved.Event({ change: s.changes + 1, by: actor.memberId, ...operatorOf(actor) })]
+    return [ImportRemoved.Event.make({ change: s.changes + 1, by: actor.memberId, operator: actor.operator })]
   })
 )

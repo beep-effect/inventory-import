@@ -14,7 +14,6 @@ import * as Domain from "@alchemy.run/domain"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { $I } from "../../internal/identity.ts"
-import { operatorOf } from "../../internal/operatorOf.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import type { OpenImportRefusal } from "../Import.rejection.ts"
@@ -253,7 +252,7 @@ export const decide: {
     if (cmd.plan !== cmd.shown) return yield* NotWhatWasShown.make({})
     yield* countsHold({ s, cmd })
     return [
-      new ImportConfirmed.Event({
+      ImportConfirmed.Event.make({
         change: s.changes + 1,
         plan: cmd.planId,
         created: cmd.created,
@@ -261,7 +260,7 @@ export const decide: {
         already: cmd.already,
         notImported: cmd.notImported,
         by: actor.memberId,
-        ...operatorOf(actor)
+        operator: actor.operator
       })
     ]
   })

@@ -4,17 +4,13 @@
  * @packageDocumentation
  */
 
-import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
-import { absentAsNone } from "@beep/schema/Wire"
-
-import { DisplayName } from "@inventory/kernel/Text"
-
+import { OperatorField } from "../../Actor/Actor.context.ts"
 import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import * as ImportState from "../Import.state.ts"
@@ -44,17 +40,13 @@ export class Event extends Domain.Event(
     already: S.Natural,
     notImported: S.Natural,
     by: S.String,
-    operator: DisplayName.pipe(
-      absentAsNone({
-        description: "The operator signed in as the member at the press, left out when the member acted themselves"
-      }),
-      S.withConstructorDefault(Effect.succeedNone)
-    )
+    operator: OperatorField
   },
   $I.named("ImportConfirmed", {
     description: "The import was confirmed: how many rows were created, updated, already there and not imported"
   })
 ) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
   static readonly decodeUnknownOption = S.decodeUnknownOption(this)
   static readonly is = S.is(this)
 }

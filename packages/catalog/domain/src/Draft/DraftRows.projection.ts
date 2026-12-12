@@ -42,6 +42,7 @@ import type * as Projection from "@alchemy.run/domain/Projection"
 import type { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { Group } from "../Group/Group.aggregate.ts"
 import * as GroupDecided from "../Group/events/GroupDecided.event.ts"
@@ -500,7 +501,7 @@ const factsOf: {
         columns: event.columns,
         by: O.some(event.by),
         byName: event.byName,
-        operator: event.operator
+        operator: DisplayName.decodeOption(event.operator)
       }),
       counted(event.change)
     ],
@@ -716,7 +717,7 @@ export const writesOf = (input: {
               activity: DraftUploadActivity.make({
                 by: event.by,
                 ...uploadedLine({ fileName: event.fileName, rowCount: event.rows }),
-                operator: event.operator
+                operator: DisplayName.decodeOption(event.operator)
               })
             }),
             fromUpload: one.envelope.commandId === one.key.id
@@ -729,7 +730,7 @@ export const writesOf = (input: {
                   fileName: fileSays(input.compared).fileName,
                   takenBack: standingAt(facts, event.change - 1) === "TakenBack"
                 }),
-                operator: event.operator
+                operator: DisplayName.decodeOption(event.operator)
               })
             })
           : eventGuards.ImportRemoved(event)
@@ -744,7 +745,7 @@ export const writesOf = (input: {
                       (fact) => fact.change < event.change && fact.standing === "Imported"
                     )
                   }),
-                  operator: event.operator
+                  operator: DisplayName.decodeOption(event.operator)
                 })
               })
             : ActedWrite.make({})

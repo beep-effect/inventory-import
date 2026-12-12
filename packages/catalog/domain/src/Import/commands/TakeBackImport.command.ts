@@ -13,7 +13,6 @@ import * as Domain from "@alchemy.run/domain"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { $I } from "../../internal/identity.ts"
-import { operatorOf } from "../../internal/operatorOf.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { ImportNotFound, NotPermitted, ReviewMovedOn, requireOwnedImport } from "../Import.rejection.ts"
@@ -210,7 +209,7 @@ export const decide: {
     if (s.writtenAt !== s.confirmedAt) return yield* ItemsStillBeingWritten.make({})
     yield* keptFits({ s, cmd })
     return [
-      new ImportTakenBack.Event({
+      ImportTakenBack.Event.make({
         change: s.changes + 1,
         removed: s.inForce - cmd.kept,
         kept: cmd.kept,
@@ -218,7 +217,7 @@ export const decide: {
         keptReplaced: cmd.keptReplaced,
         by: actor.memberId,
         since: s.tookBackAt,
-        ...operatorOf(actor)
+        operator: actor.operator
       })
     ]
   })

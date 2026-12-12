@@ -15,7 +15,6 @@ import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { commandText } from "../../CommandText.rules.ts"
 import { $I } from "../../internal/identity.ts"
-import { operatorOf } from "../../internal/operatorOf.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import type { OpenImportRefusal } from "../Import.rejection.ts"
 import { ConfirmedSince, ImportNotFound, MatchedSince, NotOpen, NotPermitted, openImport } from "../Import.rejection.ts"
@@ -134,13 +133,13 @@ export const decide: {
     // Every field reads this already, by its heading or by hand: nothing is recorded, and nothing is taken back.
     if (s.columns === cmd.columns) return []
     return [
-      new ColumnMatched.Event({
+      ColumnMatched.Event.make({
         change: s.changes + 1,
         matching: s.matching + 1,
         columns: cmd.columns,
         byName: O.some(actor.name),
         by: actor.memberId,
-        ...operatorOf(actor)
+        operator: actor.operator
       })
     ]
   })

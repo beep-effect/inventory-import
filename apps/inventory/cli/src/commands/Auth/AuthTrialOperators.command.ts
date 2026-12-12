@@ -192,15 +192,6 @@ const hasAttributedAction = (input: {
   readonly action: string
 }): boolean => A.some(input.entries, (entry) => isAttributedAction({ entry, action: input.action }))
 
-const requirePress = Effect.fn("AuthTrialOperators.requirePress")(function* (input: {
-  readonly view: OperatorImportView
-  readonly what: string
-}): Effect.fn.Return<OperatorPressPicture, CommandFailed> {
-  return yield* Effect.fromOption(input.view.press).pipe(
-    Effect.mapError(() => failed(`${input.what} returned no press picture.`))
-  )
-})
-
 const sendWhileConflict = Effect.fn("AuthTrialOperators.sendWhileConflict")(function* (input: {
   readonly attempt: Effect.Effect<HttpClientResponse.HttpClientResponse, CommandFailed, HttpClient.HttpClient>
   readonly status: number
@@ -251,6 +242,26 @@ const latestPress = Effect.fn("AuthTrialOperators.latestPress")(function* (input
   return yield* Effect.fromOption(press).pipe(
     Effect.mapError(() => failed(`Reading latest press picture for ${input.what} returned no press picture.`))
   )
+})
+
+/** Resolve the press picture from a view or re-read it with bounded retries when the model projection lags. */
+const pressOf = Effect.fn("AuthTrialOperators.pressOf")(function* (input: {
+  readonly view: OperatorImportView
+  readonly origin: string
+  readonly cookies: Cookies.Cookies
+  readonly uploadId: string
+  readonly what: string
+}): Effect.fn.Return<OperatorPressPicture, CommandFailed, HttpClient.HttpClient> {
+  return yield* O.match(input.view.press, {
+    onSome: Effect.succeed,
+    onNone: () =>
+      latestPress({
+        origin: input.origin,
+        cookies: input.cookies,
+        uploadId: input.uploadId,
+        what: input.what
+      })
+  })
 })
 
 const pressImport = Effect.fn("AuthTrialOperators.pressImport")(function* (input: {
@@ -815,8 +826,11 @@ const verifyImpersonatedActivityAndStop = Effect.fn("AuthTrialOperators.verifyIm
       origin: input.origin,
       cookies: input.asReviewerPrairie
     })
-    const stagedPress = yield* requirePress({
+    const stagedPress = yield* pressOf({
       view: finished.success,
+      origin: input.origin,
+      cookies: input.asReviewerPrairie,
+      uploadId,
       what: "Finishing the temporary Prairie upload while impersonating an admin"
     })
 
@@ -842,15 +856,12 @@ const verifyImpersonatedActivityAndStop = Effect.fn("AuthTrialOperators.verifyIm
       schema: OperatorImportView,
       what: "Confirming the temporary Prairie import while impersonating an admin"
     })
-    const confirmedPress = yield* O.match(confirmed.press, {
-      onSome: Effect.succeed,
-      onNone: () =>
-        latestPress({
-          origin: input.origin,
-          cookies: input.asReviewerPrairie,
-          uploadId,
-          what: "Confirming the temporary Prairie import while impersonating an admin"
-        })
+    const confirmedPress = yield* pressOf({
+      view: confirmed,
+      origin: input.origin,
+      cookies: input.asReviewerPrairie,
+      uploadId,
+      what: "Confirming the temporary Prairie import while impersonating an admin"
     })
 
     yield* waitForAttributedActivity({
@@ -887,8 +898,11 @@ const verifyImpersonatedActivityAndStop = Effect.fn("AuthTrialOperators.verifyIm
       schema: OperatorImportView,
       what: "Reopening the temporary Prairie import while impersonating an admin"
     })
-    const reopenedPress = yield* requirePress({
+    const reopenedPress = yield* pressOf({
       view: reopened,
+      origin: input.origin,
+      cookies: input.asReviewerPrairie,
+      uploadId,
       what: "Reopening the temporary Prairie import while impersonating an admin"
     })
 

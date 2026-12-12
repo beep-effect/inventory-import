@@ -11,10 +11,7 @@ import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
-import { absentAsNone } from "@beep/schema/Wire"
-
-import { DisplayName } from "@inventory/kernel/Text"
-
+import { OperatorField } from "../../Actor/Actor.context.ts"
 import { evolveBy } from "../../internal/evolveBy.ts"
 import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
@@ -50,15 +47,11 @@ export class Event extends Domain.Event(
       S.withConstructorDefault(Effect.succeed(0)),
       S.withDecodingDefaultTypeKey(Effect.succeed(0))
     ),
-    operator: DisplayName.pipe(
-      absentAsNone({
-        description: "The operator signed in as the member at the press, left out when the member acted themselves"
-      }),
-      S.withConstructorDefault(Effect.succeedNone)
-    )
+    operator: OperatorField
   },
   $I.named("ImportTakenBack", { description: "The import was taken back: what was removed, put back and kept" })
 ) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
   static readonly is = S.is(this)
 }
 

@@ -4,15 +4,11 @@
  * @packageDocumentation
  */
 
-import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
-import { absentAsNone } from "@beep/schema/Wire"
-
-import { DisplayName } from "@inventory/kernel/Text"
-
+import { OperatorField } from "../../Actor/Actor.context.ts"
 import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import * as ImportState from "../Import.state.ts"
@@ -31,15 +27,12 @@ export class Event extends Domain.Event(
   {
     change: Change,
     by: S.String,
-    operator: DisplayName.pipe(
-      absentAsNone({
-        description: "The operator signed in as the member at the press, left out when the member acted themselves"
-      }),
-      S.withConstructorDefault(Effect.succeedNone)
-    )
+    operator: OperatorField
   },
   $I.named("ImportRemoved", { description: "An import with nothing in force was removed" })
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
 /**
  * Turns an open import into a removed one that keeps its organization and committed confirm history. Other states are unchanged.

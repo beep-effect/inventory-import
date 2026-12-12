@@ -14,7 +14,6 @@ import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { commandText } from "../../CommandText.rules.ts"
 import { $I } from "../../internal/identity.ts"
-import { operatorOf } from "../../internal/operatorOf.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { ImportNotFound, NoImportThere, NotPermitted } from "../Import.rejection.ts"
 import * as ImportState from "../Import.state.ts"
@@ -143,13 +142,13 @@ export const decide: {
     }
     if (!ImportState.guards.Unstaged(s)) return yield* AlreadyStaged.make({})
     return [
-      new ImportStaged.Event({
+      ImportStaged.Event.make({
         organizationId: actor.organizationId,
         fileName: cmd.fileName,
         rows: cmd.rows,
         columns: cmd.columns,
         by: actor.memberId,
-        ...operatorOf(actor)
+        operator: actor.operator
       })
     ]
   })

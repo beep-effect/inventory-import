@@ -8,21 +8,53 @@
  * @packageDocumentation
  */
 
-import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import * as Domain from "@alchemy.run/domain"
 
-import { absentAsNone } from "@beep/schema/Wire"
+import { absentAsNone, emptyWhenLeftOut } from "@beep/schema/Wire"
 
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { Role } from "@inventory/kernel/Role"
-import { DisplayName } from "@inventory/kernel/Text"
 
 import { $I } from "../internal/identity.ts"
 
 /** The text of a kernel id: at most 64 characters, as the kernel bounds it. */
 const IdText = S.String.check(S.isMaxLength(64))
+
+/** The value carried by `OperatorField` when no operator is acting as the member. */
+const noOperator = ""
+
+/**
+ * The operator signed in as the person, left out on the wire when the person acts themselves
+ *
+ * **Details**
+ *
+ * Empty text in the model and omitted on the wire when the person acts themselves, so commands do not branch on
+ * `Option` in symbolic proofs (`decisions/2026-11-30-every-press-carries-the-pressers-name.md`); projections decode
+ * it to `O.Option<DisplayName>` at the boundary.
+ *
+ * @category models
+ */
+export const OperatorField = S.String.check(S.isMaxLength(200)).pipe(
+  S.annotateKey({
+    description: "The operator signed in as the person, left out on the wire when the person acts themselves"
+  }),
+  emptyWhenLeftOut({ empty: noOperator, isEmpty: Str.isEmpty }),
+  $I.annotate("OperatorField", {
+    description: "The operator signed in as the person, left out on the wire when the person acts themselves"
+  })
+)
+export type OperatorField = typeof OperatorField.Type
+export declare namespace OperatorField {
+  /**
+   * The operator display name as text on the wire when an operator acted.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
 
 /**
  * The person a command of the catalog's model acts as
@@ -51,12 +83,9 @@ export class Actor extends S.Opaque<Actor, { readonly brand: unique symbol }>()(
     agent: AgentRun.pipe(
       absentAsNone({ description: "The agent acting for them, when one is, and the most it may do" })
     ),
-    operator: DisplayName.pipe(
-      absentAsNone({
-        description: "The operator signed in as the person, when one is; left out when the person acts themselves"
-      }),
-      S.withConstructorDefault(Effect.succeedNone)
-    )
+    // Bounded plain text (empty when absent), so no command branches on an Option in symbolic proofs.
+    // decision: 2026-12-12-operator-is-a-plain-string-on-the-actor
+    operator: OperatorField
   }).pipe($I.annotate("Actor", { description: "The person a command of the catalog's model acts as" }))
 ) {
   static readonly is = S.is(this)
@@ -73,7 +102,7 @@ export declare namespace Actor {
     readonly name: string
     readonly role: Role.Encoded
     readonly agent?: AgentRun.Encoded
-    readonly operator?: DisplayName.Encoded
+    readonly operator?: string
   }
 }
 
