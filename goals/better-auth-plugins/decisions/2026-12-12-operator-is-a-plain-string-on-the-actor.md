@@ -11,6 +11,8 @@ options:
 recommended: "Re-baseline Import.prove and raise Catalog.verify budget"
 answer: "Carry operator as an emptyWhenLeftOut bounded string on Actor and the six Import events"
 decides: goals/better-auth-plugins#12
+governs:
+  - packages/catalog/domain/src/Actor/Actor.context.ts#Actor
 ---
 
 # Actor and import events carry operator as a bounded plain string

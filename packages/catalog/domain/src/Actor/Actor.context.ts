@@ -32,8 +32,7 @@ const noOperator = ""
  * **Details**
  *
  * Empty text in the model and omitted on the wire when the person acts themselves, so commands do not branch on
- * `Option` in symbolic proofs (`decisions/2026-11-30-every-press-carries-the-pressers-name.md`); projections decode
- * it to `O.Option<DisplayName>` at the boundary.
+ * `Option` in symbolic proofs; projections decode it to `O.Option<DisplayName>` at the boundary.
  *
  * @category models
  */

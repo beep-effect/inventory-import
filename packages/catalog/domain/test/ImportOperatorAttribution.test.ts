@@ -109,21 +109,24 @@ const operatorOfWrite = (write: O.Option<DraftWrite>): O.Option<DisplayName> =>
 const matchedOperatorOfWrite = (write: O.Option<DraftWrite>): O.Option<DisplayName> =>
   O.flatMap(write, (entry) => O.flatMap(A.head(entry.matched), (line) => line.operator))
 
-const columnFixtures = Effect.fnUntraced(function* (): Effect.fn.Return<{
-  readonly initialColumns: string
-  readonly matchedColumns: string
-}> {
+const columnFixtures = Effect.fnUntraced(function* (): Effect.fn.Return<
+  {
+    readonly initialColumns: string
+    readonly matchedColumns: string
+  },
+  S.SchemaError
+> {
   const initialColumns = yield* ColumnsText.encodeEffect({
     ...fieldColumnsOf([]),
     sku: ColumnAt.make({ index: 0 })
-  }).pipe(Effect.orDie)
+  })
   const matchedColumns = yield* ColumnsText.encodeEffect({
     ...fieldColumnsOf([]),
     sku: ColumnAt.make({ index: 0 }),
     name: ColumnAt.make({ index: 1 })
-  }).pipe(Effect.orDie)
+  })
   return { initialColumns, matchedColumns }
-})
+}, Effect.orDie)
 
 const draftWritesForEvents = (events: {
   readonly staged: ImportStaged.Event
@@ -343,24 +346,13 @@ describe("Catalog operator attribution", () => {
       const legacyActor = yield* UnknownValue.FromJson.decodeEffect(
         '{"organizationId":"org_prairie","memberId":"mem_dana","name":"Dana Whitfield","role":"admin"}'
       ).pipe(Effect.flatMap(S.decodeUnknownEffect(Actor)))
+      const encodedInitialColumns = yield* UnknownValue.FromJson.encodeEffect(initialColumns)
+      const encodedMatchedColumns = yield* UnknownValue.FromJson.encodeEffect(matchedColumns)
       const legacyStaged = yield* UnknownValue.FromJson.decodeEffect(
-        JSON.stringify({
-          _tag: "ImportStaged",
-          organizationId: "org_prairie",
-          fileName: "items.csv",
-          rows: 1,
-          columns: initialColumns,
-          by: "mem_dana"
-        })
+        `{"_tag":"ImportStaged","organizationId":"org_prairie","fileName":"items.csv","rows":1,"columns":${encodedInitialColumns},"by":"mem_dana"}`
       ).pipe(Effect.flatMap(ImportStaged.Event.decodeUnknownEffect))
       const legacyMatched = yield* UnknownValue.FromJson.decodeEffect(
-        JSON.stringify({
-          _tag: "ColumnMatched",
-          change: 1,
-          matching: 1,
-          columns: matchedColumns,
-          by: "mem_dana"
-        })
+        `{"_tag":"ColumnMatched","change":1,"matching":1,"columns":${encodedMatchedColumns},"by":"mem_dana"}`
       ).pipe(Effect.flatMap(ColumnMatched.Event.decodeUnknownEffect))
       const legacyConfirmed = yield* UnknownValue.FromJson.decodeEffect(
         '{"_tag":"ImportConfirmed","change":2,"plan":"0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c89","created":1,"updated":0,"already":0,"notImported":0,"by":"mem_dana"}'
