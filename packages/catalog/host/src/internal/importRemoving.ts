@@ -36,6 +36,7 @@ import { item } from "../Item.table.ts"
 import { actingOperatorName, activityColumns } from "./auditLine.ts"
 import type { ImportStoreKit } from "./importKit.ts"
 import { Acting } from "./importRows.ts"
+import { preserveBatchConfirmLines, preserveModelConfirmLines } from "./preserveConfirmLines.ts"
 import { storageRefused } from "./storage.ts"
 
 // An import may be removed while it is open and has no item in force: never confirmed, or every confirm taken back
@@ -124,6 +125,28 @@ export const removingOf = Effect.fnUntraced(function* (
           .delete(from)
           .where(and(eq(from.organizationId, r.org), eq(from.importId, r.id), removable({ db, org: r.org, id: r.id })))
     })
+  const preserveModelLines = yield* Drizzle.statement({
+    Request: Scope,
+    Result: NoRows,
+    build: ({ request: r, db }) =>
+      preserveModelConfirmLines({
+        db,
+        organizationId: r.org,
+        importId: r.id,
+        guard: removable({ db, org: r.org, id: r.id })
+      })
+  })
+  const preserveBatchLines = yield* Drizzle.statement({
+    Request: Scope,
+    Result: NoRows,
+    build: ({ request: r, db }) =>
+      preserveBatchConfirmLines({
+        db,
+        organizationId: r.org,
+        importId: r.id,
+        guard: removable({ db, org: r.org, id: r.id })
+      })
+  })
   const removeChildren = yield* Effect.forEach(children, removeFrom, { concurrency: 1 })
   const removeDraft = yield* Drizzle.statement({
     Request: Scope,
@@ -163,6 +186,8 @@ export const removingOf = Effect.fnUntraced(function* (
               })
             )
           ),
+          preserveModelLines(scope),
+          preserveBatchLines(scope),
           ...A.map(removeChildren, (removeChild) => removeChild(scope)),
           removeDraft(scope)
         ])
