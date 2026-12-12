@@ -614,6 +614,8 @@ scheduled proof streak (December 4 to December 8) and resets the count to zero o
 
 [Pull request #1554](https://github.com/beep-effect/inventory-import/pull/1554) fixed the regression by keeping
 `Level.seal` on the prover's uninterpreted integer-to-string term (merged at `61e8983749b54402064906cc61bdd50d60d622bb`
-on December 10). The [next scheduled proof run](https://github.com/beep-effect/inventory-import/actions/runs/48692535655)
-(started 2026-12-11 01:44:04 UTC on `b1ad7b055ac21e534d372865bb13f0bd23c22de3`) passed all six jobs: **one consecutive
-night of seven**.
+on December 10). The [scheduled run of 2026-12-11](https://github.com/beep-effect/inventory-import/actions/runs/48692535655)
+(started 2026-12-11 01:44:04 UTC on `b1ad7b055ac21e534d372865bb13f0bd23c22de3`) and the
+[scheduled run of 2026-12-12](https://github.com/beep-effect/inventory-import/actions/runs/48914557280)
+(started 2026-12-12 01:42:28 UTC on `935e6c4944d73814bd3b0a56c02bbb1911c8a584`) each passed all six jobs: **two
+consecutive nights of seven**.
