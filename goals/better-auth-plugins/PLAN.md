@@ -22,7 +22,7 @@ The [SPEC](SPEC.md) holds the capabilities and their acceptance checks. A step t
 | 10 | Phone Number. | Nothing | dropped [decision](../../decisions/2026-12-05-phone-number-is-out-of-the-better-auth-goal.md) |
 | 11 | Teams, Team Permissions and Dynamic Access Control on the one membership authority. | 3 | done [team and role checks](history/2026-12-11-integration-trial-groups.md) |
 | 12 | Admin: operators named in a stage setting, with marked impersonation of at most an hour. | 3 | done [operator & impersonation receipts](history/2026-12-12-integration-trial-operators.md) |
-| 13 | SSO with OIDC and SAML, domain verification and provisioning, with the Prairie and Northline proof repeated. | 4, 9 | doing [Entra hand sign-ins](history/2026-12-09-google-and-entra-hand-sign-in.md) |
+| 13 | SSO with OIDC and SAML, domain verification and provisioning, with the Prairie and Northline proof repeated. | 4, 9 | done [SSO, SAML & screen receipts](history/2026-12-12-integration-trial-sso.md) |
 | 14 | The remaining SCIM lifecycle: reactivation, deletion, group changes and a second directory. | 4 | done [SCIM lifecycle receipt](history/2026-12-11-integration-trial-baseline-receipts.md) |
 | 15 | OAuth Provider, JWT and the read-only MCP client, with consent revoked and the member removed. | 4 | done [MCP & device checks](history/2026-12-11-integration-trial-mcp-device.md) |
 | 16 | Device Authorization and CIMD. | 15 | doing [device check](history/2026-12-11-integration-trial-mcp-device.md) |
