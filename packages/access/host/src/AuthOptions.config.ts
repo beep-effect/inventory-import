@@ -600,7 +600,12 @@ export const authRules = (input: AuthRulesInput) => {
       // cache expires: `{ enabled: true, maxAge: 60 }` accepts up to a minute of it. That is a production choice to
       // make with the traffic in view. Membership is read from D1 on every request anyway (SessionIdentity.ts), so a
       // member removed from an organization would lose access there at once even with the cache on.
-      cookieCache: { enabled: false }
+      cookieCache: { enabled: false },
+      // Declared on the base rules so both the site Worker and the model Worker's `ModelSignIn` read the operator name
+      // on a marked session without mounting the Admin plugin's routes on the model Worker.
+      additionalFields: {
+        impersonatorName: { type: "string", required: false, input: false }
+      }
     },
     rateLimit: {
       enabled: settings.rateLimit,
