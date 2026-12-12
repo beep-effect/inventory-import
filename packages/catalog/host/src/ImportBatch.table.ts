@@ -38,7 +38,8 @@ export const importBatch = sqliteTable(
     kept: integer("kept").notNull().default(0),
     takenBackLate: integer("takenBackLate").notNull().default(0),
     locale: text("locale"),
-    catalogHash: text("catalogHash")
+    catalogHash: text("catalogHash"),
+    confirmedOperator: text("confirmedOperator")
   },
   (t) => [
     ...catalogChecks({ table: "importBatch", columns: t }),

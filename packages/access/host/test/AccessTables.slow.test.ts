@@ -355,6 +355,7 @@ const activityRow = StoredActivity.make({
   detail: "Made Rhea an admin",
   agent: O.none(),
   operator: O.none(),
+  pressId: O.none(),
   reference: O.some(TraceId.make("0123456789abcdef0123456789abcdef")),
   createdAt: DateTime.makeUnsafe(at)
 })

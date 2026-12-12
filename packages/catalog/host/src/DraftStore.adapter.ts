@@ -80,7 +80,7 @@ import { SuggestionStoreD1 } from "./SuggestionStore.adapter.ts"
 import { actingOperatorName, auditColumns } from "./internal/auditLine.ts"
 import { JournalEntry, JournalKind } from "./internal/draftJournal.ts"
 import { $I } from "./internal/identity.ts"
-import { preserveBatchConfirmLines, preserveModelConfirmLines } from "./internal/preserveConfirmLines.ts"
+import { preserveConfirmLines } from "./internal/preserveConfirmLines.ts"
 import { marking, unmarked } from "./internal/projectionMarkers.ts"
 import { storageRefused } from "./internal/storage.ts"
 
@@ -848,22 +848,24 @@ export const DraftStoreD1 = Layer.effect(
       Request: DraftAt,
       Result: NoRows,
       build: ({ request: at, db }) =>
-        preserveModelConfirmLines({
+        preserveConfirmLines({
           db,
           organizationId: at.organizationId,
           importId: at.importId,
-          guard: fresh({ db, at })
+          guard: fresh({ db, at }),
+          source: "Model"
         })
     })
     const preserveBatchLines = yield* Drizzle.statement({
       Request: DraftAt,
       Result: NoRows,
       build: ({ request: at, db }) =>
-        preserveBatchConfirmLines({
+        preserveConfirmLines({
           db,
           organizationId: at.organizationId,
           importId: at.importId,
-          guard: fresh({ db, at })
+          guard: fresh({ db, at }),
+          source: "Batch"
         })
     })
     const eraseChildren = yield* Effect.forEach(removedChildren, erase, { concurrency: 1 })

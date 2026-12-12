@@ -24,7 +24,11 @@ import { $I } from "./identity.ts"
 class ActivityStorageRow extends S.Opaque<ActivityStorageRow, { readonly brand: unique symbol }>()(
   S.Struct({
     ...Struct.omit(Activity.fields, ["actionLabel"]),
-    fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr)
+    fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr),
+    pressId: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The confirm or take-back press id when the line records one" }),
+      S.OptionFromNullOr
+    )
   }).pipe($I.annotate("ActivityStorageRow", { description: "The complete stored row of activity" }))
 ) {}
 
