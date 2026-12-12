@@ -468,13 +468,8 @@ const submitPendingWorkEmail = Effect.fn("AuthTrialSso.submitPendingWorkEmail")(
     ok: answered.status() === 401,
     message: `Pending WorkAccountSignIn returned HTTP ${answered.status()} instead of 401.`
   })
-  const alert = page.getByRole("alert")
+  const alert = page.getByRole("alert").filter({ hasText: workRefusedAlert })
   yield* step("WorkAccountSignIn refusal alert did not appear.")(() => alert.waitFor())
-  const text = yield* step("Could not read WorkAccountSignIn refusal alert text.")(() => alert.textContent())
-  yield* holds({
-    ok: O.fromNullOr(text).pipe(O.exists(Str.includes(workRefusedAlert))),
-    message: "WorkAccountSignIn refusal alert did not carry the expected message."
-  })
   yield* Console.log(
     `Screen [work-account-pending]: opened "${workAccountButton}", typed ${ssoMember} in "${workEmailLabel}", clicked "${workSubmitButton}", observed POST /api/auth/sign-in/sso HTTP 401 and alert "${workRefusedAlert}"`
   )
