@@ -411,11 +411,6 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
   const activity: BetterAuthPlugin = {
     id: "operator-activity",
     schema: {
-      session: {
-        fields: {
-          impersonatorName: { type: "string", required: false, input: false }
-        }
-      },
       operatorActivity: {
         fields: {
           operatorId: { type: "string", required: true, input: false },
