@@ -7,6 +7,7 @@
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -217,7 +218,7 @@ export const decide: {
         keptReplaced: cmd.keptReplaced,
         by: actor.memberId,
         since: s.tookBackAt,
-        operator: actor.operator
+        ...Struct.pick(actor, ["operator"])
       })
     ]
   })

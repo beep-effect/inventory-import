@@ -7,7 +7,9 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -16,6 +18,8 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
@@ -26,13 +30,17 @@ import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.va
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
+import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
 import { ImportBatchesMemory, importBatchesMemory } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
 import { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
+import { ModelLineStoreMemory } from "@inventory/catalog-domain/Draft/ModelLineStore.memory"
+import { ModelLineStore } from "@inventory/catalog-domain/Draft/ModelLineStore.port"
 import { BatchConfirmed } from "@inventory/catalog-domain/Draft/values/BatchConfirmed.value"
 import { BatchStaged } from "@inventory/catalog-domain/Draft/values/BatchStaged.value"
 import { BatchTookBack } from "@inventory/catalog-domain/Draft/values/BatchTookBack.value"
 import { BatchWalked } from "@inventory/catalog-domain/Draft/values/BatchWalked.value"
 import { BatchWritten } from "@inventory/catalog-domain/Draft/values/BatchWritten.value"
+import { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
 import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
@@ -48,6 +56,7 @@ import * as ImportRemoved from "@inventory/catalog-domain/Import/events/ImportRe
 import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
+import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { Digest } from "@inventory/catalog-domain/Import/values/Digest.value"
 import { ItemWriteTotals } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
@@ -60,8 +69,6 @@ import { DisplayName } from "@inventory/kernel/Text"
 
 import type { DraftRowsInput } from "../src/Draft/DraftRows.projection.ts"
 import { writesOf } from "../src/Draft/DraftRows.projection.ts"
-import { ModelLineStoreMemory } from "../src/Draft/ModelLineStore.memory.ts"
-import { ModelLineStore } from "../src/Draft/ModelLineStore.port.ts"
 
 const organizationId = OrganizationId.make("org_prairie")
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c88")
@@ -78,68 +85,216 @@ const actorWithOperator = Actor.make({
   operator: O.some(casey)
 })
 
+const decodeWireJson = <Sc extends S.ConstraintDecoder<unknown>>(
+  schema: Sc,
+  json: string
+): Effect.Effect<Sc["Type"], S.SchemaError> =>
+  UnknownValue.FromJson.decodeEffect(json).pipe(Effect.flatMap(S.decodeUnknownEffect(schema)))
+
+const decodeEncoded = <Sc extends S.ConstraintDecoder<unknown>>(
+  schema: Sc,
+  value: Sc["Encoded"]
+): Effect.Effect<Sc["Type"], S.SchemaError> => S.decodeEffect(schema)(value)
+
 const decideOne = Effect.fnUntraced(function* <Event, E>(
   decided: Effect.Effect<ReadonlyArray<Event>, E, CurrentActor>
-): Effect.fn.Return<Event> {
-  const events = yield* decided.pipe(Effect.provideService(CurrentActor, actorWithOperator), Effect.orDie)
-  return yield* Effect.fromOption(A.head(events)).pipe(Effect.orDie)
+): Effect.fn.Return<Event, E | Cause.NoSuchElementError> {
+  const events = yield* Effect.provideService(decided, CurrentActor, actorWithOperator)
+  return yield* Effect.fromOption(A.head(events))
+}, Effect.orDie)
+
+const operatorOfWrite = (write: O.Option<DraftWrite>): O.Option<DisplayName> =>
+  O.flatMap(write, (entry) => O.flatMap(A.head(DraftWrite.linesOf(entry)), (line) => line.operator))
+
+const inputOf = (entry: {
+  readonly event: DraftRowsInput["event"]
+  readonly seq: number
+  readonly commandId: string
+}): DraftRowsInput => ({
+  key: Import.ref(importId),
+  route: undefined,
+  source: Import.ref(importId),
+  event: entry.event,
+  envelope: {
+    id: importId,
+    stream: `Import/${importId}`,
+    seq: entry.seq,
+    at,
+    commandId: entry.commandId,
+    correlationId: `corr-${entry.seq}`
+  },
+  state: undefined,
+  position: entry.seq
+})
+
+const runOperatorLifecycle = Effect.fnUntraced(function* () {
+  const unstaged = ImportState.Unstaged.make({})
+  const stagedEvent = yield* decideOne(
+    StageImport.decide(
+      unstaged,
+      StageImport.Command.make({ importId, fileName: "items.csv", rows: 1, columns: "sku=A" })
+    )
+  )
+  const stagedState = ImportStaged.evolve(unstaged, stagedEvent)
+
+  const matchedEvent = yield* decideOne(
+    MatchColumn.decide(stagedState, MatchColumn.Command.make({ importId, opening: 0, saw: 0, columns: "sku=B" }))
+  )
+  const matchedState = ColumnMatched.evolve(stagedState, matchedEvent)
+
+  const confirmedEvent = yield* decideOne(
+    ConfirmImport.decide(
+      matchedState,
+      ConfirmImport.Command.make({
+        importId,
+        planId,
+        seen: 1,
+        planAt: 1,
+        shown: Digest.make("same"),
+        plan: Digest.make("same"),
+        created: 1,
+        updated: 0,
+        already: 0,
+        notImported: 0
+      })
+    )
+  )
+  const confirmedState = ItemsWritten.evolve(
+    ImportConfirmed.evolve(matchedState, confirmedEvent),
+    ItemsWritten.Event.make({ plan: planId, created: 1, updated: 0, skipped: [] })
+  )
+
+  const takenBackEvent = yield* decideOne(
+    TakeBackImport.decide(confirmedState, TakeBackImport.Command.make({ importId, seen: 2, kept: 0, keptReplaced: 0 }))
+  )
+  const afterTakeBack = ImportTakenBack.evolve(confirmedState, takenBackEvent)
+  const takenBackState = ItemsTakenBack.evolve(
+    afterTakeBack,
+    ItemsTakenBack.Event.make({
+      takeBack: 3,
+      removed: 1,
+      restored: 0,
+      kept: 0,
+      keptReplaced: 0,
+      keptRows: [],
+      by: "mem_dana"
+    })
+  )
+
+  const reopenedEvent = yield* decideOne(
+    ReopenImport.decide(takenBackState, ReopenImport.Command.make({ importId, seen: 3 }))
+  )
+  const reopenedState = ImportReopened.evolve(takenBackState, reopenedEvent)
+
+  const removedEvent = yield* decideOne(
+    RemoveImport.decide(reopenedState, RemoveImport.Command.make({ importId, seen: 4 }))
+  )
+
+  const table = StagedTable.make({
+    fileName: "items.csv",
+    kind: "Csv",
+    sheet: O.none(),
+    headerRowNumber: 1,
+    columns: [StagedColumn.make({ index: 0, letter: "A", label: "SKU" })],
+    rows: [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "SKU-0001", shown: O.none() })] })],
+    notes: []
+  })
+
+  const writes = writesOf({
+    organizationId: O.some(organizationId),
+    names: { mem_dana: "Dana Whitfield" },
+    stored: [],
+    compared: { table: O.some(table), storedItems: [], createdIds: [], suggestions: [] },
+    batch: [
+      inputOf({ event: stagedEvent, seq: 1, commandId: importId }),
+      inputOf({ event: matchedEvent, seq: 2, commandId: "cmd-2" }),
+      inputOf({ event: reopenedEvent, seq: 3, commandId: "cmd-3" }),
+      inputOf({ event: removedEvent, seq: 4, commandId: "cmd-4" })
+    ]
+  })
+
+  return {
+    events: [stagedEvent, matchedEvent, confirmedEvent, takenBackEvent, reopenedEvent, removedEvent] as const,
+    writes
+  }
 })
 
 describe("Catalog operator attribution", () => {
   it.effect(
     "decodes stored Actor, import events and ImportLine without an operator field as None, and preserves named operators",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const legacyActor = yield* S.decodeUnknownEffect(Actor)({
-        organizationId,
-        memberId: "mem_dana",
-        name: "Dana Whitfield",
-        role: "admin"
-      })
-      const legacyStaged = yield* S.decodeUnknownEffect(ImportStaged.Event)({
-        _tag: "ImportStaged",
-        organizationId,
-        fileName: "legacy.csv",
-        rows: 1,
-        columns: "sku=A",
-        by: "mem_dana"
-      })
-      const legacyMatched = yield* S.decodeUnknownEffect(ColumnMatched.Event)({
-        _tag: "ColumnMatched",
-        change: 1,
-        matching: 1,
-        columns: "sku=B",
-        by: "mem_dana"
-      })
-      const legacyConfirmed = yield* S.decodeUnknownEffect(ImportConfirmed.Event)({
-        _tag: "ImportConfirmed",
-        change: 2,
-        plan: planId,
-        created: 1,
-        updated: 0,
-        already: 0,
-        notImported: 0,
-        by: "mem_dana"
-      })
-      const legacyTakenBack = yield* S.decodeUnknownEffect(ImportTakenBack.Event)({
-        _tag: "ImportTakenBack",
-        change: 3,
-        removed: 1,
-        kept: 0,
-        restored: 0,
-        keptReplaced: 0,
-        by: "mem_dana"
-      })
-      const legacyReopened = yield* S.decodeUnknownEffect(ImportReopened.Event)({
-        _tag: "ImportReopened",
-        change: 4,
-        by: "mem_dana"
-      })
-      const legacyRemoved = yield* S.decodeUnknownEffect(ImportRemoved.Event)({
-        _tag: "ImportRemoved",
-        change: 5,
-        by: "mem_dana"
-      })
-      const legacyLine = yield* S.decodeUnknownEffect(ImportLine)({
+      const legacyActor = yield* decodeWireJson(
+        Actor,
+        JSON.stringify({
+          organizationId,
+          memberId: "mem_dana",
+          name: "Dana Whitfield",
+          role: "admin"
+        })
+      )
+      const legacyStaged = yield* decodeWireJson(
+        ImportStaged.Event,
+        JSON.stringify({
+          _tag: "ImportStaged",
+          organizationId,
+          fileName: "legacy.csv",
+          rows: 1,
+          columns: "sku=A",
+          by: "mem_dana"
+        })
+      )
+      const legacyMatched = yield* decodeWireJson(
+        ColumnMatched.Event,
+        JSON.stringify({
+          _tag: "ColumnMatched",
+          change: 1,
+          matching: 1,
+          columns: "sku=B",
+          by: "mem_dana"
+        })
+      )
+      const legacyConfirmed = yield* decodeWireJson(
+        ImportConfirmed.Event,
+        JSON.stringify({
+          _tag: "ImportConfirmed",
+          change: 2,
+          plan: planId,
+          created: 1,
+          updated: 0,
+          already: 0,
+          notImported: 0,
+          by: "mem_dana"
+        })
+      )
+      const legacyTakenBack = yield* decodeWireJson(
+        ImportTakenBack.Event,
+        JSON.stringify({
+          _tag: "ImportTakenBack",
+          change: 3,
+          removed: 1,
+          kept: 0,
+          restored: 0,
+          keptReplaced: 0,
+          by: "mem_dana"
+        })
+      )
+      const legacyReopened = yield* decodeWireJson(
+        ImportReopened.Event,
+        JSON.stringify({
+          _tag: "ImportReopened",
+          change: 4,
+          by: "mem_dana"
+        })
+      )
+      const legacyRemoved = yield* decodeWireJson(
+        ImportRemoved.Event,
+        JSON.stringify({
+          _tag: "ImportRemoved",
+          change: 5,
+          by: "mem_dana"
+        })
+      )
+      const legacyLine = yield* decodeEncoded(ImportLine, {
         id: ActivityId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c90"),
         organizationId,
         actorId: MemberId.make("mem_dana"),
@@ -160,23 +315,29 @@ describe("Catalog operator attribution", () => {
         legacyRemoved,
         legacyLine
       ]) {
-        expect(O.isNone(decoded.operator)).toBe(true)
+        assertNone(decoded.operator)
       }
 
-      const markedActor = yield* S.decodeUnknownEffect(Actor)({
-        organizationId,
-        memberId: "mem_dana",
-        name: "Dana Whitfield",
-        role: "admin",
-        operator: "Casey Operator"
-      })
-      const markedRemoved = yield* S.decodeUnknownEffect(ImportRemoved.Event)({
-        _tag: "ImportRemoved",
-        change: 5,
-        by: "mem_dana",
-        operator: "Casey Operator"
-      })
-      const markedLine = yield* S.decodeUnknownEffect(ImportLine)({
+      const markedActor = yield* decodeWireJson(
+        Actor,
+        JSON.stringify({
+          organizationId,
+          memberId: "mem_dana",
+          name: "Dana Whitfield",
+          role: "admin",
+          operator: "Casey Operator"
+        })
+      )
+      const markedRemoved = yield* decodeWireJson(
+        ImportRemoved.Event,
+        JSON.stringify({
+          _tag: "ImportRemoved",
+          change: 5,
+          by: "mem_dana",
+          operator: "Casey Operator"
+        })
+      )
+      const markedLine = yield* decodeEncoded(ImportLine, {
         id: ActivityId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c90"),
         organizationId,
         actorId: MemberId.make("mem_dana"),
@@ -197,140 +358,17 @@ describe("Catalog operator attribution", () => {
   it.effect(
     "records actor.operator across all six activity-emitting import commands and DraftRows writes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const unstaged = ImportState.Unstaged.make({})
-      const stagedEvent = yield* decideOne(
-        StageImport.decide(
-          unstaged,
-          StageImport.Command.make({ importId, fileName: "items.csv", rows: 1, columns: "sku=A" })
-        )
-      )
-      const stagedState = ImportStaged.evolve(unstaged, stagedEvent)
-
-      const matchedEvent = yield* decideOne(
-        MatchColumn.decide(stagedState, MatchColumn.Command.make({ importId, opening: 0, saw: 0, columns: "sku=B" }))
-      )
-      const matchedState = ColumnMatched.evolve(stagedState, matchedEvent)
-
-      const confirmedEvent = yield* decideOne(
-        ConfirmImport.decide(
-          matchedState,
-          ConfirmImport.Command.make({
-            importId,
-            planId,
-            seen: 1,
-            planAt: 1,
-            shown: Digest.make("same"),
-            plan: Digest.make("same"),
-            created: 1,
-            updated: 0,
-            already: 0,
-            notImported: 0
-          })
-        )
-      )
-      const confirmedState = ItemsWritten.evolve(
-        ImportConfirmed.evolve(matchedState, confirmedEvent),
-        ItemsWritten.Event.make({ plan: planId, created: 1, updated: 0, skipped: [] })
-      )
-
-      const takenBackEvent = yield* decideOne(
-        TakeBackImport.decide(
-          confirmedState,
-          TakeBackImport.Command.make({ importId, seen: 2, kept: 0, keptReplaced: 0 })
-        )
-      )
-      const afterTakeBack = ImportTakenBack.evolve(confirmedState, takenBackEvent)
-
-      const takenBackState = ImportState.TakenBack.make({
-        organizationId,
-        rows: 1,
-        confirms: 1,
-        matching: 1,
-        columns: "sku=B",
-        changes: 3,
-        confirmedAt: 2,
-        confirmedPlan: O.none(),
-        planHistory: afterTakeBack.planHistory,
-        writtenAt: 2,
-        tookBackAt: 3,
-        walkedAt: 3,
-        pendingCreates: 0,
-        pendingUpdates: 0,
-        inForce: 0,
-        replaced: 0,
-        kept: 0,
-        keptReplaced: 0,
-        standing: 0,
-        removed: 1,
-        restored: 0,
-        suggestions: 0
-      })
-
-      const reopenedEvent = yield* decideOne(
-        ReopenImport.decide(takenBackState, ReopenImport.Command.make({ importId, seen: 3 }))
-      )
-      const reopenedState = ImportReopened.evolve(takenBackState, reopenedEvent)
-
-      const removedEvent = yield* decideOne(
-        RemoveImport.decide(reopenedState, RemoveImport.Command.make({ importId, seen: 4 }))
-      )
-
-      for (const emitted of [stagedEvent, matchedEvent, confirmedEvent, takenBackEvent, reopenedEvent, removedEvent]) {
-        expect(emitted.operator).toEqual(O.some(casey))
-      }
-
-      const inputOf = (entry: { readonly event: DraftRowsInput["event"]; readonly seq: number }): DraftRowsInput => ({
-        key: Import.ref(importId),
-        route: undefined,
-        source: Import.ref(importId),
-        event: entry.event,
-        envelope: {
-          id: importId,
-          stream: `Import/${importId}`,
-          seq: entry.seq,
-          at,
-          commandId: entry.seq === 1 ? importId : `cmd-${entry.seq}`,
-          correlationId: `corr-${entry.seq}`
-        },
-        state: undefined,
-        position: entry.seq
-      })
-
-      const table = StagedTable.make({
-        fileName: "items.csv",
-        kind: "Csv",
-        sheet: O.none(),
-        headerRowNumber: 1,
-        columns: [StagedColumn.make({ index: 0, letter: "A", label: "SKU" })],
-        rows: [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "SKU-0001" })] })],
-        notes: []
-      })
-
-      const writes = writesOf({
-        organizationId: O.some(organizationId),
-        names: { mem_dana: "Dana Whitfield" },
-        stored: [],
-        compared: { table: O.some(table), storedItems: [], createdIds: [], suggestions: [] },
-        batch: [
-          inputOf({ event: stagedEvent, seq: 1 }),
-          inputOf({ event: matchedEvent, seq: 2 }),
-          inputOf({ event: reopenedEvent, seq: 3 }),
-          inputOf({ event: removedEvent, seq: 4 })
-        ]
-      })
-
-      const uploadKind = writes[0]?.kind
-      const reopenKind = writes[2]?.kind
-      const removeKind = writes[3]?.kind
-      expect(uploadKind?._tag === "Staged" ? uploadKind.start.activity.operator : O.none()).toEqual(O.some(casey))
+      const { events, writes } = yield* runOperatorLifecycle()
+      expect(A.map(events, (emitted) => emitted.operator)).toEqual(A.replicate(O.some(casey), 6))
+      expect(operatorOfWrite(O.fromUndefinedOr(writes[0]))).toEqual(O.some(casey))
       expect(
         O.fromUndefinedOr(writes[1]).pipe(
           O.flatMap((write) => A.head(write.matched)),
           O.flatMap((line) => line.operator)
         )
       ).toEqual(O.some(casey))
-      expect(reopenKind?._tag === "Reopened" ? reopenKind.activity.operator : O.none()).toEqual(O.some(casey))
-      expect(removeKind?._tag === "Removed" ? removeKind.activity.operator : O.none()).toEqual(O.some(casey))
+      expect(operatorOfWrite(O.fromUndefinedOr(writes[2]))).toEqual(O.some(casey))
+      expect(operatorOfWrite(O.fromUndefinedOr(writes[3]))).toEqual(O.some(casey))
     })
   )
 
@@ -348,7 +386,15 @@ describe("Catalog operator attribution", () => {
 
       yield* plans.stage({
         organizationId,
-        plan: { commandId: planId, plan: ConfirmPlan.make({ draft: importId, rows: [] }) }
+        plan: StagedConfirmPlan.make({
+          commandId: planId,
+          seen: 1,
+          shown: Digest.make("same"),
+          planAt: 1,
+          digest: Digest.make("same"),
+          plan: ConfirmPlan.make({ draft: importId, rows: [] }),
+          replacements: []
+        })
       })
       yield* store.staged(BatchStaged.make({ place: place(1), importId, organizationId, fileName: "items.csv" }))
       yield* store.confirmed(

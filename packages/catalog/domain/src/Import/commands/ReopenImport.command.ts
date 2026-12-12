@@ -6,6 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -166,6 +167,8 @@ export const decide: {
     if (s.tookBackAt !== s.walkedAt) return yield* StillBeingTakenBack.make({})
     if (cmd.seen !== s.changes) return yield* ReviewMovedOn.make({ last: s.changes })
     if (ImportState.guards.Imported(s) && s.writtenAt !== s.confirmedAt) return yield* ItemsStillBeingWritten.make({})
-    return [ImportReopened.Event.make({ change: s.changes + 1, by: actor.memberId, operator: actor.operator })]
+    return [
+      ImportReopened.Event.make({ change: s.changes + 1, by: actor.memberId, ...Struct.pick(actor, ["operator"]) })
+    ]
   })
 )

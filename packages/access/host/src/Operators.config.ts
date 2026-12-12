@@ -10,7 +10,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import { dual, pipe } from "effect/Function"
+import { dual, identity, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
@@ -30,6 +30,7 @@ import { admin } from "better-auth/plugins/admin"
 import { userAc } from "better-auth/plugins/admin/access"
 
 import { hook } from "@beep/better-auth/Hooks"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
@@ -104,14 +105,30 @@ const marked = (session: unknown) =>
     onSome: ({ impersonatedBy }) => O.exists(impersonatedBy, Str.isNonEmpty)
   })
 
+const VerifiedFlag = S.Union([S.Boolean, S.BooleanFromBit]).pipe(
+  $I.annotate("VerifiedFlag", {
+    description: "Whether an account email is verified, as PostgreSQL boolean or SQLite integer bit"
+  }),
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+)
+
 /** A signed-in account on the named list, with a verified email. */
 const namedOperator: {
-  (user: { readonly email: string; readonly emailVerified: boolean }): (operators: ReadonlyArray<string>) => boolean
-  (operators: ReadonlyArray<string>, user: { readonly email: string; readonly emailVerified: boolean }): boolean
+  (user: {
+    readonly email: string
+    readonly emailVerified: boolean | number
+  }): (operators: ReadonlyArray<string>) => boolean
+  (
+    operators: ReadonlyArray<string>,
+    user: { readonly email: string; readonly emailVerified: boolean | number }
+  ): boolean
 } = dual(
   2,
-  (operators: ReadonlyArray<string>, user: { readonly email: string; readonly emailVerified: boolean }): boolean =>
-    user.emailVerified === true && namesOperator(operators, user.email)
+  (
+    operators: ReadonlyArray<string>,
+    user: { readonly email: string; readonly emailVerified: boolean | number }
+  ): boolean =>
+    O.exists(VerifiedFlag.decodeUnknownOption(user.emailVerified), identity) && namesOperator(operators, user.email)
 )
 
 const accountOf = <Account extends { readonly id: string; readonly name: string }>(found: O.Option<Account>) =>

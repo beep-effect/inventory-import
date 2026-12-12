@@ -426,12 +426,12 @@ const batchOf = (row: StoredBatch): ImportBatch =>
         change: row.takeBackChange,
         by: row.takenBackById,
         byName: row.takenBackByName,
-        operator: row.takenBackOperator,
         at: row.takenBackAt
       }),
       (back) =>
         BatchTakeBack.make({
           ...back,
+          operator: row.takenBackOperator,
           counts: O.map(O.all({ removed: row.removed, restored: row.restored, kept: row.kept }), TakeBackCounts.make)
         })
     )

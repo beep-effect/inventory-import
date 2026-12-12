@@ -72,6 +72,7 @@ const table = stagedTableOf({
 
 const uploaded = {
   by: "ana",
+  operator: O.none(),
   kind: "Upload",
   action: "UploadedAFile",
   fact: O.some(ActivityFact.cases.Uploaded.make({ fileName: "items.csv", rows: 2 })),
@@ -319,6 +320,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           uploaded,
           {
             by: "ana",
+            operator: O.none(),
             kind: "Import",
             action: "ReopenedAnImport",
             fact: O.some(ActivityFact.cases.ReopenedAfterTakeBack.make({ fileName: "items.csv" })),
@@ -333,6 +335,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           uploaded,
           {
             by: "ana",
+            operator: O.none(),
             kind: "Import",
             action: "ReopenedAnImport",
             fact: O.some(ActivityFact.cases.ReopenedAfterTakeBack.make({ fileName: "items.csv" })),
@@ -340,6 +343,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           },
           {
             by: "ana",
+            operator: O.none(),
             kind: "Import",
             action: "RemovedAnImport",
             fact: O.some(ActivityFact.cases.RemovedAfterTakeBack.make({ fileName: "items.csv", rows: 2 })),
@@ -389,6 +393,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           uploaded,
           {
             by: "ana",
+            operator: O.none(),
             kind: "Import",
             action: "ReopenedAnImport",
             fact: O.some(ActivityFact.cases.ReopenedForRows.make({ fileName: "items.csv" })),
@@ -433,6 +438,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           uploaded,
           {
             by: "ana",
+            operator: O.none(),
             kind: "Import",
             action: "RemovedAnImport",
             fact: O.some(ActivityFact.cases.RemovedOpen.make({ fileName: "items.csv", rows: 2 })),

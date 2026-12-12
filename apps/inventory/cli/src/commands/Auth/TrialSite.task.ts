@@ -237,11 +237,11 @@ export const send = Effect.fn("TrialSite.send")(function* (
  *
  * @category programs
  */
-export const decoded = <A, I>(input: {
+export const decoded = <Sc extends S.Constraint & { readonly DecodingServices: never }>(input: {
   readonly response: HttpClientResponse.HttpClientResponse
-  readonly schema: S.Codec<A, I>
+  readonly schema: Sc
   readonly what: string
-}) =>
+}): Effect.Effect<Sc["Type"], CommandFailed> =>
   HttpClientResponse.schemaBodyJson(input.schema)(input.response).pipe(
     Effect.mapError(() => failed(`${input.what} returned an unexpected body.`))
   )

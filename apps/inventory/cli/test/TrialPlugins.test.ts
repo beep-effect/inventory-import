@@ -9,7 +9,6 @@ import { expect, it } from "@effect/vitest"
 import { assertDefined, assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Fiber from "effect/Fiber"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -474,14 +473,10 @@ it.effect(
     const fetch = answering({
       answers: [...A.take(operators, 39), ...A.map(A.range(1, 21), () => unattributedActivity)]
     })
-    const checking = yield* ranAgainst({
-      command: authTrialOperatorsCommand,
-      words: ["trial-operators"],
-      env,
-      fetch
-    }).pipe(Effect.forkChild({ startImmediately: true }))
-    yield* TestClock.adjust("1 second").pipe(Effect.repeat({ times: 19 }))
-    const ran = yield* Fiber.join(checking)
+    const ran = yield* Effect.raceFirst(
+      ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch }),
+      TestClock.adjust("1 second").pipe(Effect.andThen(Effect.yieldNow), Effect.forever)
+    )
     assertFailure(
       ran.result,
       CommandFailed.make({
@@ -502,14 +497,10 @@ it.effect(
         ...A.drop(operators, 40)
       ]
     })
-    const checking = yield* ranAgainst({
-      command: authTrialOperatorsCommand,
-      words: ["trial-operators"],
-      env,
-      fetch
-    }).pipe(Effect.forkChild({ startImmediately: true }))
-    yield* TestClock.adjust("1 second")
-    const ran = yield* Fiber.join(checking)
+    const ran = yield* Effect.raceFirst(
+      ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch }),
+      TestClock.adjust("1 second").pipe(Effect.andThen(Effect.yieldNow), Effect.forever)
+    )
     assertSuccess(ran.result, undefined)
   })
 )

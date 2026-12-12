@@ -9,12 +9,11 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertNone, assertTrue } from "@effect/vitest/utils"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -28,6 +27,7 @@ import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { StagingOutcome } from "@inventory/catalog-contract/Staging/FileProblem.read"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -379,30 +379,28 @@ const waitUntil = Effect.fnUntraced(function* <A, E, R>(input: {
   )
 })
 
-const pressWithLatest = (input: {
+const pressWithLatest = Effect.fnUntraced(function* (input: {
   readonly send: ReturnType<typeof browser>["send"]
   readonly importId: ImportId
   // literal-case: HTTP method names.
   readonly method: "POST" | "DELETE"
   readonly pathSuffix: string
   readonly commandId: string
-}): Effect.Effect<BrowserAnswer, Cause.NoSuchElementError | S.SchemaError, TestFetch> =>
-  input.send(`/api/v1/imports/${input.importId}`, { method: "GET", body: O.none(), extra: {} }).pipe(
-    Effect.flatMap((viewAnswer) =>
-      viewAnswer.status !== 200
-        ? Effect.succeed(viewAnswer)
-        : ImportView.decodeUnknownEffect(viewAnswer.json).pipe(
-            Effect.flatMap((view) => Effect.fromOption(view.press)),
-            Effect.flatMap((press) =>
-              input.send(`/api/v1/imports/${input.importId}${input.pathSuffix}`, {
-                method: input.method,
-                body: O.some({ commandId: input.commandId, seen: press.seen }),
-                extra: {}
-              })
-            )
-          )
-    )
-  )
+}): Effect.fn.Return<BrowserAnswer, Cause.NoSuchElementError | S.SchemaError, TestFetch> {
+  const viewAnswer = yield* input.send(`/api/v1/imports/${input.importId}`, {
+    method: "GET",
+    body: O.none(),
+    extra: {}
+  })
+  if (viewAnswer.status !== 200) return viewAnswer
+  const view = yield* ImportView.decodeUnknownEffect(viewAnswer.json)
+  const press = yield* Effect.fromOption(view.press)
+  return yield* input.send(`/api/v1/imports/${input.importId}${input.pathSuffix}`, {
+    method: input.method,
+    body: O.some({ commandId: input.commandId, seen: press.seen }),
+    extra: {}
+  })
+})
 
 layer(signInApp({ ...signInStart, settings: { AUTH_OPERATOR_EMAILS: "dana@example-works.test" } }), {
   timeout: "60 seconds"
@@ -411,7 +409,7 @@ layer(signInApp({ ...signInStart, settings: { AUTH_OPERATOR_EMAILS: "dana@exampl
     "records operator attribution through the catalog model across upload, confirm, take-back, reopen and remove",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      Cause.NoSuchElementError | S.SchemaError | SqlError.SqlError,
+      Cause.NoSuchElementError | FileProblem | S.SchemaError | SqlError.SqlError,
       TestFetch | SqlClient.SqlClient
     > {
       const sql = yield* SqlClient.SqlClient
@@ -456,8 +454,7 @@ layer(signInApp({ ...signInStart, settings: { AUTH_OPERATOR_EMAILS: "dana@exampl
       const started = yield* S.decodeUnknownEffect(S.Struct({ id: ImportId }).pipe(StagingOutcome, S.toCodecJson))(
         begun.json
       )
-      assertTrue(Result.isSuccess(started), "expected operator audit upload to begin")
-      const id = started.success.id
+      const { id } = yield* Effect.fromResult(started)
 
       const chunked = yield* operatorBrowser.send(`/api/v1/imports/uploads/${id}/chunks`, {
         method: "PUT",
@@ -473,8 +470,8 @@ layer(signInApp({ ...signInStart, settings: { AUTH_OPERATOR_EMAILS: "dana@exampl
       })
       expect(finishedAnswer.status).toBe(200)
       const finished = yield* S.decodeUnknownEffect(ImportView.pipe(StagingOutcome, S.toCodecJson))(finishedAnswer.json)
-      assertTrue(Result.isSuccess(finished), "expected operator audit upload to finish")
-      const stagedPress = yield* Effect.fromOption(finished.success.press)
+      const finishedView = yield* Effect.fromResult(finished)
+      const stagedPress = yield* Effect.fromOption(finishedView.press)
 
       const committedAnswer = yield* operatorBrowser.send(`/api/v1/imports/${id}/commit`, {
         method: "POST",
@@ -482,7 +479,7 @@ layer(signInApp({ ...signInStart, settings: { AUTH_OPERATOR_EMAILS: "dana@exampl
           commandId: ConfirmId.make(SecureRandom.uuidV4Unsafe()),
           seen: stagedPress.seen,
           shown: stagedPress.shown,
-          revision: finished.success.revision,
+          revision: finishedView.revision,
           madeOn: {},
           set: {},
           clear: []

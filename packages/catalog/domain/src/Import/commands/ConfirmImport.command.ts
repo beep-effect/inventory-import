@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -260,7 +261,7 @@ export const decide: {
         already: cmd.already,
         notImported: cmd.notImported,
         by: actor.memberId,
-        operator: actor.operator
+        ...Struct.pick(actor, ["operator"])
       })
     ]
   })

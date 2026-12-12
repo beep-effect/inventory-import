@@ -196,10 +196,9 @@ const requirePress = Effect.fn("AuthTrialOperators.requirePress")(function* (inp
   readonly view: OperatorImportView
   readonly what: string
 }): Effect.fn.Return<OperatorPressPicture, CommandFailed> {
-  return yield* O.match(input.view.press, {
-    onNone: () => Effect.fail(failed(`${input.what} returned no press picture.`)),
-    onSome: Effect.succeed
-  })
+  return yield* Effect.fromOption(input.view.press).pipe(
+    Effect.mapError(() => failed(`${input.what} returned no press picture.`))
+  )
 })
 
 const sendWhileConflict = Effect.fn("AuthTrialOperators.sendWhileConflict")(function* (input: {

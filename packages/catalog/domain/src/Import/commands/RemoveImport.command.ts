@@ -6,6 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -138,6 +139,8 @@ export const decide: {
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
     const { actor, state: s } = yield* openSeenImport(before, cmd)
     if (s.inForce !== 0 || s.standing !== 0) return yield* HasItemsInForce.make({})
-    return [ImportRemoved.Event.make({ change: s.changes + 1, by: actor.memberId, operator: actor.operator })]
+    return [
+      ImportRemoved.Event.make({ change: s.changes + 1, by: actor.memberId, ...Struct.pick(actor, ["operator"]) })
+    ]
   })
 )

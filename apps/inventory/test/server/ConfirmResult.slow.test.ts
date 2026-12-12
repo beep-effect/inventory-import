@@ -51,9 +51,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
-import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
-import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
+import { ImportEvent } from "@inventory/catalog-domain/Import/events/ImportEvent.union"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -97,9 +95,9 @@ const delivering = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
  * class, so it is told apart by decoding it as that event.
  */
 const isA = {
-  ImportConfirmed: (event: unknown) => O.isSome(ImportConfirmed.Event.decodeUnknownOption(event)),
-  ItemsWritten: (event: unknown) => O.isSome(ItemsWritten.Event.decodeUnknownOption(event)),
-  ItemsTakenBack: (event: unknown) => O.isSome(ItemsTakenBack.Event.decodeUnknownOption(event))
+  ImportConfirmed: ImportEvent.guards.ImportConfirmed,
+  ItemsWritten: ImportEvent.guards.ItemsWritten,
+  ItemsTakenBack: ImportEvent.guards.ItemsTakenBack
 }
 
 /**
@@ -112,7 +110,7 @@ const receiptOf = Effect.fn("test.receiptOf")(function* ({
   is
 }: {
   readonly importId: ImportId
-  readonly is: (event: unknown) => boolean
+  readonly is: (event: ImportEvent) => boolean
 }): Effect.fn.Return<AtLeastInput, never, Models | Scope.Scope> {
   const models = yield* Models
   const member = yield* models.catalogMember
@@ -168,45 +166,47 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
       const table = yield* stage(new File([messy], "items_messy.csv"))
       const staged = yield* delivering(upload({ client, table }).pipe(marcus))
       yield* host.batchesWritten.close
-      yield* delivering(
-        client.imports
-          .commit({
-            params: { id: staged.id },
-            payload: ConfirmRequest.make({
-              ...pressed(staged),
-              revision: staged.revision,
-              madeOn: {},
-              set: {},
-              clear: []
+      yield* Effect.gen(function* () {
+        yield* delivering(
+          client.imports
+            .commit({
+              params: { id: staged.id },
+              payload: ConfirmRequest.make({
+                ...pressed(staged),
+                revision: staged.revision,
+                madeOn: {},
+                set: {},
+                clear: []
+              })
             })
-          })
-          .pipe(marcus)
-      )
-      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
-      const stored = yield* client.items.list().pipe(as("mem_priya"))
-      expect(stored.length).toBe(155)
+            .pipe(marcus)
+        )
+        yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+        const stored = yield* client.items.list().pipe(as("mem_priya"))
+        expect(stored.length).toBe(155)
 
-      // With the confirm's receipt: who and when, and no count, while the items' counts are not written.
-      const confirmed = yield* receiptOf({ importId: staged.id, is: isA.ImportConfirmed })
-      const atConfirm = yield* countsAfter({ importId: staged.id, receipt: confirmed })
-      expect(atConfirm.kind).toBe("Writing")
+        // With the confirm's receipt: who and when, and no count, while the items' counts are not written.
+        const confirmed = yield* receiptOf({ importId: staged.id, is: isA.ImportConfirmed })
+        const atConfirm = yield* countsAfter({ importId: staged.id, receipt: confirmed })
+        expect(atConfirm.kind).toBe("Writing")
 
-      // With the receipt of the items written: it waits for their counts, and answers nothing while the gate is shut.
-      const written = yield* receiptOf({ importId: staged.id, is: isA.ItemsWritten })
-      const asked = yield* Effect.forkChild(countsAfter({ importId: staged.id, receipt: written }))
-      yield* TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.repeat({ times: 40 }))
-      const meanwhile = yield* Effect.sync(() => asked.pollUnsafe())
-      expect(meanwhile).toBeUndefined()
-      yield* host.batchesWritten.open
-      const counts = yield* asked.pipe(Fiber.join, delivering)
-      assertTrue(ResultCounts.guards.Written(counts), `expected the counts, read ${counts.kind}`)
-      expect([counts.created, counts.updated, counts.already, counts.notImported, counts.takenBack]).toEqual([
-        155, 0, 0, 45, 0
-      ])
-      expect([
-        counts.created + counts.updated + counts.already + counts.notImported + counts.takenBack,
-        counts.rows
-      ]).toEqual([200, 200])
+        // With the receipt of the items written: it waits for their counts, and answers nothing while the gate is shut.
+        const written = yield* receiptOf({ importId: staged.id, is: isA.ItemsWritten })
+        const asked = yield* Effect.forkChild(countsAfter({ importId: staged.id, receipt: written }))
+        yield* TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.repeat({ times: 40 }))
+        const meanwhile = yield* Effect.sync(() => asked.pollUnsafe())
+        expect(meanwhile).toBeUndefined()
+        yield* host.batchesWritten.open
+        const counts = yield* asked.pipe(Fiber.join, delivering)
+        assertTrue(ResultCounts.guards.Written(counts), `expected the counts, read ${counts.kind}`)
+        expect([counts.created, counts.updated, counts.already, counts.notImported, counts.takenBack]).toEqual([
+          155, 0, 0, 45, 0
+        ])
+        expect([
+          counts.created + counts.updated + counts.already + counts.notImported + counts.takenBack,
+          counts.rows
+        ]).toEqual([200, 200])
+      }).pipe(Effect.ensuring(host.batchesWritten.open))
     })
   )
 
