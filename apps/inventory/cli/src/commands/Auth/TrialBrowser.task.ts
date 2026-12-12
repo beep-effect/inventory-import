@@ -18,7 +18,12 @@ import { failed, retryAfterDelay } from "./TrialSite.task.ts"
 
 const maxSignInAttempts = 3
 
-const waitForChallenge = Effect.fn("TrialBrowser.waitForChallenge")(function* (
+/**
+ * Wait until the mounted Turnstile challenge iframe populates its non-empty response input.
+ *
+ * @category programs
+ */
+export const waitForChallenge = Effect.fn("TrialBrowser.waitForChallenge")(function* (
   page: Page
 ): Effect.fn.Return<void, CommandFailed> {
   const iframe = page.locator("iframe[data-sign-in-verification]")

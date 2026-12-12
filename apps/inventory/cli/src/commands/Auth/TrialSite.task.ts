@@ -83,6 +83,34 @@ export const operatorTwo = "operator-two@inventory-trial.invalid"
 export const northlineOnly = "northline-member@inventory-trial.invalid"
 
 /**
+ * The email domain registered by the synthetic SSO trial providers on the integration stage.
+ *
+ * @category constants
+ */
+export const ssoDomain = "prairie-sso.invalid"
+
+/**
+ * The seeded SSO dual member belonging to both Prairie and Northline on the integration stage.
+ *
+ * @category constants
+ */
+export const ssoMember = `sso-member@${ssoDomain}`
+
+/**
+ * The seeded SSO member belonging only to Northline on the integration stage.
+ *
+ * @category constants
+ */
+export const ssoNorthline = `northline-sso@${ssoDomain}`
+
+/**
+ * An unlisted address on the synthetic SSO domain that must never be admitted or created.
+ *
+ * @category constants
+ */
+export const ssoUnlisted = `unlisted@${ssoDomain}`
+
+/**
  * Prairie's identifier on the deployed integration stage.
  *
  * @category constants
@@ -295,6 +323,14 @@ export const refusalOf = (input: { readonly response: HttpClientResponse.HttpCli
   decoded({ ...input, schema: Refusal })
 
 /**
+ * Whether `cookies` holds an active Better Auth session token cookie.
+ *
+ * @category predicates
+ */
+export const hasSessionCookie = (cookies: Cookies.Cookies): boolean =>
+  cookies.pipe(Cookies.toRecord, R.keys, A.some(Str.endsWith("session_token")))
+
+/**
  * Sign a seeded account in by password through the challenge, and keep its session cookies.
  *
  * @category programs
@@ -316,7 +352,7 @@ export const signIn = Effect.fn("TrialSite.signIn")(function* (input: {
   })
   const cookies = kept({ held: Cookies.empty, response })
   yield* holds({
-    ok: cookies.pipe(Cookies.toRecord, R.keys, A.some(Str.endsWith("session_token"))),
+    ok: hasSessionCookie(cookies),
     message: `${input.what} set no session cookie.`
   })
   return cookies

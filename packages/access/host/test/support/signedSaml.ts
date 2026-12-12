@@ -103,6 +103,7 @@ interface SignInput {
   readonly serviceProvider: string
   readonly redirect: string
   readonly email: string
+  readonly assertionId?: O.Option<string>
 }
 
 /** The identity-provider material an admin registers, and how it signs a response for one redirect. */
@@ -161,6 +162,10 @@ export const samlFixture = Effect.fnUntraced(function* (): Effect.fn.Return<Saml
     const now = DateTime.nowUnsafe()
     const issued = DateTime.formatIso(now)
     const expires = now.pipe(DateTime.addDuration(Duration.minutes(5)), DateTime.formatIso)
+    const assertionId = O.fromUndefinedOr(input.assertionId).pipe(
+      O.flatten,
+      O.getOrElse(() => `_${SecureRandom.uuidV4Unsafe()}`)
+    )
     const audience = provider.entityMeta.getEntityID()
     const recipient = firstOf(provider.entityMeta.getAssertionConsumerService(Constants.wording.binding.post))
     const filled = yield* Effect.tryPromise({
@@ -174,7 +179,7 @@ export const samlFixture = Effect.fnUntraced(function* (): Effect.fn.Return<Saml
             id: `_${SecureRandom.uuidV4Unsafe()}`,
             context: SamlLib.replaceTagsByValue(template, {
               ID: `_${SecureRandom.uuidV4Unsafe()}`,
-              AssertionID: `_${SecureRandom.uuidV4Unsafe()}`,
+              AssertionID: assertionId,
               Destination: recipient,
               Audience: audience,
               SubjectRecipient: recipient,

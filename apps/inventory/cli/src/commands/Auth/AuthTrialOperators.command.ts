@@ -18,7 +18,6 @@ import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
-import * as Ref from "effect/Ref"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
@@ -26,19 +25,17 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Cookies from "effect/http/Cookies"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
-import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import { closedOperatorPaths } from "@inventory/access-host/Operators"
 
 import { $I } from "../../../../src/internal/identity.ts"
 import type { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
+import { TrialImportView, pressImport, pressOf, sendWhileConflict, stageTemporaryImport } from "./TrialImport.task.ts"
 import {
   decoded,
   exchange,
-  failed,
   holds,
-  kept,
   northlineOnly,
   operator,
   prairieId,
@@ -91,40 +88,6 @@ class OperatorMembershipRefusal extends S.Opaque<OperatorMembershipRefusal, { re
   }).pipe($I.annotate("OperatorMembershipRefusal", { description: "A People API 403 Forbidden envelope" }))
 ) {}
 
-class OperatorUploadStarted extends S.Opaque<OperatorUploadStarted, { readonly brand: unique symbol }>()(
-  S.TaggedStruct("Success", {
-    success: S.Struct({ id: S.String }).pipe(S.annotateKey({ description: "The staged upload identifier" }))
-  }).pipe(
-    $I.annotate("OperatorUploadStarted", {
-      description: "A successful start-upload outcome from /api/v1/imports/uploads"
-    })
-  )
-) {}
-
-class OperatorPressPicture extends S.Opaque<OperatorPressPicture, { readonly brand: unique symbol }>()(
-  S.Struct({
-    seen: S.Int,
-    shown: S.String
-  }).pipe($I.annotate("OperatorPressPicture", { description: "The import press picture used to advance an import" }))
-) {}
-
-class OperatorImportView extends S.Opaque<OperatorImportView, { readonly brand: unique symbol }>()(
-  S.Struct({
-    revision: S.Int,
-    press: S.OptionFromOptionalNullOr(OperatorPressPicture)
-  }).pipe($I.annotate("OperatorImportView", { description: "The import view fields required to confirm or remove" }))
-) {}
-
-class OperatorUploadFinished extends S.Opaque<OperatorUploadFinished, { readonly brand: unique symbol }>()(
-  S.TaggedStruct("Success", {
-    success: OperatorImportView
-  }).pipe(
-    $I.annotate("OperatorUploadFinished", {
-      description: "A successful finish-upload outcome from /api/v1/imports/uploads/:id/finish"
-    })
-  )
-) {}
-
 class OperatorTrialActivity extends S.Opaque<OperatorTrialActivity, { readonly brand: unique symbol }>()(
   S.Struct({
     actorId: S.String,
@@ -141,44 +104,6 @@ const NullBody = S.Null
 
 const allTrue = (checks: ReadonlyArray<boolean>): boolean => A.every(checks, Boolean)
 
-const auditHeaders = [
-  "sku",
-  "name",
-  "description",
-  "category",
-  "uom",
-  "unit_cost",
-  "quantity_on_hand",
-  "reorder_point",
-  "is_active",
-  "lot_tracked",
-  "tags",
-  "first_received_on",
-  "discontinued_on",
-  "dimensions",
-  "vendors"
-] as const
-
-const auditRow = [
-  "OPA-9991",
-  "Operator Audit Bolt",
-  "Temporary operator audit check item.",
-  "components",
-  "EA",
-  "12.50",
-  "10",
-  "2",
-  "true",
-  "false",
-  "",
-  "2026-01-01",
-  "",
-  "",
-  ""
-] as const
-
-const columnLetter = (index: number): string => String.fromCharCode(65 + index)
-
 const isAttributedAction = (input: { readonly entry: OperatorTrialActivity; readonly action: string }): boolean =>
   allTrue([
     input.entry.actorId === "mem_reviewer",
@@ -191,118 +116,6 @@ const hasAttributedAction = (input: {
   readonly entries: ReadonlyArray<OperatorTrialActivity>
   readonly action: string
 }): boolean => A.some(input.entries, (entry) => isAttributedAction({ entry, action: input.action }))
-
-const sendWhileConflict = Effect.fn("AuthTrialOperators.sendWhileConflict")(function* (input: {
-  readonly attempt: Effect.Effect<HttpClientResponse.HttpClientResponse, CommandFailed, HttpClient.HttpClient>
-  readonly status: number
-  readonly what: string
-}): Effect.fn.Return<HttpClientResponse.HttpClientResponse, CommandFailed, HttpClient.HttpClient> {
-  const response = yield* input.attempt.pipe(
-    Effect.repeat({
-      schedule: Schedule.spaced("1 second"),
-      times: 15,
-      until: (answered) => answered.status !== 409
-    })
-  )
-  yield* holds({
-    ok: response.status === input.status,
-    message: `${input.what} did not return HTTP ${input.status} (got HTTP ${response.status}).`
-  })
-  return response
-})
-
-const latestPress = Effect.fn("AuthTrialOperators.latestPress")(function* (input: {
-  readonly origin: string
-  readonly cookies: Cookies.Cookies
-  readonly uploadId: string
-  readonly what: string
-}): Effect.fn.Return<OperatorPressPicture, CommandFailed, HttpClient.HttpClient> {
-  const press = yield* send({
-    origin: input.origin,
-    method: "GET",
-    path: `/api/v1/imports/${input.uploadId}`,
-    status: 200,
-    cookies: input.cookies,
-    what: `Reading latest press picture for ${input.what}`
-  }).pipe(
-    Effect.flatMap((response) =>
-      decoded({
-        response,
-        schema: OperatorImportView,
-        what: `Reading latest press picture for ${input.what}`
-      })
-    ),
-    Effect.map((view) => view.press),
-    Effect.repeat({
-      schedule: Schedule.spaced("1 second"),
-      times: 15,
-      until: O.isSome
-    })
-  )
-  return yield* Effect.fromOption(press).pipe(
-    Effect.mapError(() => failed(`Reading latest press picture for ${input.what} returned no press picture.`))
-  )
-})
-
-/** Resolve the press picture from a view or re-read it with bounded retries when the model projection lags. */
-const pressOf = Effect.fn("AuthTrialOperators.pressOf")(function* (input: {
-  readonly view: OperatorImportView
-  readonly origin: string
-  readonly cookies: Cookies.Cookies
-  readonly uploadId: string
-  readonly what: string
-}): Effect.fn.Return<OperatorPressPicture, CommandFailed, HttpClient.HttpClient> {
-  return yield* O.match(input.view.press, {
-    onSome: Effect.succeed,
-    onNone: () =>
-      latestPress({
-        origin: input.origin,
-        cookies: input.cookies,
-        uploadId: input.uploadId,
-        what: input.what
-      })
-  })
-})
-
-const pressImport = Effect.fn("AuthTrialOperators.pressImport")(function* (input: {
-  readonly origin: string
-  readonly cookies: Cookies.Cookies
-  readonly uploadId: string
-  // literal-case: HTTP method names.
-  readonly method: "POST" | "DELETE"
-  readonly pathSuffix: string
-  readonly initialSeen: number
-  readonly commandId: string
-  readonly status: number
-  readonly what: string
-}): Effect.fn.Return<HttpClientResponse.HttpClientResponse, CommandFailed, HttpClient.HttpClient> {
-  const nextSeen = yield* Ref.make(O.some(input.initialSeen))
-  const attempt = Ref.modify(nextSeen, (current) => [current, O.none<number>()] as const).pipe(
-    Effect.flatMap(
-      O.match({
-        onNone: () =>
-          latestPress({
-            origin: input.origin,
-            cookies: input.cookies,
-            uploadId: input.uploadId,
-            what: input.what
-          }).pipe(Effect.map((press) => press.seen)),
-        onSome: Effect.succeed
-      })
-    ),
-    Effect.flatMap((seen) =>
-      exchange({
-        origin: input.origin,
-        method: input.method,
-        path: `/api/v1/imports/${input.uploadId}${input.pathSuffix}`,
-        cookies: input.cookies,
-        body: { commandId: input.commandId, seen },
-        what: input.what
-      })
-    )
-  )
-  return yield* sendWhileConflict({ attempt, status: input.status, what: input.what })
-})
 
 const waitForAttributedActivity = Effect.fn("AuthTrialOperators.waitForAttributedActivity")(function* (input: {
   readonly origin: string
@@ -741,81 +554,6 @@ const verifyImpersonationGuardrails = Effect.fn("AuthTrialOperators.verifyImpers
   }
 })
 
-const stageTemporaryImport = Effect.fn("AuthTrialOperators.stageTemporaryImport")(function* (input: {
-  readonly origin: string
-  readonly cookies: Cookies.Cookies
-}): Effect.fn.Return<
-  { readonly uploadId: string; readonly finished: OperatorUploadFinished },
-  CommandFailed,
-  HttpClient.HttpClient
-> {
-  const startedResponse = yield* send({
-    origin: input.origin,
-    method: "POST",
-    path: "/api/v1/imports/uploads",
-    status: 200,
-    cookies: input.cookies,
-    body: {
-      key: `operator-audit-${SecureRandom.uuidV4Unsafe()}`,
-      head: {
-        fileName: "operator-audit.csv",
-        kind: "Csv",
-        sheet: null,
-        headerRowNumber: 1,
-        columns: A.map(auditHeaders, (label, index) => ({ index, letter: columnLetter(index), label })),
-        notes: []
-      },
-      rowCount: 1,
-      chunkCount: 1
-    },
-    what: "Starting a temporary Prairie upload while impersonating an admin"
-  })
-  const started = yield* decoded({
-    response: startedResponse,
-    schema: OperatorUploadStarted,
-    what: "Starting a temporary Prairie upload while impersonating an admin"
-  })
-  const uploadId = started.success.id
-
-  const finishedResponse = yield* send({
-    origin: input.origin,
-    method: "PUT",
-    path: `/api/v1/imports/uploads/${uploadId}/chunks`,
-    status: 200,
-    cookies: input.cookies,
-    body: { seq: 0, rows: [{ rowNumber: 2, cells: A.map(auditRow, (text) => ({ text })) }] },
-    what: "Uploading a temporary Prairie chunk while impersonating an admin"
-  }).pipe(
-    Effect.andThen(
-      send({
-        origin: input.origin,
-        method: "POST",
-        path: `/api/v1/imports/uploads/${uploadId}/finish`,
-        status: 200,
-        cookies: input.cookies,
-        what: "Finishing the temporary Prairie upload while impersonating an admin"
-      })
-    ),
-    Effect.onError(() =>
-      send({
-        origin: input.origin,
-        method: "DELETE",
-        path: `/api/v1/imports/uploads/${uploadId}`,
-        status: 200,
-        cookies: input.cookies,
-        what: "Discarding the temporary Prairie upload"
-      }).pipe(Effect.ignore({ log: "Warn", message: "Could not discard temporary Prairie upload during cleanup" }))
-    )
-  )
-
-  const finished = yield* decoded({
-    response: finishedResponse,
-    schema: OperatorUploadFinished,
-    what: "Finishing the temporary Prairie upload while impersonating an admin"
-  })
-  return { uploadId, finished }
-})
-
 /** Verify Prairie upload, confirm, take-back, reopen, and remove while impersonating attribute the operator, then stop. */
 const verifyImpersonatedActivityAndStop = Effect.fn("AuthTrialOperators.verifyImpersonatedActivityAndStop")(
   function* (input: {
@@ -824,7 +562,13 @@ const verifyImpersonatedActivityAndStop = Effect.fn("AuthTrialOperators.verifyIm
   }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
     const { uploadId, finished } = yield* stageTemporaryImport({
       origin: input.origin,
-      cookies: input.asReviewerPrairie
+      cookies: input.asReviewerPrairie,
+      keyPrefix: "operator-audit",
+      fileName: "operator-audit.csv",
+      startWhat: "Starting a temporary Prairie upload while impersonating an admin",
+      chunkWhat: "Uploading a temporary Prairie chunk while impersonating an admin",
+      finishWhat: "Finishing the temporary Prairie upload while impersonating an admin",
+      discardWhat: "Discarding the temporary Prairie upload"
     })
     const stagedPress = yield* pressOf({
       view: finished.success,
@@ -853,7 +597,7 @@ const verifyImpersonatedActivityAndStop = Effect.fn("AuthTrialOperators.verifyIm
     })
     const confirmed = yield* decoded({
       response: commitResponse,
-      schema: OperatorImportView,
+      schema: TrialImportView,
       what: "Confirming the temporary Prairie import while impersonating an admin"
     })
     const confirmedPress = yield* pressOf({
@@ -895,7 +639,7 @@ const verifyImpersonatedActivityAndStop = Effect.fn("AuthTrialOperators.verifyIm
     })
     const reopened = yield* decoded({
       response: reopenedResponse,
-      schema: OperatorImportView,
+      schema: TrialImportView,
       what: "Reopening the temporary Prairie import while impersonating an admin"
     })
     const reopenedPress = yield* pressOf({
