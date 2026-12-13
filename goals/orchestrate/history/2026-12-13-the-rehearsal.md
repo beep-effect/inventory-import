@@ -101,6 +101,16 @@ The role had no holder from 08:03:05 to 08:07:02 (the release to B's claim), abo
 for the agreed second; from B's handover at 08:07:09 to the successor's claim at 08:08:45 the record named a holder
 that had not yet claimed. From release to the successor holding it again took 5 minutes 40 seconds.
 
+## The memory note
+
+The pull request ownership the holders kept by hand lived in the orchestrator's memory note on DankStation
+(`overnight-decisions-delegated`), as dated "ROUTING" and "HANDOVER" bullets. On 2026-12-13, as the holder asked, a
+paragraph now opens that note: routing is no longer kept there; the orchestrator is the thread
+`bun run beep orchestrator who` prints, a pull request's owner is what `bun run beep orchestrator route <pr>` prints,
+units no pull request names are in `bun run beep orchestrator register list`, and the bullets below are history. The
+bullets stay as Benjamin's record of the nights he was away. The memory index's line that named a lane's thread now
+points to `route` instead.
+
 ## Findings
 
 1. **The T3 CLI and a newer AppImage.** A sweep sent through a CLI newer than the running app is refused; fixed by
