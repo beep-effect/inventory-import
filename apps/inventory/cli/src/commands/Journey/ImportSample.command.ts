@@ -22,11 +22,12 @@ import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
-import type { BrowserContext, Page, Route } from "playwright-core"
+import type { BrowserContext, Page } from "playwright-core"
 
 import { App } from "../../App.service.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
 import { examples } from "../../Door.data.ts"
+import { accessRoute } from "./AccessRoute.task.ts"
 import type { Seen } from "./ImportSample.rules.ts"
 import {
   countsOf,
@@ -207,16 +208,7 @@ const gated = Effect.fn("journey.gated")(function* (input: {
 }): Effect.fn.Return<void, StepThrew> {
   const { page } = input
   const headers = accessHeaders(input.gate)
-  // Playwright holds the request until the Promise the handler returns settles.
-  const services = yield* Effect.context<never>()
-  const run = Effect.runPromiseWith(services)
-  const forward: (route: Route) => Promise<void> = (route) =>
-    run(
-      step(() => route.continue({ headers: { ...route.request().headers(), ...headers } })).pipe(
-        Effect.ignore({ log: "Warn", message: "a request to the preview could not be sent on with its Access token" })
-      )
-    )
-  yield* step(() => input.pages.route((url) => url.origin === input.origin, forward))
+  yield* accessRoute({ pages: input.pages, origin: input.origin, headers })
   yield* step(() => page.goto(input.origin))
   const signIn = page.getByRole("button", { name: "Sign in", exact: true })
   yield* step(() => signIn.waitFor({ timeout: stepLimit }))
