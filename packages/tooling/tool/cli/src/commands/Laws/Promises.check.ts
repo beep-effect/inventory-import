@@ -135,7 +135,7 @@ export const promiseEntryPoints: Readonly<Record<string, string>> = {
   "packages/tooling/tool/app-map/src/internal/locked.ts":
     "the guard's locked methods and context hooks, which Playwright's client and server call and await",
   "apps/inventory/cli/src/commands/Journey/AccessRoute.task.ts":
-    "the journeys' Playwright route handler for a preview's Access, which Playwright calls and awaits",
+    "the journeys' Playwright route handlers for a preview's Access, which Playwright calls and awaits",
   "packages/tooling/tool/app-map/src/internal/routes.ts":
     "Playwright's route handlers, which it calls and awaits before it releases the request or opens the WebSocket",
   "packages/client/src/Locks.browser.ts":

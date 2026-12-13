@@ -204,6 +204,7 @@ const gated = Effect.fn("journey.gated")(function* (input: {
   readonly pages: BrowserContext
   readonly page: Page
   readonly origin: string
+  readonly folder: string
   readonly gate: PreviewGate
 }): Effect.fn.Return<void, StepThrew> {
   const { page } = input
@@ -213,9 +214,12 @@ const gated = Effect.fn("journey.gated")(function* (input: {
   const signIn = page.getByRole("button", { name: "Sign in", exact: true })
   yield* step(() => signIn.waitFor({ timeout: stepLimit }))
   yield* step(() => page.getByLabel("Email or username", { exact: true }).fill(previewAccount))
-  yield* step(() => page.getByLabel("Password", { exact: true }).fill(Redacted.value(input.gate.password)))
+  const password = page.getByLabel("Password", { exact: true })
+  yield* step(() => password.fill(Redacted.value(input.gate.password)))
   yield* step(() => signIn.click())
-  yield* step(() => signIn.waitFor({ state: "detached", timeout: stepLimit }))
+  // The button reads otherwise while the sign-in is out; the form is gone only once the app has signed in.
+  yield* step(() => password.waitFor({ state: "detached", timeout: stepLimit }))
+  yield* shot({ page, folder: input.folder, name: "00-signed-in.png" })
 })
 
 /**
@@ -262,7 +266,10 @@ export const opened = Effect.fn("journey.opened")(function* (input: {
   yield* Console.log(`${input.name}  ${executable} ${version}, ${input.origin}, evidence in ${input.folder}`)
   yield* input.gate.pipe(
     O.toArray,
-    Effect.forEach((gate) => gated({ pages, page, origin: input.origin, gate }), { concurrency: 1, discard: true })
+    Effect.forEach((gate) => gated({ pages, page, origin: input.origin, folder: input.folder, gate }), {
+      concurrency: 1,
+      discard: true
+    })
   )
   const headers = input.gate.pipe(
     O.map(accessHeaders),

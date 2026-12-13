@@ -63,6 +63,8 @@ const resultHeading = Effect.fn("journey.takeBack.resultHeading")(function* (
   page: Page
 ): Effect.fn.Return<{ readonly heading: string; readonly line: string }, StepThrew> {
   const heading = page.getByRole("heading", { name: new RegExp(`${Str.replace(/\./g, "\\.")(sampleFile.name)}$`) })
+  // A reloaded Result step on a deployed preview takes longer than a read's own wait to show its heading.
+  yield* step(() => heading.first().waitFor({ timeout: stepLimit }))
   const read = yield* step(() => heading.first().innerText())
   const readWhole = yield* step(() => heading.first().locator("xpath=..").innerText())
   const words = spaced(read)
