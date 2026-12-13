@@ -127,11 +127,13 @@ export declare namespace Title {
  *
  * **Details**
  *
- * A session's or a thread's id: letters, digits, `-` and `_`, as T3, Claude Code and Codex write them.
+ * A session's or a thread's id: a letter or digit, then letters, digits, `-`, `_`, `:`, `%` and `.`, as T3, Claude Code
+ * and Codex write them; T3 names a thread an agent made `mcp:launch:<hex>` and a delegated child
+ * `thread:delegated-task:<percent-encoded>`. Never a quote, a space or a backtick.
  *
  * @category models
  */
-export const SessionKey = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/)).pipe(
+export const SessionKey = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9_:%.-]{0,255}$/)).pipe(
   $I.annotate("SessionKey", { description: "A T3 thread's or a harness session's id" }),
   withStatics((schema) => ({
     decodeEffect: S.decodeEffect(schema),

@@ -99,7 +99,7 @@ export class SessionSources extends Context.Service<SessionSources, SessionSourc
 /**
  * The query for a Codex thread's root: walk `thread_spawn_edges` up from `threadId` and take the farthest thread that
  * has a row. It selects `id`, `name`, `model` and `source`, never `title` or `first_user_message`. `threadId` is a
- * `SessionKey` (letters, digits, `-` and `_`), so it cannot close the quoted literal.
+ * `SessionKey` (letters, digits, `-`, `_`, `:`, `%` and `.`), so it cannot close the quoted literal.
  *
  * @category converting
  */
