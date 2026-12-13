@@ -2,7 +2,7 @@
 type: Goal
 title: "preview-agent-access"
 description: "An agent can open a pull request's preview through its Cloudflare Access gate with a service token kept in 1Password, so a proof that says \"on the preview\" can be checked without Benjamin's email code; the email policy stays for people."
-status: active
+status: done
 from: explorations/verification-ladder
 ---
 
@@ -37,13 +37,13 @@ after `goals/take-back-agreement` closed with its fix not seen on the preview
 
 ## Acceptance
 
-- [ ] A preview's plan shows the service-token policy beside the email one, and a preview reached with the token's
+- [x] A preview's plan shows the service-token policy beside the email one, and a preview reached with the token's
       headers answers the app (not the Access login), while one reached without them still asks for the email.
-- [ ] The token is in 1Password and the `preview` environment, referenced and never printed.
-- [ ] A journey run against a pull request's preview passes, and its record names the preview's address.
-- [ ] Every pull request of the goal names `goals/preview-agent-access` and is merged through
+- [x] The token is in 1Password and the `preview` environment, referenced and never printed.
+- [x] A journey run against a pull request's preview passes, and its record names the preview's address.
+- [x] Every pull request of the goal names `goals/preview-agent-access` and is merged through
       `bun run beep pr merge <n> --wait --head <sha>`.
-- [ ] `bun run beep goals done preview-agent-access` prints `goals/preview-agent-access: complete`.
+- [x] `bun run beep goals done preview-agent-access` prints `goals/preview-agent-access: complete`.
 
 ## Decisions
 
