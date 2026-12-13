@@ -299,13 +299,18 @@ export const github = Effect.gen(function* () {
     name: previewAccessVariable,
     value: previewAccess
   })
-  yield* Effect.forEach(O.toArray(previewAgentToken), (value) =>
-    GitHub.Secret("PreviewAgentToken", {
-      ...repository,
-      environment: preview,
-      name: previewAgentTokenVariable,
-      value
-    })
+  yield* previewAgentToken.pipe(
+    O.toArray,
+    Effect.forEach(
+      (value) =>
+        GitHub.Secret("PreviewAgentToken", {
+          ...repository,
+          environment: preview,
+          name: previewAgentTokenVariable,
+          value
+        }),
+      { concurrency: 1 }
+    )
   )
   yield* GitHub.Variable("PreviewCloudflareAccount", {
     ...repository,
