@@ -28,6 +28,10 @@ with `ServerOwnsDatabaseError`: the T3 AppImage on disk was newer than the runni
 the running server's database. #1691 (ceb821b42) retries such a send through the running server's own CLI. The
 22:00:03 firing reached the holder in full. On 2026-12-13 the 06:30 and 07:00 firings reached a holder whose thread
 id holds colons and percent signs, and the 08:00:18 firing found the lease lapsed and started a successor (below).
+The 08:30:00.840 firing reached the successor, as generation 5's holder (`Orchestrator sweep 2026-12-13T08:30:00.840Z`,
+`Sent by bun run beep orchestrator sweep --deliver to the holder of generation 5`), which renewed from it. With
+delivery proved, T3 scheduled task 13025aa3, the sweep bound to the first holder's thread, was deleted at about 08:33
+with that holder's leave.
 
 ## A handover, and a lease left to lapse
 
