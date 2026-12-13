@@ -200,7 +200,11 @@ const gated = Effect.fn("journey.gated")(function* (input: {
   const services = yield* Effect.context<never>()
   const run = Effect.runPromiseWith(services)
   const forward: (route: Route) => Promise<void> = (route) =>
-    run(step(() => route.continue({ headers: { ...route.request().headers(), ...headers } })).pipe(Effect.ignore))
+    run(
+      step(() => route.continue({ headers: { ...route.request().headers(), ...headers } })).pipe(
+        Effect.ignore({ log: "Warn", message: "a request to the preview could not be sent on with its Access token" })
+      )
+    )
   yield* step(() => input.pages.route((url) => url.origin === input.origin, forward))
   yield* step(() => page.goto(input.origin))
   const signIn = page.getByRole("button", { name: "Sign in", exact: true })
