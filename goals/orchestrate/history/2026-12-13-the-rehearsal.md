@@ -93,8 +93,13 @@ acceptance asks, so the step 10 pull request makes a beaten write read the recor
 writing: a beaten claim is now refused with `Refused: generation 4 is held by "…" thread … until …`. The store's
 bare-repository test checks it.
 
+The successor claimed generation 5 at 08:08:45 (`who`: `Generation 5 is held by "Orchestrator successor (generation
+3)" thread mcp:e57723f8-… on DankStation; its lease lapses at 2026-12-13T09:08:45.262Z.`), which filled in the title
+and model the handover had left unknown.
+
 The role had no holder from 08:03:05 to 08:07:02 (the release to B's claim), about four minutes, all of it the wait
-for the agreed second.
+for the agreed second; from B's handover at 08:07:09 to the successor's claim at 08:08:45 the record named a holder
+that had not yet claimed. From release to the successor holding it again took 5 minutes 40 seconds.
 
 ## Findings
 
