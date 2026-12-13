@@ -634,3 +634,10 @@ mutants (2,195.9 s total, longest 106.0 s). The
   concatenates `decision.madeOn` via `str.from_int`).
 
 This ends the two-night scheduled proof streak and resets the count to zero of seven.
+
+[Pull request #1755](https://github.com/beep-effect/inventory-import/pull/1755) fixed the regression by keeping
+`RowState.onItsMatching` on the prover's uninterpreted integer-to-string term (dispatched
+[proofs-nightly run 49053671997](https://github.com/beep-effect/inventory-import/actions/runs/49053671997) passed all
+six jobs with `row-same-matching` in 187.1 s; merged to `main` through the queue at
+`669fb3caa444d2923310f46b01dc9f5f79b4e739` at 03:58:48 UTC on December 13). The seven-night scheduled streak restarts
+from the next scheduled run.
