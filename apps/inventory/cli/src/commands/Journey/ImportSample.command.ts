@@ -22,7 +22,7 @@ import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
-import type { BrowserContext, Page } from "playwright-core"
+import type { BrowserContext, Page, Route } from "playwright-core"
 
 import { App } from "../../App.service.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
@@ -149,7 +149,7 @@ export interface PreviewGate {
 export const previewAccount = "dana@example-works.test"
 
 /**
- * The gate read from the environment, as `op run --env-file packages/infra/env/op.env.local` gives it.
+ * The gate read from the environment, as `op run` gives it from the infra package's references of the owner.
  *
  * @category constructors
  */
@@ -196,12 +196,12 @@ const gated = Effect.fn("journey.gated")(function* (input: {
 }): Effect.fn.Return<void, StepThrew> {
   const { page } = input
   const headers = accessHeaders(input.gate)
-  yield* step(() =>
-    input.pages.route(
-      (url) => url.origin === input.origin,
-      (route) => route.continue({ headers: { ...route.request().headers(), ...headers } })
+  // Playwright holds the request until the Promise the handler returns settles.
+  const forward: (route: Route) => Promise<void> = (route) =>
+    Effect.runPromise(
+      step(() => route.continue({ headers: { ...route.request().headers(), ...headers } })).pipe(Effect.ignore)
     )
-  )
+  yield* step(() => input.pages.route((url) => url.origin === input.origin, forward))
   yield* step(() => page.goto(input.origin))
   const signIn = page.getByRole("button", { name: "Sign in", exact: true })
   yield* step(() => signIn.waitFor({ timeout: stepLimit }))
