@@ -235,6 +235,21 @@ export const release = (ask: Ask): Result.Result<RoleRecord, RoleFinding> =>
   Result.map(heldByMe(ask), (record) => renewed(record, { now: ask.now, released: true }))
 
 /**
+ * What a write that another session beat says: the rules decide again on the record that landed first, and nothing is
+ * written. A claim that lost a race is refused naming the session that won it; a write the rules would still allow
+ * says only that the record moved, so the command is run again.
+ *
+ * @category combinators
+ */
+export const afterStale = (
+  ask: Ask & { readonly decide: (ask: Ask) => Result.Result<RoleRecord, RoleFinding> }
+): RoleFinding =>
+  Result.match(ask.decide({ current: ask.current, me: ask.me, now: ask.now }), {
+    onFailure: (refused) => refused,
+    onSuccess: () => RoleFinding.cases.StaleTip.make({})
+  })
+
+/**
  * The successor a handover names: its T3 thread and its machine, and nothing else known of it until it claims.
  *
  * @category constructors

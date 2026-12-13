@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4f31c81a656eaadc77dec19044b32c4af86b7304e2ffea8462399de5e3375736",
+  "review_key": "similar-code:review:v1:d55d1feac031e2f6c492046beb053673d4b724a2930056fb82e1ba63a9c6ee9a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "heldByMe returns the record when the asking session holds it, else NotHolder; afterStale maps any rule's outcome on a beaten write to a finding (the rule's refusal, else StaleTip). Both match on a Result, nothing more is shared."
+}

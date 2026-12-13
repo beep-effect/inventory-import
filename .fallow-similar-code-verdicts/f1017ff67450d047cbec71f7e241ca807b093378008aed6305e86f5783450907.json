@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f1017ff67450d047cbec71f7e241ca807b093378008aed6305e86f5783450907",
+  "review_key": "similar-code:review:v1:4d9734572c3486a0fb2ae42f6323d550edb6cabb426a2ff14370075e4395c601",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "claim decides what a claim writes from the record; afterStale runs whichever rule it is given (claim among them) on the record another session wrote and returns a finding, never a record. It calls claim rather than repeating it."
+}

@@ -27,6 +27,7 @@ import type { UnitDraft } from "../src/commands/Orchestrator/Register.rules.ts"
 import { addUnit, convertUnit, listUnits, retireUnit } from "../src/commands/Orchestrator/Register.rules.ts"
 import { StaleTip } from "../src/commands/Orchestrator/Role.errors.ts"
 import {
+  afterStale,
   claim,
   handover,
   isLapsed,
@@ -35,6 +36,7 @@ import {
   ownsPull,
   release,
   renew,
+  roleSentence,
   successor,
   whoHolds
 } from "../src/commands/Orchestrator/Role.rules.ts"
@@ -227,6 +229,9 @@ describe("orchestrator role store", () => {
         expect(StaleTip.is(beaten)).toBe(true)
         const read: RoleTip = yield* store.read
         expect(O.map(read.record, (record) => record.holder.machine)).toStrictEqual(O.some("DankStation"))
+        const loser = afterStale({ decide: claim, current: read.record, me: second, now: start })
+        expect(RoleFinding.guards.HeldByAnother(loser)).toBe(true)
+        expect(Str.includes("thread thread-a")(roleSentence(loser).text)).toBe(true)
         const renewed = won(renew({ current: read.record, me: first, now: at("2026-12-10T06:30:00Z") }))
         yield* store.write({ expected: read, record: renewed, message: "orchestrator renew: generation 1" })
         const again = yield* store.read
