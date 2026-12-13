@@ -340,7 +340,7 @@ const evidence = Flag.String("evidence").pipe(
  * @category commands
  */
 export const takeBackCommand = Command.make("take-back", { origin, cutOff, evidence, preview }, (input) =>
-  gateOf(input.preview).pipe(Effect.flatMap((gate) => takeBack({ ...input, gate })))
+  gateOf(input).pipe(Effect.flatMap((gate) => takeBack({ ...input, gate })))
 ).pipe(
   Command.withDescription(
     "Import the messy sample, take it back on the Result step, and check every item it created is gone and the take-back recorded"

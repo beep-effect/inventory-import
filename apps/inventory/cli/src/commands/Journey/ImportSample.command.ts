@@ -166,13 +166,25 @@ export const previewGate: Effect.Effect<PreviewGate, CommandFailed> = Config.all
   )
 )
 
+/** The gate for a preview at `origin`, refused unless the origin is https: the token and password never go in clear. */
+const gateAt = (origin: URL): Effect.Effect<O.Option<PreviewGate>, CommandFailed> =>
+  origin.protocol === "https:"
+    ? Effect.asSome(previewGate)
+    : Effect.fail(
+        CommandFailed.make({
+          message: `--preview sends the Access token and the previews' password, so it takes an https:// origin, not ${origin.origin}`
+        })
+      )
+
 /**
  * The gate when `preview` asks for it, and none on a local app.
  *
  * @category constructors
  */
-export const gateOf = (preview: boolean): Effect.Effect<O.Option<PreviewGate>, CommandFailed> =>
-  preview ? Effect.asSome(previewGate) : Effect.succeedNone
+export const gateOf = (input: {
+  readonly preview: boolean
+  readonly origin: URL
+}): Effect.Effect<O.Option<PreviewGate>, CommandFailed> => (input.preview ? gateAt(input.origin) : Effect.succeedNone)
 
 /**
  * The two headers Cloudflare Access reads a service token from.
@@ -374,7 +386,7 @@ export const preview = Flag.Boolean("preview").pipe(
  * @category commands
  */
 export const importSampleCommand = Command.make("import-sample", { origin, evidence, preview }, (input) =>
-  gateOf(input.preview).pipe(Effect.flatMap((gate) => importSample({ ...input, gate })))
+  gateOf(input).pipe(Effect.flatMap((gate) => importSample({ ...input, gate })))
 ).pipe(
   Command.withDescription(
     "Import the messy sample from the first screen to the Result step and check its counts against the confirm"
