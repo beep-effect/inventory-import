@@ -172,7 +172,7 @@ export const previewGate: Effect.Effect<PreviewGate, CommandFailed> = Config.all
  * @category constructors
  */
 export const gateOf = (preview: boolean): Effect.Effect<O.Option<PreviewGate>, CommandFailed> =>
-  preview ? Effect.map(previewGate, O.some) : Effect.succeedNone
+  preview ? Effect.asSome(previewGate) : Effect.succeedNone
 
 /**
  * The two headers Cloudflare Access reads a service token from.
@@ -253,10 +253,10 @@ export const opened = Effect.fn("journey.opened")(function* (input: {
   page.on("pageerror", (error) => MutableRef.update(problems, A.append(threwLine(error))))
   const version = browser.version()
   yield* Console.log(`${input.name}  ${executable} ${version}, ${input.origin}, evidence in ${input.folder}`)
-  yield* Effect.forEach(O.toArray(input.gate), (gate) => gated({ pages, page, origin: input.origin, gate }), {
-    concurrency: 1,
-    discard: true
-  })
+  yield* input.gate.pipe(
+    O.toArray,
+    Effect.forEach((gate) => gated({ pages, page, origin: input.origin, gate }), { concurrency: 1, discard: true })
+  )
   const headers = input.gate.pipe(
     O.map(accessHeaders),
     O.getOrElse((): Readonly<Record<string, string>> => ({}))
