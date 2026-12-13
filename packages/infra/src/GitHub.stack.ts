@@ -299,14 +299,14 @@ export const github = Effect.gen(function* () {
     name: previewAccessVariable,
     value: previewAccess
   })
-  if (O.isSome(previewAgentToken)) {
-    yield* GitHub.Secret("PreviewAgentToken", {
+  yield* Effect.forEach(O.toArray(previewAgentToken), (value) =>
+    GitHub.Secret("PreviewAgentToken", {
       ...repository,
       environment: preview,
       name: previewAgentTokenVariable,
-      value: previewAgentToken.value
+      value
     })
-  }
+  )
   yield* GitHub.Variable("PreviewCloudflareAccount", {
     ...repository,
     environment: preview,

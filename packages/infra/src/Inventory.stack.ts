@@ -355,9 +355,7 @@ export const inventory = Effect.gen(function* () {
     accessEmailsFor({ stage: plan.stage, source: plan.access, given: O.map(namedToOpen, Redacted.value) })
   )
   // The Access service token agents open a gated stage with, beside the emails: read only where Access gates the stage.
-  const agentToken = O.isSome(mayOpen)
-    ? yield* secretOf(previewAgentTokenVariable)
-    : O.none<Redacted.Redacted<string>>()
+  const agentToken = O.filter(yield* secretOf(previewAgentTokenVariable), () => O.isSome(mayOpen))
 
   // decision: 2026-11-26-model-worker-uses-the-stage-collector
   const [collectorAddress, collectorHeader] = yield* TelemetrySource.match(plan.telemetry, {
