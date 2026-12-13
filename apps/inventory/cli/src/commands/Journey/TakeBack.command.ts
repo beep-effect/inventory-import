@@ -28,7 +28,8 @@ import type { Page } from "playwright-core"
 
 import { $I } from "../../../../src/internal/identity.ts"
 import { examples } from "../../Door.data.ts"
-import { judged, opened, play, shot, step, stepLimit } from "./ImportSample.command.ts"
+import type { PreviewGate } from "./ImportSample.command.ts"
+import { gateOf, judged, opened, play, preview, shot, step, stepLimit } from "./ImportSample.command.ts"
 import { differences, sampleFile, seenLines, spaced } from "./ImportSample.rules.ts"
 import type { BrowserMissing } from "./Journey.errors.ts"
 import { JourneyFailed, StepThrew } from "./Journey.errors.ts"
@@ -92,24 +93,26 @@ export declare namespace PressSeen {
 /**
  * The take-back sent as the Result step sends it, from the signed-in page, by a client that hangs up after `limit` ms:
  * when the catalog's model has taken the import back by then and is still walking its items, D1's write never runs.
- * What the request read: its failure (the cut), or the status it was answered with inside the limit.
+ * Both requests carry `headers`, the preview's Access token when there is one. What the request read: its failure
+ * (the cut), or the status it was answered with inside the limit.
  */
 const cutOffTakeBack = Effect.fn("journey.takeBack.cutOffTakeBack")(function* (input: {
   readonly page: Page
   readonly origin: string
+  readonly headers: Readonly<Record<string, string>>
   readonly limit: number
 }): Effect.fn.Return<{ readonly cut: boolean; readonly words: string }, StepThrew | JourneyFailed> {
-  const { page, origin, limit } = input
+  const { page, origin, headers, limit } = input
   const id = new URL(page.url()).searchParams.get("import")
   if (P.isNull(id)) return yield* JourneyFailed.make({ message: "the Result step's address names no import" })
-  const got = yield* step(() => page.request.get(`${origin}/api/v1/imports/${id}`))
+  const got = yield* step(() => page.request.get(`${origin}/api/v1/imports/${id}`, { headers }))
   const view: unknown = yield* step(() => got.json())
   const { press } = yield* S.decodeUnknownEffect(PressSeen)(view).pipe(JourneyFailed.mapError())
   const commandId = yield* Effect.sync(() => SecureRandom.uuidV4Unsafe())
   return yield* step(() =>
     page.request.post(`${origin}/api/v1/imports/${id}/take-back`, {
       data: { seen: press.seen, commandId },
-      headers: { origin },
+      headers: { ...headers, origin },
       timeout: limit
     })
   ).pipe(
@@ -131,6 +134,7 @@ const cutOffTakeBack = Effect.fn("journey.takeBack.cutOffTakeBack")(function* (i
 const cutThenReload = Effect.fn("journey.takeBack.cutThenReload")(function* (input: {
   readonly page: Page
   readonly origin: string
+  readonly headers: Readonly<Record<string, string>>
 }): Effect.fn.Return<ReadonlyArray<string>, StepThrew | JourneyFailed> {
   const sent = yield* cutOffTakeBack({ ...input, limit: cutOffAfter })
   let read: ReadonlyArray<string> = []
@@ -200,13 +204,19 @@ const interruptedNotice = Effect.fn("journey.takeBack.interruptedNotice")(functi
 const played = Effect.fn("journey.takeBack.played")(function* (input: {
   readonly origin: string
   readonly folder: string
+  readonly gate: O.Option<PreviewGate>
   readonly cutOff: boolean
 }): Effect.fn.Return<
   TookBackSeen,
   StepThrew | JourneyFailed | BrowserMissing,
   Journey | FileSystem.FileSystem | Scope.Scope
 > {
-  const { fs, pages, page, problems } = yield* opened({ name: "take-back", origin: input.origin, folder: input.folder })
+  const { fs, pages, page, problems, headers } = yield* opened({
+    name: "take-back",
+    origin: input.origin,
+    folder: input.folder,
+    gate: input.gate
+  })
   const imported = yield* play({ page, origin: input.origin, folder: input.folder, problems })
   const importWrong = differences(imported)
   if (A.isReadonlyArrayNonEmpty(importWrong))
@@ -235,7 +245,7 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
     // The dialog is closed and the take-back sent as it sends it, by a client that hangs up mid-walk: the model takes
     // the import back and D1 still holds every item. Then the Result step is opened again, as a person reloading.
     yield* step(() => page.keyboard.press("Escape"))
-    cuts = yield* cutThenReload({ page, origin: input.origin })
+    cuts = yield* cutThenReload({ page, origin: input.origin, headers })
   } else {
     yield* step(() => confirm.click())
   }
@@ -286,11 +296,17 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
  *
  * @category commands
  */
-export const takeBack = (input: { readonly origin: URL; readonly evidence: string; readonly cutOff: boolean }) =>
+export const takeBack = (input: {
+  readonly origin: URL
+  readonly evidence: string
+  readonly gate: O.Option<PreviewGate>
+  readonly cutOff: boolean
+}) =>
   judged({
     name: "take-back",
     ...input,
-    played: (run: { readonly origin: string; readonly folder: string }) => played({ ...run, cutOff: input.cutOff }),
+    played: (run: { readonly origin: string; readonly folder: string; readonly gate: O.Option<PreviewGate> }) =>
+      played({ ...run, cutOff: input.cutOff }),
     lines: (seen: TookBackSeen) => [...seenLines(seen.imported), ...tookBackLines(seen)],
     differences: takeBackDifferences,
     passed: tookBackPassed,
@@ -299,7 +315,9 @@ export const takeBack = (input: { readonly origin: URL; readonly evidence: strin
 
 const origin = Flag.String("origin").pipe(
   Flag.withSchema(S.URLFromString),
-  Flag.withDescription("The running local app, on a database that holds no items and has not imported items_messy.csv")
+  Flag.withDescription(
+    "The running app, local or a preview, on a database that holds no items and has not imported items_messy.csv"
+  )
 )
 
 const cutOff = Flag.Boolean("cut-off").pipe(
@@ -317,11 +335,13 @@ const evidence = Flag.String("evidence").pipe(
 )
 
 /**
- * `journey take-back --origin <url> [--cut-off] [--evidence <folder>]`.
+ * `journey take-back --origin <url> [--cut-off] [--preview] [--evidence <folder>]`.
  *
  * @category commands
  */
-export const takeBackCommand = Command.make("take-back", { origin, cutOff, evidence }, (input) => takeBack(input)).pipe(
+export const takeBackCommand = Command.make("take-back", { origin, cutOff, evidence, preview }, (input) =>
+  gateOf(input.preview).pipe(Effect.flatMap((gate) => takeBack({ ...input, gate })))
+).pipe(
   Command.withDescription(
     "Import the messy sample, take it back on the Result step, and check every item it created is gone and the take-back recorded"
   ),
@@ -333,6 +353,10 @@ export const takeBackCommand = Command.make("take-back", { origin, cutOff, evide
     {
       words: "--origin http://localhost:1337 --cut-off",
       does: "Cuts the take-back's request off mid-walk, opens the Result step again, and checks it finished the take-back and said so"
+    },
+    {
+      words: "--origin https://inventory-website-pr-1234-<suffix>.elpresidank.workers.dev --cut-off --preview",
+      does: "Does the same on a pull request's preview, through its Access with the agents' token, signed in as Dana"
     }
   ])
 )

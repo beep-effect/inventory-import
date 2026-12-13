@@ -8,12 +8,14 @@
  */
 
 import * as A from "effect/Array"
+import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -24,7 +26,7 @@ import type { BrowserContext, Page } from "playwright-core"
 
 import { App } from "../../App.service.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
-import { example } from "../../Door.data.ts"
+import { examples } from "../../Door.data.ts"
 import type { Seen } from "./ImportSample.rules.ts"
 import {
   countsOf,
@@ -128,6 +130,88 @@ export const play = Effect.fn("journey.importSample.play")(function* (input: {
 })
 
 /**
+ * What a journey needs to pass a pull request's preview: the agents' Cloudflare Access service token, sent as two
+ * headers to the preview's own address only, and the password every preview's test accounts take.
+ *
+ * @category models
+ */
+export interface PreviewGate {
+  readonly clientId: Redacted.Redacted<string>
+  readonly clientSecret: Redacted.Redacted<string>
+  readonly password: Redacted.Redacted<string>
+}
+
+/**
+ * The account a journey signs in as on a preview, one of the test accounts every stage but production holds.
+ *
+ * @category constants
+ */
+export const previewAccount = "dana@example-works.test"
+
+/**
+ * The gate read from the environment, as `op run --env-file packages/infra/env/op.env.local` gives it.
+ *
+ * @category constructors
+ */
+export const previewGate: Effect.Effect<PreviewGate, CommandFailed> = Config.all({
+  clientId: Config.Redacted("PREVIEW_AGENT_CLIENT_ID"),
+  clientSecret: Config.Redacted("PREVIEW_AGENT_CLIENT_SECRET"),
+  password: Config.Redacted("PREVIEW_TEST_ACCOUNT_PASSWORD")
+}).pipe(
+  Effect.mapError(() =>
+    CommandFailed.make({
+      message:
+        "--preview needs PREVIEW_AGENT_CLIENT_ID, PREVIEW_AGENT_CLIENT_SECRET and PREVIEW_TEST_ACCOUNT_PASSWORD: run it under op run --env-file packages/infra/env/op.env.local"
+    })
+  )
+)
+
+/**
+ * The gate when `preview` asks for it, and none on a local app.
+ *
+ * @category constructors
+ */
+export const gateOf = (preview: boolean): Effect.Effect<O.Option<PreviewGate>, CommandFailed> =>
+  preview ? Effect.map(previewGate, O.some) : Effect.succeedNone
+
+/**
+ * The two headers Cloudflare Access reads a service token from.
+ *
+ * @category constructors
+ */
+export const accessHeaders = (gate: PreviewGate): Readonly<Record<string, string>> => ({
+  "cf-access-client-id": Redacted.value(gate.clientId),
+  "cf-access-client-secret": Redacted.value(gate.clientSecret)
+})
+
+/**
+ * The preview passed: every request the pages send to its own address carries the token (and no other host sees it),
+ * and the first page signs in as `previewAccount` with the previews' password.
+ */
+const gated = Effect.fn("journey.gated")(function* (input: {
+  readonly pages: BrowserContext
+  readonly page: Page
+  readonly origin: string
+  readonly gate: PreviewGate
+}): Effect.fn.Return<void, StepThrew> {
+  const { page } = input
+  const headers = accessHeaders(input.gate)
+  yield* step(() =>
+    input.pages.route(
+      (url) => url.origin === input.origin,
+      (route) => route.continue({ headers: { ...route.request().headers(), ...headers } })
+    )
+  )
+  yield* step(() => page.goto(input.origin))
+  const signIn = page.getByRole("button", { name: "Sign in", exact: true })
+  yield* step(() => signIn.waitFor({ timeout: stepLimit }))
+  yield* step(() => page.getByLabel("Email or username", { exact: true }).fill(previewAccount))
+  yield* step(() => page.getByLabel("Password", { exact: true }).fill(Redacted.value(input.gate.password)))
+  yield* step(() => signIn.click())
+  yield* step(() => signIn.waitFor({ state: "detached", timeout: stepLimit }))
+})
+
+/**
  * What a journey on the running app stands on: the folder for its evidence, Chromium launched with one context (so a
  * second page reads in the same signed-in session), its first page, and what any page threw.
  *
@@ -138,11 +222,13 @@ export interface Opened {
   readonly pages: BrowserContext
   readonly page: Page
   readonly problems: MutableRef.MutableRef<ReadonlyArray<string>>
+  readonly headers: Readonly<Record<string, string>>
 }
 
 /**
  * Chromium launched on the running app, its evidence folder made, and the first line said: `name`, the browser, the
- * origin and the folder.
+ * origin and the folder. With a gate, the preview is passed and signed in to first, and `headers` are the two a request
+ * sent outside the pages (`page.request`) must carry.
  *
  * @category constructors
  */
@@ -150,6 +236,7 @@ export const opened = Effect.fn("journey.opened")(function* (input: {
   readonly name: string
   readonly origin: string
   readonly folder: string
+  readonly gate: O.Option<PreviewGate>
 }): Effect.fn.Return<
   Opened,
   StepThrew | JourneyFailed | BrowserMissing,
@@ -166,13 +253,22 @@ export const opened = Effect.fn("journey.opened")(function* (input: {
   page.on("pageerror", (error) => MutableRef.update(problems, A.append(threwLine(error))))
   const version = browser.version()
   yield* Console.log(`${input.name}  ${executable} ${version}, ${input.origin}, evidence in ${input.folder}`)
-  return { fs, pages, page, problems }
+  yield* Effect.forEach(O.toArray(input.gate), (gate) => gated({ pages, page, origin: input.origin, gate }), {
+    concurrency: 1,
+    discard: true
+  })
+  const headers = input.gate.pipe(
+    O.map(accessHeaders),
+    O.getOrElse((): Readonly<Record<string, string>> => ({}))
+  )
+  return { fs, pages, page, problems, headers }
 })
 
 /** Chromium on the running app, the import played, and the record written beside the screenshots. */
 const played = Effect.fn("journey.importSample.played")(function* (input: {
   readonly origin: string
   readonly folder: string
+  readonly gate: O.Option<PreviewGate>
 }): Effect.fn.Return<Seen, StepThrew | JourneyFailed | BrowserMissing, Journey | FileSystem.FileSystem | Scope.Scope> {
   const { fs, page, problems } = yield* opened({ name: "import-sample", ...input })
   const seen = yield* play({ page, origin: input.origin, folder: input.folder, problems })
@@ -195,9 +291,11 @@ export const judged = Effect.fn("journey.judged")(function* <A>(input: {
   readonly name: string
   readonly origin: URL
   readonly evidence: string
+  readonly gate: O.Option<PreviewGate>
   readonly played: (where: {
     readonly origin: string
     readonly folder: string
+    readonly gate: O.Option<PreviewGate>
   }) => Effect.Effect<A, StepThrew | JourneyFailed | BrowserMissing, Journey | FileSystem.FileSystem | Scope.Scope>
   readonly lines: (seen: A) => ReadonlyArray<string>
   readonly differences: (seen: A) => ReadonlyArray<string>
@@ -207,7 +305,7 @@ export const judged = Effect.fn("journey.judged")(function* <A>(input: {
   const app = yield* App
   const failLine = (words: string) => CommandFailed.make({ message: `${input.name} FAIL  ${words}` })
   const folder = Str.startsWith("/")(input.evidence) ? input.evidence : app.file("..", "..", input.evidence)
-  const seen = yield* Effect.scoped(input.played({ origin: input.origin.origin, folder })).pipe(
+  const seen = yield* Effect.scoped(input.played({ origin: input.origin.origin, folder, gate: input.gate })).pipe(
     Effect.catchTags({
       BrowserMissing: (error) => Effect.fail(failLine(noBrowser(error.places))),
       StepThrew: (error) => Effect.fail(failLine(Formatter.format(error.thrown))),
@@ -227,7 +325,11 @@ export const judged = Effect.fn("journey.judged")(function* <A>(input: {
  *
  * @category commands
  */
-export const importSample = (input: { readonly origin: URL; readonly evidence: string }) =>
+export const importSample = (input: {
+  readonly origin: URL
+  readonly evidence: string
+  readonly gate: O.Option<PreviewGate>
+}) =>
   judged({
     name: "import-sample",
     ...input,
@@ -240,7 +342,7 @@ export const importSample = (input: { readonly origin: URL; readonly evidence: s
 
 const origin = Flag.String("origin").pipe(
   Flag.withSchema(S.URLFromString),
-  Flag.withDescription("The running local app, on a database that has not imported items_messy.csv yet")
+  Flag.withDescription("The running app, local or a preview, on a database that has not imported items_messy.csv yet")
 )
 
 const evidence = Flag.String("evidence").pipe(
@@ -251,18 +353,36 @@ const evidence = Flag.String("evidence").pipe(
 )
 
 /**
- * `journey import-sample --origin <url> [--evidence <folder>]`.
+ * `--preview`: the origin is a pull request's preview, behind Cloudflare Access and a real sign-in.
  *
  * @category commands
  */
-export const importSampleCommand = Command.make("import-sample", { origin, evidence }, (input) =>
-  importSample(input)
+export const preview = Flag.Boolean("preview").pipe(
+  Flag.withDescription(
+    "The origin is a pull request's preview: pass its Access with the agents' service token and sign in with the previews' password, read from the environment under op run"
+  ),
+  Flag.withDefault(false)
+)
+
+/**
+ * `journey import-sample --origin <url> [--preview] [--evidence <folder>]`.
+ *
+ * @category commands
+ */
+export const importSampleCommand = Command.make("import-sample", { origin, evidence, preview }, (input) =>
+  gateOf(input.preview).pipe(Effect.flatMap((gate) => importSample({ ...input, gate })))
 ).pipe(
   Command.withDescription(
     "Import the messy sample from the first screen to the Result step and check its counts against the confirm"
   ),
-  example({
-    words: "--origin http://localhost:1337",
-    does: "Imports items_messy.csv in the app running at that address and keeps a screenshot of each step"
-  })
+  examples([
+    {
+      words: "--origin http://localhost:1337",
+      does: "Imports items_messy.csv in the app running at that address and keeps a screenshot of each step"
+    },
+    {
+      words: "--origin https://inventory-website-pr-1234-<suffix>.elpresidank.workers.dev --preview",
+      does: "Imports it on a pull request's preview, through its Access with the agents' token, signed in as Dana"
+    }
+  ])
 )
