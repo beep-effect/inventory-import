@@ -1,5 +1,5 @@
 /**
- * The failure laws (goals/failures-said): each refuses a broken case, passes the form it asks for, and reads no test.
+ * The failure laws: each refuses a broken case, passes the form it asks for, and reads no test.
  *
  * @packageDocumentation
  */

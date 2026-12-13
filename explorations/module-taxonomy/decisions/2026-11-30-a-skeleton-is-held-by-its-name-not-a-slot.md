@@ -3,6 +3,8 @@ type: Decision
 title: "a skeleton beside its component is held by its name; no law reads data-slot"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/componentNamesCode.ts
 ---
 
 Met by the pilot (step 4 of [goals/ui-grammar](../../../goals/ui-grammar/PLAN.md)): `ViewsSkeleton` has a slot of its

@@ -1,6 +1,6 @@
 /**
- * The laws that run the repository's tools for formatting, import order, type-only imports and compiler configuration (goals/root-scripts, step 4). Each was a root `package.json` line that ran its tool with
- * no command; each runs the same tool, from the root, its output the terminal's (`Tool.task.ts`).
+ * The laws that run the repository's tools for formatting, import order, type-only imports and compiler
+ * configuration. Each was a root `package.json` line that ran its tool with no command; each runs the same tool, from the root, its output the terminal's (`Tool.task.ts`).
  *
  * @packageDocumentation
  */

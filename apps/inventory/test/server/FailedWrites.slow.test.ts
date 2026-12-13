@@ -58,8 +58,10 @@ import type { TestApiNeeds } from "./support/app.ts"
 import { as, testAppAround } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import * as Members from "./support/members.ts"
+import { itemsTakenBack } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { savedBy } from "./support/saved.ts"
+import { trailHolding } from "./support/trail.ts"
 import { upload } from "./support/upload.ts"
 
 /** The defect a lost answer is, here: the batch landed, and what it answered never came back. */
@@ -349,12 +351,16 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
           O.map((lost) => lost.message)
         )
       ).toEqual(O.some("the batch's answer was lost"))
-      const trail = yield* client.activity.recent().pipe(marcus)
+      // The model took the press and its batch landed in D1: the model's line says it, once the items are written.
+      const landed = (line: (typeof before)[number]) =>
+        line.action === "ImportedItems" && Str.includes("landed.csv")(line.detail)
+      const trail = yield* trailHolding({
+        read: client.activity.recent().pipe(marcus),
+        holds: (lines) => A.some(lines, landed)
+      })
       const failedCount = (lines: typeof trail) => A.filter(lines, (line) => Str.includes("failed")(line.action)).length
       expect(failedCount(trail)).toBe(failedCount(before))
-      expect(
-        A.filter(trail, (line) => line.action === "ImportedItems" && Str.includes("landed.csv")(line.detail)).length
-      ).toBe(1)
+      expect(A.filter(trail, landed).length).toBe(1)
       const still = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
       expect(still.status).toBe("Imported")
     })
@@ -382,7 +388,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | CrossSiteRequest
       | HttpClientError,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items">
+      TestApiNeeds<"activity" | "imports" | "items"> | Models
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
       const marcus = as("mem_marcus")
@@ -402,8 +408,12 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       ])
       expect(A.filter(trail, (line) => line.action === "TookBackAnImport").length).toBe(0)
       const itemsAfter = yield* client.items.list().pipe(marcus)
-      const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
-      expect([itemsAfter.length, still.status]).toEqual([itemsBefore.length, "Imported"])
+      expect(itemsAfter.length).toBe(itemsBefore.length)
+      // The model took the import back before D1's batch failed: once its walk is recorded, the next read finishes
+      // D1's take-back as a take-back cut off between the two (decision "a cut-off take-back is finished and said").
+      yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
+      const finished = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
+      expect(finished.status).toBe("TakenBack")
     })
   )
 

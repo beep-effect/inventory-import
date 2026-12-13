@@ -7,7 +7,8 @@
  * `tool_input.command`. Junie's `apply_patch` sends the patch as `tool_input.patch` or as `tool_input` itself.
  * Grok's terminal sends `toolInput`. Cursor and the Agents Window send `file_path` at the top. A patch contributes
  * `*** Update File` and `*** Add File` and skips a delete, because that file is already gone. A payload that names
- * nothing is returned unchanged, so the hook stays silent as it does today.
+ * nothing is returned unchanged, so the hook stays silent as it does today. Cursor reads the hook's answer back as
+ * the JSON of `CursorEditReply` on standard output, never as exit 2.
  *
  * @packageDocumentation
  */
@@ -20,6 +21,8 @@ import * as Str from "effect/String"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { UnknownValue } from "@beep/schema/Wire"
+
+import { $I } from "../../internal/identity.ts"
 
 /** Paths named by `*** Update File` and `*** Add File`, trimmed, empty lines dropped, each path once. */
 const patchPaths = (command: string): ReadonlyArray<string> => {
@@ -173,3 +176,63 @@ export const payloadsOf = (payload: string): ReadonlyArray<string> => {
   const paths = pathsOf(parsed.value)
   return A.isReadonlyArrayNonEmpty(paths) ? A.map(paths, claudePayload) : [payload]
 }
+
+/**
+ * The most text Cursor carries from one hook's `additional_context` to the agent; a longer one is dropped whole.
+ *
+ * @category constants
+ */
+export const cursorContextLimit = 10_000
+
+/**
+ * What hook edit answers Cursor after an edit: the words Cursor adds to the agent's context.
+ *
+ * **Details**
+ *
+ * Cursor gives the agent a `postToolUse` hook's `additional_context` and nothing of its standard error, and drops the
+ * whole text past `cursorContextLimit` characters. A refusal is therefore said here, with exit 0.
+ *
+ * @category models
+ */
+export class CursorEditReply extends S.Opaque<CursorEditReply, { readonly brand: unique symbol }>()(
+  S.Struct({
+    additional_context: S.String.pipe(S.annotateKey({ description: "The words Cursor adds to the agent's context" }))
+  }).pipe(
+    $I.annotate("CursorEditReply", {
+      description: "What hook edit answers Cursor after an edit: the words Cursor adds to the agent's context."
+    })
+  )
+) {
+  static readonly FromJson = S.fromJsonString(CursorEditReply).pipe(
+    withStatics((codec) => ({
+      decodeOption: S.decodeOption(codec),
+      encodeOption: S.encodeOption(codec)
+    }))
+  )
+}
+
+export declare namespace CursorEditReply {
+  /**
+   * The encoded form accepted by the `CursorEditReply` schema, with `additional_context`.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly additional_context: string
+  }
+}
+
+/**
+ * The reply Cursor reads for the words of one call, cut to `cursorContextLimit` characters so Cursor keeps them; none
+ * when there are no words.
+ *
+ * @category converting
+ */
+export const cursorReplyOf = (said: ReadonlyArray<string>): O.Option<string> =>
+  A.match(said, {
+    onEmpty: () => O.none(),
+    onNonEmpty: (words) =>
+      CursorEditReply.FromJson.encodeOption(
+        CursorEditReply.make({ additional_context: Str.takeLeft(A.join(words, "\n\n"), cursorContextLimit) })
+      )
+  })

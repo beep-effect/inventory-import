@@ -1,11 +1,11 @@
 /**
  * The judging half of `laws internals`: one workspace as it was read (its `exports`, its files and what each
- * imports), and every place in it that breaks a rule of docs/standards/internals.md. Nothing here reads a file, so
+ * imports), and every place in it that breaks a rule of the standard "Public surface and internals". Nothing here reads a file, so
  * a test gives it a workspace written out.
  *
  * **Details**
  *
- * A public signature is read as written (docs/standards/internals.md, PS-7): what an exported declaration states,
+ * A public signature is read as written (the standard "Public surface and internals", PS-7): what an exported declaration states,
  * and for a class what it extends. A type that is only inferred is not read.
  *
  * An export key is resolved as Node resolves it: an exact key first, then the pattern key with the longest text
@@ -73,7 +73,7 @@ export interface Signature {
 export interface FileRead {
   /** From the root. */
   readonly path: string
-  /** From the workspace's folder: `src/internal/x.ts`. */
+  /** From the workspace's folder, as its `src` then `internal` then `x.ts`. */
   readonly within: string
   readonly is: FileClass
   readonly code: boolean
@@ -574,7 +574,7 @@ export const readSignatures = (input: { readonly file: string; readonly source: 
   })
 }
 
-/** The layers whose packages export by pattern key (docs/standards/internals.md, PS-4). */
+/** The layers whose packages export by pattern key (the standard "Public surface and internals", PS-4). */
 const patternLayers: ReadonlyArray<Layer> = ["contract", "domain", "web", "client", "review"]
 
 const keyLine = (input: { readonly manifest: string; readonly key: string }): number =>
@@ -583,7 +583,7 @@ const keyLine = (input: { readonly manifest: string; readonly key: string }): nu
     onSome: (at) => linesOf(input.manifest)(at)
   })
 
-/** Whether a key opens an index: `./index`, a folder's `/index`, or any key whose target is an index file. */
+/** Whether a key opens an index: the root's index key, a folder's `/index`, or any key whose target is an index file. */
 const isIndexKey = (input: { readonly key: string; readonly targets: ReadonlyArray<string> }): boolean =>
   input.key === "./index" || Str.endsWith("/index")(input.key)
     ? A.isReadonlyArrayNonEmpty(input.targets)
@@ -714,7 +714,7 @@ const offeredBy = (input: {
   )
 }
 
-/** The layers that are run and not imported (docs/standards/internals.md, "The words"). */
+/** The layers that are run and not imported (the standard "Public surface and internals", "The words"). */
 const programLayers: ReadonlyArray<Layer> = ["app", "tool", "ontology"]
 
 /** Whether a key opens a module: the manifest's own key opens no code anything imports. */

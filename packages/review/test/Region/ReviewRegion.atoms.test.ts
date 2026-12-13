@@ -44,7 +44,7 @@ import { wordsFor } from "@beep/locale/Words"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { unsafeAssert } from "@beep/unsafe-assert"
 
-import { fromDraft, proposing, saved, toDraft } from "@inventory/review/Draft/DraftStart.rules"
+import { proposing, saved } from "@inventory/review/Draft/DraftStart.rules"
 import { choicesOf } from "@inventory/review/Draft/DraftWords.rules"
 import { waitingGroups } from "@inventory/review/Draft/Groups.rules"
 import { Act } from "@inventory/review/Draft/values/Act.value"
@@ -637,8 +637,6 @@ describe("the review region's atoms", () => {
     expect(statuses()).toEqual(A.replicate("Needs", group.rowIds.length))
     expect(at.registry.get(at.region.ui).said).toBe(`Deshecho: ${accepted}`)
 
-    const restored = fromDraft(toDraft(at.registry.get(at.held)))
-    at.registry.set(at.held, restored)
     at.regionTable.run(Action.cases.Redo.make({}), O.none())
     expect(at.registry.get(at.region.ui).said).toBe(`Rehecho: ${accepted}`)
     expect(statuses()).toEqual(A.replicate("Ready", group.rowIds.length))

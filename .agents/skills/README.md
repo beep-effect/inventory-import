@@ -22,6 +22,9 @@ how an agent walks a target app inside the guarded browser and writes its state 
 `map-keeper`: this repository's own, for `bun run beep map validate` and `bun run beep map query`
 (goals/app-mapping-tools): how an agent keeps a target's map store whole and questions it with DuckDB SQL.
 
+`orchestrate`: this repository's own, for `bun run beep orchestrator` (goals/orchestrate): take over, run and hand
+off the orchestrator role, adapted from beep-effect's `/orchestrate` as `goals/orchestrate/MAPPING.md` lists.
+
 `documentation`: this repository's own, written here. It teaches the documentation standard
 (`docs/standards/documentation.md`) with worked examples from `packages/catalog/domain`, and that standard wins where
 the two disagree.

@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -17,14 +18,12 @@ import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Base64 from "effect/encoding/Base64"
 
-import type { DatabaseService as DatabaseShape } from "@alchemy.run/better-auth/Database"
-import { Database } from "@alchemy.run/better-auth/Database"
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
 import type { D1Database } from "@cloudflare/workers-types"
 import type { Pool } from "pg"
 
 import type { BetterAuthShape, ResolvedAuth } from "@beep/better-auth/BetterAuth"
-import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { BetterAuth, McpBearerVerdict } from "@beep/better-auth/BetterAuth"
 import type { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
 import { BetterAuthError, BetterAuthOperation } from "@beep/better-auth/BetterAuthError"
 import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
@@ -40,17 +39,20 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { AccessAdaptersD1 } from "./Access.host.ts"
 import { accountRecovery } from "./AccountRecovery.config.ts"
+import { agentAccess } from "./AgentAuth.config.ts"
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authRules } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
 import { withAuthReference } from "./AuthReference.config.ts"
 import { applyDirectoryIntent, directoryPlugins } from "./DirectoryHandoff.adapter.ts"
+import { McpItemSource } from "./McpItems.http.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
 import {
   directoryAdapterOptions,
   postgresDatabaseOver,
   trialBrowserDatabase,
+  trialBrowserDatabaseLayer,
   trialDatabase
 } from "./TrialPostgres.config.ts"
 import { authStartup } from "./internal/authStartup.ts"
@@ -110,8 +112,8 @@ const browserPaths = HashSet.fromIterable([
 
 /**
  * The plugin routes the integration stage serves when its own config turns them on (`AUTH_TRIAL_PLUGIN_ROUTES`):
- * OpenAPI, teams and defined roles, admin, OAuth and MCP with the JWT key set, API keys, and the password routes HIBP
- * guards. Sign-up and the reset by link stay closed.
+ * OpenAPI, teams and defined roles, admin, OAuth, MCP and device authorization with the JWT key set, API keys, and
+ * the password routes HIBP guards. Sign-up and the reset by link stay closed.
  */
 const pluginPrefixes = [
   "/api/auth/open-api/",
@@ -119,16 +121,29 @@ const pluginPrefixes = [
   "/api/auth/admin/",
   "/api/auth/mcp/",
   "/api/auth/oauth2/",
+  "/api/auth/device/",
   "/.well-known/",
-  "/api/auth/api-key/"
+  "/api/auth/api-key/",
+  "/api/auth/agent/",
+  "/api/auth/capability/",
+  "/api/auth/host/"
 ]
-const pluginPaths = HashSet.fromIterable(["/api/auth/jwks", "/api/auth/token", "/api/auth/change-password"])
+const pluginPaths = HashSet.fromIterable([
+  "/api/auth/jwks",
+  "/api/auth/token",
+  "/api/auth/device",
+  "/api/auth/change-password",
+  "/api/auth/agent-configuration"
+])
 
 /**
- * Organization writes the trial keeps closed under the plugin prefix: the browser driver writes an organization to
- * PostgreSQL but reads organizations from D1, so a renamed or removed organization would not read back.
+ * Organization deletion stays off site-wide until every organization-scoped inventory table is audited and protected.
+ * `/api/auth/organization/update` is reopened because `trialBrowserDatabase` reads and writes `organization` rows on
+ * PostgreSQL together.
+ *
+ * decision: the-trial-reopens-organization-update-only
  */
-const closedPaths = HashSet.fromIterable(["/api/auth/organization/update", "/api/auth/organization/delete"])
+const closedPaths = HashSet.fromIterable(["/api/auth/organization/delete"])
 
 /** The browser list always; the plugin routes too while the stage's switch is on, but the closed writes. */
 const servedPaths = (pluginRoutes: boolean) => (path: string) =>
@@ -186,6 +201,8 @@ export const trialSignIn = (input: {
   readonly production: boolean
   /** The integration stage's own switch: serve the plugin routes and check passwords against HIBP. */
   readonly pluginRoutes: boolean
+  /** Item reader for Agent Auth capability execution, when mounted beside Catalog imports. */
+  readonly agentItems?: Layer.Layer<McpItemSource>
 }) =>
   Layer.effect(
     BetterAuth,
@@ -193,10 +210,6 @@ export const trialSignIn = (input: {
       const { settings, operators, providers, usernames, oneTap, billing, dub, keys } = yield* authStartup({
         production: input.production
       })
-      const authority = Layer.merge(AccessAdaptersD1, SecureRandom.layerWebCrypto).pipe(
-        Layer.provideMerge(D1.layer({ db: input.d1 }))
-      )
-      const services = yield* Layer.build(authority)
       // As on D1: a stage with its own test-account password refuses the repository's, which the seeded accounts'
       // hashes hold. Staging keeps that rule when its accounts move to PostgreSQL; a stage without one (the
       // integration stage) verifies what was typed, as before.
@@ -207,12 +220,20 @@ export const trialSignIn = (input: {
           typed
         })
       )
+      const builtAgentItems = yield* O.fromUndefinedOr(input.agentItems).pipe(
+        O.map(Layer.build),
+        Effect.transposeOption
+      )
+      const agent = agentAccess({
+        readItems: O.map(builtAgentItems, (context) => Context.get(context, McpItemSource).list)
+      })
       const browserPlugins = {
         passkeySite: O.filter(settings.publicUrl, (site: URL) => site.protocol === "https:"),
         challenge: input.challenge,
         usernames,
         signInCodes: input.delivery,
-        directory: O.none()
+        directory: O.none(),
+        agent
       }
       /** The browser driver: the D1 session view, outbound codes and the browser's plugins. */
       const browserParts = (pool: Pool) => ({
@@ -242,6 +263,7 @@ export const trialSignIn = (input: {
         readonly outbound: O.Option<SignInCodeDeliveryShape>
         readonly plugins: {
           readonly recovery?: AuthPluginDeclaration
+          readonly agent?: AuthPluginDeclaration
           readonly passkeySite: O.Option<URL>
           readonly challenge: O.Option<AuthPluginDeclaration>
           readonly usernames: O.Option<never> | typeof usernames
@@ -297,13 +319,76 @@ export const trialSignIn = (input: {
               })
           })
         )
+      const endpoint: BetterAuthShape["endpoint"] = () => "unknown"
+      const resolved = BetterAuth.publicSettings(keys)
+      const publicOrigin: BetterAuthShape["publicOrigin"] = resolved.baseURL
+      const browserDatabase = trialBrowserDatabaseLayer({
+        connection: input.connection,
+        database: Effect.succeed(input.d1)
+      })
+      const randomContext = yield* Layer.build(SecureRandom.layerWebCrypto)
+      const random = Context.get(randomContext, SecureRandom.SecureRandom)
+      const apiSecret = yield* trialApiSecret({ keys, random })
+      const apiContext = yield* Layer.build(
+        BetterAuth.sessionsFrom({
+          ...composeOptions({ resolved, outbound: input.delivery, plugins: browserPlugins, reference: false }),
+          secret: apiSecret
+        }).pipe(Layer.provide(browserDatabase))
+      )
+      const apiAuth = Context.get(apiContext, BetterAuth)
+      const api: BetterAuthShape["api"] = apiAuth.api
+      const adapter: BetterAuthShape["adapter"] = apiAuth.adapter
+      const authority = Layer.merge(AccessAdaptersD1, SecureRandom.layerWebCrypto).pipe(
+        Layer.provideMerge(Layer.succeedContext(apiContext)),
+        Layer.provideMerge(D1.layer({ db: input.d1 }))
+      )
+      const services = yield* Layer.build(authority)
+      type McpBearer = NonNullable<BetterAuthShape["mcpBearer"]>
+      type BearerOptions = Parameters<McpBearer["verify"]>[1]
+      type ConsentQuery = Parameters<McpBearer["consentStands"]>[0]
+
+      const browserAuth = Effect.fn("Trial.browserAuth")(function* (): Effect.fn.Return<
+        BetterAuthShape,
+        BetterAuthError,
+        Scope.Scope
+      > {
+        const pool = yield* input.connection
+        return yield* authFor({ pool, directory: false })
+      })
       const session: BetterAuthShape["session"] = Effect.fn("Trial.session")(function* (
         headers: Headers
       ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError, Scope.Scope> {
-        const pool = yield* input.connection
-        const browser = yield* authFor({ pool, directory: false })
+        const browser = yield* browserAuth()
         return yield* browser.session(headers)
       }, Effect.scoped)
+      const verifyMcp = Effect.fn("Trial.mcpVerify")(function* (check: {
+        readonly request: Request
+        readonly options: BearerOptions
+      }): Effect.fn.Return<McpBearerVerdict, BetterAuthError, Scope.Scope> {
+        const browser = yield* browserAuth()
+        return yield* O.fromUndefinedOr(browser.mcpBearer).pipe(
+          O.match({
+            onNone: () => Effect.succeed(McpBearerVerdict.Rejected({ response: notServed() })),
+            onSome: (bearer) => bearer.verify(check.request, check.options)
+          })
+        )
+      }, Effect.scoped)
+      const consentStands = Effect.fn("Trial.mcpConsentStands")(function* (
+        query: ConsentQuery
+      ): Effect.fn.Return<boolean, BetterAuthError, Scope.Scope> {
+        const browser = yield* browserAuth()
+        return yield* O.fromUndefinedOr(browser.mcpBearer).pipe(
+          O.match({
+            onNone: () => Effect.succeed(false),
+            onSome: (bearer) => bearer.consentStands(query)
+          })
+        )
+      }, Effect.scoped)
+      const mcpBearer: BetterAuthShape["mcpBearer"] = {
+        issuer: resolved.issuer,
+        verify: dual(2, (request: Request, options: BearerOptions) => verifyMcp({ request, options })),
+        consentStands
+      }
       /** Apply the directory's pending writes through D1 Access; `true` when every one was applied. */
       const directoryApplied = Effect.fn("Trial.directoryApplied")(
         function* (
@@ -311,7 +396,7 @@ export const trialSignIn = (input: {
         ): Effect.fn.Return<
           boolean,
           never,
-          D1Binding | MemberDirectory | PeopleStore | SecureRandom.SecureRandom | Scope.Scope
+          BetterAuth | D1Binding | MemberDirectory | PeopleStore | SecureRandom.SecureRandom | Scope.Scope
         > {
           const pending = yield* Effect.promise(() =>
             pool.query<{ readonly id: string }>(
@@ -352,26 +437,10 @@ export const trialSignIn = (input: {
         const response = yield* auth.handle(request)
         return yield* settled({ pool, directory, request, response })
       }, Effect.scoped)
-      const resolved = BetterAuth.publicSettings(keys)
-      const publicOrigin: BetterAuthShape["publicOrigin"] = resolved.baseURL
-      const browserDatabase = Layer.sync(Database, () => {
-        const provider: DatabaseShape["provider"] = "postgres"
-        const runtime: DatabaseShape["runtime"] = Effect.map(input.connection, (pool) =>
-          trialBrowserDatabase({ pool, binding: input.d1 })
-        )
-        return Database.of({ provider, runtime })
-      })
-      const random = Context.get(services, SecureRandom.SecureRandom)
-      const apiSecret = yield* trialApiSecret({ keys, random })
-      const apiContext = yield* Layer.build(
-        BetterAuth.sessionsFrom({
-          ...composeOptions({ resolved, outbound: input.delivery, plugins: browserPlugins, reference: false }),
-          secret: apiSecret
-        }).pipe(Layer.provide(browserDatabase))
-      )
-      const api: BetterAuthShape["api"] = Context.get(apiContext, BetterAuth).api
       // The request opens the selected driver. Until then there is no registered route to report.
-      const endpoint: BetterAuthShape["endpoint"] = () => "unknown"
-      return BetterAuth.of({ publicOrigin, handle, endpoint, session, api })
+      if (input.pluginRoutes) {
+        return BetterAuth.of({ publicOrigin, handle, endpoint, session, api, adapter, mcpBearer })
+      }
+      return BetterAuth.of({ publicOrigin, handle, endpoint, session, api, adapter })
     })
   )

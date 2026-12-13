@@ -54,6 +54,27 @@ describe("copyColumns", () => {
     ).toEqual(Result.succeed(["id", "organizationId", "userId", "role", "createdAt", "name"]))
   })
 
+  it("excludes member.removedAt even when PostgreSQL also declares the nullable column, and refuses if required", () => {
+    const planned = copyColumns({
+      table: "member",
+      d1: ["id", "organizationId", "userId", "role", "createdAt", "removedAt", "name"],
+      postgres: [...memberColumns, column(["name", "text"]), column(["removedAt", "text"])]
+    })
+    expect(
+      Result.map(
+        planned,
+        A.map(({ name }) => name)
+      )
+    ).toEqual(Result.succeed(["id", "organizationId", "userId", "role", "createdAt", "name"]))
+    expect(
+      copyColumns({
+        table: "member",
+        d1: ["id", "organizationId", "userId", "role", "createdAt", "removedAt"],
+        postgres: [...memberColumns, column(["removedAt", "text", true])]
+      })
+    ).toEqual(Result.fail("member: PostgreSQL requires removedAt and D1 holds no such column. Nothing was copied."))
+  })
+
   it("refuses a D1 column PostgreSQL has no column for", () => {
     expect(copyColumns({ table: "user", d1: ["id", "nickname"], postgres: [column(["id", "text", true])] })).toEqual(
       Result.fail("user: D1 holds nickname and PostgreSQL has no column for it. Nothing was copied.")

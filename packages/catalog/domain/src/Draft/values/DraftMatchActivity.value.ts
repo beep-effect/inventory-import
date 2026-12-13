@@ -8,8 +8,10 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { absentAsNone } from "@beep/schema/Wire"
 
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -42,6 +44,12 @@ export class DraftMatchActivity extends S.Opaque<DraftMatchActivity, { readonly 
     action: LiteralKit(["MatchedAColumn"]).pipe(S.annotateKey({ description: "The title shown in Activity" })),
     detail: S.String.pipe(
       S.annotateKey({ description: "The field, its column and the file, and what the match took back" })
+    ),
+    operator: DisplayName.pipe(
+      absentAsNone({
+        description: "The operator signed in as the member, left out when the member acted themselves"
+      }),
+      S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe($I.annotate("DraftMatchActivity", { description: "The Activity line for a match of a column to a field" }))
 ) {
@@ -62,5 +70,6 @@ export declare namespace DraftMatchActivity {
     readonly byName: string
     readonly action: "MatchedAColumn"
     readonly detail: string
+    readonly operator?: DisplayName.Encoded
   }
 }

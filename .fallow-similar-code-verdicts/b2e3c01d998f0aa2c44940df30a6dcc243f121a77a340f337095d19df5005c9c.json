@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b2e3c01d998f0aa2c44940df30a6dcc243f121a77a340f337095d19df5005c9c",
+  "review_key": "similar-code:review:v1:469adfea411aad4614e6e2be31c8af737bf9c26717327f4db0a35342eff61f3f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "Role.rules' successor writes the next generation's record at a handover in production; OrchestratorTell.test's recordOn is a test fixture of a record held on a given machine. They share only RoleRecord.make's fields."
+}

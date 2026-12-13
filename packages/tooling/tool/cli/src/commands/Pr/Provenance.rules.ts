@@ -146,7 +146,7 @@ const entrypointText = (entrypoint: string): string => O.getOrElse(R.get(entrypo
  *
  * @category getters
  */
-export const headline = (session: Session): string =>
+export const headline = (session: Pick<SessionFacts, "threadTitle" | "sessionName">): string =>
   session.threadTitle.pipe(
     O.orElse(() => session.sessionName),
     O.getOrElse(() => "untitled")
@@ -334,7 +334,7 @@ export const spliceFooter: {
 )
 
 /**
- * The packets a branch's changed paths touch: each `goals/<slug>/…` and `explorations/<slug>/…`, once, in order.
+ * The packets a branch's changed paths touch: each goal's or exploration's folder a path falls under, once, in order.
  *
  * @category getters
  */

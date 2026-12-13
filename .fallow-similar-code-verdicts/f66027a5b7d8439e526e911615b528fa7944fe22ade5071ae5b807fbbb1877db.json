@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f66027a5b7d8439e526e911615b528fa7944fe22ade5071ae5b807fbbb1877db",
+  "review_key": "similar-code:review:v1:1fe1f4e0dc217cb3232b711260da600a5c9165f3db2d1948b7a57687988fad7d",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "Manchester.ts literal formats OWL Manchester syntax string literals whereas restJsonOf serializes package.json rest catch-all records for provenance comparison."
+}

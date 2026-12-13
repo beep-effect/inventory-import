@@ -4,16 +4,20 @@ import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 
 import { PropertyApiName } from "@beep/table-schema/Identifier"
-import { ColumnLayout } from "@beep/table-schema/TableView"
+import { ColumnLayout, ColumnView, TableView } from "@beep/table-schema/TableView"
 
 import {
+  heldInRoom,
   hideColumn,
   initialView,
+  moveColumn,
+  resizeInRoom,
   shownColumns,
   shownLayout,
   shownWidths,
   steppedAside,
-  toggleColumn
+  toggleColumn,
+  widthRange
 } from "@inventory/data-table/TableView.rules"
 
 const name = PropertyApiName.make
@@ -108,5 +112,60 @@ describe("pinned columns", () => {
       ["uom", 48],
       ["edit", 0]
     ])
+  })
+
+  it("never releases or names a hidden held column when pins are let go", () => {
+    const base = TableView.make({
+      columns: [
+        ColumnView.make({ property: name("name"), width: O.some(280), pin: "Start" }),
+        ColumnView.make({ property: name("email"), width: O.some(280), pin: "Start" }),
+        ColumnView.make({ property: name("role"), width: O.some(260) }),
+        ColumnView.make({ property: name("joined"), width: O.some(190) })
+      ]
+    })
+    const hiddenEmail = hideColumn(base, name("email"))
+    const result = heldInRoom(hiddenEmail, base, 500)
+    expect(result.released).toEqual(["name"])
+    expect(A.map(result.view.columns, (column) => [column.property, column.hidden, column.pin])).toEqual([
+      ["name", false, "None"],
+      ["email", true, "Start"],
+      ["role", false, "None"],
+      ["joined", false, "None"]
+    ])
+  })
+
+  it("sizes a let-go column against the drawn range while preserving its stored pin", () => {
+    const base = TableView.make({
+      columns: [
+        ColumnView.make({ property: name("name"), width: O.some(800), pin: "Start" }),
+        ColumnView.make({ property: name("role"), width: O.some(260) })
+      ]
+    })
+    const drawn = heldInRoom(base, base, 900).view
+    expect(widthRange(drawn, name("name"), 900)).toEqual([48, 800])
+    const resized = resizeInRoom(base, base, name("name"), 792, 900)
+    expect(A.map(resized.columns, (column) => [column.property, column.width, column.pin])).toEqual([
+      ["name", O.some(792), "Start"],
+      ["role", O.some(260), "None"]
+    ])
+  })
+})
+
+describe("moving columns across hidden ones", () => {
+  it("moves right past the next shown column without reordering hidden columns relative to it", () => {
+    const view = TableView.make({
+      columns: [
+        ColumnView.make({ property: name("a") }),
+        ColumnView.make({ property: name("b"), hidden: true }),
+        ColumnView.make({ property: name("c") }),
+        ColumnView.make({ property: name("d") })
+      ]
+    })
+    const movedRight = moveColumn(view, view, name("a"), "Right")
+    const movedLeft = O.flatMap(movedRight, (next) => moveColumn(next, view, name("a"), "Left"))
+    expect([
+      O.map(movedRight, (next) => A.map(next.columns, (column) => column.property)),
+      O.map(movedLeft, (next) => A.map(next.columns, (column) => column.property))
+    ]).toEqual([O.some(["b", "c", "a", "d"]), O.some(["b", "a", "c", "d"])])
   })
 })

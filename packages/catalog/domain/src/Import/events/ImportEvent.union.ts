@@ -94,6 +94,7 @@ export declare namespace ImportEvent {
         readonly rows: number
         readonly columns: Columns.Encoded
         readonly by: string
+        readonly operator?: string
       }
     | {
         readonly _tag: "ColumnMatched"
@@ -102,6 +103,7 @@ export declare namespace ImportEvent {
         readonly columns: Columns.Encoded
         readonly by: string
         readonly byName?: string
+        readonly operator?: string
       }
     | ActCounted.Event.Encoded
     | GroupCounted.Event.Encoded
@@ -115,6 +117,7 @@ export declare namespace ImportEvent {
         readonly already: number
         readonly notImported: number
         readonly by: string
+        readonly operator?: string
       }
     | ItemsWritten.Event.Encoded
     | { readonly _tag: "ConfirmPlanFenced"; readonly plan: string }
@@ -127,8 +130,19 @@ export declare namespace ImportEvent {
         readonly keptReplaced: number
         readonly by: string
         readonly since?: Change.Encoded
+        readonly operator?: string
       }
     | ItemsTakenBack.Event.Encoded
-    | { readonly _tag: "ImportReopened"; readonly change: Change.Encoded; readonly by: string }
-    | { readonly _tag: "ImportRemoved"; readonly change: Change.Encoded; readonly by: string }
+    | {
+        readonly _tag: "ImportReopened"
+        readonly change: Change.Encoded
+        readonly by: string
+        readonly operator?: string
+      }
+    | {
+        readonly _tag: "ImportRemoved"
+        readonly change: Change.Encoded
+        readonly by: string
+        readonly operator?: string
+      }
 }

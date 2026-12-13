@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e280d1e5a38d9b9eb810970b9f898e8b83b8fcbf15e682e38911093a527062a7",
+  "review_key": "similar-code:review:v1:97bb66fb2ab0bec17e0d6841467c7a22d722bd5080ce71a36c059bdb25ffc765",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Package-local schema-static builders in separate modeling packages (lockfiles lockfileStatics exposing is/decodeEffect/encodeEffect/equivalence versus package-json wireCodecStatics exposing decodeUnknownEffect/encodeUnknownEffect)."
+}

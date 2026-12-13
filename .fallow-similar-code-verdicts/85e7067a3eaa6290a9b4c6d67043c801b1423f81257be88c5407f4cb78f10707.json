@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:85e7067a3eaa6290a9b4c6d67043c801b1423f81257be88c5407f4cb78f10707",
+  "review_key": "similar-code:review:v1:85189f598f9e7358083f27b217c89a477a560d5dbac6cfe2403586e8b707982c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The role's sessionWords names a session in a merge-fence refusal with its ids and model; the sweep's names a pull request's owner in a table cell with only its title and T3 thread. Different fields for different lines."
+}

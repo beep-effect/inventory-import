@@ -33,7 +33,7 @@ const aliases: Readonly<Record<string, ReadonlyArray<string>>> = {
   "effect/Function": ["F"],
   "effect/BigInt": ["BI"],
   "effect/RegExp": ["Regex"],
-  // beep-effect writes both Num and N; Benjamin chose Num (explorations/ideal-architecture/DECISIONS.md).
+  // beep-effect writes both Num and N; this repository writes Num alone.
   "effect/Number": ["Num"]
 }
 /**

@@ -39,7 +39,7 @@ import { inTree, json, ledgerOf, onMain } from "./support/tree.ts"
 const plan = (input: { readonly files: ReadonlyArray<string>; readonly full?: boolean }) =>
   lintFixPlan(LintFixInput.make({ files: input.files, scope: input.full === true ? "every" : "changed" }))
 
-/** A stand-in for a tool under node_modules/.bin: it appends its arguments to calls.txt and exits with `code`. */
+/** A stand-in for a tool in the install's `.bin` folder: it appends its arguments to calls.txt and exits with `code`. */
 const fakeTool = ({ name, code }: { readonly name: string; readonly code: number }) =>
   A.join(["#!/bin/sh", `printf '${name} %s\\n' "$*" >> calls.txt`, `exit ${code}`], "\n")
 

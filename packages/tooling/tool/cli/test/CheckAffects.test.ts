@@ -35,13 +35,18 @@ import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import { LeftoverHost } from "../src/commands/Leftovers/LeftoverHost.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
+import { SweepGitHubLive } from "../src/commands/Orchestrator/SweepGitHub.service.ts"
+import { TellGitHubLive } from "../src/commands/Orchestrator/TellGitHub.service.ts"
+import { ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
+import { ThreadStart } from "../src/commands/Orchestrator/ThreadStart.service.ts"
+import { ToldRecord } from "../src/commands/Orchestrator/ToldRecord.service.ts"
 import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
 import { GitHubLive } from "../src/commands/Pr/GitHub.service.ts"
 import { MergeCheckLive } from "../src/commands/Pr/MergeCheck.service.ts"
 import { MergeGitHubLive } from "../src/commands/Pr/MergeGitHub.service.ts"
 /**
  * `check affects`: which changes reach a set of workspaces. On a small graph, then on this repository's own
- * workspaces with the subjects of the two-reviewer job (goals/repository-acceptance, step 4), taken from the table of
+ * workspaces with the subjects of the two-reviewer job, taken from the table of
  * jobs `check profile` answers from, which is what the CI job asks: a change to the review, to where a draft is
  * kept, to sign-in and to a package they depend on two steps down selects it; a change to the ontology or the docs
  * does not.
@@ -246,7 +251,12 @@ const runRoot = Effect.gen(function* () {
     secretCaptureLive,
     LeftoverHost.layer.pipe(Layer.provide(ProcessTable.layer)),
     CacheWorker.layer.pipe(Layer.provide(FetchHttpClient.layer)),
-    RoleStore.layer
+    RoleStore.layer,
+    SweepGitHubLive,
+    TellGitHubLive,
+    ToldRecord.layer,
+    ThreadSend.layer,
+    ThreadStart.layer
   ).pipe(
     Layer.provideMerge(Repo.layer({ cwd: repo.root })),
     Layer.provideMerge(NodeServices.layer),

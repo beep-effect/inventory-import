@@ -3,6 +3,10 @@ type: Decision
 title: "create-package names the first module of a new web or review package"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/test/CreatePackage.slow.test.ts
+  - packages/tooling/tool/cli/test/CreatePackageCommand.test.ts
+  - packages/tooling/tool/cli/test/CreatePackage.test.ts
 ---
 
 A package with module folders

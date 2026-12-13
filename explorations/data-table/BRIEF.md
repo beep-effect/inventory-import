@@ -7,7 +7,7 @@ description: "A data table derived from the model, as the experiment built it: a
 # Brief
 
 The experiment is done. It built the five slices this brief planned, then the definition as a schema and editing a
-value in its cell, in `scratchpad/experiments/data-table` ([NOTE.md](../../scratchpad/experiments/data-table/NOTE.md)
+value in its cell, in `scratchpad/experiments/data-table` (`scratchpad/experiments/data-table/NOTE.md`, graduated and preserved in git history at `901422e2ad`,
 is its record). What it taught is written back here, and the brief is put to Benjamin to confirm that it matches
 before a goal is seeded. Every rule below cites its decision, in [decisions/](decisions/) or, for those a person sees
 directly, in the root's `decisions/`; what the experiment showed cites the section of NOTE.md that records it.
@@ -157,13 +157,13 @@ the Format menu, type icons, the cell editors and the line under the toolbar.
 
 1. **Derived.** The real `StoredItem` derives; the adapter refuses one field, stocking, by name, and every cell of
    both samples draws, 155 rows and 25, with no mismatch
-   ([NOTE.md, What was found](../../scratchpad/experiments/data-table/NOTE.md#what-was-found)).
+   (`NOTE.md`, "What was found", in git history at `901422e2ad`).
 2. **Asked.** The query is run over held rows by our interpreter and agrees on screen with a hand-computed oracle of
    22 queries on the messy sample (the packet's Trail). Its own controls were then replaced by today's components;
    with nothing chosen, the derived Items table reads as today's in all 155 rows and 15 columns
    ([report 09](research/09-parity-checklist.md)).
 3. **Counted.** Faceted filters with the rows the other filters leave, and the coverage line under the headings
-   ([NOTE.md, Rework step A](../../scratchpad/experiments/data-table/NOTE.md#rework-step-a-the-first-look)).
+   (`NOTE.md`, "Rework step A", in git history at `901422e2ad`).
 4. **Totalled.** A totals row with exact arithmetic per data type and the median; nested exact groups with
    subtotals; relative date ranges (NOTE.md, Build 2 steps B and C).
 5. **Handled.** Moving, pinning and resizing a column, all kept in the address; one Tab stop and arrow keys through
@@ -171,12 +171,12 @@ the Format menu, type icons, the cell editors and the line under the toolbar.
    fourth round").
 6. **The definition as a schema.** Items and Every type both open from a checked definition; a definition made from
    annotations reads the same cells, labels, filters and opening as the builder's, over all 155 and 25 sample rows
-   ([NOTE.md](../../scratchpad/experiments/data-table/NOTE.md#the-definition-as-a-schema)).
+   (`NOTE.md`, "The definition as a schema", in git history at `901422e2ad`).
 7. **Editing a value in its cell.** On the Derived tab an editor edits Items' eight columns: a save, a refusal in
    Items' words, a conflict with both values, a gone item, undo along this visit's own writes, and an edited row held
    in place under a filter, a sort and a grouping were each seen on screen; a viewer sees nothing new, and a phone's
    card does not edit
-   ([NOTE.md](../../scratchpad/experiments/data-table/NOTE.md#editing-a-value-in-its-cell),
+   (`NOTE.md`, "Editing a value in its cell", in git history at `901422e2ad`,
    [report 09, rows E1 to E9](research/09-parity-checklist.md#rows-editing-in-a-cell-adds-or-changes)).
 
 ## Rabbit holes
@@ -184,7 +184,7 @@ the Format menu, type icons, the cell editors and the line under the toolbar.
 Each the draft named, met or still standing, and those the experiment found:
 
 - **Pruning is deleting, not rewriting.** Met: the port was cut to the table's core and changed in place only where
-  the table needed it ([NOTE.md, What was tried](../../scratchpad/experiments/data-table/NOTE.md#what-was-tried));
+  the table needed it (`NOTE.md`, "What was tried", in git history at `901422e2ad`);
   the folder reaches a branch copied whole, and additions to `@beep/schema` stay Benjamin's
   ([decision](decisions/2026-12-04-the-experiment-folder-is-copied-whole.md)). Bringing it to the package laws waits
   for graduation.

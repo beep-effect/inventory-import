@@ -80,6 +80,7 @@ import { SuggestionStoreD1 } from "./SuggestionStore.adapter.ts"
 import { actingOperatorName, auditColumns } from "./internal/auditLine.ts"
 import { JournalEntry, JournalKind } from "./internal/draftJournal.ts"
 import { $I } from "./internal/identity.ts"
+import { preserveConfirmLines } from "./internal/preserveConfirmLines.ts"
 import { marking, unmarked } from "./internal/projectionMarkers.ts"
 import { storageRefused } from "./internal/storage.ts"
 
@@ -843,6 +844,30 @@ export const DraftStoreD1 = Layer.effect(
         build: ({ request: at, db }) => db.delete(table).where(and(ofImport({ table, at }), fresh({ db, at })))
       })
     const eraseHistory = yield* erase(importDecisionHistory)
+    const preserveModelLines = yield* Drizzle.statement({
+      Request: DraftAt,
+      Result: NoRows,
+      build: ({ request: at, db }) =>
+        preserveConfirmLines({
+          db,
+          organizationId: at.organizationId,
+          importId: at.importId,
+          guard: fresh({ db, at }),
+          source: "Model"
+        })
+    })
+    const preserveBatchLines = yield* Drizzle.statement({
+      Request: DraftAt,
+      Result: NoRows,
+      build: ({ request: at, db }) =>
+        preserveConfirmLines({
+          db,
+          organizationId: at.organizationId,
+          importId: at.importId,
+          guard: fresh({ db, at }),
+          source: "Batch"
+        })
+    })
     const eraseChildren = yield* Effect.forEach(removedChildren, erase, { concurrency: 1 })
     const clearDecision = yield* Drizzle.statement({
       Request: S.Struct({ at: DraftAt, row: S.String }),
@@ -933,12 +958,20 @@ export const DraftStoreD1 = Layer.effect(
         })
       })
       const now = yield* DateTime.now
-      const operator = yield* actingOperatorName
+      const acting = yield* actingOperatorName
       const line = Effect.fnUntraced(function* (
         entry: DraftUploadActivity | DraftActivity
       ): Effect.fn.Return<D1Query<NoRows>, D1Error> {
         const id = yield* random.uuidV4()
-        return yield* insertLine({ at, id, by: entry.by, now, ...auditColumns(entry), fact: entry.fact, operator })
+        return yield* insertLine({
+          at,
+          id,
+          by: entry.by,
+          now,
+          ...auditColumns(entry),
+          fact: entry.fact,
+          operator: O.orElse(entry.operator, () => acting)
+        })
       })
       const draftLines = DraftWrite.linesOf(input)
       yield* batch([
@@ -965,7 +998,7 @@ export const DraftStoreD1 = Layer.effect(
             now,
             ...auditColumns(matched),
             fact: matched.fact,
-            operator
+            operator: O.orElse(matched.operator, () => acting)
           })
         ),
         ...A.map(input.facts, (payload, position) =>
@@ -990,7 +1023,12 @@ export const DraftStoreD1 = Layer.effect(
         ),
         placeDraft({ at, standing: input.at }),
         ...(DraftWriteKind.guards.Removed(input.kind)
-          ? [...A.map(eraseChildren, (eraseOne) => eraseOne(at)), removeDraft(at)]
+          ? [
+              preserveModelLines(at),
+              preserveBatchLines(at),
+              ...A.map(eraseChildren, (eraseOne) => eraseOne(at)),
+              removeDraft(at)
+            ]
           : []),
         ...A.flatMap(A.fromOption(start), (one) => [
           moveChunks({ at, by: one.activity.by }),

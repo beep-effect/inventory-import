@@ -3,6 +3,8 @@ type: Decision
 title: "the words law reads values only: a type or a schema class named ...Words passes"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/wordsCode.ts
 ---
 
 Under [four smaller conventions](2026-11-29-four-smaller-conventions-join-the-ui-grammar.md), `...Words` is a table of

@@ -20,15 +20,24 @@ import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
+import { hashPassword } from "better-auth/crypto"
+
+import type { BetterAuth } from "@beep/better-auth/BetterAuth"
+
+import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { AddPerson, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
+import { DefinedRole } from "@inventory/access-contract/People/values/DefinedRole.value"
+import { Team } from "@inventory/access-contract/People/values/Team.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import { withActingHeaders } from "@inventory/access-host/AccessTest"
+import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { MemberId } from "@inventory/kernel/Ids"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
-import type { TestApiNeeds } from "./support/app.ts"
-import { TypedApp, as } from "./support/app.ts"
+import type { TestApiNeeds, TestFetch } from "./support/app.ts"
+import { SignedInTypedApp, answerAs, as, browser, signInApp, signInHeaders, signInStart } from "./support/app.ts"
 
 interface SignUpDetails {
   readonly name: string
@@ -61,14 +70,14 @@ const refusedWith =
   <A, E, R>(request: Effect.Effect<A, E, R>) =>
     Effect.flip(request).pipe(Effect.map((error) => expect(S.is(refusal)(error)).toBe(true)))
 
-layer(TypedApp)("people", (it) => {
+layer(SignedInTypedApp)("people", (it) => {
   it.effect(
     "an admin adds a person who has signed up; nobody else can, and no organization loses its last admin",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       void,
       // literal-case: HttpApi group names.
-      SqlClient.SqlClient | TestApiNeeds<"activity" | "people">
+      BetterAuth | SqlClient.SqlClient | TestApiNeeds<"activity" | "people">
     > {
       const client = yield* HttpApiTest.groups(Api, ["people", "activity"])
       yield* signedUp("usr_dana", {
@@ -76,6 +85,14 @@ layer(TypedApp)("people", (it) => {
         email: "dana@example-works.test",
         memberId: O.some("mem_dana")
       })
+      const sql = yield* SqlClient.SqlClient
+      const hashed = yield* Effect.promise(() => hashPassword(testAccountPassword))
+      yield* sql`INSERT INTO account (id, accountId, providerId, userId, password, createdAt, updatedAt)
+        VALUES ('acc_dana', 'usr_dana', 'credential', 'usr_dana', ${hashed}, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`.pipe(
+        Effect.orDie
+      )
+      const danaHeaders = yield* signInHeaders("dana@example-works.test")
+      const asDana = withActingHeaders(danaHeaders)
       yield* signedUp("usr_marcus", {
         name: "Marcus Oyelaran",
         email: "marcus@example-works.test",
@@ -143,14 +160,16 @@ layer(TypedApp)("people", (it) => {
       const self = { params: { memberId: MemberId.make("mem_dana") } }
       yield* client.people
         .setRole({ ...self, payload: ChangeRole.make({ role: "editor" }) })
-        .pipe(dana, refusedWith(LastAdmin))
+        .pipe(dana, asDana, refusedWith(LastAdmin))
       yield* client.people.remove(self).pipe(dana, refusedWith(LastAdmin))
       // With a second admin, the first can step down.
       const promoted = yield* client.people
         .setRole({ params: { memberId: sam.memberId }, payload: ChangeRole.make({ role: "admin" }) })
-        .pipe(dana)
+        .pipe(dana, asDana)
       expect(promoted.role).toBe("admin")
-      const stepped = yield* client.people.setRole({ ...self, payload: ChangeRole.make({ role: "editor" }) }).pipe(dana)
+      const stepped = yield* client.people
+        .setRole({ ...self, payload: ChangeRole.make({ role: "editor" }) })
+        .pipe(dana, asDana)
       expect(stepped.role).toBe("editor")
       // Now Dana is an editor and can no longer manage people.
       yield* client.people
@@ -164,7 +183,6 @@ layer(TypedApp)("people", (it) => {
       yield* client.people.remove({ params: { memberId: MemberId.make("mem_dana") } }).pipe(samIs)
       const left = yield* client.people.list().pipe(samIs)
       expect(A.map(left, (person) => person.name)).toEqual(["Priya Raman", "Sam Okafor"])
-      const sql = yield* SqlClient.SqlClient
       const gone = yield* SqlSchema.findAll({
         Request: S.Void,
         Result: S.Struct({ userId: S.NullOr(S.String), removedAt: S.NullOr(S.String) }),
@@ -190,6 +208,184 @@ layer(TypedApp)("people", (it) => {
           ["AddedPerson", "Sam Okafor as editor", "Dana Whitfield"],
           ["ChangedRole", "Sam Okafor: editor to admin", "Dana Whitfield"],
           ["ChangedRole", "Dana Whitfield: admin to editor", "Dana Whitfield"]
+        ])
+      )
+    })
+  )
+})
+
+layer(signInApp(signInStart))("people over HTTP session cookies", (it) => {
+  it.effect(
+    "carries acting person session headers through SessionIdentityLive for role changes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void, SqlClient.SqlClient | TestFetch> {
+      const sql = yield* SqlClient.SqlClient
+      yield* sql`INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt)
+        VALUES ('usr_sam', 'Sam Okafor', 'sam@example.test', 1, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`.pipe(
+        Effect.orDie
+      )
+      const admin = browser("203.0.113.11")
+      const viewer = browser("203.0.113.12")
+      expect((yield* admin.signIn("dana@example-works.test")).status).toBe(200)
+      expect((yield* viewer.signIn("priya@example-works.test")).status).toBe(200)
+
+      const forbidden = yield* viewer.send("/api/v1/people/mem_marcus/role", {
+        method: "POST",
+        body: O.some({ role: "admin" }),
+        extra: {}
+      })
+      expect(forbidden.status).toBe(403)
+
+      const added = yield* admin.send("/api/v1/people", {
+        method: "POST",
+        body: O.some({ email: "sam@example.test", role: "editor" }),
+        extra: {}
+      })
+      expect(added.status).toBe(200)
+
+      const promoted = yield* admin.send("/api/v1/people/mem_marcus/role", {
+        method: "POST",
+        body: O.some({ role: "admin" }),
+        extra: {}
+      })
+      expect(promoted.status).toBe(200)
+
+      const demotedSelf = yield* admin.send("/api/v1/people/mem_dana/role", {
+        method: "POST",
+        body: O.some({ role: "editor" }),
+        extra: {}
+      })
+      expect(demotedSelf.status).toBe(200)
+
+      const audit = yield* admin.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} })
+      expect(audit.status).toBe(200)
+      const lines = yield* answerAs(audit, AuditTrail)
+      expect(A.map(lines, (row) => [row.action, row.detail, row.actorName])).toEqual(
+        expect.arrayContaining([
+          ["AddedPerson", "Sam Okafor as editor", "Dana Whitfield"],
+          ["ChangedRole", "Marcus Oyelaran: editor to admin", "Dana Whitfield"],
+          ["ChangedRole", "Dana Whitfield: admin to editor", "Dana Whitfield"]
+        ])
+      )
+    })
+  )
+})
+
+layer(signInApp(signInStart))("teams and defined roles over HTTP session cookies", (it) => {
+  it.effect(
+    "routes team and role writes through Better Auth and records their audit lines",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void, TestFetch> {
+      const admin = browser("203.0.113.13")
+      const viewer = browser("203.0.113.14")
+      expect((yield* admin.signIn("dana@example-works.test")).status).toBe(200)
+      expect((yield* viewer.signIn("priya@example-works.test")).status).toBe(200)
+
+      const forbiddenTeam = yield* viewer.send("/api/v1/people/teams", {
+        method: "POST",
+        body: O.some({ name: "Nope" }),
+        extra: {}
+      })
+      expect(forbiddenTeam.status).toBe(403)
+
+      const createdRes = yield* admin.send("/api/v1/people/teams", {
+        method: "POST",
+        body: O.some({ name: "Floor" }),
+        extra: {}
+      })
+      expect(createdRes.status).toBe(200)
+      const created = yield* answerAs(createdRes, Team)
+      expect(created.name).toBe("Floor")
+
+      const renamedRes = yield* admin.send(`/api/v1/people/teams/${created.id}`, {
+        method: "POST",
+        body: O.some({ name: "Warehouse" }),
+        extra: {}
+      })
+      expect(renamedRes.status).toBe(200)
+      const renamed = yield* answerAs(renamedRes, Team)
+      expect(renamed.name).toBe("Warehouse")
+
+      const addedRes = yield* admin.send(`/api/v1/people/teams/${created.id}/members`, {
+        method: "POST",
+        body: O.some({ memberId: "mem_marcus" }),
+        extra: {}
+      })
+      expect(addedRes.status).toBe(200)
+      const added = yield* answerAs(addedRes, Team)
+      expect(added.members).toEqual(["mem_marcus"])
+
+      const removedRes = yield* admin.send(`/api/v1/people/teams/${created.id}/members/mem_marcus`, {
+        method: "DELETE",
+        body: O.none(),
+        extra: {}
+      })
+      expect(removedRes.status).toBe(200)
+      const removed = yield* answerAs(removedRes, Team)
+      expect(removed.members).toEqual([])
+
+      const deletedRes = yield* admin.send(`/api/v1/people/teams/${created.id}`, {
+        method: "DELETE",
+        body: O.none(),
+        extra: {}
+      })
+      expect(deletedRes.status).toBe(204)
+
+      const listedTeams = yield* admin.send("/api/v1/people/teams", { method: "GET", body: O.none(), extra: {} })
+      expect(listedTeams.status).toBe(200)
+      expect(listedTeams.json).toEqual([])
+
+      const rolePayload = {
+        name: "floor-lead",
+        base: "admin",
+        permissions: {
+          organization: ["update", "delete"],
+          member: ["create", "update", "delete"],
+          invitation: ["create", "cancel"],
+          team: ["create", "update"],
+          ac: ["create", "read", "update", "delete"]
+        }
+      }
+      const definedRes = yield* admin.send("/api/v1/people/roles", {
+        method: "POST",
+        body: O.some(rolePayload),
+        extra: {}
+      })
+      expect(definedRes.status).toBe(200)
+      const defined = yield* answerAs(definedRes, DefinedRole)
+      expect(defined).toEqual(rolePayload)
+
+      const duplicateRes = yield* admin.send("/api/v1/people/roles", {
+        method: "POST",
+        body: O.some(rolePayload),
+        extra: {}
+      })
+      expect(duplicateRes.status).toBe(409)
+
+      const grantRes = yield* admin.send("/api/v1/people/roles/grants", {
+        method: "POST",
+        body: O.some({ memberId: "mem_dana", name: "floor-lead" }),
+        extra: {}
+      })
+      expect(grantRes.status).toBe(200)
+
+      const revokeRes = yield* admin.send("/api/v1/people/roles/grants/mem_dana", {
+        method: "DELETE",
+        body: O.none(),
+        extra: {}
+      })
+      expect(revokeRes.status).toBe(204)
+
+      const audit = yield* admin.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} })
+      expect(audit.status).toBe(200)
+      const lines = yield* answerAs(audit, AuditTrail)
+      expect(A.map(lines, (row) => [row.action, row.detail, row.actorName])).toEqual(
+        expect.arrayContaining([
+          ["CreatedTeam", "Floor", "Dana Whitfield"],
+          ["RenamedTeam", "Floor to Warehouse", "Dana Whitfield"],
+          ["AddedTeamMember", "Marcus Oyelaran to Warehouse", "Dana Whitfield"],
+          ["RemovedTeamMember", "Marcus Oyelaran from Warehouse", "Dana Whitfield"],
+          ["DeletedTeam", "Warehouse", "Dana Whitfield"],
+          ["GrantedDefinedRole", "Dana Whitfield: floor-lead", "Dana Whitfield"],
+          ["RevokedDefinedRole", "Dana Whitfield: floor-lead", "Dana Whitfield"]
         ])
       )
     })

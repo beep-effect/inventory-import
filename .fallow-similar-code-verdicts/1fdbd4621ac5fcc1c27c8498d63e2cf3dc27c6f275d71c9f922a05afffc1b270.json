@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1fdbd4621ac5fcc1c27c8498d63e2cf3dc27c6f275d71c9f922a05afffc1b270",
+  "review_key": "similar-code:review:v1:dd44623ba909b4f45599aafdd6e46cd62942f821583cf218bf93c195e4dc0dfc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "activityOf turns the activity table's stored columns (org, actor, name, at, agent, operator, reference) back into the Activity a handler made; storedOf turns a BatchLine the catalog twin's ImportBatches wrote into the kernel's ImportLine as importLineRow stores it, with the fact's tag as its action beside a fact and no agent or operator. Different source records, different targets."
+}

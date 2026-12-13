@@ -3,6 +3,8 @@ type: Decision
 title: "a module's runtime file holds free-named functions and Effects that work through the registry"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/uiHoldsCode.ts
 ---
 
 Met by the pilot (step 3 of [goals/ui-grammar](../../../goals/ui-grammar/PLAN.md)). `Notices/Notices.runtime.ts` holds

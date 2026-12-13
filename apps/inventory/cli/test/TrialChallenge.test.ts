@@ -72,7 +72,7 @@ it.effect(
     )
     assertFailure(
       ran.result,
-      CommandFailed.make({ message: "sign-in/email with a passed challenge did not return HTTP 401." })
+      CommandFailed.make({ message: "sign-in/email with a passed challenge did not return HTTP 401 (got HTTP 403)." })
     )
   })
 )
@@ -83,7 +83,7 @@ it.effect(
     const ran = yield* exercise(hosted({ 8: () => Response.json({ status: true }) }))
     assertFailure(
       ran.result,
-      CommandFailed.make({ message: "A change to a breached password did not return HTTP 400." })
+      CommandFailed.make({ message: "A change to a breached password did not return HTTP 400 (got HTTP 200)." })
     )
   })
 )

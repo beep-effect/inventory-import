@@ -2,7 +2,9 @@
  * Imports the messy sample on an already running local app as `journey import-sample` does, then takes it back on the
  * Result step as a person does. It reads the Items page before and after, the take-back's confirm, the Result step
  * after it and the Activity line, keeps a screenshot of each and a record of what it read in the evidence folder, and
- * fails when an item the import created is still listed or the take-back is not recorded with what it removed.
+ * fails when an item the import created is still listed or the take-back is not recorded with what it removed. With
+ * `--cut-off` the take-back's request is cut off mid-walk, after the catalog's model took the import back and before
+ * D1's write, and the Result step is opened again: it must finish the take-back and say it was interrupted.
  *
  * @packageDocumentation
  */
@@ -10,17 +12,22 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Formatter from "effect/Formatter"
+import { dual } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { Page } from "playwright-core"
 
-import { example } from "../../Door.data.ts"
+import { $I } from "../../../../src/internal/identity.ts"
+import { examples } from "../../Door.data.ts"
 import { judged, opened, play, shot, step, stepLimit } from "./ImportSample.command.ts"
 import { differences, sampleFile, seenLines, spaced } from "./ImportSample.rules.ts"
 import type { BrowserMissing } from "./Journey.errors.ts"
@@ -29,6 +36,7 @@ import { threwLine } from "./Journey.rules.ts"
 import type { Journey } from "./Journey.service.ts"
 import type { TookBackSeen } from "./TakeBack.rules.ts"
 import {
+  activityWords,
   takeBackDifferences,
   takeBackWords,
   tookBackDiffer,
@@ -40,36 +48,14 @@ import {
 /** How long the Activity page has to show the take-back's line before the journey says it shows none. */
 const activityLimit = 15_000
 
-/** The Items page opened from the side bar, and the line under its title once its count is there. */
-const itemsLine = Effect.fn("journey.takeBack.itemsLine")(function* (page: Page): Effect.fn.Return<string, StepThrew> {
-  yield* step(() => page.getByRole("link", { name: "Items", exact: true }).first().click())
-  const line = page.getByText(/^(\d[\d,]* items?\b|No items yet)/).first()
-  yield* step(() => line.waitFor({ timeout: stepLimit }))
-  const words = yield* step(() => line.innerText())
-  return spaced(words)
-})
+/**
+ * How long the take-back's request runs before `--cut-off` hangs up: past the model's write (a second or so into a
+ * first take-back) and before D1's, which waits for the model's walk.
+ */
+const cutOffAfter = 3_000
 
-/** The Activity page opened from the side bar, and its take-back row if it shows one in time. */
-const activityRow = Effect.fn("journey.takeBack.activityRow")(function* (
-  page: Page
-): Effect.fn.Return<O.Option<string>, StepThrew> {
-  yield* step(() => page.getByRole("link", { name: "Activity", exact: true }).first().click())
-  // The page opens on the review's decisions; the take-back is in its audit trail, "Events".
-  yield* step(() =>
-    page
-      .getByRole("button", { name: /^Events\b/ })
-      .first()
-      .click({ timeout: stepLimit })
-  )
-  const row = page.getByRole("row").filter({ hasText: takeBackWords.activity }).first()
-  const shown = yield* step(() => row.waitFor({ timeout: activityLimit })).pipe(
-    Effect.as(true),
-    Effect.catchTag("StepThrew", () => Effect.succeed(false))
-  )
-  if (!shown) return O.none()
-  const words = yield* step(() => row.innerText())
-  return O.some(spaced(words))
-})
+/** How many times, two seconds apart, the Result step is opened again after the cut before the journey judges it. */
+const reloadsAfterCut = 15
 
 /** The Result step's heading for the sample, whichever it reads, and the line under it. */
 const resultHeading = Effect.fn("journey.takeBack.resultHeading")(function* (
@@ -83,16 +69,144 @@ const resultHeading = Effect.fn("journey.takeBack.resultHeading")(function* (
   return { heading: words, line: Str.trim(Str.startsWith(words)(whole) ? Str.substring(words.length)(whole) : whole) }
 })
 
-/** The import played to the Result step, then taken back, reading the Items page and Activity around it. */
+/** The part of an import's view the cut-off take-back sends back: the last change the screen had read. */
+class PressSeen extends S.Opaque<PressSeen, { readonly brand: unique symbol }>()(
+  S.Struct({
+    press: S.Struct({
+      seen: S.Int.pipe(S.annotateKey({ description: "The last change of the import the screen had read" }))
+    }).pipe(S.annotateKey({ description: "What the Result step's press sends with a take-back" }))
+  }).pipe($I.annotate("PressSeen", { description: "The part of an import's view a take-back is sent with" }))
+) {}
+
+export declare namespace PressSeen {
+  /**
+   * The view's part as the API sends it.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly press: { readonly seen: number }
+  }
+}
+
+/**
+ * The take-back sent as the Result step sends it, from the signed-in page, by a client that hangs up after `limit` ms:
+ * when the catalog's model has taken the import back by then and is still walking its items, D1's write never runs.
+ * What the request read: its failure (the cut), or the status it was answered with inside the limit.
+ */
+const cutOffTakeBack = Effect.fn("journey.takeBack.cutOffTakeBack")(function* (input: {
+  readonly page: Page
+  readonly origin: string
+  readonly limit: number
+}): Effect.fn.Return<{ readonly cut: boolean; readonly words: string }, StepThrew | JourneyFailed> {
+  const { page, origin, limit } = input
+  const id = new URL(page.url()).searchParams.get("import")
+  if (P.isNull(id)) return yield* JourneyFailed.make({ message: "the Result step's address names no import" })
+  const got = yield* step(() => page.request.get(`${origin}/api/v1/imports/${id}`))
+  const view: unknown = yield* step(() => got.json())
+  const { press } = yield* S.decodeUnknownEffect(PressSeen)(view).pipe(JourneyFailed.mapError())
+  const commandId = yield* Effect.sync(() => SecureRandom.uuidV4Unsafe())
+  return yield* step(() =>
+    page.request.post(`${origin}/api/v1/imports/${id}/take-back`, {
+      data: { seen: press.seen, commandId },
+      headers: { origin },
+      timeout: limit
+    })
+  ).pipe(
+    Effect.map((answered) => ({ cut: false, words: `answered HTTP ${answered.status()}` })),
+    Effect.catchTag("StepThrew", ({ thrown }) =>
+      Effect.succeed({
+        cut: true,
+        words: Str.includes("Timeout")(Formatter.format(thrown)) ? "cut off" : Formatter.format(thrown)
+      })
+    )
+  )
+})
+
+/**
+ * The take-back cut off after `cutOffAfter`, then the Result step opened again every two seconds until it reads the
+ * import taken back, at most `reloadsAfterCut` times: the read that finishes a cut-off take-back finds it only once the
+ * model's view of the import has caught up with its write, a few seconds on. One line a reload, as the record keeps it.
+ */
+const cutThenReload = Effect.fn("journey.takeBack.cutThenReload")(function* (input: {
+  readonly page: Page
+  readonly origin: string
+}): Effect.fn.Return<ReadonlyArray<string>, StepThrew | JourneyFailed> {
+  const sent = yield* cutOffTakeBack({ ...input, limit: cutOffAfter })
+  let read: ReadonlyArray<string> = []
+  for (const reload of A.range(1, reloadsAfterCut)) {
+    yield* step(() => input.page.waitForTimeout(2_000))
+    yield* step(() => input.page.reload())
+    const { heading } = yield* resultHeading(input.page)
+    read = A.append(read, `${cutOffAfter} ms: ${sent.words}, then reload ${reload} read "${heading}"`)
+    if (heading === takeBackWords.tookBack) return read
+  }
+  return read
+})
+
+/** The Items page opened from the side bar, and the line under its title once its count is there. */
+const itemsLine = Effect.fn("journey.takeBack.itemsLine")(function* (page: Page): Effect.fn.Return<string, StepThrew> {
+  yield* step(() => page.getByRole("link", { name: "Items", exact: true }).first().click())
+  const line = page.getByText(/^(\d[\d,]* items?\b|No items yet)/).first()
+  yield* step(() => line.waitFor({ timeout: stepLimit }))
+  const words = yield* step(() => line.innerText())
+  return spaced(words)
+})
+
+/** The Activity page opened from the side bar, and its take-back row if it shows one in time. */
+const activityRow: {
+  (rowWords: string): (page: Page) => Effect.Effect<O.Option<string>, StepThrew>
+  (page: Page, rowWords: string): Effect.Effect<O.Option<string>, StepThrew>
+} = dual(
+  2,
+  Effect.fn("journey.takeBack.activityRow")(function* (
+    page: Page,
+    rowWords: string
+  ): Effect.fn.Return<O.Option<string>, StepThrew> {
+    yield* step(() => page.getByRole("link", { name: "Activity", exact: true }).first().click())
+    // The page opens on the review's decisions; the take-back is in its audit trail, "Events".
+    yield* step(() =>
+      page
+        .getByRole("button", { name: /^Events\b/ })
+        .first()
+        .click({ timeout: stepLimit })
+    )
+    const row = page.getByRole("row").filter({ hasText: rowWords }).first()
+    const shown = yield* step(() => row.waitFor({ timeout: activityLimit })).pipe(
+      Effect.as(true),
+      Effect.catchTag("StepThrew", () => Effect.succeed(false))
+    )
+    if (!shown) return O.none()
+    const words = yield* step(() => row.innerText())
+    return O.some(spaced(words))
+  })
+)
+
+/** The Result step's notice that a take-back was interrupted and has now finished, if it shows one. */
+const interruptedNotice = Effect.fn("journey.takeBack.interruptedNotice")(function* (
+  page: Page
+): Effect.fn.Return<O.Option<string>, StepThrew> {
+  const notice = page.getByText(takeBackWords.interrupted).first()
+  const shown = yield* step(() => notice.count())
+  if (shown === 0) return O.none()
+  const words = yield* step(() => notice.innerText())
+  return O.some(spaced(words))
+})
+
+/**
+ * The import played to the Result step, then taken back, reading the Items page and Activity around it; with `cutOff`,
+ * the take-back's request cut off mid-walk and the Result step opened again.
+ */
 const played = Effect.fn("journey.takeBack.played")(function* (input: {
   readonly origin: string
   readonly folder: string
+  readonly cutOff: boolean
 }): Effect.fn.Return<
   TookBackSeen,
   StepThrew | JourneyFailed | BrowserMissing,
   Journey | FileSystem.FileSystem | Scope.Scope
 > {
-  const { fs, pages, page, problems } = yield* opened({ name: "take-back", ...input })
+  const { fs, pages, page, problems } = yield* opened({ name: "take-back", origin: input.origin, folder: input.folder })
   const imported = yield* play({ page, origin: input.origin, folder: input.folder, problems })
   const importWrong = differences(imported)
   if (A.isReadonlyArrayNonEmpty(importWrong))
@@ -116,27 +230,39 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
   const confirmRead = yield* step(() => confirm.innerText())
   const confirmWords = spaced(confirmRead)
   yield* shot({ page, folder, name: "06-take-back-confirm.png" })
-  yield* step(() => confirm.click())
+  let cuts: ReadonlyArray<string> = []
+  if (input.cutOff) {
+    // The dialog is closed and the take-back sent as it sends it, by a client that hangs up mid-walk: the model takes
+    // the import back and D1 still holds every item. Then the Result step is opened again, as a person reloading.
+    yield* step(() => page.keyboard.press("Escape"))
+    cuts = yield* cutThenReload({ page, origin: input.origin })
+  } else {
+    yield* step(() => confirm.click())
+  }
   // Waited for, but not required: a take-back that failed leaves the heading as it was, and the record says so.
   yield* step(() =>
     page.getByRole("heading", { name: takeBackWords.tookBack, exact: true }).waitFor({ timeout: stepLimit })
   ).pipe(Effect.catchTag("StepThrew", () => Effect.void))
   const after = yield* resultHeading(page)
+  const notice = yield* interruptedNotice(page)
   yield* shot({ page, folder, name: "07-took-back.png" })
 
   yield* step(() => other.bringToFront())
   yield* step(() => other.reload())
   const itemsAfter = yield* itemsLine(other)
   yield* shot({ page: other, folder, name: "08-items-after.png" })
-  const activity = yield* activityRow(other)
+  const activity = yield* activityRow(other, activityWords(input.cutOff))
   yield* shot({ page: other, folder, name: "09-activity.png" })
 
   const seen: TookBackSeen = {
     imported,
+    cutOff: input.cutOff,
+    cuts,
     itemsBefore,
     confirmWords,
     heading: after.heading,
     headerLine: after.line,
+    notice,
     itemsAfter,
     activity,
     problems: problems.pipe(MutableRef.get, A.drop(imported.problems.length))
@@ -160,11 +286,11 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
  *
  * @category commands
  */
-export const takeBack = (input: { readonly origin: URL; readonly evidence: string }) =>
+export const takeBack = (input: { readonly origin: URL; readonly evidence: string; readonly cutOff: boolean }) =>
   judged({
     name: "take-back",
     ...input,
-    played,
+    played: (run: { readonly origin: string; readonly folder: string }) => played({ ...run, cutOff: input.cutOff }),
     lines: (seen: TookBackSeen) => [...seenLines(seen.imported), ...tookBackLines(seen)],
     differences: takeBackDifferences,
     passed: tookBackPassed,
@@ -176,6 +302,13 @@ const origin = Flag.String("origin").pipe(
   Flag.withDescription("The running local app, on a database that holds no items and has not imported items_messy.csv")
 )
 
+const cutOff = Flag.Boolean("cut-off").pipe(
+  Flag.withDescription(
+    "Cut the take-back's request off mid-walk, after the catalog's model took the import back and before D1's write, then open the Result step again"
+  ),
+  Flag.withDefault(false)
+)
+
 const evidence = Flag.String("evidence").pipe(
   Flag.withDescription(
     "The folder for the screenshots and the record, from the repository's root unless it starts with /"
@@ -184,16 +317,22 @@ const evidence = Flag.String("evidence").pipe(
 )
 
 /**
- * `journey take-back --origin <url> [--evidence <folder>]`.
+ * `journey take-back --origin <url> [--cut-off] [--evidence <folder>]`.
  *
  * @category commands
  */
-export const takeBackCommand = Command.make("take-back", { origin, evidence }, (input) => takeBack(input)).pipe(
+export const takeBackCommand = Command.make("take-back", { origin, cutOff, evidence }, (input) => takeBack(input)).pipe(
   Command.withDescription(
     "Import the messy sample, take it back on the Result step, and check every item it created is gone and the take-back recorded"
   ),
-  example({
-    words: "--origin http://localhost:1337",
-    does: "Imports items_messy.csv in the app running at that address, takes it back and keeps a screenshot of each step"
-  })
+  examples([
+    {
+      words: "--origin http://localhost:1337",
+      does: "Imports items_messy.csv in the app running at that address, takes it back and keeps a screenshot of each step"
+    },
+    {
+      words: "--origin http://localhost:1337 --cut-off",
+      does: "Cuts the take-back's request off mid-walk, opens the Result step again, and checks it finished the take-back and said so"
+    }
+  ])
 )

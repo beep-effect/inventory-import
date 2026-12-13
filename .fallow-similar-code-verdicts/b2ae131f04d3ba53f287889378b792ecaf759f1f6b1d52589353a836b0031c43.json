@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b2ae131f04d3ba53f287889378b792ecaf759f1f6b1d52589353a836b0031c43",
+  "review_key": "similar-code:review:v1:5e984a475cb48058a50bf0d8d1193e22e39129f2d23bdd5fbabc3a714a6ab85a",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Unrelated string slicers: npm-spec RegistryKind slices before the first slash for URL host parsing while sbom Sbom.coverage.test computes a POSIX parent directory."
+}

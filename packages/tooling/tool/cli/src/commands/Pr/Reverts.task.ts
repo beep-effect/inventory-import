@@ -1,7 +1,7 @@
 /**
  * The revert guard's reading of git: each file the branch modifies since its merge base with the base, its blobs at
  * the head and the merge base, and the copies before the base's last changes to it, through one `git cat-file` batch
- * a file. `pr open` refuses with `revertedMessage` when `revertedFiles` finds one (goals/merge-conflicts).
+ * a file. `pr open` refuses with `revertedMessage` when `revertedFiles` finds one.
  *
  * @packageDocumentation
  */

@@ -87,7 +87,8 @@
     "@distilled.cloud/resend": "file:vendor/distilled/resend-70dd6f7.tgz",
     "@distilled.cloud/s3": "file:vendor/alchemy/distilled.cloud-s3-62821d8.tgz",
     "@distilled.cloud/upload": "file:vendor/alchemy/distilled.cloud-upload-62821d8.tgz",
-    "alchemy": "file:vendor/alchemy/alchemy-62821d8.tgz"
+    "alchemy": "file:vendor/alchemy/alchemy-62821d8.tgz",
+    "better-call": "1.4.6"
   },
   "engines": {
     "node": ">=22"
@@ -96,6 +97,7 @@
   "catalog": {
     "@types/bun": "1.4.5",
     "@duckdb/node-api": "2.0.1-r.1",
+    "@better-auth/agent-auth": "0.6.2",
     "@better-auth/api-key": "1.7.30",
     "@better-auth/core": "1.7.30",
     "@better-auth/drizzle-adapter": "1.7.30",
@@ -118,6 +120,7 @@
     "@fontsource-variable/ibm-plex-sans": "^5.3.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@noble/hashes": "2.5.0",
+    "@peculiar/x509": "1.14.3",
     "@tanstack/react-table": "^9.3.1",
     "@tanstack/react-virtual": "^3.14.32",
     "@types/node": "^22.20.7",
@@ -147,6 +150,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "recharts": "^3.11.3",
+    "samlify": "2.13.1",
     "stripe": "23.2.0",
     "tailwindcss": "^4.3.5",
     "tsrs": "7.1.0-beta.tsrs9",

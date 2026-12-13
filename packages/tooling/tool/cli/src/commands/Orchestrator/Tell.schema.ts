@@ -1,0 +1,307 @@
+/**
+ * What `orchestrator tell` reads and says, as schemas: a failed job on an open pull request's head as one GraphQL
+ * answer gives it, the line kept for each job told, what became of one message to an owner, and the pass as a whole.
+ *
+ * **Details**
+ *
+ * Must not break: a job is told once. The kept line is what makes it so, and it holds the job's id, its pull request,
+ * its name and two instants, never a log line or a path. A message goes only to a thread that `orchestrator route`
+ * finds for the pull request; nothing here names a thread of its own.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
+
+import { $I } from "../../internal/identity.ts"
+import { PrNumber, SessionKey } from "../Pr/Provenance.schema.ts"
+import { MachineName } from "./Role.schema.ts"
+
+/**
+ * The tell timer's systemd user service.
+ *
+ * @category constants
+ */
+export const tellService = "beep-orchestrator-tell.service"
+
+/**
+ * The tell timer's systemd user timer, which starts its service every minute.
+ *
+ * @category constants
+ */
+export const tellUnit = "beep-orchestrator-tell.timer"
+
+const jobIdKey = S.Int.pipe(S.annotateKey({ description: "The job's id, which is its check run's id" }))
+const pullKey = PrNumber.pipe(S.annotateKey({ description: "The pull request whose head the job ran on" }))
+const jobKey = S.String.pipe(S.annotateKey({ description: "The job's name, as the checks list shows it" }))
+const endedKey = S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the job ended red" }))
+const threadKey = SessionKey.pipe(S.annotateKey({ description: "The owner's T3 thread the message went to" }))
+const jobsKey = S.Array(S.Int).pipe(S.annotateKey({ description: "The ids of the jobs the message names" }))
+const saidKey = S.String.pipe(S.annotateKey({ description: "What the T3 CLI or GitHub said, on one line" }))
+
+/**
+ * A job that ended red on the head of an open pull request
+ *
+ * @category models
+ */
+export class FailedJob extends S.Opaque<FailedJob, { readonly brand: unique symbol }>()(
+  S.Struct({
+    pull: pullKey,
+    workflow: S.String.pipe(S.annotateKey({ description: "The workflow the job is a job of" })),
+    file: S.String.pipe(S.annotateKey({ description: "The workflow's file; empty when GitHub does not name it" })),
+    runId: S.Int.pipe(S.annotateKey({ description: "The workflow run the job is in" })),
+    jobId: jobIdKey,
+    job: jobKey,
+    endedAt: endedKey
+  }).pipe($I.annotate("FailedJob", { description: "A job that ended red on the head of an open pull request" }))
+) {}
+
+export declare namespace FailedJob {
+  /**
+   * `FailedJob` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly pull: number
+    readonly workflow: string
+    readonly file: string
+    readonly runId: number
+    readonly jobId: number
+    readonly job: string
+    readonly endedAt: string
+  }
+}
+
+/**
+ * An open pull request with its body and the jobs that ended red on its head
+ *
+ * @category models
+ */
+export class TellPull extends S.Opaque<TellPull, { readonly brand: unique symbol }>()(
+  S.Struct({
+    number: PrNumber,
+    body: S.String.pipe(S.annotateKey({ description: "Its body, where its provenance footer is" })),
+    failed: S.Array(FailedJob).pipe(S.annotateKey({ description: "The jobs that ended red on its head" }))
+  }).pipe(
+    $I.annotate("TellPull", {
+      description: "An open pull request with its body and the jobs that ended red on its head"
+    })
+  )
+) {}
+
+export declare namespace TellPull {
+  /**
+   * `TellPull` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly number: number
+    readonly body: string
+    readonly failed: ReadonlyArray<FailedJob.Encoded>
+  }
+}
+
+/**
+ * A failed job with the lines that refused, cut from its log
+ *
+ * **Details**
+ *
+ * `lines` are the first lines of the failing step's output that say what refused, with their time stamps and colours
+ * taken off, and `more` counts the rest.
+ *
+ * @category models
+ */
+export class ToldJob extends S.Opaque<ToldJob, { readonly brand: unique symbol }>()(
+  S.Struct({
+    job: FailedJob,
+    lines: S.Array(S.String).pipe(S.annotateKey({ description: "The first lines that refused, in the log's order" })),
+    more: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
+      S.annotateKey({ description: "How many more lines that refused the log holds" })
+    )
+  }).pipe($I.annotate("ToldJob", { description: "A failed job with the lines that refused, cut from its log" }))
+) {}
+
+export declare namespace ToldJob {
+  /**
+   * `ToldJob` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly job: FailedJob.Encoded
+    readonly lines: ReadonlyArray<string>
+    readonly more: number
+  }
+}
+
+/**
+ * What became of one message about a pull request's red jobs
+ *
+ * **Details**
+ *
+ * `Sent` when the T3 CLI took it for an owner's thread; `Drafted` when a dry run wrote it and sent nothing; `SendFailed` when it did not, and the jobs are tried again on
+ * the next pass; `Unreachable` when `orchestrator route` found no T3 thread for the pull request, with what it found
+ * in words.
+ *
+ * @category models
+ */
+export const TellDelivery = S.TaggedUnion({
+  Sent: { pull: pullKey, threadId: threadKey, jobs: jobsKey },
+  Drafted: {
+    pull: pullKey,
+    threadId: threadKey,
+    jobs: jobsKey,
+    message: S.String.pipe(S.annotateKey({ description: "The message a dry run would have sent" }))
+  },
+  SendFailed: { pull: pullKey, threadId: threadKey, jobs: jobsKey, said: saidKey },
+  Unreachable: {
+    pull: pullKey,
+    jobs: jobsKey,
+    owner: S.String.pipe(S.annotateKey({ description: "Who owns it, as the route found it, in words" }))
+  }
+}).pipe($I.annotate("TellDelivery", { description: "What became of one message about a pull request's red jobs" }))
+
+export type TellDelivery = typeof TellDelivery.Type
+
+export declare namespace TellDelivery {
+  /**
+   * What became of one message, written out
+   *
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "Sent"; readonly pull: number; readonly threadId: string; readonly jobs: ReadonlyArray<number> }
+    | {
+        readonly _tag: "Drafted"
+        readonly pull: number
+        readonly threadId: string
+        readonly jobs: ReadonlyArray<number>
+        readonly message: string
+      }
+    | {
+        readonly _tag: "SendFailed"
+        readonly pull: number
+        readonly threadId: string
+        readonly jobs: ReadonlyArray<number>
+        readonly said: string
+      }
+    | {
+        readonly _tag: "Unreachable"
+        readonly pull: number
+        readonly jobs: ReadonlyArray<number>
+        readonly owner: string
+      }
+}
+
+/**
+ * How a told job's message ended, as its kept line says it
+ *
+ * @category models
+ */
+export const ToldOutcome = LiteralKit(["Sent", "Unreachable"]).pipe(
+  $I.annotate("ToldOutcome", { description: "How a told job's message ended, as its kept line says it" })
+)
+
+export type ToldOutcome = typeof ToldOutcome.Type
+
+export declare namespace ToldOutcome {
+  /**
+   * The encoded form accepted by the `ToldOutcome` schema.
+   *
+   * @category models
+   */
+  export type Encoded = ToldOutcome
+}
+
+/**
+ * One line of the tell's record: a job told
+ *
+ * **Details**
+ *
+ * Kept in `<git common dir>/beep/told.ndjson`. `endedAt` is when the check refused and `toldAt` when its lines
+ * reached the owner's thread: the refusal's read, for a job the record says was sent.
+ *
+ * @category models
+ */
+export class ToldEntry extends S.Opaque<ToldEntry, { readonly brand: unique symbol }>()(
+  S.Struct({
+    jobId: jobIdKey,
+    pull: pullKey,
+    job: jobKey,
+    endedAt: endedKey,
+    toldAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the message about it was sent" })),
+    outcome: ToldOutcome.pipe(S.annotateKey({ description: "Whether it reached a thread or had none to reach" }))
+  }).pipe($I.annotate("ToldEntry", { description: "One line of the tell's record: a job told" }))
+) {
+  static readonly FromJson = S.fromJsonString(ToldEntry).pipe(
+    withStatics((codec) => ({ decodeOption: S.decodeOption(codec), encodeEffect: S.encodeEffect(codec) }))
+  )
+}
+
+export declare namespace ToldEntry {
+  /**
+   * `ToldEntry` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly jobId: number
+    readonly pull: number
+    readonly job: string
+    readonly endedAt: string
+    readonly toldAt: string
+    readonly outcome: ToldOutcome.Encoded
+  }
+}
+
+/**
+ * What one pass of orchestrator tell did
+ *
+ * **Details**
+ *
+ * `Elsewhere` when this machine is not the one the role's holder runs on, so another machine's timer tells;
+ * `NoHolder` when the record names nobody; `RecordUnread` when it could not be read; `Ran` otherwise, with each
+ * message and the failed jobs left for the next pass because a pass reads a bounded number of logs.
+ *
+ * @category models
+ */
+export const OrchestratorTell = S.TaggedUnion({
+  Elsewhere: {
+    machine: MachineName.pipe(S.annotateKey({ description: "The machine this pass ran on" })),
+    holder: MachineName.pipe(S.annotateKey({ description: "The machine the role's holder runs on" }))
+  },
+  NoHolder: {},
+  RecordUnread: { said: saidKey },
+  Ran: {
+    at: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the pass read GitHub" })),
+    deliveries: S.Array(TellDelivery).pipe(S.annotateKey({ description: "One per pull request with new red jobs" })),
+    waiting: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
+      S.annotateKey({ description: "New red jobs left for the next pass, over its reads of logs" })
+    )
+  }
+}).pipe($I.annotate("OrchestratorTell", { description: "What one pass of orchestrator tell did" }))
+
+export type OrchestratorTell = typeof OrchestratorTell.Type
+
+export declare namespace OrchestratorTell {
+  /**
+   * What one pass did, written out
+   *
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "Elsewhere"; readonly machine: string; readonly holder: string }
+    | { readonly _tag: "NoHolder" }
+    | { readonly _tag: "RecordUnread"; readonly said: string }
+    | {
+        readonly _tag: "Ran"
+        readonly at: string
+        readonly deliveries: ReadonlyArray<TellDelivery.Encoded>
+        readonly waiting: number
+      }
+}

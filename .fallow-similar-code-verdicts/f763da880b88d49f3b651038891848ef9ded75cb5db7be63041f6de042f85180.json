@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f763da880b88d49f3b651038891848ef9ded75cb5db7be63041f6de042f85180",
+  "review_key": "similar-code:review:v1:47c2be7ff33444ec91602bd172e8917bab6e68e2a7191d960273e8125b5ab8f7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The role's unitWords lists a register row with its state, wait and last contact for register list; the route's unitWords says a unit owns the pull request and how to reach it. Different fields for different commands."
+}

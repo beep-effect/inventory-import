@@ -40,6 +40,8 @@ import { browserAccounts } from "./internal/browserAccounts.ts"
 export const authPlugins = (input: {
   /** Account recovery on the browser handler of the dedicated PostgreSQL stage. */
   readonly recovery?: AuthPluginDeclaration
+  /** Agent Auth on the dedicated PostgreSQL stage. */
+  readonly agent?: AuthPluginDeclaration
   /** The exact deployment origin for WebAuthn; none when this handler serves no passkeys. */
   readonly passkeySite: O.Option<URL>
   /** The browser challenge configured for this website. */
@@ -74,6 +76,7 @@ export const authPlugins = (input: {
   browserHandoff,
   ...input.signInCodes.pipe(O.map(signInCodes), O.toArray),
   ...O.toArray(input.directory),
+  ...O.toArray(O.fromUndefinedOr(input.agent)),
   organizationSso,
   ...O.fromUndefinedOr(input.oneTap).pipe(O.flatten, O.toArray),
   ...O.fromUndefinedOr(input.billing).pipe(O.flatten, O.toArray),

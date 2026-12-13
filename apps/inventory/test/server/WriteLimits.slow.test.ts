@@ -67,7 +67,7 @@ import { marcus } from "./support/members.ts"
 import { pressed } from "./support/press.ts"
 
 /** The most values a statement of a match or a confirm binds (the store's own arithmetic, beside its lists). */
-const mostBound = 31
+const mostBound = 32
 /** D1's limit on one bound text, in bytes of UTF-8, which the local D1 does not hold a statement to. */
 const longestBound = 2_000_000
 const encoder = new TextEncoder()
@@ -269,6 +269,7 @@ layer(App)("a confirm of long typed values whose bytes are more than their chara
         const draft = yield* draftNow
         const confirmed = yield* store.commit(
           ConfirmWrite.make({
+            line: "WithTheWrite",
             stamp: stampFor(English.words.tag),
             draft: id,
             fileName: "large.csv",
@@ -396,6 +397,7 @@ layer(App)("a confirm of a file of 50,000 rows", (it) => {
         (confirm: string, read: ItemsAsRead): ConfirmWrite
       } = dual(2, (confirm: string, read: ItemsAsRead): ConfirmWrite =>
         ConfirmWrite.make({
+          line: "WithTheWrite",
           stamp: stampFor(English.words.tag),
           draft: id,
           fileName: "large.csv",

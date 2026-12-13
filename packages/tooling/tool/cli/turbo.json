@@ -88,6 +88,20 @@
       ],
       "outputs": []
     },
+    // No Drizzle or raw SQL write to Better Auth's tables in the access host's source outside the named exceptions
+    // (`beep laws auth-table-writes`). Cached on the access host's source and the CLI's own source.
+    "auth-table-writes:check": {
+      "dependsOn": ["transit"],
+      "inputs": [
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/bun.lock",
+        "$TURBO_ROOT$/packages/access/host/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
+      ],
+      "outputs": []
+    },
     // Every block of a model is in the file its ending names, a file with a block's ending holds only that block,
     // `.command.ts` and `.external.ts` are kept for their block, and in a UI package src/internal/ holds identity.ts
     // and nothing else, but in the files its ledger names (`beep laws block-files`). It reads the app too.

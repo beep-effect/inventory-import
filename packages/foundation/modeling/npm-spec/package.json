@@ -7,7 +7,19 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./CatalogAssemblyError": "./src/CatalogAssemblyError.errors.ts",
+    "./CatalogResolver": "./src/CatalogResolver.ts",
+    "./DependencySection": "./src/DependencySection.ts",
+    "./DependencySpecifier": "./src/DependencySpecifier.ts",
+    "./IntegrityHash": "./src/IntegrityHash.ts",
+    "./Manifest": "./src/Manifest.schema.ts",
+    "./PackageManagerCache": "./src/PackageManagerCache.ts",
+    "./PackageManagerPin": "./src/PackageManagerPin.schema.ts",
+    "./RegistryCredential": "./src/RegistryCredential.ts",
+    "./RegistryKind": "./src/RegistryKind.ts",
+    "./ReleaseAgeGate": "./src/ReleaseAgeGate.schema.ts",
+    "./WorkspaceResolver": "./src/WorkspaceResolver.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -21,6 +33,9 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/semver": "workspace:*",
+    "@beep/utils": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

@@ -3,6 +3,7 @@ import * as Layer from "effect/Layer"
 import * as Scope from "effect/Scope"
 import type * as HttpClient from "effect/http/HttpClient"
 
+import type { Database as AuthDatabase } from "@alchemy.run/better-auth/Database"
 import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
 
 import type { D1 } from "@beep/d1/D1"
@@ -10,7 +11,6 @@ import type { D1 } from "@beep/d1/D1"
 import type { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 import { workerOn } from "@inventory/model-app/Models"
-import type { authDatabaseOver } from "@inventory/model-app/SignIn"
 import { sessionsOver } from "@inventory/model-app/SignIn"
 import { throughBinding } from "@inventory/model-app/TestBinding"
 
@@ -18,7 +18,7 @@ import type { settingsLayer } from "../app.ts"
 
 /** Route the typed HTTP client through the model Worker's fetch with the same settings on each request. */
 export const modelTransport = Effect.fn("test.modelTransport")(function* (stores: {
-  readonly auth: ReturnType<typeof authDatabaseOver>
+  readonly auth: Layer.Layer<AuthDatabase>
   readonly directory: typeof MemberDirectoryD1
   readonly database: ReturnType<typeof D1.layer>
   readonly settings: ReturnType<typeof settingsLayer>

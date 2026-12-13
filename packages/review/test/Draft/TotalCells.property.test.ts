@@ -14,7 +14,7 @@ import * as R from "effect/Record"
 
 import { act } from "@inventory/review/Draft/Act.rules"
 import { result } from "@inventory/review/Draft/Confirm.rules"
-import { fromDraft, restored, saved, toDraft } from "@inventory/review/Draft/DraftStart.rules"
+import { restored, saved } from "@inventory/review/Draft/DraftStart.rules"
 import { fixableBy, viewRows } from "@inventory/review/Draft/Standing.rules"
 import { Action } from "@inventory/review/Draft/values/Action.value"
 import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
@@ -128,7 +128,6 @@ describe("row completion at entry", () => {
     const redone = act({ ...input, state: undone, action: Action.cases.Redo.make({}) }).state
     assertSome(TotalCells.text(read(redone).view.cells, "missing"), "Typed")
     assertSome(TotalCells.text(read(restored(saved(redone))).view.cells, "missing"), "Typed")
-    assertSome(TotalCells.text(read(fromDraft(toDraft(redone))).view.cells, "missing"), "Typed")
     const imported = result({ views: changed.views, problemKinds: [], words: defaultReviewWords }).ready[0]
     assertDefined(imported)
     expect(imported.cells).toEqual({ name: "File", missing: "Typed" })

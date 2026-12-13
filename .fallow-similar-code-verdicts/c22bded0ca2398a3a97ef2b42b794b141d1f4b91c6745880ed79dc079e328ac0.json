@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c22bded0ca2398a3a97ef2b42b794b141d1f4b91c6745880ed79dc079e328ac0",
+  "review_key": "similar-code:review:v1:2d39aad0ccc670884b46ebc270329e3b59729fe05e55c849434c30d0999dfcf3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both run the read-decide-write path of the role store, but one applies addUnit to a drafted unit and the other retireUnit to an id; the shared path is already the one writeRole helper, and what is left is the rule each applies."
+}

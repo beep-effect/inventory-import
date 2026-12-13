@@ -8,6 +8,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { OperatorField } from "../../Actor/Actor.context.ts"
 import { evolveBy } from "../../internal/evolveBy.ts"
 import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
@@ -24,9 +25,15 @@ import * as ImportState from "../Import.state.ts"
  */
 export class Event extends Domain.Event(
   "ImportReopened",
-  { change: Change, by: S.String },
+  {
+    change: Change,
+    by: S.String,
+    operator: OperatorField
+  },
   $I.named("ImportReopened", { description: "A confirmed or taken-back import was opened again" })
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
 /**
  * Opens a confirmed or taken-back import again at the reopen's change number; any other state is left as it was.

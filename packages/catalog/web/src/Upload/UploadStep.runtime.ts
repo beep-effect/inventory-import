@@ -42,8 +42,7 @@ export const sendFile = (input: {
   progress.keepFile(file)
   progress.save({
     step: "upload",
-    file: StoredFile.decodeOption({ name: file.name, size: file.size, lastModified: file.lastModified, sheet: null }),
-    review: O.none()
+    file: StoredFile.decodeOption({ name: file.name, size: file.size, lastModified: file.lastModified, sheet: null })
   })
   const clear = () => progress.clear()
   input.start({

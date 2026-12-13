@@ -56,7 +56,7 @@ rows, facets, groups and totals (in the browser over held rows, or on the server
 
 Items and Every type now run from checked definitions in the scratchpad. Named cells declare which other fields
 they read. Both tables can also be described by annotations on the row schema. The sample comparisons cover all
-180 Items rows and all 40 Every type rows. [Implementation and verification](../../scratchpad/experiments/data-table/NOTE.md#the-definition-as-a-schema)
+180 Items rows and all 40 Every type rows. Implementation and verification in `scratchpad/experiments/data-table/NOTE.md` (graduated; in git history at `901422e2ad`)
 
 ## What is decided
 

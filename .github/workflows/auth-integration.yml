@@ -65,8 +65,8 @@ jobs:
       GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
       MICROSOFT_CLIENT_ID: ${{ secrets.MICROSOFT_CLIENT_ID }}
       MICROSOFT_CLIENT_SECRET: ${{ secrets.MICROSOFT_CLIENT_SECRET }}
-      # The stage's one named operator, a seeded account; the deploy binds it as AUTH_OPERATOR_EMAILS.
-      AUTH_INTEGRATION_OPERATOR_EMAILS: operator@inventory-trial.invalid
+      # The stage's named operators, seeded accounts; the deploy binds them as AUTH_OPERATOR_EMAILS.
+      AUTH_INTEGRATION_OPERATOR_EMAILS: operator@inventory-trial.invalid,operator-two@inventory-trial.invalid
       NO_COLOR: "1"
     steps:
       - uses: actions/checkout@v7
@@ -96,13 +96,13 @@ jobs:
           printf '::add-mask::%s\n' "$scim"
           printf 'AUTH_INTEGRATION_SCIM_TOKEN=%s\n' "$scim" >> "$GITHUB_ENV"
           echo "started=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
-      - name: Mask the seeded reviewer's and operator's passwords
+      - name: Mask the seeded reviewer, operator and Northline passwords
         shell: bash
         run: |
           set -euo pipefail
-          reviewer=$(openssl rand -hex 24) operator=$(openssl rand -hex 24)
-          printf '::add-mask::%s\n' "$reviewer" "$operator"
-          printf 'AUTH_INTEGRATION_REVIEWER_PASSWORD=%s\nAUTH_INTEGRATION_OPERATOR_PASSWORD=%s\n' "$reviewer" "$operator" >> "$GITHUB_ENV"
+          reviewer=$(openssl rand -hex 24) operator=$(openssl rand -hex 24) operator_two=$(openssl rand -hex 24) northline=$(openssl rand -hex 24)
+          printf '::add-mask::%s\n' "$reviewer" "$operator" "$operator_two" "$northline"
+          printf 'AUTH_INTEGRATION_REVIEWER_PASSWORD=%s\nAUTH_INTEGRATION_OPERATOR_PASSWORD=%s\nAUTH_INTEGRATION_OPERATOR_TWO_PASSWORD=%s\nAUTH_INTEGRATION_NORTHLINE_PASSWORD=%s\n' "$reviewer" "$operator" "$operator_two" "$northline" >> "$GITHUB_ENV"
       - name: Create the isolated stores and the pinned workers.dev site
         timeout-minutes: 40
         run: |
@@ -139,18 +139,43 @@ jobs:
           AUTH_INTEGRATION_ENTRA_OIDC_CLIENT_SECRET: ${{ secrets.AUTH_INTEGRATION_ENTRA_OIDC_CLIENT_SECRET }}
           AUTH_INTEGRATION_ENTRA_SAML_METADATA_URL: ${{ secrets.AUTH_INTEGRATION_ENTRA_SAML_METADATA_URL }}
           AUTH_INTEGRATION_ENTRA_DOMAIN: ${{ secrets.AUTH_INTEGRATION_ENTRA_DOMAIN }}
+      - name: Prove SSO domain refusals, WorkAccountSignIn, SAML replay/provisioning and Prairie removal (step 13)
+        timeout-minutes: 10
+        run: bun run --silent beep app auth trial-sso
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+      - name: Verify Google/Microsoft OAuth redirects, One Tap GIS headers, and social refusals (step 9)
+        timeout-minutes: 10
+        run: bun run --silent beep app auth trial-social
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
       - name: Run the directory lifecycle and read the roster back (step 14)
         run: bun run --silent beep app auth trial-directory
       - name: Read the reference documents, the refusal languages and the last login mark (step 2)
         run: bun run --silent beep app auth trial-reference
       - name: Read the JWT key set, the closed token route and the MCP metadata (step 15)
         run: bun run --silent beep app auth trial-tokens
+      - name: Register an MCP client, verify PKCE consent, /mcp reads, revocation and member removal (step 15)
+        run: bun run --silent beep app auth trial-mcp
+      - name: Approve, deny and exchange an OAuth device code against /mcp (step 16)
+        run: bun run --silent beep app auth trial-device
       - name: Issue, read back and remove a Prairie organization key (step 17)
         run: bun run --silent beep app auth trial-keys
+      - name: Grant, execute, expire and revoke a delegated Prairie agent (step 17)
+        run: bun run --silent beep app auth trial-agent
       - name: Refuse an organization admin and record the operator's sign-in as Dana (step 12)
         run: bun run --silent beep app auth trial-operators
+      - name: Rename Prairie, read it back, refuse a non-admin and keep delete closed (step 10)
+        run: bun run --silent beep app auth trial-organization
+      - name: Verify teams, team permissions and defined roles on Prairie and Northline (step 11)
+        run: bun run --silent beep app auth trial-groups
       - name: Add, use and remove a passkey through a virtual authenticator (step 8)
         run: bun run --silent beep app auth trial-passkey
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+      - name: Verify usernames, two-factor recovery, multi-session and browser handoff (step 6)
+        timeout-minutes: 10
+        run: bun run --silent beep app auth trial-accounts --screens
         env:
           CHROME_PATH: /usr/bin/google-chrome
       - name: Redeem, reuse and expire email codes read back from Resend (step 7)

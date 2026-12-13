@@ -3,6 +3,8 @@ type: Decision
 title: "the web state file's shape is held by a law from step 6: the five names and read whole"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/stateFilesCode.ts
 ---
 
 [A web state file has one shape](2026-11-29-a-web-state-file-has-one-shape.md): it exports `State`, `Message`,

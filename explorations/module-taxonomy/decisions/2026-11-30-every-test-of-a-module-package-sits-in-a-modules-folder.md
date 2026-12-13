@@ -3,6 +3,8 @@ type: Decision
 title: "every test of a package with module folders sits in a module's folder"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/moduleFoldersCode.ts
 ---
 
 Under [four smaller conventions](2026-11-29-four-smaller-conventions-join-the-ui-grammar.md) a test sits in

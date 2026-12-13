@@ -26,6 +26,7 @@ import type { Team } from "@inventory/access-contract/People/values/Team.value"
 import { TeamId } from "@inventory/access-contract/People/values/Team.value"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import type { Activity } from "@inventory/kernel/Activity"
+import { withActingOperator } from "@inventory/kernel/Activity"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import type { MemberId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
@@ -34,6 +35,7 @@ import { DisplayName, Sentence } from "@inventory/kernel/Text"
 
 import { activityLine } from "../internal/activityLine.ts"
 import { GroupChange, recordedOf } from "../internal/groupsAudit.ts"
+import { refuseOperator } from "../internal/operatorRefusal.ts"
 import { GroupStore } from "./GroupStore.port.ts"
 import { PeopleStore } from "./PeopleStore.port.ts"
 
@@ -69,7 +71,7 @@ const lineFor: {
   (record: LineRecord): (actor: Member) => Effect.Effect<Activity, never, SecureRandom.SecureRandom>
   (actor: Member, record: LineRecord): Effect.Effect<Activity, never, SecureRandom.SecureRandom>
 } = dual(2, (actor: Member, record: LineRecord): Effect.Effect<Activity, never, SecureRandom.SecureRandom> =>
-  activityLine({ actor, action: record.action, detail: record.detail })
+  activityLine({ actor, action: record.action, detail: record.detail }).pipe(Effect.flatMap(withActingOperator))
 )
 
 const teamNamed: {
@@ -112,6 +114,7 @@ export const listTeams = Effect.fnUntraced(function* (): Effect.fn.Return<
 export const createTeam = Effect.fnUntraced(function* (
   command: CreateTeam
 ): Effect.fn.Return<Team, Forbidden | StorageUnavailable, CurrentActor | GroupStore | SecureRandom.SecureRandom> {
+  yield* refuseOperator()
   const actor = yield* requireRole("admin")
   const store = yield* GroupStore
   const random = yield* SecureRandom.SecureRandom
@@ -141,6 +144,7 @@ export const renameTeam = Effect.fnUntraced(function* (input: {
   Forbidden | GroupNotFound | StorageUnavailable,
   CurrentActor | GroupStore | SecureRandom.SecureRandom
 > {
+  yield* refuseOperator()
   const actor = yield* requireRole("admin")
   const store = yield* GroupStore
   const current = yield* teamNamed(actor, input.id)
@@ -167,6 +171,7 @@ export const deleteTeam = Effect.fnUntraced(function* (
   Forbidden | GroupNotFound | StorageUnavailable,
   CurrentActor | GroupStore | SecureRandom.SecureRandom
 > {
+  yield* refuseOperator()
   const actor = yield* requireRole("admin")
   const store = yield* GroupStore
   const current = yield* teamNamed(actor, id)
@@ -188,6 +193,7 @@ export const addTeamMember = Effect.fnUntraced(function* (input: {
   Forbidden | GroupNotFound | TeamMemberRefused | StorageUnavailable,
   CurrentActor | GroupStore | PeopleStore | SecureRandom.SecureRandom
 > {
+  yield* refuseOperator()
   const actor = yield* requireRole("admin")
   const store = yield* GroupStore
   const named = yield* teamAndPerson({ actor, team: input.id, member: input.command.memberId })
@@ -215,6 +221,7 @@ export const removeTeamMember = Effect.fnUntraced(function* (input: {
   Forbidden | GroupNotFound | StorageUnavailable,
   CurrentActor | GroupStore | PeopleStore | SecureRandom.SecureRandom
 > {
+  yield* refuseOperator()
   const actor = yield* requireRole("admin")
   const store = yield* GroupStore
   const named = yield* teamAndPerson({ actor, team: input.id, member: input.member })
@@ -256,6 +263,7 @@ export const defineRole = Effect.fnUntraced(function* (
   Forbidden | DefinedRoleRefused | StorageUnavailable,
   CurrentActor | GroupStore | SecureRandom.SecureRandom
 > {
+  yield* refuseOperator()
   const actor = yield* requireRole("admin")
   const store = yield* GroupStore
   const random = yield* SecureRandom.SecureRandom
@@ -295,6 +303,7 @@ export const grantRole = Effect.fnUntraced(function* (
   Forbidden | GroupNotFound | DefinedRoleRefused | StorageUnavailable,
   CurrentActor | GroupStore | PeopleStore | SecureRandom.SecureRandom
 > {
+  yield* refuseOperator()
   const actor = yield* requireRole("admin")
   const store = yield* GroupStore
   const people = yield* PeopleStore
@@ -323,6 +332,7 @@ export const revokeRole = Effect.fnUntraced(function* (
   Forbidden | GroupNotFound | StorageUnavailable,
   CurrentActor | GroupStore | PeopleStore | SecureRandom.SecureRandom
 > {
+  yield* refuseOperator()
   const actor = yield* requireRole("admin")
   const store = yield* GroupStore
   const people = yield* PeopleStore

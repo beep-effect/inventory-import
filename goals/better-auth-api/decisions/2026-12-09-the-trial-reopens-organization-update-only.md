@@ -12,6 +12,8 @@ options:
 recommended: "Reopen /organization/update; delete stays off until an organization's records can be kept"
 answer: "Reopen /organization/update; delete stays off until an organization's records can be kept"
 decides: goals/better-auth-api#10
+governs:
+  - packages/access/host/src/TrialSignIn.route.ts
 ---
 
 # The trial reopens /organization/update only

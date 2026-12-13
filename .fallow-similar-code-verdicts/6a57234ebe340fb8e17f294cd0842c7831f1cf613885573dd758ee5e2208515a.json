@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6a57234ebe340fb8e17f294cd0842c7831f1cf613885573dd758ee5e2208515a",
+  "review_key": "similar-code:review:v1:b411d1705c3aec83157730efc0e746df522401d969d087e546658fedc1c49f8e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "routeOf chooses the source: the footer's sessions when it names any, else fromRegister; fromRegister reads only the register for units naming the pull request and says why the footer named nobody. One calls the other."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:154875067eca78a113ca607f59c21004393a206ff3ebf71822b1f5d667b432e0",
+  "review_key": "similar-code:review:v1:6107fa44043db619bdefb5a7f3c4bf0bd4f7e093624a497b5f59ca1af933e284",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both check the holder and find a unit by id, but retireUnit removes the row from the register while convertUnit rewrites its kind, address, machine, state, wait or orphan plan and resets its last contact; they return different findings."
+}

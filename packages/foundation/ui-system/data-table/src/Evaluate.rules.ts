@@ -174,11 +174,8 @@ type Compare = {
   (candidate: unknown, operand: unknown): boolean
 }
 
-// The three text leaves fold both sides (capitals and accents ignored, `fold`) and "is" on text is exact (a code), as
-// decided (text-matches-with-capitals-and-accents-ignored). PROVISIONAL R13, the rest, not asked: the filter's
-// orderings on text (less than, greater than) use the sort's collator;
-// the decision "text sorts in the persons language" decides the sort only, and the filter's orderings are
-// assumed to follow it.
+// The three text leaves fold both sides (capitals and accents ignored, `fold`), "is" on text is exact, and the
+// filter's orderings on text (less than, greater than) use the sort's collator.
 const textTest: {
   (test: (value: string, operand: string) => boolean): (locale: LocaleTag) => Compare
   (locale: LocaleTag, test: (value: string, operand: string) => boolean): Compare

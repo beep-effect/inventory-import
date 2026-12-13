@@ -1,7 +1,7 @@
 /**
- * `check packages` and `check laws` split `check:ci` between CI's `rest` and `laws` jobs (goals/ci-speed, step 12):
+ * `check packages` and `check laws` split `check:ci` between CI's `rest` and `laws` jobs:
  * `check packages` runs the `ci` tier's package tasks and `check laws` every root task of `turbo.json`, which are the
- * two halves `check run --tier ci` runs together (goals/merge-conflicts, step 5), so the split drops none. The longest
+ * two halves `check run --tier ci` runs together, so the split drops none. The longest
  * laws `check laws` starts in a run of their own are laws too.
  *
  * @packageDocumentation

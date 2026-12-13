@@ -127,7 +127,7 @@ import {
   reorderColumns,
   resetColumns,
   resetWidth,
-  resizeColumn,
+  resizeInRoom,
   runOf,
   shownColumns,
   shownWidths,
@@ -441,10 +441,11 @@ const useResizeOf = <Row,>(input: {
   const { id, view, setView, opened, slots, frameRoom } = input
   const [draft, setDraft] = useAtom(resizeDraftOf(id))
   const sign = useDirection() === "rtl" ? -1 : 1
+  const drawn = heldInRoom(view, opened, frameRoom).view
   return (slot: Placed<Row>): ColumnResize => {
     const name = PropertyApiName.make(slot.id)
     const added = iconRoom(view)
-    const [least, most] = widthRange(view, name, frameRoom)
+    const [least, most] = widthRange(drawn, name, frameRoom)
     const range = [least + added, most + added] as const
     const at = A.findFirstIndex(slots, (other) => other.id === slot.id)
     const total = (some: ReadonlyArray<Placed<Row>>) => A.reduce(some, 0, (sum, other) => sum + other.width)
@@ -492,7 +493,7 @@ const useResizeOf = <Row,>(input: {
         O.map(mine, (sizing) => {
           setDraft(O.none())
           if (Math.round(sizing.width) !== Math.round(sizing.from))
-            setView(resizeColumn(view, name, sizing.width - added, frameRoom))
+            setView(resizeInRoom(view, opened, name, sizing.width - added, frameRoom))
         }),
       onReset: () => {
         setDraft(O.none())

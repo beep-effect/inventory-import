@@ -84,7 +84,15 @@ export const SchemaIdiomKind = LiteralKit([
      * The word a kind had in the idiom hook's state keys before the members were PascalCase, so a hint already shown in a
      * session is not shown again.
      *
-     * @example SchemaIdiomKind.schemaIdiomKindKey("ByteSize") // "byte-size"
+     * **Example** (The key a byte size kept)
+     *
+     * ```ts
+     * import { SchemaIdiomKind } from "./SchemaIdiomHints.schema.ts"
+     *
+     * SchemaIdiomKind.schemaIdiomKindKey("ByteSize")
+     * // => "byte-size"
+     * ```
+     *
      * @category models
      */
     schemaIdiomKindKey: schema.match({

@@ -484,7 +484,15 @@ export const TableProblem = S.TaggedUnion({
     /**
      * The line a table problem is said in.
      *
-     * @example TableProblem.tableProblemSentence(TableProblem.cases.Stale.make({ specifier: "effect/Gone" })) // "stale: effect/Gone is not installed"
+     * **Example** (A stale module's sentence)
+     *
+     * ```ts
+     * import { TableProblem } from "./EffectIdioms.schema.ts"
+     *
+     * TableProblem.tableProblemSentence(TableProblem.cases.Stale.make({ specifier: "effect/Gone" }))
+     * // => "stale: effect/Gone is not installed"
+     * ```
+     *
      * @category formatting
      */
     tableProblemSentence: schema.match({

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9e83acf74efd25fc457d4174a23884cd43e9a99d0e26b901490a7fe2f32b80f8",
+  "review_key": "similar-code:review:v1:193cf892c27530bf98e54dbc1cb7d3fac0516d0e936fedf6e478964dc33306a3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "awaitComplete in packages/catalog/domain/test/StepRetry.test.ts polls the StepRetryProbe workflow, and the one in packages/foundation/modeling/workflow/test/EngineRunner.test.ts polls CustomerRun; each is a local test helper bound to its own workflow's poll and result types, in two packages that share no test kit, so one cannot import the other without a new cross-package test dependency."
+}

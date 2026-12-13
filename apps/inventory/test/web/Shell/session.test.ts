@@ -63,6 +63,7 @@ import {
   failAt,
   inNoOrganization,
   inNoOrganizationAs,
+  inNoOrganizationWithAuthenticator,
   nobody,
   openPage,
   organizationName,
@@ -1068,6 +1069,36 @@ describe("the screen that creates a first organization", () => {
       answerAt(t.page, 1, signedInAs({ who: "Dana", organization: "Prairie" }), 200)
       yield* settle
       expect([t.page.left, t.who()]).toEqual([[], keyOf("mem_dana/org_prairie")])
+    })
+  )
+
+  const drawNoOrganization = Effect.fnUntraced(function* (
+    answer: string
+  ): Effect.fn.Return<string, never, Scope.Scope> {
+    const t = yield* loadAs({ ...pageStart() }, answer)
+    const { SignedIn } = yield* Effect.promise(() => import("../../../src/web/Shell/SignedIn.component.tsx"))
+    const shell = yield* Effect.promise(() => import("../../../src/web/Shell/Shell.atoms.ts"))
+    yield* AtomRegistry.getResult(t.registry, shell.developmentSignIn, { suspendOnWaiting: true }).pipe(Effect.orDie)
+    yield* settle
+    return ReactDOMServer.renderToStaticMarkup(
+      React.createElement(
+        RegistryContext,
+        { value: t.registry },
+        React.createElement(SignedIn, { title: "Inventory import", children: "WORKSPACE" })
+      )
+    )
+  })
+
+  it.effect(
+    "offers authenticator settings beside organization creation when the site enables authenticators",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const withoutAuthenticator = yield* drawNoOrganization(inNoOrganization)
+      expect(withoutAuthenticator).toContain("Create your organization")
+      expect(withoutAuthenticator).not.toContain("Authenticator app")
+
+      const withAuthenticator = yield* drawNoOrganization(inNoOrganizationWithAuthenticator("operator@example.com"))
+      expect(withAuthenticator).toContain("Create your organization")
+      expect(withAuthenticator).toContain("Authenticator app")
     })
   )
 })

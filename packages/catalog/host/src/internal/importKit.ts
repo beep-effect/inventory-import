@@ -225,7 +225,13 @@ const batchColumns = {
   restored: S.Int.pipe(
     $I.annotate("Restored", { description: "The count of replaced items restored by a take-back." })
   ),
-  kept: S.Int.pipe($I.annotate("Kept", { description: "The count of items left in force by a take-back." }))
+  kept: S.Int.pipe($I.annotate("Kept", { description: "The count of items left in force by a take-back." })),
+  takenBackLate: S.BooleanFromBit.pipe(
+    $I.annotate("TakenBackLate", {
+      description:
+        "Whether the server finished this confirm's take-back on a read or a reopen, after its request was cut off between the catalog's model and D1."
+    })
+  )
 }
 /**
  * The stored columns selected for confirm history.
@@ -363,7 +369,8 @@ class TakeBackScope extends S.Opaque<TakeBackScope, { readonly brand: unique sym
     id: S.String,
     takeBack: S.String,
     confirms: IdList,
-    at: D1Instant
+    at: D1Instant,
+    late: S.BooleanFromBit
   }).pipe(
     $I.annotate("TakeBackScope", { description: "The import and confirms to take back, with the actor and time." })
   )

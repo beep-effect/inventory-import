@@ -8,6 +8,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { OperatorField } from "../../Actor/Actor.context.ts"
 import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import * as ImportState from "../Import.state.ts"
@@ -23,9 +24,15 @@ import * as ImportState from "../Import.state.ts"
  */
 export class Event extends Domain.Event(
   "ImportRemoved",
-  { change: Change, by: S.String },
+  {
+    change: Change,
+    by: S.String,
+    operator: OperatorField
+  },
   $I.named("ImportRemoved", { description: "An import with nothing in force was removed" })
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
 /**
  * Turns an open import into a removed one that keeps its organization and committed confirm history. Other states are unchanged.

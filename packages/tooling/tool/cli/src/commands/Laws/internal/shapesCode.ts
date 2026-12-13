@@ -19,7 +19,7 @@
  * `declare global` or `declare module "…"` belongs to a type another library declared, whose shape is not ours to
  * make readonly; a `declare namespace` of our own is read.
  *
- * What the shape-rules laws read in a file's tree (goals/shape-rules, R1 to R6; Benjamin, 2026-11-29).
+ * What the shape-rules laws read in a file's tree (R1 to R6).
  *
  * - R1, a service's shape: `class X extends Context.Service<X, XShape>()(…)` names an interface `XShape` declared in
  *   the same file; a layer that builds `X` (`Layer.effect`, `Layer.succeed`, `Layer.sync`) ends `return X.of({ … })`
@@ -29,7 +29,7 @@
  * - R3, a named generator of two values or more is dual: `const f = Effect.fn(…)(function* (a, b) …)`, typed or not,
  *   whatever its values are called. A generator handed to a call (`dual(2, Effect.fn(…))`, a callback) is not read
  *   here: `dual` sets its order, and the call sets a callback's.
- * - R3 widened ("dual, widened", Benjamin, 2026-11-29): a plain function given a name at module scope
+ * - R3 widened: a plain function given a name at module scope
  *   (`function f(a, b)`, `const f = (a, b) => …` with no type of its own on `f`) of two values or more is dual,
  *   whatever its values are called, but a React hook (`use` and a capital). One declared inside another function's
  *   body is not read.
@@ -1325,9 +1325,13 @@ const declaredAt = (statement: Node): ReadonlyArray<Node> =>
 
 /**
  * Where a plain function given a name at module scope takes two values or more and is not `dual`, whatever its values
- * are called (Benjamin, 2026-11-29, "dual, widened"): `function f(a, b) {}`, or `const f = (a, b) => …` and
- * `const f = function (a, b) {…}` with no type of their own on `f`. A function declared inside another function, a
- * React hook, and what the older reader or R3 counts are not read here.
+ * are called: `function f(a, b) {}`, or `const f = (a, b) => …` and `const f = function (a, b) {…}` with no type of
+ * their own on `f`. A function declared inside another function, a React hook, and what the older reader or R3 counts
+ * are not read here.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-dual-every-named-helper
  *
  * **Example** (Finding a two-argument module helper)
  *
@@ -1436,9 +1440,13 @@ const staticFunction = (member: Node): O.Option<Node> => {
 
 /**
  * Where a class declared at module scope has a static method, or a static field holding a function, of two values or
- * more that is not `dual` (Benjamin, 2026-11-30, "dual covers class statics"): `static f(a, b) {}`,
- * `static readonly f = (a, b) => …` or `static readonly f = Effect.fn("f")((a, b) => …)`, with no type of its own on
- * `f`. An instance method acts on `this`, and a React hook's name is left out.
+ * more that is not `dual`: `static f(a, b) {}`, `static readonly f = (a, b) => …` or
+ * `static readonly f = Effect.fn("f")((a, b) => …)`, with no type of its own on `f`. An instance method acts on
+ * `this`, and a React hook's name is left out.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-30-dual-covers-class-statics
  *
  * **Example** (Finding a static parser with one calling form)
  *
@@ -1533,10 +1541,14 @@ const typedNotDual: Readonly<Record<string, (node: Node) => ReadonlyArray<number
 
 /**
  * Where a function type we declare takes two values or more and has one signature, so what implements it cannot be
- * dual (Benjamin, 2026-11-30, "dual covers every function but a hook"): an interface's or a type literal's member that
+ * dual: an interface's or a type literal's member that
  * is a function type, a method signature with no other of its name, a lone call signature, a type alias of a function
  * type, and a `const` or a class's field typed by one. A function type a parameter takes is a callback's, ordered by
  * the call, and is not read; nor is a member named as a React hook.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-30-dual-covers-every-function-but-a-hook
  *
  * **Example** (Finding a function property with one signature)
  *
@@ -1624,11 +1636,15 @@ const innerFunctionNotDual = (node: Node): boolean => {
 }
 
 /**
- * Where a function of two values or more is not dual beyond the module-scope readers (Benjamin, 2026-11-30, "dual
- * covers every function but a hook"): one declared inside another function's body, at any depth; an object's member
+ * Where a function of two values or more is not dual beyond the module-scope readers: one
+ * declared inside another function's body, at any depth; an object's member
  * where the object is a declaration of its own (`ownObjects`); and a class's member, an instance method or field
  * anywhere and a static on a class inside a function. A callback handed to a call takes the call's order and is not
  * read, nor is a React hook, nor what the older reader, R3, the module-scope reader or the statics reader counts.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-30-dual-covers-every-function-but-a-hook
  *
  * **Example** (Finding a two-argument helper inside a function)
  *

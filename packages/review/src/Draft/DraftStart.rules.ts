@@ -1,5 +1,6 @@
 /**
- * Where a review starts, and its decisions as plain data: what is kept, and what comes back after a refresh.
+ * Where a review starts, and its decisions as plain data: what is kept, and what comes back after a refresh. The
+ * history behind them is never plain data here: after a refresh it comes from the caller's recorded steps.
  * Read by its key, `@inventory/review/Draft/DraftStart.rules`.
  *
  * @packageDocumentation
@@ -11,9 +12,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 
 import type { ReviewRow } from "../Region/values/ReviewRow.value.ts"
-import { DraftStep } from "./values/DraftStep.value.ts"
 import { ReviewDecision } from "./values/ReviewDecision.value.ts"
-import { ReviewDraft } from "./values/ReviewDraft.value.ts"
 import { ReviewState } from "./values/ReviewState.value.ts"
 import type { SavedDecisions } from "./values/SavedDecisions.value.ts"
 
@@ -53,28 +52,3 @@ export const saved = (state: ReviewState): SavedDecisions => R.fromEntries(state
  */
 export const restored = (decisions: SavedDecisions): ReviewState =>
   ReviewState.make({ decisions: HashMap.fromIterable(R.toEntries(decisions)) })
-
-/**
- * The decisions with their undo and redo history, as plain data that survives JSON: what a page keeps in the browser
- * so a refresh or a closed tab loses neither a decision nor "Undo last step".
- *
- * @category converting
- */
-export const toDraft = (state: ReviewState): ReviewDraft =>
-  ReviewDraft.make({
-    decisions: saved(state),
-    undo: A.map(state.undo, DraftStep.fromUndo),
-    redo: A.map(state.redo, DraftStep.fromUndo)
-  })
-
-/**
- * The review a `toDraft` draft was made from, its undo and redo history with it: undoing after a refresh takes back
- * the last step taken before it.
- *
- * @category converting
- */
-export const fromDraft = (draft: ReviewDraft): ReviewState => ({
-  decisions: HashMap.fromIterable(R.toEntries(draft.decisions)),
-  undo: A.map(draft.undo, DraftStep.toUndo),
-  redo: A.map(draft.redo, DraftStep.toUndo)
-})

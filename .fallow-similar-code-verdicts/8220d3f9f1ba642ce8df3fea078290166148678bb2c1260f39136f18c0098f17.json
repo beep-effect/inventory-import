@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8220d3f9f1ba642ce8df3fea078290166148678bb2c1260f39136f18c0098f17",
+  "review_key": "similar-code:review:v1:60bd0043ebfdaf31350953c92a50991bce0fed1f7f73770a80280b73f6c58b11",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeRoutes composes the Worker's live HTTP routes (including AgentConfigurationRoute, KeyItemsRoute, McpRoute, AuthRoute, and telemetry) for production and deployed stages; inMemoryApp composes an in-memory test app harness over fake storage and dev tools."
+}

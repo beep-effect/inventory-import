@@ -138,7 +138,8 @@ export const decide: {
         matching: s.matching + 1,
         columns: cmd.columns,
         byName: O.some(actor.name),
-        by: actor.memberId
+        by: actor.memberId,
+        operator: actor.operator
       })
     ]
   })

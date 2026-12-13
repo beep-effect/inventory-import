@@ -6,7 +6,12 @@
  */
 
 import type * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import { absentAsNone } from "@beep/schema/Wire"
+
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
@@ -45,7 +50,13 @@ export class BatchTookBack extends S.Opaque<BatchTookBack, { readonly brand: uni
     importId: ImportKey.pipe(S.annotateKey({ description: "The import taken back" })),
     takeBack: S.String.check(S.isMinLength(1)).pipe(S.annotateKey({ description: "The take-back's command id" })),
     ...takenBackBy(),
-    at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the take-back was recorded" }))
+    at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the take-back was recorded" })),
+    operator: DisplayName.pipe(
+      absentAsNone({
+        description: "The operator signed in as the member, left out when the member acted themselves"
+      }),
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   }).pipe($I.annotate("BatchTookBack", { description: "A take-back recorded: who and when, with no count" }))
 ) {}
 export declare namespace BatchTookBack {
@@ -62,5 +73,6 @@ export declare namespace BatchTookBack {
     readonly by: string
     readonly byName: string
     readonly at: DateTime.Utc
+    readonly operator?: DisplayName.Encoded
   }
 }

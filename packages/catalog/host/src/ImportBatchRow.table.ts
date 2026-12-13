@@ -34,7 +34,9 @@ export const importBatchRow = sqliteTable(
     takenBackAt: text("takenBackAt"),
     removed: integer("removed"),
     restored: integer("restored"),
-    kept: integer("kept")
+    kept: integer("kept"),
+    confirmedOperator: text("confirmedOperator"),
+    takenBackOperator: text("takenBackOperator")
   },
   (t) => [
     ...catalogChecks({ table: "importBatchRow", columns: t }),

@@ -1,5 +1,5 @@
 /**
- * What the `PreToolUse` hook on Bash refuses (DECISIONS, 2026-11-29, answer 8): a command that runs `gh pr create`,
+ * What the `PreToolUse` hook on Bash refuses: a command that runs `gh pr create`,
  * or `gh pr edit` with a body (`--body`, `--body-file`, `-b`, `-F`), since either writes a body without the
  * provenance footer; and `gh pr merge`, which merges past the merge gate (`pr merge`), all but `--disable-auto`. The
  * refusal names the line to write instead.

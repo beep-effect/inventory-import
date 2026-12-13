@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c0566c7220cc3bfaf262338717be371a90fde822c12cd05f76b616551e84c7f1",
+  "review_key": "similar-code:review:v1:638b2eafba9242a5877607853ef099fa092b1cf6bf5134d2849bb704df21394f",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Format-specific dependency section extractors for npm lockfile entries versus bun workspace entries with distinct raw field schemas."
+}

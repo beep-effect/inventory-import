@@ -3,6 +3,8 @@ type: Decision
 title: "`lockfile:check` resolves bun.lock again and compares it, instead of trusting `--frozen-lockfile`"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/tooling/tool/cli/test/DepsLockfile.test.ts
 ---
 
 After I pulled main (5183962b), `bun install` added a line to bun.lock: `@beep/schema` in a workspace's

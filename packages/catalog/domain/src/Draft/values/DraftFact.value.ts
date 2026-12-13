@@ -12,6 +12,8 @@ import * as S from "effect/Schema"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { absentAsNone } from "@beep/schema/Wire"
 
+import { DisplayName } from "@inventory/kernel/Text"
+
 import { Columns } from "../../Import/values/Columns.value.ts"
 import { ActionNotice } from "../../Review/values/ActionNotice.value.ts"
 import { $I } from "../../internal/identity.ts"
@@ -79,6 +81,10 @@ export const DraftFact = S.TaggedUnion({
     ),
     byName: S.String.pipe(
       absentAsNone({ description: "The matcher’s display name at the press" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    operator: DisplayName.pipe(
+      absentAsNone({ description: "The operator signed in as the matcher at the press" }),
       S.withConstructorDefault(Effect.succeedNone)
     ),
     columns: Columns.pipe(S.annotateKey({ description: "Which column fills each field, as the event says it" }))
@@ -167,6 +173,7 @@ export declare namespace DraftFact {
       readonly columns: string
       readonly by?: string
       readonly byName?: string
+      readonly operator?: DisplayName.Encoded
     }
   }
   /**

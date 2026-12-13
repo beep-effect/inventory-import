@@ -284,6 +284,11 @@ export const wrapApiWithHookBoundary = <Api extends object>(input: {
   })
 }
 
+const prepareHook = <A>(effect: Effect.Effect<A, HookRefused | APIError, AuthDatabase>) => {
+  const boundary = O.fromUndefinedOr(hookStorage.getStore())
+  return { boundary, prepared: withBoundaryServices({ effect: mapRefusal(effect), boundary }) }
+}
+
 /**
  * Runs a hook for Better Auth: its value is what the hook answers, and a `HookRefused` rejects as Better Auth's
  * `APIError("FORBIDDEN")` with the same sentence. A plugin may also supply its own protocol error, such as a conflict
@@ -308,8 +313,24 @@ export const wrapApiWithHookBoundary = <Api extends object>(input: {
  * @category converting
  */
 export const hook = <A>(effect: Effect.Effect<A, HookRefused | APIError, AuthDatabase>): Promise<A> => {
-  const boundary = O.fromUndefinedOr(hookStorage.getStore())
-  const prepared = withBoundaryServices({ effect: mapRefusal(effect), boundary })
+  const { boundary, prepared } = prepareHook(effect)
+  if (O.isSome(boundary)) return boundary.value.runPromise(prepared)
+  return Effect.runPromise(prepared)
+}
+
+/**
+ * Runs a hook for Better Auth in a callback slot whose signature widens its return type to `unknown` even though
+ * Better Auth awaits the returned Promise at runtime.
+ *
+ * **Details**
+ *
+ * Runs on the active `HookBoundary` with the same `HookRefused` translation as `hook`, keeping the Promise boundary
+ * inside this entry point so callers pass an Effect without exposing a raw Promise to an `unknown` slot.
+ *
+ * @category converting
+ */
+export const hookAwaited = <A>(effect: Effect.Effect<A, HookRefused | APIError, AuthDatabase>): unknown => {
+  const { boundary, prepared } = prepareHook(effect)
   if (O.isSome(boundary)) return boundary.value.runPromise(prepared)
   return Effect.runPromise(prepared)
 }

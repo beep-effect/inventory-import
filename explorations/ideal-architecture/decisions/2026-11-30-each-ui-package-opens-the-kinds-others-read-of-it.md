@@ -3,6 +3,10 @@ type: Decision
 title: "each UI package opens the kinds other packages read of it, counted at its own step"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/uiPackages.ts
+  - packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts
+  - packages/tooling/tool/cli/test/Kinds.test.ts
 ---
 
 [A slice's web package opens the kinds the app reads](2026-11-30-a-slices-web-package-opens-the-kinds-the-app-reads.md):

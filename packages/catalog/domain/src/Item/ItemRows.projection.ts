@@ -12,6 +12,7 @@
  */
 
 import * as A from "effect/Array"
+import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
@@ -66,16 +67,33 @@ export class ItemRows extends Domain.Projection(
 ) {}
 
 /**
- * The projection receipts a piece of item writes or take-backs must await, in send order.
+ * Waits until `ItemRows` has handled every receipt a piece of item writes or take-backs sent, in send order,
+ * `concurrency` at once, each for at most `patience`.
  *
- * @category getters
+ * **Details**
+ *
+ * A wait that runs out fails with `ConsistencyTimeout`, which a saga's step tries again on its schedule.
+ *
+ * @category combinators
  */
-export const receiptsOf = <Receipt>(
-  sent: ReadonlyArray<readonly [number, { readonly receipt: O.Option<Receipt> }]>
-): ReadonlyArray<Receipt> =>
-  A.filterMap(
-    sent,
-    Filter.fromPredicateOption(([, one]) => one.receipt)
+export const pieceCaughtUp = (options: {
+  readonly progress: Projection.Progress
+  readonly sent: ReadonlyArray<
+    readonly [number, { readonly receipt: O.Option<Parameters<Projection.Progress["caughtUp"]>[0]> }]
+  >
+  readonly concurrency: number
+  readonly patience: Duration.Input
+}): Effect.Effect<void, Domain.ConsistencyTimeout> =>
+  Effect.forEach(
+    A.filterMap(
+      options.sent,
+      Filter.fromPredicateOption(([, one]) => one.receipt)
+    ),
+    (receipt) => options.progress.caughtUp(receipt, { timeout: options.patience }),
+    {
+      concurrency: options.concurrency,
+      discard: true
+    }
   )
 
 /**

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dd6688f5992bb0c99236e1b5bed76f606497b880e41501a55172dc20575a22a3",
+  "review_key": "similar-code:review:v1:6c53e62a9cad5ecf1189725ea5e25623410f4d9009151438bdcda31e5ed9f2be",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "samlRegistration in TrialSso.task.ts builds the Microsoft Entra SAML payload with external metadata and Entra's emailClaim URL, whereas samlProviderBody in AuthTrialSso.command.ts builds a synthetic trial SAML provider payload carrying an ephemeral cert, callbackUrl, identifierFormat, and mapping: { email: \"email\" }."
+}

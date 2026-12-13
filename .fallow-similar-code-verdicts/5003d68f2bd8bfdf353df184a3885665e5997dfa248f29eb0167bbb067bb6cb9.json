@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5003d68f2bd8bfdf353df184a3885665e5997dfa248f29eb0167bbb067bb6cb9",
+  "review_key": "similar-code:review:v1:906fe182fe9caf726e5d6820679d2bdc36a4c8e48c1b0c082aad5e7db87398f6",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "extractExportedConstNames parses exported const declarations for QuickBooks CLI tooling, whereas runtimeImportsOf extracts runtime module specifiers for github-reporting reachability tests."
+}

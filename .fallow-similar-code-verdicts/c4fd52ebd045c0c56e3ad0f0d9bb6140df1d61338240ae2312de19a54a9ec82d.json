@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c4fd52ebd045c0c56e3ad0f0d9bb6140df1d61338240ae2312de19a54a9ec82d",
+  "review_key": "similar-code:review:v1:31a0380d3e3dd310f74b590347eedcfb4beaa4592103a8ef3d289985cf53ced5",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "withRegionsResult is the synchronous Result-returning reconciliation method, while withRegions is the Effect-returning adapter wrapping withRegionsResult."
+}

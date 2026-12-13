@@ -222,20 +222,25 @@ export const seenLines = (seen: Seen): ReadonlyArray<string> => [
 ]
 
 /**
+ * What the import's steps read, as the record keeps it: each number not read written as null.
+ *
+ * @category rules
+ */
+export const seenRecord = (
+  seen: Seen
+): Omit<Seen, "rowsRead" | "confirmed"> & { readonly rowsRead: number | null; readonly confirmed: number | null } => ({
+  ...seen,
+  rowsRead: O.getOrNull(seen.rowsRead),
+  confirmed: O.getOrNull(seen.confirmed)
+})
+
+/**
  * The record written beside the screenshots: what was read, every difference, and the verdict, as JSON.
  *
  * @category rules
  */
 export const recordJson = (input: { readonly origin: string; readonly seen: Seen }): string =>
-  verdictJson({
-    origin: input.origin,
-    seen: {
-      ...input.seen,
-      rowsRead: O.getOrNull(input.seen.rowsRead),
-      confirmed: O.getOrNull(input.seen.confirmed)
-    },
-    differences: differences(input.seen)
-  })
+  verdictJson({ origin: input.origin, seen: seenRecord(input.seen), differences: differences(input.seen) })
 
 /**
  * A journey's record as JSON: where it ran, what it read (its absent values already `null`), every difference, and

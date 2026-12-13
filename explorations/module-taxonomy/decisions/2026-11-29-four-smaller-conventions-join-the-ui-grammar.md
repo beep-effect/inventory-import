@@ -3,6 +3,10 @@ type: Decision
 title: "four smaller conventions join the ui-grammar goal: props types, event props, test folders, words"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/eventPropsCode.ts
+  - packages/tooling/tool/cli/src/commands/Laws/internal/propsTypesCode.ts
+  - packages/tooling/tool/cli/src/commands/Laws/internal/wordsCode.ts
 ---
 
 Raised by the reading of the UI packages made on 2026-11-29 for Benjamin's question on their consistency. Each was

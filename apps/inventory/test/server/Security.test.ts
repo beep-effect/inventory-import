@@ -18,6 +18,7 @@ import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
+import staticHeaders from "../../public/_headers?raw"
 import { logRefused } from "../../src/server/SameOrigin.layer.ts"
 import { SafeRedirectPath } from "../../src/server/Security.rules.ts"
 import {
@@ -507,3 +508,59 @@ it.effect(
     expect(A.drop(lines, 1)).toEqual(["Refused a write from another site", { "http.sec_fetch_site": "same-site" }])
   })
 )
+
+const expectedStaticCsp =
+  "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://accounts.google.com/gsi/; frame-src 'self' https://accounts.google.com/gsi/; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+
+const expectedStaticCspDirectives = [
+  "default-src 'self'",
+  "script-src 'self' https://accounts.google.com/gsi/client",
+  "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
+  "img-src 'self' data: blob:",
+  "font-src 'self'",
+  "connect-src 'self' https://accounts.google.com/gsi/",
+  "frame-src 'self' https://accounts.google.com/gsi/",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'"
+]
+
+const expectedStaticHeaderLines = [
+  "/*",
+  `  Content-Security-Policy: ${expectedStaticCsp}`,
+  "  Strict-Transport-Security: max-age=63072000; includeSubDomains",
+  "  X-Content-Type-Options: nosniff",
+  "  X-Frame-Options: DENY",
+  "  Referrer-Policy: strict-origin-when-cross-origin",
+  "  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+  "  Cross-Origin-Opener-Policy: same-origin-allow-popups",
+  "  Cross-Origin-Embedder-Policy: require-corp",
+  "  Cross-Origin-Resource-Policy: same-origin",
+  "/assets/*",
+  "  Cache-Control: public, max-age=31536000, immutable"
+]
+
+it("pins the static SPA security headers and keeps Google GIS strictly narrowed", () => {
+  const headerLines = A.filter(
+    Str.split(staticHeaders, "\n"),
+    (line) => Str.isNonEmpty(line) && !Str.startsWith(line, "#")
+  )
+  expect(headerLines).toEqual(expectedStaticHeaderLines)
+  const directives = Str.split(expectedStaticCsp, "; ")
+  expect(directives).toEqual(expectedStaticCspDirectives)
+  expect(A.filter(directives, Str.startsWith("script-src "))).toEqual([
+    "script-src 'self' https://accounts.google.com/gsi/client"
+  ])
+  expect(expectedStaticCsp).not.toContain("'unsafe-eval'")
+  expect(expectedStaticCsp).not.toContain("*")
+  expect(A.filter(directives, Str.includes("'unsafe-inline'"))).toEqual([
+    "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style"
+  ])
+  expect(A.filter(directives, Str.includes("https:"))).toEqual([
+    "script-src 'self' https://accounts.google.com/gsi/client",
+    "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
+    "connect-src 'self' https://accounts.google.com/gsi/",
+    "frame-src 'self' https://accounts.google.com/gsi/"
+  ])
+})

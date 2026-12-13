@@ -3,6 +3,8 @@ type: Decision
 title: "`beep create-package`, round two: families, contents, templates and proof"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/tooling/tool/cli/test/CreatePackage.slow.test.ts
 ---
 
 Round one settled that `bun run beep create-package` makes one package a run in this repository's shell and registers

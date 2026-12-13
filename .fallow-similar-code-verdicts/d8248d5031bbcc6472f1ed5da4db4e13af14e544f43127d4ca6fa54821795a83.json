@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d8248d5031bbcc6472f1ed5da4db4e13af14e544f43127d4ca6fa54821795a83",
+  "review_key": "similar-code:review:v1:713e711f9e694dd6ef90f167380f338bc37929cb6429b9662d7e577e4b2c243b",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Distinct schema-field bundles in statics.ts returning runtime dependency fields versus peer dependency plus peerDependenciesMeta fields."
+}

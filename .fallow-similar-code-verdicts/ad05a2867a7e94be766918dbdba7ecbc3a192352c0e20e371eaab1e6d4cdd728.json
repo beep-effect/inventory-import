@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ad05a2867a7e94be766918dbdba7ecbc3a192352c0e20e371eaab1e6d4cdd728",
+  "review_key": "similar-code:review:v1:a20c73098adebb2ad73996b98f39eb2fa9d0f1b25522f25074cb14b1328ca00c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "scope extracts the optional @scope prefix (returning Option<string>), while unscoped returns the package name after the slash (or the full string when unscoped)."
+}

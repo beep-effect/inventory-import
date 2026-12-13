@@ -2,7 +2,7 @@
 type: Goal
 title: "modeling-ports"
 description: Fourteen of beep-effect's modeling packages (yaml, npm-spec, rdf, tsconfig, toml, semver, sbom, lockfiles, jsonl, jsonc, glob, github-reporting, github-references, github-commands) ported into packages/foundation/modeling as owned code, with the files they reach of five more packages and every test of every ported module, in one pull request.
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
@@ -82,24 +82,26 @@ Measured at `aeeca4c8146` (import closure of the fourteen's `src`): the fourteen
   list. One more, decided by the orchestrator under his delegation: each ported package's own `test/fixtures/**`
   is an `ignorePatterns` entry in `.oxfmtrc.json`, so upstream's conformance fixtures stay byte for byte, but for
   toml-test's `common-17`, whose Windows home-folder path Benjamin had respelled for the private-paths law rather
-  than excepted (see Decisions).
+  than excepted, and one more under the same delegation: public manifest and SBOM contact `email` metadata fields
+  in `package-json` (`Person.schema.ts`) and `sbom` (`SbomDocument.ts`) take explicit `secretFieldsSpec.exceptions`
+  entries so published metadata stays clear (see Decisions).
 - Proof is hosted CI; bun only.
 
 ## Acceptance
 
-- [ ] The twenty packages exist, each registered as `bun run beep create-package` registers one (workspaces,
+- [x] The twenty packages exist, each registered as `bun run beep create-package` registers one (workspaces,
       `.fallowrc.jsonc`, root references), and `bun run beep laws fallow-projects` passes.
-- [ ] No `package.json` of the twenty exports `./*`, `./internal/*` or an `index` key, and
+- [x] No `package.json` of the twenty exports `./*`, `./internal/*` or an `index` key, and
       `bun run beep laws exports` and `bun run beep laws internals` pass.
-- [ ] `git grep -E '@beep/identity/(packages|Registry|Iri|Term|PnLocal)'` finds nothing, and
+- [x] `git grep -E '@beep/identity/(packages|Registry|Iri|Term|PnLocal)'` finds nothing, and
       `bun run beep laws identity` passes.
-- [ ] No package named `@beep/data` and no import of one: `git grep '@beep/data'` finds nothing.
-- [ ] `bun run beep vendor check` passes with the kit's new entries, each recorded in `vendor.json` by the sync.
-- [ ] Every upstream test of every ported module is present: the census history lists each test file with its
+- [x] No package named `@beep/data` and no import of one: `git grep '@beep/data'` finds nothing.
+- [x] `bun run beep vendor check` passes with the kit's new entries, each recorded in `vendor.json` by the sync.
+- [x] Every upstream test of every ported module is present: the census history lists each test file with its
       ported path, and the hosted CI run of the porting pull request passes them.
-- [ ] `bun run check:full` passes on the porting pull request's head in hosted CI, with no `tsconfig` override and
+- [x] `bun run check:full` passes on the porting pull request's head in hosted CI, with no `tsconfig` override and
       no ledger line added (`git diff origin/main -- '**/ledgers/**'` adds no line).
-- [ ] The packet's pull request and the porting pull request are merged into `main` through
+- [x] The packet's pull request and the porting pull request are merged into `main` through
       `bun run beep pr merge <n> --wait --head <sha>`, and `bun run beep goals done modeling-ports` prints
       `goals/modeling-ports: complete`.
 
@@ -123,6 +125,8 @@ In [the exploration's decisions](../../explorations/ideal-architecture/decisions
 - [YAML structured scalar keys use compact JSON](decisions/2026-12-10-yaml-structured-scalar-keys-use-compact-json.md)
 - [JSON-LD property value tags only the decoded side](../../explorations/ideal-architecture/decisions/2026-12-10-rdf-jsonld-property-value-tags-decoded-only.md)
 - [ProvBundle tags only the decoded side for ProvO](../../explorations/ideal-architecture/decisions/2026-12-10-rdf-prov-bundle-tags-decoded-only.md)
+- [Modeling ports lands each package when it is green](../../explorations/ideal-architecture/decisions/2026-12-10-modeling-ports-lands-each-package-when-it-is-green.md), which supersedes the one-pull-request decision
+- [Public package.json and SBOM contact emails stay clear](decisions/2026-12-10-public-manifest-and-sbom-contact-emails-stay-clear.md)
 
 From before: [create-package round one](../../explorations/ideal-architecture/decisions/2026-11-29-create-package-round-one.md),
 [exact exports](../../explorations/ideal-architecture/decisions/2026-12-03-exact-exports-holds-where-no-later-decision-gives-pattern-keys.md),

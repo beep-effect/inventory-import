@@ -10,6 +10,7 @@ import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { OperatorField } from "../../Actor/Actor.context.ts"
 import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import * as ImportState from "../Import.state.ts"
@@ -38,12 +39,14 @@ export class Event extends Domain.Event(
     updated: S.Natural,
     already: S.Natural,
     notImported: S.Natural,
-    by: S.String
+    by: S.String,
+    operator: OperatorField
   },
   $I.named("ImportConfirmed", {
     description: "The import was confirmed: how many rows were created, updated, already there and not imported"
   })
 ) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
   static readonly decodeUnknownOption = S.decodeUnknownOption(this)
   static readonly is = S.is(this)
 }

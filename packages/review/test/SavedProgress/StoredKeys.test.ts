@@ -36,7 +36,6 @@ import { CountStart } from "@inventory/review/Draft/values/CountStart.value"
 import { Counts } from "@inventory/review/Draft/values/Counts.value"
 import { Decided } from "@inventory/review/Draft/values/Decided.value"
 import { DecisionFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
-import { DraftStep } from "@inventory/review/Draft/values/DraftStep.value"
 import { Entry, EntryType } from "@inventory/review/Draft/values/Entry.value"
 import { FacetStart } from "@inventory/review/Draft/values/FacetStart.value"
 import { GroupHeading, GroupHeadingKind } from "@inventory/review/Draft/values/GroupHeading.value"
@@ -45,10 +44,9 @@ import { Patch, PatchKind } from "@inventory/review/Draft/values/Patch.value"
 import { QueueEntry } from "@inventory/review/Draft/values/QueueEntry.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 import { ReviewDecisionFromFlags } from "@inventory/review/Draft/values/ReviewDecisionFromFlags.value"
-import { ReviewDraft } from "@inventory/review/Draft/values/ReviewDraft.value"
 import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 import { RowKey } from "@inventory/review/Draft/values/RowKey.value"
-import { RowPlace, RowPlaceKind, kept as keptPlace, leftOut } from "@inventory/review/Draft/values/RowPlace.value"
+import { RowPlace, RowPlaceKind } from "@inventory/review/Draft/values/RowPlace.value"
 import { RowStatus, RowView } from "@inventory/review/Draft/values/RowView.value"
 import { SavedDecisions } from "@inventory/review/Draft/values/SavedDecisions.value"
 import { Step } from "@inventory/review/Draft/values/Step.value"
@@ -97,8 +95,7 @@ import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules
 import { ProgressStep } from "@inventory/review/SavedProgress/values/ProgressStep.value"
 import { SavedProgress } from "@inventory/review/SavedProgress/values/SavedProgress.value"
 import { StoredFile } from "@inventory/review/SavedProgress/values/StoredFile.value"
-import { StoredReview } from "@inventory/review/SavedProgress/values/StoredReview.value"
-import { StoredStep } from "@inventory/review/SavedProgress/values/StoredStep.value"
+import { StoredProgress } from "@inventory/review/SavedProgress/values/StoredProgress.value"
 import { UntickedRows } from "@inventory/review/SavedProgress/values/UntickedRows.value"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
@@ -153,10 +150,9 @@ const fresh = Effect.sync(() => {
 const dana: ProgressScope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
 const savedAt = DateTime.makeUnsafe("2026-11-29T12:00:00.000Z")
 
-// Every case of the stored shape at once: a file with its sheet, each place a row can stand in, accepted, reverted and
-// typed values, a step before with and without a decision, focus present and absent, redo, and unticked rows.
+// Every case of the stored shape at once: a file with its sheet, a step, counts and unticked rows.
 const full = SavedProgress.make({
-  version: 1,
+  version: 2,
   step: "review",
   file: O.some(
     StoredFile.make({
@@ -166,33 +162,16 @@ const full = SavedProgress.make({
       sheet: O.some("Inventory")
     })
   ),
-  review: O.some(
-    StoredReview.make({
-      decisions: {
-        "row-2": ReviewDecision.make({ edits: { qty: "2000" } }),
-        "row-3": ReviewDecision.make({ place: keptPlace, accepted: ["sku"] }),
-        "row-4": ReviewDecision.make({ place: leftOut(false), reverted: ["unit"] }),
-        "row-5": ReviewDecision.make({ place: leftOut(true) })
-      },
-      undo: [
-        StoredStep.make({
-          label: "1 fix accepted",
-          before: [
-            ["row-3", O.none()],
-            ["row-4", O.some(ReviewDecision.make({ place: keptPlace }))]
-          ],
-          focus: O.some("row-3")
-        })
-      ],
-      redo: [StoredStep.make({ label: "1 row left out", before: [["row-5", O.none()]], focus: O.none() })]
-    })
-  ),
   unticked: { "unit:each": ["row-6", "row-7"] },
   decided: 3,
   needed: 7,
   savedAt
 })
 const fullText =
+  '{"version":2,"step":"review","file":{"name":"items_messy.xlsx","size":1797,"lastModified":1763000000000,"sheet":"Inventory"},"unticked":{"unit:each":["row-6","row-7"]},"decided":3,"needed":7,"savedAt":"2026-11-29T12:00:00.000Z"}'
+
+// The same progress as version 1 kept it, with the decisions and their history beside it.
+const versionOneText =
   '{"version":1,"step":"review","file":{"name":"items_messy.xlsx","size":1797,"lastModified":1763000000000,"sheet":"Inventory"},"review":{"decisions":{"row-2":{"edits":{"qty":"2000"}},"row-3":{"kept":true,"accepted":["sku"]},"row-4":{"out":true,"reverted":["unit"]},"row-5":{"out":true,"kept":true}},"undo":[{"label":"1 fix accepted","before":[["row-3",null],["row-4",{"kept":true}]],"focus":"row-3"}],"redo":[{"label":"1 row left out","before":[["row-5",null]],"focus":null}]},"unticked":{"unit:each":["row-6","row-7"]},"decided":3,"needed":7,"savedAt":"2026-11-29T12:00:00.000Z"}'
 
 // A file with no sheet picked, nothing reviewed yet, and no unticked rows: the key is left out.
@@ -208,17 +187,15 @@ const chosen = SavedProgress.make({
   savedAt
 })
 const chosenText =
-  '{"version":1,"step":"upload","file":{"name":"items.csv","size":0,"lastModified":0,"sheet":null},"review":null,"decided":0,"needed":0,"savedAt":"2026-11-29T12:00:00.000Z"}'
+  '{"version":2,"step":"upload","file":{"name":"items.csv","size":0,"lastModified":0,"sheet":null},"decided":0,"needed":0,"savedAt":"2026-11-29T12:00:00.000Z"}'
 
 const first = SavedProgress.first(savedAt)
 const firstText =
-  '{"version":1,"step":"upload","file":null,"review":null,"decided":0,"needed":0,"savedAt":"2026-11-29T12:00:00.000Z"}'
+  '{"version":2,"step":"upload","file":null,"decided":0,"needed":0,"savedAt":"2026-11-29T12:00:00.000Z"}'
 
 // The schemas' names as each was made before any moved: a moved file keeps the identity it had.
 describe("the names of the stored schemas", () => {
   it("are those of the saved progress, as first written", () => {
-    expect(S.resolveAnnotations(StoredStep)?.identifier).toBe("@inventory/review/StoredStep")
-    expect(S.resolveAnnotations(StoredReview)?.identifier).toBe("@inventory/review/StoredReview")
     expect(S.resolveAnnotations(StoredFile)?.identifier).toBe("@inventory/review/StoredFile")
     expect(S.resolveAnnotations(ProgressStep)?.identifier).toBe("@inventory/review/ProgressStep")
     expect(S.resolveAnnotations(UntickedRows)?.identifier).toBe("@inventory/review/UntickedRows")
@@ -276,8 +253,6 @@ describe("the names of the stored schemas", () => {
       [HeldRow, "HeldRow"],
       [ImportResult, "ImportResult"],
       [SavedDecisions, "SavedDecisions"],
-      [DraftStep, "DraftStep"],
-      [ReviewDraft, "ReviewDraft"],
       [ProblemTone, "ProblemTone"],
       [ColumnMatchState, "ColumnMatchState"],
       [ColumnMatchSource, "ColumnMatchSource"],
@@ -349,7 +324,8 @@ describe("the localStorage key of saved progress", () => {
 })
 
 describe("the stored text of saved progress", () => {
-  const asText = new TestSchema.Asserts(S.fromJsonString(SavedProgress))
+  // The codec the atom stores with: it reads either version and writes version 2.
+  const asText = new TestSchema.Asserts(S.fromJsonString(StoredProgress))
 
   for (const [name, value, text] of [
     ["every case filled in", full, fullText],
@@ -364,11 +340,11 @@ describe("the stored text of saved progress", () => {
       })
     )
 
-  // An older or newer version, or text that is not JSON, reads as none, is left as it is, and the next write
+  // A version the code does not know, or text that is not JSON, reads as none, is left as it is, and the next write
   // replaces it.
   for (const [name, stale] of [
     ["version 0", '{"version":0,"step":"review"}'],
-    ["version 2", Str.replace('"version":1', '"version":2')(fullText)],
+    ["version 3", Str.replace('"version":2', '"version":3')(fullText)],
     ["text that is not JSON", "not json"]
   ] as const)
     it.effect(
@@ -386,6 +362,24 @@ describe("the stored text of saved progress", () => {
         expect(browser.items).toEqual({ "progress:v1:org_prairie:mem_dana:import": firstText })
       }, Effect.scoped)
     )
+
+  // Version 1 kept the decisions beside the rest: they are left out, and the rest is read as it was.
+  it.effect(
+    "reads version 1 as version 2 without its decisions, leaves it as it is, and the next write is version 2",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      yield* asText.decoding().succeedEffect(versionOneText, full)
+      const { page, settle } = testPages()
+      yield* fresh
+      browser.items["progress:v1:org_prairie:mem_dana:import"] = versionOneText
+      const here = yield* page
+      expect(here.get(progressOf(O.some(dana)))).toEqual(O.some(full))
+      yield* settle
+      expect(browser.items).toEqual({ "progress:v1:org_prairie:mem_dana:import": versionOneText })
+      here.set(progressOf(O.some(dana)), O.some(full))
+      yield* settle
+      expect(browser.items).toEqual({ "progress:v1:org_prairie:mem_dana:import": fullText })
+    }, Effect.scoped)
+  )
 })
 
 // Records every name the code asks IndexedDB for. A request answers once its transaction commits.

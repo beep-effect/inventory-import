@@ -58,8 +58,9 @@ const canonicalJson = (value: unknown): string => {
 }
 
 /**
- * The PostgreSQL columns a table's rows are copied into: those D1 also holds. Refuses a D1 column PostgreSQL has no
- * column for, unless it is kept in D1 on purpose, and a PostgreSQL column a row must give that D1 does not hold.
+ * The PostgreSQL columns a table's rows are copied into and compared across: those D1 also holds and not kept in
+ * D1 on purpose. Refuses a D1 column PostgreSQL has no column for, unless it is kept in D1 on purpose, and a
+ * PostgreSQL column a row must give that D1 does not hold (or that stays kept in D1).
  *
  * @category getters
  */
@@ -75,7 +76,10 @@ export const copyColumns = (input: {
     return Result.fail(
       `${input.table}: D1 holds ${A.join(dropped, ", ")} and PostgreSQL has no column for it. Nothing was copied.`
     )
-  const unmet = A.filter(input.postgres, (column) => column.required && !A.contains(input.d1, column.name))
+  const unmet = A.filter(
+    input.postgres,
+    (column) => column.required && (!A.contains(input.d1, column.name) || R.has(kept, column.name))
+  )
   if (A.isReadonlyArrayNonEmpty(unmet))
     return Result.fail(
       `${input.table}: PostgreSQL requires ${A.join(
@@ -83,7 +87,9 @@ export const copyColumns = (input: {
         ", "
       )} and D1 holds no such column. Nothing was copied.`
     )
-  return Result.succeed(A.filter(input.postgres, (column) => A.contains(input.d1, column.name)))
+  return Result.succeed(
+    A.filter(input.postgres, (column) => A.contains(input.d1, column.name) && !R.has(kept, column.name))
+  )
 }
 
 const asBoolean = (value: unknown): O.Option<boolean> =>

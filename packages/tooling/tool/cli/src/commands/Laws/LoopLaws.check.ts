@@ -1,7 +1,7 @@
 /**
  * The package quality loop's four laws. The loop saw each pattern in three packages or more. Each law
- * reads the syntax tree of every code file, as the shape-rules laws do (`internal/listed.ts`), and prints the fix. Each
- * has a ledger of the places when it came, one part a package, and that number only falls (`internal/ledger.ts`).
+ * reads the syntax tree of every code file, as the shape-rules laws do (`listed.ts`), and prints the fix. Each
+ * has a ledger of the places when it came, one part a package, and that number only falls (`ledger.ts`).
  *
  * **Details**
  *
@@ -10,8 +10,8 @@
  *   `expect(O.isSome(x)).toBe(true)`. Only test files are read. Its safe fix (`testAssertsRewrites`) writes an `Option`
  *   asserted `None` by hand as `assertNone(x)`, and `expect(G).toBe(true)` and `.toBe(false)` of a guard the assert does
  *   not narrow by hand as `assertTrue(G)` and `assertFalse(G)`, with the imports they change.
- * - `option-identity:check`: where the defaults law does not read (`defaultsReads`: packages/tooling,
- *   apps/inventory/cli), an `Option` with a fallback is `O.getOrElse(x, () => y)`, never `O.match` whose `onSome`
+ * - `option-identity:check`: where the defaults law does not read (`defaultsReads`: the tooling packages and
+ *   the app's CLI), an `Option` with a fallback is `O.getOrElse(x, () => y)`, never `O.match` whose `onSome`
  *   gives its value back. Everywhere else the defaults law reads, and counts both as a fallback: an `O.match` identity
  *   is a fallback. The kit's vendored components are read by neither: a registry writes them. Its safe fix
  *   (`optionIdentityRewrites`) writes each place it can prove is Effect's `O` and `identity` as `O.getOrElse`, and

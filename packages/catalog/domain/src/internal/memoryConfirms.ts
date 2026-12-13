@@ -143,6 +143,7 @@ export const memoryConfirms = ({
                     batchId: row.id,
                     by: taken.byName,
                     at: taken.at,
+                    finishedLate: taken.finishedLate,
                     ...sumTakeBackHistory(
                       A.filterMap(
                         sameTakeBack(row),

@@ -11,7 +11,7 @@ options:
 recommended: "Into @beep/schema"
 answer: "Into @beep/schema"
 governs:
-  - scratchpad/experiments/data-table/kit/CatalogValueTypes.data.ts
+  - packages/foundation/modeling/table-schema/src/Value.ts
 ---
 
 Question: the experiment carries its own branded `Day`, and

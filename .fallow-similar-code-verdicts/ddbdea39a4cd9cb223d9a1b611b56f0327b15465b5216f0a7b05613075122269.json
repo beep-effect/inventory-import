@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ddbdea39a4cd9cb223d9a1b611b56f0327b15465b5216f0a7b05613075122269",
+  "review_key": "similar-code:review:v1:1f810e03ff0687e218f6e4af18c563f3512ddc08d3a1dc57ccbe11188d3c9d9c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both start from authStartup and compose the shared plugin set. signIn builds the D1 Better Auth layer for the ordinary site (rate limit, sign-up, reference page in development); trialSignIn builds the trial's PostgreSQL browser and SCIM directory drivers with directoryLink handoff to D1, sessionsFrom API layer, stage password verification, and pluginRoutes-gated MCP bearer verification. Their stores, routing and handlers differ."
+}

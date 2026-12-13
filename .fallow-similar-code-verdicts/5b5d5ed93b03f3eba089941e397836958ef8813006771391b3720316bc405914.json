@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5b5d5ed93b03f3eba089941e397836958ef8813006771391b3720316bc405914",
+  "review_key": "similar-code:review:v1:26c7efd308b364a06586f268f7dafef47b5fa27adc4b314184079b0045ea5747",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Distinct test builders in LockfileIntegrity.test.ts constructing workspace versus registry ResolvedPackage fixtures with different required fields."
+}

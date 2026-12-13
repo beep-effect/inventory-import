@@ -1,0 +1,371 @@
+/**
+ * PostgreSQL-backed integration trial routes for OAuth PKCE, read-only `/mcp`, consent revocation, member removal and
+ * OAuth device authorization, plus keeping `/mcp` and `/api/auth/device/*` closed when `pluginRoutes` is off.
+ *
+ * @packageDocumentation
+ */
+
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
+import { expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import type * as PlatformError from "effect/PlatformError"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+import * as Cookies from "effect/http/Cookies"
+
+import { loopbackIssuer } from "@beep/better-auth/BetterAuth"
+import type { D1Binding } from "@beep/d1/D1"
+
+import { deviceGrantType } from "@inventory/access-host/DeviceGrant"
+import { itemsReadScope, mcpResourceOf } from "@inventory/access-host/McpIssuer"
+import { Invariant } from "@inventory/kernel/Invariant"
+
+import type { temporaryPostgres } from "../../cli/src/commands/Auth/TemporaryPostgres.resource.ts"
+import { SeededAccounts, TestDatabase, testOrigin } from "./support/app.ts"
+import type { TrialApp } from "./support/trialApp.ts"
+import { callSite, loginWithOrg, mergeCookies, openTrialApp, readJson } from "./support/trialApp.ts"
+
+class ClientAnswer extends S.Opaque<ClientAnswer, { readonly brand: unique symbol }>()(
+  S.Struct({ client_id: S.String })
+) {}
+
+class RedirectAnswer extends S.Opaque<RedirectAnswer, { readonly brand: unique symbol }>()(
+  S.Struct({ url: S.String })
+) {}
+
+class TokenAnswer extends S.Opaque<TokenAnswer, { readonly brand: unique symbol }>()(
+  S.Struct({ access_token: S.String })
+) {}
+
+class DeviceCodeAnswer extends S.Opaque<DeviceCodeAnswer, { readonly brand: unique symbol }>()(
+  S.Struct({ device_code: S.String, user_code: S.String })
+) {}
+
+class TokenErrorAnswer extends S.Opaque<TokenErrorAnswer, { readonly brand: unique symbol }>()(
+  S.Struct({ error: S.String })
+) {}
+
+class ConsentEntry extends S.Opaque<ConsentEntry, { readonly brand: unique symbol }>()(S.Struct({ id: S.String })) {}
+
+class McpListAnswer extends S.Opaque<McpListAnswer, { readonly brand: unique symbol }>()(
+  S.Struct({
+    result: S.Struct({
+      content: S.Array(
+        S.Struct({
+          // literal-case: MCP content block type is lowercase "text"
+          type: S.Literal("text"),
+          text: S.String
+        })
+      )
+    })
+  })
+) {}
+
+class McpErrorAnswer extends S.Opaque<McpErrorAnswer, { readonly brand: unique symbol }>()(
+  S.Struct({
+    error: S.Struct({ code: S.Finite, message: S.String })
+  })
+) {}
+
+const issuer = loopbackIssuer
+const resource = mcpResourceOf(issuer)
+const redirectUri = "http://127.0.0.1/callback"
+const verifier = Str.repeat(48)("a")
+
+const challengeFor = Effect.tryPromise({
+  try: () => crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
+  catch: () => Invariant.make({ message: "Could not hash PKCE verifier" })
+}).pipe(
+  Effect.orDie,
+  Effect.map((digest) => Buffer.from(digest).toString("base64url"))
+)
+
+const pkceTokenFor = Effect.fn("TrialMcpTest.pkceTokenFor")(function* (input: {
+  readonly site: TrialApp
+  readonly jar: Cookies.Cookies
+  readonly clientId: string
+  readonly challenge: string
+  readonly state: string
+}): Effect.fn.Return<string, S.SchemaError> {
+  const params = new URLSearchParams({
+    response_type: "code",
+    client_id: input.clientId,
+    redirect_uri: redirectUri,
+    code_challenge: input.challenge,
+    code_challenge_method: "S256",
+    scope: itemsReadScope,
+    resource,
+    state: input.state
+  })
+  const authz = yield* callSite({
+    site: input.site,
+    method: "GET",
+    path: `/api/auth/oauth2/authorize?${params.toString()}`,
+    cookie: Cookies.toCookieHeader(input.jar)
+  })
+  expect(authz.status).toBe(302)
+  const location = yield* O.fromNullishOr(authz.headers.get("location")).pipe(Effect.fromOption, Effect.orDie)
+  const jar = mergeCookies({ held: input.jar, response: authz })
+  const query = new URL(location, testOrigin).searchParams.toString()
+  const consented = yield* callSite({
+    site: input.site,
+    method: "POST",
+    path: "/api/auth/oauth2/consent",
+    cookie: Cookies.toCookieHeader(jar),
+    jsonBody: { accept: true, oauth_query: query }
+  })
+  expect(consented.status).toBe(200)
+  const redirect = yield* readJson({ schema: RedirectAnswer, response: consented })
+  const code = yield* O.fromNullishOr(new URL(redirect.url).searchParams.get("code")).pipe(
+    Effect.fromOption,
+    Effect.orDie
+  )
+  const traded = yield* callSite({
+    site: input.site,
+    method: "POST",
+    path: "/api/auth/oauth2/token",
+    formBody: {
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: redirectUri,
+      client_id: input.clientId,
+      code_verifier: verifier,
+      resource
+    }
+  })
+  expect(traded.status).toBe(200)
+  const token = yield* readJson({ schema: TokenAnswer, response: traded })
+  return token.access_token
+})
+
+const listItemsCall = ({
+  site,
+  bearer,
+  id
+}: {
+  readonly site: TrialApp
+  readonly bearer: string
+  readonly id: string
+}) =>
+  callSite({
+    site,
+    method: "POST",
+    path: "/mcp",
+    bearer,
+    jsonBody: { jsonrpc: "2.0", id, method: "tools/call", params: { name: "list_items" } }
+  })
+
+layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
+  "integration trial MCP and device routes",
+  (it) => {
+    it.effect(
+      "keeps /mcp and /api/auth/device/* closed when pluginRoutes is false",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        PlatformError.PlatformError | S.SchemaError | Effect.Error<typeof temporaryPostgres>,
+        D1Binding | FileSystem.FileSystem | Scope.Scope
+      > {
+        const site = yield* openTrialApp({ pluginRoutes: false })
+        const mcpResponse = yield* listItemsCall({ site, bearer: "unused", id: "closed" })
+        expect(mcpResponse.status).toBe(404)
+        const deviceResponse = yield* callSite({
+          site,
+          method: "POST",
+          path: "/api/auth/device/code",
+          jsonBody: { client_id: "unused", scope: itemsReadScope, resource }
+        })
+        expect(deviceResponse.status).toBe(404)
+        const metadataResponse = yield* callSite({
+          site,
+          method: "GET",
+          path: "/.well-known/oauth-authorization-server"
+        })
+        expect(metadataResponse.status).toBe(404)
+      })
+    )
+
+    it.effect(
+      "serves PKCE /mcp reads, revocation, member removal and device authorization when pluginRoutes is true",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        PlatformError.PlatformError | S.SchemaError | Effect.Error<typeof temporaryPostgres>,
+        D1Binding | FileSystem.FileSystem | Scope.Scope
+      > {
+        const site = yield* openTrialApp({ pluginRoutes: true })
+        const challenge = yield* challengeFor
+        const danaPrairie = yield* loginWithOrg({
+          site,
+          email: "dana@example-works.test",
+          organizationId: "org_prairie"
+        })
+
+        const created = yield* callSite({
+          site,
+          method: "POST",
+          path: "/api/auth/oauth2/create-client",
+          cookie: Cookies.toCookieHeader(danaPrairie),
+          jsonBody: {
+            client_name: "Trial MCP and Device Client",
+            redirect_uris: [redirectUri],
+            token_endpoint_auth_method: "none",
+            grant_types: ["authorization_code", deviceGrantType],
+            response_types: ["code"],
+            application_type: "native",
+            require_pkce: true,
+            scope: itemsReadScope
+          }
+        })
+        expect(created.status).toBe(201)
+        const client = yield* readJson({ schema: ClientAnswer, response: created })
+
+        const danaToken = yield* pkceTokenFor({
+          site,
+          jar: danaPrairie,
+          clientId: client.client_id,
+          challenge,
+          state: "dana-prairie"
+        })
+        const danaList = yield* listItemsCall({ site, bearer: danaToken, id: "dana-1" })
+        expect(danaList.status).toBe(200)
+        const danaPayload = yield* readJson({ schema: McpListAnswer, response: danaList })
+        expect(danaPayload.result.content[0]?.text).toBe("[]")
+
+        const consents = yield* callSite({
+          site,
+          method: "GET",
+          path: "/api/auth/oauth2/get-consents",
+          cookie: Cookies.toCookieHeader(danaPrairie)
+        })
+        expect(consents.status).toBe(200)
+        const consentRows = yield* readJson({ schema: S.Array(ConsentEntry), response: consents })
+        const firstConsent = yield* A.head(consentRows).pipe(Effect.fromOption, Effect.orDie)
+        const deletedConsent = yield* callSite({
+          site,
+          method: "POST",
+          path: "/api/auth/oauth2/delete-consent",
+          cookie: Cookies.toCookieHeader(danaPrairie),
+          jsonBody: { id: firstConsent.id }
+        })
+        expect(deletedConsent.status).toBe(200)
+        const revoked = yield* listItemsCall({ site, bearer: danaToken, id: "dana-revoked" })
+        expect(revoked.status).toBe(403)
+        const revokedBody = yield* readJson({ schema: McpErrorAnswer, response: revoked })
+        expect(revokedBody.error.message).toBe("This client's access was revoked.")
+
+        const memberPrairie = yield* loginWithOrg({
+          site,
+          email: "mcp-member@example-works.test",
+          organizationId: "org_prairie"
+        })
+        const prairieToken = yield* pkceTokenFor({
+          site,
+          jar: memberPrairie,
+          clientId: client.client_id,
+          challenge,
+          state: "member-prairie"
+        })
+        const prairieOk = yield* listItemsCall({ site, bearer: prairieToken, id: "m-p-1" })
+        expect(prairieOk.status).toBe(200)
+
+        const switchedNorthline = yield* callSite({
+          site,
+          method: "POST",
+          path: "/api/auth/organization/set-active",
+          cookie: Cookies.toCookieHeader(memberPrairie),
+          jsonBody: { organizationId: "org_northline" }
+        })
+        expect(switchedNorthline.status).toBe(200)
+        const northlineJar = mergeCookies({ held: memberPrairie, response: switchedNorthline })
+        const northlineToken = yield* pkceTokenFor({
+          site,
+          jar: northlineJar,
+          clientId: client.client_id,
+          challenge,
+          state: "member-northline"
+        })
+        const northlineOk = yield* listItemsCall({ site, bearer: northlineToken, id: "m-n-1" })
+        expect(northlineOk.status).toBe(200)
+
+        const removed = yield* callSite({
+          site,
+          method: "DELETE",
+          path: "/api/v1/people/mem_mcp_prairie",
+          cookie: Cookies.toCookieHeader(danaPrairie)
+        })
+        expect(removed.status).toBe(204)
+        const removedMcp = yield* listItemsCall({ site, bearer: prairieToken, id: "m-p-2" })
+        expect(removedMcp.status).toBe(403)
+        const removedBody = yield* readJson({ schema: McpErrorAnswer, response: removedMcp })
+        expect(removedBody.error.message).toBe("You are no longer a member of this organization.")
+        const northlineKept = yield* listItemsCall({ site, bearer: northlineToken, id: "m-n-2" })
+        expect(northlineKept.status).toBe(200)
+
+        const deviceCodeRes = yield* callSite({
+          site,
+          method: "POST",
+          path: "/api/auth/device/code",
+          jsonBody: { client_id: client.client_id, scope: itemsReadScope, resource }
+        })
+        expect(deviceCodeRes.status).toBe(200)
+        const deviceCode = yield* readJson({ schema: DeviceCodeAnswer, response: deviceCodeRes })
+        const claimed = yield* callSite({
+          site,
+          method: "GET",
+          path: `/api/auth/device?user_code=${encodeURIComponent(deviceCode.user_code)}`,
+          cookie: Cookies.toCookieHeader(danaPrairie)
+        })
+        expect(claimed.status).toBe(200)
+        const approved = yield* callSite({
+          site,
+          method: "POST",
+          path: "/api/auth/device/approve",
+          cookie: Cookies.toCookieHeader(danaPrairie),
+          jsonBody: { userCode: deviceCode.user_code }
+        })
+        expect(approved.status).toBe(200)
+        const sessionExchangeClosed = yield* callSite({
+          site,
+          method: "POST",
+          path: "/api/auth/device/token",
+          cookie: Cookies.toCookieHeader(danaPrairie),
+          jsonBody: { grant_type: deviceGrantType, device_code: deviceCode.device_code, client_id: client.client_id }
+        })
+        expect(sessionExchangeClosed.status).toBe(404)
+        const polled = yield* callSite({
+          site,
+          method: "POST",
+          path: "/api/auth/oauth2/token",
+          formBody: {
+            grant_type: deviceGrantType,
+            device_code: deviceCode.device_code,
+            client_id: client.client_id,
+            resource
+          }
+        })
+        expect(polled.status).toBe(200)
+        const deviceToken = yield* readJson({ schema: TokenAnswer, response: polled })
+        const deviceMcp = yield* listItemsCall({ site, bearer: deviceToken.access_token, id: "device-1" })
+        expect(deviceMcp.status).toBe(200)
+        const reused = yield* callSite({
+          site,
+          method: "POST",
+          path: "/api/auth/oauth2/token",
+          formBody: {
+            grant_type: deviceGrantType,
+            device_code: deviceCode.device_code,
+            client_id: client.client_id,
+            resource
+          }
+        })
+        expect(reused.status).toBe(400)
+        const reuseErr = yield* readJson({ schema: TokenErrorAnswer, response: reused })
+        expect(reuseErr.error).toBe("invalid_grant")
+      })
+    )
+  }
+)

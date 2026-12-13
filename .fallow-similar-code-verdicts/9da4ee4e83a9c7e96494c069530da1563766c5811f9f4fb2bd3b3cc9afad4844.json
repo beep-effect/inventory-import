@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9da4ee4e83a9c7e96494c069530da1563766c5811f9f4fb2bd3b3cc9afad4844",
+  "review_key": "similar-code:review:v1:7fcf8c4203cf0d49d90258d5bc59afa8e68c04972fb31b4726edbdad1fd38af1",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Distinct public constructors on InTotoStatement: of accepts a subject array while forSubject wraps a single named SHA-256 subject."
+}

@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { OperatorField } from "../../Actor/Actor.context.ts"
 import { evolveBy } from "../../internal/evolveBy.ts"
 import { $I } from "../../internal/identity.ts"
 import * as ImportState from "../Import.state.ts"
@@ -32,10 +33,12 @@ export class Event extends Domain.Event(
     fileName: StagedFileName.annotateKey({ description: "The file's name when it was staged" }),
     rows: S.Natural,
     columns: Columns,
-    by: S.String
+    by: S.String,
+    operator: OperatorField
   },
   $I.named("ImportStaged", { description: "A file was staged for review" })
 ) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
   static readonly is = S.is(this)
 }
 

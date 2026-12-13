@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:567b0d4ab69b71b311ce33936f849d6544763132e7ecc24b44051835b7fb8fa6",
+  "review_key": "similar-code:review:v1:dbf435830bb51c9e5c2772d4c2bf1b4fda5085283da61eb07e92e182de70ecd0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "textField (TrialAccounts test twin) narrows an unknown JSON record property with P.isString; nonEmptyNameFor (Lockfile) reads a HashMap<string, string> and rejects empty strings. Different containers, filters and package boundaries."
+}

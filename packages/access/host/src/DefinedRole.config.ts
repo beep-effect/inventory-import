@@ -10,12 +10,14 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { GenericEndpointContext, HookEndpointContext } from "@better-auth/core"
 import type { BetterAuthPlugin } from "better-auth"
-import { APIError, createAuthMiddleware, sessionMiddleware } from "better-auth/api"
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api"
 
 import { hook } from "@beep/better-auth/Hooks"
 import { UnknownValue } from "@beep/schema/Wire"
@@ -126,18 +128,29 @@ class OrganizationBody extends S.Opaque<OrganizationBody, { readonly brand: uniq
   static readonly decodeUnknownOption = S.decodeUnknownOption(this)
 }
 
+class UpdateOrganizationBody extends S.Opaque<UpdateOrganizationBody, { readonly brand: unique symbol }>()(
+  S.Struct({ data: S.Struct({ organizationId: S.String }) }).pipe(
+    $I.annotate("UpdateOrganizationBody", { description: "A team update body that names its organization" })
+  )
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
+
 interface TeamScope {
   readonly organizationId: string
   readonly userId: string
 }
 
-/** The organization named in the request body, or else the session's active one. */
+/** The organization named in the request body or update payload, or else the session's active one. */
 const organizationIdOf: {
   (active: O.Option<string>): (body: unknown) => O.Option<string>
   (body: unknown, active: O.Option<string>): O.Option<string>
 } = dual(2, (body: unknown, active: O.Option<string>): O.Option<string> =>
   OrganizationBody.decodeUnknownOption(body).pipe(
     O.map((decoded) => decoded.organizationId),
+    O.orElse(() =>
+      UpdateOrganizationBody.decodeUnknownOption(body).pipe(O.map((decoded) => decoded.data.organizationId))
+    ),
     O.orElse(() => active)
   )
 )
@@ -218,34 +231,54 @@ const guardTeamChange = Effect.fnUntraced(function* (change: TeamChange): Effect
   }
 })
 
+const guardCreateRoleRequest = Effect.fnUntraced(function* (
+  ctx: GenericEndpointContext
+): Effect.fn.Return<void, APIError> {
+  const session = yield* Effect.tryPromise({
+    try: () => getSessionFromCtx(ctx),
+    catch: () => beyondBase
+  })
+  if (P.isNullish(session) && (P.isNotUndefined(ctx.request) || P.isNotUndefined(ctx.headers))) return
+  yield* guardCreateRole(ctx.body)
+})
+
+const guardTeamRequest = Effect.fnUntraced(function* (input: {
+  readonly ctx: GenericEndpointContext
+  readonly path: string
+}): Effect.fn.Return<void, APIError> {
+  const session = yield* Effect.tryPromise({
+    try: () => getSessionFromCtx(input.ctx),
+    catch: () => teamRefused
+  })
+  yield* guardTeamChange({
+    body: input.ctx.body,
+    session,
+    path: input.path,
+    findOne: (query) =>
+      Effect.tryPromise({
+        try: () => input.ctx.context.adapter.findOne({ ...query, where: [...query.where] }),
+        catch: () => teamRefused
+      })
+  })
+})
+
 /**
- * Before-middleware for defined roles and the team changes they can take away.
+ * Before-hooks for defined roles and the team changes they can take away.
  *
  * @category constants
  */
 export const definedRoleLimits = {
   id: "defined-role-limits",
-  middlewares: [
-    {
-      path: "/organization/create-role",
-      middleware: createAuthMiddleware({ use: [sessionMiddleware] }, (ctx) => hook(guardCreateRole(ctx.body)))
-    },
-    ...A.map(["/organization/create-team", "/organization/update-team", "/organization/remove-team"], (path) => ({
-      path,
-      middleware: createAuthMiddleware({ use: [sessionMiddleware] }, (ctx) =>
-        hook(
-          guardTeamChange({
-            body: ctx.body,
-            session: ctx.context.session,
-            path,
-            findOne: (query) =>
-              Effect.tryPromise({
-                try: () => ctx.context.adapter.findOne({ ...query, where: [...query.where] }),
-                catch: () => teamRefused
-              })
-          })
-        )
-      )
-    }))
-  ]
+  hooks: {
+    before: [
+      {
+        matcher: (context: HookEndpointContext) => context.path === "/organization/create-role",
+        handler: createAuthMiddleware((ctx) => hook(guardCreateRoleRequest(ctx)))
+      },
+      ...A.map(["/organization/create-team", "/organization/update-team", "/organization/remove-team"], (path) => ({
+        matcher: (context: HookEndpointContext) => context.path === path,
+        handler: createAuthMiddleware((ctx) => hook(guardTeamRequest({ ctx, path })))
+      }))
+    ]
+  }
 } satisfies BetterAuthPlugin

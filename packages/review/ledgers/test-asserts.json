@@ -1,7 +1,6 @@
 {
-  "packages/review/test/Draft/DraftFormat.test.ts": 1,
   "packages/review/test/Draft/Review.test.ts": 35,
   "packages/review/test/Grid/ReviewLayout.test.ts": 2,
   "packages/review/test/Region/ReviewRegion.atoms.test.ts": 21,
-  "packages/review/test/SavedProgress/SavedProgress.test.ts": 3
+  "packages/review/test/SavedProgress/SavedProgress.test.ts": 1
 }

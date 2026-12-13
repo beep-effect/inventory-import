@@ -1,5 +1,5 @@
 /**
- * Geometry from @beep/brand (MIT, Copyright (c) 2026 beep-effect); the app distributes the attribution in `LICENSE-brand.txt`.
+ * Geometry from the `@beep/brand` package (MIT, Copyright (c) 2026 beep-effect); the app distributes the attribution in `LICENSE-brand.txt`.
  *
  * @packageDocumentation
  */

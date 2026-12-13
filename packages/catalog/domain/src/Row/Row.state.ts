@@ -205,7 +205,9 @@ export const isAnyOf = State.isAnyOf
  * @category converting
  */
 export const onItsMatching = (decision: { readonly flags: string; readonly madeOn: number }): string =>
-  `${decision.madeOn}:${decision.flags}`
+  // BigInt writes the same decimal text while keeping the prover's uninterpreted integer-to-string term
+  // instead of str.from_int in string concatenation.
+  `${BigInt(decision.madeOn)}:${decision.flags}`
 
 /**
  * Taking these flags on this matching would leave the row as it is: it holds them already, made on the same matching,

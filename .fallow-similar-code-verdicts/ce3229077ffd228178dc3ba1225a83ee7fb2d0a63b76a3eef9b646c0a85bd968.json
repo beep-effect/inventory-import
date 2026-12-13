@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ce3229077ffd228178dc3ba1225a83ee7fb2d0a63b76a3eef9b646c0a85bd968",
+  "review_key": "similar-code:review:v1:939f96ce3ad2932b4788c3d1bbbe527374d3fcd88a597551e1a021003281616e",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DerivedTable is a React component rendering a HeldTableBinding; heldTableOf constructs that Effect Atom binding."
+}

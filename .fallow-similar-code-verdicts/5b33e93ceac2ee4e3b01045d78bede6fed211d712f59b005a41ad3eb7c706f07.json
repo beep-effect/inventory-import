@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5b33e93ceac2ee4e3b01045d78bede6fed211d712f59b005a41ad3eb7c706f07",
+  "review_key": "similar-code:review:v1:307967d69017c4026a71cd8e3951b3cd0f11defebae3be772c04e2b35344a88e",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Distinct CycloneDX JSON serializers in SbomDocument.ts projecting a single Component versus a complete SbomDocument."
+}

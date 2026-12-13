@@ -3,6 +3,8 @@ type: Decision
 title: "Four of the loop's law candidates start as laws, each with a ledger at today's count"
 date: 2026-12-01
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/loopLawsCode.ts
 ---
 
 **Decision:** 8 law candidates: patterns the loop saw in three packages or more that bun run check could refuse, each starting a ledger at today's count (goals/package-quality-loop/PLAN.md, 'Law candidates'). (1+2) Tests that narrow a Result, Exit or Option by hand, or with expect(...).toBe(true): 381 and 314 lines, one rule. (3) O.match with onSome identity instead of O.getOrElse: 343 lines. (4) Spreading an S.Class or S.Opaque value instead of X.make: needs a typed lint. (5) Union-of-string-literal type aliases instead of LiteralKit: 226 lines. (6) disableChecks: true in .make with no comment: 504 lines. (7) Arrow test bodies returning Effect.gen: 66. (8) A discarded O.map or O.flatMap statement: needs a syntax scan. Which do you start? Held by the package quality loop; shortlist round 7 ([shortlist](../../../goals/package-quality-loop/shortlist.md), "Laws").

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:72bed67608af5c670a61f6bd0bcb11dceaaaace2670764ef4d14a68203f3445b",
+  "review_key": "similar-code:review:v1:de864acd507cf3012c917f60815ae96b8fc6ed0474961790071fe2c18e4ec3e4",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Package-local lockfileStatics attaches minimal is/decodeEffect/encodeEffect/equivalence statics versus @beep/schema codecStatics's full surface."
+}

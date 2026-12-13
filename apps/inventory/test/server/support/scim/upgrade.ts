@@ -19,8 +19,9 @@ export const upgradeTrialAccounts = Effect.fn("test.upgradeTrialAccounts")(funct
   D1Binding
 > {
   const source = yield* D1Binding
-  const [users, accounts, sessions] = yield* Effect.promise(() =>
+  const [organizations, users, accounts, sessions] = yield* Effect.promise(() =>
     source.batch([
+      source.prepare("SELECT * FROM organization"),
       source.prepare('SELECT * FROM "user"'),
       source.prepare("SELECT * FROM account"),
       source.prepare("SELECT * FROM session")
@@ -28,10 +29,16 @@ export const upgradeTrialAccounts = Effect.fn("test.upgradeTrialAccounts")(funct
   )
   // pg serializes this object as a single parameter. It contains synthetic credential and
   // session material; neither it nor a row from it belongs in a test failure or a receipt.
+  assert.isDefined(organizations)
   assert.isDefined(users)
   assert.isDefined(accounts)
   assert.isDefined(sessions)
-  const snapshot = { users: users.results, accounts: accounts.results, sessions: sessions.results }
+  const snapshot = {
+    organizations: organizations.results,
+    users: users.results,
+    accounts: accounts.results,
+    sessions: sessions.results
+  }
   yield* Effect.promise(() => target.query("CREATE TABLE IF NOT EXISTS trial_account_upgrade (id integer PRIMARY KEY)"))
   const result = yield* Effect.promise(() =>
     target.query<{
@@ -42,6 +49,10 @@ export const upgradeTrialAccounts = Effect.fn("test.upgradeTrialAccounts")(funct
       `
     WITH first_run AS (
       INSERT INTO trial_account_upgrade VALUES (1) ON CONFLICT DO NOTHING RETURNING id
+    ), organizations_copied AS (
+      INSERT INTO organization SELECT o.* FROM first_run,
+        jsonb_populate_recordset(NULL::organization, $1::jsonb -> 'organizations') AS o
+        ON CONFLICT(id) DO NOTHING
     ), users_copied AS (
       INSERT INTO "user" SELECT u.* FROM first_run,
         jsonb_populate_recordset(NULL::"user", $1::jsonb -> 'users') AS u RETURNING id

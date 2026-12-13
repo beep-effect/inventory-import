@@ -123,6 +123,9 @@ the line to write; `bun run beep laws imports --write` repairs code, and so do `
 - **Product decisions are Benjamin's.** What a rule means, which outcome a kind of row gets, who may do what, a
   threshold, how an ambiguous value is read, what a second load does to a changed record: each is his, not a default,
   even one that only holds rows back.
+- **Report to the orchestrator the record names.** The holder is the thread `bun run beep orchestrator who` prints,
+  never one you remember. It reaches an owner with `bun run beep orchestrator route <pr>`. Holding the role follows
+  the `orchestrate` skill (goals/orchestrate).
 - **Finished work becomes a pull request, without being asked** (Benjamin, 2026-11-26). Work is done on a branch,
   never on `main`. Agents publish their current feature branch with `bun run beep push`. The
   [publication guide](docs/publication.md#push-a-feature-branch) covers credentials and the pre-push check.

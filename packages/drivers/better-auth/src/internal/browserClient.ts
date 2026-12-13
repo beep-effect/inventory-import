@@ -103,5 +103,5 @@ export const ssoSignIn = {
 export const googleOneTapClient = (clientId: string) =>
   createAuthClient({
     fetchOptions: pageHeaders,
-    plugins: [oneTapClient({ clientId })]
+    plugins: [oneTapClient({ clientId, promptOptions: { maxAttempts: 0 } })]
   })

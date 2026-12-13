@@ -1,7 +1,9 @@
 /**
  * What each confirm and take-back of an import did, written on D1 to tables of its own (`importBatchRow`,
  * `importOutcomeRow`, `importChangeRow` and the confirm's and take-back's lines in `importLineRow`), beside today's, which today's confirm and take-back still write and the Result step
- * and Activity still read. Keyed by the import, so the handler is given one import's events at a time and in order, one
+ * still reads. Activity reads its confirm lines from `importLineRow`, each once today's tables hold the press
+ * its `pressId` names, and today's confirm writes no line of its own for a press the model took; a take-back keeps
+ * today's line until `EditItem` (`takeBackLineKept`). Keyed by the import, so the handler is given one import's events at a time and in order, one
  * at a time. Delivery is at least once, so every write carries its event's place and the store writes each place once.
  *
  * **Details**
@@ -34,6 +36,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { Import } from "../Import/Import.aggregate.ts"
 import * as ImportState from "../Import/Import.state.ts"
@@ -181,7 +184,8 @@ export const ImportBatchesLive = ImportBatches.toLayer(
                 plan: confirmed.plan,
                 by: confirmed.by,
                 byName,
-                at
+                at,
+                operator: DisplayName.decodeOption(confirmed.operator)
               })
             )
           ),
@@ -217,7 +221,8 @@ export const ImportBatchesLive = ImportBatches.toLayer(
                 change: taken.change,
                 by: taken.by,
                 byName,
-                at
+                at,
+                operator: DisplayName.decodeOption(taken.operator)
               })
             )
           )

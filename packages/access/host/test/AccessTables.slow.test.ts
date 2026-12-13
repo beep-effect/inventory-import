@@ -172,7 +172,8 @@ layer(Database, { timeout: "60 seconds" })("access's tables on the database the 
         ["createdAt", 0],
         ["reference", 0],
         ["fact", 0],
-        ["operator", 0]
+        ["operator", 0],
+        ["pressId", 0]
       ])
       expect(A.sort(A.getSomes(A.map(activities.checks, (check) => check.name)), Str.Order)).toEqual(
         A.sort(
@@ -188,6 +189,7 @@ layer(Database, { timeout: "60 seconds" })("access's tables on the database the 
             "activity_reference_encoded",
             "activity_fact_encoded",
             "activity_operator_encoded",
+            "activity_pressId_encoded",
             "activity_reference_trace"
           ],
           Str.Order
@@ -355,6 +357,7 @@ const activityRow = StoredActivity.make({
   detail: "Made Rhea an admin",
   agent: O.none(),
   operator: O.none(),
+  pressId: O.none(),
   reference: O.some(TraceId.make("0123456789abcdef0123456789abcdef")),
   createdAt: DateTime.makeUnsafe(at)
 })

@@ -91,6 +91,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `assertions` | No type assertion is written (oxlint, .oxlintrc.assertions.jsonc), and the ban's lists only shrink, and no comment turns its rule off | offered to beep-effect |
 | `atom-builds` | No atom is built outside a .atoms.ts or a .runtime.ts, and Atom.family is called only in the package that holds perKey | own |
 | `atom-names` | No exported name of a .atoms.ts file ends in Atom; a keyed atom ends in Of and a scoped one in Scope | own |
+| `auth-table-writes` | No Drizzle or raw SQL write to Better Auth's tables in the access host outside named exceptions | own |
 | `block-files` | Every block of a model is in a file of its own ending, and .command.ts and .external.ts hold only their block | offered to beep-effect |
 | `boundaries` | Every workspace imports only what it declares and what its family and layer allow | offered to beep-effect |
 | `cause-string` | No String(cause) or ${cause} outside a test: a cause is made text by Formatter.format | offered to beep-effect |

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:aec49a5a5157b0e28d39940c4eed6974a6027235d716e12728329a549c481fc0",
+  "review_key": "similar-code:review:v1:3ba64da2b134028f3903b2fb56ae4c74652df8c09495e6a3929fcde249def29f",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "wireKey and regionKeyOf are inverse operations on ManagedDocument: wireKey prepends this.wirePrefix to a region key, while regionKeyOf strips this.wirePrefix from a declared wire key."
+}

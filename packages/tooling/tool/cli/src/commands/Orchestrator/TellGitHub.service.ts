@@ -1,0 +1,224 @@
+/**
+ * What `orchestrator tell` asks GitHub: the jobs that ended red on every open pull request's head, with each pull
+ * request's body, over one GraphQL query; one job's log; and the account's core quota, which costs no call. Every call
+ * the tell makes goes through this one service, so a test stands in for it and no test reaches GitHub.
+ *
+ * **Details**
+ *
+ * Must not break: one query a pass finds every red job, whether its run has ended or not, since a job's check run
+ * ends red when the job does. The query asks only for check runs that ended red at their latest attempt
+ * (`checkType: LATEST`), and only those of a workflow run have a log; a check another app made is left out.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
+
+import type { RepoError } from "../../Cli.errors.ts"
+import { ghOf } from "../../Gh.task.ts"
+import { Repo } from "../../Repo.service.ts"
+import { $I } from "../../internal/identity.ts"
+import { ghAgain } from "../Ci/Census.task.ts"
+import type { CoreQuota } from "../Ci/CensusQuota.schema.ts"
+import { coreQuotaOf } from "../Ci/CiGitHub.service.ts"
+import { PrNumber } from "../Pr/Provenance.schema.ts"
+import { openPullNodes, openPullsAnswer } from "./SweepGitHub.service.ts"
+import { FailedJob, TellPull } from "./Tell.schema.ts"
+
+/**
+ * What `orchestrator tell` asks GitHub.
+ *
+ * @category services
+ */
+export interface TellGitHubShape {
+  /** Every open pull request with its body and the jobs that ended red on its head: one GraphQL query, paged. */
+  readonly failedJobs: Effect.Effect<ReadonlyArray<TellPull>, RepoError>
+  /**
+   * One job's log, as plain text: one REST call. Its colour codes are let through (`gh` refuses a body that holds them
+   * otherwise), and the rules take them off.
+   */
+  readonly jobLog: (jobId: number) => Effect.Effect<string, RepoError>
+  /** The account's core quota, from `gh api rate_limit`, which costs no call of it. */
+  readonly coreQuota: Effect.Effect<CoreQuota, RepoError>
+}
+
+/**
+ * What `orchestrator tell` asks GitHub.
+ *
+ * @category services
+ */
+export class TellGitHub extends Context.Service<TellGitHub, TellGitHubShape>()($I.id("TellGitHub")) {}
+
+/**
+ * The open pull requests, twenty-five a page, each with its body and the red check runs of its head's GitHub Actions
+ * suites (app 15368; other apps' suites, which have no workflow run, are not asked for): twenty suites a head and fifty
+ * runs a suite. No steps are asked for: they cost GraphQL points on every pass, and the log names the failing step's
+ * command. A page costs 6 points, about 360 an hour a page at one pass a minute.
+ */
+const FAILED_QUERY = `query($owner: String!, $name: String!, $endCursor: String) {
+  repository(owner: $owner, name: $name) {
+    pullRequests(states: OPEN, first: 25, after: $endCursor) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        number
+        body
+        commits(last: 1) { nodes { commit { checkSuites(first: 20, filterBy: { appId: 15368 }) { nodes {
+          workflowRun { databaseId file { path } workflow { name } }
+          checkRuns(first: 50, filterBy: { checkType: LATEST, conclusions: [FAILURE, TIMED_OUT, STARTUP_FAILURE] }) {
+            nodes { databaseId name completedAt }
+          }
+        } } } } }
+      }
+    }
+  }
+}`
+
+/** A check run that ended red. */
+class CheckRunOnWire extends S.Opaque<CheckRunOnWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    databaseId: S.Int.pipe(S.annotateKey({ description: "The check run's id, which is its job's id" })),
+    name: S.String.pipe(S.annotateKey({ description: "The job's name" })),
+    completedAt: S.DateTimeUtcFromString.pipe(
+      S.annotateKey({ description: "When it ended; null while it has not" }),
+      S.OptionFromNullOr
+    )
+  }).pipe($I.annotate("CheckRunOnWire", { description: "A red check run, as the tell's query gives it" }))
+) {}
+
+/** The workflow run behind a check suite. */
+class WorkflowRunOnWire extends S.Opaque<WorkflowRunOnWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    databaseId: S.Int.pipe(S.annotateKey({ description: "The workflow run's id" })),
+    file: S.Struct({ path: S.String.pipe(S.annotateKey({ description: "The workflow's file" })) }).pipe(
+      S.annotateKey({ description: "The workflow file it ran; null when GitHub does not name it" }),
+      S.OptionFromNullOr
+    ),
+    workflow: S.Struct({ name: S.String.pipe(S.annotateKey({ description: "The workflow's name" })) }).pipe(
+      S.annotateKey({ description: "The workflow it is a run of" })
+    )
+  }).pipe($I.annotate("WorkflowRunOnWire", { description: "The workflow run behind a check suite" }))
+) {}
+
+/** A check suite of a head: its workflow run, when an Actions workflow made it, and its red check runs. */
+class SuiteOnWire extends S.Opaque<SuiteOnWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    workflowRun: WorkflowRunOnWire.pipe(
+      S.annotateKey({ description: "Its workflow run; null for a suite another app made" }),
+      S.OptionFromNullOr
+    ),
+    checkRuns: S.Struct({
+      nodes: S.Array(CheckRunOnWire).pipe(S.annotateKey({ description: "Its first twenty red check runs" }))
+    }).pipe(S.annotateKey({ description: "Its check runs that ended red" }))
+  }).pipe($I.annotate("SuiteOnWire", { description: "A check suite of a head, as the tell's query gives it" }))
+) {}
+
+/** The head commit of a pull request, with its suites. */
+class HeadOnWire extends S.Opaque<HeadOnWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    commit: S.Struct({
+      checkSuites: S.Struct({
+        nodes: S.Array(SuiteOnWire).pipe(S.annotateKey({ description: "Its first ten suites" }))
+      }).pipe(S.annotateKey({ description: "Its check suites" }))
+    }).pipe(S.annotateKey({ description: "The head commit" }))
+  }).pipe($I.annotate("HeadOnWire", { description: "A pull request's head commit, with its suites" }))
+) {}
+
+/** An open pull request, as the tell's query gives it. */
+class PullOnWire extends S.Opaque<PullOnWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    number: PrNumber,
+    body: S.String.pipe(S.annotateKey({ description: "Its body" })),
+    commits: S.Struct({
+      nodes: S.Array(HeadOnWire).pipe(S.annotateKey({ description: "Its head commit, alone" }))
+    }).pipe(S.annotateKey({ description: "Its last commit" }))
+  }).pipe($I.annotate("PullOnWire", { description: "An open pull request, as the tell's query gives it" }))
+) {}
+
+/** A page of the tell's GraphQL answer, as one line of JSON. */
+const FailedAnswerOnWire = openPullsAnswer(PullOnWire).pipe(
+  S.fromJsonString,
+  $I.annotate("FailedAnswerOnWire", { description: "A page of the tell's GraphQL answer" }),
+  withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
+)
+
+/** The ended red check runs of a suite of an Actions workflow, as failed jobs of the pull request. */
+const suiteJobs = (ask: { readonly pull: PrNumber; readonly suite: SuiteOnWire }): ReadonlyArray<FailedJob> =>
+  O.match(ask.suite.workflowRun, {
+    onNone: () => A.empty<FailedJob>(),
+    onSome: (run) =>
+      A.flatMap(ask.suite.checkRuns.nodes, (check) =>
+        O.match(check.completedAt, {
+          onNone: () => A.empty<FailedJob>(),
+          onSome: (endedAt) =>
+            A.of(
+              FailedJob.make({
+                pull: ask.pull,
+                workflow: run.workflow.name,
+                file: run.file.pipe(
+                  O.map((file) => file.path),
+                  O.getOrElse(() => "")
+                ),
+                runId: run.databaseId,
+                jobId: check.databaseId,
+                job: check.name,
+                endedAt
+              })
+            )
+        })
+      )
+  })
+
+/** A pull request of the answer, with its failed jobs. */
+const pullOf = (node: PullOnWire): TellPull =>
+  TellPull.make({
+    number: node.number,
+    body: node.body,
+    failed: A.flatMap(node.commits.nodes, (head) =>
+      A.flatMap(head.commit.checkSuites.nodes, (suite) => suiteJobs({ pull: node.number, suite }))
+    )
+  })
+
+/**
+ * The real GitHub: `gh` started from the repository's root, with the workstation's own sign-in, each call tried again
+ * twice on a failure.
+ *
+ * @category layers
+ */
+export const TellGitHubLive: Layer.Layer<TellGitHub, never, Repo> = Layer.effect(
+  TellGitHub,
+  Effect.gen(function* () {
+    const repo = yield* Repo
+    const gh = ghOf(repo)
+
+    const failedJobs: TellGitHubShape["failedJobs"] = Effect.gen(function* () {
+      const nodes = yield* openPullNodes({
+        gh,
+        step: "Reading the red jobs of the open pull requests through GraphQL",
+        query: FAILED_QUERY,
+        page: FailedAnswerOnWire
+      })
+      return A.map(nodes, pullOf)
+    }).pipe(Effect.withSpan("TellGitHub.failedJobs"))
+
+    const jobLog: TellGitHubShape["jobLog"] = Effect.fn("TellGitHub.jobLog")(function* (
+      jobId: number
+    ): Effect.fn.Return<string, RepoError> {
+      return yield* gh({
+        step: `Reading the log of job ${jobId}`,
+        args: ["api", "--allow-escape-sequences", `repos/{owner}/{repo}/actions/jobs/${jobId}/logs`],
+        stdin: ""
+      }).pipe(ghAgain)
+    })
+
+    const coreQuota: TellGitHubShape["coreQuota"] = coreQuotaOf(gh)
+
+    return TellGitHub.of({ failedJobs, jobLog, coreQuota })
+  })
+)

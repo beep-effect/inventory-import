@@ -7,7 +7,17 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./Dependency": "./src/Dependency.ts",
+    "./DevEngines": "./src/DevEngines.schema.ts",
+    "./Funding": "./src/Funding.schema.ts",
+    "./License": "./src/License.ts",
+    "./ManifestFields": "./src/ManifestFields.schema.ts",
+    "./Package": "./src/Package.schema.ts",
+    "./PackageManager": "./src/PackageManager.schema.ts",
+    "./PackageName": "./src/PackageName.ts",
+    "./Person": "./src/Person.schema.ts",
+    "./Repository": "./src/Repository.schema.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -21,11 +31,18 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/npm-spec": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/semver": "workspace:*",
+    "@beep/spdx": "workspace:*",
+    "@beep/utils": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
+    "@types/validate-npm-package-name": "4.0.2",
+    "validate-npm-package-name": "7.0.2",
     "vitest": "catalog:"
   },
   "beep": {

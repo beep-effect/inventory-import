@@ -26,7 +26,9 @@ import type { ConfirmPlanExpired, NotWhatWasShown, PlanBehind } from "./commands
 import type { HasItemsInForce } from "./commands/RemoveImport.command.ts"
 import type { NotClosed } from "./commands/ReopenImport.command.ts"
 import type { ItemsStillBeingWritten, MoreKeptThanInForce, NotImported } from "./commands/TakeBackImport.command.ts"
+import type { LineKept } from "./values/LineKept.value.ts"
 import type { TakeBackCounts } from "./values/TakeBackCounts.value.ts"
+import type { TakeBackHeld } from "./values/TakeBackHeld.value.ts"
 
 /**
  * What the model may refuse a confirm with, or the handler's wait for `DraftRows` answer, before anything is written.
@@ -94,7 +96,10 @@ export interface ImportCommandsShape {
   /**
    * Waits for `DraftRows` to reach the import's last change (at most 10 seconds), stages the plan under `commandId`
    * and sends `ConfirmImport` under it. A resend under the same id is answered with the first receipt. `NotOpen`
-   * means another press's confirm stands: an import closed by this press's own confirm is answered as taken.
+   * means another press's confirm stands: an import closed by this press's own confirm is answered as taken. Answers
+   * where the press's Activity line is kept: `ByTheModel` where the model holds this press's confirm, `WithTheWrite`
+   * where it let the press through over an earlier press whose D1 write failed, whose confirm it still holds, so the
+   * model keeps no line for this one.
    */
   readonly confirm: (input: {
     readonly importId: ImportId
@@ -102,7 +107,7 @@ export interface ImportCommandsShape {
     readonly commandId: ConfirmId
     readonly seen: number
     readonly shown: string
-  }) => Effect.Effect<void, ConfirmRefused | StorageUnavailable>
+  }) => Effect.Effect<LineKept, ConfirmRefused | StorageUnavailable>
   /** Sends `TakeBackImport` with what D1 counts of the changed items, under the press's id. */
   readonly takeBack: (input: {
     readonly importId: ImportId
@@ -110,6 +115,13 @@ export interface ImportCommandsShape {
     readonly seen: number
     readonly counts: TakeBackCounts
   }) => Effect.Effect<void, TakeBackRefused | StorageUnavailable>
+  /**
+   * Where the model's view of the import holds its take-back (`TakeBackHeld`): `Walked` is what a take-back cut off
+   * between the model's write and D1's leaves behind once the model is done with it. `NotHeld` for every other state,
+   * for an import the model has no record of, and for a read that fails, which is logged: a failed read finishes
+   * nothing and fails no request.
+   */
+  readonly heldTakenBack: (input: { readonly importId: ImportId }) => Effect.Effect<TakeBackHeld>
   /** Sends `ReopenImport` naming the import's last change as the model holds it, under `commandId`. */
   readonly reopen: (input: {
     readonly importId: ImportId

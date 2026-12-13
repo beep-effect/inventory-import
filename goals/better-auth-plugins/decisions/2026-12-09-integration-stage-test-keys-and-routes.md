@@ -14,6 +14,7 @@ answer: "Test keys and routes"
 decides: goals/better-auth-plugins#4
 governs:
   - apps/inventory/cli/src/commands/Auth/AuthTrial.command.ts
+  - apps/inventory/cli/src/commands/Auth/TrialStageDb.task.ts
   - packages/infra/src/Inventory.stack.ts
 ---
 

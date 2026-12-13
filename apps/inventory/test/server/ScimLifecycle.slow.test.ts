@@ -16,7 +16,6 @@ import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpClient from "effect/http/HttpClient"
 
-import { Drizzle } from "@alchemy.run/better-auth/Drizzle"
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
 import type { SCIMOptions } from "@better-auth/scim"
 
@@ -35,7 +34,12 @@ import { AccessAdaptersD1, AccessLive, accessServices } from "@inventory/access-
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
-import { postgresDatabaseOver, trialAdapterOptions, trialDatabase } from "@inventory/access-host/TrialPostgres"
+import {
+  postgresDatabaseOver,
+  trialAdapterOptions,
+  trialBrowserDatabase,
+  trialDatabase
+} from "@inventory/access-host/TrialPostgres"
 import { trialSignIn } from "@inventory/access-host/TrialSignIn"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
@@ -340,7 +344,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         const transport = yield* modelTransport({
           database: D1.layer({ db: source }),
           settings,
-          auth: Drizzle(db, trialAdapterOptions),
+          auth: postgresDatabaseOver(trialBrowserDatabase({ pool, binding: source })),
           directory: guarded
         })
         const readModel = CatalogMemberApi.clientHttp(

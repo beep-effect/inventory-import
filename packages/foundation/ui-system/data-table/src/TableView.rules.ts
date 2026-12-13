@@ -827,10 +827,8 @@ export const groupByPin = (view: TableView): TableView =>
  *
  * **Details**
  *
- * PROVISIONAL (build 3's rule 2): a column the definition pins is part of the table's design, as the end's row actions
- * are, so a person neither unpins nor moves it. Assumes a definition pins only what must stay (Every type's String).
- * That a definition may hold a column at the end, though a link may not, is decided (a link cannot pin a column to the
- * end); that a person cannot unpin or move such a column is not.
+ * A column the definition pins is part of the table's design, so a person neither unpins nor moves it, and no column
+ * moves past it.
  *
  * @category predicates
  */
@@ -940,9 +938,9 @@ export const moveTarget: {
 )
 
 /**
- * A heading's "Move left" or "Move right": the column swaps places with the nearest shown column on that side among
- * the columns held where it is held (start, none or end), never across that boundary; hidden columns keep their slots.
- * None where it cannot move (its heading then offers no entry).
+ * A heading's "Move left" or "Move right": the column moves past the nearest shown column on that side among the
+ * columns held where it is held (start, none or end), never across that boundary; passed hidden columns keep their
+ * order relative to the other columns. None where it cannot move (its heading then offers no entry).
  *
  * @category combinators
  */
@@ -987,14 +985,11 @@ export const moveColumn: {
   (view: TableView, base: TableView, property: PropertyApiName, side: MoveSide): O.Option<TableView>
 } = dual(4, (view: TableView, base: TableView, property: PropertyApiName, side: MoveSide): O.Option<TableView> =>
   O.flatMap(indexOf(view, property), (at) =>
-    O.map(moveTarget(view, base, property, side), (other) =>
-      withColumns(
-        view,
-        A.map(view.columns, (column, index) =>
-          index === at ? A.getUnsafe(view.columns, other) : index === other ? A.getUnsafe(view.columns, at) : column
-        )
-      )
-    )
+    O.map(moveTarget(view, base, property, side), (other) => {
+      const moved = A.getUnsafe(view.columns, at)
+      const without = A.appendAll(A.take(view.columns, at), A.drop(view.columns, at + 1))
+      return withColumns(view, A.flatten([A.take(without, other), [moved], A.drop(without, other)]))
+    })
   )
 )
 
@@ -1356,8 +1351,11 @@ export const heldInRoom: {
   const releases = Iterable.unfold(view, (drawn) => {
     if (leavesRoom(drawn, room)) return O.none()
     const last = O.orElse(
-      A.findLast(drawn.columns, (column) => ColumnPin.is.Start(column.pin) && !heldByDefinition(base, column.property)),
-      () => A.findLast(drawn.columns, (column) => !ColumnPin.is.None(column.pin))
+      A.findLast(
+        drawn.columns,
+        (column) => !column.hidden && ColumnPin.is.Start(column.pin) && !heldByDefinition(base, column.property)
+      ),
+      () => A.findLast(drawn.columns, (column) => !column.hidden && !ColumnPin.is.None(column.pin))
     )
     return O.map(last, ({ property }) => {
       const next = withColumns(
@@ -1668,6 +1666,69 @@ export const resizeColumn: {
     ColumnView.make(Struct.assign(column, { width: O.some(clampWidth(pixels, widthRange(view, property, room))) }))
   )
 )
+
+/**
+ * A resize handle's drag or arrow key in a frame whose room may have let pins go: clamps the column's width against
+ * {@link widthRange} of the drawn view (`heldInRoom(view, base, room).view`) while keeping the view's stored pins.
+ *
+ * @category combinators
+ */
+export const resizeInRoom: {
+  /**
+   * Data-last: the view the table opened with, the column, the width and the room first, for a pipe from the view.
+   *
+   * **Example** (Size a let-go column without clamping to the pinned range)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { resizeInRoom } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({
+   *   columns: [
+   *     ColumnView.make({ property: sku, width: O.some(800), pin: "Start" }),
+   *     ColumnView.make({ property: name, width: O.some(200) })
+   *   ]
+   * })
+   * A.map(pipe(view, resizeInRoom(view, sku, 792, 900)).columns, (column) => column.width) // => [O.some(792), O.some(200)]
+   * ```
+   */
+  (base: TableView, property: PropertyApiName, pixels: number, room: number): (view: TableView) => TableView
+  /**
+   * Data-first: the view, the view the table opened with, the column, the width and the room.
+   *
+   * **Example** (Keep the stored pin while resizing a let-go column)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { resizeInRoom } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({
+   *   columns: [
+   *     ColumnView.make({ property: sku, width: O.some(800), pin: "Start" }),
+   *     ColumnView.make({ property: name, width: O.some(200) })
+   *   ]
+   * })
+   * A.map(resizeInRoom(view, view, sku, 792, 900).columns, (column) => column.pin) // => ["Start", "None"]
+   * ```
+   */
+  (view: TableView, base: TableView, property: PropertyApiName, pixels: number, room: number): TableView
+} = dual(5, (view: TableView, base: TableView, property: PropertyApiName, pixels: number, room: number): TableView => {
+  const drawn = heldInRoom(view, base, room).view
+  return changeColumn(view, property, (column) =>
+    ColumnView.make(Struct.assign(column, { width: O.some(clampWidth(pixels, widthRange(drawn, property, room))) }))
+  )
+})
 
 /**
  * A resize handle's reset (a double click, or Enter): the column's width as the table opened with it (none for a

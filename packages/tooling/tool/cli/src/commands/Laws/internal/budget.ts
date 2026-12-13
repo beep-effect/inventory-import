@@ -114,7 +114,14 @@ export const Unread = S.TaggedUnion({
     /**
      * What a law says of a file it did not read, for each reason.
      *
-     * @example Unread.unreadSentence(Unread.cases.Large.make({})) // "the file is longer than the 1000000 characters a law reads: split it"
+     * **Example** (What a law says when a file is too long)
+     *
+     * ```ts
+     * import { Unread } from "./budget.ts"
+     *
+     * Unread.unreadSentence(Unread.cases.Large.make({}))
+     * // => "the file is longer than the 1000000 characters a law reads: split it"
+     * ```
      */
     unreadSentence: schema.match({
       Names: () =>

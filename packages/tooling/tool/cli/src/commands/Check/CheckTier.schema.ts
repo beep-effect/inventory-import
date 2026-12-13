@@ -28,7 +28,14 @@ export const CheckTier = LiteralKit(["loop", "ci", "full"]).pipe(
     /**
      * The package tasks each tier runs, in the order turbo is given them.
      *
-     * @example CheckTier.tierTasks("ci") // ["check", "lint", "test", "build"]
+     * **Example** (Tasks the ci tier gives turbo)
+     *
+     * ```ts
+     * import { CheckTier } from "./CheckTier.schema.ts"
+     *
+     * CheckTier.tierTasks("ci")
+     * // => ["check", "lint", "test", "build"]
+     * ```
      */
     tierTasks: schema.match({
       loop: (): ReadonlyArray<string> => ["check", "lint", "test", "test:second", "prove"],

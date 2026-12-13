@@ -2,7 +2,7 @@
 type: Decision
 title: "take-back-agreement waits behind workflow-table"
 date: 2026-12-10
-state: answered
+state: superseded
 chose: orchestrator
 asked: delegated
 options:
@@ -11,6 +11,8 @@ options:
   - "Begin only step 1"
 recommended: "Begin it now"
 answer: "Hold it behind workflow-table"
+superseded_by:
+  - "explorations/verification-ladder/decisions/2026-12-10-take-back-agreement-begins-after-workflow-table-closed"
 ---
 
 # take-back-agreement waits behind workflow-table

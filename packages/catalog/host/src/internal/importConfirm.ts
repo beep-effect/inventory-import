@@ -28,9 +28,11 @@ import { plannedItems } from "@inventory/catalog-domain/Confirm/Confirm.rules"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
+import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { withActingOperator } from "@inventory/kernel/Activity"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { importBatch } from "../ImportBatch.table.ts"
 import { importChange } from "../ImportChange.table.ts"
@@ -148,7 +150,13 @@ export const confirmOf = Effect.fnUntraced(function* (
   // somebody has changed since finds another revision, and a confirm whose judgement read stored items that changed
   // since finds them otherwise: each writes no row of its own, and so nothing at all.
   const insertBatch = yield* Drizzle.statement({
-    Request: S.Struct({ ...CommitScope.fields, stamp: CatalogStamp, expected: S.Int, ...ItemsGuard.fields }),
+    Request: S.Struct({
+      ...CommitScope.fields,
+      stamp: CatalogStamp,
+      expected: S.Int,
+      operator: DisplayName.pipe(S.OptionFromNullOr),
+      ...ItemsGuard.fields
+    }),
     Result: Ids,
     build: ({ request: r, db }) =>
       db
@@ -161,6 +169,7 @@ export const confirmOf = Effect.fnUntraced(function* (
               importId: sql`${r.id}`.as("importId"),
               confirmedById: sql`${r.actor}`.as("confirmedById"),
               confirmedByName: sql`${r.name}`.as("confirmedByName"),
+              confirmedOperator: sql`${r.operator}`.as("confirmedOperator"),
               confirmedAt: sql`${r.at}`.as("confirmedAt"),
               locale: sql`${r.stamp.locale}`.as("locale"),
               catalogHash: sql`${r.stamp.catalogHash}`.as("catalogHash")
@@ -512,14 +521,15 @@ export const confirmOf = Effect.fnUntraced(function* (
     build: ({ request: r, db }) =>
       db.insert(activity).select(
         db
-          .select(
-            activityColumns(r, {
+          .select({
+            ...activityColumns(r, {
               action: sql`'Imported'`.as("action"),
               detail: sql`''`.as("detail"),
               fact: sql`json_object('_tag', 'Imported', 'created', ${importBatch.created}, 'updated', ${importBatch.updated},
               'fileName', ${r.fileName})`.as("fact")
-            })
-          )
+            }),
+            pressId: sql`${r.batch}`.as("pressId")
+          })
           .from(importBatch)
           .where(
             and(
@@ -614,7 +624,8 @@ export const confirmOf = Effect.fnUntraced(function* (
           Struct.assign(
             Struct.assign(scope, {
               stamp: write.stamp,
-              expected: write.expected
+              expected: write.expected,
+              operator: audit.operator
             }),
             guardOf({ write: write.confirm, read: write.read })
           )
@@ -628,13 +639,19 @@ export const confirmOf = Effect.fnUntraced(function* (
         ...A.map(outcomes, (chunk) => insertOutcomes(Struct.assign(scope, { outcomes: chunk }))),
         ...A.map(changes, (chunk) => insertChanges(Struct.assign(scope, { changes: chunk }))),
         countBatch(scope),
-        importedLine(
-          Struct.assign(scope, {
-            activity: audit.id,
-            fileName: write.fileName,
-            operator: audit.operator
-          })
-        ),
+        // The confirm's line, where it is kept with the write; where the model took the press, its `ImportBatches`
+        // keeps it, and none is written here.
+        ...(LineKept.is.WithTheWrite(write.line)
+          ? [
+              importedLine(
+                Struct.assign(scope, {
+                  activity: audit.id,
+                  fileName: write.fileName,
+                  operator: audit.operator
+                })
+              )
+            ]
+          : []),
         dropLists(lists)
       ])
       // Only the confirm's own row and the close answer one, and only when this batch confirmed the import.

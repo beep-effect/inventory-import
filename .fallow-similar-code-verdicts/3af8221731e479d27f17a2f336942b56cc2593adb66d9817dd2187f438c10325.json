@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3af8221731e479d27f17a2f336942b56cc2593adb66d9817dd2187f438c10325",
+  "review_key": "similar-code:review:v1:ffcad5e32184aabdcdd8de44e5578e45a061b2699af44993a862f69b35a000cb",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "EncodedForms.roundTrip decodes an in-memory value and re-encodes it to assert schema round-trip fidelity in @beep/app-map; trialApp.readJson parses and decodes a Web Fetch Response JSON body in apps/inventory server tests."
+}

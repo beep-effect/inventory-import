@@ -1,6 +1,6 @@
 /**
- * `laws internals`, the reader of goals/public-surface (an app's `cli/` folder is read too): one case of each rule of docs/standards/internals.md it
- * reads, what a `null` entry closes, and what it prints of a workspace and a file. Owned breaks fail the command.
+ * `laws internals` (an app's `cli/` folder is read too): one case of each rule of the standard "Public surface and
+ * internals" it reads, what a `null` entry closes, and what it prints of a workspace and a file. Owned breaks fail the command.
  *
  * @packageDocumentation
  */

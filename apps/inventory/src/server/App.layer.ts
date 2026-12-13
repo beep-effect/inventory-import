@@ -26,15 +26,21 @@ import type { D1 } from "@beep/d1/D1"
 import { RequestValidationLive } from "@beep/locale/RequestValidationLayer"
 import type { OpenRouter } from "@beep/openrouter/OpenRouter"
 
+import type { ImportLineSourceShape } from "@inventory/access-domain/Activity/ImportLineSource.port"
+import { ImportLineSource } from "@inventory/access-domain/Activity/ImportLineSource.port"
+import { AgentConfigurationRoute } from "@inventory/access-host/AgentConfiguration"
 import { authReferenceUrl } from "@inventory/access-host/AuthReference"
 import type { AccessLive } from "@inventory/access-host/Host"
+import { KeyItemsRoute } from "@inventory/access-host/KeyItems"
 import type { McpItemSourceShape } from "@inventory/access-host/McpItems"
 import { McpItemSource, McpRoute } from "@inventory/access-host/McpItems"
 import { readerMiddleware } from "@inventory/access-host/ReaderMiddleware"
 import { SignInRoute } from "@inventory/access-host/SignIn"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { ModelLineStore } from "@inventory/catalog-domain/Draft/ModelLineStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { CatalogLive } from "@inventory/catalog-host/Host"
+import { ModelLineStoreD1 } from "@inventory/catalog-host/ModelLineStoreD1"
 import type { Identity } from "@inventory/kernel/Identity"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -86,7 +92,7 @@ export const authReferenceTitle = "Authentication"
  *   logs a console warning that it is "trying to add a Cookie header": it does that for any scheme sent in a cookie,
  *   with this option or without it, and a browser never lets a page set that header. The request still carries the
  *   real session cookie, which the browser adds itself, so "Try it" works; the warning is Scalar's, and harmless.
- *   Better Auth's document names its scheme the same (`sessionCookieScheme` in @inventory/access-host/AuthReference).
+ *   Better Auth's document names its scheme the same (`sessionCookieScheme` in the access host's `AuthReference` module).
  * - `sources`: two documents on one page, picked from the page's document selector. "Inventory API" is the document
  *   Effect embeds (the helper always adds `content`, and a source without its own takes it); "Authentication" is
  *   Better Auth's, fetched from this origin (`authReferenceUrl`, served in development only), with `content: null`
@@ -140,6 +146,8 @@ export const makeRoutes = <E, R>(options: {
     HttpApiBuilder.layer(Api, { openapiPath: openApiPath }),
     SignInRoute,
     McpRoute,
+    AgentConfigurationRoute,
+    KeyItemsRoute,
     options.docs ? DocsRoute : Layer.empty,
     OtlpProxyRoute,
     ModelRoute,
@@ -178,6 +186,23 @@ export const McpItemsFromImports = Layer.effect(
 )
 
 /**
+ * The confirm and take-back lines the catalog's model keeps, as Activity reads them, over whatever provides
+ * `ModelLineStore`: both speak the kernel's `ImportLines`, so the lines pass as they are stored, with the trail's lines
+ * they stand in for.
+ *
+ * @category layers
+ */
+export const ImportLinesFromCatalog = Layer.effect(
+  ImportLineSource,
+  Effect.gen(function* () {
+    const store = yield* ModelLineStore
+    const recent: ImportLineSourceShape["recent"] = ({ organization, most }) =>
+      store.recent({ organizationId: organization, most })
+    return ImportLineSource.of({ recent })
+  })
+)
+
+/**
  * Every service the handlers use, on a given model service, the app's models and the one session lookup: the Worker
  * passes `ModelLive` (its key), the models where they run (over the binding, or in memory under plain Vite) and
  * `SessionLookupLive`; the tests none or a scripted model, the models in memory and the header lookup. Built once and
@@ -195,8 +220,11 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   /** The session lookup shared by the app and the in-memory model host. */
   readonly sessions: Layer.Layer<SessionLookup, SE, SR>
 }) => {
-  // The access context (its ports on D1 and the session answer) and the model.
-  const base = Layer.mergeAll(options.access(options), options.ai)
+  // The access context (its ports on D1 and the session answer) and the model. Its audit trail reads the confirm and
+  // take-back lines the catalog's model keeps (`ImportLineSource`), which Confirm and Take back no longer write to
+  // the trail where the model took them.
+  const importLines = ImportLinesFromCatalog.pipe(Layer.provide(ModelLineStoreD1))
+  const base = Layer.mergeAll(options.access(options).pipe(Layer.provide(importLines)), options.ai)
   // The app's models, the session lookup beside them, and the gateway to the day's model allowance through them.
   const reach = options.models.pipe(Layer.provideMerge(options.sessions), Layer.provide(base))
   const gateway = ModelAllowanceOverUsage.pipe(Layer.provide(reach))

@@ -138,6 +138,6 @@ export const decide: {
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
     const { actor, state: s } = yield* openSeenImport(before, cmd)
     if (s.inForce !== 0 || s.standing !== 0) return yield* HasItemsInForce.make({})
-    return [ImportRemoved.Event.make({ change: s.changes + 1, by: actor.memberId })]
+    return [ImportRemoved.Event.make({ change: s.changes + 1, by: actor.memberId, operator: actor.operator })]
   })
 )

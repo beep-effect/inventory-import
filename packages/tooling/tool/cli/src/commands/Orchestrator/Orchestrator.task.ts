@@ -1,6 +1,6 @@
 /**
- * `orchestrator who`, `claim`, `renew` and `release`: read the role's record on `origin`, decide by the rules, and
- * write one commit on the ref's tip.
+ * `orchestrator who`, `claim`, `renew`, `release`, `handover` and `register`: read the role's record on `origin`,
+ * decide by the rules, and write one commit on the ref's tip.
  *
  * **Details**
  *
@@ -22,14 +22,20 @@ import * as Str from "effect/String"
 import { Repo } from "../../Repo.service.ts"
 import { detectSession } from "../Pr/Session.task.ts"
 import type { SessionSources } from "../Pr/SessionSources.service.ts"
+import type { UnitChange, UnitDraft } from "./Register.rules.ts"
+import { addUnit, convertUnit, listUnits, retireUnit } from "./Register.rules.ts"
 import { StaleTip } from "./Role.errors.ts"
 import { claim, handover, lapsesAt, release, renew, successor, whoHolds } from "./Role.rules.ts"
-import type { RoleRecord } from "./Role.schema.ts"
+import type { RegisterUnitId, RoleRecord } from "./Role.schema.ts"
 import { MachineName, RoleFinding, RoleHolder } from "./Role.schema.ts"
 import { RoleStore } from "./RoleStore.service.ts"
 
-/** The machine this runs on, as `uname -n` prints it; `unknown` when it cannot be read. */
-const machineName = Effect.fn("Orchestrator.machine")(function* (): Effect.fn.Return<MachineName, never, Repo> {
+/**
+ * The machine this runs on, as `uname -n` prints it; `unknown` when it cannot be read.
+ *
+ * @category programs
+ */
+export const machineName = Effect.fn("Orchestrator.machine")(function* (): Effect.fn.Return<MachineName, never, Repo> {
   const repo = yield* Repo
   const answer = yield* Effect.option(repo.run("uname", ["-n"]))
   const said = O.flatMap(answer, (done) => (done.code === 0 ? O.some(Str.trim(done.stdout)) : O.none()))
@@ -46,6 +52,23 @@ const me = Effect.fn("Orchestrator.me")(function* (): Effect.fn.Return<RoleHolde
   return RoleHolder.make({ session: detected.facts, machine })
 })
 
+/** What a reading command is given: the record as `origin` holds it, if any, and now. */
+type Seen = {
+  readonly current: O.Option<RoleRecord>
+  readonly now: DateTime.Utc
+}
+
+/** Read the record and say what it holds; a store that could not be reached is one finding. */
+const reading = Effect.fn("Orchestrator.reading")(function* (
+  say: (seen: Seen) => ReadonlyArray<RoleFinding>
+): Effect.fn.Return<ReadonlyArray<RoleFinding>, never, RoleStore> {
+  const store = yield* RoleStore
+  const tip = yield* Effect.result(store.read)
+  if (Result.isFailure(tip)) return A.of(RoleFinding.cases.StoreFailed.make({ said: tip.failure.said }))
+  const now = yield* DateTime.now
+  return say({ current: tip.success.record, now })
+})
+
 /**
  * `orchestrator who`: who holds the role now, as `origin` holds the record.
  *
@@ -56,11 +79,7 @@ export const orchestratorWho = Effect.fn("Orchestrator.who")(function* (): Effec
   never,
   RoleStore
 > {
-  const store = yield* RoleStore
-  const tip = yield* Effect.result(store.read)
-  if (Result.isFailure(tip)) return A.of(RoleFinding.cases.StoreFailed.make({ said: tip.failure.said }))
-  const now = yield* DateTime.now
-  return tip.success.record.pipe(whoHolds(now), A.of)
+  return yield* reading((seen) => seen.current.pipe(whoHolds(seen.now), A.of))
 })
 
 /** One write of the role: what the rules decide, what is said when it lands, and the commit's verb. */
@@ -157,4 +176,61 @@ export const orchestratorHandover = (named: {
         lapsesAt: lapsesAt(record)
       }),
     verb: "handover"
+  })
+
+/**
+ * `orchestrator register list`: the units the role coordinates that no pull request names, as `origin` holds the
+ * record. Anyone may read it.
+ *
+ * @category programs
+ */
+export const orchestratorRegisterList = Effect.fn("Orchestrator.registerList")(function* (): Effect.fn.Return<
+  ReadonlyArray<RoleFinding>,
+  never,
+  RoleStore
+> {
+  return yield* reading((seen) => listUnits(seen.current))
+})
+
+/**
+ * `orchestrator register add`: the holder adds a unit, with its orphan plan, in one commit on the tip read.
+ *
+ * @category programs
+ */
+export const orchestratorRegisterAdd = (
+  unit: UnitDraft
+): Effect.Effect<ReadonlyArray<RoleFinding>, never, RoleStore | Repo | SessionSources> =>
+  act({
+    decide: (ask) => addUnit({ current: ask.current, me: ask.me, now: ask.now, unit }),
+    landed: (record) => RoleFinding.cases.UnitAdded.make({ generation: record.generation, id: unit.id }),
+    verb: `register add ${unit.id}`
+  })
+
+/**
+ * `orchestrator register retire`: the holder takes a unit out of the register, in one commit on the tip read.
+ *
+ * @category programs
+ */
+export const orchestratorRegisterRetire = (
+  id: RegisterUnitId
+): Effect.Effect<ReadonlyArray<RoleFinding>, never, RoleStore | Repo | SessionSources> =>
+  act({
+    decide: (ask) => retireUnit({ current: ask.current, me: ask.me, now: ask.now, id }),
+    landed: (record) => RoleFinding.cases.UnitRetired.make({ generation: record.generation, id }),
+    verb: `register retire ${id}`
+  })
+
+/**
+ * `orchestrator register convert`: the holder changes where a unit is reached, where it stands or its orphan plan,
+ * in one commit on the tip read.
+ *
+ * @category programs
+ */
+export const orchestratorRegisterConvert = (
+  change: UnitChange
+): Effect.Effect<ReadonlyArray<RoleFinding>, never, RoleStore | Repo | SessionSources> =>
+  act({
+    decide: (ask) => convertUnit({ current: ask.current, me: ask.me, now: ask.now, change }),
+    landed: (record) => RoleFinding.cases.UnitConverted.make({ generation: record.generation, id: change.id }),
+    verb: `register convert ${change.id}`
   })

@@ -415,6 +415,31 @@ class RateLimitOnWire extends S.Opaque<RateLimitOnWire, { readonly brand: unique
 }
 
 /**
+ * The account's core quota, read with `gh api rate_limit`, which costs no call of it.
+ *
+ * **Details**
+ *
+ * Shared by every reader that guards its calls on the quota: the census, and the orchestrator's tell.
+ *
+ * @category programs
+ */
+export const coreQuotaOf = Effect.fn("CiGitHub.coreQuotaOf")(function* (
+  gh: ReturnType<typeof ghOf>
+): Effect.fn.Return<CoreQuota, RepoError> {
+  const step = "Reading the account's core quota"
+  const said = yield* gh({ step, args: ["api", "rate_limit"], stdin: "" })
+  const limits = yield* RateLimitOnWire.FromJson.decodeEffect(said).pipe(
+    Effect.mapError(RepoError.fromGhCodecError(step))
+  )
+  const core = limits.resources.core
+  return CoreQuota.make({
+    limit: core.limit,
+    remaining: core.remaining,
+    resetsAt: DateTime.makeUnsafe(core.reset * 1000)
+  })
+})
+
+/**
  * The lines `gh api --paginate --jq tojson` prints, one page of JSON each. Pages are read so, not with `--slurp`,
  * since an older `gh` (2.46 on one of the machines) does not have it.
  */
@@ -750,19 +775,7 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
       return yield* cache.through({ attempt, fresh })
     })
 
-    const coreQuota: CiGitHubShape["coreQuota"] = Effect.gen(function* () {
-      const step = "Reading the account's core quota"
-      const said = yield* gh({ step, args: ["api", "rate_limit"], stdin: "" })
-      const limits = yield* RateLimitOnWire.FromJson.decodeEffect(said).pipe(
-        Effect.mapError(RepoError.fromGhCodecError(step))
-      )
-      const core = limits.resources.core
-      return CoreQuota.make({
-        limit: core.limit,
-        remaining: core.remaining,
-        resetsAt: DateTime.makeUnsafe(core.reset * 1000)
-      })
-    }).pipe(Effect.withSpan("CiGitHub.coreQuota"))
+    const coreQuota: CiGitHubShape["coreQuota"] = coreQuotaOf(gh)
 
     return CiGitHub.of({
       passingPushHeads,

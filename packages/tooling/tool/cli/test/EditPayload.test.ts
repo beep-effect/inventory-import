@@ -1,16 +1,22 @@
 /**
  * The files an edit payload names: Claude and Junie name one, a patch names each updated or added file, and a payload
- * that names none is left as it arrived.
+ * that names none is left as it arrived. Cursor reads the answer back as one JSON reply it can keep.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 import { UnknownValue } from "@beep/schema/Wire"
 
-import { payloadsOf } from "../src/commands/Hook/EditPayload.schema.ts"
+import {
+  CursorEditReply,
+  cursorContextLimit,
+  cursorReplyOf,
+  payloadsOf
+} from "../src/commands/Hook/EditPayload.schema.ts"
 
 const jsonText = (value: unknown): string => O.getOrElse(UnknownValue.FromJson.encodeOption(value), () => "")
 
@@ -57,10 +63,36 @@ describe("the payloads an edit hook reads", () => {
     expect(payloadsOf(jsonText({ filePath: "src/two.ts" }))).toEqual([claude("src/two.ts")])
   })
 
+  it("reads the file Cursor's postToolUse names for its Write tool", () => {
+    const written = { tool_name: "Write", tool_input: { file_path: "src/one.ts", content: "x" }, tool_output: "{}" }
+    expect(payloadsOf(jsonText(written))).toEqual([claude("src/one.ts")])
+  })
+
   it("returns a payload that names no file, and one that is not JSON", () => {
     const command = jsonText({ tool_input: { command: "ls" } })
     expect(payloadsOf(command)).toEqual([command])
     expect(payloadsOf("{")).toEqual(["{"])
     expect(payloadsOf("{}")).toEqual(["{}"])
+  })
+})
+
+describe("the reply Cursor reads", () => {
+  const contextOf = (reply: O.Option<string>): O.Option<string> =>
+    reply.pipe(
+      O.flatMap(CursorEditReply.FromJson.decodeOption),
+      O.map((decoded) => decoded.additional_context)
+    )
+
+  it("says every file's words in one reply, past a blank line each", () => {
+    expect(contextOf(cursorReplyOf(["one refused", "two hinted"]))).toEqual(O.some("one refused\n\ntwo hinted"))
+  })
+
+  it("says nothing when no file said anything", () => {
+    expect(cursorReplyOf([])).toEqual(O.none())
+  })
+
+  it("cuts the words to what Cursor keeps", () => {
+    const long = Str.repeat(cursorContextLimit + 5)("x")
+    expect(O.map(contextOf(cursorReplyOf([long])), Str.length)).toEqual(O.some(cursorContextLimit))
   })
 })

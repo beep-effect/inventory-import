@@ -7,6 +7,7 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertDefined, assertFailure, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Console from "effect/Console"
@@ -706,10 +707,46 @@ layer(
 )("server api", (it) => {
   it.effect(
     "runs endpoints through Alchemy and maps API errors to BetterAuthApiError",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, void | BetterAuthApiError, BetterAuth | RuntimeContext> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      void | Cause.NoSuchElementError | BetterAuthError | BetterAuthApiError,
+      BetterAuth | RuntimeContext
+    > {
       const auth = yield* BetterAuth
       const created = yield* auth.api.signUpEmail({ body: adaSignup }).pipe(Effect.scoped)
       expect(created.user.email).toBe("ada@example.test")
+      const foundOne = yield* auth.adapter.findOne({
+        model: "user",
+        where: [{ field: "id", value: created.user.id }]
+      })
+      const foundUser = yield* Effect.fromOption(foundOne)
+      expect(foundUser).toMatchObject({ id: created.user.id, email: "ada@example.test" })
+      const caseSensitiveMiss = yield* auth.adapter.findOne({
+        model: "user",
+        where: [{ field: "email", value: "ADA@EXAMPLE.TEST" }]
+      })
+      assertNone(caseSensitiveMiss)
+      const foundInsensitive = yield* auth.adapter.findOne({
+        model: "user",
+        where: [{ field: "email", value: "ADA@EXAMPLE.TEST", mode: "insensitive" }]
+      })
+      const foundInsensitiveUser = yield* Effect.fromOption(foundInsensitive)
+      expect(foundInsensitiveUser).toMatchObject({ id: created.user.id, email: "ada@example.test" })
+      const foundMany = yield* auth.adapter.findMany({
+        model: "user",
+        where: [{ field: "email", value: "ada@example.test" }]
+      })
+      expect(foundMany).toHaveLength(1)
+      const total = yield* auth.adapter.count({
+        model: "user",
+        where: [{ field: "id", value: created.user.id }]
+      })
+      expect(total).toBe(1)
+      const missing = yield* auth.adapter.findOne({
+        model: "user",
+        where: [{ field: "id", value: "usr_missing" }]
+      })
+      assertNone(missing)
       const failed = yield* auth.api.signInEmail({ body: adaBadLogin }).pipe(Effect.scoped, Effect.asVoid, Effect.flip)
       expect(failed).toBeInstanceOf(BetterAuthApiError)
       expect(failed.statusCode).toBe(401)
@@ -720,10 +757,19 @@ layer(
 layer(Layer.merge(BetterAuthTest.signedOut, RuntimeContext.phantom))("sessionsOnly test stand-in", (it) => {
   it.effect(
     "provides a working api over Alchemy's Memory database",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, void | BetterAuthApiError, BetterAuth | RuntimeContext> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      void | BetterAuthError | BetterAuthApiError,
+      BetterAuth | RuntimeContext
+    > {
       const auth = yield* BetterAuth
       const created = yield* auth.api.signUpEmail({ body: adaSignup }).pipe(Effect.scoped)
       expect(created.user.email).toBe("ada@example.test")
+      const total = yield* auth.adapter.count({
+        model: "user",
+        where: [{ field: "id", value: created.user.id }]
+      })
+      expect(total).toBe(1)
       const { verifyApiKey, addMember } = auth.api
       assertDefined(verifyApiKey)
       assertDefined(addMember)

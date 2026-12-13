@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:430553c6d2d179fa550caf3d4a4bcd81fd4662708b0e843c48b076723c4706f7",
+  "review_key": "similar-code:review:v1:2d50797132faf9dc00dda937a1a14e5fff07630095d3b7f45fe648542e7fb7e0",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Separate npm lockfile row decoders for workspace symlink entries (linkRow) versus regular registry/file entries (npmRow)."
+}

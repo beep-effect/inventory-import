@@ -3,6 +3,8 @@ type: Decision
 title: "A second start-up budget, on `laws --help`: 840 ms of processor time"
 date: 2026-12-01
 state: answered
+governs:
+  - packages/tooling/tool/cli/test/Startup.test.ts
 ---
 
 **Decision:** The CLI's start-up was held to one budget, on `--version` alone (700 ms of processor time,

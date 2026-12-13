@@ -215,7 +215,7 @@ const nameComponents = (spec: Json): void => {
 /**
  * Responses the server can never send, taken off the operations that list them. `SameOrigin` and `ProblemDetails`
  * cover the whole API, so Effect documents their errors on every operation; but `SameOrigin` lets every read through
- * (`RequestSource.allows` in @inventory/kernel/SameOrigin), so a GET never answers `CrossSiteRequest`, and an operation with no
+ * (`RequestSource.allows` in the kernel's `SameOrigin` module), so a GET never answers `CrossSiteRequest`, and an operation with no
  * path parameter, no query and no body has nothing a caller sent that could fail its Schema with a 400. A 403 that
  * also covers `Forbidden` (a role too low) is shared by both errors and is left as it is.
  */

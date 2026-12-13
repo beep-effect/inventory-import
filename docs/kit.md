@@ -22,7 +22,7 @@ and the decisions behind them in `DECISIONS.md`.
 | A refresh loses nothing | `useSavedProgress(scope, catalogRuntime())`: the chosen file until the server has it, and the review's undo history beside the decisions the server keeps, for one person in one organization; cleared on Confirm | `packages/review/src/SavedProgress/SavedProgress.hook.ts` |
 | A table of rows to decide on | `ReviewRegion`: one card with one toolbar (search, views, Undo and Redo, column, filter, row height, download and activity icons, the counted Import button), a work list of the problem kinds beside the table, columns sized to their values (`Fit`) or sharing the rest (`Fill`), cut text in a hover card, one decision per group, one decision at a time on a phone. Read [the review region](review-table.md) | `packages/review/src/` |
 | A list the server pages (records, anything a second import adds to) | `DataTable` + `useDataTable` with `urlState`, the toolbar's one search box (`TableSearch`), sort and filter menus, the table assistant | `packages/foundation/ui-system/ui/src/components/data-table/`, `packages/catalog/web/src/Items/ItemsPage.screen.tsx` |
-| A list the page already holds (people, a result's rows) | `RecordsTable`: the same data table in client mode, cards on a phone | `packages/foundation/ui-system/ui/src/components/data-table/data-table-records.tsx` |
+| A list the page already holds (People, Result, Match) | `HeldTable` (`@inventory/data-table`) from a default definition annotated on the row schema (`@beep/table-schema`): column menu, faceted filters with counts, sorting, totals, grouping, Format menu, coverage line, and cards on a phone (`RecordsTable` and `ListTable` remain only for legacy callers until they move) | `packages/foundation/ui-system/data-table/`, `packages/foundation/modeling/table-schema/` |
 | A spreadsheet to edit in bulk | `DataGrid` + `useDataGrid`, tablecn's data grid (TanStack Table 9, virtualised) | `packages/foundation/ui-system/ui/src/components/data-grid/` |
 | Something on its way | `TableSkeleton` (and `TableSkeletonGrid`, the review's grid), `TablePageSkeleton`, `StepsSkeleton` in the real boxes, with `someColumns` for a table whose page has not loaded; a screen's own skeleton beside it (`ReviewStepSkeleton`, `UploadStepSkeleton` in catalog-web's `Review/` and `Upload/`); `PageHeaderSkeleton` beside the header's parts and `ViewsSkeleton` beside `Views` | `@inventory/ui/TableSkeleton.component`, `@inventory/ui/TableSkeleton.rules`, `@inventory/ui/TablePageSkeleton.component`, `@inventory/ui/StepsSkeleton.component` (`packages/foundation/ui-system/ui/src/`), `@inventory/catalog-web/Review/ReviewStepSkeleton.component`, `@inventory/catalog-web/Upload/UploadStepSkeleton.component`, `@inventory/ui/PageHeader.component` (`PageHeader.component.tsx`), `@inventory/ui/Views.component` (`Views.component.tsx`) |
 | A failure, in words | `sayError(error)`: title, sentence and every problem; `toastError`; `answeredByLine` for which path answered | `@inventory/client/SayError.rules`, `toastError` in `@inventory/client/Toast.browser`; `answeredByLine` in `packages/catalog/web/src/Assistant/AnsweredBy.rules.ts` |
@@ -311,17 +311,21 @@ come from rules and say `rule`; the model's say `AI`.
 
 `useSavedProgress(scope, catalogRuntime())` keeps in this browser what a refresh must bring back and the server does not keep: the
 chosen file until the server has all of it (a Blob in IndexedDB, read again by the worker on "Continue"), and the
-review's undo history beside the decisions (localStorage, written before the next frame). The decisions themselves
-and the step are on the server and in the address. The scope is the acting member, organization and screen, from the
-session, never from the address: another member, or the same person in another organization, never sees it.
+step and the fix groups unticked (localStorage, written before the next frame). The decisions and their undo history
+are on the server (the import's review and the person's recorded steps, `MySteps`), and the step is in the address
+too. The scope is the acting member, organization and screen, from the session, never from the address: another
+member, or the same person in another organization, never sees it.
 
 - **The upload step** (`packages/catalog/web/src/Upload/UploadStep.screen.tsx`) keeps the chosen file until the server has it; after a reload
   or a closed tab it offers "Continue", which reads the same file again; once an import of that file exists it is not
   offered. A save that failed on the network keeps the file, so Continue is there.
-- **The review step** (`packages/catalog/web/src/Review/ReviewBody.component.tsx`) keeps the undo and redo history per import, used only while it
-  ends at the decisions the server holds (`toDraft` and `fromDraft` of the region). Confirm clears it.
-- A draft that no longer decodes (an older version) is dropped, never shown half. When the browser refuses to store (a
-  private window), `progress.refused` turns true: say so once with `sayError({ _tag: "FileNotKept" })`.
+- **The review step** (`packages/catalog/web/src/Review/ReviewBody.component.tsx`) keeps the fix groups unticked per import; its undo
+  and redo come from the server's recorded steps, and a decision not yet answered waits in the tab's review queue.
+  Confirm clears what is kept.
+- A version 1 record, which kept the decisions too, is read as version 2 with them left out and everything else kept
+  (`SavedProgressFromV1`). A record that does not decode is dropped, never shown half, and the next write replaces
+  it. When the browser refuses to store (a private window),
+  `progress.refused` turns true: say so once with `sayError({ _tag: "FileNotKept" })`.
 - Not restored after a refresh: the review's filter and which kinds were folded.
 
 ## Reading and writing: the cache, the buttons, the errors

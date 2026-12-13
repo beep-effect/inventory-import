@@ -90,6 +90,8 @@ import {
   NotImported
 } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
+import { TakeBackHeld } from "@inventory/catalog-domain/Import/values/TakeBackHeld.value"
 import type { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
@@ -836,7 +838,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
       commandId,
       seen,
       shown
-    }): Effect.fn.Return<void, ConfirmRefused | StorageUnavailable, Scope.Scope> {
+    }): Effect.fn.Return<LineKept, ConfirmRefused | StorageUnavailable, Scope.Scope> {
       const headers = yield* carriedNow
       const server = yield* models.catalogServer
       const command = yield* prepareConfirm({
@@ -858,7 +860,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
         Effect.provideService(ItemRowStore, itemRows)
       )
       yield* namesFlow(commandId)
-      const receipt = yield* server.ConfirmImport(command, { commandId, headers }).pipe(
+      return yield* server.ConfirmImport(command, { commandId, headers }).pipe(
         Effect.catchIf(
           ConfirmRefusal.is,
           Effect.fail,
@@ -867,7 +869,9 @@ export const ImportCommandsOverCatalog = Layer.effect(
         Effect.tapErrorTag("NotOpen", (refused) =>
           disagreed({ importId, press: commandId, headers, refused, d1: { status: "open" } })
         ),
-        Effect.asSome,
+        // Taken: the model recorded this press, and keeps its line once the items are written.
+        Effect.flatMap((receipt) => settled({ importId, commits: receipt.commits, headers })),
+        Effect.as<LineKept>(LineKept.Enum.ByTheModel),
         // Closed by this press's own confirm, whose D1 write has not landed, or by another press's whose write is known
         // to have failed (its "Import failed, nothing was written" line is stored): D1 writes this press now. Closed by
         // another press's still being written (two tabs at once): this one is refused, and D1 writes only the press the
@@ -879,16 +883,19 @@ export const ImportCommandsOverCatalog = Layer.effect(
               O.filter(ImportState.guards.Imported),
               O.flatMap((state) => state.confirmedPlan)
             )
-            if (O.contains(standing, commandId)) return Effect.succeedNone
+            if (O.contains(standing, commandId)) return Effect.succeed<LineKept>(LineKept.Enum.ByTheModel)
             if (O.isNone(standing)) return Effect.fail(refused)
+            // Let through over a press whose write failed: the model still holds that press's confirm and keeps no
+            // line for this one, so D1's write keeps it.
+            // decision: 2026-12-10-an-activity-line-is-tied-to-its-press
             return Effect.flatMap(
               imports.confirmFailed({ confirm: standing.value, organizationId: actor.organizationId }),
-              (failedBefore) => (failedBefore ? Effect.succeedNone : Effect.fail(refused))
+              (failedBefore) =>
+                failedBefore ? Effect.succeed<LineKept>(LineKept.Enum.WithTheWrite) : Effect.fail(refused)
             )
           })
         )
       )
-      if (O.isSome(receipt)) yield* settled({ importId, commits: receipt.value.commits, headers })
     }, Effect.scoped)
 
     const takeBack: ImportCommandsShape["takeBack"] = Effect.fn("ImportCommands.takeBack")(function* ({
@@ -924,6 +931,38 @@ export const ImportCommandsOverCatalog = Layer.effect(
           )
         )
       yield* settled({ importId, commits: receipt.commits, headers })
+    }, Effect.scoped)
+
+    // Read as the person whose request asks. An import the model has no record of (staged before it) answers false
+    // with nothing logged, since every read of such an import asks; any other failed read is logged and answers false,
+    // so nothing is finished on it and the request goes on.
+    const heldTakenBack: ImportCommandsShape["heldTakenBack"] = Effect.fn("ImportCommands.heldTakenBack")(function* ({
+      importId
+    }): Effect.fn.Return<TakeBackHeld, never, Scope.Scope> {
+      const headers = yield* carriedNow
+      const member = yield* models.catalogMember
+      const held = yield* member.ImportStatus.get(importId, { headers, atLeast: [] }).pipe(
+        Effect.map(O.fromNullOr),
+        Effect.catchIf(
+          NotFoundOrNotPermitted.is,
+          () => Effect.succeedNone,
+          () =>
+            Effect.as(
+              Effect.logWarning("The import's state could not be read from the model").pipe(
+                Effect.annotateLogs("import.id", importId)
+              ),
+              O.none<ImportState.State>()
+            )
+        )
+      )
+      return held.pipe(
+        O.filter(ImportState.guards.TakenBack),
+        O.match({
+          onNone: () => TakeBackHeld.Enum.NotHeld,
+          onSome: (state) =>
+            ImportState.itemsBeingTakenBack(state) ? TakeBackHeld.Enum.Walking : TakeBackHeld.Enum.Walked
+        })
+      )
     }, Effect.scoped)
 
     const reopen: ImportCommandsShape["reopen"] = Effect.fn("ImportCommands.reopen")(function* ({
@@ -996,6 +1035,6 @@ export const ImportCommandsOverCatalog = Layer.effect(
       Effect.scoped
     )
 
-    return ImportCommands.of({ press, confirm, takeBack, reopen, remove, recordSuggestion })
+    return ImportCommands.of({ press, confirm, takeBack, heldTakenBack, reopen, remove, recordSuggestion })
   })
 )

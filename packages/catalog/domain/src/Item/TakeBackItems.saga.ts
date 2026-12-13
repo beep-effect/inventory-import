@@ -35,7 +35,7 @@ import * as MarkItemsTakenBack from "../Import/commands/MarkItemsTakenBack.comma
 import { ItemKept, TakeBackWalk } from "../Import/values/TakeBackWalk.value.ts"
 import { $I } from "../internal/identity.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
-import { storageInBackground } from "../internal/storageInBackground.ts"
+import { retriedStep, stepSchedule } from "../internal/stepRetry.ts"
 import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
@@ -43,7 +43,7 @@ import { RowKey } from "../values/RowKey.id.ts"
 import { HeldItems } from "./HeldItems.port.ts"
 import { Item } from "./Item.aggregate.ts"
 import type { ItemNotFound } from "./Item.rejection.ts"
-import { ItemRows, receiptsOf } from "./ItemRows.projection.ts"
+import { ItemRows, pieceCaughtUp } from "./ItemRows.projection.ts"
 import { Fields, SkuKey, Version, itemKeyOf } from "./ItemText.schema.ts"
 import * as RemoveItem from "./commands/RemoveItem.command.ts"
 import * as RestoreItem from "./commands/RestoreItem.command.ts"
@@ -308,7 +308,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
       // is kept in the walk's order.
       const walkPiece = Effect.fn("TakeBackItems.walkPiece")(function* (
         piece: ReadonlyArray<Step>
-      ): Effect.fn.Return<ReadonlyArray<Walked>> {
+      ): Effect.fn.Return<ReadonlyArray<Walked>, Domain.ConsistencyTimeout> {
         const byItem = A.groupBy(
           A.map(piece, (step, place) => [place, step] as const),
           ([, step]) => step.item
@@ -322,24 +322,30 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
           { concurrency: sendsAtOnce }
         )
         const sent = A.flatten(byItemSent)
-        yield* Effect.forEach(receiptsOf(sent), (receipt) => itemRows.caughtUp(receipt, { timeout: piecePatience }), {
-          concurrency: sendsAtOnce,
-          discard: true
-        }).pipe(
-          stepDefect({ step: "TakeBackItems.walkPiece", why: "ItemRows had not written the piece's rows in time" })
-        )
+        yield* pieceCaughtUp({ progress: itemRows, sent, concurrency: sendsAtOnce, patience: piecePatience })
         return A.map(A.sort(sent, byPlace), ([, one]) => one.walked)
       })
 
-      const toWalk = yield* Activity.make({
+      // The read and each piece are tried again on `stepSchedule` when the store was not reached or `ItemRows` had not
+      // written a piece's rows in its patience: a piece's sends carry their command ids, so a second try sends nothing
+      // twice and waits again.
+      const toWalk = yield* retriedStep({
         name: "TakeBackItems.read",
         success: steps,
-        execute: read().pipe(storageInBackground)
+        execute: read(),
+        why: "the take-back's items could not be read",
+        schedule: stepSchedule
       })
       const pieces = yield* Effect.forEach(
         A.chunksOf(toWalk, pieceSize),
         (piece, index) =>
-          Activity.make({ name: `TakeBackItems.items/${index}`, success: pieceResult, execute: walkPiece(piece) }),
+          retriedStep({
+            name: `TakeBackItems.items/${index}`,
+            success: pieceResult,
+            execute: walkPiece(piece),
+            why: "ItemRows had not written the piece's rows in time",
+            schedule: stepSchedule
+          }),
         { concurrency: 1 }
       )
       const walked = A.flatten(pieces)

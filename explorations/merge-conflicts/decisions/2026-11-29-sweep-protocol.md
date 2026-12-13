@@ -4,6 +4,8 @@ title: "A sweep follows a protocol: one at a time, the command first, its output
 date: 2026-11-29
 state: answered
 reversal: "Delete the standard and the label check in `beep pr open`."
+governs:
+  - packages/tooling/tool/cli/src/commands/Pr/Pr.task.ts
 ---
 
 Question: the rule for a repository-wide sweep. Pull requests 126, 130, 118, 95 and 139 changed 260 to 730 files

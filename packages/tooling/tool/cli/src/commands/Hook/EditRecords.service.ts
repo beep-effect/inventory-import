@@ -49,21 +49,24 @@ export interface EditRecordsShape {
 const recordLimit = ByteSize.mebibytes(2)
 
 /**
- * The clone's record file: `beep/edit-hook.ndjson` in the git common dir of the checkout the repository is in; none
- * when git cannot name that dir.
+ * A record file of the clone: `beep/<name>` in the git common dir of the checkout the repository is in, the one folder
+ * every worktree of the clone shares; none when git cannot name that dir. The edit hook's record and the
+ * orchestrator's tell record are kept there.
+ *
+ * @category programs
  */
-const cloneRecordFile = Effect.fn("EditRecords.cloneRecordFile")(function* (): Effect.fn.Return<
-  O.Option<string>,
-  RepoError,
-  Repo | Path.Path
-> {
+export const commonDirFile = Effect.fn("EditRecords.commonDirFile")(function* (
+  name: string
+): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
   const repo = yield* Repo
-  const path = yield* Path.Path
   const answer = yield* repo.run("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: repo.root })
   const common = Str.trim(answer.stdout)
   if (answer.code !== 0 || Str.isEmpty(common)) return O.none()
-  return O.some(path.join(common, "beep", "edit-hook.ndjson"))
+  return O.some(repo.join(common, "beep", name))
 })
+
+/** The clone's record file: `beep/edit-hook.ndjson` in the git common dir; none when git cannot name that dir. */
+const cloneRecordFile = (): Effect.Effect<O.Option<string>, RepoError, Repo> => commonDirFile("edit-hook.ndjson")
 
 /** Where a full record is moved: `edit-hook.1.ndjson` beside `edit-hook.ndjson`. */
 const archiveOf = Str.replace(/(\.ndjson)?$/, ".1.ndjson")

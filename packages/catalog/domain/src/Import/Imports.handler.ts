@@ -94,7 +94,7 @@ import type { DownloadFact } from "@inventory/kernel/ActivityCatalog"
 import { ActivityFact, sayActivity } from "@inventory/kernel/ActivityCatalog"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ActivityId, TraceId } from "@inventory/kernel/Ids"
-import { Invariant, ownValue } from "@inventory/kernel/Invariant"
+import { ownValue } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -134,10 +134,13 @@ import { failedAction } from "./values/FailedKind.value.ts"
 import { FailedWrite } from "./values/FailedWrite.value.ts"
 import { ImportListQuery } from "./values/ImportListQuery.value.ts"
 import { ItemsAsRead, noItemsRead } from "./values/ItemsAsRead.value.ts"
+import { LineKept, takeBackLineKept } from "./values/LineKept.value.ts"
 import { outcomeWord } from "./values/OutcomeWord.value.ts"
 import { PastImportListQuery } from "./values/PastImportListQuery.value.ts"
 import { StoredDecisions } from "./values/StoredDecisions.value.ts"
+import { TakeBackHeld } from "./values/TakeBackHeld.value.ts"
 import { TakeBackWrite } from "./values/TakeBackWrite.value.ts"
+import { TookBack } from "./values/TookBack.value.ts"
 import type { Upload } from "./values/Upload.value.ts"
 
 /** How a confirm's send to the catalog's model is refused, in today's words: before anything is written. */
@@ -228,6 +231,20 @@ const countRows = (counts: Review["counts"]): Effect.Effect<void> =>
     ReviewOutcome.literals,
     (outcome) => Meter.put(importRows, { "import.row.outcome": outcomeWord(outcome) }, rowsWith(counts)(outcome)),
     { discard: true, concurrency: 1 }
+  )
+
+/**
+ * A press on an import the catalog's model has no record of: written as before, with its own line, and its warning
+ * logged with the import and the press.
+ */
+const writtenAsBefore = (unrecorded: {
+  readonly warning: Effect.Effect<void>
+  readonly importId: string
+  readonly commandId: string
+}): Effect.Effect<LineKept> =>
+  unrecorded.warning.pipe(
+    Effect.annotateLogs({ "import.id": unrecorded.importId, "domain.correlation_id": unrecorded.commandId }),
+    Effect.as<LineKept>(LineKept.Enum.WithTheWrite)
   )
 
 /** How many tries a request has left, what overtook the earlier ones, and what they answered. */
@@ -765,6 +782,71 @@ export const importsEndpoints = Effect.gen(function* () {
     })
   )
 
+  // A take-back cut off between the catalog's model and D1 leaves the model holding the import taken back, its walk
+  // recorded, while D1 still holds its confirms in force and the import imported. The person confirmed this write when
+  // they pressed Take back, so a read of the import, and a reopen before it acts, finish D1's take-back with the write a
+  // second press runs: one atomic batch that marks only the confirms still unmarked, so of two reads at once the second
+  // writes nothing and says nothing. Nothing new is sent to the model. It is said as a take-back finished late, in
+  // Activity and on the Result step. The model's state names no presser, so the take-back's `takenBackBy` and its
+  // Activity line name the member whose read or reopen finished it. Without a model, or where D1 holds nothing in
+  // force, the model is not asked and nothing is written; a write that fails is logged, and the import is answered as
+  // it stands, to be finished on a later read.
+  // decision: 2026-12-10-a-cut-off-take-back-is-finished-and-said
+  const finishedIfCutOff: {
+    (draft: Draft): (actor: Member) => Effect.Effect<Draft, ImportNotFound | StorageUnavailable>
+    (actor: Member, draft: Draft): Effect.Effect<Draft, ImportNotFound | StorageUnavailable>
+  } = dual(
+    2,
+    Effect.fn("imports.finishCutOffTakeBack")(function* (
+      actor: Member,
+      draft: Draft
+    ): Effect.fn.Return<Draft, ImportNotFound | StorageUnavailable> {
+      if (O.isNone(commands) || !DraftStatus.is.Imported(draft.status)) return draft
+      const standing = yield* imports.takeBackState(draft.id, actor.organizationId)
+      if (A.isReadonlyArrayEmpty(standing.confirms)) return draft
+      const held = yield* commands.value.heldTakenBack({ importId: draft.id })
+      if (!TakeBackHeld.is.Walked(held)) return draft
+      const takeBack = yield* random.uuidV4()
+      const audit = yield* auditLine(actor, "FinishedACutOffTakeBack")
+      const wrote = yield* imports
+        .takeBack(
+          TakeBackWrite.make({
+            draft: draft.id,
+            fileName: draft.fileName,
+            takeBack,
+            confirms: standing.confirms,
+            audit,
+            // The model kept its own line for the take-back it recorded, which Activity does not show: this one is
+            // written with the batch, as a take-back finished late.
+            line: LineKept.Enum.WithTheWrite,
+            finishedLate: true
+          })
+        )
+        .pipe(
+          Effect.map((done) => !TookBack.guards.NothingInForce(done)),
+          Effect.catch(() =>
+            Effect.as(
+              Effect.logWarning(
+                "A take-back cut off between the catalog's model and D1 could not be finished: the import is answered as it stands"
+              ).pipe(Effect.annotateLogs("import.id", draft.id)),
+              false
+            )
+          )
+        )
+      if (wrote) {
+        // An item changed after the import is kept by D1, while the model's walk may already have removed it: logged with
+        // the import and how many were kept, and named on the Result step with the items any take-back kept.
+        const after = yield* imports.takeBackState(draft.id, actor.organizationId)
+        if (A.isReadonlyArrayNonEmpty(after.kept)) {
+          yield* Effect.logWarning(
+            "A take-back finished late kept items changed after the import; the catalog's model may hold no row for them"
+          ).pipe(Effect.annotateLogs({ "import.id": draft.id, "import.take_back.kept": after.keptCount }))
+        }
+      }
+      return yield* find(actor, draft.id)
+    })
+  )
+
   // A confirm judged against the draft at the revision it names and what its judgement read, and written only while
   // both are still so (the store checks them in the confirm's own batch). A draft moved on is the person's to look at
   // (`DraftMoved`); a stored item, created row or suggestion changed under the judgement is not on their screen's
@@ -787,11 +869,12 @@ export const importsEndpoints = Effect.gen(function* () {
     readonly tried: Ref.Ref<ReadonlyArray<ConfirmId>>
     /**
      * Sent once every check of today's write has passed, right before it: the confirm's command to the model. It is
-     * given what a refusal says when a stored item the review compares with changed since the screen's (`itemsChanged`).
+     * given what a refusal says when a stored item the review compares with changed since the screen's (`itemsChanged`),
+     * and answers where the confirm's Activity line is kept: by the model where it took the press, else with the write.
      */
     readonly beforeWrite: (
       itemsChanged: ReturnType<typeof itemsChangedFailure>
-    ) => Effect.Effect<void, ConfirmSendRefused>
+    ) => Effect.Effect<LineKept, ConfirmSendRefused>
   }): Effect.fn.Return<
     Draft,
     | AlreadyImported
@@ -852,7 +935,7 @@ export const importsEndpoints = Effect.gen(function* () {
         const audit = yield* auditLine(actor, "ImportedItems")
         // Recorded in the catalog's model first, once every check of today's write has passed: refused there, nothing
         // is written here. Sent again on a later try, it is answered with the first receipt.
-        yield* beforeWrite(itemsChangedFailure({ rows: current.rows, storedItems }))
+        const line = yield* beforeWrite(itemsChangedFailure({ rows: current.rows, storedItems }))
         // Kept before it is sent: a write that dies leaves its line only while no confirm this request sent is stored.
         yield* Ref.update(tried, A.append(confirmId))
         const done = yield* imports.commit(
@@ -866,7 +949,8 @@ export const importsEndpoints = Effect.gen(function* () {
             audit,
             expected: payload.revision,
             unsaved,
-            read
+            read,
+            line
           })
         )
         return yield* Confirmed.match(done, {
@@ -1089,7 +1173,9 @@ export const importsEndpoints = Effect.gen(function* () {
     params
   }: GetImport): Effect.fn.Return<ImportView, ImportNotFound | StorageUnavailable, CurrentActor> {
     const actor = yield* CurrentActor
-    const draft = yield* find(actor, params.id)
+    const found = yield* find(actor, params.id)
+    // A take-back cut off between the model and D1 is finished first, so the Result step reads it finished.
+    const draft = yield* finishedIfCutOff(actor, found)
     return yield* viewOf(actor, draft)
   })
 
@@ -1098,6 +1184,9 @@ export const importsEndpoints = Effect.gen(function* () {
     query
   }: GetImport): Effect.fn.Return<ImportView, DraftBusy | ImportNotFound | StorageUnavailable, CurrentActor> {
     const actor = yield* CurrentActor
+    // A take-back cut off between the model and D1 is finished first, once, before the reads below.
+    const found = yield* find(actor, params.id)
+    yield* finishedIfCutOff(actor, found)
     // Choices and decisions are separate reads. Only return the details if the draft stayed at this revision.
     const attempt = Effect.fnUntraced(function* (): Effect.fn.Return<
       ImportView,
@@ -1367,7 +1456,8 @@ export const importsEndpoints = Effect.gen(function* () {
           payload,
           stamp,
           tried,
-          beforeWrite: () => Effect.void
+          // No model: the confirm's line is written with it, as before.
+          beforeWrite: () => Effect.succeed(LineKept.Enum.WithTheWrite)
         })
         const after = yield* find(actor, draft.id)
         return yield* viewOf(actor, after)
@@ -1375,15 +1465,22 @@ export const importsEndpoints = Effect.gen(function* () {
       const model = commands.value
       const sent = (draft: Draft) => (itemsChanged: ReturnType<typeof itemsChangedFailure>) =>
         model.confirm(press).pipe(
-          // A refusal of the confirm by the catalog's model, in today's words: a screen behind the import's last
-          // change, or shown something else than the confirm would now do, reads the import again (`DraftMoved`); rows
-          // not caught up in time are said as a busy import. Nothing was written. Every refusal is named, so a new one
-          // is a type error here.
+          // The model answers where the confirm's line is kept (its `ImportBatches` keeps it where it recorded this
+          // press, and today's write then puts none in the trail), so the confirm is said once. A refusal of the
+          // confirm by the catalog's model, in today's words: a screen behind the import's last change, or shown
+          // something else than the confirm would now do, reads the import again (`DraftMoved`); rows not caught up in
+          // time are said as a busy import. Nothing was written. Every refusal is named, so a new one is a type error
+          // here.
           Effect.catchTags({
+            // As before, with its line: the model keeps none for an import it has no record of.
             ImportNotFound: () =>
-              Effect.logWarning(
-                "The catalog's model has no record of the import, so its confirm is written as before"
-              ).pipe(Effect.annotateLogs({ "import.id": draft.id, "domain.correlation_id": payload.commandId })),
+              writtenAsBefore({
+                warning: Effect.logWarning(
+                  "The catalog's model has no record of the import, so its confirm is written as before"
+                ),
+                importId: draft.id,
+                commandId: payload.commandId
+              }),
             NotPermitted: () => Effect.fail(notPermitted(actor)),
             // Another press's confirm stands in the model, and its write is not known to have failed (two tabs pressed
             // at once): this press is answered as already imported, and D1 writes only the press the model took. A
@@ -1469,44 +1566,61 @@ export const importsEndpoints = Effect.gen(function* () {
       const standing = yield* imports.takeBackState(draft.id, actor.organizationId)
       // Nothing stands to take back (a second press): nothing is written, and the import is answered as it is.
       if (A.isReadonlyArrayEmpty(standing.confirms)) return yield* viewOf(actor, draft)
-      if (O.isSome(commands)) {
-        const counts = yield* imports.takeBackCounts(draft.id, actor.organizationId)
-        // BRIDGE (host-18): the model counts only the decisions it recorded, and today's screen saves its decisions
-        // past it, so it can hold less in force than D1 does. Where it says nothing stands, or fewer items than D1
-        // keeps, while D1 has confirms in force, D1's take-back is written as today, and the difference is logged.
-        yield* commands.value
-          .takeBack({ importId: draft.id, commandId: payload.commandId, seen: payload.seen, counts })
-          .pipe(
-            Effect.catchTags({
-              // Logged with both counts where it was sent; D1's take-back goes ahead.
-              NotImported: () => Effect.void,
-              MoreKeptThanInForce: () => Effect.void,
-              // An import the model has no record of is taken back as before, and logged.
-              ImportNotFound: () =>
-                Effect.logWarning(
-                  "The catalog's model has no record of the import, so its take-back is written as before"
-                ).pipe(Effect.annotateLogs({ "import.id": draft.id, "domain.correlation_id": payload.commandId })),
-              // A refusal in words the Result step shows. Nothing was written.
-              NotPermitted: () => Effect.fail(notPermitted(actor)),
-              ItemsStillBeingWritten: () =>
-                Effect.fail(
-                  DraftBusy.make({
-                    detail: failure.StillWriting.make({ fileName: draft.fileName })
-                  })
-                ),
-              ReviewMovedOn: () =>
-                Effect.fail(
-                  DraftMoved.make({
-                    detail: failure.MovedTakeBack.make({ fileName: draft.fileName }),
-                    revision: draft.revision
-                  })
-                )
-            })
+      // Where the take-back's Activity line is kept: with D1's write wherever the model did not record the take-back,
+      // and where it did, as `takeBackLineKept` says (with the write until `EditItem`: the model's walk can count items
+      // an Items-page edit kept in D1), so each take-back is said once and none is lost.
+      const line: LineKept = O.isNone(commands)
+        ? LineKept.Enum.WithTheWrite
+        : yield* Effect.flatMap(imports.takeBackCounts(draft.id, actor.organizationId), (counts) =>
+            // BRIDGE (host-18): the model counts only the decisions it recorded, and today's screen saves its
+            // decisions past it, so it can hold less in force than D1 does. Where it says nothing stands, or fewer
+            // items than D1 keeps, while D1 has confirms in force, D1's take-back is written as today, with its line,
+            // and the difference is logged.
+            commands.value
+              .takeBack({ importId: draft.id, commandId: payload.commandId, seen: payload.seen, counts })
+              .pipe(
+                Effect.as<LineKept>(takeBackLineKept),
+                Effect.catchTags({
+                  // Logged with both counts where it was sent; D1's take-back goes ahead.
+                  NotImported: () => Effect.succeed<LineKept>(LineKept.Enum.WithTheWrite),
+                  MoreKeptThanInForce: () => Effect.succeed<LineKept>(LineKept.Enum.WithTheWrite),
+                  // An import the model has no record of is taken back as before, and logged.
+                  ImportNotFound: () =>
+                    writtenAsBefore({
+                      warning: Effect.logWarning(
+                        "The catalog's model has no record of the import, so its take-back is written as before"
+                      ),
+                      importId: draft.id,
+                      commandId: payload.commandId
+                    }),
+                  // A refusal in words the Result step shows. Nothing was written.
+                  NotPermitted: () => Effect.fail(notPermitted(actor)),
+                  ItemsStillBeingWritten: () =>
+                    Effect.fail(
+                      DraftBusy.make({
+                        detail: failure.StillWriting.make({ fileName: draft.fileName })
+                      })
+                    ),
+                  ReviewMovedOn: () =>
+                    Effect.fail(
+                      DraftMoved.make({
+                        detail: failure.MovedTakeBack.make({ fileName: draft.fileName }),
+                        revision: draft.revision
+                      })
+                    )
+                })
+              )
           )
-      }
       const audit = yield* auditLine(actor, "TookBackAnImport")
       yield* imports.takeBack(
-        TakeBackWrite.make({ draft: draft.id, fileName: draft.fileName, takeBack, confirms: standing.confirms, audit })
+        TakeBackWrite.make({
+          draft: draft.id,
+          fileName: draft.fileName,
+          takeBack,
+          confirms: standing.confirms,
+          audit,
+          line
+        })
       )
       const after = yield* find(actor, draft.id)
       return yield* viewOf(actor, after)
@@ -1518,13 +1632,37 @@ export const importsEndpoints = Effect.gen(function* () {
       })
     )
   })
+  // A reopen while the model's view still walks a take-back's items and D1 holds the confirms in force: the take-back
+  // is not finished, so the reopen is refused in the words a reopen during a take-back gets. The model checks its own
+  // walk, but its view can lag it: there the read would not finish the take-back, and the model would take the reopen.
+  // decision: 2026-12-10-a-cut-off-take-back-is-finished-and-said
+  const refusedWhileWalked: {
+    (draft: Draft): (actor: Member) => Effect.Effect<void, DraftBusy | ImportNotFound | StorageUnavailable>
+    (actor: Member, draft: Draft): Effect.Effect<void, DraftBusy | ImportNotFound | StorageUnavailable>
+  } = dual(
+    2,
+    Effect.fn("imports.refusedWhileWalked")(function* (
+      actor: Member,
+      draft: Draft
+    ): Effect.fn.Return<void, DraftBusy | ImportNotFound | StorageUnavailable> {
+      if (O.isNone(commands) || !DraftStatus.is.Imported(draft.status)) return
+      const standing = yield* imports.takeBackState(draft.id, actor.organizationId)
+      if (A.isReadonlyArrayEmpty(standing.confirms)) return
+      const held = yield* commands.value.heldTakenBack({ importId: draft.id })
+      if (TakeBackHeld.is.Walking(held)) return yield* DraftBusy.make({ detail: failure.StillTakingBack.make({}) })
+    })
+  )
   const reopen = Effect.fn("imports.reopen")(function* ({
     params
   }: {
     readonly params: { readonly id: ImportId }
   }): Effect.fn.Return<ImportView, DraftBusy | Forbidden | ImportNotFound | StorageUnavailable, CurrentActor> {
     const actor = yield* requireRole("editor")
-    const draft = yield* find(actor, params.id)
+    const found = yield* find(actor, params.id)
+    // Never acts on an import whose take-back was cut off between the model and D1: that take-back is finished first,
+    // and the reopen goes on from the import as it then stands, taken back in both.
+    const draft = yield* finishedIfCutOff(actor, found)
+    yield* refusedWhileWalked(actor, draft)
     if (!DraftStatus.is.Open(draft.status)) {
       if (O.isSome(commands)) {
         // Recorded in the catalog's model first, whose rows write the audit line; an import it holds open already is
@@ -1546,8 +1684,9 @@ export const importsEndpoints = Effect.gen(function* () {
                 ).pipe(Effect.annotateLogs({ "import.id": draft.id, "domain.correlation_id": commandId })),
                 false
               ),
-            ReviewMovedOn: () =>
-              Effect.die(Invariant.make({ message: "The import moved on while it was being reopened" }))
+            // The model's view of the import is a change behind its own: a take-back it has just recorded. Nothing was
+            // written, and a moment later the read finishes that take-back first.
+            ReviewMovedOn: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) }))
           })
         )
         yield* imports.reopen(draft, actor, { audit: !recorded })
