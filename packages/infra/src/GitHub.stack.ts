@@ -42,6 +42,7 @@ import {
   modelKeyFor,
   previewAccessVariable,
   previewAccountVariable,
+  previewAgentTokenVariable,
   previewPasswordVariable,
   previewTokenVariable,
   signUpVariable,
@@ -94,6 +95,7 @@ const repositorySecrets: ReadonlyArray<string> = [
   ...secretNamesOf(prod),
   previewPasswordVariable,
   previewAccessVariable,
+  previewAgentTokenVariable,
   previewTokenVariable,
   previewAccountVariable,
   stagingPasswordVariable,
@@ -217,6 +219,8 @@ export const github = Effect.gen(function* () {
   // is no list of emails stops this stack, on the owner's workstation, and not every preview after it.
   const givenAccess = yield* secretOf(previewAccessVariable)
   const previewAccess = yield* givenAccess.pipe(givenPreviewAccess, Effect.fromResult)
+  // The id of the Access service token agents open a preview with; absent, previews keep the email policy alone.
+  const previewAgentToken = yield* secretOf(previewAgentTokenVariable)
 
   // Production deploys after CI passed on a release branch whose head carries its tag (decisions "releases and
   // deploys"). The deploy workflow is started for that by CI's completed run, which GitHub runs from main: this
@@ -295,6 +299,19 @@ export const github = Effect.gen(function* () {
     name: previewAccessVariable,
     value: previewAccess
   })
+  yield* previewAgentToken.pipe(
+    O.toArray,
+    Effect.forEach(
+      (value) =>
+        GitHub.Secret("PreviewAgentToken", {
+          ...repository,
+          environment: preview,
+          name: previewAgentTokenVariable,
+          value
+        }),
+      { concurrency: 1 }
+    )
+  )
   yield* GitHub.Variable("PreviewCloudflareAccount", {
     ...repository,
     environment: preview,

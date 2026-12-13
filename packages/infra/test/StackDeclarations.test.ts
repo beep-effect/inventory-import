@@ -421,6 +421,28 @@ layer(
   )
 })
 
+const agentTokenId = "4e25cbe3-0000-4000-8000-000000000001"
+
+layer(
+  declarationLayer({
+    stage: "prod",
+    env: { ...repoSettings, OPENROUTER_API_KEY: modelKeyValue, PREVIEW_AGENT_TOKEN_ID: agentTokenId }
+  })
+)("GitHub declarations with the agents' Access token", (it) => {
+  it.effect(
+    "writes its id to the preview environment beside the list of emails",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderError, Effect.Services<typeof declarations> | State> {
+      yield* githubForStage
+      const stack = yield* Alchemy.Stack
+      expect(environmentsOfSecrets(stack)).toContainEqual(["PREVIEW_AGENT_TOKEN_ID", "Preview"])
+      const token = stack.resources.PreviewAgentToken
+      assertDefined(token)
+      const written = yield* readSecret(token.Props.value)
+      expect(written).toBe(agentTokenId)
+    })
+  )
+})
+
 // A setting the repository's stack cannot do without stops it whole, before any of the repository's settings is written.
 const { SIGN_UP: _signUp, ...withoutSignUp } = repoSettings
 const { PREVIEW_ACCESS: _access, ...withoutAccess } = repoSettings

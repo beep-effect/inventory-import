@@ -69,6 +69,7 @@ import {
   modelKeyFor,
   planFor,
   previewAccountVariable,
+  previewAgentTokenVariable,
   telemetryFor,
   testPasswordOf,
   withoutModelKeyFlag
@@ -353,6 +354,9 @@ export const inventory = Effect.gen(function* () {
   const mayOpen = yield* Effect.fromResult(
     accessEmailsFor({ stage: plan.stage, source: plan.access, given: O.map(namedToOpen, Redacted.value) })
   )
+  // The Access service token agents open a gated stage with, beside the emails: read only where Access gates the stage.
+  const givenAgentToken = yield* secretOf(previewAgentTokenVariable)
+  const agentToken = O.filter(givenAgentToken, () => O.isSome(mayOpen))
 
   // decision: 2026-11-26-model-worker-uses-the-stage-collector
   const [collectorAddress, collectorHeader] = yield* TelemetrySource.match(plan.telemetry, {
@@ -491,7 +495,13 @@ export const inventory = Effect.gen(function* () {
       onSome: (emails) => ({
         access: {
           policies: [
-            { decision: "allow" as const, include: A.map(emails, (email) => ({ email: Redacted.value(email) })) }
+            { decision: "allow" as const, include: A.map(emails, (email) => ({ email: Redacted.value(email) })) },
+            ...O.match(agentToken, {
+              onNone: () => [],
+              onSome: (token) => [
+                { decision: "non_identity" as const, include: [{ serviceToken: Redacted.value(token) }] }
+              ]
+            })
           ]
         }
       })
@@ -656,7 +666,10 @@ export const inventory = Effect.gen(function* () {
         }),
     opens: O.match(mayOpen, {
       onNone: () => "for anyone; sign-in is the lock",
-      onSome: () => "for the named emails only, after Cloudflare Access"
+      onSome: () =>
+        O.isSome(agentToken)
+          ? "for the named emails and the agents' service token only, after Cloudflare Access"
+          : "for the named emails only, after Cloudflare Access"
     }),
     testAccountPassword: testPassword.shown
   }

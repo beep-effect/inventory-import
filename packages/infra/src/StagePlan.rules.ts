@@ -735,6 +735,15 @@ export const modelCollectorFor = <Secret>(
 export const previewTokenVariable = "PREVIEW_CLOUDFLARE_API_TOKEN"
 
 /**
+ * The variable of the Cloudflare Access service token's id that lets agents open a preview beside the emails of
+ * `PREVIEW_ACCESS`. The repository's stack writes it to the `preview` environment when 1Password holds it; a preview's
+ * deploy gives its Access application a second policy for that token. Its client id and secret stay in 1Password.
+ *
+ * @category constants
+ */
+export const previewAgentTokenVariable = "PREVIEW_AGENT_TOKEN_ID"
+
+/**
  * The variable of the previews' Cloudflare account id, kept beside that token.
  *
  * @category constants
