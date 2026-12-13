@@ -55,7 +55,9 @@ The timer runs `bun run beep orchestrator sweep --deliver` every 30 minutes and 
 record names. The sweep renews nothing. When it arrives:
 
 1. `bun run beep orchestrator renew`. A refusal (`NotHolder`) means the lease lapsed and another session claimed the
-   role: stop acting as the orchestrator, and report to the thread `who` prints.
+   role: stop acting as the orchestrator, and report to the thread `who` prints. When no command runs at all (the
+   shell fails on every call, as E2BIG did on 2026-12-13) but sends still work, renew nothing: say so to the units
+   you route, and the lease lapses and the timer starts a successor within the hour.
 2. Read the report's table, not the runs behind it. Act on each line by the table below.
 3. Delegate any larger read (a run's logs, a long diff, a thread's history) to a child or to the owner, and keep only
    its answer. The orchestrator's context is for routing. The orchestrators of 2026-12-09 compacted on routing detail.

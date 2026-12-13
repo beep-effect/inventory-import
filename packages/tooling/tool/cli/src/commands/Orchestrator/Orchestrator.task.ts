@@ -6,7 +6,8 @@
  *
  * The session asking is found as the provenance footer finds it (`detectSession`), so the record names a session the
  * same way a pull request does. A refusal, a write another session beat, and a store that could not be reached are
- * each one finding, printed to standard error.
+ * each one finding, printed to standard error; a beaten write reads the record that won and is refused naming its
+ * holder.
  *
  * @packageDocumentation
  */
@@ -25,7 +26,7 @@ import type { SessionSources } from "../Pr/SessionSources.service.ts"
 import type { UnitChange, UnitDraft } from "./Register.rules.ts"
 import { addUnit, convertUnit, listUnits, retireUnit } from "./Register.rules.ts"
 import { StaleTip } from "./Role.errors.ts"
-import { claim, handover, lapsesAt, release, renew, successor, whoHolds } from "./Role.rules.ts"
+import { afterStale, claim, handover, lapsesAt, release, renew, successor, whoHolds } from "./Role.rules.ts"
 import type { RegisterUnitId, RoleRecord } from "./Role.schema.ts"
 import { MachineName, RoleFinding, RoleHolder } from "./Role.schema.ts"
 import { RoleStore } from "./RoleStore.service.ts"
@@ -108,15 +109,11 @@ const act = Effect.fn("Orchestrator.act")(function* (
       message: `orchestrator ${how.verb}: generation ${record.generation} on ${record.holder.machine}`
     })
   )
-  return Result.match(written, {
-    onFailure: (failure) =>
-      A.of(
-        StaleTip.is(failure)
-          ? RoleFinding.cases.StaleTip.make({})
-          : RoleFinding.cases.StoreFailed.make({ said: failure.said })
-      ),
-    onSuccess: () => A.of(how.landed(record))
-  })
+  if (Result.isSuccess(written)) return A.of(how.landed(record))
+  if (!StaleTip.is(written.failure)) return A.of(RoleFinding.cases.StoreFailed.make({ said: written.failure.said }))
+  const landed = yield* Effect.result(store.read)
+  if (Result.isFailure(landed)) return A.of(RoleFinding.cases.StaleTip.make({}))
+  return A.of(afterStale({ decide: how.decide, current: landed.success.record, me: asking, now }))
 })
 
 /**

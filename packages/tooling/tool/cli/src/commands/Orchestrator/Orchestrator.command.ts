@@ -77,7 +77,7 @@ export const orchestratorWhoCommand = Command.make("who", {}, () => Effect.flatM
 export const orchestratorClaimCommand = Command.make("claim", {}, () => Effect.flatMap(orchestratorClaim, say)).pipe(
   Command.withShortDescription("Hold the orchestrator role, when the record is empty, released or lapsed"),
   Command.withDescription(
-    "Claim the orchestrator role for this session, found as the provenance footer finds it. A claim wins on an empty record, a released one, or a lease that lapsed (no renewal for twice the sweep's interval, 60 minutes), and writes the next generation as one commit on the tip it read, pushed without force; it is refused with the holder's name otherwise, and refused when another session wrote first. The holder's own claim renews its lease"
+    "Claim the orchestrator role for this session, found as the provenance footer finds it. A claim wins on an empty record, a released one, or a lease that lapsed (no renewal for twice the sweep's interval, 60 minutes), and writes the next generation as one commit on the tip it read, pushed without force; it is refused with the holder's name otherwise. When another session wrote first, it reads the record that won and is refused naming its holder, writing nothing. The holder's own claim renews its lease"
   ),
   example({ does: "Takes the role, or names who holds it" })
 )
