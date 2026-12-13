@@ -166,25 +166,24 @@ export const previewGate: Effect.Effect<PreviewGate, CommandFailed> = Config.all
   )
 )
 
-/** The gate for a preview at `origin`, refused unless the origin is https: the token and password never go in clear. */
-const gateAt = (origin: URL): Effect.Effect<O.Option<PreviewGate>, CommandFailed> =>
-  origin.protocol === "https:"
-    ? Effect.asSome(previewGate)
-    : Effect.fail(
-        CommandFailed.make({
-          message: `--preview sends the Access token and the previews' password, so it takes an https:// origin, not ${origin.origin}`
-        })
-      )
-
 /**
- * The gate when `preview` asks for it, and none on a local app.
+ * The gate when `preview` asks for it, and none on a local app. A preview's origin must be https: the token and the
+ * password never go in clear.
  *
  * @category constructors
  */
 export const gateOf = (input: {
   readonly preview: boolean
   readonly origin: URL
-}): Effect.Effect<O.Option<PreviewGate>, CommandFailed> => (input.preview ? gateAt(input.origin) : Effect.succeedNone)
+}): Effect.Effect<O.Option<PreviewGate>, CommandFailed> => {
+  if (!input.preview) return Effect.succeedNone
+  if (input.origin.protocol === "https:") return Effect.asSome(previewGate)
+  return Effect.fail(
+    CommandFailed.make({
+      message: `--preview sends the Access token and the previews' password, so it takes an https:// origin, not ${input.origin.origin}`
+    })
+  )
+}
 
 /**
  * The two headers Cloudflare Access reads a service token from.
