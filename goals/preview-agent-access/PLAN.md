@@ -6,7 +6,7 @@ description: "The steps of the preview-agent-access goal: the token's policy on 
 
 # Plan
 
-The [specification](SPEC.md) gives the objective and the acceptance. Seeded on 2026-12-13; begun the same day, once its seeding merged. Status is
+The [specification](SPEC.md) gives the objective and the acceptance. Seeded on 2026-12-13; not begun. Status is
 `todo`, `doing`, `done` or `dropped`.
 
 | # | Step | Proof | Waits on | Status |
