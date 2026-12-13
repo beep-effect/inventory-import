@@ -2,7 +2,7 @@
 type: Decision
 title: "An agent path through the previews' Access gate waits for Benjamin"
 date: 2026-12-11
-state: answered
+state: superseded
 chose: orchestrator
 asked: delegated
 options:
@@ -11,6 +11,8 @@ options:
   - "Decide later"
 recommended: "Yes, as a new goal"
 answer: "Decide later"
+superseded_by:
+  - "explorations/verification-ladder/decisions/2026-12-13-agents-get-a-service-token-path-through-preview-access"
 ---
 
 # An agent path through the previews' Access gate waits for Benjamin
