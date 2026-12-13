@@ -761,6 +761,8 @@ jobs:
       # The emails that may open a preview, behind Cloudflare Access: the preview environment's secret, set by hand.
       # A secret, not a variable: this repository's logs are public. Without it the preview's deploy stops.
       PREVIEW_ACCESS: ${{ secrets.PREVIEW_ACCESS }}
+      # The id of the Access service token agents open a preview with, beside the emails (goals/preview-agent-access).
+      PREVIEW_AGENT_TOKEN_ID: ${{ secrets.PREVIEW_AGENT_TOKEN_ID }}
       STAGE: pr-${{ github.event.pull_request.number }}
     steps:
       # The whole history: the plan derived again compares the pull request with its base.

@@ -255,6 +255,7 @@ layer(here)("the deploy workflow", (it) => {
         preview: [
           "secrets.CLOUDFLARE_API_TOKEN",
           "secrets.PREVIEW_ACCESS",
+          "secrets.PREVIEW_AGENT_TOKEN_ID",
           "secrets.PREVIEW_TEST_ACCOUNT_PASSWORD",
           "vars.CLOUDFLARE_ACCOUNT_ID"
         ],
@@ -614,7 +615,13 @@ layer(here)("the deploy workflow", (it) => {
         TELEMETRY_COLLECTOR_AUTHORIZATION: "${{ secrets.TELEMETRY_COLLECTOR_AUTHORIZATION }}"
       }
       expect(each(jobs, (job) => job.env ?? {})).toEqual({
-        preview: { ...account, ...password, PREVIEW_ACCESS: "${{ secrets.PREVIEW_ACCESS }}", ...stage },
+        preview: {
+          ...account,
+          ...password,
+          PREVIEW_ACCESS: "${{ secrets.PREVIEW_ACCESS }}",
+          PREVIEW_AGENT_TOKEN_ID: "${{ secrets.PREVIEW_AGENT_TOKEN_ID }}",
+          ...stage
+        },
         cleanup: { ...account, ...stage },
         staging: {
           STAGING_CLOUDFLARE_API_TOKEN: "${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}",
