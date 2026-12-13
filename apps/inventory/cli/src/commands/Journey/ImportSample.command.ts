@@ -197,10 +197,10 @@ const gated = Effect.fn("journey.gated")(function* (input: {
   const { page } = input
   const headers = accessHeaders(input.gate)
   // Playwright holds the request until the Promise the handler returns settles.
+  const services = yield* Effect.context<never>()
+  const run = Effect.runPromiseWith(services)
   const forward: (route: Route) => Promise<void> = (route) =>
-    Effect.runPromise(
-      step(() => route.continue({ headers: { ...route.request().headers(), ...headers } })).pipe(Effect.ignore)
-    )
+    run(step(() => route.continue({ headers: { ...route.request().headers(), ...headers } })).pipe(Effect.ignore))
   yield* step(() => input.pages.route((url) => url.origin === input.origin, forward))
   yield* step(() => page.goto(input.origin))
   const signIn = page.getByRole("button", { name: "Sign in", exact: true })
