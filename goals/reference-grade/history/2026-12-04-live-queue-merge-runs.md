@@ -617,5 +617,20 @@ scheduled proof streak (December 4 to December 8) and resets the count to zero o
 on December 10). The [scheduled run of 2026-12-11](https://github.com/beep-effect/inventory-import/actions/runs/48692535655)
 (started 2026-12-11 01:44:04 UTC on `b1ad7b055ac21e534d372865bb13f0bd23c22de3`) and the
 [scheduled run of 2026-12-12](https://github.com/beep-effect/inventory-import/actions/runs/48914557280)
-(started 2026-12-12 01:42:28 UTC on `935e6c4944d73814bd3b0a56c02bbb1911c8a584`) each passed all six jobs: **two
-consecutive nights of seven**.
+(started 2026-12-12 01:42:28 UTC on `935e6c4944d73814bd3b0a56c02bbb1911c8a584`) each passed all six jobs: two
+consecutive nights of seven.
+
+## December 13 nightly proof failure
+
+The [scheduled run of 2026-12-13](https://github.com/beep-effect/inventory-import/actions/runs/49045005305) (started
+2026-12-13 00:19:30 UTC on `7fa65e36fac2a54fe8eb3018e33b08bf02bd2aec`) failed at 01:53:43 UTC. Five of its six jobs
+passed (`proofs`, `explore`, `usage-mutants`, `story-mutants` and `slow-mutant`), and `UndoRowStep` passed all 40
+mutants (2,195.9 s total, longest 106.0 s). The
+[mutants job](https://github.com/beep-effect/inventory-import/actions/runs/49045005305/job/150860152473)
+(`@inventory/catalog-domain#mutants`, wall 5,621 s) failed on one `DecideRow` mutant:
+
+- `row-same-matching`: `stopped after 3600 s; no result` in Z3 (`DecideRow` longest jumped from 178.1 s on Dec 8 to
+  2,406.2 s on Dec 9, 2,897.7 s on Dec 10, and timed out at 3,600.2 s on Dec 13; `RowState.onItsMatching` still
+  concatenates `decision.madeOn` via `str.from_int`).
+
+This ends the two-night scheduled proof streak and resets the count to zero of seven.
