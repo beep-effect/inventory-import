@@ -639,5 +639,7 @@ This ends the two-night scheduled proof streak and resets the count to zero of s
 `RowState.onItsMatching` on the prover's uninterpreted integer-to-string term (dispatched
 [proofs-nightly run 49053671997](https://github.com/beep-effect/inventory-import/actions/runs/49053671997) passed all
 six jobs with `row-same-matching` in 187.1 s; merged to `main` through the queue at
-`669fb3caa444d2923310f46b01dc9f5f79b4e739` at 03:58:48 UTC on December 13). The seven-night scheduled streak restarts
-from the next scheduled run.
+`669fb3caa444d2923310f46b01dc9f5f79b4e739` at 03:58:48 UTC on December 13). The
+[scheduled run of 2026-12-13](https://github.com/beep-effect/inventory-import/actions/runs/49181698384) (started
+2026-12-13 23:55:56 UTC on `b87e528ef7100c948843a505fa60486b4323534d`) passed all six jobs: **one consecutive night of
+seven**.
