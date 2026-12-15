@@ -119,6 +119,16 @@ export const namesNoPlace = (lines: ReadonlyArray<string>): boolean => !A.some(l
 /** The path of the runner's own annotations of the workflow, such as the exit code: no file of the change. */
 const workflowPath = ".github"
 
+/** A message's first line, trimmed. */
+const firstLine = (message: string): string =>
+  pipe(
+    message,
+    Str.split("\n"),
+    A.head,
+    O.getOrElse(() => ""),
+    Str.trim
+  )
+
 /**
  * The lines a job's failure annotations add, each `path:line: message`, its message's first line: the runner's own
  * annotations of the workflow are left out, as the log already says them.
@@ -131,7 +141,7 @@ export const annotationLines = (annotations: ReadonlyArray<JobAnnotation>): Read
       annotations,
       (one) => AnnotationLevel.is.failure(one.annotation_level) && !Str.Equivalence(one.path, workflowPath)
     ),
-    (one) => `${one.path}:${one.start_line}: ${Str.trim(O.getOrElse(A.head(Str.split("\n")(one.message)), () => ""))}`
+    (one) => `${one.path}:${one.start_line}: ${firstLine(one.message)}`
   )
 
 /** A line's words without the runner's error mark, to compare a summary line with the error it repeats. */

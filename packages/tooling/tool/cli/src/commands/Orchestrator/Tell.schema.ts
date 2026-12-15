@@ -119,7 +119,9 @@ export class JobAnnotation extends S.Opaque<JobAnnotation, { readonly brand: uni
     })
   )
 ) {
-  static readonly ListFromJson = S.fromJsonString(S.Array(JobAnnotation)).pipe(
+  static readonly ListFromJson = JobAnnotation.pipe(
+    S.Array,
+    S.fromJsonString,
     withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
   )
 }
