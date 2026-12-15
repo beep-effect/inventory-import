@@ -76,7 +76,9 @@ layer(Hosted)("the item seed on the model Worker's cron", (it) => {
       const asked = yield* Ref.make(0)
       const store = ItemsBeforeTheModel.of({
         organizations: Effect.succeed([organizationId]),
-        ofOrganization: Effect.fn("ItemsBeforeTheModel.ofOrganization")(function* () {
+        ofOrganization: Effect.fn("ItemsBeforeTheModel.ofOrganization")(function* (): Effect.fn.Return<
+          ReadonlyArray<ItemBeforeTheModel>
+        > {
           yield* Ref.update(asked, Num.increment)
           return [source]
         })
@@ -102,7 +104,9 @@ layer(Hosted)("the item seed on the model Worker's cron", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels> {
       const store = ItemsBeforeTheModel.of({
         organizations: Effect.fail(StorageUnavailable.make({ during: "Read" })),
-        ofOrganization: Effect.fn("ItemsBeforeTheModel.ofOrganization")(function* () {
+        ofOrganization: Effect.fn("ItemsBeforeTheModel.ofOrganization")(function* (): Effect.fn.Return<
+          ReadonlyArray<ItemBeforeTheModel>
+        > {
           return []
         })
       })

@@ -905,7 +905,7 @@ layer(App)("an item's edit, sent to the catalog's model", (it) => {
           yield* Ref.update(sent, A.append([id, edit.name, edit.revision, actor.name] as const))
           const current = yield* Ref.get(held)
           if (edit.revision !== current.revision) {
-            return yield* Effect.fail(ItemChanged.make({ reason: `Someone changed ${current.sku}.`, item: current }))
+            return yield* ItemChanged.make({ reason: `Someone changed ${current.sku}.`, item: current })
           }
           const next = StoredItem.make(Struct.assign(current, { name: edit.name, revision: current.revision + 1 }))
           yield* Ref.set(held, next)
