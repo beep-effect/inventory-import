@@ -38,15 +38,12 @@ import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/Import
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
-import { CreateItems } from "@inventory/catalog-domain/Item/CreateItems.saga"
-import { TakeBackItems } from "@inventory/catalog-domain/Item/TakeBackItems.saga"
-import {
-  TakeBackItemsOnTakenBack,
-  TakeBackItemsOnTakenBackLive
-} from "@inventory/catalog-domain/Item/TakeBackItemsOnTakenBack.policy"
-import { WriteOnConfirm, WriteOnConfirmLive } from "@inventory/catalog-domain/Item/WriteOnConfirm.policy"
 import { Invariant } from "@inventory/kernel/Invariant"
 
+import { CreateItems } from "../src/Item/CreateItems.saga.ts"
+import { TakeBackItems } from "../src/Item/TakeBackItems.saga.ts"
+import { TakeBackItemsOnTakenBack, TakeBackItemsOnTakenBackLive } from "../src/Item/TakeBackItemsOnTakenBack.policy.ts"
+import { WriteOnConfirm, WriteOnConfirmLive } from "../src/Item/WriteOnConfirm.policy.ts"
 import { columnsByHeading } from "./columnTexts.ts"
 
 /** The import and the two policies it triggers, each over a stubbed saga. */

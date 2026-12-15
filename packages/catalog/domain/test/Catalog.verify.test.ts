@@ -269,14 +269,16 @@ layer(NodeServices.layer)("Catalog", (it) => {
         // the search runs the walk behind each ImportTakenBack. Its route from TakeBackImport through ItemsTakenBack is
         // also run by TakeBackHosted.test.ts on the hosted Catalog (the walk, a kept item named by its row, the reopen
         // after it), by TakeBackItems.test.ts, by the take-back stories and takeBackWitness.ts, and by the catalog-22
-        // case of the hosted take-back test on the app's harness.
-        allow: { skipped: ["WriteOnConfirm"] }
+        // case of the hosted take-back test on the app's harness. SuggestOnAsk and SuggestionDeadline read the import
+        // through its aggregate client too: SuggestionPass.api.test.ts and the model's SuggestionPass.story.test.ts run
+        // a press through the pass to its outcome, and SuggestionDeadline.story.test.ts a pass that never reports.
+        allow: { skipped: ["SuggestOnAsk", "SuggestionDeadline", "WriteOnConfirm"] }
       })
       const said = Verify.render(report)
       expect(
         A.map(report.explored.skipped, (entry) => entry.policy),
         said
-      ).toEqual(["WriteOnConfirm"])
+      ).toEqual(["SuggestOnAsk", "SuggestionDeadline", "WriteOnConfirm"])
       // The bound a checked rule and a reached rule stand on.
       expect(report.explored.depth, said).toBe(DEPTH)
       // Nothing is left undone: no rule broken, none the lock holds differently, none required to be proved and only

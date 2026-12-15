@@ -52,13 +52,13 @@ import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportSta
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
-import { TakeBackItems } from "@inventory/catalog-domain/Item/TakeBackItems.saga"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
 import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
 import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { TakeBackItems } from "../src/Item/TakeBackItems.saga.ts"
 import { confirmStock, confirmTable, reviewForConfirm } from "./confirmFixture.ts"
 import { EveryoneStillIn } from "./session.ts"
 
