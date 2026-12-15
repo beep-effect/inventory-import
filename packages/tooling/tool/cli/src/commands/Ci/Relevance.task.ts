@@ -11,7 +11,6 @@
  */
 
 import * as A from "effect/Array"
-import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -32,6 +31,7 @@ import { HistoryRun, historyRuns } from "../Check/CheckRecord.schema.ts"
 import { CheckRecorder } from "../Check/CheckRecorder.service.ts"
 import type { PartitionId } from "../Check/CiPartition.schema.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
+import { setVariable } from "../Check/HostBudget.service.ts"
 import type { RunRead, WorkflowJob, WorkflowRun } from "./Census.schema.ts"
 import { CensusSpan } from "./Census.schema.ts"
 import { censusWindow, ghAtOnce, runsWithJobs, windowSpan } from "./Census.task.ts"
@@ -406,23 +406,16 @@ const readRelevance = Effect.fn("Relevance.readRelevance")(function* (
   return { repository, span, summary: timesResult.summary, report: O.some(report), partial: O.none() }
 })
 
-/** Trimmed non-empty env var value, or none when unset/blank. */
-const optionalEnvString = (name: string): Effect.Effect<O.Option<string>> =>
-  Config.String(name).pipe(
-    Config.option,
-    Effect.map((opt) => opt.pipe(O.map(Str.trim), O.filter(Str.isNonEmpty))),
-    Effect.orElseSucceed(() => O.none<string>())
-  )
-
 const decodeUtcDate = S.decodeUnknownEffect(S.DateTimeUtcFromString)
 
 /** Trimmed optional ISO 8601 instant env var, failing under the variable name on invalid input. */
 const optionalEnvDate = Effect.fn("Relevance.optionalEnvDate")(function* (
   name: string
 ): Effect.fn.Return<O.Option<DateTime.Utc>, RepoError> {
-  const raw = yield* optionalEnvString(name)
-  if (O.isNone(raw)) return O.none()
-  const parsed = yield* decodeUtcDate(raw.value).pipe(
+  const raw = yield* setVariable(name)
+  const trimmed = raw.pipe(O.map(Str.trim), O.filter(Str.isNonEmpty))
+  if (O.isNone(trimmed)) return O.none()
+  const parsed = yield* decodeUtcDate(trimmed.value).pipe(
     Effect.mapError((cause) =>
       RepoError.make({ path: name, message: `${name} is not an ISO 8601 instant: ${cause.message}` })
     )
@@ -433,9 +426,9 @@ const optionalEnvDate = Effect.fn("Relevance.optionalEnvDate")(function* (
 /** GitHub Actions run address when invoked inside a workflow run. */
 const optionalRunAddress: Effect.Effect<O.Option<string>> = Effect.all(
   {
-    server: optionalEnvString("GITHUB_SERVER_URL"),
-    repository: optionalEnvString("GITHUB_REPOSITORY"),
-    runId: optionalEnvString("GITHUB_RUN_ID")
+    server: setVariable("GITHUB_SERVER_URL"),
+    repository: setVariable("GITHUB_REPOSITORY"),
+    runId: setVariable("GITHUB_RUN_ID")
   },
   { concurrency: 1 }
 ).pipe(Effect.map((parts) => O.all(parts).pipe(O.map(runAddress))))
@@ -532,8 +525,8 @@ export const relevanceWeekly = Effect.fn("Relevance.relevanceWeekly")(function* 
   const runner = yield* Runner
   const envSince = yield* optionalEnvDate("RELEVANCE_SINCE")
   const envUntil = yield* optionalEnvDate("RELEVANCE_UNTIL")
-  const envRepo = yield* optionalEnvString("GITHUB_REPOSITORY")
-  const envRehearse = yield* optionalEnvString("REHEARSE_RELEVANCE")
+  const envRepo = yield* setVariable("GITHUB_REPOSITORY")
+  const envRehearse = yield* setVariable("REHEARSE_RELEVANCE")
   const since = options.since.pipe(O.orElse(() => envSince))
   const until = options.until.pipe(O.orElse(() => envUntil))
   const repo = options.repo.pipe(O.orElse(() => envRepo))

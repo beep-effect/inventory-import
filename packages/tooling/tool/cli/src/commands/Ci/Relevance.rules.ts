@@ -510,9 +510,10 @@ export const sumNamedMinutes = (items: ReadonlyArray<NamedMinutes>): ReadonlyArr
           ) + item.minutes
         )
   )
-  return A.sort(
-    A.map(HashMap.toEntries(totals), ([name, total]) => NamedMinutes.make({ name, minutes: total })),
-    byNameDesc
+  return totals.pipe(
+    HashMap.toEntries,
+    A.map(([name, total]) => NamedMinutes.make({ name, minutes: total })),
+    A.sort(byNameDesc)
   )
 }
 

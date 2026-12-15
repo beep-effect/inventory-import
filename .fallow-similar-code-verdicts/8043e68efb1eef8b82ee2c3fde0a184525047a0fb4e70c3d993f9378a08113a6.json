@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8043e68efb1eef8b82ee2c3fde0a184525047a0fb4e70c3d993f9378a08113a6",
+  "review_key": "similar-code:review:v1:60d1cb32b8c9e948dab9113fe1b51b1c1237aec163e5ace03ae7dddcc37d2386",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pullRelevanceOf aggregates job and task verdicts across events for a single merged pull request into PullRelevance; relevanceReportOf aggregates all merged pull requests across a window into RelevanceReport totals and document percentiles."
+}

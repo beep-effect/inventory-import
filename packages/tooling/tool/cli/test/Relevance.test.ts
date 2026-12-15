@@ -24,6 +24,7 @@ import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 
 import { RepoError } from "../src/Cli.errors.ts"
+import type { Repo } from "../src/Repo.service.ts"
 import {
   HistoryRun,
   RecordId,
@@ -35,6 +36,7 @@ import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import type { WorkflowRun } from "../src/commands/Ci/Census.schema.ts"
 import { CensusSpan, RunRead, SpanListing, WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
+import type { AttemptRef, CensusCacheShape } from "../src/commands/Ci/CensusCache.service.ts"
 import { CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
 import type { PullRequestRead } from "../src/commands/Ci/CensusPulls.schema.ts"
 import { CensusPullsGitHub } from "../src/commands/Ci/CensusPulls.service.ts"
@@ -781,8 +783,8 @@ describe("job and task attribution and weekly line rules", () => {
       NamedMinutes.make({ name: "zero", minutes: 0 })
     ])
     expect(A.map(merged, (one) => [one.name, one.minutes])).toStrictEqual([
-      ["The search of the model", 4],
-      ["@beep/a#test", 4]
+      ["@beep/a#test", 4],
+      ["The search of the model", 4]
     ])
   })
 
@@ -863,7 +865,16 @@ const runWeeklyCase = Effect.fn("RelevanceTest.runWeeklyCase")(function* (input:
   readonly timesByRun: Readonly<Record<string, RunTimes>>
   readonly openIssues: ReadonlyArray<OpenIssue>
   readonly options: Partial<typeof defaultWeeklyOptions>
-}) {
+}): Effect.fn.Return<
+  {
+    readonly out: ReadonlyArray<unknown>
+    readonly err: ReadonlyArray<unknown>
+    readonly writes: ReadonlyArray<string>
+    readonly summaries: ReadonlyArray<string>
+  },
+  RepoError,
+  Repo
+> {
   yield* at(input.now).pipe(DateTime.toEpochMillis, TestClock.setTime)
   const writes = yield* Ref.make<ReadonlyArray<string>>(A.empty())
   const summaries = yield* Ref.make<ReadonlyArray<string>>(A.empty())
@@ -878,23 +889,27 @@ const runWeeklyCase = Effect.fn("RelevanceTest.runWeeklyCase")(function* (input:
     },
     kept: O.some((line) => Ref.update(writes, A.append(line)))
   })
-  const silentContext = yield* Layer.build(CheckRecorder.layerNone)
-  const recorder = Context.get(silentContext, CheckRecorder)
-  const pullsService = CensusPullsGitHub.of({ pullRequestsSince: () => Effect.succeed(input.pulls) })
+  const pullsService = CensusPullsGitHub.of({
+    pullRequestsSince: Effect.fn("CensusPullsGitHub.pullRequestsSince")(() => Effect.succeed(input.pulls))
+  })
   const timesService = RelevanceTimes.of({
-    kept: (attempt) => Effect.succeed(R.get(input.timesByRun, `${attempt.id}`)),
-    read: () => Effect.die(RepoError.make({ path: "read", message: "unexpected times read" })),
-    summaries: () => Effect.succeed([]),
-    local: () => Effect.succeedNone
+    kept: Effect.fn("RelevanceTimes.kept")((attempt: AttemptRef) =>
+      Effect.succeed(R.get(input.timesByRun, `${attempt.id}`))
+    ),
+    read: Effect.fn("RelevanceTimes.read")(() =>
+      Effect.die(RepoError.make({ path: "read", message: "unexpected times read" }))
+    ),
+    summaries: Effect.fn("RelevanceTimes.summaries")(() => Effect.succeed([])),
+    local: Effect.fn("RelevanceTimes.local")(() => Effect.succeedNone)
   })
   const runner = Runner.of({
-    output: () => Effect.void,
-    env: () => Effect.void,
-    summary: (text) => Ref.update(summaries, A.append(text))
+    output: Effect.fn("Runner.output")(() => Effect.void),
+    env: Effect.fn("Runner.env")(() => Effect.void),
+    summary: Effect.fn("Runner.summary")((text: string) => Ref.update(summaries, A.append(text)))
   })
   const cache = CensusCache.of({
-    kept: () => Effect.succeedNone,
-    through: (read) => read.fresh
+    kept: Effect.fn("CensusCache.kept")(() => Effect.succeedNone),
+    through: Effect.fn("CensusCache.through")((read: Parameters<CensusCacheShape["through"]>[0]) => read.fresh)
   })
   const mark = yield* consoleMark
   yield* relevanceWeekly({ ...defaultWeeklyOptions, ...input.options }).pipe(
@@ -902,7 +917,7 @@ const runWeeklyCase = Effect.fn("RelevanceTest.runWeeklyCase")(function* (input:
     Effect.provideService(CensusPullsGitHub, pullsService),
     Effect.provideService(CensusCache, cache),
     Effect.provideService(RelevanceTimes, timesService),
-    Effect.provideService(CheckRecorder, recorder),
+    Effect.provide(CheckRecorder.layerNone),
     Effect.provideService(Runner, runner),
     Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(input.vars))
   )
