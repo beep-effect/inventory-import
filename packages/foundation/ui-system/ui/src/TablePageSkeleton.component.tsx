@@ -5,6 +5,7 @@
  */
 
 import { PageHeaderSkeleton } from "./PageHeader.component.tsx"
+import { screenParts } from "./ScreenParts.data.ts"
 import { TableSkeleton } from "./TableSkeleton.component.tsx"
 import { ViewsSkeleton } from "./Views.component.tsx"
 import type { SkeletonColumn } from "./values/SkeletonColumn.value.ts"
@@ -30,7 +31,7 @@ export type TablePageSkeletonProps = {
  */
 export function TablePageSkeleton(props: TablePageSkeletonProps) {
   return (
-    <div className="flex h-full flex-col" aria-busy="true">
+    <div className={screenParts.TablePageSkeleton.className} aria-busy="true">
       <PageHeaderSkeleton
         {...(props.title === undefined ? {} : { title: props.title })}
         {...(props.line === undefined ? {} : { line: props.line })}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cd7f3015cd85c83783c1fa8320136c15d8228ab521ed31365ad038f091ac09cd",
+  "review_key": "similar-code:review:v1:7d455013587e7166edacd8f09eb059193382cc0e57e3b98af87e61c0ba02b9f8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PageHeader lays out both columns and controls their wrapping. PageHeaderActions groups the buttons in their own slot. Both public props types must remain visible to the component index."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b52b475bd602cd1747f8f8e78d82b135e5250b48b6c37d28fac1484a487e8732",
+  "review_key": "similar-code:review:v1:fce6b4934a72913513aedcad156ffac3e0609ddff4348f3471a0a893ee0317a1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "LongTextCell renders a multiline editor with row-height constraints. useEditableText supplies draft and parsing behaviour for other editors without rendering a cell."
+}

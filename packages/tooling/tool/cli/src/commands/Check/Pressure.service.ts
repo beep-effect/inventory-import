@@ -30,8 +30,8 @@ import { EditRecords } from "../Hook/EditRecords.service.ts"
 import { ToldRecord } from "../Orchestrator/ToldRecord.service.ts"
 import { partitions } from "./CiPartitions.data.ts"
 import { lateChecks } from "./LateChecks.data.ts"
-import { PressureTake } from "./Pressure.schema.ts"
-import { lateNamesOf, reportOf } from "./Pressure.task.ts"
+import type { PressureTake } from "./Pressure.schema.ts"
+import { lateNamesOf, pressureTakeOf, reportOf } from "./Pressure.task.ts"
 
 /**
  * One window as `check pressure` reads it: the take, and the calls the census made.
@@ -78,10 +78,15 @@ const makePressure = Effect.fn("Pressure.make")(function* (): Effect.fn.Return<
     options: CensusOptions
   ): Effect.fn.Return<PressureWindow, RepoError, CiGitHub | CensusCache> {
     const query = yield* censusWindow({ command: "check pressure", options })
+    const asOf = yield* DateTime.now
     const read = yield* runsWithJobs({ query, choose: (listed) => listed, budget: options.budget })
     const lines = yield* records.read
     const kept = A.filter(lines, (record) =>
-      inSpan({ at: record.at, since: query.span.since, until: query.span.until })
+      inSpan({
+        at: O.match(record.diagnostic, { onNone: () => record.at, onSome: (observed) => observed.written }),
+        since: query.span.since,
+        until: query.span.until
+      })
     )
     const told = yield* toldRecord.read
     const workflow = yield* repo.text(repo.join(repo.root, workflowFile))
@@ -98,9 +103,11 @@ const makePressure = Effect.fn("Pressure.make")(function* (): Effect.fn.Return<
     })
     const complete = read.plan.left === 0
     return {
-      take: PressureTake.make({
+      take: pressureTakeOf({
+        repository: query.repository,
+        span: query.span,
+        asOf,
         report,
-        complete,
         note: complete ? O.none() : O.some(withheld({ reads: read.plan.reads, left: read.plan.left }))
       }),
       made: read.made,

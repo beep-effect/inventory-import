@@ -28,12 +28,6 @@ import { Root } from "./Shell/Root.component.tsx"
 
 import "./index.css"
 
-// Development only: hold a key and click any element to copy its component and source location for a coding agent.
-// It is never part of a production build.
-if (import.meta.env.DEV) {
-  prefetchChunk(() => import("react-grab"))
-}
-
 // Install the model's trouble messages before drawing the app.
 installTroubleSentences((reader) => R.map(modelSentences, (_english, kind) => reader.say(kind, modelTroubles)))
 installReviewActFailures()
@@ -41,6 +35,11 @@ installReviewActFailures()
 // Work that is not an atom's (a timer, a chunk fetched ahead, a file handed over) runs on the page's one runtime, in
 // the web packages and in the UI packages alike: every package reaches it through @beep/browser's one holder.
 installPageRuntime(appRuntime)
+
+// Hold Ctrl+C over an element to copy feedback. Vite drops this import from staging and production.
+if (import.meta.env.DEV || import.meta.env.MODE === "qa-preview") {
+  prefetchChunk(() => import("react-grab"))
+}
 
 // A failure that is said is logged on the page's runtime, and a defect is reported under a trace of its own.
 installFailureReporting(failureReporting)

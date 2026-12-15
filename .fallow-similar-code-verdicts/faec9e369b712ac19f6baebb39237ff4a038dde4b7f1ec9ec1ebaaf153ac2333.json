@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:faec9e369b712ac19f6baebb39237ff4a038dde4b7f1ec9ec1ebaaf153ac2333",
+  "review_key": "similar-code:review:v1:666df04949fd2de57eeb4a3cc1c77789c7eac7ae3c5cb0d3d3b546448363d3a8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "stepDefect catches tagged failures and formats an Invariant. dieAs takes a raw cause and retains it in ConformanceHarnessFailed."
+}

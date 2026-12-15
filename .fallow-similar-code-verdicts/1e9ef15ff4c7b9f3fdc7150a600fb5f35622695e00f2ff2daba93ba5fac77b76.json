@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1e9ef15ff4c7b9f3fdc7150a600fb5f35622695e00f2ff2daba93ba5fac77b76",
+  "review_key": "similar-code:review:v1:bb71fe6dcdbbd17c6f456b18782ed761399d9f35935c9e7c584cfb2c4931cda4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "wireCodecStatics includes unknown encoding and equivalence. identifierStatics exposes a type guard and omits both."
+}

@@ -7,6 +7,9 @@ import { cn } from "cn"
 import { CircleIcon } from "lucide-react"
 import type * as React from "react"
 
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
+
 // ui-sdk's Radio: one tab stop for the group, arrow keys between radios, and a hidden native radio for the form. The
 // group's value is `null` while nothing is checked. Each part writes its own `data-slot` (`radio-group`, `radio`,
 // `radio-indicator`) and `data-checked`/`data-unchecked`.
@@ -15,15 +18,10 @@ function RadioGroup<T extends string = string>({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof RadioGroupPart<T>>, "className"> & { readonly className?: string }) {
-  return <RadioGroupPart<T> className={cn("grid gap-3", className)} {...props} />
+  return <RadioGroupPart<T> className={cn(controlParts.RadioGroup.className, className)} {...props} />
 }
 
-function RadioIndicator({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof RadioIndicatorPart>, "className"> & { readonly className?: string }) {
-  return <RadioIndicatorPart className={cn("relative flex items-center justify-center", className)} {...props} />
-}
+const RadioIndicator = styledPart(RadioIndicatorPart)(controlParts.RadioIndicator)
 
 function Radio({
   className,
@@ -34,13 +32,7 @@ function Radio({
   readonly children?: React.ReactNode
 }) {
   return (
-    <RadioPart
-      className={cn(
-        "aspect-square size-4 shrink-0 rounded-full border border-input text-primary shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-disabled:cursor-not-allowed data-disabled:opacity-50 dark:bg-input/30 dark:aria-invalid:ring-destructive/40",
-        className
-      )}
-      {...props}
-    >
+    <RadioPart className={cn(controlParts.Radio.className, className)} {...props}>
       {children ?? (
         <RadioIndicator>
           <CircleIcon

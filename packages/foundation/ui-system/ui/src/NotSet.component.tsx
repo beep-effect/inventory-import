@@ -5,11 +5,13 @@
  * @packageDocumentation
  */
 
+import { screenParts } from "./ScreenParts.data.ts"
+
 /**
  * A missing optional value: words in grey, never "null" or a dash.
  *
  * @category constructors
  */
 export function NotSet() {
-  return <span className="text-muted-foreground">Not set</span>
+  return <span className={screenParts.NotSet.className}>{screenParts.NotSet.text}</span>
 }

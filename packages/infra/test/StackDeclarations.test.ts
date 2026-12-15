@@ -837,6 +837,7 @@ layer(
       yield* inventoryForStage
       const stack = yield* Alchemy.Stack
       const site = resourceProps(stack, "Website")
+      expect(site).toHaveProperty("vite.mode", "qa-preview")
       expect(site).toMatchObject({ workersDev: true, env: { AUTH_EMAIL_FROM: "sender@example.test" } })
       expect(site).not.toHaveProperty("domain")
       expect(stack.resources).not.toHaveProperty("AuthTurnstile")
@@ -922,6 +923,7 @@ layer(declarationLayer({ stage: "prod", env: { DEPLOY_WITHOUT_MODEL_KEY: "true" 
       > {
         yield* inventoryForStage
         const stack = yield* Alchemy.Stack
+        expect(resourceProps(stack, "Website")).not.toHaveProperty("vite.mode", "qa-preview")
         for (const name of switchNames) expect(websiteEnv(stack)).not.toHaveProperty(name)
       })
     )
@@ -943,6 +945,7 @@ layer(
     > {
       yield* inventoryForStage
       const stack = yield* Alchemy.Stack
+      expect(resourceProps(stack, "Website")).not.toHaveProperty("vite.mode", "qa-preview")
       for (const name of switchNames) expect(websiteEnv(stack)).not.toHaveProperty(name)
     })
   )
@@ -1079,6 +1082,7 @@ layer(
       expect(websiteEnv(stack)).not.toHaveProperty("AUTH_EMAIL")
       expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env.AUTH_DATABASE")
       expect(resourceProps(stack, "Website")).toMatchObject({ workersDev: true })
+      expect(resourceProps(stack, "Website")).toHaveProperty("vite.mode", "qa-preview")
       expect(websiteEnv(stack)).toMatchObject({ APP_HISTORY: { namespace: "inventory-history-pr-42" } })
       expect(websiteEnv(stack)).toHaveProperty("APP_LOADER")
       expect(resourceProps(stack, "AppLoader")).toMatchObject({

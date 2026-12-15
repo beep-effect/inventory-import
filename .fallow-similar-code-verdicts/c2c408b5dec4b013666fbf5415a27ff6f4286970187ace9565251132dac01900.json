@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c2c408b5dec4b013666fbf5415a27ff6f4286970187ace9565251132dac01900",
+  "review_key": "similar-code:review:v1:902e47b2171ada3f7e8b039ae4ae48d937f86d616e86ced95d2183602e27b75c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Exiftool returns a completed handle with injected stdout. The MCP spawner forwards stdin and keeps the line stream running."
+}

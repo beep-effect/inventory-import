@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9414361a4b5d27abd97b990011465b094725a25aeb5a689a2abaca806539874b",
+  "review_key": "similar-code:review:v1:bfa0e3a590accbf2bf1955b5a639153ea737c473b87975626a1b367e487542ae",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The table heading subscribes to visibility and sorting. The grid heading subscribes to resize state and delegates the resizable heading."
+}

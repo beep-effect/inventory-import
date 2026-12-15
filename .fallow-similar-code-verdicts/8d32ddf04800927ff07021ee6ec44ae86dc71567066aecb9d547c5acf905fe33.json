@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8d32ddf04800927ff07021ee6ec44ae86dc71567066aecb9d547c5acf905fe33",
+  "review_key": "similar-code:review:v1:76fb2f1775cd903645b141af2e5c4195eec88ea1bd10f2978cb9cf581eb120d0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both follow prefix links on mismatch and advance on equality. Sharing this private matcher step would couple text resolution and verified spans to one state representation."
+}

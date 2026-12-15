@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4989040b35848569c7915a6678312a7ab3da56e8075e53a821fd0c6949f89479",
+  "review_key": "similar-code:review:v1:41c73a417391e90e32d8eaf17ea41ca7c286f89d2a79401826a4e02e9f6e5397",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "toExitShape classifies all exits. dieOf asserts the exit contains a defect without typed failures and extracts that defect."
+}

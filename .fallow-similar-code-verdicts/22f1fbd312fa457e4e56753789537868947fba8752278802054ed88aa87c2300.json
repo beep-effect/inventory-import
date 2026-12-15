@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:22f1fbd312fa457e4e56753789537868947fba8752278802054ed88aa87c2300",
+  "review_key": "similar-code:review:v1:030933bfbf72301dc24c1985ed83ac55351dfee056215472c3f5456943a8b80a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "withJsonText attaches a FromJson codec with unknown decoding and Result encoding. jsonText returns a codec with only typed Effect operations."
+}

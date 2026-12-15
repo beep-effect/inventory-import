@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:387eec02bf6b82965dc8cc82c34dde0ac82747f60fbe05b6550d1731fc9b2c77",
+  "review_key": "similar-code:review:v1:c013d40c6fbc1e5b956e0b7ff54b934b478c3ae4d4538c4f45bf6fe4e3d8effa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SchemaParity compares a decoded value directly with expect. Streaming chains Results and asserts success as well as equivalence, preserving its test diagnostics."
+}

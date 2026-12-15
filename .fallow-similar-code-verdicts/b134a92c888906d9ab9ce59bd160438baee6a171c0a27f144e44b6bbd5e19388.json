@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b134a92c888906d9ab9ce59bd160438baee6a171c0a27f144e44b6bbd5e19388",
+  "review_key": "similar-code:review:v1:8222055fa0850a445490e032a317a7ce84b8c35a4084fd09deae6f6565336a61",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The sort menu owns the ordered sorting state and available columns. A sort item edits or removes one criterion and handles its own keyboard focus."
+}

@@ -23,6 +23,8 @@ import * as React from "react"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { dateOfIsoDay, isoDayOf } from "@inventory/ui/Dates.rules"
+import { kitActions } from "@inventory/ui/KitActions.data"
+import { tableParts } from "@inventory/ui/components/TableParts.data"
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
@@ -214,7 +216,7 @@ function DataTableFilterMenuContent<TData extends RowData>({
         <PopoverTrigger
           render={<Button variant="outline" ref={setTrigger} onKeyDown={onTriggerKeyDown} disabled={disabled} />}
         >
-          <ListFilter className="text-muted-foreground" />
+          <ListFilter className={tableParts.DataTableFilterMenuContent.className} />
           Filter
           {hasFilters && (
             <Badge variant="secondary" className="h-[18.24px] px-[5.12px] font-mono text-[10.4px]">
@@ -335,7 +337,7 @@ function DataTableFilterItem<TData extends RowData>({
           id={filterItemId}
           role="listitem"
           tabIndex={-1}
-          className="col-span-full grid grid-cols-subgrid items-center gap-y-2"
+          className={tableParts.DataTableFilterItem.className}
           onKeyDown={onItemKeyDown}
         />
       }
@@ -393,7 +395,7 @@ interface FilterJoinOperatorProps {
 
 function FilterJoinOperator({ index, joinOperator, onJoinOperatorChange }: FilterJoinOperatorProps) {
   if (index === 0) {
-    return <span className="text-sm text-muted-foreground">Where</span>
+    return <span className={tableParts.FilterJoinOperator.className}>{tableParts.FilterJoinOperator.text}</span>
   }
 
   if (index > 1) {
@@ -408,7 +410,7 @@ function FilterJoinOperator({ index, joinOperator, onJoinOperatorChange }: Filte
         if (JoinOperators.is(value)) onJoinOperatorChange(value)
       }}
     >
-      <SelectTrigger aria-label="Select join operator" className="lowercase">
+      <SelectTrigger aria-label={kitActions.SelectJoinOperator.label} className="lowercase">
         <SelectValue placeholder={joinOperator} />
       </SelectTrigger>
       <SelectContent alignItemWithTrigger={false} className="min-w-(--anchor-width) lowercase">
@@ -466,7 +468,7 @@ function FilterFieldSelector<TData extends RowData>({
           <Button
             variant="outline"
             title={column.columnDef.meta?.label}
-            className="w-full max-w-48 min-w-32 max-md:min-w-0"
+            className={tableParts.FilterFieldSelector.className}
           />
         }
       >
@@ -513,10 +515,7 @@ function FilterOperatorSelector({ filter, label, open, onOpenChange, onFilterUpd
         })
       }}
     >
-      <SelectTrigger
-        aria-label={`${label} filter operator`}
-        className="w-32 lowercase max-md:col-span-3 max-md:col-start-2 max-md:row-start-2 max-md:w-full"
-      >
+      <SelectTrigger aria-label={`${label} filter operator`} className={tableParts.FilterOperatorSelector.className}>
         <div className="truncate">
           <SelectValue placeholder={filter.operator} />
         </div>
@@ -552,7 +551,7 @@ function FilterValueInput<TData extends RowData>(props: FilterValueInputProps<TD
           filter.operator === "isEmpty" ? "empty" : "not empty"
         }`}
         aria-live="polite"
-        className="h-8 w-full rounded-lg border border-dashed border-input bg-transparent dark:bg-input/30"
+        className={tableParts.FilterValueInput.className}
       />
     )
   }
@@ -609,7 +608,7 @@ function BooleanFilterValue<TData extends RowData>({
       <SelectTrigger
         id={inputId}
         aria-label={`${column.columnDef.meta?.label ?? column.id} boolean filter`}
-        className="w-full"
+        className={tableParts.BooleanFilterValue.className}
       >
         <SelectValue placeholder="Select value" />
       </SelectTrigger>
@@ -646,7 +645,7 @@ function SelectFilterValue<TData extends RowData>({
             id={inputId}
             aria-label={`${columnMeta?.label ?? column.id} filter value${multiple ? "s" : ""}`}
             variant="outline"
-            className="w-full hover:bg-muted/50 aria-expanded:bg-background dark:aria-expanded:bg-input/30"
+            className={tableParts.SelectFilterValue.className}
           />
         }
       >
@@ -727,7 +726,7 @@ function DateFilterValue<TData extends RowData>({
             id={inputId}
             aria-label={`${label} date filter`}
             variant="outline"
-            className={cn("w-full justify-start text-start", startDate === undefined && "text-muted-foreground")}
+            className={cn(tableParts.DateFilterValue.className, startDate === undefined && "text-muted-foreground")}
           />
         }
       >

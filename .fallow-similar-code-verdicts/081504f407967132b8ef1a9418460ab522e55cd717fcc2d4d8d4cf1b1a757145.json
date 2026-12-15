@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:081504f407967132b8ef1a9418460ab522e55cd717fcc2d4d8d4cf1b1a757145",
+  "review_key": "similar-code:review:v1:d71edf3087cc55e254602769ab522b7f347b8a8e3acaa373ff3dbc37860cb171",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parseLine returns the decoded value or a numbered diagnostic with the parser message. Line.parseResult retains the LineSlice in both outcomes."
+}
