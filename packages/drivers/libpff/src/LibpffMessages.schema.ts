@@ -83,7 +83,7 @@ export class PffexportMessageRecord extends S.Opaque<PffexportMessageRecord, { r
      * import { PffexportMessageRecord } from "@beep/libpff/LibpffMessages"
      *
      * const record = Effect.runSync(
-     *   S.decodeUnknownEffect(PffexportMessageRecord)({
+     *   S.decodeEffect(PffexportMessageRecord)({
      *     attachments: [],
      *     folderPath: "Top of Personal Folders/Inbox",
      *     headers: {},
@@ -108,7 +108,7 @@ export class PffexportMessageRecord extends S.Opaque<PffexportMessageRecord, { r
      * import { PffexportMessageRecord } from "@beep/libpff/LibpffMessages"
      *
      * const record = Effect.runSync(
-     *   S.decodeUnknownEffect(PffexportMessageRecord)({
+     *   S.decodeEffect(PffexportMessageRecord)({
      *     attachments: [],
      *     folderPath: "Top of Personal Folders/Inbox",
      *     headers: { Subject: "Quarterly report" },
@@ -157,7 +157,7 @@ export const encodePffexportMessageRecordJson: {
    * import { encodePffexportMessageRecordJson, PffexportMessageRecord } from "@beep/libpff/LibpffMessages"
    *
    * const record = Effect.runSync(
-   *   S.decodeUnknownEffect(PffexportMessageRecord)({
+   *   S.decodeEffect(PffexportMessageRecord)({
    *     attachments: [],
    *     folderPath: "Inbox",
    *     headers: {},
@@ -181,14 +181,15 @@ export const encodePffexportMessageRecordJson: {
    * import { encodePffexportMessageRecordJson, PffexportMessageRecord } from "@beep/libpff/LibpffMessages"
    *
    * const record = Effect.runSync(
-   *   S.decodeUnknownEffect(PffexportMessageRecord)({
+   *   S.decodeEffect(PffexportMessageRecord)({
    *     attachments: [],
    *     folderPath: "Inbox",
    *     headers: {},
    *     messagePath: "mailbox.export/Inbox/Message00003"
    *   })
    * )
-   * Str.includes("Message00003")(Effect.runSync(encodePffexportMessageRecordJson(record))) // => true
+   * const json = Effect.runSync(encodePffexportMessageRecordJson(record))
+   * Str.includes("Message00003")(json) // => true
    * ```
    */
   (input: PffexportMessageRecord, options?: SchemaAST.ParseOptions): Effect.Effect<string, S.SchemaError>

@@ -36,6 +36,7 @@ import { LibpffError, LibpffErrorOptions } from "@beep/libpff/LibpffError"
 import { PffexportMessageRecord } from "@beep/libpff/LibpffMessages"
 import { PffexportEngineConfig } from "@beep/libpff/LibpffPffexport"
 import { PosixPath } from "@beep/schema/PosixPath"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { fcRuns } from "./support/fcRuns.ts"
 
@@ -143,12 +144,11 @@ describe("@beep/libpff", () => {
         systemdRunPath: "systemd-run"
       })
       const encodedWithoutContext = yield* LibpffError.encodeEffect(errorWithoutContext)
-      strictEqual(JSON.stringify(encodedWithoutContext), '{"_tag":"LibpffError","reason":"Timeout"}')
+      const jsonWithoutContext = yield* UnknownValue.FromJson.encodeEffect(encodedWithoutContext)
+      strictEqual(jsonWithoutContext, '{"_tag":"LibpffError","reason":"Timeout"}')
       const encodedWithContext = yield* LibpffError.encodeEffect(errorWithContext)
-      strictEqual(
-        JSON.stringify(encodedWithContext),
-        '{"_tag":"LibpffError","cause":"pffexport failed","exitCode":2,"reason":"Process"}'
-      )
+      const jsonWithContext = yield* UnknownValue.FromJson.encodeEffect(encodedWithContext)
+      strictEqual(jsonWithContext, '{"_tag":"LibpffError","cause":"pffexport failed","exitCode":2,"reason":"Process"}')
     })
   )
 

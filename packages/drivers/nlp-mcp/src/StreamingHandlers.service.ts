@@ -90,17 +90,13 @@ type StreamFailure =
 const messageOf = (error: unknown): string =>
   P.hasProperty(error, "message") && P.isString(error.message) ? error.message : Inspectable.toStringUnknown(error)
 
-const isDatasetLoadError = S.is(DatasetLoader.DatasetLoadError)
-
-const isInvalidPatternError = S.is(InvalidPatternError)
-
 /** The name of the failure's kind, or `StreamingError` for a failure of no named kind (a bad JSONL line). */
 const reasonOf = (error: StreamFailure): string =>
   PlatformError.isPlatformError(error)
     ? "PlatformError"
-    : isDatasetLoadError(error)
+    : DatasetLoader.DatasetLoadError.is(error)
       ? "DatasetLoadError"
-      : isInvalidPatternError(error)
+      : InvalidPatternError.is(error)
         ? "InvalidPatternError"
         : "StreamingError"
 

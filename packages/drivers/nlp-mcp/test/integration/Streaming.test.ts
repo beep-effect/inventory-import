@@ -37,6 +37,7 @@ import {
   TextStatsOutput
 } from "@beep/nlp-mcp/StreamingTools"
 import { AiToolError } from "@beep/nlp-processing/Tools/_schemas"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { $I } from "../../src/internal/identity.ts"
 
@@ -481,10 +482,10 @@ it.layer(RecordingTestLayer)("SSRF refusal before HTTP execution", (it) => {
 
         const failure = yield* Effect.flip(DatasetLoader.loadText(target.location, {}))
         const encodedFailure = yield* encodeValue({ schema: DatasetLoader.DatasetLoadError, value: failure })
-        strictEqual(
-          JSON.stringify(encodedFailure),
-          `{"_tag":"DatasetLoadError","location":${JSON.stringify(target.location)},"message":${JSON.stringify(message)}}`
-        )
+        const failureJson = yield* UnknownValue.FromJson.encodeEffect(encodedFailure)
+        const locationJson = yield* UnknownValue.FromJson.encodeEffect(target.location)
+        const messageJson = yield* UnknownValue.FromJson.encodeEffect(message)
+        strictEqual(failureJson, `{"_tag":"DatasetLoadError","location":${locationJson},"message":${messageJson}}`)
         const blockedRequests = yield* Ref.get(requests)
         strictEqual(blockedRequests, 0)
       })

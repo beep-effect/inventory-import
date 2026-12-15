@@ -42,6 +42,7 @@ import {
   TextStatsOutput,
   ValidateJsonlOptions
 } from "@beep/nlp-mcp/StreamingTools"
+import { UnknownValue } from "@beep/schema/Wire"
 
 const StringDatasetResult = DatasetResult(S.String)
 
@@ -175,7 +176,7 @@ describe("streaming schema laws", () => {
     })
 
     const wire = encodeResultOf({ schema: DatasetLoadError, value: error }).pipe(
-      Result.map((encoded) => JSON.stringify(encoded))
+      Result.flatMap(UnknownValue.FromJson.encodeResult)
     )
 
     assertSuccess(wire, '{"_tag":"DatasetLoadError","location":"https://example.com/data.json","message":"failed"}')

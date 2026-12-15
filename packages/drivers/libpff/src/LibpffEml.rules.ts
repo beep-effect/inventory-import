@@ -17,8 +17,11 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Base64 from "effect/encoding/Base64"
+
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { $I } from "./internal/identity.ts"
 
@@ -64,7 +67,11 @@ const textEncoder = new TextEncoder()
 
 const trimSurroundingWhitespace = Str.replace(surroundingWhitespacePattern, "")
 
-const lowerCaseHeaderName = Str.toLowerCase
+const HeaderKey = S.String.pipe(
+  S.decode(SchemaTransformation.toLowerCase()),
+  $I.annotate("HeaderKey", { description: "A header name read in lower case, as headers are compared." }),
+  withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
+)
 
 const isLeapYear = (year: number): boolean => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
 
@@ -218,7 +225,10 @@ export const rfc5322DateFromOutlookTimestamp = (value: string): O.Option<string>
   )
 
 const isStructuralHeader = (line: string): boolean =>
-  headerField(line).pipe(O.exists((field) => A.contains(structuralHeaderNames, lowerCaseHeaderName(field.name))))
+  headerField(line).pipe(
+    O.flatMap((field) => HeaderKey.decodeOption(field.name)),
+    O.exists((key) => A.contains(structuralHeaderNames, key))
+  )
 
 /**
  * Normalize a verbatim transport-header block for reuse in an assembled EML.
@@ -639,10 +649,13 @@ interface InternetHeaderField {
 }
 
 const internetHeaderField = (line: string): O.Option<InternetHeaderField> =>
-  O.map(headerField(line), (field) => {
-    const key = lowerCaseHeaderName(field.name)
-    return { key, values: internetHeaderValues({ key, value: trimSurroundingWhitespace(field.rest) }) }
-  })
+  headerField(line).pipe(
+    O.flatMap((field) =>
+      HeaderKey.decodeOption(field.name).pipe(
+        O.map((key) => ({ key, values: internetHeaderValues({ key, value: trimSurroundingWhitespace(field.rest) }) }))
+      )
+    )
+  )
 
 /**
  * Unfold RFC 5322 headers and keep repeated fields in input order.

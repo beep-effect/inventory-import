@@ -9,7 +9,6 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -183,7 +182,7 @@ describe("streaming functions", () => {
             assertTrue(size > 0)
             assertTrue(isUrl("https://example.test/data.txt"))
             assertFalse(isUrl(textFile))
-            assertTrue(S.is(DatasetLoadError)(refused))
+            assertTrue(DatasetLoadError.is(refused))
           })
         )
       })

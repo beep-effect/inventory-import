@@ -149,8 +149,8 @@ export declare namespace DatasetMeta {
  *
  * import { DatasetResult } from "@beep/nlp-mcp/Streaming/DatasetLoader"
  *
- * S.isSchema(DatasetResult(S.String))
- * // => true
+ * const TextResult = S.String.pipe(DatasetResult)
+ * S.isSchema(TextResult) // => true
  * ```
  *
  * @category constructors
