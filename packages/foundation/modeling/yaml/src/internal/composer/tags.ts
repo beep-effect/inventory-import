@@ -38,7 +38,7 @@ import type { ComposerState, NodeMeta } from "./state.ts"
  * tagMap.pipe(tagPrefixFor("!x!"), O.isNone) // => true
  * ```
  *
- * @category converting
+ * @category getters
  */
 export const tagPrefixFor: {
   /**
@@ -404,7 +404,7 @@ const validateTagNode: {
  * state.errors.items()[0]?.code // => "UnresolvedTag"
  * ```
  *
- * @category predicates
+ * @category programs
  */
 export function validateTagHandlesInDocument(
   ...[docCst, state, mode]: [docCst: CstNode, state: ComposerState, mode: "all" | "handles" | "percent" | "properties"]

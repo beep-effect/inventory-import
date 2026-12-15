@@ -150,7 +150,7 @@ const separatorBeforeLaterContentLine: {
  * foldBlockLines(["a", "b", "", "  c"]) // => "a b\n\n  c"
  * ```
  *
- * @category getters
+ * @category converting
  */
 export const foldBlockLines = (lines: ReadonlyArray<string>): string => {
   let result = ""

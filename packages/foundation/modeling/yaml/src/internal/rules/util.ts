@@ -185,7 +185,7 @@ export declare namespace ScalarRole {
  * visitedRole // => "Root"
  * ```
  *
- * @category getters
+ * @category programs
  */
 export const walkScalars: {
   /**
