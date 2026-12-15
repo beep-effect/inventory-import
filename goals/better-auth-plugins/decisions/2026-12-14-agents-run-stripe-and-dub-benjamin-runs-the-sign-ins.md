@@ -3,7 +3,6 @@ type: Decision
 title: "Agents run the Stripe and Dub live proofs; Benjamin runs the live sign-ins"
 date: 2026-12-14
 state: answered
-decides: goals/better-auth-plugins
 chose: benjamin
 asked: dialog
 options:
