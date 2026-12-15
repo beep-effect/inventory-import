@@ -15,6 +15,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
@@ -283,7 +284,7 @@ describe("The Items page's queries through the member Api", () => {
         { commandId: "e1" }
       )
       const answers = yield* Ref.make(0)
-      const answered = answers.pipe(Ref.update((n) => n + 1))
+      const answered = answers.pipe(Ref.update(Num.increment))
       const page = yield* member.ItemsPage(firstPage, { atLeast: receipt }).pipe(
         Effect.tap(() => answered),
         Effect.forkScoped
