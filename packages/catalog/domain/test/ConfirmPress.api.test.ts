@@ -142,7 +142,10 @@ const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Retur
         suggestions: []
       }),
       // The same items whole, with their ids and revisions: what the review's read makes its press's digest from.
-      stored: HashMap.set(state.stored, importId, confirmStock)
+      stored: A.appendAll(
+        state.stored,
+        A.map(confirmStock, (item) => ({ importId, item }))
+      )
     })
   )
   const model = yield* Layer.build(

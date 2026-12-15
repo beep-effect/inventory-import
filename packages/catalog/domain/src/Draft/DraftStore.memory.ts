@@ -88,7 +88,9 @@ export class DraftRowsState extends S.Opaque<DraftRowsState, { readonly brand: u
         suggestions: S.Array(Suggestion)
       })
     ).pipe(S.withConstructorDefault(Effect.sync(HashMap.empty))),
-    stored: S.HashMap(S.String, S.Array(StoredItem)).pipe(S.withConstructorDefault(Effect.sync(HashMap.empty))),
+    stored: S.Array(S.Struct({ importId: S.String, item: StoredItem })).pipe(
+      S.withConstructorDefault(Effect.sync(A.empty))
+    ),
     marks: S.HashSet(InputPlace).pipe(S.withConstructorDefault(Effect.sync(HashSet.empty)))
   }).pipe(
     $I.annotate("DraftRowsState", {
@@ -122,7 +124,7 @@ export declare namespace DraftRowsState {
         readonly suggestions: ReadonlyArray<Suggestion.Encoded>
       }
     >
-    readonly stored: HashMap.HashMap<string, ReadonlyArray<StoredItem.Encoded>>
+    readonly stored: ReadonlyArray<{ readonly importId: string; readonly item: StoredItem.Encoded }>
     readonly marks: HashSet.HashSet<InputPlace.Encoded>
   }
 }
@@ -231,7 +233,7 @@ const applied: {
     takenBack: HashMap.remove(next.takenBack, key),
     places: HashMap.remove(next.places, key),
     compared: HashMap.remove(next.compared, key),
-    stored: HashMap.remove(next.stored, key)
+    stored: A.filter(next.stored, (entry) => entry.importId !== key)
   })
 })
 
@@ -412,7 +414,10 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
       importId: string
     ): Effect.fn.Return<ReadonlyArray<StoredItem>> {
       const state = yield* Ref.get(ref)
-      return state.stored.pipe(HashMap.get(importId), O.match({ onNone: A.empty<StoredItem>, onSome: identity }))
+      return A.map(
+        A.filter(state.stored, (entry) => entry.importId === importId),
+        (entry) => entry.item
+      )
     })
     const write: DraftStoreShape["write"] = Effect.fn("DraftStore.write")(function* (
       writes: ReadonlyArray<DraftWrite>
