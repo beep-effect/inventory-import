@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:39d0d83e97856b93059d22fb3fe07db2206b65968c57613289b09ffe0064822b",
+  "review_key": "similar-code:review:v1:b2aa8e85ad62fa991d7075f41464b6ddd01365c7fd5deae63a82def0b7af7ea3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "resolveSentenceSpan reads the span wink reports for a sentence and checks it lies within the document; sequentialSpan derives one from the running token position and is only its fallback, which resolveSentenceSpan calls."
+}

@@ -52,23 +52,7 @@ import {
   WriteXmpPacketRequest
 } from "@beep/exiftool/ExiftoolModels"
 import { IdentityAuthority } from "@beep/rdf/Authority"
-
-/** A property that `decode(encode(x))` is equivalent to `x`, run over values generated from the schema. */
-const roundTrips = <T, E>(subject: { readonly name: string; readonly schema: S.Codec<T, E> }): void => {
-  const equivalent = S.toEquivalence(subject.schema)
-  const encode = S.encodeEffect(subject.schema)
-  const decode = S.decodeEffect(subject.schema)
-  it.effect.prop(
-    `round-trips ${subject.name} through encoded form`,
-    [Arbitrary.schema(subject.schema)],
-    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
-      const encoded = yield* encode(value)
-      const decoded = yield* decode(encoded)
-      assertTrue(equivalent(decoded, value))
-    }),
-    { arbitrary: { runs: 25 } }
-  )
-}
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 
 const fullProvenance = BeepQaProvenance.make({
   actionId: "act-9",
