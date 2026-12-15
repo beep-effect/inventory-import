@@ -29,7 +29,7 @@ import { Repo } from "./Repo.service.ts"
 import { PageOptions } from "./Rest.schema.ts"
 import { $I } from "./internal/identity.ts"
 import { numericId } from "./internal/ids.ts"
-import { UnstubbedTarget, unstubbedFor } from "./internal/testDouble.ts"
+import { UnstubbedTarget, unstubbedFor, withOverrides } from "./internal/testDouble.ts"
 
 // literal-case: GitHub's workflow run status value for a finished run
 const WorkflowRunCompletedStatus = LiteralKit(["completed"]).pipe(
@@ -140,7 +140,7 @@ export class WorkflowInfo extends S.Opaque<WorkflowInfo, { readonly brand: uniqu
     ),
     /** The workflow's display name. */
     name: S.String.pipe(S.annotateKey({ description: "The workflow's display name." })),
-    /** Repository-relative path, e.g. `.github/workflows/ci.yml`. */
+    /** The workflow file's path, relative to the repository root. */
     path: S.String.pipe(S.annotateKey({ description: "Repository-relative workflow path." })),
     /** GitHub's state string; see the Details above before branching on it. */
     state: S.String.pipe(S.annotateKey({ description: "GitHub's uninterpreted workflow state string." }))
@@ -476,6 +476,17 @@ export interface WorkflowDispatchShape {
 
 const unstubbed = unstubbedFor(UnstubbedTarget.make({ service: "WorkflowDispatch" }))
 
+const unstubbedMembers: WorkflowDispatchShape = {
+  dispatch: dual(3, (_self: string, _ref: string, _options: WorkflowDispatchOptions.Encoded) =>
+    Effect.die(unstubbed("dispatch"))
+  ),
+  dispatchAndWait: dual(3, (_self: string, _ref: string, _options: WorkflowDispatchAndWaitOptions.Encoded) =>
+    Effect.die(unstubbed("dispatchAndWait"))
+  ),
+  list: Effect.die(unstubbed("list")),
+  runStatus: () => Effect.die(unstubbed("runStatus"))
+}
+
 /**
  * Dispatch workflows, wait for the run they start, and list the repository's workflows.
  *
@@ -525,7 +536,7 @@ export class WorkflowDispatch extends Context.Service<WorkflowDispatch, Workflow
    */
   static readonly layer: Layer.Layer<WorkflowDispatch, never, GitHubClient> = Layer.effect(
     this,
-    Effect.map(GitHubClient, (client) => make(client))
+    GitHubClient.pipe(Effect.map((client) => make(client)))
   )
 
   /**
@@ -541,33 +552,18 @@ export class WorkflowDispatch extends Context.Service<WorkflowDispatch, Workflow
    * ```ts
    * import * as Effect from "effect/Effect"
    *
+   * import { Repo, RepoRef } from "@beep/github/Repo"
    * import { WorkflowDispatch } from "@beep/github/WorkflowDispatch"
    *
    * const workflows = WorkflowDispatch.makeTest({ list: Effect.succeed([]) })
-   * Effect.runSync(workflows.list).length // => 0
+   * const repo = RepoRef.make({ owner: "acme", repo: "app" })
+   * workflows.list.pipe(Effect.provideService(Repo, repo), Effect.runSync).length // => 0
    * ```
    *
    * @category constructors
    */
-  static readonly makeTest = (overrides?: Partial<WorkflowDispatchShape>): WorkflowDispatchShape => {
-    const dispatch: WorkflowDispatchShape["dispatch"] = P.isUndefined(overrides?.dispatch)
-      ? dual(3, (_self: string, _ref: string, _options: WorkflowDispatchOptions.Encoded) =>
-          Effect.die(unstubbed("dispatch"))
-        )
-      : overrides.dispatch
-    const dispatchAndWait: WorkflowDispatchShape["dispatchAndWait"] = P.isUndefined(overrides?.dispatchAndWait)
-      ? dual(3, (_self: string, _ref: string, _options: WorkflowDispatchAndWaitOptions.Encoded) =>
-          Effect.die(unstubbed("dispatchAndWait"))
-        )
-      : overrides.dispatchAndWait
-    const list: WorkflowDispatchShape["list"] = P.isUndefined(overrides?.list)
-      ? Effect.die(unstubbed("list"))
-      : overrides.list
-    const runStatus: WorkflowDispatchShape["runStatus"] = P.isUndefined(overrides?.runStatus)
-      ? () => Effect.die(unstubbed("runStatus"))
-      : overrides.runStatus
-    return { dispatch, dispatchAndWait, list, runStatus }
-  }
+  static readonly makeTest: (overrides?: Partial<WorkflowDispatchShape>) => WorkflowDispatchShape = (overrides) =>
+    withOverrides(unstubbedMembers, overrides)
 
   /**
    * {@link WorkflowDispatch.makeTest} behind a `Layer`.
@@ -576,14 +572,19 @@ export class WorkflowDispatch extends Context.Service<WorkflowDispatch, Workflow
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
    *
+   * import { Repo, RepoRef } from "@beep/github/Repo"
    * import { WorkflowDispatch } from "@beep/github/WorkflowDispatch"
    *
    * const count = Effect.flatMap(WorkflowDispatch, (workflows) => workflows.list).pipe(
-   *   Effect.map((all) => all.length),
-   *   Effect.provide(WorkflowDispatch.layerTest({ list: Effect.succeed([]) }))
+   *   Effect.map((all) => all.length)
    * )
-   * Effect.runSync(count) // => 0
+   * const task = Effect.gen(function* () {
+   *   const services = yield* Layer.build(WorkflowDispatch.layerTest({ list: Effect.succeed([]) }))
+   *   return yield* count.pipe(Effect.provideContext(services))
+   * }).pipe(Effect.scoped, Effect.provideService(Repo, RepoRef.make({ owner: "acme", repo: "app" })))
+   * Effect.runSync(task) // => 0
    * ```
    *
    * @category layers
@@ -665,11 +666,7 @@ const make = (client: GitHubClientShape): WorkflowDispatchShape => {
     return yield* statusOf("WorkflowDispatch.runStatus", raw)
   })
 
-  const list: WorkflowDispatchShape["list"] = Effect.fn("WorkflowDispatch.list")(function* (): Effect.fn.Return<
-    ReadonlyArray<WorkflowInfo>,
-    GitHubError,
-    Repo
-  > {
+  const list: WorkflowDispatchShape["list"] = Effect.gen(function* () {
     const { owner, repo } = yield* Repo
     const workflows = yield* client.paginate(
       "GET /repos/{owner}/{repo}/actions/workflows",
@@ -691,7 +688,7 @@ const make = (client: GitHubClientShape): WorkflowDispatchShape => {
         ),
       { concurrency: 1 }
     )
-  })()
+  }).pipe(Effect.withSpan("WorkflowDispatch.list"))
 
   const discover = Effect.fnUntraced(function* (
     search: RunSearch
@@ -751,7 +748,7 @@ const make = (client: GitHubClientShape): WorkflowDispatchShape => {
       const interval = intervalOf(options.poll)
       const timeout = timeoutOf(options.poll)
       if (!Duration.isPositive(interval)) {
-        return yield* Effect.fail(GitHubError.rejected(DISPATCH_AND_WAIT, 422, "polling interval must be positive"))
+        return yield* GitHubError.rejected(DISPATCH_AND_WAIT, 422, "polling interval must be positive")
       }
       const expired = GitHubError.rejected(
         DISPATCH_AND_WAIT,

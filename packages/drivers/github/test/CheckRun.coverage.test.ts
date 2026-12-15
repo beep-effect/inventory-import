@@ -36,17 +36,17 @@ describe("CheckRun test double", () => {
     "every unstubbed member names the missing override when it runs",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const service = CheckRun.makeTest()
-      const create = yield* defectMessage(service.create("lint", "sha", none).pipe(Repo.provide(STUB_REPO)))
+      const create = yield* service.create("lint", "sha", none).pipe(Repo.provide(STUB_REPO), defectMessage)
       assert.match(create, /CheckRun.makeTest: create/)
-      const get = yield* defectMessage(service.get(3).pipe(Repo.provide(STUB_REPO)))
+      const get = yield* service.get(3).pipe(Repo.provide(STUB_REPO), defectMessage)
       assert.match(get, /CheckRun.makeTest: get/)
-      const update = yield* defectMessage(service.update(3, output).pipe(Repo.provide(STUB_REPO)))
+      const update = yield* service.update(3, output).pipe(Repo.provide(STUB_REPO), defectMessage)
       assert.match(update, /CheckRun.makeTest: update/)
-      const complete = yield* defectMessage(service.complete(3, success, none).pipe(Repo.provide(STUB_REPO)))
+      const complete = yield* service.complete(3, success, none).pipe(Repo.provide(STUB_REPO), defectMessage)
       assert.match(complete, /CheckRun.makeTest: complete/)
-      const bracket = yield* defectMessage(
-        service.withCheckRun("lint", "sha", () => Effect.void).pipe(Repo.provide(STUB_REPO))
-      )
+      const bracket = yield* service
+        .withCheckRun("lint", "sha", () => Effect.void)
+        .pipe(Repo.provide(STUB_REPO), defectMessage)
       assert.match(bracket, /CheckRun.makeTest: withCheckRun/)
     })
   )
@@ -56,7 +56,7 @@ describe("CheckRun test double", () => {
       "default layer exposes the fail-loud double",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, CheckRun> {
         const service = yield* CheckRun
-        const get = yield* defectMessage(service.get(3).pipe(Repo.provide(STUB_REPO)))
+        const get = yield* service.get(3).pipe(Repo.provide(STUB_REPO), defectMessage)
         assert.match(get, /CheckRun.makeTest: get/)
       })
     )

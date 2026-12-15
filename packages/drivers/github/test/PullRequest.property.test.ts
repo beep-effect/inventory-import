@@ -7,8 +7,7 @@ import {
   PullRequestInfo,
   UpsertedPullRequest
 } from "@beep/github/PullRequest"
-
-import { roundTrips } from "./support/roundTrips.ts"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 
 describe("PullRequest schema round trips", () => {
   roundTrips({ name: "MergeMethod", schema: MergeMethod })

@@ -4,10 +4,10 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import type * as S from "effect/Schema"
 
-import { RateLimitSnapshot, RetryableFailure, RetryPolicy } from "@beep/github/Resilience"
+import { RateLimitSnapshot, RetryPolicy, RetryableFailure } from "@beep/github/Resilience"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 
 import { fcRuns } from "./support/fcRuns.ts"
-import { roundTrips } from "./support/roundTrips.ts"
 
 const policyInMillis = (policy: RetryPolicy) => ({
   maxRetries: policy.maxRetries,

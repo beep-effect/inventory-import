@@ -76,9 +76,9 @@ describe("bundle reachability: the tree-shaking invariant over the runtime impor
       "nothing but the secret writer reaches the sealed-box pair",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, FileSystem.FileSystem> {
         const sources = yield* readSources()
-        const others = A.filter(
-          modulesOf(sources),
-          (module) => module !== SECRET_WRITER && module !== "internal/crypto.ts"
+        const others = sources.pipe(
+          modulesOf,
+          A.filter((module) => module !== SECRET_WRITER && module !== "internal/crypto.ts")
         )
         A.forEach(others, (module) => {
           const reached = ImportGraph.closure(sources, module).packages
@@ -157,7 +157,10 @@ describe("bundle reachability: the tree-shaking invariant over the runtime impor
       "every public module in src/ is an export of the manifest, and every export is a module in src/",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, FileSystem.FileSystem> {
         const sources = yield* readSources()
-        const publicModules = A.filter(modulesOf(sources), (module) => !isInternal(module))
+        const publicModules = sources.pipe(
+          modulesOf,
+          A.filter((module) => !isInternal(module))
+        )
         assert.deepStrictEqual(
           exportedModules,
           publicModules,
@@ -171,7 +174,10 @@ describe("bundle reachability: the tree-shaking invariant over the runtime impor
       Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, FileSystem.FileSystem> {
         const sources = yield* readSources()
         const reached = A.flatMap(exportedModules, (module) => ImportGraph.closure(sources, module).modules)
-        const unreachable = A.filter(modulesOf(sources), (module) => isInternal(module) && !A.contains(reached, module))
+        const unreachable = sources.pipe(
+          modulesOf,
+          A.filter((module) => isInternal(module) && !A.contains(reached, module))
+        )
         assert.deepStrictEqual(unreachable, [], "internal module(s) no exported module imports")
       })
     )

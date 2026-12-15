@@ -26,17 +26,17 @@ describe("GitCommit test double contract", () => {
     "names every unstubbed operation when it runs",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const double = GitCommit.makeTest()
-      const get = yield* defectMessage(double.get("sha").pipe(Repo.provide(STUB_REPO)))
+      const get = yield* double.get("sha").pipe(Repo.provide(STUB_REPO), defectMessage)
       assert.match(get, /GitCommit.makeTest: get\(\)/)
-      const createTree = yield* defectMessage(double.createTree({ changes: [] }).pipe(Repo.provide(STUB_REPO)))
+      const createTree = yield* double.createTree({ changes: [] }).pipe(Repo.provide(STUB_REPO), defectMessage)
       assert.match(createTree, /GitCommit.makeTest: createTree\(\)/)
-      const createCommit = yield* defectMessage(
-        double.createCommit({ message: "m", tree: "t", parents: [] }).pipe(Repo.provide(STUB_REPO))
-      )
+      const createCommit = yield* double
+        .createCommit({ message: "m", tree: "t", parents: [] })
+        .pipe(Repo.provide(STUB_REPO), defectMessage)
       assert.match(createCommit, /GitCommit.makeTest: createCommit\(\)/)
-      const commitFiles = yield* defectMessage(
-        double.commitFiles({ branch: "main", message: "m", changes: [] }).pipe(Repo.provide(STUB_REPO))
-      )
+      const commitFiles = yield* double
+        .commitFiles({ branch: "main", message: "m", changes: [] })
+        .pipe(Repo.provide(STUB_REPO), defectMessage)
       assert.match(commitFiles, /GitCommit.makeTest: commitFiles\(\)/)
     })
   )
@@ -63,7 +63,7 @@ describe("GitCommit test double contract", () => {
       "provides the same unstubbed contract",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, GitCommit> {
         const double = yield* GitCommit
-        const get = yield* defectMessage(double.get("sha").pipe(Repo.provide(STUB_REPO)))
+        const get = yield* double.get("sha").pipe(Repo.provide(STUB_REPO), defectMessage)
         assert.match(get, /not stubbed/)
       })
     )

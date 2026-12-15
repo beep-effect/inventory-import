@@ -8,7 +8,7 @@ import * as S from "effect/Schema"
 
 import type { GitHubErrorKind } from "@beep/github/GitHubError"
 import type { GraphQLErrorEntry } from "@beep/github/GraphQL"
-import { GitHubGraphQLError, GraphQLDocument } from "@beep/github/GraphQL"
+import { GitHubGraphQlError, GraphQLDocument } from "@beep/github/GraphQL"
 
 interface ClassificationCase {
   readonly name: string
@@ -18,7 +18,7 @@ interface ClassificationCase {
   readonly retryable: boolean
 }
 
-const firstEntry = (error: GitHubGraphQLError): O.Option<GraphQLErrorEntry> => A.head(error.errors)
+const firstEntry = (error: GitHubGraphQlError): O.Option<GraphQLErrorEntry> => A.head(error.errors)
 
 describe("GraphQL classification coverage", () => {
   const cases: ReadonlyArray<ClassificationCase> = [
@@ -162,7 +162,7 @@ describe("GraphQL classification coverage", () => {
   ]
   for (const sample of cases) {
     it(sample.name, () => {
-      const error = GitHubGraphQLError.fromThrowable("query", sample.input, 0)
+      const error = GitHubGraphQlError.fromThrowable("query", sample.input, 0)
       assert.strictEqual(error.kind, sample.kind)
       assert.strictEqual(error.reason, sample.reason)
       assert.strictEqual(error.message, `query failed: ${sample.reason}`)
@@ -172,7 +172,7 @@ describe("GraphQL classification coverage", () => {
   }
 
   it("preserves valid entries in order and joins their messages", () => {
-    const error = GitHubGraphQLError.fromThrowable(
+    const error = GitHubGraphQlError.fromThrowable(
       "query",
       {
         errors: [null, { message: "first", type: "CUSTOM" }, { message: "second" }, { message: "third", type: 7 }]
@@ -191,14 +191,14 @@ describe("GraphQL classification coverage", () => {
   })
 
   it("reads response headers when top-level headers are invalid", () => {
-    const error = GitHubGraphQLError.fromThrowable(
+    const error = GitHubGraphQlError.fromThrowable(
       "query",
       { status: 403, headers: null, response: { headers: { "retry-after": "3" } } },
       0
     )
     assert.strictEqual(error.kind, "RateLimited")
     assert.strictEqual(error.retryAfterMillis, 3000)
-    const topLevel = GitHubGraphQLError.fromThrowable(
+    const topLevel = GitHubGraphQlError.fromThrowable(
       "query",
       { status: 403, headers: { "retry-after": "2" }, response: { headers: { "retry-after": "3" } } },
       0
@@ -208,8 +208,8 @@ describe("GraphQL classification coverage", () => {
 
   it("decode failures retain an optional cause and never retry", () => {
     const cause = { detail: "invalid payload" }
-    const withCause = GitHubGraphQLError.decode("query", { reason: "bad response", cause })
-    const withoutCause = GitHubGraphQLError.decode("query", { reason: "bad response" })
+    const withCause = GitHubGraphQlError.decode("query", { reason: "bad response", cause })
+    const withoutCause = GitHubGraphQlError.decode("query", { reason: "bad response" })
     assert.strictEqual(withCause.cause, cause)
     assert.strictEqual(withoutCause.cause, undefined)
     assert.strictEqual(withCause.kind, "Decode")
@@ -227,7 +227,7 @@ describe("GraphQLDocument coverage", () => {
         name: "count",
         document: "query { count }",
         response: S.Struct({ count: S.FiniteFromString })
-      })<{ owner: string }>()
+      })<{ readonly owner: string }>()
       const variables = { owner: "octocat" }
       assert.strictEqual(document.name, "count")
       assert.strictEqual(document.document, "query { count }")
@@ -244,7 +244,7 @@ describe("GraphQLDocument coverage", () => {
     "uses an explicit variable encoder",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const document = GraphQLDocument.make({ name: "echo", document: "query Echo", response: S.String })<{
-        owner: string
+        readonly owner: string
       }>((variables) => ({ login: variables.owner }))
       assert.deepStrictEqual(document.encodeVariables({ owner: "octocat" }), { login: "octocat" })
       const decoded = yield* document.decode("response")
@@ -283,7 +283,7 @@ describe("GraphQL throwable boundary regressions", () => {
       { input: { errors: [Object.assign([], { message: "missing", type: "NOT_FOUND" })] }, kind: "Transport" }
     ]
     for (const sample of samples) {
-      const error = GitHubGraphQLError.fromThrowable("arrays", sample.input, 0)
+      const error = GitHubGraphQlError.fromThrowable("arrays", sample.input, 0)
       assert.strictEqual(error.kind, sample.kind)
       assert.strictEqual(error.retryAfterMillis, undefined)
       assert.deepStrictEqual(error.errors, [])
@@ -293,7 +293,7 @@ describe("GraphQL throwable boundary regressions", () => {
 
   it("retains ordinary object errors and headers", () => {
     const original = { errors: [{ message: "limited", type: "RATE_LIMITED" }], headers: { "retry-after": "2" } }
-    const error = GitHubGraphQLError.fromThrowable("objects", original, 0)
+    const error = GitHubGraphQlError.fromThrowable("objects", original, 0)
     assert.strictEqual(error.kind, "RateLimited")
     assert.strictEqual(error.reason, "limited")
     assertSome(firstEntry(error).pipe(O.map((entry) => entry.type)), "RATE_LIMITED")
@@ -303,7 +303,7 @@ describe("GraphQL throwable boundary regressions", () => {
 
   it("keeps an uncoercible throwable in the typed channel", () => {
     const original = { toString: null }
-    const error = GitHubGraphQLError.fromThrowable("coercion", original, 0)
+    const error = GitHubGraphQlError.fromThrowable("coercion", original, 0)
     assert.strictEqual(error.kind, "Transport")
     assert.strictEqual(error.reason, "Unable to describe GitHub GraphQL failure")
     assert.strictEqual(error.cause, original)
@@ -311,7 +311,7 @@ describe("GraphQL throwable boundary regressions", () => {
 
   it("keeps an uncoercible entry in the typed channel", () => {
     const original = { errors: [{ message: 42, toString: null }] }
-    const error = GitHubGraphQLError.fromThrowable("coercion", original, 0)
+    const error = GitHubGraphQlError.fromThrowable("coercion", original, 0)
     assert.strictEqual(error.kind, "Rejected")
     assert.strictEqual(error.reason, "Unable to describe GitHub GraphQL failure")
     assert.strictEqual(error.cause, original)
@@ -320,11 +320,11 @@ describe("GraphQL throwable boundary regressions", () => {
 
   it("preserves successful custom coercion descriptions", () => {
     const original = { toString: () => "offline" }
-    const error = GitHubGraphQLError.fromThrowable("coercion", original, 0)
+    const error = GitHubGraphQlError.fromThrowable("coercion", original, 0)
     assert.strictEqual(error.reason, "offline")
     assert.strictEqual(error.cause, original)
     const withEntry = { errors: [{ message: 42, toString: () => "entry detail" }] }
-    const entryError = GitHubGraphQLError.fromThrowable("coercion", withEntry, 0)
+    const entryError = GitHubGraphQlError.fromThrowable("coercion", withEntry, 0)
     assert.strictEqual(entryError.reason, "entry detail")
     assertSome(firstEntry(entryError).pipe(O.map((entry) => entry.message)), "entry detail")
     assert.strictEqual(entryError.cause, withEntry)

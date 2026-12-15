@@ -13,7 +13,6 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
-import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -28,7 +27,7 @@ import { PageOptions } from "./Rest.schema.ts"
 import { encryptSecret } from "./internal/crypto.ts"
 import { $I } from "./internal/identity.ts"
 import { decodeListing } from "./internal/responses.ts"
-import { UnstubbedTarget, unstubbedFor } from "./internal/testDouble.ts"
+import { UnstubbedTarget, unstubbedFor, withOverrides } from "./internal/testDouble.ts"
 
 /**
  * Which of a repository's three secret stores an operation acts on.
@@ -340,6 +339,17 @@ const ENVIRONMENT_PUBLIC_KEY = "GET /repos/{owner}/{repo}/environments/{environm
 
 const unstubbed = unstubbedFor(UnstubbedTarget.make({ service: "RepositorySecret" }))
 
+const unstubbedMembers: RepositorySecretShape = {
+  deleteForEnvironment: dual(2, (_self: string, _name: string) => Effect.die(unstubbed("deleteForEnvironment"))),
+  list: () => Effect.die(unstubbed("list")),
+  listForEnvironment: () => Effect.die(unstubbed("listForEnvironment")),
+  remove: dual(2, (_self: string, _scope: SecretScope) => Effect.die(unstubbed("remove"))),
+  set: dual(3, (_self: string, _value: Redacted.Redacted<string>, _scope: SecretScope) => Effect.die(unstubbed("set"))),
+  setForEnvironment: dual(3, (_self: string, _name: string, _value: Redacted.Redacted<string>) =>
+    Effect.die(unstubbed("setForEnvironment"))
+  )
+}
+
 /**
  * Write, list and remove repository and environment secrets, encrypted client-side before they leave the process.
  *
@@ -398,7 +408,7 @@ export class RepositorySecret extends Context.Service<RepositorySecret, Reposito
    */
   static readonly layer: Layer.Layer<RepositorySecret, never, GitHubClient> = Layer.effect(
     this,
-    Effect.map(GitHubClient, (client) => make(client))
+    GitHubClient.pipe(Effect.map((client) => make(client)))
   )
 
   /**
@@ -417,32 +427,8 @@ export class RepositorySecret extends Context.Service<RepositorySecret, Reposito
    *
    * @category constructors
    */
-  static readonly makeTest = (overrides?: Partial<RepositorySecretShape>): RepositorySecretShape => {
-    const given: Partial<RepositorySecretShape> = P.isUndefined(overrides) ? {} : overrides
-    const deleteForEnvironment: RepositorySecretShape["deleteForEnvironment"] = P.isUndefined(
-      given.deleteForEnvironment
-    )
-      ? dual(2, (_self: string, _name: string) => Effect.die(unstubbed("deleteForEnvironment")))
-      : given.deleteForEnvironment
-    const list: RepositorySecretShape["list"] = P.isUndefined(given.list)
-      ? () => Effect.die(unstubbed("list"))
-      : given.list
-    const listForEnvironment: RepositorySecretShape["listForEnvironment"] = P.isUndefined(given.listForEnvironment)
-      ? () => Effect.die(unstubbed("listForEnvironment"))
-      : given.listForEnvironment
-    const remove: RepositorySecretShape["remove"] = P.isUndefined(given.remove)
-      ? dual(2, (_self: string, _scope: SecretScope) => Effect.die(unstubbed("remove")))
-      : given.remove
-    const set: RepositorySecretShape["set"] = P.isUndefined(given.set)
-      ? dual(3, (_self: string, _value: Redacted.Redacted<string>, _scope: SecretScope) => Effect.die(unstubbed("set")))
-      : given.set
-    const setForEnvironment: RepositorySecretShape["setForEnvironment"] = P.isUndefined(given.setForEnvironment)
-      ? dual(3, (_self: string, _name: string, _value: Redacted.Redacted<string>) =>
-          Effect.die(unstubbed("setForEnvironment"))
-        )
-      : given.setForEnvironment
-    return { deleteForEnvironment, list, listForEnvironment, remove, set, setForEnvironment }
-  }
+  static readonly makeTest: (overrides?: Partial<RepositorySecretShape>) => RepositorySecretShape = (overrides) =>
+    withOverrides(unstubbedMembers, overrides)
 
   /**
    * {@link RepositorySecret.makeTest} behind a `Layer`.

@@ -2,9 +2,11 @@ import { assert, it, vi } from "@effect/vitest"
 import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 
-import { GitHubGraphQLError } from "@beep/github/GraphQL"
+import type { GitHubError } from "@beep/github/GitHubError"
+import { GitHubGraphQlError } from "@beep/github/GraphQL"
 import { RateLimitSnapshot, RetryPolicy } from "@beep/github/Resilience"
 
 import { makeTransport } from "../../src/internal/octokit.ts"
@@ -15,7 +17,7 @@ for (const field of ["x-ratelimit-remaining", "x-ratelimit-limit", "x-ratelimit-
     for (const retained of [false, true]) {
       it.effect(
         `ignores invalid complete snapshot ${field}=${value}, prior snapshot ${retained}`,
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubError | void> {
           const prior = RateLimitSnapshot.make({ remaining: 12, limit: 5000, resetEpochSeconds: 1_700_000_000 })
           const refreshed = RateLimitSnapshot.make({ remaining: 8, limit: 5000, resetEpochSeconds: 1_700_000_090 })
           const headers = { ...rateLimitHeaders({ remaining: 0 }), [field]: value }
@@ -39,8 +41,10 @@ for (const field of ["x-ratelimit-remaining", "x-ratelimit-limit", "x-ratelimit-
           assert.deepStrictEqual(response.data, { answer: 42 })
           const afterAnswer = yield* transport.rateLimit
           assert.deepStrictEqual(afterAnswer, retained ? O.some(prior) : O.none())
-          const error = yield* transport.graphql("viewer", "query { viewer { login } }", {}).pipe(Effect.flip)
-          assertTrue(GitHubGraphQLError.is(error))
+          const error = yield* transport
+            .graphql("viewer", "query { viewer { login } }", {})
+            .pipe(Effect.asVoid, Effect.flip)
+          assertTrue(GitHubGraphQlError.is(error))
           assert.strictEqual(error.kind, "NotFound")
           assert.strictEqual(error.reason, "missing")
           assertSome(
@@ -62,7 +66,7 @@ for (const field of ["x-ratelimit-remaining", "x-ratelimit-limit", "x-ratelimit-
 
 for (const thrown of [null, "offline", { status: 404, message: "missing" }, { response: null }]) {
   it.effect(
-    `classifies a throwable without response headers: ${String(thrown)}`,
+    `classifies a throwable without response headers: ${Formatter.format(thrown)}`,
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const script = scriptedFetch([{ status: 200, body: {} }])
       const transport = yield* makeTransport({ retry: RetryPolicy.none, fetch: script.fetch })
@@ -90,7 +94,7 @@ for (const response of [
   { headers: () => ({}) }
 ]) {
   it.effect(
-    `falls back to top-level headers when nested headers are unusable: ${String(response)}`,
+    `falls back to top-level headers when nested headers are unusable: ${Formatter.format(response)}`,
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const script = scriptedFetch([{ status: 200, body: {} }])
       const thrown = { status: 404, message: "missing", response, headers: rateLimitHeaders({ remaining: 12 }) }

@@ -15,7 +15,7 @@ import { Repo } from "@beep/github/Repo"
 
 import { fcRuns } from "./support/fcRuns.ts"
 import { REPO } from "./support/harness.ts"
-import { requestedAt } from "./support/services.ts"
+import { appendTo, requestedAt } from "./support/services.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 const Name = S.String.check(S.isPattern(/^[a-z][a-z0-9]{0,20}$/u))
@@ -31,7 +31,7 @@ const base = Layer.mergeAll(
       }),
       "DELETE /repos/{owner}/{repo}/git/refs/{ref}": Result.succeed("")
     },
-    requested
+    record: appendTo(requested)
   }),
   Repo.layer(REPO)
 )

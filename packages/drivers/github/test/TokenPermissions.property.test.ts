@@ -14,10 +14,10 @@ import {
   TokenPermissionErrorKind,
   TokenPermissions
 } from "@beep/github/TokenPermissions"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { fcRuns } from "./support/fcRuns.ts"
-import { roundTrips } from "./support/roundTrips.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 

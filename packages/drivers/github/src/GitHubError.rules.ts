@@ -278,7 +278,9 @@ export class GitHubError extends S.TaggedError<GitHubError, { readonly brand: un
      * rather than on `reason`. Absent when GitHub sent no `errors` array: some
      * 422s ("Update is not a fast forward") are prose only.
      */
-    validation: S.optionalKey(S.Array(GitHubValidationEntry)).pipe(
+    validation: GitHubValidationEntry.pipe(
+      S.Array,
+      S.optionalKey,
       S.annotateKey({ description: "GitHub's validation entries, when the failed response carried any." })
     ),
     /** The underlying throwable, when one exists. */
@@ -672,13 +674,15 @@ const stringField: {
 const readValidationEntry = (raw: unknown): O.Option<GitHubValidationEntry> => {
   const record = asRecord(raw)
   if (P.isUndefined(record)) return O.none()
-  const fields = O.getSomesStruct({
+  const fields = {
     resource: stringField(record, "resource"),
     field: stringField(record, "field"),
     code: stringField(record, "code"),
     message: stringField(record, "message")
-  })
-  return R.isEmptyRecord(fields) ? O.none() : O.some(GitHubValidationEntry.make(fields))
+  }
+  return R.some(fields, (field) => O.isSome(field))
+    ? O.some(GitHubValidationEntry.make(O.getSomesStruct(fields)))
+    : O.none()
 }
 
 const readValidation = (data: Record<string, unknown> | undefined): ReadonlyArray<GitHubValidationEntry> => {

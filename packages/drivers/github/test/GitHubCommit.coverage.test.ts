@@ -87,13 +87,13 @@ describe("GitHubCommit coverage", () => {
     "unstubbed members name the missing override when they run",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const commits = GitHubCommit.makeTest()
-      const get = yield* defectMessage(commits.get("c").pipe(Repo.provide(STUB_REPO)))
+      const get = yield* commits.get("c").pipe(Repo.provide(STUB_REPO), defectMessage)
       assert.match(get, /get\(\) was called but not stubbed/)
-      const list = yield* defectMessage(commits.list().pipe(Repo.provide(STUB_REPO)))
+      const list = yield* commits.list().pipe(Repo.provide(STUB_REPO), defectMessage)
       assert.match(list, /list\(\) was called but not stubbed/)
-      const compare = yield* defectMessage(commits.compare("a", "b").pipe(Repo.provide(STUB_REPO)))
+      const compare = yield* commits.compare("a", "b").pipe(Repo.provide(STUB_REPO), defectMessage)
       assert.match(compare, /compare\(\) was called but not stubbed/)
-      const changedFiles = yield* defectMessage(commits.changedFiles("c", {}).pipe(Repo.provide(STUB_REPO)))
+      const changedFiles = yield* commits.changedFiles("c", {}).pipe(Repo.provide(STUB_REPO), defectMessage)
       assert.match(changedFiles, /changedFiles\(\) was called but not stubbed/)
       assert.strictEqual(summary.subject, "")
     })
@@ -132,7 +132,7 @@ describe("GitHubCommit coverage", () => {
       "default test layer leaves reads unstubbed",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, GitHubCommit> {
         const commits = yield* GitHubCommit
-        const list = yield* defectMessage(commits.list().pipe(Repo.provide(STUB_REPO)))
+        const list = yield* commits.list().pipe(Repo.provide(STUB_REPO), defectMessage)
         assert.match(list, /list/)
       })
     )

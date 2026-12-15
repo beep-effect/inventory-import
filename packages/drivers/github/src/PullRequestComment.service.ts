@@ -26,7 +26,7 @@ import { Repo } from "./Repo.service.ts"
 import type { PageOptions } from "./Rest.schema.ts"
 import { $I } from "./internal/identity.ts"
 import { numericId } from "./internal/ids.ts"
-import { pageOrAll, textOrEmpty } from "./internal/responses.ts"
+import { pageOrAll } from "./internal/responses.ts"
 import { UnstubbedTarget, unstubbedFor } from "./internal/testDouble.ts"
 
 /**
@@ -351,7 +351,8 @@ const recordOf: {
   ): Effect.fn.Return<CommentRecord, GitHubError> {
     return yield* CommentRecord.decodeEffect({
       id: numericId(raw.id),
-      body: textOrEmpty(raw.body),
+      // Only a missing body reads as empty: any other value goes to the decoder, which refuses what is not text.
+      body: P.isNullish(raw.body) ? "" : raw.body,
       url: raw.html_url
     }).pipe(
       Effect.mapError((cause) =>

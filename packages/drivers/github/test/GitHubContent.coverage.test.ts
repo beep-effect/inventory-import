@@ -76,9 +76,9 @@ describe("GitHubContent coverage", () => {
     "unstubbed members name the missing override when they run",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const content = GitHubContent.makeTest()
-      const getFile = yield* defectMessage(content.getFile("a", {}).pipe(Repo.provide(STUB_REPO)))
+      const getFile = yield* content.getFile("a", {}).pipe(Repo.provide(STUB_REPO), defectMessage)
       assert.match(getFile, /getFile\(\) was called but not stubbed/)
-      const getFileOption = yield* defectMessage(content.getFileOption("a", {}).pipe(Repo.provide(STUB_REPO)))
+      const getFileOption = yield* content.getFileOption("a", {}).pipe(Repo.provide(STUB_REPO), defectMessage)
       assert.match(getFileOption, /getFileOption\(\) was called but not stubbed/)
     })
   )
@@ -110,7 +110,7 @@ describe("GitHubContent coverage", () => {
       "default test layer leaves reads unstubbed",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, GitHubContent> {
         const content = yield* GitHubContent
-        const getFile = yield* defectMessage(content.getFile("a", {}).pipe(Repo.provide(STUB_REPO)))
+        const getFile = yield* content.getFile("a", {}).pipe(Repo.provide(STUB_REPO), defectMessage)
         assert.match(getFile, /getFile/)
       })
     )

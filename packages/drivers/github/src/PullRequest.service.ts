@@ -27,13 +27,13 @@ import { GitHubClient } from "./GitHubClient.service.ts"
 import type { CommitFile } from "./GitHubCommit.service.ts"
 import { fileOf } from "./GitHubCommit.service.ts"
 import { GitHubError } from "./GitHubError.rules.ts"
-import type { GitHubGraphQLError } from "./GraphQL.schema.ts"
+import type { GitHubGraphQlError } from "./GraphQL.schema.ts"
 import { GraphQLDocument } from "./GraphQL.schema.ts"
 import { Repo } from "./Repo.service.ts"
 import { PageOptions } from "./Rest.schema.ts"
 import { $I } from "./internal/identity.ts"
 import { pageOrAll } from "./internal/responses.ts"
-import { UnstubbedTarget, unstubbedFor } from "./internal/testDouble.ts"
+import { UnstubbedTarget, unstubbedFor, withOverrides } from "./internal/testDouble.ts"
 
 /**
  * How a pull request is merged.
@@ -223,7 +223,7 @@ export declare namespace PullRequestInfo {
 export class UpsertedPullRequest extends S.Opaque<UpsertedPullRequest, { readonly brand: unique symbol }>()(
   S.Struct({
     /** The pull request, as created or as updated. */
-    pullRequest: PullRequestInfo.pipe(S.annotateKey({ description: "The pull request, as created or as updated." })),
+    pullRequest: PullRequestInfo,
     /** `true` when a new pull request was opened, `false` when an open one was updated. */
     created: S.Boolean.pipe(
       S.annotateKey({ description: "Whether this operation opened a new pull request rather than updating one." })
@@ -550,7 +550,7 @@ export interface PullRequestShape {
    */
   readonly dequeuePullRequest: (
     entry: MergeQueueEntry
-  ) => Effect.Effect<O.Option<MergeQueueEntry>, GitHubGraphQLError, Repo>
+  ) => Effect.Effect<O.Option<MergeQueueEntry>, GitHubGraphQlError, Repo>
 
   /**
    * Add a pull request to its base branch's merge queue.
@@ -560,7 +560,7 @@ export interface PullRequestShape {
    * Data-first `enqueuePullRequest(pullRequest, options)`; data-last `enqueuePullRequest(options)(pullRequest)`. The
    * queue is pinned to `pullRequest.headSha` unless `options.expectedHeadOid` says otherwise, so a push after the
    * caller read the pull request fails the call instead of queueing a head nobody proved. GitHub refuses the call, as
-   * a `GitHubGraphQLError`, when the pull request cannot be queued now; there is no auto-merge fallback.
+   * a `GitHubGraphQlError`, when the pull request cannot be queued now; there is no auto-merge fallback.
    * `options.jump` puts the entry at the front and rebuilds every group already building.
    *
    * **Gotchas**
@@ -607,7 +607,7 @@ export interface PullRequestShape {
     (options: {
       readonly expectedHeadOid?: string | undefined
       readonly jump?: boolean | undefined
-    }): (self: PullRequestInfo) => Effect.Effect<O.Option<MergeQueueEntry>, GitHubGraphQLError, Repo>
+    }): (self: PullRequestInfo) => Effect.Effect<O.Option<MergeQueueEntry>, GitHubGraphQlError, Repo>
     /**
      * Data-first: the pull request and the options in one call.
      *
@@ -647,7 +647,7 @@ export interface PullRequestShape {
         readonly expectedHeadOid?: string | undefined
         readonly jump?: boolean | undefined
       }
-    ): Effect.Effect<O.Option<MergeQueueEntry>, GitHubGraphQLError, Repo>
+    ): Effect.Effect<O.Option<MergeQueueEntry>, GitHubGraphQlError, Repo>
   }
 
   /** Read one pull request. Fails `NotFound` when it does not exist. */
@@ -862,7 +862,7 @@ export interface PullRequestShape {
    * Fails `NotFound` when the pull request does not exist: GitHub answers with a `NOT_FOUND` error, not a null pull
    * request. GitHub has no REST read of a queue.
    */
-  readonly mergeQueueEntry: (number: number) => Effect.Effect<O.Option<MergeQueueEntry>, GitHubGraphQLError, Repo>
+  readonly mergeQueueEntry: (number: number) => Effect.Effect<O.Option<MergeQueueEntry>, GitHubGraphQlError, Repo>
 
   /**
    * Request reviews from users and/or teams (team slugs).
@@ -966,7 +966,7 @@ export interface PullRequestShape {
      * Effect.isEffect(program) // => true
      * ```
      */
-    (method: MergeMethod | "Off"): (self: PullRequestInfo) => Effect.Effect<void, GitHubGraphQLError, Repo>
+    (method: MergeMethod | "Off"): (self: PullRequestInfo) => Effect.Effect<void, GitHubGraphQlError, Repo>
     /**
      * Data-first: the pull request and the method in one call.
      *
@@ -1000,7 +1000,7 @@ export interface PullRequestShape {
      * Effect.isEffect(program) // => true
      * ```
      */
-    (self: PullRequestInfo, method: MergeMethod | "Off"): Effect.Effect<void, GitHubGraphQLError, Repo>
+    (self: PullRequestInfo, method: MergeMethod | "Off"): Effect.Effect<void, GitHubGraphQlError, Repo>
   }
 
   /**
@@ -1341,7 +1341,7 @@ const makeLive = (client: GitHubClientShape): PullRequestShape => {
     Effect.fn("PullRequest.setAutoMerge")(function* (
       pullRequest: PullRequestInfo,
       method: MergeMethod | "Off"
-    ): Effect.fn.Return<void, GitHubGraphQLError, Repo> {
+    ): Effect.fn.Return<void, GitHubGraphQlError, Repo> {
       const mutation = MergeMethod.is(method)
         ? client.graphql(EnableAutoMerge, {
             pullRequestId: pullRequest.nodeId,
@@ -1360,7 +1360,7 @@ const makeLive = (client: GitHubClientShape): PullRequestShape => {
         readonly expectedHeadOid?: string | undefined
         readonly jump?: boolean | undefined
       }
-    ): Effect.fn.Return<O.Option<MergeQueueEntry>, GitHubGraphQLError, Repo> {
+    ): Effect.fn.Return<O.Option<MergeQueueEntry>, GitHubGraphQlError, Repo> {
       const response = yield* client.graphql(EnqueuePullRequest, {
         pullRequestId: pullRequest.nodeId,
         expectedHeadOid: P.isUndefined(options.expectedHeadOid) ? pullRequest.headSha : options.expectedHeadOid,
@@ -1371,7 +1371,7 @@ const makeLive = (client: GitHubClientShape): PullRequestShape => {
   )
 
   const dequeuePullRequest: PullRequestShape["dequeuePullRequest"] = Effect.fn("PullRequest.dequeuePullRequest")(
-    function* (entry: MergeQueueEntry): Effect.fn.Return<O.Option<MergeQueueEntry>, GitHubGraphQLError, Repo> {
+    function* (entry: MergeQueueEntry): Effect.fn.Return<O.Option<MergeQueueEntry>, GitHubGraphQlError, Repo> {
       const response = yield* client.graphql(DequeuePullRequest, { id: entry.id })
       return O.map(response.dequeuePullRequest.mergeQueueEntry, entryOf(entry.pullRequestNumber))
     }
@@ -1379,7 +1379,7 @@ const makeLive = (client: GitHubClientShape): PullRequestShape => {
 
   const mergeQueueEntry: PullRequestShape["mergeQueueEntry"] = Effect.fn("PullRequest.mergeQueueEntry")(function* (
     number: number
-  ): Effect.fn.Return<O.Option<MergeQueueEntry>, GitHubGraphQLError, Repo> {
+  ): Effect.fn.Return<O.Option<MergeQueueEntry>, GitHubGraphQlError, Repo> {
     const { owner, repo } = yield* Repo
     const response = yield* client.graphql(ReadQueueEntry, { owner, name: repo, number })
     return response.repository.pipe(
@@ -1408,6 +1408,27 @@ const makeLive = (client: GitHubClientShape): PullRequestShape => {
 }
 
 const unstubbed = unstubbedFor(UnstubbedTarget.make({ service: "PullRequest" }))
+
+const unstubbedMembers: PullRequestShape = {
+  addLabels: dual(2, (_number: number, _labels: ReadonlyArray<string>) => Effect.die(unstubbed("addLabels"))),
+  create: () => Effect.die(unstubbed("create")),
+  dequeuePullRequest: () => Effect.die(unstubbed("dequeuePullRequest")),
+  enqueuePullRequest: dual(2, (_pullRequest: PullRequestInfo, _options: unknown) =>
+    Effect.die(unstubbed("enqueuePullRequest"))
+  ),
+  get: () => Effect.die(unstubbed("get")),
+  list: () => Effect.die(unstubbed("list")),
+  listAssociatedWithCommit: dual(2, (_sha: string, _options: unknown) =>
+    Effect.die(unstubbed("listAssociatedWithCommit"))
+  ),
+  listFiles: dual(2, (_number: number, _options: unknown) => Effect.die(unstubbed("listFiles"))),
+  merge: dual(2, (_number: number, _options: unknown) => Effect.die(unstubbed("merge"))),
+  mergeQueueEntry: () => Effect.die(unstubbed("mergeQueueEntry")),
+  requestReviewers: dual(2, (_number: number, _reviewers: unknown) => Effect.die(unstubbed("requestReviewers"))),
+  setAutoMerge: dual(2, (_pullRequest: PullRequestInfo, _method: unknown) => Effect.die(unstubbed("setAutoMerge"))),
+  update: dual(2, (_number: number, _patch: unknown) => Effect.die(unstubbed("update"))),
+  upsert: () => Effect.die(unstubbed("upsert"))
+}
 
 /**
  * Read, list, create, update, merge and label pull requests, and control auto-merge and the merge queue.
@@ -1478,65 +1499,8 @@ export class PullRequest extends Context.Service<PullRequest, PullRequestShape>(
    *
    * @category constructors
    */
-  static readonly makeTest = (overrides?: Partial<PullRequestShape>): PullRequestShape => {
-    const given: Partial<PullRequestShape> = P.isUndefined(overrides) ? {} : overrides
-    const addLabels: PullRequestShape["addLabels"] = P.isUndefined(given.addLabels)
-      ? dual(2, (_number: number, _labels: ReadonlyArray<string>) => Effect.die(unstubbed("addLabels")))
-      : given.addLabels
-    const create: PullRequestShape["create"] = P.isUndefined(given.create)
-      ? () => Effect.die(unstubbed("create"))
-      : given.create
-    const dequeuePullRequest: PullRequestShape["dequeuePullRequest"] = P.isUndefined(given.dequeuePullRequest)
-      ? () => Effect.die(unstubbed("dequeuePullRequest"))
-      : given.dequeuePullRequest
-    const enqueuePullRequest: PullRequestShape["enqueuePullRequest"] = P.isUndefined(given.enqueuePullRequest)
-      ? dual(2, (_pullRequest: PullRequestInfo, _options: unknown) => Effect.die(unstubbed("enqueuePullRequest")))
-      : given.enqueuePullRequest
-    const get: PullRequestShape["get"] = P.isUndefined(given.get) ? () => Effect.die(unstubbed("get")) : given.get
-    const list: PullRequestShape["list"] = P.isUndefined(given.list) ? () => Effect.die(unstubbed("list")) : given.list
-    const listAssociatedWithCommit: PullRequestShape["listAssociatedWithCommit"] = P.isUndefined(
-      given.listAssociatedWithCommit
-    )
-      ? dual(2, (_sha: string, _options: unknown) => Effect.die(unstubbed("listAssociatedWithCommit")))
-      : given.listAssociatedWithCommit
-    const listFiles: PullRequestShape["listFiles"] = P.isUndefined(given.listFiles)
-      ? dual(2, (_number: number, _options: unknown) => Effect.die(unstubbed("listFiles")))
-      : given.listFiles
-    const merge: PullRequestShape["merge"] = P.isUndefined(given.merge)
-      ? dual(2, (_number: number, _options: unknown) => Effect.die(unstubbed("merge")))
-      : given.merge
-    const mergeQueueEntry: PullRequestShape["mergeQueueEntry"] = P.isUndefined(given.mergeQueueEntry)
-      ? () => Effect.die(unstubbed("mergeQueueEntry"))
-      : given.mergeQueueEntry
-    const requestReviewers: PullRequestShape["requestReviewers"] = P.isUndefined(given.requestReviewers)
-      ? dual(2, (_number: number, _reviewers: unknown) => Effect.die(unstubbed("requestReviewers")))
-      : given.requestReviewers
-    const setAutoMerge: PullRequestShape["setAutoMerge"] = P.isUndefined(given.setAutoMerge)
-      ? dual(2, (_pullRequest: PullRequestInfo, _method: unknown) => Effect.die(unstubbed("setAutoMerge")))
-      : given.setAutoMerge
-    const update: PullRequestShape["update"] = P.isUndefined(given.update)
-      ? dual(2, (_number: number, _patch: unknown) => Effect.die(unstubbed("update")))
-      : given.update
-    const upsert: PullRequestShape["upsert"] = P.isUndefined(given.upsert)
-      ? () => Effect.die(unstubbed("upsert"))
-      : given.upsert
-    return {
-      addLabels,
-      create,
-      dequeuePullRequest,
-      enqueuePullRequest,
-      get,
-      list,
-      listAssociatedWithCommit,
-      listFiles,
-      merge,
-      mergeQueueEntry,
-      requestReviewers,
-      setAutoMerge,
-      update,
-      upsert
-    }
-  }
+  static readonly makeTest: (overrides?: Partial<PullRequestShape>) => PullRequestShape = (overrides) =>
+    withOverrides(unstubbedMembers, overrides)
 
   /**
    * {@link PullRequest.makeTest} behind a `Layer`.
@@ -1546,8 +1510,10 @@ export class PullRequest extends Context.Service<PullRequest, PullRequestShape>(
    * ```ts
    * import * as Effect from "effect/Effect"
    * import { dual } from "effect/Function"
+   * import * as Layer from "effect/Layer"
    *
    * import { PullRequest } from "@beep/github/PullRequest"
+   * import { Repo, RepoRef } from "@beep/github/Repo"
    *
    * const program = Effect.gen(function* () {
    *   const pulls = yield* PullRequest
@@ -1557,7 +1523,11 @@ export class PullRequest extends Context.Service<PullRequest, PullRequestShape>(
    * const layer = PullRequest.layerTest({
    *   addLabels: dual(2, (_number: number, _labels: ReadonlyArray<string>) => Effect.void)
    * })
-   * Effect.runSync(Effect.provide(program, layer)) // => "labels added"
+   * const task = Effect.gen(function* () {
+   *   const services = yield* Layer.build(layer)
+   *   return yield* program.pipe(Effect.provideContext(services))
+   * }).pipe(Effect.scoped, Effect.provideService(Repo, RepoRef.make({ owner: "acme", repo: "app" })))
+   * Effect.runSync(task) // => "labels added"
    * ```
    *
    * @category layers

@@ -5,6 +5,7 @@ import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import type * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -17,8 +18,9 @@ import * as Stream from "effect/Stream"
 import type { GitHubClientShape } from "@beep/github/GitHubClient"
 import { GitHubClient, RecordedCall } from "@beep/github/GitHubClient"
 import { GitHubError, GitHubValidationEntry } from "@beep/github/GitHubError"
-import { GitHubGraphQLError, GraphQLDocument } from "@beep/github/GraphQL"
+import { GitHubGraphQlError, GraphQLDocument } from "@beep/github/GraphQL"
 import { RateLimitSnapshot, RetryPolicy } from "@beep/github/Resilience"
+import type * as Rest from "@beep/github/Rest"
 import { PageOptions } from "@beep/github/Rest"
 
 import type { Reply, ScriptedFetch } from "./support/fixtures.ts"
@@ -30,6 +32,7 @@ import {
   repositoryFixture,
   scriptedFetch
 } from "./support/fixtures.ts"
+import { appendTo } from "./support/services.ts"
 
 const TOKEN = Redacted.make("ghs_test")
 
@@ -88,7 +91,7 @@ describe("GitHubClient.request", () => {
     name: "takes the route last in the data-last form",
     replies: [{ status: 200, body: { default_branch: "main" } }],
     use: Effect.fnUntraced(function* ({ client }: ClientCase): Effect.fn.Return<void, GitHubError> {
-      const readRepo = client.request(params)
+      const readRepo = client.request<"GET /repos/{owner}/{repo}">(params)
       const repo = yield* readRepo("GET /repos/{owner}/{repo}")
       assert.strictEqual(repo.default_branch, "main")
     })
@@ -448,7 +451,7 @@ describe("GitHubClient.graphql", () => {
   withClient({
     name: "decodes the document's response",
     replies: [{ status: 200, body: { data: { viewer: { login: "octocat" } } } }],
-    use: Effect.fnUntraced(function* ({ client }: ClientCase): Effect.fn.Return<void, GitHubGraphQLError> {
+    use: Effect.fnUntraced(function* ({ client }: ClientCase): Effect.fn.Return<void, GitHubGraphQlError> {
       const result = yield* client.graphql(Viewer, {})
       assert.strictEqual(result.viewer.login, "octocat")
     })
@@ -457,8 +460,10 @@ describe("GitHubClient.graphql", () => {
   withClient({
     name: "takes the document last in the data-last form",
     replies: [{ status: 200, body: { data: { viewer: { login: "octocat" } } } }],
-    use: Effect.fnUntraced(function* ({ client }: ClientCase): Effect.fn.Return<void, GitHubGraphQLError> {
-      const result = yield* client.graphql({})(Viewer)
+    use: Effect.fnUntraced(function* ({ client }: ClientCase): Effect.fn.Return<void, GitHubGraphQlError> {
+      const result = yield* client.graphql<{ readonly viewer: { readonly login: string } }, Record<string, never>>({})(
+        Viewer
+      )
       assert.strictEqual(result.viewer.login, "octocat")
     })
   })
@@ -495,7 +500,7 @@ describe("GitHubClient.graphql", () => {
     use: Effect.fnUntraced(function* ({ client }: ClientCase): Effect.fn.Return<void, unknown> {
       const error = yield* Effect.flip(client.graphql(Viewer, {}))
       assert.strictEqual(error.kind, "Decode")
-      assertTrue(GitHubGraphQLError.is(error))
+      assertTrue(GitHubGraphQlError.is(error))
     })
   })
 })
@@ -574,7 +579,10 @@ describe("GitHubClient.makeTest", () => {
 
   it.effect(
     "dies loudly on an unstubbed member rather than fabricating an answer",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Exit.Exit<ReadonlyArray<Rest.Item<"GET /repos/{owner}/{repo}/pulls">>, GitHubError> | S.SchemaError
+    > {
       const double = GitHubClient.makeTest({})
       const message = yield* defectMessage(double.paginate("GET /repos/{owner}/{repo}/pulls", params, PageOptions.all))
       assert.match(message, /was called but not stubbed/)
@@ -596,7 +604,7 @@ describe("GitHubClient.layerFixture", () => {
     const items = A.makeBy(250, (index) => ({ number: index }))
     const layer = GitHubClient.layerFixture({
       paginate: { "GET /repos/{owner}/{repo}/pulls": Result.succeed(A.map(items, (item) => pullFixture(item))) },
-      requested
+      record: appendTo(requested)
     })
     it.layer(layer, { timeout: "30 seconds" })((it) => {
       it.effect(
@@ -626,7 +634,7 @@ describe("GitHubClient.layerFixture", () => {
     const requested: Array<RecordedCall> = []
     const layer = GitHubClient.layerFixture({
       request: { "GET /repos/{owner}/{repo}": Result.succeed(repositoryFixture({ default_branch: "main" })) },
-      requested
+      record: appendTo(requested)
     })
     it.layer(layer, { timeout: "30 seconds" })((it) => {
       it.effect(
@@ -665,7 +673,13 @@ describe("GitHubClient.layerFixture", () => {
   it.layer(GitHubClient.layerFixture({}), { timeout: "30 seconds" })((it) => {
     it.effect(
       "dies by default when a route has no recorded fixture",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, GitHubClient> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | Exit.Exit<Rest.Data<"GET /repos/{owner}/{repo}">, GitHubError>
+        | Exit.Exit<Rest.Data<"GET /repos/{owner}/{repo}"> | string>
+        | S.SchemaError,
+        GitHubClient
+      > {
         const client = yield* GitHubClient
         const missing = client.request("GET /repos/{owner}/{repo}", params)
         const message = yield* defectMessage(missing)
@@ -689,12 +703,15 @@ describe("GitHubClient.layerFixture", () => {
       document: "query ProbeDocument($login:String!){ user(login:$login){ id } }",
       response: S.Struct({ user: S.Struct({ id: S.String }) })
     })<{ readonly login: string }>()
-    it.layer(GitHubClient.layerFixture({ graphql: { ProbeDocument: { user: { id: "U_1" } } }, requested }), {
-      timeout: "30 seconds"
-    })((it) => {
+    it.layer(
+      GitHubClient.layerFixture({ graphql: { ProbeDocument: { user: { id: "U_1" } } }, record: appendTo(requested) }),
+      {
+        timeout: "30 seconds"
+      }
+    )((it) => {
       it.effect(
         "records a graphql call under the document name, with its variables",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQLError, GitHubClient> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQlError, GitHubClient> {
           const client = yield* GitHubClient
           yield* client.graphql(doc, { login: "acme" })
           assert.deepStrictEqual(requested, [
@@ -710,7 +727,7 @@ describe("GitHubClient.layerFixture", () => {
     it.layer(
       GitHubClient.layerFixture({
         paginate: { "GET /repos/{owner}/{repo}/pulls": Result.fail(GitHubError.notFound("read", "pulls")) },
-        requested
+        record: appendTo(requested)
       }),
       { timeout: "30 seconds" }
     )((it) => {

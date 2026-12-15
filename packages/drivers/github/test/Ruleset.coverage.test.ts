@@ -23,15 +23,15 @@ describe("Ruleset test-double behavior", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const service = Ruleset.makeTest()
       const inRepo = Repo.provide(REPO)
-      const upsert = yield* defectMessage(inRepo(service.upsert(PAYLOAD)))
+      const upsert = yield* service.upsert(PAYLOAD).pipe(inRepo, defectMessage)
       assert.strictEqual(upsert, "Ruleset.makeTest: upsert() was called but not stubbed — pass an override.")
-      const remove = yield* defectMessage(inRepo(service.remove(7)))
+      const remove = yield* service.remove(7).pipe(inRepo, defectMessage)
       assert.strictEqual(remove, "Ruleset.makeTest: remove() was called but not stubbed — pass an override.")
-      const teamId = yield* defectMessage(inRepo(service.teamId("ops")))
+      const teamId = yield* service.teamId("ops").pipe(inRepo, defectMessage)
       assert.strictEqual(teamId, "Ruleset.makeTest: teamId() was called but not stubbed — pass an override.")
-      const roleId = yield* defectMessage(inRepo(service.roleId("admin")))
+      const roleId = yield* service.roleId("admin").pipe(inRepo, defectMessage)
       assert.strictEqual(roleId, "Ruleset.makeTest: roleId() was called but not stubbed — pass an override.")
-      const list = yield* defectMessage(inRepo(service.list))
+      const list = yield* service.list.pipe(inRepo, defectMessage)
       assert.strictEqual(list, "Ruleset.makeTest: list() was called but not stubbed — pass an override.")
     })
   )
@@ -42,7 +42,7 @@ describe("Ruleset test-double behavior", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Ruleset | Repo> {
         const defaults = yield* Ruleset
         const repo = yield* Repo
-        const message = yield* defectMessage(defaults.upsert(PAYLOAD).pipe(Repo.provide(repo)))
+        const message = yield* defaults.upsert(PAYLOAD).pipe(Repo.provide(repo), defectMessage)
         assert.match(message, /Ruleset\.makeTest: upsert\(\)/)
       })
     )

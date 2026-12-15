@@ -19,7 +19,7 @@ import * as ImportGraph from "@beep/import-graph/ImportGraph"
 const SOURCE_DIRECTORY = fileURLToPath(new URL("../../src", import.meta.url))
 
 /**
- * Every `.ts` module under `src`, keyed by its path relative to `src` (`GitHubError.rules.ts`, `internal/crypto.ts`).
+ * Every TypeScript module under `SOURCE_DIRECTORY`, keyed by its path relative to that directory.
  *
  * @category constructors
  */

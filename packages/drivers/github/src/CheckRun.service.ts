@@ -190,7 +190,9 @@ export class CheckRunOutput extends S.Class<CheckRunOutput, { readonly brand: un
     /** Longer markdown. Capped at 65535 **bytes**. */
     text: S.optionalKey(S.String).pipe(S.annotateKey({ description: "Longer markdown. Capped at 65535 **bytes**." })),
     /** At most 50 per request; the rest are dropped by {@link CheckRunOutput.truncated}. */
-    annotations: S.optionalKey(S.Array(Annotation)).pipe(
+    annotations: Annotation.pipe(
+      S.Array,
+      S.optionalKey,
       S.annotateKey({ description: "At most 50 per request; the rest are dropped by CheckRunOutput.truncated." })
     )
   },
@@ -946,8 +948,9 @@ export class CheckRun extends Context.Service<CheckRun, CheckRunShape>()($I.id("
           const conclude: ConcludeCheckRun = (verdict) => Ref.set(recorded, O.some(verdict))
           return yield* Effect.suspend(() => use(run.id, conclude)).pipe(
             Effect.onExit((exit) =>
-              Effect.flatMap(Ref.get(recorded), (chosen) =>
-                concludeFor({ name: self, id: run.id, exit, recorded: chosen, complete })
+              recorded.pipe(
+                Ref.get,
+                Effect.flatMap((chosen) => concludeFor({ name: self, id: run.id, exit, recorded: chosen, complete }))
               )
             )
           )

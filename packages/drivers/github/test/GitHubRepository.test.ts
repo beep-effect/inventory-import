@@ -6,11 +6,13 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Tracer from "effect/Tracer"
 
 import type { GitHubFixtures, RecordedCall } from "@beep/github/GitHubClient"
 import { GitHubClient } from "@beep/github/GitHubClient"
+import type { GitHubError } from "@beep/github/GitHubError"
 import type { RepositoryPatch } from "@beep/github/GitHubRepository"
 import {
   AppliedSettings,
@@ -19,16 +21,14 @@ import {
   transformSecurityAndAnalysis
 } from "@beep/github/GitHubRepository"
 import { Repo } from "@beep/github/Repo"
+import { deliberatelyInvalid } from "@beep/schema-tests/DeliberatelyInvalid"
 
-import { deliberatelyInvalid } from "./support/deliberatelyInvalid.ts"
 import { repositoryFixture, userFixture } from "./support/fixtures.ts"
 import { REPO } from "./support/harness.ts"
-import { requestedAt, resourceCase } from "./support/services.ts"
+import { appendTo, overLayer, requestedAt, resourceCase } from "./support/services.ts"
 
-interface RunFixtures {
-  readonly request?: GitHubFixtures.Encoded["request"]
-  readonly graphql?: { readonly [x: string]: unknown }
-}
+/** The recorded responses a run answers from: single requests and GraphQL documents. */
+type RunFixtures = Pick<GitHubFixtures.Encoded, "graphql" | "request">
 
 interface Ran<A> {
   readonly value: A
@@ -49,9 +49,11 @@ const run: {
   ): Effect.fn.Return<Ran<A>, E> {
     const requested: Array<RecordedCall> = []
     const layer = GitHubRepository.layer.pipe(
-      Layer.provideMerge(Layer.mergeAll(GitHubClient.layerFixture({ ...fixtures, requested }), Repo.layer(REPO)))
+      Layer.provideMerge(
+        Layer.mergeAll(GitHubClient.layerFixture({ ...fixtures, record: appendTo(requested) }), Repo.layer(REPO))
+      )
     )
-    const value = yield* self.pipe(Effect.provide(layer))
+    const value = yield* self.pipe(overLayer(layer))
     const rest = A.filter(requested, (call) => call.kind !== "graphql")
     return { value, requested, routes: A.map(rest, (call) => call.route) }
   })
@@ -69,19 +71,19 @@ const applying = (settings: Record<string, unknown>) =>
 describe("GitHubRepository reads", () => {
   it.effect(
     "opens one span per resource read, including derived settings reads",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubError> {
       const baseTracer = yield* Effect.tracer
       const spans: Array<Tracer.Span> = []
       const tracer = Tracer.make({
-        ...baseTracer,
         span: (options) => {
           const span = baseTracer.span(options)
           spans.push(span)
           return span
-        }
+        },
+        context: baseTracer.context
       })
       const reads = GitHubRepository.use(
-        Effect.fnUntraced(function* (repository): Effect.fn.Return<void, unknown, Repo> {
+        Effect.fnUntraced(function* (repository): Effect.fn.Return<void, GitHubError, Repo> {
           yield* repository.settings
           yield* repository.defaultBranch
           yield* repository.nodeId
@@ -457,7 +459,7 @@ describe("repositoryPatch", () => {
       { has_issues: true, description: "x" },
       "an explicit undefined would overwrite a setting"
     )
-    assertFalse(Object.hasOwn(patch, "has_wiki"), "an unset field must not reach the wire at all")
+    assertFalse(R.has<string, unknown>(patch, "has_wiki"), "an unset field must not reach the wire at all")
   })
 
   it("keeps a field whose value is legitimately false or empty", () => {
@@ -474,7 +476,9 @@ describe("repositoryPatch", () => {
   })
 
   it("accepts a draft built from a settings source, which is the shape that would not assign", () => {
-    const configured: { has_issues?: boolean | undefined; has_projects?: boolean | undefined } = { has_issues: true }
+    const configured: { readonly has_issues?: boolean | undefined; readonly has_projects?: boolean | undefined } = {
+      has_issues: true
+    }
     const patch = repositoryPatch({ has_issues: configured.has_issues, has_projects: configured.has_projects })
     assert.deepStrictEqual(
       patch,

@@ -9,7 +9,7 @@ import { blake2b } from "@noble/hashes/blake2.js"
 import nacl from "tweetnacl"
 
 import { encryptSecret } from "../src/internal/crypto.ts"
-import { openSealed, PUBLIC_KEY_BYTES, sealBytes } from "./support/sealedBox.ts"
+import { PUBLIC_KEY_BYTES, openSealed, sealBytes } from "./support/sealedBox.ts"
 
 const refusalOf = (publicKey: string): EncodingError.EncodingError =>
   encryptSecret(publicKey, "hunter2").pipe(Result.flip, Result.getOrThrow)

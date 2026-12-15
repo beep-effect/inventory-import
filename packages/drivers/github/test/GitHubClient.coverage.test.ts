@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { assertNone, assertSome } from "@effect/vitest/utils"
+import { assertFailure, assertNone, assertSome } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
@@ -7,7 +7,7 @@ import * as Stream from "effect/Stream"
 
 import { GitHubClient, makeClientShape } from "@beep/github/GitHubClient"
 import { GitHubError } from "@beep/github/GitHubError"
-import { GitHubGraphQLError, GraphQLDocument } from "@beep/github/GraphQL"
+import { GitHubGraphQlError, GraphQLDocument } from "@beep/github/GraphQL"
 import { RateLimitSnapshot } from "@beep/github/Resilience"
 import { PageOptions } from "@beep/github/Rest"
 
@@ -24,19 +24,19 @@ describe("GitHubClient coverage", () => {
     "every unstubbed function identifies itself when it runs",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const client = GitHubClient.makeTest()
-      const request = yield* defectMessage(client.request("GET /repos/{owner}/{repo}", params))
+      const request = yield* client.request("GET /repos/{owner}/{repo}", params).pipe(defectMessage)
       assert.match(request, /request\(\) was called but not stubbed/)
-      const requestDecoded = yield* defectMessage(client.requestDecoded("GET /probe", {}, S.String))
+      const requestDecoded = yield* client.requestDecoded("GET /probe", {}, S.String).pipe(defectMessage)
       assert.match(requestDecoded, /requestDecoded\(\) was called but not stubbed/)
-      const paginate = yield* defectMessage(
-        client.paginate("GET /repos/{owner}/{repo}/commits", params, PageOptions.all)
-      )
+      const paginate = yield* client
+        .paginate("GET /repos/{owner}/{repo}/commits", params, PageOptions.all)
+        .pipe(defectMessage)
       assert.match(paginate, /paginate\(\) was called but not stubbed/)
-      const paginateStream = yield* defectMessage(
-        Stream.runDrain(client.paginateStream("GET /repos/{owner}/{repo}/commits", params, PageOptions.all))
-      )
+      const paginateStream = yield* client
+        .paginateStream("GET /repos/{owner}/{repo}/commits", params, PageOptions.all)
+        .pipe(Stream.runDrain, defectMessage)
       assert.match(paginateStream, /paginateStream\(\) was called but not stubbed/)
-      const graphql = yield* defectMessage(client.graphql(doc, {}))
+      const graphql = yield* client.graphql(doc, {}).pipe(defectMessage)
       assert.match(graphql, /graphql\(\) was called but not stubbed/)
     })
   )
@@ -68,7 +68,7 @@ describe("GitHubClient coverage", () => {
           .decode("graphql")
           .pipe(
             Effect.mapError((cause) =>
-              GitHubGraphQLError.decode(document.name, { reason: "stub did not decode", cause })
+              GitHubGraphQlError.decode(document.name, { reason: "stub did not decode", cause })
             )
           )
       ),
@@ -78,10 +78,10 @@ describe("GitHubClient coverage", () => {
   )((it) => {
     it.effect(
       "test layer preserves all provided members",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubError | GitHubGraphQLError, GitHubClient> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubError | GitHubGraphQlError, GitHubClient> {
         const client = yield* GitHubClient
-        const refused = yield* Effect.flip(client.request("DELETE /repos/{owner}/{repo}", params))
-        assert.strictEqual(refused, denied)
+        const refused = yield* client.request("DELETE /repos/{owner}/{repo}", params).pipe(Effect.result)
+        assertFailure(refused, denied)
         const decoded = yield* client.requestDecoded("GET /probe", {}, S.String)
         assert.strictEqual(decoded, "decoded")
         const commits = yield* client.paginate("GET /repos/{owner}/{repo}/commits", params, PageOptions.all)
@@ -152,12 +152,12 @@ describe("GitHubClient remaining fixture paths", () => {
       "missing pagination and GraphQL fixtures die naming their operations",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, GitHubClient> {
         const client = yield* GitHubClient
-        const paginate = yield* defectMessage(
-          client.paginate("GET /repos/{owner}/{repo}/commits", params, PageOptions.all)
-        )
+        const paginate = yield* client
+          .paginate("GET /repos/{owner}/{repo}/commits", params, PageOptions.all)
+          .pipe(defectMessage)
         assert.include(paginate, "GitHubClient.paginate")
         assert.include(paginate, "no")
-        const graphql = yield* defectMessage(client.graphql(doc, {}))
+        const graphql = yield* client.graphql(doc, {}).pipe(defectMessage)
         assert.include(graphql, "GitHubClient.layerFixture")
         assert.include(graphql, "no")
       })

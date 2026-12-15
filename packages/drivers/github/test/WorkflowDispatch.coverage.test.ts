@@ -23,13 +23,13 @@ describe("WorkflowDispatch test doubles", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const service = WorkflowDispatch.makeTest()
       const inRepo = Repo.provide(REPO)
-      const dispatch = yield* defectMessage(inRepo(service.dispatch("ci.yml", "main", {})))
+      const dispatch = yield* service.dispatch("ci.yml", "main", {}).pipe(inRepo, defectMessage)
       assert.match(dispatch, /dispatch\(\) was called but not stubbed/)
-      const runStatus = yield* defectMessage(inRepo(service.runStatus(1)))
+      const runStatus = yield* service.runStatus(1).pipe(inRepo, defectMessage)
       assert.match(runStatus, /runStatus\(\) was called but not stubbed/)
-      const dispatchAndWait = yield* defectMessage(inRepo(service.dispatchAndWait("ci.yml", "main", {})))
+      const dispatchAndWait = yield* service.dispatchAndWait("ci.yml", "main", {}).pipe(inRepo, defectMessage)
       assert.match(dispatchAndWait, /dispatchAndWait\(\) was called but not stubbed/)
-      const list = yield* defectMessage(inRepo(service.list))
+      const list = yield* service.list.pipe(inRepo, defectMessage)
       assert.match(list, /list\(\) was called but not stubbed/)
     })
   )
@@ -76,7 +76,7 @@ describe("WorkflowDispatch test doubles", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, WorkflowDispatch | Repo> {
         const service = yield* WorkflowDispatch
         const repo = yield* Repo
-        const message = yield* defectMessage(service.list.pipe(Repo.provide(repo)))
+        const message = yield* service.list.pipe(Repo.provide(repo), defectMessage)
         assert.match(message, /list\(\) was called but not stubbed/)
       })
     )

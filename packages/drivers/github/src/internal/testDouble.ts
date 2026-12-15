@@ -1,10 +1,12 @@
 /**
- * The defect every `makeTest` double of this package dies with when a member it was not given is used.
+ * How every `makeTest` double of this package is built: the members a test stubbed over a record of members that die
+ * naming themselves when used.
  *
  * @packageDocumentation
  */
 
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -131,3 +133,50 @@ export const unstubbedFor =
         Read: () => `${member} was read`
       })} but not stubbed — ${target.hint}.`
     })
+
+/**
+ * A test double: the members a test stubbed, and every other member taken from `members`, whose members die naming
+ * themselves when used.
+ *
+ * **Details**
+ *
+ * Each service keeps one record of dying members beside it, so its `makeTest` is this one merge and no branch per
+ * member. A member the overrides leave out keeps the record's.
+ *
+ * @category constructors
+ */
+export const withOverrides: {
+  /**
+   * Data-last: the overrides, giving a function of the dying members.
+   *
+   * **Example** (Stub one member in a pipe)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { pipe } from "effect/Function"
+   *
+   * import { withOverrides } from "./testDouble.ts"
+   *
+   * const members = { ready: Effect.succeed(false), name: Effect.succeed("none") }
+   * const double = pipe(members, withOverrides({ ready: Effect.succeed(true) }))
+   * Effect.runSync(double.ready) // => true
+   * ```
+   */
+  <A extends object>(overrides: Partial<A> | undefined): (members: A) => A
+  /**
+   * Data-first: the dying members and the overrides.
+   *
+   * **Example** (Stub one member)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   *
+   * import { withOverrides } from "./testDouble.ts"
+   *
+   * const members = { ready: Effect.succeed(false), name: Effect.succeed("none") }
+   * const double = withOverrides(members, { ready: Effect.succeed(true) })
+   * Effect.runSync(double.name) // => "none"
+   * ```
+   */
+  <A extends object>(members: A, overrides: Partial<A> | undefined): A
+} = dual(2, <A extends object>(members: A, overrides: Partial<A> | undefined): A => ({ ...members, ...overrides }))

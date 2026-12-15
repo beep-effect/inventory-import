@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import type * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as LogLevel from "effect/LogLevel"
@@ -9,27 +10,28 @@ import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as References from "effect/References"
+import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { GitHubFixtures } from "@beep/github/GitHubClient"
 import { GitHubClient, RecordedCall } from "@beep/github/GitHubClient"
-import { GitHubGraphQLError } from "@beep/github/GraphQL"
+import { GitHubGraphQlError } from "@beep/github/GraphQL"
 import { Repo } from "@beep/github/Repo"
 import type { ReviewThreadShape } from "@beep/github/ReviewThread"
 import {
-  isOutstanding,
-  outstanding,
   ReviewThread,
   ReviewThreadActor,
   ReviewThreadComment,
   ReviewThreadNode,
-  ReviewThreads
+  ReviewThreads,
+  isOutstanding,
+  outstanding
 } from "@beep/github/ReviewThread"
 
 import type { ScriptedFetch } from "./support/fixtures.ts"
 import { defectMessage } from "./support/fixtures.ts"
 import { REPO } from "./support/harness.ts"
-import { callAt, requestedAt, resourceCase, sentBody } from "./support/services.ts"
+import { appendTo, callAt, overLayer, requestedAt, resourceCase, sentBody } from "./support/services.ts"
 
 const wireComment = (overrides?: Record<string, unknown>): Record<string, unknown> => ({
   id: "PRRC_1",
@@ -96,27 +98,35 @@ interface Warning {
 
 interface ThreadRun<A, E> {
   readonly fixtures: GitHubFixtures.Encoded
-  readonly warnings: Array<Warning>
+  /** Receives each warning the run logs; a run that does not look at its warnings leaves it out. */
+  readonly warn?: (warning: Warning) => void
   readonly use: (service: ReviewThreadShape) => Effect.Effect<A, E, Repo>
 }
 
-const collectorOf = (warnings: Array<Warning>): Layer.Layer<never> =>
+/** A run's `warn` that appends each warning to `log`, the test's own array. */
+const appendWarningTo =
+  (log: Array<Warning>) =>
+  (warning: Warning): void => {
+    log.push(warning)
+  }
+
+const ignoreWarning: (warning: Warning) => void = () => undefined
+
+const collectorOf = (warn: (warning: Warning) => void): Layer.Layer<never> =>
   Logger.layer([
     Logger.make(({ fiber, logLevel, message }) => {
       if (LogLevel.Equivalence(logLevel, "Warn")) {
-        warnings.push({ message, annotations: fiber.getRef(References.CurrentLogAnnotations) })
+        warn({ message, annotations: fiber.getRef(References.CurrentLogAnnotations) })
       }
     })
   ])
 
 const withFixtures = <A, E>(run: ThreadRun<A, E>): Effect.Effect<A, E> =>
-  ReviewThread.pipe(
-    Effect.flatMap(run.use),
-    Effect.provide(
-      ReviewThread.layer.pipe(
-        Layer.provideMerge(Layer.mergeAll(GitHubClient.layerFixture(run.fixtures), Repo.layer(REPO))),
-        Layer.provideMerge(collectorOf(run.warnings))
-      )
+  overLayer(
+    ReviewThread.pipe(Effect.flatMap(run.use)),
+    ReviewThread.layer.pipe(
+      Layer.provideMerge(Layer.mergeAll(GitHubClient.layerFixture(run.fixtures), Repo.layer(REPO))),
+      Layer.provideMerge(collectorOf(P.isUndefined(run.warn) ? ignoreWarning : run.warn))
     )
   )
 
@@ -191,7 +201,9 @@ describe("ReviewThread.list pagination", () => {
       },
       { status: 200, body: { data: octocatPage([wireThread({ id: "PRRT_3" })]) } }
     ],
-    use: Effect.fnUntraced(function* (script: ScriptedFetch): Effect.fn.Return<void, unknown, ReviewThread | Repo> {
+    use: Effect.fnUntraced(function* (
+      script: ScriptedFetch
+    ): Effect.fn.Return<void, GitHubGraphQlError | S.SchemaError, ReviewThread | Repo> {
       const threads = yield* ReviewThread
       const read = yield* threads.list(7)
       assert.deepStrictEqual(
@@ -224,10 +236,12 @@ describe("ReviewThread.list pagination", () => {
           }
         }
       ],
-      use: Effect.fnUntraced(function* (script: ScriptedFetch): Effect.fn.Return<void, unknown, ReviewThread | Repo> {
+      use: Effect.fnUntraced(function* (
+        script: ScriptedFetch
+      ): Effect.fn.Return<void, ReviewThreads, ReviewThread | Repo> {
         const threads = yield* ReviewThread
         const error = yield* Effect.flip(threads.list(7))
-        assert.instanceOf(error, GitHubGraphQLError)
+        assert.instanceOf(error, GitHubGraphQlError)
         assert.strictEqual(error.kind, "Decode")
         assert.strictEqual(error.operation, "pullRequestReviewThreads")
         assert.strictEqual(error.reason, "another page was reported without an end cursor")
@@ -251,7 +265,9 @@ describe("ReviewThread.list pagination", () => {
         }
       }
     ],
-    use: Effect.fnUntraced(function* (script: ScriptedFetch): Effect.fn.Return<void, unknown, ReviewThread | Repo> {
+    use: Effect.fnUntraced(function* (
+      script: ScriptedFetch
+    ): Effect.fn.Return<void, ReviewThreads, ReviewThread | Repo> {
       const threads = yield* ReviewThread
       const error = yield* Effect.flip(threads.list(7))
       assert.strictEqual(error.kind, "Decode")
@@ -272,10 +288,10 @@ describe("ReviewThread.list pagination", () => {
         }
       }
     ],
-    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ReviewThread | Repo> {
+    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, ReviewThreads, ReviewThread | Repo> {
       const threads = yield* ReviewThread
       const error = yield* Effect.flip(threads.list(7))
-      assert.isTrue(GitHubGraphQLError.is(error))
+      assert.isTrue(GitHubGraphQlError.is(error))
       assert.strictEqual(error.kind, "NotFound")
       assert.strictEqual(error.operation, "pullRequestReviewThreads")
       assert.lengthOf(error.errors, 1)
@@ -286,15 +302,15 @@ describe("ReviewThread.list pagination", () => {
 describe("ReviewThread.list projection", () => {
   it.effect(
     "projects threads, flags truncated comment connections and warns once per page",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQLError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQlError> {
       const requested: Array<RecordedCall> = []
       const warnings: Array<Warning> = []
       const read = yield* withFixtures({
         fixtures: {
           graphql: { pullRequestReviewThreads: octocatPage([truncatedThread, resolvedThread, outdatedThread]) },
-          requested
+          record: appendTo(requested)
         },
-        warnings,
+        warn: appendWarningTo(warnings),
         use: (threads) => threads.list(7)
       })
 
@@ -341,16 +357,14 @@ describe("ReviewThread.list projection", () => {
       assert.lengthOf(warnings, 1)
       const warning = at(warnings, 0)
       const text = messageText(warning.message)
-      assert.isTrue(Str.includes("PRRT_trunc")(text))
       assert.isTrue(Str.includes("more than 100 comments")(text))
-      assert.isFalse(Str.includes("PRRT_resolved")(text))
-      assert.deepStrictEqual(warning.annotations["truncatedThreadIds"], ["PRRT_trunc"])
+      assert.deepStrictEqual(warning.annotations["reference"], "PRRT_trunc")
     })
   )
 
   it.effect(
     "logs nothing when no thread is truncated",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQLError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQlError> {
       const warnings: Array<Warning> = []
       const read = yield* withFixtures({
         fixtures: {
@@ -358,7 +372,7 @@ describe("ReviewThread.list projection", () => {
             pullRequestReviewThreads: listPage({ nodes: [wireThread()], pageInfo: closedPage, author: null })
           }
         },
-        warnings,
+        warn: appendWarningTo(warnings),
         use: (threads) => threads.list(7)
       })
       assertNone(read.pullRequestAuthor)
@@ -370,7 +384,7 @@ describe("ReviewThread.list projection", () => {
 describe("ReviewThread.listByNodeId", () => {
   it.effect(
     "reads threads from a pull request node without a Repo",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQLError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQlError> {
       const requested: Array<RecordedCall> = []
       const fixtures: GitHubFixtures.Encoded = {
         graphql: {
@@ -382,11 +396,11 @@ describe("ReviewThread.listByNodeId", () => {
             }
           }
         },
-        requested
+        record: appendTo(requested)
       }
-      const read = yield* ReviewThread.pipe(
-        Effect.flatMap((threads) => threads.listByNodeId("PR_kwDO")),
-        Effect.provide(ReviewThread.layer.pipe(Layer.provide(GitHubClient.layerFixture(fixtures))))
+      const read = yield* overLayer(
+        ReviewThread.pipe(Effect.flatMap((threads) => threads.listByNodeId("PR_kwDO"))),
+        ReviewThread.layer.pipe(Layer.provide(GitHubClient.layerFixture(fixtures)))
       )
       assert.lengthOf(read.threads, 1)
       assertSome(read.pullRequestAuthor, "octocat")
@@ -400,11 +414,10 @@ describe("ReviewThread.listByNodeId", () => {
   ] as const) {
     it.effect(
       `fails as NotFound for ${label}`,
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ReviewThreads> {
         const error = yield* Effect.flip(
           withFixtures({
             fixtures: { graphql: { pullRequestReviewThreadsByNodeId: { node: missingNode } } },
-            warnings: [],
             use: (threads) => threads.listByNodeId("I_kwDO")
           })
         )
@@ -419,7 +432,7 @@ describe("ReviewThread.listByNodeId", () => {
 describe("ReviewThread mutations", () => {
   it.effect(
     "reply returns the new comment and sends the thread id and body",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQLError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQlError> {
       const requested: Array<RecordedCall> = []
       const created = yield* withFixtures({
         fixtures: {
@@ -428,9 +441,8 @@ describe("ReviewThread mutations", () => {
               addPullRequestReviewThreadReply: { comment: wireComment({ id: "PRRC_new", databaseId: 2002 }) }
             }
           },
-          requested
+          record: appendTo(requested)
         },
-        warnings: [],
         use: (threads) => threads.reply("PRRT_1", "Fixed in abc123.")
       })
       assert.strictEqual(created.id, "PRRC_new")
@@ -441,12 +453,11 @@ describe("ReviewThread mutations", () => {
 
   it.effect(
     "reply refuses a blank body before any request",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ReviewThreadComment> {
       const requested: Array<RecordedCall> = []
       const error = yield* Effect.flip(
         withFixtures({
-          fixtures: { graphql: {}, requested },
-          warnings: [],
+          fixtures: { graphql: {}, record: appendTo(requested) },
           use: (threads) => threads.reply("  \n\t")("PRRT_1")
         })
       )
@@ -459,13 +470,12 @@ describe("ReviewThread mutations", () => {
 
   it.effect(
     "reply fails as Decode when GitHub returns no comment",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ReviewThreadComment> {
       const error = yield* Effect.flip(
         withFixtures({
           fixtures: {
             graphql: { addPullRequestReviewThreadReply: { addPullRequestReviewThreadReply: { comment: null } } }
           },
-          warnings: [],
           use: (threads) => threads.reply("PRRT_1", "ok")
         })
       )
@@ -476,7 +486,7 @@ describe("ReviewThread mutations", () => {
 
   it.effect(
     "resolve and unresolve answer with the thread's new resolution",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQLError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQlError> {
       const requested: Array<RecordedCall> = []
       const [resolved, unresolved] = yield* withFixtures({
         fixtures: {
@@ -484,9 +494,8 @@ describe("ReviewThread mutations", () => {
             resolveReviewThread: { result: { thread: { id: "PRRT_1", isResolved: true } } },
             unresolveReviewThread: { result: { thread: { id: "PRRT_1", isResolved: false } } }
           },
-          requested
+          record: appendTo(requested)
         },
-        warnings: [],
         use: (threads) => Effect.all([threads.resolve("PRRT_1"), threads.unresolve("PRRT_1")], { concurrency: 1 })
       })
       assert.isTrue(resolved)
@@ -501,11 +510,10 @@ describe("ReviewThread mutations", () => {
 
   it.effect(
     "resolve fails as Decode when GitHub returns no thread",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, boolean> {
       const error = yield* Effect.flip(
         withFixtures({
           fixtures: { graphql: { resolveReviewThread: { result: { thread: null } } } },
-          warnings: [],
           use: (threads) => threads.resolve("PRRT_1")
         })
       )
@@ -516,15 +524,14 @@ describe("ReviewThread mutations", () => {
 
   it.effect(
     "a malformed recorded payload is a decode failure, never a defect",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ReviewThreads> {
       const error = yield* Effect.flip(
         withFixtures({
           fixtures: { graphql: { pullRequestReviewThreads: { repository: null } } },
-          warnings: [],
           use: (threads) => threads.list(7)
         })
       )
-      assert.isTrue(GitHubGraphQLError.is(error))
+      assert.isTrue(GitHubGraphQlError.is(error))
     })
   )
 })
@@ -589,11 +596,18 @@ describe("ReviewThread.outstanding", () => {
   })
 })
 
+/** How a call to an unstubbed member of the double can fail to die with a message, failing the test. */
+type UnstubbedFailure =
+  | Exit.Exit<ReviewThreads, GitHubGraphQlError>
+  | Exit.Exit<ReviewThreadComment, GitHubGraphQlError>
+  | Exit.Exit<boolean, GitHubGraphQlError>
+  | S.SchemaError
+
 describe("ReviewThread test doubles", () => {
   it.layer(ReviewThread.layerTest({ resolve: () => Effect.succeed(true) }), { timeout: "30 seconds" })((it) => {
     it.effect(
       "unstubbed members name themselves and overrides are retained",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ReviewThread> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, UnstubbedFailure, ReviewThread> {
         const service = yield* ReviewThread
         const resolved = yield* service.resolve("PRRT_1")
         assert.isTrue(resolved)

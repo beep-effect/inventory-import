@@ -242,13 +242,16 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
    *
    * import { Repo, RepoRef } from "@beep/github/Repo"
    *
-   * const program = Effect.map(Repo, (ref) => ref.slug).pipe(
-   *   Effect.provide(Repo.layer(RepoRef.make({ owner: "acme", repo: "app" })))
-   * )
-   * Effect.runSync(program) // => "acme/app"
+   * const program = Effect.map(Repo, (ref) => ref.slug)
+   * const task = Effect.gen(function* () {
+   *   const services = yield* Layer.build(Repo.layer(RepoRef.make({ owner: "acme", repo: "app" })))
+   *   return yield* program.pipe(Effect.provideContext(services))
+   * }).pipe(Effect.scoped)
+   * Effect.runSync(task) // => "acme/app"
    * ```
    *
    * @category layers
@@ -262,11 +265,16 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
    *
    * import { Repo } from "@beep/github/Repo"
    *
-   * const program = Effect.map(Repo, (ref) => ref.slug).pipe(Effect.provide(Repo.layerFromSlug("acme/app")))
-   * Effect.runSync(program) // => "acme/app"
+   * const program = Effect.map(Repo, (ref) => ref.slug)
+   * const task = Effect.gen(function* () {
+   *   const services = yield* Layer.build(Repo.layerFromSlug("acme/app"))
+   *   return yield* program.pipe(Effect.provideContext(services))
+   * }).pipe(Effect.scoped)
+   * Effect.runSync(task) // => "acme/app"
    * ```
    *
    * @category layers

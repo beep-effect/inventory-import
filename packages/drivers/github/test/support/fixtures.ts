@@ -96,6 +96,17 @@ const replyAt = (input: { readonly replies: ReadonlyArray<Reply>; readonly index
     O.match({ onNone: () => SERVER_ERROR, onSome: (reply): Reply => ({ ...reply }) })
   )
 
+const answerOf = (input: {
+  readonly aborted: boolean
+  readonly reply: Reply
+  readonly url: string
+}): typeof globalThis.fetch => {
+  const answer = vi.fn<typeof globalThis.fetch>()
+  return input.aborted
+    ? answer.mockRejectedValueOnce(new DOMException("aborted", "AbortError"))
+    : answer.mockResolvedValueOnce(toResponse({ reply: input.reply, url: input.url }))
+}
+
 /**
  * A `fetch` that answers with `replies` in order, repeating the last one once the script runs out; a call whose
  * signal is already aborted is refused with an `AbortError`.
@@ -109,10 +120,7 @@ export const scriptedFetch = (replies: ReadonlyArray<Reply>): ScriptedFetch => {
     const request = new Request(input, init)
     const reply = replyAt({ replies, index: A.length(calls) })
     calls.push(recordOf({ request, body: init?.body }))
-    const answer = vi.fn<typeof globalThis.fetch>()
-    return init?.signal?.aborted === true
-      ? answer.mockRejectedValueOnce(new DOMException("aborted", "AbortError"))(input, init)
-      : answer.mockResolvedValueOnce(toResponse({ reply, url: request.url }))(input, init)
+    return answerOf({ aborted: init?.signal?.aborted === true, reply, url: request.url })(input, init)
   })
   return {
     fetch,
@@ -140,11 +148,11 @@ class DefectMessage extends S.Opaque<DefectMessage, { readonly brand: unique sym
  *
  * @category getters
  */
-export const defectMessage = Effect.fnUntraced(function* (
-  effect: Effect.Effect<unknown, unknown>
-): Effect.fn.Return<string, unknown> {
+export const defectMessage = Effect.fnUntraced(function* <A, E>(
+  effect: Effect.Effect<A, E>
+): Effect.fn.Return<string, Exit.Exit<A, E> | S.SchemaError> {
   const exit = yield* Effect.exit(effect)
-  const defect = yield* Effect.fromResult(Exit.findDefect(exit))
+  const defect = yield* exit.pipe(Exit.findDefect, Effect.fromResult)
   const decoded = yield* DefectMessage.decodeUnknownEffect(defect)
   return decoded.message
 })

@@ -9,12 +9,9 @@ import { DeploymentEnvironment, DeploymentEnvironmentInfo } from "@beep/github/D
 import { GitHubError } from "@beep/github/GitHubError"
 
 import { environmentFixture } from "./support/fixtures.ts"
-import type { FixtureRan, FixtureRun } from "./support/services.ts"
-import { runOverFixture, runOverScript } from "./support/services.ts"
+import { fixtureRunnerFor, runOverScript } from "./support/services.ts"
 
-const run = <A, E>(
-  given: Omit<FixtureRun<DeploymentEnvironment, A, E>, "service">
-): Effect.Effect<FixtureRan<A>, E, Scope.Scope> => runOverFixture({ service: DeploymentEnvironment.layer, ...given })
+const run = fixtureRunnerFor(DeploymentEnvironment.layer)
 
 const PUT_ENVIRONMENT = {
   "PUT /repos/{owner}/{repo}/environments/{environment_name}": Result.succeed(environmentFixture())

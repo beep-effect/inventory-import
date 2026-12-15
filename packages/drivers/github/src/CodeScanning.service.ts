@@ -58,7 +58,9 @@ export class CodeScanningSetup extends S.Opaque<CodeScanningSetup, { readonly br
       S.annotateKey({ description: "Whether default setup is configured or not-configured." })
     ),
     /** The CodeQL languages to analyse. */
-    languages: S.optionalKey(S.Array(S.String)).pipe(
+    languages: S.String.pipe(
+      S.Array,
+      S.optionalKey,
       S.annotateKey({ description: "The CodeQL languages to analyse." })
     ),
     /** `default` or `extended`. */
@@ -224,7 +226,7 @@ export class CodeScanning extends Context.Service<CodeScanning, CodeScanningShap
    */
   static readonly layer: Layer.Layer<CodeScanning, never, GitHubClient> = Layer.effect(
     this,
-    Effect.map(GitHubClient, (client) => make(client))
+    GitHubClient.pipe(Effect.map((client) => make(client)))
   )
 
   /**
@@ -236,9 +238,11 @@ export class CodeScanning extends Context.Service<CodeScanning, CodeScanningShap
    * import * as Effect from "effect/Effect"
    *
    * import { CodeScanning } from "@beep/github/CodeScanning"
+   * import { Repo, RepoRef } from "@beep/github/Repo"
    *
    * const service = CodeScanning.makeTest({ languages: Effect.succeed(["TypeScript"]) })
-   * Effect.runSync(service.languages) // => ["TypeScript"]
+   * const repo = RepoRef.make({ owner: "acme", repo: "app" })
+   * service.languages.pipe(Effect.provideService(Repo, repo), Effect.runSync) // => ["TypeScript"]
    * ```
    *
    * @category constructors
@@ -296,15 +300,11 @@ const make = (client: GitHubClientShape): CodeScanningShape => {
     yield* client.request("PATCH /repos/{owner}/{repo}/code-scanning/default-setup", { owner, repo, ...body })
   })
 
-  const languages: CodeScanningShape["languages"] = Effect.fn("CodeScanning.languages")(function* (): Effect.fn.Return<
-    ReadonlyArray<string>,
-    GitHubError,
-    Repo
-  > {
+  const languages: CodeScanningShape["languages"] = Effect.gen(function* () {
     const { owner, repo } = yield* Repo
     const detected = yield* client.request("GET /repos/{owner}/{repo}/languages", { owner, repo })
     return R.keys(detected)
-  })()
+  }).pipe(Effect.withSpan("CodeScanning.languages"))
 
   return { configure, languages }
 }

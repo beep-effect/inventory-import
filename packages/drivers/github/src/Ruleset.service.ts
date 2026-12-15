@@ -26,7 +26,7 @@ import { GitHubError } from "./GitHubError.rules.ts"
 import { Repo } from "./Repo.service.ts"
 import { PageOptions } from "./Rest.schema.ts"
 import { $I } from "./internal/identity.ts"
-import { UnstubbedTarget, unstubbedFor } from "./internal/testDouble.ts"
+import { UnstubbedTarget, unstubbedFor, withOverrides } from "./internal/testDouble.ts"
 
 // literal-case: GitHub's ruleset source_type values
 const RulesetSourceType = LiteralKit(["Repository", "Organization", "Enterprise"]).pipe(
@@ -273,6 +273,14 @@ export interface RulesetShape {
 
 const unstubbed = unstubbedFor(UnstubbedTarget.make({ service: "Ruleset" }))
 
+const unstubbedMembers: RulesetShape = {
+  list: Effect.die(unstubbed("list")),
+  remove: () => Effect.die(unstubbed("remove")),
+  roleId: () => Effect.die(unstubbed("roleId")),
+  teamId: () => Effect.die(unstubbed("teamId")),
+  upsert: () => Effect.die(unstubbed("upsert"))
+}
+
 /**
  * Create or update, list and remove repository rulesets, and look up the team and role ids their bypass actors need.
  *
@@ -333,7 +341,7 @@ export class Ruleset extends Context.Service<Ruleset, RulesetShape>()($I.id("Rul
    */
   static readonly layer: Layer.Layer<Ruleset, never, GitHubClient> = Layer.effect(
     this,
-    Effect.map(GitHubClient, (client) => make(client))
+    GitHubClient.pipe(Effect.map((client) => make(client)))
   )
 
   /**
@@ -344,30 +352,18 @@ export class Ruleset extends Context.Service<Ruleset, RulesetShape>()($I.id("Rul
    * ```ts
    * import * as Effect from "effect/Effect"
    *
+   * import { Repo, RepoRef } from "@beep/github/Repo"
    * import { Ruleset } from "@beep/github/Ruleset"
    *
    * const rulesets = Ruleset.makeTest({ teamId: () => Effect.succeed(42) })
-   * Effect.runSync(rulesets.teamId("maintainers")) // => 42
+   * const repo = RepoRef.make({ owner: "acme", repo: "app" })
+   * rulesets.teamId("maintainers").pipe(Effect.provideService(Repo, repo), Effect.runSync) // => 42
    * ```
    *
    * @category constructors
    */
-  static readonly makeTest = (overrides?: Partial<RulesetShape>): RulesetShape => {
-    const list: RulesetShape["list"] = P.isUndefined(overrides?.list) ? Effect.die(unstubbed("list")) : overrides.list
-    const remove: RulesetShape["remove"] = P.isUndefined(overrides?.remove)
-      ? () => Effect.die(unstubbed("remove"))
-      : overrides.remove
-    const roleId: RulesetShape["roleId"] = P.isUndefined(overrides?.roleId)
-      ? () => Effect.die(unstubbed("roleId"))
-      : overrides.roleId
-    const teamId: RulesetShape["teamId"] = P.isUndefined(overrides?.teamId)
-      ? () => Effect.die(unstubbed("teamId"))
-      : overrides.teamId
-    const upsert: RulesetShape["upsert"] = P.isUndefined(overrides?.upsert)
-      ? () => Effect.die(unstubbed("upsert"))
-      : overrides.upsert
-    return { list, remove, roleId, teamId, upsert }
-  }
+  static readonly makeTest: (overrides?: Partial<RulesetShape>) => RulesetShape = (overrides) =>
+    withOverrides(unstubbedMembers, overrides)
 
   /**
    * {@link Ruleset.makeTest} behind a `Layer`.
@@ -376,13 +372,16 @@ export class Ruleset extends Context.Service<Ruleset, RulesetShape>()($I.id("Rul
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
    *
    * import { Ruleset } from "@beep/github/Ruleset"
    *
-   * const program = Effect.flatMap(Ruleset, (rulesets) => rulesets.roleId("admin")).pipe(
-   *   Effect.provide(Ruleset.layerTest({ roleId: () => Effect.succeed(7) }))
-   * )
-   * Effect.isEffect(program) // => true
+   * const program = Effect.flatMap(Ruleset, (rulesets) => rulesets.roleId("admin"))
+   * const task = Effect.gen(function* () {
+   *   const services = yield* Layer.build(Ruleset.layerTest({ roleId: () => Effect.succeed(7) }))
+   *   return yield* program.pipe(Effect.provideContext(services))
+   * }).pipe(Effect.scoped)
+   * Effect.isEffect(task) // => true
    * ```
    *
    * @category layers
@@ -439,11 +438,7 @@ const make = (client: GitHubClientShape): RulesetShape => {
     )
   })
 
-  const list: RulesetShape["list"] = Effect.fn("Ruleset.list")(function* (): Effect.fn.Return<
-    ReadonlyArray<RulesetInfo>,
-    GitHubError,
-    Repo
-  > {
+  const list: RulesetShape["list"] = Effect.gen(function* () {
     const { owner, repo } = yield* Repo
     const rulesets = yield* client.paginate("GET /repos/{owner}/{repo}/rulesets", { owner, repo }, PageOptions.all)
     return yield* Effect.forEach(
@@ -460,7 +455,7 @@ const make = (client: GitHubClientShape): RulesetShape => {
         ),
       { concurrency: 1 }
     )
-  })()
+  }).pipe(Effect.withSpan("Ruleset.list"))
 
   const remove: RulesetShape["remove"] = Effect.fn("Ruleset.remove")(function* (
     rulesetId: number
@@ -487,14 +482,13 @@ const make = (client: GitHubClientShape): RulesetShape => {
     if (O.isNone(role)) {
       const names = A.map(roles, (candidate) => candidate.name)
       const available = availableNames(names)
-      return yield* Effect.fail(
-        GitHubError.notFound("Ruleset.roleId", `organization role '${name}' in '${owner}' (available: ${available})`)
+      return yield* GitHubError.notFound(
+        "Ruleset.roleId",
+        `organization role '${name}' in '${owner}' (available: ${available})`
       )
     }
     if (!P.isNumber(role.value.id)) {
-      return yield* Effect.fail(
-        GitHubError.decode("Ruleset.roleId", { reason: "organization role id was not a number" })
-      )
+      return yield* GitHubError.decode("Ruleset.roleId", { reason: "organization role id was not a number" })
     }
     return role.value.id
   })

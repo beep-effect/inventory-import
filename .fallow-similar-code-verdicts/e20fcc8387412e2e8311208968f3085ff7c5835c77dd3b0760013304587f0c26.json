@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e20fcc8387412e2e8311208968f3085ff7c5835c77dd3b0760013304587f0c26",
+  "review_key": "similar-code:review:v1:879d1bac09c0ac3047280a6f2ec30540f1786ed8b29158d54dae20d3ffe36a4e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readRateLimitHeaders parses GitHub's x-ratelimit headers into a snapshot; the test fixture rateLimitHeaders writes those headers from values for a scripted response. A reader and a writer of one format."
+}

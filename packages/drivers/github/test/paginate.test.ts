@@ -3,6 +3,7 @@ import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Num from "effect/Number"
 import * as Ref from "effect/Ref"
 import * as Stream from "effect/Stream"
 
@@ -17,7 +18,7 @@ const recordedPages: {
 } = dual(2, <A>(self: ReadonlyArray<ReadonlyArray<A>>, calls: Ref.Ref<number>): PageSource<A> => {
   let index = 0
   return {
-    next: Ref.update(calls, (n) => n + 1).pipe(
+    next: Ref.update(calls, Num.increment).pipe(
       Effect.map(() => {
         const page = A.get(self, index)
         index += 1
@@ -94,7 +95,7 @@ describe("paginate", () => {
 
   it.effect(
     "surfaces a page failure as the stream's typed error",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Array<number>> {
       const boom = GitHubError.rejected("probe", 500, "page two exploded")
       let served = false
       const source = (): PageSource<number> => ({

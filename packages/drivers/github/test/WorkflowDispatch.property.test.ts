@@ -4,9 +4,9 @@ import * as Effect from "effect/Effect"
 import type * as S from "effect/Schema"
 
 import { WorkflowDispatchOptions, WorkflowInfo, WorkflowRunStatus } from "@beep/github/WorkflowDispatch"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 
 import { fcRuns } from "./support/fcRuns.ts"
-import { roundTrips } from "./support/roundTrips.ts"
 
 describe("WorkflowDispatch schema property floor", () => {
   roundTrips({ name: "WorkflowInfo", schema: WorkflowInfo })

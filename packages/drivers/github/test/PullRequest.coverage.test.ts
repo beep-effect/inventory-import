@@ -3,22 +3,25 @@ import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import type * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import type * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import type { GitHubError } from "@beep/github/GitHubError"
+import type { GitHubGraphQlError } from "@beep/github/GraphQL"
 import type { PullRequestShape } from "@beep/github/PullRequest"
 import { PullRequest, PullRequestInfo, UpsertedPullRequest } from "@beep/github/PullRequest"
 import { Repo } from "@beep/github/Repo"
 import { PageOptions } from "@beep/github/Rest"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 
 import type { Recorded, ScriptedFetch } from "./support/fixtures.ts"
 import { defectMessage } from "./support/fixtures.ts"
 import { REPO } from "./support/harness.ts"
-import { roundTrips } from "./support/roundTrips.ts"
 import { callAt, resourceCase, sentBody } from "./support/services.ts"
 
 const info = PullRequestInfo.make({
@@ -47,15 +50,21 @@ const raw = {
 const input = { title: "Fix", head: "fix", base: "main" }
 const page = PageOptions.make({ perPage: 3, maxPages: 1 })
 
-// A request with no parameters left for its body sends none; it reads as the empty object it stands for.
+// A request with no parameters left for its body sends none, or an empty one for PATCH and PUT, as octokit does; it
+// reads as the empty object it stands for.
 const bodyOf = (call: Recorded): Effect.Effect<{ readonly [x: string]: unknown }, S.SchemaError> =>
-  P.isUndefined(call.body) ? Effect.succeed({}) : sentBody(call)
+  P.isUndefined(call.body) || Str.isEmpty(call.body) ? Effect.succeed({}) : sentBody(call)
 
 const textOf = (value: unknown): string => (P.isString(value) ? value : "")
 
-const assertUnstubbed = Effect.fnUntraced(function* (service: PullRequestShape): Effect.fn.Return<void, unknown> {
+/** Every error a pull-request operation can fail with. */
+type PullRequestError = GitHubError | GitHubGraphQlError
+
+const assertUnstubbed = Effect.fnUntraced(function* (
+  service: PullRequestShape
+): Effect.fn.Return<void, Exit.Exit<unknown, PullRequestError> | S.SchemaError> {
   const inRepo = Repo.provide(REPO)
-  const calls: ReadonlyArray<readonly [string, Effect.Effect<unknown, unknown, Repo>]> = [
+  const calls: ReadonlyArray<readonly [string, Effect.Effect<unknown, PullRequestError, Repo>]> = [
     ["get", service.get(7)],
     ["list", service.list()],
     ["listFiles", service.listFiles(7, {})],
@@ -69,7 +78,7 @@ const assertUnstubbed = Effect.fnUntraced(function* (service: PullRequestShape):
     ["setAutoMerge", service.setAutoMerge(info, "Off")]
   ]
   for (const [name, call] of calls) {
-    const message = yield* defectMessage(inRepo(call))
+    const message = yield* call.pipe(inRepo, defectMessage)
     assert.include(message, `PullRequest.makeTest: ${name}() was called but not stubbed`)
   }
 })
@@ -94,7 +103,7 @@ describe("PullRequest coverage", () => {
 
   it.effect(
     "every override is retained",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PullRequestError> {
       const stub = PullRequest.makeTest({
         get: () => Effect.succeed(info),
         list: () => Effect.succeed([info]),

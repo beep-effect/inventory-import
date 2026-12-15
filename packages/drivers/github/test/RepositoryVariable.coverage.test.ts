@@ -2,9 +2,11 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import type * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as S from "effect/Schema"
 
 import { GitHubError } from "@beep/github/GitHubError"
 import { Repo } from "@beep/github/Repo"
@@ -14,9 +16,12 @@ import { RepositoryVariable, VariableInfo } from "@beep/github/RepositoryVariabl
 import { REPO, harness } from "./support/harness.ts"
 import { unstubbedMessage } from "./support/services.ts"
 
+/** How reading an unstubbed member's defect can fail: the member did not die, or its defect carried no message. */
+type Unstubbed = Exit.Exit<void | ReadonlyArray<VariableInfo>, GitHubError> | S.SchemaError
+
 const unstubbedMessages = Effect.fnUntraced(function* (
   stub: RepositoryVariableShape
-): Effect.fn.Return<ReadonlyArray<string>, unknown> {
+): Effect.fn.Return<ReadonlyArray<string>, Unstubbed> {
   const set = yield* unstubbedMessage(stub.set("REGION", "west"))
   const list = yield* unstubbedMessage(stub.list)
   const remove = yield* unstubbedMessage(stub.remove("REGION"))

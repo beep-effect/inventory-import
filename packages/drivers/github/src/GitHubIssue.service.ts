@@ -24,7 +24,7 @@ import * as O from "@beep/utils/Option"
 import type { GitHubClientShape } from "./GitHubClient.service.ts"
 import { GitHubClient } from "./GitHubClient.service.ts"
 import { GitHubError } from "./GitHubError.rules.ts"
-import type { GitHubGraphQLError } from "./GraphQL.schema.ts"
+import type { GitHubGraphQlError } from "./GraphQL.schema.ts"
 import { GraphQLDocument } from "./GraphQL.schema.ts"
 import type { CommentMarker } from "./PullRequestComment.service.ts"
 import { CommentRecord } from "./PullRequestComment.service.ts"
@@ -33,16 +33,16 @@ import { PageOptions } from "./Rest.schema.ts"
 import { $I } from "./internal/identity.ts"
 import { numericId } from "./internal/ids.ts"
 import { pageOrAll, textOrEmpty } from "./internal/responses.ts"
-import { UnstubbedTarget, unstubbedFor } from "./internal/testDouble.ts"
+import { UnstubbedTarget, unstubbedFor, withOverrides } from "./internal/testDouble.ts"
 
 // literal-case: GitHub REST issue state values
 const IssueState = LiteralKit(["open", "closed"]).pipe(
-  $I.annotate("GitHubIssueState", { description: "Whether an issue is open or closed." })
+  $I.annotate("IssueState", { description: "Whether an issue is open or closed." })
 )
 
 // literal-case: GitHub GraphQL __typename of a cross-reference source
 const CrossReferenceSource = LiteralKit(["PullRequest"]).pipe(
-  $I.annotate("GitHubIssueCrossReferenceSource", {
+  $I.annotate("CrossReferenceSource", {
     description: "The GraphQL type of a cross-reference source this module counts."
   })
 )
@@ -215,9 +215,7 @@ export class CommentOnceResult extends S.Opaque<CommentOnceResult, { readonly br
       S.annotateKey({ description: "Did this call post the comment (`true`), or find it already there (`false`)?" })
     ),
     /** The marked comment: the one created, or the one that made the call skip. */
-    comment: CommentRecord.pipe(
-      S.annotateKey({ description: "The marked comment: the one created, or the one that made the call skip." })
-    )
+    comment: CommentRecord
   }).pipe($I.annotate("CommentOnceResult", { description: "What GitHubIssueShape.commentOnce found or wrote." }))
 ) {
   static readonly decodeEffect = S.decodeEffect(this)
@@ -569,7 +567,7 @@ export interface GitHubIssueShape {
      * Effect.isEffect(program) // => true
      * ```
      */
-    (prNumber: number): (self: number) => Effect.Effect<boolean, GitHubGraphQLError, Repo>
+    (prNumber: number): (self: number) => Effect.Effect<boolean, GitHubGraphQlError, Repo>
     /**
      * Data-first: the issue number and the pull request number in one call.
      *
@@ -588,10 +586,10 @@ export interface GitHubIssueShape {
      * Effect.isEffect(program) // => true
      * ```
      */
-    (self: number, prNumber: number): Effect.Effect<boolean, GitHubGraphQLError, Repo>
+    (self: number, prNumber: number): Effect.Effect<boolean, GitHubGraphQlError, Repo>
   }
   /** The issues a pull request closes, with `userLinked` telling you who linked them. */
-  readonly linkedIssues: (prNumber: number) => Effect.Effect<ReadonlyArray<LinkedIssue>, GitHubGraphQLError, Repo>
+  readonly linkedIssues: (prNumber: number) => Effect.Effect<ReadonlyArray<LinkedIssue>, GitHubGraphQlError, Repo>
   /**
    * List issues, paginated. `state` is omitted from the request when unset, so GitHub's default applies.
    *
@@ -603,6 +601,16 @@ export interface GitHubIssueShape {
 }
 
 const unstubbed = unstubbedFor(UnstubbedTarget.make({ service: "GitHubIssue" }))
+
+const unstubbedMembers: GitHubIssueShape = {
+  close: dual(2, (_self: number, _options: GitHubIssueCloseOptions) => Effect.die(unstubbed("close"))),
+  comment: dual(2, (_self: number, _body: string) => Effect.die(unstubbed("comment"))),
+  commentOnce: dual(3, (_self: number, _marker: CommentMarker, _body: string) => Effect.die(unstubbed("commentOnce"))),
+  get: () => Effect.die(unstubbed("get")),
+  isCrossReferencedBy: dual(2, (_self: number, _prNumber: number) => Effect.die(unstubbed("isCrossReferencedBy"))),
+  linkedIssues: () => Effect.die(unstubbed("linkedIssues")),
+  list: () => Effect.die(unstubbed("list"))
+}
 
 /**
  * Read, list, close and comment on issues, and resolve the issues a pull request closes.
@@ -616,9 +624,13 @@ const unstubbed = unstubbedFor(UnstubbedTarget.make({ service: "GitHubIssue" }))
  * ```ts
  * import * as Effect from "effect/Effect"
  *
+ * import type { GitHubError } from "@beep/github/GitHubError"
  * import { GitHubIssue } from "@beep/github/GitHubIssue"
+ * import type { Repo } from "@beep/github/Repo"
  *
- * const closeWontFix = Effect.fnUntraced(function* (number: number): Effect.fn.Return<void, unknown, GitHubIssue> {
+ * const closeWontFix = Effect.fnUntraced(function* (
+ *   number: number
+ * ): Effect.fn.Return<void, GitHubError, GitHubIssue | Repo> {
  *   const issues = yield* GitHubIssue
  *   yield* issues.comment(number, "Closing as not planned.")
  *   yield* issues.close(number, { reason: "not_planned" })
@@ -669,27 +681,8 @@ export class GitHubIssue extends Context.Service<GitHubIssue, GitHubIssueShape>(
    *
    * @category constructors
    */
-  static readonly makeTest = (overrides?: Partial<GitHubIssueShape>): GitHubIssueShape => {
-    const given: Partial<GitHubIssueShape> = P.isUndefined(overrides) ? {} : overrides
-    const close: GitHubIssueShape["close"] = P.isUndefined(given.close)
-      ? dual(2, (_self: number, _options: GitHubIssueCloseOptions) => Effect.die(unstubbed("close")))
-      : given.close
-    const comment: GitHubIssueShape["comment"] = P.isUndefined(given.comment)
-      ? dual(2, (_self: number, _body: string) => Effect.die(unstubbed("comment")))
-      : given.comment
-    const commentOnce: GitHubIssueShape["commentOnce"] = P.isUndefined(given.commentOnce)
-      ? dual(3, (_self: number, _marker: CommentMarker, _body: string) => Effect.die(unstubbed("commentOnce")))
-      : given.commentOnce
-    const get: GitHubIssueShape["get"] = P.isUndefined(given.get) ? () => Effect.die(unstubbed("get")) : given.get
-    const isCrossReferencedBy: GitHubIssueShape["isCrossReferencedBy"] = P.isUndefined(given.isCrossReferencedBy)
-      ? dual(2, (_self: number, _prNumber: number) => Effect.die(unstubbed("isCrossReferencedBy")))
-      : given.isCrossReferencedBy
-    const linkedIssues: GitHubIssueShape["linkedIssues"] = P.isUndefined(given.linkedIssues)
-      ? () => Effect.die(unstubbed("linkedIssues"))
-      : given.linkedIssues
-    const list: GitHubIssueShape["list"] = P.isUndefined(given.list) ? () => Effect.die(unstubbed("list")) : given.list
-    return { close, comment, commentOnce, get, isCrossReferencedBy, linkedIssues, list }
-  }
+  static readonly makeTest: (overrides?: Partial<GitHubIssueShape>) => GitHubIssueShape = (overrides) =>
+    withOverrides(unstubbedMembers, overrides)
 
   /**
    * {@link GitHubIssue.makeTest} behind a `Layer`.
@@ -699,6 +692,7 @@ export class GitHubIssue extends Context.Service<GitHubIssue, GitHubIssueShape>(
    * ```ts
    * import * as Effect from "effect/Effect"
    * import { dual } from "effect/Function"
+   * import * as Layer from "effect/Layer"
    *
    * import type { GitHubIssueCloseOptions } from "@beep/github/GitHubIssue"
    * import { GitHubIssue } from "@beep/github/GitHubIssue"
@@ -707,8 +701,12 @@ export class GitHubIssue extends Context.Service<GitHubIssue, GitHubIssueShape>(
    * const program = Effect.gen(function* () {
    *   const issues = yield* GitHubIssue
    *   return Effect.isEffect(issues.close(42, {}))
-   * }).pipe(Effect.provide(GitHubIssue.layerTest({ close })))
-   * Effect.runSync(program) // => true
+   * })
+   * const task = Effect.gen(function* () {
+   *   const services = yield* Layer.build(GitHubIssue.layerTest({ close }))
+   *   return yield* program.pipe(Effect.provideContext(services))
+   * }).pipe(Effect.scoped)
+   * Effect.runSync(task) // => true
    * ```
    *
    * @category layers
@@ -799,14 +797,14 @@ const unexpectedComment = (cause: unknown): GitHubError =>
 
 const recordOf = Effect.fn("GitHubIssue.recordOf")(function* (
   input: unknown
-): Effect.fn.Return<CommentRecord, GitHubError> {
-  const raw = yield* GitHubIssueRawComment.decodeUnknownEffect(input).pipe(Effect.mapError(unexpectedComment))
+): Effect.fn.Return<CommentRecord, S.SchemaError> {
+  const raw = yield* GitHubIssueRawComment.decodeUnknownEffect(input)
   return yield* CommentRecord.decodeEffect({
     id: numericId(raw.id),
     body: textOrEmpty(raw.body),
     url: raw.html_url
-  }).pipe(Effect.mapError(unexpectedComment))
-})
+  })
+}, Effect.mapError(unexpectedComment))
 
 const referencesPull: {
   (prNumber: number): (node: GitHubIssueTimeline["nodes"][number]) => boolean
@@ -931,7 +929,7 @@ const make = (client: GitHubClientShape): GitHubIssueShape => {
 
   const linkedIssues: GitHubIssueShape["linkedIssues"] = Effect.fn("GitHubIssue.linkedIssues")(function* (
     prNumber: number
-  ): Effect.fn.Return<ReadonlyArray<LinkedIssue>, GitHubGraphQLError, Repo> {
+  ): Effect.fn.Return<ReadonlyArray<LinkedIssue>, GitHubGraphQlError, Repo> {
     const { owner, repo } = yield* Repo
     const result = yield* client.graphql(LinkedIssuesDocument, { owner, repo, prNumber })
     const manualNumbers = A.map(result.repository.pullRequest.manuallyLinked.nodes, (node) => node.number)
@@ -953,7 +951,7 @@ const make = (client: GitHubClientShape): GitHubIssueShape => {
     Effect.fn("GitHubIssue.isCrossReferencedBy")(function* (
       issueNumber: number,
       prNumber: number
-    ): Effect.fn.Return<boolean, GitHubGraphQLError, Repo> {
+    ): Effect.fn.Return<boolean, GitHubGraphQlError, Repo> {
       const { owner, repo } = yield* Repo
       let before: O.Option<string> = O.none()
       while (true) {

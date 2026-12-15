@@ -15,9 +15,9 @@ import {
   CheckRunRef,
   CheckRunVerdict
 } from "@beep/github/CheckRun"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 
 import { fcRuns } from "./support/fcRuns.ts"
-import { roundTrips } from "./support/roundTrips.ts"
 import { viaJson } from "./support/services.ts"
 
 const utf8Length = (value: string): number => new TextEncoder().encode(value).byteLength

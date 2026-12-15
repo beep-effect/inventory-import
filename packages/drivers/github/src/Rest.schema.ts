@@ -279,9 +279,16 @@ export type FetchFunction = typeof FetchFunction.Type
 
 export declare namespace FetchFunction {
   /**
+   * The global fetch's own signature, which a replacement keeps.
+   *
+   * @category models
+   */
+  export type Global = typeof globalThis.fetch
+
+  /**
    * {@link FetchFunction} as it is encoded: the function itself.
    *
    * @category models
    */
-  export type Encoded = typeof globalThis.fetch
+  export interface Encoded extends Global {}
 }

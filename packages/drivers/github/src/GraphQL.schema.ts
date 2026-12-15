@@ -5,7 +5,7 @@
  * **Details**
  *
  * GraphQL answers differently from REST: a 200 response can still carry
- * failures, and it carries a list of them. `GitHubGraphQLError` keeps every
+ * failures, and it carries a list of them. `GitHubGraphQlError` keeps every
  * entry and shares `GitHubError`'s structural `kind`, while
  * `GraphQLDocument` ties a query to the schema its answer decodes against.
  *
@@ -78,18 +78,18 @@ const isRetryableKind = GitHubErrorKind.anyOf(["Transport", "RateLimited"])
  * **Example** (Classify a missing GraphQL resource)
  *
  * ```ts
- * import { GitHubGraphQLError } from "@beep/github/GraphQL"
+ * import { GitHubGraphQlError } from "@beep/github/GraphQL"
  *
  * const thrown = { errors: [{ message: "Missing owner", type: "NOT_FOUND" }] }
- * GitHubGraphQLError.fromThrowable("ownerLogin", thrown, 0).kind // => "NotFound"
+ * GitHubGraphQlError.fromThrowable("ownerLogin", thrown, 0).kind // => "NotFound"
  * ```
  *
  * @category errors
  */
-export class GitHubGraphQLError extends S.TaggedError<GitHubGraphQLError, { readonly brand: unique symbol }>(
-  $I.id("GitHubGraphQLError")
+export class GitHubGraphQlError extends S.TaggedError<GitHubGraphQlError, { readonly brand: unique symbol }>(
+  $I.id("GitHubGraphQlError")
 )(
-  "GitHubGraphQLError",
+  "GitHubGraphQlError",
   {
     /**
      * Structural routing, the same kinds as `GitHubError`'s.
@@ -121,7 +121,7 @@ export class GitHubGraphQLError extends S.TaggedError<GitHubGraphQLError, { read
   { description: "A GraphQL call failed." }
 ) {
   /**
-   * Guards whether an unknown value is a {@link GitHubGraphQLError}.
+   * Guards whether an unknown value is a {@link GitHubGraphQlError}.
    *
    * @category predicates
    */
@@ -133,9 +133,9 @@ export class GitHubGraphQLError extends S.TaggedError<GitHubGraphQLError, { read
    * **Example** (Read a decode failure message)
    *
    * ```ts
-   * import { GitHubGraphQLError } from "@beep/github/GraphQL"
+   * import { GitHubGraphQlError } from "@beep/github/GraphQL"
    *
-   * const error: GitHubGraphQLError = GitHubGraphQLError.decode("ownerLogin", { reason: "Invalid response" })
+   * const error: GitHubGraphQlError = GitHubGraphQlError.decode("ownerLogin", { reason: "Invalid response" })
    * error.message // => "ownerLogin failed: Invalid response"
    * ```
    *
@@ -151,9 +151,9 @@ export class GitHubGraphQLError extends S.TaggedError<GitHubGraphQLError, { read
    * **Example** (Check a transport failure for retry)
    *
    * ```ts
-   * import { GitHubGraphQLError } from "@beep/github/GraphQL"
+   * import { GitHubGraphQlError } from "@beep/github/GraphQL"
    *
-   * const error: GitHubGraphQLError = GitHubGraphQLError.fromThrowable("ownerLogin", "Offline", 0)
+   * const error: GitHubGraphQlError = GitHubGraphQlError.fromThrowable("ownerLogin", "Offline", 0)
    * error.retryable // => true
    * ```
    *
@@ -175,26 +175,26 @@ export class GitHubGraphQLError extends S.TaggedError<GitHubGraphQLError, { read
      * **Example** (Build a response decoding failure)
      *
      * ```ts
-     * import { GitHubGraphQLError } from "@beep/github/GraphQL"
+     * import { GitHubGraphQlError } from "@beep/github/GraphQL"
      *
-     * GitHubGraphQLError.decode("ownerLogin", { reason: "Invalid response" }).kind // => "Decode"
+     * GitHubGraphQlError.decode("ownerLogin", { reason: "Invalid response" }).kind // => "Decode"
      * ```
      */
-    (operation: string, details: GitHubErrorDecodeDetails): GitHubGraphQLError
+    (operation: string, details: GitHubErrorDecodeDetails): GitHubGraphQlError
     /**
      * Data-last: what went wrong, giving a function over the document's name.
      *
      * **Example** (Build a response decoding failure in a pipe)
      *
      * ```ts
-     * import { GitHubGraphQLError } from "@beep/github/GraphQL"
+     * import { GitHubGraphQlError } from "@beep/github/GraphQL"
      *
-     * GitHubGraphQLError.decode({ reason: "Invalid response" })("ownerLogin").retryable // => false
+     * GitHubGraphQlError.decode({ reason: "Invalid response" })("ownerLogin").retryable // => false
      * ```
      */
-    (details: GitHubErrorDecodeDetails): (operation: string) => GitHubGraphQLError
-  } = dual(2, (operation: string, details: GitHubErrorDecodeDetails): GitHubGraphQLError =>
-    GitHubGraphQLError.make({
+    (details: GitHubErrorDecodeDetails): (operation: string) => GitHubGraphQlError
+  } = dual(2, (operation: string, details: GitHubErrorDecodeDetails): GitHubGraphQlError =>
+    GitHubGraphQlError.make({
       kind: "Decode",
       operation,
       reason: details.reason,
@@ -223,31 +223,31 @@ export class GitHubGraphQLError extends S.TaggedError<GitHubGraphQLError, { read
      * **Example** (Classify an unauthorized HTTP response)
      *
      * ```ts
-     * import { GitHubGraphQLError } from "@beep/github/GraphQL"
+     * import { GitHubGraphQlError } from "@beep/github/GraphQL"
      *
-     * GitHubGraphQLError.fromThrowable("ownerLogin", { status: 401, message: "Bad credentials" }, 0).kind
+     * GitHubGraphQlError.fromThrowable("ownerLogin", { status: 401, message: "Bad credentials" }, 0).kind
      * // => "Unauthorized"
      * ```
      */
-    (operation: string, error: unknown, nowMillis: number): GitHubGraphQLError
+    (operation: string, error: unknown, nowMillis: number): GitHubGraphQlError
     /**
      * Data-last: the throwable and the current time, giving a function over the document's name.
      *
      * **Example** (Classify a rate limit in a pipe)
      *
      * ```ts
-     * import { GitHubGraphQLError } from "@beep/github/GraphQL"
+     * import { GitHubGraphQlError } from "@beep/github/GraphQL"
      *
-     * GitHubGraphQLError.fromThrowable({ status: 429, message: "Slow down" }, 0)("ownerLogin").kind // => "RateLimited"
+     * GitHubGraphQlError.fromThrowable({ status: 429, message: "Slow down" }, 0)("ownerLogin").kind // => "RateLimited"
      * ```
      */
-    (error: unknown, nowMillis: number): (operation: string) => GitHubGraphQLError
-  } = dual(3, (operation: string, error: unknown, nowMillis: number): GitHubGraphQLError => {
+    (error: unknown, nowMillis: number): (operation: string) => GitHubGraphQlError
+  } = dual(3, (operation: string, error: unknown, nowMillis: number): GitHubGraphQlError => {
     const record = asRecord(error)
     const entries = readEntries(record?.errors)
     const reason = reasonOf(entries, record, error)
     const retryAfterMillis = retryAfterMillisFrom(headersOf(record), nowMillis)
-    return GitHubGraphQLError.make({
+    return GitHubGraphQlError.make({
       kind: classify(statusOf(record), entries, reason, retryAfterMillis),
       operation,
       reason,
@@ -258,14 +258,14 @@ export class GitHubGraphQLError extends S.TaggedError<GitHubGraphQLError, { read
   })
 }
 
-export declare namespace GitHubGraphQLError {
+export declare namespace GitHubGraphQlError {
   /**
-   * {@link GitHubGraphQLError} as it is encoded.
+   * {@link GitHubGraphQlError} as it is encoded.
    *
    * @category models
    */
   export interface Encoded {
-    readonly _tag: "GitHubGraphQLError"
+    readonly _tag: "GitHubGraphQlError"
     readonly kind: GitHubErrorKind.Encoded
     readonly operation: string
     readonly reason: string
@@ -315,11 +315,10 @@ const readEntry = (raw: unknown): O.Option<GraphQLErrorEntry> => {
   const record = asRecord(raw)
   if (P.isUndefined(record)) return O.none()
   const message = record.message
-  const type = record.type
   return O.some(
     GraphQLErrorEntry.make({
       message: P.isString(message) ? message : describeThrowable(raw),
-      ...O.getSomesStruct({ type: P.isString(type) ? O.some(type) : O.none() })
+      ...O.getSomesStruct({ type: O.liftPredicate(record.type, P.isString) })
     })
   )
 }
@@ -560,7 +559,7 @@ export class GraphQLDocument<A, V extends Record<string, unknown>> {
   static make<A, I>(options: {
     readonly name: string
     readonly document: string
-    readonly response: S.Codec<A, I>
+    readonly response: S.ConstraintCodec<A, I>
   }): <V extends Record<string, unknown>>(
     encodeVariables?: (variables: V) => Record<string, unknown>
   ) => GraphQLDocument<A, V> {

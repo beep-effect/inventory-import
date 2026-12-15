@@ -1,9 +1,11 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import type * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Redacted from "effect/Redacted"
+import type * as S from "effect/Schema"
 import * as Base64 from "effect/encoding/Base64"
 
 import type { GitHubError } from "@beep/github/GitHubError"
@@ -16,9 +18,12 @@ import { unstubbedMessage } from "./support/services.ts"
 
 const value = Redacted.make("secret-value")
 
+/** How reading an unstubbed member's defect can fail: the member did not die, or its defect carried no message. */
+type Unstubbed = Exit.Exit<void | ReadonlyArray<SecretInfo>, GitHubError> | S.SchemaError
+
 const unstubbedMessages = Effect.fnUntraced(function* (
   stub: RepositorySecretShape
-): Effect.fn.Return<ReadonlyArray<string>, unknown> {
+): Effect.fn.Return<ReadonlyArray<string>, Unstubbed> {
   const set = yield* unstubbedMessage(stub.set("TOKEN", value, "actions"))
   const list = yield* unstubbedMessage(stub.list("actions"))
   const remove = yield* unstubbedMessage(stub.remove("TOKEN", "actions"))

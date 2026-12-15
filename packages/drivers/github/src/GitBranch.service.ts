@@ -14,7 +14,6 @@ import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -23,12 +22,12 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import type { GitHubClientShape } from "./GitHubClient.service.ts"
 import { GitHubClient } from "./GitHubClient.service.ts"
 import { GitHubError } from "./GitHubError.rules.ts"
-import type { GitHubGraphQLError } from "./GraphQL.schema.ts"
+import type { GitHubGraphQlError } from "./GraphQL.schema.ts"
 import { GraphQLDocument } from "./GraphQL.schema.ts"
 import { Repo } from "./Repo.service.ts"
 import { $I } from "./internal/identity.ts"
 import { foundOption } from "./internal/responses.ts"
-import { UnstubbedTarget, unstubbedFor } from "./internal/testDouble.ts"
+import { UnstubbedTarget, unstubbedFor, withOverrides } from "./internal/testDouble.ts"
 
 class GitBranchRef extends S.Class<GitBranchRef, { readonly brand: unique symbol }>($I.id("GitBranchRef"))(
   {
@@ -175,7 +174,7 @@ export interface GitBranchShape {
     readonly repositoryNodeId: string
     readonly name: string
     readonly sha: string
-  }) => Effect.Effect<void, GitHubGraphQLError, Repo>
+  }) => Effect.Effect<void, GitHubGraphQlError, Repo>
 
   /**
    * Is the branch there? A 404 is `false`, not an error.
@@ -369,6 +368,17 @@ export interface GitBranchShape {
 
 const unstubbed = unstubbedFor(UnstubbedTarget.make({ service: "GitBranch" }))
 
+const unstubbedMembers: GitBranchShape = {
+  create: dual(2, (_self: string, _sha: string) => Effect.die(unstubbed("create"))),
+  createLinked: () => Effect.die(unstubbed("createLinked")),
+  exists: () => Effect.die(unstubbed("exists")),
+  remove: () => Effect.die(unstubbed("remove")),
+  reset: dual(2, (_self: string, _sha: string) => Effect.die(unstubbed("reset"))),
+  sha: () => Effect.die(unstubbed("sha")),
+  shaOption: () => Effect.die(unstubbed("shaOption")),
+  upsert: dual(2, (_self: string, _sha: string) => Effect.die(unstubbed("upsert")))
+}
+
 /**
  * Create, move, read and remove branch refs through GitHub's Git Database API, with an `upsert` that needs no
  * existence check.
@@ -419,7 +429,7 @@ export class GitBranch extends Context.Service<GitBranch, GitBranchShape>()($I.i
    */
   static readonly layer: Layer.Layer<GitBranch, never, GitHubClient> = Layer.effect(
     this,
-    Effect.map(GitHubClient, (client) => make(client))
+    GitHubClient.pipe(Effect.map((client) => make(client)))
   )
 
   /**
@@ -431,40 +441,17 @@ export class GitBranch extends Context.Service<GitBranch, GitBranchShape>()($I.i
    * import * as Effect from "effect/Effect"
    *
    * import { GitBranch } from "@beep/github/GitBranch"
+   * import { Repo, RepoRef } from "@beep/github/Repo"
    *
    * const service = GitBranch.makeTest({ exists: () => Effect.succeed(true) })
-   * Effect.runSync(service.exists("main")) // => true
+   * const repo = RepoRef.make({ owner: "acme", repo: "app" })
+   * service.exists("main").pipe(Effect.provideService(Repo, repo), Effect.runSync) // => true
    * ```
    *
    * @category constructors
    */
-  static readonly makeTest = (overrides?: Partial<GitBranchShape>): GitBranchShape => {
-    const create: GitBranchShape["create"] = P.isUndefined(overrides?.create)
-      ? dual(2, (_self: string, _sha: string) => Effect.die(unstubbed("create")))
-      : overrides.create
-    const createLinked: GitBranchShape["createLinked"] = P.isUndefined(overrides?.createLinked)
-      ? () => Effect.die(unstubbed("createLinked"))
-      : overrides.createLinked
-    const exists: GitBranchShape["exists"] = P.isUndefined(overrides?.exists)
-      ? () => Effect.die(unstubbed("exists"))
-      : overrides.exists
-    const remove: GitBranchShape["remove"] = P.isUndefined(overrides?.remove)
-      ? () => Effect.die(unstubbed("remove"))
-      : overrides.remove
-    const reset: GitBranchShape["reset"] = P.isUndefined(overrides?.reset)
-      ? dual(2, (_self: string, _sha: string) => Effect.die(unstubbed("reset")))
-      : overrides.reset
-    const sha: GitBranchShape["sha"] = P.isUndefined(overrides?.sha)
-      ? () => Effect.die(unstubbed("sha"))
-      : overrides.sha
-    const shaOption: GitBranchShape["shaOption"] = P.isUndefined(overrides?.shaOption)
-      ? () => Effect.die(unstubbed("shaOption"))
-      : overrides.shaOption
-    const upsert: GitBranchShape["upsert"] = P.isUndefined(overrides?.upsert)
-      ? dual(2, (_self: string, _sha: string) => Effect.die(unstubbed("upsert")))
-      : overrides.upsert
-    return { create, createLinked, exists, remove, reset, sha, shaOption, upsert }
-  }
+  static readonly makeTest: (overrides?: Partial<GitBranchShape>) => GitBranchShape = (overrides) =>
+    withOverrides(unstubbedMembers, overrides)
 
   /**
    * {@link GitBranch.makeTest} behind a `Layer`.
@@ -599,7 +586,7 @@ const make = (client: GitHubClientShape): GitBranchShape => {
     readonly repositoryNodeId: string
     readonly name: string
     readonly sha: string
-  }): Effect.fn.Return<void, GitHubGraphQLError, Repo> {
+  }): Effect.fn.Return<void, GitHubGraphQlError, Repo> {
     yield* client.graphql(CreateLinkedBranch, {
       issueId: input.issueNodeId,
       repositoryId: input.repositoryNodeId,

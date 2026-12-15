@@ -1,8 +1,7 @@
 import { describe } from "@effect/vitest"
 
 import { CommitRef, FileChange, FileContent, FileDeletion, FileMode } from "@beep/github/GitCommit"
-
-import { roundTrips } from "./support/roundTrips.ts"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 
 describe("GitCommit schema property floor", () => {
   roundTrips({ name: "FileMode", schema: FileMode })

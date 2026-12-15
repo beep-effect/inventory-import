@@ -1,7 +1,9 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import type * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
+import type * as S from "effect/Schema"
 
 import type { GitHubError } from "@beep/github/GitHubError"
 import { Repo } from "@beep/github/Repo"
@@ -11,9 +13,12 @@ import { RepositorySecurity } from "@beep/github/RepositorySecurity"
 import { REPO } from "./support/harness.ts"
 import { unstubbedMessage } from "./support/services.ts"
 
+/** How reading an unstubbed member's defect can fail: the member did not die, or its defect carried no message. */
+type Unstubbed = Exit.Exit<void | boolean, GitHubError> | S.SchemaError
+
 const unstubbedMessages = Effect.fnUntraced(function* (
   stub: RepositorySecurityShape
-): Effect.fn.Return<ReadonlyArray<string>, unknown> {
+): Effect.fn.Return<ReadonlyArray<string>, Unstubbed> {
   const setVulnerabilityAlerts = yield* unstubbedMessage(stub.setVulnerabilityAlerts(true))
   const setAutomatedSecurityFixes = yield* unstubbedMessage(stub.setAutomatedSecurityFixes(false))
   const setPrivateVulnerabilityReporting = yield* unstubbedMessage(stub.setPrivateVulnerabilityReporting(true))

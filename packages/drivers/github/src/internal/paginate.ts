@@ -54,7 +54,7 @@ export interface PageSource<A> {
  * import { fromArray, paginate } from "./paginate.ts"
  *
  * const items = paginate(() => fromArray([1, 2, 3], 2), 1)
- * Effect.runSync(Stream.runCollect(items)) // => [1, 2]
+ * items.pipe(Stream.runCollect, Effect.runSync) // => [1, 2]
  * ```
  *
  * @category constructors
@@ -72,7 +72,7 @@ export const paginate: {
    * import { fromArray, paginate } from "./paginate.ts"
    *
    * const firstTwoPages = paginate(2)
-   * Effect.runSync(Stream.runCollect(firstTwoPages(() => fromArray([1, 2, 3, 4, 5], 2)))) // => [1, 2, 3, 4]
+   * firstTwoPages(() => fromArray([1, 2, 3, 4, 5], 2)).pipe(Stream.runCollect, Effect.runSync) // => [1, 2, 3, 4]
    * ```
    */
   (maxPages: number | undefined): <A>(openSource: () => PageSource<A>) => Stream.Stream<A, GitHubError>
@@ -87,7 +87,7 @@ export const paginate: {
    *
    * import { fromArray, paginate } from "./paginate.ts"
    *
-   * Effect.runSync(Stream.runCollect(paginate(() => fromArray([1, 2, 3], 2), undefined))) // => [1, 2, 3]
+   * paginate(() => fromArray([1, 2, 3], 2), undefined).pipe(Stream.runCollect, Effect.runSync) // => [1, 2, 3]
    * ```
    */
   <A>(openSource: () => PageSource<A>, maxPages: number | undefined): Stream.Stream<A, GitHubError>
@@ -128,8 +128,8 @@ export const paginate: {
  *
  * import { fromArray, paginate } from "./paginate.ts"
  *
- * Effect.runSync(Stream.runCollect(paginate(() => fromArray([1, 2, 3], 2), undefined))) // => [1, 2, 3]
- * O.isNone(Effect.runSync(fromArray([], 2).next)) // => true
+ * paginate(() => fromArray([1, 2, 3], 2), undefined).pipe(Stream.runCollect, Effect.runSync) // => [1, 2, 3]
+ * fromArray([], 2).next.pipe(Effect.runSync, O.isNone) // => true
  * ```
  *
  * @category constructors
@@ -147,7 +147,7 @@ export const fromArray: {
    * import { fromArray, paginate } from "./paginate.ts"
    *
    * const pagesOfTwo = fromArray(2)
-   * Effect.runSync(Stream.runCollect(paginate(() => pagesOfTwo([1, 2, 3]), 1))) // => [1, 2]
+   * paginate(() => pagesOfTwo([1, 2, 3]), 1).pipe(Stream.runCollect, Effect.runSync) // => [1, 2]
    * ```
    */
   (perPage: number): <A>(items: ReadonlyArray<A>) => PageSource<A>
@@ -162,7 +162,7 @@ export const fromArray: {
    *
    * import { fromArray } from "./paginate.ts"
    *
-   * O.isSome(Effect.runSync(fromArray([1, 2, 3], 2).next)) // => true
+   * fromArray([1, 2, 3], 2).next.pipe(Effect.runSync, O.isSome) // => true
    * ```
    */
   <A>(items: ReadonlyArray<A>, perPage: number): PageSource<A>

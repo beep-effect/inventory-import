@@ -13,15 +13,14 @@ import type { GitHubAppShape } from "@beep/github/GitHubApp"
 import { AppIdentity, GitHubApp, GitHubAppError } from "@beep/github/GitHubApp"
 import { GitHubClient } from "@beep/github/GitHubClient"
 import { GitHubError } from "@beep/github/GitHubError"
-import { GitHubGraphQLError, GraphQLDocument } from "@beep/github/GraphQL"
+import { GitHubGraphQlError, GraphQLDocument } from "@beep/github/GraphQL"
 import { RetryPolicy } from "@beep/github/Resilience"
 import { PageOptions } from "@beep/github/Rest"
 
-import { CREDENTIALS, withApp } from "./support/GitHubApp.ts"
+import type { AppKeys } from "./support/GitHubApp.ts"
+import { appKeys, installationClientLayer, withApp } from "./support/GitHubApp.ts"
 import type { Reply } from "./support/fixtures.ts"
 import { defectMessage, scriptedFetch } from "./support/fixtures.ts"
-
-const INSTALLATION = Struct.assign(CREDENTIALS, { installationId: 42 })
 
 /** A mint reply that grants the given permissions. */
 const mintedWith = (permissions: unknown): Reply => ({
@@ -31,19 +30,20 @@ const mintedWith = (permissions: unknown): Reply => ({
 
 describe("GitHubApp uncovered contracts", () => {
   const unstubbed: ReadonlyArray<
-    readonly [string, (app: GitHubAppShape) => Effect.Effect<unknown, unknown, Scope.Scope>]
+    readonly [string, (app: GitHubAppShape, keys: AppKeys) => Effect.Effect<unknown, GitHubAppError, Scope.Scope>]
   > = [
-    ["token", (app) => app.token(INSTALLATION)],
-    ["scopedToken", (app) => app.scopedToken(INSTALLATION)],
+    ["token", (app, keys) => app.token(keys.installation)],
+    ["scopedToken", (app, keys) => app.scopedToken(keys.installation)],
     ["revoke", (app) => app.revoke(Redacted.make("token"))],
-    ["identity", (app) => app.identity(CREDENTIALS)],
-    ["installations", (app) => app.installations(CREDENTIALS)]
+    ["identity", (app, keys) => app.identity(keys.credentials)],
+    ["installations", (app, keys) => app.installations(keys.credentials)]
   ]
   for (const [member, call] of unstubbed) {
     it.effect(
       `the unstubbed ${member} names itself`,
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
-        const message = yield* defectMessage(Effect.scoped(call(GitHubApp.makeTest())))
+        const keys = yield* appKeys
+        const message = yield* call(GitHubApp.makeTest(), keys).pipe(Effect.scoped, defectMessage)
         assert.match(message, new RegExp(`${member}\\(\\) was called`))
       })
     )
@@ -58,7 +58,8 @@ describe("GitHubApp uncovered contracts", () => {
       "the default test layer provides unstubbed members",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, GitHubApp> {
         const app = yield* GitHubApp
-        const message = yield* defectMessage(app.identity(CREDENTIALS))
+        const { credentials } = yield* appKeys
+        const message = yield* app.identity(credentials).pipe(defectMessage)
         assert.match(message, /not stubbed/)
       })
     )
@@ -68,7 +69,8 @@ describe("GitHubApp uncovered contracts", () => {
     name: "a malformed token is a typed token error",
     script: scriptedFetch([{ status: 201, body: { token: 7, expires_at: "invalid" } }]),
     use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-      const error = yield* Effect.flip(app.token(INSTALLATION))
+      const { installation } = yield* appKeys
+      const error = yield* Effect.flip(app.token(installation))
       assert.strictEqual(error.kind, "Token")
       assert.strictEqual(error.reason, "GitHub returned an unexpected token payload")
     })
@@ -84,7 +86,8 @@ describe("GitHubApp uncovered contracts", () => {
       name: `permissions normalize ${label}`,
       script: scriptedFetch([mintedWith(permissions)]),
       use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-        const token = yield* app.token(INSTALLATION)
+        const { installation } = yield* appKeys
+        const token = yield* app.token(installation)
         assert.deepStrictEqual(token.permissions, expected)
       })
     })
@@ -99,7 +102,8 @@ describe("GitHubApp uncovered contracts", () => {
       name: `missing owner in ${label}`,
       script: scriptedFetch([{ status: 200, body: installations }]),
       use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-        const error = yield* Effect.flip(app.token(Struct.assign(CREDENTIALS, { owner: "missing" })))
+        const { credentials } = yield* appKeys
+        const error = yield* Effect.flip(app.token(Struct.assign(credentials, { owner: "missing" })))
         assert.strictEqual(error.kind, "Installation")
         assert.strictEqual(error.reason, `the app is not installed on missing (installed on: ${installedOn})`)
       })
@@ -110,7 +114,8 @@ describe("GitHubApp uncovered contracts", () => {
     name: "a null app identity is typed",
     script: scriptedFetch([{ status: 200, body: null }]),
     use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-      const error = yield* Effect.flip(app.identity(CREDENTIALS))
+      const { credentials } = yield* appKeys
+      const error = yield* Effect.flip(app.identity(credentials))
       assert.strictEqual(error.reason, "GET /app returned no app")
     })
   })
@@ -122,7 +127,8 @@ describe("GitHubApp uncovered contracts", () => {
       { status: 200, body: { id: 9 } }
     ]),
     use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-      const identity = yield* app.identity(CREDENTIALS)
+      const { credentials } = yield* appKeys
+      const identity = yield* app.identity(credentials)
       assert.deepStrictEqual(identity, AppIdentity.make({ slug: "", name: "App", userId: 9 }))
     })
   })
@@ -131,9 +137,10 @@ describe("GitHubApp uncovered contracts", () => {
     name: "a non-Error signing failure has a useful fallback",
     script: scriptedFetch([]),
     use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const { installation } = yield* appKeys
       const error = yield* Effect.acquireUseRelease(
         Effect.sync(() => vi.spyOn(crypto.subtle, "sign").mockRejectedValueOnce("signer rejected")),
-        () => Effect.flip(app.token(INSTALLATION)),
+        () => Effect.flip(app.token(installation)),
         (spy) => Effect.sync(() => spy.mockRestore())
       )
       assert.strictEqual(error.kind, "Jwt")
@@ -160,7 +167,7 @@ const PARAMS = { owner: "o", repo: "r" }
     { status: 200, body: { data: { viewer: { login: "bot" } } } },
     { status: 204 }
   ])
-  it.layer(GitHubApp.clientLayer(INSTALLATION, { fetch: script.fetch, retry: RetryPolicy.none }), {
+  it.layer(installationClientLayer({ fetch: script.fetch, retry: RetryPolicy.none }), {
     timeout: "30 seconds"
   })((it) => {
     it.effect(
@@ -198,7 +205,7 @@ for (const graphql of [false, true]) {
     { status: 401, body: { message: "Bad credentials" } },
     { status: 204 }
   ])
-  it.layer(GitHubApp.clientLayer(INSTALLATION, { fetch: script.fetch, retry: RetryPolicy.none }), {
+  it.layer(installationClientLayer({ fetch: script.fetch, retry: RetryPolicy.none }), {
     timeout: "30 seconds"
   })((it) => {
     it.effect(
@@ -207,7 +214,7 @@ for (const graphql of [false, true]) {
         const client = yield* GitHubClient
         if (graphql) {
           const error = yield* Effect.flip(client.graphql(viewer, {}))
-          assertTrue(GitHubGraphQLError.is(error))
+          assertTrue(GitHubGraphQlError.is(error))
           assert.strictEqual(error.kind, "Unauthorized")
           assert.strictEqual(error.operation, "GitHubApp.clientLayer")
         } else {

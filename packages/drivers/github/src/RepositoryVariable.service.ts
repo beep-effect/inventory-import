@@ -13,7 +13,6 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
-import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 import type { GitHubClientShape } from "./GitHubClient.service.ts"
@@ -23,7 +22,7 @@ import { Repo } from "./Repo.service.ts"
 import { PageOptions } from "./Rest.schema.ts"
 import { $I } from "./internal/identity.ts"
 import { decodeListing, found } from "./internal/responses.ts"
-import { UnstubbedTarget, unstubbedFor } from "./internal/testDouble.ts"
+import { UnstubbedTarget, unstubbedFor, withOverrides } from "./internal/testDouble.ts"
 
 /**
  * A variable name and value returned by repository or environment listings.
@@ -248,6 +247,17 @@ export interface RepositoryVariableShape {
 
 const unstubbed = unstubbedFor(UnstubbedTarget.make({ service: "RepositoryVariable" }))
 
+const unstubbedMembers: RepositoryVariableShape = {
+  deleteForEnvironment: dual(2, (_self: string, _name: string) => Effect.die(unstubbed("deleteForEnvironment"))),
+  list: Effect.die(unstubbed("list")),
+  listForEnvironment: () => Effect.die(unstubbed("listForEnvironment")),
+  remove: () => Effect.die(unstubbed("remove")),
+  set: dual(2, (_self: string, _value: string) => Effect.die(unstubbed("set"))),
+  setForEnvironment: dual(3, (_self: string, _name: string, _value: string) =>
+    Effect.die(unstubbed("setForEnvironment"))
+  )
+}
+
 /**
  * Create or update, list and remove Actions variables on a repository and on its environments.
  *
@@ -301,7 +311,7 @@ export class RepositoryVariable extends Context.Service<RepositoryVariable, Repo
    */
   static readonly layer: Layer.Layer<RepositoryVariable, never, GitHubClient> = Layer.effect(
     this,
-    Effect.map(GitHubClient, (client) => make(client))
+    GitHubClient.pipe(Effect.map((client) => make(client)))
   )
 
   /**
@@ -321,28 +331,8 @@ export class RepositoryVariable extends Context.Service<RepositoryVariable, Repo
    *
    * @category constructors
    */
-  static readonly makeTest = (overrides?: Partial<RepositoryVariableShape>): RepositoryVariableShape => {
-    const given: Partial<RepositoryVariableShape> = P.isUndefined(overrides) ? {} : overrides
-    const deleteForEnvironment: RepositoryVariableShape["deleteForEnvironment"] = P.isUndefined(
-      given.deleteForEnvironment
-    )
-      ? dual(2, (_self: string, _name: string) => Effect.die(unstubbed("deleteForEnvironment")))
-      : given.deleteForEnvironment
-    const list: RepositoryVariableShape["list"] = P.isUndefined(given.list) ? Effect.die(unstubbed("list")) : given.list
-    const listForEnvironment: RepositoryVariableShape["listForEnvironment"] = P.isUndefined(given.listForEnvironment)
-      ? () => Effect.die(unstubbed("listForEnvironment"))
-      : given.listForEnvironment
-    const remove: RepositoryVariableShape["remove"] = P.isUndefined(given.remove)
-      ? () => Effect.die(unstubbed("remove"))
-      : given.remove
-    const set: RepositoryVariableShape["set"] = P.isUndefined(given.set)
-      ? dual(2, (_self: string, _value: string) => Effect.die(unstubbed("set")))
-      : given.set
-    const setForEnvironment: RepositoryVariableShape["setForEnvironment"] = P.isUndefined(given.setForEnvironment)
-      ? dual(3, (_self: string, _name: string, _value: string) => Effect.die(unstubbed("setForEnvironment")))
-      : given.setForEnvironment
-    return { deleteForEnvironment, list, listForEnvironment, remove, set, setForEnvironment }
-  }
+  static readonly makeTest: (overrides?: Partial<RepositoryVariableShape>) => RepositoryVariableShape = (overrides) =>
+    withOverrides(unstubbedMembers, overrides)
 
   /**
    * {@link RepositoryVariable.makeTest} behind a `Layer`.

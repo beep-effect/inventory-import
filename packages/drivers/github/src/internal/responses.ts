@@ -21,7 +21,7 @@ import { PageOptions } from "../Rest.schema.ts"
  */
 export interface ListingDecode<A, I> {
   /** The schema each listed item is decoded against. */
-  readonly schema: S.Codec<A, I>
+  readonly schema: S.ConstraintCodec<A, I>
   /** The operation a decode failure names, such as `RepositorySecret.list`. */
   readonly operation: string
   /** Why the decode failed, in the words a log reader needs. */
@@ -99,8 +99,8 @@ export const decodeListing: {
  *
  * import { found } from "./responses.ts"
  *
- * Effect.runSync(found(Effect.fail(GitHubError.notFound("Example.read", "thing")))) // => false
- * Effect.runSync(found(Effect.succeed("payload"))) // => true
+ * GitHubError.notFound("Example.read", "thing").pipe(Effect.fail, found, Effect.runSync) // => false
+ * Effect.succeed("payload").pipe(found, Effect.runSync) // => true
  * ```
  *
  * @category converting
@@ -125,8 +125,8 @@ export const found = <A, R>(read: Effect.Effect<A, GitHubError, R>): Effect.Effe
  *
  * import { foundOption } from "./responses.ts"
  *
- * O.isNone(Effect.runSync(foundOption(Effect.fail(GitHubError.notFound("Example.read", "thing"))))) // => true
- * O.isSome(Effect.runSync(foundOption(Effect.succeed("payload")))) // => true
+ * GitHubError.notFound("Example.read", "thing").pipe(Effect.fail, foundOption, Effect.runSync, O.isNone) // => true
+ * Effect.succeed("payload").pipe(foundOption, Effect.runSync, O.isSome) // => true
  * ```
  *
  * @category converting

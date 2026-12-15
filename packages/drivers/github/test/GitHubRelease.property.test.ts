@@ -1,8 +1,7 @@
 import { describe } from "@effect/vitest"
 
 import { ReleaseAsset, ReleaseInfo } from "@beep/github/GitHubRelease"
-
-import { roundTrips } from "./support/roundTrips.ts"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 
 describe("GitHubRelease property floor", () => {
   roundTrips({ name: "ReleaseInfo", schema: ReleaseInfo })

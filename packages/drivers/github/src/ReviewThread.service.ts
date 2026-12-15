@@ -27,7 +27,7 @@ import * as O from "@beep/utils/Option"
 import type { GitHubClientShape } from "./GitHubClient.service.ts"
 import { GitHubClient } from "./GitHubClient.service.ts"
 import { GitHubErrorKind } from "./GitHubError.rules.ts"
-import { GitHubGraphQLError, GraphQLDocument } from "./GraphQL.schema.ts"
+import { GitHubGraphQlError, GraphQLDocument } from "./GraphQL.schema.ts"
 import { Repo } from "./Repo.service.ts"
 import { $I } from "./internal/identity.ts"
 import { UnstubbedTarget, unstubbedFor } from "./internal/testDouble.ts"
@@ -325,9 +325,7 @@ export class ReviewThreadPage extends S.Opaque<ReviewThreadPage, { readonly bran
     threads: S.Array(ReviewThreadNode).pipe(
       S.annotateKey({ description: "The threads on this page, in GitHub's order." })
     ),
-    pageInfo: ReviewThreadPageInfo.pipe(
-      S.annotateKey({ description: "Where this page ends and whether another follows." })
-    )
+    pageInfo: ReviewThreadPageInfo
   }).pipe($I.annotate("ReviewThreadPage", { description: "One decoded page of a pull request's review threads." }))
 ) {}
 
@@ -601,8 +599,8 @@ const pageOf: {
   })
 )
 
-const truncationWarning = (threadIds: A.NonEmptyReadonlyArray<string>): string =>
-  `Review thread(s) ${A.join(threadIds, ", ")} have more than 100 comments; ReviewThread reads only the first 100 comments per thread, so those threads are returned with commentsTruncated set.`
+const TRUNCATION_WARNING =
+  "Review threads have more than 100 comments; ReviewThread reads only the first 100 comments per thread, so those threads are returned with commentsTruncated set."
 
 const warnTruncated = (page: ReviewThreadPage): Effect.Effect<void> =>
   pipe(
@@ -612,30 +610,26 @@ const warnTruncated = (page: ReviewThreadPage): Effect.Effect<void> =>
     A.match({
       onEmpty: () => Effect.void,
       onNonEmpty: (threadIds) =>
-        Effect.logWarning(truncationWarning(threadIds)).pipe(Effect.annotateLogs({ truncatedThreadIds: threadIds }))
+        Effect.logWarning(TRUNCATION_WARNING).pipe(Effect.annotateLogs("reference", A.join(threadIds, ", ")))
     })
   )
 
 const nextCursor: {
-  (after: O.Option<string>, operation: string): (page: ReviewThreadPage) => Effect.Effect<string, GitHubGraphQLError>
-  (page: ReviewThreadPage, after: O.Option<string>, operation: string): Effect.Effect<string, GitHubGraphQLError>
+  (after: O.Option<string>, operation: string): (page: ReviewThreadPage) => Effect.Effect<string, GitHubGraphQlError>
+  (page: ReviewThreadPage, after: O.Option<string>, operation: string): Effect.Effect<string, GitHubGraphQlError>
 } = dual(
   3,
   Effect.fn("ReviewThread.nextCursor")(function* (
     page: ReviewThreadPage,
     after: O.Option<string>,
     operation: string
-  ): Effect.fn.Return<string, GitHubGraphQLError> {
+  ): Effect.fn.Return<string, GitHubGraphQlError> {
     const cursor = O.filter(page.pageInfo.endCursor, Str.isNonEmpty)
     if (O.isNone(cursor)) {
-      return yield* Effect.fail(
-        GitHubGraphQLError.decode(operation, { reason: "another page was reported without an end cursor" })
-      )
+      return yield* GitHubGraphQlError.decode(operation, { reason: "another page was reported without an end cursor" })
     }
     if (O.contains(after, cursor.value)) {
-      return yield* Effect.fail(
-        GitHubGraphQLError.decode(operation, { reason: "the same end cursor was reported twice" })
-      )
+      return yield* GitHubGraphQlError.decode(operation, { reason: "the same end cursor was reported twice" })
     }
     return cursor.value
   })
@@ -645,13 +639,13 @@ interface ReviewThreadPageWalk {
   /** The GraphQL operation a cursor failure is reported under. */
   readonly operation: string
   /** Read the page that starts after the cursor, or the first page. */
-  readonly fetchPage: (after: O.Option<string>) => Effect.Effect<ReviewThreadPage, GitHubGraphQLError>
+  readonly fetchPage: (after: O.Option<string>) => Effect.Effect<ReviewThreadPage, GitHubGraphQlError>
 }
 
 const collectPages = Effect.fn("ReviewThread.collectPages")(function* (
   walk: ReviewThreadPageWalk
-): Effect.fn.Return<ReviewThreads, GitHubGraphQLError> {
-  const read = (after: O.Option<string>): Effect.Effect<ReviewThreadPage, GitHubGraphQLError> =>
+): Effect.fn.Return<ReviewThreads, GitHubGraphQlError> {
+  const read = (after: O.Option<string>): Effect.Effect<ReviewThreadPage, GitHubGraphQlError> =>
     walk.fetchPage(after).pipe(Effect.tap(warnTruncated))
   let after = O.none<string>()
   let page = yield* read(after)
@@ -793,7 +787,7 @@ export interface ReviewThreadShape {
    * Walks every page of `reviewThreads(first: 100)`. Each thread carries its first 100 comments; a thread with more
    * is returned with `commentsTruncated` and named in one warning per page.
    */
-  readonly list: (pullNumber: number) => Effect.Effect<ReviewThreads, GitHubGraphQLError, Repo>
+  readonly list: (pullNumber: number) => Effect.Effect<ReviewThreads, GitHubGraphQlError, Repo>
 
   /**
    * Every review thread on the pull request, by its GraphQL node id.
@@ -804,7 +798,7 @@ export interface ReviewThreadShape {
    * needs no `Repo`. Same walk and truncation contract as `list`. A node that is not a pull request fails with kind
    * `NotFound`.
    */
-  readonly listByNodeId: (pullRequestNodeId: string) => Effect.Effect<ReviewThreads, GitHubGraphQLError>
+  readonly listByNodeId: (pullRequestNodeId: string) => Effect.Effect<ReviewThreads, GitHubGraphQlError>
 
   /**
    * Reply to a thread; answers with the new comment.
@@ -834,7 +828,7 @@ export interface ReviewThreadShape {
      * Effect.isEffect(program) // => true
      * ```
      */
-    (body: string): (self: string) => Effect.Effect<ReviewThreadComment, GitHubGraphQLError>
+    (body: string): (self: string) => Effect.Effect<ReviewThreadComment, GitHubGraphQlError>
     /**
      * Data-first: the thread id and the body in one call.
      *
@@ -853,18 +847,18 @@ export interface ReviewThreadShape {
      * Effect.isEffect(program) // => true
      * ```
      */
-    (self: string, body: string): Effect.Effect<ReviewThreadComment, GitHubGraphQLError>
+    (self: string, body: string): Effect.Effect<ReviewThreadComment, GitHubGraphQlError>
   }
 
   /** Resolve a thread; answers with its new `isResolved`. */
-  readonly resolve: (threadId: string) => Effect.Effect<boolean, GitHubGraphQLError>
+  readonly resolve: (threadId: string) => Effect.Effect<boolean, GitHubGraphQlError>
 
   /** Unresolve a thread; answers with its new `isResolved`. */
-  readonly unresolve: (threadId: string) => Effect.Effect<boolean, GitHubGraphQLError>
+  readonly unresolve: (threadId: string) => Effect.Effect<boolean, GitHubGraphQlError>
 }
 
-const notAPullRequest = (pullRequestNodeId: string): GitHubGraphQLError =>
-  GitHubGraphQLError.make({
+const notAPullRequest = (pullRequestNodeId: string): GitHubGraphQlError =>
+  GitHubGraphQlError.make({
     kind: GitHubErrorKind.Enum.NotFound,
     operation: NodeDocument.name,
     reason: `node ${pullRequestNodeId} is not a pull request`,
@@ -878,18 +872,20 @@ const nodePageOf = (response: ReviewThreadNodeResponse): O.Option<ReviewThreadPa
 
 const makeLive = (client: GitHubClientShape): ReviewThreadShape => {
   const resolution: {
-    (threadId: string): (document: ResolutionDocument) => Effect.Effect<boolean, GitHubGraphQLError>
-    (document: ResolutionDocument, threadId: string): Effect.Effect<boolean, GitHubGraphQLError>
+    (threadId: string): (document: ResolutionDocument) => Effect.Effect<boolean, GitHubGraphQlError>
+    (document: ResolutionDocument, threadId: string): Effect.Effect<boolean, GitHubGraphQlError>
   } = dual(
     2,
     Effect.fn("ReviewThread.resolution")(function* (
       document: ResolutionDocument,
       threadId: string
-    ): Effect.fn.Return<boolean, GitHubGraphQLError> {
+    ): Effect.fn.Return<boolean, GitHubGraphQlError> {
       const data = yield* client.graphql(document, { threadId })
-      return yield* Effect.fromOption(O.map(data.result.thread, (thread) => thread.isResolved)).pipe(
+      return yield* data.result.thread.pipe(
+        O.map((thread) => thread.isResolved),
+        Effect.fromOption,
         Effect.mapError(() =>
-          GitHubGraphQLError.decode(document.name, { reason: "GitHub returned no thread for the mutation" })
+          GitHubGraphQlError.decode(document.name, { reason: "GitHub returned no thread for the mutation" })
         )
       )
     })
@@ -897,7 +893,7 @@ const makeLive = (client: GitHubClientShape): ReviewThreadShape => {
 
   const list: ReviewThreadShape["list"] = Effect.fn("ReviewThread.list")(function* (
     pullNumber: number
-  ): Effect.fn.Return<ReviewThreads, GitHubGraphQLError, Repo> {
+  ): Effect.fn.Return<ReviewThreads, GitHubGraphQlError, Repo> {
     const { owner, repo } = yield* Repo
     return yield* collectPages({
       operation: ListDocument.name,
@@ -914,16 +910,16 @@ const makeLive = (client: GitHubClientShape): ReviewThreadShape => {
 
   const listByNodeId: ReviewThreadShape["listByNodeId"] = Effect.fn("ReviewThread.listByNodeId")(function* (
     pullRequestNodeId: string
-  ): Effect.fn.Return<ReviewThreads, GitHubGraphQLError> {
+  ): Effect.fn.Return<ReviewThreads, GitHubGraphQlError> {
     return yield* collectPages({
       operation: NodeDocument.name,
       fetchPage: (after) =>
         client.graphql(NodeDocument, { id: pullRequestNodeId, ...O.getSomesStruct({ after }) }).pipe(
           Effect.flatMap((data) =>
-            O.match(nodePageOf(data), {
-              onNone: () => Effect.fail(notAPullRequest(pullRequestNodeId)),
-              onSome: (page) => Effect.succeed(page)
-            })
+            nodePageOf(data).pipe(
+              Effect.fromOption,
+              Effect.mapError(() => notAPullRequest(pullRequestNodeId))
+            )
           )
         )
     })
@@ -934,21 +930,21 @@ const makeLive = (client: GitHubClientShape): ReviewThreadShape => {
     Effect.fn("ReviewThread.reply")(function* (
       threadId: string,
       body: string
-    ): Effect.fn.Return<ReviewThreadComment, GitHubGraphQLError> {
+    ): Effect.fn.Return<ReviewThreadComment, GitHubGraphQlError> {
       if (BLANK.test(body)) {
-        return yield* Effect.fail(
-          GitHubGraphQLError.make({
-            kind: GitHubErrorKind.Enum.Rejected,
-            operation: ReplyDocument.name,
-            reason: "reply body is blank",
-            errors: []
-          })
-        )
+        return yield* GitHubGraphQlError.make({
+          kind: GitHubErrorKind.Enum.Rejected,
+          operation: ReplyDocument.name,
+          reason: "reply body is blank",
+          errors: []
+        })
       }
       const data = yield* client.graphql(ReplyDocument, { threadId, body })
-      return yield* Effect.fromOption(O.map(data.addPullRequestReviewThreadReply.comment, commentOf)).pipe(
+      return yield* data.addPullRequestReviewThreadReply.comment.pipe(
+        O.map(commentOf),
+        Effect.fromOption,
         Effect.mapError(() =>
-          GitHubGraphQLError.decode(ReplyDocument.name, { reason: "GitHub returned no comment for the reply" })
+          GitHubGraphQlError.decode(ReplyDocument.name, { reason: "GitHub returned no comment for the reply" })
         )
       )
     })
@@ -969,7 +965,7 @@ const unstubbed = unstubbedFor(UnstubbedTarget.make({ service: "ReviewThread" })
  * **Details**
  *
  * Provide it with {@link ReviewThread.layer}, which needs a `GitHubClient`; `list` also needs a `Repo` in `R`. Every
- * failure is a `GitHubGraphQLError`.
+ * failure is a `GitHubGraphQlError`.
  *
  * **Example** (Count the threads that hold a merge)
  *

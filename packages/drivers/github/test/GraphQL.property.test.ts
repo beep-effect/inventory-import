@@ -7,18 +7,18 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
-import { GitHubGraphQLError, GraphQLDocument, GraphQLErrorEntry } from "@beep/github/GraphQL"
+import { GitHubGraphQlError, GraphQLDocument, GraphQLErrorEntry } from "@beep/github/GraphQL"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { $I } from "../src/internal/identity.ts"
 import { fcRuns } from "./support/fcRuns.ts"
-import { roundTrips } from "./support/roundTrips.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 
 describe("GraphQL schema property floor", () => {
   roundTrips({ name: "GraphQLErrorEntry", schema: GraphQLErrorEntry })
-  roundTrips({ name: "GitHubGraphQLError", schema: GitHubGraphQLError })
+  roundTrips({ name: "GitHubGraphQlError", schema: GitHubGraphQlError })
 })
 
 class GraphQLPropertyThrown extends S.Opaque<GraphQLPropertyThrown, { readonly brand: unique symbol }>()(
@@ -41,14 +41,14 @@ describe("GraphQL throwable properties", () => {
     "throwable parsing preserves classification and ordered errors through JSON and normalization",
     [Arbitrary.schema(GraphQLPropertyThrown)],
     Effect.fnUntraced(function* ([input]): Effect.fn.Return<void, S.SchemaError> {
-      const parsed = GitHubGraphQLError.fromThrowable("query", input, 0)
+      const parsed = GitHubGraphQlError.fromThrowable("query", input, 0)
       const canonical = GraphQLPropertyThrown.make(
         Struct.assign(input, { message: parsed.reason, errors: parsed.errors })
       )
-      const normalized = GitHubGraphQLError.fromThrowable("query", canonical, 0)
+      const normalized = GitHubGraphQlError.fromThrowable("query", canonical, 0)
       const text = yield* GraphQLPropertyThrownJson.encodeEffect(canonical)
       const fromJson = yield* GraphQLPropertyThrownJson.decodeEffect(text)
-      const reparsed = GitHubGraphQLError.fromThrowable("query", fromJson, 0)
+      const reparsed = GitHubGraphQlError.fromThrowable("query", fromJson, 0)
       for (const error of [normalized, reparsed]) {
         assert.strictEqual(error.kind, parsed.kind)
         assert.strictEqual(error.reason, parsed.reason)
@@ -72,7 +72,9 @@ class GraphQLPropertyCount extends S.Opaque<GraphQLPropertyCount, { readonly bra
   static readonly equivalence = S.toEquivalence(GraphQLPropertyCount)
 }
 
-const GraphQLPropertyCountWire = S.fromJsonString(S.toEncoded(GraphQLPropertyCount)).pipe(
+const GraphQLPropertyCountWire = GraphQLPropertyCount.pipe(
+  S.toEncoded,
+  S.fromJsonString,
   withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
 )
 
@@ -88,7 +90,7 @@ describe("GraphQLDocument properties", () => {
       const encoded = yield* GraphQLPropertyCount.encodeEffect(value)
       const parsed = yield* CountDocument.decode(encoded)
       assertTrue(GraphQLPropertyCount.equivalence(parsed, value))
-      const reencoded = yield* GraphQLPropertyCount.encodeEffect(parsed)
+      const reencoded = yield* GraphQLPropertyCount.encodeEffect(GraphQLPropertyCount.make(parsed))
       const text = yield* GraphQLPropertyCountWire.encodeEffect(reencoded)
       const wire = yield* GraphQLPropertyCountWire.decodeEffect(text)
       const decoded = yield* CountDocument.decode(wire)
@@ -113,7 +115,7 @@ describe("GraphQLDocument variable properties", () => {
     "document variable encoding is identity by default and custom normalization is idempotent",
     [Arbitrary.schema(GraphQLPropertyVariables)],
     Effect.fnUntraced(function* ([variables]): Effect.fn.Return<void, S.SchemaError> {
-      assert.strictEqual(CountDocument.encodeVariables(variables), variables)
+      assert.strictEqual<unknown>(CountDocument.encodeVariables(variables), variables)
       const custom = GraphQLDocument.make({ name: "owner", document: "query Owner", response: S.String })<{
         readonly owner: string
       }>((input) => ({ owner: trimmed(input.owner) }))

@@ -14,12 +14,12 @@ import {
   GitHubValidationEntry,
   readRateLimitHeaders
 } from "@beep/github/GitHubError"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { headerString } from "../src/internal/headers.ts"
 import { $I } from "../src/internal/identity.ts"
 import { fcRuns } from "./support/fcRuns.ts"
-import { roundTrips } from "./support/roundTrips.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 

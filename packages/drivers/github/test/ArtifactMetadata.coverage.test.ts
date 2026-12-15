@@ -23,40 +23,37 @@ const input = StorageRecordInput.make({
 it.effect(
   "unstubbed storage calls identify their member",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
-    const message = yield* defectMessage(
-      ArtifactMetadata.makeTest()
-        .createStorageRecord(input)
-        .pipe(Effect.provide(Repo.layer(REPO)))
-    )
+    const message = yield* ArtifactMetadata.makeTest()
+      .createStorageRecord(input)
+      .pipe(Repo.provide(REPO), defectMessage)
     assert.match(message, /ArtifactMetadata.makeTest: createStorageRecord/)
   })
 )
 
-it.effect(
-  "default layer retains fail-loud behavior",
-  Effect.fnUntraced(
-    function* (): Effect.fn.Return<void, unknown, ArtifactMetadata | Repo> {
+it.layer(Layer.mergeAll(ArtifactMetadata.layerTest(), Repo.layer(REPO)), { timeout: "30 seconds" })((it) => {
+  it.effect(
+    "default layer retains fail-loud behavior",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ArtifactMetadata | Repo> {
       const service = yield* ArtifactMetadata
-      const message = yield* defectMessage(service.createStorageRecord(input).pipe(Effect.provide(Repo.layer(REPO))))
+      const message = yield* service.createStorageRecord(input).pipe(Repo.provide(REPO), defectMessage)
       assert.match(message, /createStorageRecord/)
-    },
-    Effect.provide(Layer.mergeAll(ArtifactMetadata.layerTest(), Repo.layer(REPO)))
+    })
   )
-)
+})
 
-it.effect(
-  "layer uses its supplied override",
-  Effect.fnUntraced(
-    function* (): Effect.fn.Return<void, GitHubError, ArtifactMetadata | Repo> {
+it.layer(
+  Layer.mergeAll(ArtifactMetadata.layerTest({ createStorageRecord: () => Effect.succeed([17]) }), Repo.layer(REPO)),
+  { timeout: "30 seconds" }
+)((it) => {
+  it.effect(
+    "layer uses its supplied override",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubError, ArtifactMetadata | Repo> {
       const service = yield* ArtifactMetadata
       const created = yield* service.createStorageRecord(input)
       assert.deepStrictEqual(created, [17])
-    },
-    Effect.provide(
-      Layer.mergeAll(ArtifactMetadata.layerTest({ createStorageRecord: () => Effect.succeed([17]) }), Repo.layer(REPO))
-    )
+    })
   )
-)
+})
 
 const { base, script } = harness([
   { status: 201, body: {} },

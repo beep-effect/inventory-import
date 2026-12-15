@@ -6,7 +6,7 @@ import * as Layer from "effect/Layer"
 
 import { BranchOutcome, GitBranch } from "@beep/github/GitBranch"
 import type { GitHubError } from "@beep/github/GitHubError"
-import type { GitHubGraphQLError } from "@beep/github/GraphQL"
+import type { GitHubGraphQlError } from "@beep/github/GraphQL"
 import { Repo } from "@beep/github/Repo"
 
 import { defectMessage } from "./support/fixtures.ts"
@@ -20,21 +20,21 @@ describe("GitBranch test doubles", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const service = GitBranch.makeTest()
       const inRepo = Repo.provide(REPO)
-      const create = yield* defectMessage(inRepo(service.create("main", "sha")))
+      const create = yield* service.create("main", "sha").pipe(inRepo, defectMessage)
       assert.match(create, /GitBranch\.makeTest: create\(\) was called but not stubbed/)
-      const upsert = yield* defectMessage(inRepo(service.upsert("main", "sha")))
+      const upsert = yield* service.upsert("main", "sha").pipe(inRepo, defectMessage)
       assert.match(upsert, /GitBranch\.makeTest: upsert\(\) was called but not stubbed/)
-      const exists = yield* defectMessage(inRepo(service.exists("main")))
+      const exists = yield* service.exists("main").pipe(inRepo, defectMessage)
       assert.match(exists, /GitBranch\.makeTest: exists\(\) was called but not stubbed/)
-      const sha = yield* defectMessage(inRepo(service.sha("main")))
+      const sha = yield* service.sha("main").pipe(inRepo, defectMessage)
       assert.match(sha, /GitBranch\.makeTest: sha\(\) was called but not stubbed/)
-      const shaOption = yield* defectMessage(inRepo(service.shaOption("main")))
+      const shaOption = yield* service.shaOption("main").pipe(inRepo, defectMessage)
       assert.match(shaOption, /GitBranch\.makeTest: shaOption\(\) was called but not stubbed/)
-      const reset = yield* defectMessage(inRepo(service.reset("main", "sha")))
+      const reset = yield* service.reset("main", "sha").pipe(inRepo, defectMessage)
       assert.match(reset, /GitBranch\.makeTest: reset\(\) was called but not stubbed/)
-      const remove = yield* defectMessage(inRepo(service.remove("main")))
+      const remove = yield* service.remove("main").pipe(inRepo, defectMessage)
       assert.match(remove, /GitBranch\.makeTest: remove\(\) was called but not stubbed/)
-      const createLinked = yield* defectMessage(inRepo(service.createLinked(linked)))
+      const createLinked = yield* service.createLinked(linked).pipe(inRepo, defectMessage)
       assert.match(createLinked, /GitBranch\.makeTest: createLinked\(\) was called but not stubbed/)
     })
   )
@@ -45,7 +45,7 @@ describe("GitBranch test doubles", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, GitBranch | Repo> {
         const service = yield* GitBranch
         const repo = yield* Repo
-        const message = yield* defectMessage(service.sha("main").pipe(Repo.provide(repo)))
+        const message = yield* service.sha("main").pipe(Repo.provide(repo), defectMessage)
         assert.match(message, /GitBranch\.makeTest: sha/)
       })
     )
@@ -69,7 +69,7 @@ describe("GitBranch test doubles", () => {
   )((it) => {
     it.effect(
       "layer preserves all supplied overrides",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubError | GitHubGraphQLError, GitBranch | Repo> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubError | GitHubGraphQlError, GitBranch | Repo> {
         const service = yield* GitBranch
         const created = yield* service.create("main", "sha")
         assert.strictEqual(created, undefined)

@@ -10,9 +10,9 @@ import type { GitHubReleasePageOptions } from "@beep/github/GitHubRelease"
 import { GitHubRelease, ReleaseAsset, ReleaseInfo } from "@beep/github/GitHubRelease"
 import { Repo } from "@beep/github/Repo"
 import { PageOptions } from "@beep/github/Rest"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 
 import { REPO } from "./support/harness.ts"
-import { roundTrips } from "./support/roundTrips.ts"
 import { callAt, resourceCase, sentBody, unstubbedMessage } from "./support/services.ts"
 
 const release = ReleaseInfo.make({
@@ -48,7 +48,7 @@ describe("GitHubRelease coverage", () => {
       "every unstubbed member names itself; overrides and layer defaults are honored",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, GitHubRelease | Repo> {
         const service = GitHubRelease.makeTest()
-        const calls: ReadonlyArray<readonly [string, Effect.Effect<unknown, unknown, Repo>]> = [
+        const calls: ReadonlyArray<readonly [string, Effect.Effect<unknown, GitHubError, Repo>]> = [
           ["create", service.create({ tag: "v1" })],
           ["getByTag", service.getByTag("v1")],
           ["getByTagOption", service.getByTagOption("v1")],

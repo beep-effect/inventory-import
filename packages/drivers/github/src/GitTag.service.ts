@@ -32,7 +32,7 @@ import type * as Rest from "./Rest.schema.ts"
 import { PageOptions } from "./Rest.schema.ts"
 import { $I } from "./internal/identity.ts"
 import { pageOrAll } from "./internal/responses.ts"
-import { UnstubbedTarget, unstubbedFor } from "./internal/testDouble.ts"
+import { UnstubbedTarget, unstubbedFor, withOverrides } from "./internal/testDouble.ts"
 
 const MAX_TAG_PEEL = 5
 
@@ -375,6 +375,15 @@ export interface GitTagShape {
 
 const unstubbed = unstubbedFor(UnstubbedTarget.make({ service: "GitTag" }))
 
+const unstubbedMembers: GitTagShape = {
+  create: dual(2, (_self: string, _sha: string) => Effect.die(unstubbed("create"))),
+  latestSemver: () => Effect.die(unstubbed("latestSemver")),
+  list: () => Effect.die(unstubbed("list")),
+  remove: () => Effect.die(unstubbed("remove")),
+  resolve: () => Effect.die(unstubbed("resolve")),
+  upsert: dual(2, (_self: string, _sha: string) => Effect.die(unstubbed("upsert")))
+}
+
 /**
  * Create, move, resolve, list and remove tag refs through GitHub's Git Database API, and find the newest
  * version-shaped tag.
@@ -438,26 +447,8 @@ export class GitTag extends Context.Service<GitTag, GitTagShape>()($I.id("GitTag
    *
    * @category constructors
    */
-  static readonly makeTest = (overrides?: Partial<GitTagShape>): GitTagShape => {
-    const given: Partial<GitTagShape> = P.isUndefined(overrides) ? {} : overrides
-    const create: GitTagShape["create"] = P.isUndefined(given.create)
-      ? dual(2, (_self: string, _sha: string) => Effect.die(unstubbed("create")))
-      : given.create
-    const latestSemver: GitTagShape["latestSemver"] = P.isUndefined(given.latestSemver)
-      ? () => Effect.die(unstubbed("latestSemver"))
-      : given.latestSemver
-    const list: GitTagShape["list"] = P.isUndefined(given.list) ? () => Effect.die(unstubbed("list")) : given.list
-    const remove: GitTagShape["remove"] = P.isUndefined(given.remove)
-      ? () => Effect.die(unstubbed("remove"))
-      : given.remove
-    const resolve: GitTagShape["resolve"] = P.isUndefined(given.resolve)
-      ? () => Effect.die(unstubbed("resolve"))
-      : given.resolve
-    const upsert: GitTagShape["upsert"] = P.isUndefined(given.upsert)
-      ? dual(2, (_self: string, _sha: string) => Effect.die(unstubbed("upsert")))
-      : given.upsert
-    return { create, latestSemver, list, remove, resolve, upsert }
-  }
+  static readonly makeTest: (overrides?: Partial<GitTagShape>) => GitTagShape = (overrides) =>
+    withOverrides(unstubbedMembers, overrides)
 
   /**
    * {@link GitTag.makeTest} behind a `Layer`.
@@ -612,8 +603,10 @@ const make = (client: GitHubClientShape): GitTagShape => {
     let type: string = ref.object.type
     for (let peeled = 0; GitTagObjectKind.is.tag(type); peeled += 1) {
       if (peeled >= MAX_TAG_PEEL) {
-        return yield* Effect.fail(
-          GitHubError.rejected("GitTag.resolve", 422, `tag ${short} nests deeper than ${MAX_TAG_PEEL} levels`)
+        return yield* GitHubError.rejected(
+          "GitTag.resolve",
+          422,
+          `tag ${short} nests deeper than ${MAX_TAG_PEEL} levels`
         )
       }
       const annotated = yield* client.request("GET /repos/{owner}/{repo}/git/tags/{tag_sha}", {
@@ -625,9 +618,7 @@ const make = (client: GitHubClientShape): GitTagShape => {
       type = annotated.object.type
     }
     if (!GitTagObjectKind.is.commit(type)) {
-      return yield* Effect.fail(
-        GitHubError.rejected("GitTag.resolve", 422, `tag ${short} points at a ${type}, not a commit`)
-      )
+      return yield* GitHubError.rejected("GitTag.resolve", 422, `tag ${short} points at a ${type}, not a commit`)
     }
     return sha
   })

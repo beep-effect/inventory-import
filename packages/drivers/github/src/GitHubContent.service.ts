@@ -181,13 +181,16 @@ export class GitHubContent extends Context.Service<GitHubContent, GitHubContentS
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
    *
    * import { GitHubContent } from "@beep/github/GitHubContent"
    *
-   * const program = Effect.flatMap(GitHubContent, (content) => content.getFile("README.md", {})).pipe(
-   *   Effect.provide(GitHubContent.layer)
-   * )
-   * Effect.isEffect(program) // => true
+   * const program = Effect.flatMap(GitHubContent, (content) => content.getFile("README.md", {}))
+   * const task = Effect.gen(function* () {
+   *   const services = yield* Layer.build(GitHubContent.layer)
+   *   return yield* program.pipe(Effect.provideContext(services))
+   * }).pipe(Effect.scoped)
+   * Effect.isEffect(task) // => true
    * ```
    *
    * @category layers
@@ -265,11 +268,16 @@ export class GitHubContent extends Context.Service<GitHubContent, GitHubContentS
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
    *
    * import { GitHubContent } from "@beep/github/GitHubContent"
    *
-   * const program = Effect.map(GitHubContent, () => "ready").pipe(Effect.provide(GitHubContent.layerTest()))
-   * Effect.runSync(program) // => "ready"
+   * const program = GitHubContent.pipe(Effect.as("ready"))
+   * const task = Effect.gen(function* () {
+   *   const services = yield* Layer.build(GitHubContent.layerTest())
+   *   return yield* program.pipe(Effect.provideContext(services))
+   * }).pipe(Effect.scoped)
+   * Effect.runSync(task) // => "ready"
    * ```
    *
    * @category layers
@@ -299,21 +307,23 @@ class GitHubContentResponse extends S.Opaque<GitHubContentResponse, { readonly b
 
 // literal-case: GitHub's contents API entry types
 const ContentEntryType = LiteralKit(["file", "dir", "symlink", "submodule"]).pipe(
-  $I.annotate("GitHubContentEntryType", { description: "What a contents API entry is." })
+  $I.annotate("ContentEntryType", { description: "What a contents API entry is." })
 )
 
 // literal-case: GitHub's contents API payload encodings; `none` answers a file too large to inline
 const ContentEncoding = LiteralKit(["base64", "none"]).pipe(
-  $I.annotate("GitHubContentEncoding", { description: "How a contents API payload is encoded." })
+  $I.annotate("ContentEncoding", { description: "How a contents API payload is encoded." })
 )
 
 const Base64Text = S.String.pipe(
-  $I.annotate("GitHubContentBase64Text", { description: "The base64 text of a file's contents." }),
+  $I.annotate("Base64Text", { description: "The base64 text of a file's contents." }),
   withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
 )
 
-const EncodingJson = S.fromJsonString(S.NullOr(S.String)).pipe(
-  $I.annotate("GitHubContentEncodingJson", { description: "A reported encoding, written as JSON for a message." }),
+const EncodingJson = S.String.pipe(
+  S.NullOr,
+  S.fromJsonString,
+  $I.annotate("EncodingJson", { description: "A reported encoding, written as JSON for a message." }),
   withStatics((schema) => ({ encodeUnknownOption: S.encodeUnknownOption(schema) }))
 )
 

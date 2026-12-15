@@ -6,9 +6,9 @@ import type { GitBranchShape } from "@beep/github/GitBranch"
 import { BranchOutcome, GitBranch } from "@beep/github/GitBranch"
 import type { GitHubError } from "@beep/github/GitHubError"
 import { Repo, RepoRef } from "@beep/github/Repo"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 
 import type { Reply, ScriptedFetch } from "./support/fixtures.ts"
-import { roundTrips } from "./support/roundTrips.ts"
 import { callAt, resourceCase, sentBody } from "./support/services.ts"
 
 const ref = (sha: string): Reply => ({ status: 200, body: { ref: "refs/heads/x", object: { sha, type: "commit" } } })
@@ -71,7 +71,7 @@ describe("GitBranch.create", () => {
   branchCase({
     name: "fails AlreadyExists structurally",
     replies: [alreadyExists],
-    use: Effect.fnUntraced(function* (script: ScriptedFetch): Effect.fn.Return<void, never, GitBranch | Repo> {
+    use: Effect.fnUntraced(function* (script: ScriptedFetch): Effect.fn.Return<void, void, GitBranch | Repo> {
       const branch = yield* GitBranch
       const error = yield* Effect.flip(branch.create("main", "abc"))
       assert.strictEqual(error.kind, "AlreadyExists")
@@ -82,7 +82,7 @@ describe("GitBranch.create", () => {
   branchCase({
     name: "refuses an empty branch name before any request",
     replies: [],
-    use: Effect.fnUntraced(function* (script: ScriptedFetch): Effect.fn.Return<void, never, GitBranch | Repo> {
+    use: Effect.fnUntraced(function* (script: ScriptedFetch): Effect.fn.Return<void, void, GitBranch | Repo> {
       const branch = yield* GitBranch
       const error = yield* Effect.flip(branch.create("   ", "abc"))
       assert.strictEqual(error.kind, "Rejected")
@@ -150,7 +150,7 @@ describe("GitBranch.upsert", () => {
   branchCase({
     name: "does not recover from a failure that is not already-exists",
     replies: [{ status: 422, body: { message: "Object does not exist" } }],
-    use: Effect.fnUntraced(function* (script: ScriptedFetch): Effect.fn.Return<void, never, GitBranch | Repo> {
+    use: Effect.fnUntraced(function* (script: ScriptedFetch): Effect.fn.Return<void, BranchOutcome, GitBranch | Repo> {
       const branch = yield* GitBranch
       const error = yield* Effect.flip(branch.upsert("main", "abc"))
       assert.strictEqual(error.kind, "Rejected")
@@ -161,7 +161,7 @@ describe("GitBranch.upsert", () => {
   branchCase({
     name: "surfaces a failure of the recovery itself",
     replies: [alreadyExists, { status: 403, body: { message: "protected branch" } }],
-    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, never, GitBranch | Repo> {
+    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, BranchOutcome, GitBranch | Repo> {
       const branch = yield* GitBranch
       const error = yield* Effect.flip(branch.upsert("main", "abc"))
       assert.strictEqual(error.kind, "Unauthorized")
@@ -197,7 +197,7 @@ describe("GitBranch reads", () => {
       branchCase({
         name: `${method} fails typed on a ${label}`,
         replies: [{ status: 200, body }],
-        use: Effect.fnUntraced(function* (script: ScriptedFetch): Effect.fn.Return<void, never, GitBranch | Repo> {
+        use: Effect.fnUntraced(function* (script: ScriptedFetch): Effect.fn.Return<void, void, GitBranch | Repo> {
           const branch = yield* GitBranch
           const error = yield* Effect.flip(read(branch))
           assert.strictEqual(error.kind, "Decode")
@@ -222,7 +222,7 @@ describe("GitBranch reads", () => {
   branchCase({
     name: "sha fails NotFound for a branch that is not there",
     replies: [notFound],
-    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, never, GitBranch | Repo> {
+    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, string, GitBranch | Repo> {
       const branch = yield* GitBranch
       const error = yield* Effect.flip(branch.sha("gone"))
       assert.strictEqual(error.kind, "NotFound")
@@ -262,7 +262,7 @@ describe("GitBranch reads", () => {
   branchCase({
     name: "exists still fails on a real error",
     replies: [{ status: 500, body: { message: "boom" } }],
-    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, never, GitBranch | Repo> {
+    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, boolean, GitBranch | Repo> {
       const branch = yield* GitBranch
       const error = yield* Effect.flip(branch.exists("main"))
       assert.strictEqual(error.kind, "Transport", "absent is a 404 and nothing else")

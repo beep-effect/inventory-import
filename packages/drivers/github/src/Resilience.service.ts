@@ -17,6 +17,7 @@ import type * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
+import * as Layer from "effect/Layer"
 import type * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Random from "effect/Random"
@@ -73,18 +74,23 @@ const credentialEncoder = new TextEncoder()
  *
  * import { credentialFingerprint } from "@beep/github/Resilience"
  *
- * Effect.isEffect(credentialFingerprint(Redacted.make("fixture"))) // => true
+ * Redacted.make("fixture").pipe(credentialFingerprint, Effect.isEffect) // => true
  * ```
  *
  * @category constructors
  */
-export const credentialFingerprint = Effect.fn("Resilience.credentialFingerprint")(function* (
-  token: Redacted.Redacted<string>
-): Effect.fn.Return<CredentialFingerprint, never, Digest.Digest> {
-  const digest = yield* Digest.Digest
-  const hex = yield* digest.digestHex(Digest.sha256, credentialEncoder.encode(Redacted.value(token)))
-  return CredentialFingerprint.make(pipe(hex, Str.slice(0, 12)))
-}, Effect.provide(Digest.layerWebCrypto))
+export const credentialFingerprint = Effect.fn("Resilience.credentialFingerprint")(
+  function* (token: Redacted.Redacted<string>): Effect.fn.Return<CredentialFingerprint, never, Digest.Digest> {
+    const digest = yield* Digest.Digest
+    const hex = yield* digest.digestHex(Digest.sha256, credentialEncoder.encode(Redacted.value(token)))
+    return CredentialFingerprint.make(pipe(hex, Str.slice(0, 12)))
+  },
+  (fingerprint) =>
+    Layer.build(Digest.layerWebCrypto).pipe(
+      Effect.flatMap((context) => fingerprint.pipe(Effect.provideContext(context))),
+      Effect.scoped
+    )
+)
 
 /**
  * The GitHub rate-limit bucket a request counted against (x-ratelimit-resource).
@@ -553,7 +559,7 @@ export class RetryableFailure extends S.Opaque<RetryableFailure, { readonly bran
 export declare namespace RetryableFailure {
   /**
    * The plain two-field shape every policy member accepts, which `GitHubError`
-   * and `GitHubGraphQLError` already satisfy.
+   * and `GitHubGraphQlError` already satisfy.
    *
    * @category models
    */
@@ -842,8 +848,8 @@ export declare namespace RetryPolicy {
  *
  * @category models
  */
-export const RetryPolicySchema = S.declare((u: unknown): u is RetryPolicy => u instanceof RetryPolicy).pipe(
-  $I.annotate("RetryPolicyValue", { description: "A constructed RetryPolicy, kept as the value it is." }),
+export const RetryPolicySchema = S.declare((u: unknown): u is RetryPolicy => S.is(RetryPolicy)(u)).pipe(
+  $I.annotate("RetryPolicySchema", { description: "A constructed RetryPolicy, kept as the value it is." }),
   withStatics((schema) => ({ is: S.is(schema) }))
 )
 

@@ -1,8 +1,7 @@
 import { describe } from "@effect/vitest"
 
 import { AppIdentity, BotIdentity, GitHubAppError, Installation, InstallationToken } from "@beep/github/GitHubApp"
-
-import { roundTrips } from "./support/roundTrips.ts"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 
 describe("GitHubApp schema property floor", () => {
   roundTrips({ name: "GitHubAppError", schema: GitHubAppError })

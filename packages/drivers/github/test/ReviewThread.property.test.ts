@@ -8,17 +8,17 @@ import * as Struct from "effect/Struct"
 
 import {
   DiffSide,
-  isOutstanding,
   ReviewThreadActor,
   ReviewThreadComment,
   ReviewThreadNode,
   ReviewThreadPage,
   ReviewThreadPageInfo,
-  ReviewThreads
+  ReviewThreads,
+  isOutstanding
 } from "@beep/github/ReviewThread"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 
 import { fcRuns } from "./support/fcRuns.ts"
-import { roundTrips } from "./support/roundTrips.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 const OptionalLogin = S.Option(S.String)

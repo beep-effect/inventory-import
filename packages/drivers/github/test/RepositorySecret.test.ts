@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import type * as S from "effect/Schema"
@@ -14,21 +15,15 @@ import { RepositorySecret, SecretInfo } from "@beep/github/RepositorySecret"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { secretFixture } from "./support/fixtures.ts"
-import type { FixtureRan, FixtureRun } from "./support/services.ts"
-import { runOverFixture, runOverScript } from "./support/services.ts"
+import { encodedAll, fixtureRunnerFor, runOverScript } from "./support/services.ts"
 
 const CURVE25519_PUBLIC_KEY = { key: Base64.encode(new Uint8Array(32).fill(7)), key_id: "key-123" }
 
-const run = <A, E>(
-  given: Omit<FixtureRun<RepositorySecret, A, E>, "service">
-): Effect.Effect<FixtureRan<A>, E, Scope.Scope> => runOverFixture({ service: RepositorySecret.layer, ...given })
+const run = fixtureRunnerFor(RepositorySecret.layer)
 
 const SCOPES: ReadonlyArray<SecretScope> = ["actions", "dependabot", "codespaces"]
 
-const plainNames = (
-  infos: ReadonlyArray<SecretInfo>
-): Effect.Effect<ReadonlyArray<SecretInfo.Encoded>, S.SchemaError> =>
-  Effect.forEach(infos, (info) => SecretInfo.encodeEffect(info), { concurrency: 1 })
+const plainNames = encodedAll(SecretInfo)
 
 describe("RepositorySecret, per store", () => {
   for (const scope of SCOPES) {
@@ -203,10 +198,10 @@ describe("the Redacted seam", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const value = Redacted.make("hunter2")
 
-      assert.notInclude(String(value), "hunter2")
+      assert.notInclude(Formatter.format(value), "hunter2")
       const json = yield* UnknownValue.FromJson.encodeEffect({ value })
       assert.notInclude(json, "hunter2")
-      assert.notInclude(`${value}`, "hunter2")
+      assert.notInclude(Formatter.format({ value }), "hunter2")
       assert.strictEqual(Redacted.value(value), "hunter2", "still readable where the code deliberately asks")
     })
   )
@@ -272,7 +267,7 @@ describe("SecretInfo boundary", () => {
       assert.deepStrictEqual(decoded, info)
       const encoded = yield* SecretInfo.encodeEffect(info)
       assert.deepStrictEqual(encoded, { name: "TOKEN" })
-      yield* Effect.flip(SecretInfo.decodeUnknownEffect({ name: 7 }))
+      assertTrue(yield* Effect.isFailure(SecretInfo.decodeUnknownEffect({ name: 7 })))
     })
   )
 })

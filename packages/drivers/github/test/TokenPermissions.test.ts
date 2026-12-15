@@ -90,7 +90,7 @@ describe("TokenPermissions", () => {
 
   it.effect(
     "assertions reject missing prototype-name permissions",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
       const token = TokenPermissions.fromGitHub({})
       for (const name of prototypeNames) {
         const required = R.fromEntries([[name, "read"]] as const)
@@ -107,7 +107,7 @@ describe("TokenPermissions", () => {
 
   it.effect(
     "assertExact rejects extra prototype-name permissions and accepts exact grants",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, TokenPermissionError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void | TokenPermissionError> {
       for (const name of prototypeNames) {
         const permissions = R.fromEntries([[name, "read"]] as const)
         const token = TokenPermissions.fromGitHub(permissions)
@@ -174,7 +174,7 @@ describe("TokenPermissions", () => {
 
   it.effect(
     "assertSufficient fails typed, carrying the comparison",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
       const error = yield* granted.assertSufficient({ packages: "write" }).pipe(Effect.flip)
       assert.strictEqual(error.kind, TokenPermissionErrorKind.Enum.Insufficient)
       assertSome(firstMissing(error), "packages")
@@ -184,7 +184,7 @@ describe("TokenPermissions", () => {
 
   it.effect(
     "assertExact refuses a token that is broader than asked",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
       const error = yield* granted.assertExact({ contents: "write" }).pipe(Effect.flip)
       assert.strictEqual(error.kind, TokenPermissionErrorKind.Enum.Excess)
     })
@@ -192,7 +192,7 @@ describe("TokenPermissions", () => {
 
   it.effect(
     "assertExact reports insufficiency before excess",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
       const error = yield* granted.assertExact({ packages: "read" }).pipe(Effect.flip)
       assert.strictEqual(error.kind, TokenPermissionErrorKind.Enum.Insufficient)
     })

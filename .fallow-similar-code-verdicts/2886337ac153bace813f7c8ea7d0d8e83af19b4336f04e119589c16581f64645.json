@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2886337ac153bace813f7c8ea7d0d8e83af19b4336f04e119589c16581f64645",
+  "review_key": "similar-code:review:v1:9bf60ad8c7fd15656304ff9242fd38ba24c367556f16de807b3b4ed4dc9bc4f8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both are typed wire fixtures with overrides, each filling the required fields of a different GitHub route's response type; an Actions secret item and a listed ruleset item."
+}

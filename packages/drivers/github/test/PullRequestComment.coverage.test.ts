@@ -2,19 +2,22 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import type * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import type * as O from "effect/Option"
+import type * as S from "effect/Schema"
 
 import type { GitHubError } from "@beep/github/GitHubError"
 import type { PullRequestCommentShape } from "@beep/github/PullRequestComment"
 import { CommentMarker, CommentRecord, PullRequestComment } from "@beep/github/PullRequestComment"
 import { Repo } from "@beep/github/Repo"
 import { PageOptions } from "@beep/github/Rest"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 
 import type { ScriptedFetch } from "./support/fixtures.ts"
 import { defectMessage } from "./support/fixtures.ts"
 import { REPO } from "./support/harness.ts"
-import { roundTrips } from "./support/roundTrips.ts"
 import { callAt, resourceCase, sentBody } from "./support/services.ts"
 
 const marker = CommentMarker.make({ namespace: "ci", key: "report" })
@@ -22,15 +25,15 @@ const record = CommentRecord.make({ id: 42, body: "report", url: "web" })
 
 const assertUnstubbed = Effect.fnUntraced(function* (
   service: PullRequestCommentShape
-): Effect.fn.Return<void, unknown> {
+): Effect.fn.Return<void, Exit.Exit<CommentRecord | O.Option<CommentRecord> | void, GitHubError> | S.SchemaError> {
   const inRepo = Repo.provide(REPO)
-  const create = yield* defectMessage(inRepo(service.create(7, "body")))
+  const create = yield* service.create(7, "body").pipe(inRepo, defectMessage)
   assert.include(create, "PullRequestComment.makeTest: create() was called but not stubbed")
-  const upsert = yield* defectMessage(inRepo(service.upsert(7, marker, "body")))
+  const upsert = yield* service.upsert(7, marker, "body").pipe(inRepo, defectMessage)
   assert.include(upsert, "PullRequestComment.makeTest: upsert() was called but not stubbed")
-  const find = yield* defectMessage(inRepo(service.find(7, marker, {})))
+  const find = yield* service.find(7, marker, {}).pipe(inRepo, defectMessage)
   assert.include(find, "PullRequestComment.makeTest: find() was called but not stubbed")
-  const remove = yield* defectMessage(inRepo(service.remove(42)))
+  const remove = yield* service.remove(42).pipe(inRepo, defectMessage)
   assert.include(remove, "PullRequestComment.makeTest: remove() was called but not stubbed")
 })
 

@@ -196,7 +196,7 @@ export class DeploymentEnvironment extends Context.Service<DeploymentEnvironment
    */
   static readonly layer: Layer.Layer<DeploymentEnvironment, never, GitHubClient> = Layer.effect(
     this,
-    Effect.map(GitHubClient, (client) => make(client))
+    GitHubClient.pipe(Effect.map((client) => make(client)))
   )
 
   /**

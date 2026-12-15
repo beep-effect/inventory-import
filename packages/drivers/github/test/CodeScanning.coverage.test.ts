@@ -18,9 +18,9 @@ describe("CodeScanning test doubles", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const service = CodeScanning.makeTest()
       const inRepo = Repo.provide(REPO)
-      const configure = yield* defectMessage(inRepo(service.configure({})))
+      const configure = yield* service.configure({}).pipe(inRepo, defectMessage)
       assert.match(configure, /CodeScanning\.makeTest: configure\(\) was called but not stubbed/)
-      const languages = yield* defectMessage(inRepo(service.languages))
+      const languages = yield* service.languages.pipe(inRepo, defectMessage)
       assert.strictEqual(languages, "CodeScanning.makeTest: languages() was called but not stubbed — pass an override.")
     })
   )
@@ -31,7 +31,7 @@ describe("CodeScanning test doubles", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, CodeScanning | Repo> {
         const service = yield* CodeScanning
         const repo = yield* Repo
-        const message = yield* defectMessage(service.configure({}).pipe(Repo.provide(repo)))
+        const message = yield* service.configure({}).pipe(Repo.provide(repo), defectMessage)
         assert.match(message, /CodeScanning\.makeTest: configure/)
       })
     )

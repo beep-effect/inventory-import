@@ -26,12 +26,12 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import type { GitHubClientShape } from "./GitHubClient.service.ts"
 import { GitHubClient } from "./GitHubClient.service.ts"
 import type { GitHubError } from "./GitHubError.rules.ts"
-import type { GitHubGraphQLError } from "./GraphQL.schema.ts"
+import type { GitHubGraphQlError } from "./GraphQL.schema.ts"
 import { GraphQLDocument } from "./GraphQL.schema.ts"
 import { Repo } from "./Repo.service.ts"
 import type * as Rest from "./Rest.schema.ts"
 import { $I } from "./internal/identity.ts"
-import { UnstubbedAccess, UnstubbedTarget, unstubbedFor } from "./internal/testDouble.ts"
+import { UnstubbedAccess, UnstubbedTarget, unstubbedFor, withOverrides } from "./internal/testDouble.ts"
 
 /**
  * Everything GitHub reports about a repository.
@@ -200,7 +200,7 @@ export const GRAPHQL_ONLY_SETTINGS: Readonly<Record<string, string>> = {
 
 // literal-case: GitHub REST security_and_analysis status values
 const SecurityStatus = LiteralKit(["enabled", "disabled"]).pipe(
-  $I.annotate("GitHubRepositorySecurityStatus", {
+  $I.annotate("SecurityStatus", {
     description: "Whether a security feature is enabled or disabled."
   })
 )
@@ -270,8 +270,8 @@ const securityEntry: {
  * @category converting
  */
 export const transformSecurityAndAnalysis = (value: unknown): O.Option<Record<string, unknown>> => {
-  if (!P.isObjectOrArray(value)) return O.none()
-  const input: Record<string, unknown> = { ...value }
+  if (!P.isObject(value)) return O.none()
+  const input: Record<string, unknown> = value
   return pipe(
     R.toEntries(input),
     A.map(([key, raw]) => securityEntry(key, raw)),
@@ -423,7 +423,7 @@ export interface GitHubRepositoryShape {
    */
   readonly applySettings: (
     settings: Record<string, unknown>
-  ) => Effect.Effect<AppliedSettings, GitHubError | GitHubGraphQLError, Repo>
+  ) => Effect.Effect<AppliedSettings, GitHubError | GitHubGraphQlError, Repo>
   /** The default branch's name, read from the repository payload's `default_branch`. */
   readonly defaultBranch: Effect.Effect<string, GitHubError, Repo>
   /**
@@ -453,6 +453,15 @@ export interface GitHubRepositoryShape {
 }
 
 const unstubbed = unstubbedFor(UnstubbedTarget.make({ service: "GitHubRepository", access: UnstubbedAccess.Enum.Read }))
+
+const unstubbedMembers: GitHubRepositoryShape = {
+  applySettings: () => Effect.die(unstubbed("applySettings")),
+  defaultBranch: Effect.die(unstubbed("defaultBranch")),
+  nodeId: Effect.die(unstubbed("nodeId")),
+  ownerType: Effect.die(unstubbed("ownerType")),
+  settings: Effect.die(unstubbed("settings")),
+  updateSettings: () => Effect.die(unstubbed("updateSettings"))
+}
 
 /**
  * Read and update a repository's settings, including settings only GraphQL can write, and look up its default branch,
@@ -513,35 +522,17 @@ export class GitHubRepository extends Context.Service<GitHubRepository, GitHubRe
    * import * as Effect from "effect/Effect"
    *
    * import { GitHubRepository } from "@beep/github/GitHubRepository"
+   * import { Repo, RepoRef } from "@beep/github/Repo"
    *
    * const repository = GitHubRepository.makeTest({ defaultBranch: Effect.succeed("main") })
-   * Effect.runSync(repository.defaultBranch) // => "main"
+   * const repo = RepoRef.make({ owner: "acme", repo: "app" })
+   * repository.defaultBranch.pipe(Effect.provideService(Repo, repo), Effect.runSync) // => "main"
    * ```
    *
    * @category constructors
    */
-  static readonly makeTest = (overrides?: Partial<GitHubRepositoryShape>): GitHubRepositoryShape => {
-    const given: Partial<GitHubRepositoryShape> = P.isUndefined(overrides) ? {} : overrides
-    const applySettings: GitHubRepositoryShape["applySettings"] = P.isUndefined(given.applySettings)
-      ? () => Effect.die(unstubbed("applySettings"))
-      : given.applySettings
-    const defaultBranch: GitHubRepositoryShape["defaultBranch"] = P.isUndefined(given.defaultBranch)
-      ? Effect.die(unstubbed("defaultBranch"))
-      : given.defaultBranch
-    const nodeId: GitHubRepositoryShape["nodeId"] = P.isUndefined(given.nodeId)
-      ? Effect.die(unstubbed("nodeId"))
-      : given.nodeId
-    const ownerType: GitHubRepositoryShape["ownerType"] = P.isUndefined(given.ownerType)
-      ? Effect.die(unstubbed("ownerType"))
-      : given.ownerType
-    const settings: GitHubRepositoryShape["settings"] = P.isUndefined(given.settings)
-      ? Effect.die(unstubbed("settings"))
-      : given.settings
-    const updateSettings: GitHubRepositoryShape["updateSettings"] = P.isUndefined(given.updateSettings)
-      ? () => Effect.die(unstubbed("updateSettings"))
-      : given.updateSettings
-    return { applySettings, defaultBranch, nodeId, ownerType, settings, updateSettings }
-  }
+  static readonly makeTest: (overrides?: Partial<GitHubRepositoryShape>) => GitHubRepositoryShape = (overrides) =>
+    withOverrides(unstubbedMembers, overrides)
 
   /**
    * {@link GitHubRepository.makeTest} behind a `Layer`.
@@ -624,7 +615,7 @@ const make = (client: GitHubClientShape): GitHubRepositoryShape => {
 
   const applySettings: GitHubRepositoryShape["applySettings"] = Effect.fn("GitHubRepository.applySettings")(function* (
     input: Record<string, unknown>
-  ): Effect.fn.Return<AppliedSettings, GitHubError | GitHubGraphQLError, Repo> {
+  ): Effect.fn.Return<AppliedSettings, GitHubError | GitHubGraphQlError, Repo> {
     const { owner, repo } = yield* Repo
     const { rest, graphql, graphqlKeys } = routeSettings(input)
     const prepared = preparePatch(rest)

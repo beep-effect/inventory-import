@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 import * as Base64 from "effect/encoding/Base64"
 
 import { FileContent, FileDeletion, GitCommit } from "@beep/github/GitCommit"
+import type { CommitComparison, CommitFile } from "@beep/github/GitHubCommit"
 import { GitHubCommit } from "@beep/github/GitHubCommit"
 import { GitHubContent } from "@beep/github/GitHubContent"
 import { GitHubError } from "@beep/github/GitHubError"
@@ -175,7 +176,7 @@ describe("GitTag", () => {
     name: "resolve refuses a tag that nests too deep rather than looping",
     layer: GitTag.layer,
     replies: [{ status: 200, body: { object: { sha: "t", type: "tag" } } }],
-    use: Effect.fnUntraced(function* (script): Effect.fn.Return<void, never, GitTag | Repo> {
+    use: Effect.fnUntraced(function* (script): Effect.fn.Return<void, string, GitTag | Repo> {
       const tag = yield* GitTag
       const error = yield* Effect.flip(tag.resolve("v1.0.0"))
       assert.strictEqual(error.kind, "Rejected")
@@ -373,7 +374,7 @@ describe("GitHubContent", () => {
     name: "refuses a directory rather than reading it as a file",
     layer: GitHubContent.layer,
     replies: [{ status: 200, body: [{ type: "file", name: "a" }] }],
-    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, never, GitHubContent | Repo> {
+    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, string, GitHubContent | Repo> {
       const content = yield* GitHubContent
       const error = yield* Effect.flip(content.getFile("src", {}))
       assert.include(error.reason, "directory")
@@ -384,7 +385,7 @@ describe("GitHubContent", () => {
     name: "refuses a non-base64 encoding rather than decoding garbage",
     layer: GitHubContent.layer,
     replies: [{ status: 200, body: { type: "file", encoding: "none", content: "" } }],
-    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, never, GitHubContent | Repo> {
+    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, string, GitHubContent | Repo> {
       const content = yield* GitHubContent
       const error = yield* Effect.flip(content.getFile("big.bin", {}))
       assert.include(error.reason, "too large")
@@ -504,7 +505,7 @@ describe("GitHubCommit", () => {
         }
       }
     ],
-    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, never, GitHubCommit | Repo> {
+    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, CommitComparison, GitHubCommit | Repo> {
       const commits = yield* GitHubCommit
       const value = yield* Effect.flip(commits.compare("main", "feature"))
       assert.instanceOf(value, GitHubError)
@@ -526,7 +527,7 @@ describe("GitHubCommit", () => {
         }
       }
     ],
-    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, never, GitHubCommit | Repo> {
+    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<CommitFile>, GitHubCommit | Repo> {
       const commits = yield* GitHubCommit
       const value = yield* Effect.flip(commits.changedFiles("c1", {}))
       assert.instanceOf(value, GitHubError)

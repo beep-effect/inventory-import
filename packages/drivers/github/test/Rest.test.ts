@@ -55,7 +55,7 @@ describe("PageOptions", () => {
 
   it.effect(
     "surfaces an out-of-range page size as a SchemaError when decoded",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PageOptions> {
       const error = yield* PageOptions.decodeEffect({ perPage: 101 }).pipe(Effect.flip)
       assert.isTrue(S.isSchemaError(error))
     })

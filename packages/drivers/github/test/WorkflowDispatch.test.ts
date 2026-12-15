@@ -20,8 +20,8 @@ import { WorkflowDispatch, WorkflowInfo, WorkflowRunStatus } from "@beep/github/
 
 import type { Reply, ScriptedFetch } from "./support/fixtures.ts"
 import { scriptedFetch } from "./support/fixtures.ts"
-import { harness, REPO } from "./support/harness.ts"
-import { callAt, runOverScript } from "./support/services.ts"
+import { REPO, harness } from "./support/harness.ts"
+import { callAt, overLayer, runOverScript } from "./support/services.ts"
 
 /** What a scripted run varies: its id and status, and optionally its conclusion, path and event. */
 interface RunFields {
@@ -72,7 +72,7 @@ const discover = Effect.fnUntraced(function* (
   )
   const value = yield* Effect.flatMap(WorkflowDispatch, (workflows) =>
     workflows.dispatchAndWait("ci.yml", "main", { poll })
-  ).pipe(Effect.provide(WorkflowDispatch.layer.pipe(Layer.provideMerge(base))))
+  ).pipe(overLayer(WorkflowDispatch.layer.pipe(Layer.provideMerge(base))))
   assert.strictEqual(unrelated.count(), 0, "a repository-wide or unfiltered query would receive the conflicting run")
   return { value, script: exact }
 })
@@ -192,7 +192,7 @@ describe("WorkflowDispatch polling deadline", () => {
       const fiber = yield* Effect.flatMap(WorkflowDispatch, (workflows) =>
         workflows.dispatchAndWait("ci.yml", "main", { poll })
       ).pipe(
-        Effect.provide(WorkflowDispatch.layer.pipe(Layer.provideMerge(Layer.merge(client, Repo.layer(REPO))))),
+        overLayer(WorkflowDispatch.layer.pipe(Layer.provideMerge(Layer.merge(client, Repo.layer(REPO))))),
         Effect.flip,
         Effect.forkChild
       )
@@ -214,23 +214,25 @@ describe("WorkflowDispatch polling deadline", () => {
       const { base } = harness([{ status: 204 }])
       const blockedClient = Layer.effect(
         GitHubClient,
-        Effect.map(GitHubClient, (client) => {
-          const graphql: GitHubClientShape["graphql"] = client.graphql
-          const paginate: GitHubClientShape["paginate"] = dual(
-            3,
-            (_route: string, _params: unknown, _options: PageOptions) => blockedUntilStarted(started)
-          )
-          const paginateStream: GitHubClientShape["paginateStream"] = client.paginateStream
-          const rateLimit: GitHubClientShape["rateLimit"] = client.rateLimit
-          const request: GitHubClientShape["request"] = client.request
-          const requestDecoded: GitHubClientShape["requestDecoded"] = client.requestDecoded
-          return GitHubClient.of({ graphql, paginate, paginateStream, rateLimit, request, requestDecoded })
-        })
+        GitHubClient.pipe(
+          Effect.map((client) => {
+            const graphql: GitHubClientShape["graphql"] = client.graphql
+            const paginate: GitHubClientShape["paginate"] = dual(
+              3,
+              (_route: string, _params: unknown, _options: PageOptions) => blockedUntilStarted(started)
+            )
+            const paginateStream: GitHubClientShape["paginateStream"] = client.paginateStream
+            const rateLimit: GitHubClientShape["rateLimit"] = client.rateLimit
+            const request: GitHubClientShape["request"] = client.request
+            const requestDecoded: GitHubClientShape["requestDecoded"] = client.requestDecoded
+            return GitHubClient.of({ graphql, paginate, paginateStream, rateLimit, request, requestDecoded })
+          })
+        )
       ).pipe(Layer.provide(base))
       const fiber = yield* Effect.flatMap(WorkflowDispatch, (workflows) =>
         workflows.dispatchAndWait("ci.yml", "main", { poll })
       ).pipe(
-        Effect.provide(WorkflowDispatch.layer.pipe(Layer.provideMerge(Layer.merge(blockedClient, Repo.layer(REPO))))),
+        overLayer(WorkflowDispatch.layer.pipe(Layer.provideMerge(Layer.merge(blockedClient, Repo.layer(REPO))))),
         Effect.flip,
         Effect.forkChild
       )

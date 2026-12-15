@@ -14,6 +14,7 @@
 import { assert, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import type * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -31,11 +32,22 @@ import { defectMessage } from "./fixtures.ts"
 import { REPO, harness } from "./harness.ts"
 
 /**
- * The recorded responses a fixture run answers from, without the list of served calls.
+ * The recorded responses a fixture run answers from, without the recorder of served calls.
  *
  * @category models
  */
-export type Fixtures = Omit<GitHubFixtures.Encoded, "requested">
+export type Fixtures = Omit<GitHubFixtures.Encoded, "record">
+
+/**
+ * A fixture's `record` that appends each call the fixture serves to `log`, the suite's own array.
+ *
+ * @category constructors
+ */
+export const appendTo =
+  (log: Array<RecordedCall>) =>
+  (call: RecordedCall): void => {
+    log.push(call)
+  }
 
 interface Over<I> {
   readonly service: Layer.Layer<I, never, GitHubClient>
@@ -48,7 +60,10 @@ const overScript = <I>(given: Over<I> & { readonly replies: ReadonlyArray<Reply>
 
 const overFixtures = <I>(given: Over<I> & { readonly fixtures: Fixtures }) => {
   const requested: Array<RecordedCall> = []
-  const base = Layer.mergeAll(GitHubClient.layerFixture({ ...given.fixtures, requested }), Repo.layer(REPO))
+  const base = Layer.mergeAll(
+    GitHubClient.layerFixture({ ...given.fixtures, record: appendTo(requested) }),
+    Repo.layer(REPO)
+  )
   return { requested, layer: given.service.pipe(Layer.provideMerge(base)) }
 }
 
@@ -136,7 +151,10 @@ export const runOverScript = Effect.fnUntraced(function* <Service, A, E>(
   given: ScriptRun<Service, A, E>
 ): Effect.fn.Return<ScriptRan<A>, E> {
   const { script, layer } = overScript(given)
-  const value = yield* given.effect.pipe(Effect.provide(layer))
+  const value = yield* Layer.build(layer).pipe(
+    Effect.flatMap((context) => given.effect.pipe(Effect.provideContext(context))),
+    Effect.scoped
+  )
   return { value, script }
 })
 
@@ -188,6 +206,53 @@ export const runOverFixture = Effect.fnUntraced(function* <Service, A, E>(
 })
 
 /**
+ * A runner of programs against one service built over recorded responses: {@link runOverFixture} with the
+ * service's layer given once.
+ *
+ * **Details**
+ *
+ * Each resource's tests hold one runner, so a test passes only its program and the responses it needs.
+ *
+ * @category constructors
+ */
+export const fixtureRunnerFor =
+  <Service>(service: Layer.Layer<Service, never, GitHubClient>) =>
+  <A, E>(given: Omit<FixtureRun<Service, A, E>, "service">): Effect.Effect<FixtureRan<A>, E, Scope.Scope> =>
+    runOverFixture({ service, ...given })
+
+/**
+ * Encode each value of a list with one schema, in order: what a test compares a decoded listing against.
+ *
+ * @category constructors
+ */
+export const encodedAll = <A, I>(schema: S.ConstraintCodec<A, I>) => {
+  const encode = S.encodeEffect(schema)
+  return (values: ReadonlyArray<A>): Effect.Effect<ReadonlyArray<I>, S.SchemaError> =>
+    Effect.forEach(values, (value) => encode(value), { concurrency: 1 })
+}
+
+/**
+ * Run `effect` over `layer`, built for this run alone and released when the run ends.
+ *
+ * **Details**
+ *
+ * The layer is built in a scope of its own, so a test that needs a layer of its making (a fixture client, a logger
+ * that collects warnings) provides it without `Effect.provide`, which would leave the layer's lifetime to the
+ * caller's scope.
+ *
+ * @category combinators
+ */
+export const overLayer: {
+  <I, LE>(layer: Layer.Layer<I, LE>): <A, E>(effect: Effect.Effect<A, E, I>) => Effect.Effect<A, E | LE>
+  <A, E, I, LE>(effect: Effect.Effect<A, E, I>, layer: Layer.Layer<I, LE>): Effect.Effect<A, E | LE>
+} = dual(2, <A, E, I, LE>(effect: Effect.Effect<A, E, I>, layer: Layer.Layer<I, LE>): Effect.Effect<A, E | LE> =>
+  Layer.build(layer).pipe(
+    Effect.flatMap((context) => effect.pipe(Effect.provideContext(context))),
+    Effect.scoped
+  )
+)
+
+/**
  * An effect that needs a `Repo` given {@link REPO}, for a double's member checked outside a layer.
  *
  * @category combinators
@@ -200,8 +265,9 @@ export const withRepo = <A, E>(effect: Effect.Effect<A, E, Repo>): Effect.Effect
  *
  * @category getters
  */
-export const unstubbedMessage = (effect: Effect.Effect<unknown, unknown, Repo>): Effect.Effect<string, unknown> =>
-  defectMessage(withRepo(effect))
+export const unstubbedMessage = <A, E>(
+  effect: Effect.Effect<A, E, Repo>
+): Effect.Effect<string, Exit.Exit<A, E> | S.SchemaError> => effect.pipe(withRepo, defectMessage)
 
 /**
  * The call the scripted transport recorded at `index`; the test fails when there is none.
@@ -240,8 +306,8 @@ export const sentBody = (call: Recorded): Effect.Effect<{ readonly [x: string]: 
  *
  * @category models
  */
-export interface ExpectedFailure {
-  readonly effect: Effect.Effect<unknown, GitHubError, Repo>
+export interface ExpectedFailure<A> {
+  readonly effect: Effect.Effect<A, GitHubError, Repo>
   readonly kind: GitHubErrorKind
   readonly operation: string
 }
@@ -252,9 +318,9 @@ export interface ExpectedFailure {
  *
  * @category constructors
  */
-export const assertFailsWith = Effect.fnUntraced(function* (
-  expected: ExpectedFailure
-): Effect.fn.Return<GitHubError, unknown, Repo> {
+export const assertFailsWith = Effect.fnUntraced(function* <A>(
+  expected: ExpectedFailure<A>
+): Effect.fn.Return<GitHubError, A, Repo> {
   const error = yield* Effect.flip(expected.effect)
   assert.strictEqual(error.kind, expected.kind)
   assert.strictEqual(error.operation, expected.operation)

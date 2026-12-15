@@ -404,9 +404,9 @@ describe("GitHubError statics", () => {
 
   it("hasKind matches any of the listed kinds and nothing else", () => {
     const predicate = GitHubError.hasKind("NotFound", "AlreadyExists")
-    assertTrue(predicate(GitHubError.notFound("x", "y")))
-    assertTrue(predicate(GitHubError.alreadyExists("x", "y")))
-    assertFalse(predicate(GitHubError.rejected("x", 422, "no")))
+    assertTrue(GitHubError.notFound("x", "y").pipe(predicate))
+    assertTrue(GitHubError.alreadyExists("x", "y").pipe(predicate))
+    assertFalse(GitHubError.rejected("x", 422, "no").pipe(predicate))
   })
 
   it("hasValidationCode matches any listed code and is false without validation", () => {
@@ -419,13 +419,13 @@ describe("GitHubError statics", () => {
       }),
       NOW
     )
-    assertTrue(GitHubError.hasValidationCode("invalid", "missing_field")(error))
-    assertFalse(GitHubError.hasValidationCode("missing")(error))
-    assertFalse(GitHubError.hasValidationCode("missing_field")(GitHubError.rejected("x", 422, "no")))
+    assertTrue(error.pipe(GitHubError.hasValidationCode("invalid", "missing_field")))
+    assertFalse(error.pipe(GitHubError.hasValidationCode("missing")))
+    assertFalse(GitHubError.rejected("x", 422, "no").pipe(GitHubError.hasValidationCode("missing_field")))
   })
 
   it("is a tagged error its own guard recognizes", () => {
-    assertTrue(GitHubError.is(GitHubError.notFound("x", "y")))
+    assertTrue(GitHubError.notFound("x", "y").pipe(GitHubError.is))
   })
 })
 

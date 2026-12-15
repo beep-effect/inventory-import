@@ -5,6 +5,8 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 
+import type { GitHubError } from "@beep/github/GitHubError"
+
 import { fromArray, paginate } from "../../src/internal/paginate.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
@@ -21,7 +23,7 @@ class Sample extends S.Opaque<Sample, { readonly brand: unique symbol }>()(
 it.effect.prop(
   "pagination preserves order, repeats independent traversals and bounds pages rather than items",
   [Arbitrary.schema(Sample)],
-  Effect.fnUntraced(function* ([sample]): Effect.fn.Return<void> {
+  Effect.fnUntraced(function* ([sample]): Effect.fn.Return<void, GitHubError> {
     const stream = paginate(() => fromArray(sample.items, sample.perPage), undefined)
     const first = yield* Stream.runCollect(stream)
     assert.deepStrictEqual(first, sample.items)

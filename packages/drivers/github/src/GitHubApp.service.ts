@@ -42,14 +42,16 @@ import type { GitHubClientShape } from "./GitHubClient.service.ts"
 import { GitHubClient, makeClientShape } from "./GitHubClient.service.ts"
 import { GitHubError, GitHubErrorKind } from "./GitHubError.rules.ts"
 import type { GraphQLDocument } from "./GraphQL.schema.ts"
-import { GitHubGraphQLError } from "./GraphQL.schema.ts"
+import { GitHubGraphQlError } from "./GraphQL.schema.ts"
 import { RateLimitCredential, RetryPolicySchema } from "./Resilience.service.ts"
 import type * as Rest from "./Rest.schema.ts"
-import { FetchFunction, PageOptions } from "./Rest.schema.ts"
+import type { FetchFunction } from "./Rest.schema.ts"
+import { PageOptions } from "./Rest.schema.ts"
 import type { TokenPermissionError } from "./TokenPermissions.schema.ts"
 import { PermissionLevel, TokenPermissions } from "./TokenPermissions.schema.ts"
 import { $I } from "./internal/identity.ts"
 import { numericId } from "./internal/ids.ts"
+import { requestFields } from "./internal/octokit.ts"
 import { UnstubbedTarget, unstubbedFor } from "./internal/testDouble.ts"
 
 const DEFAULT_SKEW = Duration.seconds(60)
@@ -439,7 +441,7 @@ export class TokenRequest extends S.Opaque<TokenRequest, { readonly brand: uniqu
       S.makeFilter((request) => P.isUndefined(request.repositories) || P.isUndefined(request.repositoryIds), {
         title: "Token request repository selector",
         description: "GitHub accepts repositories by name or by id in one request, never both.",
-        message: "pass repositories or repositoryIds, not both"
+        expected: "repositories or repositoryIds, not both"
       })
     )
     .pipe($I.annotate("TokenRequest", { description: "What to mint an installation token for." }))
@@ -570,9 +572,9 @@ export class InstallationToken extends S.Class<InstallationToken, { readonly bra
    */
   isExpired(check: TokenExpiryCheck): boolean {
     const skew = P.isUndefined(check.skew) ? DEFAULT_SKEW : check.skew
-    return DateTime.isLessThanOrEqualTo(
-      DateTime.subtractDuration(this.expiresAt, skew),
-      DateTime.makeUnsafe(check.nowMillis)
+    return this.expiresAt.pipe(
+      DateTime.subtractDuration(skew),
+      DateTime.isLessThanOrEqualTo(DateTime.makeUnsafe(check.nowMillis))
     )
   }
 
@@ -658,7 +660,7 @@ export const assertPermissions: {
    *   installationId: 42,
    *   permissions: { contents: "read" }
    * })
-   * Effect.runSync(Effect.flip(assertPermissions(token, { contents: "write" }))).message
+   * assertPermissions(token, { contents: "write" }).pipe(Effect.flip, Effect.runSync).message
    * // => "token is missing contents:write"
    * ```
    */
@@ -931,25 +933,10 @@ export declare namespace Installation {
  */
 export class GitHubAppOptions extends S.Opaque<GitHubAppOptions, { readonly brand: unique symbol }>()(
   S.Struct({
-    /** A GitHub Enterprise API root. */
-    baseUrl: S.optionalKey(S.String).pipe(S.annotateKey({ description: "A GitHub Enterprise API root." })),
-    /** A replacement `fetch`, for tests and proxies. */
-    fetch: S.optionalKey(FetchFunction).pipe(
-      S.annotateKey({ description: "A replacement `fetch`, for tests and proxies." })
-    ),
+    ...requestFields,
     /** Retry behavior for the app's own calls. */
     retry: S.optionalKey(S.Union([RetryPolicySchema, S.Literal("Off")])).pipe(
       S.annotateKey({ description: "Retry behavior for the app's own calls." })
-    ),
-    /** Appended to octokit's user agent. */
-    userAgent: S.optionalKey(S.String).pipe(S.annotateKey({ description: "Appended to octokit's user agent." })),
-    /**
-     * An opaque, non-secret label naming the installation's rate-limit budget. Every client the app builds (its JWT
-     * client, the bot-user lookup and each installation client) carries this label unchanged; the driver never
-     * composes or invents one.
-     */
-    budgetLabel: S.optionalKey(S.String).pipe(
-      S.annotateKey({ description: "An opaque, non-secret label naming the installation's rate-limit budget." })
     ),
     /** How long before expiry `clientLayer` re-mints its token. Defaults to one minute; under thirty minutes. */
     refreshSkew: S.optionalKey(
@@ -958,7 +945,7 @@ export class GitHubAppOptions extends S.Opaque<GitHubAppOptions, { readonly bran
           title: "Refresh skew ceiling",
           description:
             "Installation tokens live one hour; the skew must stay under thirty minutes. A skew at or past half the lifetime re-mints, revoking the previous token, on nearly every call, which can 401 a concurrent request still holding the old client.",
-          message: "refreshSkew must be at least zero and under thirty minutes"
+          expected: "a refresh skew of at least zero and under thirty minutes"
         })
       )
     ).pipe(
@@ -1093,7 +1080,7 @@ class GitHubAppTokenResponse extends S.Opaque<GitHubAppTokenResponse, { readonly
 
 const LoginKey = S.String.pipe(
   S.decode(SchemaTransformation.toLowerCase()),
-  $I.annotate("GitHubAppLoginKey", {
+  $I.annotate("LoginKey", {
     description: "A GitHub login folded to lower case, so two casings of one login compare equal."
   }),
   withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
@@ -1356,8 +1343,10 @@ const botIdOf = (user: O.Option<unknown>): Effect.Effect<O.Option<number>, GitHu
     onNone: () => Effect.succeedNone,
     onSome: (found) =>
       GitHubAppBotResponse.decodeUnknownEffect(found).pipe(
-        Effect.map((bot) => O.some(numericId(bot.id))),
-        Effect.mapError(decodeFailure(GitHubAppErrorKind.Enum.Identity))
+        Effect.mapBoth({
+          onSuccess: (bot) => O.some(numericId(bot.id)),
+          onFailure: decodeFailure(GitHubAppErrorKind.Enum.Identity)
+        })
       )
   })
 
@@ -1438,6 +1427,7 @@ const makeApp: {
  *
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
  * import * as Redacted from "effect/Redacted"
  *
  * import { GitHubApp } from "@beep/github/GitHubApp"
@@ -1458,7 +1448,11 @@ const makeApp: {
  *   {}
  * )
  *
- * Effect.isEffect(Effect.provide(program, layer)) // => true
+ * const task = Effect.gen(function* () {
+ *   const services = yield* Layer.build(layer)
+ *   return yield* program.pipe(Effect.provideContext(services))
+ * }).pipe(Effect.scoped)
+ * Effect.isEffect(task) // => true
  * ```
  *
  * @category services
@@ -1681,17 +1675,20 @@ const startRotation: {
     const closed = yield* Ref.make(false)
     const rotation = yield* Semaphore.make(1)
 
-    const revokeHeld = Effect.flatMap(Ref.get(owned), (current) =>
-      O.match(current, {
-        onNone: () => Effect.void,
-        onSome: (credential) =>
-          app.revoke(credential).pipe(
-            Effect.ignore({
-              log: "Debug",
-              message: "revoking a replaced installation token failed; it expires within the hour"
-            })
-          )
-      })
+    const revokeHeld = owned.pipe(
+      Ref.get,
+      Effect.flatMap((current) =>
+        O.match(current, {
+          onNone: () => Effect.void,
+          onSome: (credential) =>
+            app.revoke(credential).pipe(
+              Effect.ignore({
+                log: "Debug",
+                message: "revoking a replaced installation token failed; it expires within the hour"
+              })
+            )
+        })
+      )
     )
 
     const rotate = Effect.uninterruptibleMask(
@@ -1751,8 +1748,8 @@ const asUnauthorized = (failure: GitHubAppError): GitHubError =>
     cause: failure
   })
 
-const asGraphQLUnauthorized = (failure: GitHubAppError): GitHubGraphQLError =>
-  GitHubGraphQLError.make({
+const asGraphQLUnauthorized = (failure: GitHubAppError): GitHubGraphQlError =>
+  GitHubGraphQlError.make({
     kind: GitHubErrorKind.Enum.Unauthorized,
     operation: "GitHubApp.clientLayer",
     reason: failure.reason,
@@ -1794,18 +1791,24 @@ const forwardingClient = (rotation: Rotation): GitHubClientShape => {
       params: Rest.Params<R>,
       pages: PageOptions
     ): Stream.Stream<Rest.Item<R>, GitHubError> =>
-      Stream.unwrap(Effect.map(current, (client) => client.paginateStream(route, params, pages)))
+      current.pipe(
+        Effect.map((client) => client.paginateStream(route, params, pages)),
+        Stream.unwrap
+      )
   )
   const graphql: GitHubClientShape["graphql"] = dual(
     2,
     <A, V extends Record<string, unknown>>(
       document: GraphQLDocument<A, V>,
       variables: V
-    ): Effect.Effect<A, GitHubGraphQLError> =>
+    ): Effect.Effect<A, GitHubGraphQlError> =>
       Effect.flatMap(currentForGraphQL, (client) => client.graphql(document, variables))
   )
-  const rateLimit: GitHubClientShape["rateLimit"] = Effect.flatMap(Ref.get(rotation.held), (state) =>
-    O.match(state, { onNone: () => Effect.succeedNone, onSome: (current) => current.client.rateLimit })
+  const rateLimit: GitHubClientShape["rateLimit"] = rotation.held.pipe(
+    Ref.get,
+    Effect.flatMap((state) =>
+      O.match(state, { onNone: () => Effect.succeedNone, onSome: (current) => current.client.rateLimit })
+    )
   )
   return { graphql, paginate, paginateStream, rateLimit, request, requestDecoded }
 }

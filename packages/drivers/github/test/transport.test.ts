@@ -18,7 +18,7 @@ import { Octokit } from "@octokit/core"
 import type { OctokitResponse } from "@octokit/types"
 
 import { GitHubError } from "@beep/github/GitHubError"
-import { GitHubGraphQLError } from "@beep/github/GraphQL"
+import { GitHubGraphQlError } from "@beep/github/GraphQL"
 import type { RateLimitObservation, RateLimitSinkShape } from "@beep/github/Resilience"
 import { GitHubRateLimitResource, RateLimitSink, RateLimitSnapshot, RetryPolicy } from "@beep/github/Resilience"
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -34,7 +34,7 @@ class AnswerResponse extends S.Opaque<AnswerResponse, { readonly brand: unique s
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 
-class SinkDefect extends S.TaggedError<SinkDefect>()("SinkDefect", {}) {}
+class SinkDefect extends S.TaggedError<SinkDefect, { readonly brand: unique symbol }>()("SinkDefect", {}) {}
 
 /** Which transport member a case drives. */
 const Mode = LiteralKit(["Request", "Pagination", "Graphql"])
@@ -141,8 +141,10 @@ describe("transport thrown headers and classification", () => {
           assert.isDefined(rest.cause)
           assert.isFalse(RetryPolicy.default.retries(rest))
           assert.strictEqual(script.count(), 1)
-          const graphql = yield* transport.graphql("graphql", "query { viewer { login } }", {}).pipe(Effect.flip)
-          assertTrue(GitHubGraphQLError.is(graphql))
+          const graphql = yield* transport
+            .graphql("graphql", "query { viewer { login } }", {})
+            .pipe(Effect.asVoid, Effect.flip)
+          assertTrue(GitHubGraphQlError.is(graphql))
           assert.strictEqual(graphql.kind, "RateLimited")
           assert.strictEqual(graphql.retryAfterMillis, Number.MAX_SAFE_INTEGER)
           assert.isDefined(graphql.cause)
@@ -164,7 +166,9 @@ describe("transport thrown headers and classification", () => {
         }
       ])
       const transport = yield* makeTransport({ retry: RetryPolicy.none, fetch: script.fetch })
-      const error = yield* transport.graphql("viewer", "query { viewer { login } }", {}).pipe(Effect.flip)
+      const error = yield* transport
+        .graphql("viewer", "query { viewer { login } }", {})
+        .pipe(Effect.asVoid, Effect.flip)
       assert.strictEqual(error.kind, "NotFound")
       assertSome(
         O.map(A.head(error.errors), (entry) => entry.message),
@@ -227,7 +231,7 @@ describe("transport thrown headers and classification", () => {
       const graphqlResult = yield* transport
         .graphql("graphql", "query { viewer { login } }", { request })
         .pipe(Effect.result)
-      assertFailure(graphqlResult, GitHubGraphQLError.fromThrowable("graphql", thrown, 0))
+      assertFailure(graphqlResult, GitHubGraphQlError.fromThrowable("graphql", thrown, 0))
       assert.strictEqual(graphqlResult.failure.cause, thrown)
       const snapshot = yield* transport.rateLimit
       assertSome(
@@ -279,19 +283,19 @@ const deliversPayload = Effect.fnUntraced(function* (given: Driven): Effect.fn.R
   assert.deepStrictEqual(response.data, { answer: 42 })
 })
 
-const limitedOperation = (given: Driven): Effect.Effect<unknown, GitHubError | GitHubGraphQLError> =>
+const limitedOperation = (given: Driven): Effect.Effect<unknown, GitHubError | GitHubGraphQlError> =>
   Mode.match(given.mode, {
-    Pagination: (): Effect.Effect<unknown, GitHubError | GitHubGraphQLError> =>
+    Pagination: (): Effect.Effect<unknown, GitHubError | GitHubGraphQlError> =>
       given.transport.pageSource<unknown>("limited", "GET /answers", {}).next,
-    Graphql: (): Effect.Effect<unknown, GitHubError | GitHubGraphQLError> =>
+    Graphql: (): Effect.Effect<unknown, GitHubError | GitHubGraphQlError> =>
       given.transport.graphql("limited", "query { viewer { login } }", {}),
-    Request: (): Effect.Effect<unknown, GitHubError | GitHubGraphQLError> =>
+    Request: (): Effect.Effect<unknown, GitHubError | GitHubGraphQlError> =>
       given.transport.request("limited", "/answer", {})
   })
 
-const assertLimited = (given: { readonly error: GitHubError | GitHubGraphQLError; readonly mode: Mode }): void => {
+const assertLimited = (given: { readonly error: GitHubError | GitHubGraphQlError; readonly mode: Mode }): void => {
   const error = given.error
-  assert.strictEqual(GitHubGraphQLError.is(error), Mode.is.Graphql(given.mode))
+  assert.strictEqual(GitHubGraphQlError.is(error), Mode.is.Graphql(given.mode))
   assert.strictEqual(error.kind, "RateLimited")
   if (GitHubError.is(error)) assert.strictEqual(error.status, 429)
   assert.strictEqual(error.operation, "limited")
@@ -342,7 +346,7 @@ describe("transport invalid rate-limit snapshots", () => {
         const script = scriptedFetch([...seedReplies(retained), { status: 429, body: { message: "limited" }, headers }])
         const transport = yield* makeTransport({ retry: RetryPolicy.default, fetch: script.fetch })
         yield* seedPrior({ transport, retained })
-        const error = yield* limitedOperation({ transport, mode }).pipe(Effect.flip)
+        const error = yield* limitedOperation({ transport, mode }).pipe(Effect.asVoid, Effect.flip)
         assertLimited({ error, mode })
         yield* assertRetainedSnapshot({ transport, retained })
         assert.strictEqual(script.count(), A.length(seedReplies(retained)) + 1)
@@ -408,7 +412,7 @@ describe("transport cancellation", () => {
 
   it.effect(
     "preserves GraphQL variables, defaults and request options",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQLError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQlError> {
       const expected = scriptedFetch([{ status: 200, body: { data: { answer: 42 } } }])
       const actual = scriptedFetch([{ status: 200, body: { data: { answer: 42 } } }])
       const unused = scriptedFetch([{ status: 400 }])
@@ -440,11 +444,11 @@ describe("transport cancellation", () => {
         const pending = pendingFetch()
         const transport = yield* makeTransport({ retry: RetryPolicy.none, fetch: pending.fetch })
         const operation = Mode.match(mode, {
-          Pagination: (): Effect.Effect<unknown, GitHubError | GitHubGraphQLError> =>
+          Pagination: (): Effect.Effect<unknown, GitHubError | GitHubGraphQlError> =>
             transport.pageSource<unknown>("page", "GET /answers", {}).next,
-          Graphql: (): Effect.Effect<unknown, GitHubError | GitHubGraphQLError> =>
+          Graphql: (): Effect.Effect<unknown, GitHubError | GitHubGraphQlError> =>
             transport.graphql("graphql", "query { viewer { login } }", {}),
-          Request: (): Effect.Effect<unknown, GitHubError | GitHubGraphQLError> =>
+          Request: (): Effect.Effect<unknown, GitHubError | GitHubGraphQlError> =>
             transport.request<unknown>("request", "GET /answer", {})
         })
         const fiber = yield* Effect.forkChild(operation)
@@ -508,7 +512,7 @@ describe("transport write retry safety", () => {
       const transport = yield* makeTransport({ retry: twoRetries, fetch: script.fetch })
       const error = yield* transport
         .graphql("reply", replyMutation, { threadId: "PRRT_1", body: "Fixed." })
-        .pipe(Effect.flip)
+        .pipe(Effect.asVoid, Effect.flip)
       assert.strictEqual(error.kind, "Transport")
       assert.strictEqual(script.count(), 1)
     })
@@ -520,7 +524,7 @@ describe("transport write retry safety", () => {
       const script = scriptedFetch([lostResponse, { status: 200, body: { data: { ok: true } } }])
       const transport = yield* makeTransport({ retry: twoRetries, fetch: script.fetch })
       const document = `fragment Id on Node { id }\n${replyMutation}`
-      const error = yield* transport.graphql("reply", document, {}).pipe(Effect.flip)
+      const error = yield* transport.graphql("reply", document, {}).pipe(Effect.asVoid, Effect.flip)
       assert.strictEqual(error.kind, "Transport")
       assert.strictEqual(script.count(), 1)
     })
@@ -528,7 +532,7 @@ describe("transport write retry safety", () => {
 
   it.effect(
     "retries a GraphQL query after a server error",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQLError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQlError> {
       const script = scriptedFetch([lostResponse, { status: 200, body: { data: { ok: true } } }])
       const transport = yield* makeTransport({ retry: twoRetries, fetch: script.fetch })
       yield* transport.graphql("read", "query { viewer { login } }", {})
@@ -601,7 +605,7 @@ describe("transport rate-limit observations", () => {
 
   it.effect(
     "observes a GraphQL success as the graphql bucket without the header, through options.fetch",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQLError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQlError> {
       const script = scriptedFetch([
         {
           status: 200,
@@ -644,7 +648,7 @@ describe("transport rate-limit observations", () => {
 
   it.effect(
     "observes a GraphQL success through the global fetch, read at call time, when none is configured",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQLError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQlError> {
       const script = scriptedFetch([
         {
           status: 200,
@@ -711,7 +715,7 @@ describe("transport rate-limit observations", () => {
         }
       ])
       const { transport, observations } = yield* observing({ retry: RetryPolicy.none, fetch: script.fetch })
-      const error = yield* transport.graphql("viewer", VIEWER, {}).pipe(Effect.flip)
+      const error = yield* transport.graphql("viewer", VIEWER, {}).pipe(Effect.asVoid, Effect.flip)
       assert.strictEqual(error.kind, "RateLimited")
       const seen = yield* observations
       assert.deepStrictEqual(
@@ -736,7 +740,7 @@ describe("transport rate-limit observations", () => {
         }
       ])
       const { transport, observations } = yield* observing({ retry: RetryPolicy.none, fetch: script.fetch })
-      const error = yield* transport.graphql("viewer", VIEWER, {}).pipe(Effect.flip)
+      const error = yield* transport.graphql("viewer", VIEWER, {}).pipe(Effect.asVoid, Effect.flip)
       assert.strictEqual(error.kind, "Rejected")
       const seen = yield* observations
       assert.deepStrictEqual(outcomes(seen), [{ outcome: "SecondaryLimited", status: 200 }])
@@ -763,11 +767,11 @@ describe("transport rate-limit observations", () => {
   for (const [name, status, extra, message, outcome] of classification) {
     it.effect(
       `classifies ${name} as ${outcome}`,
-      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
         const headers = { ...rateLimitHeaders({ remaining: 0, resource: "core" }), ...extra }
         const script = scriptedFetch([{ status, body: status === 304 ? undefined : { message }, headers }])
         const { transport, observations } = yield* observing({ retry: RetryPolicy.none, fetch: script.fetch })
-        yield* transport.request("GET /answer", "GET /answer", {}).pipe(Effect.flip)
+        yield* transport.request("GET /answer", "GET /answer", {}).pipe(Effect.asVoid, Effect.flip)
         const seen = yield* observations
         assert.deepStrictEqual(outcomes(seen), [{ outcome, status }])
       })

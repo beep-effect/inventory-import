@@ -10,17 +10,11 @@ import { GitHubError } from "@beep/github/GitHubError"
 import { RepositoryVariable, VariableInfo } from "@beep/github/RepositoryVariable"
 
 import { variableFixture } from "./support/fixtures.ts"
-import type { FixtureRan, FixtureRun } from "./support/services.ts"
-import { runOverFixture, runOverScript } from "./support/services.ts"
+import { encodedAll, fixtureRunnerFor, runOverScript } from "./support/services.ts"
 
-const run = <A, E>(
-  given: Omit<FixtureRun<RepositoryVariable, A, E>, "service">
-): Effect.Effect<FixtureRan<A>, E, Scope.Scope> => runOverFixture({ service: RepositoryVariable.layer, ...given })
+const run = fixtureRunnerFor(RepositoryVariable.layer)
 
-const plainVariables = (
-  infos: ReadonlyArray<VariableInfo>
-): Effect.Effect<ReadonlyArray<VariableInfo.Encoded>, S.SchemaError> =>
-  Effect.forEach(infos, (info) => VariableInfo.encodeEffect(info), { concurrency: 1 })
+const plainVariables = encodedAll(VariableInfo)
 
 describe("RepositoryVariable.set", () => {
   it.effect(
@@ -243,8 +237,8 @@ describe("VariableInfo boundary", () => {
       assert.deepStrictEqual(decoded, info)
       const encoded = yield* VariableInfo.encodeEffect(info)
       assert.deepStrictEqual(encoded, { name: "LEVEL", value: "high" })
-      yield* Effect.flip(VariableInfo.decodeUnknownEffect({ name: "LEVEL" }))
-      yield* Effect.flip(VariableInfo.decodeUnknownEffect({ name: "LEVEL", value: 7 }))
+      assertTrue(yield* Effect.isFailure(VariableInfo.decodeUnknownEffect({ name: "LEVEL" })))
+      assertTrue(yield* Effect.isFailure(VariableInfo.decodeUnknownEffect({ name: "LEVEL", value: 7 })))
     })
   )
 })

@@ -20,9 +20,10 @@ import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Tracer from "effect/Tracer"
+import type * as CryptoError from "effect/crypto/CryptoError"
 import * as TestClock from "effect/testing/TestClock"
 
-import type { GitHubAppError, GitHubAppShape } from "@beep/github/GitHubApp"
+import type { GitHubAppError, GitHubAppShape, TokenRequest } from "@beep/github/GitHubApp"
 import {
   AppIdentity,
   BotIdentity,
@@ -36,7 +37,7 @@ import { GitHubClient } from "@beep/github/GitHubClient"
 import type { RateLimitObservation, RateLimitSinkShape } from "@beep/github/Resilience"
 import { RateLimitSink, RetryPolicy } from "@beep/github/Resilience"
 
-import { CREDENTIALS, sentBodies, tokenReply, withApp } from "./support/GitHubApp.ts"
+import { appKeys, installationClientLayer, sentBodies, tokenReply, withApp } from "./support/GitHubApp.ts"
 import type { ScriptedFetch } from "./support/fixtures.ts"
 import { defectMessage, rateLimitHeaders, scriptedFetch } from "./support/fixtures.ts"
 
@@ -46,8 +47,6 @@ const REVIEWER_SCOPE = {
 } as const
 
 const NO_RETRY = RetryPolicy.none
-
-const INSTALLATION = Struct.assign(CREDENTIALS, { installationId: 42 })
 
 const methodsOf = (script: ScriptedFetch): ReadonlyArray<string> => A.map(script.calls, (call) => call.method)
 
@@ -80,13 +79,16 @@ class ScopedClient extends Context.Service<ScopedClient, ScopedClientShape>()(
   "@beep/github/test/GitHubApp.test/ScopedClient"
 ) {}
 
-const scopedClientLayer = (fetch: typeof globalThis.fetch): Layer.Layer<ScopedClient, GitHubAppError> =>
+const scopedClientLayer = (
+  fetch: typeof globalThis.fetch
+): Layer.Layer<ScopedClient, GitHubAppError | CryptoError.CryptoError> =>
   Layer.effect(
     ScopedClient,
     Effect.gen(function* () {
+      const { installation } = yield* appKeys
       const childScope = yield* Effect.acquireRelease(Scope.make(), (scope) => Scope.close(scope, Exit.void))
       const context = yield* Layer.buildWithScope(
-        GitHubApp.clientLayer(INSTALLATION, { fetch, retry: NO_RETRY }),
+        GitHubApp.clientLayer(installation, { fetch, retry: NO_RETRY }),
         childScope
       )
       const client: ScopedClientShape["client"] = Context.get(context, GitHubClient)
@@ -140,7 +142,8 @@ describe("GitHubApp.token", () => {
       name: "mints an installation token against a known installation",
       script,
       use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-        const token = yield* app.token(INSTALLATION)
+        const { installation } = yield* appKeys
+        const token = yield* app.token(installation)
         assert.strictEqual(Redacted.value(token.token), "ghs_installation")
         assert.strictEqual(token.installationId, 42)
         assert.deepStrictEqual(token.permissions, { contents: "write", metadata: "read" })
@@ -157,7 +160,8 @@ describe("GitHubApp.token", () => {
     name: "returns a typed token error for a null mint response",
     script: scriptedFetch([{ status: 201, body: null }]),
     use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-      const error = yield* Effect.flip(app.token(INSTALLATION))
+      const { installation } = yield* appKeys
+      const error = yield* Effect.flip(app.token(installation))
       assert.strictEqual(error.kind, "Token")
     })
   })
@@ -173,7 +177,8 @@ describe("GitHubApp.token", () => {
       name: `returns a typed installation error for ${field}`,
       script: scriptedFetch([{ status: 200, body: [body] }]),
       use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-        const error = yield* Effect.flip(app.installations(CREDENTIALS))
+        const { credentials } = yield* appKeys
+        const error = yield* Effect.flip(app.installations(credentials))
         assert.strictEqual(error.kind, "Installation")
       })
     })
@@ -197,7 +202,8 @@ describe("GitHubApp.token", () => {
       }
     ]),
     use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-      const token = yield* app.token(INSTALLATION)
+      const { installation } = yield* appKeys
+      const token = yield* app.token(installation)
       assertTrue(R.has(token.permissions, "__proto__"), "the special grant must be an own property")
       assertSome(R.get(token.permissions, "__proto__"), "read")
       assertSome(R.get(token.permissions, "contents"), "write")
@@ -212,7 +218,8 @@ describe("GitHubApp.token", () => {
       name: "authenticates the mint with a JWT bearer, not a token",
       script,
       use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-        yield* app.token(INSTALLATION)
+        const { installation } = yield* appKeys
+        yield* app.token(installation)
         const authorization = yield* Effect.fromOption(authorizationAt({ script, index: 0 }))
         assertTrue(Str.startsWith("bearer ")(authorization), authorization)
         assert.lengthOf(
@@ -239,7 +246,8 @@ describe("GitHubApp.token", () => {
       name: "discovers the installation for an owner",
       script,
       use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-        const token = yield* app.token(Struct.assign(CREDENTIALS, { owner: "acme" }))
+        const { credentials } = yield* appKeys
+        const token = yield* app.token(Struct.assign(credentials, { owner: "acme" }))
         assert.strictEqual(
           token.installationId,
           7,
@@ -254,7 +262,8 @@ describe("GitHubApp.token", () => {
     name: "names the available installations when the owner has none",
     script: scriptedFetch([{ status: 200, body: [{ id: 7, account: { login: "acme" } }] }]),
     use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-      const error = yield* Effect.flip(app.token(Struct.assign(CREDENTIALS, { owner: "nobody" })))
+      const { credentials } = yield* appKeys
+      const error = yield* Effect.flip(app.token(Struct.assign(credentials, { owner: "nobody" })))
       assert.strictEqual(error.kind, "Installation")
       assert.include(error.reason, "nobody")
       assert.include(error.reason, "acme")
@@ -265,7 +274,8 @@ describe("GitHubApp.token", () => {
     name: "uses the sole installation when neither id nor owner is given",
     script: scriptedFetch([{ status: 200, body: [{ id: 5, account: { login: "solo" } }] }, tokenReply()]),
     use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-      const token = yield* app.token(CREDENTIALS)
+      const { credentials } = yield* appKeys
+      const token = yield* app.token(credentials)
       assert.strictEqual(token.installationId, 5)
     })
   })
@@ -282,7 +292,8 @@ describe("GitHubApp.token", () => {
       }
     ]),
     use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-      const error = yield* Effect.flip(app.token(CREDENTIALS))
+      const { credentials } = yield* appKeys
+      const error = yield* Effect.flip(app.token(credentials))
       assert.strictEqual(error.kind, "Installation")
       assert.include(error.reason, "2 installations")
     })
@@ -292,7 +303,8 @@ describe("GitHubApp.token", () => {
     name: "reports no installations honestly",
     script: scriptedFetch([{ status: 200, body: [] }]),
     use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-      const error = yield* Effect.flip(app.token(CREDENTIALS))
+      const { credentials } = yield* appKeys
+      const error = yield* Effect.flip(app.token(credentials))
       assert.include(error.reason, "no installations")
     })
   })
@@ -301,7 +313,8 @@ describe("GitHubApp.token", () => {
     name: "surfaces a mint rejection as a token failure",
     script: scriptedFetch([{ status: 404, body: { message: "Not Found" } }]),
     use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-      const error = yield* Effect.flip(app.token(INSTALLATION))
+      const { installation } = yield* appKeys
+      const error = yield* Effect.flip(app.token(installation))
       assert.strictEqual(error.kind, "Token")
     })
   })
@@ -350,7 +363,8 @@ describe("GitHubApp.revoke and scopedToken", () => {
       use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
         yield* Effect.scoped(
           Effect.gen(function* () {
-            const token = yield* app.scopedToken(INSTALLATION)
+            const { installation } = yield* appKeys
+            const token = yield* app.scopedToken(installation)
             assert.strictEqual(Redacted.value(token.token), "ghs_installation")
             assert.strictEqual(script.count(), 1, "not revoked while the scope is open")
           })
@@ -363,7 +377,11 @@ describe("GitHubApp.revoke and scopedToken", () => {
   withApp({
     name: "a failed revoke does not fail the scope: revocation of an hour-long token is best-effort",
     script: scriptedFetch([tokenReply(), { status: 500, body: { message: "boom" } }]),
-    use: (app) => app.scopedToken(INSTALLATION).pipe(Effect.asVoid)
+    use: (app) =>
+      appKeys.pipe(
+        Effect.flatMap(({ installation }) => app.scopedToken(installation)),
+        Effect.asVoid
+      )
   })
 })
 
@@ -379,7 +397,8 @@ describe("GitHubApp.identity", () => {
       name: `returns a typed identity error for ${field}`,
       script,
       use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-        const error = yield* Effect.flip(app.identity(CREDENTIALS))
+        const { credentials } = yield* appKeys
+        const error = yield* Effect.flip(app.identity(credentials))
         assert.strictEqual(error.kind, "Identity")
         assert.strictEqual(script.count(), 1, "reject app fields before the bot lookup")
       })
@@ -399,7 +418,8 @@ describe("GitHubApp.identity", () => {
         { status: 200, body }
       ]),
       use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-        const error = yield* Effect.flip(app.identity(CREDENTIALS))
+        const { credentials } = yield* appKeys
+        const error = yield* Effect.flip(app.identity(credentials))
         assert.strictEqual(error.kind, "Identity")
       })
     })
@@ -412,7 +432,8 @@ describe("GitHubApp.identity", () => {
       { status: 403, body: { message: "forbidden" } }
     ]),
     use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-      const identity = yield* app.identity(CREDENTIALS)
+      const { credentials } = yield* appKeys
+      const identity = yield* app.identity(credentials)
       assert.deepStrictEqual(identity, AppIdentity.make({ slug: "", name: "My App" }))
     })
   })
@@ -426,11 +447,12 @@ describe("GitHubApp.identity", () => {
       name: "resolves slug, name and bot user id",
       script,
       use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-        const identity = yield* app.identity(Struct.assign(CREDENTIALS, { installationToken: Redacted.make("ghs_x") }))
+        const { credentials } = yield* appKeys
+        const identity = yield* app.identity(Struct.assign(credentials, { installationToken: Redacted.make("ghs_x") }))
         assert.deepStrictEqual(identity, AppIdentity.make({ slug: "my-app", name: "My App", userId: 987654 }))
-        assertSome(
+        assert.deepStrictEqual(
           authorizationAt({ script, index: 1 }),
-          "token ghs_x",
+          O.some("token ghs_x"),
           "the bot-user lookup rejects an app JWT, so it bears the installation token"
         )
       })
@@ -444,7 +466,8 @@ describe("GitHubApp.identity", () => {
       { status: 403, body: { message: "rate limited" } }
     ]),
     use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-      const identity = yield* app.identity(CREDENTIALS)
+      const { credentials } = yield* appKeys
+      const identity = yield* app.identity(credentials)
       assert.deepStrictEqual(identity, AppIdentity.make({ slug: "my-app", name: "My App" }))
     })
   })
@@ -453,7 +476,8 @@ describe("GitHubApp.identity", () => {
     name: "surfaces a failure to read the app itself",
     script: scriptedFetch([{ status: 401, body: { message: "Bad credentials" } }]),
     use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-      const error = yield* Effect.flip(app.identity(CREDENTIALS))
+      const { credentials } = yield* appKeys
+      const error = yield* Effect.flip(app.identity(credentials))
       assert.strictEqual(error.kind, "Identity")
     })
   })
@@ -578,9 +602,9 @@ describe("GitHubApp.clientLayer", () => {
             "uninterruptible span ends deliver the interrupt after decoding, before the rotation hands the token on"
           )
           assertSome(authorizationAt({ script, index: 1 }), "token ghs_first")
-          assertSome(
+          assert.deepStrictEqual(
             authorizationAt({ script, index: 3 }),
-            "token ghs_observed",
+            O.some("token ghs_observed"),
             "only the credential the mint already owns is revoked"
           )
         })
@@ -596,8 +620,9 @@ describe("GitHubApp.clientLayer", () => {
         { status: 204 }
       ])
       const acquisitionScope = yield* Scope.make()
+      const { installation } = yield* appKeys
       const failure = yield* Layer.buildWithScope(
-        GitHubApp.clientLayer(INSTALLATION, { fetch: script.fetch, retry: NO_RETRY }),
+        GitHubApp.clientLayer(installation, { fetch: script.fetch, retry: NO_RETRY }),
         acquisitionScope
       ).pipe(Effect.flip)
       yield* Scope.close(acquisitionScope, Exit.void)
@@ -609,7 +634,7 @@ describe("GitHubApp.clientLayer", () => {
 
   {
     const script = scriptedFetch([tokenReply(), { status: 200, body: { default_branch: "main" } }, { status: 204 }])
-    it.layer(GitHubApp.clientLayer(INSTALLATION, { fetch: script.fetch, retry: NO_RETRY }), {
+    it.layer(installationClientLayer({ fetch: script.fetch, retry: NO_RETRY }), {
       timeout: "30 seconds"
     })((it) => {
       it.effect(
@@ -654,7 +679,8 @@ describe("GitHubApp.clientLayer", () => {
         { status: 200, body: { default_branch: "main" } },
         { status: 204 }
       ])
-      const context = yield* Layer.build(GitHubApp.clientLayer(INSTALLATION, { fetch: script.fetch, retry: NO_RETRY }))
+      const { installation } = yield* appKeys
+      const context = yield* Layer.build(GitHubApp.clientLayer(installation, { fetch: script.fetch, retry: NO_RETRY }))
       const client = Context.get(context, GitHubClient)
       yield* TestClock.adjust(Duration.seconds(1))
       yield* repoRead(client)
@@ -672,8 +698,9 @@ describe("GitHubApp.clientLayer", () => {
     "fails layer construction with a GitHubAppError when credentials are bad",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
       const script = scriptedFetch([{ status: 401, body: { message: "Bad credentials" } }])
+      const { installation } = yield* appKeys
       const failure = yield* Layer.build(
-        GitHubApp.clientLayer(INSTALLATION, { fetch: script.fetch, retry: NO_RETRY })
+        GitHubApp.clientLayer(installation, { fetch: script.fetch, retry: NO_RETRY })
       ).pipe(Effect.flip)
       assert.strictEqual(
         failure.kind,
@@ -725,7 +752,8 @@ describe("GitHubApp.token down-scope", () => {
       name: "sends no body when the request narrows nothing",
       script,
       use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-        yield* app.token(INSTALLATION)
+        const { installation } = yield* appKeys
+        yield* app.token(installation)
         const bodies = yield* sentBodies(script)
         assert.deepStrictEqual(bodies, [undefined], "the plain mint is byte-identical to the pre-down-scoping wire")
       })
@@ -748,7 +776,8 @@ describe("GitHubApp.token down-scope", () => {
       name: "sends permissions and repositories as the access_tokens body",
       script,
       use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-        const token = yield* app.token(Struct.assign(INSTALLATION, REVIEWER_SCOPE))
+        const { installation } = yield* appKeys
+        const token = yield* app.token(Struct.assign(installation, REVIEWER_SCOPE))
         assert.strictEqual(Redacted.value(token.token), "ghs_scoped")
         assert.deepStrictEqual(methodsOf(script), ["POST"])
         assert.deepStrictEqual(pathsOf(script), ["/app/installations/42/access_tokens"])
@@ -767,7 +796,8 @@ describe("GitHubApp.token down-scope", () => {
       name: "sends repository ids under GitHub's spelling",
       script,
       use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-        yield* app.token(Struct.assign(INSTALLATION, { repositoryIds: [1, 2] }))
+        const { installation } = yield* appKeys
+        yield* app.token(Struct.assign(installation, { repositoryIds: [1, 2] }))
         const bodies = yield* sentBodies(script)
         assert.deepStrictEqual(bodies, [{ repository_ids: [1, 2] }])
       })
@@ -787,7 +817,8 @@ describe("GitHubApp.token down-scope", () => {
       }
     ]),
     use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-      const token = yield* app.token(Struct.assign(INSTALLATION, REVIEWER_SCOPE))
+      const { installation } = yield* appKeys
+      const token = yield* app.token(Struct.assign(installation, REVIEWER_SCOPE))
       const failure = yield* Effect.flip(
         assertPermissions(token, Struct.assign(REVIEWER_SCOPE.permissions, { contents: "write" as const }))
       )
@@ -808,17 +839,20 @@ describe("GitHubApp.token down-scope", () => {
       name: "refuses repositories by both name and id before any call",
       script,
       use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
+        const { installation } = yield* appKeys
         const failure = yield* Effect.flip(
-          app.token(Struct.assign(INSTALLATION, { repositories: ["beep-effect"], repositoryIds: [1] }))
+          app.token(Struct.assign(installation, { repositories: ["beep-effect"], repositoryIds: [1] }))
         )
         assert.strictEqual(failure.kind, "Request")
-        assert.include(failure.reason, "pass repositories or repositoryIds, not both")
+        assert.include(failure.reason, "Expected repositories or repositoryIds, not both")
         assert.strictEqual(script.count(), 0, "an invalid request never signs a JWT or reaches GitHub")
       })
     })
   }
 
-  const invalidRequests: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+  const invalidRequests: ReadonlyArray<
+    readonly [string, Pick<TokenRequest.Encoded, "permissions" | "repositories" | "repositoryIds">]
+  > = [
     ["an owner-qualified repository name", { repositories: ["beep-effect/beep-effect"] }],
     ["an empty repository name", { repositories: [""] }],
     ["a permission name GitHub would not spell that way", { permissions: { "Pull-Requests": "write" } }],
@@ -830,7 +864,8 @@ describe("GitHubApp.token down-scope", () => {
       name: `refuses ${field}`,
       script,
       use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-        const failure = yield* Effect.flip(app.token(Struct.assign(INSTALLATION, request)))
+        const { installation } = yield* appKeys
+        const failure = yield* Effect.flip(app.token(Struct.assign(installation, request)))
         assert.strictEqual(failure.kind, "Request")
         assert.include(failure.reason, "invalid token request")
         assert.strictEqual(script.count(), 0)
@@ -844,7 +879,8 @@ describe("GitHubApp.token down-scope", () => {
       name: "scopedToken mints through the same body builder",
       script,
       use: Effect.fnUntraced(function* (app: GitHubAppShape): Effect.fn.Return<void, unknown, Scope.Scope> {
-        yield* Effect.scoped(app.scopedToken(Struct.assign(INSTALLATION, REVIEWER_SCOPE)))
+        const { installation } = yield* appKeys
+        yield* Effect.scoped(app.scopedToken(Struct.assign(installation, REVIEWER_SCOPE)))
         const bodies = yield* sentBodies(script)
         assert.deepStrictEqual(bodies, [
           { repositories: ["beep-effect"], permissions: Struct.assign(REVIEWER_SCOPE.permissions, {}) },
@@ -869,8 +905,9 @@ describe("GitHubApp.clientLayer down-scope and refresh", () => {
         { status: 200, body: { default_branch: "main" } },
         { status: 204 }
       ])
+      const { installation } = yield* appKeys
       const context = yield* Layer.build(
-        GitHubApp.clientLayer(Struct.assign(INSTALLATION, REVIEWER_SCOPE), {
+        GitHubApp.clientLayer(Struct.assign(installation, REVIEWER_SCOPE), {
           fetch: script.fetch,
           retry: NO_RETRY,
           refreshSkew: Duration.minutes(5)
@@ -903,7 +940,8 @@ describe("GitHubApp.clientLayer down-scope and refresh", () => {
     "refuses a refresh skew at or past thirty minutes before any request",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
       const script = scriptedFetch([])
-      const failure = yield* GitHubApp.clientLayer(INSTALLATION, {
+      const { installation } = yield* appKeys
+      const failure = yield* GitHubApp.clientLayer(installation, {
         fetch: script.fetch,
         retry: NO_RETRY,
         refreshSkew: Duration.minutes(30)
@@ -925,7 +963,8 @@ describe("GitHubApp.clientLayer down-scope and refresh", () => {
         tokenReply({ expiresAt: "1970-01-01T00:10:00Z", token: "ghs_first" }),
         { status: 200, body: { default_branch: "main" } }
       ])
-      const context = yield* Layer.build(GitHubApp.clientLayer(INSTALLATION, { fetch: script.fetch, retry: NO_RETRY }))
+      const { installation } = yield* appKeys
+      const context = yield* Layer.build(GitHubApp.clientLayer(installation, { fetch: script.fetch, retry: NO_RETRY }))
       const client = Context.get(context, GitHubClient)
       yield* TestClock.adjust(Duration.minutes(6))
       yield* repoRead(client)
@@ -946,8 +985,9 @@ describe("GitHubApp.clientLayer down-scope and refresh", () => {
         { status: 200, body: { default_branch: "main" } },
         { status: 200, body: { default_branch: "main" } }
       ])
+      const { installation } = yield* appKeys
       const context = yield* Layer.build(
-        GitHubApp.clientLayer(Struct.assign(INSTALLATION, REVIEWER_SCOPE), { fetch: script.fetch, retry: NO_RETRY })
+        GitHubApp.clientLayer(Struct.assign(installation, REVIEWER_SCOPE), { fetch: script.fetch, retry: NO_RETRY })
       )
       const client = Context.get(context, GitHubClient)
       const read = repoRead(client)
@@ -969,8 +1009,9 @@ describe("InstallationToken", () => {
     permissions: { contents: "write" }
   })
   const before = (lead: Duration.Duration): number =>
-    DateTime.toEpochMillis(DateTime.subtractDuration(token.expiresAt, lead))
-  const after = (lag: Duration.Duration): number => DateTime.toEpochMillis(DateTime.addDuration(token.expiresAt, lag))
+    token.expiresAt.pipe(DateTime.subtractDuration(lead), DateTime.toEpochMillis)
+  const after = (lag: Duration.Duration): number =>
+    token.expiresAt.pipe(DateTime.addDuration(lag), DateTime.toEpochMillis)
 
   it("is expired once the clock passes its expiry, minus the skew", () => {
     assert.isFalse(token.isExpired({ nowMillis: before(Duration.minutes(2)) }))
@@ -1076,11 +1117,12 @@ describe("AppIdentity", () => {
 describe("GitHubApp.makeTest", () => {
   it.effect(
     "answers a stubbed member",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubAppError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubAppError | CryptoError.CryptoError> {
       const double = GitHubApp.makeTest({
         identity: () => Effect.succeed(AppIdentity.make({ slug: "s", name: "n" }))
       })
-      const identity = yield* double.identity(CREDENTIALS)
+      const { credentials } = yield* appKeys
+      const identity = yield* double.identity(credentials)
       assert.strictEqual(identity.slug, "s")
     })
   )
@@ -1088,7 +1130,8 @@ describe("GitHubApp.makeTest", () => {
   it.effect(
     "dies loudly on an unstubbed member",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
-      const message = yield* defectMessage(GitHubApp.makeTest({}).token(CREDENTIALS))
+      const { credentials } = yield* appKeys
+      const message = yield* GitHubApp.makeTest({}).token(credentials).pipe(defectMessage)
       assert.match(message, /was called but not stubbed/)
     })
   )
@@ -1096,9 +1139,10 @@ describe("GitHubApp.makeTest", () => {
   it.layer(GitHubApp.layerTest({ installations: () => Effect.succeed([]) }), { timeout: "30 seconds" })((it) => {
     it.effect(
       "layerTest provides the double",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubAppError, GitHubApp> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubAppError | CryptoError.CryptoError, GitHubApp> {
         const app = yield* GitHubApp
-        const observed = yield* app.installations(CREDENTIALS)
+        const { credentials } = yield* appKeys
+        const observed = yield* app.installations(credentials)
         assert.deepStrictEqual(observed, [])
       })
     )
@@ -1132,8 +1176,9 @@ describe("GitHubApp rate-limit observations", () => {
         { status: 200, body: { default_branch: "main" }, headers },
         { status: 204 }
       ])
+      const { installation } = yield* appKeys
       const context = yield* Layer.build(
-        GitHubApp.clientLayer(INSTALLATION, { fetch: script.fetch, retry: NO_RETRY, budgetLabel: LABEL })
+        GitHubApp.clientLayer(installation, { fetch: script.fetch, retry: NO_RETRY, budgetLabel: LABEL })
       ).pipe(Effect.provideService(RateLimitSink, sink))
       const client = Context.get(context, GitHubClient)
       yield* repoRead(client)
@@ -1162,9 +1207,10 @@ describe("GitHubApp rate-limit observations", () => {
           GitHubApp.layerWith({ fetch: script.fetch, retry: NO_RETRY, budgetLabel: LABEL })
         )
         const app = Context.get(context, GitHubApp)
+        const { credentials } = yield* appKeys
         const request = O.match(installationToken, {
-          onNone: () => CREDENTIALS,
-          onSome: (bearer) => Struct.assign(CREDENTIALS, { installationToken: bearer })
+          onNone: () => credentials,
+          onSome: (bearer) => Struct.assign(credentials, { installationToken: bearer })
         })
         yield* app.identity(request).pipe(Effect.provideService(RateLimitSink, sink))
         const observed = yield* projected

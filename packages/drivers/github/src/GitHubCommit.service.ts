@@ -454,13 +454,16 @@ export class GitHubCommit extends Context.Service<GitHubCommit, GitHubCommitShap
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
    *
    * import { GitHubCommit } from "@beep/github/GitHubCommit"
    *
-   * const program = Effect.flatMap(GitHubCommit, (commits) => commits.get("main")).pipe(
-   *   Effect.provide(GitHubCommit.layer)
-   * )
-   * Effect.isEffect(program) // => true
+   * const program = Effect.flatMap(GitHubCommit, (commits) => commits.get("main"))
+   * const task = Effect.gen(function* () {
+   *   const services = yield* Layer.build(GitHubCommit.layer)
+   *   return yield* program.pipe(Effect.provideContext(services))
+   * }).pipe(Effect.scoped)
+   * Effect.isEffect(task) // => true
    * ```
    *
    * @category layers
@@ -564,11 +567,16 @@ export class GitHubCommit extends Context.Service<GitHubCommit, GitHubCommitShap
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
    *
    * import { GitHubCommit } from "@beep/github/GitHubCommit"
    *
-   * const program = Effect.map(GitHubCommit, () => "ready").pipe(Effect.provide(GitHubCommit.layerTest()))
-   * Effect.runSync(program) // => "ready"
+   * const program = GitHubCommit.pipe(Effect.as("ready"))
+   * const task = Effect.gen(function* () {
+   *   const services = yield* Layer.build(GitHubCommit.layerTest())
+   *   return yield* program.pipe(Effect.provideContext(services))
+   * }).pipe(Effect.scoped)
+   * Effect.runSync(task) // => "ready"
    * ```
    *
    * @category layers
@@ -595,7 +603,7 @@ class CommitResponse extends S.Opaque<CommitResponse, { readonly brand: unique s
     author: S.Struct({ login: S.optionalKey(S.String) }).pipe(S.NullOr, S.optionalKey),
     parents: S.Array(S.Struct({ sha: S.String }))
   }).pipe(
-    $I.annotate("GitHubCommitResponse", {
+    $I.annotate("CommitResponse", {
       description:
         "The selected fields used to summarize a commit response. `author.login` is optional: GitHub answers an empty `author` object for a commit it cannot attribute to an account."
     })
@@ -689,9 +697,9 @@ class ComparisonResponse extends S.Opaque<ComparisonResponse, { readonly brand: 
     ahead_by: S.Finite,
     behind_by: S.Finite,
     commits: S.Array(CommitResponse),
-    files: S.OptionFromOptionalNullOr(S.Array(RawFile))
+    files: RawFile.pipe(S.Array, S.OptionFromOptionalNullOr)
   }).pipe(
-    $I.annotate("GitHubCommitComparisonResponse", {
+    $I.annotate("ComparisonResponse", {
       description: "The selected comparison fields, including nested commits and diff entries."
     })
   )

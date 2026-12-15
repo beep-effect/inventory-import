@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8b2b04996a0ca15a44949d1a19ab607e0b23b25150c39e4895cbaac5f5d744cc",
+  "review_key": "similar-code:review:v1:e5571c2d78d8df76177f777138fc076f2a17b21b16c67a121da72fadb5ab63cc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "wireComment builds a GraphQL review comment node; wireThread builds a review thread node that holds such comments. Fixture data of two different wire shapes."
+}

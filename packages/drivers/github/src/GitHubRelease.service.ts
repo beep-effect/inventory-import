@@ -25,7 +25,7 @@ import { Repo } from "./Repo.service.ts"
 import type { PageOptions } from "./Rest.schema.ts"
 import { $I } from "./internal/identity.ts"
 import { foundOption, pageOrAll, textOrEmpty } from "./internal/responses.ts"
-import { UnstubbedTarget, unstubbedFor } from "./internal/testDouble.ts"
+import { UnstubbedTarget, unstubbedFor, withOverrides } from "./internal/testDouble.ts"
 
 const UPLOADS_BASE_URL = "https://uploads.github.com"
 
@@ -381,6 +381,16 @@ export interface GitHubReleaseShape {
 
 const unstubbed = unstubbedFor(UnstubbedTarget.make({ service: "GitHubRelease" }))
 
+const unstubbedMembers: GitHubReleaseShape = {
+  create: () => Effect.die(unstubbed("create")),
+  getByTag: () => Effect.die(unstubbed("getByTag")),
+  getByTagOption: () => Effect.die(unstubbed("getByTagOption")),
+  list: () => Effect.die(unstubbed("list")),
+  listAssets: dual(2, (_self: number, _options: GitHubReleasePageOptions) => Effect.die(unstubbed("listAssets"))),
+  update: dual(2, (_self: number, _patch: GitHubReleasePatch) => Effect.die(unstubbed("update"))),
+  uploadAsset: dual(2, (_self: ReleaseInfo, _asset: GitHubReleaseAssetUpload) => Effect.die(unstubbed("uploadAsset")))
+}
+
 /**
  * Create, read, list and update GitHub releases, and upload and list their assets.
  *
@@ -442,31 +452,8 @@ export class GitHubRelease extends Context.Service<GitHubRelease, GitHubReleaseS
    *
    * @category constructors
    */
-  static readonly makeTest = (overrides?: Partial<GitHubReleaseShape>): GitHubReleaseShape => {
-    const given: Partial<GitHubReleaseShape> = P.isUndefined(overrides) ? {} : overrides
-    const create: GitHubReleaseShape["create"] = P.isUndefined(given.create)
-      ? () => Effect.die(unstubbed("create"))
-      : given.create
-    const getByTag: GitHubReleaseShape["getByTag"] = P.isUndefined(given.getByTag)
-      ? () => Effect.die(unstubbed("getByTag"))
-      : given.getByTag
-    const getByTagOption: GitHubReleaseShape["getByTagOption"] = P.isUndefined(given.getByTagOption)
-      ? () => Effect.die(unstubbed("getByTagOption"))
-      : given.getByTagOption
-    const list: GitHubReleaseShape["list"] = P.isUndefined(given.list)
-      ? () => Effect.die(unstubbed("list"))
-      : given.list
-    const listAssets: GitHubReleaseShape["listAssets"] = P.isUndefined(given.listAssets)
-      ? dual(2, (_self: number, _options: GitHubReleasePageOptions) => Effect.die(unstubbed("listAssets")))
-      : given.listAssets
-    const update: GitHubReleaseShape["update"] = P.isUndefined(given.update)
-      ? dual(2, (_self: number, _patch: GitHubReleasePatch) => Effect.die(unstubbed("update")))
-      : given.update
-    const uploadAsset: GitHubReleaseShape["uploadAsset"] = P.isUndefined(given.uploadAsset)
-      ? dual(2, (_self: ReleaseInfo, _asset: GitHubReleaseAssetUpload) => Effect.die(unstubbed("uploadAsset")))
-      : given.uploadAsset
-    return { create, getByTag, getByTagOption, list, listAssets, update, uploadAsset }
-  }
+  static readonly makeTest: (overrides?: Partial<GitHubReleaseShape>) => GitHubReleaseShape = (overrides) =>
+    withOverrides(unstubbedMembers, overrides)
 
   /**
    * {@link GitHubRelease.makeTest} behind a `Layer`.

@@ -6,9 +6,9 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { CommentMarker, CommentRecord } from "@beep/github/PullRequestComment"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 
 import { fcRuns } from "./support/fcRuns.ts"
-import { roundTrips } from "./support/roundTrips.ts"
 
 describe("PullRequestComment schema and marker properties", () => {
   roundTrips({ name: "CommentMarker", schema: CommentMarker })

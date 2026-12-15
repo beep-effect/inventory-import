@@ -12,25 +12,26 @@ import type * as Rest from "@beep/github/Rest"
 import { Ruleset, RulesetInfo, RulesetPayload } from "@beep/github/Ruleset"
 
 import { listedRulesetFixture, rulesetFixture, teamFixture } from "./support/fixtures.ts"
+import type { Fixtures } from "./support/services.ts"
 import { fixtureCase, requestedAt, resourceCase } from "./support/services.ts"
 
 const PAYLOAD = { name: "main", target: "branch", enforcement: "active" }
 const LIST_ROUTE = "GET /repos/{owner}/{repo}/rulesets"
 
 /** One Ruleset test over recorded fixtures. */
-interface RulesetFixtureCase {
+interface RulesetFixtureCase<E> {
   readonly name: string
-  readonly fixtures: Omit<GitHubFixtures.Encoded, "requested">
-  readonly use: (requested: ReadonlyArray<RecordedCall>) => Effect.Effect<void, unknown, Ruleset | Repo>
+  readonly fixtures: Fixtures
+  readonly use: (requested: ReadonlyArray<RecordedCall>) => Effect.Effect<void, E, Ruleset | Repo>
 }
 
-const rulesetCase = (test: RulesetFixtureCase): void =>
+const rulesetCase = <E>(test: RulesetFixtureCase<E>): void =>
   fixtureCase({ name: test.name, layer: Ruleset.layer, fixtures: test.fixtures, use: test.use })
 
 /** The fields a listed ruleset of a fixture sets. */
 type ListedRuleset = Partial<Rest.Item<typeof LIST_ROUTE>>
 
-const listing = (rulesets: ReadonlyArray<ListedRuleset>): GitHubFixtures.Encoded["paginate"] => ({
+const listing = (rulesets: ReadonlyArray<ListedRuleset>): NonNullable<GitHubFixtures.Encoded["paginate"]> => ({
   [LIST_ROUTE]: Result.succeed(A.map(rulesets, listedRulesetFixture))
 })
 
@@ -192,7 +193,7 @@ describe("Ruleset bypass-actor lookups", () => {
   rulesetCase({
     name: "roleId fails listing what WAS available, since role ids are per-org",
     fixtures: { request: { "GET /orgs/{org}/organization-roles": roles(["other"]) } },
-    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Ruleset | Repo> {
+    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, number, Ruleset | Repo> {
       const rulesets = yield* Ruleset
       const error = yield* Effect.flip(rulesets.roleId("missing"))
       assert.strictEqual(error.kind, "NotFound")
@@ -204,7 +205,7 @@ describe("Ruleset bypass-actor lookups", () => {
   rulesetCase({
     name: "roleId says 'none' rather than an empty parenthesis when there are no roles",
     fixtures: { request: { "GET /orgs/{org}/organization-roles": Result.succeed({}) } },
-    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Ruleset | Repo> {
+    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, number, Ruleset | Repo> {
       const rulesets = yield* Ruleset
       const error = yield* Effect.flip(rulesets.roleId("missing"))
       assert.include(error.reason, "available: none")
@@ -252,7 +253,7 @@ describe("RulesetPayload open boundary", () => {
       },
       use: Effect.fnUntraced(function* (
         requested: ReadonlyArray<RecordedCall>
-      ): Effect.fn.Return<void, unknown, Ruleset | Repo> {
+      ): Effect.fn.Return<void, GitHubError | S.SchemaError, Ruleset | Repo> {
         const decoded = yield* RulesetPayload.decodeEffect(openPayload)
         assert.deepStrictEqual<RulesetPayload.Encoded>(decoded, openPayload)
         const encoded = yield* RulesetPayload.encodeEffect(decoded)
@@ -315,7 +316,7 @@ describe("Ruleset.list response decoding", () => {
       name: `rejects malformed ${field} in the typed channel`,
       layer: Ruleset.layer,
       replies: [{ status: 200, body: [validWire, malformed] }],
-      use: Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Ruleset | Repo> {
+      use: Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<RulesetInfo>, Ruleset | Repo> {
         const rulesets = yield* Ruleset
         const error = yield* Effect.flip(rulesets.list)
         assert.instanceOf(error, GitHubError)

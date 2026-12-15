@@ -22,14 +22,17 @@ import * as TestClock from "effect/testing/TestClock"
 
 import { Attestation } from "@beep/github/Attestation"
 import { Annotation, CheckRun, CheckRunOutput, CheckRunVerdict } from "@beep/github/CheckRun"
+import type { CommitFile } from "@beep/github/GitHubCommit"
 import { GitHubError } from "@beep/github/GitHubError"
+import type { CommentOnceResult } from "@beep/github/GitHubIssue"
 import { GitHubIssue } from "@beep/github/GitHubIssue"
 import { GitHubRelease, ReleaseInfo } from "@beep/github/GitHubRelease"
-import type { GitHubGraphQLError } from "@beep/github/GraphQL"
+import type { GitHubGraphQlError } from "@beep/github/GraphQL"
 import { PullRequest, PullRequestInfo, UpsertedPullRequest } from "@beep/github/PullRequest"
 import { CommentMarker, PullRequestComment } from "@beep/github/PullRequestComment"
 import type { Repo } from "@beep/github/Repo"
 import { PageOptions } from "@beep/github/Rest"
+import type { WorkflowRunStatus } from "@beep/github/WorkflowDispatch"
 import { WorkflowDispatch, WorkflowInfo } from "@beep/github/WorkflowDispatch"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
@@ -321,9 +324,11 @@ describe("CheckRun", () => {
       replies: [CREATED_RUN, { status: completionStatus, body: COMPLETED_RUN.body }],
       use: Effect.fnUntraced(function* (script): Effect.fn.Return<void, S.SchemaError, CheckRun | Repo> {
         const check = yield* CheckRun
-        // `runSync` of a dying effect throws its defect, so the callback throws while it is being called.
+        // Unwrapping an empty Option throws `defect`, so the callback throws while it is being called.
         const exit = yield* Effect.exit(
-          check.withCheckRun("build", "sha", (): Effect.Effect<never> => Effect.runSync(Effect.die(defect)))
+          check.withCheckRun("build", "sha", (): Effect.Effect<never> =>
+            O.none<Effect.Effect<never>>().pipe(O.getOrThrowWith(() => defect))
+          )
         )
         assertExitFailure(exit, Exit.match(exit, { onFailure: (cause) => cause, onSuccess: () => Cause.empty }))
         assert.lengthOf(exit.cause.reasons, 1)
@@ -574,7 +579,7 @@ describe("PullRequest reads", () => {
     name: "listFiles rejects an unknown file status through GitHubError",
     layer: PullRequest.layer,
     replies: [{ status: 200, body: [{ filename: "a.txt", status: "future_status", additions: 1, deletions: 0 }] }],
-    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PullRequest | Repo> {
+    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<CommitFile>, PullRequest | Repo> {
       const pulls = yield* PullRequest
       const value = yield* Effect.flip(pulls.listFiles(7, {}))
       assert.instanceOf(value, GitHubError)
@@ -656,7 +661,7 @@ describe("PullRequest writes", () => {
     replies: [{ status: 200, body: { data: {} } }],
     use: Effect.fnUntraced(function* (script): Effect.fn.Return<
       void,
-      GitHubGraphQLError | S.SchemaError,
+      GitHubGraphQlError | S.SchemaError,
       PullRequest | Repo
     > {
       const pulls = yield* PullRequest
@@ -677,7 +682,7 @@ describe("PullRequest writes", () => {
     replies: [{ status: 200, body: { data: {} } }],
     use: Effect.fnUntraced(function* (script): Effect.fn.Return<
       void,
-      GitHubGraphQLError | S.SchemaError,
+      GitHubGraphQlError | S.SchemaError,
       PullRequest | Repo
     > {
       const pulls = yield* PullRequest
@@ -859,7 +864,7 @@ describe("GitHubIssue.commentOnce", () => {
     name: "passes the client's GitHubError through untouched",
     layer: GitHubIssue.layer,
     replies: [{ status: 404, body: { message: "Not Found" } }],
-    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, never, GitHubIssue | Repo> {
+    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, CommentOnceResult, GitHubIssue | Repo> {
       const issues = yield* GitHubIssue
       const error = yield* Effect.flip(issues.commentOnce(5, marker, "the body"))
       assert.strictEqual(error.kind, "NotFound")
@@ -868,8 +873,8 @@ describe("GitHubIssue.commentOnce", () => {
 
   it.effect(
     "makeTest dies loudly on the unstubbed member, naming it",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
-      const message = yield* unstubbedMessage(GitHubIssue.makeTest().commentOnce(1, marker, "x"))
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Exit.Exit<CommentOnceResult, GitHubError> | S.SchemaError> {
+      const message = yield* GitHubIssue.makeTest().commentOnce(1, marker, "x").pipe(unstubbedMessage)
       assert.match(message, /commentOnce\(\) was called but not stubbed/)
     })
   )
@@ -910,7 +915,7 @@ describe("GitHubIssue GraphQL documents", () => {
         }
       }
     ],
-    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQLError, GitHubIssue | Repo> {
+    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQlError, GitHubIssue | Repo> {
       const issues = yield* GitHubIssue
       const value = yield* issues.linkedIssues(7)
       assert.deepStrictEqual(
@@ -931,7 +936,7 @@ describe("GitHubIssue GraphQL documents", () => {
       { status: 200, body: crossReference(42) },
       { status: 200, body: crossReference(41) }
     ],
-    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQLError, GitHubIssue | Repo> {
+    use: Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubGraphQlError, GitHubIssue | Repo> {
       const issues = yield* GitHubIssue
       const value = yield* issues.isCrossReferencedBy(1, 42)
       assertTrue(value)
@@ -1097,7 +1102,7 @@ describe("WorkflowDispatch", () => {
 
   it.effect(
     "fails typed when the run never finishes",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, WorkflowRunStatus> {
       const fiber = yield* runOverScript({
         service: WorkflowDispatch.layer,
         replies: [{ status: 204 }, runs("in_progress"), run({ status: "in_progress" })],

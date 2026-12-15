@@ -13,12 +13,12 @@ import { GitHubClient } from "@beep/github/GitHubClient"
 import type { GitHubError } from "@beep/github/GitHubError"
 import { GitTag, SemverTag, TagRef, versionFromTag } from "@beep/github/GitTag"
 import { Repo } from "@beep/github/Repo"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 import { SemVer } from "@beep/semver/SemVer"
 
 import { fcRuns } from "./support/fcRuns.ts"
 import { REPO } from "./support/harness.ts"
-import { roundTrips } from "./support/roundTrips.ts"
-import { requestedAt } from "./support/services.ts"
+import { appendTo, requestedAt } from "./support/services.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 
@@ -50,7 +50,7 @@ const Name = S.String.check(S.isPattern(/^[a-z][a-z0-9]{0,20}$/))
 const requested: Array<RecordedCall> = []
 const base = Layer.mergeAll(
   GitHubClient.layerFixture({
-    requested,
+    record: appendTo(requested),
     request: {
       "POST /repos/{owner}/{repo}/git/refs": Result.succeed({
         ref: "refs/tags/fixture",

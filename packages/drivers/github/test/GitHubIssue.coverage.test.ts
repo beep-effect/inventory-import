@@ -12,18 +12,27 @@ import { GitHubClient } from "@beep/github/GitHubClient"
 import type { GitHubError } from "@beep/github/GitHubError"
 import type { GitHubIssueCloseOptions, GitHubIssueShape } from "@beep/github/GitHubIssue"
 import { CommentOnceResult, GitHubIssue, IssueInfo, LinkedIssue } from "@beep/github/GitHubIssue"
+import type { GitHubGraphQlError } from "@beep/github/GraphQL"
 import { CommentMarker, CommentRecord } from "@beep/github/PullRequestComment"
 import { Repo } from "@beep/github/Repo"
 import type * as Rest from "@beep/github/Rest"
 import { PageOptions } from "@beep/github/Rest"
+import { deliberatelyInvalid } from "@beep/schema-tests/DeliberatelyInvalid"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
-import { deliberatelyInvalid } from "./support/deliberatelyInvalid.ts"
 import type { Reply } from "./support/fixtures.ts"
 import { REPO } from "./support/harness.ts"
 import { callAt, resourceCase, unstubbedMessage } from "./support/services.ts"
 
 type IssueComment = Rest.Item<"GET /repos/{owner}/{repo}/issues/{issue_number}/comments">
+type IssueRead =
+  | IssueInfo
+  | ReadonlyArray<IssueInfo>
+  | void
+  | number
+  | CommentOnceResult
+  | ReadonlyArray<LinkedIssue>
+  | boolean
 
 const marker = CommentMarker.make({ namespace: "test", key: "coverage" })
 const issue = IssueInfo.make({ number: 1, title: "Bug", state: "open", labels: [], url: "web", nodeId: "node" })
@@ -136,7 +145,9 @@ describe("GitHubIssue coverage", () => {
       "every missing test-double member names itself and every override is honored",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, GitHubIssue | Repo> {
         const service: GitHubIssueShape = GitHubIssue.makeTest()
-        const calls: ReadonlyArray<readonly [string, Effect.Effect<unknown, unknown, Repo>]> = [
+        const calls: ReadonlyArray<
+          readonly [string, Effect.Effect<IssueRead, GitHubError | GitHubGraphQlError, Repo>]
+        > = [
           ["get", service.get(1)],
           ["list", service.list()],
           ["close", service.close(1, {})],
@@ -158,15 +169,23 @@ describe("GitHubIssue coverage", () => {
           linkedIssues: () => Effect.succeed([linked]),
           isCrossReferencedBy: dual(2, (_self: number, _prNumber: number) => Effect.succeed(false))
         })
-        assert.deepStrictEqual(yield* stub.get(1), issue)
-        assert.deepStrictEqual(yield* stub.list(), [issue])
-        assert.isUndefined(yield* stub.close(1, {}))
-        assert.strictEqual(yield* stub.comment(1, "text"), 2)
-        assert.deepStrictEqual(yield* stub.commentOnce(1, marker, "text"), once)
-        assert.deepStrictEqual(yield* stub.linkedIssues(1), [linked])
-        assertFalse(yield* stub.isCrossReferencedBy(1, 2))
+        const got = yield* stub.get(1)
+        assert.deepStrictEqual(got, issue)
+        const listed = yield* stub.list()
+        assert.deepStrictEqual(listed, [issue])
+        const closed = yield* stub.close(1, {})
+        assert.isUndefined(closed)
+        const commented = yield* stub.comment(1, "text")
+        assert.strictEqual(commented, 2)
+        const commentedOnce = yield* stub.commentOnce(1, marker, "text")
+        assert.deepStrictEqual(commentedOnce, once)
+        const linkedIssues = yield* stub.linkedIssues(1)
+        assert.deepStrictEqual(linkedIssues, [linked])
+        const crossReferenced = yield* stub.isCrossReferencedBy(1, 2)
+        assertFalse(crossReferenced)
         const defaults = yield* GitHubIssue
-        assert.include(yield* unstubbedMessage(defaults.get(1)), "GitHubIssue.makeTest: get()")
+        const unstubbedGet = yield* unstubbedMessage(defaults.get(1))
+        assert.include(unstubbedGet, "GitHubIssue.makeTest: get()")
       })
     )
   })
@@ -204,7 +223,8 @@ describe("GitHubIssue coverage", () => {
       const service = yield* GitHubIssue
       const got = yield* service.get(1)
       assert.deepStrictEqual(got, closedIssue)
-      assert.deepStrictEqual(yield* service.list(), [reopenedIssue])
+      const listed = yield* service.list()
+      assert.deepStrictEqual(listed, [reopenedIssue])
       const filtered = yield* service.list({
         state: "all",
         labels: ["bug", "help"],
@@ -214,8 +234,10 @@ describe("GitHubIssue coverage", () => {
       assert.strictEqual(script.queryOf(2).get("labels"), "bug,help")
       assert.strictEqual(script.queryOf(2).get("state"), "all")
       assert.strictEqual(script.queryOf(2).get("per_page"), "5")
-      assert.deepStrictEqual(yield* service.commentOnce(1, marker, "text"), once)
-      assertFalse(yield* service.isCrossReferencedBy(1, 2))
+      const commentedOnce = yield* service.commentOnce(1, marker, "text")
+      assert.deepStrictEqual(commentedOnce, once)
+      const crossReferenced = yield* service.isCrossReferencedBy(1, 2)
+      assertFalse(crossReferenced)
     })
   })
 })
@@ -449,7 +471,8 @@ describe("GitHubIssue cross-reference pagination", () => {
     ],
     use: Effect.fnUntraced(function* (script): Effect.fn.Return<void, unknown, GitHubIssue | Repo> {
       const service = yield* GitHubIssue
-      assertFalse(yield* service.isCrossReferencedBy(1, 2))
+      const crossReferenced = yield* service.isCrossReferencedBy(1, 2)
+      assertFalse(crossReferenced)
       assert.strictEqual(script.count(), 1)
     })
   })

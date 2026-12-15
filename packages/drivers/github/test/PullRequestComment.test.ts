@@ -78,9 +78,9 @@ describe("PullRequestComment response decoding", () => {
         replies: decodeCase.replies(malformed),
         use: Effect.fnUntraced(function* (
           script: ScriptedFetch
-        ): Effect.fn.Return<void, unknown, PullRequestComment | Repo> {
+        ): Effect.fn.Return<void, void, PullRequestComment | Repo> {
           const comments = yield* PullRequestComment
-          const error = yield* Effect.flip(decodeCase.run(comments))
+          const error = yield* decodeCase.run(comments).pipe(Effect.asVoid, Effect.flip)
           assert.instanceOf(error, GitHubError)
           assert.strictEqual(error.kind, "Decode")
           assert.strictEqual(error.operation, `PullRequestComment.${decodeCase.operation}`)

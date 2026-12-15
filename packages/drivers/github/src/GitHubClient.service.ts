@@ -12,11 +12,10 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { constVoid, dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as P from "effect/Predicate"
 import type * as Redacted from "effect/Redacted"
@@ -29,20 +28,17 @@ import * as O from "@beep/utils/Option"
 
 import { GitHubError } from "./GitHubError.rules.ts"
 import type { GraphQLDocument } from "./GraphQL.schema.ts"
-import { GitHubGraphQLError } from "./GraphQL.schema.ts"
+import { GitHubGraphQlError } from "./GraphQL.schema.ts"
 import { RateLimitCredential, RateLimitSnapshot, RetryPolicy, RetryPolicySchema } from "./Resilience.service.ts"
 import type * as Rest from "./Rest.schema.ts"
-import type { PageOptions } from "./Rest.schema.ts"
-import { FetchFunction } from "./Rest.schema.ts"
+import type { FetchFunction, PageOptions } from "./Rest.schema.ts"
 import { $I } from "./internal/identity.ts"
-import { makeTransport } from "./internal/octokit.ts"
+import { makeTransport, requestFields } from "./internal/octokit.ts"
 import * as Pages from "./internal/paginate.ts"
 import { perPageOf } from "./internal/responses.ts"
-import { UnstubbedTarget, unstubbedFor } from "./internal/testDouble.ts"
+import { UnstubbedTarget, unstubbedFor, withOverrides } from "./internal/testDouble.ts"
 
-class FixtureError extends S.TaggedError<FixtureError, { readonly brand: unique symbol }>(
-  $I.id("GitHubClientFixtureError")
-)(
+class FixtureError extends S.TaggedError<FixtureError, { readonly brand: unique symbol }>($I.id("FixtureError"))(
   "FixtureError",
   {
     message: S.String.pipe(
@@ -103,7 +99,7 @@ export interface GitHubClientShape {
      */
     <A, V extends Record<string, unknown>>(
       variables: V
-    ): (self: GraphQLDocument<A, V>) => Effect.Effect<A, GitHubGraphQLError>
+    ): (self: GraphQLDocument<A, V>) => Effect.Effect<A, GitHubGraphQlError>
     /**
      * Data-first: the document and its variables in one call.
      *
@@ -134,7 +130,7 @@ export interface GitHubClientShape {
     <A, V extends Record<string, unknown>>(
       self: GraphQLDocument<A, V>,
       variables: V
-    ): Effect.Effect<A, GitHubGraphQLError>
+    ): Effect.Effect<A, GitHubGraphQlError>
   }
 
   /**
@@ -233,7 +229,7 @@ export interface GitHubClientShape {
      * const program = Effect.gen(function* () {
      *   const client: GitHubClientShape = yield* GitHubClient
      *   const issues = client.paginateStream({ owner: "o", repo: "r" }, PageOptions.all)
-     *   return yield* Stream.runCollect(Stream.take(issues("GET /repos/{owner}/{repo}/issues"), 5))
+     *   return yield* issues("GET /repos/{owner}/{repo}/issues").pipe(Stream.take(5), Stream.runCollect)
      * })
      * Effect.isEffect(program) // => true
      * ```
@@ -258,7 +254,7 @@ export interface GitHubClientShape {
      * const program = Effect.gen(function* () {
      *   const client: GitHubClientShape = yield* GitHubClient
      *   const issues = client.paginateStream("GET /repos/{owner}/{repo}/issues", { owner: "o", repo: "r" }, PageOptions.all)
-     *   return yield* Stream.runCollect(Stream.take(issues, 5))
+     *   return yield* issues.pipe(Stream.take(5), Stream.runCollect)
      * })
      * Effect.isEffect(program) // => true
      * ```
@@ -301,7 +297,7 @@ export interface GitHubClientShape {
      *
      * const program = Effect.gen(function* () {
      *   const client: GitHubClientShape = yield* GitHubClient
-     *   const readRepo = client.request({ owner: "o", repo: "r" })
+     *   const readRepo = client.request<"GET /repos/{owner}/{repo}">({ owner: "o", repo: "r" })
      *   const repo = yield* readRepo("GET /repos/{owner}/{repo}")
      *   return repo.default_branch
      * })
@@ -417,28 +413,11 @@ export interface GitHubClientShape {
  */
 export class GitHubClientOptions extends S.Opaque<GitHubClientOptions, { readonly brand: unique symbol }>()(
   S.Struct({
-    baseUrl: S.optionalKey(S.String).pipe(
-      S.annotateKey({ description: "A GitHub Enterprise API root, e.g. `https://github.acme.com/api/v3`." })
-    ),
-    /**
-     * A replacement for the global `fetch`: octokit's own documented hook, and the seam a test drives the real request
-     * path through.
-     */
-    fetch: S.optionalKey(FetchFunction).pipe(S.annotateKey({ description: "A replacement for the global fetch." })),
+    ...requestFields,
     retry: S.optionalKey(S.Union([RetryPolicySchema, S.Literal("Off")])).pipe(
       S.annotateKey({ description: 'Retry behavior. Defaults to RetryPolicy.default; "Off" disables it.' })
     ),
     token: S.Redacted(S.String).pipe(S.annotateKey({ description: "The token every request authenticates with." })),
-    userAgent: S.optionalKey(S.String).pipe(S.annotateKey({ description: "Appended to octokit's own user agent." })),
-    /**
-     * Carried verbatim on every rate-limit observation the transport hands to the sink. The driver never parses or
-     * composes it and never sends it in a header. It must never be a token.
-     */
-    budgetLabel: S.optionalKey(S.String).pipe(
-      S.annotateKey({
-        description: "An opaque, non-secret label naming whose rate-limit budget this client spends."
-      })
-    ),
     /**
      * Absent means derived: a non-empty token is `Token`, an empty one `Unauthenticated`. Only an App JWT client needs
      * to say `AppJwt`.
@@ -542,19 +521,19 @@ type PaginateFixtures = {
 type RequestFixtures = { readonly [R in Rest.Route]?: Result.Result<Rest.Data<R>, GitHubError> }
 
 const PaginateFixturesSchema = S.declare((u: unknown): u is PaginateFixtures => P.isObject(u)).pipe(
-  $I.annotate("PaginateFixtures", { description: "Recorded paginated collections, keyed by route." })
+  $I.annotate("PaginateFixturesSchema", { description: "Recorded paginated collections, keyed by route." })
 )
 
 const RequestFixturesSchema = S.declare((u: unknown): u is RequestFixtures => P.isObject(u)).pipe(
-  $I.annotate("RequestFixtures", { description: "Recorded request payloads, keyed by route." })
+  $I.annotate("RequestFixturesSchema", { description: "Recorded request payloads, keyed by route." })
 )
 
-const RateLimitSnapshotValue = S.declare((u: unknown): u is RateLimitSnapshot => u instanceof RateLimitSnapshot).pipe(
+const RateLimitSnapshotValue = S.declare((u: unknown): u is RateLimitSnapshot => S.is(RateLimitSnapshot)(u)).pipe(
   $I.annotate("RateLimitSnapshotValue", { description: "A constructed RateLimitSnapshot, kept as is." })
 )
 
-const RecordedCalls = S.declare((u: unknown): u is Array<RecordedCall> => A.isArray(u)).pipe(
-  $I.annotate("RecordedCalls", { description: "The mutable log a fixture appends each served call to." })
+const CallRecorder = S.declare((u: unknown): u is (call: RecordedCall) => void => P.isFunction(u)).pipe(
+  $I.annotate("CallRecorder", { description: "Called with each call a fixture serves, in order." })
 )
 
 /**
@@ -596,10 +575,10 @@ export declare namespace UnstubbedPolicy {
  *
  * **Details**
  *
- * A test-double table rather than wire data: the route-keyed entries hold `Result` values and `requested` is a
- * mutable log the fixture appends to. Every field's encoded side equals its decoded side, and
+ * A test-double table rather than wire data: the route-keyed entries hold `Result` values and `record` is called
+ * with each call the fixture serves. Every field's encoded side equals its decoded side, and
  * {@link GitHubClient.layerFixture} takes {@link GitHubFixtures.Encoded}, so a suite passes an object literal and
- * keeps its own reference to `requested`.
+ * keeps the calls `record` hands it in a log of its own.
  *
  * A recorded `Result.fail(GitHubError)` is the response: the call fails with it. That is how a suite stubs a 404 or a
  * rate limit deliberately, rather than relying on a route's absence; absence is a wiring mistake and `unstubbed`
@@ -607,7 +586,7 @@ export declare namespace UnstubbedPolicy {
  * decoded against the document's schema, so there is no empty value that would satisfy it.
  *
  * A call is recorded before its fixture is looked up, so a call that finds no entry or a recorded failure still
- * appears in `requested`: a suite can tell "never called" from "called and failed".
+ * reaches `record`: a suite can tell "never called" from "called and failed".
  *
  * **Example** (Describe an empty fixture table)
  *
@@ -638,8 +617,8 @@ export class GitHubFixtures extends S.Opaque<GitHubFixtures, { readonly brand: u
     requestDecoded: S.optionalKey(S.Record(S.String, S.Unknown)).pipe(
       S.annotateKey({ description: "Raw responses for schema-decoded routes, keyed by route." })
     ),
-    requested: S.optionalKey(RecordedCalls).pipe(
-      S.annotateKey({ description: "Every call the fixture served, in order. Populated as the test runs." })
+    record: S.optionalKey(CallRecorder).pipe(
+      S.annotateKey({ description: "Called with every call the fixture serves, in order, as the test runs." })
     ),
     unstubbed: S.optionalKey(UnstubbedPolicy).pipe(
       S.annotateKey({ description: 'What a route with no fixture entry does. Defaults to "Die".' })
@@ -659,7 +638,7 @@ export declare namespace GitHubFixtures {
     readonly rateLimit?: RateLimitSnapshot
     readonly request?: RequestFixtures
     readonly requestDecoded?: { readonly [x: string]: unknown }
-    readonly requested?: Array<RecordedCall>
+    readonly record?: (call: RecordedCall) => void
     readonly unstubbed?: UnstubbedPolicy.Encoded
   }
 }
@@ -680,6 +659,19 @@ const unstubbed = unstubbedFor(
   })
 )
 
+const unstubbedMembers: GitHubClientShape = {
+  graphql: dual(2, (_document: unknown, _variables: unknown) => Effect.die(unstubbed("graphql"))),
+  paginate: dual(3, (_route: string, _params: unknown, _options: PageOptions) => Effect.die(unstubbed("paginate"))),
+  paginateStream: dual(3, (_route: string, _params: unknown, _options: PageOptions) =>
+    Stream.die(unstubbed("paginateStream"))
+  ),
+  rateLimit: Effect.succeedNone,
+  request: dual(2, (_route: string, _params: unknown) => Effect.die(unstubbed("request"))),
+  requestDecoded: dual(3, (_route: string, _params: unknown, _schema: unknown) =>
+    Effect.die(unstubbed("requestDecoded"))
+  )
+}
+
 /**
  * The typed GitHub API client.
  *
@@ -693,6 +685,7 @@ const unstubbed = unstubbedFor(
  *
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
  * import * as Redacted from "effect/Redacted"
  *
  * import { GitHubClient } from "@beep/github/GitHubClient"
@@ -707,7 +700,11 @@ const unstubbed = unstubbedFor(
  * })
  *
  * const layer = GitHubClient.layerFromToken({ token: Redacted.make("ghp_example") })
- * Effect.isEffect(program.pipe(Effect.provide(layer))) // => true
+ * const task = Effect.gen(function* () {
+ *   const services = yield* Layer.build(layer)
+ *   return yield* program.pipe(Effect.provideContext(services))
+ * }).pipe(Effect.scoped)
+ * Effect.isEffect(task) // => true
  * ```
  *
  * @category services
@@ -777,33 +774,13 @@ export class GitHubClient extends Context.Service<GitHubClient, GitHubClientShap
    *
    * import { GitHubClient } from "@beep/github/GitHubClient"
    *
-   * O.isNone(Effect.runSync(GitHubClient.makeTest().rateLimit)) // => true
+   * GitHubClient.makeTest().rateLimit.pipe(Effect.runSync, O.isNone) // => true
    * ```
    *
    * @category constructors
    */
-  static readonly makeTest = (overrides?: Partial<GitHubClientShape>): GitHubClientShape => {
-    const given: Partial<GitHubClientShape> = P.isUndefined(overrides) ? {} : overrides
-    const graphql: GitHubClientShape["graphql"] = P.isUndefined(given.graphql)
-      ? dual(2, (_document: unknown, _variables: unknown) => Effect.die(unstubbed("graphql")))
-      : given.graphql
-    const paginate: GitHubClientShape["paginate"] = P.isUndefined(given.paginate)
-      ? dual(3, (_route: string, _params: unknown, _options: PageOptions) => Effect.die(unstubbed("paginate")))
-      : given.paginate
-    const paginateStream: GitHubClientShape["paginateStream"] = P.isUndefined(given.paginateStream)
-      ? dual(3, (_route: string, _params: unknown, _options: PageOptions) => Stream.die(unstubbed("paginateStream")))
-      : given.paginateStream
-    const rateLimit: GitHubClientShape["rateLimit"] = P.isUndefined(given.rateLimit)
-      ? Effect.succeedNone
-      : given.rateLimit
-    const request: GitHubClientShape["request"] = P.isUndefined(given.request)
-      ? dual(2, (_route: string, _params: unknown) => Effect.die(unstubbed("request")))
-      : given.request
-    const requestDecoded: GitHubClientShape["requestDecoded"] = P.isUndefined(given.requestDecoded)
-      ? dual(3, (_route: string, _params: unknown, _schema: unknown) => Effect.die(unstubbed("requestDecoded")))
-      : given.requestDecoded
-    return { graphql, paginate, paginateStream, rateLimit, request, requestDecoded }
-  }
+  static readonly makeTest: (overrides?: Partial<GitHubClientShape>) => GitHubClientShape = (overrides) =>
+    withOverrides(unstubbedMembers, overrides)
 
   /**
    * {@link GitHubClient.makeTest} behind a `Layer`.
@@ -821,16 +798,7 @@ export class GitHubClient extends Context.Service<GitHubClient, GitHubClientShap
    * @category layers
    */
   static readonly layerTest = (overrides?: Partial<GitHubClientShape>): Layer.Layer<GitHubClient> =>
-    Layer.sync(GitHubClient, () => {
-      const shape = GitHubClient.makeTest(overrides)
-      const graphql: GitHubClientShape["graphql"] = shape.graphql
-      const paginate: GitHubClientShape["paginate"] = shape.paginate
-      const paginateStream: GitHubClientShape["paginateStream"] = shape.paginateStream
-      const rateLimit: GitHubClientShape["rateLimit"] = shape.rateLimit
-      const request: GitHubClientShape["request"] = shape.request
-      const requestDecoded: GitHubClientShape["requestDecoded"] = shape.requestDecoded
-      return GitHubClient.of({ graphql, paginate, paginateStream, rateLimit, request, requestDecoded })
-    })
+    layerOfShape(() => GitHubClient.makeTest(overrides))
 
   /**
    * A double over recorded responses that pages them for real.
@@ -839,8 +807,8 @@ export class GitHubClient extends Context.Service<GitHubClient, GitHubClientShap
    *
    * It reimplements no behavior: it builds a page source over the recorded array and hands it to the same pagination
    * engine the live client uses, so `perPage` and `maxPages` cannot behave differently here than in production.
-   * `fixtures.requested` is appended to as the test runs, so a suite can assert which routes were walked and at what
-   * page size.
+   * `fixtures.record` is called with each call as the test runs, so a suite can assert which routes were walked and
+   * at what page size.
    *
    * **Example** (Provide recorded client responses)
    *
@@ -855,16 +823,7 @@ export class GitHubClient extends Context.Service<GitHubClient, GitHubClientShap
    * @category layers
    */
   static readonly layerFixture = (fixtures: GitHubFixtures.Encoded): Layer.Layer<GitHubClient> =>
-    Layer.sync(GitHubClient, () => {
-      const shape = makeFixture(fixtures)
-      const graphql: GitHubClientShape["graphql"] = shape.graphql
-      const paginate: GitHubClientShape["paginate"] = shape.paginate
-      const paginateStream: GitHubClientShape["paginateStream"] = shape.paginateStream
-      const rateLimit: GitHubClientShape["rateLimit"] = shape.rateLimit
-      const request: GitHubClientShape["request"] = shape.request
-      const requestDecoded: GitHubClientShape["requestDecoded"] = shape.requestDecoded
-      return GitHubClient.of({ graphql, paginate, paginateStream, rateLimit, request, requestDecoded })
-    })
+    layerOfShape(() => makeFixture(fixtures))
 }
 
 /**
@@ -957,13 +916,13 @@ export const makeClientShape = Effect.fn("GitHubClient.makeClientShape")(functio
     Effect.fn("GitHubClient.graphql")(function* <A, V extends Record<string, unknown>>(
       document: GraphQLDocument<A, V>,
       variables: V
-    ): Effect.fn.Return<A, GitHubGraphQLError> {
+    ): Effect.fn.Return<A, GitHubGraphQlError> {
       const raw = yield* transport.graphql(document.name, document.document, document.encodeVariables(variables))
       return yield* document
         .decode(raw)
         .pipe(
           Effect.mapError((cause) =>
-            GitHubGraphQLError.decode(document.name, { reason: "response did not match its schema", cause })
+            GitHubGraphQlError.decode(document.name, { reason: "response did not match its schema", cause })
           )
         )
     })
@@ -984,8 +943,20 @@ const makeFromConfig = Effect.fn("GitHubClient.layerFromConfig")(function* (
 const policyOf = (fixtures: GitHubFixtures.Encoded): UnstubbedPolicy =>
   P.isUndefined(fixtures.unstubbed) ? UnstubbedPolicy.Enum.Die : fixtures.unstubbed
 
+const layerOfShape = (build: () => GitHubClientShape): Layer.Layer<GitHubClient> =>
+  Layer.sync(GitHubClient, () => {
+    const shape = build()
+    const graphql: GitHubClientShape["graphql"] = shape.graphql
+    const paginate: GitHubClientShape["paginate"] = shape.paginate
+    const paginateStream: GitHubClientShape["paginateStream"] = shape.paginateStream
+    const rateLimit: GitHubClientShape["rateLimit"] = shape.rateLimit
+    const request: GitHubClientShape["request"] = shape.request
+    const requestDecoded: GitHubClientShape["requestDecoded"] = shape.requestDecoded
+    return GitHubClient.of({ graphql, paginate, paginateStream, rateLimit, request, requestDecoded })
+  })
+
 const makeFixture = (fixtures: GitHubFixtures.Encoded): GitHubClientShape => {
-  const requested = fixtures.requested
+  const record = P.isUndefined(fixtures.record) ? constVoid : fixtures.record
   const policy = policyOf(fixtures)
 
   const missing: {
@@ -1007,7 +978,7 @@ const makeFixture = (fixtures: GitHubFixtures.Encoded): GitHubClientShape => {
       options: PageOptions
     ): Stream.Stream<Rest.Item<R>, GitHubError> => {
       const perPage = perPageOf(options)
-      requested?.push(RecordedCall.make({ kind: "paginate", route, params: { ...params }, perPage }))
+      record(RecordedCall.make({ kind: "paginate", route, params: { ...params }, perPage }))
       const recorded: Result.Result<ReadonlyArray<Rest.Item<R>>, GitHubError> | undefined = fixtures.paginate?.[route]
       if (P.isUndefined(recorded)) {
         return UnstubbedPolicy.match(policy, {
@@ -1036,7 +1007,7 @@ const makeFixture = (fixtures: GitHubFixtures.Encoded): GitHubClientShape => {
   const request: GitHubClientShape["request"] = dual(
     2,
     <R extends Rest.Route>(route: R, params: Rest.Params<R>): Effect.Effect<Rest.Data<R>, GitHubError> => {
-      requested?.push(RecordedCall.make({ kind: "request", route, params: { ...params } }))
+      record(RecordedCall.make({ kind: "request", route, params: { ...params } }))
       const data: Result.Result<Rest.Data<R>, GitHubError> | undefined = fixtures.request?.[route]
       return P.isUndefined(data) ? missing("GitHubClient.request", route) : Effect.fromResult(data)
     }
@@ -1045,7 +1016,7 @@ const makeFixture = (fixtures: GitHubFixtures.Encoded): GitHubClientShape => {
   const requestDecoded: GitHubClientShape["requestDecoded"] = dual(
     3,
     <A, I>(route: string, params: Record<string, unknown>, schema: S.Codec<A, I>): Effect.Effect<A, GitHubError> => {
-      requested?.push(RecordedCall.make({ kind: "requestDecoded", route, params }))
+      record(RecordedCall.make({ kind: "requestDecoded", route, params }))
       const data = fixtures.requestDecoded?.[route]
       if (P.isUndefined(data)) return missing("GitHubClient.requestDecoded", route)
       if (GitHubError.is(data)) return Effect.fail(data)
@@ -1060,8 +1031,8 @@ const makeFixture = (fixtures: GitHubFixtures.Encoded): GitHubClientShape => {
     <A, V extends Record<string, unknown>>(
       document: GraphQLDocument<A, V>,
       variables: V
-    ): Effect.Effect<A, GitHubGraphQLError> => {
-      requested?.push(RecordedCall.make({ kind: "graphql", route: document.name, params: variables }))
+    ): Effect.Effect<A, GitHubGraphQlError> => {
+      record(RecordedCall.make({ kind: "graphql", route: document.name, params: variables }))
       const raw = fixtures.graphql?.[document.name]
       return P.isUndefined(raw)
         ? Effect.die(
@@ -1071,7 +1042,7 @@ const makeFixture = (fixtures: GitHubFixtures.Encoded): GitHubClientShape => {
             .decode(raw)
             .pipe(
               Effect.mapError((cause) =>
-                GitHubGraphQLError.decode(document.name, { reason: "fixture did not match its schema", cause })
+                GitHubGraphQlError.decode(document.name, { reason: "fixture did not match its schema", cause })
               )
             )
     }

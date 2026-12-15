@@ -3,6 +3,7 @@ import { assertFalse, assertNone, assertSome, assertTrue } from "@effect/vitest/
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import type * as S from "effect/Schema"
@@ -12,8 +13,7 @@ import * as TestClock from "effect/testing/TestClock"
 import { GitHubError } from "@beep/github/GitHubError"
 import type { RetryableFailure } from "@beep/github/Resilience"
 import { GitHubRateLimitResource, RateLimitSnapshot, RetryPolicy } from "@beep/github/Resilience"
-
-import { roundTrips } from "./support/roundTrips.ts"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 
 const retryable: RetryableFailure.Encoded = { retryable: true }
 const permanent: RetryableFailure.Encoded = { retryable: false }
@@ -157,7 +157,7 @@ describe("RetryPolicy.schedule under Effect.retry with a pinned retryAfterMillis
     retryAfterMillis: 1_000
   })
   const failingWith = (attempts: Ref.Ref<number>) => (error: GitHubError) =>
-    Ref.update(attempts, (n) => n + 1).pipe(
+    Ref.update(attempts, Num.increment).pipe(
       Effect.andThen(Effect.fail(error)),
       Effect.retry(policy.schedule<GitHubError>())
     )
@@ -179,7 +179,7 @@ describe("RetryPolicy.schedule under Effect.retry with a pinned retryAfterMillis
     "does not retry a non-retryable failure at all",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const attempts = yield* Ref.make(0)
-      const error = yield* Effect.flip(failingWith(attempts)(GitHubError.notFound("probe", "thing")))
+      const error = yield* GitHubError.notFound("probe", "thing").pipe(failingWith(attempts), Effect.flip)
       assert.strictEqual(error.kind, "NotFound")
       const got = yield* Ref.get(attempts)
       assert.strictEqual(got, 1)
@@ -196,7 +196,7 @@ describe("RetryPolicy.schedule under Effect.retry with a pinned retryAfterMillis
         reason: "come back later",
         retryAfterMillis: 45 * 60 * 1000
       })
-      const error = yield* Effect.flip(failingWith(attempts)(tooLong))
+      const error = yield* tooLong.pipe(failingWith(attempts), Effect.flip)
       assert.strictEqual(error.retryAfterMillis, 45 * 60 * 1000)
       const got = yield* Ref.get(attempts)
       assert.strictEqual(got, 1)
@@ -223,7 +223,7 @@ describe("RetryPolicy.schedule under Effect.retry with a pinned retryAfterMillis
     "succeeds without sleeping when the first attempt works",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const attempts = yield* Ref.make(0)
-      const value = yield* Ref.update(attempts, (n) => n + 1).pipe(
+      const value = yield* Ref.update(attempts, Num.increment).pipe(
         Effect.andThen(Effect.succeed("ok")),
         Effect.retry(policy.schedule<GitHubError>())
       )

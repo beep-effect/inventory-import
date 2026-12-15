@@ -31,11 +31,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as O from "@beep/utils/Option"
 
 import { GitHubError, GitHubErrorKind, readRateLimitHeaders } from "../GitHubError.rules.ts"
-import { GitHubGraphQLError } from "../GraphQL.schema.ts"
+import { GitHubGraphQlError } from "../GraphQL.schema.ts"
 import type { CredentialFingerprint, RetryableFailure } from "../Resilience.service.ts"
 import {
-  credentialFingerprint,
   GitHubRateLimitResource,
+  credentialFingerprint,
   RateLimitCredential,
   RateLimitObservation,
   RateLimitOutcome,
@@ -48,6 +48,46 @@ import { FetchFunction } from "../Rest.schema.ts"
 import { headerNumber, headerString } from "./headers.ts"
 import { $I } from "./identity.ts"
 import type { PageSource } from "./paginate.ts"
+
+/**
+ * The request settings every GitHub options record shares: an Enterprise root, a replacement fetch, a user agent
+ * suffix and the label of the rate-limit budget the requests spend.
+ *
+ * **Details**
+ *
+ * One record, spread into {@link TransportOptions} and the client and app options, so the three describe each
+ * setting the same way. Every field is optional, and none is ever wire data.
+ *
+ * **Example** (Read the shared field names)
+ *
+ * ```ts
+ * import * as R from "effect/Record"
+ *
+ * import { requestFields } from "./octokit.ts"
+ *
+ * R.keys(requestFields) // => ["baseUrl", "fetch", "userAgent", "budgetLabel"]
+ * ```
+ *
+ * @category models
+ */
+export const requestFields = {
+  baseUrl: S.optionalKey(S.String).pipe(
+    S.annotateKey({ description: "A GitHub Enterprise API root, e.g. `https://github.acme.com/api/v3`." })
+  ),
+  /**
+   * A replacement for the global `fetch`: octokit's own documented hook, and the seam a test drives the real request
+   * path through.
+   */
+  fetch: S.optionalKey(FetchFunction).pipe(S.annotateKey({ description: "A replacement for the global fetch." })),
+  userAgent: S.optionalKey(S.String).pipe(S.annotateKey({ description: "Appended to octokit's own user agent." })),
+  /**
+   * An opaque, non-secret label naming whose rate-limit budget the requests spend. Carried verbatim on every
+   * rate-limit observation; never parsed, composed or sent in a header, and never a token.
+   */
+  budgetLabel: S.optionalKey(S.String).pipe(
+    S.annotateKey({ description: "An opaque, non-secret label naming whose rate-limit budget this client spends." })
+  )
+}
 
 /**
  * Transport authentication, retry behavior and HTTP overrides.
@@ -73,8 +113,7 @@ import type { PageSource } from "./paginate.ts"
  */
 export class TransportOptions extends S.Opaque<TransportOptions, { readonly brand: unique symbol }>()(
   S.Struct({
-    baseUrl: S.optionalKey(S.String).pipe(S.annotateKey({ description: "A GitHub Enterprise API root." })),
-    fetch: S.optionalKey(FetchFunction).pipe(S.annotateKey({ description: "A replacement for the global fetch." })),
+    ...requestFields,
     retry: RetryPolicySchema.pipe(S.annotateKey({ description: "The resolved retry policy." })),
     /**
      * The bearer credential. Absent means **unauthenticated**, which GitHub serves at 60 requests per hour per IP: the
@@ -84,16 +123,6 @@ export class TransportOptions extends S.Opaque<TransportOptions, { readonly bran
       S.Redacted,
       S.optionalKey,
       S.annotateKey({ description: "The bearer credential. Absent means unauthenticated." })
-    ),
-    userAgent: S.optionalKey(S.String).pipe(S.annotateKey({ description: "Appended to octokit's own user agent." })),
-    /**
-     * An opaque, non-secret label naming whose rate-limit budget this client spends. Passed verbatim on every
-     * observation; never parsed, composed or sent in a header.
-     */
-    budgetLabel: S.optionalKey(S.String).pipe(
-      S.annotateKey({
-        description: "An opaque, non-secret label naming whose rate-limit budget this client spends."
-      })
     ),
     /**
      * The kind of credential the token is. Absent means derived: a non-empty token is `Token`, no token or an empty
@@ -148,7 +177,7 @@ export interface Transport {
      * const program = Effect.gen(function* () {
      *   const transport: Transport = yield* makeTransport({ retry: RetryPolicy.none })
      *   const viewer = transport.graphql("query { viewer { login } }", {})
-     *   return viewer("viewer")
+     *   return yield* viewer("viewer")
      * })
      * Effect.isEffect(program) // => true
      * ```
@@ -156,7 +185,7 @@ export interface Transport {
     (
       document: string,
       variables: Record<string, unknown>
-    ): (operation: string) => Effect.Effect<unknown, GitHubGraphQLError>
+    ): (operation: string) => Effect.Effect<unknown, GitHubGraphQlError>
     /**
      * Data-first: the operation name, the document and its variables in one call.
      *
@@ -172,7 +201,7 @@ export interface Transport {
      *
      * const program = Effect.gen(function* () {
      *   const transport: Transport = yield* makeTransport({ retry: RetryPolicy.none })
-     *   return transport.graphql("viewer", "query { viewer { login } }", {})
+     *   return yield* transport.graphql("viewer", "query { viewer { login } }", {})
      * })
      * Effect.isEffect(program) // => true
      * ```
@@ -181,7 +210,7 @@ export interface Transport {
       operation: string,
       document: string,
       variables: Record<string, unknown>
-    ): Effect.Effect<unknown, GitHubGraphQLError>
+    ): Effect.Effect<unknown, GitHubGraphQlError>
   }
   /** A single-use page cursor over a paginating route. */
   readonly pageSource: {
@@ -250,7 +279,7 @@ export interface Transport {
      * const program = Effect.gen(function* () {
      *   const transport: Transport = yield* makeTransport({ retry: RetryPolicy.none })
      *   const zen = transport.request<string>("GET /zen", {})
-     *   return zen("zen")
+     *   return yield* zen("zen")
      * })
      * Effect.isEffect(program) // => true
      * ```
@@ -274,7 +303,7 @@ export interface Transport {
      *
      * const program = Effect.gen(function* () {
      *   const transport: Transport = yield* makeTransport({ retry: RetryPolicy.none })
-     *   return transport.request<string>("zen", "GET /zen", {})
+     *   return yield* transport.request<string>("zen", "GET /zen", {})
      * })
      * Effect.isEffect(program) // => true
      * ```
@@ -503,7 +532,9 @@ export const makeTransport = Effect.fn("OctokitTransport.make")(function* (
         policy.retries(error) && (WriteSafety.is.Idempotent(write) || GitHubErrorKind.is.RateLimited(error.kind))
       return effect.pipe(
         Effect.tapError((error) =>
-          retriable(error) ? Effect.logDebug("github.retry").pipe(Effect.annotateLogs({ operation })) : Effect.void
+          retriable(error)
+            ? Effect.logDebug("github.retry").pipe(Effect.annotateLogs("reference", operation))
+            : Effect.void
         ),
         Effect.retry({ schedule: policy.schedule<E>(), while: retriable })
       )
@@ -607,9 +638,9 @@ export const makeTransport = Effect.fn("OctokitTransport.make")(function* (
       operation: string,
       document: string,
       variables: Record<string, unknown>
-    ): Effect.Effect<unknown, GitHubGraphQLError> =>
+    ): Effect.Effect<unknown, GitHubGraphQlError> =>
       attempt(answered(document, variables), { operation, kind: RateLimitRequestKind.Enum.Graphql }, (error, now) =>
-        GitHubGraphQLError.fromThrowable(operation, error, now)
+        GitHubGraphQlError.fromThrowable(operation, error, now)
       ).pipe(
         Effect.tap((answer) =>
           record(answer.headers, {

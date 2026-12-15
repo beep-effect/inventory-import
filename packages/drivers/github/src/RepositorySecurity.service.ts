@@ -12,7 +12,6 @@
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as P from "effect/Predicate"
 
 import type { GitHubClientShape } from "./GitHubClient.service.ts"
 import { GitHubClient } from "./GitHubClient.service.ts"
@@ -20,7 +19,7 @@ import type { GitHubError } from "./GitHubError.rules.ts"
 import { Repo } from "./Repo.service.ts"
 import { $I } from "./internal/identity.ts"
 import { found } from "./internal/responses.ts"
-import { UnstubbedTarget, unstubbedFor } from "./internal/testDouble.ts"
+import { UnstubbedTarget, unstubbedFor, withOverrides } from "./internal/testDouble.ts"
 
 /**
  * Read and toggle the three repository security features that have their own endpoints: Dependabot alerts,
@@ -44,6 +43,15 @@ export interface RepositorySecurityShape {
 }
 
 const unstubbed = unstubbedFor(UnstubbedTarget.make({ service: "RepositorySecurity" }))
+
+const unstubbedMembers: RepositorySecurityShape = {
+  automatedSecurityFixes: Effect.die(unstubbed("automatedSecurityFixes")),
+  privateVulnerabilityReporting: Effect.die(unstubbed("privateVulnerabilityReporting")),
+  setAutomatedSecurityFixes: () => Effect.die(unstubbed("setAutomatedSecurityFixes")),
+  setPrivateVulnerabilityReporting: () => Effect.die(unstubbed("setPrivateVulnerabilityReporting")),
+  setVulnerabilityAlerts: () => Effect.die(unstubbed("setVulnerabilityAlerts")),
+  vulnerabilityAlerts: Effect.die(unstubbed("vulnerabilityAlerts"))
+}
 
 /**
  * Read and toggle Dependabot alerts, Dependabot security fixes and private vulnerability reporting.
@@ -111,7 +119,7 @@ export class RepositorySecurity extends Context.Service<RepositorySecurity, Repo
    */
   static readonly layer: Layer.Layer<RepositorySecurity, never, GitHubClient> = Layer.effect(
     this,
-    Effect.map(GitHubClient, (client) => make(client))
+    GitHubClient.pipe(Effect.map((client) => make(client)))
   )
 
   /**
@@ -130,45 +138,8 @@ export class RepositorySecurity extends Context.Service<RepositorySecurity, Repo
    *
    * @category constructors
    */
-  static readonly makeTest = (overrides?: Partial<RepositorySecurityShape>): RepositorySecurityShape => {
-    const given: Partial<RepositorySecurityShape> = P.isUndefined(overrides) ? {} : overrides
-    const automatedSecurityFixes: RepositorySecurityShape["automatedSecurityFixes"] = P.isUndefined(
-      given.automatedSecurityFixes
-    )
-      ? Effect.die(unstubbed("automatedSecurityFixes"))
-      : given.automatedSecurityFixes
-    const privateVulnerabilityReporting: RepositorySecurityShape["privateVulnerabilityReporting"] = P.isUndefined(
-      given.privateVulnerabilityReporting
-    )
-      ? Effect.die(unstubbed("privateVulnerabilityReporting"))
-      : given.privateVulnerabilityReporting
-    const setAutomatedSecurityFixes: RepositorySecurityShape["setAutomatedSecurityFixes"] = P.isUndefined(
-      given.setAutomatedSecurityFixes
-    )
-      ? () => Effect.die(unstubbed("setAutomatedSecurityFixes"))
-      : given.setAutomatedSecurityFixes
-    const setPrivateVulnerabilityReporting: RepositorySecurityShape["setPrivateVulnerabilityReporting"] = P.isUndefined(
-      given.setPrivateVulnerabilityReporting
-    )
-      ? () => Effect.die(unstubbed("setPrivateVulnerabilityReporting"))
-      : given.setPrivateVulnerabilityReporting
-    const setVulnerabilityAlerts: RepositorySecurityShape["setVulnerabilityAlerts"] = P.isUndefined(
-      given.setVulnerabilityAlerts
-    )
-      ? () => Effect.die(unstubbed("setVulnerabilityAlerts"))
-      : given.setVulnerabilityAlerts
-    const vulnerabilityAlerts: RepositorySecurityShape["vulnerabilityAlerts"] = P.isUndefined(given.vulnerabilityAlerts)
-      ? Effect.die(unstubbed("vulnerabilityAlerts"))
-      : given.vulnerabilityAlerts
-    return {
-      automatedSecurityFixes,
-      privateVulnerabilityReporting,
-      setAutomatedSecurityFixes,
-      setPrivateVulnerabilityReporting,
-      setVulnerabilityAlerts,
-      vulnerabilityAlerts
-    }
-  }
+  static readonly makeTest: (overrides?: Partial<RepositorySecurityShape>) => RepositorySecurityShape = (overrides) =>
+    withOverrides(unstubbedMembers, overrides)
 
   /**
    * {@link RepositorySecurity.makeTest} behind a `Layer`.

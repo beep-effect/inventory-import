@@ -101,7 +101,7 @@ describe("CodeScanning", () => {
 describe("CodeScanningSetup", () => {
   it.effect(
     "preserves omitted keys and rejects explicit undefined keys",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | CodeScanningSetup> {
       const omitted = yield* CodeScanningSetup.decodeEffect({})
       assert.deepStrictEqual<CodeScanningSetup.Encoded>(omitted, {})
       const encoded = yield* CodeScanningSetup.encodeEffect(omitted)

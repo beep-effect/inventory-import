@@ -5,13 +5,17 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { AppliedSettings, repositoryPatch, transformSecurityAndAnalysis } from "@beep/github/GitHubRepository"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 
 import { fcRuns } from "./support/fcRuns.ts"
-import { roundTrips } from "./support/roundTrips.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 
-const PatchValues = S.Struct({ has_wiki: S.Boolean, description: S.String })
+class PatchValues extends S.Opaque<PatchValues, { readonly brand: unique symbol }>()(
+  S.Struct({ has_wiki: S.Boolean, description: S.String })
+) {}
+
+// literal-case: GitHub's API words
 const SecurityStatusValues = S.Literals(["enabled", "disabled"])
 
 describe("GitHubRepository property floor", () => {
@@ -22,8 +26,13 @@ describe("GitHubRepository property floor", () => {
     [Arbitrary.schema(PatchValues)],
     ([value]) =>
       Effect.sync(() => {
-        const patch = repositoryPatch({ ...value, has_issues: undefined })
-        assert.deepStrictEqual(patch, value)
+        const configured = { has_wiki: value.has_wiki, description: value.description }
+        const patch = repositoryPatch({
+          has_wiki: value.has_wiki,
+          description: value.description,
+          has_issues: undefined
+        })
+        assert.deepStrictEqual(patch, configured)
         assert.deepStrictEqual(repositoryPatch(patch), patch)
       }),
     runs
