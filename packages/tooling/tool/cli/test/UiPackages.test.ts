@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
@@ -71,6 +72,10 @@ describe("ui packages, from what the workspaces declare", () => {
       const found = yield* inTree(
         {
           "packages/stock/web/package.json": json({ name: "@x/stock-web", beep: { family: "context", layer: "web" } }),
+          "packages/warehouse/web/package.json": json({
+            name: "@x/warehouse-web",
+            beep: { family: "context", layer: "web" }
+          }),
           "packages/stock/host/package.json": json({
             name: "@x/stock-host",
             beep: { family: "context", layer: "host" }
@@ -96,7 +101,12 @@ describe("ui packages, from what the workspaces declare", () => {
         },
         folders
       )
-      expect(found).toEqual(["apps/shop/src/web/", "packages/foundation/ui-system/kit/", "packages/stock/web/"])
+      expect(found).toEqual([
+        "apps/shop/src/web/",
+        "packages/foundation/ui-system/kit/",
+        "packages/stock/web/",
+        "packages/warehouse/web/"
+      ])
     })
   )
 
@@ -141,19 +151,26 @@ describe("the kit's vendored folders, said once", () => {
 
 layer(here)("the repository's UI packages", (it) => {
   it.effect(
-    "are the two slices' web packages, the client, the review kit, the kit, the data table, the form package and the app's src/web",
+    "include every context web workspace and exactly the shared UI and app folders",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const found = yield* folders
-      expect(found).toEqual([
-        "apps/inventory/src/web/",
-        "packages/access/web/",
-        "packages/catalog/web/",
-        "packages/client/",
-        "packages/foundation/ui-system/data-table/",
-        "packages/foundation/ui-system/form/",
-        "packages/foundation/ui-system/ui/",
-        "packages/review/"
-      ])
+      const repo = yield* Repo
+      const paths = A.map(yield* repo.workspaces, (workspace) => repo.relative(workspace.dir, repo.root))
+      const contextWeb = A.filter(paths, (path) => /^packages\/[^/]+\/web$/.test(path))
+      expect(contextWeb).toContain("packages/access/web")
+      expect(contextWeb).toContain("packages/catalog/web")
+      const expected = A.appendAll(
+        A.map(contextWeb, (path) => `${path}/`),
+        [
+          "apps/inventory/src/web/",
+          "packages/client/",
+          "packages/foundation/ui-system/data-table/",
+          "packages/foundation/ui-system/form/",
+          "packages/foundation/ui-system/ui/",
+          "packages/review/"
+        ]
+      )
+      expect(found).toEqual(A.sort(expected, Order.String))
     })
   )
 
