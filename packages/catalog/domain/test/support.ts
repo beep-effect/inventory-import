@@ -15,12 +15,12 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import * as English from "@beep/locale/English"
 import { ReaderLocale } from "@beep/locale/ReaderLocale"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
@@ -306,5 +306,5 @@ export const recordOf = (input: {
     dimensions: null,
     vendors: []
   }
-  return Effect.runSync(S.encodeEffect(S.fromJsonString(S.Unknown))(fields))
+  return Effect.runSync(UnknownValue.FromJson.encodeEffect(fields))
 }

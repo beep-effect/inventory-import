@@ -15,10 +15,11 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -81,7 +82,7 @@ const createdItem = (n: number): ItemRowWrite => {
       confirm: "confirm-1",
       row: n + 1,
       part: 0,
-      fields: Effect.runSync(S.encodeEffect(S.fromJsonString(S.Unknown))(fields)),
+      fields: Effect.runSync(UnknownValue.FromJson.encodeEffect(fields)),
       version: `confirm-1/${n + 1}/0`
     })
   })
