@@ -43,6 +43,15 @@ const row: {
 } = dual(4, (job: ProfileJob, pull: number, skips: boolean, conclusion: O.Option<string>): ReplayRow =>
   ReplayRow.make({ pull, commit: `${pull}abcdef0123456789`, job, skips, conclusion })
 )
+const resolvedRow = (job: ProfileJob, pull: number, resolvedBy: string): ReplayRow =>
+  ReplayRow.make({
+    pull,
+    commit: `${pull}abcdef0123456789`,
+    job,
+    skips: true,
+    conclusion: O.some("failure"),
+    resolvedBy: O.some(resolvedBy)
+  })
 
 describe("a job's check on a commit", () => {
   it.effect(
@@ -104,6 +113,23 @@ describe("the replay's lines", () => {
     )
     expect(O.map(line("web"), replaySentence)).toEqual(
       O.some("web: 4 runs, 2 red; 2 would be skipped, 1 of them red (#3@3abcdef0)")
+    )
+  })
+  it("clears skipped reds resolved by a later passing commit into skippedFlake while leaving unresolved ones in skippedRed", () => {
+    const withFlake = [
+      ...rows,
+      resolvedRow("two-reviewers", 1341, "769ae892f217fdf73a7f749709f364af02b6d781"),
+      row("two-reviewers", 1341, true, O.some("success")),
+      row("two-reviewers", 1342, true, O.some("failure"))
+    ]
+    const found = A.findFirst(replayLines(withFlake), (each) => each.job === "two-reviewers")
+    expect(O.map(found, (each) => [each.ended, each.red, each.wouldSkip, each.skippedRed, each.skippedFlake])).toEqual(
+      O.some([3, 2, 3, ["#1342@1342abcd"], ["#1341@1341abcd"]])
+    )
+    expect(O.map(found, replaySentence)).toEqual(
+      O.some(
+        "two-reviewers: 3 runs, 2 red; 3 would be skipped, 1 of them red (#1342@1342abcd); 1 flake cleared by a later pass (#1341@1341abcd)"
+      )
     )
   })
 })
