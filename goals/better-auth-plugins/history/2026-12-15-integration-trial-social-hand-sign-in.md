@@ -41,3 +41,18 @@ child `br-green-bread-aqd2f8zn`), D1 `422cbba1-234d-4f03-a661-95741a98965d` and 
 
 The site Worker `inventory-website-auth-integration` remains present. The `trial-removed` check failed on that Worker.
 Keep the stage reserved until Alchemy finishes destruction and the original receipt passes `trial-removed`.
+
+### Public access blocked at 18:25 UTC
+
+Cloudflare confirmed the model Worker was absent (10007). The site Worker still served both the app and
+`/api/v1/identity/session` at 18:23 UTC. Retrying deletion and disabling its workers.dev route both returned
+HTTP 500 with Cloudflare error 10013 (deletion Ray ID `a6a77d5bd88319ca-MSP`).
+
+A temporary Cloudflare Access application named `Inventory auth-integration teardown 20261215` now covers the
+site Worker and its version previews by immutable Worker ID, with zero allow policies. Anonymous GET requests
+to both paths returned HTTP 302 to Cloudflare Access on both the main trial hostname and the active version's
+`93c0e064-` preview hostname. No application HTML or session response was returned to those requests.
+
+A one-time retry was scheduled for 18:40 UTC. Retain the Access restriction while the Worker exists. After
+deletion, remove the trial Access application, reconcile the original Alchemy state and verify the saved removal
+receipt before reusing the stage.
