@@ -112,7 +112,18 @@ const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Retur
     const stored: DraftStoreShape["stored"] = drafts.stored
     const read: DraftStoreShape["read"] = drafts.read
     const write: DraftStoreShape["write"] = drafts.write
-    return DraftStore.of({ organizationOf, mySteps, undoLevel, facts, compared, stored, read, write })
+    const dropExpiredUpload: DraftStoreShape["dropExpiredUpload"] = drafts.dropExpiredUpload
+    return DraftStore.of({
+      organizationOf,
+      mySteps,
+      undoLevel,
+      facts,
+      compared,
+      stored,
+      read,
+      write,
+      dropExpiredUpload
+    })
   })
   const held = yield* Ref.make<ReadonlyArray<Effect.Effect<void>>>([])
   const projection = DraftRows.toLayer(
