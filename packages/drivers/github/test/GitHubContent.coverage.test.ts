@@ -3,6 +3,7 @@ import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import type * as O from "effect/Option"
 
 import { GitHubContent } from "@beep/github/GitHubContent"
 import type { GitHubError } from "@beep/github/GitHubError"
@@ -58,9 +59,9 @@ describe("GitHubContent coverage", () => {
         { status: 200, body },
         { status: 200, body }
       ],
-      use: Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, GitHubContent | Repo> {
+      use: Effect.fnUntraced(function* (): Effect.fn.Return<void, string | O.Option<string>, GitHubContent | Repo> {
         const content = yield* GitHubContent
-        const reads: ReadonlyArray<Effect.Effect<unknown, GitHubError, Repo>> = [
+        const reads: ReadonlyArray<Effect.Effect<string | O.Option<string>, GitHubError, Repo>> = [
           content.getFile("invalid", {}),
           content.getFileOption("invalid", {})
         ]

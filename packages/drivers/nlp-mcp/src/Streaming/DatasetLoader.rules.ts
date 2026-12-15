@@ -320,6 +320,8 @@ export class DatasetLoadError extends S.TaggedError<DatasetLoadError, { readonly
   { description: "Structured failure raised when a remote fetch or JSON decode fails." }
 ) {
   static readonly equivalence = S.toEquivalence(this)
+  /** Whether a value is a dataset load failure. */
+  static readonly is = S.is(this)
 }
 
 export declare namespace DatasetLoadError {

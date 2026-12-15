@@ -79,7 +79,10 @@ class InvalidPatternError extends S.TaggedError<InvalidPatternError, { readonly 
     message: S.String.annotateKey({ description: "What is wrong with the pattern." })
   },
   { description: "Tool-supplied regex pattern that is too long or fails to compile." }
-) {}
+) {
+  /** Whether a value is a refused pattern. */
+  static readonly is = S.is(this)
+}
 
 type StreamFailure =
   | PlatformError.PlatformError

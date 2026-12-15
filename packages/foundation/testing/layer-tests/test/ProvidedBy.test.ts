@@ -17,7 +17,7 @@ interface GreetingShape {
   readonly text: string
 }
 
-class Greeting extends Context.Service<Greeting, GreetingShape>()("@beep/layer-tests/test/Greeting") {}
+class Greeting extends Context.Service<Greeting, GreetingShape>()("@beep/layer-tests/test/ProvidedBy.test/Greeting") {}
 
 const greetingOf = (said: string): Layer.Layer<Greeting> =>
   Layer.sync(Greeting, () => {

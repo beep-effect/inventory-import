@@ -182,7 +182,7 @@ describe("streaming functions", () => {
             assertTrue(size > 0)
             assertTrue(isUrl("https://example.test/data.txt"))
             assertFalse(isUrl(textFile))
-            assertTrue(DatasetLoadError.is(refused))
+            assertTrue(refused.pipe(DatasetLoadError.is))
           })
         )
       })

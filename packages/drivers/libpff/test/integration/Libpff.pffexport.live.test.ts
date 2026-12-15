@@ -178,7 +178,7 @@ const keepsMissingSourceInContract = Effect.fnUntraced(function* (
     .exportArchive(ExportArchiveOperation.make(Struct.assign(operation, { source: missingSource })))
     .pipe(Effect.flip)
 
-  assertTrue(FileProcessingOperationError.is(error))
+  assertTrue(error.pipe(FileProcessingOperationError.is))
   strictEqual(error.reason, "ArchiveExportFailed")
 })
 
