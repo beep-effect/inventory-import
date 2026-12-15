@@ -101,6 +101,23 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      # Compare every retained blob with the independent merge base before loading any fixture. New contracts
+      # join the run alongside existing ones. Renames count as deletions even if the new blob is identical.
+      - name: Reject changed or missing supported read contracts
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        env:
+          BASE: ${{ github.event.merge_group.base_sha || 'HEAD^1' }}
+        run: git diff --exit-code --no-renames --diff-filter=MDT "$BASE" HEAD -- apps/inventory/test/server/supported
+      - name: Require both read generators and their live trials
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        working-directory: apps/inventory/test/server
+        run: git ls-files --error-unmatch ItemsPageCompatibility.test.ts McpCompatibility.test.ts ImportsTwin.test.ts Imports.slow.test.ts TrialMcp.slow.test.ts supported/page.ts supported/mcp.ts supported/items-page.json
+      - name: Compare deployed read callers and rollback replies
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        run: bun run --cwd apps/inventory test ItemsPageCompatibility McpCompatibility ApiSurface ImportsTwin.test.ts test/server/supported/
+      - name: Exercise the registered reads with isolated tenants
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        run: bun run --cwd apps/inventory test:slow Imports.slow.test.ts TrialMcp.slow.test.ts test/server/supported/
       # The main this run merged the head with (`HEAD^1`, as below), named in the next step's name: the merge gate
       # (`bun run beep pr merge`) reads it there from the run's jobs, and checks the head merged with the current main
       # when main has moved since (explorations/ideal-architecture/decisions/
