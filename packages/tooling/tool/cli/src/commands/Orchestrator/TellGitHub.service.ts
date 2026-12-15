@@ -1,6 +1,6 @@
 /**
  * What `orchestrator tell` asks GitHub: the jobs that ended red on every open pull request's head, with each pull
- * request's body, over one GraphQL query; one job's log; and the account's core quota, which costs no call. Every call
+ * request's body, over one GraphQL query; one job's log; one job's annotations; and the account's core quota, which costs no call. Every call
  * the tell makes goes through this one service, so a test stands in for it and no test reaches GitHub.
  *
  * **Details**
@@ -21,7 +21,7 @@ import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
-import type { RepoError } from "../../Cli.errors.ts"
+import { RepoError } from "../../Cli.errors.ts"
 import { ghOf } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
@@ -30,7 +30,7 @@ import type { CoreQuota } from "../Ci/CensusQuota.schema.ts"
 import { coreQuotaOf } from "../Ci/CiGitHub.service.ts"
 import { PrNumber } from "../Pr/Provenance.schema.ts"
 import { openPullNodes, openPullsAnswer } from "./SweepGitHub.service.ts"
-import { FailedJob, TellPull } from "./Tell.schema.ts"
+import { FailedJob, JobAnnotation, TellPull } from "./Tell.schema.ts"
 
 /**
  * What `orchestrator tell` asks GitHub.
@@ -45,6 +45,11 @@ export interface TellGitHubShape {
    * otherwise), and the rules take them off.
    */
   readonly jobLog: (jobId: number) => Effect.Effect<string, RepoError>
+  /**
+   * One job's annotations, from its check run, which has the job's id: one REST call. The log holds an annotation's
+   * words but not its file.
+   */
+  readonly jobAnnotations: (jobId: number) => Effect.Effect<ReadonlyArray<JobAnnotation>, RepoError>
   /** The account's core quota, from `gh api rate_limit`, which costs no call of it. */
   readonly coreQuota: Effect.Effect<CoreQuota, RepoError>
 }
@@ -217,8 +222,22 @@ export const TellGitHubLive: Layer.Layer<TellGitHub, never, Repo> = Layer.effect
       }).pipe(ghAgain)
     })
 
+    const jobAnnotations: TellGitHubShape["jobAnnotations"] = Effect.fn("TellGitHub.jobAnnotations")(function* (
+      jobId: number
+    ): Effect.fn.Return<ReadonlyArray<JobAnnotation>, RepoError> {
+      const step = `Reading the annotations of job ${jobId}`
+      const text = yield* gh({
+        step,
+        args: ["api", `repos/{owner}/{repo}/check-runs/${jobId}/annotations?per_page=50`],
+        stdin: ""
+      }).pipe(ghAgain)
+      return yield* JobAnnotation.ListFromJson.decodeEffect(text).pipe(
+        Effect.mapError((cause) => RepoError.make({ path: step, message: cause.message }))
+      )
+    })
+
     const coreQuota: TellGitHubShape["coreQuota"] = coreQuotaOf(gh)
 
-    return TellGitHub.of({ failedJobs, jobLog, coreQuota })
+    return TellGitHub.of({ failedJobs, jobLog, jobAnnotations, coreQuota })
   })
 )

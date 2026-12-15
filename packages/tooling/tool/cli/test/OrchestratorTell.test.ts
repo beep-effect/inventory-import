@@ -25,8 +25,10 @@ import type { RoleStoreShape } from "../src/commands/Orchestrator/RoleStore.serv
 import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
 import {
   TELL_CORE_FLOOR,
+  TELL_KEEP_HOURS,
   TELL_LINES,
   TELL_LOG_READS,
+  namesNoPlace,
   newJobs,
   readsAllowed,
   recordAfter,
@@ -36,6 +38,7 @@ import {
 } from "../src/commands/Orchestrator/Tell.rules.ts"
 import {
   FailedJob,
+  JobAnnotation,
   OrchestratorTell,
   TellDelivery,
   TellPull,
@@ -106,7 +109,11 @@ describe("orchestrator tell's rules", () => {
       A.map(A.range(1, 100), (n) => `line ${n}`),
       "\n"
     )
-    const told = toldJobOf({ job: failedJob({ pull: 1, jobId: 1, minutesAgo: 1, file: ciFile }), log: long })
+    const told = toldJobOf({
+      job: failedJob({ pull: 1, jobId: 1, minutesAgo: 1, file: ciFile }),
+      log: long,
+      annotations: []
+    })
     expect(A.length(told.lines)).toBe(TELL_LINES)
     expect(A.head(told.lines)).toStrictEqual(O.some("line 1"))
     expect(told.more).toBe(100 - TELL_LINES)
@@ -141,7 +148,8 @@ describe("orchestrator tell's rules", () => {
   it("tells a similar-code review's FAIL line and every candidate whole, without the warnings before them", () => {
     const told = toldJobOf({
       job: failedJob({ pull: 1, jobId: 1, minutesAgo: 1, file: ciFile }),
-      log: A.join(fallowLog, "\n")
+      log: A.join(fallowLog, "\n"),
+      annotations: []
     })
     expect(A.length(told.lines)).toBe(9)
     expect(told.more).toBe(0)
@@ -153,6 +161,81 @@ describe("orchestrator tell's rules", () => {
         (line) => Str.includes("review_key similar-code:review:v1:")(line) && !Str.endsWith("...")(line)
       )
     ).toBe(true)
+  })
+
+  it("leaves out a law's notes on vendored files, which crowded out the line that failed", () => {
+    const laws = A.join(
+      [
+        "2026-12-15T04:36:00.0000000Z ##[group]Run bun run beep check laws",
+        "2026-12-15T04:36:00.1000000Z ##[endgroup]",
+        "2026-12-15T04:36:01.0000000Z index-key  packages/foundation/modeling/utils  packages/foundation/modeling/utils/package.json:15  . opens ./src/index.ts  (vendored)",
+        '2026-12-15T04:36:01.1000000Z self-import  packages/foundation/modeling/utils  packages/foundation/modeling/utils/src/Path.ts:19  "@beep/utils/Defect"  (vendored)',
+        "2026-12-15T04:36:02.0000000Z docs:check FAIL  docs/commands.md is not what the CLIs' help makes of it, from line 268. It is generated: run",
+        "2026-12-15T04:36:03.0000000Z ##[error]Process completed with exit code 1."
+      ],
+      "\n"
+    )
+    expect(refusalLines(laws)).toStrictEqual([
+      "docs:check FAIL  docs/commands.md is not what the CLIs' help makes of it, from line 268. It is generated: run",
+      "##[error]Process completed with exit code 1."
+    ])
+  })
+
+  it("tells a Fallow audit's findings with the files its annotations name, as its log names none", () => {
+    const audit = A.join(
+      [
+        '2026-12-13T06:28:08.1994725Z ##[group]Run bash "${GITHUB_ACTION_PATH}/action/scripts/analyze.sh"',
+        "2026-12-13T06:28:08.1995000Z env:",
+        "2026-12-13T06:28:08.1996000Z   INPUT_FAIL_ON_ISSUES: true",
+        "2026-12-13T06:28:08.1997000Z ##[endgroup]",
+        "2026-12-13T06:28:14.3704711Z ##[error]Fallow audit failed (gate: new-only, 2 finding(s) at error severity in changed files).",
+        "2026-12-13T06:28:14.3707080Z ##[error]Process completed with exit code 1.",
+        '2026-12-13T06:28:16.1797907Z ##[group]Run bash "${GITHUB_ACTION_PATH}/action/scripts/annotate.sh"',
+        "2026-12-13T06:28:16.3459310Z ##[error]Function 'github' has 8 code paths (threshold: 7)."
+      ],
+      "\n"
+    )
+    const annotation = (input: {
+      readonly path: string
+      readonly line: number
+      readonly level: "notice" | "warning" | "failure"
+      readonly message: string
+    }) =>
+      JobAnnotation.make({
+        path: input.path,
+        start_line: input.line,
+        annotation_level: input.level,
+        message: input.message
+      })
+    const lines = refusalLines(audit)
+    expect(namesNoPlace(lines)).toBe(true)
+    const told = toldJobOf({
+      job: failedJob({ pull: 1, jobId: 1, minutesAgo: 1, file: ciFile }),
+      log: audit,
+      annotations: [
+        annotation({ path: ".github", line: 360, level: "notice", message: "Fallow wrote 2 annotations." }),
+        annotation({
+          path: "packages/infra/src/Inventory.stack.ts",
+          line: 327,
+          level: "failure",
+          message: "Function 'inventory' has 8 code paths (threshold: 7).\n\n- Cyclomatic: 8"
+        }),
+        annotation({
+          path: "packages/infra/src/GitHub.stack.ts",
+          line: 179,
+          level: "failure",
+          message: "Function 'github' has 8 code paths (threshold: 7)."
+        }),
+        annotation({ path: ".github", line: 262, level: "failure", message: "Process completed with exit code 1." })
+      ]
+    })
+    expect(told.lines).toStrictEqual([
+      "##[error]Fallow audit failed (gate: new-only, 2 finding(s) at error severity in changed files).",
+      "##[error]Process completed with exit code 1.",
+      "packages/infra/src/Inventory.stack.ts:327: Function 'inventory' has 8 code paths (threshold: 7).",
+      "packages/infra/src/GitHub.stack.ts:179: Function 'github' has 8 code paths (threshold: 7)."
+    ])
+    expect(namesNoPlace(told.lines)).toBe(false)
   })
 
   it("tells a build's type errors and the task that failed, without its lint chatter or its summary", () => {
@@ -210,8 +293,8 @@ describe("orchestrator tell's rules", () => {
       jobId: 5,
       pull: 9,
       job: "Fallow audit",
-      endedAt: DateTime.subtract(now, { hours: 50 }),
-      toldAt: DateTime.subtract(now, { hours: 49 }),
+      endedAt: DateTime.subtract(now, { hours: TELL_KEEP_HOURS + 2 }),
+      toldAt: DateTime.subtract(now, { hours: TELL_KEEP_HOURS + 1 }),
       outcome: "Sent"
     })
     const kept = recordAfter({
@@ -319,6 +402,7 @@ const passOn = Effect.fnUntraced(function* (
           })
         ]),
         jobLog: () => Ref.update(logs, Num.increment).pipe(Effect.as(log)),
+        jobAnnotations: () => Effect.succeed([]),
         coreQuota: Effect.succeed(CoreQuota.make({ limit: 5000, remaining: 4000, resetsAt: now }))
       }),
       Layer.sync(RoleStore, () => {

@@ -6,8 +6,9 @@
  *
  * An edit that refused is one refusal per law that refused, timed from the call's start to its end: the record is
  * written as the call returns, and the agent reads the hook's answer then. A failed or timed-out CI job is one
- * refusal named by the job, refused when the job ended, with the write and the read unknown. Those stay out of the
- * median. A job is late when its name is a late check, a partition, or a workflow job whose name is written in
+ * refusal named by the job, refused when the job ended, with the write unknown. Its read is when the tell sent its
+ * refusal lines to the session that owns the pull request, the session's first sight of the log; a job the tell's
+ * record does not hold as sent keeps the read unknown. Without a write, a CI refusal stays out of the median. A job is late when its name is a late check, a partition, or a workflow job whose name is written in
  * `ci.yml` and that holds a refusing step.
  *
  * @packageDocumentation
@@ -17,6 +18,7 @@ import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -28,6 +30,8 @@ import { Conclusion } from "../Ci/Census.schema.ts"
 import type { EditRecord } from "../Hook/EditOnce.schema.ts"
 import { EditOutcome } from "../Hook/EditOnce.schema.ts"
 import { staticLateJobs } from "../Laws/LateChecks.check.ts"
+import type { ToldEntry } from "../Orchestrator/Tell.schema.ts"
+import { ToldOutcome } from "../Orchestrator/Tell.schema.ts"
 import { PressureReport, PressureShare, PressureStage, PressureTake, Refusal } from "./Pressure.schema.ts"
 
 /**
@@ -112,21 +116,50 @@ const refusalsOfRecord = (record: EditRecord): ReadonlyArray<Refusal> => {
   )
 }
 
-/** A failed or timed-out job that has ended. The write and the read are unknown. */
-const refusalOfJob = (job: WorkflowJob): O.Option<Refusal> => {
-  const ended = O.exists(job.conclusion, Conclusion.anyOf(["failure", "timed_out"]))
-  if (!ended || O.isNone(job.completed_at) || Str.isEmpty(job.name)) return O.none()
-  return O.some(
-    Refusal.make({
-      check: job.name,
-      stage: "ci",
-      harness: O.none(),
-      written: O.none(),
-      refused: job.completed_at.value,
-      read: O.none()
-    })
+/** The key a job and a told line share: the job's name and the instant it ended. */
+const jobKey = (input: { readonly name: string; readonly ended: DateTime.Utc }): string =>
+  `${DateTime.toEpochMillis(input.ended)} ${input.name}`
+
+/**
+ * When the tell first sent each job's refusal lines, keyed by the job's name and its end.
+ *
+ * **Details**
+ *
+ * Only a line the record holds as `Sent` counts: an `Unreachable` job reached no session. The earliest send wins.
+ *
+ * @category converting
+ */
+export const toldReads = (told: ReadonlyArray<ToldEntry>): HashMap.HashMap<string, DateTime.Utc> =>
+  A.reduce(
+    A.filter(told, (entry) => ToldOutcome.is.Sent(entry.outcome)),
+    HashMap.empty<string, DateTime.Utc>(),
+    (reads, entry) => {
+      const key = jobKey({ name: entry.job, ended: entry.endedAt })
+      const kept = HashMap.get(reads, key)
+      return O.isSome(kept) && DateTime.isLessThanOrEqualTo(kept.value, entry.toldAt)
+        ? reads
+        : HashMap.set(reads, key, entry.toldAt)
+    }
   )
-}
+
+/** A failed or timed-out job that has ended. The write is unknown; the read is the tell's send, when there was one. */
+const refusalOfJob =
+  (reads: HashMap.HashMap<string, DateTime.Utc>) =>
+  (job: WorkflowJob): O.Option<Refusal> => {
+    const ended = O.exists(job.conclusion, Conclusion.anyOf(["failure", "timed_out"]))
+    if (!ended || O.isNone(job.completed_at) || Str.isEmpty(job.name)) return O.none()
+    const completed = job.completed_at.value
+    return O.some(
+      Refusal.make({
+        check: job.name,
+        stage: "ci",
+        harness: O.none(),
+        written: O.none(),
+        refused: completed,
+        read: HashMap.get(reads, jobKey({ name: job.name, ended: completed }))
+      })
+    )
+  }
 
 const byRefused: Order.Order<Refusal> = Order.mapInput(DateTime.Order, (refusal) => refusal.refused)
 
@@ -138,10 +171,12 @@ const byRefused: Order.Order<Refusal> = Order.mapInput(DateTime.Order, (refusal)
 export const reportOf = (input: {
   readonly records: ReadonlyArray<EditRecord>
   readonly jobs: ReadonlyArray<WorkflowJob>
+  readonly told: ReadonlyArray<ToldEntry>
   readonly late: (check: string) => boolean
 }): PressureReport => {
+  const ofJob = refusalOfJob(toldReads(input.told))
   const refusals = A.sort(
-    A.appendAll(A.flatMap(input.records, refusalsOfRecord), A.getSomes(A.map(input.jobs, refusalOfJob))),
+    A.appendAll(A.flatMap(input.records, refusalsOfRecord), A.getSomes(A.map(input.jobs, ofJob))),
     byRefused
   )
   const late = A.filter(refusals, (one) => input.late(one.check))
@@ -168,9 +203,6 @@ const shown = (duration: O.Option<Duration.Duration>): string =>
 const harnessWord = (refusal: Refusal): string =>
   PressureStage.is.ci(refusal.stage) ? "ci" : O.getOrElse(refusal.harness, () => "unknown")
 
-const timeWord = (refusal: Refusal): string =>
-  O.match(spanOf(refusal), { onNone: () => "write or read unknown", onSome: Duration.format })
-
 const unknownWhy = (refusal: Refusal): string => {
   const write = O.isNone(refusal.written)
   const read = O.isNone(refusal.read)
@@ -178,6 +210,9 @@ const unknownWhy = (refusal: Refusal): string => {
   if (write) return "write unknown"
   return "read unknown"
 }
+
+const timeWord = (refusal: Refusal): string =>
+  O.match(spanOf(refusal), { onNone: () => unknownWhy(refusal), onSome: Duration.format })
 
 /**
  * The lines `check pressure` prints for one take.

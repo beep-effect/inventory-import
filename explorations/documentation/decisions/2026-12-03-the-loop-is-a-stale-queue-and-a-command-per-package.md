@@ -3,6 +3,8 @@ type: Decision
 title: "the loop is a model-free stale queue and a command run per package on the workstation"
 date: 2026-12-03
 state: answered
+superseded_by:
+  - "explorations/account-pool/decisions/2026-12-14-route-automation#verifier and fixer model choices"
 ---
 
 Raised by research [07](../research/07-the-loop-and-the-laws.md): the package quality loop ran on the workstation

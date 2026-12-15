@@ -2,7 +2,7 @@
 type: Goal
 title: "doc-loop"
 description: A model-free queue of doc blocks whose code changed since the block did, and a command that runs one documentation lens over a package and opens one pull request.
-status: active
+status: done
 from: explorations/documentation
 ---
 

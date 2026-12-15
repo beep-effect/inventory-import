@@ -15,6 +15,8 @@ recommended: "Sign in with ChatGPT"
 answer: "Codex out of usage. Use opus"
 governs:
   - packages/tooling/tool/agent-record/src/WeeklyLoop.task.ts
+superseded_by:
+  - "explorations/account-pool/decisions/2026-12-14-route-automation#Claude-only model and harness choice"
 ---
 
 In my words: "Codex out of usage", then "Use opus". The private session that assesses the replay cases on the

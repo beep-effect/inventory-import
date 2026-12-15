@@ -2,7 +2,7 @@
 type: Goal
 title: Standing authority
 description: Give agents standing authority for routine work while keeping the merge gate and production approvals.
-status: active
+status: done
 from: explorations/agent-autonomy
 ---
 
@@ -36,12 +36,12 @@ On work Benjamin has started, an agent can push a feature branch, merge its own 
 
 ## Acceptance
 
-- [ ] The projected rule and `CLAUDE.md` match the brief. `bun run beep docs commands --write` regenerates the dev-server guidance from source and `bun run beep docs check` passes.
-- [ ] A disposable feature-branch push in each configured harness proceeds without a command prompt. Policy inspection or fixtures show that main, release branches, tags and force-pushes are still refused.
-- [ ] An agent-owned green PR merges via `bun run beep pr merge <n> --wait --head <sha>`. Gate tests still refuse a red main and a moved head. The Bash hook still refuses direct `gh pr merge`.
-- [ ] Two isolated dev-server processes bind separate ports and each owner stops its own. Checks run without requesting a slot. A clean merged fixture worktree is removable and dirty or unmerged ones are preserved.
-- [ ] A review of every held plan step records the released procedural steps and the remaining decision or dependency for each hold. The project memory index points to the standing rule in place of the roughly eighty single-use authorization notes.
-- [ ] beep-effect and DankStation Ops publish their updated merge and deployment guidance and pass their document checks.
+- [x] The projected rule and `CLAUDE.md` match the brief. `bun run beep docs commands --write` regenerates the dev-server guidance from source and `bun run beep docs check` passes.
+- [x] A disposable feature-branch push in each configured harness proceeds without a command prompt. Policy inspection or fixtures show that main, release branches, tags and force-pushes are still refused.
+- [x] An agent-owned green PR merges via `bun run beep pr merge <n> --wait --head <sha>`. Gate tests still refuse a red main and a moved head. The Bash hook still refuses direct `gh pr merge`.
+- [x] Two isolated dev-server processes bind separate ports and each owner stops its own. Checks run without requesting a slot. A clean merged fixture worktree is removable and dirty or unmerged ones are preserved.
+- [x] A review of every held plan step records the released procedural steps and the remaining decision or dependency for each hold. The project memory index points to the standing rule in place of the roughly eighty single-use authorization notes.
+- [x] beep-effect and DankStation Ops publish their updated merge and deployment guidance and pass their document checks.
 
 ## Decisions
 
