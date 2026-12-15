@@ -25,25 +25,26 @@ import { ConfirmId } from "../../values/ConfirmId.id.ts"
  *
  * @category models
  */
-export const ConfirmCounts = S.Struct({
-  created: S.Natural.annotateKey({ description: "Items this confirm created" }),
-  updated: S.Natural.annotateKey({ description: "Stored items this confirm replaced, as the person chose" }),
-  already: S.Natural.annotateKey({ description: "Rows it found already there" }),
-  notImported: S.Natural.annotateKey({ description: "Rows it left out" })
-}).pipe(
-  $I.annotate("ConfirmCounts", {
-    description:
-      "What one confirm stored: the items it created and replaced, and the rows it found already there or left out"
-  })
-)
-export type ConfirmCounts = typeof ConfirmCounts.Type
+export class ConfirmCounts extends S.Opaque<ConfirmCounts, { readonly brand: unique symbol }>()(
+  S.Struct({
+    created: S.Natural.annotateKey({ description: "Items this confirm created" }),
+    updated: S.Natural.annotateKey({ description: "Stored items this confirm replaced, as the person chose" }),
+    already: S.Natural.annotateKey({ description: "Rows it found already there" }),
+    notImported: S.Natural.annotateKey({ description: "Rows it left out" })
+  }).pipe(
+    $I.annotate("ConfirmCounts", {
+      description:
+        "What one confirm stored: the items it created and replaced, and the rows it found already there or left out"
+    })
+  )
+) {}
 export declare namespace ConfirmCounts {
   /**
    * The `ConfirmCounts` shape as it is encoded.
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly created: number
     readonly updated: number
     readonly already: number
