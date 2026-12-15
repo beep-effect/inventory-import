@@ -50,22 +50,23 @@ import {
 } from "./CiPartition.schema.ts"
 import { workspaceTaskReached } from "./TaskInputs.schema.ts"
 
-/**
- * The workspaces a partition's selection takes.
- *
- * @category getters
- */
-const inAnyFolder = (dir: string, folders: ReadonlyArray<string>): boolean =>
-  A.some(folders, (folder) => dir === folder || Str.startsWith(`${folder}/`)(dir))
+const inAnyFolder = (input: { readonly dir: string; readonly folders: ReadonlyArray<string> }): boolean =>
+  A.some(input.folders, (folder) => input.dir === folder || Str.startsWith(`${folder}/`)(input.dir))
 
 const selectionTakesPackage = (pkg: ProfilePackage): ((selection: PackageSelection) => boolean) =>
   PackageSelection.match({
     All: () => true,
     Named: ({ packages: names }) => A.contains(names, pkg.name),
-    Under: ({ folders, except }) => inAnyFolder(pkg.dir, folders) && !A.contains(except, pkg.name),
-    AllBut: ({ packages: excluded, folders }) => !A.contains(excluded, pkg.name) && !inAnyFolder(pkg.dir, folders)
+    Under: ({ folders, except }) => inAnyFolder({ dir: pkg.dir, folders }) && !A.contains(except, pkg.name),
+    AllBut: ({ packages: excluded, folders }) =>
+      !A.contains(excluded, pkg.name) && !inAnyFolder({ dir: pkg.dir, folders })
   })
 
+/**
+ * The workspaces a partition's selection takes.
+ *
+ * @category getters
+ */
 export const partitionWorkspaces = (input: {
   readonly packages: ReadonlyArray<ProfilePackage>
   readonly selection: PackageSelection
@@ -783,14 +784,14 @@ export const skippedFor = (input: {
     : "nothing"
 }
 
+const folderFilter = (folder: string): string => `./${folder}/**`
+
 /**
  * The turbo filters of a selection of workspaces: none for every workspace, `--filter=<name>` for each named one and
  * `--filter=!<name>` for each left out, as words handed to turbo with no shell between.
  *
  * @category getters
  */
-const folderFilter = (folder: string): string => `./${folder}/**`
-
 export const packageFilters: (selection: PackageSelection) => ReadonlyArray<string> = PackageSelection.match({
   All: (): ReadonlyArray<string> => [],
   Named: ({ packages }): ReadonlyArray<string> => A.map(packages, (name) => `--filter=${name}`),
