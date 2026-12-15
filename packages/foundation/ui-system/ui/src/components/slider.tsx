@@ -18,46 +18,22 @@ import {
 import { cn } from "cn"
 import type * as React from "react"
 
-import { controlParts } from "@inventory/ui/ControlParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
 
 // ui-sdk's Slider: the root is a group around the thumbs; each thumb holds a visually hidden range input that takes
 // focus, so its ring is drawn from `:has(:focus-visible)`. The thumbs and the indicator are placed along the track by
 // ui-sdk's inline styles. Every part writes its own `data-slot` and `data-orientation`.
 
-function SliderControl({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof SliderControlPart>, "className"> & { readonly className?: string }) {
-  return <SliderControlPart className={cn(controlParts.SliderControl.className, className)} {...props} />
-}
+const SliderControl = styledPart(SliderControlPart)(controlParts.SliderControl)
 
-function SliderTrack({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof SliderTrackPart>, "className"> & { readonly className?: string }) {
-  return <SliderTrackPart className={cn(controlParts.SliderTrack.className, className)} {...props} />
-}
+const SliderTrack = styledPart(SliderTrackPart)(controlParts.SliderTrack)
 
-function SliderIndicator({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof SliderIndicatorPart>, "className"> & { readonly className?: string }) {
-  return <SliderIndicatorPart className={cn(controlParts.SliderIndicator.className, className)} {...props} />
-}
+const SliderIndicator = styledPart(SliderIndicatorPart)(controlParts.SliderIndicator)
 
-function SliderThumb({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof SliderThumbPart>, "className"> & { readonly className?: string }) {
-  return <SliderThumbPart className={cn(controlParts.SliderThumb.className, className)} {...props} />
-}
+const SliderThumb = styledPart(SliderThumbPart)(controlParts.SliderThumb)
 
-function SliderValue({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof SliderValuePart>, "className"> & { readonly className?: string }) {
-  return <SliderValuePart className={cn(controlParts.SliderValue.className, className)} {...props} />
-}
+const SliderValue = styledPart(SliderValuePart)(controlParts.SliderValue)
 
 type SliderProps = Omit<React.ComponentProps<typeof SliderPart>, "className"> & {
   readonly className?: string

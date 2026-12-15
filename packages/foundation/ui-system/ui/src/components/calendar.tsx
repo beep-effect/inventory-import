@@ -26,7 +26,8 @@ import { cn } from "cn"
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import type * as React from "react"
 
-import { controlParts } from "@inventory/ui/ControlParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
 import { buttonVariants } from "@inventory/ui/components/button"
 
 // ui-sdk's Calendar: values are ISO strings ("YYYY-MM-DD"; a month is "YYYY-MM"), a single date or `null`, a sorted
@@ -77,12 +78,7 @@ function CalendarNext({
   )
 }
 
-function CalendarHeading({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof CalendarHeadingPart>, "className"> & { readonly className?: string }) {
-  return <CalendarHeadingPart className={cn(controlParts.CalendarHeading.className, className)} {...props} />
-}
+const CalendarHeading = styledPart(CalendarHeadingPart)(controlParts.CalendarHeading)
 
 const selectClasses = controlParts.CalendarSelect.className
 
@@ -100,27 +96,13 @@ function CalendarYearSelect({
   return <CalendarYearSelectPart className={cn(selectClasses, className)} {...props} />
 }
 
-function CalendarGrid({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof CalendarGridPart>, "className"> & { readonly className?: string }) {
-  return <CalendarGridPart className={cn(controlParts.CalendarGrid.className, className)} {...props} />
-}
+const CalendarGrid = styledPart(CalendarGridPart)(controlParts.CalendarGrid)
 
-function CalendarWeekdays({ className, ...props }: React.ComponentProps<typeof CalendarWeekdaysPart>) {
-  return <CalendarWeekdaysPart className={cn(controlParts.CalendarWeekdays.className, className)} {...props} />
-}
+const CalendarWeekdays = styledPart(CalendarWeekdaysPart)(controlParts.CalendarWeekdays)
 
-function CalendarWeekday({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof CalendarWeekdayPart>, "className"> & { readonly className?: string }) {
-  return <CalendarWeekdayPart className={cn(controlParts.CalendarWeekday.className, className)} {...props} />
-}
+const CalendarWeekday = styledPart(CalendarWeekdayPart)(controlParts.CalendarWeekday)
 
-function CalendarWeeks({ className, ...props }: React.ComponentProps<typeof CalendarWeeksPart>) {
-  return <CalendarWeeksPart className={cn(controlParts.CalendarWeeks.className, className)} {...props} />
-}
+const CalendarWeeks = styledPart(CalendarWeeksPart)(controlParts.CalendarWeeks)
 
 // A range draws its ends filled and the days between in the accent colour; a single selected day is filled. Today is
 // marked while it is not selected, and the days of the months around fade.

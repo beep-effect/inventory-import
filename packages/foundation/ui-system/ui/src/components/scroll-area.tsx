@@ -8,7 +8,7 @@ import {
 } from "@ui-sdk/react/scroll-area"
 import { cn } from "cn"
 
-import { layoutParts } from "@inventory/ui/LayoutParts.data"
+import { layoutParts } from "@inventory/ui/components/LayoutParts.data"
 
 // ui-sdk's Scroll Area: the browser scrolls the viewport, and each scrollbar shows under `data-visible` (by `type`,
 // "hover" by default). Children go inside the content part, never beside the scrollbars. A mounted horizontal

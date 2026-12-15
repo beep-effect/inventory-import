@@ -7,17 +7,20 @@
 
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
-import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { ComponentDescription } from "@beep/kit-description/ComponentDescription"
 
-const resolve = (tokens: ReadonlyArray<string>, bindings: Readonly<Record<string, string>>) =>
+const resolve = (bindings: Readonly<Record<string, string>>) => (tokens: ReadonlyArray<string>) =>
   pipe(
     tokens,
-    A.map((token) => R.get(bindings, token).pipe(O.getOrThrow)),
+    A.map((token) => {
+      const value = bindings[token]
+      S.asserts(S.String, value)
+      return value
+    }),
     A.join(" ")
   )
 
@@ -49,14 +52,18 @@ export const kitChoice =
         A.map((key) => [token(key), styles[key]] as const),
         R.fromEntries
       )
-      return R.map(styles, (_, key) =>
-        ComponentDescription.tokensFor(Str.pascalCase(key))(description).pipe(
-          O.map((tokens) => resolve(tokens, bindings)),
-          O.getOrThrow
-        )
+      const treatments = pipe(
+        description.states,
+        A.map(([state, tokens]) => [state, resolve(bindings)(tokens)] as const),
+        R.fromEntries
       )
+      return R.map(styles, (_, key) => {
+        const treatment = treatments[Str.pascalCase(key)]
+        S.asserts(S.String, treatment)
+        return treatment
+      })
     }
-    const initial = A.findFirst(options, (key) => Str.pascalCase(key) === description.states[0][0]).pipe(O.getOrThrow)
+    const initial = options[0]
     return { description, initial, bind }
   }
 
@@ -65,14 +72,14 @@ type Treatments = Readonly<Record<string, string>> & { readonly Base: string }
 const partWith =
   (name: string) =>
   (accessibility: ComponentDescription["accessibility"], words: ComponentDescription["words"]) =>
-  (styles: Treatments) => {
+  (styles: Readonly<Record<string, string>>) => {
     const prefix = Str.kebabCase(name)
     const entries = R.toEntries(styles)
     const key = (state: string) => `${prefix}-${Str.kebabCase(state)}`
     const overlays = A.filter(entries, ([state]) => state !== "Base")
     const description = ComponentDescription.make({
       name,
-      tokens: [key("Base")],
+      tokens: R.has(styles, "Base") ? [key("Base")] : [],
       states: [["Rest", []], ...A.map(overlays, ([state]) => [state, [key(state)]] as const)],
       words,
       accessibility
@@ -86,7 +93,7 @@ const partWith =
       description.tokens,
       A.flatMap(description.states, ([, tokens]) => tokens)
     )
-    const className = resolve(layers, theme)
+    const className = resolve(theme)(layers)
     return { description, className }
   }
 
@@ -100,18 +107,24 @@ const partWith =
  *
  * @category constructors
  */
-export const kitPart = (name: string) => partWith(name)(ComponentDescription.accessibility.Native.make({}), [])
+export const kitPart = (name: string) => (styles: Treatments) =>
+  partWith(name)(ComponentDescription.accessibility.Native.make({}), [])(styles)
+
+const named = (name: string) => (label: string) => (styles: Readonly<Record<string, string>>) => {
+  const part = partWith(name)(ComponentDescription.accessibility.Named.make({ slot: "Label" }), [["Label", label]])(
+    styles
+  )
+  const phrase = part.description.words[0]?.[1]
+  S.asserts(S.NonEmptyString, phrase)
+  return { ...part, label: phrase }
+}
 
 /**
  * Give a control a name when its content alone would not identify it.
  *
  * @category constructors
  */
-export const namedPart = (name: string) => (label: string) => (styles: Treatments) => {
-  const naming = ComponentDescription.accessibility.Named.make({ slot: "Label" })
-  const part = partWith(name)(naming, [["Label", label]])(styles)
-  return { ...part, label: ComponentDescription.accessibleName(part.description).pipe(O.getOrThrow) }
-}
+export const namedPart = (name: string) => (label: string) => (styles: Treatments) => named(name)(label)(styles)
 
 /**
  * Supply the visible phrase that identifies a part.
@@ -140,13 +153,4 @@ export const decorativePart = (name: string) => (styles: Treatments) => {
  *
  * @category constructors
  */
-export const namedAction = (name: string) => (label: string) => {
-  const description = ComponentDescription.make({
-    name,
-    tokens: [],
-    states: [["Rest", []]],
-    words: [["Label", label]],
-    accessibility: ComponentDescription.accessibility.Named.make({ slot: "Label" })
-  })
-  return { description, label: ComponentDescription.accessibleName(description).pipe(O.getOrThrow) }
-}
+export const namedAction = (name: string) => (label: string) => named(name)(label)({})

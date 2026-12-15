@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:788bbd0d30be2d3cc16806afec5638863dd9c5839dc1ec0d43322bfbed896092",
+  "review_key": "similar-code:review:v1:393a472d2f79e85d62d4f73be1097e2bc0a5b9385d5709bb5826866631509250",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The chip contains the selected value and removal control. The remove primitive invokes removal for its containing chip."
+}

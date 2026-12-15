@@ -35,7 +35,8 @@ import {
 import { cn } from "cn"
 import { Check, ChevronDown, SearchIcon } from "lucide-react"
 
-import { controlParts } from "@inventory/ui/ControlParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
 
 // The root renders no element and takes the select's options (`value`, `defaultValue`, `onValueChange`, `multiple`,
 // `open`, `onOpenChange`, `items`, `query`, `onQueryChange`, `filter`, `loop`, ...). It is ui-sdk's own, so its types
@@ -43,12 +44,7 @@ import { controlParts } from "@inventory/ui/ControlParts.data"
 // list first opens.
 const Faceted = SelectPart
 
-function FacetedTrigger({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof SelectTriggerPart>, "className"> & { readonly className?: string }) {
-  return <SelectTriggerPart className={cn(controlParts.FacetedTrigger.className, className)} {...props} />
-}
+const FacetedTrigger = styledPart(SelectTriggerPart)(controlParts.FacetedTrigger)
 
 // What the trigger shows by default: up to two chosen labels as badges, "3 selected" past two, the one label of a
 // single choice, or the placeholder; then a chevron. A children function receives ui-sdk's state instead
@@ -95,11 +91,10 @@ function FacetedValue({
   )
 }
 
-function FacetedBadgeList({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div data-slot="faceted-badge-list" className={cn(controlParts.FacetedBadgeList.className, className)} {...props} />
-  )
-}
+const FacetedBadgeList = styledPart("div")({
+  ...controlParts.FacetedBadgeList,
+  attributes: { "data-slot": "faceted-badge-list" }
+})
 
 function FacetedBadge({
   className,
@@ -176,28 +171,13 @@ function FacetedInput({
   )
 }
 
-function FacetedList({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof SelectListPart>, "className"> & { readonly className?: string }) {
-  return <SelectListPart className={cn(controlParts.FacetedList.className, className)} {...props} />
-}
+const FacetedList = styledPart(SelectListPart)(controlParts.FacetedList)
 
 // Shown while no item matches the search, and announced when it appears.
-function FacetedEmpty({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof SelectEmptyPart>, "className"> & { readonly className?: string }) {
-  return <SelectEmptyPart className={cn(controlParts.FacetedEmpty.className, className)} {...props} />
-}
+const FacetedEmpty = styledPart(SelectEmptyPart)(controlParts.FacetedEmpty)
 
 // A polite live region: pass `status="loading"` on `Faceted` and put the loading words here.
-function FacetedLoading({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof SelectStatusPart>, "className"> & { readonly className?: string }) {
-  return <SelectStatusPart className={cn(controlParts.FacetedLoading.className, className)} {...props} />
-}
+const FacetedLoading = styledPart(SelectStatusPart)(controlParts.FacetedLoading)
 
 // A group of items, hidden while none of them matches. `heading` renders the `SelectGroupLabel` that names it.
 function FacetedGroup({
@@ -270,12 +250,7 @@ function FacetedClear({
   )
 }
 
-function FacetedSeparator({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof SelectSeparatorPart>, "className"> & { readonly className?: string }) {
-  return <SelectSeparatorPart className={cn(controlParts.FacetedSeparator.className, className)} {...props} />
-}
+const FacetedSeparator = styledPart(SelectSeparatorPart)(controlParts.FacetedSeparator)
 
 export {
   /**

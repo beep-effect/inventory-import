@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:593cdc1a0784696ef5128a5539f1e7394a0c176d500ea80c1f34052548304099",
+  "review_key": "similar-code:review:v1:0ceb767c49de53ceb9716624267d289e22a56f4e412ce55eb0237c0de0ee2fab",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The select value edits one filter by its id. The faceted toolbar control reads and resets a column's whole selection."
+}

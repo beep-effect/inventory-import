@@ -39,7 +39,8 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react"
 import * as React from "react"
 
 import { kitActions } from "@inventory/ui/KitActions.data"
-import { popupParts } from "@inventory/ui/PopupParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { popupParts } from "@inventory/ui/components/PopupParts.data"
 import { Button } from "@inventory/ui/components/button"
 import type { Direction } from "@inventory/ui/components/direction"
 import { useDirection } from "@inventory/ui/components/direction"
@@ -624,30 +625,15 @@ function TourSpotlightRing(props: SpotlightProps) {
 
 // The popover places the arrow on the edge that faces the target and writes that side on it; the square is turned so
 // its two bordered edges face outward.
-function TourArrow({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof PopoverArrowPart>, "className"> & { readonly className?: string }) {
-  return <PopoverArrowPart className={cn(popupParts.TourArrow.className, className)} {...props} />
-}
+const TourArrow = styledPart(PopoverArrowPart)(popupParts.TourArrow)
 
 function TourHeader({ className, ...props }: React.ComponentProps<"div">) {
   return <div data-slot="tour-header" {...props} className={cn(popupParts.TourHeader.className, className)} />
 }
 
-function TourTitle({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof PopoverTitlePart>, "className"> & { readonly className?: string }) {
-  return <PopoverTitlePart className={cn(popupParts.TourTitle.className, className)} {...props} />
-}
+const TourTitle = styledPart(PopoverTitlePart)(popupParts.TourTitle)
 
-function TourDescription({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof PopoverDescriptionPart>, "className"> & { readonly className?: string }) {
-  return <PopoverDescriptionPart className={cn(popupParts.TourDescription.className, className)} {...props} />
-}
+const TourDescription = styledPart(PopoverDescriptionPart)(popupParts.TourDescription)
 
 function TourClose({
   className,

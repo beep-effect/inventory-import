@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f3e425b74e74ccba7c31d2019276ebeedd83561160d7f9e3a0ca51d03879763b",
+  "review_key": "similar-code:review:v1:a019901d28ffe7b322b1d14442f7d68339af417ae81181282a5cf2873ab90be5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The combobox clears its input through ComboboxClearPart. FacetedClear uses the select clear primitive and exposes visible text."
+}

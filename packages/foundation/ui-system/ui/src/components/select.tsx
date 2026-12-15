@@ -33,16 +33,12 @@ import { cn } from "cn"
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon, XIcon } from "lucide-react"
 import type * as React from "react"
 
-import { controlParts } from "@inventory/ui/ControlParts.data"
 import { kitChoices } from "@inventory/ui/KitChoices.data"
 import { nativeParts } from "@inventory/ui/NativeParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
 
 const SelectHost = nativeParts.Select.bind({ Select: SelectPart })
-const SelectValueHost = nativeParts.SelectValue.bind({ SelectValue: SelectValuePart })
-const SelectValueIconHost = nativeParts.SelectValueIcon.bind({ SelectValueIcon: SelectValueIconPart })
-const SelectGroupHost = nativeParts.SelectGroup.bind({ SelectGroup: SelectGroupPart })
-const SelectItemIconHost = nativeParts.SelectItemIcon.bind({ SelectItemIcon: SelectItemIconPart })
-const SelectArrowHost = nativeParts.SelectArrow.bind({ SelectArrow: SelectArrowPart })
 
 // ui-sdk's Select: the root renders no element and holds the value (`null` while nothing is chosen, a list with
 // `multiple`); pass the choices as `items` too, so the trigger shows the chosen label before the list ever opens. The
@@ -53,12 +49,7 @@ function Select<T = string, Multiple extends boolean | undefined = false>(props:
   return <SelectHost<T, Multiple> {...props} />
 }
 
-function SelectLabel({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof SelectLabelPart>, "className"> & { readonly className?: string }) {
-  return <SelectLabelPart className={cn(controlParts.SelectLabel.className, className)} {...props} />
-}
+const SelectLabel = styledPart(SelectLabelPart)(controlParts.SelectLabel)
 
 // Local addition: `casing="lower"` sets a trigger, its list or one choice in lower case, words that read inside a
 // sentence ("and", "is not").
@@ -91,13 +82,9 @@ function SelectTrigger({
   )
 }
 
-function SelectValue({ ...props }: React.ComponentProps<typeof SelectValuePart>) {
-  return <SelectValueHost {...props} />
-}
+const SelectValue = nativeParts.SelectValue.bind({ SelectValue: SelectValuePart })
 
-function SelectValueIcon({ ...props }: React.ComponentProps<typeof SelectValueIconPart>) {
-  return <SelectValueIconHost {...props} />
-}
+const SelectValueIcon = nativeParts.SelectValueIcon.bind({ SelectValueIcon: SelectValueIconPart })
 
 function SelectClear({
   className,
@@ -138,62 +125,23 @@ function SelectContent({
   )
 }
 
-function SelectList({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof SelectListPart>, "className"> & { readonly className?: string }) {
-  return <SelectListPart className={cn(controlParts.SelectList.className, className)} {...props} />
-}
+const SelectList = styledPart(SelectListPart)(controlParts.SelectList)
 
-function SelectInput({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof SelectInputPart>, "className"> & { readonly className?: string }) {
-  return <SelectInputPart className={cn(controlParts.SelectInput.className, className)} {...props} />
-}
+const SelectInput = styledPart(SelectInputPart)(controlParts.SelectInput)
 
-function SelectEmpty({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof SelectEmptyPart>, "className"> & { readonly className?: string }) {
-  return <SelectEmptyPart className={cn(controlParts.SelectEmpty.className, className)} {...props} />
-}
+const SelectEmpty = styledPart(SelectEmptyPart)(controlParts.SelectEmpty)
 
-function SelectStatus({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof SelectStatusPart>, "className"> & { readonly className?: string }) {
-  return <SelectStatusPart className={cn(controlParts.SelectStatus.className, className)} {...props} />
-}
+const SelectStatus = styledPart(SelectStatusPart)(controlParts.SelectStatus)
 
-function SelectGroup({ ...props }: React.ComponentProps<typeof SelectGroupPart>) {
-  return <SelectGroupHost {...props} />
-}
+const SelectGroup = nativeParts.SelectGroup.bind({ SelectGroup: SelectGroupPart })
 
-function SelectGroupLabel({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof SelectGroupLabelPart>, "className"> & { readonly className?: string }) {
-  return <SelectGroupLabelPart className={cn(controlParts.SelectGroupLabel.className, className)} {...props} />
-}
+const SelectGroupLabel = styledPart(SelectGroupLabelPart)(controlParts.SelectGroupLabel)
 
-function SelectItemIndicator({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof SelectItemIndicatorPart>, "className"> & { readonly className?: string }) {
-  return <SelectItemIndicatorPart className={cn(controlParts.SelectItemIndicator.className, className)} {...props} />
-}
+const SelectItemIndicator = styledPart(SelectItemIndicatorPart)(controlParts.SelectItemIndicator)
 
-function SelectItemText({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof SelectItemTextPart>, "className"> & { readonly className?: string }) {
-  return <SelectItemTextPart className={cn(controlParts.SelectItemText.className, className)} {...props} />
-}
+const SelectItemText = styledPart(SelectItemTextPart)(controlParts.SelectItemText)
 
-function SelectItemIcon({ ...props }: React.ComponentProps<typeof SelectItemIconPart>) {
-  return <SelectItemIconHost {...props} />
-}
+const SelectItemIcon = nativeParts.SelectItemIcon.bind({ SelectItemIcon: SelectItemIconPart })
 
 const itemClasses = controlParts.SelectOption.className
 
@@ -229,16 +177,9 @@ function SelectSelectAll({
   return <SelectSelectAllPart className={cn(itemClasses, className)} {...props} />
 }
 
-function SelectSeparator({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof SelectSeparatorPart>, "className"> & { readonly className?: string }) {
-  return <SelectSeparatorPart className={cn(controlParts.SelectSeparator.className, className)} {...props} />
-}
+const SelectSeparator = styledPart(SelectSeparatorPart)(controlParts.SelectSeparator)
 
-function SelectArrow({ ...props }: React.ComponentProps<typeof SelectArrowPart>) {
-  return <SelectArrowHost {...props} />
-}
+const SelectArrow = nativeParts.SelectArrow.bind({ SelectArrow: SelectArrowPart })
 
 function SelectScrollUpArrow({
   className,

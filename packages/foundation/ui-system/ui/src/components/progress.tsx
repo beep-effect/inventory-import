@@ -5,7 +5,7 @@ import {
 } from "@ui-sdk/react/progress"
 import { cn } from "cn"
 
-import { feedbackParts } from "@inventory/ui/FeedbackParts.data"
+import { feedbackParts } from "@inventory/ui/components/FeedbackParts.data"
 
 // ui-sdk's Progress: the root is the progressbar, the track carries the bar's look, and the indicator sets its own
 // width inline as a percentage of the track. `value={null}` is indeterminate: the indicator then has no width, so a

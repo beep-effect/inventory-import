@@ -15,7 +15,8 @@ import { cva } from "class-variance-authority"
 import { cn } from "cn"
 import { ChevronDownIcon } from "lucide-react"
 
-import { navigationParts } from "@inventory/ui/NavigationParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { navigationParts } from "@inventory/ui/components/NavigationParts.data"
 
 // ui-sdk's Navigation Menu: a `nav` of triggers that open panels of ordinary links (the disclosure navigation pattern).
 // With `viewport` (our default) every open panel renders into one popup, the viewport, sized by `--viewport-width` and
@@ -45,19 +46,9 @@ function NavigationMenu({
   )
 }
 
-function NavigationMenuList({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof NavigationMenuListPart>, "className"> & { readonly className?: string }) {
-  return <NavigationMenuListPart className={cn(navigationParts.NavigationMenuList.className, className)} {...props} />
-}
+const NavigationMenuList = styledPart(NavigationMenuListPart)(navigationParts.NavigationMenuList)
 
-function NavigationMenuItem({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof NavigationMenuItemPart>, "className"> & { readonly className?: string }) {
-  return <NavigationMenuItemPart className={cn(navigationParts.NavigationMenuItem.className, className)} {...props} />
-}
+const NavigationMenuItem = styledPart(NavigationMenuItemPart)(navigationParts.NavigationMenuItem)
 
 const navigationMenuTriggerStyle = cva(
   "group inline-flex h-9 w-max items-center justify-center rounded-md bg-background px-4 py-2 text-sm font-medium transition-[color,box-shadow] outline-none hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 data-open:bg-accent/50 data-open:text-accent-foreground data-open:hover:bg-accent data-open:focus:bg-accent"
@@ -121,24 +112,9 @@ function NavigationMenuViewport({
   )
 }
 
-function NavigationMenuLink({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof NavigationMenuLinkPart>, "className"> & { readonly className?: string }) {
-  return <NavigationMenuLinkPart className={cn(navigationParts.NavigationMenuLink.className, className)} {...props} />
-}
+const NavigationMenuLink = styledPart(NavigationMenuLinkPart)(navigationParts.NavigationMenuLink)
 
-function NavigationMenuLinkIcon({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof NavigationMenuLinkIconPart>, "className"> & { readonly className?: string }) {
-  return (
-    <NavigationMenuLinkIconPart
-      className={cn(navigationParts.NavigationMenuLinkIcon.className, className)}
-      {...props}
-    />
-  )
-}
+const NavigationMenuLinkIcon = styledPart(NavigationMenuLinkIconPart)(navigationParts.NavigationMenuLinkIcon)
 
 // Sits under the open trigger, or under the current page's link while every panel is closed, placed from the
 // `--active-item-*` variables against the menu's own box.

@@ -41,7 +41,8 @@ import * as React from "react"
 
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
-import { navigationParts } from "@inventory/ui/NavigationParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { navigationParts } from "@inventory/ui/components/NavigationParts.data"
 import { Button } from "@inventory/ui/components/button"
 
 type Orientation = "horizontal" | "vertical"
@@ -595,12 +596,7 @@ function StepperDescription(props: React.ComponentProps<"span">) {
   )
 }
 
-function StepperContent({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof TabsPanelPart>, "className"> & { readonly className?: string }) {
-  return <TabsPanelPart className={cn(navigationParts.StepperContent.className, className)} {...props} />
-}
+const StepperContent = styledPart(TabsPanelPart)(navigationParts.StepperContent)
 
 /** The step `offset` places from the current one, when there is one. */
 function stepBeside(input: {

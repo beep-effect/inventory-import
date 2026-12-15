@@ -8,25 +8,17 @@ import {
 import { cn } from "cn"
 import { ChevronDownIcon } from "lucide-react"
 
-import { controlParts } from "@inventory/ui/ControlParts.data"
 import { nativeParts } from "@inventory/ui/NativeParts.data"
-
-const AccordionHost = nativeParts.Accordion.bind({ Accordion: AccordionPart })
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
 
 // ui-sdk's Accordion: the value is always an array of open items (`multiple` lets several stay open), each part
 // writes its own `data-slot` and `data-open`/`data-closed`, and the panel animates its height through
 // `--accordion-panel-height`.
 
-function Accordion({ ...props }: React.ComponentProps<typeof AccordionPart>) {
-  return <AccordionHost {...props} />
-}
+const Accordion = nativeParts.Accordion.bind({ Accordion: AccordionPart })
 
-function AccordionItem({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof AccordionItemPart>, "className"> & { readonly className?: string }) {
-  return <AccordionItemPart className={cn(controlParts.AccordionItem.className, className)} {...props} />
-}
+const AccordionItem = styledPart(AccordionItemPart)(controlParts.AccordionItem)
 
 function AccordionTrigger({
   className,

@@ -12,35 +12,21 @@ import { XIcon } from "lucide-react"
 
 import { kitActions } from "@inventory/ui/KitActions.data"
 import { nativeParts } from "@inventory/ui/NativeParts.data"
-import { popupParts } from "@inventory/ui/PopupParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { popupParts } from "@inventory/ui/components/PopupParts.data"
 import { Button } from "@inventory/ui/components/button"
-
-const DialogHost = nativeParts.Dialog.bind({ Dialog: DialogPart })
-const DialogTriggerHost = nativeParts.DialogTrigger.bind({ DialogTrigger: DialogTriggerPart })
-const DialogCloseHost = nativeParts.DialogClose.bind({ DialogClose: DialogClosePart })
 
 // ui-sdk's Dialog: the content is shown in the browser's top layer with `showModal`-like behaviour, in place in the
 // tree (no portal), centred by the popover box itself (`inset: 0; margin: auto`), so no fixed position or translate.
 // Each part writes its own `data-slot` (`dialog-content`, `dialog-backdrop`, ...); `className` is a string here.
 
-function Dialog({ ...props }: React.ComponentProps<typeof DialogPart>) {
-  return <DialogHost {...props} />
-}
+const Dialog = nativeParts.Dialog.bind({ Dialog: DialogPart })
 
-function DialogTrigger({ ...props }: React.ComponentProps<typeof DialogTriggerPart>) {
-  return <DialogTriggerHost {...props} />
-}
+const DialogTrigger = nativeParts.DialogTrigger.bind({ DialogTrigger: DialogTriggerPart })
 
-function DialogClose({ ...props }: React.ComponentProps<typeof DialogClosePart>) {
-  return <DialogCloseHost {...props} />
-}
+const DialogClose = nativeParts.DialogClose.bind({ DialogClose: DialogClosePart })
 
-function DialogBackdrop({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof DialogBackdropPart>, "className"> & { readonly className?: string }) {
-  return <DialogBackdropPart className={cn(popupParts.DialogBackdrop.className, className)} {...props} />
-}
+const DialogBackdrop = styledPart(DialogBackdropPart)(popupParts.DialogBackdrop)
 
 function DialogContent({
   className,
@@ -70,9 +56,7 @@ function DialogContent({
   )
 }
 
-function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="dialog-header" className={cn(popupParts.DialogHeader.className, className)} {...props} />
-}
+const DialogHeader = styledPart("div")({ ...popupParts.DialogHeader, attributes: { "data-slot": "dialog-header" } })
 
 function DialogFooter({
   className,
@@ -90,19 +74,9 @@ function DialogFooter({
   )
 }
 
-function DialogTitle({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof DialogTitlePart>, "className"> & { readonly className?: string }) {
-  return <DialogTitlePart className={cn(popupParts.DialogTitle.className, className)} {...props} />
-}
+const DialogTitle = styledPart(DialogTitlePart)(popupParts.DialogTitle)
 
-function DialogDescription({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof DialogDescriptionPart>, "className"> & { readonly className?: string }) {
-  return <DialogDescriptionPart className={cn(popupParts.DialogDescription.className, className)} {...props} />
-}
+const DialogDescription = styledPart(DialogDescriptionPart)(popupParts.DialogDescription)
 
 export {
   /**

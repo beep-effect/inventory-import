@@ -8,7 +8,7 @@ import type { Column, RowData } from "@tanstack/react-table"
 import { Subscribe } from "@tanstack/react-table"
 import { PlusCircle, XCircle } from "lucide-react"
 
-import { tableParts } from "@inventory/ui/TableParts.data"
+import { tableParts } from "@inventory/ui/components/TableParts.data"
 import { Button } from "@inventory/ui/components/button"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import type { ColumnSelectOption } from "@inventory/ui/components/data-table/data-table-types"

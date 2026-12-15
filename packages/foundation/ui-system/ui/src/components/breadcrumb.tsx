@@ -4,23 +4,22 @@ import { cn } from "cn"
 import { ChevronRight, MoreHorizontal } from "lucide-react"
 
 import { kitActions } from "@inventory/ui/KitActions.data"
-import { navigationParts } from "@inventory/ui/NavigationParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { navigationParts } from "@inventory/ui/components/NavigationParts.data"
 
 function Breadcrumb({ ...props }: React.ComponentProps<"nav">) {
   return <nav aria-label={kitActions.Breadcrumb.label} data-slot="breadcrumb" {...props} />
 }
 
-function BreadcrumbList({ className, ...props }: React.ComponentProps<"ol">) {
-  return (
-    <ol data-slot="breadcrumb-list" className={cn(navigationParts.BreadcrumbList.className, className)} {...props} />
-  )
-}
+const BreadcrumbList = styledPart("ol")({
+  ...navigationParts.BreadcrumbList,
+  attributes: { "data-slot": "breadcrumb-list" }
+})
 
-function BreadcrumbItem({ className, ...props }: React.ComponentProps<"li">) {
-  return (
-    <li data-slot="breadcrumb-item" className={cn(navigationParts.BreadcrumbItem.className, className)} {...props} />
-  )
-}
+const BreadcrumbItem = styledPart("li")({
+  ...navigationParts.BreadcrumbItem,
+  attributes: { "data-slot": "breadcrumb-item" }
+})
 
 // An `a`, or the router link `render` gives (`render={<Link to="…" />}`).
 function BreadcrumbLink({

@@ -23,7 +23,7 @@ import { cn } from "cn"
 import { ArrowDownUp, ChevronsUpDown, GripVertical, Trash2 } from "lucide-react"
 import * as React from "react"
 
-import { tableParts } from "@inventory/ui/TableParts.data"
+import { tableParts } from "@inventory/ui/components/TableParts.data"
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"

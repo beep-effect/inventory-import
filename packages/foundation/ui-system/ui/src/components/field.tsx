@@ -21,8 +21,9 @@ import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
-import { controlParts } from "@inventory/ui/ControlParts.data"
 import { kitChoices } from "@inventory/ui/KitChoices.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
 import { Separator } from "@inventory/ui/components/separator"
 
 // ui-sdk's Field parts: the field gives its control a name, ids, `aria-describedby` and `aria-invalid`, so a caller
@@ -106,9 +107,7 @@ function Field({
   )
 }
 
-function FieldContent({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="field-content" className={cn(controlParts.FieldContent.className, className)} {...props} />
-}
+const FieldContent = styledPart("div")({ ...controlParts.FieldContent, attributes: { "data-slot": "field-content" } })
 
 function FieldLabel({
   className,
@@ -128,9 +127,7 @@ function FieldLabel({
   )
 }
 
-function FieldTitle({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="field-label" className={cn(controlParts.FieldTitle.className, className)} {...props} />
-}
+const FieldTitle = styledPart("div")({ ...controlParts.FieldTitle, attributes: { "data-slot": "field-label" } })
 
 function FieldDescription({
   className,

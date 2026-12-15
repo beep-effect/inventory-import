@@ -4,15 +4,15 @@ import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
-import { feedbackParts } from "@inventory/ui/FeedbackParts.data"
 import { kitChoices } from "@inventory/ui/KitChoices.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { feedbackParts } from "@inventory/ui/components/FeedbackParts.data"
 import { Separator } from "@inventory/ui/components/separator"
 
-function ItemGroup({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div role="list" data-slot="item-group" className={cn(feedbackParts.ItemGroup.className, className)} {...props} />
-  )
-}
+const ItemGroup = styledPart("div")({
+  ...feedbackParts.ItemGroup,
+  attributes: { role: "list", "data-slot": "item-group" }
+})
 
 // The part's own `data-slot="separator"` wins over any we pass, so the old slot is kept as `data-name`.
 function ItemSeparator({ className, ...props }: React.ComponentProps<typeof Separator>) {
@@ -92,13 +92,9 @@ function ItemMedia({
   )
 }
 
-function ItemContent({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="item-content" className={cn(feedbackParts.ItemContent.className, className)} {...props} />
-}
+const ItemContent = styledPart("div")({ ...feedbackParts.ItemContent, attributes: { "data-slot": "item-content" } })
 
-function ItemTitle({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="item-title" className={cn(feedbackParts.ItemTitle.className, className)} {...props} />
-}
+const ItemTitle = styledPart("div")({ ...feedbackParts.ItemTitle, attributes: { "data-slot": "item-title" } })
 
 function ItemDescription({ className, ...props }: React.ComponentProps<"p">) {
   return (
@@ -114,17 +110,11 @@ function ItemDescription({ className, ...props }: React.ComponentProps<"p">) {
   )
 }
 
-function ItemActions({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="item-actions" className={cn(feedbackParts.ItemActions.className, className)} {...props} />
-}
+const ItemActions = styledPart("div")({ ...feedbackParts.ItemActions, attributes: { "data-slot": "item-actions" } })
 
-function ItemHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="item-header" className={cn(feedbackParts.ItemHeader.className, className)} {...props} />
-}
+const ItemHeader = styledPart("div")({ ...feedbackParts.ItemHeader, attributes: { "data-slot": "item-header" } })
 
-function ItemFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="item-footer" className={cn(feedbackParts.ItemFooter.className, className)} {...props} />
-}
+const ItemFooter = styledPart("div")({ ...feedbackParts.ItemFooter, attributes: { "data-slot": "item-footer" } })
 
 export {
   /**

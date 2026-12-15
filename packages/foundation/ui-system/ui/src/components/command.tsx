@@ -20,7 +20,8 @@ import { cn } from "cn"
 import { SearchIcon } from "lucide-react"
 
 import { kitChoices } from "@inventory/ui/KitChoices.data"
-import { popupParts } from "@inventory/ui/PopupParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { popupParts } from "@inventory/ui/components/PopupParts.data"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@inventory/ui/components/dialog"
 
 // ui-sdk's Command: a search field over an always-open list. Focus stays in the field while the arrow keys move the
@@ -94,35 +95,15 @@ function CommandInput({
   )
 }
 
-function CommandList({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof CommandListPart>, "className"> & { readonly className?: string }) {
-  return <CommandListPart className={cn(popupParts.CommandList.className, className)} {...props} />
-}
+const CommandList = styledPart(CommandListPart)(popupParts.CommandList)
 
 // Shown while no command matches, and announced when it appears. ui-sdk places it outside the list.
-function CommandEmpty({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof CommandEmptyPart>, "className"> & { readonly className?: string }) {
-  return <CommandEmptyPart className={cn(popupParts.CommandEmpty.className, className)} {...props} />
-}
+const CommandEmpty = styledPart(CommandEmptyPart)(popupParts.CommandEmpty)
 
 // A polite live region for loading and result counts; its content is usually a function of its state.
-function CommandStatus({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof CommandStatusPart>, "className"> & { readonly className?: string }) {
-  return <CommandStatusPart className={cn(popupParts.CommandStatus.className, className)} {...props} />
-}
+const CommandStatus = styledPart(CommandStatusPart)(popupParts.CommandStatus)
 
-function CommandGroupLabel({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof CommandGroupLabelPart>, "className"> & { readonly className?: string }) {
-  return <CommandGroupLabelPart className={cn(popupParts.CommandGroupLabel.className, className)} {...props} />
-}
+const CommandGroupLabel = styledPart(CommandGroupLabelPart)(popupParts.CommandGroupLabel)
 
 // Local addition: `size="roomy"` gives the group's choices a little more room from the list's edge.
 const commandGroupVariants = cva(popupParts.CommandGroupSurface.className, {
@@ -151,43 +132,18 @@ function CommandGroup({
   )
 }
 
-function CommandSeparator({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof CommandSeparatorPart>, "className"> & { readonly className?: string }) {
-  return <CommandSeparatorPart className={cn(popupParts.CommandSeparator.className, className)} {...props} />
-}
+const CommandSeparator = styledPart(CommandSeparatorPart)(popupParts.CommandSeparator)
 
-function CommandItem({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof CommandItemPart>, "className"> & { readonly className?: string }) {
-  return <CommandItemPart className={cn(popupParts.CommandItem.className, className)} {...props} />
-}
+const CommandItem = styledPart(CommandItemPart)(popupParts.CommandItem)
 
-function CommandItemIcon({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof CommandItemIconPart>, "className"> & { readonly className?: string }) {
-  return <CommandItemIconPart className={cn(popupParts.CommandItemIcon.className, className)} {...props} />
-}
+const CommandItemIcon = styledPart(CommandItemIconPart)(popupParts.CommandItemIcon)
 
 // The command's text, with the part the search matched in a `<mark>`, drawn bold rather than highlighted.
-function CommandItemText({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof CommandItemTextPart>, "className"> & { readonly className?: string }) {
-  return <CommandItemTextPart className={cn(popupParts.CommandItemText.className, className)} {...props} />
-}
+const CommandItemText = styledPart(CommandItemTextPart)(popupParts.CommandItemText)
 
 // Inside an item it shows that item's `shortcut`, formatted for the platform; it also takes its own `shortcut`, or
 // children.
-function CommandShortcut({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof CommandShortcutPart>, "className"> & { readonly className?: string }) {
-  return <CommandShortcutPart className={cn(popupParts.CommandShortcut.className, className)} {...props} />
-}
+const CommandShortcut = styledPart(CommandShortcutPart)(popupParts.CommandShortcut)
 
 export {
   /**

@@ -4,8 +4,8 @@ import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
-import { controlParts } from "@inventory/ui/ControlParts.data"
 import { kitChoices } from "@inventory/ui/KitChoices.data"
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
 
 const badgeVariants = cva(controlParts.BadgeSurface.className, {
   variants: {

@@ -10,7 +10,7 @@ import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-r
 import * as React from "react"
 
 import { kitActions } from "@inventory/ui/KitActions.data"
-import { tableParts } from "@inventory/ui/TableParts.data"
+import { tableParts } from "@inventory/ui/components/TableParts.data"
 import { Button } from "@inventory/ui/components/button"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { DEFAULT_PAGE_SIZE_OPTIONS, getVisibleSelectedRows } from "@inventory/ui/components/data-table/data-table-utils"

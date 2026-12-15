@@ -4,8 +4,9 @@ import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
-import { feedbackParts } from "@inventory/ui/FeedbackParts.data"
 import { kitChoices } from "@inventory/ui/KitChoices.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { feedbackParts } from "@inventory/ui/components/FeedbackParts.data"
 import { Button } from "@inventory/ui/components/button"
 
 const attachmentVariants = cva(feedbackParts.AttachmentSurface.className, {
@@ -74,21 +75,15 @@ function AttachmentMedia({
   )
 }
 
-function AttachmentContent({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="attachment-content"
-      className={cn(feedbackParts.AttachmentContent.className, className)}
-      {...props}
-    />
-  )
-}
+const AttachmentContent = styledPart("div")({
+  ...feedbackParts.AttachmentContent,
+  attributes: { "data-slot": "attachment-content" }
+})
 
-function AttachmentTitle({ className, ...props }: React.ComponentProps<"span">) {
-  return (
-    <span data-slot="attachment-title" className={cn(feedbackParts.AttachmentTitle.className, className)} {...props} />
-  )
-}
+const AttachmentTitle = styledPart("span")({
+  ...feedbackParts.AttachmentTitle,
+  attributes: { "data-slot": "attachment-title" }
+})
 
 function AttachmentDescription({ className, ...props }: React.ComponentProps<"span">) {
   return (
@@ -100,15 +95,10 @@ function AttachmentDescription({ className, ...props }: React.ComponentProps<"sp
   )
 }
 
-function AttachmentActions({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="attachment-actions"
-      className={cn(feedbackParts.AttachmentActions.className, className)}
-      {...props}
-    />
-  )
-}
+const AttachmentActions = styledPart("div")({
+  ...feedbackParts.AttachmentActions,
+  attributes: { "data-slot": "attachment-actions" }
+})
 
 // Drawn through our Button, whose `data-slot="button"` wins; the old slot is kept as `data-name`.
 function AttachmentAction({ className, variant, size = "icon-xs", ...props }: React.ComponentProps<typeof Button>) {
@@ -144,11 +134,10 @@ function AttachmentTrigger({
   )
 }
 
-function AttachmentGroup({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div data-slot="attachment-group" className={cn(feedbackParts.AttachmentGroup.className, className)} {...props} />
-  )
-}
+const AttachmentGroup = styledPart("div")({
+  ...feedbackParts.AttachmentGroup,
+  attributes: { "data-slot": "attachment-group" }
+})
 
 export {
   /**

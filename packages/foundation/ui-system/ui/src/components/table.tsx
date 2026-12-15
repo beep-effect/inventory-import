@@ -5,7 +5,8 @@ import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
 import { kitChoices } from "@inventory/ui/KitChoices.data"
-import { layoutParts } from "@inventory/ui/LayoutParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { layoutParts } from "@inventory/ui/components/LayoutParts.data"
 
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
@@ -35,9 +36,7 @@ function TableHeader({
   return <thead data-slot="table-header" className={cn(tableHeaderVariants({ variant }), className)} {...props} />
 }
 
-function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
-  return <tbody data-slot="table-body" className={cn(layoutParts.TableBody.className, className)} {...props} />
-}
+const TableBody = styledPart("tbody")({ ...layoutParts.TableBody, attributes: { "data-slot": "table-body" } })
 
 // Local addition: `held` is a totals row held at the foot of a scrolling region (the caller places it): no colour of
 // its own, its hairline drawn inside each cell so it stays as the rows scroll over it.
@@ -163,9 +162,10 @@ function TableCell({
   )
 }
 
-function TableCaption({ className, ...props }: React.ComponentProps<"caption">) {
-  return <caption data-slot="table-caption" className={cn(layoutParts.TableCaption.className, className)} {...props} />
-}
+const TableCaption = styledPart("caption")({
+  ...layoutParts.TableCaption,
+  attributes: { "data-slot": "table-caption" }
+})
 
 export {
   /**

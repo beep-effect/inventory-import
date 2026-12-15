@@ -19,18 +19,14 @@ import {
 import { cn } from "cn"
 import { ArrowLeft, ArrowRight } from "lucide-react"
 
-import { navigationParts } from "@inventory/ui/NavigationParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { navigationParts } from "@inventory/ui/components/NavigationParts.data"
 import { Button } from "@inventory/ui/components/button"
 
 // The root writes `data-orientation`; the buttons read it through the `carousel` group to sit beside or above the
 // slides. The page counts from 1 (`page`, `defaultPage`, `onPageChange`), and a `controller` from
 // `createCarouselController()` pages it from anywhere. Name it with `aria-label`.
-function Carousel({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof CarouselPart>, "className"> & { readonly className?: string }) {
-  return <CarouselPart className={cn(navigationParts.Carousel.className, className)} {...props} />
-}
+const Carousel = styledPart(CarouselPart)(navigationParts.Carousel)
 
 // The scrolling window and the row (or column) of slides in it: our props go to the row. The gap is on the row, so a
 // slide's basis is its whole share of the view.
@@ -47,12 +43,7 @@ function CarouselContent({
 
 // One slide: ui-sdk labels it ("1 of 5") and makes it inert while out of view; it writes `data-active` on the current
 // page's slides and `data-in-view` on those in view.
-function CarouselItem({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof CarouselItemPart>, "className"> & { readonly className?: string }) {
-  return <CarouselItemPart className={cn(navigationParts.CarouselItem.className, className)} {...props} />
-}
+const CarouselItem = styledPart(CarouselItemPart)(navigationParts.CarouselItem)
 
 type CarouselStepProps<Part extends typeof CarouselPreviousPart | typeof CarouselNextPart> = Omit<
   React.ComponentProps<Part>,

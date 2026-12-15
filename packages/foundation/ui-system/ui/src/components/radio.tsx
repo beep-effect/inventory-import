@@ -7,7 +7,8 @@ import { cn } from "cn"
 import { CircleIcon } from "lucide-react"
 import type * as React from "react"
 
-import { controlParts } from "@inventory/ui/ControlParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
 
 // ui-sdk's Radio: one tab stop for the group, arrow keys between radios, and a hidden native radio for the form. The
 // group's value is `null` while nothing is checked. Each part writes its own `data-slot` (`radio-group`, `radio`,
@@ -20,12 +21,7 @@ function RadioGroup<T extends string = string>({
   return <RadioGroupPart<T> className={cn(controlParts.RadioGroup.className, className)} {...props} />
 }
 
-function RadioIndicator({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof RadioIndicatorPart>, "className"> & { readonly className?: string }) {
-  return <RadioIndicatorPart className={cn(controlParts.RadioIndicator.className, className)} {...props} />
-}
+const RadioIndicator = styledPart(RadioIndicatorPart)(controlParts.RadioIndicator)
 
 function Radio({
   className,

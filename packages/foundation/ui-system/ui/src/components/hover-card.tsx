@@ -10,18 +10,15 @@ import { cn } from "cn"
 
 import { kitChoices } from "@inventory/ui/KitChoices.data"
 import { nativeParts } from "@inventory/ui/NativeParts.data"
-import { popupParts } from "@inventory/ui/PopupParts.data"
-
-const HoverCardHost = nativeParts.HoverCard.bind({ HoverCard: HoverCardPart })
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { popupParts } from "@inventory/ui/components/PopupParts.data"
 
 // ui-sdk's Hover Card: a preview that opens when the pointer rests on its trigger or keyboard focus stays on it
 // (`delay`, 600 ms by default; `closeDelay`, 300 ms). The trigger is a link (an `a`, so give it an `href`); anything
 // else is given through `render`, and it must be focusable to open for keyboard users. The content opens in the
 // browser's top layer in place (no portal), and the layer strips the browser's popover box, so these classes draw it.
 
-function HoverCard({ ...props }: React.ComponentProps<typeof HoverCardPart>) {
-  return <HoverCardHost {...props} />
-}
+const HoverCard = nativeParts.HoverCard.bind({ HoverCard: HoverCardPart })
 
 // A trigger drawn as text (`variant="text"`) is cut to one line, with the ring a keyboard user sees once the text is
 // made focusable (a `tabIndex` on the element `render` gives).
@@ -64,12 +61,7 @@ function HoverCardContent({
 
 // The card places the arrow on the edge that faces its trigger and writes that side on it; the square is turned so
 // its two bordered edges face outward.
-function HoverCardArrow({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof HoverCardArrowPart>, "className"> & { readonly className?: string }) {
-  return <HoverCardArrowPart className={cn(popupParts.HoverCardArrow.className, className)} {...props} />
-}
+const HoverCardArrow = styledPart(HoverCardArrowPart)(popupParts.HoverCardArrow)
 
 export {
   /**

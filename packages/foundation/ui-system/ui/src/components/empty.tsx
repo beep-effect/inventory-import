@@ -2,16 +2,13 @@ import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
-import { feedbackParts } from "@inventory/ui/FeedbackParts.data"
 import { kitChoices } from "@inventory/ui/KitChoices.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { feedbackParts } from "@inventory/ui/components/FeedbackParts.data"
 
-function Empty({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="empty" className={cn(feedbackParts.Empty.className, className)} {...props} />
-}
+const Empty = styledPart("div")({ ...feedbackParts.Empty, attributes: { "data-slot": "empty" } })
 
-function EmptyHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="empty-header" className={cn(feedbackParts.EmptyHeader.className, className)} {...props} />
-}
+const EmptyHeader = styledPart("div")({ ...feedbackParts.EmptyHeader, attributes: { "data-slot": "empty-header" } })
 
 const emptyMediaVariants = cva(feedbackParts.EmptyMediaSurface.className, {
   variants: {
@@ -40,19 +37,14 @@ function EmptyMedia({
   )
 }
 
-function EmptyTitle({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="empty-title" className={cn(feedbackParts.EmptyTitle.className, className)} {...props} />
-}
+const EmptyTitle = styledPart("div")({ ...feedbackParts.EmptyTitle, attributes: { "data-slot": "empty-title" } })
 
-function EmptyDescription({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div data-slot="empty-description" className={cn(feedbackParts.EmptyDescription.className, className)} {...props} />
-  )
-}
+const EmptyDescription = styledPart("div")({
+  ...feedbackParts.EmptyDescription,
+  attributes: { "data-slot": "empty-description" }
+})
 
-function EmptyContent({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="empty-content" className={cn(feedbackParts.EmptyContent.className, className)} {...props} />
-}
+const EmptyContent = styledPart("div")({ ...feedbackParts.EmptyContent, attributes: { "data-slot": "empty-content" } })
 
 export {
   /**

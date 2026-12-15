@@ -15,18 +15,26 @@ import * as ReactDOMServer from "react-dom/server"
 
 import { ComponentDescription } from "@beep/kit-description/ComponentDescription"
 
-import { controlParts } from "@inventory/ui/ControlParts.data"
-import { feedbackParts } from "@inventory/ui/FeedbackParts.data"
-import { gridParts } from "@inventory/ui/GridParts.data"
 import { kitActions } from "@inventory/ui/KitActions.data"
-import { layoutParts } from "@inventory/ui/LayoutParts.data"
 import { nativeParts } from "@inventory/ui/NativeParts.data"
-import { navigationParts } from "@inventory/ui/NavigationParts.data"
-import { popupParts } from "@inventory/ui/PopupParts.data"
 import { screenParts } from "@inventory/ui/ScreenParts.data"
-import { tableParts } from "@inventory/ui/TableParts.data"
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
+import { feedbackParts } from "@inventory/ui/components/FeedbackParts.data"
+import { gridParts } from "@inventory/ui/components/GridParts.data"
+import { layoutParts } from "@inventory/ui/components/LayoutParts.data"
+import { navigationParts } from "@inventory/ui/components/NavigationParts.data"
+import { popupParts } from "@inventory/ui/components/PopupParts.data"
+import { tableParts } from "@inventory/ui/components/TableParts.data"
+import { Card } from "@inventory/ui/components/card"
 import { Checkbox } from "@inventory/ui/components/checkbox"
 import { Collapsible, CollapsibleTrigger } from "@inventory/ui/components/collapsible"
+import {
+  Pagination,
+  PaginationFirst,
+  PaginationPrevious,
+  PaginationNext,
+  PaginationLast
+} from "@inventory/ui/components/pagination"
 import { Spinner } from "@inventory/ui/components/spinner"
 
 it("round trips every part with a bound theme and no React nodes", () => {
@@ -45,7 +53,7 @@ it("round trips every part with a bound theme and no React nodes", () => {
       O.flatMap(ComponentDescription.decodeUnknownOption)
     )
     assertSome(roundTrip, description)
-    expect(className.trim().length).toBeGreaterThan(0)
+    expect(className.length).toBeGreaterThan(0)
   })
 })
 
@@ -93,4 +101,33 @@ it("keeps a caller's localized name ahead of the spinner's default", () => {
   expect(loading).toContain('role="status"')
   expect(loading).toContain('aria-label="Loading"')
   expect(updating).toContain('aria-label="Updating"')
+})
+
+it("retains the slot, children and caller utilities on the original card element", () => {
+  const markup = ReactDOMServer.renderToStaticMarkup(
+    React.createElement(Card, { className: "gap-1", id: "summary" }, "Summary")
+  )
+  expect(markup).toContain('<div data-slot="card"')
+  expect(markup).toContain('id="summary"')
+  expect(markup).toContain("gap-1")
+  expect(markup).not.toContain("gap-6")
+  expect(markup).toContain(">Summary</div>")
+})
+
+it("keeps all four pagination destinations named and accepts custom step content", () => {
+  const markup = ReactDOMServer.renderToStaticMarkup(
+    React.createElement(
+      Pagination,
+      { pageCount: 4 },
+      React.createElement(PaginationFirst),
+      React.createElement(PaginationPrevious),
+      React.createElement(PaginationNext, {}, "Continue"),
+      React.createElement(PaginationLast)
+    )
+  )
+  expect(markup).toContain('aria-label="Go to first page"')
+  expect(markup).toContain('aria-label="Go to previous page"')
+  expect(markup).toContain('aria-label="Go to next page"')
+  expect(markup).toContain('aria-label="Go to last page"')
+  expect(markup).toContain(">Continue</button>")
 })

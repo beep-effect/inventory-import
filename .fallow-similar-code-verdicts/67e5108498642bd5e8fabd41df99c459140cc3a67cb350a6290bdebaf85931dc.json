@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:67e5108498642bd5e8fabd41df99c459140cc3a67cb350a6290bdebaf85931dc",
+  "review_key": "similar-code:review:v1:c5f91f1ce78c058073cf92c78a5b69f714188945efc769ecfdddea9f9250eadf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The action bar reads orientation and open state across its portal. The stepper needs its own controller and registered steps."
+}

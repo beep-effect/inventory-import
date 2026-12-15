@@ -20,11 +20,9 @@ import {
 
 import { kitActions } from "@inventory/ui/KitActions.data"
 import { nativeParts } from "@inventory/ui/NativeParts.data"
-import { navigationParts } from "@inventory/ui/NavigationParts.data"
+import { navigationParts } from "@inventory/ui/components/NavigationParts.data"
 import type { Button } from "@inventory/ui/components/button"
 import { buttonVariants } from "@inventory/ui/components/button"
-
-const PaginationItemHost = nativeParts.PaginationItem.bind({ PaginationItem: PaginationItemPart })
 
 // ui-sdk's Pagination: the root holds the page (`page`, `defaultPage`, `onPageChange`, `pageCount` or `total` with
 // `pageSize`), the list's children may be a function of `{ items }`, and the current link carries `data-current` and
@@ -59,9 +57,7 @@ function PaginationList({
   return <PaginationListPart className={cn(navigationParts.PaginationList.className, className)} {...props} />
 }
 
-function PaginationItem({ ...props }: React.ComponentProps<typeof PaginationItemPart>) {
-  return <PaginationItemHost {...props} />
-}
+const PaginationItem = nativeParts.PaginationItem.bind({ PaginationItem: PaginationItemPart })
 
 function PaginationLink({
   className,
@@ -80,73 +76,61 @@ function PaginationLink({
 type StepProps = Omit<React.ComponentProps<typeof PaginationPreviousPart>, "className"> &
   ButtonSize & { readonly className?: string | undefined }
 
-function PaginationPrevious({ className, size = "default", children, ...props }: StepProps) {
-  return (
-    <PaginationPreviousPart
-      aria-label={navigationParts.PaginationPrevious.label}
-      className={cn(
-        buttonVariants({ variant: "ghost", size }),
-        navigationParts.PaginationPrevious.className,
-        stepClassName,
-        className
-      )}
-      {...props}
-    >
-      {children ?? (
-        <>
-          <ChevronLeftIcon />
-          <span className="hidden sm:block">Previous</span>
-        </>
-      )}
-    </PaginationPreviousPart>
-  )
-}
+const pageStep =
+  (Host: typeof PaginationPreviousPart) =>
+  (step: {
+    readonly label: string
+    readonly size: StepProps["size"]
+    readonly className?: string
+    readonly content: React.ReactNode
+  }) =>
+    function PageStep({ className, size = step.size, children, ...props }: StepProps) {
+      return (
+        <Host
+          aria-label={step.label}
+          className={cn(buttonVariants({ variant: "ghost", size }), step.className, stepClassName, className)}
+          {...props}
+        >
+          {children ?? step.content}
+        </Host>
+      )
+    }
 
-function PaginationNext({ className, size = "default", children, ...props }: StepProps) {
-  return (
-    <PaginationNextPart
-      aria-label={navigationParts.PaginationNext.label}
-      className={cn(
-        buttonVariants({ variant: "ghost", size }),
-        navigationParts.PaginationNext.className,
-        stepClassName,
-        className
-      )}
-      {...props}
-    >
-      {children ?? (
-        <>
-          <span className="hidden sm:block">Next</span>
-          <ChevronRightIcon />
-        </>
-      )}
-    </PaginationNextPart>
+const PaginationPrevious = pageStep(PaginationPreviousPart)({
+  label: navigationParts.PaginationPrevious.label,
+  size: "default",
+  className: navigationParts.PaginationPrevious.className,
+  content: (
+    <>
+      <ChevronLeftIcon />
+      <span className="hidden sm:block">Previous</span>
+    </>
   )
-}
+})
 
-function PaginationFirst({ className, size = "icon", children, ...props }: StepProps) {
-  return (
-    <PaginationFirstPart
-      aria-label={kitActions.GoToFirstPage.label}
-      className={cn(buttonVariants({ variant: "ghost", size }), stepClassName, className)}
-      {...props}
-    >
-      {children ?? <ChevronsLeftIcon />}
-    </PaginationFirstPart>
+const PaginationNext = pageStep(PaginationNextPart)({
+  label: navigationParts.PaginationNext.label,
+  size: "default",
+  className: navigationParts.PaginationNext.className,
+  content: (
+    <>
+      <span className="hidden sm:block">Next</span>
+      <ChevronRightIcon />
+    </>
   )
-}
+})
 
-function PaginationLast({ className, size = "icon", children, ...props }: StepProps) {
-  return (
-    <PaginationLastPart
-      aria-label={kitActions.GoToLastPage.label}
-      className={cn(buttonVariants({ variant: "ghost", size }), stepClassName, className)}
-      {...props}
-    >
-      {children ?? <ChevronsRightIcon />}
-    </PaginationLastPart>
-  )
-}
+const PaginationFirst = pageStep(PaginationFirstPart)({
+  label: kitActions.GoToFirstPage.label,
+  size: "icon",
+  content: <ChevronsLeftIcon />
+})
+
+const PaginationLast = pageStep(PaginationLastPart)({
+  label: kitActions.GoToLastPage.label,
+  size: "icon",
+  content: <ChevronsRightIcon />
+})
 
 // The part writes `aria-hidden`; the pages either side say which pages there are, so no screen-reader text.
 function PaginationEllipsis({

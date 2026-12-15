@@ -28,7 +28,8 @@ import { cn } from "cn"
 import * as React from "react"
 
 import { kitChoices } from "@inventory/ui/KitChoices.data"
-import { layoutParts } from "@inventory/ui/LayoutParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { layoutParts } from "@inventory/ui/components/LayoutParts.data"
 
 type SortableChangeDetails = ChangeDetails<ReorderReason>
 
@@ -247,12 +248,7 @@ function SortableItem({
   )
 }
 
-function SortableItemHandle({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof ItemHandlePart>, "className"> & { readonly className?: string }) {
-  return <ItemHandlePart className={cn(layoutParts.SortableItemHandle.className, className)} {...props} />
-}
+const SortableItemHandle = styledPart(ItemHandlePart)(layoutParts.SortableItemHandle)
 
 export {
   /**

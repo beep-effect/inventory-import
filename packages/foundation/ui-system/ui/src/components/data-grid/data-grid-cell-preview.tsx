@@ -14,7 +14,7 @@ import { cn } from "cn"
 import { Check } from "lucide-react"
 import type * as React from "react"
 
-import { gridParts } from "@inventory/ui/GridParts.data"
+import { gridParts } from "@inventory/ui/components/GridParts.data"
 import { badgeVariants } from "@inventory/ui/components/badge"
 import { useCellValue } from "@inventory/ui/components/data-grid/data-grid-cell"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"

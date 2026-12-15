@@ -13,23 +13,16 @@ import { cn } from "cn"
 
 import { kitChoices } from "@inventory/ui/KitChoices.data"
 import { nativeParts } from "@inventory/ui/NativeParts.data"
-import { popupParts } from "@inventory/ui/PopupParts.data"
-
-const PopoverHost = nativeParts.Popover.bind({ Popover: PopoverPart })
-const PopoverTriggerHost = nativeParts.PopoverTrigger.bind({ PopoverTrigger: PopoverTriggerPart })
-const PopoverCloseHost = nativeParts.PopoverClose.bind({ PopoverClose: PopoverClosePart })
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { popupParts } from "@inventory/ui/components/PopupParts.data"
 
 // ui-sdk's Popover: the content opens in the browser's top layer, in place in the tree (no portal), placed against
 // its trigger or against `anchor` (an element, a selector, a point). The layer strips the browser's popover box, so
 // the border, padding and background come from these classes. The content grows from `--transform-origin`.
 
-function Popover({ ...props }: React.ComponentProps<typeof PopoverPart>) {
-  return <PopoverHost {...props} />
-}
+const Popover = nativeParts.Popover.bind({ Popover: PopoverPart })
 
-function PopoverTrigger({ ...props }: React.ComponentProps<typeof PopoverTriggerPart>) {
-  return <PopoverTriggerHost {...props} />
-}
+const PopoverTrigger = nativeParts.PopoverTrigger.bind({ PopoverTrigger: PopoverTriggerPart })
 
 // Local additions. `variant`: `cell` is square, laid over a table cell it edits; `note` is a few words of text;
 // `alert` says what is wrong in red. `size`: `flush` holds a calendar or a list edge to edge; `tight` is a small note;
@@ -74,37 +67,18 @@ function PopoverContent({
   )
 }
 
-function PopoverHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="popover-header" className={cn(popupParts.PopoverHeader.className, className)} {...props} />
-}
+const PopoverHeader = styledPart("div")({ ...popupParts.PopoverHeader, attributes: { "data-slot": "popover-header" } })
 
-function PopoverTitle({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof PopoverTitlePart>, "className"> & { readonly className?: string }) {
-  return <PopoverTitlePart className={cn(popupParts.PopoverTitle.className, className)} {...props} />
-}
+const PopoverTitle = styledPart(PopoverTitlePart)(popupParts.PopoverTitle)
 
-function PopoverDescription({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof PopoverDescriptionPart>, "className"> & { readonly className?: string }) {
-  return <PopoverDescriptionPart className={cn(popupParts.PopoverDescription.className, className)} {...props} />
-}
+const PopoverDescription = styledPart(PopoverDescriptionPart)(popupParts.PopoverDescription)
 
 // Local additions: a pointer to the trigger, and a close control for a popover that holds a decision. The popover
 // places the arrow on the edge that faces the trigger and writes that side on it; the square is turned so its two
 // bordered edges face outward.
-function PopoverArrow({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof PopoverArrowPart>, "className"> & { readonly className?: string }) {
-  return <PopoverArrowPart className={cn(popupParts.PopoverArrow.className, className)} {...props} />
-}
+const PopoverArrow = styledPart(PopoverArrowPart)(popupParts.PopoverArrow)
 
-function PopoverClose({ ...props }: React.ComponentProps<typeof PopoverClosePart>) {
-  return <PopoverCloseHost {...props} />
-}
+const PopoverClose = nativeParts.PopoverClose.bind({ PopoverClose: PopoverClosePart })
 
 export {
   /**

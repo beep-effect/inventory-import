@@ -4,8 +4,8 @@ import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
-import { controlParts } from "@inventory/ui/ControlParts.data"
 import { kitChoices } from "@inventory/ui/KitChoices.data"
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
 import { Separator } from "@inventory/ui/components/separator"
 
 const buttonGroupVariants = cva(controlParts.ButtonGroupSurface.className, {

@@ -5,8 +5,9 @@ import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
-import { controlParts } from "@inventory/ui/ControlParts.data"
 import { kitChoices } from "@inventory/ui/KitChoices.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
 import { Button } from "@inventory/ui/components/button"
 import { Input } from "@inventory/ui/components/input"
 import { Textarea } from "@inventory/ui/components/textarea"
@@ -115,9 +116,7 @@ function InputGroupButton({
   )
 }
 
-function InputGroupText({ className, ...props }: React.ComponentProps<"span">) {
-  return <span className={cn(controlParts.InputGroupText.className, className)} {...props} />
-}
+const InputGroupText = styledPart("span")(controlParts.InputGroupText)
 
 // Local addition: `variant="figures"` is a number typed at the end of its box, in figures that line up.
 const inputGroupInputVariants = cva(controlParts.InputGroupInputSurface.className, {

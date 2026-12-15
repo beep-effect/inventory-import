@@ -1,7 +1,7 @@
 import { Separator as SeparatorPart } from "@ui-sdk/react/separator"
 import { cn } from "cn"
 
-import { layoutParts } from "@inventory/ui/LayoutParts.data"
+import { layoutParts } from "@inventory/ui/components/LayoutParts.data"
 
 // ui-sdk's Separator writes `data-slot="separator"` and `data-orientation` itself; decorative renders `role="none"`.
 function Separator({

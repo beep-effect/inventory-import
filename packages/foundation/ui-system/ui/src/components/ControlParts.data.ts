@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import { decorativePart, kitPart } from "./KitPart.rules.ts"
+import { decorativePart, kitPart } from "@inventory/ui/KitPart.rules"
 
 /**
  * The control parts and their treatments in the current theme.

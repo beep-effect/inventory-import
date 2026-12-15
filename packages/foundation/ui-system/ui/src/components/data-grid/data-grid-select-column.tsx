@@ -14,8 +14,8 @@ import { Subscribe } from "@tanstack/react-table"
 import { cn } from "cn"
 import * as React from "react"
 
-import { gridParts } from "@inventory/ui/GridParts.data"
 import { kitActions } from "@inventory/ui/KitActions.data"
+import { gridParts } from "@inventory/ui/components/GridParts.data"
 import { Checkbox } from "@inventory/ui/components/checkbox"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 

@@ -1,7 +1,7 @@
 import { Textarea as TextareaPart } from "@ui-sdk/react/textarea"
 import { cn } from "cn"
 
-import { controlParts } from "@inventory/ui/ControlParts.data"
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
 
 type TextareaProps = Omit<React.ComponentProps<typeof TextareaPart>, "className"> & {
   readonly className?: string | undefined

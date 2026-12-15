@@ -17,7 +17,7 @@ import * as React from "react"
 // Local change: clipboard actions use the page runtime at the menu event boundary.
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
-import { gridParts } from "@inventory/ui/GridParts.data"
+import { gridParts } from "@inventory/ui/components/GridParts.data"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type { ContextMenuState } from "@inventory/ui/components/data-grid/data-grid-types"
 import { Menu, MenuContent, MenuItem, MenuSeparator } from "@inventory/ui/components/menu"

@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import { contentPart, kitPart } from "./KitPart.rules.ts"
+import { contentPart, kitPart } from "@inventory/ui/KitPart.rules"
 
 /**
  * The table parts and their treatments in the current theme.

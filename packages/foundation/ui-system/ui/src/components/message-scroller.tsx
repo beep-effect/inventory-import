@@ -6,7 +6,8 @@ import { createParts } from "@ui-sdk/react/primitive"
 import { cn } from "cn"
 import { ArrowDownIcon } from "lucide-react"
 
-import { feedbackParts } from "@inventory/ui/FeedbackParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { feedbackParts } from "@inventory/ui/components/FeedbackParts.data"
 import { Button } from "@inventory/ui/components/button"
 
 // A conversation that follows new messages at its end and lets go when the reader scrolls up, on ui-sdk's
@@ -87,33 +88,13 @@ const parts = createParts(messageScroller, {
   button: "button"
 })
 
-function MessageScroller({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof parts.Root>, "className"> & { readonly className?: string }) {
-  return <parts.Root className={cn(feedbackParts.MessageScroller.className, className)} {...props} />
-}
+const MessageScroller = styledPart(parts.Root)(feedbackParts.MessageScroller)
 
-function MessageScrollerViewport({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof parts.Viewport>, "className"> & { readonly className?: string }) {
-  return <parts.Viewport className={cn(feedbackParts.MessageScrollerViewport.className, className)} {...props} />
-}
+const MessageScrollerViewport = styledPart(parts.Viewport)(feedbackParts.MessageScrollerViewport)
 
-function MessageScrollerContent({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof parts.Content>, "className"> & { readonly className?: string }) {
-  return <parts.Content className={cn(feedbackParts.MessageScrollerContent.className, className)} {...props} />
-}
+const MessageScrollerContent = styledPart(parts.Content)(feedbackParts.MessageScrollerContent)
 
-function MessageScrollerItem({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof parts.Item>, "className"> & { readonly className?: string }) {
-  return <parts.Item className={cn(feedbackParts.MessageScrollerItem.className, className)} {...props} />
-}
+const MessageScrollerItem = styledPart(parts.Item)(feedbackParts.MessageScrollerItem)
 
 // Drawn with our `Button`; only the end is a destination now.
 function MessageScrollerButton({

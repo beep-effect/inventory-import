@@ -18,7 +18,7 @@ import type { Column, RowData } from "@tanstack/react-table"
 import { cn } from "cn"
 import * as React from "react"
 
-import { tableParts } from "@inventory/ui/TableParts.data"
+import { tableParts } from "@inventory/ui/components/TableParts.data"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { boundsDraft, oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 import type { ColumnFilterItem } from "@inventory/ui/components/data-table/data-table-types"

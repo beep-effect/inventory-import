@@ -10,7 +10,7 @@ import * as A from "effect/Array"
 import { cn } from "cn"
 import * as React from "react"
 
-import { layoutParts } from "@inventory/ui/LayoutParts.data"
+import { layoutParts } from "@inventory/ui/components/LayoutParts.data"
 import {
   Table,
   TableBody,

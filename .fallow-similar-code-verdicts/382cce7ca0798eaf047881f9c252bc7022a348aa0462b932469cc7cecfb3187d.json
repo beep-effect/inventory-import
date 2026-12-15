@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:382cce7ca0798eaf047881f9c252bc7022a348aa0462b932469cc7cecfb3187d",
+  "review_key": "similar-code:review:v1:6708005717bad30dd7d0b787700805d08fd8a31cb581a186ef4cbb4b06d3fe28",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "InputGroupTextarea places the textarea inside a group with the group's control styling. Textarea binds the standalone ui-sdk field."
+}

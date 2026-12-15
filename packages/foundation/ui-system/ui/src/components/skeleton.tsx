@@ -1,10 +1,7 @@
-import { cn } from "cn"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { layoutParts } from "@inventory/ui/components/LayoutParts.data"
 
-import { layoutParts } from "@inventory/ui/LayoutParts.data"
-
-function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="skeleton" className={cn(layoutParts.Skeleton.className, className)} {...props} />
-}
+const Skeleton = styledPart("div")({ ...layoutParts.Skeleton, attributes: { "data-slot": "skeleton" } })
 
 export {
   /**

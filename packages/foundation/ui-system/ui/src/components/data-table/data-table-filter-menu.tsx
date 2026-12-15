@@ -24,7 +24,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { dateOfIsoDay, isoDayOf } from "@inventory/ui/Dates.rules"
 import { kitActions } from "@inventory/ui/KitActions.data"
-import { tableParts } from "@inventory/ui/TableParts.data"
+import { tableParts } from "@inventory/ui/components/TableParts.data"
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"

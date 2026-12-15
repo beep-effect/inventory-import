@@ -1,7 +1,7 @@
 import { Input as InputPart } from "@ui-sdk/react/input"
 import { cn } from "cn"
 
-import { controlParts } from "@inventory/ui/ControlParts.data"
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
 
 type InputProps = Omit<React.ComponentProps<typeof InputPart>, "className"> & {
   readonly className?: string | undefined

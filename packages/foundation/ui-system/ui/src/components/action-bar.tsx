@@ -29,7 +29,7 @@ import * as ReactDOM from "react-dom"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { navigationParts } from "@inventory/ui/NavigationParts.data"
+import { navigationParts } from "@inventory/ui/components/NavigationParts.data"
 import { Button } from "@inventory/ui/components/button"
 import type { Direction } from "@inventory/ui/components/direction"
 import { useDirection } from "@inventory/ui/components/direction"

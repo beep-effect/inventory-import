@@ -4,8 +4,9 @@ import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
-import { feedbackParts } from "@inventory/ui/FeedbackParts.data"
 import { kitChoices } from "@inventory/ui/KitChoices.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { feedbackParts } from "@inventory/ui/components/FeedbackParts.data"
 
 const markerVariants = cva(feedbackParts.MarkerSurface.className, {
   variants: {
@@ -45,9 +46,10 @@ function MarkerIcon({ className, ...props }: React.ComponentProps<"span">) {
   )
 }
 
-function MarkerContent({ className, ...props }: React.ComponentProps<"span">) {
-  return <span data-slot="marker-content" className={cn(feedbackParts.MarkerContent.className, className)} {...props} />
-}
+const MarkerContent = styledPart("span")({
+  ...feedbackParts.MarkerContent,
+  attributes: { "data-slot": "marker-content" }
+})
 
 export {
   /**

@@ -9,7 +9,8 @@ import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
 import { kitChoices } from "@inventory/ui/KitChoices.data"
-import { navigationParts } from "@inventory/ui/NavigationParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { navigationParts } from "@inventory/ui/components/NavigationParts.data"
 
 // ui-sdk's Tabs: the value is `string | null` (`null` selects nothing), `activation` replaces `activationMode`, and
 // every part writes its own `data-slot` and `data-orientation`; the selected tab and its panel carry `data-selected`.
@@ -61,12 +62,7 @@ function TabsTab({
   )
 }
 
-function TabsPanel({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof TabsPanelPart>, "className"> & { readonly className?: string }) {
-  return <TabsPanelPart className={cn(navigationParts.TabsPanel.className, className)} {...props} />
-}
+const TabsPanel = styledPart(TabsPanelPart)(navigationParts.TabsPanel)
 
 export {
   /**

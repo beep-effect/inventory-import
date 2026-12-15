@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import { decorativePart, kitPart, namedPart } from "./KitPart.rules.ts"
+import { decorativePart, kitPart, namedPart } from "@inventory/ui/KitPart.rules"
 
 /**
  * The navigation parts and their treatments in the current theme.

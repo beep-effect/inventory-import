@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import { kitPart, namedPart } from "./KitPart.rules.ts"
+import { kitPart, namedPart } from "@inventory/ui/KitPart.rules"
 
 /**
  * The popup parts and their treatments in the current theme.

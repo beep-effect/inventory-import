@@ -34,7 +34,7 @@ import * as React from "react"
 // Local change: run file-cell actions on the page runtime.
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
-import { gridParts } from "@inventory/ui/GridParts.data"
+import { gridParts } from "@inventory/ui/components/GridParts.data"
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"

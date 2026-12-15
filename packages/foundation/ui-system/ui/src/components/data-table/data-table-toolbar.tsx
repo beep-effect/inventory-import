@@ -18,7 +18,7 @@ import { CalendarIcon, PlusCircle, X } from "lucide-react"
 import * as React from "react"
 
 import { kitActions } from "@inventory/ui/KitActions.data"
-import { tableParts } from "@inventory/ui/TableParts.data"
+import { tableParts } from "@inventory/ui/components/TableParts.data"
 import { Button } from "@inventory/ui/components/button"
 import type { DataTableDateFilter as DateFilter } from "@inventory/ui/components/data-table/data-table-date-filter"
 import { DataTableFacetedFilter } from "@inventory/ui/components/data-table/data-table-faceted-filter"

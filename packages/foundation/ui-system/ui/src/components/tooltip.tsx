@@ -7,10 +7,10 @@ import {
 import { cn } from "cn"
 
 import { nativeParts } from "@inventory/ui/NativeParts.data"
-import { popupParts } from "@inventory/ui/PopupParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { popupParts } from "@inventory/ui/components/PopupParts.data"
 
 const TooltipHost = nativeParts.Tooltip.bind({ Tooltip: TooltipPart })
-const TooltipTriggerHost = nativeParts.TooltipTrigger.bind({ TooltipTrigger: TooltipTriggerPart })
 
 // ui-sdk's Tooltip: no provider. Tooltips group on their own (the next one within 400 ms opens at once, with
 // `data-instant`, and skips its animation), and the delay is set here once: 0 ms, as the sidebar's provider gave every
@@ -21,16 +21,9 @@ function Tooltip({ delay = 0, ...props }: React.ComponentProps<typeof TooltipPar
   return <TooltipHost delay={delay} {...props} />
 }
 
-function TooltipTrigger({ ...props }: React.ComponentProps<typeof TooltipTriggerPart>) {
-  return <TooltipTriggerHost {...props} />
-}
+const TooltipTrigger = nativeParts.TooltipTrigger.bind({ TooltipTrigger: TooltipTriggerPart })
 
-function TooltipArrow({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof TooltipArrowPart>, "className"> & { readonly className?: string }) {
-  return <TooltipArrowPart className={cn(popupParts.TooltipArrow.className, className)} {...props} />
-}
+const TooltipArrow = styledPart(TooltipArrowPart)(popupParts.TooltipArrow)
 
 function TooltipContent({
   className,

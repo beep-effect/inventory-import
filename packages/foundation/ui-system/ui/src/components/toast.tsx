@@ -5,7 +5,7 @@ import { Toast, ToastAction, ToastClose, ToastDescription, ToastRegion, ToastTit
 import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon, XIcon } from "lucide-react"
 
 import { kitActions } from "@inventory/ui/KitActions.data"
-import { popupParts } from "@inventory/ui/PopupParts.data"
+import { popupParts } from "@inventory/ui/components/PopupParts.data"
 
 // What one toast says and does, its title and description being anything React draws.
 type ToastOptions = ToastOptionsOf<React.ReactNode>

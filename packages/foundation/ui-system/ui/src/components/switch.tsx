@@ -2,18 +2,14 @@ import { Switch as SwitchPart, SwitchThumb as SwitchThumbPart } from "@ui-sdk/re
 import { cn } from "cn"
 import type * as React from "react"
 
-import { controlParts } from "@inventory/ui/ControlParts.data"
 import { kitChoices } from "@inventory/ui/KitChoices.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
 
 // ui-sdk's Switch: a button with the `switch` role and a hidden native checkbox for the form. The switch and its thumb
 // write `data-checked`/`data-unchecked` and their own `data-slot` (`switch`, `switch-thumb`); `data-size` is ours.
 
-function SwitchThumb({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof SwitchThumbPart>, "className"> & { readonly className?: string }) {
-  return <SwitchThumbPart className={cn(controlParts.SwitchThumb.className, className)} {...props} />
-}
+const SwitchThumb = styledPart(SwitchThumbPart)(controlParts.SwitchThumb)
 
 function Switch({
   className,

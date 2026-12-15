@@ -62,8 +62,8 @@ import * as React from "react"
 import { pageRuntime } from "@beep/browser/PageRuntime"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { controlParts } from "@inventory/ui/ControlParts.data"
 import { nativeParts } from "@inventory/ui/NativeParts.data"
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
 import { Button } from "@inventory/ui/components/button"
 import { useDirection } from "@inventory/ui/components/direction"
 

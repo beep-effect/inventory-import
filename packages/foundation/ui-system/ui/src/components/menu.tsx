@@ -26,13 +26,8 @@ import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
 
 import { kitChoices } from "@inventory/ui/KitChoices.data"
 import { nativeParts } from "@inventory/ui/NativeParts.data"
-import { popupParts } from "@inventory/ui/PopupParts.data"
-
-const MenuHost = nativeParts.Menu.bind({ Menu: MenuPart })
-const MenuContextTriggerHost = nativeParts.MenuContextTrigger.bind({ MenuContextTrigger: MenuContextTriggerPart })
-const MenuGroupHost = nativeParts.MenuGroup.bind({ MenuGroup: MenuGroupPart })
-const MenuRadioGroupHost = nativeParts.MenuRadioGroup.bind({ MenuRadioGroup: MenuRadioGroupPart })
-const MenuSubHost = nativeParts.MenuSub.bind({ MenuSub: MenuSubPart })
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { popupParts } from "@inventory/ui/components/PopupParts.data"
 
 // ui-sdk's Menu: one component for the dropdown (a `MenuTrigger`) and the context menu (a `MenuContextTrigger`). The
 // content opens in the browser's top layer, in place in the tree (no portal), and keeps the browser's popover box, so
@@ -52,9 +47,7 @@ const itemClasses =
 // left; one menu has one placement, and the right one is kept.
 const indicatorClasses = "pointer-events-none absolute right-2 flex size-3.5 items-center justify-center"
 
-function Menu({ ...props }: React.ComponentProps<typeof MenuPart>) {
-  return <MenuHost {...props} />
-}
+const Menu = nativeParts.Menu.bind({ Menu: MenuPart })
 
 // Local addition: a trigger that fills a table cell (@inventory/data-table): `heading` is a column's heading, its icons
 // quiet; `total` a totals cell's calculation, in figures that line up. Both draw the hover, the open menu and the
@@ -84,9 +77,7 @@ function MenuTrigger({
 
 // A context menu's area: a right-click, a long press, Shift+F10 or the menu key opens the menu at the pointer. Give it
 // `tabIndex={0}` so the keyboard can reach it.
-function MenuContextTrigger({ ...props }: React.ComponentProps<typeof MenuContextTriggerPart>) {
-  return <MenuContextTriggerHost {...props} />
-}
+const MenuContextTrigger = nativeParts.MenuContextTrigger.bind({ MenuContextTrigger: MenuContextTriggerPart })
 
 function MenuContent({
   className,
@@ -102,9 +93,7 @@ function MenuContent({
   )
 }
 
-function MenuGroup({ ...props }: React.ComponentProps<typeof MenuGroupPart>) {
-  return <MenuGroupHost {...props} />
-}
+const MenuGroup = nativeParts.MenuGroup.bind({ MenuGroup: MenuGroupPart })
 
 function MenuGroupLabel({
   className,
@@ -179,9 +168,7 @@ function MenuCheckboxItem({
   )
 }
 
-function MenuRadioGroup({ ...props }: React.ComponentProps<typeof MenuRadioGroupPart>) {
-  return <MenuRadioGroupHost {...props} />
-}
+const MenuRadioGroup = nativeParts.MenuRadioGroup.bind({ MenuRadioGroup: MenuRadioGroupPart })
 
 function MenuRadioItem({
   className,
@@ -201,39 +188,17 @@ function MenuRadioItem({
   )
 }
 
-function MenuItemIndicator({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof MenuItemIndicatorPart>, "className"> & { readonly className?: string }) {
-  return <MenuItemIndicatorPart className={cn(popupParts.MenuItemIndicator.className, className)} {...props} />
-}
+const MenuItemIndicator = styledPart(MenuItemIndicatorPart)(popupParts.MenuItemIndicator)
 
-function MenuItemIcon({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof MenuItemIconPart>, "className"> & { readonly className?: string }) {
-  return <MenuItemIconPart className={cn(popupParts.MenuItemIcon.className, className)} {...props} />
-}
+const MenuItemIcon = styledPart(MenuItemIconPart)(popupParts.MenuItemIcon)
 
-function MenuSeparator({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof MenuSeparatorPart>, "className"> & { readonly className?: string }) {
-  return <MenuSeparatorPart className={cn(popupParts.MenuSeparator.className, className)} {...props} />
-}
+const MenuSeparator = styledPart(MenuSeparatorPart)(popupParts.MenuSeparator)
 
 // The part ui-sdk draws for an item's `shortcut` prop, which is the preferred way to show one: it prints the keys for
 // the platform and sets `aria-keyshortcuts`. Placed by hand, it shows its children.
-function MenuShortcut({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof MenuShortcutPart>, "className"> & { readonly className?: string }) {
-  return <MenuShortcutPart className={cn(popupParts.MenuShortcut.className, className)} {...props} />
-}
+const MenuShortcut = styledPart(MenuShortcutPart)(popupParts.MenuShortcut)
 
-function MenuSub({ ...props }: React.ComponentProps<typeof MenuSubPart>) {
-  return <MenuSubHost {...props} />
-}
+const MenuSub = nativeParts.MenuSub.bind({ MenuSub: MenuSubPart })
 
 function MenuSubTrigger({
   className,

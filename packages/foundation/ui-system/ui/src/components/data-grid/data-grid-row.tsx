@@ -31,7 +31,7 @@ import type { VirtualItem } from "@tanstack/react-virtual"
 import { cn } from "cn"
 import * as React from "react"
 
-import { gridParts } from "@inventory/ui/GridParts.data"
+import { gridParts } from "@inventory/ui/components/GridParts.data"
 import { DataGridDataCell } from "@inventory/ui/components/data-grid/data-grid-data-cell"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"

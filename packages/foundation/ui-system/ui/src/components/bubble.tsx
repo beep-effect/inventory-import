@@ -4,12 +4,11 @@ import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
-import { feedbackParts } from "@inventory/ui/FeedbackParts.data"
 import { kitChoices } from "@inventory/ui/KitChoices.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { feedbackParts } from "@inventory/ui/components/FeedbackParts.data"
 
-function BubbleGroup({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="bubble-group" className={cn(feedbackParts.BubbleGroup.className, className)} {...props} />
-}
+const BubbleGroup = styledPart("div")({ ...feedbackParts.BubbleGroup, attributes: { "data-slot": "bubble-group" } })
 
 const bubbleVariants = cva(feedbackParts.BubbleSurface.className, {
   variants: {

@@ -20,7 +20,7 @@ import { createColumnHelper } from "@tanstack/react-table"
 import type * as React from "react"
 
 import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth.atoms"
-import { tableParts } from "@inventory/ui/TableParts.data"
+import { tableParts } from "@inventory/ui/components/TableParts.data"
 import { DataTable } from "@inventory/ui/components/data-table/data-table"
 import { DataTableCards } from "@inventory/ui/components/data-table/data-table-cards"
 import { DataTableColumnHeader } from "@inventory/ui/components/data-table/data-table-column-header"

@@ -2,7 +2,7 @@ import * as A from "effect/Array"
 
 import { cn } from "cn"
 
-import { tableParts } from "@inventory/ui/TableParts.data"
+import { tableParts } from "@inventory/ui/components/TableParts.data"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@inventory/ui/components/table"
 

@@ -5,7 +5,7 @@ import * as A from "effect/Array"
 import type { ReactTable, RowData } from "@tanstack/react-table"
 import { FlexRender } from "@tanstack/react-table"
 
-import { tableParts } from "@inventory/ui/TableParts.data"
+import { tableParts } from "@inventory/ui/components/TableParts.data"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
 /*

@@ -2,8 +2,9 @@ import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
-import { feedbackParts } from "@inventory/ui/FeedbackParts.data"
 import { kitChoices } from "@inventory/ui/KitChoices.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { feedbackParts } from "@inventory/ui/components/FeedbackParts.data"
 
 const alertVariants = cva(feedbackParts.AlertSurface.className, {
   variants: {
@@ -21,15 +22,12 @@ function Alert({ className, variant, ...props }: React.ComponentProps<"div"> & V
   return <div data-slot="alert" role="alert" className={cn(alertVariants({ variant }), className)} {...props} />
 }
 
-function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="alert-title" className={cn(feedbackParts.AlertTitle.className, className)} {...props} />
-}
+const AlertTitle = styledPart("div")({ ...feedbackParts.AlertTitle, attributes: { "data-slot": "alert-title" } })
 
-function AlertDescription({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div data-slot="alert-description" className={cn(feedbackParts.AlertDescription.className, className)} {...props} />
-  )
-}
+const AlertDescription = styledPart("div")({
+  ...feedbackParts.AlertDescription,
+  attributes: { "data-slot": "alert-description" }
+})
 
 export {
   /**

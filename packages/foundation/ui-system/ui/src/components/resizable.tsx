@@ -8,26 +8,18 @@ import {
 import { cn } from "cn"
 import { GripVerticalIcon } from "lucide-react"
 
-import { layoutParts } from "@inventory/ui/LayoutParts.data"
 import { nativeParts } from "@inventory/ui/NativeParts.data"
-
-const ResizablePanelHost = nativeParts.ResizablePanel.bind({ ResizablePanel: ResizablePanelPart })
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { layoutParts } from "@inventory/ui/components/LayoutParts.data"
 
 // ui-sdk's Resizable: the group lays its panels out along `orientation` and writes it as `data-orientation` on every
 // part. A handle's own `aria-orientation` is the cross axis (a horizontal group's handle is a vertical line), so the
 // handle's look keys on that. The layout is reported by `onLayoutChange` while it moves and `onLayoutCommit` once it
 // settles; `autoSaveId` keeps it between visits.
 
-function Resizable({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof ResizablePart>, "className"> & { readonly className?: string }) {
-  return <ResizablePart className={cn(layoutParts.Resizable.className, className)} {...props} />
-}
+const Resizable = styledPart(ResizablePart)(layoutParts.Resizable)
 
-function ResizablePanel({ ...props }: React.ComponentProps<typeof ResizablePanelPart>) {
-  return <ResizablePanelHost {...props} />
-}
+const ResizablePanel = nativeParts.ResizablePanel.bind({ ResizablePanel: ResizablePanelPart })
 
 // A handle needs a name ("Resize sidebar"); without one it is called "Resize".
 function ResizableHandle({

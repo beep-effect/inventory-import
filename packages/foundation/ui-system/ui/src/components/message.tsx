@@ -1,10 +1,9 @@
 import { cn } from "cn"
 
-import { feedbackParts } from "@inventory/ui/FeedbackParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { feedbackParts } from "@inventory/ui/components/FeedbackParts.data"
 
-function MessageGroup({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="message-group" className={cn(feedbackParts.MessageGroup.className, className)} {...props} />
-}
+const MessageGroup = styledPart("div")({ ...feedbackParts.MessageGroup, attributes: { "data-slot": "message-group" } })
 
 function Message({ className, align = "start", ...props }: React.ComponentProps<"div"> & { align?: "start" | "end" }) {
   return (
@@ -12,23 +11,25 @@ function Message({ className, align = "start", ...props }: React.ComponentProps<
   )
 }
 
-function MessageAvatar({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="message-avatar" className={cn(feedbackParts.MessageAvatar.className, className)} {...props} />
-}
+const MessageAvatar = styledPart("div")({
+  ...feedbackParts.MessageAvatar,
+  attributes: { "data-slot": "message-avatar" }
+})
 
-function MessageContent({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div data-slot="message-content" className={cn(feedbackParts.MessageContent.className, className)} {...props} />
-  )
-}
+const MessageContent = styledPart("div")({
+  ...feedbackParts.MessageContent,
+  attributes: { "data-slot": "message-content" }
+})
 
-function MessageHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="message-header" className={cn(feedbackParts.MessageHeader.className, className)} {...props} />
-}
+const MessageHeader = styledPart("div")({
+  ...feedbackParts.MessageHeader,
+  attributes: { "data-slot": "message-header" }
+})
 
-function MessageFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="message-footer" className={cn(feedbackParts.MessageFooter.className, className)} {...props} />
-}
+const MessageFooter = styledPart("div")({
+  ...feedbackParts.MessageFooter,
+  attributes: { "data-slot": "message-footer" }
+})
 
 export {
   /**

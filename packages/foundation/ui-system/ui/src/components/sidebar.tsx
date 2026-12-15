@@ -23,7 +23,8 @@ import * as React from "react"
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import { kitChoices } from "@inventory/ui/KitChoices.data"
-import { navigationParts } from "@inventory/ui/NavigationParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { navigationParts } from "@inventory/ui/components/NavigationParts.data"
 import { Button } from "@inventory/ui/components/button"
 import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
 import { keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
@@ -367,27 +368,21 @@ function SidebarInput({ className, ...props }: React.ComponentProps<typeof Input
   )
 }
 
-function SidebarHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="sidebar-header"
-      data-sidebar="header"
-      className={cn(navigationParts.SidebarHeader.className, className)}
-      {...props}
-    />
-  )
-}
+const SidebarHeader = styledPart("div")({
+  ...navigationParts.SidebarHeader,
+  attributes: {
+    "data-slot": "sidebar-header",
+    "data-sidebar": "header"
+  }
+})
 
-function SidebarFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="sidebar-footer"
-      data-sidebar="footer"
-      className={cn(navigationParts.SidebarFooter.className, className)}
-      {...props}
-    />
-  )
-}
+const SidebarFooter = styledPart("div")({
+  ...navigationParts.SidebarFooter,
+  attributes: {
+    "data-slot": "sidebar-footer",
+    "data-sidebar": "footer"
+  }
+})
 
 function SidebarSeparator({ className, ...props }: React.ComponentProps<typeof Separator>) {
   return (
@@ -400,27 +395,21 @@ function SidebarSeparator({ className, ...props }: React.ComponentProps<typeof S
   )
 }
 
-function SidebarContent({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="sidebar-content"
-      data-sidebar="content"
-      className={cn(navigationParts.SidebarContent.className, className)}
-      {...props}
-    />
-  )
-}
+const SidebarContent = styledPart("div")({
+  ...navigationParts.SidebarContent,
+  attributes: {
+    "data-slot": "sidebar-content",
+    "data-sidebar": "content"
+  }
+})
 
-function SidebarGroup({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="sidebar-group"
-      data-sidebar="group"
-      className={cn(navigationParts.SidebarGroup.className, className)}
-      {...props}
-    />
-  )
-}
+const SidebarGroup = styledPart("div")({
+  ...navigationParts.SidebarGroup,
+  attributes: {
+    "data-slot": "sidebar-group",
+    "data-sidebar": "group"
+  }
+})
 
 // A `div`, or the element `render` gives, with the label's look.
 function SidebarGroupLabel({
@@ -468,38 +457,29 @@ function SidebarGroupAction({
   )
 }
 
-function SidebarGroupContent({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="sidebar-group-content"
-      data-sidebar="group-content"
-      className={cn(navigationParts.SidebarGroupContent.className, className)}
-      {...props}
-    />
-  )
-}
+const SidebarGroupContent = styledPart("div")({
+  ...navigationParts.SidebarGroupContent,
+  attributes: {
+    "data-slot": "sidebar-group-content",
+    "data-sidebar": "group-content"
+  }
+})
 
-function SidebarMenu({ className, ...props }: React.ComponentProps<"ul">) {
-  return (
-    <ul
-      data-slot="sidebar-menu"
-      data-sidebar="menu"
-      className={cn(navigationParts.SidebarMenu.className, className)}
-      {...props}
-    />
-  )
-}
+const SidebarMenu = styledPart("ul")({
+  ...navigationParts.SidebarMenu,
+  attributes: {
+    "data-slot": "sidebar-menu",
+    "data-sidebar": "menu"
+  }
+})
 
-function SidebarMenuItem({ className, ...props }: React.ComponentProps<"li">) {
-  return (
-    <li
-      data-slot="sidebar-menu-item"
-      data-sidebar="menu-item"
-      className={cn(navigationParts.SidebarMenuItem.className, className)}
-      {...props}
-    />
-  )
-}
+const SidebarMenuItem = styledPart("li")({
+  ...navigationParts.SidebarMenuItem,
+  attributes: {
+    "data-slot": "sidebar-menu-item",
+    "data-sidebar": "menu-item"
+  }
+})
 
 const sidebarMenuButtonVariants = cva(navigationParts.SidebarMenuButtonSurface.className, {
   variants: {
@@ -664,16 +644,13 @@ function SidebarMenuSub({ className, ...props }: React.ComponentProps<"ul">) {
   )
 }
 
-function SidebarMenuSubItem({ className, ...props }: React.ComponentProps<"li">) {
-  return (
-    <li
-      data-slot="sidebar-menu-sub-item"
-      data-sidebar="menu-sub-item"
-      className={cn(navigationParts.SidebarMenuSubItem.className, className)}
-      {...props}
-    />
-  )
-}
+const SidebarMenuSubItem = styledPart("li")({
+  ...navigationParts.SidebarMenuSubItem,
+  attributes: {
+    "data-slot": "sidebar-menu-sub-item",
+    "data-sidebar": "menu-sub-item"
+  }
+})
 
 // A link, or the element `render` gives, under a menu entry.
 function SidebarMenuSubButton({

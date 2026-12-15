@@ -5,7 +5,8 @@ import {
 } from "@ui-sdk/react/avatar"
 import { cn } from "cn"
 
-import { feedbackParts } from "@inventory/ui/FeedbackParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { feedbackParts } from "@inventory/ui/components/FeedbackParts.data"
 
 // ui-sdk's Avatar: each part writes its own `data-slot` and `data-loading-status` (idle, loading, loaded, error); the
 // image keeps its own hidden styles until it loads. `data-size` is ours.
@@ -21,19 +22,9 @@ function Avatar({
   return <AvatarPart data-size={size} className={cn(feedbackParts.Avatar.className, className)} {...props} />
 }
 
-function AvatarImage({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof AvatarImagePart>, "className"> & { readonly className?: string }) {
-  return <AvatarImagePart className={cn(feedbackParts.AvatarImage.className, className)} {...props} />
-}
+const AvatarImage = styledPart(AvatarImagePart)(feedbackParts.AvatarImage)
 
-function AvatarFallback({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof AvatarFallbackPart>, "className"> & { readonly className?: string }) {
-  return <AvatarFallbackPart className={cn(feedbackParts.AvatarFallback.className, className)} {...props} />
-}
+const AvatarFallback = styledPart(AvatarFallbackPart)(feedbackParts.AvatarFallback)
 
 function AvatarBadge({ className, ...props }: React.ComponentProps<"span">) {
   return (
@@ -51,19 +42,12 @@ function AvatarBadge({ className, ...props }: React.ComponentProps<"span">) {
   )
 }
 
-function AvatarGroup({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="avatar-group" className={cn(feedbackParts.AvatarGroup.className, className)} {...props} />
-}
+const AvatarGroup = styledPart("div")({ ...feedbackParts.AvatarGroup, attributes: { "data-slot": "avatar-group" } })
 
-function AvatarGroupCount({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="avatar-group-count"
-      className={cn(feedbackParts.AvatarGroupCount.className, className)}
-      {...props}
-    />
-  )
-}
+const AvatarGroupCount = styledPart("div")({
+  ...feedbackParts.AvatarGroupCount,
+  attributes: { "data-slot": "avatar-group-count" }
+})
 
 export {
   /**

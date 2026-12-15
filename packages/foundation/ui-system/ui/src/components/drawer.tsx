@@ -14,11 +14,10 @@ import { cn } from "cn"
 import { XIcon } from "lucide-react"
 
 import { nativeParts } from "@inventory/ui/NativeParts.data"
-import { popupParts } from "@inventory/ui/PopupParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { popupParts } from "@inventory/ui/components/PopupParts.data"
 
 const DrawerHost = nativeParts.Drawer.bind({ Drawer: DrawerPart })
-const DrawerTriggerHost = nativeParts.DrawerTrigger.bind({ DrawerTrigger: DrawerTriggerPart })
-const DrawerCloseHost = nativeParts.DrawerClose.bind({ DrawerClose: DrawerClosePart })
 
 // ui-sdk's Drawer, which also holds what was the sheet: a panel along one edge of the screen that can be swiped back
 // to that edge. The edge is `side` on the root (ours defaults to the right, where the sheets were; ui-sdk's to the
@@ -30,21 +29,12 @@ function Drawer({ side = "right", ...props }: React.ComponentProps<typeof Drawer
   return <DrawerHost side={side} {...props} />
 }
 
-function DrawerTrigger({ ...props }: React.ComponentProps<typeof DrawerTriggerPart>) {
-  return <DrawerTriggerHost {...props} />
-}
+const DrawerTrigger = nativeParts.DrawerTrigger.bind({ DrawerTrigger: DrawerTriggerPart })
 
-function DrawerClose({ ...props }: React.ComponentProps<typeof DrawerClosePart>) {
-  return <DrawerCloseHost {...props} />
-}
+const DrawerClose = nativeParts.DrawerClose.bind({ DrawerClose: DrawerClosePart })
 
 // A colour only: the drawer sets the backdrop's opacity from `--drawer-dim` as the sheet moves.
-function DrawerBackdrop({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof DrawerBackdropPart>, "className"> & { readonly className?: string }) {
-  return <DrawerBackdropPart className={cn(popupParts.DrawerBackdrop.className, className)} {...props} />
-}
+const DrawerBackdrop = styledPart(DrawerBackdropPart)(popupParts.DrawerBackdrop)
 
 function DrawerContent({
   className,
@@ -100,27 +90,13 @@ function DrawerHandle({
   return <DrawerHandlePart aria-label={label} className={cn(popupParts.DrawerHandle.className, className)} {...props} />
 }
 
-function DrawerHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="drawer-header" className={cn(popupParts.DrawerHeader.className, className)} {...props} />
-}
+const DrawerHeader = styledPart("div")({ ...popupParts.DrawerHeader, attributes: { "data-slot": "drawer-header" } })
 
-function DrawerFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="drawer-footer" className={cn(popupParts.DrawerFooter.className, className)} {...props} />
-}
+const DrawerFooter = styledPart("div")({ ...popupParts.DrawerFooter, attributes: { "data-slot": "drawer-footer" } })
 
-function DrawerTitle({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof DrawerTitlePart>, "className"> & { readonly className?: string }) {
-  return <DrawerTitlePart className={cn(popupParts.DrawerTitle.className, className)} {...props} />
-}
+const DrawerTitle = styledPart(DrawerTitlePart)(popupParts.DrawerTitle)
 
-function DrawerDescription({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof DrawerDescriptionPart>, "className"> & { readonly className?: string }) {
-  return <DrawerDescriptionPart className={cn(popupParts.DrawerDescription.className, className)} {...props} />
-}
+const DrawerDescription = styledPart(DrawerDescriptionPart)(popupParts.DrawerDescription)
 
 export {
   /**

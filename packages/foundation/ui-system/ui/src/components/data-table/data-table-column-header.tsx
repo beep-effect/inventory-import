@@ -10,7 +10,7 @@ import { Subscribe } from "@tanstack/react-table"
 import { cn } from "cn"
 import { ChevronDown, ChevronUp, ChevronsUpDown, EyeOff } from "lucide-react"
 
-import { tableParts } from "@inventory/ui/TableParts.data"
+import { tableParts } from "@inventory/ui/components/TableParts.data"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { Menu, MenuCheckboxItem, MenuContent, MenuTrigger } from "@inventory/ui/components/menu"
 

@@ -3,8 +3,8 @@ import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
-import { controlParts } from "@inventory/ui/ControlParts.data"
 import { kitChoices } from "@inventory/ui/KitChoices.data"
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
 
 // Local change: `aria-disabled` looks like `disabled` but keeps the button in the tab order and under the pointer, so
 // a toolbar's Undo with nothing to undo can still say so in its tooltip.

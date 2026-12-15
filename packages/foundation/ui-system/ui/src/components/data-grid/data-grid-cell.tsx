@@ -23,7 +23,7 @@ import * as React from "react"
 // Local change: `flushSync`, for `typesInPlace` below.
 import * as ReactDOM from "react-dom"
 
-import { gridParts } from "@inventory/ui/GridParts.data"
+import { gridParts } from "@inventory/ui/components/GridParts.data"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 import type { DataGridCellProps, StopEditingOptions } from "@inventory/ui/components/data-grid/data-grid-types"

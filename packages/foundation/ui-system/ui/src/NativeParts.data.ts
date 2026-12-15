@@ -5,8 +5,7 @@
  */
 
 import * as A from "effect/Array"
-import * as O from "effect/Option"
-import * as R from "effect/Record"
+import * as S from "effect/Schema"
 
 import { ComponentDescription } from "@beep/kit-description/ComponentDescription"
 
@@ -20,8 +19,11 @@ const nativePart =
       tokens: [],
       states: A.map(states, (state) => [state, []] as const)
     })
-    const bind = <Host>(hosts: Readonly<Record<string, Host> & Record<Name, Host>>) =>
-      R.get<string, Host>(hosts, description.name).pipe(O.getOrThrow)
+    const bind = <Host>(hosts: Readonly<Record<Name, Host>>) => {
+      const key = description.name
+      S.asserts(S.Literal(name), key)
+      return hosts[key]
+    }
     return { description, bind }
   }
 

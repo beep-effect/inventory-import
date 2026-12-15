@@ -4,7 +4,7 @@ import * as A from "effect/Array"
 
 import { cn } from "cn"
 
-import { tableParts } from "@inventory/ui/TableParts.data"
+import { tableParts } from "@inventory/ui/components/TableParts.data"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@inventory/ui/components/table"
 
@@ -23,8 +23,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
  */
 export type FrameColumn = { readonly label?: string; readonly width?: number; readonly align?: "right" }
 
-/** One grey bar of a cell, in one of three widths so the rows do not look stamped; at the right in a number column. */
-function Bar(props: { seed: number; right?: boolean | undefined }) {
+/**
+ * Vary a loading cell's width by row and column and align numeric cells to the right.
+ *
+ * @category constructors
+ */
+export function SkeletonBar(props: { readonly seed: number; readonly right?: boolean | undefined }) {
   const n = props.seed % 3
   const width = n === 0 ? "w-2/3" : n === 1 ? "w-1/2" : "w-4/5"
   return <Skeleton className={cn(tableParts.Bar.className, width, props.right === true && "ml-auto")} />
@@ -60,7 +64,7 @@ export function DataTableFrameSkeleton(props: {
                   style={column.width === undefined ? {} : { width: column.width }}
                   className={column.align === "right" ? "text-right" : undefined}
                 >
-                  {column.label ?? <Bar seed={index} right={column.align === "right"} />}
+                  {column.label ?? <SkeletonBar seed={index} right={column.align === "right"} />}
                 </TableHead>
               ))}
             </TableRow>
@@ -71,7 +75,7 @@ export function DataTableFrameSkeleton(props: {
                   <TableRow key={row} className="hover:bg-transparent">
                     {A.map(props.columns, (column, index) => (
                       <TableCell key={index} className="h-9">
-                        <Bar seed={row + index} right={column.align === "right"} />
+                        <SkeletonBar seed={row + index} right={column.align === "right"} />
                       </TableCell>
                     ))}
                   </TableRow>

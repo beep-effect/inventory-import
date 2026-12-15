@@ -12,31 +12,20 @@ import {
 import { cn } from "cn"
 
 import { nativeParts } from "@inventory/ui/NativeParts.data"
-import { popupParts } from "@inventory/ui/PopupParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { popupParts } from "@inventory/ui/components/PopupParts.data"
 import { Button } from "@inventory/ui/components/button"
-
-const AlertDialogHost = nativeParts.AlertDialog.bind({ AlertDialog: AlertDialogPart })
-const AlertDialogTriggerHost = nativeParts.AlertDialogTrigger.bind({ AlertDialogTrigger: AlertDialogTriggerPart })
 
 // ui-sdk's Alert Dialog: always modal, never closed by an outside press, shown in the browser's top layer in place in
 // the tree (no portal) and centred by the popover box itself. Each answer is an `AlertDialogClose` whose `value` is
 // reported to `onOpenChange` as `details.returnValue`; an `action` that returns a Promise keeps the dialog open and the
 // button pending until it settles. Focus moves to the first Close part on open, so the safe answer (Cancel) goes first.
 
-function AlertDialog({ ...props }: React.ComponentProps<typeof AlertDialogPart>) {
-  return <AlertDialogHost {...props} />
-}
+const AlertDialog = nativeParts.AlertDialog.bind({ AlertDialog: AlertDialogPart })
 
-function AlertDialogTrigger({ ...props }: React.ComponentProps<typeof AlertDialogTriggerPart>) {
-  return <AlertDialogTriggerHost {...props} />
-}
+const AlertDialogTrigger = nativeParts.AlertDialogTrigger.bind({ AlertDialogTrigger: AlertDialogTriggerPart })
 
-function AlertDialogBackdrop({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof AlertDialogBackdropPart>, "className"> & { readonly className?: string }) {
-  return <AlertDialogBackdropPart className={cn(popupParts.AlertDialogBackdrop.className, className)} {...props} />
-}
+const AlertDialogBackdrop = styledPart(AlertDialogBackdropPart)(popupParts.AlertDialogBackdrop)
 
 function AlertDialogContent({
   className,
@@ -58,39 +47,24 @@ function AlertDialogContent({
   )
 }
 
-function AlertDialogHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div data-slot="alert-dialog-header" className={cn(popupParts.AlertDialogHeader.className, className)} {...props} />
-  )
-}
+const AlertDialogHeader = styledPart("div")({
+  ...popupParts.AlertDialogHeader,
+  attributes: { "data-slot": "alert-dialog-header" }
+})
 
-function AlertDialogFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div data-slot="alert-dialog-footer" className={cn(popupParts.AlertDialogFooter.className, className)} {...props} />
-  )
-}
+const AlertDialogFooter = styledPart("div")({
+  ...popupParts.AlertDialogFooter,
+  attributes: { "data-slot": "alert-dialog-footer" }
+})
 
-function AlertDialogTitle({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof AlertDialogTitlePart>, "className"> & { readonly className?: string }) {
-  return <AlertDialogTitlePart className={cn(popupParts.AlertDialogTitle.className, className)} {...props} />
-}
+const AlertDialogTitle = styledPart(AlertDialogTitlePart)(popupParts.AlertDialogTitle)
 
-function AlertDialogDescription({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof AlertDialogDescriptionPart>, "className"> & { readonly className?: string }) {
-  return (
-    <AlertDialogDescriptionPart className={cn(popupParts.AlertDialogDescription.className, className)} {...props} />
-  )
-}
+const AlertDialogDescription = styledPart(AlertDialogDescriptionPart)(popupParts.AlertDialogDescription)
 
-function AlertDialogMedia({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div data-slot="alert-dialog-media" className={cn(popupParts.AlertDialogMedia.className, className)} {...props} />
-  )
-}
+const AlertDialogMedia = styledPart("div")({
+  ...popupParts.AlertDialogMedia,
+  attributes: { "data-slot": "alert-dialog-media" }
+})
 
 // One part for every answer: `value="confirm"` is the agreeing one and looks like the primary button unless a variant
 // is given; any other answer (Cancel) is an outline button.

@@ -17,11 +17,9 @@ import { cva } from "class-variance-authority"
 import { cn } from "cn"
 import * as React from "react"
 
-import { controlParts } from "@inventory/ui/ControlParts.data"
 import { kitChoices } from "@inventory/ui/KitChoices.data"
 import { nativeParts } from "@inventory/ui/NativeParts.data"
-
-const ToggleIconHost = nativeParts.ToggleIcon.bind({ ToggleIcon: ToggleIconPart })
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
 
 // ui-sdk's Toggle: a button that writes `aria-pressed` and `data-pressed`. Inside a `ToggleGroup` the group's value
 // (always a list) decides which toggles are pressed, and a disabled toggle stays focusable with `aria-disabled`, so
@@ -86,9 +84,7 @@ function Toggle({
   )
 }
 
-function ToggleIcon({ ...props }: React.ComponentProps<typeof ToggleIconPart>) {
-  return <ToggleIconHost {...props} />
-}
+const ToggleIcon = nativeParts.ToggleIcon.bind({ ToggleIcon: ToggleIconPart })
 
 function ToggleGroup<T extends string = string>({
   className,

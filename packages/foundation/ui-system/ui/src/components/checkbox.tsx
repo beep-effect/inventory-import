@@ -9,17 +9,13 @@ import { cn } from "cn"
 import { CheckIcon, MinusIcon } from "lucide-react"
 import type * as React from "react"
 
-import { controlParts } from "@inventory/ui/ControlParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
 
 // ui-sdk's Checkbox: a button with the `checkbox` role and a hidden native checkbox for the form. The parts write
 // `data-checked`, `data-unchecked` and `data-indeterminate` themselves, and their own `data-slot`.
 
-function CheckboxIndicator({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof CheckboxIndicatorPart>, "className"> & { readonly className?: string }) {
-  return <CheckboxIndicatorPart className={cn(controlParts.CheckboxIndicator.className, className)} {...props} />
-}
+const CheckboxIndicator = styledPart(CheckboxIndicatorPart)(controlParts.CheckboxIndicator)
 
 function Checkbox({
   className,

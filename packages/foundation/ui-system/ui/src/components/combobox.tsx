@@ -29,14 +29,12 @@ import {
 import { cn } from "cn"
 import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react"
 
-import { controlParts } from "@inventory/ui/ControlParts.data"
 import { kitActions } from "@inventory/ui/KitActions.data"
 import { nativeParts } from "@inventory/ui/NativeParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
 import { buttonVariants } from "@inventory/ui/components/button"
 import { InputGroup, InputGroupAddon } from "@inventory/ui/components/input-group"
-
-const ComboboxValueHost = nativeParts.ComboboxValue.bind({ ComboboxValue: ComboboxValuePart })
-const ComboboxItemsHost = nativeParts.ComboboxItems.bind({ ComboboxItems: ComboboxItemsPart })
 
 // ui-sdk's Combobox: a text input that filters a list in a top-layer popup, in place in the tree (no portal). Focus
 // stays in the input while the arrow keys move the highlight (`data-highlighted`); a chosen item carries
@@ -51,23 +49,11 @@ const iconButtonClasses = buttonVariants({ variant: "ghost", size: "icon-xs" })
 const Combobox = ComboboxPart
 
 // Names the input (Base UI's `ComboboxLabel` named a group: that is `ComboboxGroupLabel` now).
-function ComboboxLabel({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof ComboboxLabelPart>, "className"> & { readonly className?: string }) {
-  return <ComboboxLabelPart className={cn(controlParts.ComboboxLabel.className, className)} {...props} />
-}
+const ComboboxLabel = styledPart(ComboboxLabelPart)(controlParts.ComboboxLabel)
 
-function ComboboxValue({ ...props }: React.ComponentProps<typeof ComboboxValuePart>) {
-  return <ComboboxValueHost {...props} />
-}
+const ComboboxValue = nativeParts.ComboboxValue.bind({ ComboboxValue: ComboboxValuePart })
 
-function ComboboxValueIcon({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof ComboboxValueIconPart>, "className"> & { readonly className?: string }) {
-  return <ComboboxValueIconPart className={cn(controlParts.ComboboxValueIcon.className, className)} {...props} />
-}
+const ComboboxValueIcon = styledPart(ComboboxValueIconPart)(controlParts.ComboboxValueIcon)
 
 // Opens and closes the list, out of the tab order beside the input. It draws a chevron after its children.
 function ComboboxTrigger({
@@ -162,19 +148,9 @@ function ComboboxContent({
 }
 
 // An arrow on the popup's edge, centred on the input by `--arrow-offset`, on the side the popup ended up.
-function ComboboxArrow({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof ComboboxArrowPart>, "className"> & { readonly className?: string }) {
-  return <ComboboxArrowPart className={cn(controlParts.ComboboxArrow.className, className)} {...props} />
-}
+const ComboboxArrow = styledPart(ComboboxArrowPart)(controlParts.ComboboxArrow)
 
-function ComboboxList({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof ComboboxListPart>, "className"> & { readonly className?: string }) {
-  return <ComboboxListPart className={cn(controlParts.ComboboxList.className, className)} {...props} />
-}
+const ComboboxList = styledPart(ComboboxListPart)(controlParts.ComboboxList)
 
 // Generic over the item's value, as ui-sdk's part is, with the check on the right while the item is selected.
 function ComboboxItem<T = string>({
@@ -195,32 +171,13 @@ function ComboboxItem<T = string>({
   )
 }
 
-function ComboboxItemText({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof ComboboxItemTextPart>, "className"> & { readonly className?: string }) {
-  return <ComboboxItemTextPart className={cn(controlParts.ComboboxItemText.className, className)} {...props} />
-}
+const ComboboxItemText = styledPart(ComboboxItemTextPart)(controlParts.ComboboxItemText)
 
-function ComboboxItemIcon({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof ComboboxItemIconPart>, "className"> & { readonly className?: string }) {
-  return <ComboboxItemIconPart className={cn(controlParts.ComboboxItemIcon.className, className)} {...props} />
-}
+const ComboboxItemIcon = styledPart(ComboboxItemIconPart)(controlParts.ComboboxItemIcon)
 
-function ComboboxItemIndicator({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof ComboboxItemIndicatorPart>, "className"> & { readonly className?: string }) {
-  return (
-    <ComboboxItemIndicatorPart className={cn(controlParts.ComboboxItemIndicator.className, className)} {...props} />
-  )
-}
+const ComboboxItemIndicator = styledPart(ComboboxItemIndicatorPart)(controlParts.ComboboxItemIndicator)
 
-function ComboboxItems({ ...props }: React.ComponentProps<typeof ComboboxItemsPart>) {
-  return <ComboboxItemsHost {...props} />
-}
+const ComboboxItems = nativeParts.ComboboxItems.bind({ ComboboxItems: ComboboxItemsPart })
 
 function ComboboxGroup({
   className,
@@ -229,41 +186,16 @@ function ComboboxGroup({
   return <ComboboxGroupPart className={cn(className)} {...props} />
 }
 
-function ComboboxGroupLabel({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof ComboboxGroupLabelPart>, "className"> & { readonly className?: string }) {
-  return <ComboboxGroupLabelPart className={cn(controlParts.ComboboxGroupLabel.className, className)} {...props} />
-}
+const ComboboxGroupLabel = styledPart(ComboboxGroupLabelPart)(controlParts.ComboboxGroupLabel)
 
-function ComboboxEmpty({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof ComboboxEmptyPart>, "className"> & { readonly className?: string }) {
-  return <ComboboxEmptyPart className={cn(controlParts.ComboboxEmpty.className, className)} {...props} />
-}
+const ComboboxEmpty = styledPart(ComboboxEmptyPart)(controlParts.ComboboxEmpty)
 
-function ComboboxStatus({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof ComboboxStatusPart>, "className"> & { readonly className?: string }) {
-  return <ComboboxStatusPart className={cn(controlParts.ComboboxStatus.className, className)} {...props} />
-}
+const ComboboxStatus = styledPart(ComboboxStatusPart)(controlParts.ComboboxStatus)
 
-function ComboboxSeparator({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof ComboboxSeparatorPart>, "className"> & { readonly className?: string }) {
-  return <ComboboxSeparatorPart className={cn(controlParts.ComboboxSeparator.className, className)} {...props} />
-}
+const ComboboxSeparator = styledPart(ComboboxSeparatorPart)(controlParts.ComboboxSeparator)
 
 // Holds the chosen values as chips and the `ComboboxInput`, for `multiple`; the popup lines up with this box.
-function ComboboxChips({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof ComboboxChipsPart>, "className"> & { readonly className?: string }) {
-  return <ComboboxChipsPart className={cn(controlParts.ComboboxChips.className, className)} {...props} />
-}
+const ComboboxChips = styledPart(ComboboxChipsPart)(controlParts.ComboboxChips)
 
 // One chosen value. With `showRemove` (the default) it ends in a remove button named by `removeLabel`.
 function ComboboxChip<T = string>({
@@ -304,14 +236,7 @@ function ComboboxChipRemove({
   )
 }
 
-function ComboboxChipsOverflow({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof ComboboxChipsOverflowPart>, "className"> & { readonly className?: string }) {
-  return (
-    <ComboboxChipsOverflowPart className={cn(controlParts.ComboboxChipsOverflow.className, className)} {...props} />
-  )
-}
+const ComboboxChipsOverflow = styledPart(ComboboxChipsOverflowPart)(controlParts.ComboboxChipsOverflow)
 
 export {
   /**
