@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:05112bf5071b33f4b9b784e576d51c1a41327480360d484629e8ddf927ee08a8",
+  "review_key": "similar-code:review:v1:37d3cbc42d617c6a323ef9f915d40f9177ea3ce2ceae8ff061e314497d0e9308",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "finished encodes text and uses a supplied exit code. handleWith accepts streamed stdout and always reports exit zero."
+}

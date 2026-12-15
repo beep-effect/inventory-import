@@ -12,6 +12,7 @@ import type { RowData, Table } from "@tanstack/react-table"
 import { Search, X } from "lucide-react"
 import * as React from "react"
 
+import { kitActions } from "./KitActions.data.ts"
 import { BoxScope } from "./TableSearch.atoms.ts"
 import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "./components/input-group.tsx"
@@ -116,13 +117,20 @@ function SearchEnd(props: {
 }) {
   return (
     <>
-      {props.busy ? <Spinner aria-label={props.waiting ? "Searching" : "Updating"} /> : null}
+      {props.busy ? (
+        <Spinner aria-label={props.waiting ? kitActions.Searching.label : kitActions.Updating.label} />
+      ) : null}
       {Str.isEmpty(props.draft) ? (
         props.shortcutHint ? (
           <Kbd aria-hidden>/</Kbd>
         ) : null
       ) : (
-        <InputGroupButton size="icon-xs" aria-label="Clear the search" title="Clear the search" onClick={props.onClear}>
+        <InputGroupButton
+          size="icon-xs"
+          aria-label={kitActions.ClearTheSearch.label}
+          title={kitActions.ClearTheSearch.label}
+          onClick={props.onClear}
+        >
           <X />
         </InputGroupButton>
       )}

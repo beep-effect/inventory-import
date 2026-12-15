@@ -161,9 +161,20 @@ export const historicalFingerprints = (input: {
   readonly text: string
 }): ReadonlyArray<FingerprintSource> => {
   const { pkg, root, file, text } = input
-  const project = new Project({ compilerOptions: { noLib: true, noResolve: true } })
-  const sourceFile = project.createSourceFile(`${root}/${file}`, text, { overwrite: true }).compilerNode
-  const program = project.getProgram().compilerObject
+  const fileName = `${root}/${file}`
+  const sourceFile = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true)
+  const options: ts.CompilerOptions = {
+    noLib: true,
+    noResolve: true,
+    target: ts.ScriptTarget.Latest,
+    jsx: ts.JsxEmit.Preserve
+  }
+  const host = ts.createCompilerHost(options, true)
+  host.getCurrentDirectory = () => root
+  host.fileExists = (requested) => requested === fileName
+  host.readFile = (requested) => (requested === fileName ? text : undefined)
+  host.getSourceFile = (requested) => (requested === fileName ? sourceFile : undefined)
+  const program = ts.createProgram([fileName], options, host)
   const named = moduleOf({
     packageName: pkg.name,
     exports: pkg.exports,

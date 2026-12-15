@@ -10,6 +10,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -23,6 +24,7 @@ import * as TestClock from "effect/testing/TestClock"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import { orchestratorClaim } from "../src/commands/Orchestrator/Orchestrator.task.ts"
 import type { UnitDraft } from "../src/commands/Orchestrator/Register.rules.ts"
 import { addUnit, convertUnit, listUnits, retireUnit } from "../src/commands/Orchestrator/Register.rules.ts"
 import { StaleTip } from "../src/commands/Orchestrator/Role.errors.ts"
@@ -46,6 +48,7 @@ import { routeOf, routeSentence } from "../src/commands/Orchestrator/Route.rules
 import { RouteFinding } from "../src/commands/Orchestrator/Route.schema.ts"
 import { findFooter, renderFooter } from "../src/commands/Pr/Provenance.rules.ts"
 import { Footer, Session, SessionFacts } from "../src/commands/Pr/Provenance.schema.ts"
+import { SessionSources } from "../src/commands/Pr/SessionSources.service.ts"
 import { inTree } from "./support/tree.ts"
 
 const at = (iso: string): DateTime.Utc => DateTime.makeUnsafe(iso)
@@ -90,6 +93,34 @@ const refusal = (outcome: Result.Result<RoleRecord, RoleFinding>): RoleFinding =
   outcome.pipe(Result.flip, Result.getOrThrow)
 
 describe("orchestrator role", () => {
+  const child = "thread:delegated-task:command%3Amcp%3Achild"
+
+  it("refuses a delegated handover before the holder gives up its lease", () => {
+    const record = won(claim({ current: O.none(), me: first, now: start }))
+    const to = successor({ thread: child, machine: first.machine })
+    expect(RoleFinding.guards.DelegatedThread(refusal(claim({ current: O.none(), me: to, now: start })))).toBe(true)
+    expect(
+      RoleFinding.guards.DelegatedThread(refusal(handover({ current: O.some(record), me: first, now: start, to })))
+    ).toBe(true)
+  })
+
+  it.effect("refuses a delegated claim before provenance can substitute its parent or fall back to the child", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const built = yield* Layer.build(
+          Layer.mergeAll(
+            ConfigProvider.layer(ConfigProvider.fromUnknown({ T3CODE_THREAD_ID: child })),
+            Layer.mock(RoleStore)({}),
+            Layer.mock(SessionSources)({})
+          )
+        )
+        const findings = yield* orchestratorClaim.pipe(Effect.provideContext(built))
+        expect(A.map(findings, RoleFinding.guards.DelegatedThread)).toStrictEqual([true])
+      })
+    )
+  )
+
   it("a first claim takes generation 1 and its lease lapses after two sweeps", () => {
     const record = won(claim({ current: O.none(), me: first, now: start }))
     expect(record.generation).toBe(1)

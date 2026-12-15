@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fe77c3ae8d756738c6c62a1abb8da2ad0e00677dfa233bed7cdd7f9bbbfa0e18",
+  "review_key": "similar-code:review:v1:426020c1f073a44bc7500facf2bbb5393a002fbd0e57e4e4de9e45e60634b67b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The MCP spawner streams replies and accepts input while running. CloudflareMint returns a completed zero-exit handle with fixed output."
+}

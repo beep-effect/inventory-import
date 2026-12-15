@@ -482,6 +482,10 @@ the kit has is composed, never copied or written again.
 
 ## The browser for QA
 
+On a pull request preview or the `auth-integration` site, hover over an element and hold Ctrl+C (Command+C on macOS)
+to copy its context with React Grab. Paste it into feedback after checking for private text. Optimized previews may
+show fewer component names and source locations than local development. Staging and production omit the tool.
+
 The main agent looks at the app in a headless browser (`CLAUDE.md` "Look at it"), and the `qa` agent tests in one
 of its own, so one never waits for the other: both are the Playwright MCP server (`@playwright/mcp`). The main
 agent's is set up in `.mcp.json`, `.claude/settings.json` (enabled, tools allowed) and

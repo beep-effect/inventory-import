@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:717800cbba88bf7eb7d278a6b9965b47bd6c2f6bbe4539b786b7fabc656fcff2",
+  "review_key": "similar-code:review:v1:bf94e8f1cdcc1cb41ec4e33f65b64f8f1927e7e46e864a06c95cf61a126153be",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "codecEffectStatics adds equivalence to typed operations. identifierStatics adds a guard and unknown decoding."
+}

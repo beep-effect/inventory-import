@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cc94a73c2ca62b20afc1aad975411a8a208c857ea81c2da1b886f04c14b4cb17",
+  "review_key": "similar-code:review:v1:90f8bf972f1c8b4583e9fb872a99b51ad41a86b2f4e6fe8db3faaae53b9cc84c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Badge exposes size and variant choices. FacetedBadge renders a compact selection inside the faceted trigger with constrained width and its own slot."
+}

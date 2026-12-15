@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9e269f77e6f594535ae21603838afa9fa7966f3627016ae08fbdcea2f57e1788",
+  "review_key": "similar-code:review:v1:0d974921309bf8d39f4dfc2032db83922d8054a5e4b4b9de0d3a703596c6b5a6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SelectClear uses a named icon button. FacetedClear supplies visible Clear text and keeps the caller's explicit children."
+}

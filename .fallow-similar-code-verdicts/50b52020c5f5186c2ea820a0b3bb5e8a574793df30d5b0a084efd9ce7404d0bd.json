@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:50b52020c5f5186c2ea820a0b3bb5e8a574793df30d5b0a084efd9ce7404d0bd",
+  "review_key": "similar-code:review:v1:a044cdd2e9e13ba31a0b38ce006f7b93ef8cce178b0abd3f5e6ae25bbea5651f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "kitChoice binds mutually exclusive prop values and keeps the first as the default. partWith installs base and conditional tokens together with words and accessibility. Both use resolve for the shared token lookup."
+}

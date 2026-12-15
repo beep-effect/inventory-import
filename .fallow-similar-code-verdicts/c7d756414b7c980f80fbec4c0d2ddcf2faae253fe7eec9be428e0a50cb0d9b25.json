@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c7d756414b7c980f80fbec4c0d2ddcf2faae253fe7eec9be428e0a50cb0d9b25",
+  "review_key": "similar-code:review:v1:e5b97dbca7a8a791cfedb33dabdb9c9a0cf10ef5595ecb0f4a287b29fdf0296d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The up primitive scrolls toward earlier options and draws ChevronUp. The down primitive must scroll toward later options and draw ChevronDown."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dc61e2c70c11f5e77e6a1488aebbeb7a64495dd53872625619955f7b9a5b761e",
+  "review_key": "similar-code:review:v1:30b4be38008df720d8d45045a1577eedd3f7923cf9d08bd2d7cdaea651018d1b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Content supplies the visible Text word and names the part by its content. Decorative suppresses the symbol for assistive technology."
+}

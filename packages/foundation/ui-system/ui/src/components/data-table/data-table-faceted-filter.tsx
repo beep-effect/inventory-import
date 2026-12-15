@@ -8,6 +8,7 @@ import type { Column, RowData } from "@tanstack/react-table"
 import { Subscribe } from "@tanstack/react-table"
 import { PlusCircle, XCircle } from "lucide-react"
 
+import { tableParts } from "@inventory/ui/components/TableParts.data"
 import { Button } from "@inventory/ui/components/button"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import type { ColumnSelectOption } from "@inventory/ui/components/data-table/data-table-types"
@@ -106,7 +107,10 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
   // One body for both kinds: ui-sdk's Select types `value` by `multiple`, so each kind gets its own root.
   const facetedBody = (
     <>
-      <FacetedTrigger aria-label={triggerName} render={<Button variant="outline" className="max-w-full shrink" />}>
+      <FacetedTrigger
+        aria-label={triggerName}
+        render={<Button variant="outline" className={tableParts.DataTableFacetedFilterContent.className} />}
+      >
         {hasSelection ? (
           <span
             aria-hidden="true"

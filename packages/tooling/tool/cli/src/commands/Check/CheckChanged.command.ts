@@ -36,6 +36,16 @@ import type { HostBudget } from "./HostBudget.service.ts"
 /** What a changed check needs: git, the manifests, the host's widths, the turbo cache and processes. */
 type ChangedServices = Repo | HostBudget | TurboCache | ChildProcessSpawner.ChildProcessSpawner
 
+const recordAndCheck = Effect.fn("Check.changed.files")(function* (
+  changedFiles: ReadonlyArray<string>
+): Effect.fn.Return<void, never, Repo> {
+  yield* coverRecording(changedFiles)
+  yield* Effect.flatMap(
+    Effect.promise(() => import("../Laws/DocCompanionLinks.task.ts")),
+    ({ changedCompanions }) => changedCompanions(changedFiles)
+  )
+})
+
 /**
  * The first stage of the change since `from`: the law partitions CI's plan of it allocates, both halves, run as
  * `check laws --part` runs them. Turbo replays each law while the files it reads are unchanged, and the ledger laws
@@ -47,7 +57,7 @@ const firstStageCheck = Effect.fn("Check.changed.first")(function* (options: {
   readonly args: ReadonlyArray<string>
 }): Effect.fn.Return<void, RepoError | CheckRunFailed | PlatformError.PlatformError, ChangedServices | Scope.Scope> {
   const changedFiles = yield* changedSince(options.base)
-  yield* coverRecording(changedFiles)
+  yield* recordAndCheck(changedFiles)
   const change = yield* readChange(options.from)
   const plan = planFor({ event: "pull_request", change, table: partitions })
   const parts = [
@@ -77,7 +87,7 @@ const reachedCheck = Effect.fn("Check.changed.reached")(function* (options: {
     Effect.mapError((cause) => RepoError.make({ path: "turbo ls", message: cause.message }))
   )
   const changedFiles = yield* changedSince(base)
-  yield* coverRecording(changedFiles)
+  yield* recordAndCheck(changedFiles)
   const globalChange = installChanged(changedFiles)
   const rootTasks = yield* lawTasks()
   const workspaces = yield* workspacePackages()

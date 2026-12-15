@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c39667a3550b1528e6af79ec312cf6fec47b2c37a3bb9f5ff3fa0a7f44b43c1c",
+  "review_key": "similar-code:review:v1:33289e4f5c0abc847656ef8d9c553d4e6a05ba70a890b92be173dd3f3505acde",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Radio belongs to a form radio group. MenuRadioItem participates in menu focus and selection and positions its own indicator."
+}

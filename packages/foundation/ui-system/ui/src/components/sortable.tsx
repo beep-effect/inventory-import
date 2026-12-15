@@ -27,6 +27,10 @@ import { cva } from "class-variance-authority"
 import { cn } from "cn"
 import * as React from "react"
 
+import { kitChoices } from "@inventory/ui/KitChoices.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { layoutParts } from "@inventory/ui/components/LayoutParts.data"
+
 type SortableChangeDetails = ChangeDetails<ReorderReason>
 
 type SortableOptions = {
@@ -193,19 +197,19 @@ function Sortable<T>(props: SortableProps<T>) {
 
 const sortableContentVariants = cva("", {
   variants: {
-    layout: {
+    layout: kitChoices.sortableContentLayout.bind({
       default: "",
       list: "flex max-h-75 flex-col gap-2 overflow-y-auto p-1",
       filterGrid:
         "grid max-h-75 grid-cols-filter-row gap-x-2 gap-y-2 overflow-y-auto p-1 max-md:max-h-filter-list max-md:grid-cols-filter-row-narrow max-md:gap-y-4"
-    }
+    })
   },
-  defaultVariants: { layout: "default" }
+  defaultVariants: { layout: kitChoices.sortableContentLayout.initial }
 })
 
 function SortableContent({
   className,
-  layout = "default",
+  layout = kitChoices.sortableContentLayout.initial,
   ...props
 }: Omit<React.ComponentProps<typeof ContentPart>, "className"> &
   VariantProps<typeof sortableContentVariants> & { readonly className?: string }) {
@@ -214,18 +218,18 @@ function SortableContent({
 
 const sortableItemVariants = cva("", {
   variants: {
-    layout: {
+    layout: kitChoices.sortableItemLayout.bind({
       default: "",
       row: "flex items-center gap-2",
       filterRow: "col-span-full grid grid-cols-subgrid items-center gap-y-2"
-    }
+    })
   },
-  defaultVariants: { layout: "default" }
+  defaultVariants: { layout: kitChoices.sortableItemLayout.initial }
 })
 
 function SortableItem({
   className,
-  layout = "default",
+  layout = kitChoices.sortableItemLayout.initial,
   asHandle = false,
   ...props
 }: Omit<React.ComponentProps<typeof ItemPart>, "className"> &
@@ -234,7 +238,7 @@ function SortableItem({
     <ItemPart
       asHandle={asHandle}
       className={cn(
-        "focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-hidden data-dragging:opacity-50 data-disabled:pointer-events-none data-disabled:opacity-50",
+        layoutParts.SortableItem.className,
         asHandle && "cursor-grab touch-none select-none data-dragging:cursor-grabbing",
         sortableItemVariants({ layout }),
         className
@@ -244,20 +248,7 @@ function SortableItem({
   )
 }
 
-function SortableItemHandle({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof ItemHandlePart>, "className"> & { readonly className?: string }) {
-  return (
-    <ItemHandlePart
-      className={cn(
-        "cursor-grab select-none disabled:pointer-events-none disabled:opacity-50 data-dragging:cursor-grabbing",
-        className
-      )}
-      {...props}
-    />
-  )
-}
+const SortableItemHandle = styledPart(ItemHandlePart)(layoutParts.SortableItemHandle)
 
 export {
   /**

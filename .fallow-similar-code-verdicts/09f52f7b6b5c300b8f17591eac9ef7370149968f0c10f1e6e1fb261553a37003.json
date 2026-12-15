@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:09f52f7b6b5c300b8f17591eac9ef7370149968f0c10f1e6e1fb261553a37003",
+  "review_key": "similar-code:review:v1:46b75baa7887542c7a2931b8e08789b03f30dc77018cf766bc72cae043a2ea84",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "defectOf rejects typed failures and returns an optional defect. refused accepts any failure and fails the test on success."
+}

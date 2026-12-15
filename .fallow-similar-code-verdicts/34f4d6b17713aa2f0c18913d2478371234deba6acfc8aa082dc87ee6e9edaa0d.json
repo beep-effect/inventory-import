@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:34f4d6b17713aa2f0c18913d2478371234deba6acfc8aa082dc87ee6e9edaa0d",
+  "review_key": "similar-code:review:v1:120d11e9aa3d7dea57241d10dddebeb40418f8293ffd6e9399a863d4af47e6d5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The application filter takes selected values and emits onChange. The kit content receives a column filter value and changes that column."
+}

@@ -4,21 +4,20 @@ import {
   CollapsibleTrigger as CollapsibleTriggerPart
 } from "@ui-sdk/react/collapsible"
 
+import { kitChoices } from "@inventory/ui/KitChoices.data"
+import { nativeParts } from "@inventory/ui/NativeParts.data"
+
 // ui-sdk's Collapsible, passed through: each part writes its own `data-slot` and `data-open`/`data-closed`. A trigger
 // drawn as our Button (`render={<Button … />}`) carries Button's `data-slot="button"`. A panel that should animate
 // reads `--collapsible-panel-height`; none does today.
 
 function Collapsible({ ...props }: React.ComponentProps<typeof CollapsiblePart>) {
-  return <CollapsiblePart {...props} />
+  return <CollapsiblePart defaultOpen={kitChoices.collapsible.initial === "Open"} {...props} />
 }
 
-function CollapsibleTrigger({ ...props }: React.ComponentProps<typeof CollapsibleTriggerPart>) {
-  return <CollapsibleTriggerPart {...props} />
-}
+const CollapsibleTrigger = nativeParts.CollapsibleTrigger.bind({ CollapsibleTrigger: CollapsibleTriggerPart })
 
-function CollapsiblePanel({ ...props }: React.ComponentProps<typeof CollapsiblePanelPart>) {
-  return <CollapsiblePanelPart {...props} />
-}
+const CollapsiblePanel = nativeParts.CollapsiblePanel.bind({ CollapsiblePanel: CollapsiblePanelPart })
 
 export {
   /**

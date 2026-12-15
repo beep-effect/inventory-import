@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:aa57f6d4d0b223a3ded1cc1abe67008444087a43a410183d5fb975c639e98380",
+  "review_key": "similar-code:review:v1:e41078d25d010502c249894758ac26b9a679ab9266af39dc3b842f66419749bc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "headLine tallies standings into one line. sweepLines calls it when the pull list is available and adds warnings, rows, register, goals and main runs. A missing pull list must bypass the tally to avoid reporting zero open pulls."
+}

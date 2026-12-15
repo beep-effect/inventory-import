@@ -17,6 +17,7 @@ import * as Atom from "effect/reactivity/Atom"
 import { sharedStorage } from "@beep/browser/Storage"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { kitChoices } from "./KitChoices.data.ts"
 import { Theme } from "./values/Theme.value.ts"
 
 /**
@@ -37,7 +38,7 @@ const storageKey = "theme"
 const media = () => window.matchMedia("(prefers-color-scheme: dark)")
 // The background color of each theme, for the browser's own bar on a phone. Constants on purpose: reading it with
 // getComputedStyle here forces a style pass inside the first render and made that task 70 ms longer (Lighthouse TBT).
-const pageColour = { Light: "#ffffff", Dark: "#09090b" } as const
+const pageColour = kitChoices.pageTheme.bind({ Light: "#ffffff", Dark: "#09090b" })
 
 // literal-case: the words a browser stored before the theme's words were PascalCase, still read as the words they are now
 const EarlierTheme = S.Literals(["light", "dark", "system"]).transform(["Light", "Dark", "System"])
