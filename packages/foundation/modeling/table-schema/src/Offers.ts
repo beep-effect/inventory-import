@@ -47,7 +47,7 @@ export declare namespace FilterInput {
  * (`DateRange`), the text comparisons the three text leaves (`Text`; "does not contain" is a `Not` of one). An input
  * is offered on a data type only when the type allows every one.
  *
- * @category predicates
+ * @category constants
  */
 export const inputOperators = {
   Facet: ["Eq", "In"],
@@ -81,7 +81,7 @@ export type FilterInputOf<T extends PropertyTypeKind> = {
  * inputs // => [["Facet", "Toggle", "Blank", "Exact"], ["Blank", "Contains"], ["Facet", "Range", "DateRange", "Toggle", "Blank", "Text", "Exact"]]
  * ```
  *
- * @category predicates
+ * @category getters
  */
 export const filterInputsFor = (tag: PropertyTypeKind): ReadonlyArray<FilterInput> => {
   const allowed: ReadonlyArray<PropertyOperator> = allowedOperators[tag]

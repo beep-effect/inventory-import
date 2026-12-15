@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1a7be8d0224799ec15285ac7416a8f4345307c82de25c9c1fa4cd9d7b4df75ab",
+  "review_key": "similar-code:review:v1:65408b17d9a65e7e66a237597bf328b27b26ef99de03ec9d0e52ee13e6aa0226",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "C8 checks references from properties to classes and schemes. C16 checks references from class identity criteria to properties and rejects designated properties."
+}

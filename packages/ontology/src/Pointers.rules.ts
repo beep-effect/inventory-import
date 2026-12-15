@@ -694,6 +694,11 @@ const notationFindings: {
     )
 )
 
+const pathLimit = (record: string) =>
+  record === "InventoryItemSpecification"
+    ? { steps: 3, message: "a catalog path takes three node steps at most" }
+    : { steps: 1, message: "a path takes one node step at most" }
+
 /** P7 on one path: section 4.3's rule, read from the record's class down the path. */
 const pathFindings: {
   (
@@ -715,7 +720,8 @@ const pathFindings: {
     const { vocabulary } = context
     const at = O.some(field.name)
     const bad = (detail: string) => finding(entry, "P7", at, detail)
-    const lengthFindings = path.nodes.length > 1 ? [bad("a path takes one node step at most")] : []
+    const limit = pathLimit(record)
+    const lengthFindings = path.nodes.length > limit.steps ? [bad(limit.message)] : []
     const [parent, byStep] = A.mapAccum(
       path.nodes,
       record,
@@ -733,16 +739,16 @@ const pathFindings: {
         // the range the parent's class or an ancestor. Forward, the node is the object, the same rule turned round.
         const linking = property.value
         const rangeClass = RangeTarget.guards.Class(linking.range) ? O.some(linking.range.key) : O.none<string>()
-        const { nodeSide, parentSide, nodeSideName, parentSideName } = Direction.match(step.direction, {
+        const { nodeSide, parentFits, nodeSideName, parentSideName } = Direction.match(step.direction, {
           Forward: () => ({
             nodeSide: rangeClass,
-            parentSide: linking.domain,
+            parentFits: domainFits(vocabulary, linking.domain, parent),
             nodeSideName: "range",
             parentSideName: "domain"
           }),
           Reverse: () => ({
             nodeSide: linking.domain,
-            parentSide: rangeClass,
+            parentFits: O.exists(rangeClass, (key) => Iterable.contains(lineage(vocabulary, parent), key)),
             nodeSideName: "domain",
             parentSideName: "range"
           })
@@ -750,7 +756,7 @@ const pathFindings: {
         const nodeFindings = O.contains(nodeSide, node.value)
           ? []
           : [bad(`${step.property}'s ${nodeSideName} is not ${node.value}, the class of the node it makes`)]
-        const parentFindings = O.exists(parentSide, (side) => Iterable.contains(lineage(vocabulary, parent), side))
+        const parentFindings = parentFits
           ? []
           : [bad(`${step.property}'s ${parentSideName} is neither ${parent} nor an ancestor of it`)]
         const fixedFindings = A.flatMap(step.fixed, (fix) => {
@@ -798,6 +804,7 @@ const pathFindings: {
       return [...found, ...domainFindings, ...valueFindings]
     }
     const caseHolds = RangeTarget.match(property.range, {
+      External: () => false,
       // Case (b): the field points at the property's scheme.
       Scheme: (range) => O.isSome(pointed) && pointed.value === range.key,
       // Case (c): the field points at a scheme whose concept for every literal it allows is also a C.
@@ -981,7 +988,13 @@ const recordFindings: EntryFindings = dual(
     return [
       ...retired,
       ...A.flatMap(fields, (field) => field.findings),
-      ...keyFindings({ entry, record, subjects, tenants, unkeyed: storesNoId(vocabulary, record) })
+      ...keyFindings({
+        entry,
+        record,
+        subjects,
+        tenants,
+        unkeyed: storesNoId(vocabulary, record) || SchemaAST.resolve(schema.ast)?.["fieldsOnly"] === true
+      })
     ]
   }
 )

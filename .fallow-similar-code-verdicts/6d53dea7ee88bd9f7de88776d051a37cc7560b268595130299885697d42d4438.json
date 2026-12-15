@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6d53dea7ee88bd9f7de88776d051a37cc7560b268595130299885697d42d4438",
+  "review_key": "similar-code:review:v1:e0efa1b0e6d571d01885618d764152bee9766b756b2621ccb5ef5cd0a372f012",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "inaccessible recognizes a missing file or an explicit access refusal during a resource read. expired recognizes a rejected cursor on a list request. Combining the predicates could withdraw documents on a cursor failure or restart discovery on a file denial."
+}

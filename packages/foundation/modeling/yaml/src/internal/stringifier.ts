@@ -274,7 +274,7 @@ export declare namespace StringifyError {
  * stringifyErrorDiagnostic(StringifyDepthExceeded.new()).code // => "NestingDepthExceeded"
  * ```
  *
- * @category errors
+ * @category converting
  */
 export const stringifyErrorDiagnostic = (error: StringifyError): YamlDiagnostic =>
   StringifyError.match(error, {
@@ -1378,7 +1378,7 @@ const normalizeNodeTags: {
  * const stripped = stripNodeComments(node, 0)
  * stripped.comment // => undefined
  * ```
- * @category formatting
+ * @category converting
  */
 export const stripNodeComments: {
   /**
@@ -1434,7 +1434,7 @@ export const stripNodeComments: {
  * Result.isSuccess(stripNodeCommentsResult(node, 0)) // => true
  * ```
  *
- * @category formatting
+ * @category converting
  */
 export const stripNodeCommentsResult: {
   /**
