@@ -333,7 +333,10 @@ const InMemoryStores = Layer.mergeAll(
   ItemStoreMemory,
   SuggestionStoreMemory,
   AssistantLogMemory
-).pipe(Layer.provide(CatalogMemoryRef.layer))
+).pipe(
+  // Merged, so a test can land a write no handler makes (`decisionLanded`) in the twins the handlers read.
+  Layer.provideMerge(CatalogMemoryRef.layer)
+)
 
 /**
  * The catalog's stores for the in-memory app: its twins, on one state of their own. The model and the allowance are

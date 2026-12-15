@@ -27,6 +27,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import * as Span from "@beep/observability/Span"
 
+import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemFacets, ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import type { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
@@ -50,6 +51,7 @@ import type { CatalogPorts } from "./Catalog.ports.ts"
 import {
   MemChange,
   MemConfirm,
+  MemDecision,
   MemDraft,
   MemItem,
   MemOutcome,
@@ -60,6 +62,7 @@ import {
 } from "./CatalogRows.memory.ts"
 import type { ImportStoreShape } from "./Import/ImportStore.port.ts"
 import { ImportStore } from "./Import/ImportStore.port.ts"
+import { Draft } from "./Import/values/Draft.value.ts"
 import { DraftStatus } from "./Import/values/DraftStatus.value.ts"
 import { facetsOf, pageOf } from "./Item/ItemPage.rules.ts"
 import type { ItemStoreShape } from "./Item/ItemStore.port.ts"
@@ -74,6 +77,7 @@ import { memoryConfirms } from "./internal/memoryConfirms.ts"
 import { memoryDrafts } from "./internal/memoryDrafts.ts"
 import { isOpen, line } from "./internal/memoryState.ts"
 import { memoryUploads } from "./internal/memoryUploads.ts"
+import { FlagsText } from "./values/FlagsText.value.ts"
 
 /**
  * The records held by the catalog's memory adapters.
@@ -155,6 +159,50 @@ export class CatalogMemoryRef extends Context.Service<CatalogMemoryRef, CatalogM
   /** An empty catalog. */
   static readonly layer: Layer.Layer<CatalogMemoryRef> = Layer.effect(CatalogMemoryRef, Ref.make(CatalogState.make({})))
 }
+
+/**
+ * Stores `author`'s decision of `row` on import `id` in the twins, and moves the draft one revision on.
+ *
+ * **Details**
+ *
+ * This is the write a saved decision leaves, landed without a handler: a test reaches a draft that holds decisions in
+ * an app whose uploads the catalog's model never records, so no act of the model can save them.
+ *
+ * @category combinators
+ */
+export const decisionLanded = Effect.fn("decisionLanded")(function* (input: {
+  readonly memory: CatalogMemoryRefShape
+  readonly id: string
+  readonly row: string
+  readonly decision: RowDecision
+  readonly author: Pick<Member, "id" | "name">
+}): Effect.fn.Return<void> {
+  const json = yield* FlagsText.encodeEffect(input.decision).pipe(Effect.orDie)
+  yield* Ref.update(input.memory, (state) =>
+    Struct.assign(state, {
+      drafts: A.map(state.drafts, (entry) => {
+        if (entry.draft.id !== input.id) return entry
+        const revision = entry.draft.revision + 1
+        return Struct.assign(entry, {
+          draft: Draft.make(Struct.assign(entry.draft, { revision })),
+          decisions: A.append(
+            A.filter(entry.decisions, (old) => old.rowId !== input.row),
+            MemDecision.make({
+              rowId: input.row,
+              json,
+              decision: input.decision,
+              author: input.author.name,
+              authorId: input.author.id,
+              savedAt: revision,
+              lastSavedBy: input.author.id,
+              lastSavedOn: entry.draft.revision
+            })
+          )
+        })
+      })
+    })
+  )
+})
 
 // -- The twins ------------------------------------------------------------------------------------------------------
 

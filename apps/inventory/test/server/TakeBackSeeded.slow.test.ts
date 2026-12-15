@@ -105,7 +105,7 @@ layer(testAppOn(ModelsSeeding))("a take-back of an import staged before the mode
       yield* client.items
         .edit({
           params: { id: pageIdOf({ organizationId: "org_prairie", sku: edited.sku }) },
-          payload: ItemEdit.make(Struct.assign(edited.value, { name: `${edited.name}, edited` }))
+          payload: ItemEdit.make(Struct.assign(edited, { name: `${edited.name}, edited` }))
         })
         .pipe(marcus)
 

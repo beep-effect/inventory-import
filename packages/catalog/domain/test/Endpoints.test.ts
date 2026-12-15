@@ -65,8 +65,12 @@ import type { ModelQuestion } from "@inventory/catalog-domain/Answer/values/Mode
 import { assistantEndpoints } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { tooLarge, usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import type { AssistantLog } from "@inventory/catalog-domain/Assistant/AssistantLog.port"
-import { CatalogMemoryRef, catalogMemory, catalogMemoryWith } from "@inventory/catalog-domain/Catalog.memory"
-import { MemDecision } from "@inventory/catalog-domain/CatalogRows.memory"
+import {
+  CatalogMemoryRef,
+  catalogMemory,
+  catalogMemoryWith,
+  decisionLanded
+} from "@inventory/catalog-domain/Catalog.memory"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
@@ -80,7 +84,6 @@ import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import { EditTaken } from "@inventory/catalog-domain/Item/values/EditTaken.value"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
-import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { activityActionWord } from "@inventory/kernel/Activity"
 import type { CurrentActor } from "@inventory/kernel/Actor"
@@ -144,38 +147,12 @@ const none = { set: {}, clear: [] }
  * A write the handler did not see, landed in the twin: Dana's decision of `row` stored on import `id`, and the draft one
  * revision on, as a write that moves the draft leaves them.
  */
-const landed = Effect.fnUntraced(function* (input: {
+const landed = (input: {
   readonly memory: CatalogMemoryRef["Service"]
   readonly id: string
   readonly row: string
   readonly decision: RowDecision
-}): Effect.fn.Return<void> {
-  const json = yield* FlagsText.encodeEffect(input.decision).pipe(Effect.orDie)
-  yield* Ref.update(input.memory, (state) =>
-    Struct.assign(state, {
-      drafts: A.map(state.drafts, (entry) => {
-        if (entry.draft.id !== input.id) return entry
-        const revision = entry.draft.revision + 1
-        return Struct.assign(entry, {
-          draft: Draft.make(Struct.assign(entry.draft, { revision })),
-          decisions: A.append(
-            A.filter(entry.decisions, (old) => old.rowId !== input.row),
-            MemDecision.make({
-              rowId: input.row,
-              json,
-              decision: input.decision,
-              author: dana.name,
-              authorId: dana.id,
-              savedAt: revision,
-              lastSavedBy: dana.id,
-              lastSavedOn: entry.draft.revision
-            })
-          )
-        })
-      })
-    })
-  )
-})
+}) => decisionLanded({ ...input, author: dana })
 
 layer(App)("confirmed import history", (it) => {
   it.effect(
