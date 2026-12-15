@@ -5,7 +5,11 @@
  */
 
 import * as A from "effect/Array"
+import type * as Context from "effect/Context"
 import type * as DateTime from "effect/DateTime"
+import type * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
@@ -13,6 +17,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import type { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
+import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import type { Snapshot } from "@inventory/client/Model.runtime"
 import { when, whenShort } from "@inventory/ui/Dates.rules"
@@ -70,6 +75,27 @@ export const takeBackAvailability = (input: {
   })
 }
 
+/** A confirm's line of the history: what it created and replaced, by whom and when. */
+const importedWords = (said: {
+  readonly created: number
+  readonly updated: number
+  readonly by: string
+  readonly at: DateTime.Utc
+  readonly now: DateTime.Utc
+}): string =>
+  `Imported ${items(said.created)}${said.updated === 0 ? "" : `, updated ${said.updated}`}, ${said.by}, ${whenShort(said.at, said.now)}`
+
+/** A take-back's line of the history: what it removed, put back and kept, who and when. */
+const tookBackWords = (said: {
+  readonly removed: number
+  readonly restored: number
+  readonly kept: number
+  readonly by: string
+  readonly at: DateTime.Utc
+  readonly now: DateTime.Utc
+}): string =>
+  `Took back ${items(said.removed)}${said.restored === 0 ? "" : `, restored ${said.restored}`}${said.kept === 0 ? "" : `, kept ${said.kept}`}, ${said.by}, ${whenShort(said.at, said.now)}`
+
 /**
  * One line of the import's history, from what its confirms and take-backs stored.
  *
@@ -78,10 +104,86 @@ export const takeBackAvailability = (input: {
 export const eventLine = (now: DateTime.Utc): ((event: ImportEvent) => string) =>
   ImportEvent.match({
     Confirmed: (event) =>
-      `Imported ${items(event.created)}${event.updated === 0 ? "" : `, updated ${event.updated}`}, ${event.by}, ${whenShort(event.at, now)}`,
+      importedWords({ created: event.created, updated: event.updated, by: event.by, at: event.at, now }),
     TakenBack: (event) =>
-      `Took back ${items(event.removed)}${event.restored === 0 ? "" : `, restored ${event.restored}`}${event.kept === 0 ? "" : `, kept ${event.kept}`}, ${event.by}, ${whenShort(event.at, now)}`
+      tookBackWords({
+        removed: event.removed,
+        restored: event.restored,
+        kept: event.kept,
+        by: event.by,
+        at: event.at,
+        now
+      })
   })
+
+type MemberClient = Context.Service.Shape<typeof CatalogMemberApi.Client>
+
+/**
+ * One entry of an import's history as the member's client reads it: a confirm's or a take-back's line, or the press
+ * the model keeps before one.
+ *
+ * @category models
+ */
+export type HistoryEntry = Effect.Success<ReturnType<MemberClient["ImportHistory"]["list"]>>["entries"][number]["event"]
+
+/**
+ * One line of an import's history as the Result step lists it: its words, and a key that tells it from the others.
+ *
+ * @category models
+ */
+export type HistoryLine = { readonly key: string; readonly text: string }
+
+/**
+ * One line of the import's history from the model's stream, with the same words as `eventLine`; none for a press. The
+ * name is the one carried on the entry, and the numbers are the entry's: nothing is looked up or counted here.
+ */
+const historyLine = (now: DateTime.Utc): ((entry: HistoryEntry) => O.Option<HistoryLine>) =>
+  Match.type<HistoryEntry>().pipe(
+    Match.withReturnType<O.Option<HistoryLine>>(),
+    Match.tagsExhaustive({
+      ImportHistoryConfirmPressed: () => O.none(),
+      ImportHistoryConfirmed: (line) =>
+        O.some({
+          key: `confirm:${line.plan}`,
+          text: importedWords({ created: line.created, updated: line.updated, by: line.byName, at: line.at, now })
+        }),
+      ImportHistoryTakeBackPressed: () => O.none(),
+      ImportHistoryTakenBack: (line) =>
+        O.some({
+          key: `take-back:${line.change}`,
+          text: tookBackWords({
+            removed: line.removed,
+            restored: line.restored,
+            kept: line.kept,
+            by: line.byName,
+            at: line.at,
+            now
+          })
+        })
+    })
+  )
+
+/**
+ * The lines of an import's history, oldest first, from the entries its stream holds
+ *
+ * **Details**
+ *
+ * Each line has the words the history has always had. The name is the one carried on the entry, and the numbers are
+ * the entry's: nothing is looked up or counted here. A press the model keeps before a line gives none.
+ *
+ * @category formatting
+ */
+export const historyLines = (input: {
+  readonly entries: ReadonlyArray<HistoryEntry>
+  readonly now: DateTime.Utc
+}): ReadonlyArray<HistoryLine> => A.filterMap(input.entries, Filter.fromPredicateOption(historyLine(input.now)))
+
+/**
+ * Whether the history is drawn: an import confirmed once and nothing more says it in its header already.
+ *
+ * @category predicates
+ */
+export const historyShown = (lines: ReadonlyArray<HistoryLine>): boolean => lines.length >= 2
 
 /**
  * The view the result opens on until the person picks one: what was taken back, else what was left out, else all.
