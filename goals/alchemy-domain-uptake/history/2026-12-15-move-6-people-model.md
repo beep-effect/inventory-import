@@ -17,7 +17,8 @@ description: The access model's organizations and members as aggregates, the fou
     `OrganizationFounded`, `RoleChangeCounted`, `LeaveCounted`, `MemberJoined`, `RoleChanged`, `MemberRemoved`.
   - The decisions `Founding` (`FoundOrganization`, by an operator), `ChangingRole` (`ChangeRole`) and `RemovingMember`
     (`RemoveMember`), each check with its rule; `NotPermitted` (with the role the refusing check read),
-    `OperatorNotPermitted`, `PersonNotFound` and `LastAdmin` as rejections, `AlreadyFounded` on the founding.
+    `OperatorNotPermitted`, `PersonNotFound` and `LastAdmin` as rejections, `AlreadyFounded` and
+    `FounderIsTheOperator` on the founding.
   - `Access` (the model), `AccessMemberApi` (`ChangeRole`, `RemoveMember`) and `AccessAdminApi`
     (`FoundOrganization`), declared and not served.
   - Fails without it: `Founding.story.test.ts` and `Members.story.test.ts` (each act taken and each refusal);
@@ -29,11 +30,22 @@ description: The access model's organizations and members as aggregates, the fou
   model's count rules, Verify and the lock; `MemberRows`; the host, the screens and hosting; the contract's
   `People.rejection.ts` (access-23's other half); the People handlers, `LastAdmin.rules.ts` and `PeopleStore`, which
   stay as they are.
-- Open for Benjamin: what a second founding of the same organization answers. Held for now by the recommended answer,
-  `AlreadyFounded` (409), with the rule `AnOrganizationIsFoundedOnce`; no story tells it yet. The other answer, the
-  same answer again with nothing recorded, changes the decide and that rule.
-- Open for Benjamin, not built: the organization's slug, whether a named operator may found with their own account,
-  and the words for a sender the record no longer holds as an admin and for an admin's agent.
+- Answered by Benjamin on 2026-12-15, and what each made of this slice:
+  - [A second founding is refused](../../../explorations/alchemy-domain/decisions/2026-12-15-a-second-founding-is-refused.md):
+    `AlreadyFounded` (409) with the rule `AnOrganizationIsFoundedOnce`, as built. `Founding.story.test.ts` now tells
+    it: an organization founded already, a first admin who is a member already, and the same command pressed twice
+    answered as the first with nothing more recorded.
+  - [The operator does not found with their own account](../../../explorations/alchemy-domain/decisions/2026-12-15-the-operator-does-not-found-with-their-own-account.md):
+    `FounderIsTheOperator` (403, as `OperatorNotPermitted` and `NotAnOperator` are), asked before the record is read,
+    with the rule `TheFounderIsNotTheOperator`, a story and the mutant `found-operator`.
+  - [A founded organization's slug is derived from its id](../../../explorations/alchemy-domain/decisions/2026-12-15-a-founded-organizations-slug-is-derived-from-its-id.md):
+    nothing in the model holds a slug and `FoundOrganization` takes none. `MemberRows`, a later slice, derives Better
+    Auth's slug from the organization's id when it writes the organization's row.
+  - [A stale admin reads the record's role](../../../explorations/alchemy-domain/decisions/2026-12-15-a-stale-admin-reads-the-records-role.md):
+    the refusal of a sender the record no longer holds as an admin is `NotPermitted` with `held`, the role the record
+    holds now (`none` for a removed sender). `Members.story.test.ts` tells it for a demoted and for a removed sender.
+    The sentence is the screen slice's; no word of it is written here.
+- Still open for Benjamin, not built: the words for an admin's agent.
 - Decided by the rule, for him to overrule: two admins demoting each other at once refuse the second `NotPermitted`
   (the record now holds them as an editor), not `LastAdmin`; the people commands carry no `seen` mark, each naming its
   whole outcome.
