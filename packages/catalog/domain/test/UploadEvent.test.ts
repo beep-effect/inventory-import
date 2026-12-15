@@ -21,8 +21,8 @@ describe("the events an upload folds, as they are stored", () => {
   it.effect(
     "writes each event in its stored form and reads that form back as the same event",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const stored = yield* Effect.forEach(events, (event) => S.encodeEffect(UploadEvent)(event))
-      const read = yield* Effect.forEach(stored, (form) => S.decodeUnknownEffect(UploadEvent)(form))
+      const stored = yield* Effect.forEach(events, (event) => S.encodeEffect(UploadEvent)(event), { concurrency: 1 })
+      const read = yield* Effect.forEach(stored, (form) => S.decodeEffect(UploadEvent)(form), { concurrency: 1 })
       expect(read).toEqual(events)
     })
   )
