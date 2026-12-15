@@ -36,7 +36,7 @@ import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-import { AllowanceTodayAnyone } from "./session.ts"
+import { ReadsAnyone } from "./session.ts"
 
 /**
  * How many commands deep the search goes. Verify's own default is two; three is what the catalog's search runs, and
@@ -48,7 +48,7 @@ const DEPTH = 3
  * Each sequence the search finds, run as a story. The allowance's `decide` reads `now` for its day, and the search
  * runs a short sequence at the solver's first time, the epoch. The patched story runner sets that clock before replay.
  */
-const story = Story.make(Usage, { layer: AllowanceTodayAnyone })
+const story = Story.make(Usage, { layer: ReadsAnyone })
 
 // literal-case: rule kinds in Alchemy Verify lockfiles.
 const RuleKind = LiteralKit([

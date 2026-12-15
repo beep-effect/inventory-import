@@ -2,8 +2,9 @@
  * The closing of a day of model calls as stories on the model in memory, with the story's clock set: past midnight
  * UTC `CloseDay` records the day's count once and a second `CloseDay` records nothing; a `CloseDay` for a day still
  * running records nothing; the first call of a later day, arriving before any `CloseDay`, closes the day before it
- * once and counts 1; and `AllowanceDays` reads the same total while `DaysToClose` lists only the days still open. The
- * one thing not to break: a story fails on an event no `then` names, so a closing that records nothing is shown to.
+ * once and counts 1; `AllowanceDays` reads the same total while `DaysToClose` lists only the days still open; and the
+ * history keeps the last 90 closed days, the oldest leaving as the 91st closes. The one thing not to break: a story
+ * fails on an event no `then` names, so a closing that records nothing is shown to.
  *
  * @packageDocumentation
  */
@@ -23,7 +24,8 @@ import {
   ClosedDay,
   DaysToClose,
   DaysToCloseState,
-  OpenDay
+  OpenDay,
+  daysKept
 } from "@inventory/usage-domain/Allowance/AllowanceDays.view"
 import * as CloseDay from "@inventory/usage-domain/Allowance/commands/CloseDay.command"
 import * as TakeCall from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
@@ -31,9 +33,9 @@ import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.e
 import * as DayClosed from "@inventory/usage-domain/Allowance/events/DayClosed.event"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 
-import { AllowanceTodayAnyone, ana } from "./session.ts"
+import { ReadsAnyone, ana } from "./session.ts"
 
-const story = Story.make(Usage, { layer: AllowanceTodayAnyone })
+const story = Story.make(Usage, { layer: ReadsAnyone })
 
 const prairie = Allowance.ref(ana.organizationId)
 
@@ -136,4 +138,43 @@ it.effect("a CloseDay for an allowance with no call yet records nothing", () =>
     Story.then(prairie),
     Story.view(AllowanceDays, prairie, Story.none)
   )
+)
+
+/** The `n`th day after August 1, 2026, as the allowance counts days: its UTC midnight. */
+const dayNo = (n: number) => DateTime.add(DateTime.makeUnsafe("2026-08-01"), { days: n })
+
+/** Ana's one call on day `n`, at nine in the morning UTC, the first of that day: it closes day `n - 1` with its one call. */
+const oneCallClosingTheDayBefore = (n: number) => [
+  Story.clock(DateTime.add(dayNo(n), { hours: 9 })),
+  Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "View" })),
+  Story.then(
+    prairie,
+    DayClosed.Event.make({ organizationId: ana.organizationId, day: dayNo(n - 1), calls: 1 }),
+    CallTaken.Event.make({ organizationId: ana.organizationId, day: dayNo(n), by: ana.memberId, purpose: "View" })
+  )
+]
+
+/** The history holding `daysKept` closed days from day `from` on, one call each, oldest first. */
+const closedFrom = (from: number) =>
+  AllowanceDaysState.make({ days: A.makeBy(daysKept, (i) => ClosedDay.make({ day: dayNo(from + i), calls: 1 })) })
+
+it.effect(
+  "the history keeps the last 90 closed days: as the 91st closes, the oldest leaves it",
+  () =>
+    story(
+      Story.provide(CurrentActor, ana),
+      Story.clock(DateTime.add(dayNo(0), { hours: 9 })),
+      Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "View" })),
+      Story.then(
+        prairie,
+        CallTaken.Event.make({ organizationId: ana.organizationId, day: dayNo(0), by: ana.memberId, purpose: "View" })
+      ),
+      // Days 0 to 89 closed: all 90 are kept.
+      ...A.flatten(A.makeBy(daysKept, (i) => oneCallClosingTheDayBefore(i + 1))),
+      Story.view(AllowanceDays, prairie, closedFrom(0)),
+      // Day 90 closes: day 0 leaves, and days 1 to 90 are kept.
+      ...oneCallClosingTheDayBefore(daysKept + 1),
+      Story.view(AllowanceDays, prairie, closedFrom(1))
+    ),
+  60_000
 )

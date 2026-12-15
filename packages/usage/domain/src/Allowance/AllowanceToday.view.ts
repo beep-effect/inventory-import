@@ -19,6 +19,9 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import type { OrganizationId } from "@inventory/kernel/Ids"
+import type { Member } from "@inventory/kernel/Member"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -138,6 +141,25 @@ export class AllowanceToday extends Domain.View(
 ) {}
 
 /**
+ * The member reading an organization's allowance, as the member record holds them now: the actor, when the key is
+ * their own organization and the record still holds them. A read of another organization's key, or by a member removed
+ * since their session was read, is refused `AllowanceNotFound`. Both views of the allowance a member reads judge their
+ * reader by it, and `AllowanceDays` asks the role it returns.
+ *
+ * @category programs
+ */
+export const memberReading = (sessions: SessionLookupShape) =>
+  Effect.fn("Allowance.memberReading")(function* (
+    organizationId: OrganizationId
+  ): Effect.fn.Return<Member, AllowanceNotFound | StorageUnavailable, CurrentActor> {
+    const actor = yield* CurrentActor
+    if (organizationId !== actor.organizationId) return yield* AllowanceNotFound.make({})
+    const stillIn = yield* sessions.memberNow({ id: actor.memberId, organizationId: actor.organizationId })
+    if (O.isNone(stillIn)) return yield* AllowanceNotFound.make({})
+    return stillIn.value
+  })
+
+/**
  * Who may read a key of `AllowanceToday`: a member of the organization the key is, whatever their role, while the
  * organization's record still holds them. A member of another organization is refused `AllowanceNotFound`, on every
  * read and on every change while they watch; so is a member removed since their session was read, at the key's next
@@ -148,16 +170,13 @@ export class AllowanceToday extends Domain.View(
  */
 export const AllowanceTodayLive = AllowanceToday.toLayer(
   Effect.gen(function* () {
-    const sessions = yield* SessionLookup
+    const reader = memberReading(yield* SessionLookup)
     return Effect.fn("AllowanceToday.validate")(function* (request): Effect.fn.Return<
       void,
       AllowanceNotFound | StorageUnavailable,
       CurrentActor
     > {
-      const actor = yield* CurrentActor
-      if (request.key.id !== actor.organizationId) return yield* AllowanceNotFound.make({})
-      const stillIn = yield* sessions.memberNow({ id: actor.memberId, organizationId: actor.organizationId })
-      if (O.isNone(stillIn)) return yield* AllowanceNotFound.make({})
+      yield* reader(request.key.id)
     })
   })
 )

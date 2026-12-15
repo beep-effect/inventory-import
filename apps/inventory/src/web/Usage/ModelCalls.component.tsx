@@ -1,6 +1,6 @@
 /**
- * One organization's day of model calls as the admin's page shows it: loading, the failure said, or used and left. The
- * one thing a reader must not break: the counts are worked out against today's UTC day (`usedOn`, `leftOn`), so after
+ * One organization's day of model calls as the admin's page shows it: loading, the failure said, or used and left, and
+ * below them its past days (`PastDays`). The one thing a reader must not break: the counts are worked out against today's UTC day (`usedOn`, `leftOn`), so after
  * midnight UTC it reads forty left before any call is taken, though the view still holds the day before's count.
  *
  * @packageDocumentation
@@ -18,7 +18,8 @@ import { Skeleton } from "@inventory/ui/components/skeleton"
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 import { leftOn, usedOn } from "@inventory/usage-domain/Allowance/AllowanceLeft.rules"
 
-import { allowanceTodayOf, today } from "./ModelCalls.atoms.ts"
+import { allowanceDaysOf, allowanceTodayOf, today } from "./ModelCalls.atoms.ts"
+import { PastDays } from "./PastDays.component.tsx"
 
 /**
  * What `ModelCalls` takes: the signed-in member, whose organization's day it shows.
@@ -28,7 +29,8 @@ import { allowanceTodayOf, today } from "./ModelCalls.atoms.ts"
 export type ModelCallsProps = { readonly member: Member }
 
 /**
- * The page's header, then its two counts, a skeleton of them while they load, or the failure with Try again.
+ * The page's header, then its two counts, a skeleton of them while they load, or the failure with Try again, then the
+ * past days.
  *
  * @category constructors
  */
@@ -37,6 +39,9 @@ export function ModelCalls(props: ModelCallsProps) {
   const read = useAtomValue(watched)
   const todayRead = useAtomValue(today)
   const askAgain = useAtomRefresh(watched)
+  const days = allowanceDaysOf(props.member.organizationId)
+  const daysRead = useAtomValue(days)
+  const askDaysAgain = useAtomRefresh(days)
   const both = AsyncResult.all({ state: read, day: todayRead })
   const error = AsyncResult.isFailure(both) && !both.waiting ? failureOf(both.cause) : O.none()
   // No call yet is none used and the whole day left; a count of an earlier day is read against today.
@@ -86,6 +91,7 @@ export function ModelCalls(props: ModelCallsProps) {
             )
           })
       })}
+      <PastDays read={daysRead} onRetry={askDaysAgain} />
     </div>
   )
 }

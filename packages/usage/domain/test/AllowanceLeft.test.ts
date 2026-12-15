@@ -23,7 +23,7 @@ import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.e
 import * as DayClosed from "@inventory/usage-domain/Allowance/events/DayClosed.event"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 
-import { AllowanceTodayAnyone, ana } from "./session.ts"
+import { ReadsAnyone, ana } from "./session.ts"
 
 const lastMinute = DateTime.makeUnsafe("2026-11-26T23:59:59.999Z")
 const midnight = DateTime.makeUnsafe("2026-11-27T00:00:00.000Z")
@@ -97,7 +97,7 @@ describe("dayOf", () => {
 
   // The command uses the same UTC day calculation when it stamps the event.
   it.effect("names the day the allowance counts a call against, on either side of midnight UTC", () =>
-    Story.make(Usage, { layer: AllowanceTodayAnyone })(
+    Story.make(Usage, { layer: ReadsAnyone })(
       Story.provide(CurrentActor, ana),
       Story.clock(DateTime.toEpochMillis(lastMinute)),
       Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "View" })),
