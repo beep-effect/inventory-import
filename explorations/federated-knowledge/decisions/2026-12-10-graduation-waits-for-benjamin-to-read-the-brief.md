@@ -2,7 +2,7 @@
 type: Decision
 title: "Graduation waits for Benjamin to read the brief"
 date: 2026-12-10
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -11,6 +11,8 @@ options:
   - "Confirm the 12, brief later"
 recommended: "Hold until I read the brief"
 answer: "Hold until I read the brief"
+superseded_by:
+  - "explorations/federated-knowledge/decisions/2026-12-15-benjamin-confirms-the-twelve-choices-and-the-packet-graduates"
 ---
 
 # Graduation waits for Benjamin to read the brief
