@@ -18,7 +18,7 @@ import { example } from "../Door.data.ts"
 import { generatedFiles } from "../Generated.data.ts"
 import type { LiftRefused } from "../Lift.rules.ts"
 import type { TurtleRefused } from "../Turtle.rules.ts"
-import type { WriteRefused } from "../Write.rules.ts"
+import { WriteRefused } from "../Write.rules.ts"
 
 /**
  * The generated files written into the package, one line printed for each.
@@ -34,6 +34,13 @@ export const write = Effect.fn("ontology.write")(function* (): Effect.fn.Return<
   const path = yield* Path.Path
   const root = yield* path.fromFileUrl(new URL("../../", import.meta.url))
   const files = yield* generatedFiles()
+  const shapes = yield* catalogShapes.pipe(
+    Effect.catchTag("NoSuchElementError", () =>
+      Effect.fail(
+        WriteRefused.make({ reason: "catalog shapes require one stored target, Vendor and a dimensions object" })
+      )
+    )
+  )
   yield* Effect.forEach(
     files,
     Effect.fnUntraced(function* (file): Effect.fn.Return<void, PlatformError.PlatformError> {
@@ -44,7 +51,6 @@ export const write = Effect.fn("ontology.write")(function* (): Effect.fn.Return<
     }),
     { concurrency: 1, discard: true }
   )
-  const shapes = yield* catalogShapes.pipe(Effect.orDie)
   yield* fs.writeFileString(path.join(root, "generated/inventory.shacl.ttl"), shapes.text)
   yield* Console.log(`wrote packages/ontology/generated/inventory.shacl.ttl: ${shapes.triples.length} triples`)
 })

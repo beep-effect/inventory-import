@@ -17,6 +17,7 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -156,6 +157,7 @@ layer(Layer.mergeAll(recordingWrites, Path.layer))("the write command", (it) => 
     "writes all four committed texts at the package destinations and reports their triple counts",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
+      | Cause.NoSuchElementError
       | PlatformError.PlatformError
       | PlatformError.BadArgument
       | S.SchemaError
@@ -185,7 +187,7 @@ layer(Layer.mergeAll(recordingWrites, Path.layer))("the write command", (it) => 
           ),
         { concurrency: 1 }
       )
-      const projected = yield* catalogShapes.pipe(Effect.orDie)
+      const projected = yield* catalogShapes
       const logs = yield* TestConsole.logLines
       expect(A.drop(logs, start)).toStrictEqual([
         ...reported,
