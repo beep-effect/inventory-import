@@ -95,7 +95,10 @@ interface Site {
   readonly folder: string
   readonly url: () => string
   readonly read: (address: string) => Effect.Effect<RecoveryView, StepThrew | JourneyFailed>
-  readonly reverse: (request: { readonly address: string; readonly seen: number }) => Effect.Effect<boolean, StepThrew>
+  readonly submitTakeBack: (request: {
+    readonly address: string
+    readonly seen: number
+  }) => Effect.Effect<boolean, StepThrew>
 }
 
 /**
@@ -121,7 +124,7 @@ export const recoverySite = (input: {
       const data: unknown = yield* step(() => response.json())
       return yield* ImportView.decodeUnknownEffect(data).pipe(JourneyFailed.mapError())
     }),
-    reverse: Effect.fnUntraced(function* (request: {
+    submitTakeBack: Effect.fnUntraced(function* (request: {
       readonly address: string
       readonly seen: number
     }): Effect.fn.Return<boolean, StepThrew> {
@@ -182,7 +185,7 @@ const recover = Effect.fn("journey.takeBack.recover")(function* (
   if (needsNoRecovery(view)) return yield* Console.log(`Recovery: ${pending.id} is ${view.status}, no reversal needed`)
   const seen = yield* recoveryVersion(view)
   yield* Console.log(`Recovery: taking back ${pending.id} at revision ${seen}`)
-  const accepted = yield* input.reverse({ address, seen })
+  const accepted = yield* input.submitTakeBack({ address, seen })
   if (!accepted || !ImportStatus.is.TakenBack((yield* read()).status))
     return yield* JourneyFailed.make({
       message: `Could not finish pending take-back ${pending.id}. Retry with the same evidence folder.`

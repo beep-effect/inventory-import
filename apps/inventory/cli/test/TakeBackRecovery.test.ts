@@ -38,7 +38,7 @@ const pending = Effect.gen(function* () {
   const upload = yield* prepareSample({
     ...site,
     read: () => Effect.die(JourneyFailed.make({ message: "Unexpected read" })),
-    reverse: () => Effect.succeed(false)
+    submitTakeBack: () => Effect.succeed(false)
   })
   yield* upload.beforeConfirm()
   const receipt = yield* fs.readFileString(file)
@@ -51,14 +51,14 @@ const pending = Effect.gen(function* () {
     takeBack: { confirms: [id], removable: 155, restorable: 0, changedCount: 0 }
   }
   let writes = 0
-  const reverse = (request: { readonly address: string; readonly seen: number }) =>
+  const submitTakeBack = (request: { readonly address: string; readonly seen: number }) =>
     Effect.sync(() => {
       expect(request).toEqual({ address, seen: 7 })
       writes++
       return true
     })
   return {
-    site: { ...site, reverse },
+    site: { ...site, submitTakeBack },
     view,
     writes: () => writes,
     exists: fs.exists(file),
@@ -127,7 +127,7 @@ it.effect("retains a failed reversal and checks its result and saved count befor
         expect(url).toBe(address)
         return writes() === 0 ? view : { ...view, status: "TakenBack" as const }
       })
-    const refused = yield* Effect.result(prepareSample({ ...site, read, reverse: () => Effect.succeed(false) }))
+    const refused = yield* Effect.result(prepareSample({ ...site, read, submitTakeBack: () => Effect.succeed(false) }))
     expect(Result.isFailure(refused)).toBe(true)
     const retained = yield* unchanged
     expect(retained).toBe(true)
