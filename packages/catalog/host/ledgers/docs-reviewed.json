@@ -1,5 +1,5 @@
 {
-  "base": "39b41f1ca47a1130b73792a459a2d2b46c78b9af",
+  "base": "7690eebb5c82e5cb2226e6fe56bcdcfcd124db2e",
   "exports": {
     "Namespace:none:@inventory/catalog-host/internal/draftJournal.JournalEntry.Act": "5b50aa15132ab5afe9ba69580a82c699c5e5070c2a98b17cfe97dddabf74ec30:f1e59fbc2fb83df0eac90838d6a91d247925310e84defd248025dbd7fd912282",
     "Namespace:none:@inventory/catalog-host/internal/draftJournal.JournalEntry.Fact": "2b013dacc9ef6f4c078962abf1850dd8009adeca8be27c5a96975d8fe1607ba0:4b345f9096321ed7576ac7360ef52163fd69cb1259af444a8710abcbe09e49db",
@@ -59,7 +59,7 @@
     "RootDeclaration:Value:@inventory/catalog-host/ImportBatch.table.importBatch": "39fe3acf70fd82ccf42ea16e9b3f572c6e2444c73498bbf429f94148607a9208:65dc8dee57706ea2ecb5383044870ab83b3fbbb7f5d6261f604615e67bcd6f0b",
     "RootDeclaration:Value:@inventory/catalog-host/ImportBatchRow.table.importBatchRow": "e64ef1fc0929964203b3af9245ee2fba64d63c388bda51fe3b26e6eb5df4c439:14b9d394e3dfe2cf5b0f4e766a70e154618975eb0344a0c27ee5897e45945e0c",
     "RootDeclaration:Value:@inventory/catalog-host/ImportBatchStoreD1.ImportBatchStoreD1": "8504b4d205ca48741f488d4012d6336da78c3d86b4c2a2c05082cb927ec739aa:21d30674e09c9366a1e39016744b43169ea4d0f831c0060bea98378294b65ca0",
-    "RootDeclaration:Value:@inventory/catalog-host/ImportBatchStoreD1.StoredOutcome": "9ffd22a88fc1720984a1b21737901867047b0b45c2b8b2bb787d40206ab777de:fde0e48fedb28c09300f85d077f97022c4468becee28c83ef57c10ea93a3fb5a",
+    "RootDeclaration:Value:@inventory/catalog-host/ImportBatchStoreD1.StoredOutcome": "8c4e7ee59ae0c3e26e24aa8d30e909f04a54230fc49cf37adcb63995a4cf0350:fde0e48fedb28c09300f85d077f97022c4468becee28c83ef57c10ea93a3fb5a",
     "RootDeclaration:Value:@inventory/catalog-host/ImportChange.table.importChange": "48a4436b6bbcc7dc8abf58d835897f78d6a396663cb69e2e4c4009e98035c69d:eeaa83f1dbc542b54a9ba50f34c9f6288f5750751107780bd0a6abd7ed2b1127",
     "RootDeclaration:Value:@inventory/catalog-host/ImportChangeRow.table.importChangeRow": "8364f01f0dc638326f74228ba7cd8029610b22966815eb847ca8d5f9000bc45c:79743dfb486e736872b489c19c9b2667d46696d72b19bf243c262f092c0e4972",
     "RootDeclaration:Value:@inventory/catalog-host/ImportChunk.table.importChunk": "72c75b89227e15dcc268e6be20a56b6f4a3da949ea6f8ee15d4d16c4a4d4acf4:d3dbbdb3c60859c244b3741cb04db22a1e44aa2cbdaace64a84298a482319d0e",
