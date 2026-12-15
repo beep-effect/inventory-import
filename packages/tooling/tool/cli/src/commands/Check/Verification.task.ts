@@ -25,14 +25,13 @@ import { AffectsInput, AffectsVerdict, affectsVerdict } from "./CheckAffects.sch
 import { touchedSince, workspacePackages } from "./CheckChange.task.ts"
 import type { ProfilePackage } from "./CheckProfile.schema.ts"
 import { isDocument, ownerOf } from "./CheckProfile.schema.ts"
-import type { VerificationObligation } from "./Verification.schema.ts"
 import { VerificationDomain, VerificationFolders } from "./Verification.schema.ts"
 
 const registry = "verification/domains.json"
 
 interface CaseRun {
   readonly requirement: string
-  readonly obligation: VerificationObligation
+  readonly obligation: VerificationDomain["invariant"]
   readonly workspace: ProfilePackage
   readonly args: ReadonlyArray<string>
 }
@@ -51,7 +50,7 @@ const scriptOf = (test: string) =>
 const caseOf = Effect.fn("Verification.caseOf")(function* (input: {
   readonly packages: ReadonlyArray<ProfilePackage>
   readonly requirement: string
-  readonly obligation: VerificationObligation
+  readonly obligation: VerificationDomain["invariant"]
 }): Effect.fn.Return<CaseRun, RepoError, Repo> {
   const repo = yield* Repo
   const { obligation, requirement } = input
@@ -237,7 +236,8 @@ export const checkVerification = Effect.fn("Check.verification")(function* (opti
     if (O.isSome(options.base)) return yield* problem(registry)("use --enroll without --base")
     const folder = options.enroll.value
     if (A.contains(folders, folder)) return yield* problem(folder)("already enrolled. Run check verification")
-    yield* exercise(yield* inventoryOf({ packages, folder }))
+    const inventory = yield* inventoryOf({ packages, folder })
+    yield* exercise(inventory)
     const text = yield* VerificationFolders.encode(A.append(folders, folder)).pipe(
       Effect.mapError((cause) => problem(registry)(cause.message))
     )

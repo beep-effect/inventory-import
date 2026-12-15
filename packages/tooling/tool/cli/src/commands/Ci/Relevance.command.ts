@@ -14,8 +14,21 @@ import * as Flag from "effect/cli/Flag"
 import { examples } from "../../Door.data.ts"
 import { censusFlags } from "./Census.command.ts"
 import { CensusPullsGitHubLive } from "./CensusPulls.service.ts"
-import { relevance } from "./Relevance.task.ts"
+import { relevance, relevanceWeekly } from "./Relevance.task.ts"
 import { RelevanceTimesLive } from "./RelevanceTimes.service.ts"
+
+const lookbackFlag = Flag.Int("lookback").pipe(
+  Flag.withDescription(
+    "How many days before the window the runs are listed from, so a pull request opened before it keeps its first runs (default: 7)"
+  ),
+  Flag.withSchema(S.Int.check(S.isBetween({ minimum: 0, maximum: 60 }))),
+  Flag.withDefault(7)
+)
+
+const budgetDescription =
+  "The most calls to GitHub's REST API the report may make, jobs and kept times together, in place of half of what remains; the oldest runs not in the cache that fit are read and kept, and no table is printed until every run is read"
+
+const liveServices = Layer.mergeAll(CensusPullsGitHubLive, RelevanceTimesLive)
 
 /**
  * `ci relevance [--since <instant>] [--until <instant>] [--repo <owner/name>] [--budget <calls>] [--lookback <days>]
@@ -30,19 +43,11 @@ export const ciRelevanceCommand = Command.make(
     until: censusFlags.until,
     repo: censusFlags.repo,
     budget: Flag.Int("budget").pipe(
-      Flag.withDescription(
-        "The most calls to GitHub's REST API the report may make, jobs and kept times together, in place of half of what remains; the oldest runs not in the cache that fit are read and kept, and no table is printed until every run is read"
-      ),
+      Flag.withDescription(budgetDescription),
       Flag.withSchema(S.Int.check(S.isGreaterThanOrEqualTo(1))),
       Flag.optional
     ),
-    lookback: Flag.Int("lookback").pipe(
-      Flag.withDescription(
-        "How many days before the window the runs are listed from, so a pull request opened before it keeps its first runs (default: 7)"
-      ),
-      Flag.withSchema(S.Int.check(S.isBetween({ minimum: 0, maximum: 60 }))),
-      Flag.withDefault(7)
-    ),
+    lookback: lookbackFlag,
     json: Flag.Boolean("json").pipe(
       Flag.withDescription("The report as one JSON document, minutes as numbers, in place of the table"),
       Flag.withDefault(false)
@@ -71,5 +76,64 @@ export const ciRelevanceCommand = Command.make(
     { words: "--json", does: "The last seven days as JSON" },
     { words: "--local", does: "This host's local check runs of the last seven days, with no call to GitHub" }
   ]),
-  Command.provide(Layer.mergeAll(CensusPullsGitHubLive, RelevanceTimesLive))
+  Command.provide(liveServices)
+)
+
+/**
+ * `ci relevance-weekly [--since <instant>] [--until <instant>] [--repo <owner/name>] [--budget <calls>]
+ * [--lookback <days>] [--emit] [--rehearse] [--dry-run]`; warms the census and kept-times caches incrementally each
+ * night and opens or comments on the `ci-relevance` issue on Monday UTC (or with `--emit`/`--rehearse`) when over the
+ * line.
+ *
+ * @category programs
+ */
+export const ciRelevanceWeeklyCommand = Command.make(
+  "relevance-weekly",
+  {
+    since: censusFlags.since,
+    until: censusFlags.until,
+    repo: censusFlags.repo,
+    budget: Flag.Int("budget").pipe(
+      Flag.withDescription(`${budgetDescription} (default: 800)`),
+      Flag.withSchema(S.Int.check(S.isGreaterThanOrEqualTo(1))),
+      Flag.withDefault(800)
+    ),
+    lookback: lookbackFlag,
+    emit: Flag.Boolean("emit").pipe(
+      Flag.withDescription(
+        "Evaluate the lines and open or comment on the ci-relevance issue even when today is not Monday UTC"
+      ),
+      Flag.withDefault(false)
+    ),
+    rehearse: Flag.Boolean("rehearse").pipe(
+      Flag.withDescription(
+        "Rehearse exceeding the line on purpose: evaluates and opens or comments on the ci-relevance issue without blocking merges"
+      ),
+      Flag.withDefault(false)
+    ),
+    dryRun: Flag.Boolean("dry-run").pipe(
+      Flag.withDescription("Write the summary and log the verdict without opening or commenting on any GitHub issue"),
+      Flag.withDefault(false)
+    )
+  },
+  (options) => relevanceWeekly(options)
+).pipe(
+  Command.withShortDescription(
+    "Warms ci relevance's cache within `--budget` and opens or comments on `ci-relevance` on Monday UTC when weekly waste exceeds 10% irrelevant or 5-minute documents median"
+  ),
+  Command.withDescription(
+    "`ci.yml`, job `relevance`: incrementally warms `~/.cache/beep/ci-census` and `~/.cache/beep/ci-relevance` within `--budget` (default: 800 calls) over the window (`--since`/`--until` or `RELEVANCE_SINCE`/`RELEVANCE_UNTIL`, default seven days). Partial reads write progress to `GITHUB_STEP_SUMMARY` and exit 0 so the nightly cache finishes before Monday. Once the window is complete, Monday UTC (`--emit`, or `--rehearse` / `REHEARSE_RELEVANCE=true`) formats the report and opens or comments on the open `ci-relevance` issue when irrelevant share exceeds 10% or documents-only median exceeds 5 billed minutes. Advisory only: never blocks merges."
+  ),
+  examples([
+    { does: "Warm the weekly relevance cache within 800 GitHub API calls and evaluate the line on Monday UTC" },
+    {
+      words: "--budget 800 --emit --dry-run",
+      does: "Evaluate the weekly line now without opening or commenting on a GitHub issue"
+    },
+    {
+      words: "--since 2026-12-01T00:00:00Z --until 2026-12-08T00:00:00Z --rehearse",
+      does: "Rehearse opening or commenting on the ci-relevance issue for a fixed window"
+    }
+  ]),
+  Command.provide(liveServices)
 )

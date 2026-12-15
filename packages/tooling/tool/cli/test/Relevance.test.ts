@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -16,10 +17,15 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
+import * as TestClock from "effect/testing/TestClock"
 
 import { RepoError } from "../src/Cli.errors.ts"
+import type { Repo } from "../src/Repo.service.ts"
 import {
   HistoryRun,
   RecordId,
@@ -29,16 +35,22 @@ import {
 } from "../src/commands/Check/CheckRecord.schema.ts"
 import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
-import { CensusSpan, RunRead, WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
+import type { WorkflowRun } from "../src/commands/Ci/Census.schema.ts"
+import { CensusSpan, RunRead, SpanListing, WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
+import type { AttemptRef, CensusCacheShape } from "../src/commands/Ci/CensusCache.service.ts"
 import { CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
+import type { PullRequestRead } from "../src/commands/Ci/CensusPulls.schema.ts"
 import { CensusPullsGitHub } from "../src/commands/Ci/CensusPulls.service.ts"
+import { OpenIssue } from "../src/commands/Ci/Ci.schema.ts"
 import { CiGitHub } from "../src/commands/Ci/CiGitHub.service.ts"
 import {
   allocatedForPull,
   billedShares,
   causesTotal,
+  exceedsRelevanceLine,
   forcedJob,
   fromRoot,
+  isReportDayUtc,
   jobPart,
   jobVerdict,
   mergeGroupPull,
@@ -48,18 +60,24 @@ import {
   pullIrrelevant,
   pullRelevanceOf,
   pushRunOf,
+  relevanceIssueBody,
+  relevanceIssueLabel,
+  relevanceIssueTitle,
   relevanceLines,
   relevanceReportOf,
   runsOfPull,
+  sumNamedMinutes,
   taskFactsOf,
   taskVerdicts,
   timesArtifactOf,
-  timesPlanOf
+  timesPlanOf,
+  weeklyReportDayUtc
 } from "../src/commands/Ci/Relevance.rules.ts"
 import {
   JobTimes,
   KeptSummary,
   LocalReport,
+  NamedMinutes,
   RunTimes,
   TaskFacts,
   TaskVerdict,
@@ -70,7 +88,7 @@ import {
   TurboTaskSpan,
   TurboTimedTask
 } from "../src/commands/Ci/Relevance.schema.ts"
-import { relevance } from "../src/commands/Ci/Relevance.task.ts"
+import { relevance, relevanceWeekly } from "../src/commands/Ci/Relevance.task.ts"
 import {
   localLines,
   localPathsOf,
@@ -81,10 +99,11 @@ import {
   summariesByRun
 } from "../src/commands/Ci/RelevanceLocal.rules.ts"
 import { RelevanceTimes } from "../src/commands/Ci/RelevanceTimes.service.ts"
+import { Runner } from "../src/commands/Ci/Runner.service.ts"
 import { endedLine, note, at as recordAt, startedLine } from "./support/checkRecord.ts"
 import { at, ciGitHubStandIn, jobOf, mergedPullOf, runOf } from "./support/ciGitHub.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
-import { inTree } from "./support/tree.ts"
+import { inTree, json } from "./support/tree.ts"
 
 /** A job that ran for the seconds given from ten o'clock. */
 const jobFor = (fields: { readonly name: string; readonly seconds: number }): WorkflowJob =>
@@ -751,6 +770,286 @@ describe("ci relevance --local", () => {
         expect(report.local.totals.judged).toStrictEqual({ runs: 1, taskMinutes: 1 })
         expect(report.local.totals.irrelevantMinutes).toBe(0.5)
         expect(A.map(report.local.runs, (run) => run.id)).toStrictEqual(["a-1"])
+      })
+    )
+  )
+})
+
+describe("job and task attribution and weekly line rules", () => {
+  it("sums irrelevant minutes by job and task name, largest first", () => {
+    const merged = sumNamedMinutes([
+      NamedMinutes.make({ name: "@beep/a#test", minutes: 1 }),
+      NamedMinutes.make({ name: "The search of the model", minutes: 4 }),
+      NamedMinutes.make({ name: "@beep/a#test", minutes: 3 }),
+      NamedMinutes.make({ name: "zero", minutes: 0 })
+    ])
+    expect(A.map(merged, (one) => [one.name, one.minutes])).toStrictEqual([
+      ["@beep/a#test", 4],
+      ["The search of the model", 4]
+    ])
+  })
+
+  it("attributes irrelevant jobs and tasks on pull requests and totals, and checks weekly lines", () => {
+    const docs = mergedPullOf({ number: 14, paths: ["docs/a.md"], merged: "2026-12-04T12:00:00Z" })
+    const run = runOf({ id: 21, made: "2026-12-04T09:00:00Z", event: "pull_request", branch: "topic-14" })
+    const times = RunTimes.make({
+      jobs: [
+        JobTimes.make({
+          artifact: "turbo-runs-laws",
+          tasks: [
+            taskOf({ id: "cli#docs:check", task: "docs:check", touched: ["docs/a.md"], span: [0, 1000] }),
+            taskOf({ id: "cli#cycles:check", task: "cycles:check", span: [1000, 3000] })
+          ]
+        })
+      ],
+      missing: []
+    })
+    const pull = pullRelevanceOf({
+      pull: docs,
+      allocated: ["laws-root"],
+      table: partitions,
+      runs: [
+        {
+          read: RunRead.make({
+            run,
+            jobs: [
+              jobFor({ name: "The root laws", seconds: 180 }),
+              jobFor({ name: "The search of the model", seconds: 300 })
+            ]
+          }),
+          times: O.some(times)
+        }
+      ]
+    })
+    expect(pull.irrelevantJobs).toStrictEqual([
+      NamedMinutes.make({ name: "The search of the model", minutes: 5 }),
+      NamedMinutes.make({ name: "The root laws", minutes: 2 })
+    ])
+    expect(pull.irrelevantTasks).toStrictEqual([NamedMinutes.make({ name: "cli#cycles:check", minutes: 2 })])
+    const local = localRelevanceOf({ file: "/h/test.ndjson", runs: [], finished: 0, pushes: 0, notEnded: 0 })
+    const report = relevanceReportOf({ span, pulls: [pull], local })
+    expect(report.irrelevantJobs).toStrictEqual(pull.irrelevantJobs)
+    expect(report.irrelevantTasks).toStrictEqual(pull.irrelevantTasks)
+    expect(exceedsRelevanceLine(report)).toBe(true)
+    const body = relevanceIssueBody({
+      report,
+      address: O.some("https://github.com/o/r/actions/runs/99"),
+      rehearse: true
+    })
+    expect(body).toContain("https://github.com/o/r/actions/runs/99")
+    expect(body).toContain("`rehearse_relevance=true`")
+    expect(body).toContain("| `The search of the model` | 5 |")
+    expect(body).toContain("| `cli#cycles:check` | 2 |")
+    expect(weeklyReportDayUtc).toBe(1)
+    expect(isReportDayUtc(at("2026-12-14T03:17:00Z"))).toBe(true)
+    expect(isReportDayUtc(at("2026-12-15T03:17:00Z"))).toBe(false)
+  })
+})
+
+const defaultWeeklyOptions = {
+  since: O.none<DateTime.Utc>(),
+  until: O.none<DateTime.Utc>(),
+  repo: O.some("o/r"),
+  budget: 800,
+  lookback: 7,
+  emit: false,
+  rehearse: false,
+  dryRun: false
+}
+
+const runWeeklyCase = Effect.fn("RelevanceTest.runWeeklyCase")(function* (input: {
+  readonly now: string
+  readonly vars: Readonly<Record<string, string>>
+  readonly runs: ReadonlyArray<WorkflowRun>
+  readonly pulls: ReadonlyArray<PullRequestRead>
+  readonly jobsByRun: Readonly<Record<string, ReadonlyArray<WorkflowJob>>>
+  readonly timesByRun: Readonly<Record<string, RunTimes>>
+  readonly openIssues: ReadonlyArray<OpenIssue>
+  readonly options: Partial<typeof defaultWeeklyOptions>
+}): Effect.fn.Return<
+  {
+    readonly out: ReadonlyArray<unknown>
+    readonly err: ReadonlyArray<unknown>
+    readonly writes: ReadonlyArray<string>
+    readonly summaries: ReadonlyArray<string>
+  },
+  RepoError,
+  Repo | Scope.Scope
+> {
+  yield* at(input.now).pipe(DateTime.toEpochMillis, TestClock.setTime)
+  const writes = yield* Ref.make<ReadonlyArray<string>>(A.empty())
+  const summaries = yield* Ref.make<ReadonlyArray<string>>(A.empty())
+  const github = ciGitHubStandIn({
+    given: {
+      runsCount: () => Effect.succeed(input.runs.length),
+      runsIn: (query) =>
+        Effect.succeed(SpanListing.make({ span: query.span, total: input.runs.length, runs: input.runs })),
+      attemptJobs: (attempt) =>
+        Effect.succeed(R.get(input.jobsByRun, `${attempt.id}`).pipe(O.getOrElse(() => A.empty<WorkflowJob>()))),
+      openWithLabel: () => Effect.succeed(input.openIssues)
+    },
+    kept: O.some((line) => Ref.update(writes, A.append(line)))
+  })
+  const silentContext = yield* Layer.build(CheckRecorder.layerNone)
+  const recorder = Context.get(silentContext, CheckRecorder)
+  const pullsService = CensusPullsGitHub.of({
+    pullRequestsSince: Effect.fn("CensusPullsGitHub.pullRequestsSince")(() => Effect.succeed(input.pulls))
+  })
+  const timesService = RelevanceTimes.of({
+    kept: Effect.fn("RelevanceTimes.kept")((attempt: AttemptRef) =>
+      Effect.succeed(R.get(input.timesByRun, `${attempt.id}`))
+    ),
+    read: Effect.fn("RelevanceTimes.read")(() =>
+      Effect.die(RepoError.make({ path: "read", message: "unexpected times read" }))
+    ),
+    summaries: Effect.fn("RelevanceTimes.summaries")(() => Effect.succeed([])),
+    local: Effect.fn("RelevanceTimes.local")(() => Effect.succeedNone)
+  })
+  const runner = Runner.of({
+    output: Effect.fn("Runner.output")(() => Effect.void),
+    env: Effect.fn("Runner.env")(() => Effect.void),
+    summary: Effect.fn("Runner.summary")((text: string) => Ref.update(summaries, A.append(text)))
+  })
+  const cache = CensusCache.of({
+    kept: Effect.fn("CensusCache.kept")(() => Effect.succeedNone),
+    through: Effect.fn("CensusCache.through")((read: Parameters<CensusCacheShape["through"]>[0]) => read.fresh)
+  })
+  const mark = yield* consoleMark
+  yield* relevanceWeekly({ ...defaultWeeklyOptions, ...input.options }).pipe(
+    Effect.provideService(CiGitHub, github),
+    Effect.provideService(CensusPullsGitHub, pullsService),
+    Effect.provideService(CensusCache, cache),
+    Effect.provideService(RelevanceTimes, timesService),
+    Effect.provideService(CheckRecorder, recorder),
+    Effect.provideService(Runner, runner),
+    Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(input.vars))
+  )
+  const [out, err] = yield* linesSince(mark)
+  return {
+    out,
+    err,
+    writes: yield* Ref.get(writes),
+    summaries: yield* Ref.get(summaries)
+  }
+})
+
+describe("ci relevance-weekly", () => {
+  const samplePull = mergedPullOf({ number: 7, paths: ["docs/a.md"], merged: "2026-12-04T12:00:00Z" })
+  const sampleRun = runOf({ id: 10, made: "2026-12-04T09:00:00Z", event: "pull_request", branch: "topic-7" })
+  const sampleJobs = [
+    jobFor({ name: "The plan of this run", seconds: 60 }),
+    jobFor({ name: "The search of the model", seconds: 420 })
+  ]
+
+  it.effect("warms the cache on a non-Monday night without opening an issue", () =>
+    inTree(
+      { "package.json": json({ name: "root", workspaces: [] }) },
+      Effect.gen(function* () {
+        const result = yield* runWeeklyCase({
+          now: "2026-12-05T03:17:00Z",
+          vars: {},
+          runs: [sampleRun],
+          pulls: [samplePull],
+          jobsByRun: { "10": sampleJobs },
+          timesByRun: {},
+          openIssues: [],
+          options: {}
+        })
+        expect(result.writes).toEqual([])
+        expect(A.join(result.summaries, "\n")).toContain("Cache is warm; Monday's run evaluates the weekly issue line.")
+      })
+    )
+  )
+
+  it.effect("opens or comments on the ci-relevance issue when Monday UTC exceeds the line", () =>
+    inTree(
+      { "package.json": json({ name: "root", workspaces: [] }) },
+      Effect.gen(function* () {
+        const opened = yield* runWeeklyCase({
+          now: "2026-12-07T03:17:00Z",
+          vars: { GITHUB_SERVER_URL: "https://github.com", GITHUB_REPOSITORY: "o/r", GITHUB_RUN_ID: "55" },
+          runs: [sampleRun],
+          pulls: [samplePull],
+          jobsByRun: { "10": sampleJobs },
+          timesByRun: {},
+          openIssues: [OpenIssue.make({ number: 3, pullRequest: true })],
+          options: {}
+        })
+        expect(opened.writes).toHaveLength(1)
+        expect(opened.writes[0]).toContain(`open "${relevanceIssueTitle}" labelled ${relevanceIssueLabel} in o/r:`)
+        expect(opened.writes[0]).toContain("| `The search of the model` | 7 |")
+        const commented = yield* runWeeklyCase({
+          now: "2026-12-07T03:17:00Z",
+          vars: {},
+          runs: [sampleRun],
+          pulls: [samplePull],
+          jobsByRun: { "10": sampleJobs },
+          timesByRun: {},
+          openIssues: [OpenIssue.make({ number: 19, pullRequest: false })],
+          options: {}
+        })
+        expect(commented.writes).toHaveLength(1)
+        expect(commented.writes[0]).toContain("comment on #19 in o/r:")
+      })
+    )
+  )
+
+  it.effect(
+    "skips opening an issue when within the line, and honors rehearsal env inputs even when within the line",
+    () =>
+      inTree(
+        { "package.json": json({ name: "root", workspaces: [] }) },
+        Effect.gen(function* () {
+          const cleanJobs = [jobFor({ name: "The plan of this run", seconds: 60 })]
+          const within = yield* runWeeklyCase({
+            now: "2026-12-07T03:17:00Z",
+            vars: {},
+            runs: [sampleRun],
+            pulls: [samplePull],
+            jobsByRun: { "10": cleanJobs },
+            timesByRun: {},
+            openIssues: [],
+            options: {}
+          })
+          expect(within.writes).toEqual([])
+          const rehearsed = yield* runWeeklyCase({
+            now: "2026-12-05T03:17:00Z",
+            vars: {
+              REHEARSE_RELEVANCE: "true",
+              RELEVANCE_SINCE: "2026-12-01T00:00:00Z",
+              RELEVANCE_UNTIL: "2026-12-05T00:00:00Z"
+            },
+            runs: [sampleRun],
+            pulls: [samplePull],
+            jobsByRun: { "10": cleanJobs },
+            timesByRun: {},
+            openIssues: [],
+            options: {}
+          })
+          expect(rehearsed.writes).toHaveLength(1)
+          expect(rehearsed.writes[0]).toContain("`rehearse_relevance=true`")
+        })
+      )
+  )
+
+  it.effect("records incremental cache-warming progress and opens no issue when a read stops at the budget", () =>
+    inTree(
+      { "package.json": json({ name: "root", workspaces: [] }) },
+      Effect.gen(function* () {
+        const secondPull = mergedPullOf({ number: 8, paths: ["docs/b.md"], merged: "2026-12-04T13:00:00Z" })
+        const secondRun = runOf({ id: 11, made: "2026-12-04T10:00:00Z", event: "pull_request", branch: "topic-8" })
+        const partial = yield* runWeeklyCase({
+          now: "2026-12-07T03:17:00Z",
+          vars: {},
+          runs: [sampleRun, secondRun],
+          pulls: [samplePull, secondPull],
+          jobsByRun: { "10": sampleJobs, "11": sampleJobs },
+          timesByRun: {},
+          openIssues: [],
+          options: { budget: 3 }
+        })
+        expect(partial.writes).toEqual([])
+        expect(A.join(partial.summaries, "\n")).toContain("Warming cache:")
       })
     )
   )

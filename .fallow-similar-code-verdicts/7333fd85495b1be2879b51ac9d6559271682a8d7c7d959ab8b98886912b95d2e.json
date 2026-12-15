@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7333fd85495b1be2879b51ac9d6559271682a8d7c7d959ab8b98886912b95d2e",
+  "review_key": "similar-code:review:v1:5057cdf82693844551e5bc9be4286a58abed08b8709d102d524398fccb484930",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "relevanceLines formats the full aligned terminal report table with per-PR rows and prose lines; issueMetricLines formats only the compact Markdown bullet summary for weekly GitHub issues and step summaries."
+}
