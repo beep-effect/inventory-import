@@ -382,13 +382,13 @@ export const github = Effect.gen(function* () {
   }
 
   // decision: 2026-11-26-delete-merged-head-branches
-  // The repository deletes a pull request’s head branch after merge. Only that one setting is
-  // given, so every other one (visibility, description, merge methods) stays as GitHub holds it: a setting left out
-  // is not sent. The repository is retained on removal, so taking this out of the stack never deletes it. A
-  // `release/*` branch is never deleted this way: its ruleset refuses the deletion.
+  // decision: 2026-12-03-github-native-auto-merge-is-disabled
+  // Keep merges on the repository gate and remove merged head branches. The release ruleset protects release
+  // branches from deletion. The provider leaves omitted settings alone and retains the repository on removal.
   yield* GitHub.Repository("Repository", {
     owner: repository.owner,
     name: repository.repository,
+    allowAutoMerge: false,
     deleteBranchOnMerge: true
   })
 
