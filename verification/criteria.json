@@ -13,6 +13,11 @@
     "acceptance": "A slow test cuts the take-back's request off between the model's write and D1's and reads both stores; it is seen failing on the code before this goal and passing after.",
     "folder": "packages/catalog/domain",
     "test": "apps/inventory/test/server/TakeBackCutOff.slow.test.ts",
-    "title": "the read keeps the edited item, names it, and logs it by SKU"
+    "title": "the read keeps the edited item, names it, and logs it by SKU",
+    "manual": {
+      "observer": "Codex, 2026-12-15",
+      "scope": "Read the original edited-item failure at c20799c501f1a32a18c49ea8695c5e60daeab419. D1 still held 155 items after recovery. The test expected one.",
+      "reference": "https://github.com/beep-effect/inventory-import/actions/runs/48668151513/job/149587118702"
+    }
   }
 ]
