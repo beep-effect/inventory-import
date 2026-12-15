@@ -53,7 +53,7 @@ const UNTERMINATED_FORMS: ReadonlyArray<readonly [opener: string, closer: string
  * void (rawHtmlConstruct.triggers[0])
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const rawHtmlConstruct: InlineConstruct = {
   name: "rawHtml",

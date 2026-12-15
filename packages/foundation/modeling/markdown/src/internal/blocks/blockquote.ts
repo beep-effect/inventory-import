@@ -51,7 +51,7 @@ const consumeMarker = (scanner: BlockScanner): boolean => {
  * void (blockquoteConstruct.canContain("listItem"))
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const blockquoteConstruct = new BlockConstruct("blockquote", false, {
   canContain: containsFlow,
@@ -78,7 +78,7 @@ export const blockquoteConstruct = new BlockConstruct("blockquote", false, {
  * void (blockquoteStart.name)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const blockquoteStart = new BlockStart(
   "blockquote",

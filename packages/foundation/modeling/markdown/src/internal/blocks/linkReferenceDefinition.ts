@@ -160,7 +160,7 @@ const referenceAt = (args: { readonly text: string; readonly consumedLength: num
  * void (paragraph.stringContent)
  * ```
  *
- * @category converting
+ * @category programs
  */
 export const extractDefinitions = (block: BlockNode): void => {
   const parent = block.parent
@@ -210,7 +210,7 @@ export const extractDefinitions = (block: BlockNode): void => {
  * void (definitionConstruct.canContain("paragraph"))
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const definitionConstruct = new BlockConstruct("definition", false, {
   canContain: containsNothing,
