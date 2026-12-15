@@ -118,8 +118,8 @@ export const TheRestNameEveryChangeToo: Rule = ({ before, after, command }) =>
 
 /**
  * Every change has a number of its own: each raises the import's number by exactly one, and nothing else moves it.
- * A recorded suggestion, a confirm's items marked written and a take-back's walk recorded leave the number as it
- * was.
+ * A recorded suggestion, the end of its pass, a pass's deadline, a confirm's items marked written and a take-back's
+ * walk recorded leave the number as it was.
  *
  * @category properties
  */
@@ -132,6 +132,8 @@ export const EveryChangeHasItsOwnNumber: Rule = ({ before, after, command }) =>
     === before.changes
       + (ImportCommand.isAnyOf([
         "RecordSuggestion",
+        "EndSuggestionPass",
+        "ExpireSuggestionPass",
         "MarkItemsWritten",
         "MarkItemsTakenBack",
         "AuthorizeConfirmPlanExpiry"
@@ -283,6 +285,37 @@ export const ASuggestionWritesNothing: Rule = ({ before, after, command }) =>
   || (ImportState.guards.Open(after) && after.matching === before.matching && after.changes === before.changes)
 
 /**
+ * Only one pass works out suggestions for an import at a time: a suggestion is recorded only while none runs, and the
+ * one it records runs from then until its end is recorded.
+ *
+ * @category properties
+ */
+export const OnlyOnePassRunsAtATime: Rule = ({ before, after, command }) =>
+  !ImportCommand.guards.RecordSuggestion(command)
+  || !ImportState.guards.Open(before)
+  || !ImportState.guards.Open(after)
+  || (before.passAt === 0 && after.passAt !== 0)
+
+/**
+ * A pass's deadline ends only the pass it was set for, and only for a member of the import's organization who is
+ * not a viewer: for any other pass, anyone else, or a pass that already ended, the import waits as it did.
+ *
+ * @category properties
+ */
+export const ADeadlineEndsOnlyThePassItWasSetFor: Asked = Effect.fn("Import.ADeadlineEndsOnlyThePassItWasSetFor")(
+  function* ({ before, after, command }): Effect.fn.Return<boolean, never, CurrentActor> {
+    const actor = yield* CurrentActor
+    return (
+      !ImportCommand.guards.ExpireSuggestionPass(command)
+      || !ImportState.guards.Open(before)
+      || !ImportState.guards.Open(after)
+      || after.passAt === before.passAt
+      || (before.passAt === command.pass && actor.organizationId === before.organizationId && actor.role !== "viewer")
+    )
+  }
+)
+
+/**
  * A match is made by someone who saw the last one, whatever field it moved: its `saw` is the import's matching.
  *
  * @category properties
@@ -359,26 +392,28 @@ export const AnImportNeverChangesOrganization: Rule = ({ before, after }) =>
 
 /**
  * A staged import is changed only by someone acting in its organization. Staging, which gives it its organization,
- * is not held to it.
+ * is not held to it. Nor is a pass's deadline, which refuses nobody: `ADeadlineEndsOnlyThePassItWasSetFor` says what
+ * it may change, and for whom.
  *
  * @category properties
  */
 export const OnlyItsOwnOrganizationChangesAnImport: Asked = Effect.fn("Import.OnlyItsOwnOrganizationChangesAnImport")(
-  function* ({ before }) {
-    if (ImportState.guards.Unstaged(before)) return true
+  function* ({ before, command }) {
+    if (ImportState.guards.Unstaged(before) || ImportCommand.guards.ExpireSuggestionPass(command)) return true
     const actor = yield* CurrentActor
     return actor.organizationId === before.organizationId
   }
 )
 
 /**
- * A viewer takes no step of an import.
+ * A viewer takes no step of an import. A pass's deadline refuses nobody, so it is not held to this one:
+ * `ADeadlineEndsOnlyThePassItWasSetFor` says it changes nothing for a viewer.
  *
  * @category properties
  */
-export const AViewerChangesNothing: Asked = Effect.fn("Import.AViewerChangesNothing")(function* () {
+export const AViewerChangesNothing: Asked = Effect.fn("Import.AViewerChangesNothing")(function* ({ command }) {
   const actor = yield* CurrentActor
-  return actor.role !== "viewer"
+  return ImportCommand.guards.ExpireSuggestionPass(command) || actor.role !== "viewer"
 })
 
 /**

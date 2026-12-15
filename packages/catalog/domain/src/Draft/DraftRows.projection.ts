@@ -281,6 +281,7 @@ const ownUndone = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, num
  * import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
  * import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
  * import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+ * import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
  * import { Invariant } from "@inventory/kernel/Invariant"
  * import { Member } from "@inventory/kernel/Member"
  * import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -300,6 +301,7 @@ const ownUndone = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, num
  *   const drafts = yield* Layer.build(draftRowsMemory)
  *   const model = yield* Layer.build(Catalog.layer(CatalogHandlers).pipe(
  *     Layer.provide(Layer.succeedContext(drafts)),
+ *     Layer.provide(suggestionPassTwins),
  *     Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
  *     Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
  *     Layer.provide(sessions),

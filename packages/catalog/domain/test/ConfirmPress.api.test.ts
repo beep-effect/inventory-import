@@ -65,6 +65,7 @@ import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/I
 import type { ItemRowStoreShape } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { CreatedOn } from "@inventory/catalog-domain/Item/values/CreatedOn.value"
+import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -164,6 +165,7 @@ const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Retur
   const model = yield* Layer.build(
     Catalog.layer(handlers).pipe(
       Layer.provide(memory.layer),
+      Layer.provide(suggestionPassTwins),
       Layer.provide(EveryoneStillIn),
       Layer.provide(Layer.succeedContext(rows)),
       Layer.provide(Layer.succeedContext(plans)),

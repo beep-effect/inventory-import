@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:73cf8318b9181b418c7b65ad9be35cb97ef7ffb8d9e884b91a6d4477ad724bd6",
+  "review_key": "similar-code:review:v1:512b4c4d0ec42b072a6400c3309563638efc2a08995cb3f57c82f896b93f1510",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyAnImportWithAConfirmStandingIsTakenBack and EveryChangeHasItsOwnNumber are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

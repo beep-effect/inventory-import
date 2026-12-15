@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:420eb8199a82653f7330c175745a755e1fab3bf3492d4040bd11c3110847be5c",
+  "review_key": "similar-code:review:v1:484a2e4154e465a93f2b6702bcba4c6ba0d4a7a64e383bbbabae6c50739ed36f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "EveryChangeHasItsOwnNumber and NothingIsWrittenBeforeConfirm are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

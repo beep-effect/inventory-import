@@ -19,6 +19,7 @@
  * @packageDocumentation
  */
 
+import type * as Context from "effect/Context"
 import * as Layer from "effect/Layer"
 import type { WorkflowEngine } from "effect/workflow/WorkflowEngine"
 
@@ -27,6 +28,7 @@ import type * as Model from "@alchemy.run/domain/Model"
 
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 
+import type { CallAllowance } from "./Answer/CallAllowance.external.ts"
 import {
   AColumnCanBeMatched,
   AGroupBelongsToItsImportsOrganization,
@@ -39,6 +41,7 @@ import {
   ARowsChangeIsOneItsImportGave,
   ARowsDecisionCanBeUndone,
   ASuggestionCanBeRecorded,
+  ASuggestionPassCanEnd,
   AnImportCanBeConfirmed,
   AnImportCanBeRemoved,
   AnImportCanBeReopened,
@@ -102,6 +105,12 @@ import { Undoing } from "./Review/Undoing.decision.ts"
 import { UndoingGroup } from "./Review/UndoingGroup.decision.ts"
 import { Row } from "./Row/Row.aggregate.ts"
 import { Staging } from "./Staging/Staging.decision.ts"
+import { SuggestOnAsk, SuggestOnAskLive } from "./Suggestion/SuggestOnAsk.policy.ts"
+import type { Suggester } from "./Suggestion/Suggester.external.ts"
+import type { SuggesterStatus } from "./Suggestion/SuggesterStatus.external.ts"
+import { SuggestionDeadline, SuggestionDeadlineLive } from "./Suggestion/SuggestionDeadline.policy.ts"
+import { SuggestionPass, SuggestionPassLive } from "./Suggestion/SuggestionPass.saga.ts"
+import type { SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
 import { Upload } from "./Upload/Upload.aggregate.ts"
 import { UploadDeadline, UploadDeadlineLive } from "./Upload/UploadDeadline.policy.ts"
 import { UploadPieces, UploadPiecesLive } from "./Upload/UploadPieces.projection.ts"
@@ -130,8 +139,8 @@ export class Catalog extends Domain.Model(
     views: [ImportStatus],
     streams: [ImportActs, ImportHistory],
     projections: [ItemRows, DraftRows, ImportBatches, UploadPieces, ImportHistoryWriter],
-    sagas: [CreateItems, TakeBackItems],
-    policies: [WriteOnConfirm, TakeBackItemsOnTakenBack, UploadDeadline],
+    sagas: [CreateItems, TakeBackItems, SuggestionPass],
+    policies: [WriteOnConfirm, TakeBackItemsOnTakenBack, SuggestOnAsk, SuggestionDeadline, UploadDeadline],
     queries: [
       ImportReview,
       MySteps,
@@ -180,6 +189,7 @@ export class Catalog extends Domain.Model(
       AnImportCanBeStaged,
       AColumnCanBeMatched,
       ASuggestionCanBeRecorded,
+      ASuggestionPassCanEnd,
       AnImportCanBeConfirmed,
       AnImportsItemsCanBeWritten,
       AnImportCanBeTakenBack,
@@ -208,9 +218,11 @@ export class Catalog extends Domain.Model(
  * what each confirm and take-back did, which `ImportBatches` writes (`ImportBatchStore`) and the Result step's two
  * queries read (`ImportResultStore`), and what a take-back would do now, which `TakeBackPreview` reads
  * (`TakeBackPreviewStore`), and the Items page's reads of the rows `ItemRows` writes, which `ItemsPage`, `ItemFacets`
- * and `ItemsBySku` ask (`ItemPages`), and the lists of confirmed imports and of the values imports wrote, which
- * `PastImports` and `ImportChanges` read (`ImportListStore`). A host gives these; the model gives the rest (its aggregates, views and streams)
- * itself.
+ * and `ItemsBySku` ask (`ItemPages`), the lists of confirmed imports and of the values imports wrote, which
+ * `PastImports` and `ImportChanges` read (`ImportListStore`), and what a suggestion pass calls: where suggestions are
+ * kept (`SuggestionStore`), the model that suggests (`Suggester`), whether it can be asked (`SuggesterStatus`) and
+ * the day's allowance of calls (`CallAllowance`), the last three declared as external systems. A host gives these;
+ * the model gives the rest (its aggregates, views and streams) itself.
  * The HTTP handlers that stay have their own ports, `CatalogPorts` in `Catalog.ports.ts`, checked by `handlersOf`.
  *
  * @category services
@@ -226,6 +238,10 @@ export type CatalogModelPorts =
   | TakeBackPreviewStore
   | ItemPages
   | ImportListStore
+  | SuggestionStore
+  | Context.Service.Identifier<typeof Suggester>
+  | Context.Service.Identifier<typeof SuggesterStatus>
+  | Context.Service.Identifier<typeof CallAllowance>
 
 /**
  * What `Catalog.layer` asks of its handlers: the `toLayer` of each projection and query and the `validate` of each
@@ -281,6 +297,9 @@ export const CatalogHandlers: Layer.Layer<CatalogHandled, never, CatalogModelPor
     WriteOnConfirmLive,
     TakeBackItemsLive,
     TakeBackItemsOnTakenBackLive,
+    SuggestionPassLive,
+    SuggestOnAskLive,
+    SuggestionDeadlineLive,
     UploadDeadlineLive,
     UploadPiecesLive
   )

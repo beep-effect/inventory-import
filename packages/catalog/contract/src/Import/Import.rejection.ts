@@ -505,29 +505,6 @@ export declare namespace UploadRejection {
 }
 
 /**
- * Why asking the model for suggestions is refused
- *
- * **Details**
- *
- * Why asking the model for suggestions is refused: each refusal `suggest` answers with.
- *
- * @category models
- */
-export const SuggestRejection = S.Union([Forbidden, ImportNotFound, AlreadyImported]).pipe(
-  $I.annotate("SuggestRejection", { description: "Why asking the model for suggestions is refused" }),
-  S.toTaggedUnion("_tag")
-)
-export type SuggestRejection = typeof SuggestRejection.Type
-export declare namespace SuggestRejection {
-  /**
-   * `SuggestRejection` on the wire.
-   *
-   * @category models
-   */
-  export type Encoded = Forbidden.Encoded | ImportNotFound.Encoded | AlreadyImported.Encoded
-}
-
-/**
  * Why a confirm is refused
  *
  * **Details**
