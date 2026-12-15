@@ -39,7 +39,6 @@ import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
-import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
   AcceptsTakenBack,
@@ -58,6 +57,7 @@ import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/va
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -85,6 +85,7 @@ import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/Import
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import type { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
@@ -132,9 +133,9 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         | HttpClientError
         | StorageUnavailable,
         // literal-case: HttpApi group names.
-        TestApiNeeds<"imports" | "items"> | ImportStore
+        TestApiNeeds<"imports"> | ImportStore | ItemStore
       > {
-        const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
+        const client = yield* HttpApiTest.groups(Api, ["imports"])
         const table = yield* stage(new File([messy], "items_messy.csv"))
         const staged = yield* upload({ client, table })
         expect(staged.progress).toEqual({
@@ -217,20 +218,24 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         ])
         const past = yield* client.imports.past()
         expect(A.map(past.imports, (row) => [row.status, row.items, row.notImported])).toEqual([["Imported", 155, 45]])
-        const facets = yield* client.items.facets()
+        // The Items table's questions, on the twin of D1's store.
+        const items = yield* ItemStore
+        const prairie = marcus.organizationId
+        const facets = yield* items.facets(prairie)
         expect([facets.total, A.reduce(facets.uom, 0, (n, row) => n + row.count)]).toEqual([155, 155])
-        const page = yield* client.items.page({
-          query: ItemQueryParams.make({
+        const page = yield* items.page(
+          ItemQuery.make({
             page: 1,
             perPage: 10,
-            sort: [ItemSort.make({ id: "unitCost", desc: true })],
+            sorting: [ItemSort.make({ id: "unitCost", desc: true })],
             filters: [
               ItemFilter.make({ id: "category", value: ["finished-goods"], variant: "select", operator: "inArray" })
             ],
             joinOperator: "and",
             search: "oak"
-          })
-        })
+          }),
+          prairie
+        )
         expect(page.total).toBeGreaterThan(0)
         expect(A.every(page.data, (item) => item.category === "FinishedGoods" && Str.includes("Oak")(item.name))).toBe(
           true

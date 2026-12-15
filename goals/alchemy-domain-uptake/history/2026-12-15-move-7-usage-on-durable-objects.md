@@ -23,3 +23,5 @@ suite on it) are closed by it. Nothing was run on the workstation (the compute l
 
 Not covered: the cron firing on a harness (only `closeEndedDays` is tested), the page seen on screen. `AllowanceDays` is
 on no Api: who may read it, how long it keeps, and the page's words are put to him.
+
+Done since: #1789 (merged as 036ca920b8) put `AllowanceDays` on the usage member Api, which closes the move.

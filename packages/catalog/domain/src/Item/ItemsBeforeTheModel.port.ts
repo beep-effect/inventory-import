@@ -1,7 +1,7 @@
 /**
- * Where the one-time seed reads the items stored before the catalog's model held items: on D1 the `item` rows whose
- * SKU has no row of `ItemRows` in their organization. Once the seed has sent them on and `ItemRows` has written them,
- * it reads none.
+ * Where the seed reads the items stored before the catalog's model held items: on D1 the `item` rows whose SKU has no
+ * row of `ItemRows` in their organization, of an import the model has no record of. Once the seed has sent them on and
+ * `ItemRows` has written them, it reads none.
  *
  * @packageDocumentation
  */
@@ -33,8 +33,10 @@ export interface ItemsBeforeTheModelShape {
  *
  * **Details**
  *
- * An item counts as "before the model" while `ItemRows` holds no row of its SKU in its organization, so an item the
- * seed has created but `ItemRows` has not written yet is read again; the seed's command ids answer it the second time.
+ * An item counts as "before the model" while `ItemRows` holds no row of its SKU in its organization and the model has
+ * no record of the import that stored it, so an item the seed has created but `ItemRows` has not written yet is read
+ * again; the seed's command ids answer it the second time. An item of an import the model holds is its confirm's to
+ * create (`CreateItems`), and is never read here, even while that confirm's items are still being written.
  *
  * @category services
  */

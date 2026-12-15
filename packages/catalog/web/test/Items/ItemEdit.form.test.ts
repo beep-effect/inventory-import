@@ -62,6 +62,8 @@ const fingerprint = Effect.fnUntraced(function* (
 const byField = Order.mapInput(Order.String, ([key]: readonly [string, unknown]) => key)
 
 const revision = 3
+/** The SKU an edit names: never a box, so the same whatever was typed. */
+const sku = "HXB-0616"
 
 const good: ItemBoxes.Encoded = itemEditForm.blank({
   name: "Steel Coil",
@@ -160,9 +162,11 @@ describe("the item form against the recorded reader verdicts", () => {
               return Effect.succeed(["problems", A.sort(R.toEntries(problems.fields), byField)])
             },
             onSuccess: (edited) =>
-              // The aisle label came after the fingerprint: it is left out of it and asserted on its own below.
-              ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(edited, { revision }))).pipe(
-                Effect.map((wire) => ["edit", Struct.omit(wire, ["aisleLabel"])])
+              // The aisle label and the SKU came after the fingerprint: they are left out of it and asserted on their
+              // own (the SKU here, as given; the aisle label below).
+              ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(edited, { revision, sku }))).pipe(
+                Effect.tap((wire) => Effect.sync(() => expect(wire.sku).toBe(sku))),
+                Effect.map((wire) => ["edit", Struct.omit(wire, ["aisleLabel", "sku"])])
               )
           })
         }),
@@ -256,7 +260,7 @@ describe("a stored item's boxes against formOf", () => {
         Effect.fnUntraced(function* (item): Effect.fn.Return<void, S.SchemaError | Problems> {
           const boxes = yield* boxesOf(item)
           const edited = yield* Effect.fromResult(itemEditForm.read(boxes))
-          const back = yield* ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(edited, { revision })))
+          const back = yield* ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(edited, { revision, sku: item.sku })))
           const asStored = yield* ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(item, { revision })))
           expect(back).toEqual(asStored)
         }),
@@ -297,14 +301,14 @@ describe("the item form's sentences", () => {
         Effect.fnUntraced(function* (aisleLabel): Effect.fn.Return<void, S.SchemaError | Problems> {
           const edited = yield* Effect.fromResult(itemEditForm.read({ ...good, aisleLabel }))
           expect(edited.aisleLabel).toEqual(O.none())
-          const sent = yield* ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(edited, { revision: 1 })))
+          const sent = yield* ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(edited, { revision: 1, sku })))
           expect(sent.aisleLabel).toBeNull()
         }),
         { concurrency: 1, discard: true }
       )
       const edited = yield* Effect.fromResult(itemEditForm.read({ ...good, aisleLabel: "  A3  " }))
       expect(edited.aisleLabel).toEqual(O.some("A3"))
-      const sent = yield* ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(edited, { revision: 1 })))
+      const sent = yield* ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(edited, { revision: 1, sku })))
       expect(sent.aisleLabel).toBe("A3")
     })
   )
@@ -343,7 +347,7 @@ describe("the item form's sentences", () => {
       const edited = yield* Effect.fromResult(
         itemEditForm.read({ ...good, description: Str.repeat(maxDescriptionLength)("x") })
       )
-      const sent = yield* ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(edited, { revision: 1 })))
+      const sent = yield* ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(edited, { revision: 1, sku })))
       expect(sent.name).toBe("Steel Coil")
     })
   )

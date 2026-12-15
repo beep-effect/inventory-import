@@ -59,9 +59,11 @@ import { digits } from "../support/cost.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { TypedApp, as, logMark, loggedSince } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import * as Members from "./support/members.ts"
 import { itemsTakenBack, itemsWritten, recorded } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
-import { storedItems } from "./support/stored.ts"
+import { savedBy } from "./support/saved.ts"
+import { pageIdOf, storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 layer(TypedApp)("a take-back after two confirms", (it) => {
@@ -241,9 +243,11 @@ const importWithReplacement = Effect.fn("test.importWithReplacement")(function* 
   Replacement,
   | Effect.Error<ReturnType<typeof upload>>
   | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
+  | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
+  | SchemaError
   | StorageUnavailable,
   // literal-case: HttpApi group names.
-  TestApiNeeds<"imports" | "items" | "activity"> | ImportStore
+  TestApiNeeds<"imports" | "items" | "activity"> | Models | ImportStore
 > {
   const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
   const marcus = as("mem_marcus")
@@ -254,6 +258,10 @@ const importWithReplacement = Effect.fn("test.importWithReplacement")(function* 
       payload: ConfirmRequest.make({ ...pressed(first), revision: first.revision, madeOn: {}, set: {}, clear: [] })
     })
     .pipe(marcus)
+  // The second confirm replaces SHH-9574 on the version `ItemRows` holds when its plan is staged. The first confirm's
+  // items reach the model a moment after its press (on the fixture's clock, only as a test moves it), and a plan
+  // staged before then names no version, so the model keeps the first import's item while D1 replaces it.
+  yield* itemsWritten({ importId: first.id, memberId: "mem_marcus" })
   const source = createAlso ? Str.replace("GZN-1338,", "AAA-0002,")(clean) : clean
   const copy = Str.replace(
     "SHH-9574,Oak Foam Insert,Oak foam insert for general use.,packaging,EA,12.33,",
@@ -261,16 +269,16 @@ const importWithReplacement = Effect.fn("test.importWithReplacement")(function* 
   )(source)
   expect(copy).not.toBe(source)
   const second = yield* upload({ client, table: yield* stage(new File([copy], "items_changed.csv")) }).pipe(marcus)
+  // Replace is chosen as the screen chooses it, an act sent to the model before the press, and the press names the
+  // review that act made. A choice sent only with the confirm (`set`) is saved by D1's write alone, after the model has
+  // staged its plan without it: D1 then replaces the item and the model keeps the first import's, so the Items page
+  // refuses every edit of it as changed by someone else.
+  yield* savedBy({ who: Members.marcus, id: second.id, set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) } })
+  const chosen = yield* client.imports.get({ query: { row: [] }, params: { id: second.id } }).pipe(marcus)
   const replaced = yield* client.imports
     .commit({
       params: { id: second.id },
-      payload: ConfirmRequest.make({
-        ...pressed(second),
-        revision: second.revision,
-        madeOn: { "row-2": second.revision },
-        set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) },
-        clear: []
-      })
+      payload: ConfirmRequest.make({ ...pressed(chosen), revision: chosen.revision, madeOn: {}, set: {}, clear: [] })
     })
     .pipe(marcus)
   const replacedResultOption = replaced.result
@@ -384,11 +392,13 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
       TestApiNeeds<"items" | "imports" | "activity"> | Models | ImportStore
     > {
       const { client, marcus, second, insert } = yield* replaceRow2()
+      yield* itemsWritten({ importId: second.id, memberId: "mem_marcus" })
       yield* client.items
         .edit({
-          params: { id: insert.id },
+          params: { id: pageIdOf({ organizationId: "org_prairie", sku: insert.sku }) },
           payload: ItemEdit.make({
             revision: insert.revision,
+            sku: insert.sku,
             name: "Oak Foam Insert, edited",
             description: insert.description,
             category: insert.category,
@@ -406,7 +416,6 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
       const before = yield* client.imports.get({ query: { row: [] }, params: { id: second.id } }).pipe(marcus)
       expect([before.takeBack.restorable, before.takeBack.changedCount]).toEqual([0, 1])
       expect(A.map(before.takeBack.changed, (item) => item.sku)).toEqual(["SHH-9574"])
-      yield* itemsWritten({ importId: second.id, memberId: "mem_marcus" })
       const back = yield* client.imports
         .takeBack({ params: { id: second.id }, payload: takeBackOf(before) })
         .pipe(marcus)
@@ -442,7 +451,7 @@ layer(TypedApp)("take-back counts from D1", (it) => {
       | Effect.Error<ReturnType<TestClient["items"]["edit"]>>
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"imports" | "items" | "activity"> | ImportStore
+      TestApiNeeds<"imports" | "items" | "activity"> | Models | ImportStore
     > {
       const { client, marcus, second, insert } = yield* importWithReplacement(true)
       const store = yield* ImportStore
@@ -450,10 +459,11 @@ layer(TypedApp)("take-back counts from D1", (it) => {
       const stored = yield* storedItems("org_prairie")
       const created = A.findFirst(stored, (item) => item.sku === "AAA-0002")
       assertTrue(O.isSome(created), "expected created to be present")
+      yield* itemsWritten({ importId: second.id, memberId: "mem_marcus" })
 
       yield* client.items
         .edit({
-          params: { id: insert.id },
+          params: { id: pageIdOf({ organizationId: "org_prairie", sku: insert.sku }) },
           payload: ItemEdit.make(Struct.assign(insert, { name: "Oak Foam Insert XL, edited" }))
         })
         .pipe(marcus)
@@ -462,7 +472,7 @@ layer(TypedApp)("take-back counts from D1", (it) => {
 
       yield* client.items
         .edit({
-          params: { id: created.value.id },
+          params: { id: pageIdOf({ organizationId: "org_prairie", sku: created.value.sku }) },
           payload: ItemEdit.make(Struct.assign(created.value, { name: "Poly Label Roll, edited" }))
         })
         .pipe(marcus)
@@ -483,7 +493,7 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)))(
         | Effect.Error<ReturnType<TestClient["items"]["edit"]>>
         | StorageUnavailable,
         // literal-case: HttpApi group names.
-        TestApiNeeds<"imports" | "items" | "activity"> | ImportStore | TakeBackPreviewStore
+        TestApiNeeds<"imports" | "items" | "activity"> | Models | ImportStore | TakeBackPreviewStore
       > {
         const { client, marcus, second, insert } = yield* importWithReplacement(true)
         const store = yield* ImportStore
@@ -494,15 +504,16 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)))(
         const stored = yield* storedItems("org_prairie")
         const created = A.findFirst(stored, (item) => item.sku === "AAA-0002")
         assertTrue(O.isSome(created), "expected created to be present")
+        yield* itemsWritten({ importId: second.id, memberId: "mem_marcus" })
         yield* client.items
           .edit({
-            params: { id: insert.id },
+            params: { id: pageIdOf({ organizationId: "org_prairie", sku: insert.sku }) },
             payload: ItemEdit.make(Struct.assign(insert, { name: "Oak Foam Insert XL, edited" }))
           })
           .pipe(marcus)
         yield* client.items
           .edit({
-            params: { id: created.value.id },
+            params: { id: pageIdOf({ organizationId: "org_prairie", sku: created.value.sku }) },
             payload: ItemEdit.make(Struct.assign(created.value, { name: "Poly Label Roll, edited" }))
           })
           .pipe(marcus)
@@ -583,20 +594,20 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
       const firstOption = A.head(stored)
       assertTrue(O.isSome(firstOption), "expected a stored item")
       const first = firstOption.value
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
       yield* client.items
         .edit({
-          params: { id: first.id },
+          params: { id: pageIdOf({ organizationId: "org_prairie", sku: first.sku }) },
           payload: ItemEdit.make(Struct.assign(first, { name: `${first.name}, edited` }))
         })
         .pipe(marcus)
 
       const shown = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
-      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
       const back = yield* client.imports
         .takeBack({ params: { id: staged.id }, payload: takeBackOf(shown) })
         .pipe(marcus)
-      // The walk then records `ItemsTakenBack` with the model's own counts (the edit reached only D1, so they differ
-      // and the difference is logged); `ImportTakenBack` keeps what D1 counted.
+      // The walk then records `ItemsTakenBack` with the model's own counts (the model took the edit, and D1's row
+      // followed it); `ImportTakenBack` keeps what D1 counted.
       const walked = yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
       assertTrue(O.isSome(walked), "expected the model to hold the import")
       expect(walked.value).toMatchObject({ status: "TakenBack" })
@@ -750,10 +761,10 @@ layer(TypedApp)(
         const firstOption = A.head(stored)
         assertTrue(O.isSome(firstOption), "expected the import to have written an item")
         const first = firstOption.value
-        // An edit on the Items page is written to D1, then sent to the model as EditItem before the endpoint answers.
+        // An edit on the Items page is the model's EditItem, and D1's row follows it before the endpoint answers.
         yield* client.items
           .edit({
-            params: { id: first.id },
+            params: { id: pageIdOf({ organizationId: "org_prairie", sku: first.sku }) },
             payload: ItemEdit.make(Struct.assign(first, { name: `${first.name}, edited` }))
           })
           .pipe(marcus)
@@ -769,7 +780,7 @@ layer(TypedApp)(
         assertTrue(O.isSome(walked), "expected the model to hold the import")
         expect(walked.value).toMatchObject({ status: "TakenBack", removed: 154, kept: 1 })
         expect(Str.split("The catalog's model and D1 disagree")(logged)).toHaveLength(1)
-        expect(Str.split("The catalog's model did not take an item's edit")(logged)).toHaveLength(1)
+        expect(Str.split("the model's edit stands")(logged)).toHaveLength(1)
       })
     )
   }

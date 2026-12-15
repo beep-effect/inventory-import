@@ -24,9 +24,15 @@ export const catalogKeys = {
   import: (id: string | undefined) => ["import", id] as const,
   /** One staged file's rows: they never change, so they are kept for the page's life. */
   importTable: (id: string | undefined) => ["import-table", id] as const,
-  /** Everything about items: the prefix a confirm, a take-back or an edit invalidates. */
+  /**
+   * Everything about items, read from the catalog's model (`ItemsPage`): the prefix a confirm, a take-back or an edit
+   * invalidates, and once more when a confirm's items are all written or a take-back's all gone.
+   */
   items: ["items"],
-  /** Its own key, not under "items": an item edit asks for the facets again without asking for its page twice. */
+  /**
+   * Its own key, not under "items" (`ItemFacets`): an item edit asks for the facets again without asking for its page
+   * twice.
+   */
   itemFacets: ["item-facets"],
   /** The values imports wrote that differ from their files. */
   changes: ["changes"],

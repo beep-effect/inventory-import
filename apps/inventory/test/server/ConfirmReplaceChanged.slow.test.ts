@@ -28,11 +28,13 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import { itemsWritten } from "./support/model.ts"
 import { pressed } from "./support/press.ts"
-import { storedItems } from "./support/stored.ts"
+import { pageIdOf, storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 layer(TypedApp)("a Confirm whose replacement target was edited after the preview", (it) => {
@@ -48,7 +50,7 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
       | Cause.NoSuchElementError
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"imports" | "items"> | ImportStore
+      TestApiNeeds<"imports" | "items"> | Models | ImportStore
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
       const marcus = as("mem_marcus")
@@ -68,10 +70,11 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
       const preview = yield* upload({ client, table: yield* stage(new File([copy], "items_changed.csv")) }).pipe(marcus)
       const storedBefore = yield* storedItems("org_prairie")
       const insert = yield* Effect.fromOption(A.findFirst(storedBefore, (item) => item.sku === "SHH-9574"))
-      // Another tab edits that item on the Items page.
+      // Another tab edits that item on the Items page, once the model has written the first import's items.
+      yield* itemsWritten({ importId: first.id, memberId: "mem_marcus" })
       yield* client.items
         .edit({
-          params: { id: insert.id },
+          params: { id: pageIdOf({ organizationId: "org_prairie", sku: insert.sku }) },
           payload: ItemEdit.make(Struct.assign(insert, { name: "Oak Foam Insert, edited" }))
         })
         .pipe(marcus)

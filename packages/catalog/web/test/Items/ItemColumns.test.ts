@@ -4,7 +4,8 @@
  * component, or React would draw each anew and an open row editor would close under the person. The columns are read
  * as the table reads them: through `applyColumnConfig` with the page's own config, which is what the Filter menu's
  * controls are given; the two toolbar filters read `quickFilterOptions`.
- * On the test's clock: the filters' stand-in answers at once, and `settle` lets the answer reach the columns.
+ * On the test's clock: the filters' stand-in (the catalog model's `ItemFacets`) answers at once, and `settle` lets
+ * the answer reach the columns.
  *
  * @packageDocumentation
  */
@@ -27,7 +28,7 @@ import { settle } from "@inventory/client/TestWorld"
 import { applyColumnConfig } from "@inventory/ui/components/data-table/data-table-config"
 import type { UseDataTableProps } from "@inventory/ui/hooks/use-data-table"
 
-import { emptyFacets, registryOnTestClock, registryStart } from "../support/catalog.ts"
+import { emptyFacets, itemsModelStart, itemsModelWith, registryOnTestClock, registryStart } from "../support/catalog.ts"
 
 // The page's module asks how wide the window is when it is first read, and its toasts want a document: a desk-wide
 // page with no sidebar cookie, and toasts that say nothing.
@@ -72,10 +73,8 @@ describe("the Items table's columns", () => {
     "keep every cell and heading when the filters' answer differs, and the filters offer the new values",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       let answer = facets([["Components", 2]], [1.2, 9.6])
-      const registry = yield* registryOnTestClock({
-        ...registryStart,
-        endpoints: { items: { facets: () => Effect.sync(() => answer) } }
-      })
+      const model = yield* itemsModelWith({ ...itemsModelStart, facets: () => Effect.sync(() => answer) })
+      const registry = yield* registryOnTestClock({ ...registryStart, endpoints: {}, model: O.some(model) })
       registry.mount(itemFacets)
       registry.mount(itemColumnsOf(true))
       registry.mount(quickFilterOptions)
@@ -142,10 +141,8 @@ describe("the Items table's columns", () => {
   it.effect(
     "a viewer's have no pencil",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const registry = yield* registryOnTestClock({
-        ...registryStart,
-        endpoints: { items: { facets: () => Effect.succeed(facets([], [0, 0])) } }
-      })
+      const model = yield* itemsModelWith({ ...itemsModelStart, facets: () => Effect.succeed(facets([], [0, 0])) })
+      const registry = yield* registryOnTestClock({ ...registryStart, endpoints: {}, model: O.some(model) })
       registry.mount(itemFacets)
       registry.mount(itemColumnsOf(false))
       yield* settle

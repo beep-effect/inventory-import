@@ -16,16 +16,16 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { parameter } from "@beep/browser/Dom"
 
-import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { itemPageSizes } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import { shown } from "@inventory/client/Optimistic.atoms"
 import { location } from "@inventory/ui/Route.atoms"
 import { navigate } from "@inventory/ui/Route.browser"
 
 import { catalogKeys } from "../Catalog.data.ts"
-import { catalogApi } from "../Catalog.runtime.ts"
+import { catalogModel } from "../Catalog.runtime.ts"
 import { filterTooLongSentence, searchTooLongSentence } from "./ItemsAsked.rules.ts"
 import { itemsTable, searchedTable } from "./ItemsTable.data.ts"
 
@@ -83,8 +83,8 @@ const correctAddress: {
  * @category constants
  */
 export const itemsPage = shown(
-  catalogApi.query(
-    (api, get) => {
+  catalogModel.queried(
+    (client, get, atLeast) => {
       const asked = get(itemsQuestion).query
       // A search or a filter longer than the server takes is never asked: the page says the limit instead.
       if (
@@ -97,24 +97,26 @@ export const itemsPage = shown(
       return Effect.sync(() => correctAddress(asked, O.none())).pipe(
         Effect.andThen(
           Effect.gen(function* () {
-            const sort = yield* Effect.forEach(asked.sorting, (entry) => ItemSort.makeEffect(entry), { concurrency: 1 })
+            const sorting = yield* Effect.forEach(asked.sorting, (entry) => ItemSort.makeEffect(entry), {
+              concurrency: 1
+            })
             const filters = yield* Effect.forEach(asked.filters, (entry) => ItemFilter.makeEffect(entry), {
               concurrency: 1
             })
-            return yield* ItemQueryParams.makeEffect({
+            return yield* ItemQuery.makeEffect({
               page: asked.page,
               perPage: asked.perPage,
-              sort,
+              sorting,
               filters,
               joinOperator: asked.joinOperator,
               search: asked.globalFilter
             })
           }).pipe(Effect.mapError((issue) => new S.SchemaError(issue)))
         ),
-        Effect.flatMap((query) => api.items.page({ query })),
+        Effect.flatMap((query) => client.ItemsPage(query, { atLeast })),
         Effect.tap((answer) => Effect.sync(() => correctAddress(asked, O.some(answer.pageCount))))
       )
     },
-    { keep: "Unwatched", reactivityKeys: O.some(catalogKeys.items) }
+    { keep: "Unwatched", reactivityKeys: catalogKeys.items }
   )
 )

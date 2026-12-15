@@ -45,6 +45,7 @@ import { catalogKeys } from "../Catalog.data.ts"
 import type { CatalogClient, Client } from "../Catalog.runtime.ts"
 import { catalogApi, catalogModel } from "../Catalog.runtime.ts"
 import { forgetDraft } from "../Draft/Draft.runtime.ts"
+import { followItemsLeaving } from "../Items/ItemsArrival.atoms.ts"
 import { importTableOf, importViewOf, openWorkbookOf } from "./ImportView.atoms.ts"
 import { viewWith } from "./ImportView.rules.ts"
 import { afterImportChange } from "./Imports.data.ts"
@@ -298,7 +299,8 @@ export const reopenImport = apiRuntime.fn<ImportId>()(
 )
 
 /**
- * Takes a confirmed import back: one atomic write on the server; its new view is put in place at once.
+ * Takes a confirmed import back: its new view is put in place at once, and the Items page is asked again when the
+ * take-back's items have left.
  *
  * @category constants
  */
@@ -315,6 +317,8 @@ export const takeBackImport = apiRuntime.fn<ImportView>()(
     const registry = yield* AtomRegistry.AtomRegistry
     registry.set(importViewOf(view.id), done)
     invalidate([...afterImportChange, ...catalogKeys.items, ...catalogKeys.itemFacets, ...catalogKeys.changes])
+    // The items leave one by one after the take-back is recorded: the Items page is asked again once they are gone.
+    followItemsLeaving({ registry, view: done })
     return done
   }),
   { concurrent: true }

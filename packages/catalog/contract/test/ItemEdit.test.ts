@@ -17,6 +17,7 @@ import { Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value
 
 const withoutDescription: Omit<ItemEdit.Encoded, "description"> = {
   revision: 1,
+  sku: "STL-0001",
   name: "Steel Coil",
   category: "RawMaterials",
   uom: "KG",
@@ -59,6 +60,7 @@ describe("the item edit request", () => {
 
   for (const [name, input, field] of [
     ["revision 0", { ...wire, revision: 0 }, "revision"],
+    ["a SKU not in the item's form", { ...wire, sku: "steel coil" }, "sku"],
     ["a 32,768-character description", { ...wire, description: `${atLimit}x` }, "description"],
     ["an omitted description", withoutDescription, "description"],
     ["a 65-character aisle label", { ...wire, aisleLabel: Str.repeat(65)("a") }, "aisleLabel"],

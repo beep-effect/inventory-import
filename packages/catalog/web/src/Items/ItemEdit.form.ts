@@ -266,12 +266,13 @@ export declare namespace ItemBoxes {
  *
  * **Details**
  *
- * The values an item has after an edit, without the revision it is made on: what the editor's boxes read into.
+ * The values an item has after an edit, without the revision it is made on and the SKU it names: what the editor's
+ * boxes read into.
  *
  * @category models
  */
 export class EditedItem extends S.Opaque<EditedItem, { readonly brand: unique symbol }>()(
-  ItemEdit.mapFields(Struct.omit(["revision"])).pipe(
+  ItemEdit.mapFields(Struct.omit(["revision", "sku"])).pipe(
     $I.annotate("EditedItem", {
       description: "The plain values one item should have after an edit, read from the editor's boxes"
     })
@@ -280,11 +281,11 @@ export class EditedItem extends S.Opaque<EditedItem, { readonly brand: unique sy
 
 export declare namespace EditedItem {
   /**
-   * `EditedItem` as it is encoded: the edit on the wire, without its revision.
+   * `EditedItem` as it is encoded: the edit on the wire, without its revision and its SKU.
    *
    * @category models
    */
-  export interface Encoded extends Omit<ItemEdit.Encoded, "revision"> {}
+  export interface Encoded extends Omit<ItemEdit.Encoded, "revision" | "sku"> {}
 }
 
 /**

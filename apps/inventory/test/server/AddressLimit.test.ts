@@ -99,7 +99,7 @@ describe("which requests count", () => {
       "/api/v1/imports/imp_1/commit",
       "/api/v1/imports/uploads",
       "/api/v1/assistant/view/more",
-      "/api/v1/items/page"
+      "/api/v1/imports/past"
     ]
     expect(A.filter(others, (path) => counted({ method: "POST", path }))).toEqual([])
   })
@@ -157,7 +157,7 @@ layer(App)("the limit through the Worker's own fetch", (it) => {
       const before = MutableHashMap.size(seen)
       const read = yield* send({
         method: "GET",
-        path: "/api/v1/items/facets",
+        path: "/api/v1/activity",
         actingAs: O.some("mem_dana"),
         body: O.none(),
         headers: { "cf-connecting-ip": "10.0.0.9" }

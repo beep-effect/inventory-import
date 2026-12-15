@@ -207,7 +207,7 @@ export const update: {
                 save: ItemSave.make({
                   base: state.base,
                   opened: state.opened,
-                  edit: ItemEdit.make(Struct.assign(edited, { revision: state.base.revision })),
+                  edit: ItemEdit.make(Struct.assign(edited, { revision: state.base.revision, sku: state.base.sku })),
                   typed
                 })
               })
