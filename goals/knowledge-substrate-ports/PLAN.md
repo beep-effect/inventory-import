@@ -18,8 +18,8 @@ commits. Upstream is beep-effect at `4ea81404b8e`.
 | 2 | Census: every source and test file of the thirty-six with its ported path and role suffix, the kit modules to vendor, the `@beep/text` modules beyond modeling-ports, the observability call sites, each npm dependency and native binary, as `history/<date>-census.md` | done |
 | 3 | `create-package --kind capability`: the kind, its parity test and the Layout block in `docs/architecture.md`, before the first capability package | done |
 | 4 | Wave A, modeling: the rest of `text`, then `annotation` and `epistemics`, with their tests | done [history](history/2026-12-10-wave-a.md) |
-| 5 | Wave B, capability: `file-processing`, `mcp-kit`, `walker`, `semantic-web`, `nlp-processing` (onto this repository's observability), `langextract`, `config-file`, `xdg` | doing [history](history/2026-12-15-wave-b.md) |
-| 6 | Wave C, the six: `commands`, `exiftool`, `github`, `libpff`, `n3`, `wink`, `nlp-mcp` | todo |
+| 5 | Wave B, capability: `file-processing`, `mcp-kit`, `walker`, `semantic-web`, `nlp-processing` (onto this repository's observability), `langextract`, `config-file`, `xdg` | done [history](history/2026-12-15-wave-b.md) |
+| 6 | Wave C, the six: `commands`, `exiftool`, `github`, `libpff`, `n3`, `wink`, `nlp-mcp` | doing |
 | 7 | Wave D, core drivers: `doc-text`, `tika`, `firecrawl`, `git`, `oxigraph`, `shacl`, `rdf-canonize`, `anthropic`, `openai` | todo |
 | 8 | Wave E: `github-actions` | todo |
 | 9 | Wave F, connectors: `tesseract`, `poppler`, `pdf-tools`, `ffmpeg`, `m365`, `m365-mcp`, `hubspot`, `box`, `phoenix` | todo |
