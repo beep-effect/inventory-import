@@ -653,6 +653,6 @@ export declare namespace ColumnarEnvelope {
  * envelope.rows // => [["A", null], ["B", "2"]]
  * ```
  *
- * @category constructors
+ * @category converting
  */
 export const toColumnarEnvelope = ColumnarEnvelope.fromRows

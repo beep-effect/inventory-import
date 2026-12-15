@@ -1,5 +1,5 @@
 {
-  "base": "d03d7535d589a1bb0fdb7f24be77a715fff6f2ae",
+  "base": "e47b5b7cbdc25015dd74245d59785ef93f5313b7",
   "exports": {
     "NamespaceDeclaration:Type:@beep/mcp-kit/ApiKeyRequired.ApiKeyRequiredFailure.Encoded": "cfe1c7af7f893a0e0eccfa5adabdbefd8e1ae4de7dd6f1aecb7eed5addf9b9ee:34dcb493b3330d327c4524aea0e060ec5c1e999dd347f44d4a2c37247547841e",
     "NamespaceDeclaration:Type:@beep/mcp-kit/ApiKeyRequired.ToolHandlerPayload.Encoded": "bf8093834172295813f897a3e2a9cb6c2a47bf982a26a1b77bd69688c3d1c8bc:ae38ab47fc39638745dd4e70cb6a7525662e33c44fcfcc4227cd48df96c9a0ca",
@@ -62,7 +62,7 @@
     "RootDeclaration:Value:@beep/mcp-kit/FieldTier.projectFieldTier": "2172acef46a6d34ea2079eac81223bb3d371496ab22be513564e0620d39d0074:d4b9892e20e2dd1c6a99e38bde147a0d55003e237520dba1db05a9af567aef94",
     "RootDeclaration:Value:@beep/mcp-kit/FieldTier.projectWithinBudget": "d2805ceee14d608b99ec210d8df208f1bfeff4ca398e1d25c9465ae91ce92723:ecc738154904a9ff98493fdfc184ac544bd0c50232a97cf5b404569ede6df9da",
     "RootDeclaration:Value:@beep/mcp-kit/FieldTier.stripNulls": "087cbfa60e13798ee942179a384e3b05062aeed9895d63624e8ed65f6896f520:ae36f908c2cd19cb4ffb4cee74777f66aba2efcb410409687296c6eb01bd8728",
-    "RootDeclaration:Value:@beep/mcp-kit/FieldTier.toColumnarEnvelope": "25ce1142cb63545c8580cf60f0cf29754b57ebc341fc469350ae889fde36dccf:b4f69cb111f9a615b8ef3fe6b88c48425ec99960e80c54ba285f12a507f6cec3",
+    "RootDeclaration:Value:@beep/mcp-kit/FieldTier.toColumnarEnvelope": "25ce1142cb63545c8580cf60f0cf29754b57ebc341fc469350ae889fde36dccf:282b20fed347b5b76f6ae76b09d8e5f9d50e1c1d43a79d508812d3eb4703abf9",
     "RootDeclaration:Value:@beep/mcp-kit/McpCaller.CurrentMcpCaller": "849d8d4eb11b8add05754e8a2603e02f05771b02147857bdc7f7770fe3e5050e:ada85dc9236314fdfce33f28158d03afd20fc5a914927aaa6fbeb2ac3bad1390",
     "RootDeclaration:Value:@beep/mcp-kit/McpCaller.CurrentMcpDispatchAnchor": "d29b2c38798269eca3cc57688765875ad4714f7eea0702365f1db2f6e83baac6:783fbc7bab350a261cebc85d87f127f085516122fdd2fccc568a22725c0c8610",
     "RootDeclaration:Value:@beep/mcp-kit/McpCaller.McpCallerIdentity": "a937b48211afb811451b3f1019c6a2d7c1bfc061355a67c48c7c9543c70baa63:978c65191e5e692e8186b0be11963887c3fcf4ded7fa0af780779210773fd894",
