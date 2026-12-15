@@ -60,6 +60,17 @@ const checked = Effect.fn("Docs.loopProcess")(function* (call: {
 const git = (args: ReadonlyArray<string>) => checked({ command: "git", args })
 const head = git(["rev-parse", "--verify", "HEAD"]).pipe(Effect.map(Str.trim))
 
+export const matchesUnder = (input: {
+  readonly pkg: DocPackage
+  readonly under: ReadonlyArray<string>
+  readonly file: string
+}): boolean =>
+  A.isReadonlyArrayEmpty(input.under) ||
+  A.some(input.under, (prefix) => {
+    const full = `${input.pkg.dir}/${prefix}`
+    return input.file === full || Str.startsWith(`${full}/`)(input.file)
+  })
+
 /**
  * Pins the clean checkout used for review. Automatic publication starts at the local main tracking ref.
  *
@@ -148,6 +159,12 @@ class ReviewReceipt extends S.Opaque<ReviewReceipt, { readonly brand: unique sym
     writtenCategories: S.Boolean.pipe(
       S.annotateKey({ description: "Whether the review includes unchanged written categories" }),
       S.withDecodingDefaultKey(Effect.succeed(false))
+    ),
+    under: S.Array(S.NonEmptyString).pipe(
+      S.annotateKey({
+        description: "Package-relative source paths this review is limited to; empty means the whole package"
+      }),
+      S.withDecodingDefaultKey(Effect.succeed(A.empty<string>()))
     ),
     files: S.Array(ReviewFile).annotateKey({ description: "The expected updates at the current phase" }),
     reviewed: S.Array(S.String).annotateKey({ description: "The export IDs cleared by the review" }),
@@ -408,14 +425,24 @@ const planCategoryLedger = Effect.fn("Docs.planCategoryLedger")(function* (input
   const ledger = yield* readCategoryLedger(categoryFile)
   const categories = yield* categoryReviewTargets(pkg)
   yield* savedWorktree({ receipt, applying: false })
+  const inScope = (file: string) => matchesUnder({ pkg, under: receipt.under, file })
+  const reviewedHashes = A.map(
+    A.filter(categories.rows, ({ target }) => inScope(target.file)),
+    ({ hash }) => hash
+  )
+  const retainedHashes = A.map(
+    A.filter(categories.rows, ({ target, hash }) => !inScope(target.file) && A.contains(ledger.hashes, hash)),
+    ({ hash }) => hash
+  )
+  const hashes = [...retainedHashes, ...reviewedHashes]
   const content = yield* encodeCategoryLedger({
     file: categoryFile,
-    hashes: A.map(categories.rows, ({ hash }) => hash)
+    hashes
   })
   const original = yield* contentAt(categoryFile)
   if (original.content !== ledger.before)
     return yield* RepoError.make({ path: categoryFile, message: "The category ledger changed during the review" })
-  if (content !== ledger.before && (ledger.before !== null || A.isReadonlyArrayNonEmpty(categories.rows))) {
+  if (content !== ledger.before && (ledger.before !== null || A.isReadonlyArrayNonEmpty(hashes))) {
     yield* assertBaseMode({
       base: receipt.base,
       file: categoryFile,
@@ -710,6 +737,7 @@ const sameReview = ({
   saved.base === expected.base &&
   saved.applyOnly === expected.applyOnly &&
   saved.writtenCategories === expected.writtenCategories &&
+  samePaths({ expected: expected.under, actual: saved.under }) &&
   saved.dir === pkg.dir &&
   A.every(saved.files, (row) => A.contains(allowed, row.file)) &&
   A.dedupe(A.map(saved.files, (row) => row.file)).length === saved.files.length
@@ -752,7 +780,7 @@ const continuePublication = Effect.fn("Docs.lockLoopPublication")(function* (
         .pipe(Effect.mapError((error) => RepoError.make({ path: input.path, message: error.message })))
       const { pkg } = input
       const allowed = [
-        ...pkg.files,
+        ...A.filter(pkg.files, (file) => matchesUnder({ pkg, under: receipt.under, file })),
         `${pkg.dir}/ledgers/docs-reviewed.json`,
         `${pkg.dir}/ledgers/docs-prose-reviewed.json`,
         ...(receipt.writtenCategories ? [categoryLedgerFile(pkg)] : [])
@@ -773,6 +801,7 @@ export const resumeDocLoop = Effect.fn("Docs.resumeLoop")(function* (input: {
   readonly pkg: DocPackage
   readonly applyOnly: boolean
   readonly writtenCategories: boolean
+  readonly under: ReadonlyArray<string>
 }): Effect.fn.Return<O.Option<ReadonlyArray<string>>, RepoError, PublicationServices> {
   const repo = yield* Repo
   const path = yield* receiptPath
@@ -795,6 +824,8 @@ export const resumeDocLoop = Effect.fn("Docs.resumeLoop")(function* (input: {
     })
   if (receipt.writtenCategories !== input.writtenCategories)
     return yield* RepoError.make({ path, message: "Resume the saved review with its original written-category flag" })
+  if (!samePaths({ expected: receipt.under, actual: input.under }))
+    return yield* RepoError.make({ path, message: "Resume the saved review with its original --under paths" })
   const lines = yield* continuePublication({ receipt, path, pkg: input.pkg })
   return O.some(lines)
 })
@@ -808,6 +839,7 @@ export const publishDocLoop = Effect.fn("Docs.publishLoop")(function* (input: {
   readonly pkg: DocPackage
   readonly applyOnly: boolean
   readonly writtenCategories: boolean
+  readonly under: ReadonlyArray<string>
   readonly base: string
   readonly edits: ReadonlyArray<{ readonly file: string; readonly before: string | null; readonly content: string }>
   readonly reviewed: ReadonlyArray<string>
@@ -815,7 +847,7 @@ export const publishDocLoop = Effect.fn("Docs.publishLoop")(function* (input: {
   readonly title: string
   readonly body: string
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError, PublicationServices> {
-  const { pkg, applyOnly, writtenCategories, base, edits, reviewed, ledgerBefore, title, body } = input
+  const { pkg, applyOnly, writtenCategories, under, base, edits, reviewed, ledgerBefore, title, body } = input
   const path = yield* receiptPath
   const refuse = (message: string) => RepoError.make({ path, message })
   const dir = pkg.dir
@@ -840,6 +872,7 @@ export const publishDocLoop = Effect.fn("Docs.publishLoop")(function* (input: {
     branch,
     applyOnly,
     writtenCategories,
+    under,
     base,
     publicationId,
     startedAt,
