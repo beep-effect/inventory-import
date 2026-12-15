@@ -60,7 +60,7 @@ export declare namespace ProposalGroup {
 /**
  * The stable string key used when grouping fixes on the review screen.
  *
- * @category getters
+ * @category converting
  */
 export const proposalGroupKey = ProposalGroup.match({
   Form: ({ field }) => `${field}:form`,

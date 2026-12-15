@@ -106,7 +106,7 @@ export const modelSentences = R.map(englishTroubles, (_text, kind) => English.wo
  * **Details**
  *
  * The model could not be used: no key, AI turned off, a provider that is down or busy, a timeout, or an answer that
- * did not fit. `reason` is `modelSentences[kind]`, a sentence for the person (`aiUnavailable` makes it); the
+ * did not fit. `reason` is what `modelTroubles` says for `kind`, a sentence for the person (`aiUnavailable` makes it); the
  * provider's own text goes to the log, never to the screen.
  *
  * @category errors

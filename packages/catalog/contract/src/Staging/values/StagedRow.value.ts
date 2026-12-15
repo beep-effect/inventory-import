@@ -26,7 +26,7 @@ export const maxColumns = 200
  *
  * **Details**
  *
- * One data row of the file. `rowNumber` is the row the person sees in Excel: a row's identity, and, with its part,
+ * `rowNumber` is the row the person sees in Excel: a row's identity, and, with its part,
  * the identity of each item the row holds (`rowId`). Never offset to tell a row's items apart.
  *
  * @category models

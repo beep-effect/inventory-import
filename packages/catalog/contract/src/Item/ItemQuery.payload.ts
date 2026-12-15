@@ -269,7 +269,7 @@ const CountedFacets = S.declare(
  * the filtered ones. Every item has a category, a unit and both switches, so each list adds up to `total`; and a range
  * has both ends exactly when there are items. Facets that say otherwise are refused.
  *
- * What the filters can offer for this organization's items.
+ *
  *
  * @category models
  */
