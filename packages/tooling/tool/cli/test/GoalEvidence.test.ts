@@ -68,8 +68,7 @@ const hosted = (source: string) => ({
 })
 
 const main = (input: ReturnType<typeof hosted>) =>
-  Effect.gen(function* () {
-    const repo = yield* Repo
+  Effect.flatMap(Repo, (repo) => {
     const runner = repoRunLayer((command, args, options) => {
       if (command === "git" && args[0] === "fetch")
         return repo.run("git", ["update-ref", "refs/remotes/origin/main", "HEAD"])
@@ -94,7 +93,7 @@ const main = (input: ReturnType<typeof hosted>) =>
         })
       )
     })
-    return yield* Layer.build(Layer.merge(runner, githubFixtureLayer))
+    return runner.pipe(Layer.merge(githubFixtureLayer), Layer.build)
   })
 
 const verdictOf = (slug: string) => (input: ReturnType<typeof hosted>) =>
@@ -104,6 +103,7 @@ const verdictOf = (slug: string) => (input: ReturnType<typeof hosted>) =>
     return A.join(printed(render(goalDoneSentence(slug))(findings)), "\n")
   })
 
+const currentRun = Effect.map(head, hosted)
 const price = verdictOf("price")
 const complete = "out: goals/price: complete"
 
@@ -111,19 +111,22 @@ it.effect("rejects a job from another attempt and a skipped full step with a suc
   inGitTree(
     tree,
     Effect.gen(function* () {
-      const run = hosted(yield* head)
+      const run = yield* currentRun
       const padded = A.map(run.jobs, (job) => ({
         ...job,
         steps: [{ name: "Check every domain ", conclusion: "success" }]
       }))
-      expect(yield* price({ ...run, jobs: padded })).toContain("did not pass")
+      const paddedResult = yield* price({ ...run, jobs: padded })
+      expect(paddedResult).toContain("did not pass")
       const earlier = A.map(run.jobs, (job) => ({ ...job, run_attempt: 1 }))
-      expect(yield* price({ ...run, jobs: earlier })).toContain("no unique Domain verification job")
+      const previousAttempt = yield* price({ ...run, jobs: earlier })
+      expect(previousAttempt).toContain("no unique Domain verification job")
       const ambiguous = A.map(run.jobs, (job) => ({
         ...job,
         steps: [...job.steps, { name: "Check every domain", conclusion: "skipped" }]
       }))
-      expect(yield* price({ ...run, jobs: ambiguous })).toContain("did not pass")
+      const duplicateSteps = yield* price({ ...run, jobs: ambiguous })
+      expect(duplicateSteps).toContain("did not pass")
     })
   )
 )
@@ -136,7 +139,8 @@ it.effect(
       Effect.gen(function* () {
         const source = yield* head
         const run = hosted(source)
-        const report = yield* Effect.provideContext(evidenceReport("price"), yield* main(run))
+        const context = yield* main(run)
+        const report = yield* Effect.provideContext(evidenceReport("price"), context)
         const expected: Partial<GoalReceipts.Encoded[number]> = {
           criterion: claim,
           current: source,
@@ -147,7 +151,8 @@ it.effect(
           reference: "https://github.com/example/repo/actions/runs/7/job/8",
           problems: []
         }
-        expect(yield* UnknownValue.FromJson.decodeEffect(report)).toMatchObject([
+        const decoded = yield* UnknownValue.FromJson.decodeEffect(report)
+        expect(decoded).toMatchObject([
           {
             ...expected,
             tree: expect.stringMatching(/^[a-f0-9]{40}$/),
@@ -157,19 +162,23 @@ it.effect(
             ])
           }
         ])
-        expect(yield* price(run)).toBe(complete)
-        expect(yield* price({ ...run, jobs: [] })).toContain("no unique Domain verification job")
-        expect(yield* price({ ...run, jobs: A.map(run.jobs, (job) => ({ ...job, conclusion: "failure" })) })).toContain(
-          "did not pass"
-        )
-        expect(
-          yield* price({ ...run, jobs: A.map(run.jobs, (job) => ({ ...job, head_sha: Str.repeat(40)("a") })) })
-        ).toContain("no unique Domain verification job")
-        expect(yield* price({ ...run, jobs: A.map(run.jobs, (job) => ({ ...job, steps: [] })) })).toContain(
-          "did not pass"
-        )
-        expect(yield* price({ ...run, available: false })).toContain("offline")
-        expect(yield* verdictOf("old")({ ...run, available: false })).toBe("out: goals/old: complete")
+        const valid = yield* price(run)
+        expect(valid).toBe(complete)
+        const absent = yield* price({ ...run, jobs: [] })
+        expect(absent).toContain("no unique Domain verification job")
+        const failed = yield* price({ ...run, jobs: A.map(run.jobs, (job) => ({ ...job, conclusion: "failure" })) })
+        expect(failed).toContain("did not pass")
+        const unrelated = yield* price({
+          ...run,
+          jobs: A.map(run.jobs, (job) => ({ ...job, head_sha: Str.repeat(40)("a") }))
+        })
+        expect(unrelated).toContain("no unique Domain verification job")
+        const skipped = yield* price({ ...run, jobs: A.map(run.jobs, (job) => ({ ...job, steps: [] })) })
+        expect(skipped).toContain("did not pass")
+        const offline = yield* price({ ...run, available: false })
+        expect(offline).toContain("offline")
+        const historical = yield* verdictOf("old")({ ...run, available: false })
+        expect(historical).toBe("out: goals/old: complete")
       })
     )
 )
@@ -181,22 +190,27 @@ it.effect(
       tree,
       Effect.gen(function* () {
         const repo = yield* Repo
-        const initial = hosted(yield* head)
+        const initial = yield* currentRun
         yield* repo.write(repo.join(repo.root, "goals/old/PLAN.md"), "# Historical note")
         yield* committed("record an unrelated observation")
-        expect(yield* price(initial)).toBe(complete)
+        const retained = yield* price(initial)
+        expect(retained).toBe(complete)
         for (const path of [`${pricing}/src/Price.ts`, spec.recovery.test, "new-dependency", "goals/old/unknown.ts"]) {
-          const before = hosted(yield* head)
+          const before = yield* currentRun
           yield* repo.write(repo.join(repo.root, path), "changed")
-          expect(yield* price(before)).toBe(complete)
+          const workingTree = yield* price(before)
+          expect(workingTree).toBe(complete)
           yield* committed(path)
-          expect(yield* price(before)).toContain("stale inputs")
-          expect(yield* price(hosted(yield* head))).toBe(complete)
+          const stale = yield* price(before)
+          expect(stale).toContain("stale inputs")
+          const fresh = yield* Effect.flatMap(currentRun, price)
+          expect(fresh).toBe(complete)
         }
-        const last = hosted(yield* head)
+        const last = yield* currentRun
         yield* repo.write(repo.join(repo.root, "goals/price/SPEC.md"), Str.replace("once", "twice")(checked))
         yield* committed("change a checked item")
-        expect(yield* price(last)).toContain("acceptance item missing")
+        const changed = yield* price(last)
+        expect(changed).toContain("acceptance item missing")
       })
     )
 )
@@ -208,10 +222,12 @@ it.effect("a different green test cannot discharge a claim and an incomplete man
       const repo = yield* Repo
       yield* repo.write(repo.join(repo.root, claims), json([{ ...claim, title: "another case" }]))
       yield* committed("name an unrelated test")
-      expect(yield* price(hosted(yield* head))).toContain("did not require")
+      const wrongTest = yield* Effect.flatMap(currentRun, price)
+      expect(wrongTest).toContain("did not require")
       yield* repo.write(repo.join(repo.root, claims), json([{ ...claim, manual: { observer: "test operator" } }]))
       yield* committed("omit the observation scope")
-      expect(yield* price(hosted(yield* head))).toContain("not complete")
+      const incomplete = yield* Effect.flatMap(currentRun, price)
+      expect(incomplete).toContain("not complete")
     })
   )
 )

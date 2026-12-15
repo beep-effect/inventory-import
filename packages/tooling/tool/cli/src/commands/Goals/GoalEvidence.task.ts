@@ -33,7 +33,8 @@ const git = Effect.fn("GoalEvidence.git")(function* (
 })
 
 const revision = Effect.fn("GoalEvidence.revision")(function* (ref: string): Effect.fn.Return<string, RepoError, Repo> {
-  const digest = Str.trim(yield* git(["rev-parse", "--verify", ref]))
+  const value = yield* git(["rev-parse", "--verify", ref])
+  const digest = Str.trim(value)
   if (!/^[0-9a-f]{40}$/.test(digest)) return yield* invalid(`cannot resolve ${ref}`)
   return digest
 })
@@ -46,14 +47,18 @@ const revision = Effect.fn("GoalEvidence.revision")(function* (ref: string): Eff
 export const goalRevision = Effect.fn("Goals.revision")(function* (): Effect.fn.Return<string, RepoError, Repo> {
   const repo = yield* Repo
   const fetched = yield* repo.run("git", ["fetch", "--quiet", "origin", "main"])
-  if (fetched.code !== 0) return yield* invalid(yield* readLine(fetched.stderr))
+  if (fetched.code !== 0) {
+    const reason = yield* readLine(fetched.stderr)
+    return yield* invalid(reason)
+  }
   return yield* revision("origin/main^{commit}")
 })
 
 type Witness = Pick<GoalReceipts[number], "runner" | "reference" | "result" | "source" | "problems">
 
 const latest = Effect.fn("GoalEvidence.latest")(function* (): Effect.fn.Return<Witness, RepoError, Repo> {
-  const gh = ghOf(yield* Repo)
+  const repo = yield* Repo
+  const gh = ghOf(repo)
   const api = "repos/{owner}/{repo}/actions"
   const step = "Read completed CI pushes to main"
   const page = yield* gh({
@@ -106,7 +111,8 @@ const latest = Effect.fn("GoalEvidence.latest")(function* (): Effect.fn.Return<W
 // under either documentation tree are still compared by object ID below.
 const closure = Effect.fn("GoalEvidence.closure")(function* (sha: string): Effect.fn.Return<string, RepoError, Repo> {
   const repo = yield* Repo
-  const entries = Str.split("\0")(yield* git(["ls-tree", "-z", sha]))
+  const tree = yield* git(["ls-tree", "-z", sha])
+  const entries = Str.split("\0")(tree)
   const selected = A.filter(entries, (entry) => !Str.endsWith("\tdocs")(entry) && !Str.endsWith("\tgoals")(entry))
   return yield* repo.sha256(new TextEncoder().encode(A.join(selected, "\0")))
 })
@@ -133,7 +139,8 @@ const checkOf = Effect.fn("GoalEvidence.checkOf")(function* (input: {
   const { folder, id, test, title } = criterion
   const list = "verification/domains.json"
   const manifest = `${folder}/test/verification.json`
-  const folders = yield* VerificationFolders.decode(yield* git(["show", `${source}:${list}`])).pipe(
+  const registryText = yield* git(["show", `${source}:${list}`])
+  const folders = yield* VerificationFolders.decode(registryText).pipe(
     Effect.mapError((cause) => invalid(cause.message))
   )
   if (!A.contains(folders, folder)) return yield* invalid(`${id}: ${folder} was not enrolled on ${source}`)
@@ -174,7 +181,8 @@ export const goalEvidence = Effect.fn("Goals.evidence")(function* (input: {
   const tree = yield* revision(`${source}^{tree}`)
   const checked = yield* closure(source)
   const matching = yield* matchingClosure({ source, current, checked })
-  const before = missingItem(acceptanceItems(yield* git(["show", `${source}:goals/${slug}/SPEC.md`])))
+  const original = yield* git(["show", `${source}:goals/${slug}/SPEC.md`])
+  const before = missingItem(acceptanceItems(original))
   const after = missingItem(acceptanceItems(spec))
   return yield* Effect.forEach(
     claims,
@@ -186,9 +194,10 @@ export const goalEvidence = Effect.fn("Goals.evidence")(function* (input: {
           path: string
         ): Effect.fn.Return<GoalReceipts[number]["inputs"][number], RepoError, Repo> {
           return GoalReceipts.input({ path, blob: yield* revision(`${source}:${path}`) })
-        })
+        }),
+        { concurrency: 1 }
       )
-      const currentInputs = yield* Effect.forEach(paths, (path) => revision(`${current}:${path}`))
+      const currentInputs = yield* Effect.forEach(paths, (path) => revision(`${current}:${path}`), { concurrency: 1 })
       const changed = A.some(inputs, (item, index) => !O.contains(A.get(currentInputs, index), item.blob))
       const problems = [
         ...witness.problems,
@@ -205,7 +214,8 @@ export const goalEvidence = Effect.fn("Goals.evidence")(function* (input: {
         command: "bun run beep check verification",
         problems
       })
-    })
+    }),
+    { concurrency: 1 }
   )
 })
 
