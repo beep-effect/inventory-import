@@ -239,20 +239,6 @@ export const makeWinkToolError: {
    * makeWinkToolError("Corpus not found", { operation: "corpus.query", toolName: "QueryCorpus" }).toolName
    * // => "QueryCorpus"
    * ```
-   *
-   * **Example** (Naming the failure's kind)
-   *
-   * ```ts
-   * import * as O from "effect/Option"
-   * import { makeWinkToolError } from "@beep/wink/WinkObservability"
-   *
-   * makeWinkToolError("Corpus not found", {
-   *   kindOf: () => O.some("CorpusManagerError"),
-   *   operation: "corpus.query",
-   *   toolName: "QueryCorpus"
-   * }).reason
-   * // => "CorpusManagerError"
-   * ```
    */
   (error: unknown, options: WinkToolErrorInput): AiToolError
 } = dual(2, (error: unknown, options: WinkToolErrorInput): AiToolError => {
