@@ -9,13 +9,14 @@
 import { beforeEach, describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
-import type { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { itemsPage } from "@inventory/catalog-web/Items/Items.atoms"
 import { itemsTable } from "@inventory/catalog-web/Items/ItemsTable.data"
 import { libraryClockFaked, libraryTimePasses, settle } from "@inventory/client/TestWorld"
@@ -23,7 +24,7 @@ import { location } from "@inventory/ui/Route.atoms"
 import type { ColumnFilterItem } from "@inventory/ui/components/data-table/data-table-types"
 import { dataTableAtoms, dataTableStore } from "@inventory/ui/hooks/use-data-table"
 
-import { registryOnTestClock, registryStart } from "../support/catalog.ts"
+import { itemsModelStart, itemsModelWith, registryOnTestClock, registryStart } from "../support/catalog.ts"
 
 // The browser's address and history, as the app's navigation uses them.
 const browser = vi.hoisted(() => {
@@ -206,15 +207,17 @@ describe("the Items server answer corrects an out-of-range address", () => {
         const asked: Array<number> = []
         const registry = yield* registryOnTestClock({
           ...registryStart,
-          endpoints: {
-            items: {
-              page: ({ query }) =>
+          endpoints: {},
+          model: O.some(
+            itemsModelWith({
+              ...itemsModelStart,
+              page: (query) =>
                 Effect.sync(() => {
                   asked.push(query.page)
                   return ItemPage.make({ data: [], pageCount: example.pageCount, total: example.total })
                 })
-            }
-          }
+            })
+          )
         })
         registry.mount(itemsPage)
         yield* settle
@@ -227,21 +230,23 @@ describe("the Items server answer corrects an out-of-range address", () => {
 })
 
 it.effect(
-  "sends the bookmarked search, category, sort and page size to the Items endpoint",
+  "asks the catalog's model's ItemsPage the bookmarked search, category, order, join and page size",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     browser.go(null, "", "/items?search=washer&category=components&sort=unitCost.desc&perPage=50")
-    const queries: Array<ItemQueryParams> = []
+    const queries: Array<ItemQuery> = []
     const registry = yield* registryOnTestClock({
       ...registryStart,
-      endpoints: {
-        items: {
-          page: ({ query }) =>
+      endpoints: {},
+      model: O.some(
+        itemsModelWith({
+          ...itemsModelStart,
+          page: (query) =>
             Effect.sync(() => {
-              queries.push(query)
+              queries.push(ItemQuery.make(query))
               return ItemPage.make({ data: [], pageCount: 1, total: 0 })
             })
-        }
-      }
+        })
+      )
     })
     registry.mount(itemsPage)
     yield* settle
@@ -250,8 +255,9 @@ it.effect(
         page: 1,
         perPage: 50,
         search: "washer",
-        sort: [{ id: "unitCost", desc: true }],
-        filters: [{ id: "category", value: ["components"], operator: "inArray" }]
+        sorting: [{ id: "unitCost", desc: true }],
+        filters: [{ id: "category", value: ["components"], operator: "inArray" }],
+        joinOperator: "and"
       }
     ])
   })

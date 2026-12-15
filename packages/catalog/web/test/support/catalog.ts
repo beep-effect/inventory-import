@@ -70,6 +70,7 @@ import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -130,12 +131,39 @@ export const catalogClientWith = (endpoints: EndpointStandIns): CatalogApiClient
         remove: unused,
         ...endpoints.imports
       },
-      items: { list: unused, page: unused, facets: unused, edit: unused, ...endpoints.items },
+      items: { edit: unused, ...endpoints.items },
       assistant: { view: unused, ...endpoints.assistant }
     },
     "HttpApiClient endpoint methods quantify over responseMode and select conditional return types; these test stand-ins implement only the decoded response mode used by the catalog screens, and tests provide every endpoint they exercise."
   )
 }
+
+/** What the Items page asks the catalog's model, and the import's status a confirm or a take-back follows. */
+type ItemsReads = {
+  readonly page: MemberClient["ItemsPage"]
+  readonly facets: MemberClient["ItemFacets"]
+  readonly status: MemberClient["ImportStatus"]["watch"]
+}
+
+/**
+ * The reads of a model no test asked anything of: the page dies as never provided, the filters offer what an empty
+ * organization has, and an import's status never says anything.
+ */
+export const itemsModelStart: ItemsReads = {
+  page: () => Effect.die(Invariant.make({ message: "The test asked ItemsPage, which it did not provide" })),
+  facets: () => Effect.succeed(emptyFacets),
+  status: () => Stream.never
+}
+
+/**
+ * A member client of the catalog's model that answers the Items page's two reads and the import status a confirm or a
+ * take-back follows, with `reads`; it holds nothing else.
+ */
+export const itemsModelWith = (reads: ItemsReads): MemberClient =>
+  unsafeAssert<MemberClient>(
+    { ItemsPage: reads.page, ItemFacets: reads.facets, ImportStatus: { watch: reads.status } },
+    "The Items page asks the catalog's model only ItemsPage and ItemFacets, and a confirm or a take-back follows only ImportStatus.watch: a test of them gives these three and the screen under test reads nothing else."
+  )
 
 /** Exposes the test client through the same service the screen reads. */
 export const catalogLayer = (client: CatalogApiClient): Layer.Layer<CatalogClient> =>
@@ -151,14 +179,16 @@ export const catalogLayer = (client: CatalogApiClient): Layer.Layer<CatalogClien
  * the same stand-in. With `idleTTL`, it keeps an atom nobody reads for that long, as the app's does for 400 ms; with
  * `signedIn`, the member is read from that atom, as the app reads it from the session; with `time`, every runtime it
  * binds keeps that time (the test's, from `testTime`), and none does without it; with `model`, the model's reads
- * (`catalogModel.queried`) are asked of that member client.
+ * (`catalogModel.queried`) are asked of that member client; with `watchedOn`, the model's watches
+ * (`catalogModel.watched`) are opened on that one, and without it a watch dies as unbound.
  */
 export const registryStart = {
   idleTTL: O.none<number>(),
   signedIn: O.none<Parameters<typeof provideMember>[0]>(),
   asked: O.none<Parameters<typeof provideWhoIsSignedInAsked>[0]>(),
   retryWrites: false,
-  model: O.none<MemberClient>()
+  model: O.none<MemberClient>(),
+  watchedOn: O.none<MemberClient>()
 }
 
 /** What `registryFor` is given. */
@@ -172,6 +202,8 @@ type RegistryInput = {
   readonly retryWrites: boolean
   /** The member client the model's reads are asked of; none for a test that asks the model nothing. */
   readonly model: O.Option<MemberClient>
+  /** The member client the model's watches are opened on; none for a test that follows no watch. */
+  readonly watchedOn: O.Option<MemberClient>
 }
 
 /**
@@ -197,7 +229,9 @@ const catalogRegistry = (options: {
     fork: options.live ? (use) => runtime.runFork(use(client)) : api.fork,
     runtime,
     apiPrefix: "/api/v1",
-    model: O.none()
+    model: O.map(input.watchedOn, (member) => ({
+      liveClient: () => Layer.succeed(CatalogMemberApi.Client, member)
+    }))
   })
   const registry = AtomRegistry.make({
     initialValues: [

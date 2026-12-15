@@ -60,7 +60,7 @@ import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { itemEditForm } from "../../src/Items/ItemEdit.form.ts"
-import { emptyFacets, registryOnTestClock, registryStart } from "../support/catalog.ts"
+import { itemsModelStart, itemsModelWith, registryOnTestClock, registryStart } from "../support/catalog.ts"
 
 // A desk-wide page on another screen than Items, with no row of any item drawn unless the test says so; where the
 // page is taken to is kept, and so is every toast, so the test can press the button a failed save offers.
@@ -186,11 +186,15 @@ const world = Effect.fnUntraced(function* (): Effect.fn.Return<
               answers.push(answer)
               return Deferred.await(answer)
             })
-          ),
-        page: () => Effect.succeed(ItemPage.make({ data: [MutableRef.get(server)], total: 1, pageCount: 1 })),
-        facets: () => Effect.succeed(emptyFacets)
+          )
       }
     },
+    model: O.some(
+      itemsModelWith({
+        ...itemsModelStart,
+        page: () => Effect.sync(() => ItemPage.make({ data: [MutableRef.get(server)], total: 1, pageCount: 1 }))
+      })
+    ),
     idleTTL: O.some(20)
   })
   /** The save that is out. */
@@ -512,14 +516,20 @@ describe("an item edited again after its save has answered, before the table is 
                         })
                       )
                 )
-              ),
-            page: () =>
-              MutableRef.incrementAndGet(reads) === 1
-                ? Effect.succeed(server.pipe(MutableRef.get, pageOf))
-                : Deferred.await(late).pipe(Effect.map(() => server.pipe(MutableRef.get, pageOf))),
-            facets: () => Effect.succeed(emptyFacets)
+              )
           }
-        }
+        },
+        model: O.some(
+          itemsModelWith({
+            ...itemsModelStart,
+            page: () =>
+              Effect.suspend(() =>
+                MutableRef.incrementAndGet(reads) === 1
+                  ? Effect.succeed(server.pipe(MutableRef.get, pageOf))
+                  : Deferred.await(late).pipe(Effect.map(() => server.pipe(MutableRef.get, pageOf)))
+              )
+          })
+        )
       })
       const rowShown = () => {
         const expectedSome2 = registry.get(itemsPage).pipe(
@@ -605,11 +615,15 @@ describe("an open editor and the server's answers to the item saves", () => {
         ...registryStart,
         endpoints: {
           items: {
-            edit: () => Effect.succeed(Struct.assign(item, { revision: 4 })),
-            page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 })),
-            facets: () => Effect.succeed(emptyFacets)
+            edit: () => Effect.succeed(Struct.assign(item, { revision: 4 }))
           }
         },
+        model: O.some(
+          itemsModelWith({
+            ...itemsModelStart,
+            page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 }))
+          })
+        ),
         signedIn: O.some(who)
       })
       registry.mount(editItemOf(itemId))
@@ -685,11 +699,15 @@ describe("an open editor and the server's answers to the item saves", () => {
                   }),
                   required: "editor"
                 })
-              ),
-            page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 })),
-            facets: () => Effect.succeed(emptyFacets)
+              )
           }
         },
+        model: O.some(
+          itemsModelWith({
+            ...itemsModelStart,
+            page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 }))
+          })
+        ),
         signedIn: O.some(who)
       })
       registry.mount(editItemOf(itemId))
@@ -735,11 +753,15 @@ describe("the answer of an item's last save", () => {
         ...registryStart,
         endpoints: {
           items: {
-            edit: () => Effect.succeed(Struct.assign(item, { revision: 4 })),
-            page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 })),
-            facets: () => Effect.succeed(emptyFacets)
+            edit: () => Effect.succeed(Struct.assign(item, { revision: 4 }))
           }
         },
+        model: O.some(
+          itemsModelWith({
+            ...itemsModelStart,
+            page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 }))
+          })
+        ),
         signedIn: O.some(who),
         idleTTL: O.some(20)
       })

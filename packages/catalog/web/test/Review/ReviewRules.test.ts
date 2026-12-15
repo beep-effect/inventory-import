@@ -195,6 +195,7 @@ describe("an edit of one item", () => {
   // An edit as a request sends it.
   const edit = {
     revision: 1,
+    sku: "STL-0042",
     name: "Steel Tube",
     description: null,
     category: "Components",
