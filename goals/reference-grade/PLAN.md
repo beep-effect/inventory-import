@@ -20,7 +20,7 @@ own pull request.
 | 3 | The merge queue: `main`'s ruleset in `GitHub.stack.ts` gains it, the workflows run the required checks for the queue's own event, and a pair of pull requests that pass apart and fail together is shown refused; the stack's deploy is his. Waits for the repository's move to an organization and for his goals to be done | Trunk health, Enforcement | agent, then Benjamin | done [hosted refusal](history/2026-12-03-queue-fixture-pair.md) |
 | 3b | The check at merge, until the queue: `bun run beep pr merge <n>`, its schemas first, which refuses while `main` or the pull request's own run is red, checks the head merged with the current `main` when `main` has moved since that run, and merges at once; CI names the `main` each pull request's run tested; the hook refuses `gh pr merge` ([the design](#step-3b-the-check-at-merge)) | Trunk health, Enforcement | agent | done |
 | 4 | The reference point: a `beep ci` command a passing push run of `main` calls to move it, its schemas first, a ruleset that refuses deletion and rewrites, and a line in `README.md` and `docs/reference.md` naming it | Trunk health, Fit to purpose | agent, then Benjamin | doing [evidence](history/2026-12-03-queue-and-forward-only-readback.md) |
-| 5 | Unchecked values: the rule (decode or prove) written into `docs/standards/schema-first.md`; a law that reads every `disableChecks`, landed with today's 163 places in its ledger; each place where a refusal would come earlier listed first; then the ledger emptied, a package a pull request | Type and schema discipline | agent, Benjamin where a person would see a change | doing [evidence](history/2026-12-03-step-5-suggestion.md) |
+| 5 | Unchecked values: the rule (decode or prove) written into `docs/standards/schema-first.md`; a law that reads every `disableChecks`, landed with today's 163 places in its ledger; each place where a refusal would come earlier listed first; then the ledger emptied, a package a pull request | Type and schema discipline | agent, Benjamin where a person would see a change | done [ledger readback](history/2026-12-15-unchecked.md) |
 | 6 | Defects: a census of the 209 `orDie` and `die` by the kind of file and of failure; the rule proposed to Benjamin from it; the standard, the law and its ledger; the ledger emptied | Type and schema discipline | agent, Benjamin for the rule | done |
 | 7 | Checks turned off: the two comments of ours gone, the kit's eight casts added to the list for beep-effect, the vendored components named as the one exception in the law that reads them | Type and schema discipline | agent | done |
 | 8 | Mutants: `mutants:sample` in each `*-domain` and `*-contract` package and `@inventory/review`, survivors killed or named; the nightly proofs' failure of 2026-11-30 found and fixed | Test depth | agent | done |
@@ -226,14 +226,17 @@ are not counted.
 | `catalog/contract`, `review`, `tooling/tool/cli` | 2 each | 2 each |
 | `access/domain`, `foundation/ui-system/form`, `infra` | 1 each | 1 each |
 
-Then the ledger is emptied a package a pull request, in the lanes [schema-and-unions](../schema-and-unions/PLAN.md)
-opens after its `unions:check` lands, one lane clearing both ledgers for its package
-([decision](../../explorations/ideal-architecture/decisions/2026-11-30-the-disablechecks-law-lands-before-unions-check.md)).
-Ahead of each, the places where a refusal now comes earlier than the check it reached before are listed here, each
-with that check; one a person would see is put to Benjamin.
+The [December 15 check](history/2026-12-15-unchecked.md) found no ledger left. The package notes in
+[history](history/) record where validation happens. These are the checks that could reach a refusal sooner.
 
-The schema-and-unions lanes are all done (2026-12-02) and left the ledgers as they were, so this goal empties them,
-a package a pull request. Each package's note is in [history/](history/), named `<date>-step-5-<package>.md`.
+- [Catalog domain](history/2026-12-03-step-5-catalog-domain.md) checks a search over 200 characters before
+  constructing the change, preserving the order of errors from `checkCommand`. Upload completion checks the
+  chunks and staging bounds before building the table, preserving their messages.
+- [The reader](history/2026-12-03-step-5-reader.md) refuses cell text over 32,767 characters before staging.
+  It checks row and column counts there too. The encoded head and chunks retain their size checks.
+- [Catalog web](history/2026-12-04-step-5-catalog-web.md) checks draft edits on transition and requests before
+  sending, and checks the staged head on both sides of the worker boundary. An empty chunk fails before the
+  request. Items checks sorting and filters after address correction, preserving the overlong input messages.
 
 ## Step 6, defects
 
