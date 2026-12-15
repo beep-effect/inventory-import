@@ -1,5 +1,5 @@
 /**
- * Beginning another upload clears unfinished uploads once they are more than an hour old.
+ * Beginning another upload deletes nothing: an upload left unfinished ends by its own deadline, in the model.
  *
  * @packageDocumentation
  */
@@ -22,9 +22,9 @@ const { rows, ...header } = tableOf({ fileName: "items.csv", lines: [{ sku: "SKU
 const head = StagedHead.make(header)
 const counts = { rowCount: rows.length, chunkCount: 1 }
 
-layer(catalogMemory)("abandoned uploads in memory", (it) => {
+layer(catalogMemory)("unfinished uploads in memory", (it) => {
   it.effect(
-    "keeps an unfinished upload at one hour and clears it on the next begin after that",
+    "keeps an unfinished upload through a later begin, however old it is, and names it by its key",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | StorageUnavailable, ImportStore> {
       const store = yield* ImportStore
       const begin = (key: string) =>
@@ -32,17 +32,16 @@ layer(catalogMemory)("abandoned uploads in memory", (it) => {
 
       yield* TestClock.setTime(Date.UTC(2026, 10, 29))
       const first = yield* begin("first")
-      yield* TestClock.adjust("1 hour")
+      yield* TestClock.adjust("2 hours")
       const second = yield* begin("second")
-      const atTheHour = yield* store.findUpload(first, dana)
-      expect(O.isSome(atTheHour)).toBe(true)
-
-      yield* TestClock.adjust(1)
-      yield* begin("third")
-      const expired = yield* store.findUpload(first, dana)
-      const fresh = yield* store.findUpload(second, dana)
-      expect(expired).toEqual(O.none())
-      expect(O.isSome(fresh)).toBe(true)
+      const seen1 = yield* store.findUpload(first, dana)
+      yield* Effect.fromOption(seen1).pipe(Effect.orDie)
+      const seen2 = yield* store.findUpload(second, dana)
+      yield* Effect.fromOption(seen2).pipe(Effect.orDie)
+      const seen3 = yield* store.startedUpload({ key: UploadKey.make("first"), actor: dana })
+      expect(seen3).toEqual(O.some(first))
+      const seen4 = yield* store.startedUpload({ key: UploadKey.make("never"), actor: dana })
+      expect(seen4).toEqual(O.none())
     })
   )
 })

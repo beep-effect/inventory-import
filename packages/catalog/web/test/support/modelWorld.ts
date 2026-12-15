@@ -154,6 +154,7 @@ export const modelWorld = Effect.fn("ModelWorld.make")(function* (input: {
   const registryAs: ModelWorld["registryAs"] = (who) =>
     Effect.flatMap(memberAs(who), (client) => registryOver({ who, client }))
   const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf([])).pipe(Effect.orDie)
+  yield* server.BeginUpload({ uploadId: input.importId, rows: input.table.rows.length, pieces: 1 }).pipe(Effect.orDie)
   yield* server
     .StageImport({
       importId: input.importId,

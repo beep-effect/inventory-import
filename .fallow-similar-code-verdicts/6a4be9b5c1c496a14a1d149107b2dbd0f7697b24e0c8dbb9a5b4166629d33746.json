@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6a4be9b5c1c496a14a1d149107b2dbd0f7697b24e0c8dbb9a5b4166629d33746",
+  "review_key": "similar-code:review:v1:9627f936f6625750ea12d539ff80b7b887bbc239a3bff40e0a021196cc2e5609",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnImportNeverChangesOrganization and AnUploadNeverChangesOrganization are two named rules of the models' verify lock, each over its own record or pair of records, and each searched, proved and reported by its own name. They share a shape (a predicate over a before and after state, or over two records) but assert different invariants, so one implementation would drop a rule from the lock."
+}

@@ -737,6 +737,74 @@
       "Import.AWalkSaysWhatItDid": {
         "kind": "transition",
         "source": "({ command, events }) =>\n  !ImportCommand.guards.MarkItemsTakenBack(command)\n  || A.every(\n    events,\n    (e) =>\n      !ImportEvent.guards.ItemsTakenBack(e)\n      || (e.removed === command.removed\n        && e.kept === command.kept\n        && e.restored === command.restored\n        && e.keptReplaced === command.keptReplaced)\n  )"
+      },
+      "Upload.AnUploadEndsOnce": {
+        "kind": "transition",
+        "source": "({ before, after }) =>\n  (!UploadState.guards.Finished(before) || UploadState.guards.Finished(after))\n  && (!UploadState.guards.Discarded(before) || UploadState.guards.Discarded(after))\n  && (!UploadState.guards.Expired(before) || UploadState.guards.Expired(after))"
+      },
+      "Upload.ABegunUploadStaysBegun": {
+        "kind": "transition",
+        "source": "({ before, after }) =>\n  UploadState.guards.Unbegun(before) || !UploadState.guards.Unbegun(after)"
+      },
+      "Upload.OnlyItsStarterFinishesOrDiscardsIt": {
+        "kind": "transition",
+        "source": "Effect.fn(\"Upload.OnlyItsStarterFinishesOrDiscardsIt\")(\n  function* ({ before, after }): Effect.fn.Return<boolean, never, CurrentActor> {\n    if (!UploadState.guards.Uploading(before)) return true\n    if (!UploadState.guards.Finished(after) && !UploadState.guards.Discarded(after)) return true\n    const actor = yield* CurrentActor\n    return actor.memberId === before.by && actor.organizationId === before.organizationId\n  }\n)"
+      },
+      "Upload.AnUploadNeverChangesOrganization": {
+        "kind": "transition",
+        "source": "({ before, after }) =>\n  UploadState.guards.Unbegun(before)\n  || UploadState.guards.Unbegun(after)\n  || before.organizationId === after.organizationId"
+      },
+      "Upload.AnUploadKeepsItsStarter": {
+        "kind": "transition",
+        "source": "({ before, after }) =>\n  UploadState.guards.Unbegun(before) || UploadState.guards.Unbegun(after) || before.by === after.by"
+      },
+      "StageImport.AnImportIsStagedOnlyFromAnUploadOnItsWay": {
+        "kind": "transition",
+        "source": "({ before }) =>\n  UploadState.guards.Uploading(before.upload) && ImportState.guards.Unstaged(before.life)"
+      },
+      "StageImport.OnlyItsStarterStagesAnUpload": {
+        "kind": "transition",
+        "source": "Effect.fn(\"Staging.OnlyItsStarterStagesAnUpload\")(function* ({\n  before\n}): Effect.fn.Return<boolean, never, CurrentActor> {\n  if (!UploadState.guards.Uploading(before.upload)) return false\n  const actor = yield* CurrentActor\n  return actor.memberId === before.upload.by && actor.organizationId === before.upload.organizationId\n})"
+      },
+      "StageImport.AnUploadIsFinishedAndItsImportStagedTogether": {
+        "kind": "transition",
+        "source": "({ after }) =>\n  UploadState.guards.Finished(after.upload) && ImportState.guards.Open(after.life)"
+      },
+      "StageImport.TheImportIsStagedInItsUploadsOrganization": {
+        "kind": "transition",
+        "source": "({ before, after }) =>\n  !UploadState.guards.Uploading(before.upload)\n  || !ImportState.guards.Open(after.life)\n  || after.life.organizationId === before.upload.organizationId"
+      },
+      "StageImport.TheImportHoldsWhatItsStagingSays": {
+        "kind": "transition",
+        "source": "({ after, command }) =>\n  !ImportState.guards.Open(after.life) || (after.life.rows === command.rows && after.life.columns === command.columns)"
+      },
+      "StageImport.EveryEventOfAStagingSaysWhose": {
+        "kind": "transition",
+        "source": "Effect.fn(\"Staging.EveryEventOfAStagingSaysWhose\")(function* ({\n  events\n}): Effect.fn.Return<boolean, never, CurrentActor> {\n  const actor = yield* CurrentActor\n  return A.every(events, (e) => e.by === actor.memberId)\n})"
+      },
+      "StageImport.AViewerStagesNothing": {
+        "kind": "transition",
+        "source": "Effect.fn(\"Staging.AViewerStagesNothing\")(function* (): Effect.fn.Return<\n  boolean,\n  never,\n  CurrentActor\n> {\n  const actor = yield* CurrentActor\n  return actor.role !== \"viewer\"\n})"
+      },
+      "Catalog.AnImportIsOfItsUploadsOrganization": {
+        "kind": "relation",
+        "source": "({ upload, life }) =>\n  upload.id !== life.id\n  || ImportState.guards.Unstaged(life.state)\n  || (!UploadState.guards.Unbegun(upload.state) && upload.state.organizationId === life.state.organizationId)"
+      },
+      "Catalog.EveryUploadEnds": {
+        "kind": "eventually",
+        "source": "(all) =>\n  A.every(all.Upload, (upload) => !UploadState.guards.Uploading(upload.state))"
+      },
+      "Catalog.AnUploadCanBeBegun": {
+        "kind": "sometimes",
+        "source": "(all) => recorded(all.Upload, UploadEvent.guards.UploadBegun)"
+      },
+      "Catalog.AnUploadCanBeDiscarded": {
+        "kind": "sometimes",
+        "source": "(all) => recorded(all.Upload, UploadEvent.guards.UploadDiscarded)"
+      },
+      "Catalog.AnUploadCanExpire": {
+        "kind": "sometimes",
+        "source": "(all) => recorded(all.Upload, UploadEvent.guards.UploadExpired)"
       }
     }
   }

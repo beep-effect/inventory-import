@@ -76,7 +76,7 @@ export { testPasswordOf } from "./Stage.schema.ts"
  *
  * **Details**
  *
- * The stage name is none of: `prod`, `staging`, `auth-integration`, `pr-<number>`, `test_<user>`, `dev_<user>`.
+ * The stage name is none of: `prod`, `staging`, `auth-access`, `auth-integration`, `pr-<number>`, `test_<user>`, `dev_<user>`.
  *
  * @category errors
  */
@@ -247,7 +247,8 @@ export declare namespace PreviewSettingStage {
  *
  * **Details**
  *
- * A preview was deployed without the password its test accounts take.
+ * Carries the stage being deployed, which may be staging, and the variable that should hold the password. The message
+ * points to `op.env.local` for staging or `op.env` for a preview.
  *
  * @category errors
  */
@@ -322,7 +323,7 @@ export const givenTestPassword = <Password>(input: {
 /**
  * The settings `bun run dev` hands the site's Worker from the app's `.dev.vars` (documented in `.dev.vars.example`),
  * as the Cloudflare plugin did when Vite ran the Worker alone: the model's key and choice, the logs, sign-in's
- * switches, the developer tools and telemetry. Not the sign-in secret, which the stack is given apart
+ * switches and its Google and Microsoft credentials, the developer tools and telemetry. Not the sign-in secret, which the stack is given apart
  * (`GivenSignInSecret`), and not `BETTER_AUTH_URL` or `TEST_ACCOUNT_PASSWORD`, which the stack decides.
  *
  * @category constants

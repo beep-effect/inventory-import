@@ -91,10 +91,12 @@ const staged = Effect.gen(function* () {
   const server = yield* Layer.build(
     CatalogServerApi.layerClientInProcess.pipe(Layer.provide(Layer.merge(sessionAs(ana), Layer.succeedContext(model))))
   )
-  yield* Context.get(server, CatalogServerApi.Client).StageImport(
-    { importId, fileName: "items.csv", rows: 3, columns: columnsByHeading },
-    { consistency: "strong" }
-  )
+  yield* Context.get(server, CatalogServerApi.Client)
+    .BeginUpload({ uploadId: importId, rows: 3, pieces: 1 })
+    .pipe(Effect.orDie)
+  yield* Context.get(server, CatalogServerApi.Client)
+    .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading }, { consistency: "strong" })
+    .pipe(Effect.catchTag("NotUploading", Effect.die))
   const asAna = yield* memberAs(sessionAs(ana))
   const asBen = yield* memberAs(sessionAs(ben))
   return {

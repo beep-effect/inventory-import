@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b18b91c5f8f433097faa227108c06d6a91390bd9b2412dd383a46fe256bd8bab",
+  "review_key": "similar-code:review:v1:25c98229f5c300faac04277a72a589bac145fe6711fa3f7df4b56b22f70b055a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AGroupIsOneChange and TheImportIsStagedInItsUploadsOrganization are two named rules of the models' verify lock, each over its own record or pair of records, and each searched, proved and reported by its own name. They share a shape (a predicate over a before and after state, or over two records) but assert different invariants, so one implementation would drop a rule from the lock."
+}

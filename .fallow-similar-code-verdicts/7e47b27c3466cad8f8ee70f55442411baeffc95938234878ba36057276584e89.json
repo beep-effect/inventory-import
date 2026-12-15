@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7e47b27c3466cad8f8ee70f55442411baeffc95938234878ba36057276584e89",
+  "review_key": "similar-code:review:v1:50360a76c7e489ae869d6bf0cfd0b9477b0f8fd0634663cb6c80e8ff7ffa3fe9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TheImportIsStagedInItsUploadsOrganization and ThenTheOneUnderItIsTheLastInForce are two named rules of the models' verify lock, each over its own record or pair of records, and each searched, proved and reported by its own name. They share a shape (a predicate over a before and after state, or over two records) but assert different invariants, so one implementation would drop a rule from the lock."
+}

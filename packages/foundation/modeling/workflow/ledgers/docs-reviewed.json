@@ -1,5 +1,5 @@
 {
-  "base": "dbc627576290f54320ab3f4beaf9b39f22b3afdb",
+  "base": "159dc04cbd6755fa8c8feda445d10b558ab588db",
   "exports": {
     "NamespaceDeclaration:Type:@beep/workflow/CatalogName.CatalogName.Encoded": "77b6b22e4436ae8e11f85b8970cec73a429f7fa5bffb7497c968348679d7dae3:b72a2165074a2cc92946102a7ec55a997e6977a59b5f736bc8f451012a82be89",
     "NamespaceDeclaration:Type:@beep/workflow/DefinitionProblem.CatalogRole.Encoded": "927f01bc0734a4a3b25fb8690130a51198ce8aaa58e2d94b6eb1cdc11a406005:142a315842d05805890afc6282b050e05402589874ca6ae59e73d03a3fe6d743",
@@ -41,7 +41,7 @@
     "RootDeclaration:Type:@beep/workflow/WorkflowDefinitions.WorkflowDefinitionsShape": "576e36a86fd89ab2dcbe2eeaf46d51c232f93d89828a308206340537976770ce:7b9aec99f874e046b5f52063f00c15cb411b459b77a166718d1a534f04024291",
     "RootDeclaration:Type:@beep/workflow/WorkflowRunner.WorkflowRunnerShape": "3918786d97543c59bb14f628d275491246c63b66e85c87664bf5da85eccb9c43:1086676a3a089d107a711ae6d7c4dadb7224a78d6ee7d5a3aa499d9c50e55af5",
     "RootDeclaration:Value:@beep/workflow/CatalogName.CatalogName": "36de739140773e02bb3880f9955dd14d4cbc90db6040297175a3ccccb871f196:7a83209cb4fdb34d84cf97b0ef766d6b8aaff59a292d708ecfe1819a82e9a18e",
-    "RootDeclaration:Value:@beep/workflow/CheckDefinition.checkDefinition": "ca111373748df912fa5cfd0e54a265eb72c998ab2b38c8cd5ff7fbb52944e1d0:c3fd627472a7830c9d222982ba7974cc1f451ccf0f058606cbc7a4453b36d297",
+    "RootDeclaration:Value:@beep/workflow/CheckDefinition.checkDefinition": "ca111373748df912fa5cfd0e54a265eb72c998ab2b38c8cd5ff7fbb52944e1d0:1f8982457ea2e50b2604b9c499b6e72dbf05a551d81db83ac4e41ef41759c614",
     "RootDeclaration:Value:@beep/workflow/DefinitionProblem.CatalogRole": "596037688c54f2b14b19e0384631cdde19617af18c1caddb7142dc1b1404e28c:74ff55ba9d7dc2b086e7dfcfa5ff1fa2a635449cb2a1c06a67da6e478975b9ac",
     "RootDeclaration:Value:@beep/workflow/DefinitionProblem.DefinitionProblem": "47a84f11298973c57b25bed8d3291afb736632eab270a3236be55a59e89e3490:f164f810a7da32e5382b0728e32f62b3423fe40c9e7776593ced18ce775540b9",
     "RootDeclaration:Value:@beep/workflow/DefinitionProblem.DuplicateStateName": "ab1a2f9e6904244de66b8e21fbb1bfdd9c07e3eae9295d1b9bda9712955c3844:15a79ae27b2b48cf1dbb565029b0640ceea22324e8b1e94236c6e1ee7f678ff1",
@@ -78,8 +78,8 @@
     "RootDeclaration:Value:@beep/workflow/WorkflowErrors.EventRejected": "cb2ccfc69f39c8d9735ac97d046946dfd2f2d905dff5b4340f4616aa707cbae7:39576924c7cda6600c98c2d5be18bbc0637ad7ff8d0b39571f3c9a04f7b07d48",
     "RootDeclaration:Value:@beep/workflow/WorkflowErrors.RunNotFound": "e718d2ce911a23f18c124f049c0a8d61f7a0304f1228510e1a1e4b11b051e562:906c1bdff88637e6190c10c4827728b8a4900e9c81a639b86f172c5cc14fc970",
     "RootDeclaration:Value:@beep/workflow/WorkflowErrors.VersionTaken": "498ba944042dbfaf2842746c35dad8291d0e6f941bc310d452f65271f9c179f0:7ccadedae905b13b440fe487fb2019822877052f74257f12404ebfbba52ae5c1",
-    "RootDeclaration:Value:@beep/workflow/WorkflowRunner.CustomerRun": "38c488a9ff8cd06428a038e5805743c5259e119e0c7783ba59ca7087c3310b67:569c206b34e54acf5102f96aba1c58b4fbdba281f84a5b8cb35ba972c08af4ea",
-    "RootDeclaration:Value:@beep/workflow/WorkflowRunner.WorkflowRunner": "e7530fd81bae72125f5cc15512026525911153d89e4a7643ef1e9add01c06093:25dead0bd2f1172f186a2838c5cb88c4147d5981921cbb7be98f95675248b5b3",
+    "RootDeclaration:Value:@beep/workflow/WorkflowRunner.CustomerRun": "f5fe06af4ef8977e12fb25f1af4d218e0ff51bf7cdd258f60f052a6d6b76c98c:c8845a239a7fbe5caf33ef0133e9280be1e8ca5bf7295f571c1a951894dbe185",
+    "RootDeclaration:Value:@beep/workflow/WorkflowRunner.WorkflowRunner": "985843b9a2f6e09da4b06443a3fed6f83fca6b8dfb1523310b16b4634d06119b:280c938f0244695586e77af871b9416a508931829f7dcc43d08f6536334dc33f",
     "RootDeclaration:Value:@beep/workflow/WorkflowSnapshot.TakenStep": "e3e36f42fec70096a2d32e7bee6f3a914af2bc18057fabd088e819d1cadc14de:1778bbbbaf53bb0820b3d32187dde2fa9402f7927b7bfed633325228473e2a14",
     "RootDeclaration:Value:@beep/workflow/WorkflowSnapshot.WorkflowSnapshot": "a069fd84ecbd5da908481219c3d8195b08cb9876f7c48e0d14f3530ba5465c95:3ec7841f3b08889216074204e91d6f2e41493abcc6f5ece6114e358d8b4b35d2",
     "RootDeclaration:Value:@beep/workflow/internal/identity.$I": "067be90178a18cda039a31ea0a3ccf30b875505396437dda3b12644c92f08dd2:af01b357aeaeac5911bd5dc121c8a73cbb17eaa36b09717f4144d66e191db86c"

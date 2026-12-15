@@ -26,7 +26,7 @@ export class Upload extends S.Opaque<Upload, { readonly brand: unique symbol }>(
     headJson: S.String,
     rowCount: S.Int,
     chunkCount: S.Int
-  }).pipe($I.annotate("Upload", { description: "An unfinished upload, without its pieces" }))
+  }).pipe($I.annotate("UnfinishedUpload", { description: "An unfinished upload, without its pieces" }))
 ) {}
 export declare namespace Upload {
   /**

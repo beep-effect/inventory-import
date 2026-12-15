@@ -6,9 +6,11 @@
  * `EditItem` and `RemoveItem` are the two commands of an item here: the endpoint that edits an item sends the edit,
  * and a take-back of an import staged before the model, written to D1, sends a removal for each item the seed copied of
  * it that D1 no longer holds. Every kind is listed, since a kind left out is served whole
- * (`@alchemy.run/domain/src/Api.ts:74-93`). The one thing not to break: these nine are on this Api only
+ * (`@alchemy.run/domain/src/Api.ts:74-93`). The one thing not to break: these eleven are on this Api only
  * (`MarkItemsWritten`, sent by the confirm's writing, joined them for catalog-23; `MarkItemsTakenBack`, sent by the
- * take-back's walk, for catalog-22; `EditItem` for catalog-31; `RemoveItem` for the seeded items' take-back).
+ * take-back's walk, for catalog-22; `EditItem` for catalog-31; `RemoveItem` for the seeded items' take-back;
+ * `BeginUpload` and `DiscardUpload`, sent by the upload's endpoints before they write or delete its pieces, for
+ * host-26). `ExpireUpload` is on no served Api: only the upload's own deadline sends it.
  *
  * @packageDocumentation
  */
@@ -19,12 +21,12 @@ import { Catalog } from "./Catalog.model.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * What the server sends to the catalog's model after reading what is stored: a file staged, an import confirmed, its items written, an import taken back and its items walked back, or removed, a suggestion recorded, and an item edited or removed
+ * What the server sends to the catalog's model after reading what is stored: an upload begun or cancelled, a file staged, an import confirmed, its items written, an import taken back and its items walked back, or removed, a suggestion recorded, and an item edited or removed
  *
  * **Details**
  *
- * The server's Api over the catalog's model: staging, confirm, take-back, removal, a suggestion, and an item's edit
- * or removal, and no read.
+ * The server's Api over the catalog's model: an upload's begin and cancel, staging, confirm, take-back, removal, a
+ * suggestion, and an item's edit or removal, and no read.
  *
  * @category models
  */
@@ -33,6 +35,8 @@ export class CatalogServerApi extends Domain.Api(
   {
     model: Catalog,
     commands: [
+      "BeginUpload",
+      "DiscardUpload",
       "StageImport",
       "ConfirmImport",
       "MarkItemsWritten",
@@ -49,6 +53,6 @@ export class CatalogServerApi extends Domain.Api(
   },
   $I.named("CatalogServerApi", {
     description:
-      "What the server sends to the catalog's model after reading what is stored: a file staged, an import confirmed, its items written, an import taken back and its items walked back, or removed, a suggestion recorded, and an item edited or removed"
+      "What the server sends to the catalog's model after reading what is stored: an upload begun or cancelled, a file staged, an import confirmed, its items written, an import taken back and its items walked back, or removed, a suggestion recorded, and an item edited or removed"
   })
 ) {}
