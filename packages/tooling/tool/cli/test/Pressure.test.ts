@@ -142,6 +142,7 @@ describe("a window's refusals", () => {
         })
       )
     const late = lateNamesOf({ workflow, listed: ["The root laws"], partitions: [] })
+    const unions = observed(450)(O.some("unions"))
     const report = reportOf({
       records: [
         observed(500)(O.some("comment-paths")),
@@ -151,7 +152,7 @@ describe("a window's refusals", () => {
         record,
         observed(300)(O.some("unreported")),
         observed(-100)(O.some("comment-paths")),
-        EditRecord.make(Struct.assign(observed(450)(O.some("unions")), { harness: O.some<PressureHarness>("cursor") }))
+        EditRecord.make(Struct.assign(unions, { harness: O.some<PressureHarness>("cursor") }))
       ],
       jobs: [],
       told: [],
@@ -168,7 +169,7 @@ describe("a window's refusals", () => {
     )
     expect(report.byCheck).toContainEqual(expect.objectContaining({ check: "unions", harness: "cursor" }))
     expect(pressureTakeOf({ ...week, report }).weekly).toBe("Measured")
-    const earlyOnly = reportOf({ records: [observed(450)(O.some("unions"))], jobs: [], told: [], late: () => false })
+    const earlyOnly = reportOf({ records: [unions], jobs: [], told: [], late: () => false })
     expect(pressureTakeOf({ ...week, report: earlyOnly }).weekly).toBe("NoUsefulLateReplies")
     const unread = pressureTakeOf({ ...week, report, note: O.some("one run unread") })
     expect(unread).toMatchObject({ complete: false, weekly: "PartialCensus" })

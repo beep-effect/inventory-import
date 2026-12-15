@@ -294,7 +294,7 @@ interface Reading {
 
 const weeklySampleOf = ({ span, asOf, report, note }: Reading): PressureTake["weekly"] => {
   if (DateTime.isGreaterThan(span.until, asOf)) return "OpenWindow"
-  if (!Duration.equals(DateTime.distance(span.since, span.until), Duration.days(7))) return "DifferentDuration"
+  if (!span.since.pipe(DateTime.distance(span.until), Duration.equals(Duration.days(7)))) return "DifferentDuration"
   if (O.isSome(note)) return "PartialCensus"
   if (report.useful.samples === 0) return "NoUsefulReplies"
   if (report.lateUseful.samples === 0) return "NoUsefulLateReplies"
