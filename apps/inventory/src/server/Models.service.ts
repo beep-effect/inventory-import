@@ -1156,7 +1156,9 @@ export const ItemCommandsOverCatalog = Layer.effect(
             Effect.die(Invariant.make({ message: "An edit's aisle label did not read as a row's" }))
           )
         )
-        const commandId = `edit/${key}/${version.value}`
+        // A version is at most 64 characters: the edit is named by the item's id (36) and the revision it was made on,
+        // so the same edit sent again names the same command.
+        const commandId = `edit/${id}/${edit.revision}`
         yield* namesFlow(commandId)
         // Refused by the model: said with the item as it is now, or as gone when the model holds it no more.
         const refused = Effect.flatMap(
