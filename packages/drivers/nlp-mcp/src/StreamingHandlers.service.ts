@@ -90,9 +90,6 @@ type StreamFailure =
   | InvalidPatternError
   | Jsonl.JsonlLineError
 
-const messageOf = (error: unknown): string =>
-  P.hasProperty(error, "message") && P.isString(error.message) ? error.message : Inspectable.toStringUnknown(error)
-
 /** The name of the failure's kind, or `StreamingError` for a failure of no named kind (a bad JSONL line). */
 const reasonOf = (error: StreamFailure): string =>
   PlatformError.isPlatformError(error)
@@ -102,6 +99,10 @@ const reasonOf = (error: StreamFailure): string =>
       : InvalidPatternError.is(error)
         ? "InvalidPatternError"
         : "StreamingError"
+
+/** The failure's own message; a bad JSONL line, which has none, rendered whole. */
+const messageOf = (error: StreamFailure): string =>
+  "message" in error ? error.message : Inspectable.toStringUnknown(error)
 
 const toStreamToolError =
   (input: { readonly operation: string; readonly toolName: string }) =>
@@ -127,7 +128,11 @@ const compileRegex = (input: {
         })
       )
     : Effect.try({
-        catch: (cause) => InvalidPatternError.make({ cause: O.some(cause), message: messageOf(cause) }),
+        catch: (cause) =>
+          InvalidPatternError.make({
+            cause: O.some(cause),
+            message: P.isError(cause) ? cause.message : Inspectable.toStringUnknown(cause)
+          }),
         try: () => new RegExp(input.pattern, input.flags)
       })
 
