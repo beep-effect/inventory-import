@@ -1,5 +1,5 @@
 {
-  "base": "7e379f953af7b714e1d52e5ce180c0f25f6b9c42",
+  "base": "38cb686e613eacfecc118ddff01e0a4f2a912ad8",
   "exports": {
     "NamespaceDeclaration:Type:@beep/file-processing/Artifact/Artifact.ArtifactId.Encoded": "2eaa5038464f3561ffda5aa06633bd7db714e255fae5dfdaeb415907a1a89b06:5c57389e9547b7f519c6e412f8a4d09dd77795622861bbc4dfeb3e2dad37c66f",
     "NamespaceDeclaration:Type:@beep/file-processing/Artifact/Artifact.ArtifactLocator.Encoded": "3829a562c5f7223ad85445faa287d29832e9a191feef4435da2e81aa803669c0:b416398f15b41406870d3f1ccf90c5611543567708ffeaef5f0773465e6c3d34",
@@ -145,7 +145,7 @@
     "RootDeclaration:Value:@beep/file-processing/PathSafety/PathSafety.PathSafetyError": "41305f4e054c59ec6769cf5585cae27294342935594dd99d1dbed85c6e07e37e:94742b68d82d0959b13b0d26e0ab50d28fe23b6fcc9ecacdd5b7dcf1cb842a3b",
     "RootDeclaration:Value:@beep/file-processing/PathSafety/PathSafety.PathSafetyViolationReason": "5ef763fcbdc0acca7e4054a2d40845d543ab60b8555daf5902582b8e11a3c5c8:79758c3e8635632a450c8f6e69080a1337b9838f601c8072ace4083e888edae6",
     "RootDeclaration:Value:@beep/file-processing/PathSafety/PathSafetyPolicy.isPathWithinRoot": "85a9bd739cf92261186017ac70ae56e34564daee4d3b4f39606ce88b62ffa0d5:07e11d7626268866f7591991f93f346acd4b4255334e86658b1ab9bcdc3595ae",
-    "RootDeclaration:Value:@beep/file-processing/PathSafety/PathSafetyPolicy.validateResolvedPath": "f68b836c903603a0abbe3efba3dc1b7dd5afe39e4b6dbadd25378a40882fd04b:9e509c92a7f67d1dc37e74e20ada9c5c715149f25747a87603ade53ae93ce4c2",
+    "RootDeclaration:Value:@beep/file-processing/PathSafety/PathSafetyPolicy.validateResolvedPath": "f68b836c903603a0abbe3efba3dc1b7dd5afe39e4b6dbadd25378a40882fd04b:bc30793f0374ca70ab743f2762187604f90e3b6435f5676a8d32d49288eb7de8",
     "RootDeclaration:Value:@beep/file-processing/PathSafety/PathSafetyService.isResolvedPathWithinRoot": "85cc2f69e61b88258cb9ee0e37aec01c2c7afdc659c22f0d3a7f7674f96a834c:44cd6049005fc14a0002e9f1097cedce684d3be2aa1cfa709b53e667da2e1331",
     "RootDeclaration:Value:@beep/file-processing/PathSafety/PathSafetyService.resolvePathWithinCanonicalRoot": "740ea9e1e1ea6e46b6042e43be13e4eb174f2003627e502ee009de1528b3c54b:7ad2c2b999d9a49ef1a75a333167617f1b0187c936ec90bb797a2696dab42ad8",
     "RootDeclaration:Value:@beep/file-processing/PathSafety/PathSafetyService.resolvePathWithinRoot": "1f5a153269b6d03223d55f93f9fc2c000b45e2961a4f290360250a5612c23c13:554e762510704247c408a0c0bb6cb5ad51dc0e9afec3ffe8cff89f7b8512da5e",
@@ -170,7 +170,7 @@
     "RootDeclaration:Value:@beep/file-processing/SecretScrub/SecretScrubService.scrubSecretText": "b27caabe6f8a2b42e91c7c8f6fa6d7e168c52618fefcbc81b619d9394303612c:41de5bf8f6169cdc7bd28708191644ec6d12a507aec1ccb053a03118b995db60",
     "RootDeclaration:Value:@beep/file-processing/Service/FileProcessingLayer.makeFileProcessingServiceLayer": "4e26645fcd96bc2323328c65c71300b0dfca400b84db47cdef15a11234285260:44f6c0399de25dfc880564d4abcc1023d41924e79c89473105a9baafe2c9a846",
     "RootDeclaration:Value:@beep/file-processing/Service/FileProcessingService.FileProcessingService": "df16f6a9ff2fcd18b9d825d52013d7ee1b842961eb004cd87edf4363d3df008b:a56457125cdd5a2700359fc1509a5df4e37277f5133c4655206066fdc88ea8d3",
-    "RootDeclaration:Value:@beep/file-processing/Service/FileProcessingService.collectSourceOutcomeRecords": "f3dfa526d5c47f8c824e1be82f46c049b3d7e1c05c19a46dd133d5bb8ba0cff1:bc4364b6ee2ae9f804da6612b1f6955f142ca58cf7745f0eba6518f5b8caaccb",
+    "RootDeclaration:Value:@beep/file-processing/Service/FileProcessingService.collectSourceOutcomeRecords": "f3dfa526d5c47f8c824e1be82f46c049b3d7e1c05c19a46dd133d5bb8ba0cff1:4195b563c6756e987117d28fb84b8f475a7592e695402e27c68b6c81430fd778",
     "RootDeclaration:Value:@beep/file-processing/Service/FileProcessingService.detectFile": "6e31c207ce12bf4427da09310a7b913e6dbb716ba72d029f47612f8ed252172b:75f86aa9571d0a153912fb655849a86cb0f5fa1c74202fcda003cdd6bf0ad35f",
     "RootDeclaration:Value:@beep/file-processing/Service/FileProcessingService.exportArchive": "be889b4fa1fdf21e579b5fd15c739e3bbb41c3ecd44af601a7f8a10ac95909ac:cf3c72ec7e5ae8ae07b43301cb6ec8653a407aeacef274f41ab3c00912cc97a0",
     "RootDeclaration:Value:@beep/file-processing/Service/FileProcessingService.extractFile": "46bc93d346f458b63564a7917f0131c7780cb9ff4ecc12d065e6991eb35d4c16:5ffdfd7f185dd29c8ce1ca160983fa921f09d4ec1cdc701ada3cebfe059b03b6",
