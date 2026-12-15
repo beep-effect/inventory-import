@@ -563,6 +563,20 @@
         "vitest": "catalog:",
       },
     },
+    "packages/drivers/google-workspace": {
+      "name": "@beep/google-workspace",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "@distilled.cloud/gcp": "1.0.0-rc.24",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/drivers/openrouter": {
       "name": "@beep/openrouter",
       "version": "0.0.0",
@@ -1955,6 +1969,8 @@
 
     "@beep/glob": ["@beep/glob@workspace:packages/foundation/modeling/glob"],
 
+    "@beep/google-workspace": ["@beep/google-workspace@workspace:packages/drivers/google-workspace"],
+
     "@beep/identity": ["@beep/identity@workspace:packages/foundation/modeling/identity"],
 
     "@beep/import-graph": ["@beep/import-graph@workspace:packages/foundation/testing/import-graph"],
@@ -2120,6 +2136,8 @@
     "@distilled.cloud/cloudflare": ["@distilled.cloud/cloudflare@vendor/alchemy/distilled.cloud-cloudflare-f01970b.tgz", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.23-f01970b", "@distilled.cloud/s3": "1.0.0-rc.23-f01970b" }, "peerDependencies": { "effect": "~4.2.0" } }, "sha512-BNNzk/bbiaLvRTZA2g0L9goRUitmtYWxn5zYUsFSJblLIj8e8g3ksgX1zDOaj2NJ0XdD2DIdpXKJzv+1CjIM3A=="],
 
     "@distilled.cloud/core": ["@distilled.cloud/core@vendor/alchemy/distilled.cloud-core-f01970b.tgz", { "peerDependencies": { "effect": "~4.2.0" } }, "sha512-C71lj/mxR3x1Jxytqn9k7oH2jbIXG9lqCFtVsp/0Leb+2UuqK+YQ+lOyTT83pghfdWqpdSAsiS4vqNd0qeCZvg=="],
+
+    "@distilled.cloud/gcp": ["@distilled.cloud/gcp@1.0.0-rc.24", "", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.24", "@distilled.cloud/upload": "1.0.0-rc.24" }, "peerDependencies": { "effect": "~4.2.0" } }, "sha512-Alxw8PMU4Mokj18kmYO3V12GtxCT4xyvor74E57luQozU37cbXJyJGnd4GwiuEGg/miKb83SKjE5FNU1XOYKmw=="],
 
     "@distilled.cloud/github": ["@distilled.cloud/github@vendor/alchemy/distilled.cloud-github-f01970b.tgz", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.23-f01970b" }, "peerDependencies": { "effect": "~4.2.0" } }, "sha512-MwOWu6LMqsdG7C3QuL939vgQ/Ln+96R/R1QxRkLxfXJl9DDEfs1kyGAB2RsCvOjjx9DRoanVQexffl03bAUMwA=="],
 
