@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c9ee04efe4352eb7a305d2201289ab42eaf7a167c4ccfac589a45704bda5012e",
+  "review_key": "similar-code:review:v1:2d95ba13ab819e39d1bf113a95453584e64aa1352cbce6069e7bb16766f425b4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "moduleData renders the optional module constant and its public documentation. It returns no file for packages without a module. filesOf calls that helper alongside the configuration, identity and smoke test writers to assemble a complete package. The two functions share a result type and already share the implementation of the module file."
+}
