@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c16098755d1d785be71799ba015aaf77c5108e6981071af64fb19d7f1fa522f2",
+  "review_key": "similar-code:review:v1:8b3b1247ad31a0a8907909dda0b9b395c5f2a12435e4576594196a44bbe08bca",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "statusRecord writes one git status -z record (two status letters, path, optional original path); nameStatusRecord writes one diff --name-status -z record (code, score, optional old path before the path). Two different wire formats."
+}

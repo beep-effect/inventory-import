@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7c667702a633c4b756512d0abe5765d72062b0279bb6c65cf931a90eec366dc1",
+  "review_key": "similar-code:review:v1:ecbbbd1503e5e316186b3b99f79f917cbfc8c5cfd51bf36c65c032642789cfd1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "toRdfJsSubject writes a named or blank node; toRdfJsGraph also writes the default graph. Both already spread the shared toNodeArms; each matches its own term union."
+}
