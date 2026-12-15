@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ad96f139ce9f0792c476e7de1be3b0b8be3b9d943e168fae542a97998be7df62",
+  "review_key": "similar-code:review:v1:0e7ea3fc034b831cd53a504fdcbb47e79579ca9d3b7f8c4fde44a1f8b987e978",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "copyTextAnchor defensively copies an existing TextAnchor snapshot for VerifiedTextAnchor WeakMap storage, whereas spanFromMatch computes endChar from a MatchedText [start, text] tuple in AlignmentBehavior."
+}

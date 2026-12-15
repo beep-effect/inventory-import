@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4f79c5f01ded2771c59087fc17ce5d31d66979f7742199a8dc935571ea268a4a",
+  "review_key": "similar-code:review:v1:296580a77ab866003a5f850dc3a60425fea57d3f4b735fc385bc0eb49dfc7318",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "anchorOver in WebAnnotation creates a TextAnchor by slicing a Position range out of sourceText, whereas copyTextAnchor clones the existing quote and bounds of a TextAnchor snapshot."
+}
