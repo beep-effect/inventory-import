@@ -4,7 +4,8 @@
     "test/Group.story.test.ts",
     "test/Item.story.test.ts",
     "test/CatalogApi.api.test.ts",
-    "test/CatalogApis.api.test.ts"
+    "test/CatalogApis.api.test.ts",
+    "test/Upload.story.test.ts"
   ],
   "sample": [
     {
@@ -199,119 +200,94 @@
     },
     {
       "key": "stage-viewer",
-      "target": "import",
+      "target": "StageImport",
       "kind": "Check",
       "file": "src/Import/commands/StageImport.command.ts",
       "anchors": ["Effect.fn(\"Import.StageImport\")"],
       "old": "    if (actor.role === \"viewer\") return yield* NotPermitted.make({ required: \"editor\" })\n",
       "new": "",
-      "proof": "test/Import.prove.test.ts",
-      "expect": "Rule",
-      "trialRules": ["AViewerChangesNothing"],
-      "trialStories": [
-        "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
-        "Review: a viewer may not stage a file; an editor stages it, once"
-      ]
+      "proof": "test/Staging.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["Upload: an upload and its import are staged together, once"]
     },
     {
       "key": "stage-notfound",
-      "target": "import",
+      "target": "StageImport",
       "kind": "Check",
       "file": "src/Import/commands/StageImport.command.ts",
       "anchors": ["Effect.fn(\"Import.StageImport\")"],
       "old": "    if (!ImportState.guards.Unstaged(s) && actor.organizationId !== s.organizationId) {\n      return yield* ImportNotFound.make({ reason: NoImportThere })\n    }\n",
       "new": "",
-      "proof": "test/Import.prove.test.ts",
+      "proof": "test/Staging.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": [
-        "CatalogApi.api: a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
-        "Review: an id no import has, and another organization's import in any state, are answered alike: not found"
-      ]
+      "trialStories": ["Upload: an upload and its import are staged together, once"]
     },
     {
       "key": "stage-otherorg",
-      "target": "import",
+      "target": "StageImport",
       "kind": "Check",
       "file": "src/Import/commands/StageImport.command.ts",
       "anchors": ["Effect.fn(\"Import.StageImport\")"],
       "old": " && actor.organizationId !== s.organizationId) {",
       "new": ") {",
-      "proof": "test/Import.prove.test.ts",
+      "proof": "test/Staging.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": [
-        "CatalogApi.api: an editor of Prairie is answered every case by the import's state, never as the sender",
-        "Review: a viewer may not stage a file; an editor stages it, once",
-        "Review: a removed import takes nothing more: no suggestion, no match, no take-back, no reopen, no second staging"
-      ]
+      "trialStories": ["Upload: an upload and its import are staged together, once"]
     },
     {
       "key": "stage-notpermitted-required",
-      "target": "import",
+      "target": "StageImport",
       "kind": "Field",
       "file": "src/Import/commands/StageImport.command.ts",
       "anchors": ["Effect.fn(\"Import.StageImport\")"],
       "old": "NotPermitted.make({ required: \"editor\" })",
       "new": "NotPermitted.make({ required: \"admin\" })",
-      "proof": "test/Import.prove.test.ts",
+      "proof": "test/Staging.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": [
-        "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
-        "Review: a viewer may not stage a file; an editor stages it, once"
-      ]
+      "trialStories": ["Upload: an upload and its import are staged together, once"]
     },
     {
       "key": "stage-importnotfound-reason",
-      "target": "import",
+      "target": "StageImport",
       "kind": "Field",
       "file": "src/Import/commands/StageImport.command.ts",
       "anchors": ["Effect.fn(\"Import.StageImport\")"],
       "old": "ImportNotFound.make({ reason: NoImportThere })",
       "new": "ImportNotFound.make({ reason: \"No import with that id.\" })",
-      "proof": "test/Import.prove.test.ts",
+      "proof": "test/Staging.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": [
-        "CatalogApi.api: a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
-        "Review: an id no import has, and another organization's import in any state, are answered alike: not found"
-      ]
+      "trialStories": ["Upload: an upload and its import are staged together, once"]
     },
     {
       "key": "stage-staged",
-      "target": "import",
+      "target": "StageImport",
       "kind": "Check",
       "file": "src/Import/commands/StageImport.command.ts",
       "anchors": ["Effect.fn(\"Import.StageImport\")"],
       "old": "    if (!ImportState.guards.Unstaged(s)) return yield* AlreadyStaged.make({})\n",
       "new": "",
-      "proof": "test/Import.prove.test.ts",
-      "expect": "Rule",
-      "trialRules": [
-        "ARemovedImportStaysRemoved",
-        "AnImportIsOpenedAgainOnlyByReopen",
-        "EveryChangeHasItsOwnNumber",
-        "TheMatchingMovesOnlyOnAnOpenImport"
-      ],
-      "trialStories": [
-        "CatalogApi.api: an editor of Prairie is answered every case by the import's state, never as the sender",
-        "Review: a viewer may not stage a file; an editor stages it, once",
-        "Review: a removed import takes nothing more: no suggestion, no match, no take-back, no reopen, no second staging"
-      ]
+      "proof": "test/Staging.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["Upload: an upload and its import are staged together, once"]
     },
     {
       "key": "stage-nothing",
-      "target": "import",
+      "target": "StageImport",
       "kind": "Nothing",
       "file": "src/Import/commands/StageImport.command.ts",
       "anchors": ["Effect.fn(\"Import.StageImport\")"],
       "old": "    return [",
       "new": "    return []\n    return [",
-      "proof": "test/Import.prove.test.ts",
+      "proof": "test/Staging.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["Review: a viewer may not stage a file; an editor stages it, once"]
+      "trialStories": ["Upload: an upload and its import are staged together, once"]
     },
     {
       "key": "match-open",
@@ -1202,59 +1178,59 @@
     },
     {
       "key": "stage-f-organizationId",
-      "target": "import",
+      "target": "StageImport",
       "kind": "Field",
       "file": "src/Import/commands/StageImport.command.ts",
       "anchors": ["Effect.fn(\"Import.StageImport\")", "ImportStaged.Event.make({"],
       "until": "})",
       "old": "organizationId: actor.organizationId,",
       "new": "organizationId: actor.memberId,",
-      "proof": "test/Import.prove.test.ts",
+      "proof": "test/Staging.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["Review: a viewer may not stage a file; an editor stages it, once"]
+      "trialStories": ["Upload: an upload and its import are staged together, once"]
     },
     {
       "key": "stage-f-rows",
-      "target": "import",
+      "target": "StageImport",
       "kind": "Field",
       "file": "src/Import/commands/StageImport.command.ts",
       "anchors": ["Effect.fn(\"Import.StageImport\")", "ImportStaged.Event.make({"],
       "until": "})",
       "old": "rows: cmd.rows,",
       "new": "rows: cmd.rows + 1,",
-      "proof": "test/Import.prove.test.ts",
+      "proof": "test/Staging.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["Review: a viewer may not stage a file; an editor stages it, once"]
+      "trialStories": ["Upload: an upload and its import are staged together, once"]
     },
     {
       "key": "stage-f-columns",
-      "target": "import",
+      "target": "StageImport",
       "kind": "Field",
       "file": "src/Import/commands/StageImport.command.ts",
       "anchors": ["Effect.fn(\"Import.StageImport\")", "ImportStaged.Event.make({"],
       "until": "})",
       "old": "columns: cmd.columns,",
       "new": "columns: \"\",",
-      "proof": "test/Import.prove.test.ts",
+      "proof": "test/Staging.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["Review: a viewer may not stage a file; an editor stages it, once"]
+      "trialStories": ["Upload: an upload and its import are staged together, once"]
     },
     {
       "key": "stage-f-by",
-      "target": "import",
+      "target": "StageImport",
       "kind": "Field",
       "file": "src/Import/commands/StageImport.command.ts",
       "anchors": ["Effect.fn(\"Import.StageImport\")", "ImportStaged.Event.make({"],
       "until": "})",
       "old": "by: actor.memberId",
       "new": "by: actor.organizationId",
-      "proof": "test/Import.prove.test.ts",
-      "expect": "Rule",
-      "trialRules": ["EveryEventSaysWhose"],
-      "trialStories": ["Review: a viewer may not stage a file; an editor stages it, once"]
+      "proof": "test/Staging.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["Upload: an upload and its import are staged together, once"]
     },
     {
       "key": "match-f-change",
@@ -5320,6 +5296,275 @@
       "trialStories": [
         "CatalogMemberApi and CatalogServerApi, served in process through Session: the walk of the last take-back is recorded once; a repeat, an unknown take-back and a superseded one record nothing"
       ]
+    },
+    {
+      "key": "begin-viewer",
+      "target": "upload",
+      "kind": "Check",
+      "file": "src/Upload/commands/BeginUpload.command.ts",
+      "anchors": ["Effect.fn(\"Upload.BeginUpload\")"],
+      "old": "    if (actor.role === \"viewer\") return yield* NotPermitted.make({ required: \"editor\" })\n",
+      "new": "",
+      "proof": "test/Upload.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Upload: a viewer may not begin an upload; an editor begins it, once, in their own organization and name"
+      ]
+    },
+    {
+      "key": "begin-already",
+      "target": "upload",
+      "kind": "Check",
+      "file": "src/Upload/commands/BeginUpload.command.ts",
+      "anchors": ["Effect.fn(\"Upload.BeginUpload\")"],
+      "old": "    if (!UploadState.guards.Unbegun(s)) return yield* AlreadyBegun.make({})\n",
+      "new": "",
+      "proof": "test/Upload.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Upload: a viewer may not begin an upload; an editor begins it, once, in their own organization and name",
+        "Upload: only its starter cancels an upload, once: a viewer, another member and another organization are refused"
+      ]
+    },
+    {
+      "key": "begin-nothing",
+      "target": "upload",
+      "kind": "Nothing",
+      "file": "src/Upload/commands/BeginUpload.command.ts",
+      "anchors": ["Effect.fn(\"Upload.BeginUpload\")"],
+      "old": "    return [",
+      "new": "    return []\n    return [",
+      "proof": "test/Upload.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Upload: a viewer may not begin an upload; an editor begins it, once, in their own organization and name"
+      ]
+    },
+    {
+      "key": "begin-f-organizationId",
+      "target": "upload",
+      "kind": "Field",
+      "file": "src/Upload/commands/BeginUpload.command.ts",
+      "anchors": ["Effect.fn(\"Upload.BeginUpload\")", "UploadBegun.Event.make({"],
+      "until": "})",
+      "old": "organizationId: actor.organizationId,",
+      "new": "organizationId: actor.memberId,",
+      "proof": "test/Upload.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Upload: a viewer may not begin an upload; an editor begins it, once, in their own organization and name"
+      ]
+    },
+    {
+      "key": "begin-f-by",
+      "target": "upload",
+      "kind": "Field",
+      "file": "src/Upload/commands/BeginUpload.command.ts",
+      "anchors": ["Effect.fn(\"Upload.BeginUpload\")", "UploadBegun.Event.make({"],
+      "until": "})",
+      "old": "by: actor.memberId,",
+      "new": "by: actor.organizationId,",
+      "proof": "test/Upload.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Upload: a viewer may not begin an upload; an editor begins it, once, in their own organization and name"
+      ]
+    },
+    {
+      "key": "begin-f-rows",
+      "target": "upload",
+      "kind": "Field",
+      "file": "src/Upload/commands/BeginUpload.command.ts",
+      "anchors": ["Effect.fn(\"Upload.BeginUpload\")", "UploadBegun.Event.make({"],
+      "until": "})",
+      "old": "rows: cmd.rows,",
+      "new": "rows: cmd.rows + 1,",
+      "proof": "test/Upload.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Upload: a viewer may not begin an upload; an editor begins it, once, in their own organization and name"
+      ]
+    },
+    {
+      "key": "begin-f-pieces",
+      "target": "upload",
+      "kind": "Field",
+      "file": "src/Upload/commands/BeginUpload.command.ts",
+      "anchors": ["Effect.fn(\"Upload.BeginUpload\")", "UploadBegun.Event.make({"],
+      "until": "})",
+      "old": "pieces: cmd.pieces",
+      "new": "pieces: cmd.pieces + 1",
+      "proof": "test/Upload.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Upload: a viewer may not begin an upload; an editor begins it, once, in their own organization and name"
+      ]
+    },
+    {
+      "key": "discard-viewer",
+      "target": "upload",
+      "kind": "Check",
+      "file": "src/Upload/commands/DiscardUpload.command.ts",
+      "anchors": ["Effect.fn(\"Upload.DiscardUpload\")"],
+      "old": "    if (actor.role === \"viewer\") return yield* NotPermitted.make({ required: \"editor\" })\n",
+      "new": "",
+      "proof": "test/Upload.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Upload: only its starter cancels an upload, once: a viewer, another member and another organization are refused"
+      ]
+    },
+    {
+      "key": "discard-uploading",
+      "target": "upload",
+      "kind": "Check",
+      "file": "src/Upload/commands/DiscardUpload.command.ts",
+      "anchors": ["Effect.fn(\"Upload.DiscardUpload\")"],
+      "old": "    if (!UploadState.guards.Uploading(s)) return yield* NotUploading.make({})\n",
+      "new": "",
+      "proof": "test/Upload.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Upload: only its starter cancels an upload, once: a viewer, another member and another organization are refused"
+      ]
+    },
+    {
+      "key": "discard-by",
+      "target": "upload",
+      "kind": "Check",
+      "file": "src/Upload/commands/DiscardUpload.command.ts",
+      "anchors": ["Effect.fn(\"Upload.DiscardUpload\")"],
+      "old": "    if (actor.memberId !== s.by) return yield* NotUploading.make({})\n",
+      "new": "",
+      "proof": "test/Upload.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Upload: only its starter cancels an upload, once: a viewer, another member and another organization are refused"
+      ]
+    },
+    {
+      "key": "discard-nothing",
+      "target": "upload",
+      "kind": "Nothing",
+      "file": "src/Upload/commands/DiscardUpload.command.ts",
+      "anchors": ["Effect.fn(\"Upload.DiscardUpload\")"],
+      "old": "    return [UploadDiscarded.Event.make({ by: actor.memberId })]",
+      "new": "    return []",
+      "proof": "test/Upload.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Upload: only its starter cancels an upload, once: a viewer, another member and another organization are refused"
+      ]
+    },
+    {
+      "key": "discard-f-by",
+      "target": "upload",
+      "kind": "Field",
+      "file": "src/Upload/commands/DiscardUpload.command.ts",
+      "anchors": ["Effect.fn(\"Upload.DiscardUpload\")"],
+      "old": "UploadDiscarded.Event.make({ by: actor.memberId })",
+      "new": "UploadDiscarded.Event.make({ by: actor.organizationId })",
+      "proof": "test/Upload.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Upload: only its starter cancels an upload, once: a viewer, another member and another organization are refused"
+      ]
+    },
+    {
+      "key": "expire-uploading",
+      "target": "upload",
+      "kind": "Check",
+      "file": "src/Upload/commands/ExpireUpload.command.ts",
+      "anchors": ["} = dual(2, (s: UploadState.State, _cmd: Command)"],
+      "old": "UploadState.guards.Uploading(s) ?",
+      "new": "!UploadState.guards.Unbegun(s) ?",
+      "proof": "test/Upload.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Upload: the deadline's command records nothing on an upload nobody began, a finished one or a cancelled one"
+      ]
+    },
+    {
+      "key": "expire-nothing",
+      "target": "upload",
+      "kind": "Nothing",
+      "file": "src/Upload/commands/ExpireUpload.command.ts",
+      "anchors": ["} = dual(2, (s: UploadState.State, _cmd: Command)"],
+      "old": "[UploadExpired.Event.make({ organizationId: s.organizationId })] : []",
+      "new": "[] : []",
+      "proof": "test/Upload.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["Upload: an unfinished upload ends 60 minutes after it began, and not a millisecond earlier"]
+    },
+    {
+      "key": "expire-f-organizationId",
+      "target": "upload",
+      "kind": "Field",
+      "file": "src/Upload/commands/ExpireUpload.command.ts",
+      "anchors": ["} = dual(2, (s: UploadState.State, _cmd: Command)"],
+      "old": "UploadExpired.Event.make({ organizationId: s.organizationId })",
+      "new": "UploadExpired.Event.make({ organizationId: \"\" })",
+      "proof": "test/Upload.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["Upload: an unfinished upload ends 60 minutes after it began, and not a millisecond earlier"]
+    },
+    {
+      "key": "stage-notuploading",
+      "target": "StageImport",
+      "kind": "Check",
+      "file": "src/Import/commands/StageImport.command.ts",
+      "anchors": ["const beganHere"],
+      "old": "  if (!UploadState.guards.Uploading(upload)) return false\n",
+      "new": "",
+      "proof": "test/Staging.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Upload: only its starter cancels an upload, once: a viewer, another member and another organization are refused"
+      ]
+    },
+    {
+      "key": "stage-upload-by",
+      "target": "StageImport",
+      "kind": "Check",
+      "file": "src/Import/commands/StageImport.command.ts",
+      "anchors": ["const beganHere"],
+      "old": "  if (upload.by !== actor.memberId) return false\n",
+      "new": "",
+      "proof": "test/Staging.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Upload: a staging with no upload on its way for its sender records nothing on the upload or the import"
+      ]
+    },
+    {
+      "key": "stage-f-finished-by",
+      "target": "StageImport",
+      "kind": "Field",
+      "file": "src/Import/commands/StageImport.command.ts",
+      "anchors": ["Effect.fn(\"Import.StageImport\")"],
+      "old": "UploadFinished.Event.make({ by: actor.memberId })",
+      "new": "UploadFinished.Event.make({ by: actor.organizationId })",
+      "proof": "test/Staging.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["Upload: a staging finishes the upload and stages its import together, once"]
     }
   ]
 }

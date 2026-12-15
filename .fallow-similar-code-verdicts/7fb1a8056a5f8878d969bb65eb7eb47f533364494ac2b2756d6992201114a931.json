@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7fb1a8056a5f8878d969bb65eb7eb47f533364494ac2b2756d6992201114a931",
+  "review_key": "similar-code:review:v1:8bac9f890f908de9c993d77ecbd684286d2de2e21710bf92987d5613cc9d8b9e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyAnImportWithNothingInForceIsRemoved and AnUploadEndsOnce are two named rules of the models' verify lock, each over its own record or pair of records, and each searched, proved and reported by its own name. They share a shape (a predicate over a before and after state, or over two records) but assert different invariants, so one implementation would drop a rule from the lock."
+}

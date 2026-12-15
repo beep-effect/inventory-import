@@ -443,6 +443,7 @@ it.effect(
         decisions: {}
       })
       const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf(initial.mapping)).pipe(Effect.orDie)
+      yield* server.BeginUpload({ uploadId: input.importId, rows: table.rows.length, pieces: 1 }).pipe(Effect.orDie)
       const staged = yield* server
         .StageImport({ importId: input.importId, fileName: table.fileName, rows: table.rows.length, columns })
         .pipe(Effect.orDie)

@@ -43,6 +43,7 @@ export const instrumentedImports = Layer.effect(
     const readRow: ItemsOfRowShape = (input) => MutableRef.get(itemsOfRow)(input)
     const doubles = Layer.mergeAll(
       Layer.sync(ImportStore, () => {
+        const startedUpload: ImportStoreShape["startedUpload"] = imports.startedUpload
         const beginUpload: ImportStoreShape["beginUpload"] = imports.beginUpload
         const findUpload: ImportStoreShape["findUpload"] = imports.findUpload
         const putChunk: ImportStoreShape["putChunk"] = imports.putChunk
@@ -77,6 +78,7 @@ export const instrumentedImports = Layer.effect(
         const recordDownload: ImportStoreShape["recordDownload"] = imports.recordDownload
         return ImportStore.of({
           recordDownload,
+          startedUpload,
           beginUpload,
           findUpload,
           putChunk,

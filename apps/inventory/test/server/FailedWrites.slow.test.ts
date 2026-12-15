@@ -182,6 +182,7 @@ const Around = Layer.effect(
           })
         )
       )
+    const startedUpload: ImportStoreShape["startedUpload"] = inner.startedUpload
     const beginUpload: ImportStoreShape["beginUpload"] = inner.beginUpload
     const findUpload: ImportStoreShape["findUpload"] = inner.findUpload
     const putChunk: ImportStoreShape["putChunk"] = inner.putChunk
@@ -212,6 +213,7 @@ const Around = Layer.effect(
     const recordDownload: ImportStoreShape["recordDownload"] = inner.recordDownload
     return ImportStore.of({
       recordDownload,
+      startedUpload,
       beginUpload,
       findUpload,
       putChunk,

@@ -83,6 +83,9 @@ import { HistoryEnds, NotWhatWasUnder } from "@inventory/catalog-domain/Review/c
 import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
 import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
 import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
+import { Upload } from "@inventory/catalog-domain/Upload/Upload.aggregate"
+import * as UploadBegun from "@inventory/catalog-domain/Upload/events/UploadBegun.event"
+import * as UploadFinished from "@inventory/catalog-domain/Upload/events/UploadFinished.event"
 import { Level, letGo, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 
@@ -136,6 +139,9 @@ const oli: Actor = Actor.make({
   role: "admin",
   agent: O.none()
 })
+// The upload the import is staged from, begun by `ana`: it has the import's id.
+const upload = Upload.ref(id)
+const uploadBegun = UploadBegun.Event.make({ organizationId: "org_prairie", by: "ana", rows: 200, pieces: 1 })
 const staged = ImportStaged.Event.make({
   organizationId: "org_prairie",
   fileName: "items.csv",
@@ -427,7 +433,9 @@ it.effect("a viewer may not stage a file; an editor stages it, once", () =>
     Story.when(StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 200, columns: columnsByHeading })),
     Story.rejected(NotPermitted.make({ required: "editor" })),
     Story.provide(CurrentActor, ana),
+    Story.given(upload, uploadBegun),
     Story.when(StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 200, columns: columnsByHeading })),
+    Story.then(upload, UploadFinished.Event.make({ by: "ana" })),
     Story.then(life, staged),
     Story.provide(CurrentActor, dana),
     Story.when(StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 12, columns: skuInA })),

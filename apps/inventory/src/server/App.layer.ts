@@ -61,7 +61,8 @@ import {
   ImportCommandsOverCatalog,
   ItemCommandsOverCatalog,
   ModelAllowanceOverUsage,
-  StageUploadOverCatalog
+  StageUploadOverCatalog,
+  UploadCommandsOverCatalog
 } from "./Models.service.ts"
 import * as Observability from "./Observability.layer.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
@@ -249,6 +250,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
     reach,
     gateway,
     StageUploadOverCatalog.pipe(Layer.provide(reach)),
+    UploadCommandsOverCatalog.pipe(Layer.provide(reach)),
     catalog,
     mcpItems,
     commands,
