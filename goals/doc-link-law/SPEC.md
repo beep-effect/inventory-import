@@ -27,7 +27,7 @@ Wait for the inventory. Keep inline references useful in prose. Only the require
 ## Acceptance
 
 - [x] Run `bun run test` for absent, wrong, duplicate, self, inline-only, fenced, missing-purpose and valid reciprocal links. Verify location, direction and qualified target.
-- [ ] Run `bun run check:changed` and `bun run beep laws doc-links` on the same fixtures. Require parity for equal evidence, explicit deferral for partial evidence and invalidation after a target-only change.
+- [x] Run `bun run check:changed` and `bun run beep laws doc-links` on the same fixtures. Require parity for equal evidence, explicit deferral for partial evidence and invalidation after a target-only change.
 - [ ] Run `bun run test` for a new gap offset by another repair, renamed records, unavailable bases and unchanged historical debt. Require only the last case to pass.
 - [ ] Run `bun run beep docs check` after updating DOC-9 and the documentation skill. Check both destinations on the generated HTML and Markdown pages, the JSON-LD graph and an internal editor hover. Record the destinations.
 
