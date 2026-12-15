@@ -19,7 +19,7 @@ import * as NLPService from "@beep/nlp-processing/NLPService"
 import { WinkEngineLive } from "@beep/wink/Wink"
 import { WinkBackendLive } from "@beep/wink/WinkBackend"
 
-const TestLayer = Layer.provide(NLPService.layer(WinkBackendLive), WinkEngineLive)
+const TestLayer = WinkBackendLive.pipe(NLPService.layer, Layer.provide(WinkEngineLive))
 
 describe("NLPService", () => {
   it.layer(TestLayer, { timeout: "30 seconds" })(
@@ -30,7 +30,10 @@ describe("NLPService", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, NLPService.NLPService> {
           const graph = yield* NLPService.processText("The cat sat. The dog ran.")
           assertTrue(EffectGraph.nodeCount(graph) > 0)
-          const documents = A.filter(Graph.getTextNodes(graph), (entry) => TextNodeType.is.Document(entry.node.type))
+          const documents = graph.pipe(
+            Graph.getTextNodes,
+            A.filter((entry) => TextNodeType.is.Document(entry.node.type))
+          )
           strictEqual(A.length(documents), 1)
         })
       )

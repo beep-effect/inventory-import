@@ -3,6 +3,8 @@
  * `wink-nlp`, named by their files, and `wink-nlp-utils`, which ships no types. The services import each one's
  * default export. The helpers' term sets are typed by what the similarity reads of them (a size, a membership test
  * and a walk), so the service hands it an immutable set.
+ *
+ * @packageDocumentation
  */
 
 declare module "wink-nlp/utilities/bm25-vectorizer.js" {
@@ -74,8 +76,8 @@ declare module "wink-nlp-utils" {
   }
 
   export interface TokenHelpers {
-    readonly phonetize: (tokens: Array<string>) => ReadonlyArray<string>
-    readonly soundex: (tokens: Array<string>) => ReadonlyArray<string>
+    readonly phonetize: (tokens: ReadonlyArray<string>) => ReadonlyArray<string>
+    readonly soundex: (tokens: ReadonlyArray<string>) => ReadonlyArray<string>
   }
 
   export interface WinkNlpUtils {

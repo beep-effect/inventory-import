@@ -81,7 +81,14 @@ export class WinkIntrinsicNounRequest extends S.Opaque<WinkIntrinsicNounRequest,
       description: "An exact source form and the work it may spend, with no normalization or lemma substitution."
     })
   )
-) {}
+) {
+  /**
+   * Checks a request again before a query spends work on it, so a request made without its checks is refused.
+   *
+   * @category converting
+   */
+  static readonly decodeEffect = S.decodeEffect(WinkIntrinsicNounRequest)
+}
 
 export declare namespace WinkIntrinsicNounRequest {
   /**

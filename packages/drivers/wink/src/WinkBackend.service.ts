@@ -61,10 +61,12 @@ const entityCharSpan = (input: {
   readonly tokens: ReadonlyArray<CharSpan>
   readonly inclusiveTokenRange: ReadonlyArray<number>
 }): O.Option<CharSpan> =>
-  O.zipWith(
-    O.flatMap(A.get(input.inclusiveTokenRange, 0), (first) => A.get(input.tokens, first)),
-    O.flatMap(A.get(input.inclusiveTokenRange, 1), (last) => A.get(input.tokens, last)),
-    (first, last): CharSpan => ({ end: last.end, start: first.start })
+  A.get(input.inclusiveTokenRange, 0).pipe(
+    O.flatMap((first) => A.get(input.tokens, first)),
+    O.zipWith(
+      A.get(input.inclusiveTokenRange, 1).pipe(O.flatMap((last) => A.get(input.tokens, last))),
+      (first, last): CharSpan => ({ end: last.end, start: first.start })
+    )
   )
 
 const entityPosition = (input: {
@@ -210,10 +212,17 @@ const makeWinkBackend = Effect.gen(function* () {
  * import { WinkEngineLive } from "@beep/wink/Wink"
  * import { WinkBackendLive } from "@beep/wink/WinkBackend"
  *
- * const program = Effect.gen(function* () {
+ * const work = Effect.gen(function* () {
  *   const backend = yield* NLPBackend
  *   return yield* backend.posTag("Ada wrote code.")
- * }).pipe(Effect.provide(WinkBackendLive.pipe(Layer.provide(WinkEngineLive))))
+ * })
+ *
+ * const program = Effect.gen(function* () {
+ *   const services = yield* Layer.build(WinkBackendLive.pipe(Layer.provide(WinkEngineLive)))
+ *   return yield* work.pipe(Effect.provideContext(services))
+ * }).pipe(Effect.scoped)
+ *
+ * Effect.isEffect(program) // => true
  * ```
  *
  * @category layers

@@ -25,7 +25,10 @@ describe("WinkTokenization", () => {
           O.map(first, (token) => token.text),
           "Ada"
         )
-        assertTrue(O.exists(first, (token) => O.isSome(token.pos)))
+        first.pipe(
+          O.exists((token) => O.isSome(token.pos)),
+          assertTrue
+        )
         assertSome(
           O.map(first, (token) => token.span),
           Position.make({ end: 3, start: 0, unit: "Utf16CodeUnit" })

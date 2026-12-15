@@ -16,7 +16,7 @@ const empty = make("empty", [])
 
 describe("WinkEngineCustomEntities", () => {
   it("renders each pattern element as one bracket string and skips an empty pattern", () => {
-    const group = WinkEngineCustomEntities.fromPatterns("organizations", Chunk.make(company, dated, empty))
+    const group = WinkEngineCustomEntities.fromPatterns(Chunk.make(company, dated, empty), "organizations")
     strictEqual(group.size(), 2)
     assertFalse(group.isEmpty())
 
@@ -33,11 +33,11 @@ describe("WinkEngineCustomEntities", () => {
 
   it("merges two groups by example content under the new name", () => {
     const first = WinkEngineCustomEntities.fromPatterns("first")([company])
-    const second = WinkEngineCustomEntities.fromPatterns("first", [company, dated])
+    const second = WinkEngineCustomEntities.fromPatterns([company, dated], "first")
     const merged = first.merge({ name: "both", other: second })
     strictEqual(merged.name, "both")
     strictEqual(merged.size(), 2)
     strictEqual(first.merge({ other: second }).name, "first")
-    assertTrue(WinkEngineCustomEntities.fromPatterns("none", [empty]).isEmpty())
+    assertTrue(WinkEngineCustomEntities.fromPatterns([empty], "none").isEmpty())
   })
 })

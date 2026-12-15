@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
@@ -106,15 +107,9 @@ describe("WinkBackend", () => {
         const tagged = yield* backend.posTag("dogs run")
         const first = A.head(tagged)
         strictEqual(A.length(tagged), 2)
-        assertSome(
-          O.map(first, (node) => node.text),
-          "dogs"
-        )
+        assertSome(first.pipe(O.map((node) => node.text)), "dogs")
         assertTrue(O.exists(first, (node) => P.isString(node.tag)))
-        assertSome(
-          O.map(first, (node) => node.position),
-          0
-        )
+        assertSome(first.pipe(O.map((node) => node.position)), 0)
       })
     )
   })
@@ -127,10 +122,7 @@ describe("WinkBackend", () => {
         const lemmas = yield* backend.lemmatize("running dogs")
         const first = A.head(lemmas)
         strictEqual(A.length(lemmas), 2)
-        assertSome(
-          O.map(first, (node) => node.tokenText),
-          "running"
-        )
+        assertSome(first.pipe(O.map((node) => node.tokenText)), "running")
         assertTrue(O.exists(first, (node) => P.isString(node.lemma)))
       })
     )
@@ -205,8 +197,8 @@ describe("WinkBackend", () => {
       "fails parseDependencies with BackendNotSupported",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, NLPBackendError, NLPBackend> {
         const backend = yield* NLPBackend
-        const failure = yield* Effect.flip(backend.parseDependencies("a sentence"))
-        assertTrue(NLPBackendError.guards.BackendNotSupported(failure))
+        const result = yield* Effect.result(backend.parseDependencies("a sentence"))
+        assertTrue(Result.getFailure(result).pipe(O.exists(NLPBackendError.guards.BackendNotSupported)))
       })
     )
   })
@@ -216,8 +208,8 @@ describe("WinkBackend", () => {
       "fails extractRelations with BackendNotSupported",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, NLPBackendError, NLPBackend> {
         const backend = yield* NLPBackend
-        const failure = yield* Effect.flip(backend.extractRelations("a sentence"))
-        assertTrue(NLPBackendError.guards.BackendNotSupported(failure))
+        const result = yield* Effect.result(backend.extractRelations("a sentence"))
+        assertTrue(Result.getFailure(result).pipe(O.exists(NLPBackendError.guards.BackendNotSupported)))
       })
     )
   })

@@ -18,10 +18,10 @@ import { TextNode } from "@beep/nlp-processing/Graph/Schema"
 import * as TG from "@beep/nlp-processing/Graph/TextGraph"
 import { WinkTokenizationLive } from "@beep/wink/WinkTokenization"
 
-const withoutTimestamp = Struct.omit(["timestamp"])
+const withoutTimestamp = (node: TextNode): Omit<TextNode, "timestamp"> => Struct.omit(node, ["timestamp"])
 
 const nodesWithoutTimestamps = (graph: TG.TextGraph): ReadonlyArray<Omit<TextNode, "timestamp">> =>
-  A.map(TG.toArray(graph), withoutTimestamp)
+  graph.pipe(TG.toArray, A.map(withoutTimestamp))
 
 const edgeEntries = (graph: TG.TextGraph) => A.fromIterable(graph.pipe(Graph.edges, Graph.entries))
 
@@ -32,7 +32,7 @@ const withOneSentence = Effect.fnUntraced(function* (
   Cause.NoSuchElementError | TG.GraphCycleError
 > {
   const start = yield* TG.singleton("doc", "Document")
-  const root = yield* Effect.fromOption(A.head(TG.getRoots(start)))
+  const root = yield* Effect.fromOption(start.pipe(TG.getRoots, A.head))
   const child = TextNode.make({ text, timestamp: 0, type: "Sentence" })
   const graph = yield* TG.addChildren(start, { children: [child], parentIndex: root, relation: "Contains" })
   return { graph, root }
@@ -44,7 +44,7 @@ describe("TextGraph construction", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const graph = yield* TG.singleton("Hello world.", "Document")
       strictEqual(TG.nodeCount(graph), 1)
-      strictEqual(A.length(TG.findNodesByType(graph, "Document")), 1)
+      strictEqual(graph.pipe(TG.findNodesByType("Document"), A.length), 1)
     })
   )
 
@@ -58,9 +58,10 @@ describe("TextGraph acyclicity", () => {
     "addChildren keeps the graph acyclic",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError | TG.GraphCycleError> {
       const { graph, root } = yield* withOneSentence("a sentence")
+      const acyclic = TG.isAcyclic(graph)
       strictEqual(TG.nodeCount(graph), 2)
-      assertTrue(TG.isAcyclic(graph))
-      strictEqual(A.length(TG.getChildren(graph, root)), 1)
+      assertTrue(acyclic)
+      strictEqual(graph.pipe(TG.getChildren(root), A.length), 1)
     })
   )
 })
@@ -73,8 +74,9 @@ describe("TextGraph from document (service-backed)", () => {
         "fromDocument creates a doc root with sentence children",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, TokenizationError, Tokenization> {
           const graph = yield* TG.fromDocument("Hello there. How are you?")
-          strictEqual(A.length(TG.findNodesByType(graph, "Document")), 1)
-          assertTrue(A.length(TG.findNodesByType(graph, "Sentence")) >= 2)
+          const sentenceCount = graph.pipe(TG.findNodesByType("Sentence"), A.length)
+          strictEqual(graph.pipe(TG.findNodesByType("Document"), A.length), 1)
+          assertTrue(sentenceCount >= 2)
         })
       )
     }
@@ -90,7 +92,7 @@ describe("TextGraph from document (service-backed)", () => {
         const tokensAfterFirst = A.length(firstTokens)
         assertTrue(A.isReadonlyArrayNonEmpty(firstTokens))
         const g2 = yield* TG.tokenizeNodes(g1)
-        strictEqual(A.length(TG.findNodesByType(g2, "Token")), tokensAfterFirst)
+        strictEqual(g2.pipe(TG.findNodesByType("Token"), A.length), tokensAfterFirst)
         deepStrictEqual(nodesWithoutTimestamps(g2), nodesWithoutTimestamps(g1))
         deepStrictEqual(edgeEntries(g2), edgeEntries(g1))
       })
@@ -103,8 +105,9 @@ describe("TextGraph traversal & queries", () => {
     "getRoots / getLeaves reflect structure",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError | TG.GraphCycleError> {
       const { graph } = yield* withOneSentence("leaf")
-      strictEqual(A.length(TG.getRoots(graph)), 1)
-      assertTrue(A.isReadonlyArrayNonEmpty(TG.getLeaves(graph)))
+      const leaves = TG.getLeaves(graph)
+      strictEqual(graph.pipe(TG.getRoots, A.length), 1)
+      assertTrue(A.isReadonlyArrayNonEmpty(leaves))
     })
   )
 

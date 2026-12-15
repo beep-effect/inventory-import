@@ -39,6 +39,7 @@ import { WinkStringArray } from "./WinkModels.schema.ts"
 import { observeWinkWorkflow } from "./WinkObservability.rules.ts"
 import { WinkSimilarity } from "./WinkSimilarity.service.ts"
 import { loadBM25Vectorizer, normalizeTokenText } from "./internal/bm25.ts"
+import { decodeOutput } from "./internal/decodeOutput.ts"
 import { $I } from "./internal/identity.ts"
 import { ascendingNumber, ascendingString, descendingNumber } from "./internal/order.ts"
 
@@ -80,15 +81,76 @@ export class CorpusManagerError extends S.TaggedError<CorpusManagerError, { read
   static readonly encodeEffect = S.encodeEffect(CorpusManagerError)
   static readonly equivalence = S.toEquivalence(CorpusManagerError)
 
+  /**
+   * Make the failure of one corpus operation from the cause it raised, what failed and the corpus.
+   *
+   * @category constructors
+   */
   static readonly fromCause: {
+    /**
+     * Data-last: the message and its options first, for a `catch` handler.
+     *
+     * **Example** (Name what failed, then the cause)
+     *
+     * ```ts
+     * import { CorpusManagerError } from "@beep/wink/WinkCorpus"
+     *
+     * CorpusManagerError.fromCause("Failed to learn documents", { corpusId: "products" })("no tokens").message
+     * // => "Failed to learn documents"
+     * ```
+     */
     (message: string, options: CorpusManagerErrorOptions): (cause: unknown) => CorpusManagerError
+    /**
+     * Data-first: the cause, the message and its options.
+     *
+     * **Example** (A corpus that failed to learn)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import { CorpusManagerError } from "@beep/wink/WinkCorpus"
+     *
+     * const error = CorpusManagerError.fromCause("no tokens", "Failed to learn documents", { corpusId: "products" })
+     * O.isSome(error.corpusId)
+     * // => true
+     * ```
+     */
     (cause: unknown, message: string, options: CorpusManagerErrorOptions): CorpusManagerError
   } = dual(3, (cause: unknown, message: string, options: CorpusManagerErrorOptions): CorpusManagerError =>
     CorpusManagerError.make({ cause: O.some(cause), corpusId: O.fromUndefinedOr(options.corpusId), message })
   )
 
+  /**
+   * Make the failure of one corpus operation from what went wrong and the corpus, with no cause.
+   *
+   * @category constructors
+   */
   static readonly fromMessage: {
+    /**
+     * Data-last: the corpus first, the message applied last.
+     *
+     * **Example** (Name the corpus, then the message)
+     *
+     * ```ts
+     * import { CorpusManagerError } from "@beep/wink/WinkCorpus"
+     *
+     * CorpusManagerError.fromMessage("products")("Corpus not found").message
+     * // => "Corpus not found"
+     * ```
+     */
     (corpusId: string): (message: string) => CorpusManagerError
+    /**
+     * Data-first: the message and the corpus.
+     *
+     * **Example** (A corpus that is not there)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import { CorpusManagerError } from "@beep/wink/WinkCorpus"
+     *
+     * O.isSome(CorpusManagerError.fromMessage("Corpus not found", "products").corpusId)
+     * // => true
+     * ```
+     */
     (message: string, corpusId: string): CorpusManagerError
   } = dual(2, (message: string, corpusId: string): CorpusManagerError =>
     CorpusManagerError.make({ corpusId: O.some(corpusId), message })
@@ -109,39 +171,27 @@ export declare namespace CorpusManagerError {
   }
 }
 
-const withDefault = <A>(value: A) => ({
-  constructor: S.withConstructorDefault(Effect.succeed(value)),
-  decoding: S.withDecodingDefaultTypeKey(Effect.succeed(value))
-})
-
-const bDefault = withDefault(DefaultBM25Config.b)
-const kDefault = withDefault(DefaultBM25Config.k)
-const k1Default = withDefault(DefaultBM25Config.k1)
-const normDefault = withDefault(DefaultBM25Config.norm)
-const trueDefault = withDefault(true)
-const falseDefault = withDefault(false)
-
 class CreateCorpusBM25Config extends S.Opaque<CreateCorpusBM25Config, { readonly brand: unique symbol }>()(
   S.Struct({
     b: UnitInterval.pipe(
       S.annotateKey({ description: "The BM25 length normalisation weight." }),
-      bDefault.constructor,
-      bDefault.decoding
+      S.withConstructorDefault(Effect.succeed(DefaultBM25Config.b)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(DefaultBM25Config.b))
     ),
     k: PositiveNumber.pipe(
       S.annotateKey({ description: "The BM25 IDF smoothing constant." }),
-      kDefault.constructor,
-      kDefault.decoding
+      S.withConstructorDefault(Effect.succeed(DefaultBM25Config.k)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(DefaultBM25Config.k))
     ),
     k1: PositiveNumber.pipe(
       S.annotateKey({ description: "The BM25 term frequency saturation." }),
-      k1Default.constructor,
-      k1Default.decoding
+      S.withConstructorDefault(Effect.succeed(DefaultBM25Config.k1)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(DefaultBM25Config.k1))
     ),
     norm: BM25Norm.pipe(
       S.annotateKey({ description: "The vector normalisation." }),
-      normDefault.constructor,
-      normDefault.decoding
+      S.withConstructorDefault(Effect.succeed(DefaultBM25Config.norm)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(DefaultBM25Config.norm))
     )
   }).pipe(
     $I.annotate("CreateCorpusBM25Config", {
@@ -155,8 +205,8 @@ class LearnCorpusParams extends S.Opaque<LearnCorpusParams, { readonly brand: un
     corpusId: S.String.pipe(S.annotateKey({ description: "The corpus to learn into." })),
     dedupeById: S.Boolean.pipe(
       S.annotateKey({ description: "Whether a document whose id the corpus holds is skipped." }),
-      trueDefault.constructor,
-      trueDefault.decoding
+      S.withConstructorDefault(Effect.succeed(true)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(true))
     ),
     documents: S.Array(Document).pipe(S.annotateKey({ description: "The documents to learn, in order." }))
   }).pipe(
@@ -171,8 +221,8 @@ class QueryCorpusParams extends S.Opaque<QueryCorpusParams, { readonly brand: un
     corpusId: S.String.pipe(S.annotateKey({ description: "The corpus to query." })),
     includeText: S.Boolean.pipe(
       S.annotateKey({ description: "Whether each ranked document carries its text." }),
-      falseDefault.constructor,
-      falseDefault.decoding
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false))
     ),
     query: S.String.pipe(S.annotateKey({ description: "The query text." })),
     topN: PosInt.pipe(S.annotateKey({ description: "The most documents to return." }), S.optionalKey)
@@ -188,13 +238,13 @@ class CorpusStatsParams extends S.Opaque<CorpusStatsParams, { readonly brand: un
     corpusId: S.String.pipe(S.annotateKey({ description: "The corpus to describe." })),
     includeIdf: S.Boolean.pipe(
       S.annotateKey({ description: "Whether the IDF values are included." }),
-      falseDefault.constructor,
-      falseDefault.decoding
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false))
     ),
     includeMatrix: S.Boolean.pipe(
       S.annotateKey({ description: "Whether the document-term matrix is included." }),
-      falseDefault.constructor,
-      falseDefault.decoding
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false))
     ),
     topIdfTerms: PosInt.pipe(S.annotateKey({ description: "The most IDF values to return." }), S.optionalKey)
   }).pipe(
@@ -204,13 +254,19 @@ class CorpusStatsParams extends S.Opaque<CorpusStatsParams, { readonly brand: un
   )
 ) {}
 
+const corpusFields = {
+  corpusId: S.String.pipe(S.annotateKey({ description: "The corpus identifier." })),
+  totalDocuments: S.Natural.pipe(S.annotateKey({ description: "The number of documents the corpus holds." })),
+  vocabularySize: S.Natural.pipe(S.annotateKey({ description: "The number of distinct normalised terms." }))
+}
+
 class CorpusSummary extends S.Opaque<CorpusSummary, { readonly brand: unique symbol }>()(
   S.Struct({
     config: BM25Config.pipe(S.annotateKey({ description: "The corpus's BM25 configuration." })),
-    corpusId: S.String.pipe(S.annotateKey({ description: "The corpus identifier." })),
+    corpusId: corpusFields.corpusId,
     createdAtMs: S.Natural.pipe(S.annotateKey({ description: "When the corpus was made, in epoch milliseconds." })),
     documentCount: S.Natural.pipe(S.annotateKey({ description: "The number of learned documents." })),
-    vocabularySize: S.Natural.pipe(S.annotateKey({ description: "The number of distinct normalised terms." }))
+    vocabularySize: corpusFields.vocabularySize
   }).pipe(
     $I.annotate("CorpusSummary", {
       description: "Summary of a corpus learned with Wink."
@@ -220,12 +276,12 @@ class CorpusSummary extends S.Opaque<CorpusSummary, { readonly brand: unique sym
 
 class LearnCorpusResult extends S.Opaque<LearnCorpusResult, { readonly brand: unique symbol }>()(
   S.Struct({
-    corpusId: S.String.pipe(S.annotateKey({ description: "The corpus identifier." })),
+    corpusId: corpusFields.corpusId,
     learnedCount: S.Natural.pipe(S.annotateKey({ description: "The number of documents learned." })),
     reindexRequired: S.Boolean.pipe(S.annotateKey({ description: "Whether the corpus is compiled again on use." })),
     skippedCount: S.Natural.pipe(S.annotateKey({ description: "The number of documents skipped as held." })),
-    totalDocuments: S.Natural.pipe(S.annotateKey({ description: "The number of documents the corpus holds." })),
-    vocabularySize: S.Natural.pipe(S.annotateKey({ description: "The number of distinct normalised terms." }))
+    totalDocuments: corpusFields.totalDocuments,
+    vocabularySize: corpusFields.vocabularySize
   }).pipe(
     $I.annotate("LearnCorpusResult", {
       description: "Result metadata returned after learning documents into a managed corpus."
@@ -248,12 +304,12 @@ class RankedCorpusDocument extends S.Opaque<RankedCorpusDocument, { readonly bra
 
 class QueryCorpusResult extends S.Opaque<QueryCorpusResult, { readonly brand: unique symbol }>()(
   S.Struct({
-    corpusId: S.String.pipe(S.annotateKey({ description: "The corpus identifier." })),
+    corpusId: corpusFields.corpusId,
     method: S.tag("VectorCosine").pipe(S.annotateKey({ description: "The similarity the ranking used." })),
     query: S.String.pipe(S.annotateKey({ description: "The query text." })),
     ranked: S.Array(RankedCorpusDocument).pipe(S.annotateKey({ description: "The ranked documents, best first." })),
     returned: S.Natural.pipe(S.annotateKey({ description: "The number of documents returned." })),
-    totalDocuments: S.Natural.pipe(S.annotateKey({ description: "The number of documents the corpus holds." }))
+    totalDocuments: corpusFields.totalDocuments
   }).pipe(
     $I.annotate("QueryCorpusResult", {
       description: "Ranked corpus query results and result-count metadata."
@@ -286,8 +342,10 @@ class CorpusMatrixShape extends S.Opaque<CorpusMatrixShape, { readonly brand: un
 class CorpusStatsResult extends S.Opaque<CorpusStatsResult, { readonly brand: unique symbol }>()(
   S.Struct({
     averageDocumentLength: S.Finite.pipe(S.annotateKey({ description: "The mean number of tokens a document." })),
-    corpusId: S.String.pipe(S.annotateKey({ description: "The corpus identifier." })),
-    documentTermMatrix: S.Array(S.Array(S.Finite)).pipe(
+    corpusId: corpusFields.corpusId,
+    documentTermMatrix: S.Finite.pipe(
+      S.Array,
+      S.Array,
       S.annotateKey({ description: "The document-term matrix, when it was asked for." })
     ),
     idfValues: S.Array(CorpusIdfValue).pipe(
@@ -295,8 +353,8 @@ class CorpusStatsResult extends S.Opaque<CorpusStatsResult, { readonly brand: un
     ),
     matrixShape: CorpusMatrixShape.pipe(S.annotateKey({ description: "The shape of the document-term matrix." })),
     terms: S.Array(S.String).pipe(S.annotateKey({ description: "The learned terms, in vector order." })),
-    totalDocuments: S.Natural.pipe(S.annotateKey({ description: "The number of documents the corpus holds." })),
-    vocabularySize: S.Natural.pipe(S.annotateKey({ description: "The number of distinct normalised terms." }))
+    totalDocuments: corpusFields.totalDocuments,
+    vocabularySize: corpusFields.vocabularySize
   }).pipe(
     $I.annotate("CorpusStatsResult", {
       description: "Detailed statistics for a managed Wink BM25 corpus session."
@@ -376,12 +434,19 @@ export interface WinkCorpusManagerShape {
  * import { WinkCorpusManager, WinkCorpusManagerLive } from "@beep/wink/WinkCorpus"
  * import { WinkSimilarityLive } from "@beep/wink/WinkSimilarity"
  *
- * const program = Effect.gen(function* () {
+ * const work = Effect.gen(function* () {
  *   const corpora = yield* WinkCorpusManager
  *   return yield* corpora.createCorpus({ corpusId: "support-docs" })
- * }).pipe(
- *   Effect.provide(WinkCorpusManagerLive.pipe(Layer.provide(Layer.mergeAll(WinkEngineLive, WinkSimilarityLive))))
- * )
+ * })
+ *
+ * const program = Effect.gen(function* () {
+ *   const services = yield* Layer.build(
+ *     WinkCorpusManagerLive.pipe(Layer.provide(Layer.mergeAll(WinkEngineLive, WinkSimilarityLive)))
+ *   )
+ *   return yield* work.pipe(Effect.provideContext(services))
+ * }).pipe(Effect.scoped)
+ *
+ * Effect.isEffect(program) // => true
  * ```
  *
  * @category services
@@ -422,7 +487,9 @@ const WinkNumberArray = S.Array(S.Finite).pipe(
   withStatics((schema) => ({ decodeUnknownResult: S.decodeUnknownResult(schema) }))
 )
 
-const WinkNumberMatrix = S.Array(S.Array(S.Finite)).pipe(
+const WinkNumberMatrix = S.Finite.pipe(
+  S.Array,
+  S.Array,
   $I.annotate("WinkNumberMatrix", {
     description: "Rows of finite numeric values returned by wink vectorizer accessors."
   }),
@@ -436,38 +503,14 @@ const TermScorePairs = S.Array(S.Tuple([S.String, S.Finite])).pipe(
   withStatics((schema) => ({ decodeUnknownResult: S.decodeUnknownResult(schema) }))
 )
 
-interface CorpusDecodeInput {
-  readonly value: unknown
+interface CorpusOutputFailure {
   readonly context: string
   readonly corpusId: string
+  readonly expected: string
 }
 
-const invalidOutput = (input: CorpusDecodeInput & { readonly expected: string }) => (): CorpusManagerError =>
+const invalidOutput = (input: CorpusOutputFailure) => (): CorpusManagerError =>
   CorpusManagerError.fromMessage(`Invalid ${input.context}: expected ${input.expected}`, input.corpusId)
-
-const decodeStringArray = (input: CorpusDecodeInput): Effect.Effect<ReadonlyArray<string>, CorpusManagerError> =>
-  Effect.fromResult(WinkStringArray.decodeUnknownResult(input.value)).pipe(
-    Effect.mapError(invalidOutput({ ...input, expected: "string[]" }))
-  )
-
-const decodeNumberArray = (input: CorpusDecodeInput): Effect.Effect<ReadonlyArray<number>, CorpusManagerError> =>
-  Effect.fromResult(WinkNumberArray.decodeUnknownResult(input.value)).pipe(
-    Effect.mapError(invalidOutput({ ...input, expected: "number[]" }))
-  )
-
-const decodeNumberMatrix = (
-  input: CorpusDecodeInput
-): Effect.Effect<ReadonlyArray<ReadonlyArray<number>>, CorpusManagerError> =>
-  Effect.fromResult(WinkNumberMatrix.decodeUnknownResult(input.value)).pipe(
-    Effect.mapError(invalidOutput({ ...input, expected: "number[][]" }))
-  )
-
-const decodeTermScorePairs = (
-  input: CorpusDecodeInput
-): Effect.Effect<ReadonlyArray<readonly [string, number]>, CorpusManagerError> =>
-  Effect.fromResult(TermScorePairs.decodeUnknownResult(input.value)).pipe(
-    Effect.mapError(invalidOutput({ ...input, expected: "[string, number][]" }))
-  )
 
 const limitOf = (input: { readonly requested: number | undefined; readonly available: number }): number =>
   O.match(O.fromUndefinedOr(input.requested), {
@@ -534,9 +577,9 @@ const makeWinkCorpusManager = Effect.gen(function* () {
         .pipe(
           Effect.mapError(CorpusManagerError.fromCause("Failed to tokenize document text", { corpusId: read.corpusId }))
         )
-      return yield* decodeStringArray({
-        context: "normalized token output",
-        corpusId: read.corpusId,
+      return yield* decodeOutput({
+        decode: WinkStringArray.decodeUnknownResult,
+        invalid: invalidOutput({ context: "normalized token output", corpusId: read.corpusId, expected: "string[]" }),
         value: winkDocument.tokens().out(its.normal)
       })
     }
@@ -572,14 +615,30 @@ const makeWinkCorpusManager = Effect.gen(function* () {
     const terms = yield* Effect.try({
       try: () => vectorizer.out(its.terms),
       catch: CorpusManagerError.fromCause("Failed to compute corpus terms", { corpusId })
-    }).pipe(Effect.flatMap((value) => decodeStringArray({ context: "corpus term output", corpusId, value })))
+    }).pipe(
+      Effect.flatMap((value) =>
+        decodeOutput({
+          decode: WinkStringArray.decodeUnknownResult,
+          invalid: invalidOutput({ context: "corpus term output", corpusId, expected: "string[]" }),
+          value
+        })
+      )
+    )
     const documentVectors = yield* Effect.forEach(
       state.documents,
       (_document, index) =>
         Effect.try({
           try: () => vectorizer.doc(index).out(its.vector),
           catch: CorpusManagerError.fromCause("Failed to compute document vector", { corpusId })
-        }).pipe(Effect.flatMap((value) => decodeNumberArray({ context: "document vector output", corpusId, value }))),
+        }).pipe(
+          Effect.flatMap((value) =>
+            decodeOutput({
+              decode: WinkNumberArray.decodeUnknownResult,
+              invalid: invalidOutput({ context: "document vector output", corpusId, expected: "number[]" }),
+              value
+            })
+          )
+        ),
       { concurrency: 1 }
     )
     return { documentVectors, terms, vectorizer }
@@ -646,7 +705,8 @@ const makeWinkCorpusManager = Effect.gen(function* () {
   ): Effect.fn.Return<CorpusStatsResult, CorpusManagerError> {
     const params = CorpusStatsParams.make(request)
     const { corpusId } = params
-    const { compiled, state } = yield* ensureCompiled(yield* getState(corpusId))
+    const stored = yield* getState(corpusId)
+    const { compiled, state } = yield* ensureCompiled(stored)
     if (A.isReadonlyArrayEmpty(state.documents)) {
       return CorpusStatsResult.make({
         averageDocumentLength: 0,
@@ -665,7 +725,13 @@ const makeWinkCorpusManager = Effect.gen(function* () {
           try: () => compiled.vectorizer.out(its.idf),
           catch: CorpusManagerError.fromCause("Failed to compute corpus idf values", { corpusId })
         }).pipe(
-          Effect.flatMap((value) => decodeTermScorePairs({ context: "corpus idf output", corpusId, value })),
+          Effect.flatMap((value) =>
+            decodeOutput({
+              decode: TermScorePairs.decodeUnknownResult,
+              invalid: invalidOutput({ context: "corpus idf output", corpusId, expected: "[string, number][]" }),
+              value
+            })
+          ),
           Effect.map((decoded) =>
             pipe(
               decoded,
@@ -683,7 +749,15 @@ const makeWinkCorpusManager = Effect.gen(function* () {
       ? yield* Effect.try({
           try: () => compiled.vectorizer.out(its.docTermMatrix),
           catch: CorpusManagerError.fromCause("Failed to compute corpus matrix", { corpusId })
-        }).pipe(Effect.flatMap((value) => decodeNumberMatrix({ context: "document-term matrix", corpusId, value })))
+        }).pipe(
+          Effect.flatMap((value) =>
+            decodeOutput({
+              decode: WinkNumberMatrix.decodeUnknownResult,
+              invalid: invalidOutput({ context: "document-term matrix", corpusId, expected: "number[][]" }),
+              value
+            })
+          )
+        )
       : A.empty<ReadonlyArray<number>>()
     const documentCount = A.length(state.documents)
     return CorpusStatsResult.make({
@@ -755,7 +829,8 @@ const makeWinkCorpusManager = Effect.gen(function* () {
   ): Effect.fn.Return<QueryCorpusResult, CorpusManagerError> {
     const params = QueryCorpusParams.make(request)
     const { corpusId } = params
-    const { compiled, state } = yield* ensureCompiled(yield* getState(corpusId))
+    const stored = yield* getState(corpusId)
+    const { compiled, state } = yield* ensureCompiled(stored)
     if (A.isReadonlyArrayEmpty(state.documents)) {
       return QueryCorpusResult.make({
         corpusId,
@@ -770,9 +845,9 @@ const makeWinkCorpusManager = Effect.gen(function* () {
     const queryDocument = yield* engine
       .getWinkDoc(params.query)
       .pipe(Effect.mapError(CorpusManagerError.fromCause("Failed to tokenize query text", { corpusId })))
-    const queryTokens = yield* decodeStringArray({
-      context: "query token output",
-      corpusId,
+    const queryTokens = yield* decodeOutput({
+      decode: WinkStringArray.decodeUnknownResult,
+      invalid: invalidOutput({ context: "query token output", corpusId, expected: "string[]" }),
       value: queryDocument.tokens().out(its.normal)
     })
     const nowMs = yield* Clock.currentTimeMillis
@@ -787,14 +862,15 @@ const makeWinkCorpusManager = Effect.gen(function* () {
         similarity
           .vectorCosine(queryVector, DocumentVector.make({ documentId: document.id, terms: compiled.terms, vector }))
           .pipe(
-            Effect.mapError(CorpusManagerError.fromCause("Failed to compute query similarity", { corpusId })),
-            Effect.map(({ score }) =>
-              RankedCorpusDocument.make(
-                params.includeText
-                  ? { id: document.id, index, score, text: document.text }
-                  : { id: document.id, index, score }
-              )
-            )
+            Effect.mapBoth({
+              onFailure: CorpusManagerError.fromCause("Failed to compute query similarity", { corpusId }),
+              onSuccess: ({ score }) =>
+                RankedCorpusDocument.make(
+                  params.includeText
+                    ? { id: document.id, index, score, text: document.text }
+                    : { id: document.id, index, score }
+                )
+            })
           ),
       { concurrency: 1 }
     )

@@ -39,7 +39,7 @@ type WinkEngineFactory = typeof winkNLP
 type WinkModel = typeof model
 
 const CoreFactory = S.declare<() => unknown>((value): value is () => unknown => P.isFunction(value)).pipe(
-  $I.annotate("WinkCoreFactory", {
+  $I.annotate("CoreFactory", {
     description: "External fixed SDK constructor; its opaque result is passed only to the same engine/cache owner."
   }),
   withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
@@ -48,7 +48,7 @@ const CoreFactory = S.declare<() => unknown>((value): value is () => unknown => 
 const CacheFactory = S.declare<(core: unknown, features: unknown) => unknown>(
   (value): value is (core: unknown, features: unknown) => unknown => P.isFunction(value)
 ).pipe(
-  $I.annotate("WinkMembershipCacheFactory", {
+  $I.annotate("CacheFactory", {
     description: "Private pinned factory; no module or model export is modified."
   }),
   withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
@@ -57,14 +57,14 @@ const CacheFactory = S.declare<(core: unknown, features: unknown) => unknown>(
 const MembershipMethod = S.declare<(form: string, pos: "NOUN") => unknown>(
   (value): value is (form: string, pos: "NOUN") => unknown => P.isFunction(value)
 ).pipe(
-  $I.annotate("WinkMembershipMethod", {
+  $I.annotate("MembershipMethod", {
     description: "Only the pinned exact-form NOUN query is exposed internally."
   })
 )
 
 const OovMethod = S.declare<(form: string) => unknown>((value): value is (form: string) => unknown =>
   P.isFunction(value)
-).pipe($I.annotate("WinkOovMethod", { description: "Read-only exact-form OOV membership." }))
+).pipe($I.annotate("OovMethod", { description: "Read-only exact-form OOV membership." }))
 
 /**
  * Driver-private procedural SDK handle, never a serialized or product-domain value.
@@ -76,7 +76,7 @@ export class IntrinsicCache extends S.Opaque<IntrinsicCache, { readonly brand: u
     hasSamePOS: MembershipMethod.pipe(S.annotateKey({ description: "The exact-form part-of-speech membership." })),
     isOOV: OovMethod.pipe(S.annotateKey({ description: "The exact-form out-of-vocabulary membership." }))
   }).pipe(
-    $I.annotate("WinkIntrinsicCache", {
+    $I.annotate("IntrinsicCache", {
       description: "Driver-private procedural SDK handle, never a serialized or product-domain value."
     })
   )
@@ -88,14 +88,23 @@ export class IntrinsicCache extends S.Opaque<IntrinsicCache, { readonly brand: u
    */
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(IntrinsicCache)
 }
+export declare namespace IntrinsicCache {
+  /**
+   * The encoded value of `IntrinsicCache`, written out: the two membership methods as the factory gave them.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly hasSamePOS: (form: string, pos: "NOUN") => unknown
+    readonly isOOV: (form: string) => unknown
+  }
+}
 
 class IntrinsicBits extends S.Opaque<IntrinsicBits, { readonly brand: unique symbol }>()(
   S.Struct({
     baseNoun: S.Boolean.pipe(S.annotateKey({ description: "Whether the form is a base noun lexeme." })),
     oov: S.Boolean.pipe(S.annotateKey({ description: "Whether the form is out of vocabulary." }))
-  }).pipe(
-    $I.annotate("WinkIntrinsicBits", { description: "Decode vendor results before publishing typed membership." })
-  )
+  }).pipe($I.annotate("IntrinsicBits", { description: "Decode vendor results before publishing typed membership." }))
 ) {
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(IntrinsicBits)
 }
@@ -105,7 +114,7 @@ class EngineVersion extends S.Opaque<EngineVersion, { readonly brand: unique sym
     // literal-case: a package version, matched as the package spells it
     version: S.Literal("2.4.0").pipe(S.annotateKey({ description: "The reviewed engine version." }))
   }).pipe(
-    $I.annotate("WinkIntrinsicEngineVersion", {
+    $I.annotate("EngineVersion", {
       description: "Only the reviewed installed engine version can activate this private API."
     })
   )
@@ -118,7 +127,7 @@ class ModelVersion extends S.Opaque<ModelVersion, { readonly brand: unique symbo
     // literal-case: a package version, matched as the package spells it
     version: S.Literal("1.8.1").pipe(S.annotateKey({ description: "The reviewed model version." }))
   }).pipe(
-    $I.annotate("WinkIntrinsicModelVersion", {
+    $I.annotate("ModelVersion", {
       description: "Only the reviewed installed model version can activate intrinsic membership."
     })
   )

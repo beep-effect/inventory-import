@@ -13,7 +13,7 @@ import { fcRuns } from "./support/fcRuns.ts"
 describe("Wink models", () => {
   it.effect(
     "decodes string arrays and refuses any other element",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Arbitrary.SampleError> {
       const invalid: unknown = ["sentence", 1]
 
       assertSuccess(WinkStringArray.decodeResult(["sentence", "tokens"]), ["sentence", "tokens"])

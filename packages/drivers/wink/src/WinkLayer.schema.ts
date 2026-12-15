@@ -22,10 +22,18 @@ import { WinkVectorizerLive } from "./WinkVectorizer.service.ts"
  *
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
  * import { tokenCount } from "@beep/nlp-processing/Core/Tokenization"
  * import { WinkLayerLive } from "@beep/wink/WinkLayer"
  *
- * const program = tokenCount("Ada wrote code.").pipe(Effect.provide(WinkLayerLive))
+ * const work = tokenCount("Ada wrote code.")
+ *
+ * const program = Effect.gen(function* () {
+ *   const services = yield* Layer.build(WinkLayerLive)
+ *   return yield* work.pipe(Effect.provideContext(services))
+ * }).pipe(Effect.scoped)
+ *
+ * Effect.isEffect(program) // => true
  * ```
  *
  * @category layers

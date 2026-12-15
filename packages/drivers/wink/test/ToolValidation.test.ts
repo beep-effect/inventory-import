@@ -1,6 +1,7 @@
 import { describe, it } from "@effect/vitest"
 import { assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
@@ -26,6 +27,7 @@ import { WinkNlpToolkitLive } from "@beep/wink/WinkTools"
 import { VectorizerError } from "@beep/wink/WinkVectorizer"
 
 import { fcRuns } from "./support/fcRuns.ts"
+import type { RunToolError } from "./support/runTool.ts"
 import { runTool } from "./support/runTool.ts"
 
 const assertRoundTrip = Effect.fnUntraced(function* <A>(check: {
@@ -38,8 +40,8 @@ const assertRoundTrip = Effect.fnUntraced(function* <A>(check: {
 })
 
 const assertDecodeFailure = Effect.fnUntraced(function* <A, E>(decode: Effect.Effect<A, E>): Effect.fn.Return<void> {
-  const exit = yield* Effect.exit(decode)
-  assertTrue(Exit.isFailure(exit))
+  const failed = yield* Effect.isFailure(decode)
+  assertTrue(failed)
 })
 
 interface ToolFailureFields {
@@ -58,18 +60,16 @@ const failureFieldsOf = (failure: AiToolError): ToolFailureFields => ({
 
 describe("Tool validation", () => {
   it.effect("rejects fractional keyword limits at the schema boundary", () =>
-    assertDecodeFailure(S.decodeUnknownEffect(ExtractKeywords.parametersSchema)({ text: "hello", topN: 2.5 }))
+    assertDecodeFailure(S.decodeEffect(ExtractKeywords.parametersSchema)({ text: "hello", topN: 2.5 }))
   )
 
   it.effect("rejects non-positive chunk limits at the schema boundary", () =>
-    assertDecodeFailure(
-      S.decodeUnknownEffect(ChunkBySentences.parametersSchema)({ maxChunkChars: 0, text: "One. Two." })
-    )
+    assertDecodeFailure(S.decodeEffect(ChunkBySentences.parametersSchema)({ maxChunkChars: 0, text: "One. Two." }))
   )
 
   it.effect("rejects invalid BM25 ranges at the schema boundary", () =>
     assertDecodeFailure(
-      S.decodeUnknownEffect(CreateCorpus.parametersSchema)({
+      S.decodeEffect(CreateCorpus.parametersSchema)({
         bm25Config: {
           b: 2,
           k: 0,
@@ -82,7 +82,7 @@ describe("Tool validation", () => {
   it.effect(
     "defaults Tversky parameters at the schema boundary",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const decoded = yield* S.decodeUnknownEffect(TverskySimilarity.parametersSchema)({
+      const decoded = yield* S.decodeEffect(TverskySimilarity.parametersSchema)({
         text1: "alpha",
         text2: "beta"
       })
@@ -96,14 +96,10 @@ describe("Tool validation", () => {
   it.effect(
     "rejects out-of-range similarity scores in tool success schemas",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      yield* assertDecodeFailure(S.decodeEffect(BowCosineSimilarity.successSchema)({ method: "BowCosine", score: 1.2 }))
+      yield* assertDecodeFailure(S.decodeEffect(TextSimilarity.successSchema)({ method: "VectorCosine", score: -0.1 }))
       yield* assertDecodeFailure(
-        S.decodeUnknownEffect(BowCosineSimilarity.successSchema)({ method: "BowCosine", score: 1.2 })
-      )
-      yield* assertDecodeFailure(
-        S.decodeUnknownEffect(TextSimilarity.successSchema)({ method: "VectorCosine", score: -0.1 })
-      )
-      yield* assertDecodeFailure(
-        S.decodeUnknownEffect(TverskySimilarity.successSchema)({
+        S.decodeEffect(TverskySimilarity.successSchema)({
           alpha: 0.5,
           beta: 0.5,
           method: "SetTversky",
@@ -178,25 +174,21 @@ describe("Tool validation", () => {
         name: "SKU",
         patterns: ["[PROPN]"]
       })
-      const encodedSpanFailure = yield* S.encodeEffect(SentenceSpanFailure)(sentenceSpanFailure)
-      deepStrictEqual(encodedSpanFailure, {
-        _tag: "SentenceSpanFailure",
-        reason: "Unable to derive a stable sentence token span.",
-        sentenceIndex: 0,
-        sentenceText: "Hello world."
-      })
-      const encodedCorpusError = yield* CorpusManagerError.encodeEffect(corpusManagerError)
-      deepStrictEqual(encodedCorpusError, {
-        _tag: "CorpusManagerError",
-        corpusId: "support-docs",
-        message: "Corpus does not exist"
-      })
-      const encodedVectorizerError = yield* VectorizerError.encodeEffect(vectorizerError)
-      deepStrictEqual(encodedVectorizerError, {
-        _tag: "VectorizerError",
-        message: "Document index is out of range",
-        operation: "tf"
-      })
+      const encodedSpanFailure = yield* S.encodeEffect(S.fromJsonString(SentenceSpanFailure))(sentenceSpanFailure)
+      strictEqual(
+        encodedSpanFailure,
+        '{"_tag":"SentenceSpanFailure","reason":"Unable to derive a stable sentence token span.","sentenceIndex":0,"sentenceText":"Hello world."}'
+      )
+      const encodedCorpusError = yield* S.encodeEffect(S.fromJsonString(CorpusManagerError))(corpusManagerError)
+      strictEqual(
+        encodedCorpusError,
+        '{"_tag":"CorpusManagerError","corpusId":"support-docs","message":"Corpus does not exist"}'
+      )
+      const encodedVectorizerError = yield* S.encodeEffect(S.fromJsonString(VectorizerError))(vectorizerError)
+      strictEqual(
+        encodedVectorizerError,
+        '{"_tag":"VectorizerError","message":"Document index is out of range","operation":"tf"}'
+      )
     })
   )
 
@@ -217,11 +209,11 @@ describe("Tool validation", () => {
             ]
           })
           const engine = yield* WinkEngine
-          const failure = yield* Effect.flip(engine.learnCustomEntities(brokenEntities))
+          const exit = yield* Effect.exit(engine.learnCustomEntities(brokenEntities))
+          const rendered = Exit.match(exit, { onFailure: Cause.pretty, onSuccess: () => "" })
 
-          strictEqual(failure.operation, "learnCustomEntities")
-          assertTrue(Str.includes("learnCustomEntities")(failure.message))
-          assertTrue(Str.includes('incorrect token "not_a_tag"')(failure.message))
+          assertTrue(Str.includes("learnCustomEntities")(rendered))
+          assertTrue(Str.includes('incorrect token "not_a_tag"')(rendered))
         })
       )
     }
@@ -232,7 +224,11 @@ describe("Tool validation", () => {
     (it) => {
       it.effect(
         "returns structured tool failures for expected toolkit errors",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Tool.HandlersFor<typeof NlpToolkit.tools>> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<
+          void,
+          RunToolError | S.SchemaError,
+          Tool.HandlersFor<typeof NlpToolkit.tools>
+        > {
           const first = yield* runTool({
             name: "QueryCorpus",
             params: { corpusId: "missing-corpus", query: "refund policy" }

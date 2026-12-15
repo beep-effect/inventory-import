@@ -11,7 +11,6 @@ import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
-import * as MutableList from "effect/MutableList"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -33,11 +32,12 @@ import type { WinkEngineError, WinkTokenizationError } from "./Wink.errors.ts"
 import { WinkEngine, WinkEngineLive } from "./Wink.service.ts"
 import { observeWinkWorkflow } from "./WinkObservability.rules.ts"
 import { $I } from "./internal/identity.ts"
+import { itemsOf } from "./internal/items.ts"
 
 /**
  * Failure raised when wink sentence spans cannot be derived from token positions.
  *
- * @category errors
+ * @category models
  */
 export class SentenceSpanFailure extends S.Opaque<SentenceSpanFailure, { readonly brand: unique symbol }>()(
   S.TaggedStruct("SentenceSpanFailure", {
@@ -94,7 +94,11 @@ const resolveSentenceSpan = (input: {
   readonly totalTokenCount: number
 }): O.Option<TokenSpan> =>
   spanOf(input.sentence.out(input.its.span)).pipe(
-    O.filter(([start, end]) => start >= 0 && end >= start && end < input.totalTokenCount),
+    O.filter(
+      ([start, end]) =>
+        Num.between(start, { maximum: end, minimum: 0 }) &&
+        Num.between(end, { maximum: input.totalTokenCount - 1, minimum: start })
+    ),
     O.orElse(() => sequentialSpan(input))
   )
 
@@ -109,22 +113,6 @@ const booleanOut = (read: { readonly token: ItemToken; readonly its: unknown }):
 
 const numberOut = (read: { readonly token: ItemToken; readonly its: unknown }): O.Option<number> =>
   O.filter(outOf(read), P.isNumber)
-
-const itemTokensOf = (document: WinkDocument): ReadonlyArray<ItemToken> => {
-  const items = MutableList.make<ItemToken>()
-  document.tokens().each((token: ItemToken) => {
-    MutableList.append(items, token)
-  })
-  return MutableList.takeAll(items)
-}
-
-const itemSentencesOf = (document: WinkDocument): ReadonlyArray<ItemSentence> => {
-  const items = MutableList.make<ItemSentence>()
-  document.sentences().each((sentence: ItemSentence) => {
-    MutableList.append(items, sentence)
-  })
-  return MutableList.takeAll(items)
-}
 
 const makeToken = (input: {
   readonly source: string
@@ -171,7 +159,7 @@ const collectTokens = (input: {
   readonly its: ItsHelpers
   readonly source: string
 }): Chunk.Chunk<Token> => {
-  const [, tokens] = A.mapAccum(itemTokensOf(input.document), 0, (previousEnd, token, index) =>
+  const [, tokens] = A.mapAccum(itemsOf<ItemToken>(input.document.tokens()), 0, (previousEnd, token, index) =>
     makeToken({ index, its: input.its, previousEnd, source: input.source, token })
   )
   return Chunk.fromIterable(tokens)
@@ -205,7 +193,7 @@ const collectSentences = (input: {
     nextTokenStart: 0,
     sentences: A.empty()
   })
-  const folded = A.reduce(itemSentencesOf(input.document), initial, (accumulated, sentence, index) =>
+  const folded = A.reduce(itemsOf<ItemSentence>(input.document.sentences()), initial, (accumulated, sentence, index) =>
     Result.flatMap(accumulated, (fold): Result.Result<SentenceFold, SentenceSpanFailure> => {
       const resolved = resolveSentenceSpan({
         its: input.its,
@@ -316,10 +304,18 @@ export const WinkTokenization = Layer.effect(Tokenization, makeWinkTokenization)
  *
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
  * import { tokenCount } from "@beep/nlp-processing/Core/Tokenization"
  * import { WinkTokenizationLive } from "@beep/wink/WinkTokenization"
  *
- * const program = tokenCount("Ada wrote code.").pipe(Effect.provide(WinkTokenizationLive))
+ * const work = tokenCount("Ada wrote code.")
+ *
+ * const program = Effect.gen(function* () {
+ *   const services = yield* Layer.build(WinkTokenizationLive)
+ *   return yield* work.pipe(Effect.provideContext(services))
+ * }).pipe(Effect.scoped)
+ *
+ * Effect.isEffect(program) // => true
  * ```
  *
  * @category layers

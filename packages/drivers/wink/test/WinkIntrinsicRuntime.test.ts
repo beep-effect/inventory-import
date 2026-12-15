@@ -7,6 +7,7 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import model from "wink-eng-lite-web-model"
@@ -18,7 +19,7 @@ import type { WinkIntrinsicNounActivationError, WinkIntrinsicNounError } from "@
 import { WinkIntrinsicNounRequest } from "@beep/wink/WinkIntrinsicNounModels"
 
 import type { WinkIntrinsicOwner } from "../src/internal/winkIntrinsicRuntime.ts"
-import { constructWinkWithIntrinsicOwner, IntrinsicCache } from "../src/internal/winkIntrinsicRuntime.ts"
+import { IntrinsicCache, constructWinkWithIntrinsicOwner } from "../src/internal/winkIntrinsicRuntime.ts"
 
 type RuntimeTestError = WinkEngineError | WinkIntrinsicNounActivationError
 
@@ -29,9 +30,13 @@ const isCoreFactory = (value: unknown): value is () => object => P.isFunction(va
 const failureReason = <A>(
   effect: Effect.Effect<A, WinkEngineError | WinkIntrinsicNounActivationError | WinkIntrinsicNounError>
 ): Effect.Effect<O.Option<string>> =>
-  Effect.map(Effect.result(effect), (result) =>
-    O.flatMap(Result.getFailure(result), (failure) =>
-      failure instanceof WinkEngineError ? O.none() : O.some(failure.reason)
+  effect.pipe(
+    Effect.result,
+    Effect.map((result) =>
+      result.pipe(
+        Result.getFailure,
+        O.flatMap((failure) => (S.is(WinkEngineError)(failure) ? O.none() : O.some(failure.reason)))
+      )
     )
   )
 
@@ -120,7 +125,10 @@ describe("WinkIntrinsicOwner guards every path before and after activation", () 
       const owner = MutableRef.make(O.none<WinkIntrinsicOwner>())
       const released = MutableRef.make(false)
       const releaseOnFeaturesRead = (key: string | symbol): void => {
-        const pending = O.filter(MutableRef.get(owner), () => key === "features" && !MutableRef.get(released))
+        const pending = owner.pipe(
+          MutableRef.get,
+          O.filter(() => key === "features" && !MutableRef.get(released))
+        )
         O.map(pending, (current) => {
           MutableRef.set(released, true)
           MutableRef.set(current.active, false)
@@ -155,7 +163,10 @@ describe("WinkIntrinsicOwner guards every path before and after activation", () 
       const reason = yield* failureReason(constructWinkWithIntrinsicOwner(twiceEngine, model))
       const seen = MutableRef.get(cores)
       strictEqual(A.length(seen), 2)
-      assertTrue(O.exists(A.get(seen, 0), (first) => O.exists(A.get(seen, 1), (second) => first === second)))
+      A.get(seen, 0).pipe(
+        O.exists((first) => A.get(seen, 1).pipe(O.exists((second) => first === second))),
+        assertTrue
+      )
       assertSome(reason, "CoreOwner")
     })
   )

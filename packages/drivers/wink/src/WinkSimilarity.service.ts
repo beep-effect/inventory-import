@@ -49,8 +49,37 @@ export class SimilarityError extends S.TaggedError<SimilarityError, { readonly b
 ) {
   static readonly equivalence = S.toEquivalence(SimilarityError)
 
+  /**
+   * Make the failure of one similarity operation from the cause it raised.
+   *
+   * @category constructors
+   */
   static readonly fromCause: {
+    /**
+     * Data-last: the operation first, for a `catch` handler.
+     *
+     * **Example** (Name the operation, then the cause)
+     *
+     * ```ts
+     * import { SimilarityError } from "@beep/wink/WinkSimilarity"
+     *
+     * SimilarityError.fromCause("bowCosine")("not a bag of words").operation
+     * // => "bowCosine"
+     * ```
+     */
     (operation: string): (cause: unknown) => SimilarityError
+    /**
+     * Data-first: the cause and the operation.
+     *
+     * **Example** (A score that could not be computed)
+     *
+     * ```ts
+     * import { SimilarityError } from "@beep/wink/WinkSimilarity"
+     *
+     * SimilarityError.fromCause("not a bag of words", "bowCosine").message
+     * // => "Wink similarity bowCosine failed: not a bag of words"
+     * ```
+     */
     (cause: unknown, operation: string): SimilarityError
   } = dual(2, (cause: unknown, operation: string): SimilarityError =>
     SimilarityError.make({
@@ -83,15 +112,99 @@ export declare namespace SimilarityError {
 export interface WinkSimilarityShape {
   /** The cosine similarity of two bags of words, the first compared with the second. */
   readonly bowCosine: {
+    /**
+     * Data-last: the second bag first, the first applied last.
+     *
+     * **Example** (Compare in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { DocumentId } from "@beep/nlp-processing/Core/Document"
+     * import { BagOfWords } from "@beep/nlp-processing/Core/Vectorization"
+     * import { WinkSimilarity, type WinkSimilarityShape } from "@beep/wink/WinkSimilarity"
+     *
+     * const left = BagOfWords.make({ bow: { ada: 1 }, documentId: DocumentId.make("left") })
+     * const right = BagOfWords.make({ bow: { ada: 1 }, documentId: DocumentId.make("right") })
+     *
+     * const program = WinkSimilarity.use((similarity: WinkSimilarityShape) =>
+     *   similarity.bowCosine(right)(left)
+     * )
+     * Effect.isEffect(program) // => true
+     * ```
+     */
     (right: BagOfWords): (self: BagOfWords) => Effect.Effect<SimilarityScore, SimilarityError>
+    /**
+     * Data-first: the first bag, then the second.
+     *
+     * **Example** (Compare two bags)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { DocumentId } from "@beep/nlp-processing/Core/Document"
+     * import { BagOfWords } from "@beep/nlp-processing/Core/Vectorization"
+     * import { WinkSimilarity, type WinkSimilarityShape } from "@beep/wink/WinkSimilarity"
+     *
+     * const left = BagOfWords.make({ bow: { ada: 1 }, documentId: DocumentId.make("left") })
+     * const right = BagOfWords.make({ bow: { ada: 1 }, documentId: DocumentId.make("right") })
+     *
+     * const program = WinkSimilarity.use((similarity: WinkSimilarityShape) =>
+     *   similarity.bowCosine(left, right)
+     * )
+     * Effect.isEffect(program) // => true
+     * ```
+     */
     (self: BagOfWords, right: BagOfWords): Effect.Effect<SimilarityScore, SimilarityError>
   }
   /** The Tversky similarity of two term sets under the weights given. */
   readonly setTversky: {
+    /**
+     * Data-last: the second set and the weights first, the first set applied last.
+     *
+     * **Example** (Compare in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { DocumentId } from "@beep/nlp-processing/Core/Document"
+     * import { DocumentTermSet, TverskyParams } from "@beep/nlp-processing/Core/Similarity"
+     * import { UnitInterval } from "@beep/schema/UnitInterval"
+     * import { WinkSimilarity, type WinkSimilarityShape } from "@beep/wink/WinkSimilarity"
+     *
+     * const left = DocumentTermSet.make({ documentId: DocumentId.make("left"), terms: ["ada", "code"] })
+     * const right = DocumentTermSet.make({ documentId: DocumentId.make("right"), terms: ["ada"] })
+     * const params = TverskyParams.make({ alpha: UnitInterval.make(0.5), beta: UnitInterval.make(0.5) })
+     *
+     * const program = WinkSimilarity.use((similarity: WinkSimilarityShape) =>
+     *   similarity.setTversky(right, params)(left)
+     * )
+     * Effect.isEffect(program) // => true
+     * ```
+     */
     (
       right: DocumentTermSet,
       params: TverskyParams
     ): (self: DocumentTermSet) => Effect.Effect<SimilarityScore, SimilarityError>
+    /**
+     * Data-first: the first set, the second and the weights.
+     *
+     * **Example** (Compare two term sets)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { DocumentId } from "@beep/nlp-processing/Core/Document"
+     * import { DocumentTermSet, TverskyParams } from "@beep/nlp-processing/Core/Similarity"
+     * import { UnitInterval } from "@beep/schema/UnitInterval"
+     * import { WinkSimilarity, type WinkSimilarityShape } from "@beep/wink/WinkSimilarity"
+     *
+     * const left = DocumentTermSet.make({ documentId: DocumentId.make("left"), terms: ["ada", "code"] })
+     * const right = DocumentTermSet.make({ documentId: DocumentId.make("right"), terms: ["ada"] })
+     * const params = TverskyParams.make({ alpha: UnitInterval.make(0.5), beta: UnitInterval.make(0.5) })
+     *
+     * const program = WinkSimilarity.use((similarity: WinkSimilarityShape) =>
+     *   similarity.setTversky(left, right, params)
+     * )
+     * Effect.isEffect(program) // => true
+     * ```
+     */
     (
       self: DocumentTermSet,
       right: DocumentTermSet,
@@ -100,7 +213,47 @@ export interface WinkSimilarityShape {
   }
   /** The cosine similarity of two document vectors. */
   readonly vectorCosine: {
+    /**
+     * Data-last: the second vector first, the first applied last.
+     *
+     * **Example** (Compare in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { DocumentId } from "@beep/nlp-processing/Core/Document"
+     * import { DocumentVector } from "@beep/nlp-processing/Core/Vectorization"
+     * import { WinkSimilarity, type WinkSimilarityShape } from "@beep/wink/WinkSimilarity"
+     *
+     * const left = DocumentVector.make({ documentId: DocumentId.make("left"), terms: ["ada"], vector: [1] })
+     * const right = DocumentVector.make({ documentId: DocumentId.make("right"), terms: ["ada"], vector: [1] })
+     *
+     * const program = WinkSimilarity.use((similarity: WinkSimilarityShape) =>
+     *   similarity.vectorCosine(right)(left)
+     * )
+     * Effect.isEffect(program) // => true
+     * ```
+     */
     (right: DocumentVector): (self: DocumentVector) => Effect.Effect<SimilarityScore, SimilarityError>
+    /**
+     * Data-first: the first vector, then the second.
+     *
+     * **Example** (Compare two vectors)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { DocumentId } from "@beep/nlp-processing/Core/Document"
+     * import { DocumentVector } from "@beep/nlp-processing/Core/Vectorization"
+     * import { WinkSimilarity, type WinkSimilarityShape } from "@beep/wink/WinkSimilarity"
+     *
+     * const left = DocumentVector.make({ documentId: DocumentId.make("left"), terms: ["ada"], vector: [1] })
+     * const right = DocumentVector.make({ documentId: DocumentId.make("right"), terms: ["ada"], vector: [1] })
+     *
+     * const program = WinkSimilarity.use((similarity: WinkSimilarityShape) =>
+     *   similarity.vectorCosine(left, right)
+     * )
+     * Effect.isEffect(program) // => true
+     * ```
+     */
     (self: DocumentVector, right: DocumentVector): Effect.Effect<SimilarityScore, SimilarityError>
   }
 }
@@ -112,6 +265,7 @@ export interface WinkSimilarityShape {
  *
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
  * import { BagOfWords } from "@beep/nlp-processing/Core/Vectorization"
  * import { DocumentId } from "@beep/nlp-processing/Core/Document"
  * import { WinkSimilarity, WinkSimilarityLive } from "@beep/wink/WinkSimilarity"
@@ -119,10 +273,17 @@ export interface WinkSimilarityShape {
  * const left = BagOfWords.make({ bow: { ada: 1 }, documentId: DocumentId.make("left") })
  * const right = BagOfWords.make({ bow: { ada: 1 }, documentId: DocumentId.make("right") })
  *
- * const program = Effect.gen(function* () {
+ * const work = Effect.gen(function* () {
  *   const service = yield* WinkSimilarity
  *   return yield* service.bowCosine(left, right)
- * }).pipe(Effect.provide(WinkSimilarityLive))
+ * })
+ *
+ * const program = Effect.gen(function* () {
+ *   const services = yield* Layer.build(WinkSimilarityLive)
+ *   return yield* work.pipe(Effect.provideContext(services))
+ * }).pipe(Effect.scoped)
+ *
+ * Effect.isEffect(program) // => true
  * ```
  *
  * @category services

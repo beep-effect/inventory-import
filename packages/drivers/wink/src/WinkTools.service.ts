@@ -26,6 +26,7 @@ import { Document, DocumentId } from "@beep/nlp-processing/Core/Document"
 import { BracketStringToPatternElement } from "@beep/nlp-processing/Core/PatternParsers"
 import { DocumentTermSet, TverskyParams } from "@beep/nlp-processing/Core/Similarity"
 import type { Token } from "@beep/nlp-processing/Core/Token"
+import type { TokenizationError } from "@beep/nlp-processing/Core/Tokenization"
 import { Tokenization } from "@beep/nlp-processing/Core/Tokenization"
 import { BagOfWords } from "@beep/nlp-processing/Core/Vectorization"
 import { NlpToolkit } from "@beep/nlp-processing/Tools/NlpToolkit"
@@ -43,6 +44,7 @@ import { WinkLayerAllLive } from "./WinkLayer.schema.ts"
 import { CustomEntityExample, EntityGroupName, WinkEngineCustomEntities } from "./WinkModels.schema.ts"
 import { observeWinkTool } from "./WinkObservability.rules.ts"
 import { WinkSimilarity } from "./WinkSimilarity.service.ts"
+import type { WinkUtilsError } from "./WinkUtils.service.ts"
 import { WinkUtils } from "./WinkUtils.service.ts"
 import type { VectorizerError } from "./WinkVectorizer.service.ts"
 import { WinkVectorizer } from "./WinkVectorizer.service.ts"
@@ -126,6 +128,21 @@ const tokenBagOfWords = (tokens: ReadonlyArray<Token>): Record<string, number> =
     }
   )
 
+interface CountedValue {
+  readonly count: number
+  readonly value: string
+}
+
+const rankedCounts = (counts: R.ReadonlyRecord<string, number>): ReadonlyArray<CountedValue> =>
+  pipe(
+    R.toEntries(counts),
+    A.map(([value, count]): CountedValue => ({ count, value })),
+    A.sortBy(
+      descendingNumber((entry: CountedValue) => entry.count),
+      ascendingString((entry: CountedValue) => entry.value)
+    )
+  )
+
 const tokenToAi = (token: Token) => ({
   isPunctuation: isPunctuationToken(token),
   isStopWord: isStopWordToken(token),
@@ -207,7 +224,13 @@ const tokenRangeOf = (input: {
 }
 
 // literal-case: the entity source words an AI tool caller reads
-type EntitySource = "builtin" | "custom"
+const EntitySource = LiteralKit(["builtin", "custom"]).pipe(
+  $I.annotate("EntitySource", {
+    description: "Whether an entity came from wink's built-in or the learned custom ones."
+  })
+)
+
+type EntitySource = typeof EntitySource.Type
 
 const mapEntityOutput = (input: {
   readonly details: ReadonlyArray<EntityDetail>
@@ -289,7 +312,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
   const documentFor = Effect.fnUntraced(function* (input: {
     readonly text: string
     readonly id: string
-  }): Effect.fn.Return<Document, unknown> {
+  }): Effect.fn.Return<Document, TokenizationError> {
     const document = yield* tokenization.document(input.text)
     return Document.make({
       id: DocumentId.make(input.id),
@@ -303,7 +326,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
   const applyTransform = (input: {
     readonly operation: TransformOperation
     readonly text: string
-  }): Effect.Effect<string, unknown> =>
+  }): Effect.Effect<string, WinkUtilsError> =>
     TransformOperation.match(input.operation, {
       Lowercase: () => utils.lowerCase(input.text),
       Uppercase: () => utils.upperCase(input.text),
@@ -323,7 +346,10 @@ const makeToolkitHandlers = Effect.gen(function* () {
       return {
         characterCount: Str.length(text),
         sentenceCount: document.sentenceCount,
-        sentences: A.map(Chunk.toReadonlyArray(document.sentences), (sentence) => sentence.text),
+        sentences: document.sentences.pipe(
+          Chunk.toReadonlyArray,
+          A.map((sentence) => sentence.text)
+        ),
         tokenCount: A.length(tokens),
         tokens: A.map(tokens, tokenToAi),
         wordCount: A.length(A.filter(tokens, isWordLikeToken))
@@ -335,14 +361,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
   const BagOfWordsHandler = Effect.fn("WinkNlpToolkit.BagOfWords")(
     function* ({ text }: ParametersOf<"BagOfWords">): Effect.fn.Return<SuccessOf<"BagOfWords">, unknown> {
       const document = yield* documentFor({ id: "bag-of-words", text })
-      const terms = pipe(
-        R.toEntries(tokenBagOfWords(Chunk.toReadonlyArray(document.tokens))),
-        A.map(([value, count]) => ({ count, value })),
-        A.sortBy(
-          descendingNumber((entry: { readonly count: number; readonly value: string }) => entry.count),
-          ascendingString((entry: { readonly count: number; readonly value: string }) => entry.value)
-        )
-      )
+      const terms = document.tokens.pipe(Chunk.toReadonlyArray, tokenBagOfWords, rankedCounts)
       return {
         terms,
         totalTerms: Num.sumAll(A.map(terms, (entry) => entry.count)),
@@ -360,8 +379,8 @@ const makeToolkitHandlers = Effect.gen(function* () {
       const left = yield* documentFor({ id: "bow-text-1", text: text1 })
       const right = yield* documentFor({ id: "bow-text-2", text: text2 })
       const score = yield* similarity.bowCosine(
-        BagOfWords.make({ bow: tokenBagOfWords(Chunk.toReadonlyArray(left.tokens)), documentId: left.id }),
-        BagOfWords.make({ bow: tokenBagOfWords(Chunk.toReadonlyArray(right.tokens)), documentId: right.id })
+        BagOfWords.make({ bow: left.tokens.pipe(Chunk.toReadonlyArray, tokenBagOfWords), documentId: left.id }),
+        BagOfWords.make({ bow: right.tokens.pipe(Chunk.toReadonlyArray, tokenBagOfWords), documentId: right.id })
       )
       return { method: "BowCosine", score: score.score }
     },
@@ -412,7 +431,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
   const DocumentStats = Effect.fn("WinkNlpToolkit.DocumentStats")(
     function* ({ text }: ParametersOf<"DocumentStats">): Effect.fn.Return<SuccessOf<"DocumentStats">, unknown> {
       const document = yield* documentFor({ id: "document-stats", text })
-      const wordCount = A.length(A.filter(Chunk.toReadonlyArray(document.tokens), isWordLikeToken))
+      const wordCount = document.tokens.pipe(Chunk.toReadonlyArray, A.filter(isWordLikeToken), A.length)
       return {
         avgSentenceLength: document.sentenceCount > 0 ? wordCount / document.sentenceCount : 0,
         charCount: Str.length(text),
@@ -434,7 +453,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
       const tokens = Chunk.toReadonlyArray(document.tokens)
       const builtinEntities = mapEntityOutput({
         details: decodeEntityDetails(winkDocument.entities().out(its.detail)),
-        source: "builtin",
+        source: EntitySource.Enum.builtin,
         spans: decodeEntitySpans(winkDocument.entities().out(its.span)),
         tokens
       })
@@ -444,7 +463,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
           ? A.empty<(typeof builtinEntities)[number]>()
           : mapEntityOutput({
               details: decodeEntityDetails(winkDocument.customEntities().out(its.detail)),
-              source: "custom",
+              source: EntitySource.Enum.custom,
               spans: decodeEntitySpans(winkDocument.customEntities().out(its.span)),
               tokens
             })
@@ -568,12 +587,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
         set: () => utils.setOfNGrams(text, size)
       })
       const ngrams = pipe(
-        R.toEntries(result.ngrams),
-        A.map(([value, count]) => ({ count, value })),
-        A.sortBy(
-          descendingNumber((entry: { readonly count: number; readonly value: string }) => entry.count),
-          ascendingString((entry: { readonly count: number; readonly value: string }) => entry.value)
-        ),
+        rankedCounts(result.ngrams),
         A.take(limitOf({ available: result.uniqueNGrams, requested: topN }))
       )
       return {
@@ -655,7 +669,8 @@ const makeToolkitHandlers = Effect.gen(function* () {
             concurrency: 1
           })
           yield* Effect.forEach(documents, isolated.learnDocument, { concurrency: 1, discard: true })
-          const queryVector = yield* isolated.vectorizeDocument(yield* documentFor({ id: "rank-query", text: query }))
+          const queryDocument = yield* documentFor({ id: "rank-query", text: query })
+          const queryVector = yield* isolated.vectorizeDocument(queryDocument)
           const scores = yield* Effect.forEach(
             documents,
             (document, index) =>
@@ -683,7 +698,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
   const RemoveStopWords = Effect.fn("WinkNlpToolkit.RemoveStopWords")(
     function* ({ text }: ParametersOf<"RemoveStopWords">): Effect.fn.Return<SuccessOf<"RemoveStopWords">, unknown> {
       const document = yield* documentFor({ id: "remove-stop-words", text })
-      const wordLike = A.filter(Chunk.toReadonlyArray(document.tokens), isWordLikeToken)
+      const wordLike = document.tokens.pipe(Chunk.toReadonlyArray, A.filter(isWordLikeToken))
       const tokens = pipe(
         wordLike,
         A.filter((token) => !isStopWordToken(token)),
@@ -697,8 +712,9 @@ const makeToolkitHandlers = Effect.gen(function* () {
   const Sentences = Effect.fn("WinkNlpToolkit.Sentences")(
     function* ({ text }: ParametersOf<"Sentences">): Effect.fn.Return<SuccessOf<"Sentences">, unknown> {
       const document = yield* documentFor({ id: "sentences", text })
-      const sentences = A.getSomes(
-        A.map(Chunk.toReadonlyArray(document.sentences), (sentence) => {
+      const sentences = document.sentences.pipe(
+        Chunk.toReadonlyArray,
+        A.map((sentence) => {
           const tokens = Chunk.toReadonlyArray(sentence.tokens)
           return O.map(O.all([A.head(tokens), A.last(tokens)]), ([first, last]) => ({
             index: sentence.index,
@@ -706,7 +722,8 @@ const makeToolkitHandlers = Effect.gen(function* () {
             text: sentence.text,
             tokenCount: A.length(tokens)
           }))
-        })
+        }),
+        A.getSomes
       )
       return { sentenceCount: A.length(sentences), sentences }
     },
@@ -802,7 +819,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
       const document = yield* documentFor({ id: "word-count", text })
       return {
         characterCount: Str.length(text),
-        wordCount: A.length(A.filter(Chunk.toReadonlyArray(document.tokens), isWordLikeToken))
+        wordCount: document.tokens.pipe(Chunk.toReadonlyArray, A.filter(isWordLikeToken), A.length)
       }
     },
     observeWinkTool({ operation: "word_count", toolName: "WordCount" })
@@ -849,15 +866,23 @@ const makeToolkitHandlers = Effect.gen(function* () {
  *
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
  * import * as Stream from "effect/Stream"
  * import { NlpToolkit } from "@beep/nlp-processing/Tools/NlpToolkit"
  * import { WinkNlpToolkitLive } from "@beep/wink/WinkTools"
  *
- * const program = Effect.gen(function* () {
+ * const work = Effect.gen(function* () {
  *   const toolkit = yield* NlpToolkit
  *   const stream = yield* toolkit.handle("WordCount", { text: "Hello brave new world." })
  *   return yield* Stream.runCollect(stream)
- * }).pipe(Effect.provide(WinkNlpToolkitLive))
+ * })
+ *
+ * const program = Effect.gen(function* () {
+ *   const services = yield* Layer.build(WinkNlpToolkitLive)
+ *   return yield* work.pipe(Effect.provideContext(services))
+ * }).pipe(Effect.scoped)
+ *
+ * Effect.isEffect(program) // => true
  * ```
  *
  * @category layers

@@ -14,6 +14,7 @@ import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Inspectable from "effect/Inspectable"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
@@ -154,8 +155,9 @@ export const observeWinkWorkflow: {
    * import * as Effect from "effect/Effect"
    * import { observeWinkWorkflow } from "@beep/wink/WinkObservability"
    *
-   * Effect.runSync(observeWinkWorkflow(Effect.succeed("ok"), { name: "tokenize" }))
-   * // => "ok"
+   * const task = Effect.succeed("ok")
+   * const observed = observeWinkWorkflow(task, { name: "tokenize" })
+   * Effect.runSync(observed) // => "ok"
    * ```
    */
   <A, E, R>(effect: Effect.Effect<A, E, R>, options: WinkWorkflowObservationInput): Effect.Effect<A, E, R>
@@ -174,8 +176,10 @@ export const observeWinkWorkflow: {
 const messageOf = (error: unknown): string =>
   P.hasProperty(error, "message") && P.isString(error.message) ? error.message : Inspectable.toStringUnknown(error)
 
+const decodeTagged = S.decodeUnknownOption(S.Record(S.Literal("_tag"), S.String))
+
 const reasonOf = (error: unknown): { readonly reason?: string } =>
-  P.hasProperty(error, "_tag") && P.isString(error._tag) ? { reason: error._tag } : {}
+  O.match(decodeTagged(error), { onNone: () => ({}), onSome: (tagged) => ({ reason: tagged._tag }) })
 
 /**
  * An expected wink driver failure as the structured error an AI tool returns.
@@ -246,7 +250,10 @@ export const mapWinkToolError: {
    * import * as Exit from "effect/Exit"
    * import { mapWinkToolError } from "@beep/wink/WinkObservability"
    *
-   * Effect.fail("bad corpus").pipe(mapWinkToolError({ operation: "corpus.query", toolName: "QueryCorpus" }), Effect.runSyncExit, Exit.isFailure)
+   * const mapped = Effect.fail("bad corpus").pipe(
+   *   mapWinkToolError({ operation: "corpus.query", toolName: "QueryCorpus" })
+   * )
+   * Exit.isFailure(Effect.runSyncExit(mapped))
    * // => true
    * ```
    */
@@ -260,8 +267,9 @@ export const mapWinkToolError: {
    * import * as Effect from "effect/Effect"
    * import { mapWinkToolError } from "@beep/wink/WinkObservability"
    *
-   * Effect.runSync(mapWinkToolError(Effect.succeed(3), { operation: "corpus.query", toolName: "QueryCorpus" }))
-   * // => 3
+   * const task = Effect.succeed(3)
+   * const observed = mapWinkToolError(task, { operation: "corpus.query", toolName: "QueryCorpus" })
+   * Effect.runSync(observed) // => 3
    * ```
    */
   <A, E, R>(effect: Effect.Effect<A, E, R>, options: WinkToolObservationInput): Effect.Effect<A, AiToolError, R>
@@ -294,9 +302,9 @@ export const observeWinkTool: {
    * // => "ok"
    * ```
    */
-  (options: WinkToolObservationInput): <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, AiToolError, R>
+  (options: WinkToolObservationInput): <A, E, R>(handler: Effect.Effect<A, E, R>) => Effect.Effect<A, AiToolError, R>
   /**
-   * Data-first: the effect and the options.
+   * Data-first: the tool's handler and the options.
    *
    * **Example** (Observing a tool)
    *
@@ -304,15 +312,16 @@ export const observeWinkTool: {
    * import * as Effect from "effect/Effect"
    * import { observeWinkTool } from "@beep/wink/WinkObservability"
    *
-   * Effect.runSync(observeWinkTool(Effect.succeed(2), { operation: "tokenize", toolName: "Tokenize" }))
-   * // => 2
+   * const task = Effect.succeed(2)
+   * const observed = observeWinkTool(task, { operation: "tokenize", toolName: "Tokenize" })
+   * Effect.runSync(observed) // => 2
    * ```
    */
-  <A, E, R>(effect: Effect.Effect<A, E, R>, options: WinkToolObservationInput): Effect.Effect<A, AiToolError, R>
+  <A, E, R>(handler: Effect.Effect<A, E, R>, options: WinkToolObservationInput): Effect.Effect<A, AiToolError, R>
 } = dual(
   2,
-  <A, E, R>(effect: Effect.Effect<A, E, R>, options: WinkToolObservationInput): Effect.Effect<A, AiToolError, R> =>
-    effect.pipe(
+  <A, E, R>(handler: Effect.Effect<A, E, R>, options: WinkToolObservationInput): Effect.Effect<A, AiToolError, R> =>
+    handler.pipe(
       Span.before({ "app.nlp.operation": options.operation, "gen_ai.tool.name": options.toolName }),
       observeWinkWorkflow({ name: `tool.${options.toolName}` }),
       mapWinkToolError(options)

@@ -7,6 +7,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import model from "wink-eng-lite-web-model"
@@ -126,11 +127,14 @@ const replacedReference = Effect.fn("IntrinsicTest.replacedReference")(function*
     Effect.ensuring(Ref.set(ref, original))
   )
   assertSome(
-    O.map(Result.getFailure(result), (failure) => ({
-      reason: failure.reason,
-      total: failure.remainingWork + failure.workDebit,
-      workDebit: failure.workDebit
-    })),
+    result.pipe(
+      Result.getFailure,
+      O.map((failure) => ({
+        reason: failure.reason,
+        total: failure.remainingWork + failure.workDebit,
+        workDebit: failure.workDebit
+      }))
+    ),
     { reason: "EngineReplaced", total: fullWork, workDebit: winkIntrinsicNounQueryCost("joint") }
   )
 })
@@ -142,10 +146,7 @@ describe("intrinsic membership preserves raw contextual POS and engine ownership
       const cause = new Error("synthetic SDK constructor failure")
       const failingEngine: typeof winkNLP = () => throwInTest(cause)
       const result = yield* Effect.result(constructWinkWithIntrinsicOwner(failingEngine, model))
-      const engineFailure = O.filter(
-        Result.getFailure(result),
-        (failure): failure is WinkEngineError => failure instanceof WinkEngineError
-      )
+      const engineFailure = result.pipe(Result.getFailure, O.filter(S.is(WinkEngineError)))
       assertSome(
         O.map(engineFailure, (failure) => ({ cause: failure.cause, operation: failure.operation })),
         { cause, operation: "initialize" }
@@ -171,7 +172,10 @@ describe("intrinsic membership preserves raw contextual POS and engine ownership
       )
       const result = yield* Effect.result(capability.query(requestFor("joint")))
       assertSome(
-        O.map(Result.getFailure(result), (failure) => failure.reason),
+        result.pipe(
+          Result.getFailure,
+          O.map((failure) => failure.reason)
+        ),
         "Released"
       )
     })

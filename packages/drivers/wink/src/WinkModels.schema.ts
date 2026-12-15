@@ -233,7 +233,7 @@ export class WinkEngineCustomEntities extends S.Class<WinkEngineCustomEntities, 
      */
     (name: EntityGroupName | string): (patterns: CustomEntityPatterns) => WinkEngineCustomEntities
     /**
-     * Data-first: the group's name and its patterns.
+     * Data-first: the patterns, then the group's name.
      *
      * **Example** (Skipping a pattern with no element)
      *
@@ -241,12 +241,12 @@ export class WinkEngineCustomEntities extends S.Class<WinkEngineCustomEntities, 
      * import { make } from "@beep/nlp-processing/Core/PatternBuilders"
      * import { WinkEngineCustomEntities } from "@beep/wink/WinkModels"
      *
-     * WinkEngineCustomEntities.fromPatterns("none", [make("empty", [])]).isEmpty()
+     * WinkEngineCustomEntities.fromPatterns([make("empty", [])], "none").isEmpty()
      * // => true
      * ```
      */
-    (name: EntityGroupName | string, patterns: CustomEntityPatterns): WinkEngineCustomEntities
-  } = dual(2, (name: EntityGroupName | string, patterns: CustomEntityPatterns): WinkEngineCustomEntities => {
+    (patterns: CustomEntityPatterns, name: EntityGroupName | string): WinkEngineCustomEntities
+  } = dual(2, (patterns: CustomEntityPatterns, name: EntityGroupName | string): WinkEngineCustomEntities => {
     const groupName = EntityGroupName.make(name)
     const given = Chunk.isChunk(patterns) ? Chunk.toReadonlyArray(patterns) : patterns
     return WinkEngineCustomEntities.make({

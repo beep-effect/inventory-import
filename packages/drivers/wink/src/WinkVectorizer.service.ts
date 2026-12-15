@@ -32,6 +32,7 @@ import { WinkEngine } from "./Wink.service.ts"
 import { WinkStringArray } from "./WinkModels.schema.ts"
 import { observeWinkWorkflow } from "./WinkObservability.rules.ts"
 import { loadBM25Vectorizer, normalizeTokenText } from "./internal/bm25.ts"
+import { decodeOutput } from "./internal/decodeOutput.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -58,8 +59,37 @@ export class VectorizerError extends S.TaggedError<VectorizerError, { readonly b
   static readonly encodeEffect = S.encodeEffect(VectorizerError)
   static readonly equivalence = S.toEquivalence(VectorizerError)
 
+  /**
+   * Make the failure of one vectorizer operation from the cause it raised.
+   *
+   * @category constructors
+   */
   static readonly fromCause: {
+    /**
+     * Data-last: the operation first, for a `catch` handler.
+     *
+     * **Example** (Name the operation, then the cause)
+     *
+     * ```ts
+     * import { VectorizerError } from "@beep/wink/WinkVectorizer"
+     *
+     * VectorizerError.fromCause("learn")("no tokens").operation
+     * // => "learn"
+     * ```
+     */
     (operation: string): (cause: unknown) => VectorizerError
+    /**
+     * Data-first: the cause and the operation.
+     *
+     * **Example** (A vectorizer that failed)
+     *
+     * ```ts
+     * import { VectorizerError } from "@beep/wink/WinkVectorizer"
+     *
+     * VectorizerError.fromCause("no tokens", "learn").message
+     * // => "Wink vectorizer learn failed: no tokens"
+     * ```
+     */
     (cause: unknown, operation: string): VectorizerError
   } = dual(2, (cause: unknown, operation: string): VectorizerError =>
     VectorizerError.make({
@@ -69,8 +99,37 @@ export class VectorizerError extends S.TaggedError<VectorizerError, { readonly b
     })
   )
 
+  /**
+   * Make the failure of one vectorizer operation from what went wrong, with no cause.
+   *
+   * @category constructors
+   */
   static readonly fromMessage: {
+    /**
+     * Data-last: the operation first, the message applied last.
+     *
+     * **Example** (Name the operation, then the message)
+     *
+     * ```ts
+     * import { VectorizerError } from "@beep/wink/WinkVectorizer"
+     *
+     * VectorizerError.fromMessage("getDocumentTermFrequencies")("No document at index 3").operation
+     * // => "getDocumentTermFrequencies"
+     * ```
+     */
     (operation: string): (message: string) => VectorizerError
+    /**
+     * Data-first: the message and the operation.
+     *
+     * **Example** (A query out of range)
+     *
+     * ```ts
+     * import { VectorizerError } from "@beep/wink/WinkVectorizer"
+     *
+     * VectorizerError.fromMessage("No document at index 3", "getDocumentTermFrequencies").message
+     * // => "No document at index 3"
+     * ```
+     */
     (message: string, operation: string): VectorizerError
   } = dual(2, (message: string, operation: string): VectorizerError => VectorizerError.make({ message, operation }))
 }
@@ -146,12 +205,21 @@ export interface WinkVectorizerShape {
  * import { WinkTokenization } from "@beep/wink/WinkTokenization"
  * import { WinkVectorizer, WinkVectorizerLive } from "@beep/wink/WinkVectorizer"
  *
- * const program = Effect.gen(function* () {
+ * const work = Effect.gen(function* () {
  *   const vectorizer = yield* WinkVectorizer
  *   const document = yield* tokenizeToDocument("Ada wrote code.")
  *   yield* vectorizer.learnDocument(document)
  *   return yield* vectorizer.vectorizeDocument(document)
- * }).pipe(Effect.provide(Layer.mergeAll(WinkVectorizerLive, WinkTokenization).pipe(Layer.provide(WinkEngineLive))))
+ * })
+ *
+ * const program = Effect.gen(function* () {
+ *   const services = yield* Layer.build(
+ *     Layer.mergeAll(WinkVectorizerLive, WinkTokenization).pipe(Layer.provide(WinkEngineLive))
+ *   )
+ *   return yield* work.pipe(Effect.provideContext(services))
+ * }).pipe(Effect.scoped)
+ *
+ * Effect.isEffect(program) // => true
  * ```
  *
  * @category services
@@ -170,26 +238,8 @@ interface VectorizerState {
   readonly vectorizer: BM25VectorizerInstance
 }
 
-interface DecodeInput {
-  readonly value: unknown
-  readonly operation: string
-}
-
-const decodeStringArray = (input: DecodeInput): Effect.Effect<ReadonlyArray<string>, VectorizerError> =>
-  Effect.fromResult(WinkStringArray.decodeUnknownResult(input.value)).pipe(
-    Effect.mapError(() =>
-      VectorizerError.fromMessage(`Invalid ${input.operation} result: expected string[]`, input.operation)
-    )
-  )
-
-const decodeTermFrequencyPairs = (
-  input: DecodeInput
-): Effect.Effect<ReadonlyArray<readonly [string, number]>, VectorizerError> =>
-  Effect.fromResult(TermFrequencyPairs.decodeUnknownResult(input.value)).pipe(
-    Effect.mapError(() =>
-      VectorizerError.fromMessage(`Invalid ${input.operation} result: expected [string, number][]`, input.operation)
-    )
-  )
+const invalidResult = (input: { readonly expected: string; readonly operation: string }) => (): VectorizerError =>
+  VectorizerError.fromMessage(`Invalid ${input.operation} result: expected ${input.expected}`, input.operation)
 
 const learnDocumentState = (input: {
   readonly state: VectorizerState
@@ -218,14 +268,24 @@ const makeWinkVectorizer = Effect.gen(function* () {
       ? Effect.succeed(document.tokens.pipe(Chunk.toReadonlyArray, A.map(normalizeTokenText)))
       : engine.getWinkDoc(document.text).pipe(
           Effect.flatMap((winkDocument) =>
-            decodeStringArray({ operation: "readNormalizedTokens", value: winkDocument.tokens().out(its.normal) })
+            decodeOutput({
+              decode: WinkStringArray.decodeUnknownResult,
+              invalid: invalidResult({ expected: "string[]", operation: "readNormalizedTokens" }),
+              value: winkDocument.tokens().out(its.normal)
+            })
           ),
           Effect.mapError(VectorizerError.fromCause("readNormalizedTokens"))
         )
 
   const getTerms = (vectorizer: BM25VectorizerInstance): Effect.Effect<ReadonlyArray<string>, VectorizerError> =>
     Effect.try({ try: () => vectorizer.out(its.terms), catch: VectorizerError.fromCause("terms") }).pipe(
-      Effect.flatMap((value) => decodeStringArray({ operation: "terms", value }))
+      Effect.flatMap((value) =>
+        decodeOutput({
+          decode: WinkStringArray.decodeUnknownResult,
+          invalid: invalidResult({ expected: "string[]", operation: "terms" }),
+          value
+        })
+      )
     )
 
   const getTermFrequencies = (read: {
@@ -236,7 +296,13 @@ const makeWinkVectorizer = Effect.gen(function* () {
       try: () => read.vectorizer.doc(read.docIndex).out(its.tf),
       catch: VectorizerError.fromCause("tf")
     }).pipe(
-      Effect.flatMap((value) => decodeTermFrequencyPairs({ operation: "tf", value })),
+      Effect.flatMap((value) =>
+        decodeOutput({
+          decode: TermFrequencyPairs.decodeUnknownResult,
+          invalid: invalidResult({ expected: "[string, number][]", operation: "tf" }),
+          value
+        })
+      ),
       Effect.map(A.map(([term, frequency]) => TermFrequency.make({ frequency, term })))
     )
 

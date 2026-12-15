@@ -12,6 +12,7 @@ import { Stem } from "@beep/nlp-processing/Tools/Stem"
 import { WordCount } from "@beep/nlp-processing/Tools/WordCount"
 import { WinkNlpToolkitLive } from "@beep/wink/WinkTools"
 
+import type { RunToolError } from "./support/runTool.ts"
 import { runTool } from "./support/runTool.ts"
 
 type ToolkitHandlers = Tool.HandlersFor<typeof NlpToolkit.tools>
@@ -20,7 +21,7 @@ describe("Adjunct-parity NLP tools", () => {
   it.layer(WinkNlpToolkitLive, { timeout: "30 seconds" })("WordCount counts word-like tokens", (it) => {
     it.effect(
       "WordCount counts word-like tokens",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ToolkitHandlers> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RunToolError | S.SchemaError, ToolkitHandlers> {
         const first = yield* runTool({ name: "WordCount", params: { text: "Hello brave new world." } })
         assertFalse(first.isFailure)
         const success = yield* S.decodeUnknownEffect(WordCount.successSchema)(first.encodedResult)
@@ -32,7 +33,7 @@ describe("Adjunct-parity NLP tools", () => {
   it.layer(WinkNlpToolkitLive, { timeout: "30 seconds" })("RemoveStopWords drops at least one stop word", (it) => {
     it.effect(
       "RemoveStopWords drops at least one stop word",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ToolkitHandlers> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RunToolError | S.SchemaError, ToolkitHandlers> {
         const first = yield* runTool({
           name: "RemoveStopWords",
           params: { text: "the quick brown fox jumps over the lazy dog" }
@@ -47,7 +48,7 @@ describe("Adjunct-parity NLP tools", () => {
   it.layer(WinkNlpToolkitLive, { timeout: "30 seconds" })("Paragraphize splits on blank-line boundaries", (it) => {
     it.effect(
       "Paragraphize splits on blank-line boundaries",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ToolkitHandlers> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RunToolError | S.SchemaError, ToolkitHandlers> {
         const first = yield* runTool({ name: "Paragraphize", params: { text: "A.\n\nB." } })
         assertFalse(first.isFailure)
         const success = yield* S.decodeUnknownEffect(Paragraphize.successSchema)(first.encodedResult)
@@ -59,7 +60,7 @@ describe("Adjunct-parity NLP tools", () => {
   it.layer(WinkNlpToolkitLive, { timeout: "30 seconds" })("Stem returns a stem for each word token", (it) => {
     it.effect(
       "Stem returns a stem for each word token",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ToolkitHandlers> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RunToolError | S.SchemaError, ToolkitHandlers> {
         const first = yield* runTool({ name: "Stem", params: { text: "running runners ran" } })
         assertFalse(first.isFailure)
         const success = yield* S.decodeUnknownEffect(Stem.successSchema)(first.encodedResult)

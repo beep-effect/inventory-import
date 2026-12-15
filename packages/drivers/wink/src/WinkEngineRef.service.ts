@@ -46,11 +46,18 @@ export interface WinkEngineRefShape {
  * import { WinkEngineLive } from "@beep/wink/Wink"
  * import { WinkEngineRef, WinkEngineRefLive } from "@beep/wink/WinkEngineRef"
  *
- * const program = Effect.gen(function* () {
+ * const work = Effect.gen(function* () {
  *   const ref = yield* WinkEngineRef
  *   const state = yield* Ref.get(ref.getRef())
  *   return state.instanceId
- * }).pipe(Effect.provide(WinkEngineRefLive.pipe(Layer.provide(WinkEngineLive))))
+ * })
+ *
+ * const program = Effect.gen(function* () {
+ *   const services = yield* Layer.build(WinkEngineRefLive.pipe(Layer.provide(WinkEngineLive)))
+ *   return yield* work.pipe(Effect.provideContext(services))
+ * }).pipe(Effect.scoped)
+ *
+ * Effect.isEffect(program) // => true
  * ```
  *
  * @category services

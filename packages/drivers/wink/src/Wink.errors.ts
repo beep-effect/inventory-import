@@ -68,6 +68,11 @@ export class WinkEngineError extends S.TaggedError<WinkEngineError, { readonly b
   /** The failure of one runtime operation, its message rendering the cause. */
   static readonly equivalence = S.toEquivalence(WinkEngineError)
 
+  /**
+   * Make the failure of one runtime operation from the cause it raised.
+   *
+   * @category constructors
+   */
   static readonly fromCause: {
     /**
      * Data-last: the operation first, for a `catch` handler.
@@ -134,6 +139,11 @@ export class WinkTokenizationError extends S.TaggedError<WinkTokenizationError, 
   /** The failure of one tokenization operation, its message rendering the cause. */
   static readonly equivalence = S.toEquivalence(WinkTokenizationError)
 
+  /**
+   * Make the failure of one tokenization operation from the cause it raised and the text it read.
+   *
+   * @category constructors
+   */
   static readonly fromCause: {
     /**
      * Data-last: the operation and its options first, for a `catch` handler.
@@ -207,6 +217,11 @@ export class WinkEntityError extends S.TaggedError<WinkEntityError, { readonly b
   /** The failure of one entity operation, its message rendering the cause. */
   static readonly equivalence = S.toEquivalence(WinkEntityError)
 
+  /**
+   * Make the failure of one entity operation from the cause it raised and the entity group it learned.
+   *
+   * @category constructors
+   */
   static readonly fromCause: {
     /**
      * Data-last: the operation and its options first, for a `catch` handler.

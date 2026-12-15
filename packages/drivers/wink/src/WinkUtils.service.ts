@@ -75,8 +75,37 @@ export class WinkUtilsError extends S.TaggedError<WinkUtilsError, { readonly bra
 ) {
   static readonly equivalence = S.toEquivalence(WinkUtilsError)
 
+  /**
+   * Make the failure of one helper from the cause it raised.
+   *
+   * @category constructors
+   */
   static readonly fromCause: {
+    /**
+     * Data-last: the helper first, for a `catch` handler.
+     *
+     * **Example** (Name the helper, then the cause)
+     *
+     * ```ts
+     * import { WinkUtilsError } from "@beep/wink/WinkUtils"
+     *
+     * WinkUtilsError.fromCause("lowerCase")("bad text").operation
+     * // => "lowerCase"
+     * ```
+     */
     (operation: string): (cause: unknown) => WinkUtilsError
+    /**
+     * Data-first: the cause and the helper.
+     *
+     * **Example** (A helper that failed)
+     *
+     * ```ts
+     * import { WinkUtilsError } from "@beep/wink/WinkUtils"
+     *
+     * WinkUtilsError.fromCause("bad text", "lowerCase").message
+     * // => "Wink utility lowerCase failed: bad text"
+     * ```
+     */
     (cause: unknown, operation: string): WinkUtilsError
   } = dual(2, (cause: unknown, operation: string): WinkUtilsError =>
     WinkUtilsError.make({
@@ -155,12 +184,20 @@ export interface WinkUtilsShape {
  *
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
  * import { WinkUtils, WinkUtilsLive } from "@beep/wink/WinkUtils"
  *
- * const program = Effect.gen(function* () {
+ * const work = Effect.gen(function* () {
  *   const utils = yield* WinkUtils
  *   return yield* utils.bagOfNGrams("banana", 2)
- * }).pipe(Effect.provide(WinkUtilsLive))
+ * })
+ *
+ * const program = Effect.gen(function* () {
+ *   const services = yield* Layer.build(WinkUtilsLive)
+ *   return yield* work.pipe(Effect.provideContext(services))
+ * }).pipe(Effect.scoped)
+ *
+ * Effect.isEffect(program) // => true
  * ```
  *
  * @category services
@@ -196,25 +233,12 @@ const sanitizeNGramResult = (value: unknown): NGramResult => {
   })
 }
 
-const stringOperation = (operation: {
+const utilityOperation = <I, O>(operation: {
   readonly name: string
-  readonly apply: (text: string) => string
-}): ((text: string) => Effect.Effect<string, WinkUtilsError>) =>
-  Effect.fn(`Wink.WinkUtils.${operation.name}`)(function* (text: string): Effect.fn.Return<string, WinkUtilsError> {
-    return yield* Effect.try({ try: () => operation.apply(text), catch: WinkUtilsError.fromCause(operation.name) })
-  }, observeUtils(operation.name))
-
-const tokenOperation = (operation: {
-  readonly name: string
-  readonly apply: (tokens: Array<string>) => ReadonlyArray<string>
-}): ((tokens: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<string>, WinkUtilsError>) =>
-  Effect.fn(`Wink.WinkUtils.${operation.name}`)(function* (
-    tokens: ReadonlyArray<string>
-  ): Effect.fn.Return<ReadonlyArray<string>, WinkUtilsError> {
-    return yield* Effect.try({
-      try: () => operation.apply(A.fromIterable(tokens)),
-      catch: WinkUtilsError.fromCause(operation.name)
-    })
+  readonly apply: (input: I) => O
+}): ((input: I) => Effect.Effect<O, WinkUtilsError>) =>
+  Effect.fn(`Wink.WinkUtils.${operation.name}`)(function* (input: I): Effect.fn.Return<O, WinkUtilsError> {
+    return yield* Effect.try({ try: () => operation.apply(input), catch: WinkUtilsError.fromCause(operation.name) })
   }, observeUtils(operation.name))
 
 interface NGramInput {
@@ -271,40 +295,36 @@ const makeWinkUtils = Effect.sync(() => {
     apply: ({ size, text }) => setOfNGramsOf(text, size),
     name: "setOfNGrams"
   })
-  const lowerCase: WinkUtilsShape["lowerCase"] = stringOperation({ apply: lowerCaseOf, name: "lowerCase" })
-  const removeElisions: WinkUtilsShape["removeElisions"] = stringOperation({
+  const lowerCase: WinkUtilsShape["lowerCase"] = utilityOperation({ apply: lowerCaseOf, name: "lowerCase" })
+  const removeElisions: WinkUtilsShape["removeElisions"] = utilityOperation({
     apply: removeElisionsOf,
     name: "removeElisions"
   })
-  const removeExtraSpaces: WinkUtilsShape["removeExtraSpaces"] = stringOperation({
+  const removeExtraSpaces: WinkUtilsShape["removeExtraSpaces"] = utilityOperation({
     apply: removeExtraSpacesOf,
     name: "removeExtraSpaces"
   })
-  const removeHTMLTags: WinkUtilsShape["removeHTMLTags"] = stringOperation({
+  const removeHTMLTags: WinkUtilsShape["removeHTMLTags"] = utilityOperation({
     apply: removeHTMLTagsOf,
     name: "removeHTMLTags"
   })
-  const removePunctuations: WinkUtilsShape["removePunctuations"] = stringOperation({
+  const removePunctuations: WinkUtilsShape["removePunctuations"] = utilityOperation({
     apply: removePunctuationsOf,
     name: "removePunctuations"
   })
-  const removeSplChars: WinkUtilsShape["removeSplChars"] = stringOperation({
+  const removeSplChars: WinkUtilsShape["removeSplChars"] = utilityOperation({
     apply: removeSplCharsOf,
     name: "removeSplChars"
   })
-  const retainAlphaNums: WinkUtilsShape["retainAlphaNums"] = stringOperation({
+  const retainAlphaNums: WinkUtilsShape["retainAlphaNums"] = utilityOperation({
     apply: retainAlphaNumsOf,
     name: "retainAlphaNums"
   })
-  const trim: WinkUtilsShape["trim"] = stringOperation({ apply: trimOf, name: "trim" })
-  const upperCase: WinkUtilsShape["upperCase"] = stringOperation({ apply: upperCaseOf, name: "upperCase" })
-  const phonetize: WinkUtilsShape["phonetize"] = tokenOperation({ apply: phonetizeOf, name: "phonetize" })
-  const soundex: WinkUtilsShape["soundex"] = tokenOperation({ apply: soundexOf, name: "soundex" })
-  const sentences: WinkUtilsShape["sentences"] = Effect.fn("Wink.WinkUtils.sentences")(function* (
-    text: string
-  ): Effect.fn.Return<ReadonlyArray<string>, WinkUtilsError> {
-    return yield* Effect.try({ try: () => sentencesOf(text), catch: WinkUtilsError.fromCause("sentences") })
-  }, observeUtils("sentences"))
+  const trim: WinkUtilsShape["trim"] = utilityOperation({ apply: trimOf, name: "trim" })
+  const upperCase: WinkUtilsShape["upperCase"] = utilityOperation({ apply: upperCaseOf, name: "upperCase" })
+  const phonetize: WinkUtilsShape["phonetize"] = utilityOperation({ apply: phonetizeOf, name: "phonetize" })
+  const soundex: WinkUtilsShape["soundex"] = utilityOperation({ apply: soundexOf, name: "soundex" })
+  const sentences: WinkUtilsShape["sentences"] = utilityOperation({ apply: sentencesOf, name: "sentences" })
 
   return WinkUtils.of({
     bagOfNGrams,

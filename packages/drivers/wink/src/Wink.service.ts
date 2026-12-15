@@ -9,7 +9,6 @@ import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as MutableList from "effect/MutableList"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
@@ -30,6 +29,8 @@ import type { WinkIntrinsicNounShape } from "./WinkIntrinsicNounModels.rules.ts"
 import { WinkEngineCustomEntities } from "./WinkModels.schema.ts"
 import { observeWinkWorkflow } from "./WinkObservability.rules.ts"
 import { $I } from "./internal/identity.ts"
+import { itemsOf } from "./internal/items.ts"
+import type { WinkIntrinsicOwner } from "./internal/winkIntrinsicRuntime.ts"
 import { constructWinkWithIntrinsicOwner } from "./internal/winkIntrinsicRuntime.ts"
 
 /**
@@ -148,12 +149,20 @@ export interface WinkEngineShape {
  *
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
  * import { WinkEngine, WinkEngineLive } from "@beep/wink/Wink"
  *
- * const program = Effect.gen(function* () {
+ * const work = Effect.gen(function* () {
  *   const engine = yield* WinkEngine
  *   return yield* engine.getWinkTokenCount("Ada wrote code.")
- * }).pipe(Effect.provide(WinkEngineLive))
+ * })
+ *
+ * const program = Effect.gen(function* () {
+ *   const services = yield* Layer.build(WinkEngineLive)
+ *   return yield* work.pipe(Effect.provideContext(services))
+ * }).pipe(Effect.scoped)
+ *
+ * Effect.isEffect(program) // => true
  * ```
  *
  * @category services
@@ -176,18 +185,15 @@ const copyCustomEntities = (customEntities: WinkEngineCustomEntities): Array<Cus
 
 const observeEngine = (operation: string) => observeWinkWorkflow({ name: `engine.${operation}` })
 
-const collectTokens = (document: WinkDocument): ReadonlyArray<ItemToken> => {
-  const tokens = MutableList.make<ItemToken>()
-  document.tokens().each((token: ItemToken) => {
-    MutableList.append(tokens, token)
-  })
-  return MutableList.takeAll(tokens)
-}
+const releaseOwner = (owner: WinkIntrinsicOwner): Effect.Effect<void> => owner.release
 
 const makeWinkEngine = Effect.gen(function* () {
-  const runtime = yield* Effect.acquireRelease(lazyBundlerVisibleWinkRuntime, ({ owner }) => owner.release)
+  const runtime = yield* Effect.acquireRelease(lazyBundlerVisibleWinkRuntime, (acquired) =>
+    releaseOwner(acquired.owner)
+  )
   const { nlp } = runtime
-  const intrinsicNoun = yield* Effect.cached(runtime.owner.activate)
+  const owner: WinkIntrinsicOwner = runtime.owner
+  const intrinsicNoun = yield* Effect.cached(owner.activate)
   const instanceCounterRef = yield* Ref.make(0)
   const initialTimeMs = yield* Clock.currentTimeMillis
   const stateRef = yield* Ref.make<WinkEngineRuntimeState>({
@@ -196,7 +202,7 @@ const makeWinkEngine = Effect.gen(function* () {
     nlp
   })
 
-  runtime.owner.setCurrent(Ref.get(stateRef).pipe(Effect.map((state) => state.nlp === nlp)))
+  owner.setCurrent(Ref.get(stateRef).pipe(Effect.map((state) => state.nlp === nlp)))
 
   const allocateInstanceId = Effect.fnUntraced(function* (): Effect.fn.Return<InstanceId> {
     const counter = yield* Ref.updateAndGet(instanceCounterRef, Num.increment)
@@ -223,7 +229,7 @@ const makeWinkEngine = Effect.gen(function* () {
   ): Effect.fn.Return<ReadonlyArray<ItemToken>, WinkTokenizationError> {
     const state = yield* Ref.get(stateRef)
     return yield* Effect.try({
-      try: () => collectTokens(state.nlp.readDoc(text)),
+      try: () => itemsOf<ItemToken>(state.nlp.readDoc(text).tokens()),
       catch: WinkTokenizationError.fromCause("tokens", { text })
     })
   }, observeEngine("get_wink_tokens"))
@@ -281,12 +287,20 @@ const makeWinkEngine = Effect.gen(function* () {
  *
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
  * import { WinkEngine, WinkEngineLive } from "@beep/wink/Wink"
  *
- * const program = Effect.gen(function* () {
+ * const work = Effect.gen(function* () {
  *   const engine = yield* WinkEngine
  *   return yield* engine.getCurrentCustomEntities
- * }).pipe(Effect.provide(WinkEngineLive))
+ * })
+ *
+ * const program = Effect.gen(function* () {
+ *   const services = yield* Layer.build(WinkEngineLive)
+ *   return yield* work.pipe(Effect.provideContext(services))
+ * }).pipe(Effect.scoped)
+ *
+ * Effect.isEffect(program) // => true
  * ```
  *
  * @category layers

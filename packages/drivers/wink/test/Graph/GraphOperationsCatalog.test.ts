@@ -48,7 +48,10 @@ describe("Catalog backend-backed operations", () => {
         const root = yield* EG.makeNode("dogs run", {})
         const children = yield* Catalog.posTag.operation.run(root)
         strictEqual(A.length(children), 2)
-        assertTrue(O.exists(A.head(children), (child) => P.isString(child.data.tag)))
+        A.head(children).pipe(
+          O.exists((child) => P.isString(child.data.tag)),
+          assertTrue
+        )
       })
     )
   })
@@ -60,7 +63,10 @@ describe("Catalog backend-backed operations", () => {
         const root = yield* EG.makeNode("running dogs", {})
         const children = yield* Catalog.lemmatize.operation.run(root)
         strictEqual(A.length(children), 2)
-        assertTrue(O.exists(A.head(children), (child) => P.isString(child.data.lemma)))
+        A.head(children).pipe(
+          O.exists((child) => P.isString(child.data.lemma)),
+          assertTrue
+        )
       })
     )
   })
