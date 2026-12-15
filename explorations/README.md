@@ -100,7 +100,8 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   ladder on 24 files from history, and 24 decisions. Graduated to the goal `traits` (2026-12-03), not yet begun.
 
 - [JSDoc interconnections](jsdoc-interconnections/README.md) explores how to require links between schemas and
-  their encoded types and review every first-party module for useful connections.
+  their encoded types and review every first-party module for useful connections. Graduated on 2026-12-15 to
+  `doc-link-inventory`, `doc-link-law` and `doc-link-sweep`.
 
 - [documentation](documentation/README.md): what a doc comment and a code comment may hold, how the standard is
   checked and kept true, and how it is published as an API reference. Eleven reports, a trial page on `effect/ui`

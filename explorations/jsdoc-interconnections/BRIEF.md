@@ -124,10 +124,11 @@ Do not rewrite the repository or launch the sweep as part of opening this packet
 
 ## Map
 
-Proposed goal names only. No goals have graduated.
+Graduated on 2026-12-15. The first slice pairs the two account schemas with the right members
+using the checker before reading any tags. Test the wrong destination from the trial.
 
-| Slice | Start when | Reuse and new work |
+| Goal | Start when | Existing code and new work |
 | --- | --- | --- |
-| `doc-link-inventory` | First | Extend the extractor with file reconciliation and an expected-pair report. Prove the account example and counterexamples. |
-| `doc-link-law` | The pilot identifies the right records | Extend the documentation laws, update DOC-9 and the documentation skill, and test merge-base regressions and rendering. |
-| `doc-link-sweep` | The law catches regressions | Extend the documentation loop with complete review receipts. Pilot one package, expand to all owners, then delete the transition check. |
+| [Inventory](../../goals/doc-link-inventory/SPEC.md) | First | Reuse [source records](../../packages/tooling/tool/cli/src/commands/Docs/DocSource.rules.ts) and [schema recognition](../../packages/tooling/tool/cli/src/commands/Docs/DocFacets.rules.ts). NET-NEW expected pairs and file reconciliation. |
+| [Law](../../goals/doc-link-law/SPEC.md) | Inventory proves identity | Extend [link validation](../../packages/tooling/tool/cli/src/commands/Laws/DocLinks.check.ts). NET-NEW shared diagnostics and merge-base comparison. |
+| [Sweep](../../goals/doc-link-sweep/SPEC.md) | Regressions fail | Extend [the loop](../../packages/tooling/tool/cli/src/commands/Docs/DocLoop.task.ts). NET-NEW full review receipts, pilot and rollout. |
