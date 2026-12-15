@@ -1509,6 +1509,19 @@
         "vitest": "catalog:",
       },
     },
+    "packages/foundation/testing/schema-tests": {
+      "name": "@beep/schema-tests",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/foundation/testing/test-throw": {
       "name": "@beep/test-throw",
       "version": "0.0.0",
@@ -2143,6 +2156,8 @@
     "@beep/sbom": ["@beep/sbom@workspace:packages/foundation/modeling/sbom"],
 
     "@beep/schema": ["@beep/schema@workspace:packages/foundation/modeling/schema"],
+
+    "@beep/schema-tests": ["@beep/schema-tests@workspace:packages/foundation/testing/schema-tests"],
 
     "@beep/semantic-web": ["@beep/semantic-web@workspace:packages/foundation/capability/semantic-web"],
 

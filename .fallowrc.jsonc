@@ -251,6 +251,8 @@
       "packages/foundation/testing/import-graph/tsconfig.test.json",
       "packages/foundation/testing/memory-file-system/tsconfig.json",
       "packages/foundation/testing/memory-file-system/tsconfig.test.json",
+      "packages/foundation/testing/schema-tests/tsconfig.json",
+      "packages/foundation/testing/schema-tests/tsconfig.test.json",
       "packages/foundation/testing/test-throw/tsconfig.json",
       "packages/foundation/testing/test-throw/tsconfig.test.json",
       "packages/foundation/typing/unsafe-assert/tsconfig.json",
