@@ -6,7 +6,7 @@ description: "Assignments, command transcripts and hosted check results for the 
 
 # Three changes in fresh clones at f462562d19
 
-The [four original assignments](2026-12-15-trial-assignments.txt) include the
+The [trial assignments](2026-12-15-trial-assignments.txt) include the
 [generated app trial](2026-12-15-fresh-trials.md). The three inside agents worked independently.
 Each clone shared the same base with the reference, `f462562d19cf75495017ac468a536a57eb4403bb`.
 Each hosted workflow checked out the source commit below before the frozen install and
@@ -79,8 +79,14 @@ checks that commit.
 
 The ontology refusal named P3, P13 and the field but omitted both required edits. The agent
 looked up the rules independently. The [diagnostic change](https://github.com/beep-effect/inventory-import/pull/1899)
-adds the annotation and placement instructions. Repeat the field trial once the reference
-includes the change. This run alone cannot establish that the new message helps.
+adds the annotation and placement instructions. The original run alone cannot establish that the new message helps.
+
+## Independent repeat of Shelf code
+
+A new agent started in a clean clone at
+[27287577](https://github.com/beep-effect/inventory-import/commit/27287577b447083da8d297483511f5b3cac50205).
+The reference now contains the diagnostic change. The assignment changed only the clone and
+transcript paths and the reference commit. The agent received no prior implementation or findings.
 
 ## Unit proposal
 
