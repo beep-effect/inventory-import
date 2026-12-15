@@ -7,9 +7,10 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -191,6 +192,7 @@ export const ruleFiles: ReadonlyArray<string> = A.map(
     "commands/Check/Check.command.ts",
     "commands/Check/CheckProfile.schema.ts",
     "commands/Check/CheckProfile.command.ts",
+    "commands/Check/CheckTier.schema.ts",
     "commands/Check/CheckChange.task.ts",
     "commands/Check/CiPartition.schema.ts",
     "commands/Check/CiPartitions.data.ts",
@@ -395,6 +397,348 @@ export declare namespace ProfileJob {
     | "two-reviewers"
     | "preview"
     | "fallow"
+}
+
+/**
+ * A kind of check a root settings file or task input reaches
+ *
+ * **Details**
+ *
+ * Each workspace and root check belongs to one of these kinds: package `lint`, formatter `format`, type-checking
+ * `types`, fast and slow `test` suites, production `build`, model `proof` (`prove`, `verify`, `fold`,
+ * `mutants:sample`), root `laws`, `fallow` checks (`audit`, `similar-code-review`), and `preview` deploys.
+ *
+ * @category models
+ */
+export const TaskKind = LiteralKit([
+  "Lint",
+  "Format",
+  "Types",
+  "Test",
+  "Build",
+  "Proof",
+  "Laws",
+  "Fallow",
+  "Preview"
+]).pipe($I.annotate("TaskKind", { description: "A kind of check a root settings file or task input reaches" }))
+
+export type TaskKind = typeof TaskKind.Type
+
+export declare namespace TaskKind {
+  /**
+   * The encoded value of `TaskKind`, written out.
+   *
+   * @category models
+   */
+  export type Encoded = "Lint" | "Format" | "Types" | "Test" | "Build" | "Proof" | "Laws" | "Fallow" | "Preview"
+}
+
+/**
+ * One tracked root settings file outside a workspace, and the task kinds a change to it reaches
+ *
+ * **Details**
+ *
+ * Files at the repository root that belong neither to a workspace nor to the documents table, and are not on the
+ * `alwaysRun` list or the lockfile: each lists the task kinds that read it (either directly or through generated
+ * files) so a change to a lint profile runs lint and laws without tests, builds, proofs or deploys.
+ *
+ * @category models
+ */
+export class RootSetting extends S.Opaque<RootSetting, { readonly brand: unique symbol }>()(
+  S.Struct({
+    path: S.NonEmptyString.pipe(S.annotateKey({ description: "The root file path from the repository root" })),
+    kinds: S.Array(TaskKind).pipe(S.annotateKey({ description: "The task kinds a change to it reaches" })),
+    why: S.NonEmptyString.pipe(S.annotateKey({ description: "What reads this file" }))
+  }).pipe(
+    $I.annotate("RootSetting", {
+      description: "One tracked root settings file outside a workspace, and the task kinds a change to it reaches"
+    })
+  )
+) {}
+
+export declare namespace RootSetting {
+  /**
+   * The encoded value of `RootSetting`, written out.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly path: string
+    readonly kinds: ReadonlyArray<TaskKind.Encoded>
+    readonly why: string
+  }
+}
+
+const setting = (input: {
+  readonly path: string
+  readonly kinds: ReadonlyArray<TaskKind>
+  readonly why: string
+}): RootSetting => RootSetting.make(input)
+
+/**
+ * Every tracked root file outside a workspace that is neither in `alwaysRun`, the lockfile nor `isDocument`, paired
+ * with the task kinds a change to it reaches. A root file in neither list still runs everything, and `ci relevance`
+ * names it.
+ *
+ * @category constants
+ */
+export const rootSettings: ReadonlyArray<RootSetting> = [
+  setting({
+    path: ".oxlintrc.json",
+    kinds: ["Lint", "Laws"],
+    why: "base oxlint configuration read by package lint and root laws"
+  }),
+  setting({
+    path: ".oxlintrc.web.jsonc",
+    kinds: ["Lint", "Laws"],
+    why: "web oxlint configuration extended by UI and web package lint profiles"
+  }),
+  setting({
+    path: ".oxlintrc.atoms.jsonc",
+    kinds: ["Lint", "Laws"],
+    why: "atoms oxlint configuration extended by web package lint profiles and CLI tests"
+  }),
+  setting({
+    path: ".oxlintrc.shadcn.jsonc",
+    kinds: ["Lint", "Laws"],
+    why: "shadcn oxlint configuration run by UI package lint scripts and config-sync"
+  }),
+  setting({
+    path: ".oxlintrc.assertions.jsonc",
+    kinds: ["Laws"],
+    why: "assertions oxlint profile read only by root laws and CLI tests"
+  }),
+  setting({
+    path: ".oxlintrc.cycles.jsonc",
+    kinds: ["Laws"],
+    why: "cycles oxlint profile read only by root laws"
+  }),
+  setting({
+    path: ".oxlintrc.deprecated-apis.jsonc",
+    kinds: ["Laws"],
+    why: "deprecated-apis oxlint profile read by root laws and CLI tests"
+  }),
+  setting({
+    path: ".oxlintrc.effect-fixes.jsonc",
+    kinds: ["Laws"],
+    why: "effect-fixes oxlint profile read by Effect project tests and lint-fix commands"
+  }),
+  setting({
+    path: ".oxlintrc.fast-refresh.jsonc",
+    kinds: ["Laws"],
+    why: "fast-refresh oxlint profile read by root laws and CLI tests"
+  }),
+  setting({
+    path: ".oxlintrc.misused-spread.jsonc",
+    kinds: ["Laws"],
+    why: "misused-spread oxlint profile read by root laws and CLI tests"
+  }),
+  setting({
+    path: ".oxlintrc.promises.jsonc",
+    kinds: ["Laws"],
+    why: "promises oxlint profile read by root laws and CLI tests"
+  }),
+  setting({
+    path: ".oxlintrc.sort-imports.jsonc",
+    kinds: ["Laws"],
+    why: "sort-imports oxlint profile read by root laws and CLI tests"
+  }),
+  setting({
+    path: ".oxlintrc.type-imports.jsonc",
+    kinds: ["Laws"],
+    why: "type-imports oxlint profile read by root laws and CLI tests"
+  }),
+  setting({
+    path: ".oxlintrc.typed-lint.jsonc",
+    kinds: ["Laws"],
+    why: "typed-lint oxlint profile read by root laws and CLI tests"
+  }),
+  setting({
+    path: ".oxfmtrc.json",
+    kinds: ["Format", "Types", "Test", "Build", "Laws"],
+    why: "formatter config read by format:check, encoded:write (check, test, build) and root laws"
+  }),
+  setting({
+    path: "oxfmt.scratchpad.config.ts",
+    kinds: ["Format", "Laws", "Fallow"],
+    why: "scratchpad formatter config checked by root laws and Fallow"
+  }),
+  setting({
+    path: "vitest.shared.ts",
+    kinds: ["Test", "Proof", "Laws", "Fallow"],
+    why: "shared Vitest configuration imported by test, slow-test and model proof suites"
+  }),
+  setting({
+    path: "tsconfig.json",
+    kinds: ["Laws", "Fallow"],
+    why: "solution TypeScript project list read by deprecated-apis, config-sync, fallow-projects and Fallow"
+  }),
+  setting({
+    path: "tsconfig.config.json",
+    kinds: ["Laws", "Fallow"],
+    why: "root tooling TypeScript config checked by configs:check and Fallow"
+  }),
+  setting({
+    path: ".syncpackrc.json",
+    kinds: ["Laws"],
+    why: "syncpack config read by dependency and config-sync laws"
+  }),
+  setting({
+    path: ".fallowrc.jsonc",
+    kinds: ["Fallow", "Laws"],
+    why: "Fallow config read by Fallow jobs, fallow-projects:check and clones:check"
+  }),
+  setting({
+    path: "alchemy.run.ts",
+    kinds: ["Preview", "Laws", "Fallow"],
+    why: "Alchemy deploy entrypoint for preview and root TypeScript/boundaries laws"
+  }),
+  setting({
+    path: "traits.ts",
+    kinds: ["Laws", "Fallow"],
+    why: "traits MCP entrypoint checked by root TypeScript/config laws and Fallow"
+  }),
+  setting({
+    path: "beep.json",
+    kinds: ["Laws"],
+    why: "repository configuration read by root laws"
+  }),
+  setting({
+    path: "agent-record.units.json",
+    kinds: ["Laws"],
+    why: "documentation unit kinds map read by docs laws"
+  }),
+  setting({
+    path: "defaults-baseline.json",
+    kinds: ["Laws"],
+    why: "defaults law baseline read by defaults:check"
+  }),
+  setting({
+    path: "lefthook.yml",
+    kinds: ["Laws"],
+    why: "git hook configuration checked by root laws"
+  }),
+  setting({
+    path: ".gitignore",
+    kinds: ["Types", "Test", "Build", "Laws", "Fallow"],
+    why: "ignore rules read by encoded:write, examples:write, root laws and Fallow"
+  }),
+  setting({
+    path: ".gitattributes",
+    kinds: ["Laws"],
+    why: "git attributes checked by root laws"
+  }),
+  setting({
+    path: ".env.example",
+    kinds: ["Laws"],
+    why: "environment example checked by root keys and format laws"
+  }),
+  setting({
+    path: ".coderabbit.yaml",
+    kinds: ["Laws"],
+    why: "CodeRabbit configuration checked by root format and conflict laws"
+  }),
+  setting({
+    path: ".mcp.json",
+    kinds: ["Laws"],
+    why: "MCP server config read by PlanCheck tests and root laws"
+  }),
+  setting({
+    path: "opencode.jsonc",
+    kinds: ["Laws"],
+    why: "OpenCode MCP config read by PlanCheck tests and root laws"
+  }),
+  setting({
+    path: "LICENSE",
+    kinds: ["Laws"],
+    why: "repository license checked by root format laws"
+  })
+]
+
+/**
+ * The first entry of `rootSettings` matching a root path, or none when not listed.
+ *
+ * @category getters
+ */
+export const rootSettingMatch = (path: string): O.Option<RootSetting> =>
+  A.findFirst(rootSettings, (entry) => entry.path === path)
+
+/**
+ * Root-level paths from the given list that are neither in `alwaysRun`, the lockfile, `isDocument`, nor
+ * `rootSettings`, deduplicated and sorted.
+ *
+ * @category getters
+ */
+export const unmappedRootFiles = (paths: ReadonlyArray<string>): ReadonlyArray<string> =>
+  pipe(
+    paths,
+    A.filter(
+      (path) =>
+        !Str.includes("/")(path) &&
+        path !== lockfile &&
+        O.isNone(alwaysRunMatch(path)) &&
+        !isDocument(path) &&
+        O.isNone(rootSettingMatch(path))
+    ),
+    A.dedupe,
+    A.sort(Str.Order)
+  )
+
+const rootTaskKindsMap: Readonly<Record<string, ReadonlyArray<TaskKind>>> = {
+  lint: ["Lint"],
+  check: ["Types"],
+  test: ["Test"],
+  "test:second": ["Test"],
+  "test:slow": ["Test"],
+  "test:live": ["Test"],
+  build: ["Build"],
+  prove: ["Proof"],
+  verify: ["Proof"],
+  fold: ["Proof"],
+  "mutants:sample": ["Proof"],
+  mutants: ["Proof"],
+  "encoded:write": ["Types", "Test", "Build"],
+  "examples:write": ["Types", "Test", "Build"]
+}
+
+/**
+ * The task kinds reached by a root-level Turbo task name when an input is declared via `TaskRead.Every`. An unknown
+ * task name fails safe by returning every `TaskKind`.
+ *
+ * @category getters
+ */
+export const taskKindsOfRootTask = (task: string): ReadonlyArray<TaskKind> =>
+  O.getOrElse(R.get(rootTaskKindsMap, task), () => TaskKind.literals)
+
+/**
+ * The task kinds each `ProfileJob` exercises; used when routing root settings files without running every job.
+ *
+ * @category constants
+ */
+export const jobTaskKinds: Readonly<Record<ProfileJob, ReadonlyArray<TaskKind>>> = {
+  rest: ["Lint", "Format", "Types", "Test", "Build", "Laws"],
+  web: ["Lint", "Types", "Test"],
+  slow: ["Test"],
+  prove: ["Proof"],
+  verify: ["Proof"],
+  fold: ["Proof"],
+  reason: [],
+  "two-reviewers": [],
+  preview: ["Preview"],
+  fallow: ["Fallow"]
+}
+
+const jobTouchTasks: Readonly<Record<ProfileJob, ReadonlyArray<string>>> = {
+  rest: ["check", "lint", "test", "test:second", "build"],
+  web: ["check", "lint", "test"],
+  slow: ["test:slow", "test:live"],
+  prove: ["prove"],
+  verify: ["verify"],
+  fold: ["fold", "mutants:sample"],
+  reason: ["reason"],
+  "two-reviewers": ["build"],
+  preview: ["build"],
+  fallow: []
 }
 
 const files = S.Int.pipe(S.annotateKey({ description: "How many files changed" }))
@@ -653,10 +997,18 @@ export declare namespace ProfilePackage {
 export const TaskRead = S.TaggedUnion({
   One: {
     reader: S.NonEmptyString.pipe(S.annotateKey({ description: "The workspace whose task reads it" })),
-    glob: S.NonEmptyString.pipe(S.annotateKey({ description: "The files, as a glob from the repository's root" }))
+    glob: S.NonEmptyString.pipe(S.annotateKey({ description: "The files, as a glob from the repository's root" })),
+    task: S.OptionFromNullOr(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "The workspace turbo task that reads it, when known" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   },
   Every: {
-    glob: S.NonEmptyString.pipe(S.annotateKey({ description: "The files, as a glob from the repository's root" }))
+    glob: S.NonEmptyString.pipe(S.annotateKey({ description: "The files, as a glob from the repository's root" })),
+    task: S.OptionFromNullOr(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "The root turbo task that reads it, when known" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   }
 }).pipe($I.annotate("TaskRead", { description: "An input a task reads from outside its workspace" }))
 
@@ -676,7 +1028,7 @@ export declare namespace TaskRead {
    */
   export namespace One {
     /**
-     * The `One` case of `TaskRead` in its serialized form, with `reader`, `glob`.
+     * The `One` case of `TaskRead` in its serialized form, with `reader`, `glob` and optional `task`.
      *
      * @category models
      */
@@ -684,6 +1036,7 @@ export declare namespace TaskRead {
       readonly _tag: "One"
       readonly reader: string
       readonly glob: string
+      readonly task: string | null
     }
   }
   /**
@@ -699,13 +1052,14 @@ export declare namespace TaskRead {
    */
   export namespace Every {
     /**
-     * The `Every` case of `TaskRead` in its serialized form, with `glob`.
+     * The `Every` case of `TaskRead` in its serialized form, with `glob` and optional `task`.
      *
      * @category models
      */
     export interface Encoded {
       readonly _tag: "Every"
       readonly glob: string
+      readonly task: string | null
     }
   }
   /**
@@ -714,6 +1068,35 @@ export declare namespace TaskRead {
    * @category models
    */
   export type Encoded = One.Encoded | Every.Encoded
+}
+
+/**
+ * One workspace task that names a root settings file as an input
+ *
+ * @category models
+ */
+export class SettingTouch extends S.Opaque<SettingTouch, { readonly brand: unique symbol }>()(
+  S.Struct({
+    workspace: S.NonEmptyString.pipe(S.annotateKey({ description: "The workspace whose task reads the setting" })),
+    task: S.OptionFromNullOr(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "The turbo task of that workspace that reads the setting, when known" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    )
+  }).pipe(
+    $I.annotate("SettingTouch", { description: "One workspace task that names a root settings file as an input" })
+  )
+) {}
+
+export declare namespace SettingTouch {
+  /**
+   * The encoded value of `SettingTouch`, written out.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly workspace: string
+    readonly task: string | null
+  }
 }
 
 /**
@@ -1117,9 +1500,22 @@ export const reachedFrom =
     return next.length === from.length ? from : reachedFrom(packages)(next)
   }
 
-/** What one changed path is: a document, an unknown path, or code with the workspaces a change to it changes. */
+/** Deduplicate workspace-task touches while keeping distinct task names for the same workspace. */
+const dedupeTouches = (touches: ReadonlyArray<SettingTouch>): ReadonlyArray<SettingTouch> =>
+  A.dedupeWith(
+    touches,
+    (one, other) =>
+      one.workspace === other.workspace &&
+      O.match(one.task, {
+        onNone: () => O.isNone(other.task),
+        onSome: (task) => O.contains(other.task, task)
+      })
+  )
+
+/** What one changed path is: a document, a root setting, an unknown path, or code with the workspaces it changes. */
 const Placed = S.TaggedUnion({
   Document: { path: S.String },
+  Setting: { path: S.String, kinds: S.Array(TaskKind), touches: S.Array(SettingTouch) },
   Unknown: { path: S.String },
   Code: { path: S.String, everyone: S.Boolean, touches: S.Array(S.String) }
 })
@@ -1131,10 +1527,27 @@ const place =
     if (path === lockfile && LockReach.guards.Workspaces(input.lock))
       return Placed.cases.Code.make({ path, everyone: false, touches: input.lock.names })
     const reads = A.filter(input.taskReads, (read) => globFits(read.glob)(path))
-    const readers = A.map(A.filter(reads, TaskRead.guards.One), (read) => read.reader)
-    const everyone = A.some(reads, TaskRead.guards.Every)
+    const oneReads = A.filter(reads, TaskRead.guards.One)
+    const readers = A.map(oneReads, (read) => read.reader)
+    const everyReads = A.filter(reads, TaskRead.guards.Every)
     const owned = A.map(ownersOf(input.packages)(path), (pkg) => pkg.name)
     const touches = A.dedupe([...owned, ...readers])
+    const setting = rootSettingMatch(path)
+    if (O.isSome(setting)) {
+      const fromEvery = A.flatMap(everyReads, (read) =>
+        O.match(read.task, { onNone: () => TaskKind.literals, onSome: taskKindsOfRootTask })
+      )
+      const settingTouches = dedupeTouches([
+        ...A.map(owned, (workspace) => SettingTouch.make({ workspace, task: O.none() })),
+        ...A.map(oneReads, (read) => SettingTouch.make({ workspace: read.reader, task: read.task }))
+      ])
+      return Placed.cases.Setting.make({
+        path,
+        kinds: A.dedupe([...setting.value.kinds, ...fromEvery]),
+        touches: settingTouches
+      })
+    }
+    const everyone = A.isReadonlyArrayNonEmpty(everyReads)
     if (everyone || A.isReadonlyArrayNonEmpty(touches)) return Placed.cases.Code.make({ path, everyone, touches })
     return isDocument(path) ? Placed.cases.Document.make({ path }) : Placed.cases.Unknown.make({ path })
   }
@@ -1157,9 +1570,18 @@ const lockfileRuns = (input: ProfileInput): O.Option<string> => {
   })
 }
 
+/** A change to a workspace's `turbo.json` runs every job so a pull request cannot loosen its own task inputs. */
+const workspaceTurboRuns = (input: ProfileInput): O.Option<{ readonly rule: ChangeKind.Rules; readonly why: string }> =>
+  A.findFirst(input.changedFiles, (path) => A.some(input.packages, (pkg) => path === `${pkg.dir}/turbo.json`)).pipe(
+    O.map((path) => ({
+      rule: ChangeKind.cases.Rules.make({ file: path, entry: path, kind: "Rules" }),
+      why: `a task's declared inputs live in ${path}`
+    }))
+  )
+
 /**
- * The first changed path on the always-run list, or else the lockfile when what it reaches cannot be told, with why
- * that runs every job.
+ * The first changed path on the always-run list, a workspace `turbo.json` whose declared inputs may have changed, or
+ * else the lockfile when what it reaches cannot be told, with why that runs every job.
  */
 const runsEverything = (input: ProfileInput): O.Option<{ readonly rule: ChangeKind.Rules; readonly why: string }> =>
   O.orElse(
@@ -1170,10 +1592,12 @@ const runsEverything = (input: ProfileInput): O.Option<{ readonly rule: ChangeKi
       }))
     ),
     () =>
-      O.map(lockfileRuns(input), (why) => ({
-        rule: ChangeKind.cases.Rules.make({ file: lockfile, entry: lockfile, kind: "Install" }),
-        why
-      }))
+      O.orElse(workspaceTurboRuns(input), () =>
+        O.map(lockfileRuns(input), (why) => ({
+          rule: ChangeKind.cases.Rules.make({ file: lockfile, entry: lockfile, kind: "Install" }),
+          why
+        }))
+      )
   )
 
 /** "1 changed file", "2 changed files". */
@@ -1201,17 +1625,91 @@ const placedProfile = ({ input, placed, since, answer }: PlacedProfileInput): Ch
   return codeProfile({ input, placed, since, answer })
 }
 
-/** Decides whether code changes reach the job. */
+/** Whether a setting touch reaches a given job, by workspace reach and (when known) task name. */
+const touchReachesJob = (input: {
+  readonly touch: SettingTouch
+  readonly job: ProfileJob
+  readonly reached: ReadonlyArray<string>
+}): boolean =>
+  A.contains(input.reached, input.touch.workspace) &&
+  (O.isNone(input.touch.task) || A.contains(jobTouchTasks[input.job], input.touch.task.value))
+
+/** Whether a `Setting` entry reaches a job via its task kinds or a workspace task reader. */
+const settingReaches = (input: {
+  readonly entry: Extract<Placed, { readonly _tag: "Setting" }>
+  readonly job: ProfileJob
+  readonly kinds: ReadonlyArray<TaskKind>
+  readonly reached: ReadonlyArray<string>
+}): boolean =>
+  A.some(input.entry.touches, (touch) => touchReachesJob({ touch, job: input.job, reached: input.reached })) ||
+  A.some(input.entry.kinds, (k) => A.contains(input.kinds, k))
+
+/** How one reaching entry explains why it reached the job. */
+const reachingWhy = (input: {
+  readonly first: Extract<Placed, { readonly _tag: "Code" | "Setting" }>
+  readonly reached: ReadonlyArray<string>
+  readonly job: ProfileJob
+}): string =>
+  Placed.match({
+    Document: () => "",
+    Unknown: () => "",
+    Code: (one) => (one.everyone ? "a task of every workspace reads it" : A.join(one.touches, ", ")),
+    Setting: (one) => {
+      const viaTouch = A.dedupe(
+        A.map(
+          A.filter(one.touches, (touch) => touchReachesJob({ touch, job: input.job, reached: input.reached })),
+          (touch) => touch.workspace
+        )
+      )
+      if (A.isReadonlyArrayNonEmpty(viaTouch)) return A.join(viaTouch, ", ")
+      const matched = A.filter(one.kinds, (k) => A.contains(jobTaskKinds[input.job], k))
+      return `root setting reaching ${A.join(matched, ", ")}`
+    }
+  })(input.first)
+
+/** Decides whether code or root-settings changes reach the job. */
 const codeProfile = ({ input, placed, since, answer }: PlacedProfileInput): ChangeProfile => {
   const count = placed.length
   const code = ChangeKind.cases.Code.make({ files: count })
   const rule = jobs[input.job]
-  if (!JobRule.guards.Reaches(rule))
-    return answer(
-      code,
-      true,
-      `runs: ${changed(count)} ${since} ${count === 1 ? "holds" : "hold"} code, and every code change runs it.`
+  const hasCode = A.some(placed, Placed.guards.Code)
+  const settings = A.filter(placed, Placed.guards.Setting)
+  const kinds = jobTaskKinds[input.job]
+  if (!JobRule.guards.Reaches(rule)) {
+    if (hasCode)
+      return answer(
+        code,
+        true,
+        `runs: ${changed(count)} ${since} ${count === 1 ? "holds" : "hold"} code, and every code change runs it.`
+      )
+    const touchMatchesUnlisted = (one: Extract<Placed, { readonly _tag: "Setting" }>) =>
+      JobRule.guards.RootLaws(rule) &&
+      A.some(one.touches, (t) => O.isNone(t.task) || A.contains(jobTouchTasks.rest, t.task.value))
+    const matching = A.filter(
+      settings,
+      (one) => A.some(one.kinds, (k) => A.contains(kinds, k)) || touchMatchesUnlisted(one)
     )
+    return O.match(A.head(matching), {
+      onNone: () => answer(code, false, `skips: changed root settings reach no ${input.job} check.`),
+      onSome: (first) => {
+        const matched = A.filter(first.kinds, (k) => A.contains(kinds, k))
+        const touchedWorkspaces = A.dedupe(
+          A.map(
+            A.filter(first.touches, (t) => O.isNone(t.task) || A.contains(jobTouchTasks[input.job], t.task.value)),
+            (t) => t.workspace
+          )
+        )
+        const why = A.isReadonlyArrayNonEmpty(matched)
+          ? `root setting reaching ${A.join(matched, ", ")}`
+          : A.join(touchedWorkspaces, ", ")
+        return answer(
+          code,
+          true,
+          `runs: ${matching.length} of ${changed(count)} ${since} reach it, first ${first.path} (${why}).`
+        )
+      }
+    })
+  }
   const names = A.map(input.packages, (pkg) => pkg.name)
   const unknownSubjects = A.filter(rule.subjects, (subject) => !A.contains(names, subject))
   if (A.isReadonlyArrayNonEmpty(unknownSubjects))
@@ -1229,8 +1727,15 @@ const codeProfile = ({ input, placed, since, answer }: PlacedProfileInput): Chan
   ])
   const reached = reachedFrom(input.packages)(subjects)
   const reaching = A.filter(
-    A.filter(placed, Placed.guards.Code),
-    (one) => one.everyone || A.some(one.touches, (name) => A.contains(reached, name))
+    A.filter(
+      placed,
+      (one): one is Extract<Placed, { readonly _tag: "Code" | "Setting" }> =>
+        Placed.guards.Code(one) || Placed.guards.Setting(one)
+    ),
+    (one) =>
+      Placed.guards.Code(one)
+        ? one.everyone || A.some(one.touches, (name) => A.contains(reached, name))
+        : settingReaches({ entry: one, job: input.job, kinds, reached })
   )
   return O.match(A.head(reaching), {
     onNone: () =>
@@ -1243,9 +1748,11 @@ const codeProfile = ({ input, placed, since, answer }: PlacedProfileInput): Chan
       answer(
         code,
         true,
-        `runs: ${reaching.length} of ${changed(count)} ${since} reach it, first ${first.path} (${
-          first.everyone ? "a task of every workspace reads it" : A.join(first.touches, ", ")
-        }).`
+        `runs: ${reaching.length} of ${changed(count)} ${since} reach it, first ${first.path} (${reachingWhy({
+          first,
+          reached,
+          job: input.job
+        })}).`
       )
   })
 }
@@ -1411,3 +1918,144 @@ export const profileOfRead =
         changeProfile(ProfileInput.make({ job, base, packages, taskReads, changedFiles, lock })),
       Unread: ({ why }) => unreadableProfile({ job, why })
     })(read)
+
+/**
+ * The task scope of a change as the partition planner reads it
+ *
+ * **Details**
+ *
+ * `All`: the change touches code or cannot be read, or runs everything, so every allocated partition runs all of its
+ * tasks and extras. `DocumentsOnly`: only documents changed. `SettingsOnly`: only root settings files (and optionally
+ * documents) changed, so each partition runs only the tasks and extras whose kind or workspace the settings reach.
+ *
+ * @category models
+ */
+export const ChangeTaskScope = S.TaggedUnion({
+  All: {},
+  DocumentsOnly: {
+    files: S.Int.pipe(S.annotateKey({ description: "How many document files changed" }))
+  },
+  SettingsOnly: {
+    kinds: S.Array(TaskKind).pipe(S.annotateKey({ description: "The task kinds the changed settings reach" })),
+    touches: S.Array(SettingTouch).pipe(
+      S.annotateKey({ description: "Workspace tasks that name one of the changed settings as an input" })
+    ),
+    firstSetting: S.NonEmptyString.pipe(S.annotateKey({ description: "The first changed settings file" }))
+  }
+}).pipe(
+  $I.annotate("ChangeTaskScope", {
+    description: "The task scope of a change as the partition planner reads it"
+  })
+)
+
+export type ChangeTaskScope = typeof ChangeTaskScope.Type
+
+export declare namespace ChangeTaskScope {
+  /**
+   * Narrows `ChangeTaskScope` to records whose `_tag` is `"All"`.
+   *
+   * @category models
+   */
+  export type All = Extract<ChangeTaskScope, { readonly _tag: "All" }>
+  /**
+   * The wire representation of the `All` case of `ChangeTaskScope` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace All {
+    /**
+     * The `All` case of `ChangeTaskScope` in its serialized form.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "All"
+    }
+  }
+  /**
+   * Narrows `ChangeTaskScope` to records whose `_tag` is `"DocumentsOnly"`.
+   *
+   * @category models
+   */
+  export type DocumentsOnly = Extract<ChangeTaskScope, { readonly _tag: "DocumentsOnly" }>
+  /**
+   * The wire representation of the `DocumentsOnly` case of `ChangeTaskScope` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace DocumentsOnly {
+    /**
+     * The `DocumentsOnly` case of `ChangeTaskScope` in its serialized form, with `files`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "DocumentsOnly"
+      readonly files: number
+    }
+  }
+  /**
+   * Narrows `ChangeTaskScope` to records whose `_tag` is `"SettingsOnly"`.
+   *
+   * @category models
+   */
+  export type SettingsOnly = Extract<ChangeTaskScope, { readonly _tag: "SettingsOnly" }>
+  /**
+   * The wire representation of the `SettingsOnly` case of `ChangeTaskScope` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace SettingsOnly {
+    /**
+     * The `SettingsOnly` case of `ChangeTaskScope` in its serialized form.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "SettingsOnly"
+      readonly kinds: ReadonlyArray<TaskKind.Encoded>
+      readonly touches: ReadonlyArray<SettingTouch.Encoded>
+      readonly firstSetting: string
+    }
+  }
+  /**
+   * The encoded form accepted by the `ChangeTaskScope` schema.
+   *
+   * @category models
+   */
+  export type Encoded = All.Encoded | DocumentsOnly.Encoded | SettingsOnly.Encoded
+}
+
+/**
+ * Classifies a read change into `All`, `DocumentsOnly`, or `SettingsOnly` for partition-level task narrowing.
+ *
+ * @category converting
+ */
+export const changeTaskScope = (read: ChangeRead): ChangeTaskScope => {
+  if (ChangeRead.guards.Unread(read)) return ChangeTaskScope.cases.All.make({})
+  if (!A.isReadonlyArrayNonEmpty(read.changedFiles)) return ChangeTaskScope.cases.All.make({})
+  const input = ProfileInput.make({
+    job: "rest",
+    base: read.base,
+    packages: read.packages,
+    taskReads: read.taskReads,
+    changedFiles: read.changedFiles,
+    lock: read.lock
+  })
+  if (O.isSome(runsEverything(input))) return ChangeTaskScope.cases.All.make({})
+  const placed: ReadonlyArray<Placed> = A.map(read.changedFiles, place(input))
+  if (O.isSome(A.findFirst(placed, (entry) => Placed.guards.Unknown(entry) || Placed.guards.Code(entry)))) {
+    return ChangeTaskScope.cases.All.make({})
+  }
+  const settings = A.filter(placed, Placed.guards.Setting)
+  if (!A.isReadonlyArrayNonEmpty(settings)) {
+    return ChangeTaskScope.cases.DocumentsOnly.make({ files: placed.length })
+  }
+  const firstSetting = A.headNonEmpty(settings).path
+  if (!Str.isNonEmpty(firstSetting)) return ChangeTaskScope.cases.All.make({})
+  return ChangeTaskScope.cases.SettingsOnly.make({
+    kinds: A.dedupe(A.flatMap(settings, (one) => one.kinds)),
+    touches: dedupeTouches(A.flatMap(settings, (one) => one.touches)),
+    firstSetting
+  })
+}

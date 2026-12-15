@@ -450,3 +450,22 @@ What a state's schema says of a field is proved or not by the kind of check, see
   costs the other rules too: the solver may start from a state the pattern refuses, and every rule of that command
   then comes back "not proved: the solver's state is not one the state's schema allows". A pattern stays off the
   model's state and off what its commands take until the prover reads regular expressions.
+
+## CI relevance and root settings
+
+`bun run beep ci relevance` reports, over a window of merged pull requests (`--since`, `--until`, or `--local` for the
+workstation's own check records without calling GitHub), how many billed job-minutes and local task-minutes were spent
+in jobs, tasks, forced runs, or wide inputs that each change could not fail (`goals/check-relevance`). Tasks listed by
+name as reading the whole tree (`WholeTreeLaw`) count as reached and are shown in their own column; unmapped root files
+outside workspaces (`unmappedRootFiles`) still run everything and are named in both the pull request notes and the
+summary report.
+
+Tracked root files outside workspaces that are not install-wide (`package.json`, `tsconfig.base.json`, `turbo.json`,
+`.bun-version`, `.tool-versions`, `bunfig.toml`), `bun.lock`, or root documentation (`*.md`) live in `rootSettings` in
+`packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts` with their `TaskKind`s (`Lint`, `Format`,
+`Types`, `Test`, `Build`, `Proof`, `Laws`, `Fallow`, `Preview`). A pull request changing only root settings (and
+optional documents) runs only the partitions and tasks matching those kinds and any explicit workspace task input
+(`TaskRead.One` / `TaskRead.Every`), leaving out unreached tests, builds, proofs, journeys, and deploys: for example, a
+change to `.oxlintrc.json` runs package `lint` across workspaces and the root laws (`laws-ledgers`, `laws-scratch`,
+`laws-heavy`, `laws-root`) with no `test`, `build`, proof, Fallow, or preview job. A change to a workspace's
+`turbo.json` runs every job so a pull request cannot narrow its own declared task inputs.

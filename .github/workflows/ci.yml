@@ -397,7 +397,7 @@ jobs:
       # is wrong fails on that line with the path in it. It runs when the slow tests failed as well, so a red run says
       # whether the grid still stores what is typed.
       - name: Type on the data grid
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'slow-grid') }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'slow-grid') && contains(matrix.extras, 'DataGrid') }}
         run: |
           "$CHROME_PATH" --version
           bun run --cwd apps/inventory grid:keys
@@ -453,8 +453,9 @@ jobs:
           sudo apt-get install -y --no-install-recommends ripgrep
       - name: Check, test and build of the CLI and the catalog's domain
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-longest') }}
-        run: bun run beep check packages -- --filter=@beep/repo-cli --filter=@inventory/catalog-domain --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        run: bun run beep check packages --part rest-longest -- --filter=@beep/repo-cli --filter=@inventory/catalog-domain --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
+          PLAN: ${{ needs.plan.outputs.plan }}
           VITEST_MAX_WORKERS: 1
       # The CLI's fast tests are two sets of files (its vitest.config.ts): `test`, the first, runs in the step above
       # with the rest of the CLI's checks, and `test:second` here, on a runner of its own when the plan gives it one.
@@ -465,28 +466,31 @@ jobs:
           VITEST_MAX_WORKERS: 1
       - name: Check, test and build (all but the two longest)
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-others') }}
-        run: bun run beep check packages -- --filter='!@inventory/catalog-web' --filter='!@beep/repo-cli' --filter='!@inventory/catalog-domain' --filter='!@inventory/docs' --filter='!@inventory/app' --filter='!@beep/agent-record' --filter='!@inventory/model-app' --filter='!@inventory/patches' --filter='!@inventory/review' --filter='!@inventory/client' --filter='!@beep/vocabulary' --filter='!@inventory/catalog-contract' --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        run: bun run beep check packages --part rest-others -- --filter='!@inventory/catalog-web' --filter='!@beep/repo-cli' --filter='!@inventory/catalog-domain' --filter='!@inventory/docs' --filter='!@inventory/app' --filter='!@beep/agent-record' --filter='!@inventory/model-app' --filter='!@inventory/patches' --filter='!@inventory/review' --filter='!@inventory/client' --filter='!@beep/vocabulary' --filter='!@inventory/catalog-contract' --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
+          PLAN: ${{ needs.plan.outputs.plan }}
           VITEST_MAX_WORKERS: 1
       - name: Check, test and build of the documentation site
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-docs') }}
-        run: bun run beep check packages -- --filter=@inventory/docs --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        run: bun run beep check packages --part rest-docs -- --filter=@inventory/docs --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
+          PLAN: ${{ needs.plan.outputs.plan }}
           VITEST_MAX_WORKERS: 1
       - name: Check, test and build of the app and the longest tests
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-app') }}
-        run: bun run beep check packages -- --filter=@inventory/app --filter=@beep/agent-record --filter=@inventory/model-app --filter=@inventory/patches --filter=@inventory/review --filter=@inventory/client --filter=@beep/vocabulary --filter=@inventory/catalog-contract --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        run: bun run beep check packages --part rest-app -- --filter=@inventory/app --filter=@beep/agent-record --filter=@inventory/model-app --filter=@inventory/patches --filter=@inventory/review --filter=@inventory/client --filter=@beep/vocabulary --filter=@inventory/catalog-contract --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
+          PLAN: ${{ needs.plan.outputs.plan }}
           VITEST_MAX_WORKERS: 1
       # The static reference is read in the Chrome the runner image already has, as the data grid is, so no browser is
       # installed for it.
       - name: Read the static reference and load its graphs
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-docs') }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-docs') && contains(matrix.extras, 'StaticReference') }}
         run: bun run --cwd apps/docs test:reference
         env:
           CHROME_PATH: /usr/bin/google-chrome
       - name: Keep the static reference screenshots
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-docs') }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-docs') && contains(matrix.extras, 'StaticReference') }}
         uses: actions/upload-artifact@v7
         with:
           name: docs-reference-screenshots
@@ -494,13 +498,13 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
       - name: Record Website startup CPU
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-app') }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-app') && contains(matrix.extras, 'StartupCpu') }}
         continue-on-error: true
         timeout-minutes: 2
         run: bun run beep app build startup
       - name: Check, lint and test the catalog's screens
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'web') }}
-        run: bunx turbo run check lint test --filter=@inventory/catalog-web --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        run: bunx turbo run ${{ matrix.webTasks }} --filter=@inventory/catalog-web --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
       # Turbo's own time for each task of this runner (`--summarize` writes it), kept with the run: what a change to

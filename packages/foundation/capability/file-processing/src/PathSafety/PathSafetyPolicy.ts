@@ -112,7 +112,7 @@ export const isPathWithinRoot: {
  * Result.isFailure(validateResolvedPath({ root: "/srv/data", candidate: "/etc/passwd" })) // => true
  * ```
  *
- * @category predicates
+ * @category converting
  */
 export const validateResolvedPath = (options: {
   readonly root: string

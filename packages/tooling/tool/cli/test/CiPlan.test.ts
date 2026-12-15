@@ -15,16 +15,18 @@ import * as Struct from "effect/Struct"
 
 import { expectTypeOf } from "vitest"
 
-import { ChangeRead, ProfilePackage } from "../src/commands/Check/CheckProfile.schema.ts"
+import { ChangeRead, ProfilePackage, TaskRead } from "../src/commands/Check/CheckProfile.schema.ts"
 import type { PartitionId, PlanEvent } from "../src/commands/Check/CiPartition.schema.ts"
 import {
+  Allocation,
   CiPlan,
   LawSelection,
   LeftOutReason,
   MatrixJob,
   PackageSelection,
   Partition,
-  PartitionWork
+  PartitionWork,
+  PlanGap
 } from "../src/commands/Check/CiPartition.schema.ts"
 import { packingCeiling, partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import {
@@ -587,6 +589,82 @@ describe("the check an allocated job runs on its plan", () => {
     const plan = planFor({ event: "pull_request", change, table: partitions })
     const gaps = leftOut({ plan, partition: "web", change, table: partitions })
     expect(A.map(gaps, (gap) => `${gap._tag} ${gap.partition}`)).toEqual(["NotHeld web"])
+  })
+
+  it("narrows root-setting changes by task kind and explicit reader task, and catches a dropped task", () => {
+    const lintPlan = planFor({ event: "pull_request", change: changeOf([".oxlintrc.json"]), table: partitions })
+    expect(ids(lintPlan)).toEqual([
+      "rest-longest",
+      "rest-others",
+      "rest-docs",
+      "rest-app",
+      "laws-ledgers",
+      "laws-scratch",
+      "laws-heavy",
+      "laws-root",
+      "web"
+    ])
+    for (const partition of ["rest-longest", "rest-others", "rest-docs", "rest-app", "web"] as const) {
+      const entry = A.findFirst(lintPlan.allocated, (one) => one.partition === partition)
+      expect(
+        O.flatMap(entry, (one) => one.tasks),
+        partition
+      ).toEqual(O.some(["lint"]))
+    }
+    const partsRows = matrixFor({ plan: lintPlan, table: partitions, job: "parts", ceiling: packingCeiling })
+    for (const row of partsRows) {
+      expect(row.extras, row.name).toEqual([])
+      expect(row.webTasks, row.name).toBe("lint")
+    }
+    const droppedTask = CiPlan.make(
+      Struct.assign(lintPlan, {
+        allocated: A.map(lintPlan.allocated, (entry) =>
+          entry.partition === "rest-longest"
+            ? Allocation.make(Struct.assign(entry, { tasks: O.some(["check"]) }))
+            : entry
+        )
+      })
+    )
+    expect(
+      A.map(
+        leftOut({
+          plan: droppedTask,
+          partition: "rest-longest",
+          change: changeOf([".oxlintrc.json"]),
+          table: partitions
+        }),
+        PlanGap.match({
+          NotHeld: ({ partition }) => `NotHeld ${partition}`,
+          LeftOutWithWork: ({ partition }) => `LeftOutWithWork ${partition}`,
+          LeftOutTask: ({ partition, task }) => `LeftOutTask ${partition}:${task}`
+        })
+      )
+    ).toEqual(["LeftOutTask rest-longest:lint"])
+
+    const mcpChange = ChangeRead.cases.Read.make({
+      base: "0123456789abcdef",
+      packages,
+      taskReads: [
+        TaskRead.cases.One.make({ reader: "@beep/repo-cli", glob: ".mcp.json", task: O.some("test") }),
+        TaskRead.cases.One.make({ reader: "@beep/repo-cli", glob: ".mcp.json", task: O.some("test:second") })
+      ],
+      changedFiles: [".mcp.json"]
+    })
+    const mcpPlan = planFor({ event: "pull_request", change: mcpChange, table: partitions })
+    expect(ids(mcpPlan)).toEqual([
+      "rest-longest",
+      "cli-tests-second",
+      "laws-ledgers",
+      "laws-scratch",
+      "laws-heavy",
+      "laws-root"
+    ])
+    expect(
+      O.flatMap(
+        A.findFirst(mcpPlan.allocated, (entry) => entry.partition === "rest-longest"),
+        (entry) => entry.tasks
+      )
+    ).toEqual(O.some(["test"]))
   })
 })
 
