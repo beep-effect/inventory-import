@@ -548,7 +548,7 @@ const isWorkerGuard = (value: unknown): value is WorkerGuard =>
 /**
  * The test worker's guard, when the configuration installed it
  *
- * @category programs
+ * @category getters
  */
 export const workerGuard = (): O.Option<WorkerGuard> =>
   O.liftPredicate(Reflect.get(globalThis, registryKey), isWorkerGuard)

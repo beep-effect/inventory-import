@@ -59,7 +59,7 @@ const srgbPart = (channel: number): number => Num.round(channel / 255, 4)
  * Read `rgb()`, `rgba()`, `oklch()` and `oklab()` as the browser serialises them; anything else, and a colour with
  * no opacity, is no token
  *
- * @category getters
+ * @category converting
  */
 export const parseColor = (value: string): O.Option<ParsedColor> =>
   O.flatMap(O.fromNullishOr(colorFunction.exec(Str.trim(value))), ([, name = "", body = ""]) =>
@@ -80,7 +80,7 @@ export const parseColor = (value: string): O.Option<ParsedColor> =>
 /**
  * A computed length in pixels, other than zero
  *
- * @category getters
+ * @category converting
  */
 export const parsePixels = (value: string): O.Option<number> =>
   O.fromNullishOr(/^(-?\d+(?:\.\d+)?)px$/.exec(Str.trim(value))).pipe(
@@ -95,7 +95,7 @@ const familyPart = /"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|([^,"']+)/g
  * The families of a computed `font-family`, first choice first, quotes removed; a comma inside quotes is part of the
  * name
  *
- * @category getters
+ * @category converting
  */
 export const parseFamilies = (value: string): ReadonlyArray<string> =>
   A.filter(
@@ -193,7 +193,7 @@ const dimensionProperties = ["fontSize", "borderRadius"] as const
  * used, an entry counted once however many of its properties hold it). A fully transparent colour, a zero length and
  * a value the browser serialised in another form are not tokens.
  *
- * @category getters
+ * @category converting
  */
 export const readTokens = (entries: ReadonlyArray<ComponentEntry>): DesignTokens => {
   const colors = A.flatMap(entries, (entry, index) =>
