@@ -214,6 +214,13 @@ export class RateLimitSnapshot extends S.Class<RateLimitSnapshot, { readonly bra
   { description: "What GitHub's rate-limit headers said on the most recent REST response." }
 ) {
   /**
+   * Guards whether an unknown value is a {@link RateLimitSnapshot}.
+   *
+   * @category predicates
+   */
+  static readonly is = S.is(this)
+
+  /**
    * Decodes an encoded {@link RateLimitSnapshot} in `Effect`.
    *
    * @category converting
@@ -632,6 +639,13 @@ export class RetryPolicy extends S.Class<RetryPolicy, { readonly brand: unique s
   { description: "How the client retries a failed request." }
 ) {
   /**
+   * Guards whether an unknown value is a {@link RetryPolicy}.
+   *
+   * @category predicates
+   */
+  static readonly is = S.is(this)
+
+  /**
    * Decodes an encoded {@link RetryPolicy} in `Effect`.
    *
    * @category converting
@@ -848,7 +862,7 @@ export declare namespace RetryPolicy {
  *
  * @category models
  */
-export const RetryPolicySchema = S.declare((u: unknown): u is RetryPolicy => S.is(RetryPolicy)(u)).pipe(
+export const RetryPolicySchema = S.declare((u: unknown): u is RetryPolicy => RetryPolicy.is(u)).pipe(
   $I.annotate("RetryPolicySchema", { description: "A constructed RetryPolicy, kept as the value it is." }),
   withStatics((schema) => ({ is: S.is(schema) }))
 )

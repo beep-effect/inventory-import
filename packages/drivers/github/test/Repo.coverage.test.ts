@@ -4,7 +4,6 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { InvalidRepoRefError, Repo, RepoRef } from "@beep/github/Repo"
@@ -25,8 +24,8 @@ describe("Repo parsing and provisioning", () => {
         ]) {
           assertFalse(RepoRef.is(fields))
           assertNone(RepoRef.makeOption(fields))
-          const decoded = yield* RepoRef.decodeEffect(fields).pipe(Effect.result)
-          assertTrue(Result.isFailure(decoded))
+          const refused = yield* Effect.isFailure(RepoRef.decodeEffect(fields))
+          assertTrue(refused)
         }
       }
     })

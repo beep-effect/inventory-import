@@ -60,7 +60,11 @@ describe("GitHubContent coverage", () => {
       ],
       use: Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, GitHubContent | Repo> {
         const content = yield* GitHubContent
-        for (const read of [content.getFile("invalid", {}), content.getFileOption("invalid", {})]) {
+        const reads: ReadonlyArray<Effect.Effect<unknown, GitHubError, Repo>> = [
+          content.getFile("invalid", {}),
+          content.getFileOption("invalid", {})
+        ]
+        for (const read of reads) {
           const error = yield* assertFailsWith({ effect: read, kind: "Rejected", operation: "GitHubContent.getFile" })
           assert.strictEqual(error.status, 422)
           assert.strictEqual(

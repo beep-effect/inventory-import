@@ -32,8 +32,9 @@ import { GitHubGraphQlError } from "./GraphQL.schema.ts"
 import { RateLimitCredential, RateLimitSnapshot, RetryPolicy, RetryPolicySchema } from "./Resilience.service.ts"
 import type * as Rest from "./Rest.schema.ts"
 import type { FetchFunction, PageOptions } from "./Rest.schema.ts"
+import { RequestSettings } from "./Rest.schema.ts"
 import { $I } from "./internal/identity.ts"
-import { makeTransport, requestFields } from "./internal/octokit.ts"
+import { makeTransport } from "./internal/octokit.ts"
 import * as Pages from "./internal/paginate.ts"
 import { perPageOf } from "./internal/responses.ts"
 import { UnstubbedTarget, unstubbedFor, withOverrides } from "./internal/testDouble.ts"
@@ -413,7 +414,7 @@ export interface GitHubClientShape {
  */
 export class GitHubClientOptions extends S.Opaque<GitHubClientOptions, { readonly brand: unique symbol }>()(
   S.Struct({
-    ...requestFields,
+    ...RequestSettings.fields,
     retry: S.optionalKey(S.Union([RetryPolicySchema, S.Literal("Off")])).pipe(
       S.annotateKey({ description: 'Retry behavior. Defaults to RetryPolicy.default; "Off" disables it.' })
     ),
@@ -528,7 +529,7 @@ const RequestFixturesSchema = S.declare((u: unknown): u is RequestFixtures => P.
   $I.annotate("RequestFixturesSchema", { description: "Recorded request payloads, keyed by route." })
 )
 
-const RateLimitSnapshotValue = S.declare((u: unknown): u is RateLimitSnapshot => S.is(RateLimitSnapshot)(u)).pipe(
+const RateLimitSnapshotValue = S.declare((u: unknown): u is RateLimitSnapshot => RateLimitSnapshot.is(u)).pipe(
   $I.annotate("RateLimitSnapshotValue", { description: "A constructed RateLimitSnapshot, kept as is." })
 )
 

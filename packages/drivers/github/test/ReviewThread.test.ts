@@ -597,8 +597,12 @@ describe("ReviewThread.outstanding", () => {
   })
 })
 
-/** How a call to an unstubbed member of the double can fail to die with a message, failing the test. */
+/**
+ * How the double's test can fail: the stubbed member's own error, or a call to an unstubbed member that does not die
+ * with a message.
+ */
 type UnstubbedFailure =
+  | GitHubGraphQlError
   | Exit.Exit<ReviewThreads, GitHubGraphQlError>
   | Exit.Exit<ReviewThreadComment, GitHubGraphQlError>
   | Exit.Exit<boolean, GitHubGraphQlError>

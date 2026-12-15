@@ -35,59 +35,20 @@ import { GitHubGraphQlError } from "../GraphQL.schema.ts"
 import type { CredentialFingerprint, RetryableFailure } from "../Resilience.service.ts"
 import {
   GitHubRateLimitResource,
-  credentialFingerprint,
   RateLimitCredential,
   RateLimitObservation,
   RateLimitOutcome,
   RateLimitRequestKind,
   RateLimitSink,
   RateLimitSnapshot,
-  RetryPolicySchema
+  RetryPolicySchema,
+  credentialFingerprint
 } from "../Resilience.service.ts"
-import { FetchFunction } from "../Rest.schema.ts"
+import type { FetchFunction } from "../Rest.schema.ts"
+import { RequestSettings } from "../Rest.schema.ts"
 import { headerNumber, headerString } from "./headers.ts"
 import { $I } from "./identity.ts"
 import type { PageSource } from "./paginate.ts"
-
-/**
- * The request settings every GitHub options record shares: an Enterprise root, a replacement fetch, a user agent
- * suffix and the label of the rate-limit budget the requests spend.
- *
- * **Details**
- *
- * One record, spread into {@link TransportOptions} and the client and app options, so the three describe each
- * setting the same way. Every field is optional, and none is ever wire data.
- *
- * **Example** (Read the shared field names)
- *
- * ```ts
- * import * as R from "effect/Record"
- *
- * import { requestFields } from "./octokit.ts"
- *
- * R.keys(requestFields) // => ["baseUrl", "fetch", "userAgent", "budgetLabel"]
- * ```
- *
- * @category models
- */
-export const requestFields = {
-  baseUrl: S.optionalKey(S.String).pipe(
-    S.annotateKey({ description: "A GitHub Enterprise API root, e.g. `https://github.acme.com/api/v3`." })
-  ),
-  /**
-   * A replacement for the global `fetch`: octokit's own documented hook, and the seam a test drives the real request
-   * path through.
-   */
-  fetch: S.optionalKey(FetchFunction).pipe(S.annotateKey({ description: "A replacement for the global fetch." })),
-  userAgent: S.optionalKey(S.String).pipe(S.annotateKey({ description: "Appended to octokit's own user agent." })),
-  /**
-   * An opaque, non-secret label naming whose rate-limit budget the requests spend. Carried verbatim on every
-   * rate-limit observation; never parsed, composed or sent in a header, and never a token.
-   */
-  budgetLabel: S.optionalKey(S.String).pipe(
-    S.annotateKey({ description: "An opaque, non-secret label naming whose rate-limit budget this client spends." })
-  )
-}
 
 /**
  * Transport authentication, retry behavior and HTTP overrides.
@@ -113,7 +74,7 @@ export const requestFields = {
  */
 export class TransportOptions extends S.Opaque<TransportOptions, { readonly brand: unique symbol }>()(
   S.Struct({
-    ...requestFields,
+    ...RequestSettings.fields,
     retry: RetryPolicySchema.pipe(S.annotateKey({ description: "The resolved retry policy." })),
     /**
      * The bearer credential. Absent means **unauthenticated**, which GitHub serves at 60 requests per hour per IP: the

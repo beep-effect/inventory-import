@@ -5,8 +5,8 @@
  * **Details**
  *
  * Every type here is derived from `@octokit/types`' generated `Endpoints` map, so a route literal carries its
- * parameter and response shapes with it and no caller names a payload type by hand. The three schemas,
- * `RequestExtras`, `PageOptions` and `FetchFunction`, are the only runtime values the module ships.
+ * parameter and response shapes with it and no caller names a payload type by hand. The four schemas,
+ * `RequestExtras`, `PageOptions`, `FetchFunction` and `RequestSettings`, are the only runtime values the module ships.
  *
  * @packageDocumentation
  */
@@ -291,4 +291,60 @@ export declare namespace FetchFunction {
    * @category models
    */
   export interface Encoded extends Global {}
+}
+
+/**
+ * The request settings every GitHub options record shares.
+ *
+ * **Details**
+ *
+ * An Enterprise root, a replacement fetch, a user agent suffix and the label of the rate-limit budget the requests
+ * spend. Its fields are spread into the transport, client and app options, so the three describe each setting the
+ * same way. Every field is optional, and none is ever wire data.
+ *
+ * **Example** (Read the shared field names)
+ *
+ * ```ts
+ * import * as R from "effect/Record"
+ *
+ * import { RequestSettings } from "@beep/github/Rest"
+ *
+ * R.keys(RequestSettings.fields) // => ["baseUrl", "fetch", "userAgent", "budgetLabel"]
+ * ```
+ *
+ * @category models
+ */
+export class RequestSettings extends S.Opaque<RequestSettings, { readonly brand: unique symbol }>()(
+  S.Struct({
+    baseUrl: S.optionalKey(S.String).pipe(
+      S.annotateKey({ description: "A GitHub Enterprise API root, e.g. `https://github.acme.com/api/v3`." })
+    ),
+    /**
+     * A replacement for the global `fetch`: octokit's own documented hook, and the seam a test drives the real request
+     * path through.
+     */
+    fetch: S.optionalKey(FetchFunction).pipe(S.annotateKey({ description: "A replacement for the global fetch." })),
+    userAgent: S.optionalKey(S.String).pipe(S.annotateKey({ description: "Appended to octokit's own user agent." })),
+    /**
+     * An opaque, non-secret label naming whose rate-limit budget the requests spend. Carried verbatim on every
+     * rate-limit observation; never parsed, composed or sent in a header, and never a token.
+     */
+    budgetLabel: S.optionalKey(S.String).pipe(
+      S.annotateKey({ description: "An opaque, non-secret label naming whose rate-limit budget this client spends." })
+    )
+  }).pipe($I.annotate("RequestSettings", { description: "The request settings every GitHub options record shares." }))
+) {}
+
+export declare namespace RequestSettings {
+  /**
+   * {@link RequestSettings} as it is encoded: the plain settings an options record spreads.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly baseUrl?: string
+    readonly fetch?: FetchFunction.Encoded
+    readonly userAgent?: string
+    readonly budgetLabel?: string
+  }
 }

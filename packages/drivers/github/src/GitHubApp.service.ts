@@ -46,12 +46,11 @@ import { GitHubGraphQlError } from "./GraphQL.schema.ts"
 import { RateLimitCredential, RetryPolicySchema } from "./Resilience.service.ts"
 import type * as Rest from "./Rest.schema.ts"
 import type { FetchFunction } from "./Rest.schema.ts"
-import { PageOptions } from "./Rest.schema.ts"
+import { PageOptions, RequestSettings } from "./Rest.schema.ts"
 import type { TokenPermissionError } from "./TokenPermissions.schema.ts"
 import { PermissionLevel, TokenPermissions } from "./TokenPermissions.schema.ts"
 import { $I } from "./internal/identity.ts"
 import { numericId } from "./internal/ids.ts"
-import { requestFields } from "./internal/octokit.ts"
 import { UnstubbedTarget, unstubbedFor } from "./internal/testDouble.ts"
 
 const DEFAULT_SKEW = Duration.seconds(60)
@@ -933,7 +932,7 @@ export declare namespace Installation {
  */
 export class GitHubAppOptions extends S.Opaque<GitHubAppOptions, { readonly brand: unique symbol }>()(
   S.Struct({
-    ...requestFields,
+    ...RequestSettings.fields,
     /** Retry behavior for the app's own calls. */
     retry: S.optionalKey(S.Union([RetryPolicySchema, S.Literal("Off")])).pipe(
       S.annotateKey({ description: "Retry behavior for the app's own calls." })
