@@ -56,7 +56,7 @@ const passSchedule: Schedule.Schedule<unknown, NotReady> = Schedule.max([
 /** What a pass worked out, before it is stored: the suggestions with their ids, and the line's id and time. */
 class Worked extends S.Opaque<Worked, { readonly brand: unique symbol }>()(
   S.Struct({
-    fileName: S.String,
+    fileName: S.OptionFromNullOr(S.String),
     suggestions: S.Array(Suggestion),
     answeredBy: SuggestionAnswer,
     lines: S.NonEmptyArray(SuggestionLine),
@@ -153,28 +153,29 @@ export const SuggestionPassLive = SuggestionPass.toLayer(
         const facts = yield* drafts.facts(importId)
         const compared = yield* drafts.compared({ importId })
         const { current } = reviewDraft({ written, facts, compared })
-        const fileName = O.match(written.start, { onNone: () => "", onSome: (start) => start.fileName })
+        const fileName = O.map(written.start, (start) => start.fileName)
         const audit = ActivityId.make(yield* random.uuidV4())
         const at = yield* DateTime.now
-        if (O.isNone(compared.table)) {
+        const held = O.all({ table: compared.table, fileName })
+        if (O.isNone(held)) {
           // No file is held for the import: there is nothing to ask about.
-          return {
+          return Worked.make({
             fileName,
             suggestions: [],
             answeredBy: SuggestionAnswer.cases.Rules.make({ cause: SuggestionFallback.cases.NoQuestions.make({}) }),
             lines: [SuggestionLine.cases.NoQuestions.make({})],
             audit,
             at
-          }
+          })
         }
         const status = yield* model.status()
         const proposed = yield* proposeWith({
-          source: { table: compared.table.value, review: current, suggestions: compared.suggestions },
+          source: { table: held.value.table, review: current, suggestions: compared.suggestions },
           status: status.availability,
           take: allowance.take({ organizationId, memberId: by, role, purpose: "Suggest", key: `suggest/${key}` }),
           // The declared system answers the plain shape of its schema: the answer is made `SuggestAnswer` again here.
           ask: (asked) =>
-            Effect.map(model.suggest({ fileName, asked }), (answered) => ({
+            Effect.map(model.suggest({ fileName: held.value.fileName, asked }), (answered) => ({
               value: SuggestAnswer.make(answered.value),
               answeredBy: answered.answeredBy
             }))
@@ -191,23 +192,24 @@ export const SuggestionPassLive = SuggestionPass.toLayer(
       const keep = Effect.fn("SuggestionPass.keep")(function* (
         worked: Worked
       ): Effect.fn.Return<number, StorageUnavailable> {
-        if (A.isReadonlyArrayEmpty(worked.suggestions) || O.isNone(who)) return 0
+        const target = O.all({ who, fileName: worked.fileName })
+        if (A.isReadonlyArrayEmpty(worked.suggestions) || O.isNone(target)) return 0
         yield* store.store(
           suggestionsWrite({
-            importId: who.value.draft,
-            fileName: worked.fileName,
+            importId: target.value.who.draft,
+            fileName: target.value.fileName,
             suggestions: worked.suggestions,
             answeredBy: worked.answeredBy,
             auditId: worked.audit,
             by: {
               organizationId: OrganizationId.make(organizationId),
               id: MemberId.make(by),
-              name: who.value.name
+              name: target.value.who.name
             },
             createdAt: worked.at
           })
         )
-        const stored = yield* store.list(who.value.draft, OrganizationId.make(organizationId))
+        const stored = yield* store.list(target.value.who.draft, OrganizationId.make(organizationId))
         const mine = HashSet.fromIterable(A.map(worked.suggestions, (suggestion) => suggestion.id))
         return A.countBy(stored, (suggestion) => HashSet.has(mine, suggestion.id))
       })

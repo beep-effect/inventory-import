@@ -31,7 +31,7 @@ the lock (`test/Proving.test.ts`).
 
 | | Rules | How far each is known to hold |
 | --- | --- | --- |
-| The import's own (`Import`) | 34 | Proved for every state and every input, for each of its ten commands and for all four decisions |
+| The import's own (`Import`) | 36 | Proved for every state and every input, for each of its twelve commands and for all four decisions |
 | The row's own (`Row`) | 7 | Proved, for both decisions that record on a row |
 | An act on a group's own (`Group`) | 9 | Proved, for both decisions that record on a group |
 | The item's own (`Item`) | 16 | Proved for every state and every input, for each of its five commands |
@@ -41,7 +41,7 @@ the lock (`test/Proving.test.ts`).
 | Its undo (`UndoGroup`) | 15 | Proved |
 | Between an import and one row, or one group | 2 | Proved: every decision that records on both keeps it |
 | Over every import, row and group at once | 9 | Searched: every sequence of up to three commands over two of each, and 200 longer walks; on a pull request one of each (goals/ci-speed, step 17); every night 5,000 more on a new seed. Never proved |
-| That each command can be taken | 17 | Reached: one sequence of commands was found that gets there. Not a proof, and it says nothing of any other sequence |
+| That each command can be taken | 18 | Reached: one sequence of commands was found that gets there. Not a proof, and it says nothing of any other sequence |
 
 **A proved rule says what never happens.** It is proved from the code of `decide` and `evolve`, for every state the
 schemas and the invariants allow and every input, not sampled by a test.

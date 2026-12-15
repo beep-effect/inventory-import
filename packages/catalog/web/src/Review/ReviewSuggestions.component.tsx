@@ -9,7 +9,6 @@ import { useAtom, useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import type { WordsShape } from "@beep/locale/Words"
 
@@ -47,7 +46,7 @@ export type ReviewSuggestionsProps = {
   readonly onMatch: (input: { readonly field: Field; readonly column: O.Option<number> }) => void
 }
 
-const stillRunning = S.is(RecordSuggestion.SuggestionsStillRunning)
+const stillRunning = RecordSuggestion.SuggestionsStillRunning.is
 
 /** The words of a press refused because a pass on the import still runs; any other refusal reads as an import's does. */
 const askRefusalFor =
