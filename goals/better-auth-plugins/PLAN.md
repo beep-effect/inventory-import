@@ -32,7 +32,7 @@ The [SPEC](SPEC.md) holds the capabilities and their acceptance checks. A step t
 | 20 | Move staging's authentication store to PostgreSQL through Alchemy as the cutover rehearsal, with stable identifiers read before and after. | 5–19 | done [staging receipt](history/2026-12-15-staging-postgres.md) |
 | 21 | Reconcile every line of the capture against `main`, tear down or name what is kept, and close the goal in its own pull request. | 2–20 | todo |
 
-## Current blocker
+## Remaining work
 
-[Step 20 remains held](../better-auth-api/PLAN.md#current-blocker) pending isolated staging verification,
-its plugin prerequisites and the one-store route checks.
+[Step 20 passed](history/2026-12-15-staging-postgres.md). Step 21 still awaits the remaining social
+sign-in and Stripe checks in steps 9 and 18.

@@ -23,17 +23,33 @@ implementation.
 | 9 | The law that refuses a Drizzle or raw SQL write of Better Auth's tables in the access host outside the named exceptions. | 3–8 | done |
 | 10 | The integration trial serves `/organization/update` again; `/organization/delete` stays off site-wide. Proved on the hosted integration stage with a receipt. | 4–9 | done |
 | 11 | Apply better-auth-plugins step 20 on staging with the changes from pull request 1520 with one store and its route list no longer limited, stable identifiers read before and after, receipt and readback. | 10 | done [staging receipt](history/2026-12-15-staging-postgres.md) |
-| 12 | Close the goal in its own pull request: SPEC `status: done`, Acceptance checked, the closing note. | 1–11 | todo |
+| 12 | Close the goal in its own pull request: SPEC `status: done`, Acceptance checked, the closing note. | 1–11 | done |
 
-## Current blocker
+## Closing note
 
-[Isolated staging failed Step 7](../consoles-as-code/history/2026-12-15-staging-cpu.md). Both Workers still use D1.
-The [apply procedure](../better-auth-plugins/history/2026-12-09-staging-postgres-cutover.md) also depends on plugin
-steps 5–19. The [plugin plan](../better-auth-plugins/PLAN.md) still lists steps 9 and 18 as doing.
+The site and model Worker use the Alchemy Better Auth driver. The access host calls its API and
+adapter, with [the named exceptions](SPEC.md#decisions) for writes the application owns.
+[Driver PR #1595](https://github.com/beep-effect/inventory-import/pull/1595) introduced the shared
+database boundary. [The hosted hook tests](https://github.com/beep-effect/inventory-import/actions/runs/48632122020)
+recorded `BetterAuth.testHook` spans under the request parent and checked that each request saw its own
+database. The isolate can share its tracer and settings while each request supplies its database.
+[The write law](https://github.com/beep-effect/inventory-import/actions/runs/48706835916) checks the
+access host for new direct writes.
 
-At `86ade14957`, binding Hyperdrive selects `trialSite`. `TrialSignIn.route.ts` still filters requests through
-`isServed`, and `trialBrowserDatabase` keeps member reads and writes on D1. All four tests in
-`IntegrationStage.test.ts` passed, including rejection of the integration plugin switch on staging. Before copying,
-verify a staging composition that satisfies the [one-store decision](../../explorations/ideal-architecture/decisions/2026-12-09-server-auth-operations-go-through-better-auth-api.md)
-without enabling integration test settings or reopening organization deletion. No copy, bound comparison or
-PostgreSQL sign-in has run on staging.
+The [schema and plugin checks](../better-auth-plugins/history/2026-12-11-integration-trial-baseline-receipts.md)
+and [hosted organization checks](history/2026-12-11-integration-trial-organization-update.md) cover
+the shared composition, organization updates and the deletion refusal.
+
+[Staging moved to PostgreSQL](history/2026-12-15-staging-postgres.md) in
+[PR #1932](https://github.com/beep-effect/inventory-import/pull/1932), merged as `ed47fc9d46`.
+Both Workers use one uncached Hyperdrive. The [roster decision](../better-auth-plugins/decisions/2026-12-14-staging-postgres-keeps-d1-member-roster-and-reopens-non-creating-routes.md)
+keeps member reads and writes on D1 because inventory records reference those rows. The
+[member ownership decision](../../explorations/alchemy-domain/decisions/2026-12-15-member-rows-writes-the-member-its-line-and-the-anchor.md)
+governs the transition to model-owned membership. The copy preserved all 59 row identities across
+23 tables. Comparing them after binding both Workers and before sign-in kept new sessions out of
+the migration evidence.
+
+On December 15 at 20:24 UTC I read back `STAGING_DEPLOY_ENABLED=true` in GitHub's main-only staging
+environment. The flag was absent at repository and organization scope. The [CPU verification](../consoles-as-code/history/2026-12-15-staging-paid.md)
+covers the restored tenants. Activation left production and legacy staging intact. The docs hostname
+remains unset so staging deploys use `workers.dev` without DNS changes.
