@@ -82,8 +82,8 @@ Every row of the capture has one owner, one outcome a person or a caller can obs
 | --- | --- | --- | --- | --- |
 | Better Auth OpenAPI | app server | The bundled Scalar page offers "Inventory API" and "Authentication" | Browser: each source selected and one harmless request sent to its own base; production keeps the page closed | Open |
 | Test Utils | access-host test construction | Tests build users and sessions through the plugin | The build refuses the plugin in a Worker bundle | The test construction and production build check passed in CI. [Build and marker evidence](history/2026-12-05-composition-reference-and-sign-in-checks.md) |
-| Stripe | usage, access-host, infra | An organization subscribes in Stripe's test mode | Hosted: checkout, a signed webhook, the duplicate ignored, another organization refused | Open |
-| Dub | access-host, infra | The agreed event reaches Dub with the agreed fields | Hosted: one test event and its payload read back | Open |
+| Stripe | usage, access-host, infra | An organization subscribes in Stripe's test mode | Hosted: checkout, a signed webhook, the duplicate ignored, another organization refused | Waiting for test secret key in beep-dev-secrets. [Decision](decisions/2026-12-14-stripe-proof-waits-for-test-key-in-beep-dev-secrets.md) |
+| Dub | access-host, infra | The agreed event reaches Dub with the agreed fields | Hosted: one test event and its payload read back | Closed on slow-test credit; live Dub conversion API requires Business plan. [Decision](decisions/2026-12-14-credit-dub-slow-test-for-step-19.md), [receipt](history/2026-12-14-dub-slow-test-credit.md) |
 
 ## Non-goals
 
@@ -142,3 +142,6 @@ Nothing is open on 2026-12-05. A question that a slice raises is asked by dialog
 - [The integration stage runs for this goal and is torn down between proofs](../../explorations/better-auth/decisions/2026-12-05-the-integration-stage-runs-for-this-goal-and-is-torn-down-between-proofs.md).
 - [Inventory gets its own Google and Entra test clients](../../explorations/better-auth/decisions/2026-12-05-inventory-gets-its-own-google-and-entra-test-clients.md); [the SSO proof uses the existing Entra tenant](../../explorations/better-auth/decisions/2026-12-05-the-sso-proof-uses-the-existing-entra-tenant.md).
 - [Stripe's proof uses Benjamin's account in test mode](../../explorations/better-auth/decisions/2026-12-05-stripes-proof-uses-benjamins-account-in-test-mode.md).
+- [Staging PostgreSQL keeps the D1 member roster and reopens non-creating routes](decisions/2026-12-14-staging-postgres-keeps-d1-member-roster-and-reopens-non-creating-routes.md).
+- [Credit DubLead.slow.test.ts and close Step 19 without a live Dub API run](decisions/2026-12-14-credit-dub-slow-test-for-step-19.md).
+- [Stripe test-mode proof waits for a test secret key or login in beep-dev-secrets](decisions/2026-12-14-stripe-proof-waits-for-test-key-in-beep-dev-secrets.md).
