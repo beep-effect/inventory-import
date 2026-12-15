@@ -327,7 +327,11 @@ const play = Effect.fn("journey.twoReviewers.play")(function* (input: {
     yield* Console.log(yield* screen(() => page.getByRole("button", { name: /first.*Rubber Storage Bin/ }).allTextContents()))
   }
   const delayed = MutableRef.make<ReadonlyArray<Route>>([])
-  const hold = (route: Route) => MutableRef.update(delayed, A.append(route))
+  const resume = Promise.withResolvers<void>()
+  const hold = (route: Route) => {
+    MutableRef.update(delayed, A.append(route))
+    return resume.promise.then(() => route.continue())
+  }
   const path = "**/api/model/catalog/**"
   yield* screen(() => marcus.route(path, hold))
   yield* screen(() => marcus.getByRole("button", { name: "Use 2024-06-04 (day first) for Rubber Storage Bin" }).click())
@@ -335,8 +339,8 @@ const play = Effect.fn("journey.twoReviewers.play")(function* (input: {
   yield* screen(() => dana.getByRole("button", { name: /^Undo: / }).filter({ visible: true })
     .and(dana.locator(':not([aria-label="Undo: 2 fixes accepted"])')).waitFor({ timeout: 60_000 }))
   yield* Console.log("Dana saved the month-first reading", A.length(MutableRef.get(delayed)))
+  resume.resolve()
   yield* screen(() => marcus.unroute(path, hold))
-  yield* Effect.forEach(MutableRef.get(delayed), (route) => screen(() => route.continue()), { discard: true })
   const waiting = marcus.locator("[data-review-waiting]")
   yield* screen(() => waiting.waitFor({ timeout: 60_000 }))
   yield* Console.log("Waiting", yield* screen(() => waiting.innerText()))
