@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:805f4d548602a000c9fef74453870fe7093eb2fc7a712da4c21a3eed2dc4bd40",
+  "review_key": "similar-code:review:v1:c34ced1c0b70befda1be7a68415bb26086872ad231f81a8cb93d2a481164e443",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "markedAs checks the two opening characters at a single parser offset against the comment type. adjacent checks the whitespace between two offsets and requires the second comment to be a line comment. A correctly marked comment can follow a blank line."
+}
