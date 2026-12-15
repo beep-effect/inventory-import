@@ -422,6 +422,11 @@
       // swaps two of them (catalog-domain test/instrumentedImports.ts). `laws service-shape` requires every layer to
       // give each member as a shorthand const, never a spread of another store, so each whole layer lists all 29.
       "dup:c2f7957a:2",
+      // Git's members, named one by one in the real service (makeShape) and in its test double (Git.makeTest,
+      // packages/drivers/git/src/Git.service.ts). `laws service-shape` requires every builder of GitShape to give each
+      // member as a shorthand, so both list all of them (Benjamin, 2026-12-15:
+      // explorations/ideal-architecture/decisions/2026-12-15-git-test-double-member-list-is-an-ignored-clone.md).
+      "dup:109f2428:2",
       // The data table's search box (data-table DataTableSearch) and the kit's TableSearch, which Items still draws.
       // The decision "the new table's search box has its own narrow contract" keeps them apart: the new box takes only
       // the search's text and its change, the kit's takes a TanStack table, and TableSearch is left as it is until
