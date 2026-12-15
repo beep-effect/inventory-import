@@ -18,7 +18,7 @@ packages/catalog/domain/src/Item/ItemText.schema.ts  1 places, and the law allow
 ##[error]packages/catalog/domain/src/Item/commands/ItemCommand.union.ts:13:3: Member 'ConfirmKey' of the import declaration should be sorted alphabetically.
 ##[error]packages/catalog/web/src/Items/ItemColumns.rules.ts:31:3: Member 'ItemCellCategory' of the import declaration should be sorted alphabetically.
 [16:23:24.362] ERROR (#1): Error [AssertionError]: expected [ [ 'P3', …(2) ], [ 'P13', …(2) ] ] to deeply equal []
-    at /home/runner/work/inventory-import/inventory-import/packages/ontology/test/Pointers.test.ts:390:21 {
+    at <runner-home>/work/inventory-import/inventory-import/packages/ontology/test/Pointers.test.ts:390:21 {
   actual: [
     [
       'P3',

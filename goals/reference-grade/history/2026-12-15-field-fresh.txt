@@ -6698,22 +6698,22 @@ $ git status --short --branch && git rev-parse --short=10 HEAD && wc -l ../15266
 26042:(Use `node --trace-warnings ...` to show where the warning was created)
 26085:stdout | cli/test/AuthSchema.test.ts > auth schema > prints the SQL for a table a migration dropped, and --check refuses it
 26106:stdout | cli/test/AuthSchema.test.ts > auth schema > prints the SQL for a table a migration dropped, and --check refuses it
-26148:##[error]command (/home/runner/work/inventory-import/inventory-import/packages/tooling/tool/cli) /home/runner/.bun/bin/bun run sort-imports:check exited (1)
-26150:##[error]command (/home/runner/work/inventory-import/inventory-import/packages/tooling/tool/cli) /home/runner/.bun/bin/bun run ledger-laws:check exited (1)
-26152:##[error]command (/home/runner/work/inventory-import/inventory-import/packages/tooling/tool/cli) /home/runner/.bun/bin/bun run configs:check exited (2)
-26154:##[error]command (/home/runner/work/inventory-import/inventory-import/packages/catalog/domain) /home/runner/.bun/bin/bun run examples:write exited (1)
-26156:##[error]command (/home/runner/work/inventory-import/inventory-import/packages/tooling/tool/cli) /home/runner/.bun/bin/bun run test:second exited (1)
-26158:##[error]command (/home/runner/work/inventory-import/inventory-import/packages/tooling/tool/cli) /home/runner/.bun/bin/bun run doc-ledgers:check exited (1)
-26160:##[error]command (/home/runner/work/inventory-import/inventory-import/packages/catalog/domain) /home/runner/.bun/bin/bun run check exited (2)
-26162:##[error]command (/home/runner/work/inventory-import/inventory-import/packages/ontology) /home/runner/.bun/bin/bun run test exited (1)
-26164:##[error]command (/home/runner/work/inventory-import/inventory-import/packages/catalog/web) /home/runner/.bun/bin/bun run check exited (2)
-26166:##[error]command (/home/runner/work/inventory-import/inventory-import/packages/catalog/domain) /home/runner/.bun/bin/bun run test exited (1)
-26168:##[error]command (/home/runner/work/inventory-import/inventory-import/packages/catalog/host) /home/runner/.bun/bin/bun run check exited (2)
-26170:##[error]command (/home/runner/work/inventory-import/inventory-import/packages/catalog/host) /home/runner/.bun/bin/bun run test exited (1)
-26172:##[error]command (/home/runner/work/inventory-import/inventory-import/apps/model) /home/runner/.bun/bin/bun run check exited (2)
-26174:##[error]command (/home/runner/work/inventory-import/inventory-import/packages/infra) /home/runner/.bun/bin/bun run check exited (2)
-26176:##[error]command (/home/runner/work/inventory-import/inventory-import/packages/catalog/web) /home/runner/.bun/bin/bun run test exited (1)
-26178:##[error]command (/home/runner/work/inventory-import/inventory-import/apps/inventory) /home/runner/.bun/bin/bun run check exited (2)
+26148:##[error]command (<runner-home>/work/inventory-import/inventory-import/packages/tooling/tool/cli) <runner-home>/.bun/bin/bun run sort-imports:check exited (1)
+26150:##[error]command (<runner-home>/work/inventory-import/inventory-import/packages/tooling/tool/cli) <runner-home>/.bun/bin/bun run ledger-laws:check exited (1)
+26152:##[error]command (<runner-home>/work/inventory-import/inventory-import/packages/tooling/tool/cli) <runner-home>/.bun/bin/bun run configs:check exited (2)
+26154:##[error]command (<runner-home>/work/inventory-import/inventory-import/packages/catalog/domain) <runner-home>/.bun/bin/bun run examples:write exited (1)
+26156:##[error]command (<runner-home>/work/inventory-import/inventory-import/packages/tooling/tool/cli) <runner-home>/.bun/bin/bun run test:second exited (1)
+26158:##[error]command (<runner-home>/work/inventory-import/inventory-import/packages/tooling/tool/cli) <runner-home>/.bun/bin/bun run doc-ledgers:check exited (1)
+26160:##[error]command (<runner-home>/work/inventory-import/inventory-import/packages/catalog/domain) <runner-home>/.bun/bin/bun run check exited (2)
+26162:##[error]command (<runner-home>/work/inventory-import/inventory-import/packages/ontology) <runner-home>/.bun/bin/bun run test exited (1)
+26164:##[error]command (<runner-home>/work/inventory-import/inventory-import/packages/catalog/web) <runner-home>/.bun/bin/bun run check exited (2)
+26166:##[error]command (<runner-home>/work/inventory-import/inventory-import/packages/catalog/domain) <runner-home>/.bun/bin/bun run test exited (1)
+26168:##[error]command (<runner-home>/work/inventory-import/inventory-import/packages/catalog/host) <runner-home>/.bun/bin/bun run check exited (2)
+26170:##[error]command (<runner-home>/work/inventory-import/inventory-import/packages/catalog/host) <runner-home>/.bun/bin/bun run test exited (1)
+26172:##[error]command (<runner-home>/work/inventory-import/inventory-import/apps/model) <runner-home>/.bun/bin/bun run check exited (2)
+26174:##[error]command (<runner-home>/work/inventory-import/inventory-import/packages/infra) <runner-home>/.bun/bin/bun run check exited (2)
+26176:##[error]command (<runner-home>/work/inventory-import/inventory-import/packages/catalog/web) <runner-home>/.bun/bin/bun run test exited (1)
+26178:##[error]command (<runner-home>/work/inventory-import/inventory-import/apps/inventory) <runner-home>/.bun/bin/bun run check exited (2)
 26183:     ✓ prints the SQL for a table a migration dropped, and --check refuses it 377ms
 26206:stdout | test/server/Pwned.test.ts > on and unreachable: sign-up is refused, and only a hash prefix was sent
 26220:stdout | test/server/WebsiteStartup.test.ts > Website startup > returns the secured 500 for a failed build and tries again on the next request
@@ -6729,8 +6729,8 @@ $ git status --short --branch && git rev-parse --short=10 HEAD && wc -l ../15266
 26310:##[error]packages/catalog/web/src/Items/ItemColumns.rules.ts:31:3: Member 'ItemCellCategory' of the import declaration should be sorted alphabetically.
 26311:  Found 0 warnings and 2 errors.
 26316:  (Use `node --trace-warnings ...` to show where the warning was created)
-26322:  at Function.make (/home/runner/work/inventory-import/inventory-import/packages/tooling/tool/cli/src/Cli.errors.ts:166:18)
-26323:  at failure (/home/runner/work/inventory-import/inventory-import/packages/tooling/tool/cli/src/Repo.service.ts:408:21)
+26322:  at Function.make (<runner-home>/work/inventory-import/inventory-import/packages/tooling/tool/cli/src/Cli.errors.ts:166:18)
+26323:  at failure (<runner-home>/work/inventory-import/inventory-import/packages/tooling/tool/cli/src/Repo.service.ts:408:21)
 26327:  packages/catalog/host/src/internal/itemRow.ts:97  ../../packages/catalog/host/src/internal/itemRow.ts(97,20): error TS2430: Interface 'Encoded' incorrectly extends interface 'Omit<Encoded, "dimensions" | "lotTracked" | "stocking" | "tags" | "vendors">'.
 26330:  packages/catalog/domain/test/CatalogApi.api.test.ts:232  test/CatalogApi.api.test.ts(232,28): error TS2741: Property 'shelfCode' is missing in type '{ organizationId: string; sku: string; expect: string; fields: string; aisle: string; version: string; }' but required in type '{ readonly shelfCode: string; readonly organizationId: string; readonly sku: string; readonly expect: string; readonly fields: string; readonly aisle: string; readonly version: string; }'.
 26331:  packages/catalog/domain/test/CatalogApis.api.test.ts:189  test/CatalogApis.api.test.ts(189,23): error TS2741: Property 'shelfCode' is missing in type '{ organizationId: string; sku: string; expect: string; fields: string; aisle: string; version: string; }' but required in type '{ readonly shelfCode: string; readonly organizationId: string; readonly sku: string; readonly expect: string; readonly fields: string; readonly aisle: string; readonly version: string; }'.
@@ -6747,12 +6747,12 @@ $ git status --short --branch && git rev-parse --short=10 HEAD && wc -l ../15266
 26366:  packages/catalog/host/test/support/catalogTables.ts:251  test/support/catalogTables.ts(251,3): error TS2741: Property 'shelfCode' is missing in type '{ organizationId: string; item: string; createdBy: string; importId: string; confirm: string; sourceRow: number; sourcePart: number; fields: string; version: string; aisle: string; createdAt: string; revision: number; }' but required in type '{ aisle: string; confirm: string; createdAt: string; createdBy: string; fields: string; importId: string; item: string; organizationId: string; revision: number; shelfCode: string; sourcePart: number; sourceRow: number; version: string; }'. Add shelfCode to this table's entry in catalogFixtures. Write shelfCode: null for an absent nullable field, or use its expected stored value.
 26372:  packages/catalog/host/test/support/catalogTables.ts  AssertionError: Add shelfCode to catalogFixtures.itemRow in packages/catalog/host/test/support/catalogTables.ts with its expected stored value.: expected { Object (organizationId, item, ...) } to have property "shelfCode"
 26374:  packages/catalog/host/test/support/catalogTables.ts  AssertionError: Add shelfCode: null to catalogFixtures.item in packages/catalog/host/test/support/catalogTables.ts for an absent value, or use its expected stored value.: expected { …(30) } to have property "shelfCode"
-26375:  packages/catalog/host/test/TableRowParity.test.ts  ::error file=/home/runner/work/inventory-import/inventory-import/packages/catalog/host/test/TableRowParity.test.ts,title=[fast] test/TableRowParity.test.ts > itemRow has the encoded fields of its row in every case,line=50,column=27::AssertionError: Add shelfCode to catalogFixtures.itemRow in packages/catalog/host/test/support/catalogTables.ts with its expected stored value.: expected { Object (organizationId, item, ...) } to have property "shelfCode"%0A ❯ test/TableRowParity.test.ts:50:27%0A ❯ ../../../node_modules/effect/src/Function.ts:245:18%0A ❯ test/TableRowParity.test.ts:56:3%0A%0A
-26376:  packages/catalog/host/test/TableRowParity.test.ts  ::error file=/home/runner/work/inventory-import/inventory-import/packages/catalog/host/test/TableRowParity.test.ts,title=[fast] test/TableRowParity.test.ts > item has the encoded fields of its row in every case,line=50,column=27::AssertionError: Add shelfCode: null to catalogFixtures.item in packages/catalog/host/test/support/catalogTables.ts for an absent value, or use its expected stored value.: expected { …(30) } to have property "shelfCode"%0A ❯ test/TableRowParity.test.ts:50:27%0A ❯ ../../../node_modules/effect/src/Function.ts:245:18%0A ❯ test/TableRowParity.test.ts:56:3%0A%0A
+26375:  packages/catalog/host/test/TableRowParity.test.ts  ::error file=<runner-home>/work/inventory-import/inventory-import/packages/catalog/host/test/TableRowParity.test.ts,title=[fast] test/TableRowParity.test.ts > itemRow has the encoded fields of its row in every case,line=50,column=27::AssertionError: Add shelfCode to catalogFixtures.itemRow in packages/catalog/host/test/support/catalogTables.ts with its expected stored value.: expected { Object (organizationId, item, ...) } to have property "shelfCode"%0A ❯ test/TableRowParity.test.ts:50:27%0A ❯ ../../../node_modules/effect/src/Function.ts:245:18%0A ❯ test/TableRowParity.test.ts:56:3%0A%0A
+26376:  packages/catalog/host/test/TableRowParity.test.ts  ::error file=<runner-home>/work/inventory-import/inventory-import/packages/catalog/host/test/TableRowParity.test.ts,title=[fast] test/TableRowParity.test.ts > item has the encoded fields of its row in every case,line=50,column=27::AssertionError: Add shelfCode: null to catalogFixtures.item in packages/catalog/host/test/support/catalogTables.ts for an absent value, or use its expected stored value.: expected { …(30) } to have property "shelfCode"%0A ❯ test/TableRowParity.test.ts:50:27%0A ❯ ../../../node_modules/effect/src/Function.ts:245:18%0A ❯ test/TableRowParity.test.ts:56:3%0A%0A
 26377:  packages/catalog/host/test/TableRowParity.test.ts  ❯  fast  test/TableRowParity.test.ts (27 tests | 2 failed) 54ms
 26382:  packages/catalog/web/test/support/catalog.ts:293  test/support/catalog.ts(293,9): error TS2741: Property 'shelfCode' is missing in type '{ organizationId: string & Brand<"OrganizationId">; sku: string; expect: string; fields: string; aisle: string; version: string; }' but required in type '{ readonly shelfCode: string; readonly organizationId: string; readonly sku: string; readonly expect: string; readonly fields: string; readonly aisle: string; readonly version: string; }'.
-26393:  packages/catalog/web/test/Items/ItemEdit.form.test.ts  ::error file=/home/runner/work/inventory-import/inventory-import/packages/catalog/web/test/Items/ItemEdit.form.test.ts,title=[fast] test/Items/ItemEdit.form.test.ts > the item form against the recorded reader verdicts > keeps the recorded field problems and wire edits (5380 cases),line=179,column=9::AssertionError: For a new field, omit that field from the verdicts before fingerprinting and add assertions for its validation and encoded value. If an existing field changed, compare its verdicts before updating the fingerprint.: expected '5766cf2f8d2935a34cc99380b0cc3e90a3343…' to be '71e76ffc0afc8d1d4bbc7a84eea14c0aab17c…' // Object.is equality%0A%0AExpected: "71e76ffc0afc8d1d4bbc7a84eea14c0aab17c24ce6a82a82f9a428e6fc826257"%0AReceived: "5766cf2f8d2935a34cc99380b0cc3e90a3343bba4996ecd824d0a3f73b846988"%0A%0A ❯ test/Items/ItemEdit.form.test.ts:179:9%0A ❯ ~effect/Effect/successCont ../../../node_modules/effect/src/internal/effect.ts:1587:28%0A ❯ FiberImpl.succeedWith ../../../node_modules/effect/src/internal/effect.ts:802:30%0A ❯ ~effect/Effect/successCont ../../../node_modules/effect/src/internal/effect.ts:1588:38%0A ❯ ~effect/Effect/evaluate ../../../node_modules/effect/src/internal/core.ts:609:30%0A ❯ FiberImpl.runLoop ../../../node_modules/effect/src/internal/effect.ts:741:43%0A ❯ FiberImpl.evaluate ../../../node_modules/effect/src/internal/effect.ts:665:23%0A ❯ ../../../node_modules/effect/src/internal/effect.ts:648:23%0A%0A
-26394:  packages/catalog/web/test/Items/ItemEdit.form.test.ts  ::error file=/home/runner/work/inventory-import/inventory-import/packages/catalog/web/test/Items/ItemEdit.form.test.ts,title=[fast] test/Items/ItemEdit.form.test.ts > a stored item's boxes against formOf > opens on the boxes formOf gave%2C and reads back into the item's own values (1620 items),line=256,column=9::AssertionError: For a new box, omit that box from this fingerprint and add assertions for its initial value and round trip. If an existing box changed, compare its opened value before updating the fingerprint.: expected '4461e1f4fb1cd62d59c46f522969ec39891bb…' to be 'e89c508e1812aa8e715b28f37db1d4e28b5fe…' // Object.is equality%0A%0AExpected: "e89c508e1812aa8e715b28f37db1d4e28b5fea1a5cb1c348e5d50c66e6489f91"%0AReceived: "4461e1f4fb1cd62d59c46f522969ec39891bb73fc249efbc9b053b23b4c3c17b"%0A%0A ❯ test/Items/ItemEdit.form.test.ts:256:9%0A ❯ ~effect/Effect/successCont ../../../node_modules/effect/src/internal/effect.ts:1587:28%0A ❯ FiberImpl.succeedWith ../../../node_modules/effect/src/internal/effect.ts:802:30%0A ❯ ~effect/Effect/successCont ../../../node_modules/effect/src/internal/effect.ts:1588:38%0A ❯ ~effect/Effect/evaluate ../../../node_modules/effect/src/internal/core.ts:609:30%0A ❯ FiberImpl.runLoop ../../../node_modules/effect/src/internal/effect.ts:741:43%0A ❯ FiberImpl.evaluate ../../../node_modules/effect/src/internal/effect.ts:665:23%0A ❯ ../../../node_modules/effect/src/internal/effect.ts:648:23%0A%0A
+26393:  packages/catalog/web/test/Items/ItemEdit.form.test.ts  ::error file=<runner-home>/work/inventory-import/inventory-import/packages/catalog/web/test/Items/ItemEdit.form.test.ts,title=[fast] test/Items/ItemEdit.form.test.ts > the item form against the recorded reader verdicts > keeps the recorded field problems and wire edits (5380 cases),line=179,column=9::AssertionError: For a new field, omit that field from the verdicts before fingerprinting and add assertions for its validation and encoded value. If an existing field changed, compare its verdicts before updating the fingerprint.: expected '5766cf2f8d2935a34cc99380b0cc3e90a3343…' to be '71e76ffc0afc8d1d4bbc7a84eea14c0aab17c…' // Object.is equality%0A%0AExpected: "71e76ffc0afc8d1d4bbc7a84eea14c0aab17c24ce6a82a82f9a428e6fc826257"%0AReceived: "5766cf2f8d2935a34cc99380b0cc3e90a3343bba4996ecd824d0a3f73b846988"%0A%0A ❯ test/Items/ItemEdit.form.test.ts:179:9%0A ❯ ~effect/Effect/successCont ../../../node_modules/effect/src/internal/effect.ts:1587:28%0A ❯ FiberImpl.succeedWith ../../../node_modules/effect/src/internal/effect.ts:802:30%0A ❯ ~effect/Effect/successCont ../../../node_modules/effect/src/internal/effect.ts:1588:38%0A ❯ ~effect/Effect/evaluate ../../../node_modules/effect/src/internal/core.ts:609:30%0A ❯ FiberImpl.runLoop ../../../node_modules/effect/src/internal/effect.ts:741:43%0A ❯ FiberImpl.evaluate ../../../node_modules/effect/src/internal/effect.ts:665:23%0A ❯ ../../../node_modules/effect/src/internal/effect.ts:648:23%0A%0A
+26394:  packages/catalog/web/test/Items/ItemEdit.form.test.ts  ::error file=<runner-home>/work/inventory-import/inventory-import/packages/catalog/web/test/Items/ItemEdit.form.test.ts,title=[fast] test/Items/ItemEdit.form.test.ts > a stored item's boxes against formOf > opens on the boxes formOf gave%2C and reads back into the item's own values (1620 items),line=256,column=9::AssertionError: For a new box, omit that box from this fingerprint and add assertions for its initial value and round trip. If an existing box changed, compare its opened value before updating the fingerprint.: expected '4461e1f4fb1cd62d59c46f522969ec39891bb…' to be 'e89c508e1812aa8e715b28f37db1d4e28b5fe…' // Object.is equality%0A%0AExpected: "e89c508e1812aa8e715b28f37db1d4e28b5fea1a5cb1c348e5d50c66e6489f91"%0AReceived: "4461e1f4fb1cd62d59c46f522969ec39891bb73fc249efbc9b053b23b4c3c17b"%0A%0A ❯ test/Items/ItemEdit.form.test.ts:256:9%0A ❯ ~effect/Effect/successCont ../../../node_modules/effect/src/internal/effect.ts:1587:28%0A ❯ FiberImpl.succeedWith ../../../node_modules/effect/src/internal/effect.ts:802:30%0A ❯ ~effect/Effect/successCont ../../../node_modules/effect/src/internal/effect.ts:1588:38%0A ❯ ~effect/Effect/evaluate ../../../node_modules/effect/src/internal/core.ts:609:30%0A ❯ FiberImpl.runLoop ../../../node_modules/effect/src/internal/effect.ts:741:43%0A ❯ FiberImpl.evaluate ../../../node_modules/effect/src/internal/effect.ts:665:23%0A ❯ ../../../node_modules/effect/src/internal/effect.ts:648:23%0A%0A
 26398:  packages/catalog/host/src/internal/itemRow.ts:97  ../../packages/catalog/host/src/internal/itemRow.ts(97,20): error TS2430: Interface 'Encoded' incorrectly extends interface 'Omit<Encoded, "dimensions" | "lotTracked" | "stocking" | "tags" | "vendors">'.
 26413:16 of 673 tasks failed
 26414:Recorded mxovkr47-jav99a: 40m 29s, failed with exit 2, 6,679 s of CPU, the most memory at one of 1209 samples 14.1 GiB private (14.2 GiB resident) in 18 processes; the host had 165.6 MiB available at least. bun run beep check history lists it.
@@ -6785,11 +6785,11 @@ stdout | test/server/Pwned.test.ts > on and unreachable: sign-up is refused, and
  ✓  fast  test/server/Reference.test.ts (2 tests) 95ms
 stdout | test/server/WebsiteStartup.test.ts > Website startup > returns the secured 500 for a failed build and tries again on the next request
 [16:27:45.896] ERROR (#24): The app could not answer @inventory/kernel/Invariant: Website build failed
-    at makeClassTrusted (file:///home/runner/work/inventory-import/inventory-import/node_modules/effect/dist/Schema.js:10264:10)
-    at file:///home/runner/work/inventory-import/inventory-import/node_modules/effect/dist/Schema.js:10218:117
-    at Module.makeClassSync (file:///home/runner/work/inventory-import/inventory-import/node_modules/effect/dist/SchemaParser.js:978:12)
-    at Invariant.make (file:///home/runner/work/inventory-import/inventory-import/node_modules/effect/dist/Schema.js:10218:27)
-    at /home/runner/work/inventory-import/inventory-import/apps/inventory/test/server/WebsiteStartup.test.ts:79:50
+    at makeClassTrusted (file://<runner-home>/work/inventory-import/inventory-import/node_modules/effect/dist/Schema.js:10264:10)
+    at file://<runner-home>/work/inventory-import/inventory-import/node_modules/effect/dist/Schema.js:10218:117
+    at Module.makeClassSync (file://<runner-home>/work/inventory-import/inventory-import/node_modules/effect/dist/SchemaParser.js:978:12)
+    at Invariant.make (file://<runner-home>/work/inventory-import/inventory-import/node_modules/effect/dist/Schema.js:10218:27)
+    at <runner-home>/work/inventory-import/inventory-import/apps/inventory/test/server/WebsiteStartup.test.ts:79:50
 
  ✓  fast  test/server/WebsiteStartup.test.ts (3 tests) 29ms
  ✓  fast  cli/test/Identity.test.ts (4 tests) 50ms
@@ -6842,7 +6842,7 @@ stdout | test/server/WebsiteStartup.test.ts > Website startup > returns the secu
   Tasks:    657 successful, 673 total
  Cached:    0 cached, 673 total
    Time:    40m28.45s
-Summary:    /home/runner/work/inventory-import/inventory-import/.turbo/runs/3NW9iAX0TgSgQYyOO3BKZml8D1i.json
+Summary:    <runner-home>/work/inventory-import/inventory-import/.turbo/runs/3NW9iAX0TgSgQYyOO3BKZml8D1i.json
  Failed:    @beep/infra#check, @beep/repo-cli#configs:check, @beep/repo-cli#doc-ledgers:check, @beep/repo-cli#ledger-laws:check, @beep/repo-cli#sort-imports:check, @beep/repo-cli#test:second, @inventory/app#check, @inventory/catalog-domain#check, @inventory/catalog-domain#examples:write, @inventory/catalog-domain#test, @inventory/catalog-host#check, @inventory/catalog-host#test, @inventory/catalog-web#check, @inventory/catalog-web#test, @inventory/model-app#check, @inventory/ontology#test
 
  ERROR  run failed: command  exited (2)
@@ -6881,12 +6881,12 @@ Check failures
   packages/tooling/tool/cli/test/PacketGoals.test.ts  FAIL   second  test/PacketGoals.test.ts > exploration goal lists > the published search excludes body examples and accepts quoted origins
   (Use `node --trace-warnings ...` to show where the warning was created)
   packages/tooling/tool/cli/goals/g/SPEC.md  [16:13:21.343] ERROR (#1): Error [@beep/repo-cli/RepoError]: rg could not be run: PlatformError: NotFound: ChildProcess.spawn (rg -lUP ''\\'A'\\'x{FEFF}?---'\\'h*'\\'R(?:(?!^---'\\'h*'\\'r?$).*'\\'n)*?^['\\'x22'\\'x27]?from['\\'x22'\\'x27]?'\\'h*:'\\'h*['\\'x22'\\'x27]?explorations/e['\\'x22'\\'x27]?'\\'h*(?:#[^'\\'r'\\'n]*)?'\\'r?$' goals/g/SPEC.md goals/other/SPEC.md) (cause: Error: spawn rg ENOENT)
-  at makeClassTrusted (file:///home/runner/work/inventory-import/inventory-import/node_modules/effect/dist/Schema.js:10264:10)
-  at file:///home/runner/work/inventory-import/inventory-import/node_modules/effect/dist/Schema.js:10218:117
-  at Module.makeClassSync (file:///home/runner/work/inventory-import/inventory-import/node_modules/effect/dist/SchemaParser.js:978:12)
-  at RepoError.make (file:///home/runner/work/inventory-import/inventory-import/node_modules/effect/dist/Schema.js:10218:27)
-  at Function.make (/home/runner/work/inventory-import/inventory-import/packages/tooling/tool/cli/src/Cli.errors.ts:166:18)
-  at failure (/home/runner/work/inventory-import/inventory-import/packages/tooling/tool/cli/src/Repo.service.ts:408:21)
+  at makeClassTrusted (file://<runner-home>/work/inventory-import/inventory-import/node_modules/effect/dist/Schema.js:10264:10)
+  at file://<runner-home>/work/inventory-import/inventory-import/node_modules/effect/dist/Schema.js:10218:117
+  at Module.makeClassSync (file://<runner-home>/work/inventory-import/inventory-import/node_modules/effect/dist/SchemaParser.js:978:12)
+  at RepoError.make (file://<runner-home>/work/inventory-import/inventory-import/node_modules/effect/dist/Schema.js:10218:27)
+  at Function.make (<runner-home>/work/inventory-import/inventory-import/packages/tooling/tool/cli/src/Cli.errors.ts:166:18)
+  at failure (<runner-home>/work/inventory-import/inventory-import/packages/tooling/tool/cli/src/Repo.service.ts:408:21)
   and 227 more in .turbo/runs/3NW9iAX0TgSgQYyOO3BKZml8D1i.log
   log: .turbo/runs/3NW9iAX0TgSgQYyOO3BKZml8D1i.log
 @inventory/app#check (exit 2)
@@ -6919,11 +6919,11 @@ Check failures
   × Two revisions of an item that an edit left as they were (line 100) 2ms
   × Tell a renamed item from the item it was (line 131) 1ms
   packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts  FAIL   fast  test/doc-examples/Item/StoredItemEdit.rules.test.ts > src/Item/StoredItemEdit.rules.ts > Recognize an edit that leaves the item as stored (line 30)
-  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts  Error: Cannot find module '/test/doc-examples/Item/StoredItemEdit.rules.1.ts' imported from /home/runner/work/inventory-import/inventory-import/packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts
+  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts  Error: Cannot find module '/test/doc-examples/Item/StoredItemEdit.rules.1.ts' imported from <runner-home>/work/inventory-import/inventory-import/packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts
   packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts  FAIL   fast  test/doc-examples/Item/StoredItemEdit.rules.test.ts > src/Item/StoredItemEdit.rules.ts > Recognize an edit that leaves the item as stored (line 59)
-  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts  Error: Cannot find module '/test/doc-examples/Item/StoredItemEdit.rules.2.ts' imported from /home/runner/work/inventory-import/inventory-import/packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts
+  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts  Error: Cannot find module '/test/doc-examples/Item/StoredItemEdit.rules.2.ts' imported from <runner-home>/work/inventory-import/inventory-import/packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts
   packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts  FAIL   fast  test/doc-examples/Item/StoredItemEdit.rules.test.ts > src/Item/StoredItemEdit.rules.ts > Two revisions of an item that an edit left as they were (line 100)
-  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts  Error: Cannot find module '/test/doc-examples/Item/StoredItemEdit.rules.3.ts' imported from /home/runner/work/inventory-import/inventory-import/packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts
+  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts  Error: Cannot find module '/test/doc-examples/Item/StoredItemEdit.rules.3.ts' imported from <runner-home>/work/inventory-import/inventory-import/packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts
   and 279 more in .turbo/runs/3NW9iAX0TgSgQYyOO3BKZml8D1i.log
   log: .turbo/runs/3NW9iAX0TgSgQYyOO3BKZml8D1i.log
 @inventory/catalog-host#check (exit 2)
@@ -6938,8 +6938,8 @@ Check failures
   packages/catalog/host/test/support/catalogTables.ts  AssertionError: Add shelfCode to catalogFixtures.itemRow in packages/catalog/host/test/support/catalogTables.ts with its expected stored value.: expected { Object (organizationId, item, ...) } to have property "shelfCode"
   packages/catalog/host/test/TableRowParity.test.ts  FAIL   fast  test/TableRowParity.test.ts > item has the encoded fields of its row in every case
   packages/catalog/host/test/support/catalogTables.ts  AssertionError: Add shelfCode: null to catalogFixtures.item in packages/catalog/host/test/support/catalogTables.ts for an absent value, or use its expected stored value.: expected { …(30) } to have property "shelfCode"
-  packages/catalog/host/test/TableRowParity.test.ts  ::error file=/home/runner/work/inventory-import/inventory-import/packages/catalog/host/test/TableRowParity.test.ts,title=[fast] test/TableRowParity.test.ts > itemRow has the encoded fields of its row in every case,line=50,column=27::AssertionError: Add shelfCode to catalogFixtures.itemRow in packages/catalog/host/test/support/catalogTables.ts with its expected stored value.: expected { Object (organizationId, item, ...) } to have property "shelfCode"%0A ❯ test/TableRowParity.test.ts:50:27%0A ❯ ../../../node_modules/effect/src/Function.ts:245:18%0A ❯ test/TableRowParity.test.ts:56:3%0A%0A
-  packages/catalog/host/test/TableRowParity.test.ts  ::error file=/home/runner/work/inventory-import/inventory-import/packages/catalog/host/test/TableRowParity.test.ts,title=[fast] test/TableRowParity.test.ts > item has the encoded fields of its row in every case,line=50,column=27::AssertionError: Add shelfCode: null to catalogFixtures.item in packages/catalog/host/test/support/catalogTables.ts for an absent value, or use its expected stored value.: expected { …(30) } to have property "shelfCode"%0A ❯ test/TableRowParity.test.ts:50:27%0A ❯ ../../../node_modules/effect/src/Function.ts:245:18%0A ❯ test/TableRowParity.test.ts:56:3%0A%0A
+  packages/catalog/host/test/TableRowParity.test.ts  ::error file=<runner-home>/work/inventory-import/inventory-import/packages/catalog/host/test/TableRowParity.test.ts,title=[fast] test/TableRowParity.test.ts > itemRow has the encoded fields of its row in every case,line=50,column=27::AssertionError: Add shelfCode to catalogFixtures.itemRow in packages/catalog/host/test/support/catalogTables.ts with its expected stored value.: expected { Object (organizationId, item, ...) } to have property "shelfCode"%0A ❯ test/TableRowParity.test.ts:50:27%0A ❯ ../../../node_modules/effect/src/Function.ts:245:18%0A ❯ test/TableRowParity.test.ts:56:3%0A%0A
+  packages/catalog/host/test/TableRowParity.test.ts  ::error file=<runner-home>/work/inventory-import/inventory-import/packages/catalog/host/test/TableRowParity.test.ts,title=[fast] test/TableRowParity.test.ts > item has the encoded fields of its row in every case,line=50,column=27::AssertionError: Add shelfCode: null to catalogFixtures.item in packages/catalog/host/test/support/catalogTables.ts for an absent value, or use its expected stored value.: expected { …(30) } to have property "shelfCode"%0A ❯ test/TableRowParity.test.ts:50:27%0A ❯ ../../../node_modules/effect/src/Function.ts:245:18%0A ❯ test/TableRowParity.test.ts:56:3%0A%0A
   packages/catalog/host/test/TableRowParity.test.ts  ❯  fast  test/TableRowParity.test.ts (27 tests | 2 failed) 54ms
   ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
   and 28 more in .turbo/runs/3NW9iAX0TgSgQYyOO3BKZml8D1i.log
@@ -6956,8 +6956,8 @@ Check failures
   AssertionError: For a new field, omit that field from the verdicts before fingerprinting and add assertions for its validation and encoded value. If an existing field changed, compare its verdicts before updating the fingerprint.: expected '5766cf2f8d2935a34cc99380b0cc3e90a3343…' to be '71e76ffc0afc8d1d4bbc7a84eea14c0aab17c…' // Object.is equality
   packages/catalog/web/test/Items/ItemEdit.form.test.ts  FAIL   fast  test/Items/ItemEdit.form.test.ts > a stored item's boxes against formOf > opens on the boxes formOf gave, and reads back into the item's own values (1620 items)
   AssertionError: For a new box, omit that box from this fingerprint and add assertions for its initial value and round trip. If an existing box changed, compare its opened value before updating the fingerprint.: expected '4461e1f4fb1cd62d59c46f522969ec39891bb…' to be 'e89c508e1812aa8e715b28f37db1d4e28b5fe…' // Object.is equality
-  packages/catalog/web/test/Items/ItemEdit.form.test.ts  ::error file=/home/runner/work/inventory-import/inventory-import/packages/catalog/web/test/Items/ItemEdit.form.test.ts,title=[fast] test/Items/ItemEdit.form.test.ts > the item form against the recorded reader verdicts > keeps the recorded field problems and wire edits (5380 cases),line=179,column=9::AssertionError: For a new field, omit that field from the verdicts before fingerprinting and add assertions for its validation and encoded value. If an existing field changed, compare its verdicts before updating the fingerprint.: expected '5766cf2f8d2935a34cc99380b0cc3e90a3343…' to be '71e76ffc0afc8d1d4bbc7a84eea14c0aab17c…' // Object.is equality%0A%0AExpected: "71e76ffc0afc8d1d4bbc7a84eea14c0aab17c24ce6a82a82f9a428e6fc826257"%0AReceived: "5766cf2f8d2935a34cc99380b0cc3e90a3343bba4996ecd824d0a3f73b846988"%0A%0A ❯ test/Items/ItemEdit.form.test.ts:179:9%0A ❯ ~effect/Effect/successCont ../../../node_modules/effect/src/internal/effect.ts:
-  packages/catalog/web/test/Items/ItemEdit.form.test.ts  ::error file=/home/runner/work/inventory-import/inventory-import/packages/catalog/web/test/Items/ItemEdit.form.test.ts,title=[fast] test/Items/ItemEdit.form.test.ts > a stored item's boxes against formOf > opens on the boxes formOf gave%2C and reads back into the item's own values (1620 items),line=256,column=9::AssertionError: For a new box, omit that box from this fingerprint and add assertions for its initial value and round trip. If an existing box changed, compare its opened value before updating the fingerprint.: expected '4461e1f4fb1cd62d59c46f522969ec39891bb…' to be 'e89c508e1812aa8e715b28f37db1d4e28b5fe…' // Object.is equality%0A%0AExpected: "e89c508e1812aa8e715b28f37db1d4e28b5fea1a5cb1c348e5d50c66e6489f91"%0AReceived: "4461e1f4fb1cd62d59c46f522969ec39891bb73fc249efbc9b053b23b4c3c17b"%0A%0A ❯ test/Items/ItemEdit.form.test.ts:256:9%0A ❯ ~effect/Effect/successCont ../../../node_modules/effect/src/internal/effect.ts:1587:28
+  packages/catalog/web/test/Items/ItemEdit.form.test.ts  ::error file=<runner-home>/work/inventory-import/inventory-import/packages/catalog/web/test/Items/ItemEdit.form.test.ts,title=[fast] test/Items/ItemEdit.form.test.ts > the item form against the recorded reader verdicts > keeps the recorded field problems and wire edits (5380 cases),line=179,column=9::AssertionError: For a new field, omit that field from the verdicts before fingerprinting and add assertions for its validation and encoded value. If an existing field changed, compare its verdicts before updating the fingerprint.: expected '5766cf2f8d2935a34cc99380b0cc3e90a3343…' to be '71e76ffc0afc8d1d4bbc7a84eea14c0aab17c…' // Object.is equality%0A%0AExpected: "71e76ffc0afc8d1d4bbc7a84eea14c0aab17c24ce6a82a82f9a428e6fc826257"%0AReceived: "5766cf2f8d2935a34cc99380b0cc3e90a3343bba4996ecd824d0a3f73b846988"%0A%0A ❯ test/Items/ItemEdit.form.test.ts:179:9%0A ❯ ~effect/Effect/successCont ../../../node_modules/effect/src/internal/effect.ts:
+  packages/catalog/web/test/Items/ItemEdit.form.test.ts  ::error file=<runner-home>/work/inventory-import/inventory-import/packages/catalog/web/test/Items/ItemEdit.form.test.ts,title=[fast] test/Items/ItemEdit.form.test.ts > a stored item's boxes against formOf > opens on the boxes formOf gave%2C and reads back into the item's own values (1620 items),line=256,column=9::AssertionError: For a new box, omit that box from this fingerprint and add assertions for its initial value and round trip. If an existing box changed, compare its opened value before updating the fingerprint.: expected '4461e1f4fb1cd62d59c46f522969ec39891bb…' to be 'e89c508e1812aa8e715b28f37db1d4e28b5fe…' // Object.is equality%0A%0AExpected: "e89c508e1812aa8e715b28f37db1d4e28b5fea1a5cb1c348e5d50c66e6489f91"%0AReceived: "4461e1f4fb1cd62d59c46f522969ec39891bb73fc249efbc9b053b23b4c3c17b"%0A%0A ❯ test/Items/ItemEdit.form.test.ts:256:9%0A ❯ ~effect/Effect/successCont ../../../node_modules/effect/src/internal/effect.ts:1587:28
   and 180 more in .turbo/runs/3NW9iAX0TgSgQYyOO3BKZml8D1i.log
   log: .turbo/runs/3NW9iAX0TgSgQYyOO3BKZml8D1i.log
 @inventory/model-app#check (exit 2)
@@ -6981,12 +6981,12 @@ Check failures
 
 $ sed -n '26318,26363p' ../152665243664.log
 rg -n 'ShelfCode.value.ts|ItemText.schema.ts|expected.*paths|Item.prove.test|P13.*shelf|P3.*shelf|shelfCode.*P13|shelfCode.*P3' ../152665243664.log | cut -c1-700 | head -100
-  at makeClassTrusted (file:///home/runner/work/inventory-import/inventory-import/node_modules/effect/dist/Schema.js:10264:10)
-  at file:///home/runner/work/inventory-import/inventory-import/node_modules/effect/dist/Schema.js:10218:117
-  at Module.makeClassSync (file:///home/runner/work/inventory-import/inventory-import/node_modules/effect/dist/SchemaParser.js:978:12)
-  at RepoError.make (file:///home/runner/work/inventory-import/inventory-import/node_modules/effect/dist/Schema.js:10218:27)
-  at Function.make (/home/runner/work/inventory-import/inventory-import/packages/tooling/tool/cli/src/Cli.errors.ts:166:18)
-  at failure (/home/runner/work/inventory-import/inventory-import/packages/tooling/tool/cli/src/Repo.service.ts:408:21)
+  at makeClassTrusted (file://<runner-home>/work/inventory-import/inventory-import/node_modules/effect/dist/Schema.js:10264:10)
+  at file://<runner-home>/work/inventory-import/inventory-import/node_modules/effect/dist/Schema.js:10218:117
+  at Module.makeClassSync (file://<runner-home>/work/inventory-import/inventory-import/node_modules/effect/dist/SchemaParser.js:978:12)
+  at RepoError.make (file://<runner-home>/work/inventory-import/inventory-import/node_modules/effect/dist/Schema.js:10218:27)
+  at Function.make (<runner-home>/work/inventory-import/inventory-import/packages/tooling/tool/cli/src/Cli.errors.ts:166:18)
+  at failure (<runner-home>/work/inventory-import/inventory-import/packages/tooling/tool/cli/src/Repo.service.ts:408:21)
   and 227 more in .turbo/runs/3NW9iAX0TgSgQYyOO3BKZml8D1i.log
   log: .turbo/runs/3NW9iAX0TgSgQYyOO3BKZml8D1i.log
 @inventory/app#check (exit 2)
@@ -7019,11 +7019,11 @@ rg -n 'ShelfCode.value.ts|ItemText.schema.ts|expected.*paths|Item.prove.test|P13
   × Two revisions of an item that an edit left as they were (line 100) 2ms
   × Tell a renamed item from the item it was (line 131) 1ms
   packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts  FAIL   fast  test/doc-examples/Item/StoredItemEdit.rules.test.ts > src/Item/StoredItemEdit.rules.ts > Recognize an edit that leaves the item as stored (line 30)
-  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts  Error: Cannot find module '/test/doc-examples/Item/StoredItemEdit.rules.1.ts' imported from /home/runner/work/inventory-import/inventory-import/packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts
+  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts  Error: Cannot find module '/test/doc-examples/Item/StoredItemEdit.rules.1.ts' imported from <runner-home>/work/inventory-import/inventory-import/packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts
   packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts  FAIL   fast  test/doc-examples/Item/StoredItemEdit.rules.test.ts > src/Item/StoredItemEdit.rules.ts > Recognize an edit that leaves the item as stored (line 59)
-  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts  Error: Cannot find module '/test/doc-examples/Item/StoredItemEdit.rules.2.ts' imported from /home/runner/work/inventory-import/inventory-import/packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts
+  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts  Error: Cannot find module '/test/doc-examples/Item/StoredItemEdit.rules.2.ts' imported from <runner-home>/work/inventory-import/inventory-import/packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts
   packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts  FAIL   fast  test/doc-examples/Item/StoredItemEdit.rules.test.ts > src/Item/StoredItemEdit.rules.ts > Two revisions of an item that an edit left as they were (line 100)
-  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts  Error: Cannot find module '/test/doc-examples/Item/StoredItemEdit.rules.3.ts' imported from /home/runner/work/inventory-import/inventory-import/packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts
+  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts  Error: Cannot find module '/test/doc-examples/Item/StoredItemEdit.rules.3.ts' imported from <runner-home>/work/inventory-import/inventory-import/packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts
   and 279 more in .turbo/runs/3NW9iAX0TgSgQYyOO3BKZml8D1i.log
   log: .turbo/runs/3NW9iAX0TgSgQYyOO3BKZml8D1i.log
 @inventory/catalog-host#check (exit 2)
@@ -7075,8 +7075,8 @@ cache miss, executing ab13e6ffcee86616
 $ tsrs -p tsconfig.test.json && tsrs -p tsconfig.json
 1001:ledger-laws:check FAIL  2 of the 25 laws that compare their ledger with main failed: defaults:check, props-types:check
 1002:error: script "ledger-laws:check" exited with code 1
-26150:##[error]command (/home/runner/work/inventory-import/inventory-import/packages/tooling/tool/cli) /home/runner/.bun/bin/bun run ledger-laws:check exited (1)
-26151:@beep/repo-cli#ledger-laws:check:  ERROR  command (/home/runner/work/inventory-import/inventory-import/packages/tooling/tool/cli) /home/runner/.bun/bin/bun run ledger-laws:check exited (1)
+26150:##[error]command (<runner-home>/work/inventory-import/inventory-import/packages/tooling/tool/cli) <runner-home>/.bun/bin/bun run ledger-laws:check exited (1)
+26151:@beep/repo-cli#ledger-laws:check:  ERROR  command (<runner-home>/work/inventory-import/inventory-import/packages/tooling/tool/cli) <runner-home>/.bun/bin/bun run ledger-laws:check exited (1)
  *
  * @category predicates
  */
@@ -7527,7 +7527,7 @@ packages/catalog/domain/src/Item/StoredItemEdit.rules.ts  holds 1 fallback, and 
      ✓ each question gives the same rows with every typed node one subclass down, its bare twin none 322ms
 stdout | test/Pointers.test.ts > gate 5, record pointers > finds nothing in the fourteen enrolled exports, the committed enrolment list and the vocabulary
 [16:23:24.362] ERROR (#1): Error [AssertionError]: expected [ [ 'P3', …(2) ], [ 'P13', …(2) ] ] to deeply equal []
-    at /home/runner/work/inventory-import/inventory-import/packages/ontology/test/Pointers.test.ts:390:21 {
+    at <runner-home>/work/inventory-import/inventory-import/packages/ontology/test/Pointers.test.ts:390:21 {
   actual: [
     [
       'P3',
@@ -7604,7 +7604,7 @@ export class SignInFeatures extends S.Opaque<SignInFeatures, { readonly brand: u
 25880:stdout | test/server/Telemetry.test.ts > off, the default: nothing is sent, and the page is told so without a failed request
 26220:stdout | test/server/WebsiteStartup.test.ts > Website startup > returns the secured 500 for a failed build and tries again on the next request
 26315:  packages/tooling/tool/cli/test/PacketGoals.test.ts  FAIL   second  test/PacketGoals.test.ts > exploration goal lists > the published search excludes body examples and accepts quoted origins
-26323:  at failure (/home/runner/work/inventory-import/inventory-import/packages/tooling/tool/cli/src/Repo.service.ts:408:21)
+26323:  at failure (<runner-home>/work/inventory-import/inventory-import/packages/tooling/tool/cli/src/Repo.service.ts:408:21)
 26338:  packages/catalog/domain/src/Item/StoredItemEdit.rules.ts:30  examples FAIL  packages/catalog/domain/src/Item/StoredItemEdit.rules.ts:30  the fence's code does not parse as TypeScript; fix the fence, or open it ```ts broken while it fails
 26339:  packages/catalog/domain/src/Item/StoredItemEdit.rules.ts:59  examples FAIL  packages/catalog/domain/src/Item/StoredItemEdit.rules.ts:59  the fence's code does not parse as TypeScript; fix the fence, or open it ```ts broken while it fails
 26340:  packages/catalog/domain/src/Item/StoredItemEdit.rules.ts:100  examples FAIL  packages/catalog/domain/src/Item/StoredItemEdit.rules.ts:100  the fence's code does not parse as TypeScript; fix the fence, or open it ```ts broken while it fails
@@ -9732,15 +9732,15 @@ fba2e675592e1a19251f1df1cad67f786e45faa1
 cache miss, executing 969fd0df10f99abb
 $ tsrs -b --fast
 ##[endgroup]
-##[error]command (/home/runner/work/inventory-import/inventory-import/packages/ontology) /home/runner/.bun/bin/bun run test exited (1)
-@inventory/ontology#test:  ERROR  command (/home/runner/work/inventory-import/inventory-import/packages/ontology) /home/runner/.bun/bin/bun run test exited (1)
-##[error]command (/home/runner/work/inventory-import/inventory-import/packages/catalog/web) /home/runner/.bun/bin/bun run check exited (2)
-@inventory/catalog-web#check:  ERROR  command (/home/runner/work/inventory-import/inventory-import/packages/catalog/web) /home/runner/.bun/bin/bun run check exited (2)
+##[error]command (<runner-home>/work/inventory-import/inventory-import/packages/ontology) <runner-home>/.bun/bin/bun run test exited (1)
+@inventory/ontology#test:  ERROR  command (<runner-home>/work/inventory-import/inventory-import/packages/ontology) <runner-home>/.bun/bin/bun run test exited (1)
+##[error]command (<runner-home>/work/inventory-import/inventory-import/packages/catalog/web) <runner-home>/.bun/bin/bun run check exited (2)
+@inventory/catalog-web#check:  ERROR  command (<runner-home>/work/inventory-import/inventory-import/packages/catalog/web) <runner-home>/.bun/bin/bun run check exited (2)
 
   Tasks:    671 successful, 673 total
  Cached:    0 cached, 673 total
    Time:    1h17m42.522s
-Summary:    /home/runner/work/inventory-import/inventory-import/.turbo/runs/3NWMzplWHBV46evQQmCnfWp1TTk.json
+Summary:    <runner-home>/work/inventory-import/inventory-import/.turbo/runs/3NWMzplWHBV46evQQmCnfWp1TTk.json
  Failed:    @inventory/catalog-web#check, @inventory/ontology#test
 
  ERROR  run failed: command  exited (2)
@@ -9756,7 +9756,7 @@ Check failures
   × states sixty-four placements, every field of the eight records once 9ms
   packages/ontology/test/Pointers.test.ts  FAIL  test/Pointers.test.ts > gate 5, record pointers > states sixty-four placements, every field of the eight records once
   AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(62) ] to have a length of 64 but got 65
-  packages/ontology/file=/home/runner/work/inventory-import/inventory-import/packages/ontology/test/Pointers.test.ts,title=test/Pointers.test.ts  ::error file=/home/runner/work/inventory-import/inventory-import/packages/ontology/test/Pointers.test.ts,title=test/Pointers.test.ts > gate 5%2C record pointers > states sixty-four placements%2C every field of the eight records once,line=436,column=24::AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(62) ] to have a length of 64 but got 65%0A%0A- Expected%0A+ Received%0A%0A- 64%0A+ 65%0A%0A ❯ test/Pointers.test.ts:436:24%0A%0A
+  packages/ontology/file=<runner-home>/work/inventory-import/inventory-import/packages/ontology/test/Pointers.test.ts,title=test/Pointers.test.ts  ::error file=<runner-home>/work/inventory-import/inventory-import/packages/ontology/test/Pointers.test.ts,title=test/Pointers.test.ts > gate 5%2C record pointers > states sixty-four placements%2C every field of the eight records once,line=436,column=24::AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(62) ] to have a length of 64 but got 65%0A%0A- Expected%0A+ Received%0A%0A- 64%0A+ 65%0A%0A ❯ test/Pointers.test.ts:436:24%0A%0A
   packages/ontology/test/Pointers.test.ts  ❯ test/Pointers.test.ts (69 tests | 1 failed) 740ms
   ❯ gate 5, record pointers (3)
   ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
@@ -9771,9 +9771,9 @@ Recorded mxoy5bsv-metfji: 1h 17m 45s, failed with exit 2, 7,230 s of CPU, the mo
 Post job cleanup.
 [command]/usr/bin/git version
 git version 2.56.1
-Temporarily overriding HOME='/home/runner/work/_temp/f07761bf-80d4-4791-a66d-ece8485ae9df' before making global git config changes
+Temporarily overriding HOME='<runner-home>/work/_temp/f07761bf-80d4-4791-a66d-ece8485ae9df' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
-[command]/usr/bin/git config --global --add safe.directory /home/runner/work/inventory-import/inventory-import
+[command]/usr/bin/git config --global --add safe.directory <runner-home>/work/inventory-import/inventory-import
 Removing SSH command configuration
 [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
 core.sshcommand
@@ -9808,7 +9808,7 @@ Check failures
   × states sixty-four placements, every field of the eight records once 9ms
   packages/ontology/test/Pointers.test.ts  FAIL  test/Pointers.test.ts > gate 5, record pointers > states sixty-four placements, every field of the eight records once
   AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(62) ] to have a length of 64 but got 65
-  packages/ontology/file=/home/runner/work/inventory-import/inventory-import/packages/ontology/test/Pointers.test.ts,title=test/Pointers.test.ts  ::error file=/home/runner/work/inventory-import/inventory-import/packages/ontology/test/Pointers.test.ts,title=test/Pointers.test.ts > gate 5%2C record pointers > states sixty-four placements%2C every field of the eight records once,line=436,column=24::AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(62) ] to have a length of 64 but got 65%0A%0A- Expected%0A+ Received%0A%0A- 64%0A+ 65%0A%0A ❯ test/Pointers.test.ts:436:24%0A%0A
+  packages/ontology/file=<runner-home>/work/inventory-import/inventory-import/packages/ontology/test/Pointers.test.ts,title=test/Pointers.test.ts  ::error file=<runner-home>/work/inventory-import/inventory-import/packages/ontology/test/Pointers.test.ts,title=test/Pointers.test.ts > gate 5%2C record pointers > states sixty-four placements%2C every field of the eight records once,line=436,column=24::AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(62) ] to have a length of 64 but got 65%0A%0A- Expected%0A+ Received%0A%0A- 64%0A+ 65%0A%0A ❯ test/Pointers.test.ts:436:24%0A%0A
   packages/ontology/test/Pointers.test.ts  ❯ test/Pointers.test.ts (69 tests | 1 failed) 740ms
   ❯ gate 5, record pointers (3)
   ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯

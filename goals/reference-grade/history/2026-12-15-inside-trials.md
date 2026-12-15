@@ -12,6 +12,7 @@ Each clone shared the same base with the reference, `f462562d19cf75495017ac468a5
 Each hosted workflow checked out the source commit below before the frozen install and
 `bun run check`. The workflow itself lived on a separate commit. Terminal formatting and
 trailing whitespace were removed from the transcripts and personal paths were redacted.
+The transcripts and diagnostic excerpts use `<runner-home>` for the hosted runner’s home directory.
 
 ## Warehouse
 
