@@ -57,7 +57,7 @@ names infrastructure only. Ontology may depend on a context contract. Keep both 
 
 [ItemFields](../../../packages/catalog/contract/src/Item/values/ItemFields.value.ts) and
 [StoredItem](../../../packages/catalog/contract/src/Item/values/StoredItem.value.ts) both take
-`aboutClass(inv:InventoryItemSpecification)`. Only StoredItem would have a stored-form marker.
+`aboutClass(inv:InventoryItemSpecification)`. Decision 48 requires the stored-form marker on StoredItem alone and rejects duplicate markers.
 [Vendor](../../../packages/catalog/contract/src/Item/values/Vendor.value.ts) takes `aboutClass(inv:VendorItem)`
 as a nested record. Below, bare predicates are proposed `aboutProperty` pointers, chains are `aboutPath`,
 ^ reverses a step and scheme names denote `aboutScheme` on the corresponding literals. Null omits an edge,
@@ -71,7 +71,7 @@ zero and false survive. Reuse `name` and `inTenant`. The context supplies the la
 | category | itemCategory → ItemCategoryScheme |
 | uom | baseUnit → UnitOfMeasureCodeScheme, only EA, BX, KG, M, L |
 | unitCost | ^costOf → CostObservation → costAmount → MoneyAmount → minorUnits. Set minorUnitScale 4, currency USD under 88, costBasis stated and costPerUnit from uom. |
-| quantityOnHand | ^forItem → StockPosition → hasMeasure → InventoryMeasure → hasQuantity → QuantityValue → numericValue with unit from uom. See 74 and 76 below. |
+| quantityOnHand | ^forItem → StockPosition → hasMeasure → InventoryMeasure → hasQuantity → QuantityValue → numericValue with unit from uom. Decisions 74 and 76 fix this path and its reporting scope. |
 | reorderPoint | reorderPoint → QuantityValue → numericValue with unit from uom, optional |
 | stocking | kind → lifecycleState via ItemLifecycleScheme. Only Discontinued requires on → discontinuedOn, absent on other branches. |
 | lotTracked | trackingMethod → TrackingMethodScheme, true maps to lot and false to untracked |
@@ -168,17 +168,17 @@ or pack size is implied. Keep definitions and fixed values in the typed source a
 
 [The brief](../BRIEF.md) corrects the original count to 18 after [decision 90](../DECISIONS.md) settled
 punctuation. XRR-0266 and XRR0266 remain distinct match keys. Decision 66 waits for a bill of materials,
-absent here. Round 1 settled 49, 88 and 76. The other 14 choices remain open. The accepted input, currency and
-stock scope do not ratify the proposed vocabulary.
+absent here. Round 1 settled 49, 88 and 76. Round 2 settled 48, 74 and 59. Eleven choices remain open.
+The proposed vocabulary still requires explicit acceptance.
 
 | Decision | Concrete choice and consequence | Alternative |
 | --- | --- | --- |
 | [49 answered](../decisions/2026-12-15-gate-11-validates-encoded-stored-items.md) | Validate the 155 encoded store reads with tenant and confirmation beside them. | Raw D1 columns would test a different boundary and require changing the proof. |
-| 48 | Only StoredItem targets the crate's class. Refuse ambiguous stored markers. | Target both forms, risking closed-shape rejection of storage fields, or target neither and lose coverage. |
+| [48 answered](../decisions/2026-12-15-stored-item-alone-targets-the-item-class.md) | Only StoredItem targets the crate's class. Refuse ambiguous stored markers. | Target both forms, risking closed-shape rejection of storage fields, or target neither and lose coverage. |
 | [88 answered](../decisions/2026-12-15-both-catalog-costs-bind-to-usd.md) | Explicitly bind both cost fields to USD in the typed record lift. The bolt's 35.82 and Tidewater's 3.87 then have known currency. | Omit ungrounded amounts and reopen V01/V02 until currency exists. No tenant setting exists. |
 | [76 answered](../decisions/2026-12-15-confirmed-on-hand-is-tenant-wide.md) | Treat 3911 BX as reported across org_prairie at the Confirmed event's at. Scope by tenant, item, whole tenant, instant, reported basis and batch. Use inTenant and a whole-tenant scope in the position key, never atLocation. | Defer quantityOnHand with an explicit coverage gap. Moving data changes the app. |
-| 74 | Distinguish each position's onHand statement from its value. Two positions can state the same 3911 BX. | A QuantityValue subtype conflates position and value identity. |
-| 59 | Encode 35.82 as 358200 and 3.87 as 38700 at scale 4 using exact digits. 0.0125 survives as 125. | Exact decimal plus currency is viable. Cents alone would round. |
+| [74 answered](../decisions/2026-12-15-inventory-measures-point-to-quantities.md) | Distinguish each position's onHand statement from its value. Two positions can state the same 3911 BX. | A QuantityValue subtype conflates position and value identity. |
+| [59 answered](../decisions/2026-12-15-catalog-money-uses-scale-four.md) | Encode 35.82 as 358200 and 3.87 as 38700 at scale 4 using exact digits. 0.0125 survives as 125. | Exact decimal plus currency is viable. Cents alone would round. |
 | 60 | Mark 4.58 per BX as stated. | Leave basis unknown. Neither actual nor standard is documented. |
 | 62 | Make USD a gist:UnitOfMeasure sibling disjoint from local UnitOfMeasure. | Use an unparented currency or a code scheme alone. |
 | 61 | Use codes and typed units together. 3911 BX counts boxes, with no inferred number of pieces. | Class-only or scheme-only loses code checks or typed units. |
