@@ -96,7 +96,7 @@ interface LocalEvidence {
 // Keep the private download tree separate. Only manifest-backed, hash-checked segments and repository
 // partitions cross this boundary. Both are reached through the same relative symlink.
 const stageEvidence = Effect.fn("agents.stageEvidence")(function* (
-  local: LocalEvidence,
+  local: LocalEvidence | undefined,
   generation: string
 ): Effect.fn.Return<
   {
@@ -109,6 +109,8 @@ const stageEvidence = Effect.fn("agents.stageEvidence")(function* (
 > {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
+  if (local === undefined)
+    return { keepSegment: () => Effect.void, keepPartition: () => Effect.void, commit: Effect.void }
   const { directory, repositories } = local
   yield* fs.makeDirectory(directory, { recursive: true, mode: 0o700 })
   const staging = yield* fs.makeTempDirectoryScoped({ directory, prefix: ".stage-" })
@@ -222,13 +224,13 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
     )
   )
   const generation = yield* SecureRandom.SecureRandom.use((random) => random.uuidV4())
-  const local = input.local === undefined ? undefined : yield* stageEvidence(input.local, generation)
+  const local = yield* stageEvidence(input.local, generation)
   let unreadByRepository = HashMap.empty<RepositoryName, HashSet.HashSet<string>>()
   let owners = HashMap.empty<string, RepositoryName>()
   const summary = yield* rebuild({
     data,
     senders,
-    ...(local === undefined ? {} : { keepSegment: local.keepSegment }),
+    keepSegment: local.keepSegment,
     observeUnread: ({ repository, source }) => {
       unreadByRepository = HashMap.modifyAt(unreadByRepository, repository, (sources) =>
         sources.pipe(O.getOrElse(HashSet.empty<string>), HashSet.add(source), O.some)
@@ -236,7 +238,7 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
     },
     publishRepositoryPartition: (part) => {
       owners = HashMap.set(owners, `${part.table}/${part.partition}`, part.repository)
-      return local === undefined ? Effect.void : local.keepPartition(part)
+      return local.keepPartition(part)
     }
   })
   yield* uploadWitnessTables({ client, data, generation, owners })
@@ -267,7 +269,7 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
     .pipe(
       Effect.mapError(stopped("Could not confirm publication of the Witness generation. Check the Worker and retry."))
     )
-  if (local !== undefined) yield* local.commit
+  yield* local.commit
   return { summary, generation }
 })
 

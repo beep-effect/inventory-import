@@ -456,15 +456,12 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
   ): Effect.fn.Return<TranscriptPart, PlatformError.PlatformError> {
     const { segment } = A.headNonEmpty(locations)
     const file = path.join("segments", `${segment.sha256}.seg`)
-    for (const { folder } of locations) {
-      const sent = path.join(data, "sent", path.basename(folder))
-      for (const directory of A.dedupe([folder, sent])) {
-        const bytes = yield* fs.readFile(path.join(directory, file)).pipe(Effect.option)
-        if (O.isSome(bytes) && (yield* hash(bytes.value)) === segment.sha256) {
-          if (input.keepSegment !== undefined) yield* input.keepSegment(segment, bytes.value)
-          return { segment, bytes }
-        }
-      }
+    const replicas = A.flatMap(locations, ({ folder }) => [folder, path.join(data, "sent", path.basename(folder))])
+    for (const directory of A.dedupe(replicas)) {
+      const bytes = yield* fs.readFile(path.join(directory, file)).pipe(Effect.option)
+      if (O.isNone(bytes) || (yield* hash(bytes.value)) !== segment.sha256) continue
+      if (input.keepSegment !== undefined) yield* input.keepSegment(segment, bytes.value)
+      return { segment, bytes }
     }
     return { segment, bytes: O.none() }
   })
