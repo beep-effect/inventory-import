@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0cb1d9a4de819383a03a27f27949fac6422a5d7d5ff5cc7f3511e15fee1466fe",
+  "review_key": "similar-code:review:v1:2ce753537ff793de34049460ad6261e4fb5f3a96f949ff387f0b96d1609c0263",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "workspaceTaskReached is the public entrypoint constructing VisitContext and returning a boolean; visitTask is the recursive DFS step threading the visited set across dependsOn edges."
+}

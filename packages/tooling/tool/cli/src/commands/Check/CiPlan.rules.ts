@@ -50,7 +50,12 @@ import {
 } from "./CiPartition.schema.ts"
 import { workspaceTaskReached } from "./TaskInputs.schema.ts"
 
-const partitionWorkspaces = (input: {
+/**
+ * The workspaces a partition's selection takes.
+ *
+ * @category getters
+ */
+export const partitionWorkspaces = (input: {
   readonly packages: ReadonlyArray<ProfilePackage>
   readonly selection: PackageSelection
 }): ReadonlyArray<ProfilePackage> =>

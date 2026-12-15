@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dc5217c3b250e2b6ab78b6a05a1a3c5a7909f3a6046ac8f25f81e761f49b9a61",
+  "review_key": "similar-code:review:v1:7accb2d0d370866e3c3ecc754c23cf780ab1c2656feaf88b0376471a0c31066d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "settingsPartition allocates all partition work kinds (Packages, Turbo, Laws, Journeys, Started) for root-settings-only changes; codeTaskPartition narrows only Packages/Turbo partitions on code changes using declared TaskSpec closures."
+}

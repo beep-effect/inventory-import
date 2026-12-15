@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6b486cd04cb90be52b7190f9423de8b1e838e2edf5b7f4eaea87996fb80cf344",
+  "review_key": "similar-code:review:v1:cecdc97e47449e9f973574a01b5c63688c6f0beb21b91e6151c0c909c90cad99",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "pathInsideDir strips a workspace directory prefix for Turbo glob matching; denyKeyOf builds a package.json exports denial pattern for an internal/ folder from a wildcard export target."
+}

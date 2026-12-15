@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d23c8ac32874c4f8bf6f903d5fbf70ac890d98e51c58015f63ef66b1c8eafe0f",
+  "review_key": "similar-code:review:v1:fb06dfb467f64c71480e10cb32263ad7cba14c8123e94b408048cdc6824597c8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "eventSelectsByProfile decides whether an event (pull_request, merge_group, queue push) selects partitions by change; runsLawsInPlan decides whether plan runs first-stage laws inline (documents-only pull_request or queue push, never merge_group)."
+}

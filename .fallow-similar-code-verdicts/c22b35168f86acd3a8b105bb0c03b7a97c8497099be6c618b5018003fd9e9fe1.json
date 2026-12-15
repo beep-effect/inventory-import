@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c22b35168f86acd3a8b105bb0c03b7a97c8497099be6c618b5018003fd9e9fe1",
+  "review_key": "similar-code:review:v1:90c95a1edab19896617ec4d965dceeb3643b0645a5f4166aff791c1c412526cf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "allocationForKeptTasks builds either LeftOut(NotReached) or a narrowed Allocation from a filtered task list; codeTaskPartition computes workspace selection, lock reach, setting reach, and task filtering before delegating to it."
+}
