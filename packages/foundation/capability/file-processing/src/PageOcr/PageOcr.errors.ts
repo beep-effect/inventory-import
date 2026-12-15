@@ -1,0 +1,157 @@
+/**
+ * Page OCR failures.
+ *
+ * @packageDocumentation
+ */
+
+import { dual } from "effect/Function"
+import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { ArtifactId, OperationId } from "../Artifact/Artifact.schema.ts"
+import { $I } from "../internal/identity.ts"
+import { PosInt } from "../internal/posInt.ts"
+
+/**
+ * Failure reasons for one page OCR request, free of driver and device detail.
+ *
+ * **Details**
+ *
+ * The reasons hide process, HTTP and device detail. `EngineNotFound` means no configured engine has the requested id;
+ * `EngineUnavailable` means the engine exists but cannot serve now (server down, device busy or absent).
+ *
+ * **Example** (Check the timeout reason)
+ *
+ * ```ts
+ * import { PageOcrErrorReason } from "@beep/file-processing/PageOcr/PageOcr"
+ *
+ * PageOcrErrorReason.is.RecognitionTimedOut("RecognitionTimedOut") // => true
+ * ```
+ *
+ * @category models
+ */
+export const PageOcrErrorReason = LiteralKit([
+  "EngineNotFound",
+  "EngineUnavailable",
+  "ImageRejected",
+  "RecognitionFailed",
+  "RecognitionTimedOut",
+  "OutputLimitExceeded"
+]).pipe(
+  $I.annotate("PageOcrErrorReason", {
+    description: "Failure reasons for one page OCR request, free of driver and device detail."
+  })
+)
+
+export type PageOcrErrorReason = typeof PageOcrErrorReason.Type
+
+export declare namespace PageOcrErrorReason {
+  /**
+   * Encoded representation of {@link PageOcrErrorReason}.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "EngineNotFound"
+    | "EngineUnavailable"
+    | "ImageRejected"
+    | "RecognitionFailed"
+    | "RecognitionTimedOut"
+    | "OutputLimitExceeded"
+}
+
+/**
+ * Sanitized failure of one page OCR request exposed at the capability boundary.
+ *
+ * **Example** (Report an unavailable engine)
+ *
+ * ```ts
+ * import { PageOcrError } from "@beep/file-processing/PageOcr/PageOcr"
+ *
+ * const error = PageOcrError.fromReason("EngineUnavailable", {
+ *   engineId: "llama-server/example-ocr",
+ *   message: "The OCR server did not answer."
+ * })
+ * error.reason // => "EngineUnavailable"
+ * ```
+ *
+ * @category errors
+ */
+export class PageOcrError extends S.TaggedError<PageOcrError, { readonly brand: unique symbol }>($I.id("PageOcrError"))(
+  "PageOcrError",
+  {
+    engineId: S.optionalKey(S.NonEmptyString),
+    message: S.String,
+    operationId: S.optionalKey(OperationId),
+    pageNumber: S.optionalKey(PosInt),
+    reason: PageOcrErrorReason,
+    sourceArtifactId: S.optionalKey(ArtifactId)
+  },
+  {
+    description: "Sanitized failure of one page OCR request exposed at the capability boundary."
+  }
+) {
+  /**
+   * Builds an error from its reason and the remaining fields.
+   *
+   * **Example** (Build an error from its reason)
+   *
+   * ```ts
+   * import { PageOcrError } from "@beep/file-processing/PageOcr/PageOcr"
+   *
+   * PageOcrError.fromReason("ImageRejected", { message: "The page image is empty." }).message
+   * // => "The page image is empty."
+   * ```
+   *
+   * @category constructors
+   */
+  static readonly fromReason: {
+    /**
+     * Data-last: fix the remaining fields, then give the reason.
+     *
+     * **Example** (Fix the message first)
+     *
+     * ```ts
+     * import { PageOcrError } from "@beep/file-processing/PageOcr/PageOcr"
+     *
+     * const failed = PageOcrError.fromReason({ message: "The engine stopped." })
+     * failed("RecognitionFailed").reason // => "RecognitionFailed"
+     * ```
+     */
+    (options: Omit<(typeof PageOcrError)["~type.make.in"], "reason">): (reason: PageOcrErrorReason) => PageOcrError
+    /**
+     * Data-first: the reason and the remaining fields.
+     *
+     * **Example** (Report a missing engine)
+     *
+     * ```ts
+     * import { PageOcrError } from "@beep/file-processing/PageOcr/PageOcr"
+     *
+     * PageOcrError.fromReason("EngineNotFound", { message: "No engine." }).reason // => "EngineNotFound"
+     * ```
+     */
+    (reason: PageOcrErrorReason, options: Omit<(typeof PageOcrError)["~type.make.in"], "reason">): PageOcrError
+  } = dual(
+    2,
+    (reason: PageOcrErrorReason, options: Omit<(typeof PageOcrError)["~type.make.in"], "reason">): PageOcrError =>
+      PageOcrError.make({ reason, ...options })
+  )
+}
+
+export declare namespace PageOcrError {
+  /**
+   * Encoded representation of {@link PageOcrError}.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "PageOcrError"
+    readonly engineId?: string
+    readonly message: string
+    readonly operationId?: string
+    readonly pageNumber?: PosInt.Encoded
+    readonly reason: PageOcrErrorReason.Encoded
+    readonly sourceArtifactId?: string
+  }
+}
