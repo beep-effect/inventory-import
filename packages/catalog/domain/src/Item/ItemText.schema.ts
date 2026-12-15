@@ -213,7 +213,7 @@ export declare namespace ConfirmKey {
  *
  * **Details**
  *
- * The number of the file's row an item came from: 1 or more.
+ *
  *
  * @category models
  */

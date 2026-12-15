@@ -363,7 +363,7 @@ export const wordsIn = (text: string): ReadonlyArray<string> =>
   A.filter(Str.split(/[^a-z0-9/]+/)(Str.toLowerCase(text)), Str.isNonEmpty)
 
 /**
- * A name read from a description by rule: its words before " for ", a comma or a full stop, each starting with a
+ * A name read from a description by rule: its words before " for ", a comma, a full stop, a semicolon or a colon, each starting with a
  * capital. None when that leaves nothing or more than a name holds.
  *
  * **Example** (Taking a short item name from a description)

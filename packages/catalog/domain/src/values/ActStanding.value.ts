@@ -20,7 +20,7 @@ import { $I } from "../internal/identity.ts"
  *
  * **Details**
  *
- * Whether an act is in force or was undone.
+ *
  *
  * @category models
  */

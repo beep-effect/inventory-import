@@ -132,7 +132,7 @@ export declare namespace DraftRowsState {
 /**
  * Nothing written, nothing compared against.
  *
- * @category constructors
+ * @category constants
  */
 export const emptyDrafts: DraftRowsState = DraftRowsState.empty
 

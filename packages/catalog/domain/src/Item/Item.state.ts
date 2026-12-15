@@ -74,7 +74,7 @@ export declare namespace Stored {
  *
  * **Details**
  *
- * A take-back removed it. Only a new create brings it back.
+ *  Only a new create brings it back.
  *
  * @category models
  */

@@ -19,7 +19,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * The row of a confirm a create wrote: the confirm's id, the file's row and its part (0 for a row of one item).
+ *
  *
  * @category models
  */

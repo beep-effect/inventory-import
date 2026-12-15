@@ -62,7 +62,7 @@ const changeText =
 /**
  * Preserve the bounded text model while reading old decision flags with their canonical choices.
  *
- * @category models
+ * @category converting
  */
 export const flagsVocabulary = SchemaTransformation.transform({
   decode: (text: string) => changeText((flags) => wordAt({ key: "stored", words: choices, value: flags }))(text),
@@ -72,7 +72,7 @@ export const flagsVocabulary = SchemaTransformation.transform({
 /**
  * Preserve the order of a group's patches and the text of the values its author typed.
  *
- * @category models
+ * @category converting
  */
 export const patchVocabulary = SchemaTransformation.transform({
   decode: (text: string) =>
@@ -89,7 +89,7 @@ export const patchVocabulary = SchemaTransformation.transform({
 /**
  * Keep the field names and their order while reading the previous column cases.
  *
- * @category models
+ * @category converting
  */
 export const columnsVocabulary = SchemaTransformation.transform({
   decode: (text: string) =>

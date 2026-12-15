@@ -499,7 +499,7 @@ export const createdRowsOf: {
 )
 
 /**
- * Read the current matching and revision of the organization's import.
+ * Read the organization's stored items and the import's created rows and suggestions.
  *
  * **Example** (An empty read still agrees with a draft that has no linked items)
  *

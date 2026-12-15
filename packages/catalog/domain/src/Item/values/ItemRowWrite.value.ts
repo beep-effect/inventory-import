@@ -26,7 +26,8 @@ import { WritePlace } from "./WritePlace.value.ts"
  *
  * What one event of an item writes, told by `_tag`, each with the place of its event:
  *
- * - `Created`: the item's row, as its create wrote it, and when the create was committed.
+ * - `Created`: the item's row, as its create wrote it, and when the item was created: the date its create
+ *   carries, or else its commit.
  * - `Replaced`: the new record and version on the row, and the copy of what was there (`ItemReplaced`'s `was` and
  *   `wasVersion`).
  * - `Restored`: the record and version put back on the row, and the copy that held them marked `restored`.

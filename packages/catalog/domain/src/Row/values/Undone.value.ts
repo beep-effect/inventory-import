@@ -43,6 +43,6 @@ export declare namespace Undone {
 /**
  * No undo: what a row holds until one is taken. No press can match it: a step is never empty.
  *
- * @category constructors
+ * @category constants
  */
 export const noUndo: Undone = Undone.make({ change: 0, step: "", by: "" })

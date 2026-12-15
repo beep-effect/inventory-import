@@ -63,7 +63,7 @@ const withSku = (row: ItemRow): O.Option<readonly [ItemRow, string]> =>
  * })
  * ```
  *
- * @category combinators
+ * @category programs
  */
 export const takeBackSeeded = Effect.fn("TakeBackSeeded.run")(function* ({
   organizationId,

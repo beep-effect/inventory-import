@@ -365,14 +365,14 @@ export const tookThisUndo = (act: {
 /**
  * On a decided row, the size of `by` that the decision under the current one keeps is that text's length.
  *
- * @category properties
+ * @category predicates
  */
 export const TheSizeOfByIsTrue = (s: State): boolean => !State.guards.Decided(s) || s.under.bySize === s.under.by.length
 
 /**
  * On a decided row, the size of `step` that the decision under the current one keeps is that text's length.
  *
- * @category properties
+ * @category predicates
  */
 export const TheSizeOfStepIsTrue = (s: State): boolean =>
   !State.guards.Decided(s) || s.under.stepSize === s.under.step.length
@@ -380,7 +380,7 @@ export const TheSizeOfStepIsTrue = (s: State): boolean =>
 /**
  * On a decided row, the size of `flags` that the decision under the current one keeps is that text's length.
  *
- * @category properties
+ * @category predicates
  */
 export const TheSizeOfFlagsIsTrue = (s: State): boolean =>
   !State.guards.Decided(s) || s.under.flagsSize === s.under.flags.length
@@ -388,7 +388,7 @@ export const TheSizeOfFlagsIsTrue = (s: State): boolean =>
 /**
  * On a decided row, the size of `label` that the decision under the current one keeps is that text's length.
  *
- * @category properties
+ * @category predicates
  */
 export const TheSizeOfLabelIsTrue = (s: State): boolean =>
   !State.guards.Decided(s) || s.under.labelSize === s.under.label.length

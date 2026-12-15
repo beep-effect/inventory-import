@@ -84,7 +84,7 @@ const nothingToChange = "The model found nothing in that request to change in th
 /**
  * Read the request with the table rules and explain why the model did not answer.
  *
- * @category getters
+ * @category constructors
  */
 export const answerByRules = (input: { readonly request: ViewRequest; readonly why: string }): ViewOutcome => {
   const { request, why } = input
@@ -100,7 +100,7 @@ export const answerByRules = (input: { readonly request: ViewRequest; readonly w
 /**
  * The agent that reads table requests. It changes a person's view only, so it never acts above a viewer.
  *
- * @category constructors
+ * @category constants
  */
 export const viewReader = AgentRun.make({ agent: "Table assistant", maxRole: "viewer" })
 

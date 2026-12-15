@@ -120,7 +120,7 @@ export declare namespace Level {
 /**
  * No decision: what lies under a row's first one.
  *
- * @category constructors
+ * @category constants
  */
 export const noLevel: Level = Level.make({
   change: 0,
@@ -138,7 +138,7 @@ export const noLevel: Level = Level.make({
 /**
  * A level that was let go: an undo stops here and says so.
  *
- * @category constructors
+ * @category constants
  */
 export const letGo: Level = Level.make({
   change: -1,
@@ -217,7 +217,7 @@ export const sizesAreTrue = (level: Level): boolean =>
  * })
  *
  * Level.seal({ level: Level.noLevel, below: "" }) // => "0:-1:0:0:0:0:"
- * Level.seal({ level: kept, below: "" }) // => "3:1:3:3:4:2:anas-1Keep{}"
+ * Level.seal({ level: kept, below: "0:-1:0:0:0:0:" }) // => "3:1:3:3:4:2:anas-1Keep{}0:-1:0:0:0:0:"
  * ```
  *
  * @category converting

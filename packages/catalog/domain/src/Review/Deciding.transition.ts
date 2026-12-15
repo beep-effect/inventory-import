@@ -182,7 +182,7 @@ export const OnTheRowToo: Rule = ({ before, after, command }) =>
   || after.row.change === after.life.changes
 
 /**
- * The import's event says what the row now holds, and whose it is.
+ * The import's event says what the row now holds.
  *
  * @category properties
  */

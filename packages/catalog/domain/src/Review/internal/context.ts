@@ -102,7 +102,7 @@ export type Context = {
 /**
  * Gather the file, choices and item lookups needed to review rows.
  *
- * @category getters
+ * @category constructors
  */
 export const makeContext = (input: {
   readonly formatters: Formatters

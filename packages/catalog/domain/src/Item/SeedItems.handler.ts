@@ -180,7 +180,7 @@ const repairOne = Effect.fn("SeedItems.repair")(function* (
 })
 
 /**
- * Sends each item stored before the model on to it, organization by organization, and answers what it did.
+ * Removes the seeded items the stored records no longer hold, then sends each item stored before the model on to it, organization by organization, and answers what it did.
  *
  * **Details**
  *
@@ -195,7 +195,7 @@ const repairOne = Effect.fn("SeedItems.repair")(function* (
  * The create carries the date the item was stored on, so the Items page keeps showing it; the item's revision starts
  * again at 1, whatever edits it had before.
  *
- * @category combinators
+ * @category programs
  */
 export const seedItems = Effect.fn("SeedItems.run")(function* (): Effect.fn.Return<
   SeedTotals,
