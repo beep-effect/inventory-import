@@ -13,6 +13,8 @@ import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
+import { Invariant } from "@inventory/kernel/Invariant"
+
 import { assertMcpListOk, assertMcpRefused } from "../../cli/src/commands/Auth/TrialOauth.task.ts"
 import { answering, sentRequests } from "../../cli/test/support/trialSite.ts"
 import { McpListResult, call, checkTool, diagnostic, inventory, oldReply, refusals, trials } from "./supported/mcp.ts"
@@ -44,10 +46,15 @@ for (const trial of trials) {
 
   it(diagnostic({ revision: trial.revision, fixture: "decoder controls" }), () => {
     const extended = { result: { content: [{ type: "text", text: "[]" }] }, optional: true }
-    expect(O.getOrUndefined(McpListResult.decode(extended))).toBeDefined()
+    const read = (fixture: string) => (body: unknown) =>
+      O.getOrThrowWith(McpListResult.decode(body), () =>
+        Invariant.make({ message: diagnostic({ revision: trial.revision, fixture }) })
+      )
+    expect(read("optional field")(extended).result).toEqual(extended.result)
     assertNone(McpListResult.decode(extended, { onExcessProperty: "error" }))
-    const raw = diagnostic({ revision: trial.revision, fixture: "raw array" })
-    expect(() => expect(O.getOrUndefined(McpListResult.decode({ result: [] })), raw).toBeDefined()).toThrow(raw)
+    expect(() => read("raw array")({ result: [] })).toThrow(
+      diagnostic({ revision: trial.revision, fixture: "raw array" })
+    )
     const renamed = diagnostic({ revision: trial.revision, fixture: "renamed tool" })
     expect(() =>
       checkTool({ body: { result: { tools: [{ ...inventory.listed, name: "items" }] } }, label: renamed })

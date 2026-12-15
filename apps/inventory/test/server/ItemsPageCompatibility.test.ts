@@ -16,6 +16,7 @@ import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import { digits } from "../support/cost.ts"
 import wire from "./supported/items-page.json"
@@ -27,8 +28,7 @@ const generate = (label: string) => {
     CatalogMemberApi.serves,
     (member) => member.kind === "Query" && member.queryName === "ItemsPage"
   )
-  const entry = O.getOrUndefined(found)
-  assertTrue(entry !== undefined, label)
+  const entry = O.getOrThrowWith(found, () => Invariant.make({ message: label }))
   assertTrue(entry.kind === "Query" && entry.queryName === "ItemsPage", label)
   const rpc = entry.rpc
   expect(CatalogMemberApi.group.requests.has("ItemsPage"), label).toBe(true)
@@ -45,7 +45,7 @@ const generate = (label: string) => {
 
 const checkPage = ({ body, label }: { readonly body: unknown; readonly label: string }) => {
   expect(BrowserPage.accepts(body), label).toBe(true)
-  expect(O.getOrUndefined(BrowserPage.decode(body)), label).toBeDefined()
+  return O.getOrThrowWith(BrowserPage.decode(body), () => Invariant.make({ message: label }))
 }
 
 for (const preview of previews) {
@@ -55,7 +55,10 @@ for (const preview of previews) {
     const { inventory, rpc } = generate(forward + " inventory")
     expect(inventory, forward + " inventory").toMatchObject(wire)
     for (const [name, request] of R.toEntries(requests)) {
-      expect(O.getOrUndefined(S.decodeOption(rpc.payloadSchema)(request)), forward + " " + name).toBeDefined()
+      const decoded = O.getOrThrowWith(S.decodeOption(rpc.payloadSchema)(request), () =>
+        Invariant.make({ message: forward + " " + name })
+      )
+      expect(decoded.input, forward + " " + name).toEqual(request.input)
     }
     for (const [name, reply] of R.toEntries(replies)) checkPage({ body: reply, label: forward + " " + name })
   })
@@ -78,7 +81,8 @@ for (const preview of previews) {
       expect(refusal, reverse + " signed out").toMatchObject(failures.signedOut)
       for (const name of ["unavailable", "waiting"] as const) {
         const failure: unknown = failures[name]
-        expect(O.getOrUndefined(S.decodeUnknownOption(rpc.errorSchema)(failure)), reverse + " " + name).toBeDefined()
+        const decoded = yield* S.decodeUnknownEffect(rpc.errorSchema)(failure)
+        expect(decoded, reverse + " " + name).toMatchObject(failures[name])
       }
     })
   )
