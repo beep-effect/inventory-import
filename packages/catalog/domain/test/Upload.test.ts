@@ -282,7 +282,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto), { buildPerTest: t
   )
 
   it.effect(
-    "keeps a pending upload at the cutoff and expires it after the cutoff only in its own organization",
+    "keeps a pending upload through later begins, past the hour too: a begin deletes nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | FileProblem
@@ -326,8 +326,8 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto), { buildPerTest: t
       expect(atCutoff).toEqual({ seq: 0, rows: 1 })
       yield* TestClock.adjust("1 millis")
       yield* begin(marcus, "past-cutoff-pending")
-      const expired = yield* put(marcus, first.id).pipe(Effect.flip)
-      expect(expired).toBeInstanceOf(UploadNotFound)
+      const pastCutoff = yield* put(marcus, first.id).pipe(Effect.flatMap(Effect.fromResult))
+      expect(pastCutoff).toEqual({ seq: 0, rows: 1 })
       const stillPending = yield* put(elena, other.id).pipe(Effect.flatMap(Effect.fromResult))
       expect(stillPending).toEqual({ seq: 0, rows: 1 })
     })

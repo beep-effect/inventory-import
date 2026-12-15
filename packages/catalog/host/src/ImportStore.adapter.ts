@@ -71,6 +71,7 @@ export const ImportStoreD1 = Layer.effect(
     const takeBacks = yield* takeBackOf({ ...kit, ...reads })
     const failings = yield* failedOf(kit)
 
+    const startedUpload: ImportStoreShape["startedUpload"] = uploads.startedUpload
     const beginUpload: ImportStoreShape["beginUpload"] = uploads.beginUpload
     const findUpload: ImportStoreShape["findUpload"] = dual(
       2,
@@ -204,6 +205,7 @@ export const ImportStoreD1 = Layer.effect(
     )
     return ImportStore.of({
       recordDownload,
+      startedUpload,
       beginUpload,
       findUpload,
       putChunk,
