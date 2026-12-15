@@ -7,13 +7,16 @@
  */
 
 import * as A from "effect/Array"
+import * as Match from "effect/Match"
 import * as Order from "effect/Order"
-import * as P from "effect/Predicate"
 
 import type * as Prove from "@alchemy.run/domain/Prove"
 
 /** Whether a verdict is a proof for every state and input: only `Proved` is; `Bounded` holds for short lists only. */
-const isProved: (verdict: Prove.Verdict) => boolean = P.isTagged("Proved")
+const isProved = Match.type<Prove.Verdict>().pipe(
+  Match.tag("Proved", () => true),
+  Match.orElse(() => false)
+)
 
 /** Each rule of a decision's report that is not proved, as its verdict then its name: empty when every rule is. */
 export const notProved = (report: Prove.DecisionReport): ReadonlyArray<string> =>
