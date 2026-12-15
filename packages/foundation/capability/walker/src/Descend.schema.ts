@@ -828,6 +828,29 @@ const collectOutcomes = (outcomes: ReadonlyArray<O.Option<string | DescendFrame>
 }
 
 /**
+ * The files the worklist finds below a root: each frame is listed, its entries classified, matches kept and child
+ * frames queued until none is left.
+ */
+const walkTree = Effect.fnUntraced(function* (
+  start: Pick<Listed, "settings"> & { readonly root: DescendFrame }
+): Effect.fn.Return<ReadonlyArray<string>, DescendError, FileSystem.FileSystem | Path.Path> {
+  const { settings } = start
+  const results: Array<string> = []
+  const frames: Array<DescendFrame> = [start.root]
+  for (const frame of walkFrames(frames)) {
+    const entries = yield* readEntries({ settings, frame })
+    if (O.isNone(entries)) continue
+    const outcomes = yield* Effect.forEach(entries.value, (entry) => classifyEntry({ settings, frame, entry }), {
+      concurrency: ENTRY_CONCURRENCY
+    })
+    const collected = collectOutcomes(outcomes)
+    for (const file of collected.results) results.push(file)
+    for (const child of collected.frames) frames.push(child)
+  }
+  return results
+})
+
+/**
  * Expand a compiled glob pattern against the filesystem, returning matching file paths relative to `cwd` (POSIX
  * separators), sorted by relative path.
  *
@@ -970,18 +993,7 @@ export const descend: {
     }
     const root = yield* resolveBase(settings)
     if (O.isNone(root)) return finish(settings)(A.empty())
-    const results: Array<string> = []
-    const frames: Array<DescendFrame> = [root.value]
-    for (const frame of walkFrames(frames)) {
-      const entries = yield* readEntries({ settings, frame })
-      if (O.isNone(entries)) continue
-      const outcomes = yield* Effect.forEach(entries.value, (entry) => classifyEntry({ settings, frame, entry }), {
-        concurrency: ENTRY_CONCURRENCY
-      })
-      const collected = collectOutcomes(outcomes)
-      for (const file of collected.results) results.push(file)
-      for (const child of collected.frames) frames.push(child)
-    }
+    const results = yield* walkTree({ settings, root: root.value })
     return finish(settings)(A.sort(results, Order.String))
   })
 )
