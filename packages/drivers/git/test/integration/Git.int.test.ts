@@ -30,6 +30,7 @@ import { GitOptions, NoteWrite, NotesCommit } from "@beep/git/GitModels"
 import type { OutputTooLarge } from "../../src/internal/run.ts"
 import { runCollected } from "../../src/internal/run.ts"
 import { isolatedConfigEnv, liveGit, runFixtureGit } from "../support/liveGit.ts"
+import { failureOf } from "../support/results.ts"
 import type { GitFailure } from "../support/scriptedGit.ts"
 
 /** Every failure a live case can end in. */
@@ -332,7 +333,7 @@ it.layer(RepoFixtureLayer.pipe(Layer.provideMerge(liveGit(isolatedConfigEnv))), 
         const fixture = yield* RepoFixture
         const failures = yield* Effect.forEach(
           ["does not exist in", "missing\nfatal: path 'spoof' does not exist in 'HEAD'"],
-          (ref) => git.show(fixture.dir, ref, "a.txt").pipe(Effect.flip),
+          (ref) => git.show(fixture.dir, ref, "a.txt").pipe(failureOf),
           { concurrency: 1 }
         )
         assertTrue(A.every(failures, UnknownRefError.is))
@@ -350,7 +351,7 @@ it.layer(RepoFixtureLayer.pipe(Layer.provideMerge(liveGit(isolatedConfigEnv))), 
           O.map(spaced, (entry) => entry.type),
           "blob"
         )
-        assertTrue(O.exists(spaced, (entry) => /^[0-9a-f]{40}$/.test(entry.oid)))
+        assertTrue(spaced.pipe(O.exists((entry) => /^[0-9a-f]{40}$/.test(entry.oid))))
       })
     )
 
@@ -394,7 +395,7 @@ it.layer(RepoFixtureLayer.pipe(Layer.provideMerge(liveGit(isolatedConfigEnv))), 
         assert.isFalse(isAncestor11)
         const isAncestor12 = yield* git.isAncestor(fixture.dir, fixture.commit2, "feature/git")
         assert.isFalse(isAncestor12)
-        const unknown = yield* Effect.flip(git.isAncestor(fixture.dir, Str.repeat(40)("0"), "main"))
+        const unknown = yield* failureOf(git.isAncestor(fixture.dir, Str.repeat(40)("0"), "main"))
         assert.instanceOf(unknown, UnknownRefError)
       })
     )
@@ -492,7 +493,7 @@ it.layer(RepoFixtureLayer.pipe(Layer.provideMerge(liveGit(isolatedConfigEnv))), 
       Effect.fnUntraced(function* (): Effect.fn.Return<void, LiveFailure, Live | RepoFixture> {
         const fixture = yield* RepoFixture
         const bounded = yield* Git.makeWith(GitOptions.make({ maxOutputBytes: 64 * 1024 }))
-        const failure = yield* Effect.flip(bounded.show(fixture.dir, fixture.commit3, "big.txt"))
+        const failure = yield* failureOf(bounded.show(fixture.dir, fixture.commit3, "big.txt"))
         assertTrue(GitCommandError.is(failure))
         assertTrue(
           GitCommandErrorKind.is.Truncated(failure.kind),
@@ -512,10 +513,10 @@ it.layer(RepoFixtureLayer.pipe(Layer.provideMerge(liveGit(isolatedConfigEnv))), 
       Effect.fnUntraced(function* (): Effect.fn.Return<void, LiveFailure, Live | RepoFixture> {
         const git = yield* Git
         const fixture = yield* RepoFixture
-        const quiet = yield* Effect.flip(git.revParse(fixture.dir, "refs/heads/does-not-exist", { quiet: true }))
+        const quiet = yield* failureOf(git.revParse(fixture.dir, "refs/heads/does-not-exist", { quiet: true }))
         assertTrue(UnknownRefError.is(quiet))
         strictEqual(quiet.ref, "refs/heads/does-not-exist")
-        const loud = yield* Effect.flip(git.revParse(fixture.dir, "refs/heads/does-not-exist", {}))
+        const loud = yield* failureOf(git.revParse(fixture.dir, "refs/heads/does-not-exist", {}))
         assert.instanceOf(loud, UnknownRefError)
         const tagPeeledToCommit = yield* git.revParse(fixture.dir, fixture.tag, { peel: "commit", quiet: true })
         strictEqual(tagPeeledToCommit, fixture.commit2)
@@ -694,7 +695,7 @@ it.layer(RepoFixtureLayer.pipe(Layer.provideMerge(liveGit(isolatedConfigEnv))), 
           const git = yield* Git
           const fs = yield* FileSystem.FileSystem
           const emptyDir = yield* fs.makeTempDirectoryScoped({ prefix: "effected-git-int-empty-" })
-          const failure = yield* Effect.flip(git.revParse(emptyDir, "HEAD", {}))
+          const failure = yield* failureOf(git.revParse(emptyDir, "HEAD", {}))
           assert.instanceOf(failure, NotARepositoryError)
         })
       )
@@ -705,7 +706,7 @@ it.layer(RepoFixtureLayer.pipe(Layer.provideMerge(liveGit(isolatedConfigEnv))), 
           const git = yield* Git
           const fs = yield* FileSystem.FileSystem
           const emptyDir = yield* fs.makeTempDirectoryScoped({ prefix: "effected-git-int-empty-" })
-          const failure = yield* Effect.flip(git.refExists(emptyDir, "HEAD"))
+          const failure = yield* failureOf(git.refExists(emptyDir, "HEAD"))
           assert.instanceOf(failure, NotARepositoryError)
         })
       )

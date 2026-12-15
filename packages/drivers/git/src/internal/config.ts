@@ -456,7 +456,7 @@ const scanHeaderLine: {
 } = dual(3, (state: ScanState, lineStart: number, bracketOffset: number): number => {
   const header = scanHeader(state.text, lineStart, bracketOffset, state.diagnostics)
   O.map(O.fromUndefinedOr(header.section), (section) => {
-    closeSection(MutableRef.get(state.sections), lineStart)
+    state.sections.pipe(MutableRef.get, closeSection(lineStart))
     const entries = MutableList.make<RawEntry>()
     MutableList.appendAll(entries, O.toArray(header.entry))
     const opened: MutableSection = { ...section, bodyStart: header.next, contentEnd: MutableRef.make(-1), entries }
@@ -471,22 +471,26 @@ const scanEntryLine: {
 } = dual(3, (state: ScanState, lineStart: number, keyStart: number): number => {
   const scanned = scanEntry(state.text, lineStart, keyStart, state.diagnostics)
   O.map(O.fromUndefinedOr(scanned.entry), (entry) =>
-    O.match(A.last(MutableRef.get(state.sections)), {
-      onNone: () => {
-        MutableList.append(
-          state.diagnostics,
-          RawDiagnostic.make({
-            code: "InvalidLine",
-            message: `variable "${entry.key}" appears before any section header`,
-            offset: lineStart,
-            length: scanned.next - lineStart
-          })
-        )
-      },
-      onSome: (current) => {
-        MutableList.append(current.entries, entry)
-      }
-    })
+    state.sections.pipe(
+      MutableRef.get,
+      A.last,
+      O.match({
+        onNone: () => {
+          MutableList.append(
+            state.diagnostics,
+            RawDiagnostic.make({
+              code: "InvalidLine",
+              message: `variable "${entry.key}" appears before any section header`,
+              offset: lineStart,
+              length: scanned.next - lineStart
+            })
+          )
+        },
+        onSome: (current) => {
+          MutableList.append(current.entries, entry)
+        }
+      })
+    )
   )
   return scanned.next
 })

@@ -27,6 +27,7 @@ import { GitCommandError, GitCommandErrorKind, UnknownRefError } from "@beep/git
 import { MergeTreeResult } from "@beep/git/GitModels"
 
 import { liveGit, runFixtureGit } from "../support/liveGit.ts"
+import { failureOf } from "../support/results.ts"
 import type { GitFailure } from "../support/scriptedGit.ts"
 
 /** Every failure a live case can end in. */
@@ -128,7 +129,7 @@ it.layer(liveGit(w7Env), { timeout: "60 seconds" })("Git W7 kit against a real g
         strictEqual(observedRevListCount, 1)
         const observedRevListCount2 = yield* git.revListCount(fixture.dir, "main", { firstParent: true })
         strictEqual(observedRevListCount2, 2)
-        const error = yield* Effect.flip(git.revListCount(fixture.dir, "nope..main", {}))
+        const error = yield* failureOf(git.revListCount(fixture.dir, "nope..main", {}))
         assertTrue(UnknownRefError.is(error))
       })
     )
@@ -144,7 +145,7 @@ it.layer(liveGit(w7Env), { timeout: "60 seconds" })("Git W7 kit against a real g
         assertTrue(MergeTreeResult.guards.Conflicted(conflicted))
         deepStrictEqual(conflicted.paths, ["a.txt"])
         assertTrue(A.some(conflicted.messages, (message) => Str.startsWith("CONFLICT (content)")(message)))
-        const error = yield* Effect.flip(git.mergeTree(fixture.dir, "main", "nope"))
+        const error = yield* failureOf(git.mergeTree(fixture.dir, "main", "nope"))
         assertTrue(UnknownRefError.is(error))
         const observedValue = yield* runFixtureGit(fixture.dir, ["rev-parse", "HEAD"])
         strictEqual(firstLine(observedValue), fixture.mainSha)
@@ -179,28 +180,28 @@ it.layer(liveGit(w7Env), { timeout: "60 seconds" })("Git W7 kit against a real g
         )
         const observedRefExists = yield* git.refExists(fixture.dir, "refs/archive/lane")
         assertTrue(observedRefExists)
-        const again = yield* Effect.flip(
+        const again = yield* failureOf(
           git.updateRef(
             fixture.dir,
             "refs/archive/lane",
             UpdateRefChange.cases.Create.make({ create: fixture.baseSha })
           )
         )
-        assertTrue(failedAs(GitCommandErrorKind.Enum.Failed)(again))
-        const wrong = yield* Effect.flip(
+        assertTrue(again.pipe(failedAs(GitCommandErrorKind.Enum.Failed)))
+        const wrong = yield* failureOf(
           git.updateRef(
             fixture.dir,
             "refs/archive/lane",
             UpdateRefChange.cases.Delete.make({ delete: fixture.baseSha })
           )
         )
-        assertTrue(failedAs(GitCommandErrorKind.Enum.Failed)(wrong))
+        assertTrue(wrong.pipe(failedAs(GitCommandErrorKind.Enum.Failed)))
         const observedRefExists2 = yield* git.refExists(fixture.dir, "refs/archive/lane")
         assertTrue(observedRefExists2)
-        const invalid = yield* Effect.flip(
+        const invalid = yield* failureOf(
           git.updateRef(fixture.dir, "refs/archive/a b", UpdateRefChange.cases.Create.make({ create: fixture.mainSha }))
         )
-        assertTrue(failedAs(GitCommandErrorKind.Enum.Refused)(invalid))
+        assertTrue(invalid.pipe(failedAs(GitCommandErrorKind.Enum.Refused)))
         yield* git.updateRef(
           fixture.dir,
           "refs/archive/lane",
@@ -252,10 +253,10 @@ it.layer(liveGit(w7Env), { timeout: "60 seconds" })("Git W7 kit against a real g
           DiffPatchOptions.make({ noIndex: [outside, outside] })
         )
         strictEqual(observedDiffPatch2, "")
-        const missing = yield* Effect.flip(
+        const missing = yield* failureOf(
           git.diffPatch(fixture.root, DiffPatchOptions.make({ noIndex: [path.join(fixture.root, "absent"), outside] }))
         )
-        assertTrue(failedAs(GitCommandErrorKind.Enum.Failed)(missing))
+        assertTrue(missing.pipe(failedAs(GitCommandErrorKind.Enum.Failed)))
       })
     )
 
@@ -283,7 +284,7 @@ it.layer(liveGit(w7Env), { timeout: "60 seconds" })("Git W7 kit against a real g
           A.map(ranged, (entry) => entry.paths),
           [["a.txt"]]
         )
-        const error = yield* Effect.flip(git.log(fixture.dir, LogOptions.make({ revisions: ["nope"] })))
+        const error = yield* failureOf(git.log(fixture.dir, LogOptions.make({ revisions: ["nope"] })))
         assertTrue(UnknownRefError.is(error))
       })
     )
@@ -300,7 +301,7 @@ it.layer(liveGit(w7Env), { timeout: "60 seconds" })("Git W7 kit against a real g
         const observedCheckIgnore2 = yield* git.checkIgnore(fixture.dir, ["keep.log"], { noIndex: true })
         deepStrictEqual(observedCheckIgnore2, ["keep.log"])
         yield* fs.writeFileString(path.join(fixture.dir, "new.log"), "ignored\n")
-        const refused = yield* Effect.flip(git.add(fixture.dir, ["new.log"], {}))
+        const refused = yield* failureOf(git.add(fixture.dir, ["new.log"], {}))
         assertTrue(GitCommandError.is(refused))
         yield* git.add(fixture.dir, ["new.log"], { force: true })
         yield* fs.writeFileString(path.join(fixture.dir, "b.txt"), "unstaged\n")

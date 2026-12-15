@@ -1951,7 +1951,7 @@ const submoduleSetBranch: {
    *
    * import { GitCommand } from "@beep/git/GitCommand"
    *
-   * pipe("lib", GitCommand.submoduleSetBranch()).redactedArgs
+   * pipe("lib", GitCommand.submoduleSetBranch({})).redactedArgs
    * // => ["submodule", "set-branch", "--default", "--", "lib"]
    * ```
    */

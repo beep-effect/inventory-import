@@ -39,6 +39,7 @@ import { GitOptions, NameStatusEntry } from "@beep/git/GitModels"
 import type { OutputTooLarge } from "../../src/internal/run.ts"
 import { runCollected } from "../../src/internal/run.ts"
 import { liveGit, runFixtureGit } from "../support/liveGit.ts"
+import { failureOf } from "../support/results.ts"
 import type { GitFailure } from "../support/scriptedGit.ts"
 
 /** Every failure a live case can end in. */
@@ -367,7 +368,7 @@ it.layer(liveGit(surfaceEnv), { timeout: "30 seconds" })(
             ref
           ])
           strictEqual(resultFixtureGit13, "")
-          const error = yield* Effect.flip(git.commitInfo(fixture.dir, { ref }))
+          const error = yield* failureOf(git.commitInfo(fixture.dir, { ref }))
           assertTrue(GitCommandError.is(error))
           assertTrue(GitCommandErrorKind.is.Failed(error.kind))
           deepStrictEqual(error.args, ["log", "--no-show-signature", "-1", "--format=%H%x00%G?%x00%B", ref])
@@ -498,7 +499,7 @@ it.layer(FixtureBLayer.pipe(Layer.provideMerge(liveGit(surfaceEnv))), { timeout:
       Effect.fnUntraced(function* (): Effect.fn.Return<void, LiveFailure, Live | FixtureB> {
         const git = yield* Git
         const fixture = yield* FixtureB
-        const error = yield* Effect.flip(git.fetch(fixture.vendoredSubmoduleDir, { ref: "v9.9.9", tag: true }))
+        const error = yield* failureOf(git.fetch(fixture.vendoredSubmoduleDir, { ref: "v9.9.9", tag: true }))
         assertTrue(UnknownRefError.is(error))
       })
     )
@@ -766,7 +767,7 @@ it.layer(liveGit(surfaceEnv), { timeout: "30 seconds" })(
         Effect.fnUntraced(function* (): Effect.fn.Return<void, LiveFailure, Live | FixtureC> {
           const git = yield* Git
           const fixture = yield* FixtureC
-          const error = yield* Effect.flip(git.log(fixture.notRepoDir, LogOptions.make({})))
+          const error = yield* failureOf(git.log(fixture.notRepoDir, LogOptions.make({})))
           assertTrue(NotARepositoryError.is(error))
         })
       )
@@ -892,7 +893,7 @@ it.layer(liveGit(surfaceEnv), { timeout: "30 seconds" })(
         Effect.fnUntraced(function* (): Effect.fn.Return<void, LiveFailure, Live | CommonDirFixture> {
           const git = yield* Git
           const fixture = yield* CommonDirFixture
-          const failure = yield* Effect.flip(git.commonDir(fixture.outside))
+          const failure = yield* failureOf(git.commonDir(fixture.outside))
           assert.instanceOf(failure, NotARepositoryError)
         })
       )
@@ -1136,7 +1137,7 @@ it.layer(liveGit(surfaceEnv), { timeout: "30 seconds" })(
           const fixture = yield* FixtureD
           const errors = yield* Effect.forEach(
             [git.unstagedChanges, git.stagedChanges],
-            (diff) => Effect.flip(diff(fixture.dir, { head: "no-such-ref" })),
+            (diff) => failureOf(diff(fixture.dir, { head: "no-such-ref" })),
             { concurrency: 1 }
           )
           deepStrictEqual(

@@ -35,6 +35,7 @@ import { MergeTreeResult } from "@beep/git/GitModels"
 
 import { parseLogFor, parseMergeTree, parseRevListCount, parseUpstream } from "../src/internal/parsers.ts"
 import type { ScriptResult } from "./fixtures.ts"
+import { failureOf } from "./support/results.ts"
 import type { GitFailure, Script } from "./support/scriptedGit.ts"
 import { cwd, recording, runScripted } from "./support/scriptedGit.ts"
 
@@ -67,7 +68,7 @@ const observe = <A, E>(scripted: Scripted<A, E>): Effect.Effect<Observed<A>, E> 
 
 /** Runs a program expected to fail and keeps its failure with the argv it spawned; a success is a defect. */
 const observeFailure = <A, E>(scripted: Scripted<A, E>): Effect.Effect<Observed<E>> =>
-  observe({ program: Effect.flip(scripted.program).pipe(Effect.orDie), script: scripted.script })
+  observe({ program: scripted.program.pipe(failureOf), script: scripted.script })
 
 /** A script that answers every run with the given stdout and exit 0. */
 const ok =
@@ -442,12 +443,14 @@ describe("Git W7 members", () => {
         script: () => ({ exit: 128, stderr: "fatal: other" })
       })
       assertTrue(GitCommandError.is(failed.value))
-      const cause = yield* runScripted(
-        Effect.flatMap(Git, (git) => git.upstream(cwd, "main")),
-        () => ({ exit: 128, stderr: "unknown revision" })
-      ).pipe(Effect.sandbox, Effect.flip)
-      assertTrue(Cause.hasDies(cause))
-      assertFalse(Cause.hasFails(cause))
+      const cause = yield* Git.pipe(
+        Effect.flatMap((git) => git.upstream(cwd, "main")),
+        runScripted(() => ({ exit: 128, stderr: "unknown revision" })),
+        Effect.sandbox,
+        failureOf
+      )
+      assertTrue(cause.pipe(Cause.hasDies))
+      assertFalse(cause.pipe(Cause.hasFails))
       assertInclude(Cause.pretty(cause), "Git.upstream: unexpected classification UnknownRef")
     })
   )
@@ -523,12 +526,14 @@ describe("Git W7 members", () => {
         script: silent
       })
       assertRefused({ error: refused.value, detail: "option" })
-      const cause = yield* runScripted(
-        Effect.flatMap(Git, (git) => git.gitDir(cwd, {})),
-        () => ({ exit: 128, stderr: "unknown revision" })
-      ).pipe(Effect.sandbox, Effect.flip)
-      assertTrue(Cause.hasDies(cause))
-      assertFalse(Cause.hasFails(cause))
+      const cause = yield* Git.pipe(
+        Effect.flatMap((git) => git.gitDir(cwd, {})),
+        runScripted(() => ({ exit: 128, stderr: "unknown revision" })),
+        Effect.sandbox,
+        failureOf
+      )
+      assertTrue(cause.pipe(Cause.hasDies))
+      assertFalse(cause.pipe(Cause.hasFails))
       assertInclude(Cause.pretty(cause), "Git.gitDir: unexpected classification UnknownRef")
     })
   )

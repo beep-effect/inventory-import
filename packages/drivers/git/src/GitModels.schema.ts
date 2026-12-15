@@ -565,6 +565,26 @@ export class StatusEntry extends S.Class<StatusEntry, { readonly brand: unique s
     const lines = A.map(entries, (entry) => entry.toLine(options))
     return A.join(lines, "\n")
   })
+
+  /**
+   * A listing of status entries, as `Git.status` returns it, with the equivalence two listings compare by.
+   *
+   * **Example** (Compare two listings)
+   *
+   * ```ts
+   * import { StatusEntry } from "@beep/git/GitModels"
+   *
+   * const listing = [StatusEntry.make({ x: "M", y: " ", path: "a.ts" })]
+   * StatusEntry.Collection.equivalence(listing, [StatusEntry.make({ x: "M", y: " ", path: "a.ts" })])
+   * // => true
+   * ```
+   *
+   * @category models
+   */
+  static readonly Collection = this.pipe(
+    S.Array,
+    withStatics((schema) => ({ equivalence: S.toEquivalence(schema) }))
+  )
 }
 
 export declare namespace StatusEntry {

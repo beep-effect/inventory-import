@@ -64,7 +64,10 @@ interface ParseCase<A> {
 }
 
 const parseWith = <A>(parse: ParseCase<A>): Effect.Effect<A, GitFailure> =>
-  runScripted(Effect.flatMap(Git, parse.invoke), () => ({ stdout: parse.text }))
+  Git.pipe(
+    Effect.flatMap(parse.invoke),
+    runScripted(() => ({ stdout: parse.text }))
+  )
 
 /** A wire-format law: a schema, values git could write, how git writes them and the member that reads them. */
 interface ParserLaw<T, E> {
@@ -318,7 +321,7 @@ describe("Git parser and formatter property floor", () => {
     invoke: (git) => git.nameStatus(cwd, { base: "HEAD" })
   })
 
-  const status = S.Array(StatusEntry)
+  const status = StatusEntry.Collection
   parserLaw({
     name: "status preserves reverse rename ordering and raw path bytes",
     schema: status,
@@ -563,7 +566,7 @@ describe("Git parser and formatter property floor", () => {
         rendered,
         'a clean tree renders as "", the empty -z stream, not one empty record'
       )
-      assertTrue(S.toEquivalence(status)(parsed, entries))
+      assertTrue(StatusEntry.Collection.equivalence(parsed, entries))
     }),
     runs
   )

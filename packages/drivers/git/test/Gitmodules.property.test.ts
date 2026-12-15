@@ -21,13 +21,12 @@ describe("Gitmodules property floor", () => {
     "canonical formatting is idempotent and parse/stringify preserves typed fields",
     [Arbitrary.schema(Gitmodules)],
     Effect.fnUntraced(function* ([modules]): Effect.fn.Return<void, GitmodulesParseError> {
-      const equivalent = Gitmodules.equivalence
       const text = modules.stringify()
       const parsed = yield* Gitmodules.parse(text)
-      assertTrue(equivalent(parsed, modules))
+      assertTrue(Gitmodules.equivalence(parsed, modules))
       const formatted = parsed.stringify()
       const reparsed = yield* Gitmodules.parse(formatted)
-      assertTrue(equivalent(reparsed, parsed))
+      assertTrue(Gitmodules.equivalence(reparsed, parsed))
       assert.strictEqual(reparsed.stringify(), formatted)
       assert.strictEqual(formatted, text)
       assert.deepStrictEqual(Gitmodules.parseResult(text), Gitmodules.parseResult(formatted))

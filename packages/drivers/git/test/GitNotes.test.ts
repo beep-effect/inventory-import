@@ -33,6 +33,7 @@ import { GitCommandError, GitCommandErrorKind, NotARepositoryError, UnknownRefEr
 import { GitIdentEmail, NoteEntry, NoteWrite, NotesCommit } from "@beep/git/GitModels"
 
 import { parseNotesList, parseObjectId } from "../src/internal/parsers.ts"
+import { failureOf } from "./support/results.ts"
 import type { GitFailure } from "./support/scriptedGit.ts"
 import { cwd, recording, runScripted } from "./support/scriptedGit.ts"
 
@@ -51,12 +52,8 @@ const isStdinStream = (stdin: StdinOption): stdin is Stream.Stream<Uint8Array, P
 const decodeStdin = (invocation: GitInvocation): Effect.Effect<O.Option<string>, PlatformError.PlatformError> =>
   O.match(O.liftPredicate(invocation.command.options.stdin, isStdinStream), {
     onNone: () => Effect.succeedNone,
-    onSome: (stdin) => stdin.pipe(Stream.decodeText(), Stream.mkString, Effect.map(O.some))
+    onSome: (stdin) => stdin.pipe(Stream.decodeText(), Stream.mkString, Effect.asSome)
   })
-
-/** The failure a program ended in; its success is a defect, since every case here expects a failure. */
-const failureOf = <A, E, R>(program: Effect.Effect<A, E, R>): Effect.Effect<E, never, R> =>
-  Effect.flip(program).pipe(Effect.orDie)
 
 /** Reads the history notes of the working directory. */
 const listNotes = Effect.flatMap(Git, (git) => git.notesList(cwd, "refs/notes/history"))
@@ -131,7 +128,10 @@ describe("Git.notesList", () => {
   it.effect(
     "unparseable output fails closed as GitCommandError",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const failure = yield* failureOf(runScripted(listNotes, () => ({ stdout: "not a listing\n" })))
+      const failure = yield* listNotes.pipe(
+        runScripted(() => ({ stdout: "not a listing\n" })),
+        failureOf
+      )
       assertInstanceOf(failure, GitCommandError)
     })
   )
@@ -139,11 +139,15 @@ describe("Git.notesList", () => {
   it.effect(
     "repository and ref failures keep their typed errors",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const notRepo = yield* failureOf(
-        runScripted(listNotes, () => ({ stderr: "fatal: not a git repository", exit: 128 }))
+      const notRepo = yield* listNotes.pipe(
+        runScripted(() => ({ stderr: "fatal: not a git repository", exit: 128 })),
+        failureOf
       )
       assertInstanceOf(notRepo, NotARepositoryError)
-      const unknown = yield* failureOf(runScripted(listNotes, () => ({ stderr: "fatal: unknown revision", exit: 128 })))
+      const unknown = yield* listNotes.pipe(
+        runScripted(() => ({ stderr: "fatal: unknown revision", exit: 128 })),
+        failureOf
+      )
       assertInstanceOf(unknown, UnknownRefError)
     })
   )
@@ -152,11 +156,10 @@ describe("Git.notesList", () => {
     "an option-like ref is refused before spawning",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const recorded = recording(() => ({ exit: 0 }))
-      const failure = yield* failureOf(
-        runScripted(
-          Effect.flatMap(Git, (git) => git.notesList(cwd, "--all")),
-          recorded.script
-        )
+      const failure = yield* Git.pipe(
+        Effect.flatMap((git) => git.notesList(cwd, "--all")),
+        runScripted(recorded.script),
+        failureOf
       )
       assertTrue(GitCommandError.is(failure))
       assertTrue(GitCommandErrorKind.is.Refused(failure.kind))
@@ -179,7 +182,10 @@ describe("Git.hashObject", () => {
   it.effect(
     "output that is not one object id fails closed",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const failure = yield* failureOf(runScripted(hashBody, () => ({ stdout: "garbage\n" })))
+      const failure = yield* hashBody.pipe(
+        runScripted(() => ({ stdout: "garbage\n" })),
+        failureOf
+      )
       assertTrue(GitCommandError.is(failure))
       assertTrue(GitCommandErrorKind.is.Failed(failure.kind))
     })
@@ -190,10 +196,10 @@ describe("Git.hashObject", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, string> {
       const cause = yield* runScripted(hashBody, () => ({ stderr: "fatal: unknown revision", exit: 128 })).pipe(
         Effect.sandbox,
-        Effect.flip
+        failureOf
       )
-      assertTrue(Cause.hasDies(cause))
-      assertFalse(Cause.hasFails(cause))
+      assertTrue(cause.pipe(Cause.hasDies))
+      assertFalse(cause.pipe(Cause.hasFails))
       assertInclude(Cause.pretty(cause), "Git.hashObject: unexpected classification UnknownRef")
     })
   )
@@ -261,9 +267,9 @@ describe("Git.replaceNotes", () => {
       const recorded = recording((args) =>
         A.head(args).pipe(O.contains("rev-parse")) ? { stdout: `${commitC}\n` } : { exit: 0 }
       )
-      const id = yield* runScripted(
-        Effect.flatMap(Git, (git) => git.replaceNotes(cwd, "refs/notes/history", [note], commit)),
-        recorded.script
+      const id = yield* Git.pipe(
+        Effect.flatMap((git) => git.replaceNotes(cwd, "refs/notes/history", [note], commit)),
+        runScripted(recorded.script)
       )
       strictEqual(id, commitC)
       deepStrictEqual(A.map(recorded.seen(), A.head), [O.some("fast-import"), O.some("rev-parse")])
@@ -303,11 +309,10 @@ describe("Git.replaceNotes", () => {
           readonly metadata: NotesCommit
         }): Effect.fn.Return<void> {
           const recorded = recording(() => ({ exit: 0 }))
-          const failure = yield* failureOf(
-            runScripted(
-              Effect.flatMap(Git, (git) => git.replaceNotes(cwd, refused.ref, refused.notes, refused.metadata)),
-              recorded.script
-            )
+          const failure = yield* Git.pipe(
+            Effect.flatMap((git) => git.replaceNotes(cwd, refused.ref, refused.notes, refused.metadata)),
+            runScripted(recorded.script),
+            failureOf
           )
           assertTrue(GitCommandError.is(failure))
           assertTrue(GitCommandErrorKind.is.Refused(failure.kind))

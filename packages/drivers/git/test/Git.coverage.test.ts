@@ -45,6 +45,7 @@ import { LsFilesEntry, NameStatusEntry, NotesCommit, SubmoduleStatusEntry, Workt
 
 import type { ScriptResult } from "./fixtures.ts"
 import { commandArgs, scripted } from "./fixtures.ts"
+import { failureOf } from "./support/results.ts"
 import type { GitFailure, Script } from "./support/scriptedGit.ts"
 import { cwd, defaultOptions, runOver, runScripted } from "./support/scriptedGit.ts"
 
@@ -168,21 +169,24 @@ describe("Git service error contracts", () => {
       `${name}: classifies repository and command failures`,
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         for (const { is, stderr } of fatalClassifications) {
-          const result = yield* runScripted(Effect.flatMap(Git, invoke), answering({ stderr, exit: 128 })).pipe(
+          const result = yield* Git.pipe(
+            Effect.flatMap(invoke),
+            runScripted(answering({ stderr, exit: 128 })),
             Effect.result
           )
           const failure = Result.getFailure(result)
-          assertTrue(O.exists(failure, is))
+          assertTrue(failure.pipe(O.exists(is)))
         }
       })
     )
     it.effect(
       `${name}: maps unknown revisions`,
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-        const result = yield* runScripted(
-          Effect.flatMap(Git, invoke),
-          answering({ stderr: "fatal: unknown revision", exit: 128 })
-        ).pipe(Effect.result)
+        const result = yield* Git.pipe(
+          Effect.flatMap(invoke),
+          runScripted(answering({ stderr: "fatal: unknown revision", exit: 128 })),
+          Effect.result
+        )
         if (name === "refExists") {
           assertSuccess(result, false)
         } else {
@@ -223,11 +227,13 @@ describe("Git service error contracts", () => {
   it.effect(
     "commonDir retains the defensive unknown-ref defect",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, string> {
-      const cause = yield* runScripted(
-        Effect.flatMap(Git, (git) => git.commonDir(cwd)),
-        answering({ exit: 128, stderr: "unknown revision" })
-      ).pipe(Effect.sandbox, Effect.flip)
-      assertTrue(Cause.hasDies(cause))
+      const cause = yield* Git.pipe(
+        Effect.flatMap((git) => git.commonDir(cwd)),
+        runScripted(answering({ exit: 128, stderr: "unknown revision" })),
+        Effect.sandbox,
+        failureOf
+      )
+      assertTrue(cause.pipe(Cause.hasDies))
       const rendered = Cause.pretty(cause)
       assertInclude(rendered, "Git.commonDir: unexpected classification UnknownRef")
     })
@@ -317,12 +323,13 @@ describe("Git parser edge contracts", () => {
     "quotes a long offending record truncated, JSON-escaped",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const long = Str.repeat(200)("x")
-      const result = yield* runScripted(
-        Effect.flatMap(Git, (git) => git.lsTree(cwd, "HEAD", {})),
-        answering({ stdout: `${long}\0` })
-      ).pipe(Effect.result)
+      const result = yield* Git.pipe(
+        Effect.flatMap((git) => git.lsTree(cwd, "HEAD", {})),
+        runScripted(answering({ stdout: `${long}\0` })),
+        Effect.result
+      )
       assertUnparseable({ result, what: "ls-tree", reason: /"x{80}…"/ })
-      const detail = detailOf(commandFailureOf(result))
+      const detail = result.pipe(commandFailureOf, detailOf)
       assert.isBelow(detail.length, 200)
     })
   )
@@ -348,9 +355,9 @@ describe("Git parser edge contracts", () => {
       assertUnparseable({ result: pipe19, what: "ls-files", reason: /<stage>/ })
       const result20 = yield* runScripted(files, answering({ stdout: "100644 abc 3\tfile\0" }))
       deepStrictEqual(result20, [LsFilesEntry.make({ mode: "100644", oid: "abc", stage: 3, path: "file" })])
-      const result21 = yield* runScripted(
-        Effect.flatMap(Git, (git) => git.configGetAll(cwd, "a.b", {})),
-        answering({ stdout: "value" })
+      const result21 = yield* Git.pipe(
+        Effect.flatMap((git) => git.configGetAll(cwd, "a.b", {})),
+        runScripted(answering({ stdout: "value" }))
       )
       deepStrictEqual(
         result21,
@@ -363,9 +370,9 @@ describe("Git parser edge contracts", () => {
   it.effect(
     "accepts CRLF and sha-only submodule listings",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, GitFailure> {
-      const entries = yield* runScripted(
-        Effect.flatMap(Git, (git) => git.submoduleStatus(cwd, {})),
-        answering({ stdout: "abcdef\r\n" })
+      const entries = yield* Git.pipe(
+        Effect.flatMap((git) => git.submoduleStatus(cwd, {})),
+        runScripted(answering({ stdout: "abcdef\r\n" }))
       )
       deepStrictEqual(entries, [SubmoduleStatusEntry.make({ state: "Current", sha: "abcdef", path: "" })])
     })
@@ -374,11 +381,13 @@ describe("Git parser edge contracts", () => {
   it.effect(
     "retains empty and reasoned lock annotations, reads prunable as a flag, ignores unknown attributes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, GitFailure> {
-      const entries = yield* runScripted(
-        Effect.flatMap(Git, (git) => git.worktreeList(cwd)),
-        answering({
-          stdout: "worktree /a\0locked\0prunable\0\0worktree /b\0locked reason\0prunable stale\0unknown attribute\0\0"
-        })
+      const entries = yield* Git.pipe(
+        Effect.flatMap((git) => git.worktreeList(cwd)),
+        runScripted(
+          answering({
+            stdout: "worktree /a\0locked\0prunable\0\0worktree /b\0locked reason\0prunable stale\0unknown attribute\0\0"
+          })
+        )
       )
       deepStrictEqual(
         entries,
@@ -410,10 +419,11 @@ describe("Git parser edge contracts", () => {
     "reports every truncated log header as a parse failure",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       for (const text of ["\0", "\0sha\0", "\0sha\0date\0", "\0sha\0date\0date\0"]) {
-        const result = yield* runScripted(
-          Effect.flatMap(Git, (git) => git.log(cwd, LogOptions.make({}))),
-          answering({ stdout: text })
-        ).pipe(Effect.result)
+        const result = yield* Git.pipe(
+          Effect.flatMap((git) => git.log(cwd, LogOptions.make({}))),
+          runScripted(answering({ stdout: text })),
+          Effect.result
+        )
         const failure = pipe(result, Result.getFailure, O.getOrThrow)
         assert.match(failure.message, /fewer fields/)
       }
@@ -423,15 +433,16 @@ describe("Git parser edge contracts", () => {
   it.effect(
     "keeps non-origin symbolic default branches and commonDir failures",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, GitFailure> {
-      const result26 = yield* runScripted(
-        Effect.flatMap(Git, (git) => git.defaultBranch(cwd, {})),
-        answering({ stdout: "main\n" })
+      const result26 = yield* Git.pipe(
+        Effect.flatMap((git) => git.defaultBranch(cwd, {})),
+        runScripted(answering({ stdout: "main\n" }))
       )
       assertSome(result26, "main")
-      const result = yield* runScripted(
-        Effect.flatMap(Git, (git) => git.commonDir(cwd)),
-        answering({ exit: 2, stderr: "failure" })
-      ).pipe(Effect.result)
+      const result = yield* Git.pipe(
+        Effect.flatMap((git) => git.commonDir(cwd)),
+        runScripted(answering({ exit: 2, stderr: "failure" })),
+        Effect.result
+      )
       const failure = Result.getFailure(result)
       assertTrue(O.exists(failure, GitCommandError.is))
     })
@@ -460,10 +471,11 @@ describe("Git final branch contracts", () => {
   it.effect(
     "names the single base revision in a working-tree diff failure",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const result = yield* runScripted(
-        Effect.flatMap(Git, (git) => git.nameStatus(cwd, { base: "base" })),
-        answering({ exit: 128, stderr: "unknown revision" })
-      ).pipe(Effect.result)
+      const result = yield* Git.pipe(
+        Effect.flatMap((git) => git.nameStatus(cwd, { base: "base" })),
+        runScripted(answering({ exit: 128, stderr: "unknown revision" })),
+        Effect.result
+      )
       assertFailure(result, UnknownRefError.make({ cwd, ref: "base" }))
     })
   )
@@ -488,15 +500,15 @@ describe("Git final branch contracts", () => {
           })
         })
       ).pipe(Layer.provide(scripted(() => ({ stdout: "", exit: 0 }))))
-      yield* runOver(
-        Effect.flatMap(Git, (git) => git.lsRemote(cwd, "origin", {})),
-        {
+      yield* Git.pipe(
+        Effect.flatMap((git) => git.lsRemote(cwd, "origin", {})),
+        runOver({
           spawner: recordingSpawner,
           provider: ConfigProvider.fromEnvRecord({ GIT_SSH_COMMAND: '"/opt/my tools/ssh' }),
           options: defaultOptions
-        }
+        })
       )
-      assertTrue(MutableRef.get(observed))
+      assertTrue(observed.pipe(MutableRef.get))
     })
   )
 })

@@ -31,6 +31,7 @@ import { GitCommandError, GitCommandErrorKind, NotARepositoryError } from "@beep
 import { CommitLogEntry, NameStatusEntry } from "@beep/git/GitModels"
 
 import { spawnNotFound } from "./fixtures.ts"
+import { failureOf } from "./support/results.ts"
 import { cwd, recording, runScripted } from "./support/scriptedGit.ts"
 
 /** The typed failures `Git.log` ends in. */
@@ -43,10 +44,6 @@ const log = Effect.fnUntraced(function* (
   const git = yield* Git
   return yield* git.log(cwd, options)
 })
-
-/** The failure a program ended in; its success is a defect, since every case here expects a failure. */
-const failureOf = <A, E, R>(program: Effect.Effect<A, E, R>): Effect.Effect<E, never, R> =>
-  Effect.flip(program).pipe(Effect.orDie)
 
 /** The fields of one record as `git log -z` prints it. */
 interface LogRecord {
@@ -213,8 +210,9 @@ describe("Git.log", () => {
   it.effect(
     "keeps `not a git repository` a NotARepositoryError",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const error = yield* failureOf(
-        runScripted(log(LogOptions.make({})), () => ({ stderr: "fatal: not a git repository\n", exit: 128 }))
+      const error = yield* log(LogOptions.make({})).pipe(
+        runScripted(() => ({ stderr: "fatal: not a git repository\n", exit: 128 })),
+        failureOf
       )
       assertTrue(NotARepositoryError.is(error))
     })
@@ -223,8 +221,9 @@ describe("Git.log", () => {
   it.effect(
     "surfaces an unrecognized non-zero exit as a GitCommandError",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const error = yield* failureOf(
-        runScripted(log(LogOptions.make({})), () => ({ stderr: "fatal: something else entirely\n", exit: 128 }))
+      const error = yield* log(LogOptions.make({})).pipe(
+        runScripted(() => ({ stderr: "fatal: something else entirely\n", exit: 128 })),
+        failureOf
       )
       assertTrue(GitCommandError.is(error))
       assertTrue(GitCommandErrorKind.is.Failed(error.kind))
@@ -234,11 +233,15 @@ describe("Git.log", () => {
   it.effect(
     "fails typed — never as a defect — on output it cannot parse",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const exit = yield* Effect.exit(
-        runScripted(log(LogOptions.make({})), () => ({ stdout: "not a record at all\n" }))
+      const exit = yield* log(LogOptions.make({})).pipe(
+        runScripted(() => ({ stdout: "not a record at all\n" })),
+        Effect.exit
       )
       assertExitFailure(exit, exit.pipe(Exit.getCause, O.getOrThrow))
-      const error = yield* failureOf(runScripted(log(LogOptions.make({})), () => ({ stdout: "not a record at all\n" })))
+      const error = yield* log(LogOptions.make({})).pipe(
+        runScripted(() => ({ stdout: "not a record at all\n" })),
+        failureOf
+      )
       assertTrue(GitCommandError.is(error))
       assertInclude(error.detail, "unparseable log output")
     })
@@ -247,8 +250,8 @@ describe("Git.log", () => {
   it.effect(
     "fails typed on a record whose date does not decode",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const error = yield* failureOf(
-        runScripted(log(LogOptions.make({})), () => ({
+      const error = yield* log(LogOptions.make({})).pipe(
+        runScripted(() => ({
           stdout: record({
             ...ada,
             sha: SHA_A,
@@ -256,7 +259,8 @@ describe("Git.log", () => {
             committedAt: "2026-01-01T00:00:00Z",
             body: ["f.txt"]
           })
-        }))
+        })),
+        failureOf
       )
       assertTrue(GitCommandError.is(error))
       assertInclude(error.detail, "undecodable date")
@@ -271,7 +275,10 @@ describe("Git.log", () => {
         cases,
         Effect.fnUntraced(function* (paths: ReadonlyArray<string>): Effect.fn.Return<void> {
           const recorded = recording(() => ({ stdout: "" }))
-          const error = yield* failureOf(runScripted(log(LogOptions.make({ paths, follow: true })), recorded.script))
+          const error = yield* log(LogOptions.make({ paths, follow: true })).pipe(
+            runScripted(recorded.script),
+            failureOf
+          )
           assertTrue(GitCommandError.is(error))
           assertTrue(GitCommandErrorKind.is.Refused(error.kind))
           assertInclude(error.detail, "refused --follow")
@@ -289,8 +296,9 @@ describe("Git.log", () => {
         [1.5, Number.NaN, -1],
         Effect.fnUntraced(function* (limit: number): Effect.fn.Return<void> {
           const recorded = recording(() => ({ stdout: "" }))
-          const error = yield* failureOf(
-            runScripted(log(LogOptions.make({ limit }, { disableChecks: true })), recorded.script)
+          const error = yield* log(LogOptions.make({ limit }, { disableChecks: true })).pipe(
+            runScripted(recorded.script),
+            failureOf
           )
           assertTrue(GitCommandError.is(error))
           assertTrue(GitCommandErrorKind.is.Refused(error.kind))
@@ -329,7 +337,10 @@ describe("Git.log", () => {
   it.effect(
     "absorbs a spawn PlatformError into a GitCommandError",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const error = yield* failureOf(runScripted(log(LogOptions.make({})), () => spawnNotFound))
+      const error = yield* log(LogOptions.make({})).pipe(
+        runScripted(() => spawnNotFound),
+        failureOf
+      )
       assertTrue(GitCommandError.is(error))
     })
   )
@@ -431,10 +442,11 @@ describe("Git.log", () => {
         yield* Effect.forEach(
           bodies,
           Effect.fnUntraced(function* (body: ReadonlyArray<string>): Effect.fn.Return<void> {
-            const error = yield* failureOf(
-              runScripted(log(LogOptions.make({ nameStatus: true })), () => ({
+            const error = yield* log(LogOptions.make({ nameStatus: true })).pipe(
+              runScripted(() => ({
                 stdout: record({ ...ada, ...at("2026-01-01T00:00:00Z"), sha: SHA_A, body })
-              }))
+              })),
+              failureOf
             )
             assertTrue(GitCommandError.is(error))
             assertTrue(GitCommandErrorKind.is.Failed(error.kind))
@@ -499,8 +511,9 @@ describe("Git.log", () => {
           ]
         ])
         const guarded = recording(() => ({ stdout: "" }))
-        const error = yield* failureOf(
-          runScripted(log(LogOptions.make({ noRenames: true, findRenames: 50 })), guarded.script)
+        const error = yield* log(LogOptions.make({ noRenames: true, findRenames: 50 })).pipe(
+          runScripted(guarded.script),
+          failureOf
         )
         assertTrue(GitCommandError.is(error))
         assertTrue(GitCommandErrorKind.is.Refused(error.kind))
@@ -522,7 +535,7 @@ describe("Git.log", () => {
           cases,
           Effect.fnUntraced(function* (options: LogOptions): Effect.fn.Return<void> {
             const recorded = recording(() => ({ stdout: "" }))
-            const error = yield* failureOf(runScripted(log(options), recorded.script))
+            const error = yield* log(options).pipe(runScripted(recorded.script), failureOf)
             assertTrue(GitCommandError.is(error))
             assertTrue(GitCommandErrorKind.is.Refused(error.kind))
             deepStrictEqual(recorded.seen(), [], "Git.log spawned git despite an option guard")

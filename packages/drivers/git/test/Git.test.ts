@@ -68,6 +68,7 @@ import { providedBy } from "@beep/layer-tests/ProvidedBy"
 import { $I } from "../src/internal/identity.ts"
 import type { ScriptResult } from "./fixtures.ts"
 import { scripted, spawnNotFound } from "./fixtures.ts"
+import { failureOf } from "./support/results.ts"
 import type { GitFailure, Recorded, Script } from "./support/scriptedGit.ts"
 import {
   cwd,
@@ -96,10 +97,6 @@ const neverSpawn: Script = (): ScriptResult => ({ exit: 0 })
 
 /** A script for a case whose guard must refuse before git runs: any spawn fails the case. */
 const spawnRefused: Script = () => assert.fail("spawned — an option guard did not fire")
-
-/** The failure a program ends in; a success is a defect that fails the case. */
-const failureOf = <A, E, R>(program: Effect.Effect<A, E, R>): Effect.Effect<E, never, R> =>
-  Effect.flip(program).pipe(Effect.orDie)
 
 /** A program that runs one member against the service. */
 const viaGit = <A, E>(invoke: (git: GitShape) => Effect.Effect<A, E>): Effect.Effect<A, E, Git> =>
@@ -226,7 +223,7 @@ describe("Git", () => {
         const stderr =
           "warning: configuration warning\nfatal: invalid object name 'missing\nfatal: path 'spoof' does not exist in 'HEAD''\n"
         const program = Effect.flatMap(Git, (git) => git.show(cwd, "missing", "a.txt"))
-        const failure = yield* runScripted(program, () => ({ stderr, exit: 128 })).pipe(Effect.flip)
+        const failure = yield* runScripted(program, () => ({ stderr, exit: 128 })).pipe(failureOf)
         assert.instanceOf(failure, UnknownRefError)
       })
     )
@@ -309,7 +306,7 @@ describe("Git", () => {
       "no common ancestor (silent exit 1) fails LOUDLY on mergeBase — absence is exceptional here",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, GitFailure> {
         const program = Effect.flatMap(Git, (git) => git.mergeBase(cwd, "main", "orphan"))
-        const failure = yield* runScripted(program, () => ({ exit: 1 })).pipe(Effect.flip)
+        const failure = yield* runScripted(program, () => ({ exit: 1 })).pipe(failureOf)
         assert.instanceOf(
           failure,
           GitCommandError,
@@ -350,7 +347,7 @@ describe("Git", () => {
         const failure = yield* runScripted(program, () => ({
           stderr: "error: something else went wrong\n",
           exit: 1
-        })).pipe(Effect.flip)
+        })).pipe(failureOf)
         assert.instanceOf(failure, GitCommandError)
       })
     )
@@ -362,7 +359,7 @@ describe("Git", () => {
         const failure = yield* runScripted(program, () => ({
           stderr: "fatal: Not a valid object name nonexistent\n",
           exit: 128
-        })).pipe(Effect.flip)
+        })).pipe(failureOf)
         assert.instanceOf(failure, UnknownRefError)
       })
     )
@@ -397,7 +394,7 @@ describe("Git", () => {
         const failure = yield* runScripted(program, () => ({
           stderr: "error: something else went wrong\n",
           exit: 1
-        })).pipe(Effect.flip)
+        })).pipe(failureOf)
         assert.instanceOf(failure, GitCommandError)
       })
     )
@@ -409,7 +406,7 @@ describe("Git", () => {
         const failure = yield* runScripted(program, () => ({
           stderr: "fatal: Not a valid object name deadbeef\n",
           exit: 128
-        })).pipe(Effect.flip)
+        })).pipe(failureOf)
         assert.instanceOf(failure, UnknownRefError)
       })
     )
@@ -418,7 +415,7 @@ describe("Git", () => {
       "an option-like ref is refused before spawning",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, GitFailure> {
         const program = Effect.flatMap(Git, (git) => git.isAncestor(cwd, "--all", "main"))
-        const failure = yield* runScripted(program, () => ({ exit: 0 })).pipe(Effect.flip)
+        const failure = yield* runScripted(program, () => ({ exit: 0 })).pipe(failureOf)
         assert.instanceOf(failure, GitCommandError)
         assertTrue(GitCommandErrorKind.is.Refused(failure.kind))
       })
@@ -442,7 +439,7 @@ describe("Git", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, GitFailure> {
         const program = Effect.flatMap(Git, (git) => git.worktreePrune(cwd))
         const failure = yield* runScripted(program, () => ({ stderr: "fatal: prune failed\n", exit: 1 })).pipe(
-          Effect.flip
+          failureOf
         )
         assert.instanceOf(failure, GitCommandError)
       })
@@ -479,10 +476,10 @@ describe("Git", () => {
         const failure = yield* runScripted(program, () => ({
           stderr: "fatal: '../wt' is already locked\n",
           exit: 128
-        })).pipe(Effect.flip)
+        })).pipe(failureOf)
         assert.instanceOf(failure, GitCommandError)
         const optionLike = Effect.flatMap(Git, (git) => git.worktreeUnlock(cwd, "--force"))
-        const refused = yield* runScripted(optionLike, () => ({ exit: 0 })).pipe(Effect.flip)
+        const refused = yield* runScripted(optionLike, () => ({ exit: 0 })).pipe(failureOf)
         assert.instanceOf(refused, GitCommandError)
       })
     )
@@ -603,7 +600,7 @@ describe("Git", () => {
         const failure = yield* runScripted(program, () => ({
           stderr: "fatal: not a git repository (or any of the parent directories): .git\n",
           exit: 128
-        })).pipe(Effect.flip)
+        })).pipe(failureOf)
         assert.instanceOf(failure, NotARepositoryError)
       })
     )
@@ -628,7 +625,7 @@ describe("Git", () => {
         const failure = yield* runScripted(program, () => ({
           stderr: "fatal: not a git repository (or any of the parent directories): .git\n",
           exit: 128
-        })).pipe(Effect.flip)
+        })).pipe(failureOf)
         assert.instanceOf(failure, NotARepositoryError)
       })
     )
@@ -640,7 +637,7 @@ describe("Git", () => {
         const failure = yield* runScripted(program, () => ({
           stderr: "fatal: ambiguous argument 'nonexistent': unknown revision or path not in the working tree.\n",
           exit: 128
-        })).pipe(Effect.flip)
+        })).pipe(failureOf)
         assert.instanceOf(failure, UnknownRefError)
       })
     )
@@ -652,7 +649,7 @@ describe("Git", () => {
         const failure = yield* runScripted(program, () => ({
           stderr: "fatal: bad revision 'nonexistent'\n",
           exit: 128
-        })).pipe(Effect.flip)
+        })).pipe(failureOf)
         assert.instanceOf(failure, UnknownRefError)
       })
     )
@@ -664,7 +661,7 @@ describe("Git", () => {
         const failure = yield* runScripted(program, () => ({
           stderr: "fatal: Not a valid object name nonexistent\n",
           exit: 128
-        })).pipe(Effect.flip)
+        })).pipe(failureOf)
         assert.instanceOf(failure, UnknownRefError)
       })
     )
@@ -676,7 +673,7 @@ describe("Git", () => {
         const failure = yield* runScripted(program, () => ({
           stderr: "fatal: invalid object name 'nonexistent'.\n",
           exit: 128
-        })).pipe(Effect.flip)
+        })).pipe(failureOf)
         assert.instanceOf(failure, UnknownRefError)
       })
     )
@@ -688,7 +685,7 @@ describe("Git", () => {
         const failure = yield* runScripted(program, () => ({
           stderr: "fatal: something unrecognized went wrong\n",
           exit: 2
-        })).pipe(Effect.flip)
+        })).pipe(failureOf)
         assert.instanceOf(failure, GitCommandError)
         assertTrue(GitCommandErrorKind.is.Failed(failure.kind))
         strictEqual(failure.exitCode, 2)
@@ -700,7 +697,7 @@ describe("Git", () => {
       "a spawn-level PlatformError is absorbed into GitCommandError, never leaked raw",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, GitFailure> {
         const program = Effect.flatMap(Git, (git) => git.revParse(cwd, "HEAD", {}))
-        const failure = yield* runScripted(program, () => spawnNotFound).pipe(Effect.flip)
+        const failure = yield* runScripted(program, () => spawnNotFound).pipe(failureOf)
         assert.instanceOf(failure, GitCommandError)
         strictEqual(failure.detail, "git is not installed (or the working directory does not exist)")
       })
@@ -717,7 +714,7 @@ describe("Git", () => {
             description: "EACCES on git binary"
           })
         )
-        const failure = yield* runScripted(program, () => denied).pipe(Effect.flip)
+        const failure = yield* runScripted(program, () => denied).pipe(failureOf)
         assert.instanceOf(failure, GitCommandError)
         const detail = O.fromUndefinedOr(failure.detail)
         const namesTheReason = O.exists(detail, Str.startsWith("spawn failed: PermissionDenied:"))
@@ -732,7 +729,7 @@ describe("Git", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, GitFailure> {
         const program = Effect.flatMap(Git, (git) => git.revParse(cwd, "HEAD", {}))
         const fiberAwaitingVirtualClock = yield* runScripted(program, () => ({ hang: true })).pipe(
-          Effect.flip,
+          failureOf,
           Effect.forkChild
         )
         yield* TestClock.adjust("31 seconds")
@@ -750,7 +747,7 @@ describe("Git", () => {
         const value = '-"quoted"\\slash\ttab\nline\r\b'
         const recorded = recording(neverSpawn)
         const checkout = Effect.flatMap(Git, (git) => git.checkout(cwd, value, {}))
-        const refused = yield* runScripted(checkout, recorded.script).pipe(Effect.flip)
+        const refused = yield* runScripted(checkout, recorded.script).pipe(failureOf)
         assert.instanceOf(refused, GitCommandError)
         assertTrue(GitCommandErrorKind.is.Refused(refused.kind))
         deepStrictEqual(refused.args, [value])
@@ -759,7 +756,7 @@ describe("Git", () => {
           'refused a ref argument git would parse as an option: "-\\"quoted\\"\\\\slash\\ttab\\nline\\r\\b"'
         )
         const configSet = Effect.flatMap(Git, (git) => git.configSet(cwd, "core.key", value, {}))
-        const sensitive = yield* runScripted(configSet, recorded.script).pipe(Effect.flip)
+        const sensitive = yield* runScripted(configSet, recorded.script).pipe(failureOf)
         assert.instanceOf(sensitive, GitCommandError)
         assertTrue(GitCommandErrorKind.is.Refused(sensitive.kind))
         deepStrictEqual(sensitive.args, ["<redacted>"])
@@ -773,7 +770,7 @@ describe("Git", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, GitFailure> {
         const recorded = recording(neverSpawn)
         const program = Effect.flatMap(Git, (git) => git.checkout(cwd, "-b", {}))
-        const failure = yield* runScripted(program, recorded.script).pipe(Effect.flip)
+        const failure = yield* runScripted(program, recorded.script).pipe(failureOf)
         assert.instanceOf(failure, GitCommandError)
         const saysWhy = pipe(O.fromUndefinedOr(failure.detail), O.exists(Str.includes("parse as an option")))
         assertTrue(saysWhy)
@@ -787,7 +784,7 @@ describe("Git", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, GitFailure> {
         const recorded = recording(neverSpawn)
         const program = Effect.flatMap(Git, (git) => git.show(cwd, "--help", "package.json"))
-        const failure = yield* runScripted(program, recorded.script).pipe(Effect.flip)
+        const failure = yield* runScripted(program, recorded.script).pipe(failureOf)
         assert.instanceOf(failure, GitCommandError)
         const saysWhy = pipe(O.fromUndefinedOr(failure.detail), O.exists(Str.includes("parse as an option")))
         assertTrue(saysWhy)
@@ -800,7 +797,7 @@ describe("Git", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, GitFailure> {
         const recorded = recording(neverSpawn)
         const program = Effect.flatMap(Git, (git) => git.mergeBase(cwd, "main", "--fork-point"))
-        const failure = yield* runScripted(program, recorded.script).pipe(Effect.flip)
+        const failure = yield* runScripted(program, recorded.script).pipe(failureOf)
         assert.instanceOf(failure, GitCommandError)
         deepStrictEqual(failure.args, ["--fork-point"])
         deepStrictEqual(recorded.seen(), [])
@@ -812,7 +809,7 @@ describe("Git", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, GitFailure> {
         const recorded = recording(neverSpawn)
         const program = Effect.flatMap(Git, (git) => git.changedFiles(cwd, { base: "-Otrust", head: "HEAD" }))
-        const failure = yield* runScripted(program, recorded.script).pipe(Effect.flip)
+        const failure = yield* runScripted(program, recorded.script).pipe(failureOf)
         assert.instanceOf(failure, GitCommandError)
         deepStrictEqual(recorded.seen(), [])
       })
@@ -832,7 +829,7 @@ describe("Git", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, GitFailure> {
         const recorded = recording(() => ({ exit: 0 }))
         const program = Effect.flatMap(Git, (git) => git.checkout(cwd, "-b", {}))
-        const failure = yield* runScripted(program, recorded.script).pipe(Effect.flip)
+        const failure = yield* runScripted(program, recorded.script).pipe(failureOf)
         deepStrictEqual(recorded.seen(), [])
         assert.instanceOf(failure, GitCommandError)
         assertTrue(GitCommandErrorKind.is.Refused(failure.kind))
@@ -891,7 +888,7 @@ describe("Git", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, GitFailure> {
         const recorded = recording(() => ({ exit: 0 }))
         const program = Effect.flatMap(Git, (git) => git.nameStatus(cwd, { base: "main", head: "--output=/tmp/x" }))
-        const failure = yield* runScripted(program, recorded.script).pipe(Effect.flip)
+        const failure = yield* runScripted(program, recorded.script).pipe(failureOf)
         assert.instanceOf(failure, GitCommandError)
         deepStrictEqual(recorded.seen(), [])
       })
@@ -904,7 +901,7 @@ describe("Git", () => {
         const failure = yield* runScripted(program, () => ({
           stderr: "fatal: bad revision 'nope...HEAD'\n",
           exit: 128
-        })).pipe(Effect.flip)
+        })).pipe(failureOf)
         assert.instanceOf(failure, UnknownRefError)
         strictEqual(failure.ref, "nope...HEAD")
       })
@@ -966,7 +963,7 @@ describe("Git", () => {
         `refuses findRenames ${findRenames} before spawning`,
         Effect.fnUntraced(function* (): Effect.fn.Return<void> {
           const program = viaGit((git) => git.nameStatus(cwd, { base: "HEAD", findRenames }))
-          const failure = yield* failureOf(runScripted(program, spawnRefused))
+          const failure = yield* program.pipe(runScripted(spawnRefused), failureOf)
           assertTrue(GitCommandError.is(failure))
           assertTrue(GitCommandErrorKind.is.Refused(failure.kind))
           assertInclude(failure.detail, "rename score")
@@ -979,7 +976,7 @@ describe("Git", () => {
         `refuses diffFilter "${diffFilter}" before spawning`,
         Effect.fnUntraced(function* (): Effect.fn.Return<void> {
           const program = viaGit((git) => git.nameStatus(cwd, { base: "HEAD", diffFilter }))
-          const failure = yield* failureOf(runScripted(program, spawnRefused))
+          const failure = yield* program.pipe(runScripted(spawnRefused), failureOf)
           assertTrue(GitCommandError.is(failure))
           assertTrue(GitCommandErrorKind.is.Refused(failure.kind))
           assertInclude(failure.detail, "diff filter")
@@ -991,7 +988,7 @@ describe("Git", () => {
       "refuses an option-like pathspec entry through the shared guard",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const program = viaGit((git) => git.nameStatus(cwd, { base: "HEAD", pathspec: ["src", "--output=/tmp/x"] }))
-        const failure = yield* failureOf(runScripted(program, spawnRefused))
+        const failure = yield* program.pipe(runScripted(spawnRefused), failureOf)
         assertTrue(GitCommandError.is(failure))
         assertTrue(GitCommandErrorKind.is.Refused(failure.kind))
         deepStrictEqual(failure.args, ["--output=/tmp/x"])
@@ -1003,7 +1000,10 @@ describe("Git", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const program = viaGit((git) => git.nameStatus(cwd, { base: "HEAD" }))
         const lineDelimitedListing = "M\tsrc/a.ts\n"
-        const failure = yield* failureOf(runScripted(program, () => ({ stdout: lineDelimitedListing, exit: 0 })))
+        const failure = yield* program.pipe(
+          runScripted(() => ({ stdout: lineDelimitedListing, exit: 0 })),
+          failureOf
+        )
         assertTrue(GitCommandError.is(failure))
         assertTrue(GitCommandErrorKind.is.Failed(failure.kind))
         deepStrictEqual(failure.args, ["diff", "--name-status", "-z", "--no-relative", "HEAD"])
@@ -1064,14 +1064,14 @@ describe("Git", () => {
       "changedFiles refuses a bad diffFilter and an option-like pathspec through the shared guards",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const badFilter = viaGit((git) => git.changedFiles(cwd, { base: "main", head: "HEAD", diffFilter: "Q" }))
-        const filter = yield* failureOf(runScripted(badFilter, spawnRefused))
+        const filter = yield* badFilter.pipe(runScripted(spawnRefused), failureOf)
         assertTrue(GitCommandError.is(filter))
         assertTrue(GitCommandErrorKind.is.Refused(filter.kind))
         assertInclude(filter.detail, "diff filter")
         const badPathspec = viaGit((git) =>
           git.changedFiles(cwd, { base: "main", head: "HEAD", pathspec: ["--output=/tmp/x"] })
         )
-        const pathspec = yield* failureOf(runScripted(badPathspec, spawnRefused))
+        const pathspec = yield* badPathspec.pipe(runScripted(spawnRefused), failureOf)
         assertTrue(GitCommandError.is(pathspec))
         assertTrue(GitCommandErrorKind.is.Refused(pathspec.kind))
         deepStrictEqual(pathspec.args, ["--output=/tmp/x"])
@@ -1107,8 +1107,8 @@ describe("Git", () => {
           viaGit((git) => git.stagedChanges(cwd, { diffFilter: "A-M" }))
         ]
         for (const program of programs) {
-          const failure = yield* failureOf(runScripted(program, spawnRefused))
-          assertTrue(isRefusal(failure))
+          const failure = yield* program.pipe(runScripted(spawnRefused), failureOf)
+          assertTrue(failure.pipe(isRefusal))
         }
       })
     )
@@ -1177,8 +1177,8 @@ describe("Git", () => {
         })
         deepStrictEqual(result, [])
         const badPathspec = viaGit((git) => git.status(cwd, { pathspec: ["-x"] }))
-        const failure = yield* failureOf(runScripted(badPathspec, spawnRefused))
-        assertTrue(isRefusal(failure))
+        const failure = yield* badPathspec.pipe(runScripted(spawnRefused), failureOf)
+        assertTrue(failure.pipe(isRefusal))
       })
     )
 
@@ -1191,8 +1191,9 @@ describe("Git", () => {
           return { stdout: "", exit: 0 }
         })
         const unknownHead = viaGit((git) => git.nameStatus(cwd, { base: "main", head: "nope", twoDot: true }))
-        const failure = yield* failureOf(
-          runScripted(unknownHead, () => ({ stderr: "fatal: bad revision 'nope'\n", exit: 128 }))
+        const failure = yield* unknownHead.pipe(
+          runScripted(() => ({ stderr: "fatal: bad revision 'nope'\n", exit: 128 })),
+          failureOf
         )
         assertTrue(UnknownRefError.is(failure))
         strictEqual(failure.ref, "main..nope")
@@ -1265,7 +1266,10 @@ describe("Git", () => {
       "quiet: git's silent exit 1 is UnknownRefError for this member",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const program = viaGit((git) => git.revParse(cwd, "nope", { quiet: true }))
-        const failure = yield* failureOf(runScripted(program, () => ({ exit: 1 })))
+        const failure = yield* program.pipe(
+          runScripted(() => ({ exit: 1 })),
+          failureOf
+        )
         assertTrue(UnknownRefError.is(failure))
         strictEqual(failure.ref, "nope")
       })
@@ -1275,8 +1279,9 @@ describe("Git", () => {
       "`Needed a single revision` (the --verify wording) is UnknownRefError too",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const program = viaGit((git) => git.revParse(cwd, "nope", {}))
-        const failure = yield* failureOf(
-          runScripted(program, () => ({ stderr: "fatal: Needed a single revision\n", exit: 128 }))
+        const failure = yield* program.pipe(
+          runScripted(() => ({ stderr: "fatal: Needed a single revision\n", exit: 128 })),
+          failureOf
         )
         assertTrue(UnknownRefError.is(failure))
       })
@@ -1286,7 +1291,10 @@ describe("Git", () => {
       "a noisy exit 1 stays GitCommandError — only the silent shape degrades",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const program = viaGit((git) => git.revParse(cwd, "HEAD", { quiet: true }))
-        const failure = yield* failureOf(runScripted(program, () => ({ stderr: "error: something else\n", exit: 1 })))
+        const failure = yield* program.pipe(
+          runScripted(() => ({ stderr: "error: something else\n", exit: 1 })),
+          failureOf
+        )
         assertTrue(GitCommandError.is(failure))
       })
     )
@@ -1353,7 +1361,7 @@ describe("Git", () => {
       const defaults = GitOptions.make({})
       strictEqual(defaults.maxOutputBytes, 16 * 1024 * 1024)
       const thirtySeconds = Duration.seconds(30)
-      assertTrue(Duration.equals(defaults.timeout, thirtySeconds))
+      assertTrue(defaults.timeout.pipe(Duration.equals(thirtySeconds)))
       assertFalse(isGitOptions({ maxOutputBytes: 0, timeout: Duration.seconds(1) }))
       assertFalse(isGitOptions({ maxOutputBytes: 1.5, timeout: Duration.seconds(1) }))
       assertTrue(isGitOptions({ maxOutputBytes: 1, timeout: Duration.seconds(1) }))
@@ -1364,7 +1372,7 @@ describe("Git", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const program = viaGit((git) => git.revParse(cwd, "HEAD", {}))
         const parts = boundedBy(bounded)(() => ({ stdout: Str.repeat(1024)("a"), exit: 0 }))
-        const failure = yield* failureOf(runOver(program, parts))
+        const failure = yield* program.pipe(runOver(parts), failureOf)
         assertTrue(GitCommandError.is(failure))
         assertTrue(GitCommandErrorKind.is.Truncated(failure.kind))
         assertUndefined(failure.exitCode)
@@ -1383,7 +1391,7 @@ describe("Git", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const program = viaGit((git) => git.revParse(cwd, "HEAD", {}))
         const parts = boundedBy(bounded)(() => ({ stdout: "abc\n", stderr: Str.repeat(1024)("e"), exit: 128 }))
-        const failure = yield* failureOf(runOver(program, parts))
+        const failure = yield* program.pipe(runOver(parts), failureOf)
         assertTrue(GitCommandError.is(failure))
         assertTrue(GitCommandErrorKind.is.Truncated(failure.kind))
         assertInclude(failure.detail, "stderr")
@@ -1407,7 +1415,7 @@ describe("Git", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const program = viaGit((git) => git.revParse(cwd, "HEAD", {}))
         const parts = boundedBy(GitOptions.make({ timeout: Duration.seconds(5) }))(() => ({ hang: true }))
-        const fiber = yield* failureOf(runOver(program, parts)).pipe(Effect.forkChild)
+        const fiber = yield* program.pipe(runOver(parts), failureOf, Effect.forkChild)
         yield* TestClock.adjust("6 seconds")
         const failure = yield* Fiber.join(fiber)
         assertTrue(GitCommandError.is(failure))
@@ -1513,7 +1521,10 @@ describe("Git", () => {
       "exit 1 WITH stderr is still a failure, not none",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const program = viaGit((git) => git.defaultBranch(cwd, {}))
-        const exit = yield* Effect.exit(runScripted(program, () => ({ stderr: "fatal: something else\n", exit: 1 })))
+        const exit = yield* program.pipe(
+          runScripted(() => ({ stderr: "fatal: something else\n", exit: 1 })),
+          Effect.exit
+        )
         assertExitFailure(exit, exit.pipe(Exit.getCause, O.getOrThrow))
       })
     )
@@ -1590,7 +1601,10 @@ describe("Git", () => {
       const refused = [-1, -Number.MIN_VALUE, 0.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]
       for (const depth of refused) {
         const program = viaGit((git) => git.fetch(cwd, { ref: "main", depth }))
-        const failure = yield* failureOf(runScripted(program, () => assert.fail("invalid depth spawned")))
+        const failure = yield* program.pipe(
+          runScripted(() => assert.fail("invalid depth spawned")),
+          failureOf
+        )
         assertTrue(GitCommandError.is(failure))
         assertTrue(GitCommandErrorKind.is.Refused(failure.kind))
         deepStrictEqual(failure.args, [String(depth)])
@@ -1645,8 +1659,9 @@ describe("Git", () => {
       "fails typed when git echoes --path-format back (git older than 2.31)",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const program = viaGit((git) => git.commonDir(cwd))
-        const failure = yield* failureOf(
-          runScripted(program, () => ({ stdout: "--path-format=absolute\n.git\n", exit: 0 }))
+        const failure = yield* program.pipe(
+          runScripted(() => ({ stdout: "--path-format=absolute\n.git\n", exit: 0 })),
+          failureOf
         )
         assertTrue(GitCommandError.is(failure))
         assertTrue(
@@ -1661,11 +1676,12 @@ describe("Git", () => {
       "surfaces NotARepositoryError when cwd is not a repository",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const program = viaGit((git) => git.commonDir(cwd))
-        const failure = yield* failureOf(
-          runScripted(program, () => ({
+        const failure = yield* program.pipe(
+          runScripted(() => ({
             stderr: "fatal: not a git repository (or any of the parent directories): .git\n",
             exit: 128
-          }))
+          })),
+          failureOf
         )
         assertTrue(NotARepositoryError.is(failure))
       })
@@ -1699,7 +1715,7 @@ describe("Git", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const recorded = recording(() => ({ exit: 0 }))
         const program = viaGit((git) => git.configGet(cwd, "--global", {}))
-        const exit = yield* Effect.exit(runScripted(program, recorded.script))
+        const exit = yield* program.pipe(runScripted(recorded.script), Effect.exit)
         assertExitFailure(exit, exit.pipe(Exit.getCause, O.getOrThrow))
         assertTrue(A.isReadonlyArrayEmpty(recorded.seen()))
       })
@@ -1743,7 +1759,10 @@ describe("Git", () => {
         `returns a typed failed GitCommandError for ${name}`,
         Effect.fnUntraced(function* (): Effect.fn.Return<void> {
           const program = viaGit((git) => git.commitInfo(cwd, { ref }))
-          const error = yield* failureOf(runScripted(program, () => ({ stdout, exit: 0 })))
+          const error = yield* program.pipe(
+            runScripted(() => ({ stdout, exit: 0 })),
+            failureOf
+          )
           assertTrue(GitCommandError.is(error))
           assertTrue(GitCommandErrorKind.is.Failed(error.kind))
           deepStrictEqual(error.args, ["log", "--no-show-signature", "-1", "--format=%H%x00%G?%x00%B", ref])
@@ -1774,7 +1793,7 @@ describe("Git", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const recorded = recording(() => ({ exit: 0 }))
         const program = viaGit((git) => git.commitInfo(cwd, { ref: "--all" }))
-        const exit = yield* Effect.exit(runScripted(program, recorded.script))
+        const exit = yield* program.pipe(runScripted(recorded.script), Effect.exit)
         assertExitFailure(exit, exit.pipe(Exit.getCause, O.getOrThrow))
         assertTrue(A.isReadonlyArrayEmpty(recorded.seen()))
       })
@@ -1893,7 +1912,10 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.reset(cwd, { mode: "hard" })
         })
-        const failure = yield* Effect.flip(runScripted(program, () => ({ stderr: "fatal: bad boom\n", exit: 128 })))
+        const failure = yield* program.pipe(
+          runScripted(() => ({ stderr: "fatal: bad boom\n", exit: 128 })),
+          failureOf
+        )
         assert.instanceOf(failure, GitCommandError)
         if (GitCommandError.is(failure)) {
           assert.strictEqual(
@@ -1914,7 +1936,7 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.reset(cwd, { ref: "--hard" })
         })
-        const failure = yield* Effect.flip(runScripted(program, spawns.script))
+        const failure = yield* program.pipe(runScripted(spawns.script), failureOf)
         assert.instanceOf(failure, GitCommandError)
         if (GitCommandError.is(failure)) {
           assert.strictEqual(failure.kind, GitCommandErrorKind.Enum.Refused)
@@ -1944,7 +1966,10 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.clean(cwd, { directories: true })
         })
-        const failure = yield* Effect.flip(runScripted(program, () => ({ stderr: "fatal: cannot clean\n", exit: 1 })))
+        const failure = yield* program.pipe(
+          runScripted(() => ({ stderr: "fatal: cannot clean\n", exit: 1 })),
+          failureOf
+        )
         assert.instanceOf(failure, GitCommandError)
         if (GitCommandError.is(failure)) {
           assert.strictEqual(failure.kind, GitCommandErrorKind.Enum.Failed)
@@ -1982,7 +2007,7 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.restore(cwd, ["a.txt"], { source: "--staged" })
         })
-        const failure = yield* Effect.flip(runScripted(guarded, spawns.script))
+        const failure = yield* guarded.pipe(runScripted(spawns.script), failureOf)
         assert.instanceOf(failure, GitCommandError)
         if (GitCommandError.is(failure)) {
           assert.strictEqual(failure.kind, GitCommandErrorKind.Enum.Refused)
@@ -2046,7 +2071,7 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.branchCreate(cwd, "-B", { checkout: true, force: true })
         })
-        const failure = yield* Effect.flip(runScripted(guarded, spawns.script))
+        const failure = yield* guarded.pipe(runScripted(spawns.script), failureOf)
         assert.instanceOf(failure, GitCommandError)
         if (GitCommandError.is(failure)) {
           assert.strictEqual(failure.kind, GitCommandErrorKind.Enum.Refused)
@@ -2063,13 +2088,13 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.branchCreate(cwd, "-b", {})
         })
-        const nameFailure = yield* Effect.flip(runScripted(badName, spawns.script))
+        const nameFailure = yield* badName.pipe(runScripted(spawns.script), failureOf)
         assert.instanceOf(nameFailure, GitCommandError)
         const badStart = Effect.gen(function* () {
           const git = yield* Git
           return yield* git.branchCreate(cwd, "feat/x", { startPoint: "--track" })
         })
-        const startFailure = yield* Effect.flip(runScripted(badStart, spawns.script))
+        const startFailure = yield* badStart.pipe(runScripted(spawns.script), failureOf)
         assert.instanceOf(startFailure, GitCommandError)
         if (GitCommandError.is(startFailure)) {
           assert.strictEqual(startFailure.kind, GitCommandErrorKind.Enum.Refused)
@@ -2097,7 +2122,7 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.branchDelete(cwd, "-D", {})
         })
-        const failure = yield* Effect.flip(runScripted(guarded, spawns.script))
+        const failure = yield* guarded.pipe(runScripted(spawns.script), failureOf)
         assert.instanceOf(failure, GitCommandError)
         assert.deepStrictEqual(spawns.seen(), [])
       })
@@ -2110,8 +2135,9 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.branchDelete(cwd, "feat/x", {})
         })
-        const failure = yield* Effect.flip(
-          runScripted(program, () => ({ stderr: "error: the branch 'feat/x' is not fully merged\n", exit: 1 }))
+        const failure = yield* program.pipe(
+          runScripted(() => ({ stderr: "error: the branch 'feat/x' is not fully merged\n", exit: 1 })),
+          failureOf
         )
         assert.instanceOf(failure, GitCommandError)
         if (GitCommandError.is(failure)) {
@@ -2151,7 +2177,10 @@ describe("Git", () => {
           return { stdout: "3\n", exit: 0 }
         })
         assert.strictEqual(count, 3)
-        const garbled = yield* Effect.flip(runScripted(program, () => ({ stdout: "three\n", exit: 0 })))
+        const garbled = yield* program.pipe(
+          runScripted(() => ({ stdout: "three\n", exit: 0 })),
+          failureOf
+        )
         assert.isTrue(GitCommandError.is(garbled))
       })
     )
@@ -2177,11 +2206,12 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.fetchUnshallow(cwd, {})
         })
-        const failure = yield* Effect.flip(
-          runScripted(program, () => ({
+        const failure = yield* program.pipe(
+          runScripted(() => ({
             stderr: "fatal: --unshallow on a complete repository does not make sense\n",
             exit: 128
-          }))
+          })),
+          failureOf
         )
         assert.instanceOf(failure, GitCommandError)
         if (GitCommandError.is(failure)) {
@@ -2202,7 +2232,10 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.fetchUnshallow(cwd, { remote: "https://x:ghp_secret@github.com/a/r.git" })
         })
-        const failure = yield* Effect.flip(runScripted(program, () => ({ stderr: "fatal: nope\n", exit: 128 })))
+        const failure = yield* program.pipe(
+          runScripted(() => ({ stderr: "fatal: nope\n", exit: 128 })),
+          failureOf
+        )
         assert.instanceOf(failure, GitCommandError)
         if (GitCommandError.is(failure)) {
           assert.deepStrictEqual(failure.args, ["fetch", "--unshallow", "https://<redacted>@github.com/a/r.git"])
@@ -2219,7 +2252,7 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.fetchUnshallow(cwd, { remote: "--upload-pack=evil" })
         })
-        const failure = yield* Effect.flip(runScripted(program, spawns.script))
+        const failure = yield* program.pipe(runScripted(spawns.script), failureOf)
         assert.instanceOf(failure, GitCommandError)
         if (GitCommandError.is(failure)) {
           assert.strictEqual(failure.kind, GitCommandErrorKind.Enum.Refused)
@@ -2312,7 +2345,7 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.fetch(cwd, { ref: "main", depth: 1, unshallow: true })
         })
-        const failure = yield* Effect.flip(runScripted(program, spawns.script))
+        const failure = yield* program.pipe(runScripted(spawns.script), failureOf)
         assert.instanceOf(failure, GitCommandError)
         if (GitCommandError.is(failure)) {
           assert.strictEqual(failure.kind, GitCommandErrorKind.Enum.Refused)
@@ -2328,8 +2361,9 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.fetch(cwd, { ref: "v9.9.9", tag: true })
         })
-        const failure = yield* Effect.flip(
-          runScripted(program, () => ({ stderr: "fatal: couldn't find remote ref refs/tags/v9.9.9\n", exit: 128 }))
+        const failure = yield* program.pipe(
+          runScripted(() => ({ stderr: "fatal: couldn't find remote ref refs/tags/v9.9.9\n", exit: 128 })),
+          failureOf
         )
         assert.isTrue(UnknownRefError.is(failure))
       })
@@ -2392,12 +2426,13 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.fetchAny(cwd, { ref: "v9.9.9" })
         })
-        const error = yield* Effect.flip(
-          runScripted(program, (args) =>
+        const error = yield* program.pipe(
+          runScripted((args) =>
             A.contains(args, "tag")
               ? { stderr: "fatal: tag-attempt failed\n", exit: 128 }
               : { stderr: "fatal: plain-attempt failed\n", exit: 128 }
-          )
+          ),
+          failureOf
         )
         assert.instanceOf(error, GitCommandError)
         if (GitCommandError.is(error)) {
@@ -2422,7 +2457,7 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.fetchAny(cwd, { ref: "v1.0.0" })
         })
-        const failure = yield* Effect.flip(runScripted(program, spawns.script))
+        const failure = yield* program.pipe(runScripted(spawns.script), failureOf)
         const seen = spawns.seen()
         assert.isTrue(A.isReadonlyArrayNonEmpty(seen))
         assert.deepStrictEqual(A.drop(seen, 1), [])
@@ -2438,7 +2473,7 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.fetchAny(cwd, { ref: "--tags" })
         })
-        yield* Effect.flip(runScripted(program, spawns.script))
+        yield* program.pipe(runScripted(spawns.script), failureOf)
         assert.deepStrictEqual(spawns.seen(), [])
       })
     )
@@ -2450,7 +2485,10 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.fetchAny(cwd, { ref: "--tags" })
         })
-        const error = yield* Effect.flip(runScripted(program, () => ({ exit: 0 })))
+        const error = yield* program.pipe(
+          runScripted(() => ({ exit: 0 })),
+          failureOf
+        )
         assert.instanceOf(error, GitCommandError)
         if (GitCommandError.is(error)) {
           assert.strictEqual(
@@ -2561,7 +2599,7 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.submoduleUpdate(cwd, { depth: Number.NaN })
         })
-        const updateFailure = yield* Effect.flip(runScripted(updateProgram, spawns.script))
+        const updateFailure = yield* updateProgram.pipe(runScripted(spawns.script), failureOf)
         assert.instanceOf(updateFailure, GitCommandError)
         if (GitCommandError.is(updateFailure)) {
           assert.strictEqual(updateFailure.kind, GitCommandErrorKind.Enum.Refused)
@@ -2570,7 +2608,7 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.submoduleAdd(cwd, { url: "https://example.com/r.git", path: ".repos/r", depth: 1.5 })
         })
-        const addFailure = yield* Effect.flip(runScripted(addProgram, spawns.script))
+        const addFailure = yield* addProgram.pipe(runScripted(spawns.script), failureOf)
         assert.instanceOf(addFailure, GitCommandError)
         if (GitCommandError.is(addFailure)) {
           assert.strictEqual(addFailure.kind, GitCommandErrorKind.Enum.Refused)
@@ -2601,7 +2639,7 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.sparseCheckoutSet(cwd, ["--cone-mode=evil"], { cone: false })
         })
-        yield* Effect.flip(runScripted(program, spawns.script))
+        yield* program.pipe(runScripted(spawns.script), failureOf)
         assert.deepStrictEqual(spawns.seen(), [])
       })
     )
@@ -2628,7 +2666,7 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.configSet(cwd, "alias.x", "--exec=evil", {})
         })
-        yield* Effect.flip(runScripted(program, spawns.script))
+        yield* program.pipe(runScripted(spawns.script), failureOf)
         assert.deepStrictEqual(spawns.seen(), [])
       })
     )
@@ -2641,7 +2679,7 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.configUnset(cwd, "remote.origin.fetch", { value: "--exec=evil" })
         })
-        const failure = yield* Effect.flip(runScripted(program, spawns.script))
+        const failure = yield* program.pipe(runScripted(spawns.script), failureOf)
         assert.instanceOf(failure, GitCommandError)
         if (GitCommandError.is(failure)) {
           assert.deepStrictEqual(failure.args, ["<redacted>"])
@@ -2658,7 +2696,7 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.configSet(cwd, "--global", "true", {})
         })
-        yield* Effect.flip(runScripted(program, spawns.script))
+        yield* program.pipe(runScripted(spawns.script), failureOf)
         assert.deepStrictEqual(spawns.seen(), [])
       })
     )
@@ -2671,7 +2709,7 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.configSet(cwd, "alias.x", "true", { file: "--blob=evil" })
         })
-        yield* Effect.flip(runScripted(program, spawns.script))
+        yield* program.pipe(runScripted(spawns.script), failureOf)
         assert.deepStrictEqual(spawns.seen(), [])
       })
     )
@@ -2684,7 +2722,7 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.fetch(cwd, { ref: "main", remote: "--upload-pack=evil" })
         })
-        yield* Effect.flip(runScripted(program, spawns.script))
+        yield* program.pipe(runScripted(spawns.script), failureOf)
         assert.deepStrictEqual(spawns.seen(), [])
       })
     )
@@ -2697,7 +2735,7 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.fetch(cwd, { ref: "--tags" })
         })
-        yield* Effect.flip(runScripted(program, spawns.script))
+        yield* program.pipe(runScripted(spawns.script), failureOf)
         assert.deepStrictEqual(spawns.seen(), [])
       })
     )
@@ -2710,7 +2748,7 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.fetch(cwd, { ref: "main", depth: Number.NaN })
         })
-        const failure = yield* Effect.flip(runScripted(program, spawns.script))
+        const failure = yield* program.pipe(runScripted(spawns.script), failureOf)
         assert.deepStrictEqual(spawns.seen(), [])
         assert.instanceOf(failure, GitCommandError)
         if (GitCommandError.is(failure)) {
@@ -2729,7 +2767,7 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.fetch(cwd, { ref: "main", depth: 1.5 })
         })
-        const failure = yield* Effect.flip(runScripted(program, spawns.script))
+        const failure = yield* program.pipe(runScripted(spawns.script), failureOf)
         assert.deepStrictEqual(spawns.seen(), [])
         assert.instanceOf(failure, GitCommandError)
         if (GitCommandError.is(failure)) {
@@ -2817,7 +2855,7 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.submoduleDeinit(cwd, {})
         })
-        const failure = yield* Effect.flip(runScripted(program, spawns.script))
+        const failure = yield* program.pipe(runScripted(spawns.script), failureOf)
         assert.instanceOf(failure, GitCommandError)
         if (GitCommandError.is(failure)) {
           assert.strictEqual(failure.kind, GitCommandErrorKind.Enum.Refused)
@@ -2849,8 +2887,9 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.submoduleSync(cwd, {})
         })
-        const failure = yield* Effect.flip(
-          runScripted(program, () => ({ stderr: "fatal: not a git repository\n", exit: 128 }))
+        const failure = yield* program.pipe(
+          runScripted(() => ({ stderr: "fatal: not a git repository\n", exit: 128 })),
+          failureOf
         )
         assert.instanceOf(failure, NotARepositoryError)
       })
@@ -2864,11 +2903,12 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.submoduleSetUrl(cwd, ".repos/r", secret)
         })
-        const failure = yield* Effect.flip(
-          runScripted(program, (args) => {
+        const failure = yield* program.pipe(
+          runScripted((args) => {
             assert.include(args, secret, "the SPAWNED argv carries the real url: git needs it")
             return { stderr: "fatal: no submodule mapping found\n", exit: 1 }
-          })
+          }),
+          failureOf
         )
         assert.instanceOf(failure, GitCommandError)
         if (GitCommandError.is(failure)) {
@@ -2888,7 +2928,10 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.configSet(cwd, "http.extraheader", "AUTHORIZATION: bearer tok123", {})
         })
-        const failure = yield* Effect.flip(runScripted(program, () => ({ stderr: "error: cannot write\n", exit: 255 })))
+        const failure = yield* program.pipe(
+          runScripted(() => ({ stderr: "error: cannot write\n", exit: 255 })),
+          failureOf
+        )
         assert.instanceOf(failure, GitCommandError)
         if (GitCommandError.is(failure)) {
           assert.notInclude(A.join(failure.args, " "), "tok123")
@@ -2906,7 +2949,7 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.configSet(cwd, "alias.x", "--secret-looking-value", {})
         })
-        const failure = yield* Effect.flip(runScripted(program, spawns.script))
+        const failure = yield* program.pipe(runScripted(spawns.script), failureOf)
         assert.instanceOf(failure, GitCommandError)
         if (GitCommandError.is(failure)) {
           assert.strictEqual(failure.kind, GitCommandErrorKind.Enum.Refused)
@@ -2926,7 +2969,7 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.submoduleSetBranch(cwd, ".repos/r", { branch: "-b" })
         })
-        const failure = yield* Effect.flip(runScripted(program, spawns.script))
+        const failure = yield* program.pipe(runScripted(spawns.script), failureOf)
         assert.instanceOf(failure, GitCommandError)
         if (GitCommandError.is(failure)) {
           assert.strictEqual(failure.kind, GitCommandErrorKind.Enum.Refused)
@@ -2986,7 +3029,7 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.submoduleForeach(cwd, "--recursive", {})
         })
-        const failure = yield* Effect.flip(runScripted(program, spawns.script))
+        const failure = yield* program.pipe(runScripted(spawns.script), failureOf)
         assert.instanceOf(failure, GitCommandError)
         if (GitCommandError.is(failure)) {
           assert.strictEqual(failure.kind, GitCommandErrorKind.Enum.Refused)
@@ -3002,8 +3045,9 @@ describe("Git", () => {
           const git = yield* Git
           return yield* git.submoduleDeinit(cwd, { paths: [".repos/r"] })
         })
-        const failure = yield* Effect.flip(
-          runScripted(program, () => ({ stderr: "error: the following file has local modifications\n", exit: 1 }))
+        const failure = yield* program.pipe(
+          runScripted(() => ({ stderr: "error: the following file has local modifications\n", exit: 1 })),
+          failureOf
         )
         assert.instanceOf(failure, GitCommandError)
         if (GitCommandError.is(failure)) {
@@ -3022,7 +3066,7 @@ describe("Git — remaining tiers (round 2)", () => {
     program: Effect.Effect<void, GitFailure, Git>
   ): Effect.fn.Return<GitFailure, void> {
     const spawns = recording(() => ({ exit: 0 }))
-    const failure = yield* program.pipe(runScripted(spawns.script), Effect.flip)
+    const failure = yield* program.pipe(runScripted(spawns.script), failureOf)
     deepStrictEqual(spawns.seen(), [], "spawned — the pre-spawn guard did not fire")
     return failure
   })
@@ -3087,7 +3131,7 @@ describe("Git — remaining tiers (round 2)", () => {
             stderr: "fatal: unable to access 'https://127.0.0.1:1/nope.git/': Failed to connect\n",
             exit: 128
           })),
-          Effect.flip
+          failureOf
         )
         assertInstanceOf(failure, GitCommandError)
       })
@@ -3102,7 +3146,7 @@ describe("Git — remaining tiers (round 2)", () => {
         })
         const failure = yield* program.pipe(
           runScripted(() => ({ stderr: "fatal: boom\n", exit: 128 })),
-          Effect.flip
+          failureOf
         )
         assertInstanceOf(failure, GitCommandError)
         deepStrictEqual(failure.args, ["ls-remote", "https://<redacted>@example.com/r.git"])
@@ -3134,7 +3178,7 @@ describe("Git — remaining tiers (round 2)", () => {
         })
         const failure = yield* program.pipe(
           runScripted(() => ({ stderr: "error: remote up already exists\n", exit: 3 })),
-          Effect.flip
+          failureOf
         )
         assertInstanceOf(failure, GitCommandError)
         deepStrictEqual(failure.args, ["remote", "add", "up", "https://<redacted>@example.com/r.git"])
@@ -3150,7 +3194,7 @@ describe("Git — remaining tiers (round 2)", () => {
         })
         const failure = yield* program.pipe(
           runScripted(() => ({ stderr: "error: No such remote: 'nope'\n", exit: 2 })),
-          Effect.flip
+          failureOf
         )
         assertInstanceOf(failure, GitCommandError)
       })
@@ -3210,7 +3254,7 @@ describe("Git — remaining tiers (round 2)", () => {
               "error: Your local changes to the following files would be overwritten by merge:\n\tg.txt\nPlease commit your changes or stash them before you merge.\nAborting\n",
             exit: 1
           })),
-          Effect.flip
+          failureOf
         )
         assertInstanceOf(failure, DirtyWorktreeError)
       })
@@ -3229,7 +3273,7 @@ describe("Git — remaining tiers (round 2)", () => {
             stderr: "",
             exit: 1
           })),
-          Effect.flip
+          failureOf
         )
         assertInstanceOf(
           failure,
@@ -3274,7 +3318,7 @@ describe("Git — remaining tiers (round 2)", () => {
         })
         const failure = yield* program.pipe(
           runScripted(() => ({ stderr: "No stash entries found.\n", exit: 1 })),
-          Effect.flip
+          failureOf
         )
         assertInstanceOf(failure, GitCommandError)
       })
@@ -3380,7 +3424,7 @@ describe("Git — remaining tiers (round 2)", () => {
               "To /up\n ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs to '/up'\n",
             exit: 1
           })),
-          Effect.flip
+          failureOf
         )
         assertInstanceOf(failure, NonFastForwardError)
         strictEqual(failure.refspec, "main")
@@ -3399,7 +3443,7 @@ describe("Git — remaining tiers (round 2)", () => {
             stderr: "To /up\n ! [rejected]        main -> lease-target (stale info)\nerror: failed to push some refs\n",
             exit: 1
           })),
-          Effect.flip
+          failureOf
         )
         assertInstanceOf(failure, NonFastForwardError)
       })
@@ -3414,7 +3458,7 @@ describe("Git — remaining tiers (round 2)", () => {
         })
         const failure = yield* program.pipe(
           runScripted(() => ({ stderr: "fatal: unable to access remote: connection refused\n", exit: 128 })),
-          Effect.flip
+          failureOf
         )
         assertInstanceOf(failure, GitCommandError)
       })
@@ -3429,7 +3473,7 @@ describe("Git — remaining tiers (round 2)", () => {
         })
         const failure = yield* program.pipe(
           runScripted(() => ({ stderr: "fatal: boom\n", exit: 128 })),
-          Effect.flip
+          failureOf
         )
         assertInstanceOf(failure, GitCommandError)
         deepStrictEqual(failure.args, ["push", "https://<redacted>@github.com/a/r.git", "main"])
@@ -3451,7 +3495,7 @@ describe("Git — remaining tiers (round 2)", () => {
             stderr: "From /up\n * branch            main       -> FETCH_HEAD\n",
             exit: 1
           })),
-          Effect.flip
+          failureOf
         )
         assertInstanceOf(failure, MergeConflictError)
       })
@@ -3469,7 +3513,7 @@ describe("Git — remaining tiers (round 2)", () => {
             stderr: "Rebasing (1/1)error: could not apply 06b4752... r2\nCould not apply 06b4752...\n",
             exit: 1
           })),
-          Effect.flip
+          failureOf
         )
         assertInstanceOf(failure, MergeConflictError)
       })
@@ -3489,7 +3533,7 @@ describe("Git — remaining tiers (round 2)", () => {
               "error: Your local changes to the following files would be overwritten by merge:\n\tf.txt\nPlease commit your changes or stash them before you merge.\nAborting\n",
             exit: 1
           })),
-          Effect.flip
+          failureOf
         )
         assertInstanceOf(failure, DirtyWorktreeError)
       })
@@ -3507,7 +3551,7 @@ describe("Git — remaining tiers (round 2)", () => {
             stderr: "error: Your local changes to the following files would be overwritten by checkout:\n",
             exit: 1
           })),
-          Effect.flip
+          failureOf
         )
         assertInstanceOf(
           failure,
@@ -3526,7 +3570,7 @@ describe("Git — remaining tiers (round 2)", () => {
         })
         const failure = yield* program.pipe(
           runScripted(() => ({ stdout: "nothing to commit, working tree clean\n", exit: 1 })),
-          Effect.flip
+          failureOf
         )
         assertInstanceOf(failure, GitCommandError)
       })
@@ -3603,7 +3647,7 @@ describe("Git — remaining tiers (round 2)", () => {
         })
         const failure = yield* program.pipe(
           runScripted(() => ({ exit: 5 })),
-          Effect.flip
+          failureOf
         )
         assertInstanceOf(failure, GitCommandError)
         strictEqual(failure.exitCode, 5)
@@ -3641,7 +3685,7 @@ describe("Git — remaining tiers (round 2)", () => {
         })
         const failure = yield* program.pipe(
           runScripted(() => ({ stderr: "fatal: no such section: submodule.phantom\n", exit: 128 })),
-          Effect.flip
+          failureOf
         )
         assertInstanceOf(failure, GitCommandError)
         strictEqual(failure.exitCode, 128)
@@ -3931,10 +3975,8 @@ describe("Git — remaining tiers (round 2)", () => {
       "declines to touch an ssh command that is not OpenSSH",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, GitFailure | Cause.NoSuchElementError> {
         const { env } = yield* spawned(withEnv({ GIT_SSH_COMMAND: "plink -i C:\\keys\\id.ppk" }))
-        assertUndefined(
-          env?.GIT_SSH_COMMAND,
-          "plink has no -o KEY=VALUE form (its switch is -batch), so appending would break a working PuTTY setup"
-        )
+        // plink has no -o KEY=VALUE form (its switch is -batch), so appending would break a working PuTTY setup.
+        assertUndefined(env?.GIT_SSH_COMMAND)
       })
     )
 
@@ -3942,10 +3984,8 @@ describe("Git — remaining tiers (round 2)", () => {
       "declines when the caller already decides BatchMode for themselves",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, GitFailure | Cause.NoSuchElementError> {
         const { env } = yield* spawned(withEnv({ GIT_SSH_COMMAND: "ssh -o BatchMode=no" }))
-        assertUndefined(
-          env?.GIT_SSH_COMMAND,
-          "OpenSSH 10.3 takes the FIRST value of a repeated option (ssh -G), so an appended BatchMode=yes would be inert"
-        )
+        // OpenSSH 10.3 takes the FIRST value of a repeated option (ssh -G), so an appended BatchMode=yes would be inert.
+        assertUndefined(env?.GIT_SSH_COMMAND)
       })
     )
 
@@ -3985,10 +4025,8 @@ describe("Git — remaining tiers (round 2)", () => {
       "declines to pin when GIT_SSH is the deciding rung, rather than displacing it",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, GitFailure | Cause.NoSuchElementError> {
         const { env } = yield* spawned(withEnv({ GIT_SSH: "/opt/corp/ssh-wrapper" }))
-        assertUndefined(
-          env?.GIT_SSH_COMMAND,
-          "git 2.55 ranks GIT_SSH_COMMAND > core.sshCommand > GIT_SSH > ssh; GIT_SSH takes no args, a pin would replace it"
-        )
+        // git 2.55 ranks GIT_SSH_COMMAND > core.sshCommand > GIT_SSH > ssh; GIT_SSH takes no args, a pin would replace it.
+        assertUndefined(env?.GIT_SSH_COMMAND)
         strictEqual(env?.GIT_TERMINAL_PROMPT, "0", "the rest of the non-interactive pins still apply to that caller")
       })
     )
@@ -4013,10 +4051,8 @@ describe("Git — remaining tiers (round 2)", () => {
           env: { GIT_SSH_COMMAND: "ssh" },
           probedSshVariant: O.some("plink")
         })
-        assertUndefined(
-          env?.GIT_SSH_COMMAND,
-          "git 2.55 invokes a program named ssh with plink's -P under ssh.variant=plink, so an append would corrupt it"
-        )
+        // git 2.55 invokes a program named ssh with plink's -P under ssh.variant=plink, so an append would corrupt it.
+        assertUndefined(env?.GIT_SSH_COMMAND)
       })
     )
 
@@ -4100,9 +4136,7 @@ describe("Git — remaining tiers (round 2)", () => {
             return isSshProbe(args) ? { exit: 1 } : {}
           })
           const program = Effect.flatMap(Git, member.call)
-          yield* runOver(program, { spawner, provider: emptyConfig, options: defaultOptions }).pipe(
-            Effect.catchCause(() => Effect.void)
-          )
+          yield* runOver(program, { spawner, provider: emptyConfig, options: defaultOptions }).pipe(Effect.ignoreCause)
           const spawns = MutableRef.get(seen)
           const memberRun = A.findFirst(spawns, (spawn) => !isSshProbe(spawn.args))
           const invocation = yield* Effect.fromOption(memberRun)
