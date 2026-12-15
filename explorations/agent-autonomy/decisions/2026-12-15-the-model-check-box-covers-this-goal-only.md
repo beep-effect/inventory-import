@@ -27,8 +27,11 @@ and GitHub App mint tests pass. How is the acceptance box settled?
 
 ## Answer
 
-I chose to scope it to this goal; the agent recommended the same. The box counts as met for 1Password's part. The
-eight model-routing findings are outside this goal and are not fixed here. My live harness settings are not changed.
+I chose to scope it to this goal; the agent recommended the same. The box is met by the six Asking Benjamin
+projection surfaces (current in the 2026-12-15 check, as `bun run beep models apply --target asking-benjamin
+--offline` found them on 2026-12-14) and the 13 vault-layout and GitHub App mint tests. The eight model-routing
+findings are outside this goal and are not fixed here. My live harness settings are not changed. The orchestrator's
+own dialog on the same question got the same answer.
 
 ## How to reverse
 

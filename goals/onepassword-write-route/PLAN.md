@@ -24,3 +24,5 @@ The [Step 5 receipt](history/2026-12-14-step-5-merge-receipts.md) records the tw
 acceptance checks still open for goal closure. The [closing inventory](history/2026-12-15-closing-inventory.md)
 settles the search and delivery check; Benjamin scoped the beep-effect model check to this goal's part
 ([decision](../../explorations/agent-autonomy/decisions/2026-12-15-the-model-check-box-covers-this-goal-only.md)).
+
+Closed on 2026-12-15: every acceptance box is checked and the specification is done.
