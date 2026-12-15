@@ -101,6 +101,9 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      # A frozen lockfile still lets prepare rewrite tracked files such as the catalog Oxlint config.
+      - name: Reject tracked files changed by installation
+        run: git diff --exit-code --name-status HEAD --
       # Compare every retained blob with the independent merge base before loading any fixture. New contracts
       # join the run alongside existing ones. Renames count as deletions even if the new blob is identical.
       - name: Reject changed or missing supported read contracts
