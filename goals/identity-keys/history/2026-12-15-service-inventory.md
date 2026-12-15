@@ -63,3 +63,12 @@ The two raw request contexts are the entire stored-key migration. No ordinary de
 - The old reader missed curried constant initializers and aliases. The old writer shortened keys to the
   last segment. Test those forms independently of the current population, including ambiguous keys that
   must stay untouched. The package generator now exercises the persisted form as well as the flat form.
+
+## Integration with main at `1337dfb977`
+
+The pre-push check found two more forwards after the baseline inventory. In
+`packages/foundation/capability/config-file/src/ConfigFile.schema.ts`, the returned service constructor
+passes through its caller's `id`. The law checks declarations using the exported `ConfigFile.Service`.
+In `packages/foundation/capability/mcp-kit/src/SanitizedSpan.ts`, `toolHandlerKey` passes `tool.id`
+to both the Effect Tool handler lookup and registration. Changing it would disconnect those handlers.
+Tests reject a literal in either adapter and the same parameter forwarding in an unrelated file.

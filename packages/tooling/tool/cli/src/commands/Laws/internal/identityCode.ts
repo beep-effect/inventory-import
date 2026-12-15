@@ -790,7 +790,11 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     serviceModule(object, [contextModule]) ||
     imports.pipe(
       HashMap.get(object),
-      O.exists((entry) => entry.module === "@beep/jsonl/Journal" && O.contains(entry.imported, "Journal"))
+      O.exists(
+        (entry) =>
+          (entry.module === "@beep/jsonl/Journal" && O.contains(entry.imported, "Journal")) ||
+          (entry.module === "@beep/config-file/ConfigFile" && O.contains(entry.imported, "ConfigFile"))
+      )
     )
 
   /** R8: a middleware Service that does not take its own class as its first type argument. */
@@ -1729,12 +1733,46 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     return A.appendAll(own, walkChildren({ node, scope: { ...inner, exported: reachable } }))
   }
 
+  // Only these two adapters return an existing key directly from a parameter.
+  // ConfigFile.Service callers supply the identity. Effect Tool owns the handler id.
+  const forwardedKey = ({ name, init }: { readonly name: string; readonly init: Node }): O.Option<Node> => {
+    if (init.type !== "ArrowFunctionExpression") return O.none()
+    if (file === "packages/foundation/capability/config-file/src/ConfigFile.schema.ts" && name === "Service")
+      return bareAt(init, "body").pipe(O.flatMap(forwardedParameter("id")))
+    if (file === "packages/foundation/capability/mcp-kit/src/SanitizedSpan.ts" && name === "toolHandlerKey")
+      return forwardedParameter("toolId")(init)
+    return O.none()
+  }
+
+  const forwardedParameter =
+    (parameter: string) =>
+    (arrow: Node): O.Option<Node> => {
+      if (
+        arrow.type !== "ArrowFunctionExpression" ||
+        !A.head(list(arrow, "params")).pipe(O.flatMap(identifierName), O.contains(parameter))
+      )
+        return O.none()
+      return bareAt(arrow, "body").pipe(
+        O.filter((call) => call.type === "CallExpression" && argumentsOf(call).length === 1),
+        O.filter((call) => argumentAt(call, 0).pipe(O.flatMap(identifierName), O.contains(parameter))),
+        O.filter((call) =>
+          bareAt(call, "callee").pipe(
+            O.flatMap(serviceMember),
+            O.exists(({ object, property }) => property === "Service" && serviceModule(object, [contextModule]))
+          )
+        )
+      )
+    }
+
   /** A const's declarator: its initialiser read as a declaration, then walked with the const's binding. */
   const declaratorWalk = ({ at, own, inner }: WalkStep): ReadonlyArray<Seen> => {
     const { node, scope } = at
     const name = O.flatMap(field(node, "id"), identifierName)
     const init = bareAt(node, "init")
-    const declared = O.match(O.all({ name, init }), {
+    const binding = O.all({ name, init })
+    const forwarded = O.flatMap(binding, forwardedKey)
+    if (O.isSome(forwarded)) serviceCalls = HashSet.add(serviceCalls, forwarded.value)
+    const declared = O.match(binding, {
       onNone: () => [],
       onSome: ({ init: value, name: bound }) =>
         value.type === "ClassExpression" || (value.type === "CallExpression" && isBlockCall(value))

@@ -505,6 +505,26 @@ describe("service key ownership", () => {
     }
   })
 
+  it("only permits the known adapters to pass through the original parameter", () => {
+    for (const { file, source, parameter } of [
+      {
+        file: "packages/foundation/capability/config-file/src/ConfigFile.schema.ts",
+        source: "const Service = () => (id: string) => Context.Service()(",
+        parameter: "id"
+      },
+      {
+        file: "packages/foundation/capability/mcp-kit/src/SanitizedSpan.ts",
+        source: "const toolHandlerKey = (toolId: string) => Context.Service(",
+        parameter: "toolId"
+      }
+    ]) {
+      const adapter = head + source + parameter + ")"
+      expect(rulesOf([{ file, source: adapter }])).not.toContain("R5")
+      expect(rulesOf([{ file, source: head + source + '"literal")' }])).toContain("R5")
+      expect(rulesOf([fileIn("Other.ts")(adapter)])).toContain("R5")
+    }
+  })
+
   it("checks the bound API in direct, curried, imported and aliased calls", () => {
     for (const source of [
       'const Gate = Context.Service<Gate>("Gate")',
@@ -518,6 +538,7 @@ describe("service key ownership", () => {
       'const make = Context.Reference; const Gate = make("Gate", {})',
       'import * as M from "effect/http-api/HttpApiMiddleware"; class Gate extends M.Service<Gate>()("Gate", {}) {}',
       'import * as M from "effect/rpc/RpcMiddleware"; const Gate = M.Service<Gate>()("Gate", {})',
+      'import { ConfigFile as C } from "@beep/config-file/ConfigFile"; class Gate extends C.Service<Gate>()("Gate") {}',
       'import { Journal as J } from "@beep/jsonl/Journal"; class Gate extends J.Service<Gate>()("Gate", {}) {}',
       'const Gate = D.RequestContext<Gate>()("@inventory/probe/User/Gate", S.String)',
       'class Gate extends D.RequestContext<Gate>()($I.requestContext("Actor", "Other"), S.String) {}'

@@ -116,7 +116,8 @@ declarations across workspaces.
    record is named through the composer. A string-literal key and an `identifier` key in any record are refused.
    `Domain.Relation` takes no name. Use `$I.requestContext` only for a `Domain.RequestContext` key.
    Give it the persisted segment and class name as separate literals. Uniqueness uses the full key.
-   Direct and curried services, including `Journal.Service`, use `$I.id`. A factory forwards its caller's key.
+   Direct and curried services, including `Journal.Service` and `ConfigFile.Service`, use `$I.id` at the call site.
+   Those factories forward the caller's key. The MCP handler lookup keeps Effect Tool's own `tool.id`.
    A repair must preserve the original bytes. Check ownership and compatibility by hand when it cannot.
 6. **Descriptions.** A class's or an error's record is a plain record with a `description` that is a string literal
    and contains at least one non-whitespace character. A check's record (`S.makeFilter`, `S.is*`) is plain and has no name.
