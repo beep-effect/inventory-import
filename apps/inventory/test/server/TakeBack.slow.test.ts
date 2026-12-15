@@ -243,7 +243,7 @@ const importWithReplacement = Effect.fn("test.importWithReplacement")(function* 
   | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
   | StorageUnavailable,
   // literal-case: HttpApi group names.
-  TestApiNeeds<"imports" | "items" | "activity"> | ImportStore
+  TestApiNeeds<"imports" | "items" | "activity"> | Models | ImportStore
 > {
   const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
   const marcus = as("mem_marcus")
@@ -254,6 +254,10 @@ const importWithReplacement = Effect.fn("test.importWithReplacement")(function* 
       payload: ConfirmRequest.make({ ...pressed(first), revision: first.revision, madeOn: {}, set: {}, clear: [] })
     })
     .pipe(marcus)
+  // The second confirm replaces SHH-9574 on the version `ItemRows` holds when its plan is staged. The first confirm's
+  // items reach the model a moment after its press (on the fixture's clock, only as a test moves it), and a plan
+  // staged before then names no version, so the model keeps the first import's item while D1 replaces it.
+  yield* itemsWritten({ importId: first.id, memberId: "mem_marcus" })
   const source = createAlso ? Str.replace("GZN-1338,", "AAA-0002,")(clean) : clean
   const copy = Str.replace(
     "SHH-9574,Oak Foam Insert,Oak foam insert for general use.,packaging,EA,12.33,",
