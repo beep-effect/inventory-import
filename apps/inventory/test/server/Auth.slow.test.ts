@@ -361,7 +361,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
   )
 
   it.effect(
-    "refuses a viewer every write and the model check, and an editor an admin action, on the server",
+    "refuses a viewer every write, and an editor an admin action, on the server",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
       const priya = browser("10.0.0.4")
       yield* priya.signIn("priya@example-works.test")
@@ -373,11 +373,6 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       expect(write.status).toBe(403)
       const writeRefused = yield* Forbidden.decodeUnknownEffect(write.json)
       expect(writeRefused.required).toBe("editor")
-      // The model check spends the key: the same rule as a write.
-      const spend = yield* priya.send("/api/v1/system/ai-check", { method: "POST", body: O.none(), extra: {} })
-      expect(spend.status).toBe(403)
-      const spendRefused = yield* Forbidden.decodeUnknownEffect(spend.json)
-      expect(spendRefused.required).toBe("editor")
       const role = yield* priya.send("/api/v1/people/mem_priya/role", {
         method: "POST",
         body: O.some({ role: "admin" }),

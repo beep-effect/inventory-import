@@ -118,12 +118,11 @@ const countedPaths = [
   /^\/api\/auth\/sign-in\//,
   /^\/api\/auth\/sign-up\//,
   /^\/api\/v1\/imports\/[^/]+\/suggest$/,
-  /^\/api\/v1\/assistant\/view$/,
-  /^\/api\/v1\/system\/ai-check$/
+  /^\/api\/v1\/assistant\/view$/
 ]
 
 /**
- * Whether a request counts towards the limit: a POST to sign-in, sign-up or one of the three endpoints that ask a
+ * Whether a request counts towards the limit: a POST to sign-in, sign-up or one of the two endpoints that ask a
  * model. Reads, and every other write, never do. A test holds each path against the API's own document, so a
  * renamed endpoint fails there.
  *

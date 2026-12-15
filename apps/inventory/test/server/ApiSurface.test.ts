@@ -24,7 +24,6 @@ import { Api } from "../../src/api/v1/Api.contract.ts"
  */
 const written = {
   "system.status": "GET /api/v1/system/status",
-  "system.checkAi": "POST /api/v1/system/ai-check",
   "identity.session": "GET /api/v1/identity/session",
   "identity.setLanguage": "PUT /api/v1/identity/language",
   "identity.members": "GET /api/v1/identity/members",
