@@ -324,6 +324,13 @@ export const AColumnCanBeMatched: Sometimes = (all) => recorded(all.Import, Impo
 export const ASuggestionCanBeRecorded: Sometimes = (all) => recorded(all.Import, ImportEvent.guards.SuggestionRecorded)
 
 /**
+ * A pass that works out suggestions can end.
+ *
+ * @category properties
+ */
+export const ASuggestionPassCanEnd: Sometimes = (all) => recorded(all.Import, ImportEvent.guards.SuggestionPassEnded)
+
+/**
  * An import can be confirmed.
  *
  * @category properties

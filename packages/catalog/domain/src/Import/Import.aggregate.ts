@@ -56,11 +56,13 @@ import {
   OnlyAnImportWithAConfirmStandingIsTakenBack,
   OnlyAnImportWithNothingInForceIsRemoved,
   OnlyItsOwnOrganizationChangesAnImport,
+  OnlyOnePassRunsAtATime,
   TheMatchingMovesOnlyOnAnOpenImport,
   TheRestNameEveryChangeToo
 } from "./Import.transition.ts"
 import * as AuthorizeConfirmPlanExpiry from "./commands/AuthorizeConfirmPlanExpiry.command.ts"
 import * as ConfirmImport from "./commands/ConfirmImport.command.ts"
+import * as EndSuggestionPass from "./commands/EndSuggestionPass.command.ts"
 import * as MarkItemsTakenBack from "./commands/MarkItemsTakenBack.command.ts"
 import * as MarkItemsWritten from "./commands/MarkItemsWritten.command.ts"
 import * as MatchColumn from "./commands/MatchColumn.command.ts"
@@ -80,6 +82,7 @@ import * as ImportStaged from "./events/ImportStaged.event.ts"
 import * as ImportTakenBack from "./events/ImportTakenBack.event.ts"
 import * as ItemsTakenBack from "./events/ItemsTakenBack.event.ts"
 import * as ItemsWritten from "./events/ItemsWritten.event.ts"
+import * as SuggestionPassEnded from "./events/SuggestionPassEnded.event.ts"
 import * as SuggestionRecorded from "./events/SuggestionRecorded.event.ts"
 
 /**
@@ -136,12 +139,14 @@ export class Import extends Domain.Aggregate(
       OnlyItsOwnOrganizationChangesAnImport,
       AViewerChangesNothing,
       AnAgentAsksNoHigherThanItsRole,
-      ASuggestionNamesItsAgent
+      ASuggestionNamesItsAgent,
+      OnlyOnePassRunsAtATime
     },
     commands: [
       StageImport.Command,
       MatchColumn.Command,
       RecordSuggestion.Command,
+      EndSuggestionPass.Command,
       ConfirmImport.Command,
       MarkItemsWritten.Command,
       AuthorizeConfirmPlanExpiry.Command,
@@ -157,6 +162,7 @@ export class Import extends Domain.Aggregate(
       StageImport: StageImport.decide,
       MatchColumn: MatchColumn.decide,
       RecordSuggestion: RecordSuggestion.decide,
+      EndSuggestionPass: EndSuggestionPass.decide,
       ConfirmImport: ConfirmImport.decide,
       MarkItemsWritten: MarkItemsWritten.decide,
       AuthorizeConfirmPlanExpiry: AuthorizeConfirmPlanExpiry.decide,
@@ -171,6 +177,7 @@ export class Import extends Domain.Aggregate(
       ActCounted: ActCounted.evolve,
       GroupCounted: GroupCounted.evolve,
       SuggestionRecorded: SuggestionRecorded.evolve,
+      SuggestionPassEnded: SuggestionPassEnded.evolve,
       ImportConfirmed: ImportConfirmed.evolve,
       ItemsWritten: ItemsWritten.evolve,
       ConfirmPlanFenced: ConfirmPlanFenced.evolve,

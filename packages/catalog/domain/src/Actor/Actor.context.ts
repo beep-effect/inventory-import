@@ -8,6 +8,8 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -114,3 +116,61 @@ export class CurrentActor extends Domain.RequestContext<CurrentActor>()(
   $I.requestContext("Actor", "CurrentActor"),
   Actor
 ) {}
+
+/**
+ * Runs a send, a start or a schedule as one member, where no session provides the person asking.
+ *
+ * **When to use**
+ *
+ * Use it in a policy's or a saga's handler, around what it sends: middleware runs for a served call only, so nothing
+ * else gives a command sent from the model its actor.
+ *
+ * **Details**
+ *
+ * The actor is the member whose press started the work, with the role they had at that press as the event carries
+ * it: there is no system role, and a command nobody pressed that names no member is given no actor at all.
+ *
+ * @category combinators
+ */
+export const actingAs: {
+  /**
+   * Data-last. Name the actor before supplying the effect.
+   *
+   * **Example** (Send a command as the member who pressed)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   *
+   * import { Actor, actingAs, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   *
+   * const ana = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const who = CurrentActor.asEffect().pipe(Effect.map((actor) => actor.memberId), actingAs(ana), Effect.runSync)
+   *
+   * who // => "ana"
+   * ```
+   */
+  (actor: Actor): <A, E, R>(self: Effect.Effect<A, E, R>) => Effect.Effect<A, E, Exclude<R, CurrentActor>>
+  /**
+   * Data-first. Pass the effect before the actor.
+   *
+   * **Example** (Send a command as the member who pressed)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   *
+   * import { Actor, actingAs, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   *
+   * const ana = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const who = actingAs(Effect.map(CurrentActor.asEffect(), (actor) => actor.memberId), ana).pipe(Effect.runSync)
+   *
+   * who // => "ana"
+   * ```
+   */
+  <A, E, R>(self: Effect.Effect<A, E, R>, actor: Actor): Effect.Effect<A, E, Exclude<R, CurrentActor>>
+} = dual(
+  2,
+  <A, E, R>(self: Effect.Effect<A, E, R>, actor: Actor): Effect.Effect<A, E, Exclude<R, CurrentActor>> =>
+    Effect.provideService(self, CurrentActor, actor)
+)

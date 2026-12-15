@@ -1,5 +1,5 @@
 /**
- * One command of the import, and what the import decides of it; it returns no rejection of its own.
+ * One command of the import, what the import decides of it, and the one rejection only it returns.
  *
  * @packageDocumentation
  */
@@ -19,11 +19,28 @@ import * as ImportState from "../Import.state.ts"
 import * as SuggestionRecorded from "../events/SuggestionRecorded.event.ts"
 
 /**
+ * Suggestions are already being worked out for this file
+ *
+ * **Details**
+ *
+ * A pass asked for in this opening has not ended (`passAt` is not 0). The refused ask takes no call from the day's
+ * allowance: the call is the pass's, and a refused ask starts none.
+ *
+ * @category errors
+ */
+export class SuggestionsStillRunning extends Domain.Rejection(
+  "SuggestionsStillRunning",
+  {},
+  $I.named("SuggestionsStillRunning", { description: "Suggestions are already being worked out for this file" })
+) {}
+
+/**
  * Record that a suggestion was asked for; it changes no decision
  *
  * **Details**
  *
- * It names only the import: the suggestion itself is not recorded, only that one was asked for.
+ * It names only the import: the suggestion itself is not recorded, only that one was asked for. A pass then works
+ * the suggestions out, and until that pass ends a second ask is refused.
  *
  * @category models
  */
@@ -33,7 +50,7 @@ export class Command extends Domain.Command(
     middleware: [Session],
     input: { importId: ImportKey },
     events: [SuggestionRecorded.Event],
-    rejects: [NotPermitted, ImportNotFound, NotOpen]
+    rejects: [NotPermitted, ImportNotFound, NotOpen, SuggestionsStillRunning]
   },
   $I.named("RecordSuggestion", { description: "Record that a suggestion was asked for; it changes no decision" })
 ) {}
@@ -48,24 +65,46 @@ const requireEditor = Effect.fnUntraced(function* (actor: Actor): Effect.fn.Retu
 /**
  * Records one `SuggestionRecorded` on an open import, refusing `NotPermitted` first for a viewer or for an agent whose
  * `maxRole` is viewer, in one condition, then `ImportNotFound` for an import never staged or another organization's,
- * then `NotOpen`. The event names the agent that acted for the person, and no agent when the person acted alone.
+ * then `NotOpen`, then `SuggestionsStillRunning` while a pass asked for in this opening has not ended. The event names
+ * the agent that acted for the person, and no agent when the person acted alone, and carries the person's name and
+ * role at the press, the number of the suggestion and the opening it was asked in.
  *
  * @category combinators
  */
 export const decide = Effect.fn("Import.RecordSuggestion")(function* (
   s: ImportState.State
-): Effect.fn.Return<ReadonlyArray<SuggestionRecorded.Event>, ImportNotFound | NotOpen | NotPermitted, CurrentActor> {
+): Effect.fn.Return<
+  ReadonlyArray<SuggestionRecorded.Event>,
+  ImportNotFound | NotOpen | NotPermitted | SuggestionsStillRunning,
+  CurrentActor
+> {
   const actor = yield* CurrentActor
   yield* requireEditor(actor)
   if (ImportState.guards.Unstaged(s) || actor.organizationId !== s.organizationId) {
     return yield* ImportNotFound.make({ reason: NoImportThere })
   }
   if (!ImportState.guards.Open(s)) return yield* NotOpen.make({})
+  if (s.passAt !== 0) return yield* SuggestionsStillRunning.make({})
+  const pass = s.suggestions + 1
   return [
     SuggestionRecorded.Event.make(
       O.isSome(actor.agent)
-        ? { by: actor.memberId, agent: O.some(actor.agent.value.agent) }
-        : { by: actor.memberId, agent: O.none() }
+        ? {
+            by: actor.memberId,
+            agent: O.some(actor.agent.value.agent),
+            byName: O.some(actor.name),
+            role: O.some(actor.role),
+            pass,
+            opening: s.confirms
+          }
+        : {
+            by: actor.memberId,
+            agent: O.none(),
+            byName: O.some(actor.name),
+            role: O.some(actor.role),
+            pass,
+            opening: s.confirms
+          }
     )
   ]
 })

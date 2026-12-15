@@ -118,8 +118,8 @@ export const TheRestNameEveryChangeToo: Rule = ({ before, after, command }) =>
 
 /**
  * Every change has a number of its own: each raises the import's number by exactly one, and nothing else moves it.
- * A recorded suggestion, a confirm's items marked written and a take-back's walk recorded leave the number as it
- * was.
+ * A recorded suggestion, the end of its pass, a confirm's items marked written and a take-back's walk recorded leave
+ * the number as it was.
  *
  * @category properties
  */
@@ -132,6 +132,7 @@ export const EveryChangeHasItsOwnNumber: Rule = ({ before, after, command }) =>
     === before.changes
       + (ImportCommand.isAnyOf([
         "RecordSuggestion",
+        "EndSuggestionPass",
         "MarkItemsWritten",
         "MarkItemsTakenBack",
         "AuthorizeConfirmPlanExpiry"
@@ -281,6 +282,18 @@ export const ASuggestionWritesNothing: Rule = ({ before, after, command }) =>
   !ImportCommand.guards.RecordSuggestion(command)
   || !ImportState.guards.Open(before)
   || (ImportState.guards.Open(after) && after.matching === before.matching && after.changes === before.changes)
+
+/**
+ * Only one pass works out suggestions for an import at a time: a suggestion is recorded only while none runs, and the
+ * one it records runs from then until its end is recorded.
+ *
+ * @category properties
+ */
+export const OnlyOnePassRunsAtATime: Rule = ({ before, after, command }) =>
+  !ImportCommand.guards.RecordSuggestion(command)
+  || !ImportState.guards.Open(before)
+  || !ImportState.guards.Open(after)
+  || (before.passAt === 0 && after.passAt !== 0)
 
 /**
  * A match is made by someone who saw the last one, whatever field it moved: its `saw` is the import's matching.
