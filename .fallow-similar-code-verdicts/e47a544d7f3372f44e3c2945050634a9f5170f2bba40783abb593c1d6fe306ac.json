@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e47a544d7f3372f44e3c2945050634a9f5170f2bba40783abb593c1d6fe306ac",
+  "review_key": "similar-code:review:v1:e5334d51d2f55c8346055d1e8e6810fff5d6d1044bc6162ed9757f18f21c6e0b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "workerOn builds on modelsOn: it merges the models with telemetry and runs modelsWorker in its caller's scope; modelsOn builds the HostedModels service, with the receipt key in each model's context. Caller and callee share only the host's parameter list."
+}
