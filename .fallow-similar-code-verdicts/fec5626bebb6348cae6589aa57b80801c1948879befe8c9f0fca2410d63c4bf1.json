@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fec5626bebb6348cae6589aa57b80801c1948879befe8c9f0fca2410d63c4bf1",
+  "review_key": "similar-code:review:v1:f6ac7bdeedaca6e281a0167ea2f1fcfa48bedf38d6ebfb18bfce150657b5e95a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "dies (CheckDocument) and notStubbed (Git) each die with their own package's unstubbed-member error naming the member. The two packages do not depend on each other, and each error type is its own."
+}

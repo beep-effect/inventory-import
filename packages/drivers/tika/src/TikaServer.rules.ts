@@ -50,6 +50,7 @@ import {
   stringifyTikaMetadata,
   TikaContentText
 } from "./TikaResponse.rules.ts"
+import { unsupported } from "./internal/unsupported.ts"
 
 const versionPath = "/version"
 const rmetaPath = "/rmeta/text"
@@ -130,18 +131,6 @@ const readBoundedBody = (input: {
         Stream.decodeText(),
         Stream.mkString
       )
-  })
-
-const unsupported = (input: {
-  readonly message: string
-  readonly operation: ExtractFileOperation
-}): FileProcessingOperationError =>
-  FileProcessingOperationError.fromReason("UnsupportedFileFormat", {
-    artifactId: input.operation.source.id,
-    engine: TIKA_ENGINE_NAME,
-    format: input.operation.format,
-    message: input.message,
-    operationId: input.operation.operationId
   })
 
 const readSourceBytes = (operation: ExtractFileOperation): Effect.Effect<Uint8Array, FileProcessingOperationError> =>

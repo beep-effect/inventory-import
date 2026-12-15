@@ -7,7 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual, pipe } from "effect/Function"
+import { dual, identity, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
@@ -805,6 +805,27 @@ const editLastEntry = (request: LastEntryEdit): Result.Result<GitConfig, GitConf
     })
   )
 
+interface EntryRemoval {
+  readonly op: GitConfigEditError["op"]
+  readonly text: string
+  readonly address: GitConfigKeyAddress
+  readonly pick: (found: ReadonlyArray<FoundEntry>) => ReadonlyArray<FoundEntry>
+}
+
+const removeEntries = (removal: EntryRemoval): Result.Result<GitConfig, GitConfigEditError> => {
+  const { address, op, text } = removal
+  return pipe(
+    requireSections({ op, text, target: address }),
+    Result.map((matches) => A.map(removal.pick(matchingEntries(matches, address.key)), removalSplice(text))),
+    Result.flatMap((splices) =>
+      A.isReadonlyArrayNonEmpty(splices)
+        ? Result.succeed(splices)
+        : Result.fail(editError({ op, reason: "MissingKey", target: address }))
+    ),
+    Result.map((splices) => rebuild(applySplices(text, splices)))
+  )
+}
+
 /**
  * A lossless git-config document: the source text plus the structural index scanned from it.
  *
@@ -938,33 +959,14 @@ export class GitConfig extends S.Class<GitConfig, { readonly brand: unique symbo
    * Removes the last occurrence of a variable.
    */
   unset(address: GitConfigKeyAddress): Result.Result<GitConfig, GitConfigEditError> {
-    const text = this.text
-    return pipe(
-      requireSections({ op: "unset", text, target: address }),
-      Result.flatMap((matches) =>
-        Result.fromOption(A.last(matchingEntries(matches, address.key)), () =>
-          editError({ op: "unset", reason: "MissingKey", target: address })
-        )
-      ),
-      Result.map((found) => rebuild(applySplice(text, removalSplice(text, found))))
-    )
+    return removeEntries({ op: "unset", text: this.text, address, pick: A.takeRight(1) })
   }
 
   /**
    * Removes every occurrence of a variable across every matching section.
    */
   unsetAll(address: GitConfigKeyAddress): Result.Result<GitConfig, GitConfigEditError> {
-    const text = this.text
-    return pipe(
-      requireSections({ op: "unsetAll", text, target: address }),
-      Result.map((matches) => A.map(matchingEntries(matches, address.key), removalSplice(text))),
-      Result.flatMap((splices) =>
-        A.isReadonlyArrayNonEmpty(splices)
-          ? Result.succeed(splices)
-          : Result.fail(editError({ op: "unsetAll", reason: "MissingKey", target: address }))
-      ),
-      Result.map((splices) => rebuild(applySplices(text, splices)))
-    )
+    return removeEntries({ op: "unsetAll", text: this.text, address, pick: identity })
   }
 
   /**

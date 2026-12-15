@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { assertDefined, assertFailure, assertSuccess, assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
@@ -7,19 +7,11 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
+import type { GitConfigDiagnostic } from "@beep/git/GitConfig"
 import { GitConfig, GitConfigEditError, GitConfigParseError } from "@beep/git/GitConfig"
 
 import { isValidKey, isValidSectionName } from "../src/internal/config.ts"
-
-const ok = <A, E>(result: Result.Result<A, E>): A => {
-  assertSuccess(result, Result.getOrThrow(result))
-  return result.success
-}
-
-const refused = <A, E>(result: Result.Result<A, E>): E => {
-  assertFailure(result, result.pipe(Result.getFailure, O.getOrThrow))
-  return result.failure
-}
+import { ok, refused } from "./support/results.ts"
 
 const parse = (text: string): GitConfig => ok(GitConfig.parseResult(text))
 
@@ -793,25 +785,28 @@ describe("GitConfig round-1 scanner regressions", () => {
     }
   })
 
-  it("only the initial BOM is accepted, preserving absolute spans and edit bytes", () => {
+  it("an initial BOM keeps absolute spans and edit bytes", () => {
     const text = "\uFEFF[core]bare=false\nother=v\n"
     const doc = parse(text)
     assert.strictEqual(doc.stringify(), text)
-    assert.strictEqual(doc.sections[0]?.offset, 0)
-    assert.strictEqual(doc.sections[0]?.entries[0]?.offset, 7)
-    assert.strictEqual(doc.sections[0]?.entries[1]?.offset, pipe(text, Str.indexOf("other"), O.getOrThrow))
+    assert.deepStrictEqual(
+      A.map(doc.sections, (section) => [section.offset, A.map(section.entries, (entry) => entry.offset)]),
+      [[0, [7, pipe(text, Str.indexOf("other"), O.getOrThrow)]]]
+    )
     assert.deepStrictEqual(doc.get({ section: "core", key: "bare" }), O.some("false"))
     assert.strictEqual(
       ok(doc.set({ section: "core", key: "bare", value: "true" })).stringify(),
       Str.replace("false", "true")(text)
     )
     assert.strictEqual(ok(doc.unset({ section: "core", key: "bare" })).stringify(), "\uFEFF[core]\nother=v\n")
-    const bad = failure("\uFEFF[core]\n1bad=v\n")
-    assert.strictEqual(bad.diagnostics[0]?.offset, 8)
-    assert.strictEqual(bad.diagnostics[0]?.line, 1)
-    assert.strictEqual(bad.diagnostics[0]?.character, 0)
-    assert.strictEqual(failure("[core]\n\uFEFFbare=false\n").diagnostics[0]?.code, "InvalidKey")
-    assert.strictEqual(failure("\uFEFF\uFEFF[core]\n").diagnostics[0]?.code, "InvalidKey")
+  })
+
+  it("only the initial BOM is accepted, and a diagnostic after it keeps its absolute position", () => {
+    const firstDiagnostic = (text: string): GitConfigDiagnostic => pipe(failure(text).diagnostics, A.head, O.getOrThrow)
+    const bad = firstDiagnostic("\uFEFF[core]\n1bad=v\n")
+    assert.deepStrictEqual([bad.offset, bad.line, bad.character], [8, 1, 0])
+    assert.strictEqual(firstDiagnostic("[core]\n\uFEFFbare=false\n").code, "InvalidKey")
+    assert.strictEqual(firstDiagnostic("\uFEFF\uFEFF[core]\n").code, "InvalidKey")
   })
 
   it("schema-derived key and section guards retain their exact boundaries", () => {

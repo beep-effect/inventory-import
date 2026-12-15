@@ -7,7 +7,7 @@
  * pathname tokens cannot contain NUL. These parsers keep separate wire-format contracts on purpose.
  *
  * The entry parsers (`parseNameStatus`, `parseStatus`, `parseWorktreeList`, `parseLsTree`, `parseLsFiles`, the
- * `parseLog` family, `parseRevListCount`, `parseMergeTree`, `parseUpstream`, `parseNotesList`, `parseObjectId`,
+ * `parseLogFor`, `parseRevListCount`, `parseMergeTree`, `parseUpstream`, `parseNotesList`, `parseObjectId`,
  * `parseForEachRef`) FAIL CLOSED: they answer a `Result` whose failure names the offending record, and the service
  * maps that to a `GitCommandError` instead of inventing a plausible-looking entry. The plain path-list parsers
  * (`parseNulSeparated`, `parseConfigGetAll`) have no record structure to violate and stay total.
@@ -140,6 +140,24 @@ const parseRecords: {
     const parsed = A.map(records, (record) => parseRecord(record))
     return Result.all(parsed)
   }
+)
+
+/** Parses every non-empty line of a newline-separated listing with one record parser, failing on the first refusal. */
+const parseLines: {
+  <B>(
+    parseRecord: (record: string) => Result.Result<B, string>
+  ): (output: string) => Result.Result<ReadonlyArray<B>, string>
+  <B>(
+    output: string,
+    parseRecord: (record: string) => Result.Result<B, string>
+  ): Result.Result<ReadonlyArray<B>, string>
+} = dual(
+  2,
+  <B>(
+    output: string,
+    parseRecord: (record: string) => Result.Result<B, string>
+  ): Result.Result<ReadonlyArray<B>, string> =>
+    parseRecords(pipe(output, Str.split("\n"), A.filter(Str.isNonEmpty)), parseRecord)
 )
 
 /** Where a walk over tokens stands: one token and its position. */
@@ -538,73 +556,17 @@ const parseLogWith =
   }
 
 /**
- * Parses `GitCommand.log`'s `--name-only` output into its commits, failing closed on a malformed record.
+ * The `GitCommand.log` parser for a listing's shape: its commits, failing closed on a malformed record, each body read
+ * as `--name-only` paths or as `--name-status` changes, and with `includeBody` the seventh `%b` header field read into
+ * each entry's `body`.
  *
  * **Details**
  *
  * Each record opens with NUL, followed by six NUL-terminated header fields (sha, both dates, author name and email,
- * subject). Only when the commit touched something does git add `\n` and one NUL-terminated path each. The next empty
- * token opens the next record; pathnames cannot be empty or contain NUL. Header fields are read by position, so empty
- * author fields and an empty subject are preserved. Only the first path loses git's one separator newline; every
- * other pathname byte, including `\x1e`, survives. The subject `%s` is folded onto one line, and no commit-message
- * byte is a NUL, so the header fields stay unambiguous. Empty stdout is an empty log, as for a pathspec no commit
- * touched. Both dates have to decode, and a header that does not carry its six fields fails the whole parse.
- *
- * **Example** (Read an empty commit listing)
- *
- * ```ts
- * import * as O from "effect/Option"
- * import * as Result from "effect/Result"
- *
- * import { parseLog } from "./parsers.ts"
- *
- * Result.getSuccess(parseLog(""))
- * // => O.some([])
- * ```
- *
- * @category converting
- */
-export const parseLog: (output: string) => Result.Result<ReadonlyArray<CommitLogEntry>, string> = parseLogWith({
-  readBody: nameOnlyBody,
-  includeBody: false
-})
-
-/**
- * Parses `GitCommand.log`'s `--name-status` output into its commits, each with its changes.
- *
- * **Details**
- *
- * The same six-field header walk as {@link parseLog}, with each record's body read as the `<code>\0<path>\0` /
- * `R<score>\0<old>\0<new>\0` tokens {@link parseNameStatus} decodes. Every entry carries `changes`, and its `paths` is
- * the new path of each change. A code git does not emit or a record short of its path tokens fails the whole parse.
- *
- * **Example** (Read a commit that renamed a file)
- *
- * ```ts
- * import * as A from "effect/Array"
- * import * as O from "effect/Option"
- * import * as Result from "effect/Result"
- *
- * import { parseLogNameStatus } from "./parsers.ts"
- *
- * // `\u0000` rather than `\0`: a NUL escape followed by a digit would read as an octal escape.
- * const header =
- *   "\u0000abc\u00002026-01-01T00:00:00Z\u00002026-01-01T00:00:00Z\u0000Ada\u0000ada@example.com\u0000move\u0000"
- * const output = `${header}\nR100\u0000old.ts\u0000new.ts\u0000`
- * parseLogNameStatus(output).pipe(Result.map(A.map((entry) => [entry.subject, entry.paths])), Result.getSuccess)
- * // => O.some([["move", ["new.ts"]]])
- * ```
- *
- * @category converting
- */
-export const parseLogNameStatus: (output: string) => Result.Result<ReadonlyArray<CommitLogEntry>, string> =
-  parseLogWith({ readBody: nameStatusBody, includeBody: false })
-
-/**
- * The `GitCommand.log` parser for a listing's shape: {@link parseLog} or {@link parseLogNameStatus} for the body, and
- * with `includeBody` the seventh `%b` header field read into each entry's `body`.
- *
- * **Details**
+ * subject). Header fields are read by position, so empty author fields and an empty subject are preserved, and both
+ * dates have to decode. Empty stdout is an empty log, as for a pathspec no commit touched. A `--name-only` body is one
+ * NUL-terminated path each, after git's one separator newline; a `--name-status` body is the `<code>\0<path>\0` /
+ * `R<score>\0<old>\0<new>\0` tokens {@link parseNameStatus} decodes, and its `paths` is the new path of each change.
  *
  * A listing read with `omitPaths` has no body tokens at all, which either body reader answers as `paths: []`. With
  * `includeBody` the body field is kept raw, its trailing newline included, and an empty `%b` is `""`. A body may carry
@@ -725,10 +687,8 @@ const noteEntryOf = (line: string): Result.Result<NoteEntry, string> => {
  *
  * @category converting
  */
-export const parseNotesList = (output: string): Result.Result<ReadonlyArray<NoteEntry>, string> => {
-  const lines = pipe(output, Str.split("\n"), A.filter(Str.isNonEmpty))
-  return parseRecords(lines, noteEntryOf)
-}
+export const parseNotesList = (output: string): Result.Result<ReadonlyArray<NoteEntry>, string> =>
+  parseLines(output, noteEntryOf)
 
 /**
  * Parses a single full object id answer such as `GitCommand.hashObject`'s, its surrounding whitespace removed.
@@ -933,9 +893,8 @@ export const parseUpstream: {
    * ```
    */
   (output: string, refname: string): Result.Result<O.Option<string>, string>
-} = dual(2, (output: string, refname: string): Result.Result<O.Option<string>, string> => {
-  const lines = pipe(output, Str.split("\n"), A.filter(Str.isNonEmpty))
-  return parseRecords(lines, upstreamRowOf).pipe(
+} = dual(2, (output: string, refname: string): Result.Result<O.Option<string>, string> =>
+  parseLines(output, upstreamRowOf).pipe(
     Result.map((rows) =>
       A.findFirst(rows, ([name]) => name === refname).pipe(
         O.map(([, value]) => value),
@@ -943,7 +902,7 @@ export const parseUpstream: {
       )
     )
   )
-})
+)
 
 /** Decodes a commit's fields, refusing a signature verdict git does not print. */
 const commitInfoInput = S.decodeUnknownOption(S.Struct(CommitInfo.fields))
@@ -1294,10 +1253,8 @@ const refEntryOf = (line: string): Result.Result<RefEntry, string> => {
  *
  * @category converting
  */
-export const parseForEachRef = (output: string): Result.Result<ReadonlyArray<RefEntry>, string> => {
-  const lines = pipe(output, Str.split("\n"), A.filter(Str.isNonEmpty))
-  return parseRecords(lines, refEntryOf)
-}
+export const parseForEachRef = (output: string): Result.Result<ReadonlyArray<RefEntry>, string> =>
+  parseLines(output, refEntryOf)
 
 /** One `<key>\n<value>` record of `git config --list -z`; a record with no newline is a valueless key. */
 const configListEntryOf = (record: string): ConfigListEntry =>

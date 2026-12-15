@@ -34,6 +34,7 @@ import {
   tikaOperationError,
   TikaOperationErrorWording
 } from "./TikaErrorTranslation.rules.ts"
+import { unsupported } from "./internal/unsupported.ts"
 
 /**
  * Descriptor of the Tika engine: it detects formats and extracts text and metadata from office, web, mail, PDF and
@@ -98,18 +99,6 @@ const decodeSourceText = (operation: ExtractFileOperation): Effect.Effect<string
   O.match(O.fromUndefinedOr(operation.source.text), {
     onNone: () => decodeSourceBytes(O.fromUndefinedOr(operation.source.bytes)),
     onSome: Effect.succeed
-  })
-
-const unsupported = (input: {
-  readonly message: string
-  readonly operation: ExtractFileOperation
-}): FileProcessingOperationError =>
-  FileProcessingOperationError.fromReason("UnsupportedFileFormat", {
-    artifactId: input.operation.source.id,
-    engine: TikaFileProcessingEngineDescriptor.name,
-    format: input.operation.format,
-    message: input.message,
-    operationId: input.operation.operationId
   })
 
 /**

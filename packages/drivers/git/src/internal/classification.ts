@@ -24,7 +24,7 @@ import type { GitInvocation } from "../GitCommand.schema.ts"
 import type { GitOptions } from "../GitModels.schema.ts"
 import { $I } from "./identity.ts"
 import type { Collected } from "./run.ts"
-import { OutputTooLarge, runCollected } from "./run.ts"
+import { OutputTooLarge, runCollected, streamName } from "./run.ts"
 
 /**
  * The outcome of classifying one git run.
@@ -360,7 +360,7 @@ const classify = (classifying: {
       ? failureAt(place, {
           kind: GitCommandErrorKind.Enum.Truncated,
           stderr: "",
-          detail: `${outcome.streamName} exceeded the ${outcome.limit} byte output limit (maxOutputBytes)`
+          detail: `${streamName(outcome.stream)} exceeded the ${outcome.limit} byte output limit (maxOutputBytes)`
         })
       : outcome.exitCode === 0
         ? Classified.cases.Success.make({ output: outcome.stdout })

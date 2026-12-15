@@ -999,11 +999,19 @@ const valueArgs = (value: string | undefined): ReadonlyArray<string> => ifPresen
 
 const relativeArg = (relative: boolean | undefined): string => (relative === true ? "--relative" : "--no-relative")
 
-const findRenamesArgs = (findRenames: number | undefined): ReadonlyArray<string> =>
-  ifPresent(findRenames, (percent) => [`--find-renames=${percent}%`])
-
 const diffFilterArgs = (diffFilter: string | undefined): ReadonlyArray<string> =>
   ifPresent(diffFilter, (filter) => [`--diff-filter=${filter}`])
+
+interface RenameDetection {
+  readonly noRenames?: boolean | undefined
+  readonly findRenames?: number | undefined
+}
+
+// Rename detection as a diff, a name-status list or a log reads it: `--no-renames`, then the similarity threshold.
+const renameArgs = (options: RenameDetection | undefined): ReadonlyArray<string> => [
+  ...switches<RenameDetection>([["noRenames", "--no-renames"]])(options),
+  ...ifPresent(options?.findRenames, (percent) => [`--find-renames=${percent}%`])
+]
 
 const ignoreSubmodulesArgs = (ignore: StatusIgnoreSubmodules | undefined): ReadonlyArray<string> =>
   ifPresent(ignore, (value) => [`--ignore-submodules=${value}`])
@@ -1251,12 +1259,6 @@ const branchDelete: WithOptions<string, GitForceOptions> = dual(
     git(["branch", options?.force === true ? "-D" : "-d", name])
 )
 
-const nameStatusFlags = (options: GitNameStatusOptions | undefined): ReadonlyArray<string> => [
-  ...switches<GitNameStatusOptions>([["noRenames", "--no-renames"]])(options),
-  ...findRenamesArgs(options?.findRenames),
-  ...diffFilterArgs(options?.diffFilter)
-]
-
 const nameStatus: WithOptions<string, GitNameStatusOptions> = dual(
   (args) => P.isString(args[0]),
   (base: string, options?: GitNameStatusOptions): GitInvocation =>
@@ -1265,7 +1267,8 @@ const nameStatus: WithOptions<string, GitNameStatusOptions> = dual(
       "--name-status",
       "-z",
       relativeArg(options?.relative),
-      ...nameStatusFlags(options),
+      ...renameArgs(options),
+      ...diffFilterArgs(options?.diffFilter),
       ...(P.isNotUndefined(options) ? rangeArgs(base, options) : [base]),
       ...pathspecArgs(options?.pathspec)
     ])
@@ -1305,12 +1308,6 @@ const LOG_BODY_FORMAT = `${LOG_FORMAT}%x00%b`
 const logBodyMode = (options: LogOptions | undefined): ReadonlyArray<string> =>
   options?.omitPaths === true ? [] : [options?.nameStatus === true ? "--name-status" : "--name-only"]
 
-const logDiffOptions = (options: LogOptions | undefined): ReadonlyArray<string> => [
-  ...diffFilterArgs(options?.diffFilter),
-  ...switches<LogOptions>([["noRenames", "--no-renames"]])(options),
-  ...findRenamesArgs(options?.findRenames)
-]
-
 const logWalkSwitches = switches<LogOptions>([
   ["noMerges", "--no-merges"],
   ["reverse", "--reverse"]
@@ -1347,7 +1344,8 @@ const log = (options?: LogOptions): GitInvocation =>
     "-z",
     options?.includeBody === true ? LOG_BODY_FORMAT : LOG_FORMAT,
     ...logBodyMode(options),
-    ...logDiffOptions(options),
+    ...diffFilterArgs(options?.diffFilter),
+    ...renameArgs(options),
     ...logHistorySwitches(options),
     ...ifPresent(options?.limit, (limit) => [`--max-count=${limit}`]),
     ...logWalkFilters(options),
@@ -1765,19 +1763,14 @@ const diffPatchTarget = (options: DiffPatchOptions | undefined): ReadonlyArray<s
   ...listArgs(options?.pathspec)
 ]
 
-const diffPatchFlags = (options: DiffPatchOptions | undefined): ReadonlyArray<string> => [
-  ...switches<DiffPatchOptions>([["binary", "--binary"]])(options),
-  ...ifPresent(options?.unified, (lines) => [`--unified=${lines}`]),
-  ...switches<DiffPatchOptions>([["noRenames", "--no-renames"]])(options),
-  ...findRenamesArgs(options?.findRenames)
-]
-
 const diffPatch = (options?: DiffPatchOptions): GitInvocation =>
   git([
     "diff",
     "--no-color",
     "--no-ext-diff",
-    ...diffPatchFlags(options),
+    ...switches<DiffPatchOptions>([["binary", "--binary"]])(options),
+    ...ifPresent(options?.unified, (lines) => [`--unified=${lines}`]),
+    ...renameArgs(options),
     ...O.match(O.fromUndefinedOr(options?.noIndex), {
       onNone: () => diffPatchTarget(options),
       onSome: (pair) => ["--no-index", "--", ...pair]

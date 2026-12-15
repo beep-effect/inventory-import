@@ -585,10 +585,11 @@ interface HeaderRefusal {
   readonly message: string
 }
 
-const headerFailure: {
-  (context: HeaderContext, refusal: HeaderRefusal): HeaderScan
-  (refusal: HeaderRefusal): (context: HeaderContext) => HeaderScan
-} = dual(2, (context: HeaderContext, refusal: HeaderRefusal): HeaderScan => {
+/** Reports a refused line as one diagnostic over the whole line, and answers the line's end, where scanning goes on. */
+const refuseLine: {
+  (context: EntryContext, refusal: HeaderRefusal): number
+  (refusal: HeaderRefusal): (context: EntryContext) => number
+} = dual(2, (context: EntryContext, refusal: HeaderRefusal): number => {
   const next = skipToLineEnd(context.text, refusal.at)
   context.diagnostics.push(
     RawDiagnostic.make({
@@ -598,8 +599,17 @@ const headerFailure: {
       length: next - context.lineStart
     })
   )
-  return { section: undefined, entry: O.none(), next }
+  return next
 })
+
+const headerFailure: {
+  (context: HeaderContext, refusal: HeaderRefusal): HeaderScan
+  (refusal: HeaderRefusal): (context: HeaderContext) => HeaderScan
+} = dual(2, (context: HeaderContext, refusal: HeaderRefusal): HeaderScan => ({
+  section: undefined,
+  entry: O.none(),
+  next: refuseLine(context, refusal)
+}))
 
 const malformedHeader: {
   (context: HeaderContext, at: number, message: string): HeaderScan
@@ -730,18 +740,10 @@ interface EntryContext {
 const entryFailure: {
   (context: EntryContext, refusal: HeaderRefusal): EntryScan
   (refusal: HeaderRefusal): (context: EntryContext) => EntryScan
-} = dual(2, (context: EntryContext, refusal: HeaderRefusal): EntryScan => {
-  const next = skipToLineEnd(context.text, refusal.at)
-  context.diagnostics.push(
-    RawDiagnostic.make({
-      code: refusal.code,
-      message: refusal.message,
-      offset: context.lineStart,
-      length: next - context.lineStart
-    })
-  )
-  return { entry: undefined, next }
-})
+} = dual(2, (context: EntryContext, refusal: HeaderRefusal): EntryScan => ({
+  entry: undefined,
+  next: refuseLine(context, refusal)
+}))
 
 /** How far a value has been read: the decoded text, the position, and the last significant character. */
 interface ValueCursor {
@@ -821,6 +823,24 @@ const stepValueEscape = (read: ValueRead): boolean => {
   return stepMappedEscape(read, next)
 }
 
+/** Whether a character ends the value: a comment start outside quotes. */
+const endsValue: {
+  (ch: string, cursor: ValueCursor): boolean
+  (cursor: ValueCursor): (ch: string) => boolean
+} = dual(2, (ch: string, cursor: ValueCursor): boolean => !cursor.inQuotes && isCommentStart(ch))
+
+/** Whether a character is blank before any of the value, outside quotes, and so skipped. */
+const isLeadingBlank: {
+  (ch: string, cursor: ValueCursor): boolean
+  (cursor: ValueCursor): (ch: string) => boolean
+} = dual(2, (ch: string, cursor: ValueCursor): boolean => !cursor.inQuotes && Str.isEmpty(cursor.decoded) && isWs(ch))
+
+/** Whether a kept character moves the value's significant end: anything quoted, or anything not blank. */
+const isSignificant: {
+  (ch: string, cursor: ValueCursor): boolean
+  (cursor: ValueCursor): (ch: string) => boolean
+} = dual(2, (ch: string, cursor: ValueCursor): boolean => cursor.inQuotes || !isWs(ch))
+
 const stepValueChar: {
   (ch: string, cursor: ValueCursor): boolean
   (cursor: ValueCursor): (ch: string) => boolean
@@ -831,11 +851,11 @@ const stepValueChar: {
     markSignificant(cursor)
     return false
   }
-  if (!cursor.inQuotes && isCommentStart(ch)) return true
+  if (endsValue(ch, cursor)) return true
   cursor.i += 1
-  if (!cursor.inQuotes && Str.isEmpty(cursor.decoded) && isWs(ch)) return false
+  if (isLeadingBlank(ch, cursor)) return false
   cursor.decoded += ch
-  if (cursor.inQuotes || !isWs(ch)) markSignificant(cursor)
+  if (isSignificant(ch, cursor)) markSignificant(cursor)
   return false
 })
 

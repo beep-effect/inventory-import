@@ -23,7 +23,7 @@ import { GitOptions } from "@beep/git/GitModels"
 import { providedBy } from "@beep/layer-tests/ProvidedBy"
 
 import { $I } from "../src/internal/identity.ts"
-import { Collected, CollectedStream, OutputTooLarge, available, runCollected } from "../src/internal/run.ts"
+import { Collected, CollectedStream, OutputTooLarge, available, runCollected, streamName } from "../src/internal/run.ts"
 import { handleOf, scripted, spawnNotFound } from "./fixtures.ts"
 
 const command = ChildProcess.make("git", ["rev-parse", "--verify", "HEAD"], {})
@@ -84,7 +84,7 @@ describe("runCollected", () => {
       const failure = yield* runCollected(command, 10).pipe(providedBy(chunky), Effect.flip)
       assertTrue(OutputTooLarge.is(failure))
       assertTrue(CollectedStream.is.Stderr(failure.stream))
-      strictEqual(failure.streamName, "stderr")
+      strictEqual(streamName(failure.stream), "stderr")
       strictEqual(
         failure.limit,
         10,

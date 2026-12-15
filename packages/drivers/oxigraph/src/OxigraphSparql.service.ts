@@ -75,13 +75,21 @@ const loadOxigraph: Effect.Effect<OxigraphModule, OxigraphSparqlError> = Effect.
   )
 )
 
+/** A named node and a blank node, each written as the engine's own term. */
+interface ToNodeArms {
+  readonly NamedNode: (value: { readonly value: string }) => ReturnType<OxigraphModule["namedNode"]>
+  readonly BlankNode: (value: { readonly value: string }) => ReturnType<OxigraphModule["blankNode"]>
+}
+
+const toNodeArms = (module: OxigraphModule): ToNodeArms => ({
+  NamedNode: (value) => module.namedNode(value.value),
+  BlankNode: (value) => module.blankNode(value.value)
+})
+
 const toOxigraphSubject =
   (module: OxigraphModule) =>
   (subject: Rdf.Subject): Oxigraph.Quad_Subject =>
-    Rdf.Subject.match(subject, {
-      NamedNode: (value) => module.namedNode(value.value),
-      BlankNode: (value) => module.blankNode(value.value)
-    })
+    Rdf.Subject.match(subject, toNodeArms(module))
 
 const toOxigraphLiteral =
   (module: OxigraphModule) =>
@@ -96,8 +104,7 @@ const toOxigraphObject =
   (module: OxigraphModule) =>
   (object: Rdf.ObjectTerm): Oxigraph.Quad_Object =>
     Rdf.ObjectTerm.match(object, {
-      NamedNode: (value) => module.namedNode(value.value),
-      BlankNode: (value) => module.blankNode(value.value),
+      ...toNodeArms(module),
       Literal: toOxigraphLiteral(module)
     })
 
@@ -106,8 +113,7 @@ const toOxigraphGraph =
   (graph: Rdf.GraphTerm): Oxigraph.Quad_Graph =>
     Rdf.GraphTerm.match(graph, {
       DefaultGraph: () => module.defaultGraph(),
-      NamedNode: (value) => module.namedNode(value.value),
-      BlankNode: (value) => module.blankNode(value.value)
+      ...toNodeArms(module)
     })
 
 const toOxigraphQuad =
@@ -131,11 +137,22 @@ const literalParts = (literal: Oxigraph.Literal): Rdf.LiteralParts.Encoded =>
 const fromOxigraphLiteral = (literal: Oxigraph.Literal): Result.Result<Rdf.Literal, OxigraphSparqlError> =>
   Rdf.Literal.fromParts(literalParts(literal)).pipe(Result.mapError(refusedLiteral))
 
+/** The arms every reader of a node shares: a named node and a blank node, each read as itself. */
+const nodeArms = {
+  NamedNode: (value: { readonly value: string }): Result.Result<Rdf.NamedNode, OxigraphSparqlError> =>
+    Result.succeed(Rdf.makeNamedNode(value.value)),
+  BlankNode: (value: { readonly value: string }): Result.Result<Rdf.BlankNode, OxigraphSparqlError> =>
+    Result.succeed(Rdf.makeBlankNode(value.value))
+}
+
+/** The default graph, read as itself. */
+const readDefaultGraph = (): Result.Result<Rdf.DefaultGraph, OxigraphSparqlError> =>
+  Result.succeed(Rdf.DefaultGraph.make({ termType: "DefaultGraph", value: "" }))
+
 const fromOxigraphSubject = (subject: Oxigraph.Quad_Subject): Result.Result<Rdf.Subject, OxigraphSparqlError> =>
   Match.value(subject).pipe(
     Match.discriminatorsExhaustive("termType")({
-      NamedNode: (value) => Result.succeed(Rdf.makeNamedNode(value.value)),
-      BlankNode: (value) => Result.succeed(Rdf.makeBlankNode(value.value)),
+      ...nodeArms,
       Quad: (value) => Result.fail(unsupportedTerm("a subject")(value)),
       Variable: (value) => Result.fail(unsupportedTerm("a subject")(value))
     })
@@ -144,7 +161,7 @@ const fromOxigraphSubject = (subject: Oxigraph.Quad_Subject): Result.Result<Rdf.
 const fromOxigraphPredicate = (predicate: Oxigraph.Quad_Predicate): Result.Result<Rdf.NamedNode, OxigraphSparqlError> =>
   Match.value(predicate).pipe(
     Match.discriminatorsExhaustive("termType")({
-      NamedNode: (value) => Result.succeed(Rdf.makeNamedNode(value.value)),
+      NamedNode: nodeArms.NamedNode,
       Variable: (value) => Result.fail(unsupportedTerm("a predicate")(value))
     })
   )
@@ -152,8 +169,7 @@ const fromOxigraphPredicate = (predicate: Oxigraph.Quad_Predicate): Result.Resul
 const fromOxigraphObject = (object: Oxigraph.Quad_Object): Result.Result<Rdf.ObjectTerm, OxigraphSparqlError> =>
   Match.value(object).pipe(
     Match.discriminatorsExhaustive("termType")({
-      NamedNode: (value) => Result.succeed(Rdf.makeNamedNode(value.value)),
-      BlankNode: (value) => Result.succeed(Rdf.makeBlankNode(value.value)),
+      ...nodeArms,
       Literal: fromOxigraphLiteral,
       Quad: (value) => Result.fail(unsupportedTerm("an object")(value)),
       Variable: (value) => Result.fail(unsupportedTerm("an object")(value))
@@ -163,9 +179,8 @@ const fromOxigraphObject = (object: Oxigraph.Quad_Object): Result.Result<Rdf.Obj
 const fromOxigraphGraph = (graph: Oxigraph.Quad_Graph): Result.Result<Rdf.GraphTerm, OxigraphSparqlError> =>
   Match.value(graph).pipe(
     Match.discriminatorsExhaustive("termType")({
-      NamedNode: (value) => Result.succeed(Rdf.makeNamedNode(value.value)),
-      BlankNode: (value) => Result.succeed(Rdf.makeBlankNode(value.value)),
-      DefaultGraph: () => Result.succeed(Rdf.DefaultGraph.make({ termType: "DefaultGraph", value: "" })),
+      ...nodeArms,
+      DefaultGraph: readDefaultGraph,
       Variable: (value) => Result.fail(unsupportedTerm("a graph")(value))
     })
   )
@@ -173,10 +188,9 @@ const fromOxigraphGraph = (graph: Oxigraph.Quad_Graph): Result.Result<Rdf.GraphT
 const fromOxigraphTerm = (term: Oxigraph.Term): Result.Result<Rdf.Term, OxigraphSparqlError> =>
   Match.value(term).pipe(
     Match.discriminatorsExhaustive("termType")({
-      NamedNode: (value) => Result.succeed(Rdf.makeNamedNode(value.value)),
-      BlankNode: (value) => Result.succeed(Rdf.makeBlankNode(value.value)),
+      ...nodeArms,
       Literal: fromOxigraphLiteral,
-      DefaultGraph: () => Result.succeed(Rdf.DefaultGraph.make({ termType: "DefaultGraph", value: "" })),
+      DefaultGraph: readDefaultGraph,
       Quad: (value) => Result.fail(unsupportedTerm("a binding")(value)),
       Variable: (value) => Result.fail(unsupportedTerm("a binding")(value))
     })

@@ -1,9 +1,8 @@
 import { assert, describe, it } from "@effect/vitest"
-import { assertFailure, assertNone } from "@effect/vitest/utils"
+import { assertNone } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import type { GitConfigEditError, GitConfigParseError } from "@beep/git/GitConfig"
@@ -11,10 +10,7 @@ import { GitConfig } from "@beep/git/GitConfig"
 import type { GitmodulesParseError } from "@beep/git/Gitmodules"
 import { Gitmodules, GitmodulesDecodeError, GitmodulesEntry } from "@beep/git/Gitmodules"
 
-const refused = <A, E>(result: Result.Result<A, E>): E => {
-  assertFailure(result, result.pipe(Result.getFailure, O.getOrThrow))
-  return result.failure
-}
+import { refused } from "./support/results.ts"
 
 describe("Gitmodules coverage", () => {
   it("decode errors render field-specific and generic invalid values", () => {

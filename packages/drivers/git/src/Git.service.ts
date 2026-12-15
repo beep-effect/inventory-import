@@ -425,6 +425,22 @@ const refFailureArms: {
   UnknownRef: () => Effect.fail(UnknownRefError.make({ ref, cwd }))
 }))
 
+/** The shared arms plus an unknown ref, and a merge that stops on a conflict or on a dirty worktree. */
+interface MergeArms extends RefArms {
+  readonly MergeConflict: () => Effect.Effect<never, MergeConflictError>
+  readonly DirtyWorktree: () => Effect.Effect<never, DirtyWorktreeError>
+}
+
+/** The arms of a run that merges: an unknown ref fails naming `ref`, a conflict and a dirty worktree their own errors. */
+const mergeFailureArms: {
+  (ref: string): (cwd: string) => MergeArms
+  (cwd: string, ref: string): MergeArms
+} = dual(2, (cwd: string, ref: string): MergeArms => ({
+  ...refFailureArms(cwd, ref),
+  MergeConflict: () => Effect.fail(MergeConflictError.make({ cwd })),
+  DirtyWorktree: () => Effect.fail(DirtyWorktreeError.make({ cwd }))
+}))
+
 /** A parser's answer, or a `GitCommandError` naming the output it could not read. */
 const failClosed: {
   (context: ParseContext): <A>(parsed: Result.Result<A, string>) => Effect.Effect<A, GitCommandError>
@@ -515,6 +531,32 @@ const makeShape = (execution: Execution): GitShape => {
       const classified = yield* runFor(invocation, place.cwd, "Generic")
       return yield* Match.valueTags(classified, {
         Success: () => Effect.void,
+        ...refFailureArms(place.cwd, place.refLabel)
+      })
+    })
+  )
+
+  /** Runs a quiet member whose answer is its trimmed output, or none when git answers nothing. */
+  const runQuietTrimmed: {
+    (
+      place: RunPlace
+    ): (
+      invocation: GitInvocation
+    ) => Effect.Effect<O.Option<string>, GitCommandError | NotARepositoryError | UnknownRefError>
+    (
+      invocation: GitInvocation,
+      place: RunPlace
+    ): Effect.Effect<O.Option<string>, GitCommandError | NotARepositoryError | UnknownRefError>
+  } = dual(
+    2,
+    Effect.fnUntraced(function* (
+      invocation: GitInvocation,
+      place: RunPlace
+    ): Effect.fn.Return<O.Option<string>, GitCommandError | NotARepositoryError | UnknownRefError> {
+      const classified = yield* runFor(invocation, place.cwd, "Quiet")
+      return yield* Match.valueTags(classified, {
+        Success: (success) => Effect.succeedSome(trimmed(success.output)),
+        Absent: () => Effect.succeedNone,
         ...refFailureArms(place.cwd, place.refLabel)
       })
     })
@@ -675,13 +717,7 @@ const makeShape = (execution: Execution): GitShape => {
       b: string
     ): Effect.fn.Return<O.Option<string>, GitCommandError | NotARepositoryError | UnknownRefError> {
       yield* rejectOptionLikeRefs(cwd, [a, b])
-      const invocation = GitCommand.mergeBase(a, b)
-      const classified = yield* runFor(invocation, cwd, "Quiet")
-      return yield* Match.valueTags(classified, {
-        Success: (success) => Effect.succeedSome(trimmed(success.output)),
-        Absent: () => Effect.succeedNone,
-        ...refFailureArms(cwd, `${a}...${b}`)
-      })
+      return yield* runQuietTrimmed(GitCommand.mergeBase(a, b), { cwd, refLabel: `${a}...${b}` })
     })
   )
 
@@ -1197,12 +1233,7 @@ const makeShape = (execution: Execution): GitShape => {
       options: GitConfigScopeOptions
     ): Effect.fn.Return<O.Option<string>, GitCommandError | NotARepositoryError | UnknownRefError> {
       yield* rejectOptionLikeRefs(cwd, [key])
-      const classified = yield* runFor(GitCommand.configGet(key, options), cwd, "Quiet")
-      return yield* Match.valueTags(classified, {
-        Success: (success) => Effect.succeedSome(trimmed(success.output)),
-        Absent: () => Effect.succeedNone,
-        ...refFailureArms(cwd, key)
-      })
+      return yield* runQuietTrimmed(GitCommand.configGet(key, options), { cwd, refLabel: key })
     })
   )
 
@@ -1494,9 +1525,7 @@ const makeShape = (execution: Execution): GitShape => {
         const classified = yield* runFor(invocation(options.index), cwd, "Merge")
         return yield* Match.valueTags(classified, {
           Success: () => Effect.void,
-          ...refFailureArms(cwd, "stash"),
-          MergeConflict: () => Effect.fail(MergeConflictError.make({ cwd })),
-          DirtyWorktree: () => Effect.fail(DirtyWorktreeError.make({ cwd }))
+          ...mergeFailureArms(cwd, "stash")
         })
       })
     )
@@ -1812,9 +1841,7 @@ const makeShape = (execution: Execution): GitShape => {
       const classified = yield* runForNetwork(GitCommand.pull(remote, options), cwd, "Merge")
       return yield* Match.valueTags(classified, {
         Success: () => Effect.void,
-        ...refFailureArms(cwd, givenOr(ref, "(upstream)")),
-        MergeConflict: () => Effect.fail(MergeConflictError.make({ cwd })),
-        DirtyWorktree: () => Effect.fail(DirtyWorktreeError.make({ cwd }))
+        ...mergeFailureArms(cwd, givenOr(ref, "(upstream)"))
       })
     })
   )
@@ -7836,185 +7863,8 @@ export class Git extends Context.Service<Git, GitShape>()($I.id("Git")) {
    * @category layers
    */
   static readonly layerTest = (overrides: Partial<GitStubs>): Layer.Layer<Git> =>
-    Layer.sync(Git, () => {
-      const shape = Git.makeTest(overrides)
-      const add: GitShape["add"] = shape.add
-      const branchCreate: GitShape["branchCreate"] = shape.branchCreate
-      const branchDelete: GitShape["branchDelete"] = shape.branchDelete
-      const branchList: GitShape["branchList"] = shape.branchList
-      const changedFiles: GitShape["changedFiles"] = shape.changedFiles
-      const checkIgnore: GitShape["checkIgnore"] = shape.checkIgnore
-      const checkout: GitShape["checkout"] = shape.checkout
-      const clean: GitShape["clean"] = shape.clean
-      const commit: GitShape["commit"] = shape.commit
-      const commitInfo: GitShape["commitInfo"] = shape.commitInfo
-      const commonDir: GitShape["commonDir"] = shape.commonDir
-      const configGet: GitShape["configGet"] = shape.configGet
-      const configGetAll: GitShape["configGetAll"] = shape.configGetAll
-      const configList: GitShape["configList"] = shape.configList
-      const configRemoveSection: GitShape["configRemoveSection"] = shape.configRemoveSection
-      const configRenameSection: GitShape["configRenameSection"] = shape.configRenameSection
-      const configSet: GitShape["configSet"] = shape.configSet
-      const configUnset: GitShape["configUnset"] = shape.configUnset
-      const currentBranch: GitShape["currentBranch"] = shape.currentBranch
-      const defaultBranch: GitShape["defaultBranch"] = shape.defaultBranch
-      const diffPatch: GitShape["diffPatch"] = shape.diffPatch
-      const fetch: GitShape["fetch"] = shape.fetch
-      const fetchAny: GitShape["fetchAny"] = shape.fetchAny
-      const fetchUnshallow: GitShape["fetchUnshallow"] = shape.fetchUnshallow
-      const forEachRef: GitShape["forEachRef"] = shape.forEachRef
-      const gitDir: GitShape["gitDir"] = shape.gitDir
-      const hashObject: GitShape["hashObject"] = shape.hashObject
-      const isAncestor: GitShape["isAncestor"] = shape.isAncestor
-      const isShallow: GitShape["isShallow"] = shape.isShallow
-      const localOnlyCommitCount: GitShape["localOnlyCommitCount"] = shape.localOnlyCommitCount
-      const log: GitShape["log"] = shape.log
-      const lsFiles: GitShape["lsFiles"] = shape.lsFiles
-      const lsRemote: GitShape["lsRemote"] = shape.lsRemote
-      const lsTree: GitShape["lsTree"] = shape.lsTree
-      const mergeBase: GitShape["mergeBase"] = shape.mergeBase
-      const mergeBaseOption: GitShape["mergeBaseOption"] = shape.mergeBaseOption
-      const mergeTree: GitShape["mergeTree"] = shape.mergeTree
-      const mv: GitShape["mv"] = shape.mv
-      const nameStatus: GitShape["nameStatus"] = shape.nameStatus
-      const notesList: GitShape["notesList"] = shape.notesList
-      const pull: GitShape["pull"] = shape.pull
-      const push: GitShape["push"] = shape.push
-      const refExists: GitShape["refExists"] = shape.refExists
-      const remoteAdd: GitShape["remoteAdd"] = shape.remoteAdd
-      const remoteRemove: GitShape["remoteRemove"] = shape.remoteRemove
-      const remoteSetUrl: GitShape["remoteSetUrl"] = shape.remoteSetUrl
-      const remoteUrl: GitShape["remoteUrl"] = shape.remoteUrl
-      const replaceNotes: GitShape["replaceNotes"] = shape.replaceNotes
-      const repoRoot: GitShape["repoRoot"] = shape.repoRoot
-      const reset: GitShape["reset"] = shape.reset
-      const restore: GitShape["restore"] = shape.restore
-      const revList: GitShape["revList"] = shape.revList
-      const revListCount: GitShape["revListCount"] = shape.revListCount
-      const revParse: GitShape["revParse"] = shape.revParse
-      const rm: GitShape["rm"] = shape.rm
-      const show: GitShape["show"] = shape.show
-      const sparseCheckoutSet: GitShape["sparseCheckoutSet"] = shape.sparseCheckoutSet
-      const stagedChanges: GitShape["stagedChanges"] = shape.stagedChanges
-      const stashApply: GitShape["stashApply"] = shape.stashApply
-      const stashDrop: GitShape["stashDrop"] = shape.stashDrop
-      const stashList: GitShape["stashList"] = shape.stashList
-      const stashPop: GitShape["stashPop"] = shape.stashPop
-      const stashPush: GitShape["stashPush"] = shape.stashPush
-      const status: GitShape["status"] = shape.status
-      const submoduleAbsorbgitdirs: GitShape["submoduleAbsorbgitdirs"] = shape.submoduleAbsorbgitdirs
-      const submoduleAdd: GitShape["submoduleAdd"] = shape.submoduleAdd
-      const submoduleDeinit: GitShape["submoduleDeinit"] = shape.submoduleDeinit
-      const submoduleForeach: GitShape["submoduleForeach"] = shape.submoduleForeach
-      const submoduleInit: GitShape["submoduleInit"] = shape.submoduleInit
-      const submoduleSetBranch: GitShape["submoduleSetBranch"] = shape.submoduleSetBranch
-      const submoduleSetUrl: GitShape["submoduleSetUrl"] = shape.submoduleSetUrl
-      const submoduleStatus: GitShape["submoduleStatus"] = shape.submoduleStatus
-      const submoduleSync: GitShape["submoduleSync"] = shape.submoduleSync
-      const submoduleUpdate: GitShape["submoduleUpdate"] = shape.submoduleUpdate
-      const tagCreate: GitShape["tagCreate"] = shape.tagCreate
-      const tagDelete: GitShape["tagDelete"] = shape.tagDelete
-      const tagList: GitShape["tagList"] = shape.tagList
-      const unstagedChanges: GitShape["unstagedChanges"] = shape.unstagedChanges
-      const untrackedFiles: GitShape["untrackedFiles"] = shape.untrackedFiles
-      const updateRef: GitShape["updateRef"] = shape.updateRef
-      const upstream: GitShape["upstream"] = shape.upstream
-      const workingChanges: GitShape["workingChanges"] = shape.workingChanges
-      const worktreeAdd: GitShape["worktreeAdd"] = shape.worktreeAdd
-      const worktreeList: GitShape["worktreeList"] = shape.worktreeList
-      const worktreeLock: GitShape["worktreeLock"] = shape.worktreeLock
-      const worktreePrune: GitShape["worktreePrune"] = shape.worktreePrune
-      const worktreeRemove: GitShape["worktreeRemove"] = shape.worktreeRemove
-      const worktreeUnlock: GitShape["worktreeUnlock"] = shape.worktreeUnlock
-      return Git.of({
-        add,
-        branchCreate,
-        branchDelete,
-        branchList,
-        changedFiles,
-        checkIgnore,
-        checkout,
-        clean,
-        commit,
-        commitInfo,
-        commonDir,
-        configGet,
-        configGetAll,
-        configList,
-        configRemoveSection,
-        configRenameSection,
-        configSet,
-        configUnset,
-        currentBranch,
-        defaultBranch,
-        diffPatch,
-        fetch,
-        fetchAny,
-        fetchUnshallow,
-        forEachRef,
-        gitDir,
-        hashObject,
-        isAncestor,
-        isShallow,
-        localOnlyCommitCount,
-        log,
-        lsFiles,
-        lsRemote,
-        lsTree,
-        mergeBase,
-        mergeBaseOption,
-        mergeTree,
-        mv,
-        nameStatus,
-        notesList,
-        pull,
-        push,
-        refExists,
-        remoteAdd,
-        remoteRemove,
-        remoteSetUrl,
-        remoteUrl,
-        replaceNotes,
-        repoRoot,
-        reset,
-        restore,
-        revList,
-        revListCount,
-        revParse,
-        rm,
-        show,
-        sparseCheckoutSet,
-        stagedChanges,
-        stashApply,
-        stashDrop,
-        stashList,
-        stashPop,
-        stashPush,
-        status,
-        submoduleAbsorbgitdirs,
-        submoduleAdd,
-        submoduleDeinit,
-        submoduleForeach,
-        submoduleInit,
-        submoduleSetBranch,
-        submoduleSetUrl,
-        submoduleStatus,
-        submoduleSync,
-        submoduleUpdate,
-        tagCreate,
-        tagDelete,
-        tagList,
-        unstagedChanges,
-        untrackedFiles,
-        updateRef,
-        upstream,
-        workingChanges,
-        worktreeAdd,
-        worktreeList,
-        worktreeLock,
-        worktreePrune,
-        worktreeRemove,
-        worktreeUnlock
-      })
-    })
+    Layer.effect(
+      Git,
+      Effect.sync(() => Git.makeTest(overrides))
+    )
 }

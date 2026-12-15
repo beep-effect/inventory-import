@@ -98,25 +98,24 @@ export class OutputTooLarge extends S.TaggedError<OutputTooLarge, { readonly bra
    * @category predicates
    */
   static readonly is = S.is(this)
-
-  /**
-   * The stream's name as git's own words spell it, for a message a person reads.
-   *
-   * **Example** (Spell the stream)
-   *
-   * ```ts
-   * import { OutputTooLarge } from "./run.ts"
-   *
-   * OutputTooLarge.make({ stream: "Stderr", limit: 8 }).streamName
-   * // => "stderr"
-   * ```
-   *
-   * @category formatting
-   */
-  get streamName(): string {
-    return CollectedStream.match(this.stream, { Stdout: () => "stdout", Stderr: () => "stderr" })
-  }
 }
+
+/**
+ * A stream's name as git's own words spell it, for a message a person reads.
+ *
+ * **Example** (Spell the stream)
+ *
+ * ```ts
+ * import { streamName } from "./run.ts"
+ *
+ * streamName("Stderr")
+ * // => "stderr"
+ * ```
+ *
+ * @category formatting
+ */
+export const streamName = (stream: CollectedStream): string =>
+  CollectedStream.match(stream, { Stdout: () => "stdout", Stderr: () => "stderr" })
 
 export declare namespace OutputTooLarge {
   /**

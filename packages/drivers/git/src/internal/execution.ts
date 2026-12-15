@@ -19,7 +19,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { GitInvocation } from "../GitCommand.schema.ts"
 import { GitCommand } from "../GitCommand.schema.ts"
-import { GitOptions } from "../GitModels.schema.ts"
+import type { GitOptions } from "../GitModels.schema.ts"
 import type { ClassifiedFor, ClassifyKind, RunFor } from "./classification.ts"
 import { Classified, runClassified } from "./classification.ts"
 import { BASE_ENV, isOpenSshVariant, sshEnv } from "./sshEnvironment.ts"
@@ -52,9 +52,11 @@ const readAmbient = (name: string): Effect.Effect<O.Option<string>> =>
  * ```ts
  * import * as Effect from "effect/Effect"
  *
- * import { make } from "./execution.ts"
+ * import { GitOptions } from "@beep/git/GitModels"
  *
- * Effect.isEffect(Effect.map(make, (execution) => execution.runFor))
+ * import { makeWith } from "./execution.ts"
+ *
+ * Effect.isEffect(Effect.map(makeWith(GitOptions.make({})), (execution) => execution.runFor))
  * // => true
  * ```
  *
@@ -156,24 +158,3 @@ export const makeWith = Effect.fnUntraced(function* (
   const execution: Execution = { runFor, runForNetwork }
   return execution
 })
-
-/**
- * {@link makeWith} under the default {@link GitOptions}: a 16 MiB per-stream output ceiling and a 30 s per-run
- * timeout.
- *
- * **Example** (Build the default runners)
- *
- * ```ts
- * import * as Effect from "effect/Effect"
- *
- * import { make } from "./execution.ts"
- *
- * Effect.isEffect(make)
- * // => true
- * ```
- *
- * @category constructors
- */
-export const make: Effect.Effect<Execution, never, ChildProcessSpawner.ChildProcessSpawner> = makeWith(
-  GitOptions.make({})
-)

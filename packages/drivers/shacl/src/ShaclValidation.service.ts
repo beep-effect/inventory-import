@@ -141,13 +141,21 @@ const loadShaclRuntime: Effect.Effect<RdfJsRuntime, ShaclEngineError> = Effect.a
   }))
 )
 
+/** A named node and a blank node, each written as the factory's own term. */
+interface ToNodeArms {
+  readonly NamedNode: (value: { readonly value: string }) => ReturnType<RdfJsFactory.DataFactory["namedNode"]>
+  readonly BlankNode: (value: { readonly value: string }) => ReturnType<RdfJsFactory.DataFactory["blankNode"]>
+}
+
+const toNodeArms = (factory: RdfJsFactory.DataFactory): ToNodeArms => ({
+  NamedNode: (value) => factory.namedNode(value.value),
+  BlankNode: (value) => factory.blankNode(value.value)
+})
+
 const toRdfJsSubject =
   (factory: RdfJsFactory.DataFactory) =>
   (subject: Rdf.Subject): RdfJsFactory.Subject =>
-    Rdf.Subject.match(subject, {
-      NamedNode: (value) => factory.namedNode(value.value),
-      BlankNode: (value) => factory.blankNode(value.value)
-    })
+    Rdf.Subject.match(subject, toNodeArms(factory))
 
 const toRdfJsLiteral =
   (factory: RdfJsFactory.DataFactory) =>
@@ -162,8 +170,7 @@ const toRdfJsObject =
   (factory: RdfJsFactory.DataFactory) =>
   (object: Rdf.ObjectTerm): RdfJsFactory.Object =>
     Rdf.ObjectTerm.match(object, {
-      NamedNode: (value) => factory.namedNode(value.value),
-      BlankNode: (value) => factory.blankNode(value.value),
+      ...toNodeArms(factory),
       Literal: toRdfJsLiteral(factory)
     })
 
@@ -172,8 +179,7 @@ const toRdfJsGraph =
   (graph: Rdf.GraphTerm): RdfJsFactory.Graph =>
     Rdf.GraphTerm.match(graph, {
       DefaultGraph: () => factory.defaultGraph(),
-      NamedNode: (value) => factory.namedNode(value.value),
-      BlankNode: (value) => factory.blankNode(value.value)
+      ...toNodeArms(factory)
     })
 
 const toRdfJsQuad =

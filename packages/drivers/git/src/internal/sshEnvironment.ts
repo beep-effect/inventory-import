@@ -97,10 +97,13 @@ const EDGE_WHITESPACE = /^\s+|\s+$/g
 /** A command line without the whitespace at its two edges. */
 const stripEdges = (text: string): string => Str.replace(EDGE_WHITESPACE, "")(text)
 
-/** Text in lower case, so a variant matches whatever case it was written in. */
-const LowerCaseText = S.String.pipe(
+/** An ssh variant as git reads it: without the whitespace at its edges, and in lower case. */
+const SshVariantText = S.String.pipe(
+  S.decode(SchemaTransformation.trim()),
   S.decode(SchemaTransformation.toLowerCase()),
-  $I.annotate("LowerCaseText", { description: "Text in lower case, so a match against it ignores case." }),
+  $I.annotate("SshVariantText", {
+    description: "An ssh variant read as git reads it, without its edge whitespace and in lower case."
+  }),
   withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
 )
 
@@ -123,7 +126,7 @@ const LowerCaseText = S.String.pipe(
  * @category predicates
  */
 export const isOpenSshVariant = (variant: string): boolean =>
-  O.exists(LowerCaseText.decodeOption(stripEdges(variant)), (lower) => HashSet.has(OPENSSH_VARIANTS, lower))
+  O.exists(SshVariantText.decodeOption(variant), (lower) => HashSet.has(OPENSSH_VARIANTS, lower))
 
 /** The program an ssh command runs: the quoted head, or the first word. */
 const sshProgram = (command: string): O.Option<string> =>

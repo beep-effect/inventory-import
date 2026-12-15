@@ -1,13 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import {
-  assertDefined,
-  assertExitFailure,
-  assertFailure,
-  assertNone,
-  assertSome,
-  assertSuccess,
-  assertTrue
-} from "@effect/vitest/utils"
+import { assertDefined, assertExitFailure, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -15,7 +7,6 @@ import * as Exit from "effect/Exit"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -24,16 +15,7 @@ import type { GitmodulesParseError } from "@beep/git/Gitmodules"
 import { Gitmodules, GitmodulesDecodeError, GitmodulesEntry } from "@beep/git/Gitmodules"
 
 import { fcRuns } from "./support/fcRuns.ts"
-
-const ok = <A, E>(result: Result.Result<A, E>): A => {
-  assertSuccess(result, result.pipe(Result.getSuccess, O.getOrThrow))
-  return result.success
-}
-
-const refused = <A, E>(result: Result.Result<A, E>): E => {
-  assertFailure(result, result.pipe(Result.getFailure, O.getOrThrow))
-  return result.failure
-}
+import { ok, refused } from "./support/results.ts"
 
 const decodeFailure = (text: string): GitmodulesParseError => refused(Gitmodules.parseResult(text))
 
