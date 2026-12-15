@@ -756,6 +756,14 @@ it.effect("an import with items in force is not removed: a take-back that keeps 
 )
 
 // ---- the confirm
+/** Ana's confirm press as the import's history keeps it, before its line. */
+const anaPressed = ConfirmPressed.make({
+  organizationId: "org_prairie",
+  by: "ana",
+  byName: "Member ana",
+  plan: "confirm-3",
+  ...counts
+})
 it.effect("a plan built before the last act may not be confirmed after it", () =>
   story(
     Story.given(
@@ -771,17 +779,7 @@ it.effect("a plan built before the last act may not be confirmed after it", () =
     Story.then(life, confirmed(3)),
     // The press is kept on the import's history at once, under the name the member record holds; its line follows the
     // write of its items.
-    Story.streamed(
-      ImportHistory,
-      life,
-      ConfirmPressed.make({
-        organizationId: "org_prairie",
-        by: "ana",
-        byName: "Member ana",
-        plan: "confirm-3",
-        ...counts
-      })
-    )
+    Story.streamed(ImportHistory, life, anaPressed)
   )
 )
 it.effect("a plan that would do something else than the button said is refused: the stored items changed", () =>
