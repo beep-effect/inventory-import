@@ -195,14 +195,15 @@ export const observeWinkWorkflow: {
 const messageOf = (error: unknown): string =>
   P.hasProperty(error, "message") && P.isString(error.message) ? error.message : Inspectable.toStringUnknown(error)
 
-const noKind: WinkFailureKind = () => O.none()
-
-const reasonOf: {
-  (kindOf: WinkFailureKind): (error: unknown) => { readonly reason?: string }
-  (error: unknown, kindOf: WinkFailureKind): { readonly reason?: string }
-} = dual(2, (error: unknown, kindOf: WinkFailureKind): { readonly reason?: string } =>
-  O.match(kindOf(error), { onNone: () => ({}), onSome: (reason) => ({ reason }) })
-)
+/** The kind `kindOf` names for the failure, as the tool error's optional reason; none without a `kindOf`. */
+const reasonOf = (input: {
+  readonly error: unknown
+  readonly kindOf: O.Option<WinkFailureKind>
+}): { readonly reason?: string } =>
+  input.kindOf.pipe(
+    O.flatMap((kind) => kind(input.error)),
+    O.match({ onNone: () => ({}), onSome: (reason) => ({ reason }) })
+  )
 
 /**
  * An expected wink driver failure as the structured error an AI tool returns.
@@ -242,9 +243,15 @@ export const makeWinkToolError: {
    */
   (error: unknown, options: WinkToolErrorInput): AiToolError
 } = dual(2, (error: unknown, options: WinkToolErrorInput): AiToolError => {
-  const { kindOf = noKind, ...fields } = options
+  const { kindOf, ...fields } = options
   const { operation, retryable, toolName } = WinkToolObservationOptions.make(fields)
-  return AiToolError.make({ message: messageOf(error), operation, ...reasonOf(error, kindOf), retryable, toolName })
+  return AiToolError.make({
+    message: messageOf(error),
+    operation,
+    ...reasonOf({ error, kindOf: O.fromUndefinedOr(kindOf) }),
+    retryable,
+    toolName
+  })
 })
 
 const logToolFailure =
