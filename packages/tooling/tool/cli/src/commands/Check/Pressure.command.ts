@@ -18,6 +18,7 @@ import { CensusCache } from "../Ci/CensusCache.service.ts"
 import { summaryLine } from "../Ci/CensusQuota.rules.ts"
 import { CiGitHub, CiGitHubLive } from "../Ci/CiGitHub.service.ts"
 import { EditRecords } from "../Hook/EditRecords.service.ts"
+import { ToldRecord } from "../Orchestrator/ToldRecord.service.ts"
 import { PressureTake } from "./Pressure.schema.ts"
 import { Pressure } from "./Pressure.service.ts"
 import { pressureLines } from "./Pressure.task.ts"
@@ -51,12 +52,14 @@ export const pressure = Effect.fn("Check.pressure")(function* (
  * @category programs
  */
 export const checkPressureCommand = Command.make("pressure", censusFlags, (options) => pressure(options)).pipe(
-  Command.provide(Pressure.layer.pipe(Layer.provideMerge(Layer.mergeAll(CiGitHubLive, EditRecords.layer)))),
+  Command.provide(
+    Pressure.layer.pipe(Layer.provideMerge(Layer.mergeAll(CiGitHubLive, EditRecords.layer, ToldRecord.layer)))
+  ),
   Command.withShortDescription(
     "The refusals of a window, from the edit record and from ci.yml's runs: each check, its stage, its harness and the time from the write to the read"
   ),
   Command.withDescription(
-    "Reads the edit record (`beep/edit-hook.ndjson` and its archive in the git common dir) and the completed runs of `ci.yml` in a window (the last seven days by default), through the same `gh` reads as `ci census`, with the same flags. Prints one line a refusal: the check, the stage (edit, commit, push or ci), the harness (or ci, or unknown when an edit line names none), and the time from the write to the read. An edit that refused is one line per law that refused, written when the call began and read when the call ended. A failed or timed-out CI job is one line, named by the job, and its write and its read are unknown, so the line says \"write or read unknown\" and it is left out of the median: the commit's time is later than the write, and the job's end is when the check refused, not when a session read the log. A job counts whole, because the jobs list does not say which step failed. A refusal is late when its check is on the committed late list, is a partition's name, or is a workflow job whose name is written in ci.yml and that holds a refusing step. The median and the 90th percentile are nearest rank over the late refusals that have both ends. A window that left runs unread (`--budget`) withholds that median in the text; `--json` still encodes the numbers of what was read, with `complete` false. Also prints the edit calls in the window, the 95th percentile of their time and the highest peak memory the record holds. It does not exit non-zero when a call is long or large. Ends with the line `ci census` ends with, on standard error with `--json`."
+    'Reads the edit record (`beep/edit-hook.ndjson` and its archive in the git common dir), the tell\'s record and the completed runs of `ci.yml` in a window (the last seven days by default), through the same `gh` reads as `ci census`, with the same flags. Prints one line a refusal: the check, the stage (edit, commit, push or ci), the harness (or ci, or unknown when an edit line names none), and the time from the write to the read. An edit that refused is one line per law that refused, written when the call began and read when the call ended. A failed or timed-out CI job is one line, named by the job, and its write is unknown, so it is left out of the median: the commit\'s time is later than the write. Its read is when the tell sent its refusal lines to the owning session (`beep/told.ndjson`, a line marked Sent whose job name and end match); a job the tell did not send keeps its read unknown too. The line says "write unknown" or "write or read unknown". A refusal repeated on the next push counts again. A job counts whole, because the jobs list does not say which step failed. A refusal is late when its check is on the committed late list, is a partition\'s name, or is a workflow job whose name is written in ci.yml and that holds a refusing step. The median and the 90th percentile are nearest rank over the late refusals that have both ends. A window that left runs unread (`--budget`) withholds that median in the text; `--json` still encodes the numbers of what was read, with `complete` false. Also prints the edit calls in the window, the 95th percentile of their time and the highest peak memory the record holds. It does not exit non-zero when a call is long or large. Ends with the line `ci census` ends with, on standard error with `--json`.'
   ),
   examples([
     { does: "The refusals of the last seven days" },
