@@ -45,7 +45,12 @@ class ReworkReading extends S.Opaque<ReworkReading, { readonly brand: unique sym
   )
 }
 
-const redMain = (checks: ReadonlyArray<CheckRun.Encoded>): O.Option<boolean> => {
+/**
+ * The sweep's main-check verdict, shared by rates and individual proposal follow-up.
+ *
+ * @category getters
+ */
+export const redMain = (checks: ReadonlyArray<CheckRun.Encoded>): O.Option<boolean> => {
   if (A.some(checks, (check) => Conclusion.is.Failure(check.conclusion))) return O.some(true)
   const successful = A.some(checks, (check) => Conclusion.is.Success(check.conclusion))
   const finished = A.every(
@@ -54,6 +59,32 @@ const redMain = (checks: ReadonlyArray<CheckRun.Encoded>): O.Option<boolean> => 
   )
   return successful && finished ? O.some(false) : O.none()
 }
+
+/**
+ * Read the counted merge at the exact main tip shared by the whole observation.
+ *
+ * @category programs
+ */
+export const pinnedRework = Effect.fn("agents.pinnedRework")(function* (input: {
+  readonly cwd: string
+  readonly repository: string
+  readonly file: string
+  readonly merge: string
+  readonly tip: CommitId
+}): Effect.fn.Return<O.Option<boolean>, TransferStopped | S.SchemaError, ChildProcessSpawner.ChildProcessSpawner> {
+  const raw = yield* runOutcomeReader({
+    program: "beep-cli",
+    cwd: input.cwd,
+    args: ["docs", "rework", input.repository, "--enrollment", input.file, "--merge", input.merge]
+  }).pipe(Effect.option)
+  if (O.isNone(raw)) return O.none()
+  const result = yield* ReworkReading.FromJson.decodeEffect(raw.value)
+  if (result.repository !== input.repository || result.merge !== input.merge || result.through !== input.tip)
+    return yield* TransferStopped.make({
+      reason: "Rework evidence does not match the pinned main history. Retry the report."
+    })
+  return result.mark === "Unknown" ? O.none() : O.some(result.mark === "Reworked")
+})
 
 const rate = (marks: ReadonlyArray<O.Option<boolean>>): string => {
   const judged = A.getSomes(marks)
@@ -106,8 +137,6 @@ export const outcomeRates = Effect.fn("agents.rates")(function* (
     `Attribution: ${attributed.length} commits have one Claude Code session with Git evidence; ${report.total - attributed.length} have no unique attribution.`
   )
   const readChecks = mainChecks(enrolled)
-  const pinned = (merge: string) => (reading: ReworkReading) =>
-    reading.repository === enrolled.repository && reading.merge === merge && reading.through === tip
   const readings = yield* Effect.forEach(
     attributed,
     Effect.fnUntraced(function* ({
@@ -118,23 +147,12 @@ export const outcomeRates = Effect.fn("agents.rates")(function* (
       TransferStopped | S.SchemaError,
       ChildProcessSpawner.ChildProcessSpawner
     > {
-      const raw = yield* runOutcomeReader({
-        program: "beep-cli",
+      const rework = yield* pinnedRework({
         cwd: path.resolve("."),
-        args: ["docs", "rework", input.repository, "--enrollment", input.file, "--merge", merge]
-      }).pipe(Effect.option)
-      const rework = yield* O.match(raw, {
-        onNone: () => Effect.succeed(O.none<boolean>()),
-        onSome: Effect.fnUntraced(function* (
-          text: string
-        ): Effect.fn.Return<O.Option<boolean>, TransferStopped | S.SchemaError> {
-          const result = yield* ReworkReading.FromJson.decodeEffect(text)
-          if (!pinned(merge)(result))
-            return yield* TransferStopped.make({
-              reason: "Rework evidence does not match the pinned main history. Retry the report."
-            })
-          return result.mark === "Unknown" ? O.none() : O.some(result.mark === "Reworked")
-        })
+        repository: input.repository,
+        file: input.file,
+        merge,
+        tip
       })
       const checks = yield* readChecks(merge)
       const model = yield* settingLabel(settings.modelAnswered)

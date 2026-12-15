@@ -279,8 +279,12 @@ class ReworkResult extends S.Opaque<ReworkResult, { readonly brand: unique symbo
   )
 }
 
-/** The reverts on first-parent main, keyed by the commit each reverts. */
-const revertsOn = Effect.fn("replay.revertsOn")(function* (input: {
+/**
+ * The reverts on first-parent main, keyed by the commit each reverts.
+ *
+ * @category programs
+ */
+export const revertsOn = Effect.fn("replay.revertsOn")(function* (input: {
   readonly clone: string
   readonly tip: CommitId
 }): Effect.fn.Return<
