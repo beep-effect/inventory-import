@@ -19,6 +19,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
+import { CensusSpan } from "../Ci/Census.schema.ts"
 
 /**
  * Where a check refused
@@ -308,18 +309,32 @@ export declare namespace PressureReport {
   }
 }
 
+const weeklySample = LiteralKit([
+  "OpenWindow",
+  "DifferentDuration",
+  "PartialCensus",
+  "NoUsefulReplies",
+  "NoUsefulLateReplies",
+  "Measured"
+]).pipe($I.annotate("WeeklySample", { description: "Whether a full week has measured useful late replies" }))
+
 /**
  * A window's report, and whether every run in the window was read
  *
  * **Details**
  *
  * `complete` is false when the census's budget left runs unread. The median of a partial window is withheld: part of
- * the runs would read as the whole. `note` says what was left.
+ * the runs would read as the whole. `note` says what was left. `weekly` checks duration, elapsed time and sample
+ * availability separately. A measured week still needs its coverage, percentiles and cost reviewed.
  *
  * @category models
  */
 export class PressureTake extends S.Opaque<PressureTake, { readonly brand: unique symbol }>()(
   S.Struct({
+    repository: S.NonEmptyString.pipe(S.annotateKey({ description: "Repository whose CI runs were read" })),
+    span: CensusSpan.pipe(S.annotateKey({ description: "Requested window after resolving defaults" })),
+    asOf: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the census began" })),
+    weekly: weeklySample.pipe(S.annotateKey({ description: "Whether this sample can supply weekly late timings" })),
     report: PressureReport.pipe(S.annotateKey({ description: "The window's report" })),
     complete: S.Boolean.pipe(S.annotateKey({ description: "Whether every run in the window was read" })),
     note: S.String.pipe(
@@ -344,6 +359,16 @@ export declare namespace PressureTake {
    * @category models
    */
   export interface Encoded {
+    readonly repository: string
+    readonly span: CensusSpan.Encoded
+    readonly asOf: string
+    readonly weekly:
+      | "OpenWindow"
+      | "DifferentDuration"
+      | "PartialCensus"
+      | "NoUsefulReplies"
+      | "NoUsefulLateReplies"
+      | "Measured"
     readonly report: PressureReport.Encoded
     readonly complete: boolean
     readonly note?: string

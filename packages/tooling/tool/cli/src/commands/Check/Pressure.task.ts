@@ -26,7 +26,7 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
-import type { WorkflowJob } from "../Ci/Census.schema.ts"
+import type { CensusSpan, WorkflowJob } from "../Ci/Census.schema.ts"
 import { Conclusion } from "../Ci/Census.schema.ts"
 import type { EditRecord } from "../Hook/EditOnce.schema.ts"
 import { EditOutcome } from "../Hook/EditOnce.schema.ts"
@@ -284,6 +284,32 @@ const unknownWhy = (refusal: Refusal): string => {
 const timeWord = (refusal: Refusal): string =>
   O.match(spanOf(refusal), { onNone: () => unknownWhy(refusal), onSome: Duration.format })
 
+interface Reading {
+  readonly repository: string
+  readonly span: CensusSpan
+  readonly asOf: DateTime.Utc
+  readonly report: PressureReport
+  readonly note: O.Option<string>
+}
+
+const weeklySampleOf = ({ span, asOf, report, note }: Reading): PressureTake["weekly"] => {
+  if (DateTime.isGreaterThan(span.until, asOf)) return "OpenWindow"
+  if (!Duration.equals(DateTime.distance(span.since, span.until), Duration.days(7))) return "DifferentDuration"
+  if (O.isSome(note)) return "PartialCensus"
+  if (report.useful.samples === 0) return "NoUsefulReplies"
+  if (report.lateUseful.samples === 0) return "NoUsefulLateReplies"
+  return "Measured"
+}
+
+/**
+ * Keep the requested window and the census start with the observed counts.
+ * A complete census alone cannot establish a useful weekly sample.
+ *
+ * @category converting
+ */
+export const pressureTakeOf = (reading: Reading): PressureTake =>
+  PressureTake.make({ ...reading, complete: O.isNone(reading.note), weekly: weeklySampleOf(reading) })
+
 const timingLine = (timing: PressureReport["useful"]): string =>
   `useful ${timing.samples}  generic ${timing.generic}  unknown ${timing.unknown}  median ${shown(timing.median)}  p90 ${shown(timing.p90)}`
 
@@ -317,6 +343,9 @@ export const pressureLines = (take: PressureTake): ReadonlyArray<string> => {
   const shareLines = A.map(report.shares, (share) => `share  ${share.check}  ${share.count} of ${share.of}`)
   const peak = O.match(report.editPeak, { onNone: () => "not measured", onSome: ByteSize.format })
   return A.flatten([
+    [
+      `${take.repository}  ${DateTime.formatIso(take.span.since)} to ${DateTime.formatIso(take.span.until)}  weekly sample: ${take.weekly}`
+    ],
     O.match(take.note, { onNone: () => A.empty<string>(), onSome: (note) => [note] }),
     refusalLines,
     medianLines,

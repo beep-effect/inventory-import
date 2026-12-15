@@ -58,3 +58,24 @@ locations in the reduced example and the proposed correction, then checks the re
 
 Hosted CI runs the cases with `bun run --cwd packages/tooling/tool/cli test:second LawsByFile.test.ts`.
 This comparison tests agreement. It does not measure delivery time or activate either law at the edit.
+
+## Reading a week
+
+At `f8a10f5886` the JSON gave no date range. Its `complete` field meant that the census had read
+all the completed runs it found. A one-hour window could be complete. The report now keeps the CI
+repository, resolved `span` and census start `asOf` alongside that flag. Read `weekly` separately.
+
+- `OpenWindow` means the requested end had not arrived when the census began.
+- `DifferentDuration` means the two instants are not seven days apart.
+- `PartialCensus` means the budget left runs unread. Repeat the command to continue from the cache.
+- `NoUsefulReplies` and `NoUsefulLateReplies` distinguish missing useful observations overall
+  from a window where only the existing edit checks supplied useful observations.
+- `Measured` means an elapsed week with the listed runs read and at least one useful late observation.
+  Compare the median and p90 against 40 and 180 seconds, respectively. Report the excluded counts,
+  harness and clone coverage, edit p95 and peak memory. This status alone cannot establish coverage
+  or timing targets. Check again after jobs created in the window finish.
+
+At 18:34 UTC two reads of the December 15 hour above with `--budget 5 --json` left one run and then
+none. The second read used 41 cached runs and three GitHub calls. It returned `complete: true` and
+`weekly: DifferentDuration`, with 43 unknowns and no measured replies. The focused pressure tests
+also exercised a future cutoff, a short week, an incomplete census and empty samples.

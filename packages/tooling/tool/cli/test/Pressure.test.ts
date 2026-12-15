@@ -16,15 +16,30 @@ import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import type { PressureHarness } from "../src/commands/Check/Pressure.schema.ts"
 import { PressureTake } from "../src/commands/Check/Pressure.schema.ts"
-import { lateNamesOf, nearestRank, pressureLines, reportOf } from "../src/commands/Check/Pressure.task.ts"
-import { WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
+import {
+  lateNamesOf,
+  nearestRank,
+  pressureLines,
+  pressureTakeOf,
+  reportOf
+} from "../src/commands/Check/Pressure.task.ts"
+import { CensusSpan, WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
 import { EditRecord, EditTimes, LawCount } from "../src/commands/Hook/EditOnce.schema.ts"
 import { LateChecksFinding, lateCheckFindings } from "../src/commands/Laws/LateChecks.check.ts"
 import { ToldEntry } from "../src/commands/Orchestrator/Tell.schema.ts"
 
 const at = DateTime.makeUnsafe
+
+const week = {
+  repository: "owner/name",
+  asOf: at("2026-12-17T00:00:00Z"),
+  span: CensusSpan.make({ since: at("2026-12-10T00:00:00Z"), until: at("2026-12-17T00:00:00Z") }),
+  note: O.none<string>()
+}
 
 const oldLine =
   '{"v":1,"at":"2026-12-05T10:00:00.000Z","hook":"edit","outcome":"Passed","fixEnd":"NotRun","passes":0,"deferred":0,"failed":[],"laws":[],"ms":{"fix":0,"total":10}}'
@@ -97,7 +112,7 @@ describe("a window's refusals", () => {
       ["Fallow audit", 1, 2],
       ["shapes", 1, 2]
     ])
-    const lines = pressureLines(PressureTake.make({ report, complete: true, note: O.none() }))
+    const lines = pressureLines(pressureTakeOf({ ...week, report }))
     expect(A.some(lines, (line) => line === "shapes  edit  claude-code  900ms")).toBe(true)
     expect(A.some(lines, (line) => line === "Fallow audit  ci  ci  write or read unknown")).toBe(true)
     expect(A.some(lines, (line) => line === "late median: 900ms")).toBe(true)
@@ -152,9 +167,36 @@ describe("a window's refusals", () => {
       expect.objectContaining({ check: "comment-paths", harness: "codex", timing: report.lateUseful })
     )
     expect(report.byCheck).toContainEqual(expect.objectContaining({ check: "unions", harness: "cursor" }))
-    const partial = pressureLines(PressureTake.make({ report, complete: false, note: O.none() }))
+    expect(pressureTakeOf({ ...week, report }).weekly).toBe("Measured")
+    const earlyOnly = reportOf({ records: [observed(450)(O.some("unions"))], jobs: [], told: [], late: () => false })
+    expect(pressureTakeOf({ ...week, report: earlyOnly }).weekly).toBe("NoUsefulLateReplies")
+    const unread = pressureTakeOf({ ...week, report, note: O.some("one run unread") })
+    expect(unread).toMatchObject({ complete: false, weekly: "PartialCensus" })
+    const partial = pressureLines(unread)
     expect(A.some(partial, Str.includes("p90"))).toBe(false)
   })
+
+  it.effect(
+    "records the requested week even when the census is complete but time or observations are missing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const report = reportOf({ records: [], jobs: [], told: [], late: () => true })
+      const future = pressureTakeOf({ ...week, report, asOf: at("2026-12-16T23:59:59.999Z") })
+      expect(future).toMatchObject({ complete: true, weekly: "OpenWindow" })
+      const shorter = CensusSpan.make({ since: at("2026-12-10T00:00:00.001Z"), until: week.span.until })
+      expect(pressureTakeOf({ ...week, span: shorter, report }).weekly).toBe("DifferentDuration")
+      const take = pressureTakeOf({ ...week, report })
+      const encoded = yield* PressureTake.FromJson.encodeEffect(take)
+      const read = yield* UnknownValue.FromJson.decodeEffect(encoded)
+      const expected: Partial<PressureTake.Encoded> = {
+        repository: week.repository,
+        span: { since: "2026-12-10T00:00:00.000Z", until: "2026-12-17T00:00:00.000Z" },
+        asOf: "2026-12-17T00:00:00.000Z",
+        complete: true,
+        weekly: "NoUsefulReplies"
+      }
+      expect(read).toMatchObject(expected)
+    })
+  )
 
   it("does not assign a percentile to an empty window", () => {
     const report = reportOf({ records: [], jobs: [], told: [], late: () => true })
@@ -201,7 +243,7 @@ describe("a window's refusals", () => {
     ])
     expect(report.lateComplete).toBe(0)
     expect(report.lateIncomplete).toBe(3)
-    const lines = pressureLines(PressureTake.make({ report, complete: true, note: O.none() }))
+    const lines = pressureLines(pressureTakeOf({ ...week, report }))
     expect(A.some(lines, (line) => line === "The root laws  ci  ci  write unknown")).toBe(true)
     expect(A.some(lines, (line) => line === "Fallow audit  ci  ci  write or read unknown")).toBe(true)
     expect(A.some(lines, (line) => line === "late with an unknown end: 1 (write unknown)")).toBe(true)
