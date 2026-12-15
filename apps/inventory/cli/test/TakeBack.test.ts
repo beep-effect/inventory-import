@@ -22,7 +22,7 @@ import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
 import { JourneyFailed } from "../src/commands/Journey/Journey.errors.ts"
 import { Journey } from "../src/commands/Journey/Journey.service.ts"
 import type { TookBackSeen } from "../src/commands/Journey/TakeBack.rules.ts"
-import { itemsListed, removedIn, takeBackDifferences } from "../src/commands/Journey/TakeBack.rules.ts"
+import { itemsListed, removedIn, safeToRecover, takeBackDifferences } from "../src/commands/Journey/TakeBack.rules.ts"
 import { isolatedSample } from "../src/commands/Journey/TakeBackSample.task.ts"
 import { built, cliOf, noTools, ranIn } from "./support/folder.ts"
 
@@ -74,6 +74,26 @@ describe("what take-back reads", () => {
     expect(itemsListed("No items yet. Import a file to create them.")).toEqual(O.some(0))
     expect(removedIn("items_messy.csv: removed 155")).toEqual(O.some(155))
     expect(removedIn("Dana Whitfield · Dec 10")).toEqual(O.none())
+  })
+})
+
+describe("recovering a pending import", () => {
+  const original = { created: 155, updated: 0, restorable: 0, changedCount: 0, removable: 155, confirmations: 1 }
+
+  it("allows a single creation-only confirmation with every item removable", () => {
+    expect(safeToRecover(original)).toBe(true)
+  })
+
+  it.each([
+    { confirmations: 0 },
+    { confirmations: 2 },
+    { updated: 1 },
+    { restorable: 1 },
+    { changedCount: 1 },
+    { removable: 154 },
+    { created: 0, removable: 0 }
+  ])("refuses automatic recovery with %j", (change) => {
+    expect(safeToRecover({ ...original, ...change })).toBe(false)
   })
 })
 

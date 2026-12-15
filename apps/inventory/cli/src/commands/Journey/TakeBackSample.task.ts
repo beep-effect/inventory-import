@@ -29,6 +29,7 @@ import { $I } from "../../../../src/internal/identity.ts"
 import { step, stepLimit } from "./ImportSample.command.ts"
 import type { StepThrew } from "./Journey.errors.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
+import { safeToRecover } from "./TakeBack.rules.ts"
 
 class PendingTakeBack extends S.Opaque<PendingTakeBack, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -80,6 +81,30 @@ interface Site {
   readonly folder: string
 }
 
+const needsNoRecovery = (view: ImportView): boolean =>
+  ImportStatus.is.TakenBack(view.status) ||
+  (ImportStatus.is.Open(view.status) && O.isNone(view.result) && A.isReadonlyArrayEmpty(view.takeBack.confirms))
+
+const recoveryVersion = Effect.fn("journey.takeBack.recoveryVersion")(function* (
+  view: ImportView
+): Effect.fn.Return<number, JourneyFailed> {
+  if (
+    !ImportStatus.is.Imported(view.status) ||
+    O.isNone(view.press) ||
+    O.isNone(view.result) ||
+    !safeToRecover({
+      created: view.result.value.created,
+      updated: view.result.value.updated,
+      restorable: view.takeBack.restorable,
+      changedCount: view.takeBack.changedCount,
+      removable: view.takeBack.removable,
+      confirmations: A.length(view.takeBack.confirms)
+    })
+  )
+    return yield* JourneyFailed.make({ message: `Pending import ${view.id} is not safe to take back automatically` })
+  return view.press.value.seen
+})
+
 const recover = Effect.fn("journey.takeBack.recover")(function* (
   input: Site & { readonly pending: PendingTakeBack }
 ): Effect.fn.Return<void, StepThrew | JourneyFailed> {
@@ -102,21 +127,8 @@ const recover = Effect.fn("journey.takeBack.recover")(function* (
     return view
   })
   const view = yield* read()
-  if (ImportStatus.is.TakenBack(view.status)) return
-  if (ImportStatus.is.Open(view.status) && O.isNone(view.result) && A.isReadonlyArrayEmpty(view.takeBack.confirms))
-    return
-  if (
-    !ImportStatus.is.Imported(view.status) ||
-    O.isNone(view.press) ||
-    O.isNone(view.result) ||
-    view.result.value.updated !== 0 ||
-    view.takeBack.restorable !== 0 ||
-    view.takeBack.changedCount !== 0 ||
-    view.takeBack.removable !== view.result.value.created ||
-    A.length(view.takeBack.confirms) !== 1
-  )
-    return yield* JourneyFailed.make({ message: `Pending import ${pending.id} is not safe to take back automatically` })
-  const seen = view.press.value.seen
+  if (needsNoRecovery(view)) return
+  const seen = yield* recoveryVersion(view)
   const commandId = yield* Effect.sync(() => SecureRandom.uuidV4Unsafe())
   const response = yield* step(() =>
     page.request.post(`${address}/take-back`, {

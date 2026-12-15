@@ -16,6 +16,26 @@ import type { Seen } from "./ImportSample.rules.ts"
 import { countLabels, firstNumber, seenRecord, spaced, verdictJson } from "./ImportSample.rules.ts"
 
 /**
+ * A retry may undo just one confirmation that only created items, all still removable.
+ *
+ * @category predicates
+ */
+export const safeToRecover = (input: {
+  readonly created: number
+  readonly updated: number
+  readonly restorable: number
+  readonly changedCount: number
+  readonly removable: number
+  readonly confirmations: number
+}): boolean =>
+  input.confirmations === 1 &&
+  input.created > 0 &&
+  input.updated === 0 &&
+  input.restorable === 0 &&
+  input.changedCount === 0 &&
+  input.removable === input.created
+
+/**
  * The words the journey presses and waits for after the import.
  *
  * @category constants
