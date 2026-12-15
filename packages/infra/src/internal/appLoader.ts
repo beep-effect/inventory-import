@@ -113,13 +113,13 @@ const handle = Effect.fn("AppLoader.handle")(function* (
  */
 export default {
   fetch(request: Request, env: Bindings) {
-    return handle(request).pipe(
+    const response = handle(request).pipe(
       Effect.provideService(
         AppLoader,
         AppLoader.make({ repository: repositoryFor(env.APP_HISTORY), executor: executorFor(env), limits })
       ),
-      Effect.catchCause(() => Effect.succeed(new Response("Refused", { status: 422 }))),
-      Effect.runPromise
+      Effect.catchCause(() => Effect.succeed(new Response("Refused", { status: 422 })))
     )
+    return Effect.runPromise(response)
   }
 }
