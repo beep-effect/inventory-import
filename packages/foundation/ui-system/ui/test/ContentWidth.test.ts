@@ -76,3 +76,16 @@ it.each([
   expect(registry.get(sidebarTakes)).toBe(reserved)
   registry.dispose()
 })
+
+it("releases the original viewport after the global window is removed", () => {
+  const browser = new Viewport()
+  const add = vi.spyOn(browser, "addEventListener")
+  const remove = vi.spyOn(browser, "removeEventListener")
+  vi.stubGlobal("window", browser)
+  const registry = AtomRegistry.make()
+  registry.mount(contentWidth)
+  vi.unstubAllGlobals()
+  registry.dispose()
+  expect(add).toHaveBeenCalledTimes(1)
+  expect(remove.mock.calls).toEqual(add.mock.calls)
+})

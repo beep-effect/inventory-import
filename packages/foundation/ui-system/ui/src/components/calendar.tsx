@@ -26,6 +26,8 @@ import { cn } from "cn"
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import type * as React from "react"
 
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
 import { buttonVariants } from "@inventory/ui/components/button"
 
 // ui-sdk's Calendar: values are ISO strings ("YYYY-MM-DD"; a month is "YYYY-MM"), a single date or `null`, a sorted
@@ -48,11 +50,7 @@ function CalendarPrevious({
 }) {
   return (
     <CalendarPreviousPart
-      className={cn(
-        buttonVariants({ variant: buttonVariant }),
-        "size-(--cell-size) p-0 select-none data-disabled:opacity-50 rtl:[&>svg]:rotate-180",
-        className
-      )}
+      className={cn(buttonVariants({ variant: buttonVariant }), controlParts.CalendarPrevious.className, className)}
       {...props}
     >
       {children ?? <ChevronLeftIcon className="size-4" aria-hidden="true" />}
@@ -72,11 +70,7 @@ function CalendarNext({
 }) {
   return (
     <CalendarNextPart
-      className={cn(
-        buttonVariants({ variant: buttonVariant }),
-        "size-(--cell-size) p-0 select-none data-disabled:opacity-50 rtl:[&>svg]:rotate-180",
-        className
-      )}
+      className={cn(buttonVariants({ variant: buttonVariant }), controlParts.CalendarNext.className, className)}
       {...props}
     >
       {children ?? <ChevronRightIcon className="size-4" aria-hidden="true" />}
@@ -84,15 +78,9 @@ function CalendarNext({
   )
 }
 
-function CalendarHeading({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof CalendarHeadingPart>, "className"> & { readonly className?: string }) {
-  return <CalendarHeadingPart className={cn("text-sm font-medium select-none", className)} {...props} />
-}
+const CalendarHeading = styledPart(CalendarHeadingPart)(controlParts.CalendarHeading)
 
-const selectClasses =
-  "h-8 rounded-md border border-input bg-transparent px-2 text-sm font-medium shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 data-disabled:opacity-50 dark:bg-input/30 [&>option]:bg-popover [&>option]:text-popover-foreground"
+const selectClasses = controlParts.CalendarSelect.className
 
 function CalendarMonthSelect({
   className,
@@ -108,37 +96,13 @@ function CalendarYearSelect({
   return <CalendarYearSelectPart className={cn(selectClasses, className)} {...props} />
 }
 
-function CalendarGrid({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof CalendarGridPart>, "className"> & { readonly className?: string }) {
-  return <CalendarGridPart className={cn("w-full border-collapse", className)} {...props} />
-}
+const CalendarGrid = styledPart(CalendarGridPart)(controlParts.CalendarGrid)
 
-function CalendarWeekdays({ className, ...props }: React.ComponentProps<typeof CalendarWeekdaysPart>) {
-  return <CalendarWeekdaysPart className={cn("[&>tr]:flex", className)} {...props} />
-}
+const CalendarWeekdays = styledPart(CalendarWeekdaysPart)(controlParts.CalendarWeekdays)
 
-function CalendarWeekday({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof CalendarWeekdayPart>, "className"> & { readonly className?: string }) {
-  return (
-    <CalendarWeekdayPart
-      className={cn("flex-1 rounded-md text-[0.8rem] font-normal text-muted-foreground select-none", className)}
-      {...props}
-    />
-  )
-}
+const CalendarWeekday = styledPart(CalendarWeekdayPart)(controlParts.CalendarWeekday)
 
-function CalendarWeeks({ className, ...props }: React.ComponentProps<typeof CalendarWeeksPart>) {
-  return (
-    <CalendarWeeksPart
-      className={cn("[&>tr]:mt-2 [&>tr]:flex [&>tr]:w-full [&>tr>td]:flex-1 [&>tr>td]:p-0", className)}
-      {...props}
-    />
-  )
-}
+const CalendarWeeks = styledPart(CalendarWeeksPart)(controlParts.CalendarWeeks)
 
 // A range draws its ends filled and the days between in the accent colour; a single selected day is filled. Today is
 // marked while it is not selected, and the days of the months around fade.
@@ -154,7 +118,7 @@ function CalendarDay({
     <CalendarDayPart
       className={cn(
         buttonVariants({ variant: buttonVariant, size: "icon" }),
-        "relative flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 leading-none font-normal select-none focus-visible:z-10 data-disabled:text-muted-foreground data-disabled:opacity-50 data-outside:not-data-selected:text-muted-foreground data-preview:not-data-range-start:not-data-range-end:rounded-none data-preview:not-data-range-start:not-data-range-end:bg-accent data-range-end:rounded-l-none data-range-end:bg-primary data-range-end:text-primary-foreground data-range-middle:rounded-none data-range-middle:bg-accent data-range-middle:text-accent-foreground data-range-start:rounded-r-none data-range-start:bg-primary data-range-start:text-primary-foreground data-range-start:data-range-end:rounded-md data-selected:not-data-range-middle:bg-primary data-selected:not-data-range-middle:text-primary-foreground data-today:not-data-selected:bg-accent data-today:not-data-selected:text-accent-foreground data-unavailable:text-muted-foreground data-unavailable:line-through dark:hover:text-accent-foreground",
+        controlParts.CalendarDay.className,
         className
       )}
       {...props}
@@ -183,10 +147,7 @@ function Calendar({
     <CalendarPart
       showOutsideDays={showOutsideDays}
       months={months}
-      className={cn(
-        "group/calendar flex w-fit flex-col gap-4 bg-background p-3 [--cell-size:--spacing(8)] [[data-slot=card-content]_&]:bg-transparent [[data-slot=popover-content]_&]:bg-transparent",
-        className
-      )}
+      className={cn(controlParts.Calendar.className, className)}
       {...props}
     >
       {children ?? (

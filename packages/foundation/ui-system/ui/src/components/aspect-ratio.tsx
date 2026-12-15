@@ -2,6 +2,8 @@ import type { RenderProp } from "@ui-sdk/react/primitive"
 import { renderElement } from "@ui-sdk/react/primitive"
 import { cn } from "cn"
 
+import { layoutParts } from "@inventory/ui/components/LayoutParts.data"
+
 // One `div` holding its width-to-height ratio with CSS `aspect-ratio` (ui-sdk has no aspect-ratio part). It is
 // `relative`, so a child laid out with `absolute inset-0` fills it as it did inside Radix's padding box.
 function AspectRatio({
@@ -18,7 +20,7 @@ function AspectRatio({
     "div",
     {
       "data-slot": "aspect-ratio",
-      className: cn("relative w-full", className),
+      className: cn(layoutParts.AspectRatio.className, className),
       style: { aspectRatio: ratio, ...style },
       ...props
     },

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ef2f250befe73fc6831a2932dbbc1b07f0017db9a0c885391b3edc2c9a50dc61",
+  "review_key": "similar-code:review:v1:db6f2ca6fcb814148dfab81d50cdecf69c3c31940ad4c424c149621634f5d1b1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The previous button moves the calendar back using CalendarPreviousPart and a left chevron. The next button uses CalendarNextPart and the opposite chevron."
+}

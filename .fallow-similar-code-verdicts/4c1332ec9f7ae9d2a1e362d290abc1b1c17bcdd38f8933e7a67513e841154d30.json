@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4c1332ec9f7ae9d2a1e362d290abc1b1c17bcdd38f8933e7a67513e841154d30",
+  "review_key": "similar-code:review:v1:78167218414e44ac2e236391db18a95837f1d34154154365e946e8f4acd29a47",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Bubble contains the message with alignment and variant state. BubbleReactions positions a group of reactions relative to it."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eb2bf33f2a289d44b38d03a75af75c7dc78d3586eee0e5b7c2bc78015a5e6ef1",
+  "review_key": "similar-code:review:v1:00e3d1232930a02a38f5ba712d5dac3385bf7fe98837362e1a523c0a5f6ae533",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The spotlight masks the page with a clip path. Its ring requires a target rectangle and positions its border around that rectangle."
+}

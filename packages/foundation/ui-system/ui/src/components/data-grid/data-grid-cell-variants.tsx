@@ -34,6 +34,7 @@ import * as React from "react"
 // Local change: run file-cell actions on the page runtime.
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
+import { gridParts } from "@inventory/ui/components/GridParts.data"
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
@@ -231,7 +232,7 @@ export function LongTextCell<TData extends RowData>(props: DataGridCellProps<TDa
         rowHeight={rowHeight}
         containerRef={containerRef}
         side="bottom"
-        className="w-100"
+        className={gridParts.LongTextCell.className}
         onOpenChange={onOpenChange}
         onOpenFocus={onOpenFocus}
         overlap
@@ -330,7 +331,13 @@ export function NumberCell<TData extends RowData>(props: DataGridCellProps<TData
   })
 
   return (
-    <DataGridCell<TData> {...props} className="text-end" onCommit={onSave} onCancel={onCancel} commitOnEnter>
+    <DataGridCell<TData>
+      {...props}
+      className={gridParts.NumberCell.className}
+      onCommit={onSave}
+      onCancel={onCancel}
+      commitOnEnter
+    >
       {isEditing ? (
         <input
           aria-label={getColumnLabel(cell.column)}
@@ -402,7 +409,7 @@ export function UrlCell<TData extends RowData>(props: DataGridCellProps<TData>) 
   return (
     <DataGridCell<TData> {...props} onCommit={onCommit} onCancel={onCancel} onKeyDown={onWrapperKeyDown} commitOnEnter>
       {!isEditing && Str.isNonEmpty(displayValue) ? (
-        <div data-slot="data-grid-cell-content" dir="auto" className="size-full overflow-hidden">
+        <div data-slot="data-grid-cell-content" dir="auto" className={gridParts.UrlCell.className}>
           <a
             data-focused={isFocused && !isDangerousUrl ? "" : undefined}
             data-invalid={isDangerousUrl ? "" : undefined}
@@ -469,7 +476,7 @@ export function BooleanCell<TData extends RowData>(props: Omit<DataGridCellProps
       isEditing={false}
       onClick={onWrapperClick}
       onKeyDown={onWrapperKeyDown}
-      className="flex size-full justify-center"
+      className={gridParts.BooleanCell.className}
     >
       {control === "switch" ? (
         <Switch
@@ -534,7 +541,7 @@ export function SelectCell<TData extends RowData>(props: DataGridCellProps<TData
         readOnly={readOnly}
         rowHeight={rowHeight}
         containerRef={containerRef}
-        className="w-(--anchor-width) min-w-36"
+        className={gridParts.SelectCell.className}
         onOpenFocus={onOpenFocus}
       >
         <Command
@@ -697,7 +704,7 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
           readOnly={readOnly}
           rowHeight={rowHeight}
           containerRef={containerRef}
-          className="w-75 min-w-(--anchor-width)"
+          className={gridParts.MultiSelectCell.className}
           onOpenChange={onOpenChange}
           onOpenFocus={onOpenFocus}
           overlap
@@ -823,7 +830,7 @@ export function DateCell<TData extends RowData>(props: DataGridCellProps<TData>)
         readOnly={readOnly}
         rowHeight={rowHeight}
         containerRef={containerRef}
-        className="w-auto"
+        className={gridParts.DateCell.className}
         initialFocus="[data-slot=calendar-day][tabindex='0']"
       >
         <Calendar
@@ -1114,7 +1121,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
           readOnly={readOnly}
           rowHeight={rowHeight}
           containerRef={containerRef}
-          className="w-100"
+          className={gridParts.FileCell.className}
           onOpenChange={onOpenChange}
           onOpenFocus={onOpenFocus}
           onKeyDown={stopEscape}
@@ -1273,7 +1280,7 @@ interface OverflowBadgeProps {
 
 function OverflowBadge({ count }: OverflowBadgeProps) {
   return (
-    <Badge variant="outline" dir="ltr" className={cn(CELL_BADGE_CLASS_NAME, "text-muted-foreground")}>
+    <Badge variant="outline" dir="ltr" className={cn(CELL_BADGE_CLASS_NAME, gridParts.OverflowBadge.className)}>
       +{count}
     </Badge>
   )
@@ -1474,7 +1481,7 @@ function EditableText({ isEditing, label, value, className, ...props }: Editable
       suppressContentEditableWarning
       {...props}
       className={cn(
-        "size-full overflow-hidden outline-none",
+        gridParts.EditableText.className,
         {
           "whitespace-nowrap **:inline **:whitespace-nowrap [&_br]:hidden": isEditing
         },

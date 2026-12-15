@@ -30,6 +30,7 @@ import * as React from "react"
 // Local change: run the row-add Effect from the grid footer events.
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
+import { gridParts } from "@inventory/ui/components/GridParts.data"
 import { DataGridColumnHeader } from "@inventory/ui/components/data-grid/data-grid-column-header"
 import { DataGridContextMenu } from "@inventory/ui/components/data-grid/data-grid-context-menu"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
@@ -84,7 +85,7 @@ export function DataGrid<TData extends RowData>({
   ...props
 }: DataGridProps<TData>) {
   return (
-    <div data-slot="data-grid-wrapper" dir={dir} {...props} className={cn("relative flex w-full flex-col", className)}>
+    <div data-slot="data-grid-wrapper" dir={dir} {...props} className={cn(gridParts.DataGrid.className, className)}>
       {table.options.enableSearch && <DataGridSearch table={table} />}
       <DataGridContextMenu table={table} dataGridRef={dataGridRef} />
       <DataGridPasteDialog table={table} />
@@ -534,14 +535,14 @@ function DataGridViewport<TData extends RowData>({
   return (
     <div
       role="grid"
-      aria-label="Data grid"
+      aria-label={gridParts.DataGridViewport.label}
       aria-rowcount={rows.length + 1 + (hasFooter ? 1 : 0)}
       aria-colcount={visibleColumnCount}
       aria-multiselectable="true"
       data-slot="data-grid"
       tabIndex={0}
       ref={gridRef.ref}
-      className="relative isolate grid overflow-auto overscroll-x-contain rounded-md border tabular-nums select-none focus:outline-none"
+      className={gridParts.DataGridViewport.className}
       style={{
         ...columnSizeVars,
         maxHeight: `${height}px`
@@ -720,7 +721,7 @@ function DataGridHeaderImpl<TData extends RowData>({
           role="rowgroup"
           data-slot="data-grid-header"
           ref={headerRef}
-          className="sticky top-0 z-30 grid border-b bg-background"
+          className={gridParts.DataGridHeader.className}
         >
           {A.map(headerGroups, (headerGroup, rowIndex) => (
             <div

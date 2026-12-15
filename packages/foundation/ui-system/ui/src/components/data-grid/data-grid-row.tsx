@@ -31,6 +31,7 @@ import type { VirtualItem } from "@tanstack/react-virtual"
 import { cn } from "cn"
 import * as React from "react"
 
+import { gridParts } from "@inventory/ui/components/GridParts.data"
 import { DataGridDataCell } from "@inventory/ui/components/data-grid/data-grid-data-cell"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
@@ -286,7 +287,7 @@ function DataGridRowContent<TData extends RowData>({
       tabIndex={-1}
       {...props}
       ref={rowRef.ref}
-      className={cn("absolute flex w-full border-b", className)}
+      className={cn(gridParts.DataGridRowContent.className, className)}
       style={{
         height: `${getRowHeightValue(rowHeight)}px`,
         ...(adjustLayout ? { top: `${virtualItem.start}px` } : { transform: `translateY(${virtualItem.start}px)` }),
@@ -443,7 +444,7 @@ function DataGridUtilityCellImpl<TData extends RowData>({
       data-focused={isFocused ? "" : undefined}
       tabIndex={-1}
       onFocus={onFocus}
-      className={cn("h-full px-3 pt-1.75 pb-2 outline-none", {
+      className={cn(gridParts.DataGridUtilityCell.className, {
         grow,
         "border-s": showStartBorder,
         "border-e": showEndBorder,

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:038a529f938a4d3042fbc10ddb6cd3f904aee3011ef18c42cc5a08f79f4364e1",
+  "review_key": "similar-code:review:v1:10ba934a8ee3efd6b73a290a66649c4fc473c9067ee759e8476131f02c87a3c2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The controlled menu owns the whole ordered list, keyboard shortcut and focus after removal. The kit item edits a single sort key and only handles removal when its field and direction selectors are closed."
+}

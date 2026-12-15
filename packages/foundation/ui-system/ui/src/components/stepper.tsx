@@ -41,6 +41,8 @@ import * as React from "react"
 
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { navigationParts } from "@inventory/ui/components/NavigationParts.data"
 import { Button } from "@inventory/ui/components/button"
 
 type Orientation = "horizontal" | "vertical"
@@ -399,7 +401,11 @@ function Stepper(props: StepperProps) {
         orientation={orientation}
         loop={loop}
         data-disabled={disabled ? "" : undefined}
-        className={cn("flex gap-6", orientation === "horizontal" ? "w-full flex-col" : "flex-row", className)}
+        className={cn(
+          navigationParts.Stepper.className,
+          orientation === "horizontal" ? "w-full flex-col" : "flex-row",
+          className
+        )}
         {...rootProps}
       />
     </RootContext.Provider>
@@ -417,7 +423,7 @@ function StepperList({
   return (
     <TabsListPart
       className={cn(
-        "flex outline-none",
+        navigationParts.StepperList.className,
         orientation === "horizontal" ? "flex-row items-center" : "flex-col items-start",
         className
       )}
@@ -459,7 +465,7 @@ function StepperItem(props: StepperItemProps) {
           {...itemProps}
           ref={step.ref}
           className={cn(
-            "relative flex items-center not-last:flex-1",
+            navigationParts.StepperItem.className,
             scope.orientation === "horizontal" ? "flex-row" : "flex-col",
             className
           )}
@@ -483,10 +489,7 @@ function StepperTrigger({
       <TabsTabPart
         value={scope.value}
         disabled={disabled === true || scope.disabled}
-        className={cn(
-          "inline-flex items-center justify-center gap-3 rounded-md text-left transition-all outline-none not-has-data-[slot=description]:rounded-full not-has-data-[slot=title]:rounded-full focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 data-disabled:pointer-events-none data-disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-          className
-        )}
+        className={cn(navigationParts.StepperTrigger.className, className)}
         {...props}
       />
     )
@@ -515,10 +518,7 @@ function StepperIndicator(props: StepperIndicatorProps) {
           data-status={status}
           data-slot="stepper-indicator"
           {...indicatorProps}
-          className={cn(
-            "flex size-7 shrink-0 items-center justify-center rounded-full border border-input bg-background text-sm font-medium text-muted-foreground tabular-nums transition-colors data-[status=active]:border-primary data-[status=active]:bg-primary data-[status=active]:text-primary-foreground data-[status=completed]:border-foreground/40 data-[status=completed]:bg-transparent data-[status=completed]:text-foreground",
-            className
-          )}
+          className={cn(navigationParts.StepperIndicator.className, className)}
         >
           {typeof children === "function" ? (
             children(status)
@@ -550,14 +550,14 @@ function StepperSeparator(props: React.ComponentProps<"div">) {
       return (
         <div
           role="separator"
-          aria-hidden="true"
+          aria-hidden={navigationParts.StepperSeparator.hidden}
           aria-orientation={orientation}
           data-orientation={orientation}
           data-status={statusOf({ steps, value: scope.root.value, step: scope.item.value, separator: true })}
           data-slot="stepper-separator"
           {...separatorProps}
           className={cn(
-            "bg-border transition-colors data-[status=active]:bg-primary data-[status=completed]:bg-primary",
+            navigationParts.StepperSeparator.className,
             // `min-w-3`: a step with its name beside it squeezed its line to nothing on a phone, so the next step's
             // number sat against the name.
             orientation === "horizontal" ? "h-px min-w-3 flex-1" : "h-10 w-px",
@@ -575,7 +575,9 @@ function StepperTitle(props: React.ComponentProps<"span">) {
     onNone: () => undefined,
     onSome: (scope) => idOf({ rootId: scope.root.rootId, part: "title", value: scope.item.value })
   })
-  return <span id={id} data-slot="title" {...titleProps} className={cn("text-sm font-medium", className)} />
+  return (
+    <span id={id} data-slot="title" {...titleProps} className={cn(navigationParts.StepperTitle.className, className)} />
+  )
 }
 
 function StepperDescription(props: React.ComponentProps<"span">) {
@@ -589,17 +591,12 @@ function StepperDescription(props: React.ComponentProps<"span">) {
       id={id}
       data-slot="description"
       {...descriptionProps}
-      className={cn("text-xs text-muted-foreground", className)}
+      className={cn(navigationParts.StepperDescription.className, className)}
     />
   )
 }
 
-function StepperContent({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof TabsPanelPart>, "className"> & { readonly className?: string }) {
-  return <TabsPanelPart className={cn("flex-1 outline-none", className)} {...props} />
-}
+const StepperContent = styledPart(TabsPanelPart)(navigationParts.StepperContent)
 
 /** The step `offset` places from the current one, when there is one. */
 function stepBeside(input: {
