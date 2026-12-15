@@ -31,8 +31,7 @@ const bind = (identity: SchemaIdentity) =>
   })
 
 const review = bind($T)
-const refuses = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<boolean, never, R> =>
-  Effect.match(effect, { onFailure: () => true, onSuccess: () => false })
+const refuses = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<boolean, never, R> => Effect.isFailure(effect)
 const basis = Str.repeat(64)("b")
 const disposition = (value: string) => ({
   disposition: value,
