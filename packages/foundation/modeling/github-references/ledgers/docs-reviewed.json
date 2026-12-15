@@ -1,5 +1,5 @@
 {
-  "base": "aa75950e4526ede6426339c031fd3e96d93e7645",
+  "base": "aff6d09c9ab276d87ad30a3a6d6da1a0111e660d",
   "exports": {
     "NamespaceDeclaration:Type:@beep/github-references/ClosingList.ClosingList.Encoded": "82667e7f28ee44b804abc63c5e69ce94e420f6fb9032b9eebc1faadaba7e38c9:034e88c015a988cad6589f777be2ad82052ec675535afbe22c0bf94d2305c219",
     "NamespaceDeclaration:Type:@beep/github-references/ClosingList.HarvestedReferenceList.Encoded": "ef79f02f92093253953000dfab3374edd2944a819a91d9d8f144fd3520ba40ba:7c48c1d1986a9883a606f0fa22f8fa71494d8b4ad638ebf03070b6607a0af557",
@@ -32,6 +32,6 @@
     "RootDeclaration:Value:@beep/github-references/KeywordFamily.KeywordFamily": "c0734c2cfff9aea5a48aa1522cdeb6db8982759c9a44e128b7242f4a34a7697c:ebef531b67a18b515fca7e4f4cd7d5f89a5c915b42fb95a0b8bdb0a159766399",
     "RootDeclaration:Value:@beep/github-references/KeywordFamily.keywordFamily": "a43f9cde0bcc3e22914e30b8ee99c24cea0ff35481731580aa8e80c21a341284:88242ec0306f22b27b3f07f3ce5b07c6d7e82911b4e040610914d931ae013abc",
     "RootDeclaration:Value:@beep/github-references/internal/identity.$I": "1e431f877ad77c10af1f626052bc0da3eed16f94884aed7152468b861eeb2b2f:106612563c9ee9a13108f9b096c40f5a53255eba32513ddf5f9005b80c8b608b",
-    "RootDeclaration:Value:@beep/github-references/internal/lines.parseEachLine": "d9e5dd6bb511db0f22ee7ea31b491c7b21e5e2d59a3537849d7d4da9e2cd5250:88846b5190f2782c3ec460c5d6ab9b7905324b37bd1acd8550ca6829428e52e9"
+    "RootDeclaration:Value:@beep/github-references/internal/lines.parseEachLine": "d9e5dd6bb511db0f22ee7ea31b491c7b21e5e2d59a3537849d7d4da9e2cd5250:1f5b6942bb4b0cc30edef0844ea80887a60868c7096c99442e7e93d4d7361b6c"
   }
 }

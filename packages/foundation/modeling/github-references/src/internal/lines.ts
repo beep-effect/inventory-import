@@ -23,7 +23,7 @@ import * as Str from "effect/String"
  * shouted("fixes #1\n\nrefs #2") // => ["FIXES #1", "REFS #2"]
  * ```
  *
- * @category converting
+ * @category combinators
  */
 export const parseEachLine =
   <T>(parse: (line: string) => O.Option<T>) =>
