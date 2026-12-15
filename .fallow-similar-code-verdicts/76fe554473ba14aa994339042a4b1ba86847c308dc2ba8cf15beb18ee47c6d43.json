@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:76fe554473ba14aa994339042a4b1ba86847c308dc2ba8cf15beb18ee47c6d43",
+  "review_key": "similar-code:review:v1:7ec37d46a3718f971d650d436c51763de918a9109d9718e81577175b10de0ea0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pullRelevanceOf computes one merged PR's per-event and per-cause relevance (PullRelevance); relevanceReportOf aggregates all PRs in a window into totals, document percentiles, local runs, and combined unmappedRootFiles (RelevanceReport)."
+}

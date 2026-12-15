@@ -36,6 +36,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   ImportNotFound,
   RevisionAhead,
@@ -270,6 +271,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
@@ -382,6 +384,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
@@ -435,6 +438,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem

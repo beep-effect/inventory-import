@@ -1,0 +1,26 @@
+@prefix inv: <https://example.org/inventory-import/ontology/> .
+@prefix f: <https://example.org/inventory-import/fixture/catalog/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+f:crate a inv:InventoryItemSpecification ; inv:inTenant f:prairie ; inv:name "Fiberglass Crate" ;
+ inv:identifiedBy f:sku ; inv:lifecycleState inv:ItemLifecycleScheme-discontinued ;
+ inv:length f:l ; inv:width f:w ; inv:height f:h .
+f:sku a inv:ItemIdentifier ; inv:issuedBy f:prairie ; inv:identifierKey "XRR-0266" ;
+ inv:identifierKind inv:IdentifierKindScheme-sku ; inv:identifierText "XRR-0266" .
+f:other a inv:InventoryItemSpecification ; inv:inTenant f:elsewhere ; inv:name "Other" ; inv:identifiedBy f:otherSku .
+f:otherSku inv:identifierText "XRR-0266" ; inv:issuedBy f:elsewhere ; inv:identifierKind inv:IdentifierKindScheme-sku .
+f:bolt a inv:InventoryItemSpecification ; inv:inTenant f:prairie ; inv:name "Steel Hex Bolt M8" .
+f:tide a inv:VendorItem ; inv:offeredItem f:crate ; inv:vendorName "Tidewater Fasteners" ;
+ inv:unitPrice f:price ; inv:leadTime f:lead ; inv:isPreferred false .
+f:lead a inv:QuantityValue ; inv:numericValue "43"^^xsd:decimal ; inv:unit inv:day .
+f:price a inv:MoneyAmount ; inv:minorUnits 38700 ; inv:minorUnitScale 4 ; inv:currency inv:USD .
+f:cost a inv:CostObservation ; inv:costOf f:bolt ; inv:costAmount f:amount ; inv:costPerUnit inv:UnitOfMeasureCodeScheme-EA ; inv:costBasis inv:CostBasisScheme-stated .
+f:amount a inv:MoneyAmount ; inv:minorUnits 358200 ; inv:minorUnitScale 4 ; inv:currency inv:USD .
+f:position a inv:StockPosition ; inv:forItem f:bolt ; inv:inTenant f:prairie ; inv:positionBasis inv:PositionBasisScheme-reported ;
+ inv:asOf "2026-01-01T00:00:00Z"^^xsd:dateTime ; inv:reportedIn f:batch ; inv:hasMeasure f:measure .
+f:measure a inv:InventoryMeasure ; inv:measureKind inv:InventoryMeasureKindScheme-onHand ; inv:hasQuantity f:onHand .
+f:onHand a inv:QuantityValue ; inv:numericValue "3865"^^xsd:decimal ; inv:unit inv:UnitOfMeasureCodeScheme-EA .
+inv:UnitOfMeasureCodeScheme-EA inv:hasDimension inv:MeasurementDimensionScheme-count .
+f:l a inv:QuantityValue ; inv:numericValue "97.4"^^xsd:decimal ; inv:unit inv:UnitOfMeasureCodeScheme-cm .
+f:w a inv:QuantityValue ; inv:numericValue "6.9"^^xsd:decimal ; inv:unit inv:UnitOfMeasureCodeScheme-cm .
+f:h a inv:QuantityValue ; inv:numericValue "4.4"^^xsd:decimal ; inv:unit inv:UnitOfMeasureCodeScheme-cm .

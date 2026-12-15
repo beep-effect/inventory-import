@@ -34,6 +34,7 @@ import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payl
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
@@ -173,6 +174,7 @@ it.live(
     | NotSignedIn
     | RequestRejected
     | RevisionAhead
+    | DecisionsInConfirm
     | SchemaError
     | StorageUnavailable
     | UploadNotFound,

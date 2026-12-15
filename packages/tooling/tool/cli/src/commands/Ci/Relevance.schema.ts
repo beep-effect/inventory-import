@@ -30,6 +30,14 @@ const minutes = (description: string) =>
 /** A point of a run's time: whole milliseconds since 1970, as turbo writes one. */
 const instant = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
 
+/** Root-level files outside workspaces not listed in alwaysRun, isDocument or rootSettings. */
+const unmappedRootFilesField = S.Array(S.String).pipe(
+  S.annotateKey({
+    description: "Root-level files outside workspaces listed in neither alwaysRun, isDocument nor rootSettings"
+  }),
+  S.withConstructorDefault(Effect.succeed([]))
+)
+
 /**
  * How one task of turbo's kept run ended in time
  *
@@ -504,7 +512,8 @@ export class PullRelevance extends S.Opaque<PullRelevance, { readonly brand: uni
     jobsUnmapped: S.Array(S.String).pipe(
       S.annotateKey({ description: "Job names the partition table does not hold, counted as reached" })
     ),
-    timesUnread: count("Reached jobs whose kept times were not found, counted as reached")
+    timesUnread: count("Reached jobs whose kept times were not found, counted as reached"),
+    unmappedRootFiles: unmappedRootFilesField
   }).pipe(
     $I.annotate("PullRelevance", {
       description: "One merged pull request's billed minutes and the part its change could not fail"
@@ -526,6 +535,7 @@ export declare namespace PullRelevance {
     readonly events: ReadonlyArray<EventRelevance.Encoded>
     readonly jobsUnmapped: ReadonlyArray<string>
     readonly timesUnread: number
+    readonly unmappedRootFiles: ReadonlyArray<string>
   }
 }
 
@@ -888,7 +898,8 @@ export class RelevanceReport extends S.Opaque<RelevanceReport, { readonly brand:
     pulls: S.Array(PullRelevance).pipe(S.annotateKey({ description: "Each pull request merged in the window" })),
     totals: RelevanceTotals,
     documents: DocumentsCost,
-    local: LocalRelevance
+    local: LocalRelevance,
+    unmappedRootFiles: unmappedRootFilesField
   }).pipe(
     $I.annotate("RelevanceReport", {
       description: "The relevance of a window's merged pull requests and of this host's local check runs"
@@ -912,5 +923,6 @@ export declare namespace RelevanceReport {
     readonly totals: RelevanceTotals.Encoded
     readonly documents: DocumentsCost.Encoded
     readonly local: LocalRelevance.Encoded
+    readonly unmappedRootFiles: ReadonlyArray<string>
   }
 }

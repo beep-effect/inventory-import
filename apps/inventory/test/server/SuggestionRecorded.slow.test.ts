@@ -28,6 +28,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type {
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   ImportNotFound,
   RevisionAhead,
@@ -102,6 +103,7 @@ type Failure =
   | AlreadyImported
   | DraftBusy
   | RevisionAhead
+  | DecisionsInConfirm
   | BadRequestProblem
   | RequestRejected
   | InternalServerErrorProblem

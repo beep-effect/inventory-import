@@ -317,7 +317,7 @@ export declare namespace URI {
  * normalized // => "http://example.com/Path"
  * ```
  *
- * @category formatting
+ * @category converting
  */
 export const normalizeUriReference = (value: URIReference | string): string =>
   looksLikeAbsoluteUri(value) && URL.canParse(value) ? normalizeAbsoluteUri(value) : normalizePercentEncoding(value)

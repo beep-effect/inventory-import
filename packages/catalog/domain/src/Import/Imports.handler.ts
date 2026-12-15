@@ -44,6 +44,7 @@ import {
 import {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportKept,
@@ -1423,6 +1424,7 @@ export const importsEndpoints = Effect.gen(function* () {
     ImportView,
     | AcceptsTakenBack
     | AlreadyImported
+    | DecisionsInConfirm
     | DraftBusy
     | DraftMoved
     | Forbidden
@@ -1432,6 +1434,12 @@ export const importsEndpoints = Effect.gen(function* () {
     CurrentActor | ReaderLocale
   > {
     const actor = yield* requireRole("editor")
+    // A confirm carries no decisions of its own: each is saved first, so the catalog's model plans the confirm from the
+    // same decisions D1 writes. One that carries some is refused before anything is sent or written.
+    // decision: 2026-12-15-a-confirm-carrying-choices-is-refused
+    if (A.isReadonlyArrayNonEmpty(R.keys(payload.set)) || A.isReadonlyArrayNonEmpty(payload.clear)) {
+      return yield* DecisionsInConfirm.make({ detail: failure.DecisionsInConfirm.make({}) })
+    }
     const stamp = stampFor((yield* ReaderLocale).reader.tag)
     const tried = yield* Ref.make<ReadonlyArray<ConfirmId>>([])
     // The line carries the press's id as its own, so a later press can know this one failed and nothing of it was
@@ -1488,6 +1496,10 @@ export const importsEndpoints = Effect.gen(function* () {
             // (`ImportCommands.confirm`).
             NotOpen: () => Effect.fail(closed(draft)),
             ConfirmStillSaving: () => Effect.fail(busy(Overtaken.Draft())),
+            // An item this confirm would replace is still being written by an earlier import: said as a reopen pressed
+            // then is, and the person presses again once it is written.
+            // decision: 2026-12-15-a-confirm-waits-for-the-items-still-being-written
+            ItemsStillBeingWritten: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) })),
             StillBeingTakenBack: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) })),
             ConfirmPlanExpired: () => Effect.fail(moved(draft.revision)),
             // The import is at the revision the screen showed (checked before this is sent), so what changed is a
@@ -1568,9 +1580,10 @@ export const importsEndpoints = Effect.gen(function* () {
       if (A.isReadonlyArrayEmpty(standing.confirms)) return yield* viewOf(actor, draft)
       // Where the take-back's Activity line is kept: with D1's write wherever the model did not record the take-back,
       // and where it did, as `takeBackLineKept` says (with the write until `EditItem`: the model's walk can count items
-      // an Items-page edit kept in D1), so each take-back is said once and none is lost.
-      const line: LineKept = O.isNone(commands)
-        ? LineKept.Enum.WithTheWrite
+      // an Items-page edit kept in D1), so each take-back is said once and none is lost. `unrecorded` is true where the
+      // model has no record of the import (staged before it): its items in the model are the seed's copies.
+      const { line, unrecorded }: { readonly line: LineKept; readonly unrecorded: boolean } = O.isNone(commands)
+        ? { line: LineKept.Enum.WithTheWrite, unrecorded: false }
         : yield* Effect.flatMap(imports.takeBackCounts(draft.id, actor.organizationId), (counts) =>
             // BRIDGE (host-18): the model counts only the decisions it recorded, and today's screen saves its
             // decisions past it, so it can hold less in force than D1 does. Where it says nothing stands, or fewer
@@ -1579,11 +1592,11 @@ export const importsEndpoints = Effect.gen(function* () {
             commands.value
               .takeBack({ importId: draft.id, commandId: payload.commandId, seen: payload.seen, counts })
               .pipe(
-                Effect.as<LineKept>(takeBackLineKept),
+                Effect.as({ line: takeBackLineKept, unrecorded: false }),
                 Effect.catchTags({
                   // Logged with both counts where it was sent; D1's take-back goes ahead.
-                  NotImported: () => Effect.succeed<LineKept>(LineKept.Enum.WithTheWrite),
-                  MoreKeptThanInForce: () => Effect.succeed<LineKept>(LineKept.Enum.WithTheWrite),
+                  NotImported: () => Effect.succeed({ line: LineKept.Enum.WithTheWrite, unrecorded: false }),
+                  MoreKeptThanInForce: () => Effect.succeed({ line: LineKept.Enum.WithTheWrite, unrecorded: false }),
                   // An import the model has no record of is taken back as before, and logged.
                   ImportNotFound: () =>
                     writtenAsBefore({
@@ -1592,7 +1605,7 @@ export const importsEndpoints = Effect.gen(function* () {
                       ),
                       importId: draft.id,
                       commandId: payload.commandId
-                    }),
+                    }).pipe(Effect.map((kept) => ({ line: kept, unrecorded: true }))),
                   // A refusal in words the Result step shows. Nothing was written.
                   NotPermitted: () => Effect.fail(notPermitted(actor)),
                   ItemsStillBeingWritten: () =>
@@ -1622,6 +1635,11 @@ export const importsEndpoints = Effect.gen(function* () {
           line
         })
       )
+      // Its items gone from D1, the seed's copies of them leave the model too, so the Items page shows what is stored.
+      // decision: 2026-12-15-a-take-back-removes-the-seeded-items-too
+      if (unrecorded && O.isSome(commands)) {
+        yield* commands.value.takeBackSeeded({ importId: draft.id, organizationId: actor.organizationId, takeBack })
+      }
       const after = yield* find(actor, draft.id)
       return yield* viewOf(actor, after)
     }).pipe(

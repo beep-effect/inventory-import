@@ -5,5 +5,5 @@
   "behaviorally_equivalent": false,
   "refactor_safe": false,
   "outcome": "related-but-distinct",
-  "rationale": "emptyIndex is the empty prefix index value; indexedPrefix wraps an index into the PrefixView lookups. A constant versus a view over it."
+  "rationale": "emptyIndex initializes an empty PrefixIndex data structure, whereas indexedPrefix constructs a read-only PrefixView adapter of lookup closures over a PrefixIndex."
 }

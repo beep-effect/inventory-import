@@ -1,0 +1,2 @@
+@prefix inv: <https://example.org/inventory-import/ontology/> .
+inv:USD a inv:UnitOfMeasure .

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4d53c77e892547e11c61ac5f4ea500ef044465d04ee2ac34911b3ac10b0574f1",
+  "review_key": "similar-code:review:v1:aad829ca597951870b264a30fa6cbe7ca0ede0cd1a61cf6b86cb67c7cf57498f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sessionAs (catalog-domain test support) is a Session Layer for an Actor; sessionBy (catalog-web test support) is a Session service value for a Member, made into its Actor first. The web package's tests may not import the domain package's test folder."
+}

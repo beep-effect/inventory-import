@@ -40,6 +40,7 @@ import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.v
 import { ModelLineStore } from "@inventory/catalog-domain/Draft/ModelLineStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { CatalogLive } from "@inventory/catalog-host/Host"
+import { ItemOriginsD1 } from "@inventory/catalog-host/ItemOriginsD1"
 import { ModelLineStoreD1 } from "@inventory/catalog-host/ModelLineStoreD1"
 import type { Identity } from "@inventory/kernel/Identity"
 import type { OrganizationId } from "@inventory/kernel/Ids"
@@ -236,9 +237,12 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   // The catalog: its two stores on D1, and suggestions and the table assistant, which use the model and the allowance.
   const catalog = CatalogLive.pipe(Layer.provide(Layer.merge(base, gateway)))
   const mcpItems = McpItemsFromImports.pipe(Layer.provide(catalog))
-  // Confirm, Take back and Remove send their commands to the catalog's model, reading its rows and plans on D1.
-  const commands = ImportCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(reach, catalog, CatalogStoresD1)))
-  // An item's edit is sent to the catalog's model after D1's write, on the version its rows hold.
+  // Confirm, Take back and Remove send their commands to the catalog's model, reading its rows and plans on D1, and
+  // which import stored an item a confirm would replace that the model's rows do not hold yet.
+  const commands = ImportCommandsOverCatalog.pipe(
+    Layer.provide(Layer.mergeAll(reach, catalog, CatalogStoresD1, ItemOriginsD1))
+  )
+  // An item's edit is the catalog's model's, on the version its rows hold; D1's item row follows it.
   const itemCommands = ItemCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(reach, CatalogStoresD1)))
   return Layer.mergeAll(
     base,

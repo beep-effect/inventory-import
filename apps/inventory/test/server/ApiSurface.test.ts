@@ -47,8 +47,6 @@ const written = {
   "imports.takeBack": "POST /api/v1/imports/:id/take-back",
   "imports.reopen": "POST /api/v1/imports/:id/reopen",
   "imports.remove": "DELETE /api/v1/imports/:id",
-  "items.page": "GET /api/v1/items/page",
-  "items.facets": "GET /api/v1/items/facets",
   "items.edit": "PUT /api/v1/items/:id",
   "people.list": "GET /api/v1/people",
   "people.add": "POST /api/v1/people",

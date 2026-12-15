@@ -66,25 +66,25 @@ billed minutes, and most of that waste is already held by [check-selection](../c
 
 ## Acceptance
 
-- [ ] `bun run beep ci relevance --since <date> --until <date>` prints, for each merged pull request, billed
+- [x] `bun run beep ci relevance --since <date> --until <date>` prints, for each merged pull request, billed
       minutes by event, the minutes in jobs the change did not reach, the minutes in tasks it did not reach inside
       a reached job, the whole-tree column, and the week's share against the line.
-- [ ] The "before" week is written in PLAN from that command.
-- [ ] The report of the 20 pull requests of report 05 agrees with its tables on #1436 and #1438, or says why not.
-- [ ] `bun run beep check history` shows the changed paths of a `check:changed` run made after step 1, and the
+- [x] The "before" week is written in PLAN from that command.
+- [x] The report of the 20 pull requests of report 05 agrees with its tables on #1436 and #1438, or says why not.
+- [x] `bun run beep check history` shows the changed paths of a `check:changed` run made after step 1, and the
       report prints a week of local runs.
 - [ ] A pull request that changes only `.oxlintrc.json` runs the lint tasks and no test, build or proof, after
       `bun run beep check replay` printed 0 for the rule: read from its run.
-- [ ] Every tracked root file outside a workspace is in the settings table with the task kinds it reaches or on the
+- [x] Every tracked root file outside a workspace is in the settings table with the task kinds it reaches or on the
       run-everything list by name. One in neither still runs everything, and the report names it.
 - [ ] A pull request that changes one file under `goals/` starts one runner besides the hold check, and neither the
       preview nor the Fallow audit takes one: read from its checks.
-- [ ] A pull request that changes the app starts the preview, and one that changes code starts the Fallow audit, as
+- [x] A pull request that changes the app starts the preview, and one that changes code starts the Fallow audit, as
       before: read from their checks.
 - [ ] The weekly step ran once on a week made to exceed the line on purpose and opened the issue naming the jobs.
 - [ ] The "after" week is at most 10% irrelevant, and its documents-only changes cost at most 5 billed minutes
       each at the median, written in PLAN beside the "before" week.
-- [ ] `docs/commands.md`, `docs/verify.md` and `docs/standards/engineering.md` say what the report is and what a
+- [x] `docs/commands.md`, `docs/verify.md` and `docs/standards/engineering.md` say what the report is and what a
       settings change runs.
 
 ## Decisions
@@ -111,3 +111,4 @@ Answered by Benjamin by dialog on 2026-12-09, in
 17. [The preview and the two Fallow jobs move into ci.yml](../../explorations/check-selection/decisions/2026-12-09-the-preview-and-the-fallow-jobs-move-into-ci.md).
 18. [A documents-only change skips the similar code review with no runner](../../explorations/check-selection/decisions/2026-12-09-a-documents-only-change-skips-the-similar-code-review-with-no-runner.md).
 19. [A newer push may cancel a preview deploy in flight](../../explorations/check-selection/decisions/2026-12-09-a-newer-push-may-cancel-a-preview-deploy-in-flight.md).
+20. [The "before" reading is three whole days](../../explorations/check-selection/decisions/2026-12-09-the-before-reading-is-three-whole-days.md).

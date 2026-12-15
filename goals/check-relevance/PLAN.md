@@ -13,11 +13,11 @@ The report comes first, by Benjamin's choice: it records the week every later st
 
 | # | Step | Returns | Waits on | Status |
 | --- | --- | --- | --- | --- |
-| 0 | The report: the schema of a pull request's relevance, then `bun run beep ci relevance` over a window of merged pull requests (jobs by ci-plan's plan, tasks by turbo's kept times, the whole-tree column), and the "before" week | the number, and the causes ranked | nothing | doing [history](history/2026-12-09-step-0-report.md) |
-| 1 | The local record gains the changed paths, and the report prints local runs | the local half of the number | nothing | doing [history](history/2026-12-09-step-1-local-runs.md) |
-| 2 | Root settings by task kind: every tracked root file outside a workspace is in a table with the task kinds it reaches or on the run-everything list by name, replayed first | a settings change such as #1438 runs its own kind of task | step 0's week; check-selection step 4, which changes the same list | todo |
+| 0 | The report: the schema of a pull request's relevance, then `bun run beep ci relevance` over a window of merged pull requests (jobs by ci-plan's plan, tasks by turbo's kept times, the whole-tree column), and the "before" week | the number, and the causes ranked | nothing | done [before baseline](history/2026-12-15-step-0-before-baseline.md) |
+| 1 | The local record gains the changed paths, and the report prints local runs | the local half of the number | nothing | done [local week](history/2026-12-15-step-1-local-week.md) |
+| 2 | Root settings by task kind: every tracked root file outside a workspace is in a table with the task kinds it reaches or on the run-everything list by name, replayed first | a settings change such as #1438 runs its own kind of task | step 0's week; check-selection step 4, which changes the same list | doing [root settings](history/2026-12-15-step-2-root-settings.md) |
 | 3 | Tasks by declared inputs in the plan: each task kind's inputs declared, and the plan allocating inside a partition by them, replayed first | a change to one package's tests runs no build or proof it does not reach | ci-plan step 3b; step 2; check-selection step 1 before the merge group skips by task | todo |
-| 4 | The preview and the Fallow audit allocated by the plan | a documents-only pull request starts one runner | ci-plan step 3b | doing [history](history/2026-12-09-step-4-plan-allocates-preview-and-fallow.md) |
+| 4 | The preview and the Fallow audit allocated by the plan | a documents-only pull request starts one runner | ci-plan step 3b | done [live proof](history/2026-12-15-step-4-live-proof.md) |
 | 5 | The weekly report in the nightly workflow, and its issue | the line kept | step 0 | todo |
 | 6 | The "after" week against the line, and the closing note | the goal's proof | steps 2 to 5; check-selection steps 1, 2 and 5 | todo |
 
@@ -40,4 +40,21 @@ One that turns out to be a product or architecture choice is asked of Benjamin b
 
 ## Before and after
 
-Written by steps 0 and 6.
+### Before: 2026-12-02, 2026-12-06, and 2026-12-09
+
+Per Benjamin's decision of 2026-12-09
+([three whole days](../../explorations/check-selection/decisions/2026-12-09-the-before-reading-is-three-whole-days.md)),
+read on 2026-12-15 with `bun run beep ci relevance` ([step 0 baseline](history/2026-12-15-step-0-before-baseline.md)):
+`205` merged pull requests (`62` documents, `143` code), `54,611` billed minutes (`9,336` in cancelled runs; `398` in the planning job), `2,560.9` minutes in whole-tree laws, and `23,450.4` irrelevant minutes (`42.9%` against the `10%` line).
+
+| Measure | Before (3-day combined) | Target |
+| --- | --- | --- |
+| Share irrelevant | `42.9%` (`23,450.4` / `54,611` min) | `<= 10%` |
+| Cause 1: `a job the change did not reach` | `9,501.0` min (`40.5%` of irrelevant) | — |
+| Cause 2: `no cache result` | `9,001.9` min (`38.4%` of irrelevant) | — |
+| Cause 3: `a forced run` | `3,968.0` min (`16.9%` of irrelevant) | — |
+| Cause 4: `task inputs wider than the change` | `979.5` min (`4.2%` of irrelevant) | — |
+| Documents-only (`62` PRs), median | `152` billed min | `<= 5` billed min |
+| Documents-only (`62` PRs), `p90` | `234` billed min | — |
+
+The "after" reading (matching three whole days a week or more after steps 2 to 5 land) is written here by step 6.

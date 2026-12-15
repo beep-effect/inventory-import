@@ -28,12 +28,14 @@ import {
   folderOf,
   functionModule,
   isBlockCall as isBlockCallOf,
+  isKeySegment,
   isLiteralKitCall,
   lastSegment,
   middlewareModules,
   modelModule,
   preservesName,
   relativePath,
+  requestGroupRule,
   schemaMakers,
   schemaMethods,
   schemaModule,
@@ -1205,6 +1207,56 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     })
   }
 
+  const matchKey = ({
+    text,
+    leaf,
+    persisted
+  }: {
+    readonly text: string
+    readonly leaf: string
+    readonly persisted: boolean
+  }) => {
+    const prefix = input.package.name + "/"
+    const group = Str.slice(prefix.length, -leaf.length - 1)(text)
+    const { accepts } = requestGroupRule({ packageName: input.package.name, name: leaf })
+    const exact = persisted ? text === prefix + group + "/" + leaf && accepts(group) : text === prefix + leaf
+    return { group, exact: exact && isKeySegment(leaf) }
+  }
+
+  const keyRepair = ({
+    key,
+    name,
+    scope,
+    persisted
+  }: {
+    readonly key: Node
+    readonly name: string
+    readonly scope: Scope
+    readonly persisted: boolean
+  }): Finding | undefined => {
+    // A legacy tag or call may have embedded a module segment. The general legacy rewrite cannot prove equality.
+    if (O.exists(rootOf(key), isOld)) {
+      MutableHashSet.add(taken, key.start)
+      return leave({ node: key, reason: "Verify the old composer’s full service key before replacing it" })
+    }
+    const text = textOf(key)
+    if (O.isNone(text)) return
+    const leaf = Str.capitalize(name)
+    const { group, exact } = matchKey({ text: text.value, leaf, persisted })
+    if (scope.inFunction || !exact)
+      return leave({
+        node: key,
+        reason: `Verify the stored key for ${name} before composing it. Keep every segment unchanged.`
+      })
+    MutableHashSet.add(taken, key.start)
+    const what = persisted ? "$I.requestContext" : "$I.id"
+    const args = persisted ? [quoted(group), quoted(leaf)] : [quoted(leaf)]
+    return rewrite({ node: key, what, edits: [replace(key, what + "(" + A.join(args, ", ") + ")")] })
+  }
+
+  const serviceFactory = ({ object, property }: { readonly object: string; readonly property: string }) =>
+    property === "Service" && isModule({ name: object, modules: [contextModule, ...middlewareModules] })
+
   function* namedClassFactory({
     node,
     scope,
@@ -1232,24 +1284,11 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       return
     }
 
-    if (property !== "Service" || !isModule({ name: object, modules: [contextModule, ...middlewareModules] })) return
+    const persisted = property === "RequestContext" && isModule({ name: object, modules: domainModules })
+    if (!persisted && !serviceFactory({ object, property })) return
     yield* A.head(argumentsOf(outer)).pipe(
-      O.match({
-        onNone: () => undefined,
-        onSome: (key) => {
-          const text = textOf(key)
-          if (O.isNone(text)) return
-          if (scope.inFunction)
-            return leave({ node: key, reason: `${className} is built inside a function: a person decides its key` })
-          MutableHashSet.add(taken, key.start)
-          return rewrite({
-            node: key,
-            what: `$I.id`,
-            edits: [replace(key, `$I.id(${quoted(lastSegment(text.value))})`)]
-          })
-        }
-      }),
-      A.fromNullishOr
+      O.flatMap((key) => O.fromNullishOr(keyRepair({ key, name: className, scope, persisted }))),
+      O.toArray
     )
   }
 
@@ -1285,23 +1324,13 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     if (
       O.exists(
         member,
-        ({ object, property }) => isModule({ name: object, modules: [contextModule] }) && property === "Reference"
+        ({ object, property }) =>
+          isModule({ name: object, modules: [contextModule] }) && (property === "Reference" || property === "Service")
       )
     ) {
       return O.match(A.head(argumentsOf(init)), {
         onNone: () => undefined,
-        onSome: (key) => {
-          const text = textOf(key)
-          if (O.isNone(text)) return
-          if (scope.inFunction)
-            return leave({ node: key, reason: `${name} is built inside a function: a person decides its key` })
-          MutableHashSet.add(taken, key.start)
-          return rewrite({
-            node: key,
-            what: "$I.id",
-            edits: [replace(key, `$I.id(${quoted(lastSegment(text.value))})`)]
-          })
-        }
+        onSome: (key) => keyRepair({ key, name, scope, persisted: false })
       })
     }
     if (!at.exported || !scope.top || scope.inFunction) return

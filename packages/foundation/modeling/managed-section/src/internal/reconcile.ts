@@ -355,7 +355,7 @@ const appendBlocks = (options: {
  * void Result.isSuccess(result)
  * ```
  *
- * @category combinators
+ * @category programs
  */
 export const reconcile = (input: ReconcileInput): Result.Result<ReconcileOutput, SectionRenderError> => {
   const { text, placed, declared, dialect, eol } = input

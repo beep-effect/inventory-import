@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cedb915711d6575a07658db4971ba805f7a89bad018262d2d2f2a4a11db81b8f",
+  "review_key": "similar-code:review:v1:1d7af3021abc94920dfc971dbfe973536d71d083bf181e28b839bf629f2ac4e1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "planMarks derives advisory GitHub PR label names (lane:* and skipped:*) from a CiPlan; planLines formats the full per-partition human-readable CLI report."
+}

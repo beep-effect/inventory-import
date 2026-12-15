@@ -43,6 +43,12 @@ describe("identity: the composer", () => {
     expect($I.id("Role")).toBe("@inventory/probe/Role")
   })
 
+  it("preserves the explicit segment of a request context", () => {
+    expect($I.requestContext("Actor", "CurrentActor")).toBe("@inventory/probe/Actor/CurrentActor")
+    expect($I.requestContext("CurrentActor")("Actor")).toBe("@inventory/probe/Actor/CurrentActor")
+    expect($I.id("CurrentActor")).toBe("@inventory/probe/CurrentActor")
+  })
+
   it("says which package it names for", () => {
     expect($I.packageName).toBe("@inventory/probe")
   })

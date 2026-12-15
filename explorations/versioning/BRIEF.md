@@ -1,23 +1,25 @@
 ---
 type: Brief
 title: Protect the two Inventory item reads across releases
-description: Draft comparison of Inventory v1 items.list and MCP list_items against supported callers, including refusals and deployment skew.
+description: Compatibility comparison of Inventory v1 items.page and MCP list_items against supported callers, including refusals and deployment skew.
 ---
 
 # Protect the two Inventory item reads across releases
 
 ## Problem
 
-A browser expects an array from the items route. An MCP client expects JSON text inside a content block.
-Both can break when the same stored item changes, even if the server builds and the app version advances.
+A browser expects a paginated `ItemPage` envelope from the items page route. An MCP client expects JSON text inside a content block.
+Both can break when query parameters, envelope fields, or stored item fields change, even if the server builds and the app version advances.
 The [surface inventory](research/01-surface-inventory.md) identifies the independent callers.
 
 ## Appetite
 
 One HTTP operation and one MCP tool, including discovery and refusals. Benjamin's four December 15 answers
-in PR #1791 settle identity, direction, enforcement and the first pair of reads. This draft awaits confirmation.
-The examples below describe source at `372e3164b0`. Live captures and the supported deployment revisions
-remain to be verified.
+in PR #1791 settle identity, direction, enforcement and the first pair of reads. Following PR #1788 (which removed
+`GET /api/v1/items` on `main`), [his update decision](decisions/2026-12-15-update-http-target-to-items-page-and-graduate.md)
+replaced the HTTP target with `GET /api/v1/items/page` (`items.page`), confirmed this brief, graduated the packet, and
+queued launch of `inventory-read-compatibility` until PR #1805 merges. Live captures and the supported deployment revisions
+remain to be verified in the goal.
 
 ## Sketch
 
@@ -27,7 +29,7 @@ negotiated protocol. Co-built internal types can follow repository revision unti
 
 | Operation | Candidate request and success fixture | Refusal or breaking probe |
 | --- | --- | --- |
-| [items.list](../../packages/catalog/contract/src/Catalog.contract.ts) at [GET /api/v1/items](../../apps/inventory/test/server/ApiSurface.test.ts) | Send the old member request with no paging parameters. Expect the organization's unpaged array of [StoredItem](../../packages/catalog/contract/src/Item/values/StoredItem.value.ts) by SKU, including an empty-array case. | Exercise [Identity](../../packages/kernel/src/Identity.middleware.ts) without a session (401 NotSignedIn) and with unavailable storage (503). Requiring a page argument or wrapping the array breaks the old client. |
+| [items.page](../../packages/catalog/contract/src/Catalog.contract.ts) at [GET /api/v1/items/page](../../apps/inventory/test/server/ApiSurface.test.ts) | Send the supported caller [ItemQueryParams](../../packages/catalog/contract/src/Catalog.contract.ts) query (with optional `search` omitted as well as supplied) and decode [ItemPage](../../packages/catalog/contract/src/Item/ItemQuery.payload.ts) (`data` of [StoredItem](../../packages/catalog/contract/src/Item/values/StoredItem.value.ts), `pageCount`, `total`), including empty-result and sorted/filtered cases. | Exercise [Identity](../../packages/kernel/src/Identity.middleware.ts) without a session (401 NotSignedIn) and with unavailable storage (503). Making previously optional `search` required, narrowing `page`/`perPage`, or wrapping/renaming `ItemPage` fields breaks the old client. |
 | [POST /mcp](../../packages/access/host/src/McpItems.http.ts) | Preserve JSON-RPC 2.0 ids. Check initialize (2025-06-18 and tools capability), tools/list (list_items with empty object properties), then tools/call with only the tool name. Decode the text in result.content as JSON and compare item values. | Revoke consent or remove membership with a still-readable grant. Expect HTTP 403 and RPC error -32001 with the request id. Renaming the tool or replacing text with a raw array must fail. |
 
 Use the [confirmed sample](../../apps/inventory/test/server/Imports.slow.test.ts) and [MCP trial](../../apps/inventory/test/server/TrialMcp.slow.test.ts)
@@ -59,7 +61,7 @@ addressable contract or an adapter proved with old callers. Retiring support req
 
 ## Map
 
-Proposed goal `inventory-read-compatibility`. First take both reads from their linked handlers through one
+Confirmed goal `inventory-read-compatibility` (launches once PR `#1805` merges). First take both reads from their linked handlers through one
 old caller's success and refusal, then exercise every supported baseline before requiring the check.
 
 - NET-NEW work includes the support register, pinned caller fixtures, inventory generators, directional comparison

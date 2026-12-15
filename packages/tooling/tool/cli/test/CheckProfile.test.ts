@@ -17,6 +17,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -25,21 +26,30 @@ import {
   AlwaysRunPath,
   ChangeKind,
   ChangeProfile,
+  ChangeRead,
+  ChangeTaskScope,
   DocumentsTable,
   JobRule,
   ProfileInput,
   ProfileJob,
   ProfilePackage,
+  RootSetting,
+  SettingTouch,
+  TaskKind,
   TaskRead,
   alwaysRun,
   alwaysRunMatch,
   changeProfile,
+  changeTaskScope,
   documentsOnly,
   installChanged,
   isDocument,
   isDocumentIn,
   jobs,
+  lockfile,
+  rootSettings,
   unionPackages,
+  unmappedRootFiles,
   unreadableProfile
 } from "../src/commands/Check/CheckProfile.schema.ts"
 import { LeftOutReason, MatrixJob } from "../src/commands/Check/CiPartition.schema.ts"
@@ -198,9 +208,14 @@ const graph = [
   pkg("@beep/repo-cli", "packages/tooling/tool/cli", { dependencies: [], scripts: ["test", "test:slow"] })
 ]
 const reads = [
-  TaskRead.cases.One.make({ reader: "@inventory/ontology", glob: "explorations/erp-ontology/DECISIONS.md" }),
+  TaskRead.cases.One.make({
+    reader: "@inventory/ontology",
+    glob: "explorations/erp-ontology/DECISIONS.md",
+    task: O.some("test")
+  }),
   TaskRead.cases.One.make({ reader: "@beep/repo-cli", glob: "packages/ontology/src/Stack.ts" }),
-  TaskRead.cases.Every.make({ glob: "vitest.shared.ts" })
+  TaskRead.cases.Every.make({ glob: "vitest.shared.ts", task: O.some("test") }),
+  TaskRead.cases.Every.make({ glob: "custom-global-input.ts" })
 ]
 const profile: {
   (changedFiles: ReadonlyArray<string>): (job: ProfileJob) => ChangeProfile
@@ -225,7 +240,7 @@ describe("the profile of a change", () => {
   })
   it("runs every job on a path it does not know: a root file, a new top folder, data in a documents folder", () => {
     for (const path of [
-      ".oxlintrc.json",
+      ".unknown-setting.json",
       "tools/new.ts",
       "explorations/erp-ontology/terms.yaml",
       "goals/x/a.ts",
@@ -345,8 +360,59 @@ describe("the profile of a change", () => {
     expect(profile("reason", ["packages/ontology/src/Stack.ts"]).run).toBe(true)
     expect(profile("prove", ["packages/ontology/src/Stack.ts"]).run).toBe(false)
   })
-  it("a file a task of every workspace reads runs every job", () => {
-    for (const job of every) expect(profile(job, ["vitest.shared.ts"]).run, job).toBe(true)
+  it("a file a task of every workspace reads runs every job when unmapped, and vitest.shared.ts skips unrelated jobs", () => {
+    for (const job of every) expect(profile(job, ["custom-global-input.ts"]).run, job).toBe(true)
+    for (const job of ["rest", "web", "slow", "prove", "verify", "fold", "fallow"] as const) {
+      expect(profile(job, ["vitest.shared.ts"]).run, job).toBe(true)
+    }
+    expect(profile("reason", ["vitest.shared.ts"]).run).toBe(false)
+  })
+  it("routes root settings files by task kind, runs every job on workspace turbo.json, and finds unmapped root files", () => {
+    for (const job of ["rest", "web"] as const) {
+      expect(profile(job, [".oxlintrc.json"]).run, job).toBe(true)
+    }
+    for (const job of ["slow", "prove", "verify", "fold", "reason", "fallow"] as const) {
+      expect(profile(job, [".oxlintrc.json"]).run, job).toBe(false)
+    }
+    for (const job of ["rest", "web", "slow"] as const) {
+      expect(profile(job, [".oxfmtrc.json"]).run, job).toBe(true)
+    }
+    for (const job of ["prove", "verify", "fold", "reason", "fallow"] as const) {
+      expect(profile(job, [".oxfmtrc.json"]).run, job).toBe(false)
+    }
+    expect(profile("rest", [".fallowrc.jsonc"]).run).toBe(true)
+    expect(profile("fallow", [".fallowrc.jsonc"]).run).toBe(true)
+    expect(profile("web", [".fallowrc.jsonc"]).run).toBe(false)
+    expect(profile("web", ["alchemy.run.ts"]).run).toBe(false)
+    const combinedScope = changeTaskScope(
+      ChangeRead.cases.Read.make({
+        base: "1234567890abcdef",
+        packages: graph,
+        taskReads: reads,
+        changedFiles: [".oxlintrc.json", "README.md"]
+      })
+    )
+    expect(ChangeTaskScope.guards.SettingsOnly(combinedScope)).toBe(true)
+    for (const job of every) {
+      const answer = profile(job, ["packages/review/turbo.json"])
+      expect(answer.run, job).toBe(true)
+      expect(answer.change, job).toEqual(
+        ChangeKind.cases.Rules.make({
+          file: "packages/review/turbo.json",
+          entry: "packages/review/turbo.json",
+          kind: "Rules"
+        })
+      )
+    }
+    expect(alwaysRunMatch("docs/turbo.json")).toEqual(O.none())
+    expect(
+      unmappedRootFiles(["README.md", ".oxlintrc.json", "bun.lock", "turbo.json", ".unknown.toml", "docs/foo.ts"])
+    ).toEqual([".unknown.toml"])
+    new TestSchema.Asserts(TaskKind).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(RootSetting).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(SettingTouch).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(ChangeTaskScope).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(TaskRead).arbitrary().verifyGeneration()
   })
   it("runs a job whose subject names no workspace, so a rename never turns it off", () => {
     const answer = profile("two-reviewers", ["packages/ontology/src/Vocabulary.ts"])
@@ -440,8 +506,8 @@ it.effect("reads root globs from ordinary and just-in-time Turbo inputs", () =>
     },
     Effect.map(profileFacts(), ({ taskReads }) =>
       expect(taskReads).toEqual([
-        TaskRead.cases.Every.make({ glob: "ordinary.ts" }),
-        TaskRead.cases.Every.make({ glob: "generated.ts" })
+        TaskRead.cases.Every.make({ glob: "ordinary.ts", task: O.some("check") }),
+        TaskRead.cases.Every.make({ glob: "generated.ts", task: O.some("check") })
       ])
     )
   )
@@ -521,12 +587,20 @@ layer(here)("on this repository", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const { taskReads } = yield* profileFacts()
       expect(taskReads).toContainEqual(
-        TaskRead.cases.One.make({ reader: "@inventory/ontology", glob: "explorations/erp-ontology/DECISIONS.md" })
+        TaskRead.cases.One.make({
+          reader: "@inventory/ontology",
+          glob: "explorations/erp-ontology/DECISIONS.md",
+          task: O.some("test")
+        })
       )
       expect(taskReads).toContainEqual(
-        TaskRead.cases.One.make({ reader: "@beep/repo-cli", glob: "packages/infra/src/Inventory.stack.ts" })
+        TaskRead.cases.One.make({
+          reader: "@beep/repo-cli",
+          glob: "packages/infra/src/Inventory.stack.ts",
+          task: O.some("test")
+        })
       )
-      expect(taskReads).toContainEqual(TaskRead.cases.Every.make({ glob: "vitest.shared.ts" }))
+      expect(taskReads).toContainEqual(TaskRead.cases.Every.make({ glob: "vitest.shared.ts", task: O.some("test") }))
       // The laws of the tooling package run on every change, as the root's did: what they read decides nothing, so a
       // document a law reads (`imports:check` reads the Markdown of the documents folder) is no input of the CLI's.
       expect(taskReads).not.toContainEqual(TaskRead.cases.One.make({ reader: "@beep/repo-cli", glob: "docs/**/*.md" }))
@@ -578,6 +652,19 @@ layer(here)("on this repository", (it) => {
       for (const job of ["web", "prove", "verify", "fold", "reason", "two-reviewers", "preview"] as const) {
         const answer = yield* decide(job, files)
         expect(answer.run, `${job}: ${answer.sentence}`).toBe(false)
+      }
+    })
+  )
+  it.effect(
+    "the app's slow tests read the catalog validator and its generated shapes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      for (const file of [
+        "packages/ontology/src/Catalog.rules.ts",
+        "packages/ontology/generated/inventory.shacl.ttl"
+      ]) {
+        const slow = yield* decide("slow", [file])
+        expect(slow.run, slow.sentence).toBe(true)
+        expect(slow.sentence).toContain("@inventory/app")
       }
     })
   )
@@ -688,6 +775,36 @@ layer(here)("on this repository", (it) => {
       const text = yield* repo.text(repo.join(repo.root, ".github/workflows/ci.yml"))
       expect(Str.includes("steps.profile.outputs.run == 'true'")(text)).toBe(false)
       expect(Str.includes("steps.profile.outputs.documents != 'false'")(text)).toBe(false)
+    })
+  )
+  it.effect(
+    "maps every tracked root file outside a workspace, with every rootSettings entry present and non-overlapping",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const repo = yield* Repo
+      for (const entry of rootSettings) {
+        const found = yield* repo.exists(repo.join(repo.root, entry.path))
+        expect(found, entry.path).toBe(true)
+        expect(entry.path === lockfile, entry.path).toBe(false)
+        expect(alwaysRunMatch(entry.path), entry.path).toEqual(O.none())
+        expect(isDocument(entry.path), entry.path).toBe(false)
+      }
+      const tree = yield* repo.run("git", ["ls-tree", "HEAD"])
+      const blobs = A.flatMap(Str.split("\n")(tree.stdout), (line) => {
+        const parts = Str.split("\t")(line)
+        const kind = O.flatMap(A.get(parts, 0), (meta) => A.get(Str.split(" ")(meta), 1))
+        const path = A.get(parts, 1)
+        return O.contains(kind, "blob") ? O.toArray(path) : A.empty<string>()
+      })
+      expect(unmappedRootFiles(blobs)).toEqual([])
+      expect((yield* decide("rest", [".mcp.json"])).run).toBe(true)
+      expect((yield* decide("slow", [".mcp.json"])).run).toBe(false)
+      expect((yield* decide("web", [".mcp.json"])).run).toBe(false)
+      expect((yield* decide("preview", ["alchemy.run.ts"])).run).toBe(true)
+      expect((yield* decide("preview", [".oxlintrc.json"])).run).toBe(false)
+      expect((yield* decide("two-reviewers", [".oxlintrc.json"])).run).toBe(false)
+      expect((yield* decide("preview", ["vitest.shared.ts"])).run).toBe(false)
+      expect((yield* decide("two-reviewers", ["vitest.shared.ts"])).run).toBe(false)
+      expect((yield* decide("reason", ["vitest.shared.ts"])).run).toBe(false)
     })
   )
 })

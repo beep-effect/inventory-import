@@ -5,7 +5,8 @@
   "description": "The repository's own rules as commands: which package may import which, the strictness ceilings, exact exports, the vendored kit, the documents and the Effect imports",
   "license": "MIT",
   "bin": {
-    "beep-cli": "./src/bin.main.ts"
+    "beep-cli": "./src/bin.main.ts",
+    "beep-oxlint": "./src/oxlint.main.ts"
   },
   "type": "module",
   "sideEffects": [],

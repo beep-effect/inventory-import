@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7c9c034190f03574f727be4d11814f287090d3ebbb3ced938126093e73b91d2a",
+  "review_key": "similar-code:review:v1:241ca857ec1c07b093ebccd89611c9ef8945ef0b0c2c38162605acbd4d20c713",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ProvRdf.parentSubjects finds matching subject terms for a (predicate, object) pair, whereas NanopubCodec objectsOf extracts object terms matching a single predicate inside a Nanopub role slice."
+}

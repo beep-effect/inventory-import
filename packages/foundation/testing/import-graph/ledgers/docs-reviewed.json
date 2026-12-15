@@ -1,0 +1,11 @@
+{
+  "base": "1337dfb977768cd79c97316bbb1cdb2d3632fd8e",
+  "exports": {
+    "RootDeclaration:Type:@beep/import-graph/ImportGraph.Sources": "a64b201c8c34e22d38b42bd8b3dd273563f9f251194487268513f51578099275:996167345de1ab5c679f149034282d11339b612bf8a22bc3770bf8f4ce3316e8",
+    "RootDeclaration:Value:@beep/import-graph/ImportGraph.closure": "f42f6ca5054998de1177dd1c9d27212b432348d394adeb4cbcc0fecc87dffff6:66f0e063ec6e37dddc90680df064028a476235d5f2d81a39a2a03e39209a51fe",
+    "RootDeclaration:Value:@beep/import-graph/ImportGraph.fromGlob": "e93753eef124358659c67312ed0f5659548b194a7069ba6c89f2db3af1da4186:8e372e3d48a7f5203aafa789c713e1317a565156f1d76efca69ab4a70880dea0",
+    "RootDeclaration:Value:@beep/import-graph/ImportGraph.moduleImportsOf": "ce9ae6e5db589e1dda202816e6a57155b6872b95ced2d3237e0d04e606de7429:4e285423cf9ea0a23fa8cc74719e324c86f943b56906e026b798e0c7075cb8fc",
+    "RootDeclaration:Value:@beep/import-graph/ImportGraph.runtimeImportsOf": "226dd215df7f8a2501be50bb6093bc819a61f09f25996a6aed526663c32ab321:dcaa8771d73e17404d6b6d2df28ce4732ec0c29c0d2f00da36ee3425839c0902",
+    "RootDeclaration:Value:@beep/import-graph/internal/identity.$I": "a0f568aa014f631519455e9674f3ed482e95c10076a0dedf374caa40357a135c:fe21316feeb754638bd3c5d41418a1812022cd917568dbcd5fe2b540fffbe8d0"
+  }
+}

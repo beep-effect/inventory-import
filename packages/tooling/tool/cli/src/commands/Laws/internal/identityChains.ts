@@ -32,6 +32,20 @@ import {
 import type { Node } from "./tryCode.ts"
 import { child as field, identifierName, memberProperty, syntaxNodeTypes, textOf } from "./tryCode.ts"
 
+/** A composer name is a single, capitalized segment.
+ * @category predicates
+ */
+export const isKeySegment = (value: string): boolean => /^[A-Z][A-Za-z0-9]{0,99}$/.test(value)
+
+/** Keep the stored Actor segment in both domains that restore CurrentActor.
+ * @category predicates
+ */
+export const requestGroupRule = ({ packageName, name }: { readonly packageName: string; readonly name: string }) => {
+  const pinned =
+    name === "CurrentActor" && A.contains(["@inventory/catalog-domain", "@inventory/usage-domain"], packageName)
+  return { pinned, accepts: (group: string) => isKeySegment(group) && (!pinned || group === "Actor") }
+}
+
 /**
  * Whether a step from `module` named `verb` keeps the schema's identifier: `withStatics`, `withJsonText`, which only
  * adds statics, or a schema operation that keeps it.

@@ -174,7 +174,7 @@ const keepsWidth = (segment: AlignedSegment): boolean =>
  * S.is(S.Struct({ segments: S.Array(AlignedSegment) }).check(LocatorMapCheck))({ segments }) // => false
  * ```
  *
- * @category predicates
+ * @category constants
  */
 export const LocatorMapCheck = S.makeFilter(
   ({ segments }: { readonly segments: SegmentList }) =>

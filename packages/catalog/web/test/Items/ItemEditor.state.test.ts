@@ -78,10 +78,10 @@ describe("item editor transitions", () => {
     expect(ItemEditorState.update(retried, message)).toEqual({ state: { ...retried, initial: typed }, intents: [] })
   })
 
-  it("Saved closes the editor and sends the current revision with the original and submitted boxes", () => {
+  it("Saved closes the editor and sends the current revision and the SKU with the original and submitted boxes", () => {
     const expected = ItemSave.make({
       base: retried.base,
-      edit: ItemEdit.make(Struct.assign(edited, { revision: retried.base.revision })),
+      edit: ItemEdit.make(Struct.assign(edited, { revision: retried.base.revision, sku: retried.base.sku })),
       opened,
       typed
     })

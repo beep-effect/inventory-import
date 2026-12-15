@@ -39,7 +39,14 @@ import { itemsPage } from "@inventory/catalog-web/Items/Items.atoms"
 import { settle } from "@inventory/client/TestWorld"
 
 import type { SuggestAnswer } from "../support/catalog.ts"
-import { importId, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
+import {
+  importId,
+  itemsModelStart,
+  itemsModelWith,
+  registryOnTestClock,
+  registryStart,
+  viewAt
+} from "../support/catalog.ts"
 
 vi.hoisted(() => {
   Object.assign(globalThis, {
@@ -111,6 +118,16 @@ it.effect(
     const answer = yield* Deferred.make<ImportView>()
     const writes: Array<{ readonly id: typeof importId; readonly seen: number; readonly keptAlive: boolean }> = []
     let reads = 0
+    // The catalog's model answers the Items page; the import's status, which the take-back follows until its items
+    // have left, says nothing in this test.
+    const model = yield* itemsModelWith({
+      ...itemsModelStart,
+      page: () =>
+        Effect.sync(() => {
+          reads += 1
+          return ItemPage.make({ data: [], pageCount: 0, total: 0 })
+        })
+    })
     const registry = yield* registryOnTestClock({
       ...registryStart,
       endpoints: {
@@ -130,15 +147,10 @@ it.effect(
                 return Deferred.await(answer)
               })
             )
-        },
-        items: {
-          page: () =>
-            Effect.sync(() => {
-              reads += 1
-              return ItemPage.make({ data: [], pageCount: 0, total: 0 })
-            })
         }
-      }
+      },
+      model: O.some(model),
+      watchedOn: O.some(model)
     })
     const read = importViewOf(importId)
     registry.mount(read)

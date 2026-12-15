@@ -20,7 +20,7 @@ const padIndex = (index: number): string => (index < 10 ? `0${index}` : String(i
 /**
  * Builds a deterministic multipart/form-data body carrying file_metadata_NN and file_content_NN parts.
  *
- * @category formatting
+ * @category converting
  */
 export const encodeAttachableMultipart = Effect.fn("QuickBooksMultipart.encode")(function* (input: {
   readonly operationId: string

@@ -248,7 +248,7 @@ const imageOf: {
  * typeof tagOf // => "function"
  * ```
  *
- * @category getters
+ * @category programs
  */
 export const reanchor: {
   /**

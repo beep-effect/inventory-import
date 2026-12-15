@@ -96,7 +96,7 @@ const maybeMatch: {
  * balanced("{", "}", "plain") // => false
  * ```
  *
- * @category converting
+ * @category getters
  */
 export const balanced: {
   /**
@@ -157,7 +157,7 @@ export const balanced: {
  * range("{", "}", "plain") // => undefined
  * ```
  *
- * @category converting
+ * @category getters
  */
 export const range: {
   /**

@@ -3,6 +3,10 @@
 An Excel workbook as an Effect Schema codec: `.xlsx` and `.xlsm` bytes read into one workbook model with what was
 read past, written back by value, and the round trip as one `effect/Schema` codec.
 
+## Use
+
+Inside an Effect generator with workbook bytes in `bytes`
+
 ```ts
 import * as Xlsx from "@beep/xlsx/Xlsx"
 import { XlsxReadOptions, XlsxWriteOptions } from "@beep/xlsx/XlsxOptions"
@@ -14,7 +18,9 @@ const back = yield* Xlsx.stringify(read.workbook, XlsxWriteOptions.default) // .
 const codec = Xlsx.XlsxFromBytes // S.Codec<XlsxWorkbook, Uint8Array>
 ```
 
-## What it holds
+## Boundaries
+
+### What it holds
 
 Cell values and their kinds, formula text with the result the file saved, each cell's number format, the date
 system, sheet names with their order and state, merged ranges, hidden rows and columns. Everything else a file holds
@@ -24,7 +30,7 @@ evaluated. `.xls`, `.xlsb`, `.ods` and encrypted workbooks are recognised (`Xlsx
 The laws are about values and hold up to `XlsxWorkbook.canonical`, the form a file gives a workbook back in: a
 workbook written and read back is its canonical form, and that form does not move under a second pass.
 
-## What it trusts
+### What it trusts
 
 Nothing a file declares. Caps (`XlsxLimits`) are counted as bytes are inflated, a declared extent is kept as a
 claim, and a cell the file gets wrong is kept as `Unreadable` with what was written, and reported.
@@ -41,7 +47,7 @@ follow, and a caller should know both:
 A file cut short inside its directory, after the last entry, still reads: every entry it holds was checked against
 its checksum.
 
-## Displayed text
+### Displayed text
 
 `XlsxCell.shown` gives the text Excel would display for the General format, date and time formats, zero-padding
 (`00000`) and one plain number pattern (fixed decimals, thousands separators, a percent sign, literal text around).
@@ -50,8 +56,14 @@ what SheetJS's formatter displayed, which this package's oracle test compares it
 
 Notice: the number-format behaviour follows SheetJS (Apache License 2.0), which is also this package's test oracle.
 
-## Tests
+## Verify
+
+Run `bun run check` here for types and `bun run test` for the codec and oracle tests.
 
 `test/oracle.property.test.ts` is the only file that imports SheetJS (`xlsx`, a devDependency, Apache-2.0): it reads
 what this package writes and writes what this package reads. Fixtures are built from hand-written parts in
 `test/support/workbooks.ts`; no binary file is committed here.
+
+## Related docs
+
+- [Reading files](../../../../docs/standards/reading-files.md)

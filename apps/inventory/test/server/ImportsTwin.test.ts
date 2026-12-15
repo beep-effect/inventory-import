@@ -39,11 +39,11 @@ import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
-import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
@@ -58,6 +58,7 @@ import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/va
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -67,6 +68,7 @@ import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
+import { CatalogMemoryRef, decisionLanded } from "@inventory/catalog-domain/Catalog.memory"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
@@ -85,6 +87,7 @@ import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/Import
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import type { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
@@ -123,6 +126,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         | AlreadyImported
         | DraftBusy
         | RevisionAhead
+        | DecisionsInConfirm
         | DraftMoved
         | AcceptsTakenBack
         | BadRequestProblem
@@ -132,9 +136,9 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         | HttpClientError
         | StorageUnavailable,
         // literal-case: HttpApi group names.
-        TestApiNeeds<"imports" | "items"> | ImportStore
+        TestApiNeeds<"imports"> | ImportStore | ItemStore | CatalogMemoryRef
       > {
-        const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
+        const client = yield* HttpApiTest.groups(Api, ["imports"])
         const table = yield* stage(new File([messy], "items_messy.csv"))
         const staged = yield* upload({ client, table })
         expect(staged.progress).toEqual({
@@ -174,17 +178,32 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         const ordinary = yield* client.imports.get({ params, query: { row: [] }, responseMode: "response-only" })
         const ordinaryBody = yield* ordinary.json
         expect(ordinaryBody).not.toHaveProperty("rowDetails")
-        // The confirm carries the person's own decisions not saved yet.
+        // The person's own decisions are saved before the confirm, as a confirm carrying decisions of its own is
+        // refused. The catalog's model records no upload of this app, so they land in the twins as a saved decision
+        // leaves them.
+        const memory = yield* CatalogMemoryRef
+        yield* decisionLanded({
+          memory,
+          id: staged.id,
+          row: "row-55",
+          decision: RowDecision.fromFlags({ accepted: ["unitCost"] }),
+          author: marcus
+        })
+        yield* decisionLanded({
+          memory,
+          id: staged.id,
+          row: "row-18",
+          decision: RowDecision.fromFlags({ reverted: ["uom"] }),
+          author: marcus
+        })
+        const decided = yield* client.imports.get({ params, query: { row: [] } })
         const confirmed = yield* client.imports.commit({
           params,
           payload: ConfirmRequest.make({
-            ...pressed(staged),
-            revision: staged.revision,
-            madeOn: { "row-55": staged.revision, "row-18": staged.revision },
-            set: {
-              "row-55": RowDecision.fromFlags({ accepted: ["unitCost"] }),
-              "row-18": RowDecision.fromFlags({ reverted: ["uom"] })
-            },
+            ...pressed(decided),
+            revision: decided.revision,
+            madeOn: {},
+            set: {},
             clear: []
           })
         })
@@ -217,20 +236,24 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         ])
         const past = yield* client.imports.past()
         expect(A.map(past.imports, (row) => [row.status, row.items, row.notImported])).toEqual([["Imported", 155, 45]])
-        const facets = yield* client.items.facets()
+        // The Items table's questions, on the twin of D1's store.
+        const items = yield* ItemStore
+        const prairie = marcus.organizationId
+        const facets = yield* items.facets(prairie)
         expect([facets.total, A.reduce(facets.uom, 0, (n, row) => n + row.count)]).toEqual([155, 155])
-        const page = yield* client.items.page({
-          query: ItemQueryParams.make({
+        const page = yield* items.page(
+          ItemQuery.make({
             page: 1,
             perPage: 10,
-            sort: [ItemSort.make({ id: "unitCost", desc: true })],
+            sorting: [ItemSort.make({ id: "unitCost", desc: true })],
             filters: [
               ItemFilter.make({ id: "category", value: ["finished-goods"], variant: "select", operator: "inArray" })
             ],
             joinOperator: "and",
             search: "oak"
-          })
-        })
+          }),
+          prairie
+        )
         expect(page.total).toBeGreaterThan(0)
         expect(A.every(page.data, (item) => item.category === "FinishedGoods" && Str.includes("Oak")(item.name))).toBe(
           true
@@ -437,6 +460,8 @@ it.effect(
         shown,
         readLastChange: changesOf(input.importId),
         readStoredItems: Effect.succeed(input.storedItems),
+        // The twin's items are all of imports the model does not hold.
+        readWriting: () => Effect.succeed(false),
         readAuthor: () => Effect.succeedSome(marcus.name)
       }).pipe(Effect.provideContext(services), Effect.orDie)
       const receipt = yield* server.ConfirmImport(prepared, { commandId: input.commandId }).pipe(Effect.orDie)

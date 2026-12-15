@@ -79,6 +79,9 @@ const copies: Tree = R.fromEntries(
 
 /** A tree every part of `docs check` passes. */
 const passing: Tree = {
+  "README.md":
+    "# Inventory\n\nReview an import.\n\n![Review](review.svg)\n\n## Run it\n\nOpen the site.\n\n## Find your workspace\n\nSee the manifest.\n\n## Verify a change\n\nRun `bun run docs:check`.\n\n## Help and security\n\nContact support.\n",
+  "review.svg": "<svg/>",
   "docs/glossary.md": glossaryPage([]),
   ...copies,
   "package.json": json({
@@ -204,6 +207,13 @@ const firstLines = (lines: ReadonlyArray<string>): ReadonlyArray<string> =>
   A.map(lines, (line) => A.headNonEmpty(Str.split("\n")(line)))
 
 describe("docs check, whole", () => {
+  it.effect("rejects a stale root guide through the public check", () =>
+    Effect.map(run({ "README.md": Str.replace("## Find your workspace", "## Packages") }), ({ passed, err }) => {
+      expect(passed).toBe(false)
+      expect(A.join(err, "\n")).toContain("README.md: include ## Find your workspace")
+    })
+  )
+
   it.effect("rejects an edited generated glossary through the public check", () =>
     Effect.map(run({ "docs/glossary.md": (page) => page + "Extra.\n" }), ({ passed, err }) => {
       expect(passed).toBe(false)

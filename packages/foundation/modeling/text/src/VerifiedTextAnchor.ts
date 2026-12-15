@@ -719,7 +719,7 @@ export const verifySourceTextIdentity = Effect.fn("VerifiedTextAnchor.verifySour
  * typeof verifyTextAnchorAgainstVerifiedSource // => "function"
  * ```
  *
- * @category predicates
+ * @category programs
  */
 export const verifyTextAnchorAgainstVerifiedSource = Effect.fn("VerifiedTextAnchor.verifyAgainstVerifiedSource")(
   function* (

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b870b004e82b172922b07df9a3d8eda2ca9f5d39c5c673e0e08999909d6f1d89",
+  "review_key": "similar-code:review:v1:a90bb329e7493eddaaf09b83cbaf631b6ae2434aaf9bd1ddae756dfd9d6151ce",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "provenanceQuads emits PROV generation and attribution quads for the assertion graph in iris.provenance, whereas headQuads emits the four structural publication head quads in iris.head."
+}

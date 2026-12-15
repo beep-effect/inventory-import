@@ -38,8 +38,8 @@ export const maxDescriptionLength = 32_767
  * **Details**
  *
  * What a person sends to change one item by hand: the plain values it should have afterwards, and the revision they
- * saw. The SKU is not among them (it is the item's identity), nor are tags, dimensions and vendors, which only an
- * import writes. The aisle label is the other way round: only an edit writes it, never an import. An edit made on an
+ * saw. The SKU names the item and is never changed (it is the item's identity), and tags, dimensions and vendors are
+ * not among the values, since only an import writes them. The aisle label is the other way round: only an edit writes it, never an import. An edit made on an
  * older revision is refused instead of overwriting a change the person did not see.
  * What an item cannot be is refused by this schema, as a 400 that names the field: a name of only spaces, a day that
  * is not on the calendar, and (through `Stocking`) discontinued and active at once.
@@ -52,6 +52,10 @@ export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol
       description: "The revision the person was looking at when they made the change",
       examples: [1],
       messageMissingKey: "Send the revision of the item the change was made on."
+    }),
+    sku: ItemFields.fields.sku.annotateKey({
+      description: "The SKU of the item the change is of, as the Items page shows it; an edit never changes it",
+      messageMissingKey: "Send the SKU of the item the change is of."
     }),
     // Trim before checking the stored name’s length and nonblank constraints.
     name: S.String.pipe(
@@ -122,6 +126,7 @@ export declare namespace ItemEdit {
    */
   export interface Encoded {
     readonly revision: number
+    readonly sku: string
     readonly name: string
     readonly description: string | null
     readonly category: Category.Encoded

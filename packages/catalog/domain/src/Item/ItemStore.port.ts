@@ -1,6 +1,8 @@
 /**
- * What the catalog keeps about items, as its handlers ask for it: a page of them sorted and filtered where they are
- * stored, the facets, and the one edit a person makes by hand. The D1 adapter is in `catalog-host`.
+ * What D1's `item` table keeps about items: the one edit a person makes by hand, which the items endpoint writes where
+ * the server runs no model and follows the model's edit with where it does, and a page and the facets of what the
+ * table holds, which only tests read since the Items page asks the model's queries. The D1 adapter is in
+ * `catalog-host`.
  *
  * @packageDocumentation
  */
@@ -111,7 +113,7 @@ export interface ItemStoreShape {
      * const organizationId = OrganizationId.make("org-1")
      * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
      * const edit = await Effect.runPromise(S.decodeEffect(ItemEdit)({
-     *   revision: 1, name: "Steel bolt", description: null, category: "Components", uom: "EA",
+     *   revision: 1, sku: "BLT-0001", name: "Steel bolt", description: null, category: "Components", uom: "EA",
      *   unitCost: "1.25", quantityOnHand: 8, reorderPoint: null,
      *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null, aisleLabel: null
      * }))
@@ -144,7 +146,7 @@ export interface ItemStoreShape {
      * const organizationId = OrganizationId.make("org-1")
      * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
      * const edit = await Effect.runPromise(S.decodeEffect(ItemEdit)({
-     *   revision: 1, name: "Steel bolt", description: null, category: "Components", uom: "EA",
+     *   revision: 1, sku: "BLT-0001", name: "Steel bolt", description: null, category: "Components", uom: "EA",
      *   unitCost: "1.25", quantityOnHand: 8, reorderPoint: null,
      *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null, aisleLabel: null
      * }))

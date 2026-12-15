@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b2e5798a56146ee8f810a82056dd1789b930ae2d50c8ae5bba4ff2aa47377a45",
+  "review_key": "similar-code:review:v1:48099079e79250ec61ce09cafbdf2f3f4cbfd4c7fc79e435d43696787d413218",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "segmentsOf takes a path string, splits on '/', drops empty and '.' segments, and keeps '..' for symlink-aware traversal; normalizeSegments takes an array of segments and lexically pops the prior segment on '..'."
+}

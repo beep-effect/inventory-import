@@ -18,6 +18,8 @@ import identityEdits from "./identity-edits.json" with { type: "json" }
 class KitPackage extends S.Opaque<KitPackage, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.pipe(S.annotateKey({ description: "The workspace package name" })),
+    lead: S.String.pipe(S.annotateKey({ description: "When to use the vendored subset" })),
+    example: S.String.pipe(S.annotateKey({ description: "A public import from the subset" })),
     dir: S.String.pipe(S.annotateKey({ description: "The package folder in both repositories" }))
   }).pipe($I.annotate("KitPackage", { description: "A package in the vendored kit" }))
 ) {}
@@ -35,9 +37,24 @@ export type { KitPackage }
  * @category constants
  */
 export const packages: ReadonlyArray<KitPackage> = [
-  KitPackage.make({ name: "@beep/types", dir: "packages/foundation/primitive/types" }),
-  KitPackage.make({ name: "@beep/schema", dir: "packages/foundation/modeling/schema" }),
-  KitPackage.make({ name: "@beep/utils", dir: "packages/foundation/modeling/utils" })
+  KitPackage.make({
+    name: "@beep/types",
+    dir: "packages/foundation/primitive/types",
+    lead: "Share array and string types across packages without adding runtime dependencies.",
+    example: 'import type { TArray } from "@beep/types"\n\ntype Column = TArray.Elem<readonly ["id", "name"]>'
+  }),
+  KitPackage.make({
+    name: "@beep/schema",
+    dir: "packages/foundation/modeling/schema",
+    lead: "Define reusable Effect schemas with the vendored helpers used by the format packages.",
+    example: 'import { LiteralKit } from "@beep/schema/LiteralKit"\n\nconst Status = LiteralKit(["open", "closed"])'
+  }),
+  KitPackage.make({
+    name: "@beep/utils",
+    dir: "packages/foundation/modeling/utils",
+    lead: "Reuse runtime helpers from the vendored beep-effect subset.",
+    example: 'import * as Arrays from "@beep/utils/Array"'
+  })
 ]
 
 /**

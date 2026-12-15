@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f4aacb1946a60dda5199ce8ca770cba0604827a87d85e2670a426a7d755e5241",
+  "review_key": "similar-code:review:v1:99f5f566627977c260fb6b5709b5c0d7c736cc42897334302f9e932d11ef4366",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeClaimArrows constructs claim record validation, minting, append, and promotion arrows over a generic CoreCodec, whereas makeNanopubCodec constructs a four-graph Nanopublication RDF dataset codec."
+}

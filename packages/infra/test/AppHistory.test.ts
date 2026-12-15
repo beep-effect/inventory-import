@@ -164,19 +164,31 @@ const walk = Effect.gen(function* () {
   yield* repo.create(app)
   yield* repo.create(other)
   yield* contract
-  const original = yield* repo.commit({ app, branch: main, definition: first })
+  const firstModule = 'export default { fetch() { return new Response("first") } }'
+  const secondModule = 'export default { fetch() { return new Response("second") } }'
+  const original = yield* repo.commit({ app, branch: main, definition: first, source: firstModule })
   const saved = yield* repo.read({ app, version: original })
   expect(saved).toEqual(first)
   const missing = yield* Effect.flip(repo.lookup({ app, id: first.id, version: 2 }))
   expect(DefinitionNotFound.is(missing)).toBe(true)
   yield* repo.draft({ app, branch: draft })
-  const next = yield* repo.commit({ app, branch: draft, definition: second })
+  const next = yield* repo.commit({ app, branch: draft, definition: second, source: secondModule })
+  const unpublished = yield* Effect.flip(repo.source({ app, version: next }))
+  expect(HistoryUnavailable.is(unpublished)).toBe(true)
   yield* checkPreview({ app, branch: draft, hash: next, expected: second })
   const draftDefinition = yield* repo.read({ app, version: next })
   expect(draftDefinition).toEqual(second)
   yield* checkPreview({ app, branch: main, hash: original, expected: first })
   const published = yield* repo.publish({ app, branch: draft })
   expect(published).toBe(next)
+  const newCode = yield* repo.source({ app, version: next })
+  expect(newCode).toBe(secondModule)
+  const oldCode = yield* repo.source({ app, version: original })
+  expect(oldCode).toBe(firstModule)
+  yield* O.match(run, {
+    onNone: () => Effect.void,
+    onSome: () => Effect.log(`Sandbox fixture ${app} ${original} ${next}`)
+  })
   yield* checkPreview({ app, branch: main, hash: next, expected: second })
 
   const runner = yield* WorkflowRunner
@@ -186,6 +198,8 @@ const walk = Effect.gen(function* () {
   const before = yield* records
   expect(before).toHaveLength(2)
   const restored = yield* repo.revert({ app, version: original })
+  const restoredCode = yield* repo.source({ app, version: restored })
+  expect(restoredCode).toBe(firstModule)
   const afterRevert = yield* records
   expect(afterRevert).toEqual(before)
   yield* checkPreview({ app, branch: main, hash: restored, expected: first })
@@ -217,6 +231,9 @@ const walk = Effect.gen(function* () {
     O.flatMap(() => target),
     O.match({ onNone: () => Effect.void, onSome: checkMirror })
   )
+  const workflowOnly = yield* repo.commit({ app, branch: main, definition: definition(4) })
+  const retained = yield* repo.source({ app, version: workflowOnly })
+  expect(retained).toBe(firstModule)
 })
 
 layer(history, { excludeTestServices: true })((it) => {

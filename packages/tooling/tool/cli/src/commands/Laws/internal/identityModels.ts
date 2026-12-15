@@ -168,7 +168,6 @@ export declare namespace Described {
  */
 export interface Declaration {
   readonly kind: DeclarationKind
-  readonly persistedKey?: boolean
   readonly bareRecord?: boolean
   /** The name the declaration is bound to: its class or const, or a nested block's own literal. */
   readonly name: O.Option<string>

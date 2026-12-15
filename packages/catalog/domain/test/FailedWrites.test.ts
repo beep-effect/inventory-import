@@ -34,6 +34,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   ImportNotFound,
   RevisionAhead,
@@ -289,6 +290,7 @@ describe("a confirm or take-back that dies on our side", () => {
         | DraftBusy
         | ImportNotFound
         | RevisionAhead
+        | DecisionsInConfirm
         | AcceptsTakenBack
         | DraftMoved
         | Cause.NoSuchElementError

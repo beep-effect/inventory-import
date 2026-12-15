@@ -248,7 +248,17 @@ const previewHistory = Effect.gen(function* () {
   const namespace = yield* Cloudflare.Artifacts.Namespace("AppHistory", {
     namespace: `inventory-history-${plan.stage}`
   })
-  return { APP_HISTORY: namespace }
+  const catalogue = yield* Cloudflare.Worker("TestCatalogue", {
+    main: "./packages/infra/src/internal/testCatalogue.ts",
+    workersDev: false
+  })
+  const loader = yield* Cloudflare.Worker("AppLoader", {
+    main: "./packages/infra/src/internal/appLoader.ts",
+    workersDev: false,
+    compatibility: { date: "2026-11-01", flags: ["enable_request_signal"] },
+    env: { APP_HISTORY: namespace, LOADER: Cloudflare.WorkerLoader("LOADER"), CATALOGUE: catalogue }
+  })
+  return { APP_HISTORY: namespace, APP_LOADER: loader }
 })
 
 /** Refuse a stage other than the integration stage whose site bindings carry its switches. */

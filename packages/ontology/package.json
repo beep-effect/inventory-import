@@ -27,10 +27,12 @@
     "@beep/vocabulary": "workspace:*",
     "@effect/platform-bun": "catalog:",
     "@inventory/access-contract": "workspace:*",
+    "@inventory/catalog-contract": "workspace:*",
     "@inventory/kernel": "workspace:*",
     "@inventory/usage-contract": "workspace:*",
     "effect": "catalog:",
-    "n3": "catalog:"
+    "n3": "catalog:",
+    "shacl-engine": "1.1.6"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",

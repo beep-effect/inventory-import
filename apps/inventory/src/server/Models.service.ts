@@ -25,8 +25,10 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
@@ -35,6 +37,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 
 import type { ApiServer, ClientOf } from "@alchemy.run/domain/Api"
+import { CommandIdReused } from "@alchemy.run/domain/Command"
 import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
 import type * as Query from "@alchemy.run/domain/Query"
 
@@ -42,13 +45,19 @@ import * as Span from "@beep/observability/Span"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
+import {
+  ItemChanged as ContractItemChanged,
+  ItemNotFound as ContractItemNotFound
+} from "@inventory/catalog-contract/Catalog.contract"
 import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
+import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
+import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ActingAgent, actingAgentHeader } from "@inventory/catalog-domain/Actor/values/ActingAgent.value"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
@@ -95,13 +104,24 @@ import {
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
 import { TakeBackHeld } from "@inventory/catalog-domain/Import/values/TakeBackHeld.value"
-import type { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
+import { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
+import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import type { ItemCommandsShape } from "@inventory/catalog-domain/Item/ItemCommands.port"
 import { ItemCommands } from "@inventory/catalog-domain/Item/ItemCommands.port"
+import { ItemOrigins } from "@inventory/catalog-domain/Item/ItemOrigins.port"
+import { itemIdOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
 import type { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+import { sameAsEdit } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
+import { takeBackSeeded as removeSeeded } from "@inventory/catalog-domain/Item/TakeBackSeeded.handler"
+import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
+import * as RemoveItem from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
+import { EditTaken } from "@inventory/catalog-domain/Item/values/EditTaken.value"
+import type { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import { itemInstanceOf } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+import type { SeededTakeBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
+import { SeededRemoval, nothingTakenBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
@@ -248,6 +268,23 @@ export interface ModelsShape {
   readonly member: (call: MemberCall) => Effect.Effect<HttpServerResponse.HttpServerResponse>
 }
 
+/** A memory host `platform` and the catalog's `catalogStores`, which the models in this Worker's memory are hosted on. */
+type MemoryHost<A, E, R, E2, R2> = {
+  readonly platform: Layer.Layer<A, E, R>
+  readonly catalogStores: Layer.Layer<
+    | DraftStore
+    | ItemRowStore
+    | ConfirmPlanStore
+    | HeldItems
+    | ItemPages
+    | ImportBatchStore
+    | ImportResultStore
+    | TakeBackPreviewStore,
+    E2,
+    R2
+  >
+}
+
 /**
  * The app's models as the site's Worker reaches them: the server Api's client, built for one call (in a Worker, a
  * client's connection may not outlive the request it was made in), and a member's request handed to the member Api,
@@ -330,40 +367,39 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
    * pair, which a request Effect's web adapter does not give it. The Match step waits on one, so its column selects
    * and its Review button stay disabled under plain Vite; an import's Match and Review are run under `bun run dev`.
    */
-  static readonly inMemoryOn = <A, E, R, E2, R2>(host: {
-    readonly platform: Layer.Layer<A, E, R>
-    readonly catalogStores: Layer.Layer<
-      | DraftStore
-      | ItemRowStore
-      | ConfirmPlanStore
-      | HeldItems
-      | ItemPages
-      | ImportBatchStore
-      | ImportResultStore
-      | TakeBackPreviewStore,
-      E2,
-      R2
-    >
-  }) =>
+  static readonly inMemoryOn = <A, E, R, E2, R2>(host: MemoryHost<A, E, R, E2, R2>) =>
+    Models.overHosted().pipe(Layer.provide(Models.hostedInMemory(host)))
+
+  /**
+   * The models `inMemoryOn` hosts, on a memory host `platform` and the catalog's `catalogStores`: the model Worker's own
+   * composition (`modelsOn`), behind the model Worker's own sessions over the one session lookup this Worker already
+   * holds. A test that sends what the model Worker itself sends (its cron's seed) builds these once and gives them to
+   * `overHosted` as well.
+   */
+  static readonly hostedInMemory = <A, E, R, E2, R2>(host: MemoryHost<A, E, R, E2, R2>) =>
+    modelsOn({
+      platform: host.platform,
+      sessions: Layer.effect(
+        SessionLookup,
+        Effect.gen(function* () {
+          const lookup = yield* SessionLookup
+          const verdictOf: SessionLookupShape["verdictOf"] = lookup.verdictOf
+          const memberNow: SessionLookupShape["memberNow"] = lookup.memberNow
+          return SessionLookup.of({ verdictOf, memberNow })
+        })
+      ),
+      catalogStores: host.catalogStores,
+      // Every Api here runs in this one process, so a key of its own signs and checks every receipt.
+      receipts: processReceiptKey
+    })
+
+  /** `Models` over the models hosted in this Worker's memory (`hostedInMemory`), each Api resolved in its own context. */
+  static readonly overHosted = () =>
     Layer.effect(
       Models,
       Effect.gen(function* () {
-        const lookup = yield* SessionLookup
         const perCall = yield* Effect.context<RpcMiddleware.ForClient<Session>>()
-        const built = yield* Layer.build(
-          modelsOn({
-            platform: host.platform,
-            sessions: Layer.sync(SessionLookup, () => {
-              const verdictOf: SessionLookupShape["verdictOf"] = lookup.verdictOf
-              const memberNow: SessionLookupShape["memberNow"] = lookup.memberNow
-              return SessionLookup.of({ verdictOf, memberNow })
-            }),
-            catalogStores: host.catalogStores,
-            // Every Api here runs in this one process, so a key of its own signs and checks every receipt.
-            receipts: processReceiptKey
-          })
-        )
-        const hosted = Context.get(built, HostedModels)
+        const hosted = yield* HostedModels
         // Each hosted model's member Api, by the name its address carries, resolved in that model's own context.
         const members: { readonly [model in HostedModel]: ApiServer } = {
           usage: yield* Effect.provideContext(UsageMemberApi, hosted.usage),
@@ -656,6 +692,7 @@ const ConfirmRefusal = S.Union([
   ConfirmPlanExpired,
   ConfirmStillSaving,
   ImportNotFound,
+  ItemsStillBeingWritten,
   NotOpen,
   NotPermitted,
   NotWhatWasShown,
@@ -721,6 +758,8 @@ export const ImportCommandsOverCatalog = Layer.effect(
     const drafts = yield* DraftStore
     const plans = yield* ConfirmPlanStore
     const itemRows = yield* ItemRowStore
+    const heldItems = yield* HeldItems
+    const itemOrigins = yield* ItemOrigins
     const sessions = yield* SessionLookup
 
     // The items the review compares the rows against, as stored now, with their ids and revisions.
@@ -779,6 +818,38 @@ export const ImportCommandsOverCatalog = Layer.effect(
       if (O.isNone(held)) return yield* ImportNotFound.make({ reason: NoImportThere })
       return held.value.changes
     })
+
+    // Whether an import the model holds is still writing one of `items`, which `ItemRows` holds no row of: a confirm
+    // that would replace one is refused until it is written. An item stored before the model is of no import it holds.
+    // decision: 2026-12-15-a-confirm-waits-for-the-items-still-being-written
+    const stillWriting = Effect.fnUntraced(function* ({
+      organizationId,
+      items,
+      headers
+    }: {
+      readonly organizationId: Member["organizationId"]
+      readonly items: ReadonlyArray<ItemInstance>
+      readonly headers: Headers.Headers
+    }): Effect.fn.Return<boolean, StorageUnavailable, Scope.Scope> {
+      const origins = yield* itemOrigins.heldImports({ organizationId, items })
+      if (A.isReadonlyArrayEmpty(origins)) return false
+      const member = yield* models.catalogMember
+      const states = yield* Effect.forEach(
+        A.dedupe(A.map(origins, (origin) => origin.importId)),
+        (importId) =>
+          member.ImportStatus.get(importId, { headers, atLeast: [] }).pipe(
+            Effect.map(O.fromNullOr),
+            // An import the person cannot read is not one this confirm waits for.
+            Effect.catchIf(
+              NotFoundOrNotPermitted.is,
+              () => Effect.succeedNone,
+              workerFailed({ step: "ImportCommands.stillWriting", during: "Read" })
+            )
+          ),
+        { concurrency: 1 }
+      )
+      return A.some(A.getSomes(states), ImportState.itemsBeingWritten)
+    }, Effect.scoped)
 
     // The import as the model holds it now, for a bridge that compares it with D1; none if the model has no record or the read fails.
     const heldNow = Effect.fnUntraced(function* ({
@@ -860,6 +931,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
         shown,
         readLastChange: lastChange({ importId, headers }),
         readStoredItems: storedFor(importId, actor.organizationId),
+        readWriting: (items) => stillWriting({ organizationId: actor.organizationId, items, headers }),
         readAuthor: (memberId) =>
           Effect.map(
             sessions.memberNow({ id: MemberId.make(memberId), organizationId: actor.organizationId }),
@@ -943,6 +1015,84 @@ export const ImportCommandsOverCatalog = Layer.effect(
         )
       yield* settled({ importId, commits: receipt.commits, headers })
     }, Effect.scoped)
+
+    // As the person taking the import back. Each removal the model refuses, or keeps as changed since, is logged with
+    // the item's send id; any other fault is logged once and the run answers nothing removed. Then waits until
+    // `ItemRows` has written what was removed, so the Items page read after the take-back no longer lists it.
+    // decision: 2026-12-15-a-take-back-removes-the-seeded-items-too
+    const takeBackSeeded: ImportCommandsShape["takeBackSeeded"] = Effect.fn("ImportCommands.takeBackSeeded")(
+      function* ({ importId, organizationId, takeBack }): Effect.fn.Return<SeededTakeBack, never, Scope.Scope> {
+        const headers = yield* carriedNow
+        const server = yield* models.catalogServer
+        const member = yield* models.catalogMember
+        const removed = yield* Ref.make<ReadonlyArray<Query.AtLeast>>([])
+        const remove = ({
+          command,
+          commandId
+        }: {
+          readonly command: RemoveItem.Command
+          readonly commandId: string
+        }): Effect.Effect<SeededRemoval> =>
+          server.RemoveItem(command, { commandId, headers }).pipe(
+            Effect.tap((receipt) => Ref.update(removed, (all) => A.appendAll(all, receipt.commits))),
+            Effect.flatMap((receipt) =>
+              RemoveItem.Outcome.is.Removed(receipt.reply.outcome)
+                ? Effect.succeed(SeededRemoval.Enum.Removed)
+                : Effect.as(
+                    Effect.logWarning(
+                      "The catalog's model kept an item the take-back removed from D1: it changed since"
+                    ),
+                    SeededRemoval.Enum.Kept
+                  )
+            ),
+            Effect.catch((refused) =>
+              Effect.as(
+                Effect.logWarning("The catalog's model refused to remove an item the take-back removed from D1").pipe(
+                  Effect.annotateLogs("error.type", Span.errorType(refused))
+                ),
+                SeededRemoval.Enum.Refused
+              )
+            ),
+            Effect.annotateLogs({ "import.id": importId, "domain.correlation_id": commandId })
+          )
+        // The SKUs' keys D1 still holds after the take-back: a changed record it kept, named, stays in the model.
+        const stored = (keys: ReadonlyArray<string>) =>
+          Effect.map(imports.storedAmong(keys, organizationId), (items) => A.map(items, skuKey))
+        const totals = yield* removeSeeded({ organizationId, importId, takeBack, stored, remove }).pipe(
+          Effect.provideService(HeldItems, heldItems),
+          Effect.catchTag("StorageUnavailable", (failure) =>
+            Effect.as(
+              Effect.logWarning("The take-back could not read the items the model holds of the import").pipe(
+                Effect.annotateLogs({ "app.storage.during": failure.during })
+              ),
+              nothingTakenBack
+            )
+          )
+        )
+        const commits = yield* Ref.get(removed)
+        if (A.isReadonlyArrayNonEmpty(commits)) {
+          yield* member.ItemFacets({}, { atLeast: commits, headers }).pipe(
+            Effect.asVoid,
+            Effect.catch(() =>
+              Effect.logWarning("The Items page's rows did not catch up with the take-back's removals")
+            )
+          )
+        }
+        // Said only where a removal was sent: a take-back that found none of its items in the model logs nothing.
+        if (totals.removed + totals.kept + totals.refused > 0) {
+          yield* Effect.logInfo(
+            `The take-back removed ${totals.removed} seeded items from the catalog's model; ${totals.kept} kept, ${totals.refused} refused, ${totals.stillStored} still stored`
+          ).pipe(Effect.annotateLogs({ "import.id": importId, "domain.correlation_id": takeBack }))
+        }
+        return totals
+      },
+      Effect.scoped,
+      // D1's take-back is written: a fault here is logged, and the request answers the import as it now is.
+      Effect.catchDefect(() =>
+        Effect.as(Effect.logWarning("The take-back's removal of the seeded items failed"), nothingTakenBack)
+      ),
+      Effect.annotateLogs("app.step", "ImportCommands.takeBackSeeded")
+    )
 
     // Read as the person whose request asks. An import the model has no record of (staged before it) answers false
     // with nothing logged, since every read of such an import asks; any other failed read is logged and answers false,
@@ -1046,25 +1196,63 @@ export const ImportCommandsOverCatalog = Layer.effect(
       Effect.scoped
     )
 
-    return ImportCommands.of({ press, confirm, takeBack, heldTakenBack, reopen, remove, recordSuggestion })
+    return ImportCommands.of({
+      press,
+      confirm,
+      takeBack,
+      takeBackSeeded,
+      heldTakenBack,
+      reopen,
+      remove,
+      recordSuggestion
+    })
   })
 )
 
 /**
- * Sends `EditItem` to the catalog's model, as the person making the request, for an edit D1 already holds.
+ * The refusals an item's edit is answered with by the model, with another edit on the same revision that took its
+ * command id first; anything else is a fault of its Worker.
+ */
+const EditRefusal = S.Union([EditItem.ItemChanged, ItemNotFound, NotPermitted, CommandIdReused]).pipe(
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({ is: S.is(schema) }))
+)
+
+/** The item an edit asks for, read as the Items page reads it: its SKU, exactly, on the first page. */
+const pageOfSku = (sku: string): ItemQuery =>
+  ItemQuery.make({
+    page: 1,
+    perPage: 10,
+    sorting: [],
+    filters: [ItemFilter.make({ id: "sku", value: sku, variant: "text", operator: "eq" })],
+    joinOperator: "and",
+    search: ""
+  })
+
+/** The item with the values an edit gives it: every value of the edit but the revision it was made on and the SKU. */
+const editedOf = (input: { readonly item: StoredItem; readonly edit: ItemEdit }): StoredItem =>
+  StoredItem.make(Struct.assign(input.item, Struct.omit(input.edit, ["revision", "sku"])))
+
+/**
+ * Sends a person's edit of one item to the catalog's model as `EditItem`, as the person making the request, and answers
+ * the item as the Items page reads it after the edit, with the item it was made on.
  *
  * **Details**
  *
- * The version the edit names is the one `ItemRows` last wrote for the item; an item with no row there was stored
- * before the model held items, and is passed over. `ItemRows` may be behind an edit made a moment before: the model
- * then answers `ItemChanged` with the version the item is on, and the edit is sent once more on that version. The
- * command's id and the version it gives are the item's id and the revision D1 gave the edit, so the same edit sent
- * again is answered with the first receipt.
+ * The version `ItemRows` last wrote for the item is read first, then the item as the Items page reads it (`ItemsPage`,
+ * its SKU exactly), so the item is never older than the version the edit is sent on. An edit that says what the item
+ * already says answers it as it is: the same edit sent again after it was taken records nothing. An edit made on
+ * another revision is refused with the item as it is. Otherwise `EditItem` is
+ * sent on that version, under a command id made from the item and that version, so the same edit sent again is
+ * answered with the first receipt; the answer waits until `ItemRows` has written it (`atLeast`), so the page read next
+ * shows it and a second edit is made on the revision this one gave. A refusal of the model (another edit took the
+ * version first, a take-back removed the item, or another edit on the same revision took its command id) is said as
+ * the endpoint says it, with the item read again.
  *
  * **Gotchas**
  *
- * It never fails: D1's `item` row is what the Items page reads, so a refusal of the model, or a model that cannot be
- * reached, is logged and the person's edit stands.
+ * If `ItemRows` has not written the edit when the wait ends, the edit is recorded all the same, and the item answered
+ * is the one the edit gives, one revision on, as `ItemRows` will write it.
  *
  * @category layers
  */
@@ -1074,47 +1262,90 @@ export const ItemCommandsOverCatalog = Layer.effect(
     const models = yield* Models
     const itemRows = yield* ItemRowStore
 
-    const edited: ItemCommandsShape["edited"] = Effect.fn("ItemCommands.edited")(function* ({
-      item,
+    const edit: ItemCommandsShape["edit"] = Effect.fn("ItemCommands.edit")(function* ({
+      id,
+      edit,
       actor
-    }): Effect.fn.Return<void, never, Scope.Scope> {
-      const sku = skuKey(item)
-      const key = itemInstanceOf({ organizationId: actor.organizationId, sku })
-      const commandId = `edit/${item.id}/${item.revision}`
-      const sent = Effect.gen(function* () {
-        const versions = yield* itemRows.versions([key], actor.organizationId)
-        const held = HashMap.get(versions, key)
-        // Stored before the model held items: it has no instance to edit, and D1 alone holds the item.
-        if (O.isNone(held)) return
-        const headers = yield* carriedNow
-        const server = yield* models.catalogServer
-        const fields = yield* ItemFields.WriteFromJson.encodeEffect(fieldsOf(item))
-        // The aisle as the item's row holds it: its schema reads a label never given as empty.
-        const { aisle } = yield* S.decodeEffect(S.Struct({ aisle: ItemRow.fields.aisle }))(
-          R.getSomes({ aisle: item.aisleLabel })
-        )
-        const on = (expect: ItemRow["version"]) =>
-          server.EditItem(
-            { organizationId: actor.organizationId, sku, expect, fields, aisle, version: commandId },
-            { commandId, headers }
-          )
-        yield* namesFlow(commandId)
-        // `ItemRows` had not written the edit before this one yet: the model names the version the item is on.
-        yield* on(held.value).pipe(Effect.catchTag("ItemChanged", (changed) => on(changed.version)))
+    }): Effect.fn.Return<EditTaken, ContractItemChanged | ContractItemNotFound | StorageUnavailable, Scope.Scope> {
+      const { organizationId } = actor
+      const sku = skuKey(edit)
+      const key = itemInstanceOf({ organizationId, sku })
+      const missing = ContractItemNotFound.make({
+        reason: "This item is not in your organization any more: the import that created it was taken back."
       })
-      yield* sent.pipe(
-        Effect.catch((failure) =>
-          Effect.logWarning("The catalog's model did not take an item's edit: D1's edit stands").pipe(
-            Effect.annotateLogs({
-              "app.step": "ItemCommands.edited",
-              "domain.correlation_id": commandId,
-              "error.type": Span.errorType(failure)
-            })
+      const changedTo = (now: StoredItem) =>
+        ContractItemChanged.make({ reason: `Someone changed ${now.sku} while you were editing it.`, item: now })
+      // The id the page names an item by is worked out from its instance: an id this SKU does not give names nothing.
+      if (itemIdOf(key) !== id) return yield* missing
+      const headers = yield* carriedNow
+      const member = yield* models.catalogMember
+      const server = yield* models.catalogServer
+      // The item as the Items page reads it, after `atLeast`; none when the model holds no row of it.
+      const readItem = (atLeast: Query.AtLeastInput) =>
+        member.ItemsPage(pageOfSku(edit.sku), { atLeast, headers }).pipe(
+          Effect.map((page) => A.findFirst(page.data, (item) => item.id === id)),
+          Effect.catch(workerFailed({ step: "ItemCommands.edit", during: "Read" }))
+        )
+      // The version first, then the item at least as late: a change that lands between the two reads gives the item a
+      // revision past the one the person saw, so the edit is refused here, and one that lands after both is refused by
+      // the model on the version. Never an item older than the version it is sent on.
+      const versions = yield* itemRows.versions([key], organizationId)
+      const held = yield* readItem([])
+      if (O.isNone(held)) return yield* missing
+      const now = held.value
+      if (sameAsEdit(now, edit)) return EditTaken.make({ before: now, item: now })
+      if (now.revision !== edit.revision) return yield* changedTo(now)
+      const version = HashMap.get(versions, key)
+      if (O.isNone(version)) return yield* missing
+      const after = editedOf({ item: now, edit })
+      const fields = yield* ItemFields.WriteFromJson.encodeEffect(fieldsOf(after)).pipe(
+        Effect.catchTag("SchemaError", () =>
+          Effect.die(Invariant.make({ message: "An edited item's record, read from the model, did not encode" }))
+        )
+      )
+      // The aisle as the item's row holds it: its schema reads a label never given as empty.
+      const { aisle } = yield* S.decodeEffect(S.Struct({ aisle: ItemRow.fields.aisle }))(
+        R.getSomes({ aisle: after.aisleLabel })
+      ).pipe(
+        Effect.catchTag("SchemaError", () =>
+          Effect.die(Invariant.make({ message: "An edit's aisle label did not read as a row's" }))
+        )
+      )
+      // A version is at most 64 characters: the edit is named by the item's id (36) and the revision it was made on,
+      // so the same edit sent again names the same command.
+      const commandId = `edit/${id}/${edit.revision}`
+      yield* namesFlow(commandId)
+      // Refused by the model: said with the item as it is now, or as gone when the model holds it no more.
+      const refused = Effect.flatMap(
+        readItem([]),
+        O.match({
+          onNone: () => Effect.fail<ContractItemChanged | ContractItemNotFound>(missing),
+          onSome: (item) => Effect.fail<ContractItemChanged | ContractItemNotFound>(changedTo(item))
+        })
+      )
+      const receipt = yield* server
+        .EditItem(
+          { organizationId, sku, expect: version.value, fields, aisle, version: commandId },
+          { commandId, headers }
+        )
+        .pipe(
+          // Another edit took the version first, the item was removed, or another edit on the same revision took its
+          // command id: said once, with the item as it is now. Anything else is a fault of the Worker.
+          Effect.catchIf(EditRefusal.is, () => refused, workerFailed({ step: "ItemCommands.edit", during: "Write" }))
+        )
+      // The item as ItemRows wrote it; when its row has not caught up, the item the edit gives, one revision on.
+      const item = yield* readItem(receipt.commits).pipe(
+        Effect.flatMap(Effect.fromOption),
+        Effect.catch(() =>
+          Effect.as(
+            Effect.logWarning("The item's row did not catch up with its edit; the edit is recorded"),
+            StoredItem.make(Struct.assign(after, { revision: now.revision + 1 }))
           )
         )
       )
+      return EditTaken.make({ before: now, item })
     }, Effect.scoped)
 
-    return ItemCommands.of({ edited })
+    return ItemCommands.of({ edit })
   })
 )

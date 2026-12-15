@@ -37,7 +37,7 @@ type GuardAnswer = { readonly name: CatalogName; readonly passed: boolean }
  * guard was answered and passed, and the destination is a state of the same definition. Two matches are refused
  * rather than chosen. The definition on the next snapshot is the one the run started with.
  *
- * @category getters
+ * @category combinators
  */
 export const step: {
   /**

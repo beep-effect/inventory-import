@@ -531,6 +531,30 @@ export const itemsBeingTakenBack = (s: State): boolean =>
   !State.guards.Unstaged(s) && !State.guards.Removed(s) && s.tookBackAt !== s.walkedAt
 
 /**
+ * Whether the import's last confirm is still writing its items: it stands, and its items are not yet marked written.
+ *
+ * **Details**
+ *
+ * `confirmedAt` is the change of the last confirm that stands and `writtenAt` the change of the last one marked written
+ * (`ItemsWritten`), so the two differ on a confirmed import only while its items are being written. A reopen and a
+ * take-back are refused then, and so is another import's confirm that would replace one of those items.
+ *
+ * **Example** (An open import writes no items)
+ *
+ * ```ts
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+ *
+ * const open = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
+ *
+ * ImportState.itemsBeingWritten(open) // => false
+ * ImportState.itemsBeingWritten(ImportState.Unstaged.make({})) // => false
+ * ```
+ *
+ * @category predicates
+ */
+export const itemsBeingWritten = (s: State): boolean => State.guards.Imported(s) && s.writtenAt !== s.confirmedAt
+
+/**
  * A confirmed import's four outcomes add up to the rows in its file, as its command stated them: created, updated,
  * already as the file says, and not imported.
  *

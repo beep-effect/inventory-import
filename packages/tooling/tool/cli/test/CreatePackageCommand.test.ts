@@ -49,6 +49,8 @@ const listing = Effect.fn(function* (
 
 layer(TestLayer)((it) => {
   for (const [args, said] of [
+    [["stripe", "--family", "drivers"], "--description"],
+    [["stripe", "--family", "drivers", "--description", "   "], "--description"],
     [
       ["pricing", "--family", "context", "--layer", "bogus"],
       'Invalid value for flag --layer: "bogus". Expected: "contract" | "domain" | "host" | "web" | "review" | "library"'
@@ -85,7 +87,12 @@ layer(TestLayer)((it) => {
         yield* fs.writeFileString(path.join(root, "package.json"), json({ name: "root", workspaces: ["packages/*"] }))
         const before = yield* listing(root)
         const run = Layer.build(Repo.layer({ cwd: root })).pipe(
-          Effect.flatMap((context) => Effect.provideContext(runCreatePackage(args), context)),
+          Effect.flatMap((context) =>
+            Effect.provideContext(
+              runCreatePackage(args[0] === "stripe" ? args : [...args, "--description", "Calculate prices."]),
+              context
+            )
+          ),
           Effect.scoped
         )
         // A flag outside its list is said on the console; a request the command refuses fails with its sentence.

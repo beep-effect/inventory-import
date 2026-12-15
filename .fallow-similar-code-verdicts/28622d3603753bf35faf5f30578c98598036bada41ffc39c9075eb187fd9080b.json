@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:28622d3603753bf35faf5f30578c98598036bada41ffc39c9075eb187fd9080b",
+  "review_key": "similar-code:review:v1:cd438b5ad73ea5db107be3a533c9e73f73aa5cbcb57c90bbe1de93e9d0bbd8c0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "C8 checks whether property domains and ranges resolve. C10 requires nonempty schemes and checks each concept's optional class membership."
+}

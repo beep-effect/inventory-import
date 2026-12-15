@@ -9,30 +9,9 @@ import type * as O from "effect/Option"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { aboutScheme } from "@inventory/kernel/TermsPointer"
+
 import { $I } from "../internal/identity.ts"
-
-/**
- * The category an item is filed under
- *
- * **Details**
- *
- * A category from the list (`categories`).
- *
- * @category models
- */
-export const Category = LiteralKit(["RawMaterials", "Components", "FinishedGoods", "Packaging", "Supplies"]).pipe(
-  $I.annotate("Category", {
-    description: "The category an item is filed under",
-    examples: ["Packaging"]
-  })
-)
-
-/**
- * The categories an item may be filed under: the list the category column is checked against.
- *
- * @category constants
- */
-export const categories = Category.literals
 
 /**
  * Category words on spreadsheets, in the Items filter URL and on screen.
@@ -45,7 +24,32 @@ export const categoryWords = {
   FinishedGoods: "finished-goods",
   Packaging: "packaging",
   Supplies: "supplies"
-} satisfies Record<Category, string>
+} as const
+
+/**
+ * The category an item is filed under
+ *
+ * **Details**
+ *
+ * A category from the list (`categories`).
+ *
+ * @category models
+ */
+export const Category = LiteralKit(["RawMaterials", "Components", "FinishedGoods", "Packaging", "Supplies"]).pipe(
+  $I.annotate("Category", {
+    ...aboutScheme("inv:ItemCategoryScheme"),
+    conceptNotations: categoryWords,
+    description: "The category an item is filed under",
+    examples: ["Packaging"]
+  })
+)
+
+/**
+ * The categories an item may be filed under: the list the category column is checked against.
+ *
+ * @category constants
+ */
+export const categories = Category.literals
 
 /**
  * Read a category exactly as it is listed in a spreadsheet or filter URL.
