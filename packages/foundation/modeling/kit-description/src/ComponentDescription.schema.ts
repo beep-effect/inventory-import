@@ -63,12 +63,12 @@ export class ComponentDescription extends S.Opaque<ComponentDescription, { reado
     accessibility: Accessibility.pipe(S.annotateKey({ description: "How to expose this part to assistive technology" }))
   })
     .check(
-      S.makeFilter(
-        ({ accessibility, words }) =>
-          !Accessibility.guards.Named(accessibility) ||
-          A.some(words, ([slot]) => slot === accessibility.slot) ||
-          "The accessible name must refer to a localized word"
-      )
+      S.makeFilter(({ accessibility, words }) => {
+        if (Accessibility.guards.Named(accessibility) && !A.some(words, ([slot]) => slot === accessibility.slot)) {
+          return "The accessible name must refer to a localized word"
+        }
+        return true
+      })
     )
     .pipe(
       $I.annotate("ComponentDescription", {
@@ -107,7 +107,7 @@ export declare namespace ComponentDescription {
     readonly words: ReadonlyArray<readonly [string, string]>
     readonly states: readonly [
       readonly [string, ReadonlyArray<string>],
-      ...Array<readonly [string, ReadonlyArray<string>]>
+      ...ReadonlyArray<readonly [string, ReadonlyArray<string>]>
     ]
     readonly accessibility:
       | { readonly _tag: "Content" }

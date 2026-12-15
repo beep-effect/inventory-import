@@ -4,7 +4,8 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { describe, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
 
@@ -27,24 +28,22 @@ const control: ComponentDescription.Encoded = {
 describe("ComponentDescription", () => {
   it("preserves application order and localized names across a round trip", () => {
     const decoded = ComponentDescription.decodeUnknownOption(control)
-    expect(O.flatMap(decoded, ComponentDescription.encodeOption)).toEqual(O.some(control))
+    assertSome(O.flatMap(decoded, ComponentDescription.encodeOption), control)
   })
 
   it("resolves common keys before state keys and reads the localized name", () => {
     const entry = ComponentDescription.make(control)
-    expect(ComponentDescription.tokensFor(entry.states[0][0])(entry)).toEqual(O.some(["foreground"]))
-    expect(ComponentDescription.tokensFor("Expanded")(entry)).toEqual(
-      O.some(["foreground", "accent", "accent-foreground"])
-    )
-    expect(ComponentDescription.tokensFor("Missing")(entry)).toEqual(O.none())
-    expect(ComponentDescription.accessibleName(entry)).toEqual(O.some("Ouvrir le menu"))
+    assertSome(ComponentDescription.tokensFor(entry.states[0][0])(entry), ["foreground"])
+    assertSome(ComponentDescription.tokensFor("Expanded")(entry), ["foreground", "accent", "accent-foreground"])
+    assertNone(ComponentDescription.tokensFor("Missing")(entry))
+    assertSome(ComponentDescription.accessibleName(entry), "Ouvrir le menu")
   })
 
   it.each([Content.make({}), Native.make({}), Decorative.make({})])("allows %j without a word set", (accessibility) => {
     const entry = { ...control, accessibility, words: [] }
     const decoded = ComponentDescription.decodeUnknownOption(entry)
-    expect(O.isSome(decoded)).toBe(true)
-    expect(O.flatMap(decoded, ComponentDescription.accessibleName)).toEqual(O.none())
+    assertSome(decoded, ComponentDescription.make(entry))
+    assertNone(O.flatMap(decoded, ComponentDescription.accessibleName))
   })
 
   it.each([
@@ -74,6 +73,6 @@ describe("ComponentDescription", () => {
     { children: { type: "span" } },
     { words: [["Open", () => "Open"]] }
   ])("refuses an inconsistent description %j", (change) => {
-    expect(ComponentDescription.decodeUnknownOption({ ...control, ...change })).toEqual(O.none())
+    assertNone(ComponentDescription.decodeUnknownOption({ ...control, ...change }))
   })
 })
