@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:530fe5a2364f7d3cdad01f49aab750f2d717befc362f8b3f9d4c2131ea27b425",
+  "review_key": "similar-code:review:v1:2826968d986478dfb5b31e07ce5c1e3216a5681253dafb97ca5e21cd206f3f1b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The tsconfig property can canonicalize the input before comparison. Config-file always compares against the original value."
+}

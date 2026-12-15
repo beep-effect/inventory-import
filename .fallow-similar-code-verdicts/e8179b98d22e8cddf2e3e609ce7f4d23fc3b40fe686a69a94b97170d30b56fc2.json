@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e8179b98d22e8cddf2e3e609ce7f4d23fc3b40fe686a69a94b97170d30b56fc2",
+  "review_key": "similar-code:review:v1:971f393118431b176ea3b2e75d7d35cb14f39e674639af4cd97ee50a57d6792e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The factory test unwraps a successful decode and throws on failure. decodeResultOf keeps the SchemaError in a Result."
+}

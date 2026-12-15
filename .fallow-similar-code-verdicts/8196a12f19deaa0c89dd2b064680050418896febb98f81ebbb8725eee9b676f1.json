@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8196a12f19deaa0c89dd2b064680050418896febb98f81ebbb8725eee9b676f1",
+  "review_key": "similar-code:review:v1:a7f56d4595f97f302b676c0aa5e8e49fbf1369cc17cc8339216ebe53e1ba87d9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both check equivalent decoding and identical re-encoding. Config-file uses its local fcRuns policy while schema-tests sets runs directly. Migration would change test dependencies."
+}

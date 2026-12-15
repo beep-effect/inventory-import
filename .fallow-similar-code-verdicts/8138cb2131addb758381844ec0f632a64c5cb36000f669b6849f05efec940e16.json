@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8138cb2131addb758381844ec0f632a64c5cb36000f669b6849f05efec940e16",
+  "review_key": "similar-code:review:v1:dd1eae3aac5685b10a053ed0984996336f2a76db9235166c6597f4294ad2d650",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fieldValueStatics provides schema equivalence. identifierStatics provides unknown decoding instead alongside its type guard."
+}

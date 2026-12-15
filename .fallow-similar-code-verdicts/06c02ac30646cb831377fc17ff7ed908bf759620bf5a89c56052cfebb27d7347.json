@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:06c02ac30646cb831377fc17ff7ed908bf759620bf5a89c56052cfebb27d7347",
+  "review_key": "similar-code:review:v1:c5188ea5574441f2dfa2c23bb874e6de9132719d5f085892dd25a3e0c45496f2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both suites check schema equivalence and stable re-encoding over fcRuns(100). GitHub reporting delegates each sample to its own assertion helper. Keep package test support independent."
+}

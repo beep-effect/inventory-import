@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:21b68f6ac2dad4dc0875cafc6ed77bbc15011a65c07f8bf494e26abf0bf4dbe9",
+  "review_key": "similar-code:review:v1:1f17c7fa6b11684153aa0452e55d5773f8f6bac1b1e5ca7add8977c0f9a5d617",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "infoOf synthesizes permissions and metadata for memory nodes. toFileInfo converts actual Node stats including timestamps, ownership and block counts."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4f348e6d1d4e9329b8261f449f6d3b88e405fb17c030908b91d54f396ff1e3e7",
+  "review_key": "similar-code:review:v1:022143d3b43c5e8648ee38eb843c12699cfc3991c4e45e5da94c3ba8f0f42aa7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both encode S.String as JSON and return the input on failure. Sharing a private diagnostic formatter would link the JSONL model and walker capability."
+}

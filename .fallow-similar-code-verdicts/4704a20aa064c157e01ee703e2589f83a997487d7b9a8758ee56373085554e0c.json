@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4704a20aa064c157e01ee703e2589f83a997487d7b9a8758ee56373085554e0c",
+  "review_key": "similar-code:review:v1:0b867939730568329bc1149c5420474f7b7398456a29e9648f7dda3294b10eb7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "posixDirname returns an empty string for a bare name or /file. The JSONL memory filesystem returns root in both cases."
+}

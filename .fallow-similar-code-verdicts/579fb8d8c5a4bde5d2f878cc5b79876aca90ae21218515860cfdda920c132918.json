@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:579fb8d8c5a4bde5d2f878cc5b79876aca90ae21218515860cfdda920c132918",
+  "review_key": "similar-code:review:v1:6064ff815947a35da2e4be04c6dc6347df067bc79a8e824fee64cf4edd9eb09f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "identifierStatics includes a guard and unknown decoding. codecStatics offers Option decoding and encoding alongside Effect methods."
+}

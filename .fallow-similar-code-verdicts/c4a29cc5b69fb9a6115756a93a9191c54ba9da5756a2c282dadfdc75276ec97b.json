@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c4a29cc5b69fb9a6115756a93a9191c54ba9da5756a2c282dadfdc75276ec97b",
+  "review_key": "similar-code:review:v1:a21a8d7f86f05012d675b33ca0ad374eaa17cd93e69558ce7b963b54293f17ad",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The test unwraps a schema Result directly. decodeInputSync reconstructs a decoder from the AST and translates issues with schemaIssueToError."
+}

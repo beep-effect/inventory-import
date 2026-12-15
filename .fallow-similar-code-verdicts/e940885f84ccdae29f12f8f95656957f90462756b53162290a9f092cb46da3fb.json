@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e940885f84ccdae29f12f8f95656957f90462756b53162290a9f092cb46da3fb",
+  "review_key": "similar-code:review:v1:c58c2146ceb25ebc8c9f475972e3bd3783685948f632ca75e5a0ffbd26f6f633",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The SBOM test treats a bare name as rooted at /. The export helper returns an empty directory for it."
+}

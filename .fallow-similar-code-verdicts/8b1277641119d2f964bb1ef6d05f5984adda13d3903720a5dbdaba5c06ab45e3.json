@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8b1277641119d2f964bb1ef6d05f5984adda13d3903720a5dbdaba5c06ab45e3",
+  "review_key": "similar-code:review:v1:97b741332b51b4373667e22ccd1690dd901809d9d77b76adc65dffe10942f7d9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "optionalCap validates a positive integer. optionalDefectMessage validates a nonempty string despite the same None default."
+}
