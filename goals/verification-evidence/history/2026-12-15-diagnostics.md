@@ -80,7 +80,7 @@ none. The second read used 41 cached runs and three GitHub calls. It returned `c
 `weekly: DifferentDuration`, with 43 unknowns and no measured replies. The focused pressure tests
 also exercised a future cutoff, a short week, an incomplete census and empty samples.
 
-## First candidate week
+## First coverage week
 
 [PR 1913](https://github.com/beep-effect/inventory-import/pull/1913) merged at 19:38:36 UTC on
 December 15. The [merge queue job](https://github.com/beep-effect/inventory-import/actions/runs/49625871614/job/152834649056)
@@ -92,7 +92,7 @@ at 19:36:24 UTC. Claude Code accounted for 375 refusals and Codex for two. None 
 377 refusals contained the new timing fields. A checkout that still runs the previous hook can
 add more unknowns after the merge. This reading covers only the worktrees of this clone.
 
-Use the first seven UTC days starting after the merge as the candidate baseline. Run
+Use the first seven UTC days starting after the merge to measure coverage. Run
 `bun run beep check pressure --since 2026-12-16T00:00:00Z --until 2026-12-23T00:00:00Z --json`
 after the cutoff and account for runs still in flight. Preserve the counts even if the sample
 cannot qualify. The [original back-pressure week](../../back-pressure/PLAN.md) still ends on
@@ -102,3 +102,23 @@ Keep the check placement fixed within each week. If the baseline lacks usable ob
 report which measurements are missing. Do not assign zero latency to an unknown CI write,
 replace an ordinary edit with a replay or pool the two weeks. Start the comparison week after
 the selected check reaches the edit hook and record the revision and harness coverage again.
+
+## Which weeks can qualify
+
+At `c555055522` the 13 [edit laws](../../../packages/tooling/tool/cli/src/commands/Hook/EditStage.data.ts)
+include none of the seven by-file laws. A CI job cannot supply the missing edit time. With that
+placement, a week can reveal how often existing checks give useful answers, but it cannot yield
+a measured late-check baseline. Preserve that result even if the overall median looks good.
+
+After the original week and the [ceiling decision](../../back-pressure/PLAN.md#benjamins),
+use the first by-file rollout to establish late observations. Hold its placement for seven full
+days of ordinary work. Use the counts to choose another high-delay check, compare its failures
+and repairs with the full check, then move it earlier and hold the new placement for seven days.
+Keep the common checks separate from newly measurable ones in the comparison. A change in the
+mix of checks alone cannot show that the same mistake reached an agent sooner.
+
+[PR 1936](https://github.com/beep-effect/inventory-import/pull/1936) addresses a delivery gap.
+At `c555055522` Cursor could receive only the first 10,000 characters of a batch, yet all refused
+files contributed timings. The regression places a long hint between two refusals. Only the
+first refusal should have a delivery time. Count the second as unknown, preserving both refusals.
+Exclude earlier Cursor readings from claims about confirmed delivery.

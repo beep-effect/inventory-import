@@ -92,6 +92,8 @@ commit records give their trees, each equal to its PR head's tree.
 | [Goal claims](https://github.com/beep-effect/inventory-import/actions/runs/49615559711/job/152798004508) | `aff3aa0b23` | `f3827936d6e6af7115b1146b0eb483b0588a0b57` | `9e1c9afe14372623fabe6f05f6e35cee94b632a6` |
 | [Enrollment after the push width correction](https://github.com/beep-effect/inventory-import/actions/runs/49618570957/job/152811185100) | `057f2b48aa` | `49bcf3404ffe709c38ea97bd89809b5e7c9deaab` | `b60e2b05f8429a363bcaae3ac7922e93b800cfa5` |
 | [Claims after the attempt and step checks](https://github.com/beep-effect/inventory-import/actions/runs/49618813388/job/152809684737) | `29d29619b1` | `fadb476e23548575b84ed0bfacfc387217c8ef95` | `05f3ae5e02aab3d4a11dc46cb750a2ac462a8e98` |
+| [Enrollment after the pressure merge](https://github.com/beep-effect/inventory-import/actions/runs/49629980046/job/152849206705) | `45ade8105d` | `ea2f6ece8ee5180b59b7315078523c44b37bb8c1` | `84888addf34651f80a27d0eff706a56e0f35cd6f` |
+| [Claims against the enrollment branch](https://github.com/beep-effect/inventory-import/actions/runs/49621855745/job/152821264092) | `f5f2384273` | `95ee3b648cbcb59b65cc457d964aaf24ebfab281` | `26c09b8c00991cb85f4e7a0c21d19eb22b2536f3` |
 
 These runs show the affected checks on the PRs. The completion command requires a separate full
 verification on a push to main.
@@ -117,6 +119,17 @@ checked `813c05b4b5e9c85575a1b143724d0465c0964422`, tree `f20d9ffc90137a6eabe903
 Six settlement, two replay, three proposal and two command cases passed. A positive rework mark
 without supporting rows and a negative mark with rows both left rework unknown. A separately
 observed main failure still counted. The forge and clock were fixtures.
+
+The [enrollment tests](https://github.com/beep-effect/inventory-import/actions/runs/49629980046/job/152849207144)
+again passed five verification cases and 54 creation cases on `ea2f6ece8e`.
+The [claims tests](https://github.com/beep-effect/inventory-import/actions/runs/49621855745/job/152821264578)
+passed 12 completion cases and four evidence cases on `95ee3b648c`. That job used the enrollment
+branch as its base. Its fixture responses cannot establish either goal's current verdict on main.
+
+The [settlement rerun](https://github.com/beep-effect/inventory-import/actions/runs/49629992796/job/152849406783)
+passed the same 13 agent-record cases on `e3a7753f74228fe1f80c6834b5334416295c0d1e`,
+tree `6887690ca4207aeaf5f976dddcea58f0cba6932c`. This was the proposed merge of `de3e8a4379`
+into `bbf0b92391`.
 
 ## Operational evidence still outstanding
 
