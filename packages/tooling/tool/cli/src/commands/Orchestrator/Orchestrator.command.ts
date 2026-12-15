@@ -65,7 +65,7 @@ export const orchestratorWhoCommand = Command.make("who", {}, () => Effect.flatM
 )
 
 /**
- * `orchestrator claim`.
+ * Takes the orchestrator role for this session when the record is empty, released or lapsed, or names who holds it.
  *
  * @category programs
  */
@@ -373,7 +373,8 @@ export const launchPlanCommand = Command.make(
 )
 
 /**
- * `orchestrator sweep`.
+ * Prints where every open pull request stands and, with `--deliver`, sends the report to the role's holder or starts a
+ * successor when the lease has lapsed.
  *
  * @category programs
  */
@@ -424,7 +425,7 @@ export const orchestratorSweepCommand = Command.make(
 )
 
 /**
- * `orchestrator tell`.
+ * Tells the owner of each open pull request the lines its red jobs refused with, once a job.
  *
  * @category programs
  */
@@ -453,7 +454,8 @@ export const orchestratorTellCommand = Command.make(
 )
 
 /**
- * `orchestrator timer install`.
+ * Writes and enables the systemd user timers that send the sweep to the role's holder every half hour and run the tell
+ * every minute.
  *
  * @category programs
  */
@@ -477,7 +479,8 @@ export const orchestratorTimerInstallCommand = Command.make(
 )
 
 /**
- * `orchestrator timer status`.
+ * Says whether the sweep's and the tell's timers are installed as install writes them and when they last and next
+ * fire, and writes nothing.
  *
  * @category programs
  */
@@ -494,7 +497,7 @@ export const orchestratorTimerStatusCommand = Command.make("status", {}, () =>
 )
 
 /**
- * The `orchestrator timer` group.
+ * Groups the commands for the systemd user timers that send the sweep to the role's holder and run the tell.
  *
  * @category programs
  */
@@ -508,7 +511,8 @@ export const orchestratorTimerCommand = Command.make("timer").pipe(
 )
 
 /**
- * The `orchestrator` group.
+ * Groups the commands for the orchestrator role's record, the owner of a pull request, the sweep, the tell and the
+ * timers.
  *
  * @category programs
  */

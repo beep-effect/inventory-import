@@ -30,7 +30,8 @@ import { mountedCli, runningServerMount, serverOwnsDatabase } from "./T3Cli.rule
 
 /**
  * Runs `t3 <args>` with `stdin` on its standard input and gives what it printed on standard output; a CLI that is not
- * set, cannot be started or exits other than 0 fails with `failed` of its words, on one line.
+ * set or cannot be started, or exits other than 0 for any reason but the running server owning the database (the call
+ * then goes through that server's own CLI), fails with `failed` of its words, on one line.
  *
  * **Details**
  *

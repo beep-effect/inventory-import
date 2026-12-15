@@ -64,7 +64,7 @@ export const runningServerMount = (processes: string): O.Option<string> =>
 /**
  * The program and the first argument that run the CLI of the T3 build mounted at `mount`.
  *
- * @category getters
+ * @category constructors
  */
 export const mountedCli = (mount: string): readonly [string, string] => [
   `${mount}${program}`,
