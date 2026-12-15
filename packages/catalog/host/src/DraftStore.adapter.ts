@@ -123,6 +123,26 @@ declare namespace UploadAsked {
   }
 }
 
+class ExpiredAt extends S.Opaque<ExpiredAt, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: S.String,
+    uploadId: S.String,
+    place: InputPlace
+  }).pipe(
+    $I.annotate("ExpiredAt", {
+      description: "Where the delete of an expired upload is: its organization, its upload, and the event it comes from"
+    })
+  )
+) {}
+declare namespace ExpiredAt {
+  /** `ExpiredAt` as a statement binds it. */
+  export interface Encoded {
+    readonly organizationId: string
+    readonly uploadId: string
+    readonly place: InputPlace.Encoded
+  }
+}
+
 class DraftAt extends S.Opaque<DraftAt, { readonly brand: unique symbol }>()(
   S.Struct({
     organizationId: S.String,
@@ -187,6 +207,8 @@ const noFile: DraftCompared = {
 }
 const byRow = Order.mapInput(Order.String, (row: DecisionRow): string => row.row)
 const projection = "DraftRows"
+/** The projection whose marker guards the delete of an expired upload's rows. */
+const expiry = "UploadPieces"
 /** The tables a removal clears of the import's rows, each keyed by its organization and import. */
 const removedChildren = [
   importSuggestion,
@@ -944,6 +966,52 @@ export const DraftStoreD1 = Layer.effect(
       build: ({ request: at, db }) => marking({ db, projection, at, key: at.importId })
     })
 
+    // An expired upload's rows, each delete only while its `UploadExpired` is not marked: the pieces, then the upload.
+    const dropExpiredChunks = yield* Drizzle.statement({
+      Request: ExpiredAt,
+      Result: NoRows,
+      build: ({ request: at, db }) =>
+        db
+          .delete(importUploadChunk)
+          .where(
+            and(
+              eq(importUploadChunk.organizationId, at.organizationId),
+              eq(importUploadChunk.uploadId, at.uploadId),
+              unmarked({ db, projection: expiry, at })
+            )
+          )
+    })
+    const dropExpiredRow = yield* Drizzle.statement({
+      Request: ExpiredAt,
+      Result: NoRows,
+      build: ({ request: at, db }) =>
+        db
+          .delete(importUpload)
+          .where(
+            and(
+              eq(importUpload.organizationId, at.organizationId),
+              eq(importUpload.id, at.uploadId),
+              unmarked({ db, projection: expiry, at })
+            )
+          )
+    })
+    const markExpired = yield* Drizzle.statement({
+      Request: ExpiredAt,
+      Result: NoRows,
+      build: ({ request: at, db }) => marking({ db, projection: expiry, at, key: at.uploadId })
+    })
+    const dropExpiredUpload: DraftStoreShape["dropExpiredUpload"] = Effect.fn("DraftStore.dropExpiredUpload")(
+      function* (expired: {
+        readonly place: InputPlace
+        readonly uploadId: ImportKey
+        readonly organizationId: string
+      }): Effect.fn.Return<void, ScopeError> {
+        const at = ExpiredAt.make(expired)
+        yield* batch([dropExpiredChunks(at), dropExpiredRow(at), markExpired(at)])
+      },
+      storageRefused({ step: "DraftStore.dropExpiredUpload", during: "Write" })
+    )
+
     const writeOne = Effect.fn("DraftStore.writeOne")(function* (
       input: DraftWrite
     ): Effect.fn.Return<void, D1Error | ScopeError> {
@@ -1057,6 +1125,16 @@ export const DraftStoreD1 = Layer.effect(
       storageRefused({ step: "DraftStore.write", during: "Write" })
     )
 
-    return DraftStore.of({ organizationOf, facts, compared, stored, read, write, mySteps, undoLevel })
+    return DraftStore.of({
+      organizationOf,
+      facts,
+      compared,
+      stored,
+      read,
+      write,
+      dropExpiredUpload,
+      mySteps,
+      undoLevel
+    })
   })
 ).pipe(Layer.provide(Layer.merge(ImportStoreD1, SuggestionStoreD1)), Layer.provide(Drizzle.layer))

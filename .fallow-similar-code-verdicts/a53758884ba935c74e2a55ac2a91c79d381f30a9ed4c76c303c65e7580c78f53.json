@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a53758884ba935c74e2a55ac2a91c79d381f30a9ed4c76c303c65e7580c78f53",
+  "review_key": "similar-code:review:v1:059c74c0eb6a78e6112686e6bc7fdad6641ccbfa02d811b3ea684b01b436649a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "withPrefix is the one helper that prefixes a command and sets its directory; ExecContext.apply is the method that calls it with the context's binary prefix. A caller and the helper it calls, not two copies."
+}

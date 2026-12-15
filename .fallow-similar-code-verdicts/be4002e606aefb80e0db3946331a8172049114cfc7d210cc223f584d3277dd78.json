@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:be4002e606aefb80e0db3946331a8172049114cfc7d210cc223f584d3277dd78",
+  "review_key": "similar-code:review:v1:856813eccde1ba1fc931734a45809c623466305d1b4130a5d49cb6f798310496",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TheImportIsStagedInItsUploadsOrganization and AnAllowanceNeverChangesOrganization are two named rules of the models' verify lock, each over its own record or pair of records, and each searched, proved and reported by its own name. They share a shape (a predicate over a before and after state, or over two records) but assert different invariants, so one implementation would drop a rule from the lock."
+}

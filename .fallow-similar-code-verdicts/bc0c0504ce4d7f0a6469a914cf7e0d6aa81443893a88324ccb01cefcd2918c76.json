@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bc0c0504ce4d7f0a6469a914cf7e0d6aa81443893a88324ccb01cefcd2918c76",
+  "review_key": "similar-code:review:v1:30097cf023ca78370a075b21639ff20bf512a2c4b45d96f603a46db6b995c051",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "asUnauthorized builds the REST channel's GitHubError; asGraphQLUnauthorized builds the GraphQL channel's GitHubGraphQlError, which also carries the GraphQL errors list (empty here). Two error types for the two channels the forwarding client fails on."
+}

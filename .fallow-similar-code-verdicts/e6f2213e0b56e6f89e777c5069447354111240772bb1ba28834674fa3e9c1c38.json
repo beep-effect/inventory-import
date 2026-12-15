@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e6f2213e0b56e6f89e777c5069447354111240772bb1ba28834674fa3e9c1c38",
+  "review_key": "similar-code:review:v1:08db249386da382214506b9a20d3d2ef8dd3b2dc6e0bacc2b2b9e18094009722",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "repeatedStates reports each declaration after the first with the same name. unreachableStates deduplicates names before comparing them with the reachable set. Three declarations of an unreachable state produce two duplicate-name errors and one reachability error. Combining the checks would lose that distinction."
+}

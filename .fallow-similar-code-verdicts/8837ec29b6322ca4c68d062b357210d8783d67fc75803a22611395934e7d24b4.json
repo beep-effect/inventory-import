@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8837ec29b6322ca4c68d062b357210d8783d67fc75803a22611395934e7d24b4",
+  "review_key": "similar-code:review:v1:a82519c3cef323acb2c489fb1ed5370f368c1385d9320f83a08a389a01c09ea1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pull builds a REST pull request payload; issueNode builds a GraphQL issue node. Fixture data of two different wire shapes."
+}

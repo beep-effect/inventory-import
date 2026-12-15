@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:85611df95db0bc9663d132d42fc4a0532b6c8725f6e21c8497effd97d9107b69",
+  "review_key": "similar-code:review:v1:405a017e57ae09d0a846125f6e4245260f901832137cabfd789ac6c7195ba9d0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AndKeepsWhichOneWasBeforeIt and TheImportIsStagedInItsUploadsOrganization are two named rules of the models' verify lock, each over its own record or pair of records, and each searched, proved and reported by its own name. They share a shape (a predicate over a before and after state, or over two records) but assert different invariants, so one implementation would drop a rule from the lock."
+}

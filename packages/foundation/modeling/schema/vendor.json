@@ -18,6 +18,7 @@
     "./FileName": "./src/FileName.ts",
     "./FilePath": "./src/FilePath/index.ts",
     "./FileType": "./src/FileType.schema.ts",
+    "./Fn": "./src/Fn/index.ts",
     "./IeeeNumber": "./src/IeeeNumber.ts",
     "./LiteralKit": "./src/LiteralKit/index.ts",
     "./LocalDate": "./src/LocalDate/index.ts",
@@ -25,6 +26,7 @@
     "./OpenApiDocument": "./test/support/openApiDocument.ts",
     "./PatternOntology": "./src/PatternOntology/index.ts",
     "./PosixPath": "./src/PosixPath.ts",
+    "./SafeRemoteHost": "./src/SafeRemoteHost.ts",
     "./SchemaUtils": "./src/SchemaUtils/index.ts",
     "./SchemaUtils/collectAnnotationsAt": "./src/SchemaUtils/collectAnnotationsAt.ts",
     "./SchemaUtils/defectDiagnostics": "./src/SchemaUtils/defectDiagnostics.ts",
@@ -938,6 +940,56 @@
       "rewrites": []
     },
     {
+      "path": "src/Fn/Fn.schema.ts",
+      "sourceSha256": "903a31f02996b8a35114f495d55771671b5f865b5c2449a61e07d52d97e2b0e2",
+      "sha256": "fc556223d739363c71af0c88fc5fdbe9a42d202ec2537b7322fdb40965a15c2a",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import * as SchemaParser from \"effect/SchemaParser\";\n -> import * as SchemaParser from \"effect/SchemaParser\";\nimport { unsafeAssert } from \"@beep/unsafe-assert\";\n",
+          "reason": "Fn.schema.ts writes three casts, which the assertions law refuses; each is spelled as an unsafeAssert call with its reason (Benjamin, 2026-12-15: explorations/ideal-architecture/decisions/2026-12-15-fn-keeps-three-unsafe-asserts). Unnecessary once beep-effect's Fn.schema.ts types these without a cast."
+        },
+        {
+          "change": "(schema.pipe(S.overrideToEquivalence(alwaysEquivalent)) as Schema) -> unsafeAssert<Schema>(\n        schema.pipe(S.overrideToEquivalence(alwaysEquivalent)),\n        \"S.overrideToEquivalence gives back a schema of a wider type; it is the same schema, whose values of Never are all equal.\"\n      )",
+          "reason": "Fn.schema.ts writes three casts, which the assertions law refuses; each is spelled as an unsafeAssert call with its reason (Benjamin, 2026-12-15: explorations/ideal-architecture/decisions/2026-12-15-fn-keeps-three-unsafe-asserts). Unnecessary once beep-effect's Fn.schema.ts types these without a cast."
+        },
+        {
+          "change": "implementEffect: implementEffect as FnSchemaNoArg<Input, Output, Error>[\"implementEffect\"], -> implementEffect: unsafeAssert<FnSchemaNoArg<Input, Output, Error>[\"implementEffect\"]>(\n      implementEffect,\n      \"implementEffect is one of two no-argument handler signatures, picked by whether the error schema is Never; FnSchemaNoArg names the two as one member.\"\n    ),",
+          "reason": "Fn.schema.ts writes three casts, which the assertions law refuses; each is spelled as an unsafeAssert call with its reason (Benjamin, 2026-12-15: explorations/ideal-architecture/decisions/2026-12-15-fn-keeps-three-unsafe-asserts). Unnecessary once beep-effect's Fn.schema.ts types these without a cast."
+        },
+        {
+          "change": "implementEffect: implementEffect as FnSchemaUnary<Input, Output, Error>[\"implementEffect\"], -> implementEffect: unsafeAssert<FnSchemaUnary<Input, Output, Error>[\"implementEffect\"]>(\n      implementEffect,\n      \"implementEffect is one of two unary handler signatures, picked by whether the error schema is Never; FnSchemaUnary names the two as one member.\"\n    ),",
+          "reason": "Fn.schema.ts writes three casts, which the assertions law refuses; each is spelled as an unsafeAssert call with its reason (Benjamin, 2026-12-15: explorations/ideal-architecture/decisions/2026-12-15-fn-keeps-three-unsafe-asserts). Unnecessary once beep-effect's Fn.schema.ts types these without a cast."
+        },
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"Fn\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"Fn\", {\n ->     $I.annotate(\"Fn\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"Fn\", {\n ->     $I.annotate(\"Fn\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"AnyFn\", {\n ->   $I.annotate(\"AnyFn\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/Fn/index.ts",
+      "sourceSha256": "d549cf0f5c188f609dad0bc927613d2cb52b68a1bbe02b69103af30f711f0148",
+      "sha256": "d549cf0f5c188f609dad0bc927613d2cb52b68a1bbe02b69103af30f711f0148",
+      "rewrites": []
+    },
+    {
       "path": "src/IeeeNumber.ts",
       "sourceSha256": "af80c1d4975d5c5d83ed4d4b04183703b3abe519ec3c43374ebf28531348be6f",
       "sha256": "9adb2bdf56da2bfda35d8cdeda3224dd94fe3ec46d0c4452b5e3dd5ae88f8006",
@@ -1300,6 +1352,34 @@
         {
           "change": "Users/docs\" -> Data/docs\"",
           "reason": "The private-paths law refuses a Windows profile folder in any file, an example's too. A folder of no one's profile shows the same separators. Unnecessary once beep-effect's example names no profile folder."
+        }
+      ]
+    },
+    {
+      "path": "src/SafeRemoteHost.ts",
+      "sourceSha256": "72482b630a5d7992cde06ea41b321db5307622eb1287429ffce5f55fad7ef61e",
+      "sha256": "e73676261313f1fa31e41dcb44dcb90ec7418915d98d8d3f97cb0f6e884ad5ff",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"SafeRemoteHost\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I`BlockedHostError`\n ->   $I.id(\"BlockedHostError\")\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteError<BlockedHostError>(\"BlockedHostError\", {\n ->   {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    description: \"Raised when an outbound request targets internal network space or an unparseable URL.\",\n  })\n ->     description: \"Raised when an outbound request targets internal network space or an unparseable URL.\",\n  }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
         }
       ]
     },
@@ -1710,6 +1790,28 @@
       ]
     },
     {
+      "path": "test/Fn.test.ts",
+      "sourceSha256": "768e5177122c67971416898dde76e9162f6220e6487179b007090cf2d787295f",
+      "sha256": "c1aff74d72c40f2c64aaa23f1761c989cc22d9ad13a81adb6cebb6047c2b98da",
+      "rewrites": [
+        "@beep/test-runner -> @effect/vitest"
+      ],
+      "patches": [
+        {
+          "change": "toContain(\"Expected @beep/schema/Fn/Fn\") -> toContain(\"Expected @beep/schema/Fn\")",
+          "reason": "Here every vendored module annotates with @beep/schema's one identity composer, so Fn's schema is named @beep/schema/Fn where beep-effect's per-module composer names it @beep/schema/Fn/Fn. The test reads the name this package gives. Unnecessary once beep-effect names its schemas without the module folder."
+        },
+        {
+          "change": "import * as Exit from \"effect/Exit\";\n -> import * as Exit from \"effect/Exit\";\nimport * as N from \"effect/Number\";\n",
+          "reason": "The Effect language service refuses a callback that adds 1 where effect/Number's increment says the same (preferEffectNumber), in tests too. Unnecessary once beep-effect's Fn.test.ts calls increment itself."
+        },
+        {
+          "change": "schema.implementSync((count) => count + 1) -> schema.implementSync(N.increment)",
+          "reason": "The Effect language service refuses a callback that adds 1 where effect/Number's increment says the same (preferEffectNumber), in tests too. Unnecessary once beep-effect's Fn.test.ts calls increment itself."
+        }
+      ]
+    },
+    {
       "path": "test/LiteralKit.test.ts",
       "sourceSha256": "b0b27a1c75e4387390bcdaf5d3f21a6db15c9e93f74b75f7828066f81176a18e",
       "sha256": "bd178e1205441bbf6c00abf692b312b5388f2cb9315edd344906841a524338b1",
@@ -1762,6 +1864,20 @@
         {
           "change": "  it(\"keeps the category kits aligned with the generated IANA media type data\", () => {\n    expect(MimeType.literals).toEqual(MimeTypesData.OfficialMimeTypeDataTypeValues);\n    expect(MimeType.kinds.Application.literals).toEqual(\n      Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.application)\n    );\n    expect(MimeType.kinds.Video.literals).toEqual(Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.video));\n    expect(MimeType.kinds.Text.literals).toEqual(Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.text));\n    expect(MimeType.kinds.Image.literals).toEqual(Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.image));\n    expect(MimeType.kinds.Audio.literals).toEqual(Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.audio));\n    expect(MimeType.kinds.Misc.literals).toEqual(Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.misc));\n  }); ->   it(\"accepts every media type upstream registered, each in its kind: mime-db's IANA entries and the supplement\", () => {\n    const entries: Readonly<\n      Record<\n        string,\n        {\n          readonly source?: string;\n          readonly charset?: string;\n          readonly compressible?: boolean;\n          readonly extensions?: ReadonlyArray<string>;\n        }\n      >\n    > = catalog;\n    const registered = R.filter(entries, ({ source }) => source === \"iana\");\n    const fromCatalog = R.keys(registered);\n    const supplemented = R.values(registeredSupplement);\n    const fromSupplement = A.flatten(supplemented);\n    const upstream = A.appendAll(fromCatalog, fromSupplement);\n    const accepted = HashSet.fromIterable<string>(MimeType.literals);\n    const refused = A.filter(upstream, (type) => !HashSet.has(accepted, type));\n    expect(refused).toEqual([]);\n    expect(MimeType.literals).toContain(\"application/ecmascript (obsoleted in favor of text/javascript)\");\n    const kinds = [\n      [\"application/\", MimeType.kinds.Application.literals],\n      [\"audio/\", MimeType.kinds.Audio.literals],\n      [\"image/\", MimeType.kinds.Image.literals],\n      [\"text/\", MimeType.kinds.Text.literals],\n      [\"video/\", MimeType.kinds.Video.literals],\n    ] as const;\n    const misplaced = A.flatMap(kinds, ([prefix, literals]) => {\n      const held = HashSet.fromIterable<string>(literals);\n      return A.filter(upstream, (type) => Str.startsWith(prefix)(type) && !HashSet.has(held, type));\n    });\n    expect(misplaced).toEqual([]);\n  });",
           "reason": "The test compares the kinds with @beep/data's generated IANA tables, which are not vendored. Here the kinds are mime-db's IANA entries merged with the local supplement of what upstream accepted (Benjamin, 2026-12-14: explorations/ideal-architecture/decisions/2026-12-14-file-processing-mime-sets-come-from-mime-db), so the test checks that each of those is accepted, and in its kind, instead of an equality with tables that are not here. Its other imports move off the package roots, which are not vendored. Unnecessary once beep-effect builds these schemas from mime-db itself."
+        }
+      ]
+    },
+    {
+      "path": "test/SafeRemoteHost.test.ts",
+      "sourceSha256": "0c194f3f625201d7287529ec6e15a24a2ab58c4d6a1a29ed34d6e0b93ae3ac36",
+      "sha256": "5ec8208020e651ef0f53fd6a7029a6074031ac714e82a844981efe472d05275b",
+      "rewrites": [
+        "@beep/test-runner -> @effect/vitest"
+      ],
+      "patches": [
+        {
+          "change": "import { assertAllowedRemoteHost, assertAllowedRemoteUrl, isBlockedRemoteHost } from \"@beep/schema\"; -> import { assertAllowedRemoteHost, assertAllowedRemoteUrl, isBlockedRemoteHost } from \"@beep/schema/SafeRemoteHost\";",
+          "reason": "The test imports the host guards from @beep/schema's root, which is not vendored here; the SafeRemoteHost subpath holds the same module, the one the root re-exports. Unnecessary once beep-effect's test imports the subpath itself."
         }
       ]
     },

@@ -32,6 +32,7 @@
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@beep/schema-tests": "workspace:*",
     "@beep/test-throw": "workspace:*",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",

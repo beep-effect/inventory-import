@@ -39,6 +39,7 @@
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@beep/span-tests": "workspace:*",
     "@effect/platform-node": "catalog:",
     "@types/node": "catalog:",
     "vitest": "catalog:"

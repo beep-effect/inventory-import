@@ -10,11 +10,10 @@ import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 
+import { providedBy } from "@beep/layer-tests/ProvidedBy"
 import { HostProcessPlatform } from "@beep/utils/HostProcess"
 import type { XdgEnvError } from "@beep/xdg/Xdg"
 import { Xdg, currentPlatform } from "@beep/xdg/Xdg"
-
-import { providedBy } from "./support/layers.ts"
 
 describe("Xdg fallback coverage", () => {
   it.effect(

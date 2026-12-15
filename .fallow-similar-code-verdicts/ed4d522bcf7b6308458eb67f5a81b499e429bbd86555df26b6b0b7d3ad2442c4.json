@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ed4d522bcf7b6308458eb67f5a81b499e429bbd86555df26b6b0b7d3ad2442c4",
+  "review_key": "similar-code:review:v1:2a5b8eb72987eeedd75225b4c4ab003571f0605bd69bdd17ef3d9dbad6b690a2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Each builds a different service over the same client: PullRequestComment's create, find and upsert of marked comments against GitHubIssue's get, list, timeline and label members. They share only the shape of reading Repo and calling a route."
+}

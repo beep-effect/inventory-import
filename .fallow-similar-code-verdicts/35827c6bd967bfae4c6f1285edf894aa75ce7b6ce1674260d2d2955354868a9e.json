@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:35827c6bd967bfae4c6f1285edf894aa75ce7b6ce1674260d2d2955354868a9e",
+  "review_key": "similar-code:review:v1:45db55e4e256c1051e1bdfd48ed5542c5f56db98a57e4916b04d8247cb9b4a92",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tokenRangeOf clamps a reported token-index pair into the document's token range, falling back to the first token; entityCharSpan maps a token-index pair to the character span from its first token's start to its last token's end, and fails when either token is missing."
+}

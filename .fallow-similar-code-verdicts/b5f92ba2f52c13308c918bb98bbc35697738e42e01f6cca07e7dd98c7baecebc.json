@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b5f92ba2f52c13308c918bb98bbc35697738e42e01f6cca07e7dd98c7baecebc",
+  "review_key": "similar-code:review:v1:777ca11343c01ceaf5709977a8f552e4b8e553a4ee579e064a0022a939586367",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "gapsAgainst lists required permissions the token lacks or holds too low; extrasAgainst lists granted permissions beyond the requirement. Opposite directions with different result records."
+}

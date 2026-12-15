@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7b7529e9fd92b8b6d15bc845b1ef6c9fafd689bcc52814aae49a8cab61f99d9c",
+  "review_key": "similar-code:review:v1:daafb1fc4b4c930ca343504bd1602cd6d3e1a93cdc233f4c6fc521ccdae20789",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "validateJsonl folds a JSONL file into its parsed records and line errors; computeJsonlStats folds it into counts only. Two folds over one result stream with different outputs."
+}

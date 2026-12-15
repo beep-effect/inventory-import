@@ -104,6 +104,9 @@ const staged = Effect.gen(function* () {
   const built = yield* Layer.build(CatalogMemberApi.layerClientInProcess.pipe(Layer.provide(over)))
   const member = Context.get(built, CatalogMemberApi.Client)
   const stage = Context.get(server, CatalogServerApi.Client).StageImport
+  yield* Context.get(server, CatalogServerApi.Client)
+    .BeginUpload({ uploadId: importId, rows: 3, pieces: 1 })
+    .pipe(Effect.orDie)
   yield* stage({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading }, { consistency: "strong" })
   const status = (atLeast: Parameters<typeof member.ImportStatus.get>[1]) => member.ImportStatus.get(importId, atLeast)
   return { member, stage, status, commits: () => memory.control.commits.length }

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5b2b6b623b42eb95759c63f3512902d7d3c2ba4bd87b82505ceee6cd0bd21dd2",
+  "review_key": "similar-code:review:v1:76ad988b97e94f0eb101d1d7f92c24dddca15cc6dd8d296c3668e0c26532f1c8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "optionalCap (nlp-mcp) is an optional positive-integer cap with a caller's description; pinValue (Ci) is an optional text-or-number pin value whose description it words from the key. Different value schemas that share only the optional-key-with-default shape."
+}

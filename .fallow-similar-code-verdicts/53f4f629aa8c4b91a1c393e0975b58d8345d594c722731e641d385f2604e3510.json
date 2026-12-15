@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:53f4f629aa8c4b91a1c393e0975b58d8345d594c722731e641d385f2604e3510",
+  "review_key": "similar-code:review:v1:aed3a7c45f2cee01ce8a3c6f80351879ff851b0c4f293e1447c78be9c8c831c5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isNotFound (Exiftool live test) narrows an unknown cause to a PlatformError before reading its reason, to skip a live test when exiftool is absent; isNotFound (Run) reads the reason of an error already typed PlatformError, to classify a spawn failure. A test's guard on untyped input and a private classifier of the run driver."
+}

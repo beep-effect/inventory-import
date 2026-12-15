@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c7b02380f88b0b6bb1d0d6ccdc9d55268408977dd4b5130cc284a46405bc1872",
+  "review_key": "similar-code:review:v1:49028a20c3827a95306375395558ed2246839180f00979ad6668ee5abea832d2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refuseInternalRemoteHost refuses a URL whose host is loopback, link-local or private; fetchText runs that check, then fetches the body with a timeout. The guard and the fetch that uses it."
+}

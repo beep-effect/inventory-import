@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cdf59883f350b07fe8aaed865020a92d407b1071a587f2562da2dc13eee5dcdf",
+  "review_key": "similar-code:review:v1:1afe5bf3434ff04613156c035a4d9c2f01bcf1c5eb8d3b3e50ab88b1dbe91b7d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "resourceCase runs a service over a scripted fetch and hands the test the script; fixtureCase runs it over GitHubClient.layerFixture and hands the test the recorded calls. Two different doubles under the same test shape."
+}

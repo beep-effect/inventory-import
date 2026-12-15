@@ -21,6 +21,15 @@ download directory under `~/.cache/agent-record`. The service sees only the enro
 directory, an empty private cache and a read-only local record. Keep the loop credential in the separate
 mode-0600 `loop.env` read by systemd. The [timer](./systemd/agent-loop.timer) still runs weekly.
 
+Before running rework queries, the weekly command counts distinct sessions linked by Git facts to
+merges with a single attributable session. If those sessions cannot span fourteen whole days or number
+fewer than five, and their keys cover all stored candidates, it stops without a private review.
+This count is an upper bound. The final gate still requires five confirmed cases of the same pattern.
+
+The weekly command budgets eight minutes from the start of link discovery for rework reads, with at
+most thirty seconds per merge. It counts skipped or timed-out reads as unjudged. Explicit
+`replay-candidates` runs retain the full evaluation.
+
 ## Verify
 
 Run `bun run check` here to type-check the workspace. Run `bun run test` for the local test suite.

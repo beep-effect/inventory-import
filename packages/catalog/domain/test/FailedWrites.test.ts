@@ -86,6 +86,7 @@ const BreakingStore = Layer.effect(
   ImportStore,
   Effect.gen(function* () {
     const inner = yield* ImportStore
+    const startedUpload: ImportStoreShape["startedUpload"] = inner.startedUpload
     const beginUpload: ImportStoreShape["beginUpload"] = inner.beginUpload
     const findUpload: ImportStoreShape["findUpload"] = inner.findUpload
     const putChunk: ImportStoreShape["putChunk"] = inner.putChunk
@@ -126,6 +127,7 @@ const BreakingStore = Layer.effect(
     const recordDownload: ImportStoreShape["recordDownload"] = inner.recordDownload
     return ImportStore.of({
       recordDownload,
+      startedUpload,
       beginUpload,
       findUpload,
       putChunk,

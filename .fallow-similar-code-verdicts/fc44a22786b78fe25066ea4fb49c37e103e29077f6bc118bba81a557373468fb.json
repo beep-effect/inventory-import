@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fc44a22786b78fe25066ea4fb49c37e103e29077f6bc118bba81a557373468fb",
+  "review_key": "similar-code:review:v1:72daad8c4b652c19bc1990c89e8879894e2e8592eaba3a263b8510d5de22d74f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyAnImportWithNothingInForceIsRemoved and TheImportIsStagedInItsUploadsOrganization are two named rules of the models' verify lock, each over its own record or pair of records, and each searched, proved and reported by its own name. They share a shape (a predicate over a before and after state, or over two records) but assert different invariants, so one implementation would drop a rule from the lock."
+}
