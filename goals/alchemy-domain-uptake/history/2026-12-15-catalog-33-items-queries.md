@@ -19,7 +19,7 @@ The second pull request of move 4. Nothing was run on the workstation (no local 
 - **What the rows now hold.** `ItemRowWrite.Created` carries the commit's time; `itemRow` gains `createdAt` and
   `revision` (1 on a create, one more on each later write), an index on the organization, the SKU under `NOCASE` and
   the instance, and its own trigram search table `itemRowSearch` with three triggers. `ItemRowsLive` is at version 3.
-  Migration `20261215061605_item_row_pages`: it empties `itemRow`, `itemRowCopy` and the `ItemRows` markers, so the
+  Migration `20261215064244_item_row_pages`: it empties `itemRow`, `itemRowCopy` and the `ItemRows` markers, so the
   rows are written again from the events.
 - **GET /items is gone.** `itemsEndpoints.list` and its contract endpoint are removed. The tests that read what an
   import stored read `ImportStore.items` (the `item` table that endpoint answered from) through `storedItems` and
