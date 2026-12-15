@@ -88,13 +88,13 @@ const forgeFor = (enrolled: EnrolledRepository) => {
     runOutcomeReader({
       cwd,
       program: "gh",
-      args: ["api", "--hostname", "github.com", "--paginate", "--slurp", endpoint, "--jq", query]
-    })
+      args: ["api", "--hostname", "github.com", "--paginate", endpoint, "--jq", `${query} | @json`]
+    }).pipe(Effect.map((text) => `[${A.join(A.filter(Str.split(text, "\n"), Str.isNonEmpty), ",")}]`))
   const checks = (scope: string) => (sha: string) =>
     api({
       endpoint: `repos/${repository}/commits/${sha}/check-runs?per_page=100&filter=all`,
       query:
-        '[.[].check_runs[] | {name, conclusion: ({success:"Success", failure:"Failure", timed_out:"Failure", action_required:"Failure", startup_failure:"Failure", cancelled:"Cancelled", skipped:"Skipped"}[.conclusion // ""] // "Unknown")}]'
+        '.check_runs[] | {name, conclusion: ({success:"Success", failure:"Failure", timed_out:"Failure", action_required:"Failure", startup_failure:"Failure", cancelled:"Cancelled", skipped:"Skipped"}[.conclusion // ""] // "Unknown")}'
     }).pipe(
       Effect.flatMap(CheckRun.Collection.FromJson.decodeUnknownEffect),
       Effect.map((rows) =>
@@ -109,7 +109,7 @@ const forgeFor = (enrolled: EnrolledRepository) => {
   ): Effect.fn.Return<Pick<Merge.Encoded, "pullRequest" | "checks">, Failure, ProcessServices> {
     const pr = yield* api({
       endpoint: `repos/${repository}/commits/${merge}/pulls?per_page=100`,
-      query: `[.[][] | select(.merged_at != null and .base.ref == "main" and .merge_commit_sha == "${merge}") | [.number,.head.sha]]`
+      query: `.[] | select(.merged_at != null and .base.ref == "main" and .merge_commit_sha == "${merge}") | [.number,.head.sha]`
     }).pipe(Effect.flatMap(S.decodeUnknownEffect(S.fromJsonString(S.Array(S.Tuple([S.Int, CommitId]))))), Effect.option)
     if (O.isNone(pr) || pr.value.length > 1) return { checks: missing("PR") }
     const linked = A.head(pr.value)
