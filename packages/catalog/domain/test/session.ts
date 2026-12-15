@@ -21,13 +21,14 @@ import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memo
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
-import { SuggestOnAsk } from "@inventory/catalog-domain/Suggestion/SuggestOnAsk.policy"
-import { SuggestionDeadline } from "@inventory/catalog-domain/Suggestion/SuggestionDeadline.policy"
 import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, noVerdict } from "@inventory/kernel/SessionLookup"
+
+import { SuggestOnAsk } from "../src/Suggestion/SuggestOnAsk.policy.ts"
+import { SuggestionDeadline } from "../src/Suggestion/SuggestionDeadline.policy.ts"
 
 /**
  * What a session given outright says of itself in its log lines. It is a string the Layer carries when it runs, so
