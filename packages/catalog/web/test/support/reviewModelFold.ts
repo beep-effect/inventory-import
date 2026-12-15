@@ -411,7 +411,8 @@ export const story = Story.make(Catalog, {
     Layer.provide(NobodyAsked),
     Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
     Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
-    Layer.provide(Layer.provideMerge(suggestionPassMemory, draftRowsMemory))
+    Layer.provide(suggestionPassMemory),
+    Layer.provide(draftRowsMemory)
   )
 })
 type Step = Parameters<typeof story>[number]

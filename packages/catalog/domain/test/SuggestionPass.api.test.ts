@@ -44,7 +44,7 @@ import { DraftRowsMemory, DraftStoreMemory } from "@inventory/catalog-domain/Dra
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { SuggestionsStillRunning } from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
-import { ImportEvent } from "@inventory/catalog-domain/Import/events/ImportEvent.union"
+import { ImportEvent } from "../src/Import/events/ImportEvent.union.ts"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"

@@ -60,6 +60,23 @@ const askRefusalFor =
         })
       : importRefusalFor(reader)(error)
 
+/** What the last pass of the import did, in words: its lines and who answered, or that it made none. */
+function PassOutcomeStatus(props: { readonly outcome: PassOutcome; readonly reader: WordsShape }) {
+  const { reader } = props
+  return (
+    <span role="status" className="min-w-0 text-foreground">
+      {PassOutcome.match(props.outcome, {
+        Done: (done) =>
+          A.join(
+            A.append(A.map(done.lines, reader.say(suggestionLine)), reader.say(done.answeredBy, suggestionAnswer)),
+            ". "
+          ),
+        Failed: () => reader.say(ReviewScreen.cases.SuggestionFailed.make({}), reviewScreen)
+      })}
+    </span>
+  )
+}
+
 /**
  * Asks for suggestions where the rules have none (nothing a pass makes changes a row: each waits for the person),
  * offers each suggested column, and says what the last pass did once none is running.
@@ -123,18 +140,7 @@ export function ReviewSuggestions(props: ReviewSuggestionsProps) {
         O.filter(() => !suggesting),
         O.match({
           onNone: () => null,
-          onSome: (suggested) => (
-            <span role="status" className="min-w-0 text-foreground">
-              {PassOutcome.match(suggested, {
-                Done: (done) =>
-                  A.join(
-                    [...A.map(done.lines, reader.say(suggestionLine)), reader.say(done.answeredBy, suggestionAnswer)],
-                    ". "
-                  ),
-                Failed: () => say(c.SuggestionFailed.make({}))
-              })}
-            </span>
-          )
+          onSome: (suggested) => <PassOutcomeStatus outcome={suggested} reader={reader} />
         })
       )}
     </>

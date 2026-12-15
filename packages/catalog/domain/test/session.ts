@@ -70,16 +70,20 @@ export const EveryoneStillIn = Layer.sync(SessionLookup, () => {
   return SessionLookup.of({ verdictOf, memberNow })
 })
 
+/** The model's handlers on a member record where everyone is still in, over the twins of the results and the items. */
+const stillInOverTwins = CatalogHandlers.pipe(
+  Layer.provide(EveryoneStillIn),
+  Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
+  Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory))
+)
+
 /**
  * What the model needs to be hosted (`CatalogHandlers`: its guarded read's `validate` and its projections' handlers), on
  * a member record where everyone is still in and the twins of the item rows (with the items a take-back reaches, read
  * from them) and the draft rows in memory: what a
  * story, Verify and an Api test that removes nobody give `Story.make` or `Catalog.layer`.
  */
-export const CatalogHandlersAnyone = CatalogHandlers.pipe(
-  Layer.provide(EveryoneStillIn),
-  Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
-  Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
+export const CatalogHandlersAnyone = stillInOverTwins.pipe(
   Layer.provide(Layer.provideMerge(suggestionPassMemory, draftRowsMemory))
 )
 
@@ -88,9 +92,6 @@ export const CatalogHandlersAnyone = CatalogHandlers.pipe(
  * and `CallAllowance` in its `stub` answers each call itself, and Verify, which gives a stubbed system the answers
  * its search picked, runs on this one.
  */
-export const CatalogHandlersAsking = CatalogHandlers.pipe(
-  Layer.provide(EveryoneStillIn),
-  Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
-  Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
+export const CatalogHandlersAsking = stillInOverTwins.pipe(
   Layer.provide(Layer.provideMerge(SuggestionStoreOnDrafts, draftRowsMemory))
 )

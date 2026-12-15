@@ -46,7 +46,7 @@ the lock (`test/Proving.test.ts`).
 **A proved rule says what never happens.** It is proved from the code of `decide` and `evolve`, for every state the
 schemas and the invariants allow and every input, not sampled by a test.
 
-**No rule says that a valid act is taken.** A `decide` that refused everything would keep all 158. That an act is
+**No rule says that a valid act is taken.** A `decide` that refused everything would keep all 160. That an act is
 recorded, with the events it should record, is held by tests: the stories (`test/Review.story.test.ts`,
 `test/Group.story.test.ts` and `test/Item.story.test.ts`, with at least one for each of the sixteen commands),
 and the property that drives the model with the review region's own presses
