@@ -2,7 +2,9 @@
 type: Decision
 title: "a request context keeps the key it has: the two CurrentActor literals stay"
 date: 2026-12-03
-state: answered
+state: superseded
+superseded_by:
+  - "explorations/identity/decisions/2026-12-15-compose-request-context-keys"
 ---
 
 Raised by the proof round: the reach review in `scratchpad/experiments/identity/review/reach/` read where a
