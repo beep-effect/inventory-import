@@ -653,6 +653,19 @@
         "vitest": "catalog:",
       },
     },
+    "packages/foundation/modeling/epistemics": {
+      "name": "@beep/epistemics",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/foundation/modeling/github-commands": {
       "name": "@beep/github-commands",
       "version": "0.0.0",
@@ -1719,6 +1732,8 @@
     "@beep/doc-model": ["@beep/doc-model@workspace:packages/tooling/tool/doc-model"],
 
     "@beep/duckdb": ["@beep/duckdb@workspace:packages/drivers/duckdb"],
+
+    "@beep/epistemics": ["@beep/epistemics@workspace:packages/foundation/modeling/epistemics"],
 
     "@beep/github-commands": ["@beep/github-commands@workspace:packages/foundation/modeling/github-commands"],
 

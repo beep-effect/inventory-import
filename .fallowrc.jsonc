@@ -147,6 +147,8 @@
       "packages/foundation/modeling/annotation/tsconfig.test.json",
       "packages/foundation/modeling/csv/tsconfig.json",
       "packages/foundation/modeling/csv/tsconfig.test.json",
+      "packages/foundation/modeling/epistemics/tsconfig.json",
+      "packages/foundation/modeling/epistemics/tsconfig.test.json",
       "packages/foundation/modeling/github-commands/tsconfig.json",
       "packages/foundation/modeling/github-commands/tsconfig.test.json",
       "packages/foundation/modeling/github-references/tsconfig.json",
