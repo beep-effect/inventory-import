@@ -70,13 +70,11 @@ const observe = (history: History) =>
   Effect.fn("loop.observe")(function* (pull: LoopSettlement.Pull): Effect.fn.Return<LoopSettlement, never, Services> {
     const { enrolled, file, tip } = history
     const { prediction, due } = LoopSettlement.schedule(pull)
+    const proposal = { number: pull.number, state: pull.state, prediction, due }
     const pending = (status: LoopSettlement["status"]) =>
       LoopSettlement.make({
-        number: pull.number,
-        state: pull.state,
+        ...proposal,
         status,
-        prediction,
-        due,
         rework: O.none(),
         red: O.none(),
         reverted: O.none()
@@ -99,7 +97,8 @@ const observe = (history: History) =>
     }).pipe(Effect.option, Effect.map(O.flatten))
     const checks = O.map(row, (item) => A.filter(item.checks, (check) => Str.startsWith("main: ")(check.name)))
     return LoopSettlement.make({
-      ...pending("Observed"),
+      ...proposal,
+      status: "Observed",
       rework,
       red: O.flatMap(checks, redMain),
       reverted: O.map(history.reverts, (reverts) => R.has(reverts, merge))
