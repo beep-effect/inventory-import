@@ -451,7 +451,7 @@ describe("preparing a confirm press on the memory host", () => {
       const shown = yield* digestOf(confirmPicture({ rows: current.rows, storedItems: confirmStock }))
       // The earlier import that stored the bolt is still writing it: `ItemRows` holds no row of it yet.
       const asked = yield* Ref.make<ReadonlyArray<ReadonlyArray<string>>>([])
-      const writing = (items: ReadonlyArray<string>) => Ref.update(asked, A.append(items)).pipe(Effect.as(true))
+      const writing = (items: ReadonlyArray<string>) => asked.pipe(Ref.update(A.append(items)), Effect.as(true))
       const refused = yield* prepare({ ...press(host), shown, readWriting: writing }, host).pipe(Effect.flip)
       expect(refused).toEqual(ItemsStillBeingWritten.make({}))
       const askedAbout = yield* Ref.get(asked)
