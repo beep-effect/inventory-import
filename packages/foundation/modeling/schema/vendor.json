@@ -17,6 +17,7 @@
     "./FileExtension": "./src/FileExtension.ts",
     "./FileName": "./src/FileName.ts",
     "./FilePath": "./src/FilePath/index.ts",
+    "./FileType": "./src/FileType.schema.ts",
     "./IeeeNumber": "./src/IeeeNumber.ts",
     "./LiteralKit": "./src/LiteralKit/index.ts",
     "./LocalDate": "./src/LocalDate/index.ts",
@@ -34,7 +35,6 @@
     "./SchemaUtils/withKeyDefaults": "./src/SchemaUtils/withKeyDefaults.ts",
     "./SchemaUtils/withLiteralKitStatics": "./src/SchemaUtils/withLiteralKitStatics.ts",
     "./SchemaUtils/withStatics": "./src/SchemaUtils/withStatics.ts",
-    "./SemanticVersion": "./src/SemanticVersion.ts",
     "./Sha256": "./src/Sha256.ts",
     "./Signal": "./src/Signal.ts",
     "./URL": "./src/URL.ts",
@@ -1462,26 +1462,6 @@
       ]
     },
     {
-      "path": "src/SemanticVersion.ts",
-      "sourceSha256": "2f1cce952cb3a5191ea22f339d1859b18ecfc53fd2ee95b9dce639842114eeae",
-      "sha256": "bec11ebe9ed440fbba17d884e8de3992dffcc84ecf34665fde798581a909acc3",
-      "rewrites": [],
-      "patches": [
-        {
-          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
-          "reason": "Use the package composer for this module’s schema and service names."
-        },
-        {
-          "change": "const $I = $SchemaId.create(\"SemanticVersion\");\n -> ",
-          "reason": "Use the package composer for this module’s schema and service names."
-        },
-        {
-          "change": "  $I.annoteSchema(\"SemanticVersion\", {\n ->   $I.annotate(\"SemanticVersion\", {\n",
-          "reason": "Use the package composer for this module’s schema and service names."
-        }
-      ]
-    },
-    {
       "path": "src/Sha256.ts",
       "sourceSha256": "c90a20a3b2a4a1b69aff99b9c05bb0d18db3a7a98898268274c1b41eaf42da11",
       "sha256": "316181cbaff916a44f6d49dd4552745cd3d8fafeb89b690953ad491e6bd1ef4a",
@@ -1832,12 +1812,14 @@
   ],
   "local": [
     "src/Cap.schema.ts",
+    "src/FileType.schema.ts",
     "src/Wire.schema.ts",
     "src/internal/identity.ts",
     "src/internal/mimeTypes.supplement.json",
     "src/internal/mimeTypes.supplement.ts",
     "src/internal/mimeTypes.ts",
     "test/Cap.test.ts",
+    "test/FileType.types.ts",
     "test/LiteralKitGuard.test.ts",
     "test/LocalDate.calendarDay.types.ts",
     "test/Wire.openapi.test.ts",

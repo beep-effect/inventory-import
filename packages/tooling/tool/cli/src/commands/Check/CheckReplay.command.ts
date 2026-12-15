@@ -19,6 +19,7 @@ import { Repo } from "../../Repo.service.ts"
 import { readEntries, readLine, readLines } from "../../Text.schema.ts"
 import { gitBlob, lockAt, packagesAt } from "./CheckChange.task.ts"
 import { profileFacts } from "./CheckProfile.command.ts"
+import type { TaskRead } from "./CheckProfile.schema.ts"
 import {
   LockReach,
   ProfileInput,
@@ -29,27 +30,183 @@ import {
   unionPackages
 } from "./CheckProfile.schema.ts"
 import type { CheckRun } from "./CheckReplay.schema.ts"
-import { CheckRunsPage, ReplayRow, lastConclusion, replayLines, replaySentence } from "./CheckReplay.schema.ts"
+import {
+  CheckRunsPage,
+  ReplayRow,
+  isRedRow,
+  lastConclusion,
+  replayLines,
+  replaySentence
+} from "./CheckReplay.schema.ts"
 import { lockReach } from "./LockReach.rules.ts"
 
+interface EvaluatedCommit {
+  readonly pull: number
+  readonly commit: string
+  readonly runs: ReadonlyArray<CheckRun>
+  readonly rows: ReadonlyArray<ReplayRow>
+}
+
+const runGit = Effect.fnUntraced(function* (args: ReadonlyArray<string>): Effect.fn.Return<string, RepoError, Repo> {
+  const repo = yield* Repo
+  const answer = yield* repo.run("git", args)
+  if (answer.code !== 0) return yield* RepoError.make({ path: "git", message: answer.stderr })
+  return answer.stdout
+})
+
+const readLockReach = Effect.fnUntraced(function* (input: {
+  readonly changedFiles: ReadonlyArray<string>
+  readonly from: string
+  readonly to: string
+}): Effect.fn.Return<LockReach, RepoError, Repo> {
+  if (!A.contains(input.changedFiles, lockfile)) return LockReach.cases.NotRead.make({})
+  const before = yield* lockAt(input.from)
+  const after = yield* lockAt(input.to)
+  return lockReach({ before, after })
+})
+
+const skipsForDiff = Effect.fnUntraced(function* (input: {
+  readonly base: string
+  readonly head: string
+  readonly changedFiles: ReadonlyArray<string>
+  readonly taskReads: ReadonlyArray<TaskRead>
+  readonly blobText: (blob: string) => Effect.Effect<string, RepoError>
+}): Effect.fn.Return<(job: ProfileJob) => boolean, RepoError, Repo> {
+  const atHead = yield* packagesAt({ rev: input.head, blobText: input.blobText })
+  const atBase = yield* packagesAt({ rev: input.base, blobText: input.blobText })
+  const packages = unionPackages(atHead, atBase)
+  const lock = yield* readLockReach({ changedFiles: input.changedFiles, from: input.base, to: input.head })
+  return (job) =>
+    skipsWork(
+      changeProfile(
+        ProfileInput.make({
+          job,
+          base: input.base,
+          packages,
+          taskReads: input.taskReads,
+          changedFiles: input.changedFiles,
+          lock
+        })
+      )
+    )
+})
+
+const betweenSkips = Effect.fnUntraced(function* (input: {
+  readonly from: string
+  readonly to: string
+  readonly job: ProfileJob
+  readonly taskReads: ReadonlyArray<TaskRead>
+  readonly blobText: (blob: string) => Effect.Effect<string, RepoError>
+}): Effect.fn.Return<boolean, RepoError, Repo> {
+  const diff = yield* runGit(["diff", "--name-only", "-z", input.from, input.to, "--"])
+  const changedFiles = yield* readEntries(diff)
+  if (!A.isReadonlyArrayNonEmpty(changedFiles)) return true
+  const skips = yield* skipsForDiff({
+    base: input.from,
+    head: input.to,
+    changedFiles,
+    taskReads: input.taskReads,
+    blobText: input.blobText
+  })
+  return skips(input.job)
+})
+
+const isAncestor = Effect.fnUntraced(function* (input: {
+  readonly earlier: string
+  readonly later: string
+}): Effect.fn.Return<boolean, never, Repo> {
+  const repo = yield* Repo
+  return yield* repo.run("git", ["merge-base", "--is-ancestor", input.earlier, input.later]).pipe(
+    Effect.map((answer) => answer.code === 0),
+    Effect.orElseSucceed(() => false)
+  )
+})
+
+const findPassingLater = Effect.fnUntraced(function* (input: {
+  readonly row: ReplayRow
+  readonly candidates: ReadonlyArray<EvaluatedCommit>
+  readonly index: number
+  readonly taskReads: ReadonlyArray<TaskRead>
+  readonly blobText: (blob: string) => Effect.Effect<string, RepoError>
+}): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
+  const later = A.get(input.candidates, input.index)
+  if (O.isNone(later)) return O.none()
+  const ancestor = yield* isAncestor({ earlier: input.row.commit, later: later.value.commit })
+  const untouched =
+    ancestor &&
+    (yield* betweenSkips({
+      from: input.row.commit,
+      to: later.value.commit,
+      job: input.row.job,
+      taskReads: input.taskReads,
+      blobText: input.blobText
+    }))
+  return untouched ? O.some(later.value.commit) : yield* findPassingLater({ ...input, index: input.index + 1 })
+})
+
+const resolveRow = Effect.fnUntraced(function* (input: {
+  readonly row: ReplayRow
+  readonly siblings: ReadonlyArray<EvaluatedCommit>
+  readonly taskReads: ReadonlyArray<TaskRead>
+  readonly blobText: (blob: string) => Effect.Effect<string, RepoError>
+}): Effect.fn.Return<ReplayRow, RepoError, Repo> {
+  const { row, siblings, taskReads, blobText } = input
+  if (!row.skips || !isRedRow(row)) return row
+  const candidates = A.filter(
+    siblings,
+    (other) => other.commit !== row.commit && O.contains(lastConclusion({ runs: other.runs, job: row.job }), "success")
+  )
+  const resolvedBy = yield* findPassingLater({ row, candidates, index: 0, taskReads, blobText })
+  return O.isNone(resolvedBy)
+    ? row
+    : ReplayRow.make({
+        pull: row.pull,
+        commit: row.commit,
+        job: row.job,
+        skips: row.skips,
+        conclusion: row.conclusion,
+        resolvedBy
+      })
+})
+
+const resolveFlakes = Effect.fnUntraced(function* (input: {
+  readonly evaluated: ReadonlyArray<EvaluatedCommit>
+  readonly taskReads: ReadonlyArray<TaskRead>
+  readonly blobText: (blob: string) => Effect.Effect<string, RepoError>
+}): Effect.fn.Return<ReadonlyArray<ReplayRow>, RepoError, Repo> {
+  const resolved = yield* Effect.forEach(
+    input.evaluated,
+    Effect.fnUntraced(function* (entry): Effect.fn.Return<ReadonlyArray<ReplayRow>, RepoError, Repo> {
+      const siblings = A.filter(input.evaluated, (other) => other.pull === entry.pull)
+      return yield* Effect.forEach(
+        entry.rows,
+        (row) => resolveRow({ row, siblings, taskReads: input.taskReads, blobText: input.blobText }),
+        { concurrency: 1 }
+      )
+    }),
+    { concurrency: 8 }
+  )
+  return A.flatten(resolved)
+})
+
 /**
- * Classifies each merged pull request, or the latest `last` of them, and prints one line a job, then the pull
- * requests to look at.
+ * Classifies each merged pull request, the latest `last` of them, or one named by `pull`, and prints one line a job,
+ * clearing as flakes any skipped reds whose job passed on a later commit of the same pull request with no change
+ * reaching it, then the pull requests to look at.
  *
  * @category programs
  */
 export const checkReplay = Effect.fn("Check.replay")(function* (options: {
   readonly last: O.Option<number>
+  readonly pull: O.Option<number>
 }): Effect.fn.Return<void, RepoError, Repo> {
   const repo = yield* Repo
-  const git = Effect.fnUntraced(function* (args: ReadonlyArray<string>): Effect.fn.Return<string, RepoError> {
-    const answer = yield* repo.run("git", args)
-    if (answer.code !== 0) return yield* RepoError.make({ path: "git", message: answer.stderr })
-    return answer.stdout
-  })
-  const log = yield* git(["log", "origin/main", "--first-parent", "--merges", "--format=%H %P %s"])
+  const log = yield* runGit(["log", "origin/main", "--first-parent", "--merges", "--format=%H %P %s"])
   const every = yield* readPullMerges(log)
-  const merges = O.match(options.last, { onNone: () => every, onSome: (count) => A.take(every, count) })
+  const merges = O.match(options.pull, {
+    onSome: (pull) => A.filter(every, (merge) => merge.pull === pull),
+    onNone: () => O.match(options.last, { onNone: () => every, onSome: (count) => A.take(every, count) })
+  })
   const { taskReads } = yield* profileFacts()
   // A manifest's blob is read once however many commits hold it: most commits share every manifest with the last.
   const blobs = yield* Cache.make({
@@ -66,9 +223,10 @@ export const checkReplay = Effect.fn("Check.replay")(function* (options: {
       head
     }): Effect.fn.Return<
       ReadonlyArray<{ readonly pull: number; readonly onto: string; readonly commit: string }>,
-      RepoError
+      RepoError,
+      Repo
     > {
-      const listed = yield* git(["rev-list", `${onto}..${head}`])
+      const listed = yield* runGit(["rev-list", `${onto}..${head}`])
       const listedCommits = yield* readLines(listed)
       return A.map(listedCommits, (commit) => ({ pull, onto, commit }))
     }),
@@ -98,41 +256,37 @@ export const checkReplay = Effect.fn("Check.replay")(function* (options: {
   const commits = A.flatten(perPull)
   const perCommit = yield* Effect.forEach(
     commits,
-    Effect.fnUntraced(function* ({ pull, onto, commit }): Effect.fn.Return<ReadonlyArray<ReplayRow>, RepoError> {
+    Effect.fnUntraced(function* ({ pull, onto, commit }): Effect.fn.Return<O.Option<EvaluatedCommit>, RepoError, Repo> {
       const runs = yield* checkRunsOf({ pull, commit })
-      if (!A.isReadonlyArrayNonEmpty(runs)) return A.empty<ReplayRow>()
-      const merge = yield* git(["merge-base", onto, commit])
+      if (!A.isReadonlyArrayNonEmpty(runs)) return O.none()
+      const merge = yield* runGit(["merge-base", onto, commit])
       const base = yield* readLine(merge)
-      const diff = yield* git(["diff", "--name-only", "-z", base, commit, "--"])
+      const diff = yield* runGit(["diff", "--name-only", "-z", base, commit, "--"])
       const changedFiles = yield* readEntries(diff)
-      const atCommit = yield* packagesAt({ rev: commit, blobText }).pipe(Effect.provideService(Repo, repo))
-      const atBase = yield* packagesAt({ rev: base, blobText }).pipe(Effect.provideService(Repo, repo))
-      const packages = unionPackages(atCommit, atBase)
-      const lockChanged = A.contains(changedFiles, lockfile)
-      const before = lockChanged ? yield* lockAt(base).pipe(Effect.provideService(Repo, repo)) : O.none()
-      const after = lockChanged ? yield* lockAt(commit).pipe(Effect.provideService(Repo, repo)) : O.none()
-      const lock = lockChanged ? lockReach({ before, after }) : LockReach.cases.NotRead.make({})
-      return A.map(ProfileJob.literals, (job) => {
-        const profile = changeProfile(ProfileInput.make({ job, base, packages, taskReads, changedFiles, lock }))
-        return ReplayRow.make({
+      const skips = yield* skipsForDiff({ base, head: commit, changedFiles, taskReads, blobText })
+      const rows = A.map(ProfileJob.literals, (job) =>
+        ReplayRow.make({
           pull,
           commit,
           job,
-          skips: skipsWork(profile),
+          skips: skips(job),
           conclusion: lastConclusion({ runs, job })
         })
-      })
+      )
+      return O.some({ pull, commit, runs, rows })
     }),
     { concurrency: 8 }
   )
-  const rows = A.flatten(perCommit)
+  const evaluated = A.getSomes(perCommit)
+  const rows = yield* resolveFlakes({ evaluated, taskReads, blobText })
   const lines = replayLines(rows)
   const span = O.match(O.all([A.last(merges), A.head(merges)]), {
     onNone: () => "",
-    onSome: ([first, latest]) => ` (#${first.pull} to #${latest.pull})`
+    onSome: ([first, latest]) =>
+      first.pull === latest.pull ? ` (#${first.pull})` : ` (#${first.pull} to #${latest.pull})`
   })
   yield* Console.log(
-    `check:replay: ${merges.length} merged pull requests${span}, ${commits.length} commits, ${A.dedupe(A.map(rows, (row) => row.commit)).length} with checks; classified with the workspaces of each commit and its base as one graph, and today's turbo inputs.`
+    `check:replay: ${merges.length} merged pull requests${span}, ${commits.length} commits, ${evaluated.length} with checks; classified with the workspaces of each commit and its base as one graph, and today's turbo inputs.`
   )
   yield* Effect.forEach(lines, (line) => Console.log(`  ${replaySentence(line)}`), { concurrency: 1 })
   const misses = A.dedupe(A.flatMap(lines, (line) => line.skippedRed))

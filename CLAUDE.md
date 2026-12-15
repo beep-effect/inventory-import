@@ -58,8 +58,11 @@ the line to write; `bun run beep laws imports --write` repairs code, and so do `
   `scripts/` folder, no `.ts` run directly, no `node -e` in a `package.json`, no inline script in a workflow.
   `bun run check` refuses each (`scripts:check`), wherever it is: the law has no ledger, since `goals/commands-only`
   ported every script it listed. An exception is Benjamin's to give: ask, never add one.
-- **Commit at each working step** with a conventional message (`feat:`, `fix:`, `test:`, `docs:`, `chore:`,
-  `refactor:`) that describes the change to the app. Run `bun run check:changed` before every commit and
+- **Commit at each working step** with a conventional header such as `fix(repo-cli): install the trailer hook`. The
+  scope names a place (workspace, exploration, `scratch` or `repo`). The `Change-Class:` trailer lists the classes
+  derived from staged paths. Add `doc-comment` for a documentation comment. The hook also fills `Advances: goals/<slug>`
+  on a goal branch. Append `#<step>` to name a numbered plan step. Check with `bun run beep commits check origin/main..HEAD`.
+  CI reports these findings during the observation week. Run `bun run check:changed` before every commit and
   the [publication checks](docs/publication.md) before publishing. The pre-push hook runs the first stage of CI's plan for the
   prospective merge, the laws the change touches; the heavier checks are CI's. Run `bun run format -- <your files>` if the format check fails. If you commit while the check fails, say so with the
   reason in the commit message.

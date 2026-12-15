@@ -13,6 +13,14 @@ truth. The goal behind it is `goals/orchestrate` ([SPEC](../../../goals/orchestr
 T3 Code is the only route between sessions: `t3_thread_send` in a session that has it, or
 `t3 thread send <thread> <message>` (`-` reads the message from standard input) from a shell. There is no other.
 
+## New launches
+
+Use the [account-pool skill](../account-pool/SKILL.md) before starting a successor or assigning a brief.
+`bun run beep orchestrator launch-plan` shows the general order used for a lapse. Add `--efficiency`
+for work that includes CI speed, back-pressure or another efficiency objective. Check pins and binding rules
+before dispatch. A running thread follows server recovery. A new successor still needs the register write
+before a single start, and takes over using the procedure below.
+
 ## Sending
 
 - Give each `t3_thread_send` a `clientRequestId` that names the send, not the moment: the generation, the event and

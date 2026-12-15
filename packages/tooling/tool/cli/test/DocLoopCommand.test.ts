@@ -106,7 +106,8 @@ const initial = {
 
 const ok = (stdout = "") => toolAnswer({ stdout, stderr: "", code: 0, bytes: new Uint8Array() })
 
-const structured = (structured_output: unknown) => json({ is_error: false, subtype: "success", structured_output })
+const structured = (structured_output: unknown) =>
+  json({ is_error: false, subtype: "success", modelUsage: { "claude-fable-5-2": {} }, structured_output })
 const auth = json({ loggedIn: true, apiProvider: "firstParty", authMethod: "claude.ai" })
 
 fixtures("docs loop through public command", (spec) => {
@@ -196,6 +197,71 @@ fixtures("docs loop through public command", (spec) => {
               : asks(command, "Resolve the confirmed")
                 ? fixerAnswer(command).pipe(Effect.asSome)
                 : Effect.succeedNone
+          const lensAnswer = Effect.fnUntraced(function* (
+            command: ChildProcess.StandardCommand
+          ): Effect.fn.Return<string, PlatformError.PlatformError> {
+            const current = yield* Ref.get(mode)
+            const stdin = command.options.stdin
+            if (!Stream.isStream(stdin)) return auth
+            const raw = yield* stdin.pipe(Stream.decodeText(), Stream.mkString)
+            const report = decodeReport(raw)
+            const supplied = O.map(report, (input) => input.targets)
+            const proseTarget = O.flatMap(
+              supplied,
+              A.findFirst((target) => target.text === prose)
+            )
+            assertSome(
+              O.map(proseTarget, (target) => target.text),
+              prose
+            )
+            const code = (id: string) =>
+              supplied.pipe(
+                O.flatMap(A.findFirst((target) => target.id === id)),
+                O.map((target) => target.code),
+                O.getOrElse(() => "")
+              )
+            expect(code(aliasId)).toContain("function readImpl(value: number): number")
+            expect(code(aliasId)).toContain("value + 2")
+            expect(code(sharedId)).toContain("left = 11")
+            expect(code(sharedId)).toContain("right = 20")
+            const goodFindings = [
+              {
+                id: "addition",
+                targetId: aliasId,
+                kind: "StaleProse",
+                evidence: "Adds one.",
+                reason: "The returned expression adds two."
+              },
+              {
+                id: "prose",
+                targetId: proseTarget.pipe(
+                  O.map((target) => target.id),
+                  O.getOrElse(() => "")
+                ),
+                kind: "RestatesCode",
+                evidence: prose,
+                reason: "The export name conveys availability."
+              }
+            ]
+            return structured({
+              findings: current === "Ambiguous" ? [...goodFindings, ...goodFindings] : goodFindings
+            })
+          })
+          const claudeAnswer = Effect.fnUntraced(function* (
+            command: ChildProcess.StandardCommand
+          ): Effect.fn.Return<string, PlatformError.PlatformError> {
+            expect(command.options.extendEnv).toBe(false)
+            if (A.contains(command.args, "auth")) return auth
+            if (A.contains(command.args, "--help"))
+              return "--restricted --safe-mode --setting-sources --no-session-persistence --no-chrome --tools --strict-mcp-config --mcp-config --effort --model --json-schema --output-format --system-prompt"
+            expect(command.args).toContain("claude-fable-5-2")
+            expect(command.args).toContain("medium")
+            expect(command.args).toContain("--no-session-persistence")
+            expect(command.args).toContain('{"mcpServers":{}}')
+            expect(command.args).toContain("--restricted")
+            const canned = yield* cannedAnswer(command)
+            return O.isSome(canned) ? canned.value : yield* lensAnswer(command)
+          })
           const fakeSpawner = ChildProcessSpawner.make(
             Effect.fnUntraced(function* (
               command: ChildProcess.Command
@@ -203,59 +269,7 @@ fixtures("docs loop through public command", (spec) => {
               if (!ChildProcess.isStandardCommand(command) || command.command !== "claude")
                 return yield* spawner.spawn(command)
               yield* Ref.update(calls, Num.increment)
-              const current = yield* Ref.get(mode)
-              let payload = auth
-              const canned = yield* cannedAnswer(command)
-              if (O.isSome(canned)) {
-                payload = canned.value
-              } else if (!A.contains(command.args, "auth")) {
-                const stdin = command.options.stdin
-                if (Stream.isStream(stdin)) {
-                  const raw = yield* stdin.pipe(Stream.decodeText(), Stream.mkString)
-                  const report = decodeReport(raw)
-                  const supplied = O.map(report, (input) => input.targets)
-                  const proseTarget = O.flatMap(
-                    supplied,
-                    A.findFirst((target) => target.text === prose)
-                  )
-                  assertSome(
-                    O.map(proseTarget, (target) => target.text),
-                    prose
-                  )
-                  const code = (id: string) =>
-                    supplied.pipe(
-                      O.flatMap(A.findFirst((target) => target.id === id)),
-                      O.map((target) => target.code),
-                      O.getOrElse(() => "")
-                    )
-                  expect(code(aliasId)).toContain("function readImpl(value: number): number")
-                  expect(code(aliasId)).toContain("value + 2")
-                  expect(code(sharedId)).toContain("left = 11")
-                  expect(code(sharedId)).toContain("right = 20")
-                  const goodFindings = [
-                    {
-                      id: "addition",
-                      targetId: aliasId,
-                      kind: "StaleProse",
-                      evidence: "Adds one.",
-                      reason: "The returned expression adds two."
-                    },
-                    {
-                      id: "prose",
-                      targetId: proseTarget.pipe(
-                        O.map((target) => target.id),
-                        O.getOrElse(() => "")
-                      ),
-                      kind: "RestatesCode",
-                      evidence: prose,
-                      reason: "The export name conveys availability."
-                    }
-                  ]
-                  payload = structured({
-                    findings: current === "Ambiguous" ? [...goodFindings, ...goodFindings] : goodFindings
-                  })
-                }
-              }
+              const payload = yield* claudeAnswer(command)
               return yield* spawner.spawn(
                 ChildProcess.make("printf", ["%s", payload], { stdout: "pipe", stderr: "pipe" })
               )
@@ -308,7 +322,7 @@ fixtures("docs loop through public command", (spec) => {
           const declined = yield* Effect.flip(run)
           expect(declined).toBeInstanceOf(Error)
           const callsAfterDecline = yield* Ref.get(calls)
-          expect(callsAfterDecline).toBe(4)
+          expect(callsAfterDecline).toBe(6)
           const afterDecline = yield* git("status", "--porcelain")
           expect(afterDecline).toBe("")
 
@@ -410,7 +424,7 @@ fixtures("docs loop through public command", (spec) => {
           for (const pull of made) {
             expect(pull.body).toContain("Confirmed")
             expect(pull.body).toContain("Refuted")
-            expect(pull.body).toContain("claude-opus-5-5")
+            expect(pull.body).toContain("claude-fable-5-2")
           }
           const elsewhere = yield* stalePackage({ pkg: pkgB, seed: false, write: false, reviewed: [] }).pipe(
             Effect.provideContext(read)

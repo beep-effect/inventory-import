@@ -12,6 +12,9 @@ options:
 recommended: "Migrate successor and both loops with equivalent safeguards. Route domain work before launch and retain Fable medium only inside Claude. Replace conflicting model rulings"
 answer: "Migrate successor and both loops with equivalent safeguards. Route domain work before launch and retain Fable medium only inside Claude. Replace conflicting model rulings"
 decides: goals/agent-routing
+governs:
+  - packages/tooling/tool/agent-record/src/WeeklyLoop.task.ts
+  - packages/tooling/tool/cli/src/commands/Docs/DocLoopFix.task.ts
 supersedes:
   - "explorations/documentation/decisions/2026-12-03-the-loop-is-a-stale-queue-and-a-command-per-package#verifier and fixer model choices"
   - "explorations/documentation/decisions/2026-12-05-the-loop-fixer-runs-on-opus-on-the-anthropic-subscription"

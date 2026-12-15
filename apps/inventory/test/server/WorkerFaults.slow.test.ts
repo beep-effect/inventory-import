@@ -42,6 +42,7 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import type { ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
@@ -55,6 +56,7 @@ import type { TestApiNeeds } from "./support/app.ts"
 import { ModelsInMemory, as, testAppWithOn } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
+import { storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 /** Which call to a model's Worker fails next: the catalog's Confirm or Take back, or the usage model's count. */
@@ -133,9 +135,10 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         | RequestRejected
         | InternalServerErrorProblem
         | CrossSiteRequest
-        | HttpClientError,
+        | HttpClientError
+        | StorageUnavailable,
         // literal-case: HttpApi group names.
-        TestApiNeeds<"activity" | "imports" | "items">
+        TestApiNeeds<"activity" | "imports" | "items"> | ImportStore
       > {
         const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
         const marcus = as("mem_marcus")
@@ -154,7 +157,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         const trail = yield* client.activity.recent().pipe(marcus)
         const failed = A.filter(trail, (line) => line.action === "ImportFailed")
         expect(A.map(failed, (line) => [line.detail, line.actorName])).toEqual([["unreached.csv", "Marcus Oyelaran"]])
-        const items = yield* client.items.list().pipe(marcus)
+        const items = yield* storedItems("org_prairie")
         const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
         expect([items.length, still.status]).toEqual([0, "Open"])
         // Pressed again with the Worker back, it imports: the failed press held nothing back.
@@ -183,9 +186,10 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         | RequestRejected
         | InternalServerErrorProblem
         | CrossSiteRequest
-        | HttpClientError,
+        | HttpClientError
+        | StorageUnavailable,
         // literal-case: HttpApi group names.
-        TestApiNeeds<"activity" | "imports" | "items">
+        TestApiNeeds<"activity" | "imports" | "items"> | ImportStore
       > {
         const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
         const marcus = as("mem_marcus")
@@ -199,7 +203,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
           clear: []
         })
         const confirmed = yield* client.imports.commit({ params, payload }).pipe(marcus)
-        const itemsBefore = yield* client.items.list().pipe(marcus)
+        const itemsBefore = yield* storedItems("org_prairie")
         yield* arm("TakeBack")
         const refused = yield* client.imports
           .takeBack({ params, payload: takeBackOf(confirmed) })
@@ -209,7 +213,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         const failed = A.filter(trail, (line) => line.action === "TakeBackFailed")
         expect(A.map(failed, (line) => [line.detail, line.actorName])).toEqual([["kept.csv", "Marcus Oyelaran"]])
         expect(A.filter(trail, (line) => line.action === "TookBackAnImport").length).toBe(0)
-        const itemsAfter = yield* client.items.list().pipe(marcus)
+        const itemsAfter = yield* storedItems("org_prairie")
         const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
         expect([itemsAfter.length, still.status]).toEqual([itemsBefore.length, "Imported"])
       })

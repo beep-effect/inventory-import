@@ -19,6 +19,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import {
   makeClaimEvidenceBasis,
@@ -338,6 +339,14 @@ const basisFor = (sides: {
   })
 
 describe("second binding of the contradiction factories", () => {
+  it("accepts only core detector versions in the match basis", () => {
+    const basis = basisFor({ left: ["e-1"], right: ["e-2"] })
+    const accepts = (detectorVersion: string) => S.is(MatchBasis)(Struct.assign(basis, { detectorVersion }))
+    assertTrue(accepts("1.2.3"))
+    assertFalse(accepts("1.2.3-rc.1"))
+    assertFalse(accepts("1.2.3+sha"))
+  })
+
   it("rejects a pair that references the same edge version", () => {
     const same = ref({ edgeVersionId: "v-1", key: "a" })
     assertFalse(S.is(BeliefPair)({ left: same, right: same }))
@@ -348,6 +357,9 @@ describe("second binding of the contradiction factories", () => {
     const first = ref({ edgeVersionId: "v-1", key: "a" })
     const second = ref({ edgeVersionId: "v-2", key: "b" })
     const basis = basisFor({ left: ["e-1"], right: ["e-2"] })
+    expect(behavior.contradictionCandidateKey({ left: first, right: second }, basis)).toBe(
+      "68bfb46e8bb3b0cf3b4ca5b89d94f2a1d15ea01e453dcd3bd931e3c4183949a0"
+    )
     const forward = behavior.canonicalizeContradiction({ left: first, right: second }, basis)
     const reversed = behavior.canonicalizeContradiction({ left: second, right: first }, basis)
 
@@ -444,7 +456,9 @@ describe("second binding of the contradiction factories", () => {
         validFrom: DateTime.makeUnsafe(0),
         validTo: O.none()
       })
-      pipe(behavior.contradictionProposalDigest(content), Result.isSuccess, assertTrue)
+      expect(behavior.contradictionProposalDigest(content)).toStrictEqual(
+        Result.succeed("43b5e5da0c967d6ba0e5dc450d5a6391fff036b6aeb75b782cd60a26aefdf2f5")
+      )
 
       const { detectionProposalId } = makeDetectionProposalId({
         contradiction: vocabulary,

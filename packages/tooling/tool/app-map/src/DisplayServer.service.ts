@@ -12,6 +12,8 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
+import { FileType } from "@beep/schema/FileType"
+
 import type { XDisplay } from "./HiddenDisplay.schema.ts"
 import { DisplayOwner } from "./HiddenDisplay.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -70,7 +72,7 @@ export class DisplayServer extends Context.Service<DisplayServer, DisplayServerS
       fs.stat(socket).pipe(
         Effect.mapError(() => "no X socket at " + socket),
         Effect.filterOrFail(
-          (info) => info.type === "Socket",
+          (info) => FileType.is.Socket(info.type),
           () => "no X socket at " + socket
         ),
         Effect.asVoid

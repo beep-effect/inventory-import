@@ -33,7 +33,7 @@ import { proposeDocFixes } from "./DocLoopFix.task.ts"
 import { checkDocLoopWrites, docLoopBase, publishDocLoop, resumeDocLoop } from "./DocLoopPublication.task.ts"
 import type { DocFinding, DocReviewTarget, DocVerdict } from "./DocLoopReview.schema.ts"
 import { DocFindingKind } from "./DocLoopReview.schema.ts"
-import { docLoopWorkstation, docVerifierModel, reviewDocTargets, verifyDocFindings } from "./DocLoopReview.task.ts"
+import { docLoopWorkstation, reviewDocTargets, verifyDocFindings } from "./DocLoopReview.task.ts"
 import type { FingerprintSource } from "./DocSource.rules.ts"
 import { stalePackage } from "./DocStale.task.ts"
 
@@ -58,6 +58,7 @@ interface SourceReview {
 interface FindingWithVerdict {
   readonly finding: DocFinding
   readonly target: DocReviewTarget
+  readonly model: string
   readonly verdict: DocVerdict
 }
 
@@ -153,10 +154,10 @@ const verdictsFor = Effect.fn("Docs.loopVerdictsFor")(function* (
     findings,
     Effect.fnUntraced(function* (finding): Effect.fn.Return<FindingWithVerdict, RepoError> {
       const target = A.findFirst(targets, (target) => target.id === finding.targetId)
-      const verdict = A.findFirst(verdicts, (verdict) => verdict.findingId === finding.id)
+      const verdict = A.findFirst(verdicts, ({ verdict }) => verdict.findingId === finding.id)
       if (O.isNone(target) || O.isNone(verdict))
         return yield* refused({ path: "docs loop", message: "A verified finding lost its source target or verdict" })
-      return { finding, target: target.value, verdict: verdict.value }
+      return { finding, target: target.value, verdict: verdict.value.verdict, model: verdict.value.model }
     }),
     { concurrency: 1 }
   )
@@ -232,8 +233,8 @@ const pullRequestBody = (input: {
 }) => {
   const receipt = A.map(
     input.verdicts,
-    ({ target, finding, verdict }) =>
-      `- \`${markdown(target.file)}:${target.line}\` (${finding.kind}) · **${verdict.decision}** by \`${docVerifierModel}\`. ${markdown(verdict.reason)} Quoted evidence: ${markdown(finding.evidence)}`
+    ({ target, finding, verdict, model }) =>
+      `- \`${markdown(target.file)}:${target.line}\` (${finding.kind}) · **${verdict.decision}** by \`${model}\`. ${markdown(verdict.reason)} Quoted evidence: ${markdown(finding.evidence)}`
   )
   return A.join(
     [

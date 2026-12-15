@@ -37,6 +37,7 @@ export interface ItemRowStoreShape {
      * **Example** (Read the version after a batch writes an item)
      *
      * ```ts
+     * import * as DateTime from "effect/DateTime"
      * import * as Effect from "effect/Effect"
      * import * as HashMap from "effect/HashMap"
      * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -53,7 +54,8 @@ export interface ItemRowStoreShape {
      *   row: ItemRow.make({
      *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
      *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
-     *   })
+     *   }),
+     *   at: DateTime.makeUnsafe(0)
      * })
      *
      * const program = Effect.gen(function* () {
@@ -73,6 +75,7 @@ export interface ItemRowStoreShape {
      * **Example** (Read the version after a batch writes an item)
      *
      * ```ts
+     * import * as DateTime from "effect/DateTime"
      * import * as Effect from "effect/Effect"
      * import * as HashMap from "effect/HashMap"
      * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -89,7 +92,8 @@ export interface ItemRowStoreShape {
      *   row: ItemRow.make({
      *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
      *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
-     *   })
+     *   }),
+     *   at: DateTime.makeUnsafe(0)
      * })
      *
      * const program = Effect.gen(function* () {
@@ -115,6 +119,7 @@ export interface ItemRowStoreShape {
      * **Example** (Keep item versions scoped to their organization)
      *
      * ```ts
+     * import * as DateTime from "effect/DateTime"
      * import * as Effect from "effect/Effect"
      * import * as HashMap from "effect/HashMap"
      * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -131,7 +136,8 @@ export interface ItemRowStoreShape {
      *   row: ItemRow.make({
      *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
      *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
-     *   })
+     *   }),
+     *   at: DateTime.makeUnsafe(0)
      * })
      *
      * const program = Effect.gen(function* () {
@@ -153,6 +159,7 @@ export interface ItemRowStoreShape {
      * **Example** (Keep item versions scoped to their organization)
      *
      * ```ts
+     * import * as DateTime from "effect/DateTime"
      * import * as Effect from "effect/Effect"
      * import * as HashMap from "effect/HashMap"
      * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -169,7 +176,8 @@ export interface ItemRowStoreShape {
      *   row: ItemRow.make({
      *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
      *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
-     *   })
+     *   }),
+     *   at: DateTime.makeUnsafe(0)
      * })
      *
      * const program = Effect.gen(function* () {

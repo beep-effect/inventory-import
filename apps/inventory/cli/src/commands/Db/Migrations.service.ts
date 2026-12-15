@@ -31,6 +31,7 @@ import { SQLiteTable, getTableConfig } from "drizzle-orm/sqlite-core"
 
 import { declaredShape } from "@beep/d1/DrizzleShape"
 import type { StoredTable } from "@beep/d1/StoredTable"
+import { FileType } from "@beep/schema/FileType"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { tableSources } from "../../../../drizzle.config.ts"
@@ -72,9 +73,23 @@ const searchTables = [
   "itemSearch_idx",
   "itemSearch_content",
   "itemSearch_docsize",
-  "itemSearch_config"
+  "itemSearch_config",
+  "itemRowSearch",
+  "itemRowSearch_data",
+  "itemRowSearch_idx",
+  "itemRowSearch_content",
+  "itemRowSearch_docsize",
+  "itemRowSearch_config"
 ]
-const triggers = ["item_search_insert", "item_search_update", "item_search_delete", "confirmPlanGeneration"]
+const triggers = [
+  "item_search_insert",
+  "item_search_update",
+  "item_search_delete",
+  "itemRow_search_insert",
+  "itemRow_search_update",
+  "itemRow_search_delete",
+  "confirmPlanGeneration"
+]
 const accounted = [...searchTables, "d1_migrations", "__alchemy_migrations", "__drizzle_migrations"]
 
 type TableConfig = ReturnType<typeof getTableConfig>
@@ -150,9 +165,12 @@ const hasDeferredPlanKey = (row: CatalogRow) =>
 /** The first problem with the tables written by hand in SQL: the FTS5 search table, its shadows and the plan key. */
 const handWrittenProblem = (physical: ReadonlyArray<CatalogRow>): O.Option<string> => {
   const missing = A.findFirst(searchTables, (name) => !A.some(physical, (row) => row.name === name))
-  if (O.isSome(missing)) return O.some(`Restore the FTS5 table itemSearch and its shadow ${missing.value}.`)
-  if (!A.some(physical, (row) => row.name === "itemSearch" && /\bUSING\s+fts5\s*\(/i.test(row.sql)))
-    return O.some("Restore itemSearch as an FTS5 virtual table.")
+  if (O.isSome(missing)) return O.some(`Restore the FTS5 search table or its shadow ${missing.value}.`)
+  const notFts = A.findFirst(
+    ["itemSearch", "itemRowSearch"],
+    (name) => !A.some(physical, (row) => row.name === name && /\bUSING\s+fts5\s*\(/i.test(row.sql))
+  )
+  if (O.isSome(notFts)) return O.some(`Restore ${notFts.value} as an FTS5 virtual table.`)
   return A.some(physical, hasDeferredPlanKey)
     ? O.none()
     : O.some("Restore the confirmPlanPiece foreign key as DEFERRABLE INITIALLY DEFERRED.")
@@ -397,7 +415,8 @@ const make = Effect.gen(function* () {
         )
       const files = A.filter(
         entries,
-        (entry) => entry.type === "File" && entry.name !== "metadata.sqlite" && Str.endsWith(".sqlite")(entry.name)
+        (entry) =>
+          FileType.is.File(entry.type) && entry.name !== "metadata.sqlite" && Str.endsWith(".sqlite")(entry.name)
       )
       const file = A.head(files)
       if (O.isNone(file) || files.length !== 1)

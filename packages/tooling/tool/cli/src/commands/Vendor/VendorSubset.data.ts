@@ -62,7 +62,6 @@ export const entries: ReadonlyArray<string> = [
   "@beep/schema/SchemaUtils/index",
   "@beep/schema/SchemaUtils/defectDiagnostics",
   "@beep/schema/SchemaUtils/optionalDefect",
-  "@beep/schema/SemanticVersion",
   "@beep/schema/Sha256",
   "@beep/schema/Signal",
   "@beep/schema/UnitInterval",

@@ -258,7 +258,7 @@ layer(
           }
         ]
       })
-      expect(resourceProps(stack, "Repository")).toMatchObject({ deleteBranchOnMerge: true })
+      expect(resourceProps(stack, "Repository")).toMatchObject({ allowAutoMerge: false, deleteBranchOnMerge: true })
     })
   )
 
@@ -1002,6 +1002,10 @@ layer(declarationLayer({ stage: "prod", env: { OPENROUTER_API_KEY: modelKeyValue
           workersDev: false,
           domain: { name: "inventory.beep-effect.com", zoneName: "beep-effect.com" }
         })
+        expect(resourceProps(stack, "HttpsRedirect")).toMatchObject({
+          target: "http://inventory.beep-effect.com/*",
+          actions: [{ id: "always_use_https" }]
+        })
         const env = websiteEnv(stack)
         const modelKey = yield* readSecret(env.OPENROUTER_API_KEY)
         expect(modelKey).toBe(modelKeyValue)
@@ -1067,6 +1071,8 @@ layer(
       expect(stack.resources.ModelWorker).toHaveProperty("RemovalPolicy", "destroy")
       expect(stack.resources).not.toHaveProperty("AuthTrialProject")
       expect(stack.resources).not.toHaveProperty("AuthDatabase")
+      expect(stack.resources).not.toHaveProperty("HttpsRedirect")
+      expect(websiteEnv(stack)).not.toHaveProperty("SIGN_UP")
       expect(stack.resources).not.toHaveProperty("AuthSender")
       expect(websiteEnv(stack)).not.toHaveProperty("AUTH_DATABASE")
       expect(websiteEnv(stack)).not.toHaveProperty("AUTH_EMAIL")
@@ -1277,6 +1283,7 @@ layer(
       expect(website).toMatchObject({ observability: { enabled: true, redactQueryString: true } })
       expect(website).not.toHaveProperty("observability.traces")
       expect(websiteEnv(stack)).not.toHaveProperty("SIGN_UP")
+      expect(stack.resources).not.toHaveProperty("HttpsRedirect")
       yield* expectWebsitePassword(repoSettings.STAGING_TEST_ACCOUNT_PASSWORD)(stack)
       const shown = yield* Output.evaluate(result.testAccountPassword, upstream)
       expect(shown).toBe("the staging password; never shown")

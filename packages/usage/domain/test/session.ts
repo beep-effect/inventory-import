@@ -2,7 +2,7 @@
  * The session the Api tests run behind: the server half of `Session`, which in a test reads who is signed in from one
  * header naming a person below, and refuses a call with none or with a name it does not know. The hosted half is the
  * kernel's shared session port, implemented by the access host.
- * And the usage model in memory, with its view's `validate` over a member record the test keeps, in which a person can
+ * And the usage model in memory, with both views' `validate` over a member record the test keeps, in which a person can
  * be removed.
  *
  * @packageDocumentation
@@ -27,10 +27,16 @@ import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Session, SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
+import { AllowanceDaysLive } from "@inventory/usage-domain/Allowance/AllowanceDays.view"
 import { AllowanceTodayLive } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 
-/** Three people: an editor and a viewer of one organization, and an admin of another. */
+/** Four people: an admin, an editor and a viewer of one organization, and an admin of another. */
+export const ada: Actor = Actor.make({
+  organizationId: OrganizationId.make("org_prairie"),
+  memberId: MemberId.make("ada"),
+  role: "admin"
+})
 export const ana: Actor = Actor.make({
   organizationId: OrganizationId.make("org_prairie"),
   memberId: MemberId.make("ana"),
@@ -47,7 +53,7 @@ export const hal: Actor = Actor.make({
   role: "admin"
 })
 
-const people = HashMap.make([ana.memberId, ana], [vic.memberId, vic], [hal.memberId, hal])
+const people = HashMap.make([ada.memberId, ada], [ana.memberId, ana], [vic.memberId, vic], [hal.memberId, hal])
 
 /** The header a test call names its person in. */
 const header = "x-test-person"
@@ -90,7 +96,7 @@ export interface RosterShape {
 /** The organization's record as the tests keep it (`RosterShape`). */
 export class Roster extends Context.Service<Roster, RosterShape>()("@inventory/usage-domain/test/session/Roster") {}
 
-/** The three people of `people`, all still in, and nobody else. */
+/** The four people of `people`, all still in, and nobody else. */
 export const RosterTest = Layer.effect(
   Roster,
   Effect.gen(function* () {
@@ -136,29 +142,30 @@ export const SessionLookupTest = Layer.effect(
 
 /**
  * The kernel's `SessionLookup` for a story and for Verify, where any person may act and no read is guarded by a
- * session: every member asked about is still in. Its `verdictOf` refuses every call.
+ * session: every member asked about is still in, as an admin, so neither view's `validate` refuses a read. Its
+ * `verdictOf` refuses every call.
  */
 export const EveryoneStillIn = Layer.sync(SessionLookup, () => {
   const verdictOf: SessionLookupShape["verdictOf"] = noSession
   const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
     function* (asked): Effect.fn.Return<O.Option<Member>> {
-      return yield* Effect.succeedSome(recordOf({ ...asked, role: "viewer" }))
+      return yield* Effect.succeedSome(recordOf({ ...asked, role: "admin" }))
     }
   )
   return SessionLookup.of({ verdictOf, memberNow })
 })
 
-/** The view's `validate`, on a member record where everyone is still in: what a story and Verify are given. */
-export const AllowanceTodayAnyone = AllowanceTodayLive.pipe(Layer.provide(EveryoneStillIn))
+/** Both views' `validate`, on a member record where everyone is still in: what a story and Verify are given. */
+export const ReadsAnyone = Layer.merge(AllowanceTodayLive, AllowanceDaysLive).pipe(Layer.provide(EveryoneStillIn))
 
 const memoryOnTestClock = Layer.unwrap(
   Clock.clockWith((clock) => Effect.succeed(InMemory.make({ now: () => clock.currentTimeMillisUnsafe() }).layer))
 )
 
-/** The usage model in memory, its view's `validate` given, and the test session in front of it. */
+/** The usage model in memory, both views' `validate` given, and the test session in front of it. */
 export const UsageTest = Layer.merge(SessionTest, SessionSaidPerCall).pipe(
   Layer.provideMerge(
-    Usage.layer(AllowanceTodayLive).pipe(
+    Usage.layer(Layer.merge(AllowanceTodayLive, AllowanceDaysLive)).pipe(
       Layer.provide(memoryOnTestClock),
       Layer.provide(SessionLookupTest),
       Layer.provideMerge(RosterTest)

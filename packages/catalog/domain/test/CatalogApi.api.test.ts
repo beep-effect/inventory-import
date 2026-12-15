@@ -41,6 +41,7 @@ import { MatchedSince, NoImportThere, ReviewMovedOn } from "@inventory/catalog-d
 import { NotClosed } from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
 import { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import { CreatedOn } from "@inventory/catalog-domain/Item/values/CreatedOn.value"
 import { NotYourStep } from "@inventory/catalog-domain/Review/Review.rejection"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -204,7 +205,16 @@ const bolt = { organizationId: "org_prairie", sku: "BLT-0042" }
 const itemCases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>> = {
   CreateItem: (client) =>
     answer(
-      client.CreateItem({ ...bolt, fields: "{}", version: "v1", importId, confirm: "confirm-1", row: 2, part: 0 })
+      client.CreateItem({
+        ...bolt,
+        fields: "{}",
+        version: "v1",
+        importId,
+        confirm: "confirm-1",
+        row: 2,
+        part: 0,
+        createdOn: CreatedOn.cases.AtCommit.make({})
+      })
     ),
   ReplaceItem: (client) =>
     answer(
@@ -309,8 +319,8 @@ const named = (said: unknown): string =>
 /**
  * The reads the Api serves whose cases are a file of their own, through the member's Api, where a viewer reads and is
  * not refused: `ImportStatus.api.test.ts`, `ImportReview.api.test.ts`, `MySteps.api.test.ts`, for the Result step's
- * two, `ImportResultCounts.test.ts`, and for what a take-back would do now, `TakeBackPreview.test.ts`. A read served
- * later with no test of its own still fails here by name.
+ * two, `ImportResultCounts.test.ts`, for what a take-back would do now, `TakeBackPreview.test.ts`, and for the Items
+ * page's three, `ItemQueries.api.test.ts`. A read served later with no test of its own still fails here by name.
  */
 const readsHeldElsewhere = [
   "ImportStatus",
@@ -320,7 +330,10 @@ const readsHeldElsewhere = [
   "MyStepUnder",
   "ImportResultCounts",
   "ImportOutcomes",
-  "TakeBackPreview"
+  "TakeBackPreview",
+  "ItemsPage",
+  "ItemFacets",
+  "ItemsBySku"
 ]
 
 describe("CatalogApi, served in process through Session", () => {

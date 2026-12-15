@@ -20,35 +20,22 @@ import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
-import * as P from "effect/Predicate"
-import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import * as Span from "@beep/observability/Span"
 
 import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
-import type { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
-import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
-import { FilterOperator } from "@inventory/catalog-contract/Item/values/FilterOperator.value"
-import type { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
-import { ItemFilterColumn } from "@inventory/catalog-contract/Item/values/ItemFilterColumn.value"
+import type { ItemFacets, ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import type { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
-import type { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
-import { ItemSortColumn } from "@inventory/catalog-contract/Item/values/ItemSortColumn.value"
-import { isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import {
   Suggestion,
   suggestionFromStored,
   suggestionToStored
 } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import { Category, categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Activity } from "@inventory/kernel/Activity"
 import { DownloadFact } from "@inventory/kernel/ActivityCatalog"
@@ -74,7 +61,7 @@ import {
 import type { ImportStoreShape } from "./Import/ImportStore.port.ts"
 import { ImportStore } from "./Import/ImportStore.port.ts"
 import { DraftStatus } from "./Import/values/DraftStatus.value.ts"
-import { searchWords } from "./Item/ItemSearch.rules.ts"
+import { facetsOf, pageOf } from "./Item/ItemPage.rules.ts"
 import type { ItemStoreShape } from "./Item/ItemStore.port.ts"
 import { ItemStore } from "./Item/ItemStore.port.ts"
 import { sameAsEdit } from "./Item/StoredItemEdit.rules.ts"
@@ -167,181 +154,6 @@ export class CatalogMemoryRef extends Context.Service<CatalogMemoryRef, CatalogM
 ) {
   /** An empty catalog. */
   static readonly layer: Layer.Layer<CatalogMemoryRef> = Layer.effect(CatalogMemoryRef, Ref.make(CatalogState.make({})))
-}
-
-// -- Items: the page's questions, answered over a list --------------------------------------------------------
-
-const textOf: {
-  (item: StoredItem, column: ItemFilter["id"]): O.Option<string>
-  (column: ItemFilter["id"]): (item: StoredItem) => O.Option<string>
-} = dual(2, (item: StoredItem, column: ItemFilter["id"]): O.Option<string> =>
-  ItemFilterColumn.match(column, {
-    name: () => O.some(item.name),
-    sku: () => O.some(item.sku),
-    description: () => item.description,
-    category: () => O.some(categoryWords[item.category]),
-    uom: () => O.some(item.uom),
-    isActive: () => O.some(`${isActive(item.stocking)}`),
-    lotTracked: () => O.some(`${item.lotTracked}`),
-    quantityOnHand: () => O.some(`${item.quantityOnHand}`),
-    unitCost: () => item.unitCost.pipe(costDigits, O.some)
-  })
-)
-
-const numberOf: {
-  (item: StoredItem, column: ItemFilter["id"]): O.Option<number>
-  (column: ItemFilter["id"]): (item: StoredItem) => O.Option<number>
-} = dual(2, (item: StoredItem, column: ItemFilter["id"]): O.Option<number> =>
-  ItemFilterColumn.matchOrElse(
-    column,
-    {
-      quantityOnHand: () => O.some(item.quantityOnHand),
-      unitCost: () => O.some(Number(costDigits(item.unitCost)))
-    },
-    () => O.none()
-  )
-)
-
-const listOf = (value: ItemFilter["value"]): ReadonlyArray<string> => (P.isString(value) ? [value] : value)
-
-const asNumber = (text: string): O.Option<number> =>
-  Str.isEmpty(Str.trim(text)) || !Number.isFinite(Number(text)) ? O.none() : O.some(Number(text))
-
-/**
- * The text a value an item leaves out is compared as: empty, as the adapter's `IS NULL OR ... NOT LIKE` and
- * `IS NULL OR = ''` treat a column with no value.
- */
-const leftOutText = ""
-
-// None: the filter is half-typed or does not suit its column, and is left out, as the adapter leaves it out.
-const passes: {
-  (item: StoredItem, filter: ItemFilter): O.Option<boolean>
-  (filter: ItemFilter): (item: StoredItem) => O.Option<boolean>
-} = dual(2, (item: StoredItem, filter: ItemFilter): O.Option<boolean> => {
-  const has = O.filter(textOf(item, filter.id), Str.isNonEmpty)
-  const supplied = listOf(filter.value)
-  const values = ItemFilterColumn.is.category(filter.id)
-    ? A.map(supplied, (value) => (Category.is(value) ? categoryWords[value] : value))
-    : supplied
-  const typed = O.filter(A.head(values), Str.isNonEmpty)
-  const filled = O.isSome(has)
-  const text = O.match(has, { onNone: () => leftOutText, onSome: Str.toLowerCase })
-  const number = numberOf(item, filter.id)
-  // On a column of numbers each comparison reads the typed value as a number; on any other only eq and ne compare, as
-  // text.
-  const asNumbers = (compare: (n: number, wanted: number) => boolean): O.Option<boolean> =>
-    O.flatMap(number, (n) =>
-      typed.pipe(
-        O.flatMap(asNumber),
-        O.map((wanted) => compare(n, wanted))
-      )
-    )
-  const equal = (same: boolean): O.Option<boolean> =>
-    O.match(number, {
-      onNone: () => O.map(typed, (first) => (Str.toLowerCase(first) === text) === same),
-      onSome: (n) =>
-        typed.pipe(
-          O.flatMap(asNumber),
-          O.map((wanted) => (n === wanted) === same)
-        )
-    })
-  return FilterOperator.match(filter.operator, {
-    isEmpty: () => O.some(!filled),
-    isNotEmpty: () => O.some(filled),
-    iLike: () => O.map(typed, (first) => Str.includes(Str.toLowerCase(first))(text)),
-    notILike: () => O.map(typed, (first) => !Str.includes(Str.toLowerCase(first))(text)),
-    inArray: () =>
-      A.isReadonlyArrayEmpty(values) ? O.none() : O.some(A.some(values, (value) => Str.toLowerCase(value) === text)),
-    notInArray: () =>
-      A.isReadonlyArrayEmpty(values) ? O.none() : O.some(!A.some(values, (value) => Str.toLowerCase(value) === text)),
-    eq: () => equal(true),
-    ne: () => equal(false),
-    lt: () => asNumbers((n, wanted) => n < wanted),
-    lte: () => asNumbers((n, wanted) => n <= wanted),
-    gt: () => asNumbers((n, wanted) => n > wanted),
-    gte: () => asNumbers((n, wanted) => n >= wanted),
-    isBetween: () =>
-      O.flatMap(number, (n) => {
-        const low = O.flatMap(A.get(values, 0), asNumber)
-        const high = O.flatMap(A.get(values, 1), asNumber)
-        if (O.isNone(low) && O.isNone(high)) return O.none()
-        return O.some(!O.exists(low, (min) => n < min) && !O.exists(high, (max) => n > max))
-      })
-  })
-})
-
-const sortOrder = ItemSortColumn.match({
-  name: () => Order.mapInput(Order.String, (item: StoredItem) => Str.toLowerCase(item.name)),
-  sku: () => Order.mapInput(Order.String, (item: StoredItem) => item.sku),
-  category: () => Order.mapInput(Order.String, (item: StoredItem) => item.category),
-  uom: () => Order.mapInput(Order.String, (item: StoredItem) => item.uom),
-  unitCost: () => Order.mapInput(Order.Number, (item: StoredItem) => Number(costDigits(item.unitCost))),
-  quantityOnHand: () => Order.mapInput(Order.Number, (item: StoredItem) => item.quantityOnHand),
-  reorderPoint: () => Order.mapInput(O.makeOrder(Order.Number), (item: StoredItem) => item.reorderPoint),
-  firstReceivedOn: () => Order.mapInput(O.makeOrder(DateTime.Order), (item: StoredItem) => item.firstReceivedOn),
-  createdAt: () => Order.mapInput(DateTime.Order, (item: StoredItem) => item.createdAt)
-})
-
-const compareBy = (sorting: ReadonlyArray<ItemSort>): Order.Order<StoredItem> =>
-  Order.combineAll([
-    ...A.map(sorting, (sort) => (sort.desc ? Order.flip(sortOrder(sort.id)) : sortOrder(sort.id))),
-    Order.mapInput(Order.String, (item: StoredItem) => item.sku)
-  ])
-
-const pageOf: {
-  (items: ReadonlyArray<StoredItem>, query: ItemQuery): ItemPage
-  (query: ItemQuery): (items: ReadonlyArray<StoredItem>) => ItemPage
-} = dual(2, (items: ReadonlyArray<StoredItem>, query: ItemQuery): ItemPage => {
-  const words = A.map(searchWords(query.search), Str.toLowerCase)
-  const haystack = (item: StoredItem): string =>
-    Str.toLowerCase(
-      A.join(
-        [item.sku, item.name, ...A.fromOption(item.description), categoryWords[item.category], A.join(item.tags, " ")],
-        " "
-      )
-    )
-  const searched = A.filter(items, (item) => A.every(words, (word) => Str.includes(word)(haystack(item))))
-  const narrowed = A.filter(searched, (item) => {
-    const verdicts = A.filterMap(
-      query.filters,
-      Filter.fromPredicateOption((filter) => passes(item, filter))
-    )
-    if (A.isReadonlyArrayEmpty(verdicts)) return true
-    return query.joinOperator === "and" ? A.every(verdicts, (ok) => ok) : A.some(verdicts, (ok) => ok)
-  })
-  const sorted = A.sort(narrowed, Order.make(compareBy(query.sorting)))
-  const from = (query.page - 1) * query.perPage
-  return ItemPage.make({
-    data: A.take(A.drop(sorted, from), query.perPage),
-    pageCount: Math.ceil(sorted.length / query.perPage),
-    total: sorted.length
-  })
-})
-
-const facetsOf = (items: ReadonlyArray<StoredItem>): ItemFacets => {
-  const counts = (read: (item: StoredItem) => string) =>
-    A.map(
-      A.sort(
-        R.toEntries(A.groupBy(items, read)),
-        Order.mapInput(Order.String, ([value]: readonly [string, unknown]) => value)
-      ),
-      ([value, group]) => ({ value, count: group.length })
-    )
-  const range = (read: (item: StoredItem) => number) => {
-    const values = A.map(items, read)
-    return A.isReadonlyArrayNonEmpty(values)
-      ? { min: O.some(A.min(values, Order.Number)), max: O.some(A.max(values, Order.Number)) }
-      : { min: O.none<number>(), max: O.none<number>() }
-  }
-  return {
-    total: items.length,
-    category: counts((item) => item.category),
-    uom: counts((item) => item.uom),
-    isActive: counts((item) => `${isActive(item.stocking)}`),
-    lotTracked: counts((item) => `${item.lotTracked}`),
-    quantityOnHand: range((item) => item.quantityOnHand),
-    unitCost: range((item) => Number(costDigits(item.unitCost)))
-  }
 }
 
 // -- The twins ------------------------------------------------------------------------------------------------------

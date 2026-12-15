@@ -75,7 +75,8 @@ layer(TestDatabase)("tenancy in the database", (it) => {
         Request: S.Void,
         Result: S.Struct({ name: S.String }),
         execute: () => sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
-          AND name NOT LIKE '_cf_%' AND name NOT LIKE 'd1_%' AND name NOT LIKE 'itemSearch%' ORDER BY name`
+          AND name NOT LIKE '_cf_%' AND name NOT LIKE 'd1_%' AND name NOT LIKE 'itemSearch%'
+          AND name NOT LIKE 'itemRowSearch%' ORDER BY name`
       })(undefined)
       const tenant = A.filter(tables, (table) => !A.contains(notTenantData, table.name))
       expect(A.map(tenant, (table) => table.name)).toEqual([

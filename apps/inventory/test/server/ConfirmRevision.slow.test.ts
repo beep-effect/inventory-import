@@ -67,6 +67,7 @@ import * as Members from "./support/members.ts"
 import { itemsWritten, recorded } from "./support/model.ts"
 import { pressed } from "./support/press.ts"
 import { savedBy } from "./support/saved.ts"
+import { storedItems } from "./support/stored.ts"
 import { trailHolding } from "./support/trail.ts"
 import { upload } from "./support/upload.ts"
 
@@ -96,9 +97,10 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
-      Models | TestApiNeeds<"activity" | "imports" | "items">
+      Models | TestApiNeeds<"activity" | "imports" | "items"> | ImportStore
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
       const marcus = as("mem_marcus")
@@ -125,7 +127,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       )
       expect(DraftMoved.is(refused) ? refused.revision : refused).toBe(staged.revision)
       // Nothing was written: no item, the import open where Dana left it, her decision there and his not.
-      expect((yield* client.items.list().pipe(marcus)).length).toBe(0)
+      expect((yield* storedItems("org_prairie")).length).toBe(0)
       const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", staged.revision, ["row-55"]])
       const trail = yield* client.activity.recent().pipe(marcus)
@@ -151,7 +153,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       expect(A.sort(R.keys(confirmed.decisions), Order.String)).toEqual(["row-18", "row-55"])
       // One revision on, so the confirmed import is never taken for the open one it was made from.
       expect(confirmed.revision).toBe(still.revision + 1)
-      expect((yield* client.items.list().pipe(marcus)).length).toBe(155)
+      expect((yield* storedItems("org_prairie")).length).toBe(155)
     })
   )
 
@@ -174,7 +176,8 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
       ImportStore | Models | TestApiNeeds<"imports" | "items">
     > {
@@ -183,7 +186,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
       const params = { id: staged.id }
-      const before = (yield* client.items.list().pipe(marcus)).length
+      const before = (yield* storedItems("org_prairie")).length
       // Marcus leaves row 2 out, as the screen sends the act: the draft stays at the revision it was staged at.
       yield* savedBy({ who: Members.marcus, id: staged.id, set: { "row-2": RowDecision.fromFlags({ out: true }) } })
       const at = staged.revision
@@ -216,7 +219,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       expect(stale).toEqual({ kind: "Moved", revision: at })
       const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", at, ["row-2"]])
-      expect((yield* client.items.list().pipe(marcus)).length).toBe(before)
+      expect((yield* storedItems("org_prairie")).length).toBe(before)
       // On the revision the draft is at, the same write goes in, the unsent rows with it.
       const written = yield* store.commit(write(at))
       expect(written.kind).toBe("Confirmed")
@@ -240,15 +243,16 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
-      | HttpClientError,
+      | HttpClientError
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient
+      TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient | ImportStore
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
       const sql = yield* SqlClient.SqlClient
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_twice.csv")) }).pipe(marcus)
-      const before = (yield* client.items.list().pipe(marcus)).length
+      const before = (yield* storedItems("org_prairie")).length
       const trailBefore = yield* client.activity.recent().pipe(marcus)
       const linesBefore = A.map(trailBefore, (line) => line.id)
       // Two of Marcus's tabs on the same picture, each its own press: two command ids, two plans staged for one change.
@@ -290,7 +294,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
         execute: () => sql`SELECT id, confirmedById FROM importBatch WHERE importId = ${staged.id}`
       })(undefined)
       expect(batches).toEqual([{ id: taken.payload.commandId, confirmedById: taken.memberId }])
-      expect((yield* client.items.list().pipe(marcus)).length).toBe(before + 25)
+      expect((yield* storedItems("org_prairie")).length).toBe(before + 25)
       // Its line is the model's, kept under the press it says, once the items are written.
       const isNew = (line: (typeof trailBefore)[number]) =>
         line.action === "ImportedItems" && !A.contains(linesBefore, line.id)
@@ -339,9 +343,10 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
-      | HttpClientError,
+      | HttpClientError
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"imports" | "items"> | Models
+      TestApiNeeds<"imports" | "items"> | Models | ImportStore
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
       const marcus = as("mem_marcus")
@@ -359,7 +364,7 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       const again = yield* client.imports.commit({ params, payload }).pipe(marcus)
       expect([again.status, again.history]).toEqual([first.status, first.history])
       expect(A.map(A.getSomes([again.result]), (result) => result.created)).toEqual([25])
-      expect((yield* client.items.list().pipe(marcus)).length).toBe(25)
+      expect((yield* storedItems("org_prairie")).length).toBe(25)
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
       const events = yield* recorded({ importId: staged.id, memberId: "mem_marcus" })
       expect(A.map(events, (event) => [event.tag, event.commandId])).toEqual([

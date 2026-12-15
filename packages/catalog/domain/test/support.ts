@@ -20,11 +20,13 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import * as English from "@beep/locale/English"
 import { ReaderLocale } from "@beep/locale/ReaderLocale"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { TakeBackRequest } from "@inventory/catalog-contract/Import/Press.payload"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -34,6 +36,7 @@ import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import type { ItemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -262,3 +265,46 @@ export const nudgeOf = Effect.fnUntraced(function* (input: {
     part: 0
   })
 })
+
+/**
+ * Every item of the acting member's organization, by SKU, as the import store holds them: what `GET /items` answered
+ * before that read became the catalog's model's `ItemsBySku`.
+ */
+export const storedOfActor = Effect.fn("test.storedOfActor")(function* (): Effect.fn.Return<
+  ReadonlyArray<StoredItem>,
+  StorageUnavailable,
+  CurrentActor | ImportStore
+> {
+  const actor = yield* CurrentActor
+  const store = yield* ImportStore
+  return yield* store.items(actor.organizationId)
+})
+
+/**
+ * An item's whole record as a create or an edit carries it, the text the Items page's queries read back: a component
+ * counted in each, at the cost and quantity given.
+ */
+export const recordOf = (input: {
+  readonly sku: string
+  readonly name: string
+  readonly unitCost: string
+  readonly quantityOnHand: number
+}): string => {
+  const fields: ItemFields.Encoded = {
+    sku: input.sku,
+    name: input.name,
+    description: null,
+    category: "Components",
+    uom: "EA",
+    unitCost: input.unitCost,
+    quantityOnHand: input.quantityOnHand,
+    reorderPoint: null,
+    stocking: { kind: "Active" },
+    lotTracked: false,
+    tags: [],
+    firstReceivedOn: null,
+    dimensions: null,
+    vendors: []
+  }
+  return Effect.runSync(UnknownValue.FromJson.encodeEffect(fields))
+}

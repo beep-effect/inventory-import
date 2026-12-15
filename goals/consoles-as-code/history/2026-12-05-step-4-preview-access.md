@@ -136,3 +136,8 @@ shape as before: `Staging` created, `StagingCloudflareAccount`, `StagingCloudfla
 `StagingTestAccountPassword` updated, `StagingPreviewAccountBoundary` and `StagingProductionAccountBoundary`
 created. Its apply stays Benjamin's. The isolated staging cutover goes on under
 [its plan](../../security-audit/PLAN.md#staging-cutover), with `STAGING_DEPLOY_ENABLED` left unset.
+
+## December 15 follow-up
+
+The [preview and staging readback](2026-12-15-preview.md) covers anonymous redirects, agent access and the
+remaining verification holds.

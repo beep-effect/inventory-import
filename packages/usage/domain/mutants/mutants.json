@@ -1,5 +1,10 @@
 {
-  "stories": ["test/Allowance.story.test.ts", "test/AllowanceLeft.test.ts", "test/UsageApi.test.ts"],
+  "stories": [
+    "test/Allowance.story.test.ts",
+    "test/AllowanceDays.story.test.ts",
+    "test/AllowanceLeft.test.ts",
+    "test/UsageApi.test.ts"
+  ],
   "sample": [
     {
       "key": "takecall-limit",
@@ -605,14 +610,45 @@
       "target": "AllowanceToday",
       "kind": "Check",
       "file": "src/Allowance/AllowanceToday.view.ts",
-      "anchors": ["Effect.fn(\"AllowanceToday.validate\")"],
-      "old": "      if (request.key.id !== actor.organizationId) return yield* AllowanceNotFound.make({})\n",
+      "anchors": ["Effect.fn(\"Allowance.memberReading\")"],
+      "old": "    if (organizationId !== actor.organizationId) return yield* AllowanceNotFound.make({})\n",
       "new": "",
       "proof": "test/Allowance.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "UsageApi: a member of another organization is refused AllowanceNotFound: a take, a read and a watch of this organization's count"
+        "UsageApi: a member of another organization is refused AllowanceNotFound: a take, a read and a watch of this organization's count",
+        "UsageApi: another organization's closed days never show: its admin is refused AllowanceNotFound, and reads only their own"
+      ]
+    },
+    {
+      "key": "days-validate-admin",
+      "target": "AllowanceDays",
+      "kind": "Check",
+      "file": "src/Allowance/AllowanceDays.view.ts",
+      "anchors": ["Effect.fn(\"AllowanceDays.validate\")"],
+      "old": "      if (!Member.allows(member, \"admin\")) {\n",
+      "new": "      if (!Member.allows(member, \"viewer\")) {\n",
+      "proof": "test/Allowance.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "UsageApi: an admin reads their organization's closed days; its editor and viewer are refused Forbidden, needing the admin role"
+      ]
+    },
+    {
+      "key": "days-kept",
+      "target": "AllowanceDays",
+      "kind": "Check",
+      "file": "src/Allowance/AllowanceDays.view.ts",
+      "anchors": ["static readonly close"],
+      "old": "          : A.append(s.days, closed),\n        daysKept\n",
+      "new": "          : A.append(s.days, closed),\n        daysKept + 1\n",
+      "proof": "test/Allowance.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "AllowanceDays: the history keeps the last 90 closed days: as the 91st closes, the oldest leaves it"
       ]
     },
     {

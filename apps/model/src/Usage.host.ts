@@ -1,5 +1,5 @@
 /**
- * The usage model as the model's Worker hosts it: the model's Layer with its view's `validate`, and its two Apis, which
+ * The usage model as the model's Worker hosts it: the model's Layer with its views' `validate`, and its two Apis, which
  * the Worker's `fetch` serves at usage's two addresses, `/usage/member` and `/usage/server` (`Model.route.ts`). Both are written against whatever
  * platform and session they are given, so the Worker gives them Durable Objects and its session, and a test gives them
  * `Domain.InMemory` and a test session, and nothing else changes (the library's hosting reference:
@@ -10,7 +10,9 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 
+import { AllowanceDaysLive } from "@inventory/usage-domain/Allowance/AllowanceDays.view"
 import { AllowanceTodayLive } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { Usage } from "@inventory/usage-domain/Usage.model"
@@ -44,17 +46,26 @@ export const usageLayerOptions = {
 } as const
 
 /**
- * The usage model hosted, on the platform provided to it, its view's `validate` reading the member record through the
+ * Who may read each of the usage model's served views: any member of the organization its count (`AllowanceToday`),
+ * an admin of it its closed days (`AllowanceDays`), each reading the member record through the kernel's `SessionLookup`.
+ *
+ * @category layers
+ */
+export const UsageReads = Layer.merge(AllowanceTodayLive, AllowanceDaysLive)
+
+/**
+ * The usage model hosted, on the platform provided to it, its views' `validate` reading the member record through the
  * kernel's `SessionLookup` the Worker gives it. Its commands, events and reads are traced and counted by the library
  * itself (`Domain.send`, `Domain.decide`, `domain.commands` and the rest, `@alchemy.run/domain/src/Telemetry.layer.ts`),
  * into whatever exporter the Worker is given (`Telemetry.layer.ts`).
  *
  * @category layers
  */
-export const UsageHosted = Usage.layer(AllowanceTodayLive, usageLayerOptions)
+export const UsageHosted = Usage.layer(UsageReads, usageLayerOptions)
 
 /**
- * The usage model's two Apis as the Worker serves them: the member's (`AllowanceToday`, no command) at
+ * The usage model's two Apis as the Worker serves them: the member's (`AllowanceToday`, `AllowanceDays` for an admin,
+ * no command) at
  * `/usage/member` and the server's (`TakeCall`, no read) at `/usage/server`. Resolved once, when the Worker starts.
  *
  * @category programs

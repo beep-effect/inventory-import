@@ -28,7 +28,9 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -38,6 +40,7 @@ import { TypedApp, as, logMark, loggedSince } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { itemsTakenBack, itemsWritten } from "./support/model.ts"
 import { pressed } from "./support/press.ts"
+import { storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 /** What D1 holds of the one import a test made, counted from its tables. */
@@ -149,10 +152,10 @@ layer(TypedApp)("a take-back cut off between the model and D1, then the import r
       | Effect.Error<ReturnType<typeof importedAndCutOff>>
       | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
       | Effect.Error<ReturnType<TestClient["activity"]["recent"]>>
-      | Effect.Error<ReturnType<TestClient["items"]["list"]>>
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient
+      TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient | ImportStore
     > {
       const { client, marcus, confirmed } = yield* importedAndCutOff()
       const params = { id: confirmed.id }
@@ -185,7 +188,7 @@ layer(TypedApp)("a take-back cut off between the model and D1, then the import r
           (line) => line.detail
         )
       ).toEqual(["items_messy.csv: removed 155 items"])
-      const listed = yield* client.items.list().pipe(marcus)
+      const listed = yield* storedItems("org_prairie")
       expect(listed.length).toBe(0)
 
       // A second read finds nothing in force: it writes nothing and says nothing again.
@@ -213,14 +216,14 @@ layer(TypedApp)("a take-back cut off between the model and D1, then an item edit
       void,
       | Effect.Error<ReturnType<typeof importedAndCutOff>>
       | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
-      | Effect.Error<ReturnType<TestClient["items"]["list"]>>
       | Effect.Error<ReturnType<TestClient["items"]["edit"]>>
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient
+      TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient | ImportStore
     > {
       const { client, marcus, confirmed } = yield* importedAndCutOff()
-      const written = yield* client.items.list().pipe(marcus)
+      const written = yield* storedItems("org_prairie")
       const first = yield* Effect.fromOption(A.head(written))
       // An edit on the Items page reaches only D1: the model's walk had already removed the item.
       yield* client.items
@@ -246,7 +249,7 @@ layer(TypedApp)("a take-back cut off between the model and D1, then an item edit
       ])
       // Named where the Result step lists the items a take-back kept.
       expect([view.takeBack.keptCount, A.map(view.takeBack.kept, (item) => item.sku)]).toEqual([1, [first.sku]])
-      const left = yield* client.items.list().pipe(marcus)
+      const left = yield* storedItems("org_prairie")
       expect(A.map(left, (item) => item.sku)).toEqual([first.sku])
       expect(logged).toContain("import.take_back.kept")
       expect(logged).toContain(confirmed.id)
@@ -262,9 +265,9 @@ layer(TypedApp)("a take-back cut off between the model and D1, then a reopen", (
       void,
       | Effect.Error<ReturnType<typeof importedAndCutOff>>
       | Effect.Error<ReturnType<TestClient["imports"]["reopen"]>>
-      | Effect.Error<ReturnType<TestClient["items"]["list"]>>,
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient
+      TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient | ImportStore
     > {
       const { client, marcus, confirmed } = yield* importedAndCutOff()
       const reopened = yield* client.imports.reopen({ params: { id: confirmed.id } }).pipe(marcus)
@@ -281,7 +284,7 @@ layer(TypedApp)("a take-back cut off between the model and D1, then a reopen", (
           draft: "Open"
         })
       ])
-      const remaining = yield* client.items.list().pipe(marcus)
+      const remaining = yield* storedItems("org_prairie")
       expect(remaining.length).toBe(0)
     })
   )

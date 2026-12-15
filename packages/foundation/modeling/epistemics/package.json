@@ -54,6 +54,7 @@
     "@beep/jsonc": "workspace:*",
     "@beep/rdf": "workspace:*",
     "@beep/schema": "workspace:*",
+    "@beep/semver": "workspace:*",
     "@beep/text": "workspace:*",
     "@beep/utils": "workspace:*",
     "@noble/hashes": "catalog:",

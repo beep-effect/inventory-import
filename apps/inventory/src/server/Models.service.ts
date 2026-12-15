@@ -98,6 +98,7 @@ import { TakeBackHeld } from "@inventory/catalog-domain/Import/values/TakeBackHe
 import type { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import type { ItemCommandsShape } from "@inventory/catalog-domain/Item/ItemCommands.port"
 import { ItemCommands } from "@inventory/catalog-domain/Item/ItemCommands.port"
+import type { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { itemInstanceOf } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
@@ -336,6 +337,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
       | ItemRowStore
       | ConfirmPlanStore
       | HeldItems
+      | ItemPages
       | ImportBatchStore
       | ImportResultStore
       | TakeBackPreviewStore,

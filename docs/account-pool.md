@@ -1,7 +1,7 @@
 ---
 type: Guide
 title: The account pool
-description: The twelve T3 Code instances every machine has, one for each Claude plan, Console credit pool and ChatGPT plan, which to pick, and what the server does when one is spent.
+description: Select an eligible account for a new launch and distinguish it from server recovery of a running thread.
 ---
 
 # The account pool
@@ -14,12 +14,12 @@ tbk-worker, dankserver and tom-pc-1-wsl, so no machine is signed in and out of a
 
 ## The instances
 
-| Pool | Instances | Runs | Default model | Outside T3 Code |
+| Pool | Instances | Runs | Launch mapping | Outside T3 Code |
 | --- | --- | --- | --- | --- |
-| Claude plans | `claude_gmail`, `claude_pm`, `claude_oip`, `claude_krieg` | Claude Code on the shared `~/.claude`, with that plan's one-year token | `claude-opus-5-5` | `claude-gmail`, `claude-pm`, `claude-oip`, `claude-krieg` |
-| Console credits | `credits_gmail`, `credits_pm`, `credits_oip`, `credits_krieg` | Grok Build through Anthropic's Messages API (`grokc <account> agent stdio`) | `claude-opus-5-5` | `grokc <account>` |
-| ChatGPT plans | `codex_gmail`, `codex_gmail_2` | T3 Code's managed ChatGPT connection | `gpt-6.2-sol` | none |
-| OpenAI credits | `openai_credits_gmail`, `openai_credits_gmail_2` | Grok Build through the OpenAI API, $500 a month a plan | `gpt-6.2-sol` | `grokx <account>` |
+| Claude plans | `claude_gmail`, `claude_pm`, `claude_oip`, `claude_krieg` | Claude Code on the shared `~/.claude`, with that plan's one-year token | Fable medium, then Opus high | `claude-gmail`, `claude-pm`, `claude-oip`, `claude-krieg` |
+| Console credits | `credits_gmail`, `credits_pm`, `credits_oip`, `credits_krieg` | Grok Build through Anthropic's Messages API (`grokc <account> agent stdio`) | Require verified effort forwarding | `grokc <account>` |
+| ChatGPT plans | `codex_gmail`, `codex_gmail_2` | T3 Code's managed ChatGPT connection | Astra medium | none |
+| OpenAI credits | `openai_credits_gmail`, `openai_credits_gmail_2` | Grok Build through the OpenAI API, $500 a month a plan | Require verified Astra support | `grokx <account>` |
 
 The four Claude plans share one config folder, so a thread keeps its session when it moves between them, and each
 has the same skills, plugins and history. Every instance on every machine gets the same MCP servers from T3 Code's
@@ -31,10 +31,34 @@ has a payment method or auto-reload, and none is to be added.
 
 ## Which to pick
 
-Read the headroom first (`~/.local/state/beep/palantiri/account-headroom.json`, or `bun run beep accounts status
---json` in beep-effect), then name the instance: `delegate_task` with `target.providerInstanceId`, or `t3 thread
-start --provider <instance> --model <model>`. A Claude plan with usage left comes first, then a ChatGPT plan, then
-the credits.
+For a new thread read `~/.local/state/beep/palantiri/account-headroom.json` and check the actual local
+models and options with `orchestrator_capabilities`. Run `bun run beep orchestrator launch-plan` to see the
+local plan. Pass `--efficiency` when any requested outcome includes performance or efficiency. Fixing a broken
+CI assertion uses the general order. Reducing CI back-pressure, choosing relevant checks, speeding up CI,
+profiling, benchmarking or improving throughput, memory, bundles, queries or cost uses the efficiency order.
+A task combining both uses the efficiency order.
+
+| General | Efficiency | Provider and model | T3 option |
+| --- | --- | --- | --- |
+| 1 | 2 | ChatGPT via Codex, `gpt-6.3-astra` | `reasoningEffort=medium` |
+| 2 | 1 | `antigravity`, `gemini-pro-orchestrator-neon` | none |
+| 3 | 3 | Claude plan, `claude-fable-5-2` | `effort=medium` |
+| 4 | 4 | Claude plan, `claude-opus-5-5` | `effort=high` |
+
+Honor provider and model pins together. Supply a binding model with `--binding`, including a Sol pin, and report conflicts
+before launching. Use the most remaining headroom in each tier and count aliases of a plan once. Skip
+absent, incompatible or exhausted routes. Verify a stale limit with a short check on that route before excluding
+it. Ordinary errors and bad answers stay with their original route.
+
+Only after all eligible plans and Antigravity, repeat the order on permitted credits with proven model and effort
+support. Console uses `grokc`. A 6.2-only credit adapter cannot supply Astra. If every compatible route is
+spent, wait for the earliest reset and check again. If none is compatible report the reason.
+Use the selected instance, model and options together in T3 or pass `--option key=value` to `t3 thread start`.
+For domain work choose first, then use the [domain dispatch instructions](agents.md#sub-agents).
+
+The [local checks and fleet handoff](../goals/agent-routing/history/2026-12-15-local.md) describe what the
+command can verify. Scheduled documentation and private replay jobs require an isolated subscription adapter.
+They cannot use credits, a normal T3 thread or an unrestricted agent.
 
 ## When an account is spent
 

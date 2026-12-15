@@ -128,9 +128,12 @@ blocks were written or reviewed. This command reads source and Git history witho
 
 To review a package, fetch `origin/main` and start in a clean worktree at that commit. Run
 `bun run beep docs loop <package>` on the workstation with its Claude Code subscription. The
-documentation lens reads the queued blocks and the package’s unreviewed prose comments. A separate Opus
+documentation lens reads the queued blocks and the package’s unreviewed prose comments. A separate tool-free
 session verifies each finding against the source, and a third writes replacements for the confirmed excerpts
-([decision](../explorations/documentation/decisions/2026-12-05-the-loop-fixer-runs-on-opus-on-the-anthropic-subscription.md)).
+([decision](../explorations/account-pool/decisions/2026-12-14-route-automation.md)).
+Each session verifies subscription authentication and isolation controls before sending input. It disables tools,
+MCP and persistence. The verdict names the model whose usage was confirmed. Weekly assessment allows only
+file tools in the disposable checkout and private directory. The outer runner owns publication.
 Hazard comments and **Gotchas** sections stay protected.
 
 The command checks the changes and opens one pull request for the package with the findings and their verdicts.
@@ -148,6 +151,12 @@ functions still missing one. The package ledger fingerprints the reviewed code a
 unclassified exports that first need a documentation block.
 
 ## Sub-agents
+
+Before dispatch, follow [the launch order](account-pool.md#which-to-pick). Run
+`bun run beep orchestrator launch-plan` for general work or add `--efficiency` for performance work,
+including mixed objectives. For `@alchemy.run/domain` use the native `domain` agent only when the chosen
+route is Claude Fable 5.2 medium. Otherwise give the selected provider the brief and the instructions in
+`.claude/agents/domain.md` directly, keeping its selected model and effort.
 
 The agents in `.claude/agents/` each read their own rules: a brief never restates them.
 
@@ -173,21 +182,11 @@ The agents in `.claude/agents/` each read their own rules: a brief never restate
 - A hand-back gives the pull request address if there is one. Put open questions and options under **Needs Benjamin**
   for the orchestrator to ask. If nothing needs his attention, say "Nothing needs Benjamin."
 
-## When the Claude weekly limit is spent
+## When an account is spent
 
-Each of Benjamin's Claude subscriptions comes with a short-lived $200 promotional API credit in its own Claude
-Console org (the 2026-12-05 grants expire 2026-12-11). It pays for API traffic, not for an interactive Claude Code
-session, which the org refuses with "Credit balance too low". Three workstation launchers spend it. Each takes the
-org (`pm`, `oip`, `gmail` or `krieg`) first and reads that org's key from 1Password:
-
-- `grokc <org>` opens Grok Build on Claude Opus 5.5 through Anthropic's Messages API, for interactive work.
-- `opencode-credits <org> run -m anthropic/claude-opus-5-5 "<prompt>"` runs OpenCode.
-- `claude-credits <org> -p "<prompt>"` ran headless Claude Code on it; on 2026-12-09 it answered "Credit balance
-  is too low", so use `grokc`.
-
-In T3 Code each credit pool, Claude plan and ChatGPT plan is an instance of its own on every machine, and the server
-moves a thread whose account is spent to the next: see [the account pool](account-pool.md) and the skill
-`account-pool`.
+For new work follow [the account pool](account-pool.md#which-to-pick). For a running thread check the
+[server's recovery notice](account-pool.md#when-an-account-is-spent). Console traffic goes through
+`grokc <org>` only after eligible plans and Antigravity and only with a verified mapping.
 
 The setup, the 1Password items and what was verified are in beep-effect's
 [agent pools runbook](https://github.com/beep-effect/beep-effect/blob/main/docs/runbooks/agent-pools.md#console-api-credits-included-with-each-subscription).

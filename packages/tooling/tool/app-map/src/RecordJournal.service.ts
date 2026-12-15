@@ -24,6 +24,7 @@ import * as Semaphore from "effect/Semaphore"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
+import { FileType } from "@beep/schema/FileType"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Decision } from "./Guard.rules.ts"
@@ -215,7 +216,7 @@ const isRootedFile: {
 
 /** A directory owned by this process's user that no group or other user can reach. */
 const isOwnerOnlyDirectory = (stat: FileSystem.File.Info): boolean =>
-  stat.type === "Directory" && (stat.mode & 0o077) === 0 && O.contains(stat.uid, process.getuid?.() ?? -1)
+  FileType.is.Directory(stat.type) && (stat.mode & 0o077) === 0 && O.contains(stat.uid, process.getuid?.() ?? -1)
 
 const exists: {
   (path: string): (disk: JournalDisk) => Effect.Effect<boolean, PlatformError.PlatformError>
@@ -270,7 +271,7 @@ const journalPath: {
 
 /** A regular file with a single link, owned by this process's user, that no group or other user can reach. */
 const isOwnerOnlyJournalFile = (stat: FileSystem.File.Info): boolean =>
-  stat.type === "File" &&
+  FileType.is.File(stat.type) &&
   (stat.mode & 0o077) === 0 &&
   O.contains(stat.nlink, 1n) &&
   O.contains(stat.uid, process.getuid?.() ?? -1)

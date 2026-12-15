@@ -66,6 +66,13 @@ const ReplacedCopyFromRow = CopyRow.pipe(
 )
 
 /**
+ * The fields selected when reading an item's row.
+ *
+ * @category constants
+ */
+export const createdFields = CreatedRow.fields
+
+/**
  * The fields selected when reading a replaced copy.
  *
  * @category constants

@@ -25,6 +25,7 @@ import type { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBat
 import type { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
 import type { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
 import type { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
+import type { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import type { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 
@@ -98,6 +99,7 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4>(host: {
     | ItemRowStore
     | ConfirmPlanStore
     | HeldItems
+    | ItemPages
     | ImportBatchStore
     | ImportResultStore
     | TakeBackPreviewStore,
@@ -162,6 +164,7 @@ export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5>(host: {
     | ItemRowStore
     | ConfirmPlanStore
     | HeldItems
+    | ItemPages
     | ImportBatchStore
     | ImportResultStore
     | TakeBackPreviewStore,

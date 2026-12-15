@@ -9,6 +9,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -53,6 +54,7 @@ const itemOf = ({ organizationId, sku }: { readonly organizationId: string; read
     >(3, (seq, importId, row) =>
       ItemRowWrite.cases.Created.make({
         place: at(seq),
+        at: DateTime.makeUnsafe("2026-12-15T00:00:00Z"),
         row: ItemRow.make({
           item,
           organizationId,

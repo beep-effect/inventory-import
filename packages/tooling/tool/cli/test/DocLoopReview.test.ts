@@ -16,6 +16,8 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { subscriptionSession } from "@beep/agent-record-model/AgentRouting"
+
 import type { RepoError } from "../src/Cli.errors.ts"
 import { docGotchas } from "../src/commands/Docs/DocBlock.rules.ts"
 import { reviewEvidence, validateDocFindings, validateDocVerdicts } from "../src/commands/Docs/DocLoopReview.rules.ts"
@@ -255,4 +257,16 @@ layer(NodeServices.layer)("documentation review providers", (it) => {
       Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ CI: "true" }))
     )
   )
+})
+
+describe("documentation isolation", () => {
+  it("refuses missing controls and API authentication before preparing a prompt", () => {
+    const auth = '{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty"}'
+    expect(subscriptionSession({ auth, help: "--tools", files: false })).toEqual(
+      Result.fail("The installed adapter lacks required isolation controls.")
+    )
+    expect(subscriptionSession({ auth: Str.replace("claude.ai", "apiKey")(auth), help: "", files: false })).toEqual(
+      Result.fail("A Claude Code subscription sign-in is required.")
+    )
+  })
 })

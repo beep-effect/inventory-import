@@ -15,6 +15,8 @@ here under the same name and the same export subpaths, and is replaced by the pu
   `vendor.json` and named in the file's first line.
 - `src/Cap.schema.ts`, exported as `@beep/schema/Cap`, is not copied: it is inventory-import's own file,
   listed under `local` in `vendor.json`. `bun run beep vendor sync` keeps it, its export and its `local` entry.
+- `src/FileType.schema.ts`, exported as `@beep/schema/FileType`, is not copied: it is inventory-import's own file,
+  listed under `local` in `vendor.json`. `bun run beep vendor sync` keeps it, its export and its `local` entry.
 - `src/Wire.schema.ts`, exported as `@beep/schema/Wire`, is not copied: it is inventory-import's own file,
   listed under `local` in `vendor.json`. `bun run beep vendor sync` keeps it, its export and its `local` entry.
 - `src/internal/identity.ts`, is not copied: it is inventory-import's own file,
@@ -26,6 +28,8 @@ here under the same name and the same export subpaths, and is replaced by the pu
 - `src/internal/mimeTypes.ts`, is not copied: it is inventory-import's own file,
   listed under `local` in `vendor.json`. `bun run beep vendor sync` keeps it, its export and its `local` entry.
 - `test/Cap.test.ts`, is not copied: it is inventory-import's own file,
+  listed under `local` in `vendor.json`. `bun run beep vendor sync` keeps it, its export and its `local` entry.
+- `test/FileType.types.ts`, is not copied: it is inventory-import's own file,
   listed under `local` in `vendor.json`. `bun run beep vendor sync` keeps it, its export and its `local` entry.
 - `test/LiteralKitGuard.test.ts`, is not copied: it is inventory-import's own file,
   listed under `local` in `vendor.json`. `bun run beep vendor sync` keeps it, its export and its `local` entry.

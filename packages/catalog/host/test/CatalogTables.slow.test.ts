@@ -118,7 +118,13 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D
         "itemSearch_content",
         "itemSearch_data",
         "itemSearch_docsize",
-        "itemSearch_idx"
+        "itemSearch_idx",
+        "itemRowSearch",
+        "itemRowSearch_config",
+        "itemRowSearch_content",
+        "itemRowSearch_data",
+        "itemRowSearch_docsize",
+        "itemRowSearch_idx"
       ]
       expect(A.map(all, (row) => row.name)).toEqual(A.sort([...R.keys(tables), ...other], Str.Order))
       const ddl = yield* SqlSchema.findAll({

@@ -33,8 +33,8 @@ import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js"
 
 import { JsoncFingerprint } from "@beep/jsonc/JsoncFingerprint"
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import { SemanticVersion } from "@beep/schema/SemanticVersion"
 import { Sha256Hex } from "@beep/schema/Sha256"
+import { SemVer } from "@beep/semver/SemVer"
 
 import { Confidence } from "../Confidence.schema.ts"
 import type { FieldSchema, IdentityConfig, KeyedFieldSchema, SchemaIdentity } from "../Factory/FactoryModel.ts"
@@ -556,8 +556,8 @@ export const makeContradictionMatchBasis = <
       detector: ContradictionDetectorIdentity.annotateKey({
         description: "Stable detector or caller name; it identifies provenance, not authority."
       }),
-      detectorVersion: SemanticVersion.annotateKey({
-        description: "Version of the detector semantics that produced this basis."
+      detectorVersion: SemVer.CoreVersionString.annotateKey({
+        description: "MAJOR.MINOR.PATCH of the detector semantics that produced this basis."
       }),
       evidenceDigest: ContradictionEvidenceDigest.annotateKey({
         description: "Digest binding the exact side-specific evidence sets."

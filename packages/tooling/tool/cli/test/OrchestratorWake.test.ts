@@ -12,6 +12,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -24,18 +25,19 @@ import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 import * as TestClock from "effect/testing/TestClock"
 
+import { Repo } from "../src/Repo.service.ts"
 import type { Stream } from "../src/Report.schema.ts"
+import { localLaunch } from "../src/commands/Orchestrator/AgentRouting.task.ts"
 import { StaleTip } from "../src/commands/Orchestrator/Role.errors.ts"
 import { RegisterUnit, RoleHolder, RoleRecord, RoleTip } from "../src/commands/Orchestrator/Role.schema.ts"
 import type { RoleStoreShape } from "../src/commands/Orchestrator/RoleStore.service.ts"
 import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
-import type { ThreadOpening } from "../src/commands/Orchestrator/Successor.schema.ts"
-import { SuccessorAccount, SuccessorOutcome } from "../src/commands/Orchestrator/Successor.schema.ts"
+import { SuccessorAccount, SuccessorOutcome, ThreadOpening } from "../src/commands/Orchestrator/Successor.schema.ts"
 import { SweepGitHub } from "../src/commands/Orchestrator/SweepGitHub.service.ts"
 import type { ThreadSendShape } from "../src/commands/Orchestrator/ThreadSend.service.ts"
 import { ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
 import type { ThreadStartShape } from "../src/commands/Orchestrator/ThreadStart.service.ts"
-import { ThreadStart } from "../src/commands/Orchestrator/ThreadStart.service.ts"
+import { ThreadStart, startArguments } from "../src/commands/Orchestrator/ThreadStart.service.ts"
 import { ThreadSendFailed, ThreadStartFailed } from "../src/commands/Orchestrator/Wake.errors.ts"
 import { deliveryLines, deliveryOf, fileStateOf, timerFiles } from "../src/commands/Orchestrator/Wake.rules.ts"
 import type { TimerFileState } from "../src/commands/Orchestrator/Wake.schema.ts"
@@ -51,6 +53,7 @@ import { orchestratorDeliver } from "../src/commands/Orchestrator/Wake.task.ts"
 import { MergeGitHub } from "../src/commands/Pr/MergeGitHub.service.ts"
 import { MainRun } from "../src/commands/Pr/PrMerge.schema.ts"
 import { SessionFacts } from "../src/commands/Pr/Provenance.schema.ts"
+import { inTree, json } from "./support/tree.ts"
 
 const renewedAt = DateTime.makeUnsafe("2026-12-10T08:00:00Z")
 
@@ -125,8 +128,15 @@ const deliverAt = Effect.fnUntraced(function* (ask: {
       })
     )
   )
-  const account = SuccessorAccount.make({ provider: "claude_gmail", model: "claude-opus-5-5" })
-  return yield* orchestratorDeliver({ account }).pipe(Effect.provideContext(built), Effect.orDie)
+  const account = SuccessorAccount.make({
+    provider: "codex_gmail",
+    model: "gpt-6.3-astra",
+    option: "reasoningEffort=medium"
+  })
+  return yield* orchestratorDeliver({ account: Effect.succeed(account) }).pipe(
+    Effect.provideContext(built),
+    Effect.orDie
+  )
 })
 
 /** `sweep --deliver` at `at` over a record that is never written, and the posts the T3 CLI took. */
@@ -339,8 +349,8 @@ describe("orchestrator sweep --deliver on a lapsed lease", () => {
       expect(A.map(written, (record) => record.generation)).toStrictEqual([4, 4])
       expect(A.map(written, (record) => record.holder.machine)).toStrictEqual(["beep-worker", "beep-worker"])
       expect(A.map(started, (opening) => opening.title)).toStrictEqual(["Orchestrator successor (generation 5)"])
-      expect(A.map(started, (opening) => [opening.provider, opening.model])).toStrictEqual([
-        ["claude_gmail", "claude-opus-5-5"]
+      expect(A.map(started, (opening) => [opening.provider, opening.model, opening.option])).toStrictEqual([
+        ["codex_gmail", "gpt-6.3-astra", "reasoningEffort=medium"]
       ])
       expect(A.map(started, (opening) => Str.startsWith("/orchestrate\n")(opening.message))).toStrictEqual([true])
       expect(
@@ -517,5 +527,93 @@ describe("orchestrator timer", () => {
     expect(missing).toBe("Missing")
     expect(fileStateOf({ wanted, found: O.some("[Timer]\nOnCalendar=*:00/30\n") })).toBe("Matches")
     expect(fileStateOf({ wanted, found: O.some("[Timer]\nOnCalendar=hourly\n") })).toBe("Differs")
+  })
+})
+
+describe("successor provider and effort", () => {
+  it.effect("resolves partial pins against local capabilities and forwards exactly the selected options", () => {
+    const row = {
+      usage: { account: { label: "example@gmail.com" }, outcome: { plan: "promax" } },
+      availability: "ready",
+      weeklyRemainingPercent: 65,
+      hoursUntilWeeklyReset: 12,
+      dataAgeHours: 0
+    }
+    return inTree(
+      {
+        ".t3/userdata/settings.json": json({
+          providerInstances: {
+            codex_gmail: { driver: "codex", enabled: true },
+            antigravity: { driver: "antigravity", enabled: true },
+            claude_gmail: { driver: "claudeAgent", enabled: true }
+          }
+        }),
+        ".t3/userdata/providers/codex/codex_gmail/shadow/models_cache.json": json({
+          models: [{ slug: "gpt-6.3-astra", supported_reasoning_levels: [{ effort: "medium" }] }]
+        }),
+        ".local/state/beep/palantiri/account-headroom.json": json({
+          schemaVersion: "accounts-status/v2",
+          generatedAt: "2026-12-10T06:00:00Z",
+          groups: [
+            { section: "claude", rows: [row] },
+            { section: "codex", rows: [row] }
+          ]
+        })
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const launch = (pins: { readonly provider: O.Option<string>; readonly model: O.Option<string> }) =>
+          localLaunch(pins).pipe(
+            Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ HOME: repo.root })),
+            Effect.map((account) =>
+              startArguments(
+                ThreadOpening.make({
+                  title: "Synthetic",
+                  message: "No claim",
+                  provider: account.provider,
+                  model: account.model,
+                  option: account.option
+                })
+              )
+            )
+          )
+        const prefix = ["thread", "start", "--title", "Synthetic", "--provider"]
+        const automatic = yield* launch({ provider: O.none(), model: O.none() })
+        expect(automatic).toStrictEqual([
+          ...prefix,
+          "codex_gmail",
+          "--model",
+          "gpt-6.3-astra",
+          "--option",
+          "reasoningEffort=medium",
+          ".",
+          "-"
+        ])
+        const pinnedProvider = yield* launch({ provider: O.some("antigravity"), model: O.none() })
+        expect(pinnedProvider).toStrictEqual([
+          ...prefix,
+          "antigravity",
+          "--model",
+          "gemini-pro-orchestrator-neon",
+          ".",
+          "-"
+        ])
+        const pinnedModel = yield* launch({ provider: O.none(), model: O.some("claude-opus-5-5") })
+        expect(pinnedModel).toStrictEqual([
+          ...prefix,
+          "claude_gmail",
+          "--model",
+          "claude-opus-5-5",
+          "--option",
+          "effort=high",
+          ".",
+          "-"
+        ])
+        const conflict = yield* Effect.flip(
+          launch({ provider: O.some("codex_gmail"), model: O.some("claude-opus-5-5") })
+        )
+        expect(conflict.message).toBe("No compatible launch route.")
+      })
+    )
   })
 })

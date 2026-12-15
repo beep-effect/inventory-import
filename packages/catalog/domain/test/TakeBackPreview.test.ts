@@ -53,7 +53,7 @@ import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import type { TakeBackPreview } from "../src/Import/TakeBackPreview.query.ts"
 import { columnsByHeading } from "./columnTexts.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
-import { as, confirmPress, dana, elena, fiveLines, marcus, stage, tableOf } from "./support.ts"
+import { as, confirmPress, dana, elena, fiveLines, marcus, stage, storedOfActor, tableOf } from "./support.ts"
 
 /** Marcus, who staged and confirmed the file, as the model's session names him. */
 const asMarcus = Actor.make({
@@ -178,7 +178,7 @@ const editOnItemsPage: {
   2,
   Effect.fnUntraced(function* (self: Hosted, sku: string): Effect.fn.Return<void, Cause.NoSuchElementError> {
     const items = yield* itemsEndpoints.pipe(Effect.provide(self.twins))
-    const stored = yield* items.list().pipe(as(dana), Effect.provide(self.twins), Effect.orDie)
+    const stored = yield* storedOfActor().pipe(as(dana), Effect.provide(self.twins), Effect.orDie)
     const item = yield* Effect.fromOption(A.findFirst(stored, (one) => one.sku === sku))
     const edit = ItemEdit.make({
       revision: item.revision,
