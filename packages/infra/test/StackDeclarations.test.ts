@@ -1080,6 +1080,15 @@ layer(
       expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env.AUTH_DATABASE")
       expect(resourceProps(stack, "Website")).toMatchObject({ workersDev: true })
       expect(websiteEnv(stack)).toMatchObject({ APP_HISTORY: { namespace: "inventory-history-pr-42" } })
+      expect(websiteEnv(stack)).toHaveProperty("APP_LOADER")
+      expect(resourceProps(stack, "AppLoader")).toMatchObject({
+        workersDev: false,
+        env: { APP_HISTORY: { namespace: "inventory-history-pr-42" } }
+      })
+      expect(resourceProps(stack, "AppLoader")).toHaveProperty("env.LOADER")
+      expect(resourceProps(stack, "AppLoader")).toHaveProperty("env.CATALOGUE")
+      expect(resourceProps(stack, "AppLoader")).not.toHaveProperty("env.DB")
+      expect(resourceProps(stack, "TestCatalogue")).toMatchObject({ workersDev: false })
       expect(resourceProps(stack, "Website")).not.toHaveProperty("domain")
       expect(resourceProps(stack, "Website")).toMatchObject({
         access: {
@@ -1258,6 +1267,8 @@ layer(
       const stack = yield* Alchemy.Stack
       expect(stack.resources.Database).toHaveProperty("RemovalPolicy", "protect")
       expect(stack.resources.ModelWorker).toHaveProperty("RemovalPolicy", "protect")
+      expect(stack.resources).not.toHaveProperty("AppLoader")
+      expect(stack.resources).not.toHaveProperty("TestCatalogue")
       expect(stack.resources.Website).toHaveProperty("RemovalPolicy", "destroy")
     })
   )

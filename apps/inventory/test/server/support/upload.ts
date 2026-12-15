@@ -15,7 +15,11 @@ import type { FileProblem } from "@inventory/catalog-contract/Staging/values/Fil
 import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { itemsOfRow, needsAtStart } from "@inventory/catalog-domain/Review/Review.rules"
 import { uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
+import type { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { Api } from "../../../src/api/v1/Api.contract.ts"
 type Client = HttpApiClient.ForApi<typeof Api>
@@ -91,3 +95,30 @@ export const finishUpload = (input: { readonly client: Client; readonly id: Impo
 
 /** Sends chunk `seq` of an upload: what was stored, or its FileProblem as the failure. */
 export const sendChunk = (input: Parameters<typeof putChunk>[0]) => Effect.flatMap(putChunk(input), Effect.fromResult)
+
+/**
+ * An upload of `table` sent as the browser sends it, then finished in D1 alone, as `member`: the catalog's model
+ * records nothing of it (no `ImportStaged`), as of an import staged before the model ran. Answers the import's id.
+ */
+export const stagedBeforeTheModel = Effect.fn("stagedBeforeTheModel")(function* (input: {
+  readonly client: Client
+  readonly table: StagedTable
+  readonly member: Member
+}): Effect.fn.Return<
+  ImportId,
+  Effect.Error<ReturnType<typeof beginUpload>> | Effect.Error<ReturnType<typeof sendChunk>> | StorageUnavailable,
+  ImportStore
+> {
+  const { client, table, member } = input
+  const begun = yield* beginUpload({ client, table, key: O.none() })
+  yield* Effect.forEach(begun.chunks, (_, seq) => sendChunk({ client, id: begun.id, chunks: begun.chunks, seq }), {
+    concurrency: 1,
+    discard: true
+  })
+  const store = yield* ImportStore
+  const found = yield* store.findUpload(begun.id, member)
+  // The upload's pieces are stored in D1: a test that finds none has a broken upload, not a refusal to check.
+  const pending = yield* Effect.fromOption(found).pipe(Effect.orDie)
+  yield* store.finishUpload(pending, member, needsAtStart({ table, itemsOf: itemsOfRow }))
+  return begun.id
+})

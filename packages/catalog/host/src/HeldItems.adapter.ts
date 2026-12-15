@@ -29,6 +29,7 @@ import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 
 import { itemRow } from "./ItemRow.table.ts"
 import { itemRowCopy } from "./ItemRowCopy.table.ts"
+import { createdColumns } from "./internal/createdColumns.ts"
 import { heldItemRows } from "./internal/heldItemRows.ts"
 import { $I } from "./internal/identity.ts"
 import { storageRefused } from "./internal/storage.ts"
@@ -68,18 +69,7 @@ export const HeldItemsD1: Layer.Layer<HeldItems, never, D1Client.D1Client> = Lay
       execute: ({ organizationId, importId }) =>
         query((db) =>
           db
-            .select({
-              item: itemRow.item,
-              organizationId: itemRow.organizationId,
-              createdBy: itemRow.createdBy,
-              importId: itemRow.importId,
-              confirm: itemRow.confirm,
-              sourceRow: itemRow.sourceRow,
-              sourcePart: itemRow.sourcePart,
-              fields: itemRow.fields,
-              version: itemRow.version,
-              aisle: itemRow.aisle
-            })
+            .select(createdColumns)
             .from(itemRow)
             .where(and(eq(itemRow.organizationId, organizationId), eq(itemRow.importId, importId)))
         )

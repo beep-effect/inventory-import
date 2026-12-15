@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0392ad4051169f3577faaa99dde3809516f3b54d511f0f123789f6c31d646f22",
+  "review_key": "similar-code:review:v1:0aa6e09aa69ae12da62917a7395464ceef02cd2c5fb047a8677e5405cfa50ec9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "copySourceTextIdentity defensively copies an existing verified SourceTextIdentity for runtime snapshot isolation, whereas langextract test/support/handoff.ts sourceForText hashes raw text via node:crypto into a test-only SourceTextIdentity fixture."
+}

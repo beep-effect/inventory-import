@@ -605,7 +605,7 @@ const VersionMessage = S.fromJsonString(S.Union([S.String, S.Finite])).pipe(
  * `UnsupportedLockfileVersion` record so consumers can tell an outdated lockfile from a malformed one. A version that
  * is not a finite number fails the same way.
  *
- * @category predicates
+ * @category programs
  */
 export const requireLockfileVersion: {
   /**
@@ -1307,7 +1307,7 @@ const addSectionNames = (input: {
  * A.fromIterable(sectionNames([{ a: "1", "": "2" }, undefined, { a: "3", b: "4" }])) // => ["a", "b"]
  * ```
  *
- * @category converting
+ * @category getters
  */
 export const sectionNames = (
   sections: ReadonlyArray<DependencyMap | undefined>

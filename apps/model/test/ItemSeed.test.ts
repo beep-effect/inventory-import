@@ -81,7 +81,8 @@ layer(Hosted)("the item seed on the model Worker's cron", (it) => {
         > {
           yield* Ref.update(asked, Num.increment)
           return [source]
-        })
+        }),
+        seededGone: Effect.succeed([])
       })
       yield* seedItemsOnCron().pipe(Effect.provideService(ItemsBeforeTheModel, store))
       yield* seedItemsOnCron().pipe(Effect.provideService(ItemsBeforeTheModel, store))
@@ -108,7 +109,8 @@ layer(Hosted)("the item seed on the model Worker's cron", (it) => {
           ReadonlyArray<ItemBeforeTheModel>
         > {
           return []
-        })
+        }),
+        seededGone: Effect.succeed([])
       })
       // Ends without failing: a failure would fail this test.
       yield* seedItemsOnCron().pipe(Effect.provideService(ItemsBeforeTheModel, store))

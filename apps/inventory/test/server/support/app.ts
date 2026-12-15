@@ -80,7 +80,12 @@ import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResul
 import type { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
+import { ItemOriginsNone } from "@inventory/catalog-domain/Item/ItemOrigins.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { ItemsBeforeTheModel } from "@inventory/catalog-domain/Item/ItemsBeforeTheModel.port"
+import { seedItems } from "@inventory/catalog-domain/Item/SeedItems.handler"
+import type { SeedTotals } from "@inventory/catalog-domain/Item/values/ItemBeforeTheModel.value"
+import { ItemsBeforeTheModelD1 } from "@inventory/catalog-host/ItemsBeforeTheModelD1"
 import { AnswererOpenRouter } from "@inventory/catalog-host/Model"
 import { ModelAllowanceViaUsage } from "@inventory/catalog-host/ModelAllowance"
 import { Activity } from "@inventory/kernel/Activity"
@@ -90,6 +95,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
+import { HostedModels } from "@inventory/model-app/Models"
 
 import worker from "../../../cloudflare.config.ts"
 import type { Api } from "../../../src/api/v1/Api.contract.ts"
@@ -209,6 +215,56 @@ const clockedPlatform = Layer.unwrap(
 /** The site's models on the fixture's D1, using the same projection adapters as the Worker. */
 export const ModelsInMemory = Models.inMemoryOn({ platform: clockedPlatform, catalogStores: CatalogStoresD1 })
 
+/** The seed `ModelsSeeding` holds for the test: set when that Layer is built, none before. */
+const seeding = MutableRef.make(O.none<Effect.Effect<SeedTotals, StorageUnavailable>>())
+
+/**
+ * The site's models on the fixture's D1, as `ModelsInMemory`, with the seed of the items stored before the model at
+ * hand (`seedNow`): what the model Worker's cron sends, which no endpoint of the site sends. Slow: name the file
+ * `*.slow.test.ts`, and give it to `testAppOn`.
+ */
+export const ModelsSeeding = Layer.unwrap(
+  Effect.clockWith((clock) => {
+    const memory = InMemoryPlatform.make({ now: () => clock.currentTimeMillisUnsafe() })
+    // Every delivery the seed queued has run: `ItemRows` has written each item it created.
+    const quiet = Effect.yieldNow.pipe(Effect.andThen(memory.control.idle), Effect.repeat({ until: (idle) => idle }))
+    const kept = Layer.effectDiscard(
+      Effect.gen(function* () {
+        const { catalog } = yield* HostedModels
+        const before = yield* ItemsBeforeTheModel
+        const seed = seedItems().pipe(
+          Effect.provideContext(catalog),
+          Effect.provideService(ItemsBeforeTheModel, before),
+          Effect.tap(() => quiet)
+        )
+        yield* Effect.sync(() => MutableRef.set(seeding, O.some(seed)))
+      })
+    ).pipe(Layer.provide(ItemsBeforeTheModelD1))
+    return Effect.succeed(
+      Models.overHosted().pipe(
+        Layer.merge(kept),
+        Layer.provide(Models.hostedInMemory({ platform: memory.layer, catalogStores: CatalogStoresD1 }))
+      )
+    )
+  })
+)
+
+/**
+ * Runs the model Worker's seed once over the app `ModelsSeeding` built, and waits until `ItemRows` has written what it
+ * created.
+ *
+ * @category programs
+ */
+export const seedNow: Effect.Effect<SeedTotals, StorageUnavailable> = Effect.suspend(() =>
+  seeding.pipe(
+    MutableRef.get,
+    Effect.fromOption,
+    Effect.mapError(() => Invariant.make({ message: "seedNow runs only in an app built with ModelsSeeding" })),
+    Effect.orDie,
+    Effect.flatten
+  )
+)
+
 /** The whole app on a fresh test database, as the Worker composes it, with the header identity naming the actor. */
 export const TestApp = makeApp({
   access: AccessLive,
@@ -277,7 +333,10 @@ const InMemoryStores = Layer.mergeAll(
   ItemStoreMemory,
   SuggestionStoreMemory,
   AssistantLogMemory
-).pipe(Layer.provide(CatalogMemoryRef.layer))
+).pipe(
+  // Merged, so a test can land a write no handler makes (`decisionLanded`) in the twins the handlers read.
+  Layer.provideMerge(CatalogMemoryRef.layer)
+)
 
 /**
  * The catalog's stores for the in-memory app: its twins, on one state of their own. The model and the allowance are
@@ -288,7 +347,7 @@ const InMemoryStores = Layer.mergeAll(
 const InMemoryStorage = Layer.mergeAll(
   InMemoryStores,
   McpItemsFromImports.pipe(Layer.provide(InMemoryStores)),
-  ImportCommandsOverCatalog.pipe(Layer.provide(Layer.merge(InMemoryStores, CatalogTwins))),
+  ImportCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(InMemoryStores, CatalogTwins, ItemOriginsNone))),
   AnswererOpenRouter,
   ModelAllowanceViaUsage
 )

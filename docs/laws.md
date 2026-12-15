@@ -12,6 +12,10 @@ Each law's command and what it refuses are in [Commands](commands.md), the table
 whose row for a law is written beside the law's command (`docs/standards/commands-only.md`). What another project can
 take of each law and each standard, its reach, is a column of [the map](map.md#laws).
 
+The documentation check reads the root and workspace READMEs against the
+[README standard](standards/new-packages.md#write-the-guide-with-the-package). Run `bun run beep docs check`
+to see the failing path and repair. Reviewers check that examples and boundaries reflect real use.
+
 The Fallow pull-request audit fails newly introduced functions above 7 cyclomatic or 10 cognitive complexity.
 The limit applies to each function, including individual tagged-union handlers. A clone group the pull request
 introduces fails the same audit, and `bun run beep laws clones` (part of `bun run check` and of CI's laws) fails on any

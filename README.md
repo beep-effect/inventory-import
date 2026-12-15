@@ -5,27 +5,6 @@
 For an operations admin at a warehouse who is moving off spreadsheets: load inventory items in bulk from a messy
 .csv or .xlsx, see what was fixed for you, settle what is wrong in the app, and know exactly what got in.
 
-This began as a one-hour take-home project. The first commit here is the app as I submitted it (v0.6.1), without
-the company's brief and without the record of my working session; the two sample files are theirs. Everything after
-that commit is later work.
-
-Another project's agent reads this repository at the branch `reference`: the last commit of `main` whose CI passed,
-which only CI moves ([docs/reference.md](docs/reference.md)).
-
-Read [DECISIONS.md](DECISIONS.md) first. It says what was built, what was cut, and the product decisions behind the
-import. [docs/architecture.md](docs/architecture.md) draws the data model, a row's path through the import and the
-layers. Where the repository is going is in [explorations/](explorations/README.md) (questions being shaped, with
-their research and decisions) and [goals/](goals/README.md) (work with a definition of done).
-
-## What this started from
-
-- This app is built on my own project starter: the frame, sign-in with organizations and roles, a four-step import
-  of an example record with a review, undo and take-back, a searchable table with an assistant, and the toolchain.
-- My own earlier app, stockroom, was the reference for the model suggestions: its guard and its way of turning a
-  stored suggestion into a proposal were taken and rewritten for items (DECISIONS.md lists the files).
-
-## A look at it
-
 ![The review: a proposal with its Why? card](docs/qa/review-why.webp)
 
 The review of the messy file: what needs a decision, with who proposed each change, how sure, and on what evidence.
@@ -82,24 +61,6 @@ development only). The Inventory API's OpenAPI document is at `/api/v1/openapi.j
 values in `.dev.vars.example`). After pulling a change to `apps/inventory/migrations/20261118191225_0001_init/migration.sql`, stop `bun run dev`,
 delete `.alchemy/state` and `.alchemy/local` at the root, and start it again.
 
-| Command | What it does |
-| --- | --- |
-| `bun run dev` | App and API at the printed HTTPS URL, signed in as the first test account. The two Workers keep their local data across restarts. |
-| `bun run check` | Through turbo: type-check with Effect diagnostics, lint (including two design lints), the fast tests, the proofs of the review's model ([docs/verify.md](docs/verify.md)), format check, the docs check and the repository's own rules (no deprecated API is used, among them); a second run with nothing changed replays from the cache |
-| `bun run check:full` | `check` plus Verify's search of the whole model, the slow tests and the production build |
-| `bun run test` | Every test: fast, the proofs, the search and slow (Vitest, on Node) |
-| `bun run db:reset` | Start plain Vite's database (`bun run --cwd apps/inventory dev`) again empty; `bun run dev`'s is under `.alchemy/`: stop it and delete `.alchemy/state` and `.alchemy/local` |
-| `bun run start` | The production build at the printed HTTPS URL, with every security header and Cloudflare-style compression (`PREVIEW_COMPRESSION=off` sends the raw bytes). |
-| `bun run --cwd apps/inventory build:report` | The production build, and what each of its chunks is made of (`.scratch/bundle/client.html`, a treemap) |
-| `bun run beep app auth schema` | After a change to Better Auth's options, prints the migration it still needs (Node 22.18 or newer) |
-| `bun run beep deps update` | Moves every dependency of every package to its newest version, except the ones held back with a reason in `.syncpackrc.json`, then installs. `--dry-run` only says what would move |
-| `bun run version-sync` | Checks that every version written in more than one place equals its one source; `-- --write` rewrites the places that differ |
-| `bun run config-sync` | Writes the configuration that follows from the workspaces (syncpack's sources, tsconfig references, each package's scripts); `bun run config-sync --check` only compares ([docs/sync-commands.md](docs/sync-commands.md)) |
-| `bun run beep scratch new <name> --template probe` | Starts an experiment in `scratchpad/experiments/<name>`, from a template whose test already passes (`probe`, `service`, `screen`, `verify`, `served`). `bun run beep scratch test`, `bun run beep scratch check` and `bun run beep scratch list` run, type-check and list the experiments; `bun run beep scratch graduate` and `bun run beep scratch drop` end one ([docs/scratchpad.md](docs/scratchpad.md)). No check, build or deploy reads the scratchpad |
-| `bun run beep release cut minor` | Cuts `release/<major>.<minor>` from `main`, sets the app's version, writes the notes, runs `check:full`, commits and tags; pushes nothing and prints the one push that sends branch and tag together; production deploys once CI passes on the branch and the deploy is approved. `patch` on a release branch tags a cherry-picked fix ([releasing](docs/releasing.md)) |
-| `bun run beep infra setup --test-stage` | For the repository's owner, at his own terminal: what a first deploy needs (Cloudflare account, Alchemy profile, state store), then a plan he reads and a test stage deployed on his yes. `--staging` sets up what GitHub must hold and `--production` deploys production; `--dry-run` prints the steps and starts nothing ([goals/infra/PLAN.md](goals/infra/PLAN.md)) |
-| `bunx alchemy deploy --stage <name>` | Host it on Cloudflare by hand: the stack in `packages/infra` makes the database and the Worker. A test stage (`test_<user>`) needs a Cloudflare login only. Any other stage reads a secret, which the stack asks 1Password for from the references in `packages/infra/env/op.env`, so its Alchemy profile must reach 1Password too, unless the variable is already set in the shell ([goals/infra/PLAN.md](goals/infra/PLAN.md) has the steps, in order) |
-
 ### Signing in
 
 Sign-in is real: Better Auth, with email and password, sessions, organizations and three roles. Nobody has to sign
@@ -136,7 +97,7 @@ Open the printed Grafana HTTPS URL. The root Inventory dev stack picks up the co
 Inventory is already running. `bun run beep app telemetry down` stops this checkout's collector and discards its
 telemetry data. [Follow an import in Grafana](docs/observability-queries.md)
 
-## ERP vocabulary browser
+### ERP vocabulary browser
 
 Open the searchable class tree and term graph locally from a production build:
 
@@ -148,7 +109,21 @@ bun run --cwd apps/taxonomy preview
 Open the HTTPS URL Portless prints. Select **Party**, open **Entity Graph**, and follow **Person**. The address bar holds the
 selected term and view. For development, `bun run --cwd apps/taxonomy dev` builds the vocabulary index and starts Vite.
 
-## What is in the repository
+## Find your workspace
+
+| If you need to… | Start here |
+| --- | --- |
+| Run the import or trace an HTTP request | [Inventory site and API](apps/inventory/README.md) |
+| Change how rows are reviewed | [Catalog screens](packages/catalog/web/README.md) and [import rules](packages/catalog/domain/README.md) |
+| Investigate a permission or sign-in issue | [Access host](packages/access/host/README.md) |
+| Trace a model allowance across tabs | [Model Worker](apps/model/README.md) and [usage domain](packages/usage/domain/README.md) |
+| Preview reference material | [API documentation](apps/docs/README.md) or [ERP vocabulary](apps/taxonomy/README.md) |
+| Add a package or change a repository check | [Repository CLI](packages/tooling/tool/cli/README.md) and [package conventions](docs/standards/new-packages.md) |
+
+For other workspaces, follow the globs in [package.json](package.json) and open the local README.
+Agents should read [AGENTS.md](AGENTS.md) before editing.
+
+### What is in the repository
 
 What the starter held, now turned to the brief's inventory item:
 
@@ -175,7 +150,7 @@ What the starter held, now turned to the brief's inventory item:
   Inventory, a warehouse-management product I designed, built and led, where I designed its inventory import and
   review features.
 
-## How it is put together
+### How it is put together
 
 A bun workspace driven by Turborepo, with one app, its own CSV package and a vendored subset of beep-effect's kit
 packages so far. `bun run dev` runs the app's two Cloudflare Workers locally in workerd through Alchemy: the site's,
@@ -213,7 +188,35 @@ are part of each function's type, so a missing case fails the type-check, not a 
 server and the browser. Start with `src/api/v1/Api.contract.ts`, then `packages/catalog/host/src/ItemStore.adapter.ts`, then
 `src/server/App.handlers.ts` (all under `apps/inventory/`).
 
-## Secrets and security
+## Verify a change
+
+Run `bun run check` from the root for the normal development checks. For a narrower first pass, run
+`bun run check` inside the workspace you changed and follow its README. The two commands have different scopes.
+
+| Command | What it does |
+| --- | --- |
+| `bun run dev` | App and API at the printed HTTPS URL, signed in as the first test account. The two Workers keep their local data across restarts. |
+| `bun run check` | Through turbo: type-check with Effect diagnostics, lint (including two design lints), the fast tests, the proofs of the review's model ([docs/verify.md](docs/verify.md)), format check, the docs check and the repository's own rules (no deprecated API is used, among them); a second run with nothing changed replays from the cache |
+| `bun run check:full` | `check` plus Verify's search of the whole model, the slow tests and the production build |
+| `bun run test` | Every test: fast, the proofs, the search and slow (Vitest, on Node) |
+| `bun run db:reset` | Start plain Vite's database (`bun run --cwd apps/inventory dev`) again empty; `bun run dev`'s is under `.alchemy/`: stop it and delete `.alchemy/state` and `.alchemy/local` |
+| `bun run start` | The production build at the printed HTTPS URL, with every security header and Cloudflare-style compression (`PREVIEW_COMPRESSION=off` sends the raw bytes). |
+| `bun run --cwd apps/inventory build:report` | The production build, and what each of its chunks is made of (`.scratch/bundle/client.html`, a treemap) |
+| `bun run beep app auth schema` | After a change to Better Auth's options, prints the migration it still needs (Node 22.18 or newer) |
+| `bun run beep deps update` | Moves every dependency of every package to its newest version, except the ones held back with a reason in `.syncpackrc.json`, then installs. `--dry-run` only says what would move |
+| `bun run version-sync` | Checks that every version written in more than one place equals its one source; `-- --write` rewrites the places that differ |
+| `bun run config-sync` | Writes the configuration that follows from the workspaces (syncpack's sources, tsconfig references, each package's scripts); `bun run config-sync --check` only compares ([docs/sync-commands.md](docs/sync-commands.md)) |
+| `bun run beep scratch new <name> --template probe` | Starts an experiment in `scratchpad/experiments/<name>`, from a template whose test already passes (`probe`, `service`, `screen`, `verify`, `served`). `bun run beep scratch test`, `bun run beep scratch check` and `bun run beep scratch list` run, type-check and list the experiments; `bun run beep scratch graduate` and `bun run beep scratch drop` end one ([docs/scratchpad.md](docs/scratchpad.md)). No check, build or deploy reads the scratchpad |
+| `bun run beep release cut minor` | Cuts `release/<major>.<minor>` from `main`, sets the app's version, writes the notes, runs `check:full`, commits and tags; pushes nothing and prints the one push that sends branch and tag together; production deploys once CI passes on the branch and the deploy is approved. `patch` on a release branch tags a cherry-picked fix ([releasing](docs/releasing.md)) |
+| `bun run beep infra setup --test-stage` | For the repository's owner, at his own terminal: what a first deploy needs (Cloudflare account, Alchemy profile, state store), then a plan he reads and a test stage deployed on his yes. `--staging` sets up what GitHub must hold and `--production` deploys production; `--dry-run` prints the steps and starts nothing ([goals/infra/PLAN.md](goals/infra/PLAN.md)) |
+| `bunx alchemy deploy --stage <name>` | Host it on Cloudflare by hand: the stack in `packages/infra` makes the database and the Worker. A test stage (`test_<user>`) needs a Cloudflare login only. Any other stage reads a secret, which the stack asks 1Password for from the references in `packages/infra/env/op.env`, so its Alchemy profile must reach 1Password too, unless the variable is already set in the shell ([goals/infra/PLAN.md](goals/infra/PLAN.md) has the steps, in order) |
+
+## Help and security
+
+For setup problems, start with [local development](docs/local-development.md). For unexpected access,
+check the [sign-in guide](docs/auth.md) and the safeguards below.
+
+### Secrets and security
 
 - **Secrets** are read on the server only. Locally they come from `apps/inventory/.dev.vars`, which is git-ignored.
   `.dev.vars.example` explains what a real project would do instead (a secrets manager at start-up, the platform's
@@ -234,3 +237,24 @@ server and the browser. Start with `src/api/v1/Api.contract.ts`, then `packages/
 
 Scaffolded with create-beep-app 0.1.0: base, design-lints, docs, agent-kit, telemetry. The starter's time-boxed
 workflow (clock, checkpoints, packing, the session record) was removed once the timed build was over.
+
+## Project history
+
+This began as a one-hour take-home project. The first commit here is the app as I submitted it (v0.6.1), without
+the company's brief and without the record of my working session; the two sample files are theirs. Everything after
+that commit is later work.
+
+Another project's agent reads this repository at the branch `reference`: the last commit of `main` whose CI passed,
+which only CI moves ([docs/reference.md](docs/reference.md)).
+
+Read [DECISIONS.md](DECISIONS.md) first. It says what was built, what was cut, and the product decisions behind the
+import. [docs/architecture.md](docs/architecture.md) draws the data model, a row's path through the import and the
+layers. Where the repository is going is in [explorations/](explorations/README.md) (questions being shaped, with
+their research and decisions) and [goals/](goals/README.md) (work with a definition of done).
+
+### What this started from
+
+- This app is built on my own project starter: the frame, sign-in with organizations and roles, a four-step import
+  of an example record with a review, undo and take-back, a searchable table with an assistant, and the toolchain.
+- My own earlier app, stockroom, was the reference for the model suggestions: its guard and its way of turning a
+  stored suggestion into a proposal were taken and rewritten for items (DECISIONS.md lists the files).

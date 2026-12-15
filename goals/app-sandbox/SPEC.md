@@ -2,7 +2,7 @@
 type: Goal
 title: "app-sandbox"
 description: Load published apps by pinned Artifacts version and run agent-written code inside an isolated Cloudflare Dynamic Worker with no outbound network and a single read-only action binding.
-status: active
+status: done
 from: explorations/builder-runtime
 ---
 
@@ -30,10 +30,10 @@ Run each published customer app at a pinned [AppRepository](../app-history/SPEC.
 
 ## Acceptance
 
-- [ ] `PublishedApp`, `SandboxLimits`, and `AppLoader` contract schemas, service definition, in-memory test adapter, and contract tests pass type-check and unit tests.
-- [ ] The Dynamic Worker loader resolves a published app revision from `AppRepository`, executes requests inside an isolated isolate with outbound network refused, disallowed bindings/credential access refused, and the single read-only catalogue action binding succeeding.
-- [ ] The same loader executes agent-written code under `SandboxLimits`, exercising CPU/subrequest/network refusal controls and preview/test-account verification with bounded per-request/per-DO concurrency documented.
-- [ ] All checks pass in CI with the closing pull request merged and `bun run beep goals done app-sandbox` printing `goals/app-sandbox: complete`.
+- [x] `PublishedApp`, `SandboxLimits`, and `AppLoader` contract schemas, service definition, in-memory test adapter, and contract tests pass type-check and unit tests.
+- [x] The Dynamic Worker loader resolves a published app revision from `AppRepository`, executes requests in a Dynamic Worker with outbound network refused, disallowed bindings/credential access refused, and the single read-only catalogue action binding succeeding.
+- [x] The same loader executes agent-written code under `SandboxLimits`, exercising CPU/subrequest/network refusal controls and preview/test-account verification with bounded per-request/per-DO concurrency documented.
+- [x] All checks pass in CI with the closing pull request merged and `bun run beep goals done app-sandbox` printing `goals/app-sandbox: complete`.
 
 ## Decisions
 

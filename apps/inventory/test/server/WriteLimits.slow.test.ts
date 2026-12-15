@@ -33,6 +33,7 @@ import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payl
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
@@ -212,6 +213,8 @@ const savedFor = Effect.fn("savedFor")(function* (
 
 const replace = RowDecision.fromFlags({ stored: "Replace" })
 const out = RowDecision.fromFlags({ out: true })
+/** A decision as `importDecision.decisionJson` holds it. */
+const decisionJson = S.encodeEffect(S.fromJsonString(RowDecision))
 
 /** What a judgement of the whole file read: each row's SKU, one stored item, and three created items a row. */
 const everything = ItemsAsRead.cases.Performed.make({
@@ -311,6 +314,7 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
@@ -327,22 +331,32 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
       yield* seeded(id, replaced)
       const client = yield* HttpApiTest.groups(Api, ["imports"])
       // The first rows replace their stored item, the last are left out, and every row typed on has a long description
-      // whose bytes are more than its characters. A Replace was made before the cost was matched again: the confirm
-      // reads and checks everything its judgement rests on too.
+      // whose bytes are more than its characters. Each is saved before the press, as a confirm carrying decisions of its
+      // own is refused; written by SQL, as the draft is. The confirm reads and checks everything its judgement rests on.
       const description = 'a "quoted" 木 word'
       const typed = RowDecision.fromFlags({ edits: { description } })
       const replacing = RowDecision.fromFlags({ stored: "Replace", edits: { description } })
-      const set: Readonly<Record<string, RowDecision>> = R.fromEntries(
-        counted(
-          maxStagedRows,
-          (n) => [`row-${n + 2}`, n < replaced ? replacing : n >= maxStagedRows - leftOut ? out : typed] as const
-        )
+      const sql = yield* SqlClient.SqlClient
+      const json = yield* Effect.all(
+        {
+          replacing: decisionJson(replacing),
+          typed: decisionJson(typed),
+          out: decisionJson(out)
+        },
+        { concurrency: 1 }
       )
+      yield* sql`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${maxStagedRows})
+        INSERT INTO importDecision (organizationId, importId, rowId, decisionJson, decidedById, decidedByName, updatedAt)
+        SELECT ${org}, ${id}, 'row-' || (i + 2),
+          CASE WHEN i < ${replaced} THEN ${json.replacing} WHEN i >= ${maxStagedRows - leftOut} THEN ${json.out}
+            ELSE ${json.typed} END,
+          'mem_marcus', 'Marcus Oyelaran', ${at}
+        FROM n`
       const shown = yield* client.imports.get({ query: { row: [] }, params: { id } }).pipe(as("mem_marcus"))
       const confirmed = yield* client.imports
         .commit({
           params: { id },
-          payload: ConfirmRequest.make({ ...pressed(shown), revision: 1, madeOn: R.map(set, () => 0), set, clear: [] })
+          payload: ConfirmRequest.make({ ...pressed(shown), revision: 1, madeOn: {}, set: {}, clear: [] })
         })
         .pipe(as("mem_marcus"))
       const resultOption = confirmed.result
@@ -355,7 +369,6 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
         0,
         leftOut
       ])
-      const sql = yield* SqlClient.SqlClient
       const stored = yield* SqlSchema.findAll({
         Request: S.Void,
         Result: S.Struct({ items: S.Int, changes: S.Int, outcomes: S.Int }),

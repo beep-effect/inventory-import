@@ -43,6 +43,7 @@ import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payl
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
@@ -67,6 +68,7 @@ import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
+import { CatalogMemoryRef, decisionLanded } from "@inventory/catalog-domain/Catalog.memory"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
@@ -126,6 +128,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         | AlreadyImported
         | DraftBusy
         | RevisionAhead
+        | DecisionsInConfirm
         | DraftMoved
         | AcceptsTakenBack
         | BadRequestProblem
@@ -135,7 +138,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         | HttpClientError
         | StorageUnavailable,
         // literal-case: HttpApi group names.
-        TestApiNeeds<"imports"> | ImportStore | ItemStore
+        TestApiNeeds<"imports"> | ImportStore | ItemStore | CatalogMemoryRef
       > {
         const client = yield* HttpApiTest.groups(Api, ["imports"])
         const table = yield* stage(new File([messy], "items_messy.csv"))
@@ -177,17 +180,32 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         const ordinary = yield* client.imports.get({ params, query: { row: [] }, responseMode: "response-only" })
         const ordinaryBody = yield* ordinary.json
         expect(ordinaryBody).not.toHaveProperty("rowDetails")
-        // The confirm carries the person's own decisions not saved yet.
+        // The person's own decisions are saved before the confirm, as a confirm carrying decisions of its own is
+        // refused. The catalog's model records no upload of this app, so they land in the twins as a saved decision
+        // leaves them.
+        const memory = yield* CatalogMemoryRef
+        yield* decisionLanded({
+          memory,
+          id: staged.id,
+          row: "row-55",
+          decision: RowDecision.fromFlags({ accepted: ["unitCost"] }),
+          author: marcus
+        })
+        yield* decisionLanded({
+          memory,
+          id: staged.id,
+          row: "row-18",
+          decision: RowDecision.fromFlags({ reverted: ["uom"] }),
+          author: marcus
+        })
+        const decided = yield* client.imports.get({ params, query: { row: [] } })
         const confirmed = yield* client.imports.commit({
           params,
           payload: ConfirmRequest.make({
-            ...pressed(staged),
-            revision: staged.revision,
-            madeOn: { "row-55": staged.revision, "row-18": staged.revision },
-            set: {
-              "row-55": RowDecision.fromFlags({ accepted: ["unitCost"] }),
-              "row-18": RowDecision.fromFlags({ reverted: ["uom"] })
-            },
+            ...pressed(decided),
+            revision: decided.revision,
+            madeOn: {},
+            set: {},
             clear: []
           })
         })
@@ -463,6 +481,8 @@ it.effect(
         shown,
         readLastChange: changesOf(input.importId),
         readStoredItems: Effect.succeed(input.storedItems),
+        // The twin's items are all of imports the model does not hold.
+        readWriting: () => Effect.succeed(false),
         readAuthor: () => Effect.succeedSome(marcus.name)
       }).pipe(Effect.provideContext(services), Effect.orDie)
       const receipt = yield* server.ConfirmImport(prepared, { commandId: input.commandId }).pipe(Effect.orDie)

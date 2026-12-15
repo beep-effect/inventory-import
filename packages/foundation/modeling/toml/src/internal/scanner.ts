@@ -204,7 +204,7 @@ export const skipBom = (source: string): number =>
  * assertValidUnicode("title = 'café'") // => undefined
  * ```
  *
- * @category predicates
+ * @category programs
  */
 export const assertValidUnicode = (source: string): void => {
   const index = Str.indexOf("�")(source)

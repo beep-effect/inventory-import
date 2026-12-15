@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ebd4a594b6a4c60d9feb41d0d47b40006b86818f0dfac05211e71259ecc56d96",
+  "review_key": "similar-code:review:v1:36612205b0161bfe2e7a4df8927e81746bbe9b8c895e20668991f401f158ca07",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "copySourceTextIdentity defensively clones all fields of a verified SourceTextIdentity into a WeakMap snapshot, whereas test/support/capture.ts capture constructs a test fixture SourceTextIdentity with sha256 digests and hardcoded matter:example metadata."
+}

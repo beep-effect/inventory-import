@@ -35,6 +35,7 @@ import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payl
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   RevisionAhead,
@@ -152,6 +153,7 @@ layer(TypedApp)("ImportBatches hosted on D1, beside today's confirm", (it) => {
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | BadRequestProblem
       | RequestRejected

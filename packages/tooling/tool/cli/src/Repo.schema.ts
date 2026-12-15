@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
@@ -242,6 +243,11 @@ export class Manifest extends S.Class<Manifest, { readonly brand: unique symbol 
       S.withConstructorDefault(Effect.succeed({})),
       S.withDecodingDefaultTypeKey(Effect.succeed({}))
     ),
+    bin: S.Record(S.String, S.String).pipe(
+      S.annotateKey({ description: "Executable names and their entry files" }),
+      S.withConstructorDefault(Effect.succeed({})),
+      S.withDecodingDefaultTypeKey(Effect.succeed({}))
+    ),
     exports: names.pipe(
       S.annotateKey({ description: "The export map, entry to target" }),
       S.withConstructorDefault(Effect.succeed({})),
@@ -273,6 +279,13 @@ export class Manifest extends S.Class<Manifest, { readonly brand: unique symbol 
     }))
   )
 
+  /** Git pathspecs for the manifests selected by the root workspace globs. */
+  static readonly workspacePathspecs = (manifest: Manifest): ReadonlyArray<string> =>
+    manifest.workspaces.pipe(
+      O.getOrElse(() => []),
+      A.map((glob) => `:(glob)${glob}/package.json`)
+    )
+
   /** Dependency names in runtime, development, and peer order, including repeats. */
   static readonly dependencyNames = (manifest: Manifest): ReadonlyArray<string> =>
     A.flatMap([manifest.dependencies, manifest.devDependencies, manifest.peerDependencies], R.keys)
@@ -290,6 +303,7 @@ export declare namespace Manifest {
     readonly workspaces?: ReadonlyArray<string>
     readonly scripts?: { readonly [x: string]: string }
     readonly imports?: { readonly [x: string]: unknown }
+    readonly bin?: { readonly [x: string]: string }
     readonly exports?: { readonly [x: string]: unknown }
     readonly dependencies?: { readonly [x: string]: unknown }
     readonly devDependencies?: { readonly [x: string]: unknown }

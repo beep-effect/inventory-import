@@ -2,7 +2,7 @@
 type: Goal
 title: Compose every owned service key
 description: Enforce package identity across service declarations while preserving request context keys in flight and at rest.
-status: active
+status: done
 from: explorations/identity
 carriedFrom: goals/identity
 ---
@@ -48,18 +48,18 @@ Keep the existing test exception.
 
 ## Acceptance
 
-- [ ] Compare `bun run beep laws identity --census` with an independent source inventory. Record counts by
+- [x] Compare `bun run beep laws identity --census` with an independent source inventory. Record counts by
   workspace, API and form, every discrepancy and its resolution, and excluded sites with reasons in plan history.
-- [ ] In `packages/foundation/modeling/identity`, `bun run check` and `bun run test` prove literal output,
+- [x] In `packages/foundation/modeling/identity`, `bun run check` and `bun run test` prove literal output,
   refusal of malformed, widened, interpolated or union inputs, and unchanged ordinary ID behavior.
-- [ ] In `packages/tooling/tool/cli`, `bun run test:second -- Identity` proves valid and invalid direct and curried
+- [x] In `packages/tooling/tool/cli`, `bun run test:second -- Identity` proves valid and invalid direct and curried
   calls, classes, constants, aliases, equivalent factories, misplaced composer calls, wrong packages, duplicate
   keys and unrelated lookalikes. Cover both middleware families, references and request contexts. Verify
   safe repairs preserve bytes and a second pass makes no changes.
-- [ ] In each of `packages/catalog/domain` and `packages/usage/domain`, `bun run test` asserts the actual
+- [x] In each of `packages/catalog/domain` and `packages/usage/domain`, `bun run test` asserts the actual
   declaration key against its historical literal and restores old captured context with the new declaration.
   Exercise command metadata, live attachments and scheduled payloads with synthetic fixtures.
-- [ ] `bun run beep laws identity` and `bun run check` pass after migration. Prove a raw key fails the
+- [x] `bun run beep laws identity` and `bun run check` pass after migration. Prove a raw key fails the
   normal check path. Update the standard, package guide, generator examples and diagnostics together.
   `bun run beep docs check` passes.
 

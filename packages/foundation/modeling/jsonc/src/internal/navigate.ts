@@ -133,7 +133,7 @@ export declare namespace NavigateResult {
  * NavigateResult.guards.Insert(result) && result.isFirst // => true
  * ```
  *
- * @category converting
+ * @category getters
  */
 export const navigate: {
   /**

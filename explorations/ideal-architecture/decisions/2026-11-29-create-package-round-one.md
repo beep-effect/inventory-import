@@ -3,6 +3,8 @@ type: Decision
 title: "`beep create-package`, round one: one package a run, this repository's shell"
 date: 2026-11-29
 state: answered
+superseded_by:
+  - "explorations/readme-standards/decisions/2026-12-15-new-package#Only the exclusion of README.md from the generated shell"
 ---
 
 I asked for a `create-package` command like beep-effect's. The agent read both repositories first and found that

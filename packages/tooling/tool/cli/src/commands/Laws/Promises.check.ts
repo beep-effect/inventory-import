@@ -100,6 +100,8 @@ export const promisesLeftOut: ReadonlyArray<string> = [
  * @category constants
  */
 export const promiseEntryPoints: Readonly<Record<string, string>> = {
+  "packages/infra/src/internal/appLoader.ts":
+    "the private preview loader fetch handler that Cloudflare calls and awaits",
   "packages/drivers/agent-record-ingest/src/internal/worker.ts":
     "the scheduled handler that Cloudflare calls and awaits",
   "apps/docs/vite.config.ts": "Vite awaits the static reference generator",

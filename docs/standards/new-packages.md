@@ -21,17 +21,40 @@ and [a new module's first file is its data file](../../explorations/ideal-archit
 In a fresh clone, run `bun install --frozen-lockfile` from the repository root before the first
 `bun run beep create-package` invocation. The dry run also loads the repository CLI and needs its dependencies.
 
+## Write the guide with the package
+
+Supply `--description` with one sentence saying when to use the package. The command uses it for both the
+manifest description and the opening paragraph of `README.md`. For example, from the repository root run
+`bun run beep create-package money --family foundation --kind modeling --description "Represent amounts with their currency." --dry-run`.
+
+Each workspace starts with its exact manifest name as the only H1 and a short purpose paragraph. Keep these
+H2 headings once each, in order. Add detail where the reader needs it, including trust assumptions or provenance.
+
+- **Use** shows an import from a public entry, a binary invocation or the app's launch command. Until a package
+  exports more than metadata or provides a binary, say it has no public API and show its local `bun run test`.
+- **Boundaries** says what belongs elsewhere and what callers must supply or trust.
+- **Verify** gives a local check and what it proves. Run commands in the workspace unless the guide specifies
+  the repository root with `--cwd`.
+- **Related docs** links to the most useful next source, standard or guide.
+
+The root opens with the product outcome and a preview. Its ordered H2 tasks are **Run it**, **Find your workspace**,
+**Verify a change** and **Help and security**. Keep operating rules in the agent instructions.
+
+Run `bun run beep docs check` at the root. It checks structure, placeholders, local destinations, example
+presence, workspace import paths and Bun script names without running examples. Review meaning, safety and
+accuracy in the rendered diff. A script can exist and still be the wrong command for the task.
+
 ## Which package it makes
 
 | Family | Command | Package | Folder |
 | --- | --- | --- | --- |
-| A context's layer | `create-package pricing --family context --layer contract\|domain\|host` | `@inventory/pricing-<layer>` | `packages/pricing/<layer>` |
-| A context's web layer | `create-package pricing --family context --layer web --module Prices` | `@inventory/pricing-web` | `packages/pricing/web` |
-| A driver | `create-package stripe --family drivers` | `@beep/stripe` | `packages/drivers/stripe` |
-| A foundation library | `create-package money --family foundation --kind browser\|capability\|modeling\|primitive\|testing\|typing` | `@beep/money` | `packages/foundation/<kind>/money` |
-| A tool | `create-package release-notes --family tooling` | `@beep/release-notes` | `packages/tooling/tool/release-notes` |
-| A review package | `create-package charts --family ui-system --layer review --module Charts` | `@inventory/charts` | `packages/foundation/ui-system/charts` |
-| A design-system library | `create-package gauges --family ui-system --layer library` | `@inventory/gauges` | `packages/foundation/ui-system/gauges` |
+| A context's layer | `create-package pricing --family context --layer contract\|domain\|host --description "Define pricing rules."` | `@inventory/pricing-<layer>` | `packages/pricing/<layer>` |
+| A context's web layer | `create-package pricing --family context --layer web --module Prices --description "Edit prices in the browser."` | `@inventory/pricing-web` | `packages/pricing/web` |
+| A driver | `create-package stripe --family drivers --description "Charge cards through Stripe."` | `@beep/stripe` | `packages/drivers/stripe` |
+| A foundation library | `create-package money --family foundation --kind browser\|capability\|modeling\|primitive\|testing\|typing --description "Represent amounts with currency."` | `@beep/money` | `packages/foundation/<kind>/money` |
+| A tool | `create-package release-notes --family tooling --description "Prepare release notes."` | `@beep/release-notes` | `packages/tooling/tool/release-notes` |
+| A review package | `create-package charts --family ui-system --layer review --module Charts --description "Review data as charts."` | `@inventory/charts` | `packages/foundation/ui-system/charts` |
+| A design-system library | `create-package gauges --family ui-system --layer library --description "Show measurements."` | `@inventory/gauges` | `packages/foundation/ui-system/gauges` |
 
 A name starts with a letter and is small letters and digits in words joined by single hyphens, at most 40 characters.
 The kernel, infra, ontology and web-kit have one package each, and the command makes no second; an app is a design of
@@ -80,7 +103,7 @@ name is written as given. A refused run writes nothing.
   - a context's wiring in the app;
   - a CI `--filter` line, only for a job of its own;
   - the `docs/architecture.md` Layout block and the family's table;
-  - the description;
+  - a public example in the README when the first entry is added;
   - a domain's proof scripts;
   - in a package with module folders, its module's first screen or component in `src/<Module>/`, beside the data
     file, and each further module as a folder of its own listed in `beep.modules`.

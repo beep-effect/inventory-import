@@ -8,7 +8,6 @@ import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
@@ -34,10 +33,7 @@ const purge = Effect.fn("Purge.run")(function* ({
 }): Effect.fn.Return<void, RepoError, Repo | FileSystem.FileSystem> {
   const repo = yield* Repo
   const manifest = yield* repo.json(Manifest)(repo.join(repo.root, "package.json"))
-  const patterns = manifest.workspaces.pipe(
-    O.getOrElse(() => []),
-    A.map((glob) => `:(glob)${glob}/package.json`)
-  )
+  const patterns = Manifest.workspacePathspecs(manifest)
   const manifests = A.isReadonlyArrayNonEmpty(patterns)
     ? yield* git(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...patterns]).pipe(
         Effect.flatMap(readEntries)
