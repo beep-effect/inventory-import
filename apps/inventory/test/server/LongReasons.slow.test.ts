@@ -53,9 +53,9 @@ import type {
   AlreadyImported,
   DecisionsInConfirm,
   DraftBusy,
-  ImportNotFound as ViewNotFound,
   RevisionAhead,
-  UploadNotFound
+  UploadNotFound,
+  ImportNotFound as ViewNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DownloadRequest, ReviewDownloadRequest } from "@inventory/catalog-contract/Import/Press.payload"

@@ -29,9 +29,9 @@ import type {
   DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
-  ImportNotFound as ViewNotFound,
   RevisionAhead,
-  UploadNotFound
+  UploadNotFound,
+  ImportNotFound as ViewNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
