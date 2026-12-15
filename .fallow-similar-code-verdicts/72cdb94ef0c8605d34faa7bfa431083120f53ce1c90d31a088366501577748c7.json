@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:72cdb94ef0c8605d34faa7bfa431083120f53ce1c90d31a088366501577748c7",
+  "review_key": "similar-code:review:v1:69f4eee714b35036119eb4fa448e96f4705281c1091144ee85f8c2dee5587eb9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readIdentityFile checks the canonical composer module and returns R1 diagnostics with source locations. fixIdentity plans and applies edits to declarations and returns rewritten source and counts. Sharing the parser does not make the validation and editing operations interchangeable."
+}
