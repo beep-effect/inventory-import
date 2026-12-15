@@ -166,9 +166,8 @@ layer(TypedApp)("the confirmed imports and the values imports wrote, asked of th
 
       // Marcus edits the item one changed value went into, then takes the import back: that item is kept.
       const changed = yield* Effect.fromOption(A.head(before.changes))
-      const item = yield* Effect.fromOption(
-        A.findFirst(yield* storedItems("org_prairie"), (one) => one.sku === changed.sku)
-      )
+      const storedOfMarcus = yield* storedItems("org_prairie")
+      const item = yield* Effect.fromOption(A.findFirst(storedOfMarcus, (one) => one.sku === changed.sku))
       yield* client.items
         .edit({
           params: { id: pageIdOf({ organizationId: "org_prairie", sku: item.sku }) },

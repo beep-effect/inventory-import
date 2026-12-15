@@ -311,7 +311,9 @@ describe("a press of Suggest fixes, through CatalogMemberApi", () => {
       expect([(yield* Ref.get(host.takes)).length, yield* Ref.get(host.asks)]).toEqual([1, 1])
       // Read after that receipt, the import shows the one pass over, and who answered it.
       const after = yield* host.member.ImportStatus.get(importId, { atLeast: [resent] }).pipe(Effect.orDie)
-      const open = yield* Effect.fromOption(O.filter(O.fromNullishOr(after), ImportState.Open.is)).pipe(
+      const open = yield* O.fromNullishOr(after).pipe(
+        O.filter(ImportState.Open.is),
+        Effect.fromOption,
         Effect.mapError(() => Invariant.make({ message: "The import is not open after its pass" })),
         Effect.orDie
       )

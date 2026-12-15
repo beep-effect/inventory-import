@@ -76,6 +76,8 @@ interface ReviewPage {
   readonly refusals: () => ReadonlyArray<unknown>
   /** Whether the page shows a pass running; none while it shows no open import. */
   readonly running: () => O.Option<boolean>
+  /** Delivers the events the model has recorded to its views: the host delivers none until asked. */
+  readonly drain: Effect.Effect<void>
 }
 
 /** A command id of a request the test sends the model itself, outside the page. */
@@ -116,7 +118,7 @@ const reviewPage = Effect.fnUntraced(function* (input: {
   const ask = () => askSuggestions({ registry, importId, ended: (exit) => MutableRef.update(ends, A.append(exit)) })
   const refusals = () => A.filterMap(MutableRef.get(ends), Filter.fromPredicateOption(Exit.findErrorOption))
   const running = () => O.map(registry.get(suggestionPassOf(importId)), (pass) => pass.running)
-  return { client, registry, sent, ask, refusals, running }
+  return { client, registry, sent, ask, refusals, running, drain: world.drain }
 })
 
 describe("a press of Suggest fixes", () => {
@@ -206,7 +208,9 @@ describe("a press of Suggest fixes", () => {
       const again = yield* page.client.RecordSuggestion(command, once)
       expect([again.stream, again.version, again.commits]).toEqual([first.stream, first.version, first.commits])
 
-      // Read after the second receipt, the import counts one ask for suggestions: one pass.
+      // Read after the second receipt, once the views have the recorded events, the import counts one ask for
+      // suggestions: one pass.
+      yield* page.drain
       const status = yield* page.client.ImportStatus.get(importId, { atLeast: again.commits })
       expect(O.map(O.filter(O.fromNullishOr(status), Open.is), (open) => open.suggestions)).toEqual(O.some(1))
     })

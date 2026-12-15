@@ -65,7 +65,7 @@ const modelsWatched = Layer.unwrap(
 )
 
 /** Every event the model committed on an upload so far, oldest first, as its instance and its place there. */
-const uploadCommits = Effect.suspend(() => Effect.fromOption(MutableRef.get(hostHeld))).pipe(
+const uploadCommits = Effect.suspend(() => hostHeld.pipe(MutableRef.get, Effect.fromOption)).pipe(
   Effect.orDie,
   Effect.map((control) => A.filter(control.commits, (commit) => commit.aggregate === Upload.aggregateName))
 )

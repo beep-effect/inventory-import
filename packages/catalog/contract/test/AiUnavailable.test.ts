@@ -16,6 +16,9 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { AiUnavailable, aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
+import { AiTrouble } from "@inventory/catalog-contract/Answer/values/AiTrouble.value"
+
+import { $I } from "../src/internal/identity.ts"
 
 it("describes a bad answer as one that may be retried, as its sentence says", () => {
   // The document names the error by reference; its definitions hold the field's words.
@@ -45,12 +48,20 @@ it("makes a bad answer retryable whatever it is given, and leaves every other tr
   expect(aiUnavailable({ kind: "Busy", retryable: true }).retryable).toBe(true)
 })
 
-/** What the model port fails with, as `AiUnavailable.mapError` turns it into the contract's error. */
+/**
+ * No model could answer
+ *
+ * **Details**
+ *
+ * What the model port fails with, in the shape `AiUnavailable.mapError` reads: a trouble and whether a retry may help.
+ */
+class ModelUnavailable extends S.TaggedError<ModelUnavailable, { readonly brand: unique symbol }>(
+  $I.id("ModelUnavailable")
+)("ModelUnavailable", { trouble: AiTrouble, retryable: S.Boolean }, { description: "No model could answer" }) {}
+
+/** The model port's failure, as `AiUnavailable.mapError` turns it into the contract's error. */
 const mapped = (trouble: "BadAnswer" | "Refused") =>
-  Effect.fail({ _tag: "ModelUnavailable" as const, trouble, retryable: false }).pipe(
-    AiUnavailable.mapError,
-    Effect.flip
-  )
+  Effect.fail(ModelUnavailable.make({ trouble, retryable: false })).pipe(AiUnavailable.mapError, Effect.flip)
 
 it.effect("tells the person a bad answer may be tried again when the driver says it will not ask again itself", () =>
   Effect.all({ bad: mapped("BadAnswer"), refused: mapped("Refused") }, { concurrency: 1 }).pipe(

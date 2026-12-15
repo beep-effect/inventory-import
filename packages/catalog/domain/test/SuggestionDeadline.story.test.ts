@@ -15,6 +15,7 @@
 
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -162,6 +163,12 @@ const rulesAfterDown = PassOutcome.cases.Done.make({
 })
 /** The run of the first pass: keyed by the import and the place of the press in its history, after the staging. */
 const firstRun = `${importId}:2`
+/**
+ * Where a run of the pass is, as `Story.saga` compares it: completed with what the pass did. Only the case these
+ * stories assert is named; the step compares its fields with the run's own.
+ */
+type PassRun = Data.TaggedEnum<{ Completed: { readonly result: { readonly outcome: PassOutcome } } }>
+const PassRun = Data.taggedEnum<PassRun>()
 const ended = (pass: { readonly pass: number; readonly outcome: string }): SuggestionPassEnded.Event =>
   SuggestionPassEnded.Event.make({ pass: pass.pass, by: "ana", outcome: pass.outcome })
 
@@ -281,7 +288,7 @@ it.effect(
       Story.fail(Suggester.suggest, aiUnavailable({ kind: "Down", retryable: true })),
       // The rules answer, and the pass ends with what they made and the model's trouble as the reason.
       Story.then(life, ended({ pass: 1, outcome: outcomeText(rulesAfterDown) })),
-      Story.saga(SuggestionPass, firstRun, { _tag: "Completed", result: { outcome: rulesAfterDown } }),
+      Story.saga(SuggestionPass, firstRun, PassRun.Completed({ result: { outcome: rulesAfterDown } })),
       // The library's keyed start: a run that exists is not started again, so no call and no new fact.
       Story.start(SuggestionPass, firstRun, {
         importId: ImportKey.make(importId),
@@ -293,7 +300,7 @@ it.effect(
         opening: 0
       }),
       Story.then(life),
-      Story.saga(SuggestionPass, firstRun, { _tag: "Completed", result: { outcome: rulesAfterDown } }),
+      Story.saga(SuggestionPass, firstRun, PassRun.Completed({ result: { outcome: rulesAfterDown } })),
       // Its deadline then finds no pass running.
       Story.advance(passEndsAfter),
       Story.then(life),

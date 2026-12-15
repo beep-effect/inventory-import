@@ -178,11 +178,13 @@ export const importMatching = catalogModel.predicted({
   // The watch can bring a recorded ask for suggestions (the event that is not a column match) before its press is
   // settled: an ask the status already counts is not counted again, or the passes asked for would read one too many,
   // as a pass that has ended.
-  fold: dual(4, (id: ImportId, state: StatusState, event: PredictedEvent, envelope: StatusEntry["envelope"]) =>
-    !ColumnMatched.Event.is(event) && Open.is(state) && state.suggestions >= event.pass
-      ? state
-      : ImportStatus.evolve(state, { name: "Import", event, source: Import.ref(id), envelope })
-  )
+  // The view's input is one per event, so each kind of event is given to `evolve` on its own.
+  fold: dual(4, (id: ImportId, state: StatusState, event: PredictedEvent, envelope: StatusEntry["envelope"]) => {
+    if (ColumnMatched.Event.is(event))
+      return ImportStatus.evolve(state, { name: "Import", event, source: Import.ref(id), envelope })
+    if (Open.is(state) && state.suggestions >= event.pass) return state
+    return ImportStatus.evolve(state, { name: "Import", event, source: Import.ref(id), envelope })
+  })
 })
 
 /** The command ids of the column matches this page pressed on one import: its other presses are not matches. */
@@ -210,7 +212,7 @@ const countedAsMatch = (change: PendingChange<MatchColumn.Command>): PendingChan
       command: MatchColumn.Command,
       pressed: { readonly sent: Sent; readonly now: DateTime.Utc }
     ): void => {
-      registry.update(columnMatchPresses(command.importId), HashSet.add(pressed.sent.commandId))
+      registry.update(columnMatchPresses(command.importId), HashSet.add<string>(pressed.sent.commandId))
       change.put(registry, command, pressed)
     }
   )

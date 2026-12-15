@@ -16,8 +16,8 @@
  * starts no policy), and that the story states what the policy then records, is each story's own doing. A saga counts
  * once a story file has it at a step or a stub: `Story.saga(`, `Story.start(` or `Story.signal(` with it, or a
  * `Layer.<constructor>(` that stubs its client; an import of it, a type or a comment that names it is not counted. Both
- * lists are read from the model (`Catalog.definitions.policies`, `Catalog.sagas`), so a policy or a saga added with no
- * story fails here, naming it.
+ * lists are read from the model (`Catalog.definitions.policies`, and its sagas from the static the model class holds),
+ * so a policy or a saga added with no story fails here, naming it.
  *
  * @packageDocumentation
  */
@@ -26,6 +26,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
@@ -149,13 +150,25 @@ interface Processes {
   readonly sagas: ReadonlyArray<string>
 }
 
-/** The model's policies and sagas, read from its definition. */
+/**
+ * The names of a model's sagas. The model class holds them in a static `sagas` that its declared type leaves out, and
+ * the library's own search reads them by their shape: so does this. A model with none, or a list it cannot read, gives
+ * no names, which the first test of the processes refuses.
+ */
+const sagaNamesOf = (model: object): ReadonlyArray<string> =>
+  P.hasProperty(model, "sagas") && A.isArray(model.sagas)
+    ? A.filterMap(model.sagas, (saga) =>
+        P.hasProperty(saga, "sagaName") && P.isString(saga.sagaName) ? Result.succeed(saga.sagaName) : Result.failVoid
+      )
+    : []
+
+/** The model's policies and sagas, read from the model. */
 const processesOf = (): Processes => ({
   policies: A.map(Catalog.definitions.policies, (policy) => ({
     name: policy.policyName,
     on: A.map(policy.definition.on, (event) => event.tag)
   })),
-  sagas: A.map(Catalog.sagas, (saga) => saga.sagaName)
+  sagas: sagaNamesOf(Catalog)
 })
 
 /**
