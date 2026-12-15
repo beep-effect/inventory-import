@@ -55,7 +55,7 @@ describe("private assessment", () => {
       Effect.provideService(
         ConfigProvider.ConfigProvider,
         ConfigProvider.fromUnknown({
-          HOME: "/home/test",
+          HOME: "fixture-home",
           PATH: "/bin",
           AGENT_LOOP: "example",
           UNRELATED_SECRET: "example",
@@ -64,7 +64,7 @@ describe("private assessment", () => {
       ),
       Effect.map((env) =>
         expect(env).toStrictEqual({
-          HOME: "/home/test",
+          HOME: "fixture-home",
           PATH: "/bin",
           NO_COLOR: "1",
           CLAUDE_CODE_SAFE_MODE: "1"
