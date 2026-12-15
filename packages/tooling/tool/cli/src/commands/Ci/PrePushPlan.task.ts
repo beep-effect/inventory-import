@@ -553,6 +553,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   // What only the hosted run does, each said when the steps it belongs to are selected.
   const hostedOnly: ReadonlyArray<readonly [boolean, string]> = [
     [true, "Actions runner image, check aggregation, artifacts, and remote cache replay"],
+    [true, "Frozen install leaves tracked files unchanged in a clean checkout"],
     [true, "Not held reads the live labels of the pull request or merge queue entry"],
     [selected.slow, "live Have I Been Pwned request in test:live"],
     [selected.fallow, "Fallow annotations and PR comments"],
