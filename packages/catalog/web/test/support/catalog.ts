@@ -68,6 +68,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
@@ -284,7 +285,7 @@ export const itemOnTheModel = Effect.fn("test.itemOnTheModel")(function* (
       R.getSomes({ aisle: edited.aisleLabel })
     ).pipe(Effect.orDie)
     // Each send is its own command: a refused edit made on a revision is never answered as another one's receipt.
-    const sent = yield* sends.pipe(Ref.getAndUpdate((n) => n + 1))
+    const sent = yield* sends.pipe(Ref.getAndUpdate(Num.increment))
     yield* world.server
       .EditItem(
         {
@@ -312,8 +313,10 @@ export const itemOnTheModel = Effect.fn("test.itemOnTheModel")(function* (
           ItemNotFound: () => Effect.fail(missing)
         }),
         // Anything else (no session, no role, a fault of the client) is the test's own mistake.
-        Effect.catch((error): Effect.Effect<never, ItemChanged | ItemNotFound> =>
-          ItemChanged.is(error) || ItemNotFound.is(error) ? Effect.fail(error) : Effect.die(error)
+        Effect.catchIf(
+          (error): error is ItemChanged | ItemNotFound => ItemChanged.is(error) || ItemNotFound.is(error),
+          Effect.fail,
+          Effect.die
         )
       )
     return yield* stored
