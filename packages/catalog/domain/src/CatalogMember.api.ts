@@ -3,11 +3,13 @@
  * and what it may read: one import's status and place (`ImportStatus`), its recorded acts (`ImportActs`), the review
  * its Review step opens on (`ImportReview`), its steps (`MySteps`, `MyStepUnder`), and its Result step's numbers and
  * rows (`ImportResultCounts`, `ImportOutcomes`) and what a take-back would do now (`TakeBackPreview`), which the Result
- * step does not read yet. Confirm, Take back and Remove are not here: each stays an `/api/v1` endpoint of the site
- * whose handler reads D1 first and then sends the command through `CatalogServerApi`. Every kind is listed, since a
- * kind left out is served whole (`@alchemy.run/domain/src/Api.ts:74-93`). The one thing not to break: no command whose
- * input the server works out from what is stored (a staging, a confirm, a take-back, a removal, a suggestion) is on
- * this Api, so a crafted request from a browser never sends one.
+ * step does not read yet, and the Items page's table, its filters' values and every item by SKU (`ItemsPage`,
+ * `ItemFacets`, `ItemsBySku`), which the Items page does not read yet. Confirm, Take back and Remove are not here:
+ * each stays an `/api/v1` endpoint of the site whose handler reads D1 first and then sends the command through
+ * `CatalogServerApi`. Every kind is listed, since a kind left out is served whole
+ * (`@alchemy.run/domain/src/Api.ts:74-93`). The one thing not to break: no command whose input the server works out
+ * from what is stored (a staging, a confirm, a take-back, a removal, a suggestion) is on this Api, so a crafted request
+ * from a browser never sends one.
  *
  * @packageDocumentation
  */
@@ -33,7 +35,17 @@ export class CatalogMemberApi extends Domain.Api(
     commands: ["MatchColumn", "ReopenImport", "DecideRow", "UndoRowStep", "DecideGroup", "UndoGroup"],
     views: ["ImportStatus"],
     streams: ["ImportActs"],
-    queries: ["ImportReview", "MySteps", "MyStepUnder", "ImportResultCounts", "ImportOutcomes", "TakeBackPreview"]
+    queries: [
+      "ImportReview",
+      "MySteps",
+      "MyStepUnder",
+      "ImportResultCounts",
+      "ImportOutcomes",
+      "TakeBackPreview",
+      "ItemsPage",
+      "ItemFacets",
+      "ItemsBySku"
+    ]
   },
   $I.named("CatalogMemberApi", {
     description:

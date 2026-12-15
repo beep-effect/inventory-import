@@ -107,7 +107,8 @@ export const pieceCaughtUp = (options: {
 export type ItemRowsInput = Projection.InputOf<typeof ItemRows>
 
 /**
- * What one input writes: the event read as it says, with the item from its source and the place from the envelope.
+ * What one input writes: the event read as it says, with the item from its source and the place from the envelope, and
+ * a create's commit time from the envelope too: when the item was created, which the Items page shows and sorts by.
  *
  * @category getters
  */
@@ -128,7 +129,8 @@ export const writeOf = (input: ItemRowsInput): ItemRowWrite => {
           part: e.part,
           fields: e.fields,
           version: e.version
-        })
+        }),
+        at: input.envelope.at
       }),
     ItemReplaced: (e) =>
       ItemRowWrite.cases.Replaced.make({
@@ -160,10 +162,11 @@ export const writeOf = (input: ItemRowsInput): ItemRowWrite => {
  *
  * **Details**
  *
- * Version 2: version 1 was keyed by the item. The new version runs the projection again over the history into the
- * organizations' keys; every write it hands again is already marked, so the rows and markers version 1 stored are left
- * as they are and need no migration. Raise it again when what a row holds changes, after the migration has emptied
- * the store's rows and this projection's markers together: a replay over kept markers writes nothing.
+ * Version 3: a row now holds when its item was created and how many times it has changed since (its revision), which
+ * the Items page's queries read. The migration that added them emptied the store's rows, its copies and this
+ * projection's markers together, so the run over the whole history writes every row again with both. Version 2 keyed
+ * the rows by the organization, version 1 by the item. Raise it again when what a row holds changes, after a migration
+ * has emptied the store's rows and this projection's markers together: a replay over kept markers writes nothing.
  *
  * @category layers
  */
@@ -179,5 +182,5 @@ export const ItemRowsLive = ItemRows.toLayer(
       yield* store.write(A.map(batch, writeOf), first.value.key)
     }, storageInBackground)
   }),
-  { version: 2, batch: { size: 100 } }
+  { version: 3, batch: { size: 100 } }
 )
