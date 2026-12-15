@@ -248,7 +248,7 @@ export declare namespace PreviewSettingStage {
  * **Details**
  *
  * Carries the stage being deployed, which may be staging, and the variable that should hold the password. The message
- * points to `packages/infra/env/op.env.local` for staging or `packages/infra/env/op.env` for a preview.
+ * points to `op.env.local` for staging or `op.env` for a preview.
  *
  * @category errors
  */
