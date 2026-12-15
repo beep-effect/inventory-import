@@ -179,7 +179,7 @@ export const leftOut = (wasKept: boolean): RowPlace => LeftOut.make({ kind: "Lef
  * putBack(leftOut(true)).kind // => "Kept"
  * ```
  *
- * @category constructors
+ * @category combinators
  */
 export const putBack: (place: RowPlace) => RowPlace = RowPlace.match({
   Open: identity<RowPlace>,

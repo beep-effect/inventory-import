@@ -20,7 +20,7 @@ import { ruleFixModes } from "./values/RuleFixMode.value.ts"
 /**
  * One region's atoms as an atom: made in the registry that first reads it, with that registry to act through.
  *
- * @category constants
+ * @category constructors
  */
 export const region = (input: RegionInput) => Atom.readable((get) => makeRegion(input, get.registry))
 
