@@ -3,7 +3,8 @@
  * makes an editor an admin, demotes another admin while one is left, removes an editor, and removes or demotes
  * themselves while another admin is left; the role a member holds already records nothing. Refused: an operator of
  * either kind, an editor, an admin's agent, a sender naming another member, a sender the record no longer holds as an
- * admin, a member of another organization, removed or never joined, and the only admin demoted or removed. The one
+ * admin (demoted or removed, the refusal holding the role the record holds now), a member of another organization,
+ * removed or never joined, and the only admin demoted or removed. The one
  * thing not to break: a story fails on a rejection no `rejected` names and on an event no `then` names, so a refused
  * act is shown to record nothing.
  *
@@ -219,6 +220,43 @@ it.effect("a session that still says admin is refused when the record holds the 
     ),
     Story.rejected(NotPermitted.make({ required: "admin", held: "editor" })),
     Story.then(memberRef(cy))
+  )
+)
+
+it.effect("a session that still says admin is refused when the record holds the sender as removed, holding none", () =>
+  story(
+    ...prairieHistory,
+    // dee's screen still says admin: the record holds them as no member.
+    Story.provide(CurrentActor, sessionOf({ who: dee, role: "admin" })),
+    Story.when(
+      ChangeRole.Command.make({ organizationId: prairie, memberId: bo.memberId, by: dee.memberId, role: "admin" })
+    ),
+    Story.rejected(NotPermitted.make({ required: "admin", held: "none" })),
+    Story.when(RemoveMember.Command.make({ organizationId: prairie, memberId: bo.memberId, by: dee.memberId })),
+    Story.rejected(NotPermitted.make({ required: "admin", held: "none" })),
+    Story.then(memberRef(bo)),
+    Story.then(prairieRef)
+  )
+)
+
+it.effect("an admin demoted a moment ago is refused a removal, holding the role the record holds now", () =>
+  story(
+    ...prairieHistory,
+    Story.provide(CurrentActor, sessionOf({ who: ana, role: "admin" })),
+    Story.when(
+      ChangeRole.Command.make({ organizationId: prairie, memberId: cy.memberId, by: ana.memberId, role: "viewer" })
+    ),
+    Story.then(memberRef(cy), RoleChanged.Event.make({ role: "viewer" })),
+    Story.then(
+      prairieRef,
+      RoleChangeCounted.Event.make({ memberId: cy.memberId, from: "admin", to: "viewer", by: ana.memberId })
+    ),
+    // cy's screen still says admin: the refusal holds what the record holds now.
+    Story.provide(CurrentActor, sessionOf({ who: cy, role: "admin" })),
+    Story.when(RemoveMember.Command.make({ organizationId: prairie, memberId: bo.memberId, by: cy.memberId })),
+    Story.rejected(NotPermitted.make({ required: "admin", held: "viewer" })),
+    Story.then(memberRef(bo)),
+    Story.then(prairieRef)
   )
 )
 

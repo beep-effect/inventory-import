@@ -5,6 +5,9 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
+
+import { CurrentOperator } from "../Actor/Operator.context.ts"
 import * as MemberState from "../Member/Member.state.ts"
 import * as OrganizationState from "../Organization/Organization.state.ts"
 import type * as FoundOrganization from "./commands/FoundOrganization.command.ts"
@@ -19,6 +22,20 @@ type Transition = {
 }
 /** A rule of every step, answered from the step alone. */
 type Rule = (transition: Transition) => boolean
+/** A rule of every step that asks which operator is founding. */
+type Asked = (transition: Transition) => Effect.Effect<boolean, never, CurrentOperator>
+
+/**
+ * The founder is never the operator who founds: the first admin's account is not the operator's own.
+ *
+ * @category properties
+ */
+export const TheFounderIsNotTheOperator: Asked = Effect.fn("Founding.TheFounderIsNotTheOperator")(function* ({
+  command
+}: Transition): Effect.fn.Return<boolean, never, CurrentOperator> {
+  const operator = yield* CurrentOperator
+  return operator.userId !== command.userId
+})
 
 /**
  * An organization is founded once: the founding takes only an organization not founded yet.

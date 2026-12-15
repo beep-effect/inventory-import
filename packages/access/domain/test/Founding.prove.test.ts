@@ -1,7 +1,9 @@
 /**
- * Proves `Founding`, the decision behind `FoundOrganization`, for every state of the organization and its first admin's record and every input: an organization founded once, with one admin who is the account the command names, and every rule of the
- * two aggregates it records on. A rule that is no longer proved fails here by name. What it holds is what must never
- * happen; that a valid act is taken is a story's (`Founding.story.test.ts`).
+ * Proves `Founding`, the decision behind `FoundOrganization`, for every state of the organization and its first
+ * admin's record and every input: an organization founded once, never with the operator's own account, with one admin
+ * who is the account the command names, and every rule of the two aggregates it records on. A rule that is no longer
+ * proved fails here by name. What it holds is what must never happen; that a valid act is taken is a story's
+ * (`Founding.story.test.ts`).
  *
  * @packageDocumentation
  */
@@ -33,6 +35,7 @@ layer(NodeServices.layer)("Founding", (it) => {
         "Member.AMemberKeepsItsOrganizationAndAccount",
         "Organization.AFoundedOrganizationStaysFounded",
         "Organization.AnOrganizationKeepsAnAdmin",
+        "TheFounderIsNotTheOperator",
         "TheFounderIsTheAccountNamed",
         "TheFounderIsTheOneAdmin"
       ])

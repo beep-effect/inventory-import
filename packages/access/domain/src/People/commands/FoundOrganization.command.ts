@@ -1,5 +1,5 @@
 /**
- * Found an organization with its first admin: the rejection only it returns, and what its decision decides of it.
+ * Found an organization with its first admin: the rejections only it returns, and what its decision decides of it.
  *
  * @packageDocumentation
  */
@@ -45,12 +45,37 @@ export class AlreadyFounded extends Domain.Rejection(
 }
 
 /**
+ * The operator may not found an organization with their own account as its first admin
+ *
+ * **Details**
+ *
+ * A named operator who is a member is refused every change of people, so an organization whose only admin is the
+ * operator could never add, promote or remove anyone.
+ *
+ * @category errors
+ */
+export class FounderIsTheOperator extends Domain.Rejection(
+  "FounderIsTheOperator",
+  {},
+  $I.named("FounderIsTheOperator", {
+    description: "The operator may not found an organization with their own account as its first admin",
+    httpApiStatus: 403
+  })
+) {
+  /**
+   * A refusal: one Info line naming who was refused what, with no stack (the error standard). A field, not a getter:
+   * the model's Api decodes a rejection to its schema's type, where the key is optional.
+   */
+  override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
+}
+
+/**
  * Found an organization under a name, with the account named as its first admin
  *
  * **Details**
  *
  * Only an operator sends it (`AdminSession`). `memberId` is the first admin's id in the organization and `userId` the
- * account they sign in with.
+ * account they sign in with, which is never the operator's own.
  *
  * @category models
  */
@@ -60,7 +85,7 @@ export class Command extends Domain.Command(
     middleware: [AdminSession],
     input: { organizationId: OrganizationId, name: OrganizationName, memberId: MemberId, userId: UserId },
     events: [OrganizationFounded.Event, MemberJoined.Event],
-    rejects: [AlreadyFounded]
+    rejects: [FounderIsTheOperator, AlreadyFounded]
   },
   $I.named("FoundOrganization", {
     description: "Found an organization under a name, with the account named as its first admin"
@@ -83,13 +108,21 @@ export type Decided = ReadonlyArray<
 >
 
 /**
+ * Refusals returned by `FoundOrganization`.
+ *
+ * @category errors
+ */
+export type Refusal = FounderIsTheOperator | AlreadyFounded
+
+/**
  * What `Founding` decides of `FoundOrganization`: the organization founded and its first admin joined, or a refusal.
  *
  * **Details**
  *
- * It refuses an organization founded already, or a first admin who is a member already (`AlreadyFounded`). Otherwise
- * the organization records `OrganizationFounded`, by the operator's own account, and the first admin `MemberJoined`,
- * as an admin.
+ * It refuses, in this order: a first admin whose account is the operator's own (`FounderIsTheOperator`); and an
+ * organization founded already, or a first admin who is a member already (`AlreadyFounded`). Who asks is judged
+ * before the record is read, so a refused operator is told nothing of it. Otherwise the organization records
+ * `OrganizationFounded`, by the operator's own account, and the first admin `MemberJoined`, as an admin.
  *
  * @category combinators
  */
@@ -122,7 +155,7 @@ export const decide: {
    * recorded[1]?.event._tag // => "MemberJoined"
    * ```
    */
-  (cmd: Command): (self: Reads) => Effect.Effect<Decided, AlreadyFounded, CurrentOperator>
+  (cmd: Command): (self: Reads) => Effect.Effect<Decided, Refusal, CurrentOperator>
   /**
    * Data-first. Pass the input before the other arguments.
    *
@@ -151,17 +184,18 @@ export const decide: {
    * recorded[1]?.event._tag // => "MemberJoined"
    * ```
    */
-  (self: Reads, cmd: Command): Effect.Effect<Decided, AlreadyFounded, CurrentOperator>
+  (self: Reads, cmd: Command): Effect.Effect<Decided, Refusal, CurrentOperator>
 } = dual(
   2,
   Effect.fn("Founding.decide")(function* (
     { organization, founder }: Reads,
     cmd: Command
-  ): Effect.fn.Return<Decided, AlreadyFounded, CurrentOperator> {
+  ): Effect.fn.Return<Decided, Refusal, CurrentOperator> {
+    const operator = yield* CurrentOperator
+    if (cmd.userId === operator.userId) return yield* FounderIsTheOperator.make({})
     if (!OrganizationState.guards.Unfounded(organization.state) || !MemberState.guards.Absent(founder.state)) {
       return yield* AlreadyFounded.make({})
     }
-    const operator = yield* CurrentOperator
     return [
       organization.record(OrganizationFounded.Event.make({ name: cmd.name, by: operator.userId })),
       founder.record(

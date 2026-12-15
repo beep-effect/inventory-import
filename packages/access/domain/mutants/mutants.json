@@ -847,6 +847,8 @@
       "trialRules": ["OnlyAnAdminInTheRecordChangesAMember"],
       "trialStories": [
         "Members: a session that still says admin is refused when the record holds the sender as an editor",
+        "Members: a session that still says admin is refused when the record holds the sender as removed, holding none",
+        "Members: an admin demoted a moment ago is refused a removal, holding the role the record holds now",
         "Members: two admins demote each other: the second is refused as no longer an admin, and one admin is left"
       ]
     },
@@ -863,6 +865,8 @@
       "trialRules": [],
       "trialStories": [
         "Members: a session that still says admin is refused when the record holds the sender as an editor",
+        "Members: a session that still says admin is refused when the record holds the sender as removed, holding none",
+        "Members: an admin demoted a moment ago is refused a removal, holding the role the record holds now",
         "Members: two admins demote each other: the second is refused as no longer an admin, and one admin is left"
       ]
     },
@@ -1060,7 +1064,35 @@
       "proof": "test/Founding.prove.test.ts",
       "expect": "Rule",
       "trialRules": ["TheFounderIsTheOneAdmin"],
-      "trialStories": []
+      "trialStories": ["Founding: a founding whose first admin is a member already is refused, and nothing is recorded"]
+    },
+    {
+      "key": "found-founded",
+      "target": "FoundOrganization",
+      "kind": "Check",
+      "file": "src/People/commands/FoundOrganization.command.ts",
+      "anchors": ["Effect.fn(\"Founding.decide\")"],
+      "old": "!OrganizationState.guards.Unfounded(organization.state) || ",
+      "new": "",
+      "proof": "test/Founding.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["AnOrganizationIsFoundedOnce"],
+      "trialStories": [
+        "Founding: an organization founded already is refused a second founding, and nothing is recorded"
+      ]
+    },
+    {
+      "key": "found-operator",
+      "target": "FoundOrganization",
+      "kind": "Check",
+      "file": "src/People/commands/FoundOrganization.command.ts",
+      "anchors": ["Effect.fn(\"Founding.decide\")"],
+      "old": "    if (cmd.userId === operator.userId) return yield* FounderIsTheOperator.make({})\n",
+      "new": "",
+      "proof": "test/Founding.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["TheFounderIsNotTheOperator"],
+      "trialStories": ["Founding: the operator's own account as the first admin is refused, and nothing is recorded"]
     },
     {
       "key": "found-by",
