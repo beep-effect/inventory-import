@@ -42,6 +42,12 @@ The [workspace test](https://github.com/beep-effect/inventory-import/blob/897d46
 keeps exact equality and adds Warehouse to the expected list. The Fallow configuration change
 registers the eight new TypeScript configurations.
 
+**Passed.** The [fifth job](https://github.com/beep-effect/inventory-import/actions/runs/49603560557/job/152753159591)
+checked out `897d46f7b4103b50e7c67d89da917c519ec2a360`. All 701 tasks of `bun run check`
+passed in 1 hour 36 minutes 33 seconds, with zero cached. The four Warehouse packages ran five
+identity tests between them. Vitest skipped one generated encoded types test per package.
+The comment path law passed, as did all seven UI package tests and all twelve packet goal tests.
+
 ## Shelf code
 
 The [field transcript](2026-12-15-field-fresh.txt) records an absent dependency directory and
