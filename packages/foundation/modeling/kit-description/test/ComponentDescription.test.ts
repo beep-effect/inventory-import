@@ -43,7 +43,8 @@ describe("ComponentDescription", () => {
     const entry = { ...control, accessibility, words: [] }
     const decoded = ComponentDescription.decodeUnknownOption(entry)
     assertSome(decoded, ComponentDescription.make(entry))
-    assertNone(O.flatMap(decoded, ComponentDescription.accessibleName))
+    const name = decoded.pipe(O.flatMap(ComponentDescription.accessibleName))
+    assertNone(name)
   })
 
   it.each([
