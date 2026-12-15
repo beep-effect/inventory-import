@@ -69,5 +69,7 @@ None. modeling-ports merged (#1607), and each wave now lands as its own pull req
 - 2026-12-14: #1674 brought `annotation`'s `AnnotationId`, `Generation`, `Kind` and part of `AnnotationDocument`;
   `Containment`, `Kinds`, `Merge`, `Restrict`, `rdf/OaCodec`, the rest of `AnnotationDocument` and most of its tests
   were not ported. `epistemics` imports `Kinds`, so the Wave A pull request finishes `annotation` with it.
+- 2026-12-14: Benjamin answered two Wave B questions by dialog: the kit's `FileExtension` and `MimeType` are
+  vendored with their sets built from npm `mime-db`, and semantic-web ports without its `identity/` folder.
 - 2026-12-09: the brief asked for an `ops/manifest.json`. No goal here has one, and neither `goals/README.md` nor
   `bun run beep goals` reads one, so the packet has none.

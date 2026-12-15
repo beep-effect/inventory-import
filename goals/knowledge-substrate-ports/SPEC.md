@@ -125,6 +125,8 @@ In [the exploration's decisions](../../explorations/ideal-architecture/decisions
   chosen against the recommendation
 - [create-package gains a capability kind](../../explorations/ideal-architecture/decisions/2026-12-09-create-package-gains-a-capability-kind.md)
 - [Ported NLP code uses this repository's observability](../../explorations/ideal-architecture/decisions/2026-12-09-ported-nlp-uses-this-repositorys-observability.md)
+- [file-processing's FileExtension and MimeType sets come from npm mime-db](../../explorations/ideal-architecture/decisions/2026-12-14-file-processing-mime-sets-come-from-mime-db.md)
+- [semantic-web ports without its identity/ folder](../../explorations/ideal-architecture/decisions/2026-12-14-semantic-web-ports-without-its-identity-folder.md)
 - [Wave A (`text` and `annotation`) merges now as #1674; `epistemics` and Waves B to F continue in follow-up pull requests](../../explorations/ideal-architecture/decisions/2026-12-14-knowledge-substrate-wave-a-checkpoint-merges-now.md)
 - [A capability package may run anywhere; Node ones stay out of the Worker](../../explorations/ideal-architecture/decisions/2026-12-09-a-capability-package-may-run-anywhere-node-ones-stay-out-of-the-worker.md)
 - [The Worker boundary is an acceptance grep](../../explorations/ideal-architecture/decisions/2026-12-09-the-worker-boundary-for-ported-node-packages-is-an-acceptance-grep.md)
