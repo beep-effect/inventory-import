@@ -31,6 +31,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 
 import { Invariant } from "@inventory/kernel/Invariant"
+import { vocabulary } from "@inventory/kernel/Terms"
 
 import days from "../fixtures/cq/catalog-days.fixture.ttl?raw"
 import entryIsPerson from "../fixtures/reason/entry-is-person.ttl?raw"
@@ -945,8 +946,7 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
       const base = "https://example.invalid/unused/"
       // The thread's hand-written text is not a file of its own: the thread's graph, the lift beside it, holds it.
       // The profile accepts the declared range, but no literal whose datatype is outside the OWL 2 map.
-      const day =
-        '<https://example.org/inventory-import/fixture/catalog/crate> <https://example.org/inventory-import/ontology/discontinuedOn> "2025-02-26"^^<http://www.w3.org/2001/XMLSchema#date> .'
+      const day = `<${vocabulary.base}/fixture/catalog/crate> <${vocabulary.namespace}discontinuedOn> "2025-02-26"^^<http://www.w3.org/2001/XMLSchema#date> .`
       const calendar = yield* Effect.map(readTurtle(base, days), linesOf)
       const expected = yield* Effect.map(readTurtle(base, day), linesOf)
       expect(calendar).toStrictEqual(expected)

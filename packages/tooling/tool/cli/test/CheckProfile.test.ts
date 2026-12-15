@@ -582,6 +582,19 @@ layer(here)("on this repository", (it) => {
     })
   )
   it.effect(
+    "the app's slow tests read the catalog validator and its generated shapes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      for (const file of [
+        "packages/ontology/src/Catalog.rules.ts",
+        "packages/ontology/generated/inventory.shacl.ttl"
+      ]) {
+        const slow = yield* decide("slow", [file])
+        expect(slow.run, slow.sentence).toBe(true)
+        expect(slow.sentence).toContain("@inventory/app")
+      }
+    })
+  )
+  it.effect(
     "the two reviewers run on the review, where a draft is kept and sign-in, not on the ontology",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       for (const file of [

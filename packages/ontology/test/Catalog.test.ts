@@ -8,6 +8,7 @@ import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
+import type * as S from "effect/Schema"
 
 import { DataFactory, Parser, Store } from "n3"
 import { Validator } from "shacl-engine"
@@ -15,6 +16,7 @@ import { Validator } from "shacl-engine"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { Invariant } from "@inventory/kernel/Invariant"
 import { vocabulary } from "@inventory/kernel/Terms"
 
 import shapes from "../generated/inventory.shacl.ttl?raw"
@@ -51,7 +53,9 @@ const crate = {
   createdBy: "Example",
   revision: 1
 }
-const fixture = Effect.fn("fixture")(function* (changes: Partial<StoredItem.Encoded> = {}) {
+const fixture = Effect.fn("fixture")(function* (
+  changes: Partial<StoredItem.Encoded> = {}
+): Effect.fn.Return<ConfirmedRead.Encoded, S.SchemaError> {
   const json = yield* UnknownValue.FromJson.encodeEffect({
     organizationId: "org_prairie",
     importId: id,
@@ -68,7 +72,7 @@ it("projects exactly the committed Core shapes and rejects missing or duplicate 
 })
 it.effect(
   "checks the target set, both focus/path controls and restoration",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Invariant> {
     const read = yield* fixture()
     const graph = catalogGraph(read)
     const date = DataFactory.namedNode("http://www.w3.org/2001/XMLSchema#date")
@@ -88,7 +92,7 @@ it.effect(
 )
 it.effect(
   "admits absent dimensions and historical preferred offers but rejects partial dimensions",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const validator = new Validator(new Store(new Parser().parse(shapes)), { factory: DataFactory })
     const preferred = { ...offer, isPreferred: true }
     const absent = yield* fixture({ dimensions: null, vendors: [preferred, preferred] }).pipe(Effect.map(catalogGraph))

@@ -804,6 +804,13 @@ class ExternalRange extends S.Opaque<ExternalRange, { readonly brand: unique sym
   }).pipe($I.annotate("ExternalRange", { description: "An external or unspecified object range" }))
 ) {}
 
+declare namespace ExternalRange {
+  export interface Encoded {
+    readonly kind: "External"
+    readonly key: GistName.Encoded
+  }
+}
+
 const RangeKind = LiteralKit(["Class", "Scheme", "External"])
 
 /**
@@ -883,7 +890,7 @@ export declare namespace RangeTarget {
    *
    * @category models
    */
-  export type Encoded = ClassRange.Encoded | SchemeRange.Encoded | typeof ExternalRange.Encoded
+  export type Encoded = ClassRange.Encoded | SchemeRange.Encoded | ExternalRange.Encoded
 }
 
 /**

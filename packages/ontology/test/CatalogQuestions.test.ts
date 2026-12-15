@@ -13,7 +13,9 @@ import { vocabulary } from "@inventory/kernel/Terms"
 import days from "../fixtures/cq/catalog-days.fixture.ttl?raw"
 import catalog from "../fixtures/cq/catalog.fixture.ttl?raw"
 import owl from "../generated/inventory.owl.ttl?raw"
+import type { TurtleRefused } from "../src/Turtle.rules.ts"
 import { readTurtle } from "../src/Turtle.rules.ts"
+import type { NotAsked } from "./support/ask.ts"
 import { ask } from "./support/ask.ts"
 
 // OWL 2 DL permits the declared date range but excludes literals of this non-built-in datatype.
@@ -21,7 +23,11 @@ const fixture = catalog + "\n" + days
 const inv = vocabulary.namespace
 const f = vocabulary.base + "/fixture/catalog/"
 const prefix = `PREFIX inv: <${inv}> PREFIX f: <${f}> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> PREFIX xsd: <http://www.w3.org/2001/XMLSchema#> `
-const query = Effect.fn("query")(function* (select: string, variables: string[], input = fixture) {
+const query = Effect.fn("query")(function* (
+  select: string,
+  variables: string[],
+  input = fixture
+): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused | NotAsked> {
   const graph = yield* readTurtle(vocabulary.base, owl + "\n" + input)
   return yield* ask(graph, prefix + select, variables)
 })
@@ -32,7 +38,7 @@ const prices = `?cost a/rdfs:subClassOf* inv:CostObservation ; inv:costOf ?item 
 
 it.effect(
   "CQ-C01 returns tenant-scoped ids and optional SKUs, detecting a same-count substitution",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, TurtleRefused | NotAsked> {
     const select = `SELECT ?item ?name ?sku WHERE { ${items} ?item inv:inTenant f:prairie ; inv:name ?name .
  OPTIONAL { ?item inv:identifiedBy ?id . ?id inv:identifierKind inv:IdentifierKindScheme-sku ; inv:identifierText ?sku } } ORDER BY ?item`
     const rows = yield* query(select, ["item", "name", "sku"])
@@ -58,7 +64,7 @@ it.effect(
 )
 it.effect(
   "CQ-C04 finds a name-only offer and keeps lead time and price together",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, TurtleRefused | NotAsked> {
     const select = `SELECT * WHERE { ?offer a/rdfs:subClassOf* inv:VendorItem ; inv:offeredItem f:crate ; inv:vendorName ?name ; inv:isPreferred ?preferred ; inv:unitPrice ?price .
  ?price inv:minorUnits ?n ; inv:minorUnitScale 4 ; inv:currency ?currency . BIND(?n / 10000 AS ?amount)
  OPTIONAL { ?offer inv:leadTime ?lead . ?lead inv:numericValue ?days ; inv:unit inv:day }
@@ -76,7 +82,7 @@ it.effect(
 )
 it.effect(
   "CQ-C05 flags two preferred offers per item and allows one each",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, TurtleRefused | NotAsked> {
     const select =
       "SELECT ?item WHERE { ?o a/rdfs:subClassOf* inv:VendorItem ; inv:offeredItem ?item ; inv:isPreferred true } GROUP BY ?item HAVING(COUNT(DISTINCT ?o)>1)"
     const one = Str.replace(fixture, "inv:isPreferred false", "inv:isPreferred true")
@@ -89,7 +95,7 @@ it.effect(
 )
 it.effect(
   "CQ-C06 reads a calendar day and identifies conflicting active status",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, TurtleRefused | NotAsked> {
     const select = `SELECT ?item ?day ?active WHERE { ${items} ?item inv:lifecycleState inv:ItemLifecycleScheme-discontinued ; inv:discontinuedOn ?day . FILTER(datatype(?day)=xsd:date) BIND(EXISTS { ?item inv:lifecycleState inv:ItemLifecycleScheme-active } AS ?active) }`
     const vars = ["item", "day", "active"]
     const result6 = yield* query(select, vars)
@@ -104,7 +110,7 @@ it.effect(
 )
 it.effect(
   "CQ-V01 reads whole scaled digits exactly and refuses floating approximations",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, TurtleRefused | NotAsked> {
     const select = `SELECT * WHERE { ${prices} }`
     const vars = ["item", "amount", "currency"]
     const result8 = yield* query(select, vars)
@@ -115,7 +121,7 @@ it.effect(
 )
 it.effect(
   "CQ-V02 groups exact stock value by currency and matches the denominator unit",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, TurtleRefused | NotAsked> {
     const select = `SELECT ?currency (SUM(?amount * ?n) AS ?total) WHERE { ${prices}
  ?position a/rdfs:subClassOf* inv:StockPosition ; inv:forItem ?item ; inv:hasMeasure ?m .
  ?m inv:measureKind inv:InventoryMeasureKindScheme-onHand ; inv:hasQuantity ?qty .
@@ -146,7 +152,7 @@ it.effect(
 )
 it.effect(
   "CQ-V03 distinguishes absent dimensions, partial groups, mixed units and missing units",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, TurtleRefused | NotAsked> {
     const select = `SELECT DISTINCT ?bad WHERE {
  { ?bad a/rdfs:subClassOf* inv:QuantityValue . FILTER NOT EXISTS { ?bad inv:unit ?u } }
  UNION { ?bad a/rdfs:subClassOf* inv:ItemSpecification ; (inv:length|inv:width|inv:height) ?any .
@@ -163,7 +169,7 @@ it.effect(
 )
 it.effect(
   "CQ-V04 flags fractional eaches and allows the same magnitude in kilograms",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, TurtleRefused | NotAsked> {
     const select = `SELECT ?qty WHERE { ?qty a/rdfs:subClassOf* inv:QuantityValue ; inv:unit inv:UnitOfMeasureCodeScheme-EA ; inv:numericValue ?n . FILTER(?n != FLOOR(?n)) }`
     const result16 = yield* query(select, ["qty"])
     expect(result16).toEqual([])

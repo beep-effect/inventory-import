@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
@@ -201,20 +202,20 @@ const storedTargets = Effect.fn("storedTargets")(function* (
   graph: Store,
   read: ConfirmedRead.Encoded,
   expectedCount: number
-) {
+): Effect.fn.Return<{ readonly targets: ReadonlyArray<string>; readonly focus: Node }, Invariant> {
   const targets = graph.getSubjects(type, inv("InventoryItemSpecification"), null)
-  const expected = new Set(A.map(read.items, (item) => target(read.organizationId, item.id).value))
+  const expected = HashSet.fromIterable(A.map(read.items, (item) => target(read.organizationId, item.id).value))
   if (
     read.items.length !== expectedCount ||
     targets.length !== expectedCount ||
-    expected.size !== expectedCount ||
-    A.some(targets, (node) => !expected.has(node.value))
+    HashSet.size(expected) !== expectedCount ||
+    A.some(targets, (node) => !HashSet.has(expected, node.value))
   )
     return yield* refuse("Stored item target mismatch")
   const crate = A.findFirst(read.items, (item) => item.sku === "XRR-0266")
   if (O.isNone(crate)) return yield* refuse("Missing control crate")
   const focus = target(read.organizationId, crate.value.id)
-  return { targets, focus }
+  return { targets: A.map(targets, (node) => node.value), focus }
 })
 
 /**
@@ -230,7 +231,10 @@ export const validateCatalog = Effect.fn("validateCatalog")(function* ({
   readonly read: ConfirmedRead.Encoded
   readonly shapes: string
   readonly expectedCount: number
-}) {
+}): Effect.fn.Return<
+  { readonly targets: ReadonlyArray<string>; readonly controls: ReadonlyArray<string>; readonly violations: number },
+  Invariant
+> {
   if (shapes !== catalogShapes().text) return yield* refuse("Catalog shapes are stale")
   const rules = new Store(new Parser().parse(shapes))
   if (
@@ -279,8 +283,8 @@ export const validateCatalog = Effect.fn("validateCatalog")(function* ({
   }
   return {
     targets: A.sort(
-      A.map(targets, (node) =>
-        Str.replace(Str.slice(node.value, vocabulary.base.length + 6), "/InventoryItemSpecification/", "/")
+      A.map(targets, (iri) =>
+        Str.replace(Str.slice(iri, vocabulary.base.length + 6), "/InventoryItemSpecification/", "/")
       ),
       Order.String
     ),
