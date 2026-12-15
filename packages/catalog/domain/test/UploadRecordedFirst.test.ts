@@ -7,7 +7,7 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertNone } from "@effect/vitest/utils"
+import { assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -102,7 +102,7 @@ layer(Layer.merge(world, SecureRandom.layerWebCrypto), { buildPerTest: true })("
       expect(seen1).toEqual([{ fact: "begun", uploadId: first.id, rowStored: false }])
       // The row is stored under the id the fact was sent with.
       const seen2 = yield* store.findUpload(first.id, marcus)
-      expect(O.isSome(seen2)).toBe(true)
+      assertTrue(O.isSome(seen2))
       const again = yield* imports.beginUpload(startOf("one-file")).pipe(as(marcus), Effect.flatMap(Effect.fromResult))
       expect(again.id).toBe(first.id)
       const seen3 = yield* Ref.get(sent)
@@ -157,7 +157,7 @@ layer(Layer.merge(world, SecureRandom.layerWebCrypto), { buildPerTest: true })("
       const kept = yield* imports.discardUpload({ params: { id: start.id } }).pipe(as(marcus), Effect.result)
       expect(kept).toEqual(Result.fail(StorageUnavailable.make({ during: "Write" })))
       const seen7 = yield* store.findUpload(start.id, marcus)
-      expect(O.isSome(seen7)).toBe(true)
+      assertTrue(O.isSome(seen7))
     })
   )
 })

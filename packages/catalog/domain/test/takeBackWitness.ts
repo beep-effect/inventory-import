@@ -223,8 +223,8 @@ const marks = [" is never reached: ", " are never reached: "]
 /** The rules a "never reached" line of the search names; none for any other line. */
 const namedBy = (reason: string): ReadonlyArray<string> =>
   A.flatMap(marks, (mark) => {
-    const [names, rest] = Str.split(reason, mark)
-    return rest === undefined ? [] : Str.split(names, ", ")
+    const [names, ...rest] = Str.split(reason, mark)
+    return A.isReadonlyArrayEmpty(rest) ? [] : Str.split(names, ", ")
   })
 
 /**
