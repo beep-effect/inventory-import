@@ -42,6 +42,8 @@ const ignoredPathSegments: ReadonlyArray<string> = [
   ".wrangler",
   ".alchemy"
 ]
+const workspaceRootSegments: ReadonlyArray<string> = ["apps", "packages"]
+const nonWatchableDirSegments: ReadonlyArray<string> = [...ignoredPathSegments, "src", "test"]
 
 const quoteString = (value: string): string =>
   O.getOrElse(UnknownValue.FromJson.encodeUnknownOption(value), () => `"${Str.replaceAll('"', '\\"')(value)}"`)
@@ -117,12 +119,10 @@ export const isBoundaryManifestPath = (relativePath: string): boolean => {
 const isWatchableWorkspaceDir = (normalized: string): boolean => {
   const segments = Str.split("/")(normalized)
   if (!Num.between({ minimum: 2, maximum: 4 })(A.length(segments))) return false
-  const top = A.head(segments).pipe(O.getOrElse(() => ""))
-  if (top !== "apps" && top !== "packages") return false
-  if (hasIgnoredSegment(segments) || A.contains(segments, "src") || A.contains(segments, "test")) {
-    return false
-  }
-  const leaf = A.last(segments).pipe(O.getOrElse(() => ""))
+  const top = O.getOrElse(A.head(segments), () => "")
+  if (!A.contains(workspaceRootSegments, top)) return false
+  if (A.some(nonWatchableDirSegments, (segment) => A.contains(segments, segment))) return false
+  const leaf = O.getOrElse(A.last(segments), () => "")
   return Str.isNonEmpty(leaf) && !Str.includes(".")(leaf)
 }
 
@@ -145,18 +145,6 @@ const byEntryDir: Order.Order<BoundaryManifestEntry> = Order.mapInput(
   (entry: BoundaryManifestEntry) => entry.dir
 )
 
-const entryOfWorkspace = (input: {
-  readonly workspace: Workspace
-  readonly relativeToRoot: (absolutePath: string) => string
-}): BoundaryManifestEntry =>
-  BoundaryManifestEntry.make({
-    dir: normalizeRelativePath(input.relativeToRoot(input.workspace.dir)),
-    name: input.workspace.manifest.name,
-    family: O.flatMap(input.workspace.manifest.beep, (beep) => beep.family),
-    context: O.flatMap(input.workspace.manifest.beep, (beep) => beep.context),
-    layer: O.flatMap(input.workspace.manifest.beep, (beep) => beep.layer)
-  })
-
 /**
  * Builds a canonical `BoundaryManifestSnapshot` from the root workspace patterns and discovered workspaces.
  *
@@ -170,7 +158,15 @@ export const snapshotFromWorkspaces = (input: {
   BoundaryManifestSnapshot.make({
     rootWorkspaces: A.sort(A.dedupe(input.rootWorkspaces), Order.String),
     packages: A.sort(
-      A.map(input.workspaces, (workspace) => entryOfWorkspace({ workspace, relativeToRoot: input.relativeToRoot })),
+      A.map(input.workspaces, (workspace) =>
+        BoundaryManifestEntry.make({
+          dir: normalizeRelativePath(input.relativeToRoot(workspace.dir)),
+          name: workspace.manifest.name,
+          family: O.flatMap(workspace.manifest.beep, (beep) => beep.family),
+          context: O.flatMap(workspace.manifest.beep, (beep) => beep.context),
+          layer: O.flatMap(workspace.manifest.beep, (beep) => beep.layer)
+        })
+      ),
       byEntryDir
     )
   })
@@ -264,6 +260,11 @@ export const extractLspFrames = (
   }
 }
 
+/**
+ * Extracts the decoded JSON payload of an LSP frame, returning `None` for malformed headers or JSON.
+ *
+ * @category getters
+ */
 export const decodeLspFrameJson = (frame: Uint8Array): O.Option<unknown> => {
   const boundary = findHeaderBoundary(frame)
   if (O.isNone(boundary)) return O.none()
