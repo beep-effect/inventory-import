@@ -58,7 +58,7 @@ export declare namespace FileType {
    * import type { FileType } from "@beep/schema/FileType"
    *
    * const written: FileType.Encoded = "Directory"
-   * console.log(written)
+   * written // => "Directory"
    * ```
    *
    * @category models
