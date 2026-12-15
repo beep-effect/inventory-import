@@ -341,7 +341,7 @@ describe("@beep/doc-text DOCX limits", () => {
     }
   ])(
     "refuses a DOCX over its limit on $name before Mammoth extraction",
-    Effect.fnUntraced(function* (row): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* (row): Effect.fn.Return<void, ExtractionResult | S.SchemaError> {
       const reason = yield* docxRefusal({ bytes: row.archive() })
       strictEqual(reason, "OutputLimitExceeded")
     })
@@ -353,7 +353,7 @@ describe("@beep/doc-text DOCX limits", () => {
     { partName: "nested/deep/styles%2Epart", target: "styles%2Epart" }
   ])(
     "budgets nested custom document styles at $target",
-    Effect.fnUntraced(function* (row): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* (row): Effect.fn.Return<void, ExtractionResult | S.SchemaError> {
       const reason = yield* docxRefusal({
         bytes: zipText({
           "_rels/.rels": mainRelationships("nested/deep/main.part"),
@@ -370,7 +370,7 @@ describe("@beep/doc-text DOCX limits", () => {
 
   it.effect(
     "honors the caller's smaller expanded-byte budget",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ExtractionResult | S.SchemaError> {
       const bytes = zipText({ "word/document.xml": documentXml(Str.repeat(16_384)("a")) })
       assertTrue(bytes.byteLength < 4_096)
       const reason = yield* docxRefusal({ bytes, maxMaterializedBytes: 4_096 })
@@ -424,7 +424,7 @@ describe("@beep/doc-text DOCX refusals", () => {
     }
   ])(
     "refuses $name as an extraction failure",
-    Effect.fnUntraced(function* (row): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* (row): Effect.fn.Return<void, ExtractionResult | S.SchemaError> {
       const reason = yield* docxRefusal({ bytes: row.archive() })
       strictEqual(reason, "FileExtractionFailed")
     })
