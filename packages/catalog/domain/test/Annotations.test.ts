@@ -89,16 +89,16 @@ const apis: ReadonlyArray<Serving> = [CatalogApi, CatalogMemberApi, CatalogServe
 
 describe("says what it is", () => {
   it("every Api and everything it serves: each command, its events and rejections, each view, stream and query", () => {
-    // The model's nineteen commands, the ImportStatus view, the ImportActs stream, the ImportReview query, both
+    // The model's nineteen commands, the ImportStatus view, the ImportActs and ImportHistory streams, the ImportReview query, both
     // history queries, the Result step's two, what a take-back would do now and the Items page's three.
-    expect(CatalogApi.serves.length).toBe(30)
-    // A member's six commands, the view, the stream and nine queries, and the server's nine commands, are
-    // twenty-six of those, each once (`CatalogApis.api.test.ts`, `ImportStatus.api.test.ts`,
-    // `ImportReview.api.test.ts`, `MySteps.api.test.ts`, `ImportResultCounts.test.ts`, `TakeBackPreview.test.ts`,
+    expect(CatalogApi.serves.length).toBe(31)
+    // A member's six commands, the view, the two streams and nine queries, and the server's nine commands, are
+    // twenty-seven of those, each once (`CatalogApis.api.test.ts`, `ImportStatus.api.test.ts`,
+    // `ImportReview.api.test.ts`, `ImportHistory.test.ts`, `MySteps.api.test.ts`, `ImportResultCounts.test.ts`, `TakeBackPreview.test.ts`,
     // `ItemQueries.api.test.ts`). Three of the item's are on neither:
     // the model's sagas send them, and `CatalogApi` holds what they say; its edit and its removal are the server's. Nor is `AuthorizeConfirmPlanExpiry`: the host's
     // sweep sends it to the model itself.
-    expect(CatalogMemberApi.serves.length + CatalogServerApi.serves.length).toBe(26)
+    expect(CatalogMemberApi.serves.length + CatalogServerApi.serves.length).toBe(27)
     expect(silentServed(apis)).toEqual([])
   })
 

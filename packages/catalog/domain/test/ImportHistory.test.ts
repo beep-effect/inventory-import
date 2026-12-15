@@ -1,0 +1,380 @@
+/**
+ * `ImportHistory` and its writer on a model of their own, in memory, with the import's events recorded on the store
+ * and read back in process through the `Session` middleware. A line is written once its numbers are stored: the
+ * confirm's when its items are written, the take-back's when its walk is done, each with the name read at the press
+ * and the numbers the write and the walk report, which the import's own state holds too. A reopening adds no line.
+ * A member of another organization is refused, and so is one removed since. Said plainly: tests of each case, not a
+ * proof.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as HashSet from "effect/HashSet"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
+import type * as Scope from "effect/Scope"
+import * as TestClock from "effect/testing/TestClock"
+
+import * as Domain from "@alchemy.run/domain"
+import type { ClientOf } from "@alchemy.run/domain/Api"
+import * as InMemory from "@alchemy.run/domain/InMemory"
+
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { formerMember } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
+import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
+import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
+import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
+import { ItemWriteSkip } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
+import { ItemKept } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
+import { Member } from "@inventory/kernel/Member"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, noVerdict } from "@inventory/kernel/SessionLookup"
+
+import {
+  ConfirmPressed,
+  Confirmed,
+  ImportHistory,
+  ImportHistoryLive,
+  TakeBackPressed,
+  TakenBack
+} from "../src/Import/ImportHistory.stream.ts"
+import { ImportHistoryWriter, ImportHistoryWriterLive } from "../src/Import/ImportHistoryWriter.projection.ts"
+import type { ImportEvent } from "../src/Import/events/ImportEvent.union.ts"
+import { RowKey } from "../src/values/RowKey.id.ts"
+import { columnsByHeading } from "./columnTexts.ts"
+import { sessionAs } from "./session.ts"
+
+const org = "org_prairie"
+const importId = ImportId.make("00000000-0000-4000-8000-000000000181")
+const firstPlan = "00000000-0000-4000-8000-000000000182"
+const secondPlan = "00000000-0000-4000-8000-000000000183"
+
+const ana: Actor = Actor.make({ organizationId: org, memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+const priya: Actor = Actor.make({
+  organizationId: org,
+  memberId: "priya",
+  name: "Priya",
+  role: "viewer",
+  agent: O.none()
+})
+// An admin of the second organization: a role is no key to another organization's history.
+const elena: Actor = Actor.make({
+  organizationId: "org_northline",
+  memberId: "elena",
+  name: "Elena",
+  role: "admin",
+  agent: O.none()
+})
+
+/** The model the history is tested on: the import, its history and the history's writer alone. */
+class ImportHistoryModel extends Domain.Model("ImportHistoryModel", {
+  aggregates: [Import],
+  streams: [ImportHistory],
+  projections: [ImportHistoryWriter]
+}) {}
+
+/** What a member may read of that model: the history. */
+class ImportHistoryApi extends Domain.Api("ImportHistoryApi", {
+  model: ImportHistoryModel,
+  commands: [],
+  streams: ["ImportHistory"]
+}) {}
+
+type Client = ClientOf<typeof ImportHistoryApi>
+type ListError = Effect.Error<ReturnType<Client["ImportHistory"]["list"]>>
+
+/** The model on a memory host on the test clock, over a member record in which a person can be removed. */
+const hosted = Effect.gen(function* () {
+  const removed = yield* Ref.make(HashSet.empty<string>())
+  const record = Layer.sync(SessionLookup, () => {
+    const verdictOf: SessionLookupShape["verdictOf"] = noVerdict
+    const memberNow: SessionLookupShape["memberNow"] = (asked) =>
+      Effect.map(Ref.get(removed), (gone) =>
+        HashSet.has(gone, asked.id)
+          ? O.none()
+          : O.some(
+              Member.make({
+                id: asked.id,
+                name: `Member ${asked.id}`,
+                role: "viewer",
+                organizationId: asked.organizationId,
+                organizationName: `Organization ${asked.organizationId}`
+              })
+            )
+      )
+    return SessionLookup.of({ verdictOf, memberNow })
+  })
+  const memory = yield* Effect.clockWith((clock) =>
+    Effect.succeed(InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() }))
+  )
+  const model = yield* Layer.build(
+    ImportHistoryModel.layer(Layer.mergeAll(ImportHistoryWriterLive, ImportHistoryLive)).pipe(
+      Layer.provide(memory.layer),
+      Layer.provide(record),
+      Layer.provide(draftRowsMemory)
+    )
+  ).pipe(Effect.orDie)
+  const imports = Context.get(model, Import)
+  const recorded = yield* Ref.make(0)
+  /** Records `events` on the import as decided elsewhere, and hands the writer what they deliver. */
+  const recordOn = Effect.fnUntraced(function* (...events: ReadonlyArray<ImportEvent>): Effect.fn.Return<void> {
+    // The instance's version is the count of events recorded so far, which each import must name.
+    const version = yield* Ref.getAndUpdate(recorded, (count) => count + events.length)
+    yield* imports
+      .import(Import.ref(importId), events, { commandId: `recorded-${version}`, expectedVersion: version })
+      .pipe(Effect.orDie)
+    yield* memory.control.drain
+  })
+  const clientAs = Effect.fnUntraced(function* (who: Actor): Effect.fn.Return<Client, never, Scope.Scope> {
+    const over = Layer.merge(sessionAs(who), Layer.succeedContext(model))
+    const built = yield* Layer.build(ImportHistoryApi.layerClientInProcess.pipe(Layer.provide(over)))
+    return Context.get(built, ImportHistoryApi.Client)
+  })
+  const remove = (who: Actor) => Ref.update(removed, HashSet.add(who.memberId))
+  /** The import as its own events left it: what the model stored. */
+  const life = imports.get(Import.ref(importId))
+  return { recordOn, clientAs, remove, life }
+})
+
+const stagedEvent = ImportStaged.Event.make({
+  organizationId: org,
+  fileName: "items.csv",
+  rows: 4,
+  columns: columnsByHeading,
+  by: "ana"
+})
+/** A confirm as the review stated it: one created, one replaced, one already there, one left out. */
+const confirmedAs = (press: { readonly change: number; readonly plan: string }) =>
+  ImportConfirmed.Event.make({ ...press, created: 1, updated: 1, already: 1, notImported: 1, by: "ana" })
+const writtenAsStated = ItemsWritten.Event.make({ plan: firstPlan, created: 1, updated: 1, skipped: [] })
+// The second write replaced nothing: the stored item had changed since the confirm.
+const writtenLess = ItemsWritten.Event.make({
+  plan: secondPlan,
+  created: 1,
+  updated: 0,
+  skipped: [ItemWriteSkip.make({ row: RowKey.make("row-3"), why: "ChangedSince" })]
+})
+// The press counted one replacement to put back; the walk found it changed since and kept it.
+const takenBackEvent = ImportTakenBack.Event.make({
+  change: 2,
+  removed: 1,
+  kept: 0,
+  restored: 1,
+  keptReplaced: 0,
+  by: "priya"
+})
+const walkedEvent = ItemsTakenBack.Event.make({
+  takeBack: 2,
+  removed: 1,
+  restored: 0,
+  kept: 0,
+  keptReplaced: 1,
+  keptRows: [ItemKept.make({ row: RowKey.make("row-3"), why: "ReplacedChangedSince" })],
+  by: "priya"
+})
+const reopenedEvent = ImportReopened.Event.make({ change: 3, by: "ana" })
+
+/** A confirm's line as plain data a test compares. */
+const confirmLine = (line: Confirmed) => ({
+  organizationId: line.organizationId,
+  plan: line.plan,
+  by: line.by,
+  byName: line.byName,
+  at: DateTime.formatIso(line.at),
+  created: line.created,
+  updated: line.updated,
+  already: line.already,
+  notImported: line.notImported
+})
+
+/** A take-back's line as plain data a test compares. */
+const takeBackLine = (line: TakenBack) => ({
+  organizationId: line.organizationId,
+  change: line.change,
+  by: line.by,
+  byName: line.byName,
+  at: DateTime.formatIso(line.at),
+  removed: line.removed,
+  restored: line.restored,
+  kept: line.kept
+})
+
+/** The four counts a confirmed import's own state holds: what the model stored. */
+const storedCounts = (life: ImportState.State) =>
+  A.map(A.filter([life], ImportState.guards.Imported), (imported) => ({
+    created: imported.created,
+    updated: imported.updated,
+    already: imported.already,
+    notImported: imported.notImported
+  }))
+
+/** The four counts of each confirm's line. */
+const lineCounts = (lines: ReadonlyArray<Confirmed>) =>
+  A.map(lines, (line) => ({
+    created: line.created,
+    updated: line.updated,
+    already: line.already,
+    notImported: line.notImported
+  }))
+
+/** Every entry of the import's history, oldest first, as `reader` reads it. */
+const entriesFor = Effect.fnUntraced(function* (
+  reader: Client
+): Effect.fn.Return<ReadonlyArray<ConfirmPressed | Confirmed | TakeBackPressed | TakenBack>, ListError> {
+  const page = yield* reader.ImportHistory.list(importId)
+  return A.map(page.entries, (entry) => entry.event)
+})
+
+describe("ImportHistory on a model of its own, from the import's own events", () => {
+  it.effect(
+    "a confirm's line is written when its items are, with the numbers stored; a take-back's when its walk is done; a reopening adds none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ListError, Scope.Scope> {
+      const host = yield* hosted
+      const reader = yield* host.clientAs(priya)
+      yield* host.recordOn(stagedEvent)
+      yield* TestClock.adjust("1 minute")
+      const pressed = yield* DateTime.now
+      const confirmedAt = DateTime.formatIso(pressed)
+      yield* host.recordOn(confirmedAs({ change: 1, plan: firstPlan }))
+      // Pressed and not yet written: who confirmed is kept, and there is no line.
+      const writing = yield* entriesFor(reader)
+      expect(A.map(writing, (entry) => entry._tag)).toEqual(["ImportHistoryConfirmPressed"])
+      expect(A.filter(writing, Confirmed.is)).toEqual([])
+
+      yield* TestClock.adjust("1 minute")
+      yield* host.recordOn(writtenAsStated)
+      const afterWrite = yield* entriesFor(reader)
+      const written = A.filter(afterWrite, Confirmed.is)
+      // One line, under the name the member record held at the press, at the time of the press, not of the write.
+      expect(A.map(written, confirmLine)).toEqual([
+        {
+          organizationId: org,
+          plan: firstPlan,
+          by: "ana",
+          byName: "Member ana",
+          at: confirmedAt,
+          created: 1,
+          updated: 1,
+          already: 1,
+          notImported: 1
+        }
+      ])
+      // The line's numbers are the ones the import's own state holds once its items are written.
+      const confirmed = yield* host.life
+      expect(lineCounts(written)).toEqual(storedCounts(confirmed))
+
+      yield* TestClock.adjust("1 minute")
+      const tookBack = yield* DateTime.now
+      const takenBackAt = DateTime.formatIso(tookBack)
+      yield* host.recordOn(takenBackEvent)
+      const walking = yield* entriesFor(reader)
+      expect(A.filter(walking, TakenBack.is)).toEqual([])
+      yield* TestClock.adjust("1 minute")
+      yield* host.recordOn(walkedEvent)
+      const afterWalk = yield* entriesFor(reader)
+      const walked = A.filter(afterWalk, TakenBack.is)
+      // What the walk did, not what the press counted: nothing put back, and one kept, the replaced one.
+      expect(A.map(walked, takeBackLine)).toEqual([
+        {
+          organizationId: org,
+          change: 2,
+          by: "priya",
+          byName: "Member priya",
+          at: takenBackAt,
+          removed: walkedEvent.removed,
+          restored: walkedEvent.restored,
+          kept: walkedEvent.kept + walkedEvent.keptReplaced
+        }
+      ])
+      expect(A.map(walked, (line) => line.kept)).toEqual([1])
+      // The import's own state holds what the walk removed.
+      const takenBack = yield* host.life
+      expect(A.map(walked, (line) => line.removed)).toEqual(
+        A.map(A.filter([takenBack], ImportState.guards.TakenBack), (taken) => taken.removed)
+      )
+
+      yield* host.recordOn(reopenedEvent)
+      const reopened = yield* entriesFor(reader)
+      expect(reopened.length).toBe(4)
+
+      yield* host.recordOn(confirmedAs({ change: 4, plan: secondPlan }))
+      yield* host.recordOn(writtenLess)
+      const all = yield* entriesFor(reader)
+      expect(A.map(all, (entry) => entry._tag)).toEqual([
+        "ImportHistoryConfirmPressed",
+        "ImportHistoryConfirmed",
+        "ImportHistoryTakeBackPressed",
+        "ImportHistoryTakenBack",
+        "ImportHistoryConfirmPressed",
+        "ImportHistoryConfirmed"
+      ])
+      // The second write replaced one item fewer than the review stated: the line says what was stored.
+      const second = A.filter(A.filter(all, Confirmed.is), (line) => line.plan === secondPlan)
+      expect(lineCounts(second)).toEqual([{ created: 1, updated: 0, already: 1, notImported: 2 }])
+      const confirmedAgain = yield* host.life
+      expect(lineCounts(second)).toEqual(storedCounts(confirmedAgain))
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a line keeps the name read at the press; a member removed before a press is a former member",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ListError, Scope.Scope> {
+      const host = yield* hosted
+      const reader = yield* host.clientAs(ana)
+      yield* host.recordOn(stagedEvent, confirmedAs({ change: 1, plan: firstPlan }))
+      // Priya, who will take the import back, is removed before her press is written; Ana's name was read already.
+      yield* host.remove(priya)
+      yield* host.recordOn(writtenAsStated, takenBackEvent, walkedEvent)
+      const entries = yield* entriesFor(reader)
+      expect(A.map(A.filter(entries, Confirmed.is), (line) => line.byName)).toEqual(["Member ana"])
+      expect(A.map(A.filter(entries, TakenBack.is), (line) => line.byName)).toEqual([formerMember])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "an input handed with no press before it writes no line",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ListError, Scope.Scope> {
+      const host = yield* hosted
+      const reader = yield* host.clientAs(ana)
+      yield* host.recordOn(stagedEvent, confirmedAs({ change: 1, plan: firstPlan }))
+      // A write that names another plan than the one pressed.
+      yield* host.recordOn(ItemsWritten.Event.make({ plan: secondPlan, created: 1, updated: 1, skipped: [] }))
+      const entries = yield* entriesFor(reader)
+      expect(A.map(entries, (entry) => entry._tag)).toEqual(["ImportHistoryConfirmPressed"])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a member of another organization is refused the history, and a member removed since is too",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const host = yield* hosted
+      const member = yield* host.clientAs(priya)
+      const other = yield* host.clientAs(elena)
+      yield* host.recordOn(stagedEvent, confirmedAs({ change: 1, plan: firstPlan }), writtenAsStated)
+      const refusal = yield* Effect.result(NotPermitted.make({ required: "viewer" }))
+      const read = yield* Effect.result(member.ImportHistory.list(importId))
+      expect(read).not.toEqual(refusal)
+      const otherList = yield* Effect.result(other.ImportHistory.list(importId))
+      const otherPeek = yield* Effect.result(other.ImportHistory.peek(importId))
+      expect(otherList).toEqual(refusal)
+      expect(otherPeek).toEqual(refusal)
+      yield* host.remove(priya)
+      const removedList = yield* Effect.result(member.ImportHistory.list(importId))
+      expect(removedList).toEqual(refusal)
+    }, Effect.scoped)
+  )
+})
