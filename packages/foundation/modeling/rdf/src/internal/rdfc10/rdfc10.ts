@@ -42,7 +42,7 @@ const byCodePoint: Order.Order<string> = Order.mapInput(Order.Array(Order.Number
  * It differs from JavaScript's default UTF-16 order only when a
  * supplementary-plane character meets a character in U+E000 to U+FFFF.
  *
- * @category formatting
+ * @category converting
  */
 export const sortByCodePoint = (lines: Iterable<string>): Array<string> => A.sort(lines, byCodePoint)
 

@@ -46,7 +46,7 @@ export interface TableAnnotationOf<Row> {
  * Describes an optional column on both sides of the decoding boundary. Effect keeps an annotation attached before
  * OptionFromOptionalKey on the encoded key, while the definition reader uses the decoded field's annotations.
  *
- * @category constructors
+ * @category combinators
  */
 export const annotateOptionalColumn =
   (annotations: Pick<S.Annotations.Key<unknown>, "title" | "description" | "dataTableColumn">) =>

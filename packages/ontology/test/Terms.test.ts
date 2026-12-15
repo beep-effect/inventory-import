@@ -43,10 +43,10 @@ describe("the vocabulary", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* Vocabulary.decodeEffect(vocabulary, strict)
       const list = yield* ExceptionList.decodeEffect(exceptions, strict)
-      expect(vocabulary.version).toBe("0.2.0")
-      expect(R.size(decoded.classes)).toBe(17)
-      expect([R.size(decoded.objectProperties), R.size(decoded.datatypeProperties)]).toStrictEqual([34, 28])
-      expect(R.size(decoded.schemes)).toBe(9)
+      expect(vocabulary.version).toBe("0.3.0")
+      expect(R.size(decoded.classes)).toBe(29)
+      expect([R.size(decoded.objectProperties), R.size(decoded.datatypeProperties)]).toStrictEqual([62, 39])
+      expect(R.size(decoded.schemes)).toBe(18)
       expect(R.keys(decoded.gist.properties)).toStrictEqual([
         "isCategorizedBy",
         "isAbout",
@@ -55,7 +55,7 @@ describe("the vocabulary", () => {
         "hasAddress"
       ])
       expect(
-        coherenceFindings({ vocabulary: decoded, exceptions: list, decisions: HashSet.make(97, 111, 176) })
+        coherenceFindings({ vocabulary: decoded, exceptions: list, decisions: HashSet.make(97, 111, 176, 180) })
       ).toEqual([])
     })
   )

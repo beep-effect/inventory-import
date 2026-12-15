@@ -82,7 +82,7 @@ export declare namespace RawEdit {
  * computeEdits("name: Ada", "name: Ada").length // => 0
  * ```
  *
- * @category getters
+ * @category converting
  */
 export const computeEdits: {
   /**

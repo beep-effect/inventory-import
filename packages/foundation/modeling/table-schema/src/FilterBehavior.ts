@@ -50,7 +50,7 @@ type PropertyNameOrSelector = string | PropertySelector
  * kinds // => ["Property", "TitleProperty"]
  * ```
  *
- * @category constructors
+ * @category converting
  */
 export const toSelector = (property: PropertyNameOrSelector): PropertySelector =>
   P.isString(property) ? PropertyByName.make({ apiName: PropertyApiName.make(property) }) : property
@@ -266,7 +266,7 @@ const isNot = ObjectFilter.isAnyOf(["Not"])
  * parts // => ["And", 2]
  * ```
  *
- * @category constructors
+ * @category combinators
  */
 export const every = (filters: ReadonlyArray<ObjectFilter>): And => And.make({ filters })
 
@@ -283,7 +283,7 @@ export const every = (filters: ReadonlyArray<ObjectFilter>): And => And.make({ f
  * parts // => ["Or", 2]
  * ```
  *
- * @category constructors
+ * @category combinators
  */
 export const some = (filters: ReadonlyArray<ObjectFilter>): Or => Or.make({ filters })
 

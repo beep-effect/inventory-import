@@ -33,6 +33,8 @@ import type { Concept, XsdDatatype } from "@beep/vocabulary/Model"
 import { Deprecation, GistProperty, ParentLink, RangeTarget, Vocabulary } from "@beep/vocabulary/Model"
 import { RdfVocab } from "@beep/vocabulary/Rdf"
 
+import { catalogAxioms } from "@inventory/kernel/Terms"
+
 import { Iri, Triple, byCodePoint, link, literal, text } from "./Graph.schema.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -557,6 +559,8 @@ const owlFile = (vocabulary: Vocabulary): FileProjection => {
       ...liveOrRetired(inv(key), entry.deprecation, inv, () => [
         ...domainOf(key, entry.domain),
         ...RangeTarget.match(entry.range, {
+          External: ({ key: name }) =>
+            name === "Unspecified" ? [] : [link(inv(key), term("rdfs", "range"), gist(name))],
           Class: (range) => [link(inv(key), term("rdfs", "range"), inv(range.key))],
           // Section 2.2: a concept of a scheme is no class, so no range is written.
           Scheme: () => []
@@ -567,6 +571,10 @@ const owlFile = (vocabulary: Vocabulary): FileProjection => {
   ]
   const datatypeProperties = [
     ...gistAttributes,
+    // OWL 2 DL needs an explicit declaration for calendar days outside its built-in datatype map.
+    ...(A.some(R.values(vocabulary.datatypeProperties), (entry) => entry.datatype === "xsd:date")
+      ? [link(term("xsd", "date"), type, term("rdfs", "Datatype"))]
+      : []),
     ...A.flatMap(R.toEntries(vocabulary.datatypeProperties), ([key, entry]) => [
       link(inv(key), type, term("owl", "DatatypeProperty")),
       ...wordsOf(inv(key), entry),
@@ -580,7 +588,27 @@ const owlFile = (vocabulary: Vocabulary): FileProjection => {
   // A retired concept is still an individual a stored code names: it stays a named individual and states its
   // retirement here as in the SKOS file (report 12 section 3). Its typing by the class it is also an instance of is a
   // class assertion, a logical axiom of OWL 2, so it goes with the others (decision 33).
+  const catalog = R.has(vocabulary.classes, "InventoryItemSpecification")
+  const axioms = catalog
+    ? [
+        ...A.map(catalogAxioms.disjoint, ([left, right]) => link(inv(left), term("owl", "disjointWith"), inv(right))),
+        ...A.flatMap(R.toEntries(catalogAxioms.individuals), ([id, individual]) => [
+          link(inv(id), type, term("owl", "NamedIndividual")),
+          link(inv(id), type, inv(individual.type)),
+          text(inv(id), term("skos", "prefLabel"), individual.label, language),
+          text(inv(id), term("skos", "definition"), individual.definition, language)
+        ]),
+        ...A.map(R.toEntries(catalogAxioms.dimensions), ([unit, dimension]) =>
+          link(
+            conceptIri(vocabulary, "UnitOfMeasureCodeScheme", unit),
+            inv("hasDimension"),
+            conceptIri(vocabulary, "MeasurementDimensionScheme", dimension)
+          )
+        )
+      ]
+    : []
   const individuals = conceptTriples(vocabulary, ({ subject, scheme, concept }) => [
+    ...(scheme === "MeasurementDimensionScheme" ? [link(subject, type, gist("Aspect"))] : []),
     link(subject, type, term("owl", "NamedIndividual")),
     ...liveOrRetired(
       subject,
@@ -601,9 +629,10 @@ const owlFile = (vocabulary: Vocabulary): FileProjection => {
       classes,
       objectProperties,
       datatypeProperties,
-      individuals
+      individuals,
+      axioms
     ],
-    predicates: owlPredicates
+    predicates: catalog ? [...owlPredicates, inv("hasDimension")] : owlPredicates
   }
 }
 
@@ -627,7 +656,7 @@ export const owlProjection: {
    * import { ProjectContext, owlProjection } from "./Project.rules.ts"
    *
    * const context = ProjectContext.make(await Effect.runPromise(threadContext))
-   * owlProjection("packages/kernel/src/Terms.vocab.ts")(context).sections.length // => 7
+   * owlProjection("packages/kernel/src/Terms.vocab.ts")(context).sections.length // => 8
    * ```
    */
   (source: string): (context: ProjectContext) => Projection
@@ -642,7 +671,7 @@ export const owlProjection: {
    * import { ProjectContext, owlProjection } from "./Project.rules.ts"
    *
    * const context = ProjectContext.make(await Effect.runPromise(threadContext))
-   * owlProjection(context, "packages/kernel/src/Terms.vocab.ts").sections.length // => 7
+   * owlProjection(context, "packages/kernel/src/Terms.vocab.ts").sections.length // => 8
    * ```
    */
   (context: ProjectContext, source: string): Projection

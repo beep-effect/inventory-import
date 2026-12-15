@@ -30,7 +30,7 @@ Enrol the catalog item records ([StoredItem](../../packages/catalog/contract/src
 
 ## Acceptance
 
-- [ ] Step 1's stored-record field inventory (`ItemFields`, `StoredItem`, `Vendor`, including `aisleLabel`, `createdAt`, `createdBy`, `revision`) and legal app-to-ontology test boundary are documented, and Slice 2's required open decisions are answered by Benjamin with concrete stored rows.
+- [x] Step 1's stored-record field inventory (`ItemFields`, `StoredItem`, `Vendor`, including `aisleLabel`, `createdAt`, `createdBy`, `revision`) and legal app-to-ontology test boundary are documented, and Slice 2's required open decisions are answered by Benjamin with concrete stored rows.
 - [ ] A Slice 2 terms design report and one accepting decision approve every new catalog/value term, gist parent, disjointness pair, and concept scheme before adding them to `packages/kernel/src/Terms.vocab.ts`, enrolling catalog records in `packages/ontology/enrolment.json` (gates 5 and 7 passing), and advancing the ontology version + `packages/ontology/RELEASES.md`.
 - [ ] The projector deterministically emits closed SHACL Core shapes from enrolled record schemas (`git diff --exit-code packages/ontology/generated` after a second write), re-parsed without error and verified against the chosen SHACL Core engine.
 - [ ] Gate 11 verifies 155 distinct stored item targets and zero SHACL violations on the confirmed `Imports.slow.test.ts` read, fails with expected focus node and path on planted counterexamples (removed required name, unknown predicate), and passes again when restored.
@@ -38,6 +38,7 @@ Enrol the catalog item records ([StoredItem](../../packages/catalog/contract/src
 
 ## Decisions
 
+- [Accept the catalog and value register in report 20](../../explorations/erp-ontology/decisions/2026-12-15-accept-the-catalog-and-value-register.md)
 - [Catalog terms with SHACL is the second ERP ontology slice (decision 124)](../../explorations/erp-ontology/decisions/2026-12-14-catalog-terms-with-shacl-is-the-second-slice.md)
 - [Queries walk the class hierarchy](../../explorations/erp-ontology/decisions/2026-11-26-queries-walk-the-class-hierarchy.md)
 - [Start app-sandbox and erp-ontology Slice 2 (catalog-and-shacl), holding kit-description for next wave](../../decisions/2026-12-15-start-app-sandbox-and-catalog-and-shacl.md)

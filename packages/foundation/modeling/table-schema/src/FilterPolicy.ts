@@ -272,7 +272,7 @@ const structOperators = ["IsNull"] as const
  * verdicts // => [true, false, false, true, false, ["IsNull"]]
  * ```
  *
- * @category predicates
+ * @category constants
  */
 export const allowedOperators = {
   Boolean: identityOperators,
@@ -321,7 +321,7 @@ export type OperatorOf<T extends PropertyTypeKind> = (typeof allowedOperators)[T
  * verdicts // => [true, true, false]
  * ```
  *
- * @category predicates
+ * @category getters
  */
 export const operatorsOf = (type: PropertyType): ReadonlyArray<PropertyOperator> =>
   PropertyType.guards.Array(type)
@@ -390,7 +390,7 @@ const noOperand: ReadonlyArray<OperandFamily> = A.empty()
 /**
  * The operand families a comparison with each property type admits, keyed by type tag.
  *
- * @category predicates
+ * @category constants
  */
 export const allowedOperands: { readonly [K in PropertyTypeKind]: ReadonlyArray<OperandFamily> } = {
   Boolean: ["Boolean"],
@@ -422,7 +422,7 @@ export const allowedOperands: { readonly [K in PropertyTypeKind]: ReadonlyArray<
  * operandsOf(ArrayType.make({ elementType: LongType.make({}) })) // => ["Text", "Number"]
  * ```
  *
- * @category predicates
+ * @category getters
  */
 export const operandsOf = (type: PropertyType): ReadonlyArray<OperandFamily> => allowedOperands[operandType(type).type]
 
@@ -689,7 +689,7 @@ const checkOperands =
 /**
  * Checks a filter against the properties of an object type and returns every violation, in tree order.
  *
- * @category predicates
+ * @category getters
  */
 export const checkFilter: {
   /**
