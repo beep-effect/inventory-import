@@ -222,6 +222,8 @@ export declare namespace CursorEditReply {
   }
 }
 
+const separator = "\n\n"
+
 /**
  * The reply Cursor reads for the words of one call, cut to `cursorContextLimit` characters so Cursor keeps them; none
  * when there are no words.
@@ -233,6 +235,21 @@ export const cursorReplyOf = (said: ReadonlyArray<string>): O.Option<string> =>
     onEmpty: () => O.none(),
     onNonEmpty: (words) =>
       CursorEditReply.FromJson.encodeOption(
-        CursorEditReply.make({ additional_context: Str.takeLeft(A.join(words, "\n\n"), cursorContextLimit) })
+        CursorEditReply.make({ additional_context: Str.takeLeft(A.join(words, separator), cursorContextLimit) })
       )
   })
+
+/**
+ * Cursor's reply and the number of files whose answers fit in full, including silent files in the original order.
+ * The first spoken answer has no separator before it. A cut inside an answer leaves its correction unconfirmed.
+ *
+ * @category converting
+ */
+export const cursorDeliveryOf = (answers: ReadonlyArray<O.Option<string>>) => {
+  const gap = Str.length(separator)
+  const ends = A.scan(answers, -gap, (end, words) => (O.isSome(words) ? end + gap + Str.length(words.value) : end))
+  return {
+    line: cursorReplyOf(A.getSomes(answers)),
+    complete: A.takeWhile(A.drop(ends, 1), (end) => end <= cursorContextLimit).length
+  }
+}
