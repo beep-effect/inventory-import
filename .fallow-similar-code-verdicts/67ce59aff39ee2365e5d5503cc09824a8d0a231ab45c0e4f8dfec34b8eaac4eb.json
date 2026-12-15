@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:67ce59aff39ee2365e5d5503cc09824a8d0a231ab45c0e4f8dfec34b8eaac4eb",
+  "review_key": "similar-code:review:v1:600a5e5c278b570f0fcde9805240aaca2c7717033873f441915cf962d5f124fa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "putConfirmed sets the server's confirmed view, invalidates the reads a confirm changes and follows its items; changeView applies a local change to a view already held and does nothing without one. Different sources and effects."
+}

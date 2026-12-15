@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8a2904f84ea8c7a7e9cc4f925c953eaa6c17e7fd646da9a44ef0627112bc4cfa",
+  "review_key": "similar-code:review:v1:c22264981bad576bad5d2be4096916df9d245e40cdaf5bf6c0a0e55d90a34184",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "queryOf maps the old address parameters onto ItemQuery for the in-memory store tests; byName is a story's fixture query (first page of ten by name with given filters). Test helpers in two packages with different inputs; both only call ItemQuery.make."
+}
