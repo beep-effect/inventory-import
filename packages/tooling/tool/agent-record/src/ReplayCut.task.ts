@@ -27,7 +27,8 @@ import type { Sha256 } from "@beep/agent-record-model/Common"
 import type { ObjectKey } from "@beep/agent-record-model/Evidence"
 import { EvidenceKind, LinkTarget } from "@beep/agent-record-model/Link"
 import { loopBar } from "@beep/agent-record-model/LoopProposal"
-import { CommitId, type Rework } from "@beep/agent-record-model/Outcome"
+import type { Rework } from "@beep/agent-record-model/Outcome"
+import { CommitId } from "@beep/agent-record-model/Outcome"
 import {
   Failure,
   ReplayCandidate,

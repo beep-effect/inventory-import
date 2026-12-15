@@ -19,7 +19,8 @@ import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { Measure, loopLabel } from "@beep/agent-record-model/LoopProposal"
-import { type CommitId, PullState } from "@beep/agent-record-model/Outcome"
+import type { CommitId } from "@beep/agent-record-model/Outcome"
+import { PullState } from "@beep/agent-record-model/Outcome"
 
 import { TransferStopped } from "./AgentRecordTool.errors.ts"
 import type { EnrolledRepository, LocalEnrollment } from "./LocalEnrollment.schema.ts"
