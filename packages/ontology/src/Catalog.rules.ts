@@ -120,6 +120,30 @@ export const catalogGraph = (read: ConfirmedRead.Encoded) => {
       link(node, "issuedBy", tenant)
     }
   }
+  const describeStock = (item: Node, row: StoredItem.Encoded, base: Node) => {
+    if (row.stocking.kind === "Discontinued") value(item, "discontinuedOn", row.stocking.on)
+    for (const [index, tag] of row.tags.entries()) {
+      const word = namedNode(item.value + "/tag/" + index)
+      link(item, "taggedWith", word)
+      graph.addQuad(word, type, namedNode(vocabulary.gist.namespace + "Tag"))
+      value(word, "name", tag)
+    }
+    if (row.dimensions !== null)
+      for (const axis of ["length", "width", "height"] as const)
+        quantity(item, axis, row.dimensions[axis], unit(row.dimensions.unit))
+    if (row.reorderPoint !== null) quantity(item, "reorderPoint", row.reorderPoint, base)
+  }
+  const offers = (item: Node, row: StoredItem.Encoded) => {
+    for (const [index, offer] of row.vendors.entries()) {
+      const vendor = child(item, "offer/" + index, "VendorItem")
+      link(vendor, "offeredItem", item)
+      value(vendor, "vendorName", offer.vendorName)
+      if (offer.vendorSku !== null) identifier(vendor, offer.vendorSku, "vendorSku")
+      money(vendor, "unitPrice", offer.unitCost)
+      if (offer.leadTimeDays !== null) quantity(vendor, "leadTime", offer.leadTimeDays, inv("day"))
+      value(vendor, "isPreferred", offer.isPreferred)
+    }
+  }
   for (const row of read.items) {
     const item = target(read.organizationId, row.id)
     graph.addQuad(item, type, inv("InventoryItemSpecification"))
@@ -133,17 +157,8 @@ export const catalogGraph = (read: ConfirmedRead.Encoded) => {
     link(item, "baseUnit", base)
     link(item, "trackingMethod", inv("TrackingMethodScheme-" + (row.lotTracked ? "lot" : "untracked")))
     link(item, "lifecycleState", inv("ItemLifecycleScheme-" + Str.toLowerCase(row.stocking.kind)))
-    if (row.stocking.kind === "Discontinued") value(item, "discontinuedOn", row.stocking.on)
-    for (const [index, tag] of row.tags.entries()) {
-      const word = namedNode(item.value + "/tag/" + index)
-      link(item, "taggedWith", word)
-      graph.addQuad(word, type, namedNode(vocabulary.gist.namespace + "Tag"))
-      value(word, "name", tag)
-    }
-    if (row.dimensions !== null)
-      for (const axis of ["length", "width", "height"] as const)
-        quantity(item, axis, row.dimensions[axis], unit(row.dimensions.unit))
-    if (row.reorderPoint !== null) quantity(item, "reorderPoint", row.reorderPoint, base)
+    describeStock(item, row, base)
+    offers(item, row)
     const cost = child(item, "cost/" + encode(read.batchId), "CostObservation")
     link(cost, "costOf", item)
     link(cost, "costBasis", inv("CostBasisScheme-stated"))
@@ -163,17 +178,24 @@ export const catalogGraph = (read: ConfirmedRead.Encoded) => {
     link(position, "hasMeasure", measure)
     link(measure, "measureKind", inv("InventoryMeasureKindScheme-onHand"))
     quantity(measure, "hasQuantity", row.quantityOnHand, base)
-    for (const [index, offer] of row.vendors.entries()) {
-      const vendor = child(item, "offer/" + index, "VendorItem")
-      link(vendor, "offeredItem", item)
-      value(vendor, "vendorName", offer.vendorName)
-      if (offer.vendorSku !== null) identifier(vendor, offer.vendorSku, "vendorSku")
-      money(vendor, "unitPrice", offer.unitCost)
-      if (offer.leadTimeDays !== null) quantity(vendor, "leadTime", offer.leadTimeDays, inv("day"))
-      value(vendor, "isPreferred", offer.isPreferred)
-    }
   }
   return graph
+}
+
+const storedTargets = (graph: Store, read: ConfirmedRead.Encoded, expectedCount: number) => {
+  const targets = graph.getSubjects(type, inv("InventoryItemSpecification"), null)
+  const expected = new Set(A.map(read.items, (item) => target(read.organizationId, item.id).value))
+  if (
+    read.items.length !== expectedCount ||
+    targets.length !== expectedCount ||
+    expected.size !== expectedCount ||
+    A.some(targets, (node) => !expected.has(node.value))
+  )
+    throw new Error("Stored item target mismatch")
+  const crate = A.findFirst(read.items, (item) => item.sku === "XRR-0266")
+  if (O.isNone(crate)) throw new Error("Missing control crate")
+  const focus = target(read.organizationId, crate.value.id)
+  return { targets, focus }
 }
 
 /** Check the committed shapes and return evidence only after both controls and restoration pass. */
@@ -199,18 +221,7 @@ export const validateCatalog = Effect.fn("validateCatalog")(function* ({
     throw new Error("Missing stored target")
   const validator = new Validator(rules, { factory })
   const graph = catalogGraph(read)
-  const targets = graph.getSubjects(type, inv("InventoryItemSpecification"), null)
-  const expected = new Set(A.map(read.items, (item) => target(read.organizationId, item.id).value))
-  if (
-    read.items.length !== expectedCount ||
-    targets.length !== expectedCount ||
-    expected.size !== expectedCount ||
-    A.some(targets, (node) => !expected.has(node.value))
-  )
-    throw new Error("Stored item target mismatch")
-  const crate = A.findFirst(read.items, (item) => item.sku === "XRR-0266")
-  if (O.isNone(crate)) throw new Error("Missing control crate")
-  const focus = target(read.organizationId, crate.value.id)
+  const { targets, focus } = storedTargets(graph, read, expectedCount)
   const conform = Effect.gen(function* () {
     const report = yield* Effect.promise(() => validator.validate({ dataset: graph }))
     if (!report.conforms || report.results.length !== 0)

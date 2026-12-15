@@ -9,11 +9,14 @@ import * as Str from "effect/String"
 
 import { vocabulary } from "@inventory/kernel/Terms"
 
-import fixture from "../fixtures/cq/catalog.fixture.ttl?raw"
+import days from "../fixtures/cq/catalog-days.fixture.ttl?raw"
+import catalog from "../fixtures/cq/catalog.fixture.ttl?raw"
 import owl from "../generated/inventory.owl.ttl?raw"
 import { readTurtle } from "../src/Turtle.rules.ts"
 import { ask } from "./support/ask.ts"
 
+// OWL 2 DL permits the declared date range but excludes literals of this non-built-in datatype.
+const fixture = catalog + "\n" + days
 const inv = vocabulary.namespace
 const f = vocabulary.base + "/fixture/catalog/"
 const prefix = `PREFIX inv: <${inv}> PREFIX f: <${f}> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> PREFIX xsd: <http://www.w3.org/2001/XMLSchema#> `

@@ -694,6 +694,11 @@ const notationFindings: {
     )
 )
 
+const pathLimit = (record: string) =>
+  record === "InventoryItemSpecification"
+    ? { steps: 3, message: "a catalog path takes three node steps at most" }
+    : { steps: 1, message: "a path takes one node step at most" }
+
 /** P7 on one path: section 4.3's rule, read from the record's class down the path. */
 const pathFindings: {
   (
@@ -715,16 +720,8 @@ const pathFindings: {
     const { vocabulary } = context
     const at = O.some(field.name)
     const bad = (detail: string) => finding(entry, "P7", at, detail)
-    const lengthFindings =
-      path.nodes.length > (record === "InventoryItemSpecification" ? 3 : 1)
-        ? [
-            bad(
-              record === "InventoryItemSpecification"
-                ? "a catalog path takes three node steps at most"
-                : "a path takes one node step at most"
-            )
-          ]
-        : []
+    const limit = pathLimit(record)
+    const lengthFindings = path.nodes.length > limit.steps ? [bad(limit.message)] : []
     const [parent, byStep] = A.mapAccum(
       path.nodes,
       record,
@@ -759,10 +756,9 @@ const pathFindings: {
         const nodeFindings = O.contains(nodeSide, node.value)
           ? []
           : [bad(`${step.property}'s ${nodeSideName} is not ${node.value}, the class of the node it makes`)]
-        const parentFindings =
-          O.isNone(parentSide) || O.exists(parentSide, (side) => Iterable.contains(lineage(vocabulary, parent), side))
-            ? []
-            : [bad(`${step.property}'s ${parentSideName} is neither ${parent} nor an ancestor of it`)]
+        const parentFindings = domainFits(vocabulary, parentSide, parent)
+          ? []
+          : [bad(`${step.property}'s ${parentSideName} is neither ${parent} nor an ancestor of it`)]
         const fixedFindings = A.flatMap(step.fixed, (fix) => {
           const fixProperty = O.flatMap(context.local(fix.property), (local) => propertyOf(vocabulary, local))
           const concept = O.flatMap(context.local(fix.concept), (local) => conceptOf(vocabulary, local))

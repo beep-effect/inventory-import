@@ -489,6 +489,10 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
     "Gate 3 refuses a foreign datatype on a definition of a known vocabulary term",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const { vocabulary } = yield* threadContext
+      const declaration = (iri: Iri) => `<${iri}> a <${term("rdfs", "Datatype")}> .`
+      expect(committedOwl).toContain("xsd:date a rdfs:Datatype")
+      const other = yield* refusedIn("Owl", declaration(term("xsd", "string")), vocabulary)
+      expect(other).toContainEqual(["Namespace", term("xsd", "string")])
       const datatype = "https://example.org/ontology/custom"
       const statement = (iri: Iri): string =>
         `<${vocabulary.namespace}Member> <${term("skos", "definition")}> "A member"^^<${iri}> .`

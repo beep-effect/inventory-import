@@ -2315,7 +2315,8 @@ describe("gate 8, the guards on the fixture's two parts", () => {
         "CQ-P07.fixture.ttl",
         "CQ-P03.fixture.ttl",
         "sutton-party.ttl",
-        "catalog.fixture.ttl"
+        "catalog.fixture.ttl",
+        "catalog-days.fixture.ttl"
       ])
       const texts = yield* Effect.forEach(
         handWrittenFixtures,

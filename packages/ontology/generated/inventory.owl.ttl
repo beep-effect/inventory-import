@@ -614,6 +614,8 @@ gist:isAbout a owl:ObjectProperty .
 
 gist:isCategorizedBy a owl:ObjectProperty .
 
+xsd:date a rdfs:Datatype .
+
 inv:accountEmail a owl:DatatypeProperty ;
     rdfs:domain inv:SignInAccount ;
     rdfs:range xsd:string ;

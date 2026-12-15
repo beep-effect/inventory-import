@@ -67,6 +67,16 @@ it.effect(
   "checks the target set, both focus/path controls and restoration",
   Effect.fnUntraced(function* () {
     const read = yield* fixture()
+    const graph = catalogGraph(read)
+    const date = DataFactory.namedNode("http://www.w3.org/2001/XMLSchema#date")
+    for (const [key, day] of [
+      ["discontinuedOn", crate.stocking.on],
+      ["firstReceivedOn", crate.firstReceivedOn]
+    ] as const) {
+      expect(graph.getObjects(null, DataFactory.namedNode(vocabulary.namespace + key), null)).toEqual([
+        DataFactory.literal(day, date)
+      ])
+    }
     const result1 = yield* validateCatalog({ read, shapes, expectedCount: 1 })
     expect(result1).toMatchObject({ controls: ["name", "unknown"], violations: 0 })
     const result2 = yield* Effect.exit(validateCatalog({ read, shapes, expectedCount: 155 }))

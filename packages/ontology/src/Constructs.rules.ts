@@ -559,6 +559,9 @@ export const constructFindings = (input: ConstructInput): ReadonlyArray<Construc
     const placed = O.contains(document, subject) || A.some(nodeHomes, (home) => under(home)(subject))
     return placed ? [] : [found(subject, "Namespace", "the subject is no term, no document and no node of the graph")]
   }
+  // Only this exact declaration may use a registry datatype as its subject.
+  const declaresDate =
+    kind === "Owl" && A.some(R.values(vocabulary.datatypeProperties), (entry) => entry.datatype === "xsd:date")
   const subjectFindings: {
     (subject: Iri): (statement: ParsedTriple) => ReadonlyArray<ConstructFinding>
     (statement: ParsedTriple, subject: Iri): ReadonlyArray<ConstructFinding>
@@ -626,6 +629,13 @@ export const constructFindings = (input: ConstructInput): ReadonlyArray<Construc
   }
   return A.flatMap(statements, (statement) => {
     const subject = statement.subject
+    if (
+      declaresDate &&
+      ParsedNode.guards.Iri(subject) &&
+      subject.iri === term("xsd", "date") &&
+      isType(statement, term("rdfs", "Datatype"))
+    )
+      return []
     const subjects = ParsedNode.guards.Iri(subject) ? subjectFindings(statement, subject.iri) : []
     return [
       ...blankFindings(statement),

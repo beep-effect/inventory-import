@@ -4,7 +4,7 @@
 
 f:crate a inv:InventoryItemSpecification ; inv:inTenant f:prairie ; inv:name "Fiberglass Crate" ;
  inv:identifiedBy f:sku ; inv:lifecycleState inv:ItemLifecycleScheme-discontinued ;
- inv:discontinuedOn "2025-02-26"^^xsd:date ; inv:length f:l ; inv:width f:w ; inv:height f:h .
+ inv:length f:l ; inv:width f:w ; inv:height f:h .
 f:sku a inv:ItemIdentifier ; inv:issuedBy f:prairie ; inv:identifierKey "XRR-0266" ;
  inv:identifierKind inv:IdentifierKindScheme-sku ; inv:identifierText "XRR-0266" .
 f:other a inv:InventoryItemSpecification ; inv:inTenant f:elsewhere ; inv:name "Other" ; inv:identifiedBy f:otherSku .

@@ -571,6 +571,10 @@ const owlFile = (vocabulary: Vocabulary): FileProjection => {
   ]
   const datatypeProperties = [
     ...gistAttributes,
+    // OWL 2 DL needs an explicit declaration for calendar days outside its built-in datatype map.
+    ...(A.some(R.values(vocabulary.datatypeProperties), (entry) => entry.datatype === "xsd:date")
+      ? [link(term("xsd", "date"), type, term("rdfs", "Datatype"))]
+      : []),
     ...A.flatMap(R.toEntries(vocabulary.datatypeProperties), ([key, entry]) => [
       link(inv(key), type, term("owl", "DatatypeProperty")),
       ...wordsOf(inv(key), entry),
@@ -652,7 +656,7 @@ export const owlProjection: {
    * import { ProjectContext, owlProjection } from "./Project.rules.ts"
    *
    * const context = ProjectContext.make(await Effect.runPromise(threadContext))
-   * owlProjection("packages/kernel/src/Terms.vocab.ts")(context).sections.length // => 7
+   * owlProjection("packages/kernel/src/Terms.vocab.ts")(context).sections.length // => 8
    * ```
    */
   (source: string): (context: ProjectContext) => Projection
@@ -667,7 +671,7 @@ export const owlProjection: {
    * import { ProjectContext, owlProjection } from "./Project.rules.ts"
    *
    * const context = ProjectContext.make(await Effect.runPromise(threadContext))
-   * owlProjection(context, "packages/kernel/src/Terms.vocab.ts").sections.length // => 7
+   * owlProjection(context, "packages/kernel/src/Terms.vocab.ts").sections.length // => 8
    * ```
    */
   (context: ProjectContext, source: string): Projection
