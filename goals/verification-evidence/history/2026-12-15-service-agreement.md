@@ -71,9 +71,17 @@ into `a3762a17d7`. The queue later tested a different tree when main advanced.
   passed all 15 confirm-plan cases, including the comparison against D1 and the conflicting retry.
   The D1 run used the test database.
 
+The queue and the subsequent push to main both checked `ea273f8cbe6148f5539cdf04e65b7ad56508b180`,
+tree `726a6c1dd202f3640efa6147d3d04e6d4a0b6a76`. The logs show the same case counts on that tree.
+
+| Cases | Merge queue | Push to main |
+| --- | --- | --- |
+| Five workflow comparisons, three engine cases, seven definition cases, two divergence cases and one example | [Workflow in queue](https://github.com/beep-effect/inventory-import/actions/runs/49610542438/job/152781392213) | [Workflow on main](https://github.com/beep-effect/inventory-import/actions/runs/49615282975/job/152796829874) |
+| Fifteen confirm-plan cases | [D1 in queue](https://github.com/beep-effect/inventory-import/actions/runs/49610542438/job/152781392388) | [D1 on main](https://github.com/beep-effect/inventory-import/actions/runs/49615282975/job/152796830326) |
+
 ## Verification on the proposed merges
 
-Both jobs ran `bun run beep check verification --base HEAD^1`, selected both packages and passed
+The jobs below ran `bun run beep check verification --base HEAD^1`, selected both packages and passed
 the invariant, refusal and recovery checks for each. Workflow caught `history-origin` and catalog
 caught `reopen-still-taken-back`. The checkout logs identify the tested commits. The GitHub Git
 commit records give their trees, each equal to its PR head's tree.
@@ -82,6 +90,8 @@ commit records give their trees, each equal to its PR head's tree.
 | --- | --- | --- | --- |
 | [Domain enrollment](https://github.com/beep-effect/inventory-import/actions/runs/49615449838/job/152797578506) | `0d07c5be82` | `c789f73ed6aec56ad810edfc0956ad4ad6e58363` | `039f48ac23dc6b62200aafab1db19813405949f1` |
 | [Goal claims](https://github.com/beep-effect/inventory-import/actions/runs/49615559711/job/152798004508) | `aff3aa0b23` | `f3827936d6e6af7115b1146b0eb483b0588a0b57` | `9e1c9afe14372623fabe6f05f6e35cee94b632a6` |
+| [Enrollment after the push width correction](https://github.com/beep-effect/inventory-import/actions/runs/49618570957/job/152811185100) | `057f2b48aa` | `49bcf3404ffe709c38ea97bd89809b5e7c9deaab` | `b60e2b05f8429a363bcaae3ac7922e93b800cfa5` |
+| [Claims after the attempt and step checks](https://github.com/beep-effect/inventory-import/actions/runs/49618813388/job/152809684737) | `29d29619b1` | `fadb476e23548575b84ed0bfacfc387217c8ef95` | `05f3ae5e02aab3d4a11dc46cb750a2ac462a8e98` |
 
 These runs show the affected checks on the PRs. The completion command requires a separate full
 verification on a push to main.
