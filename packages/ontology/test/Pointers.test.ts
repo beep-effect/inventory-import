@@ -350,6 +350,22 @@ const inspect = Effect.fn("inspect")(function* (
   )
 })
 
+const pointerReport = (findings: ReadonlyArray<PointerFinding>) =>
+  A.join(
+    A.map(findings, ({ rule, entry, field, detail }) => {
+      const target = O.match(field, { onNone: () => entry, onSome: (name) => `${entry}.${name}` })
+      const message = `${rule} ${target} — ${detail}.`
+      if (rule === "P3") {
+        return `${message} Use S.annotateKey(mark) with exactly one vocabulary pointer or a justified noTerm mark.`
+      }
+      if (rule === "P13") {
+        return `${message} Keep one [entry, field, mark] row in the placement table in Pointers.test.ts for each schema field, using the same mark as the field.`
+      }
+      return message
+    }),
+    "\n"
+  )
+
 const gate = (overrides: GateOverrides) => Effect.map(inspect(overrides), named)
 
 /** A class's six variants as Enrolled.data.ts maps them. */
@@ -381,8 +397,8 @@ describe("gate 5, record pointers", () => {
   it.effect(
     "finds nothing in the fourteen enrolled exports, the committed enrolment list and the vocabulary",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const found = yield* gate({})
-      expect(found).toEqual([])
+      const found = yield* inspect({})
+      expect(found, pointerReport(found)).toEqual([])
     })
   )
 
@@ -464,6 +480,21 @@ describe("gate 5's negatives, one rule each", () => {
       const unpointed = S.Literals(["viewer", "editor", "admin"])
       const found = yield* gate({ enrolled: { ...enrolled, [role]: unpointed } })
       expect(found).toEqual([["P2", role, ""]])
+    })
+  )
+
+  it.effect(
+    "tells the author of a new unmarked field where to write both marks",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const findings = yield* inspect({
+        enrolled: { ...enrolled, [member]: memberWith({ name: DisplayName }) },
+        placements: A.filter(placements, (row) => row.entry !== member || row.field !== "name")
+      })
+      const report = pointerReport(findings)
+      expect(report).toContain(`P3 ${member}.name`)
+      expect(report).toContain("S.annotateKey(mark)")
+      expect(report).toContain(`P13 ${member}.name`)
+      expect(report).toContain("[entry, field, mark]")
     })
   )
 

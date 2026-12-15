@@ -12,6 +12,8 @@ options:
   - "Hold both for now — Leave agent-loop Step 3 un-deployed on dankserver and keep explorations/federated-knowledge awaiting your brief review."
 recommended: "Launch goals/agent-loop Step 3 rollout and hold federated-knowledge until you read BRIEF.md — Deploy the agent-loop Worker binding and dankserver systemd timer/service for Step 3, while keeping explorations/federated-knowledge (the last active exploration and the only 12 unconfirmed delegated decisions) paused until you review its brief."
 answer: "Launch goals/agent-loop Step 3 rollout and hold federated-knowledge until you read BRIEF.md — Deploy the agent-loop Worker binding and dankserver systemd timer/service for Step 3, while keeping explorations/federated-knowledge (the last active exploration and the only 12 unconfirmed delegated decisions) paused until you review its brief."
+superseded_by:
+  - "explorations/federated-knowledge/decisions/2026-12-15-benjamin-confirms-the-twelve-choices-and-the-packet-graduates#federated-knowledge held until Benjamin reads BRIEF.md"
 ---
 
 # Launch `agent-loop` Step 3 rollout and keep `federated-knowledge` held for brief review
