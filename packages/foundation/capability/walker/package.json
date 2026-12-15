@@ -7,7 +7,10 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
-    "./package.json": "./package.json"
+    "./Descend": "./src/Descend.schema.ts",
+    "./Expand": "./src/Expand.ts",
+    "./package.json": "./package.json",
+    "./Walker": "./src/Walker.schema.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -20,10 +23,13 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@beep/glob": "workspace:*",
     "@beep/identity": "workspace:*",
+    "@beep/schema": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@beep/memory-file-system": "workspace:*",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "vitest": "catalog:"
