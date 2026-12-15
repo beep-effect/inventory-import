@@ -317,19 +317,26 @@ const deliveries = Effect.fnUntraced(function* (): Effect.fn.Return<
   ConfirmPlanStore
 > {
   const plans = yield* ConfirmPlanStore
-  const deliver = (operation: string, organizationId: string, plan: StagedConfirmPlan) =>
-    Effect.gen(function* () {
-      const returned = yield* plans.stage({ organizationId, plan })
-      const stored = yield* plans.get({ organizationId: prairie, commandId: sharedId })
-      const other = yield* plans.get({ organizationId: northline, commandId: sharedId })
-      return { operation, observed: { returned, stored, other } }
-    })
+  const deliver = Effect.fnUntraced(function* ({
+    operation,
+    organizationId,
+    plan
+  }: {
+    readonly operation: string
+    readonly organizationId: string
+    readonly plan: StagedConfirmPlan
+  }): Effect.fn.Return<PlanObservation, StorageUnavailable> {
+    const returned = yield* plans.stage({ organizationId, plan })
+    const stored = yield* plans.get({ organizationId: prairie, commandId: sharedId })
+    const other = yield* plans.get({ organizationId: northline, commandId: sharedId })
+    return { operation, observed: { returned, stored, other } }
+  })
   return [
-    yield* deliver("stage", prairie, firstPlan),
-    yield* deliver("duplicate", prairie, firstPlan),
-    yield* deliver("conflicting retry", prairie, replacement),
-    yield* deliver("other organization", northline, otherPlan),
-    yield* deliver("retry after other write", prairie, replacement)
+    yield* deliver({ operation: "stage", organizationId: prairie, plan: firstPlan }),
+    yield* deliver({ operation: "duplicate", organizationId: prairie, plan: firstPlan }),
+    yield* deliver({ operation: "conflicting retry", organizationId: prairie, plan: replacement }),
+    yield* deliver({ operation: "other organization", organizationId: northline, plan: otherPlan }),
+    yield* deliver({ operation: "retry after other write", organizationId: prairie, plan: replacement })
   ]
 })
 

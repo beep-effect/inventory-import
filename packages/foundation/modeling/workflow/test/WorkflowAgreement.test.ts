@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
@@ -108,17 +109,22 @@ const submissions = Effect.fnUntraced(function* (
   const runner = yield* WorkflowRunner
   yield* stored.save(approval)
   const run = yield* runner.start(approval.id, approval.version)
-  const send = (operation: string, payload: unknown) =>
-    Effect.gen(function* () {
-      const response = yield* runner.send(run, "submit", payload).pipe(Effect.result)
-      const snapshot = yield* runner.read(run)
-      return { operation, observed: { response, snapshot, actions: yield* Ref.get(actions) } }
-    })
+  const send = Effect.fnUntraced(function* ({
+    operation,
+    payload
+  }: {
+    readonly operation: string
+    readonly payload: unknown
+  }): Effect.fn.Return<Submission, RunNotFound> {
+    const response = yield* runner.send(run, "submit", payload).pipe(Effect.result)
+    const snapshot = yield* runner.read(run)
+    return { operation, observed: { response, snapshot, actions: yield* Ref.get(actions) } }
+  })
   return [
-    yield* send("guard refusal", false),
-    yield* send("failed decoding", "invalid"),
-    yield* send("corrected submission", true),
-    yield* send("repeated delivery", true)
+    yield* send({ operation: "guard refusal", payload: false }),
+    yield* send({ operation: "failed decoding", payload: "invalid" }),
+    yield* send({ operation: "corrected submission", payload: true }),
+    yield* send({ operation: "repeated delivery", payload: true })
   ]
 })
 
@@ -144,7 +150,7 @@ const trace = Effect.fnUntraced(function* (implementation: {
 })
 
 const engine = WorkflowRunner.layerEngine.pipe(Layer.provide(InMemory))
-const count = (counter: Ref.Ref<number>) => Ref.update(counter, (value) => value + 1)
+const count = (counter: Ref.Ref<number>) => Ref.update(counter, Num.increment)
 const memory = trace({ runner: WorkflowRunner.layerMemory, recordAction: count })
 
 it.live(
