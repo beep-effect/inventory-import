@@ -2,7 +2,7 @@
 type: Goal
 title: Route new agents by task and available capacity
 description: Choose a model and account for inventory-import launches, prove isolation in both scheduled loops and document the separate fleet work.
-status: active
+status: done
 from: explorations/account-pool
 ---
 
@@ -43,21 +43,21 @@ reset when every eligible route is spent. Report why no launch is possible when 
 
 ## Acceptance
 
-- [ ] In the CLI package, `bun run test AgentRouting` proves both orders, mixed and ordinary CI work, missing
+- [x] In the CLI package, `bun run test AgentRouting` proves both orders, mixed and ordinary CI work, missing
   or limited Neon, alternate accounts, stale data, exhaustion, incompatible efforts, credits last, explicit pins,
   binding conflicts and ordinary failures. Assert the exact provider, model and adapter options or refusal reason.
-- [ ] In the CLI package, `bun run test:second OrchestratorWake` proves a single successor with coherent defaults
+- [x] In the CLI package, `bun run test:second OrchestratorWake` proves a single successor with coherent defaults
   and explicit overrides. `bun run beep orchestrator sweep --help` agrees. The domain dispatch test in
   `bun run test AgentRouting` chooses before entering Claude and keeps Fable medium for its native domain agent.
-- [ ] In the CLI package, `bun run test DocLoop` proves subscription-only, workstation-only, tool-free structured
+- [x] In the CLI package, `bun run test DocLoop` proves subscription-only, workstation-only, tool-free structured
   lens, verification and fixing with no saved session or MCP, validated replacements and actual model attribution.
   In agent-record, `bun run test Loop` proves subscription-only private assessment with file tools only, no shell,
   web, MCP, inherited secrets or persistence. Both suites reject unsafe adapters before sending input.
-- [ ] Local T3 thread details and runner output in a sanitized plan history show synthetic Astra and Neon launches
+- [x] Local T3 thread details and runner output in a sanitized plan history show synthetic Astra and Neon launches
   and each changed runner, including successor, domain dispatch, documentation stages and weekly assessment.
   Record invocation, selected route, effective options, isolation evidence and outcome. Use disposable inputs
   and a simulated lease. No real replay text, production actions, live claims or model calls in CI.
-- [ ] `bun run beep docs check` and `bun run beep docs packet goals/agent-routing` pass. Compare the guides,
+- [x] `bun run beep docs check` and `bun run beep docs packet goals/agent-routing` pass. Compare the guides,
   skills and generated help against the tested examples. The linked history includes the five-host handoff,
   current server order, capability gaps, proposed validation and rollback, with live recovery unchanged.
 
