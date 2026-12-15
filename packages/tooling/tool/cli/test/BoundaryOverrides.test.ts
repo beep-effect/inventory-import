@@ -1,16 +1,19 @@
 /**
  * Unit and integration tests for deterministic generation, mtime idempotency, manifest refresh triggers, loop
- * suppression, real `oxlint` diagnostic parity, and live LSP refresh of `packages/catalog/domain/.oxlintrc.json`.
+ * suppression, real `oxlint` diagnostic parity, and live LSP refresh of `catalogDomainConfigFile`.
  *
  * @packageDocumentation
  */
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Bytes from "effect/Bytes"
 import type * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
+import * as DateTime from "effect/DateTime"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -20,7 +23,6 @@ import type * as PlatformError from "effect/PlatformError"
 import * as Queue from "effect/Queue"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
@@ -193,34 +195,29 @@ const decodeLspPublishMessage = (input: unknown) =>
     O.filter((message) => message.method === "textDocument/publishDiagnostics")
   )
 
-const waitForDiagnosticMatch = Effect.fnUntraced(function* (input: {
-  readonly seenRef: Ref.Ref<ReadonlyArray<{ readonly uri: string; readonly messages: ReadonlyArray<string> }>>
+const waitForDiagnosticMatch = (input: {
+  readonly diagQueue: Queue.Queue<{ readonly uri: string; readonly messages: ReadonlyArray<string> }>
   readonly targetUri: string
   readonly expectedSubstring: string
-  readonly maxAttempts: number
-}): Effect.fn.Return<boolean> {
-  for (let attempt = 0; attempt < input.maxAttempts; attempt += 1) {
-    const seen = yield* Ref.get(input.seenRef)
-    const matched = A.some(
-      seen,
+}): Effect.Effect<boolean> =>
+  Stream.fromQueue(input.diagQueue).pipe(
+    Stream.filter(
       (entry) =>
         entry.uri === input.targetUri &&
         A.length(entry.messages) === 1 &&
         A.some(entry.messages, Str.includes(input.expectedSubstring))
+    ),
+    Stream.take(1),
+    Stream.runHead,
+    Effect.timeoutOption("10 seconds"),
+    Effect.map(O.flatten),
+    Effect.map(
+      O.match({
+        onNone: () => false,
+        onSome: () => true
+      })
     )
-    if (matched) return true
-    yield* Effect.sleep("50 millis")
-  }
-  return false
-})
-
-const waitForServerInit = Effect.fnUntraced(function* (readyRef: Ref.Ref<boolean>): Effect.fn.Return<boolean> {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
-    if (yield* Ref.get(readyRef)) return true
-    yield* Effect.sleep("25 millis")
-  }
-  return false
-})
+  )
 
 describe("BoundaryOverrides rules & generator", () => {
   it("renders deterministic sorted paths and subpath patterns matching empty and non-empty lists", () => {
@@ -278,17 +275,23 @@ describe("BoundaryOverrides rules & generator", () => {
           const fs = yield* FileSystem.FileSystem
           const repo = yield* Repo
           const workspaces = yield* repo.workspaces
-          const catalogSource = A.findFirst(workspaces, (w) =>
-            w.manifest.name.pipe(O.contains("@inventory/catalog-domain"))
+          const catalogSource = yield* Effect.fromOption(
+            A.findFirst(workspaces, (w) => w.manifest.name.pipe(O.contains("@inventory/catalog-domain")))
+          ).pipe(
+            Effect.mapError(() =>
+              RepoError.make({ path: "packages/catalog/domain", message: "catalog-domain workspace missing" })
+            )
           )
-          expect(O.isSome(catalogSource)).toBe(true)
-          if (O.isNone(catalogSource)) return { denied: A.empty<string>() }
-          const deniedResult = deniedWorkspaceNamesFor({
-            source: catalogSource.value,
-            workspaces
-          })
-          expect(Result.isSuccess(deniedResult)).toBe(true)
-          const denied = Result.isSuccess(deniedResult) ? deniedResult.success : A.empty<string>()
+          const denied = yield* Effect.fromResult(
+            deniedWorkspaceNamesFor({
+              source: catalogSource,
+              workspaces
+            })
+          ).pipe(
+            Effect.mapError(() =>
+              RepoError.make({ path: "packages/catalog/domain", message: "deniedWorkspaceNamesFor failed" })
+            )
+          )
           expect(denied).toEqual([
             "@beep/infra",
             "@inventory/app",
@@ -298,14 +301,18 @@ describe("BoundaryOverrides rules & generator", () => {
           ])
 
           const first = yield* syncCatalogDomainBoundaryOverrides()
-          expect(first._tag).toBe("Created")
+          assertTrue(BoundaryOverrideSyncOutcome.guards.Created(first))
           const target = repo.join(repo.root, catalogDomainConfigFile)
+          const fixedDateTime = yield* Effect.fromOption(DateTime.make(1_700_000_000_000)).pipe(
+            Effect.mapError(() => RepoError.make({ path: target, message: "invalid fixed timestamp" }))
+          )
+          const fixedTime = DateTime.toDate(fixedDateTime)
+          yield* fs.utimes(target, fixedTime, fixedTime)
           const stat1 = yield* fs.stat(target)
           const bytes1 = yield* repo.bytes(target)
 
-          yield* Effect.sleep("25 millis")
           const second = yield* syncCatalogDomainBoundaryOverrides()
-          expect(second._tag).toBe("Unchanged")
+          assertTrue(BoundaryOverrideSyncOutcome.guards.Unchanged(second))
           const stat2 = yield* fs.stat(target)
           const bytes2 = yield* repo.bytes(target)
           expect(bytes2).toEqual(bytes1)
@@ -327,7 +334,7 @@ describe("BoundaryOverrides rules & generator", () => {
         },
         syncCatalogDomainBoundaryOverridesIfPresent()
       )
-      expect(res).toEqual(O.none())
+      assertNone(res)
     })
   )
 
@@ -350,8 +357,8 @@ describe("BoundaryOverrides rules & generator", () => {
           // Source edit and self-generated .oxlintrc.json are ignored (no loop).
           const ignoredSource = yield* controller.handlePathChange("packages/catalog/domain/src/index.ts")
           const ignoredConfig = yield* controller.handlePathChange(catalogDomainConfigFile)
-          expect(ignoredSource._tag).toBe("IgnoredPath")
-          expect(ignoredConfig._tag).toBe("IgnoredPath")
+          assertTrue(BoundaryRefreshResult.guards.IgnoredPath(ignoredSource))
+          assertTrue(BoundaryRefreshResult.guards.IgnoredPath(ignoredConfig))
           expect(A.length(notifications)).toBe(0)
 
           // Non-classification field edit (description) does not regenerate or notify LSP.
@@ -365,13 +372,13 @@ describe("BoundaryOverrides rules & generator", () => {
             })
           )
           const unchangedMeta = yield* controller.handlePathChange(usageManifest)
-          expect(unchangedMeta._tag).toBe("ManifestUnchanged")
+          assertTrue(BoundaryRefreshResult.guards.ManifestUnchanged(unchangedMeta))
           expect(A.length(notifications)).toBe(0)
 
           // Transient malformed JSON does not poison snapshot or send false notifications.
           yield* repo.write(usageManifest, "{ invalid json")
           const skipped = yield* controller.handlePathChange(usageManifest)
-          expect(skipped._tag).toBe("SkippedUnreadable")
+          assertTrue(BoundaryRefreshResult.guards.SkippedUnreadable(skipped))
           expect(A.length(notifications)).toBe(0)
 
           // Valid package rename notifies LSP once, and repeated save triggers zero loops.
@@ -383,20 +390,23 @@ describe("BoundaryOverrides rules & generator", () => {
             })
           )
           const renamed = yield* controller.handlePathChange(usageManifest)
-          expect(renamed._tag).toBe("ConfigUpdated")
+          assertTrue(BoundaryRefreshResult.guards.ConfigUpdated(renamed))
           expect(A.length(notifications)).toBe(1)
           const writtenText = yield* repo.text(repo.join(repo.root, catalogDomainConfigFile))
           expect(writtenText).toContain('"@inventory/metering-domain"')
           expect(writtenText).not.toContain('"@inventory/usage-domain"')
 
           const duplicateEvent = yield* controller.handlePathChange(usageManifest)
-          expect(duplicateEvent._tag).toBe("ManifestUnchanged")
+          assertTrue(BoundaryRefreshResult.guards.ManifestUnchanged(duplicateEvent))
           expect(A.length(notifications)).toBe(1)
 
           // Removing workspace directory via WatchEvent Remove updates and removes override entry.
           yield* repo.remove(repo.join(repo.root, "packages/usage/domain"))
-          const removed = yield* controller.handleWatchEvent(repo.join(repo.root, "packages/usage/domain"), "Remove")
-          expect(removed._tag).toBe("ConfigUpdated")
+          const removed = yield* controller.handleWatchEvent({
+            pathOrUri: repo.join(repo.root, "packages/usage/domain"),
+            eventKind: "Remove"
+          })
+          assertTrue(BoundaryRefreshResult.guards.ConfigUpdated(removed))
           expect(A.length(notifications)).toBe(2)
           const afterRemove = yield* repo.text(repo.join(repo.root, catalogDomainConfigFile))
           expect(afterRemove).not.toContain('"@inventory/metering-domain"')
@@ -406,11 +416,12 @@ describe("BoundaryOverrides rules & generator", () => {
   )
 
   it("frames and decodes LSP messages cleanly across partial chunks", () => {
-    const encoded = encodeLspMessage({
+    const payload = {
       jsonrpc: "2.0",
       method: "textDocument/didSave",
       params: { textDocument: { uri: "file:///repo/packages/usage/domain/package.json" } }
-    })
+    }
+    const encoded = encodeLspMessage(payload)
     const half = Math.floor(encoded.byteLength / 2)
     const first = extractLspFrames(encoded.subarray(0, half))
     expect(A.length(first.frames)).toBe(0)
@@ -418,7 +429,7 @@ describe("BoundaryOverrides rules & generator", () => {
     expect(A.length(second.frames)).toBe(1)
     expect(second.rest.byteLength).toBe(0)
     const parsed = O.flatMap(A.head(second.frames), decodeLspFrameJson)
-    expect(O.isSome(parsed)).toBe(true)
+    assertSome(parsed, payload)
   })
 })
 
@@ -512,10 +523,8 @@ describe("Live oxlint & LSP end-to-end integration", () => {
           yield* repo.run("git", ["init", "-q"], { cwd: tmpRoot })
 
           const stdinQueue = yield* Queue.unbounded<Uint8Array, Cause.Done>()
-          const serverReadyRef = yield* Ref.make(false)
-          const seenDiagnosticsRef = yield* Ref.make<
-            ReadonlyArray<{ readonly uri: string; readonly messages: ReadonlyArray<string> }>
-          >(A.empty())
+          const serverReadyDeferred = yield* Deferred.make<void>()
+          const diagQueue = yield* Queue.unbounded<{ readonly uri: string; readonly messages: ReadonlyArray<string> }>()
           const stdoutBufferRef = yield* Ref.make<Uint8Array>(emptyBytes)
 
           const handle = yield* spawner.spawn(
@@ -540,18 +549,15 @@ describe("Live oxlint & LSP end-to-end integration", () => {
                 Effect.fnUntraced(function* (frame): Effect.fn.Return<void> {
                   const summary = summarizeServerLspFrame(frame)
                   if (O.isSome(summary) && summary.value.kind === "ServerInfo") {
-                    yield* Ref.set(serverReadyRef, true)
+                    yield* Deferred.succeed(serverReadyDeferred, undefined)
                     return
                   }
                   const published = decodeLspFrameJson(frame).pipe(O.flatMap(decodeLspPublishMessage))
                   if (O.isSome(published)) {
-                    yield* Ref.update(
-                      seenDiagnosticsRef,
-                      A.append({
-                        uri: published.value.params.uri,
-                        messages: A.map(published.value.params.diagnostics, (d) => d.message)
-                      })
-                    )
+                    yield* Queue.offer(diagQueue, {
+                      uri: published.value.params.uri,
+                      messages: A.map(published.value.params.diagnostics, (d) => d.message)
+                    })
                   }
                 }),
                 { concurrency: 1, discard: true }
@@ -579,8 +585,8 @@ describe("Live oxlint & LSP end-to-end integration", () => {
               }
             })
           )
-          const serverReady = yield* waitForServerInit(serverReadyRef)
-          expect(serverReady).toBe(true)
+          const serverReadyOption = yield* Deferred.await(serverReadyDeferred).pipe(Effect.timeoutOption("10 seconds"))
+          assertSome(serverReadyOption, undefined)
 
           yield* Queue.offer(stdinQueue, encodeLspMessage({ jsonrpc: "2.0", method: "initialized", params: {} }))
           yield* Queue.offer(
@@ -600,15 +606,13 @@ describe("Live oxlint & LSP end-to-end integration", () => {
           )
 
           const sawInitialUsageDenied = yield* waitForDiagnosticMatch({
-            seenRef: seenDiagnosticsRef,
+            diagQueue,
             targetUri: probeUri,
-            expectedSubstring: "@inventory/usage-domain",
-            maxAttempts: 100
+            expectedSubstring: "@inventory/usage-domain"
           })
           expect(sawInitialUsageDenied).toBe(true)
 
           // Rename usage-domain -> metering-domain on disk while the LSP stays running (triggers via FileSystem.watch).
-          yield* Ref.set(seenDiagnosticsRef, A.empty())
           const usageManifest = path.join(tmpRoot, "packages", "usage", "domain", "package.json")
           yield* fs.writeFileString(
             usageManifest,
@@ -619,10 +623,9 @@ describe("Live oxlint & LSP end-to-end integration", () => {
           )
 
           const sawUpdatedMeteringDenied = yield* waitForDiagnosticMatch({
-            seenRef: seenDiagnosticsRef,
+            diagQueue,
             targetUri: probeUri,
-            expectedSubstring: "@inventory/metering-domain",
-            maxAttempts: 120
+            expectedSubstring: "@inventory/metering-domain"
           })
           expect(sawUpdatedMeteringDenied).toBe(true)
 
@@ -655,7 +658,7 @@ describe("Live oxlint & LSP end-to-end integration", () => {
           const started = yield* Clock.currentTimeMillis
           const outcome = yield* syncCatalogDomainBoundaryOverrides()
           const elapsed = (yield* Clock.currentTimeMillis) - started
-          expect(outcome._tag).toBe("Unchanged")
+          assertTrue(BoundaryOverrideSyncOutcome.guards.Unchanged(outcome))
           expect(elapsed).toBeLessThan(2000)
 
           const fmtCheck = yield* repo.run("oxfmt", ["--check", catalogDomainConfigFile])

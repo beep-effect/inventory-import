@@ -1329,15 +1329,15 @@ export const allowed =
 
 /** The package name of `target` when `source` cannot depend on it according to `allowed`. */
 const isDeniedTarget =
-  (source: Workspace, sourceKind: WorkspaceKind) =>
+  (input: { readonly source: Workspace; readonly sourceKind: WorkspaceKind }) =>
   (target: Workspace): O.Option<string> => {
-    if (target.dir === source.dir) return O.none()
-    if (O.makeEquivalence(Str.Equivalence)(target.manifest.name, source.manifest.name)) return O.none()
+    if (target.dir === input.source.dir) return O.none()
+    if (O.makeEquivalence(Str.Equivalence)(target.manifest.name, input.source.manifest.name)) return O.none()
     return O.all({
       name: target.manifest.name,
       targetKind: Result.getSuccess(kindOf(target))
     }).pipe(
-      O.filter(({ targetKind }) => !allowed(sourceKind)(targetKind)),
+      O.filter(({ targetKind }) => !allowed(input.sourceKind)(targetKind)),
       O.map(({ name }) => name)
     )
   }
@@ -1353,7 +1353,9 @@ export const deniedWorkspaceNamesFor = (input: {
 }): Result.Result<ReadonlyArray<string>, Unknown> =>
   Result.map(kindOf(input.source), (sourceKind) =>
     A.sort(
-      A.dedupe(A.filterMap(input.workspaces, Filter.fromPredicateOption(isDeniedTarget(input.source, sourceKind)))),
+      A.dedupe(
+        A.filterMap(input.workspaces, Filter.fromPredicateOption(isDeniedTarget({ source: input.source, sourceKind })))
+      ),
       Order.String
     )
   )

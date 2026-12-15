@@ -87,7 +87,7 @@ const traceRefreshResult = BoundaryRefreshResult.match({
 })
 
 /**
- * Generates or refreshes `packages/catalog/domain/.oxlintrc.json` from the active workspace boundary table.
+ * Generates or refreshes `catalogDomainConfigFile` from the active workspace boundary table.
  *
  * @category programs
  */
@@ -97,15 +97,15 @@ export const lintBoundariesSyncCommand = Command.make("sync", {}, () =>
     Effect.asVoid
   )
 ).pipe(
-  Command.withShortDescription("write packages/catalog/domain/.oxlintrc.json when its denied-import list changes"),
+  Command.withShortDescription("write the catalog-domain Oxlint override when its denied-import list changes"),
   Command.withDescription(
-    "Generates or updates `packages/catalog/domain/.oxlintrc.json` from the shared workspace boundary helpers (`deniedWorkspaceNamesFor`). Repeated runs compare bytes first and leave file bytes and mtime untouched when nothing changed."
+    "Generates or updates `catalogDomainConfigFile` from the shared workspace boundary helpers (`deniedWorkspaceNamesFor`). Repeated runs compare bytes first and leave file bytes and mtime untouched when nothing changed."
   ),
   example({ does: "Synchronizes the generated catalog-domain Oxlint boundary override" })
 )
 
 /**
- * Watches workspace manifests and refreshes `packages/catalog/domain/.oxlintrc.json` when boundary inputs change.
+ * Watches workspace manifests and refreshes `catalogDomainConfigFile` when boundary inputs change.
  *
  * @category programs
  */
@@ -114,7 +114,7 @@ export const lintBoundariesWatchCommand = Command.make("watch", {}, () =>
 ).pipe(
   Command.withShortDescription("watch root and workspace manifests to keep boundary overrides updated"),
   Command.withDescription(
-    "Syncs `packages/catalog/domain/.oxlintrc.json` and continuously watches `package.json`, `apps/`, and `packages/` for manifest or workspace-set changes, rewriting the override only when its bytes change."
+    "Syncs `catalogDomainConfigFile` and continuously watches the root manifest and workspace trees for manifest or workspace-set changes, rewriting the override only when its bytes change."
   ),
   example({ does: "Watches workspace manifests and updates catalog-domain boundary overrides" })
 )

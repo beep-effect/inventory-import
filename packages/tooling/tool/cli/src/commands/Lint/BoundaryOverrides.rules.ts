@@ -8,12 +8,13 @@ import * as NodeUrl from "node:url"
 
 import * as A from "effect/Array"
 import * as Bytes from "effect/Bytes"
-import { pipe } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import type { Workspace } from "../../Repo.service.ts"
 import { renderArray } from "../../Sync.rules.ts"
@@ -42,14 +43,11 @@ const ignoredPathSegments: ReadonlyArray<string> = [
   ".alchemy"
 ]
 
-const encodeJsonString = S.encodeUnknownOption(S.fromJsonString(S.String))
-const encodeJsonUnknown = S.encodeUnknownOption(S.fromJsonString(S.Unknown))
-
 const quoteString = (value: string): string =>
-  O.getOrElse(encodeJsonString(value), () => `"${Str.replaceAll('"', '\\"')(value)}"`)
+  O.getOrElse(UnknownValue.FromJson.encodeUnknownOption(value), () => `"${Str.replaceAll('"', '\\"')(value)}"`)
 
 /**
- * Renders a deterministic, oxfmt-formatted `.oxlintrc.json` for `packages/catalog/domain` from denied package names.
+ * Renders a deterministic, oxfmt-formatted override configuration for `catalogDomainConfigFile` from denied names.
  *
  * @category formatting
  */
@@ -116,6 +114,18 @@ export const isBoundaryManifestPath = (relativePath: string): boolean => {
   return (top === "apps" || top === "packages") && !hasIgnoredSegment(segments)
 }
 
+const isWatchableWorkspaceDir = (normalized: string): boolean => {
+  const segments = Str.split("/")(normalized)
+  if (!Num.between({ minimum: 2, maximum: 4 })(A.length(segments))) return false
+  const top = A.head(segments).pipe(O.getOrElse(() => ""))
+  if (top !== "apps" && top !== "packages") return false
+  if (hasIgnoredSegment(segments) || A.contains(segments, "src") || A.contains(segments, "test")) {
+    return false
+  }
+  const leaf = A.last(segments).pipe(O.getOrElse(() => ""))
+  return Str.isNonEmpty(leaf) && !Str.includes(".")(leaf)
+}
+
 /**
  * Whether a filesystem watch event (including workspace directory creation or removal) may change boundary inputs.
  *
@@ -127,19 +137,7 @@ export const isBoundaryWatchEventPath = (input: {
 }): boolean => {
   if (isBoundaryManifestPath(input.relativePath)) return true
   if (input.eventTag === "Update") return false
-  const normalized = normalizeRelativePath(input.relativePath)
-  const segments = Str.split("/")(normalized)
-  if (!Num.between({ minimum: 2, maximum: 4 })(A.length(segments))) return false
-  const top = O.getOrElse(A.head(segments), () => "")
-  const leaf = O.getOrElse(A.last(segments), () => "")
-  const inSourceSubtree = A.some(segments, (segment) => segment === "src" || segment === "test")
-  return (
-    (top === "apps" || top === "packages") &&
-    !hasIgnoredSegment(segments) &&
-    !inSourceSubtree &&
-    Str.isNonEmpty(leaf) &&
-    !Str.includes(".")(leaf)
-  )
+  return isWatchableWorkspaceDir(normalizeRelativePath(input.relativePath))
 }
 
 const byEntryDir: Order.Order<BoundaryManifestEntry> = Order.mapInput(
@@ -147,16 +145,16 @@ const byEntryDir: Order.Order<BoundaryManifestEntry> = Order.mapInput(
   (entry: BoundaryManifestEntry) => entry.dir
 )
 
-const entryOfWorkspace = (
-  workspace: Workspace,
-  relativeToRoot: (absolutePath: string) => string
-): BoundaryManifestEntry =>
+const entryOfWorkspace = (input: {
+  readonly workspace: Workspace
+  readonly relativeToRoot: (absolutePath: string) => string
+}): BoundaryManifestEntry =>
   BoundaryManifestEntry.make({
-    dir: normalizeRelativePath(relativeToRoot(workspace.dir)),
-    name: workspace.manifest.name,
-    family: O.flatMap(workspace.manifest.beep, (beep) => beep.family),
-    context: O.flatMap(workspace.manifest.beep, (beep) => beep.context),
-    layer: O.flatMap(workspace.manifest.beep, (beep) => beep.layer)
+    dir: normalizeRelativePath(input.relativeToRoot(input.workspace.dir)),
+    name: input.workspace.manifest.name,
+    family: O.flatMap(input.workspace.manifest.beep, (beep) => beep.family),
+    context: O.flatMap(input.workspace.manifest.beep, (beep) => beep.context),
+    layer: O.flatMap(input.workspace.manifest.beep, (beep) => beep.layer)
   })
 
 /**
@@ -172,7 +170,7 @@ export const snapshotFromWorkspaces = (input: {
   BoundaryManifestSnapshot.make({
     rootWorkspaces: A.sort(A.dedupe(input.rootWorkspaces), Order.String),
     packages: A.sort(
-      A.map(input.workspaces, (workspace) => entryOfWorkspace(workspace, input.relativeToRoot)),
+      A.map(input.workspaces, (workspace) => entryOfWorkspace({ workspace, relativeToRoot: input.relativeToRoot })),
       byEntryDir
     )
   })
@@ -193,29 +191,29 @@ export const snapshotChanged = (input: {
  * @category formatting
  */
 export const encodeLspMessage = (payload: unknown): Uint8Array => {
-  const jsonText = O.getOrElse(encodeJsonUnknown(payload), () => "{}")
+  const jsonText = O.getOrElse(UnknownValue.FromJson.encodeUnknownOption(payload), () => "{}")
   const body = textEncoder.encode(jsonText)
   const header = textEncoder.encode(`Content-Length: ${body.byteLength}\r\n\r\n`)
   return Bytes.concat([header, body])
 }
 
-const isCrlfBoundaryAt = (buffer: Uint8Array, index: number): boolean =>
-  index + 3 < buffer.byteLength &&
-  buffer[index] === 13 &&
-  buffer[index + 1] === 10 &&
-  buffer[index + 2] === 13 &&
-  buffer[index + 3] === 10
+const isCrlfBoundaryAt = (input: { readonly buffer: Uint8Array; readonly index: number }): boolean =>
+  input.index + 3 < input.buffer.byteLength &&
+  input.buffer[input.index] === 13 &&
+  input.buffer[input.index + 1] === 10 &&
+  input.buffer[input.index + 2] === 13 &&
+  input.buffer[input.index + 3] === 10
 
-const isLfBoundaryAt = (buffer: Uint8Array, index: number): boolean =>
-  index + 1 < buffer.byteLength && buffer[index] === 10 && buffer[index + 1] === 10
+const isLfBoundaryAt = (input: { readonly buffer: Uint8Array; readonly index: number }): boolean =>
+  input.index + 1 < input.buffer.byteLength && input.buffer[input.index] === 10 && input.buffer[input.index + 1] === 10
 
 /** Locates the end of an LSP header block (`\r\n\r\n` or `\n\n`) and returns `[headerEnd, bodyStart]`. */
 const findHeaderBoundary = (
   buffer: Uint8Array
 ): O.Option<{ readonly headerEnd: number; readonly bodyStart: number }> => {
   for (let index = 0; index < buffer.byteLength; index += 1) {
-    if (isCrlfBoundaryAt(buffer, index)) return O.some({ headerEnd: index, bodyStart: index + 4 })
-    if (isLfBoundaryAt(buffer, index)) return O.some({ headerEnd: index, bodyStart: index + 2 })
+    if (isCrlfBoundaryAt({ buffer, index })) return O.some({ headerEnd: index, bodyStart: index + 4 })
+    if (isLfBoundaryAt({ buffer, index })) return O.some({ headerEnd: index, bodyStart: index + 2 })
   }
   return O.none()
 }
@@ -266,18 +264,11 @@ export const extractLspFrames = (
   }
 }
 
-const decodeJsonUnknown = S.decodeUnknownOption(S.fromJsonString(S.Unknown))
-
-/**
- * Extracts the decoded JSON payload of an LSP frame, returning `None` for malformed headers or JSON.
- *
- * @category getters
- */
 export const decodeLspFrameJson = (frame: Uint8Array): O.Option<unknown> => {
   const boundary = findHeaderBoundary(frame)
   if (O.isNone(boundary)) return O.none()
   const body = textDecoder.decode(frame.subarray(boundary.value.bodyStart))
-  return decodeJsonUnknown(body)
+  return UnknownValue.FromJson.decodeUnknownOption(body)
 }
 
 class LspUriRef extends S.Opaque<LspUriRef, { readonly brand: unique symbol }>()(
@@ -468,25 +459,23 @@ export const pathFromFileUri = (uri: string): O.Option<string> =>
  *
  * @category converting
  */
+const resolveRawEventPath = (eventPath: string): O.Option<string> =>
+  Str.startsWith("file://")(eventPath) ? pathFromFileUri(eventPath) : O.some(eventPath)
+
+const isInsideRepoPath = (normalized: string): boolean =>
+  Str.isNonEmpty(normalized) && normalized !== "." && normalized !== ".." && !Str.startsWith("../")(normalized)
+
+/**
+ * Normalizes a filesystem path or `file://` URI to a repository-relative path when inside the repo root.
+ *
+ * @category converting
+ */
 export const normalizeEventPath = (input: {
   readonly eventPath: string
   readonly relativeToRoot: (absolutePath: string) => string
-}): O.Option<string> => {
-  const rawPath = Str.startsWith("file://")(input.eventPath)
-    ? pathFromFileUri(input.eventPath)
-    : O.some(input.eventPath)
-  if (O.isNone(rawPath)) return O.none()
-  const rel = Str.startsWith("/")(rawPath.value) ? input.relativeToRoot(rawPath.value) : rawPath.value
-  const normalized = normalizeRelativePath(rel)
-  if (normalized === "" || normalized === "." || normalized === ".." || Str.startsWith("../")(normalized)) {
-    return O.none()
-  }
-  return O.some(normalized)
-}
-
-/**
- * Formats an integer or sub-millisecond duration cleanly for display in diagnostic logs.
- *
- * @category formatting
- */
-export const roundMillis = (ms: number): number => pipe(ms, Num.round(2))
+}): O.Option<string> =>
+  resolveRawEventPath(input.eventPath).pipe(
+    O.map((raw) => (Str.startsWith("/")(raw) ? input.relativeToRoot(raw) : raw)),
+    O.map(normalizeRelativePath),
+    O.filter(isInsideRepoPath)
+  )

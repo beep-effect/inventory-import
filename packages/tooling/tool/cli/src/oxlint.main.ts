@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * The Oxlint entrypoint: forwards ordinary lint checks directly to `oxlint`, and wraps `oxlint --lsp` to keep
- * `packages/catalog/domain/.oxlintrc.json` synchronized on manifest changes without restarting the editor session.
+ * `catalogDomainConfigFile` synchronized on manifest changes without restarting the editor session.
  *
  * @packageDocumentation
  */

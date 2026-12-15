@@ -13,19 +13,21 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as Queue from "effect/Queue"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Semaphore from "effect/Semaphore"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
@@ -63,10 +65,10 @@ import {
  */
 export interface BoundaryRefreshController {
   readonly handlePathChange: (pathOrUri: string) => Effect.Effect<BoundaryRefreshResult, RepoError, Repo>
-  readonly handleWatchEvent: (
-    pathOrUri: string,
-    eventTag: "Create" | "Update" | "Remove"
-  ) => Effect.Effect<BoundaryRefreshResult, RepoError, Repo>
+  readonly handleWatchEvent: (event: {
+    readonly pathOrUri: string
+    readonly eventKind: "Create" | "Update" | "Remove"
+  }) => Effect.Effect<BoundaryRefreshResult, RepoError, Repo>
   readonly snapshot: Effect.Effect<BoundaryManifestSnapshot>
 }
 
@@ -82,6 +84,12 @@ export interface BoundaryRefreshControllerOptions {
 
 const emptyBytes = new Uint8Array(0)
 
+const outcomeTag = BoundaryOverrideSyncOutcome.match({
+  Created: () => "Created" as const,
+  Updated: () => "Updated" as const,
+  Unchanged: () => "Unchanged" as const
+})
+
 const describeUnknown = Unknown.$match({
   Family: ({ word }) =>
     `unknown family ${O.getOrElse(word, () => "(missing)")} in ${catalogDomainPackageDir}/package.json`,
@@ -89,12 +97,15 @@ const describeUnknown = Unknown.$match({
     `unknown layer ${O.getOrElse(word, () => "(missing)")} for family ${family} in ${catalogDomainPackageDir}/package.json`
 })
 
-const findCatalogDomainWorkspace = (
-  workspaces: ReadonlyArray<Workspace>,
-  relativeToRoot: (absolutePath: string) => string
-): O.Option<Workspace> =>
-  A.findFirst(workspaces, (workspace) =>
-    O.contains(normalizeEventPath({ eventPath: workspace.dir, relativeToRoot }), catalogDomainPackageDir)
+const findCatalogDomainWorkspace = (input: {
+  readonly workspaces: ReadonlyArray<Workspace>
+  readonly relativeToRoot: (absolutePath: string) => string
+}): O.Option<Workspace> =>
+  A.findFirst(input.workspaces, (workspace) =>
+    O.contains(
+      normalizeEventPath({ eventPath: workspace.dir, relativeToRoot: input.relativeToRoot }),
+      catalogDomainPackageDir
+    )
   )
 
 const writeConfigIfBytesChanged = Effect.fn("BoundaryOverrides.writeConfigIfBytesChanged")(function* (input: {
@@ -145,7 +156,7 @@ export const readBoundaryManifestSnapshot = Effect.fn("BoundaryOverrides.readBou
 )
 
 /**
- * Generates `packages/catalog/domain/.oxlintrc.json` when its rendered bytes differ from disk.
+ * Generates `catalogDomainConfigFile` when its rendered bytes differ from disk.
  *
  * **Details**
  *
@@ -158,9 +169,10 @@ export const syncCatalogDomainBoundaryOverrides = Effect.fn("BoundaryOverrides.s
     const repo = yield* Repo
     const startedAt = yield* Clock.currentTimeMillis
     const workspaces = yield* repo.workspaces
-    const sourceOption = findCatalogDomainWorkspace(workspaces, (absolutePath) =>
-      repo.relative(absolutePath, repo.root)
-    )
+    const sourceOption = findCatalogDomainWorkspace({
+      workspaces,
+      relativeToRoot: (absolutePath) => repo.relative(absolutePath, repo.root)
+    })
     if (O.isNone(sourceOption)) {
       return yield* RepoError.make({
         path: catalogDomainPackageDir,
@@ -185,7 +197,7 @@ export const syncCatalogDomainBoundaryOverrides = Effect.fn("BoundaryOverrides.s
 )
 
 /**
- * Synchronizes `packages/catalog/domain/.oxlintrc.json` only when `packages/catalog/domain/package.json` exists.
+ * Synchronizes `catalogDomainConfigFile` only when the catalog-domain package manifest exists.
  *
  * @category programs
  */
@@ -211,7 +223,7 @@ const notifyUpdatedConfig = Effect.fn("BoundaryOverrides.notifyUpdatedConfig")(f
       BoundaryConfigChange.make({
         file: input.outcome.file,
         uri: fileUriOf(repo.join(repo.root, catalogDomainConfigFile)),
-        created: input.outcome._tag === "Created",
+        created: BoundaryOverrideSyncOutcome.guards.Created(input.outcome),
         deniedCount: input.outcome.deniedCount
       })
     )
@@ -265,7 +277,7 @@ const applyManifestRefresh = Effect.fn("BoundaryOverrides.applyManifestRefresh")
 })
 
 /**
- * Creates a serialized controller that refreshes `packages/catalog/domain/.oxlintrc.json` only on manifest changes.
+ * Creates a serialized controller that refreshes `catalogDomainConfigFile` only on manifest changes.
  *
  * @category constructors
  */
@@ -279,19 +291,19 @@ export const makeBoundaryRefreshController = Effect.fn("BoundaryOverrides.makeBo
   const recordTrace = (result: BoundaryRefreshResult): Effect.Effect<BoundaryRefreshResult> =>
     P.isUndefined(options.onTrace) ? Effect.succeed(result) : Effect.as(options.onTrace(result), result)
 
-  const evaluateTrigger = (
-    pathOrUri: string,
-    matches: (relativePath: string) => boolean
-  ): Effect.Effect<BoundaryRefreshResult, RepoError, Repo> =>
+  const evaluateTrigger = (input: {
+    readonly pathOrUri: string
+    readonly matches: (relativePath: string) => boolean
+  }): Effect.Effect<BoundaryRefreshResult, RepoError, Repo> =>
     mutex.withPermits(1)(
       Effect.gen(function* () {
         const repo = yield* Repo
         const normalized = normalizeEventPath({
-          eventPath: pathOrUri,
+          eventPath: input.pathOrUri,
           relativeToRoot: (absolutePath) => repo.relative(absolutePath, repo.root)
         })
-        if (O.isNone(normalized) || !matches(normalized.value)) {
-          return yield* recordTrace(BoundaryRefreshResult.cases.IgnoredPath.make({ path: pathOrUri }))
+        if (O.isNone(normalized) || !input.matches(normalized.value)) {
+          return yield* recordTrace(BoundaryRefreshResult.cases.IgnoredPath.make({ path: input.pathOrUri }))
         }
         const refreshed = yield* applyManifestRefresh({
           triggerPath: normalized.value,
@@ -303,9 +315,12 @@ export const makeBoundaryRefreshController = Effect.fn("BoundaryOverrides.makeBo
     )
 
   return {
-    handlePathChange: (pathOrUri) => evaluateTrigger(pathOrUri, isBoundaryManifestPath),
-    handleWatchEvent: (pathOrUri, eventTag) =>
-      evaluateTrigger(pathOrUri, (rel) => isBoundaryWatchEventPath({ relativePath: rel, eventTag })),
+    handlePathChange: (pathOrUri) => evaluateTrigger({ pathOrUri, matches: isBoundaryManifestPath }),
+    handleWatchEvent: (event) =>
+      evaluateTrigger({
+        pathOrUri: event.pathOrUri,
+        matches: (rel) => isBoundaryWatchEventPath({ relativePath: rel, eventTag: event.eventKind })
+      }),
     snapshot: Ref.get(snapshotRef)
   }
 })
@@ -325,13 +340,19 @@ const resolveWatchedEventPath = (input: {
   return input.join(input.baseDir, slashed)
 }
 
+const watchEventKind = Match.typeTags<FileSystem.WatchEvent>()({
+  Create: () => "Create" as const,
+  Update: () => "Update" as const,
+  Remove: () => "Remove" as const
+})
+
 const watchTargetStream = Effect.fn("BoundaryOverrides.watchTargetStream")(function* (input: {
   readonly target: string
   readonly baseDir: string
   readonly prefix: string
   readonly recursive: boolean
 }): Effect.fn.Return<
-  Stream.Stream<{ readonly _tag: FileSystem.WatchEvent["_tag"]; readonly path: string }>,
+  Stream.Stream<{ readonly eventKind: "Create" | "Update" | "Remove"; readonly path: string }>,
   RepoError,
   Repo | FileSystem.FileSystem
 > {
@@ -340,7 +361,7 @@ const watchTargetStream = Effect.fn("BoundaryOverrides.watchTargetStream")(funct
   if (!(yield* repo.exists(input.target))) return Stream.empty
   return fs.watch(input.target, { recursive: input.recursive }).pipe(
     Stream.map((event) => ({
-      _tag: event._tag,
+      eventKind: watchEventKind(event),
       path: resolveWatchedEventPath({
         root: repo.root,
         baseDir: input.baseDir,
@@ -371,12 +392,12 @@ const runWatchLoopWithController = Effect.fn("BoundaryOverrides.runWatchLoopWith
     { concurrency: 1 }
   )
   yield* Stream.mergeAll(streams, { concurrency: "unbounded" }).pipe(
-    Stream.runForEach((event) => controller.handleWatchEvent(event.path, event._tag))
+    Stream.runForEach((event) => controller.handleWatchEvent({ pathOrUri: event.path, eventKind: event.eventKind }))
   )
 })
 
 /**
- * Watches workspace manifests continuously and rewrites `packages/catalog/domain/.oxlintrc.json` on relevant changes.
+ * Watches workspace manifests continuously and rewrites `catalogDomainConfigFile` on relevant changes.
  *
  * @category programs
  */
@@ -419,8 +440,6 @@ const runOxlintDirect = Effect.fn("BoundaryOverrides.runOxlintDirect")(function*
 
 type TraceWriter = (event: Readonly<Record<string, unknown>>) => Effect.Effect<void>
 
-const encodeTraceJson = S.encodeUnknownEffect(S.fromJsonString(S.Unknown))
-
 const makeTraceWriter = Effect.fn("BoundaryOverrides.makeTraceWriter")(function* (): Effect.fn.Return<
   O.Option<TraceWriter>,
   RepoError,
@@ -436,7 +455,7 @@ const makeTraceWriter = Effect.fn("BoundaryOverrides.makeTraceWriter")(function*
     traceMutex.withPermits(1)(
       Effect.gen(function* () {
         const atMs = yield* Clock.currentTimeMillis
-        yield* encodeTraceJson({ atMs, ...event }).pipe(
+        yield* UnknownValue.FromJson.encodeUnknownEffect({ atMs, ...event }).pipe(
           Effect.flatMap((encoded) => fs.writeFileString(tracePath.value, `${encoded}\n`, { flag: "a" })),
           Effect.result
         )
@@ -445,13 +464,13 @@ const makeTraceWriter = Effect.fn("BoundaryOverrides.makeTraceWriter")(function*
   return O.some(writeTrace)
 })
 
-const writeTraceIfEnabled = (
-  traceWriter: O.Option<TraceWriter>,
-  event: Readonly<Record<string, unknown>>
-): Effect.Effect<void> =>
-  O.match(traceWriter, {
+const writeTraceIfEnabled = (input: {
+  readonly traceWriter: O.Option<TraceWriter>
+  readonly event: Readonly<Record<string, unknown>>
+}): Effect.Effect<void> =>
+  O.match(input.traceWriter, {
     onNone: () => Effect.void,
-    onSome: (write) => write(event)
+    onSome: (write) => write(input.event)
   })
 
 const serializeRefreshTrace = (result: BoundaryRefreshResult): Readonly<Record<string, unknown>> =>
@@ -468,7 +487,7 @@ const serializeRefreshTrace = (result: BoundaryRefreshResult): Readonly<Record<s
     ConfigUpdated: ({ path, outcome, notified }) => ({
       event: "RefreshConfigWritten",
       triggerPath: path,
-      tag: outcome._tag,
+      tag: outcomeTag(outcome),
       deniedCount: outcome.deniedCount,
       notifiedLsp: notified,
       elapsedMs: Duration.toMillis(outcome.elapsed)
@@ -492,7 +511,7 @@ const forwardClientStdin = Effect.fn("BoundaryOverrides.forwardClientStdin")(fun
     yield* Effect.forEach(
       triggerUris,
       Effect.fnUntraced(function* (uri): Effect.fn.Return<void, RepoError, Repo> {
-        yield* writeTraceIfEnabled(input.traceWriter, { event: "ClientManifestTrigger", uri })
+        yield* writeTraceIfEnabled({ traceWriter: input.traceWriter, event: { event: "ClientManifestTrigger", uri } })
         yield* input.controller.handlePathChange(uri)
       }),
       { concurrency: 1, discard: true }
@@ -573,12 +592,15 @@ const runOxlintLspSession = Effect.fn("BoundaryOverrides.runOxlintLspSession")(f
   const traceWriter = yield* makeTraceWriter()
 
   const initialSync = yield* syncCatalogDomainBoundaryOverrides()
-  yield* writeTraceIfEnabled(traceWriter, {
-    event: "InitialSync",
-    tag: initialSync._tag,
-    file: initialSync.file,
-    deniedCount: initialSync.deniedCount,
-    elapsedMs: Duration.toMillis(initialSync.elapsed)
+  yield* writeTraceIfEnabled({
+    traceWriter,
+    event: {
+      event: "InitialSync",
+      tag: outcomeTag(initialSync),
+      file: initialSync.file,
+      deniedCount: initialSync.deniedCount,
+      elapsedMs: Duration.toMillis(initialSync.elapsed)
+    }
   })
 
   const stdinQueue = yield* Queue.unbounded<Uint8Array, Cause.Done>()
@@ -589,16 +611,19 @@ const runOxlintLspSession = Effect.fn("BoundaryOverrides.runOxlintLspSession")(f
         .withPermits(1)(Queue.offer(stdinQueue, encodeLspMessage(didChangeWatchedFilesPayload(change))))
         .pipe(
           Effect.andThen(
-            writeTraceIfEnabled(traceWriter, {
-              event: "LspConfigChangeSent",
-              file: change.file,
-              uri: change.uri,
-              created: change.created,
-              deniedCount: change.deniedCount
+            writeTraceIfEnabled({
+              traceWriter,
+              event: {
+                event: "LspConfigChangeSent",
+                file: change.file,
+                uri: change.uri,
+                created: change.created,
+                deniedCount: change.deniedCount
+              }
             })
           )
         ),
-    onTrace: (result) => writeTraceIfEnabled(traceWriter, serializeRefreshTrace(result))
+    onTrace: (result) => writeTraceIfEnabled({ traceWriter, event: serializeRefreshTrace(result) })
   })
 
   const exitCode = yield* Effect.scoped(
