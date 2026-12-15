@@ -248,11 +248,7 @@ describe("makeTikaAppFileProcessingEngine", () => {
   })
 
   it.layer(
-    Layer.mergeAll(
-      NodeServices.layer,
-      Logger.layer([capturingLogger]),
-      Layer.succeed(References.MinimumLogLevel, "Debug")
-    ),
+    Layer.mergeAll(AppLayer, Logger.layer([capturingLogger]), Layer.succeed(References.MinimumLogLevel, "Debug")),
     { excludeTestServices: true }
   )("with no java executable", (it) => {
     it.effect(

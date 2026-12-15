@@ -335,7 +335,7 @@ describe("makeTikaServerFileProcessingEngine", () => {
 describe("makeTikaServerFileProcessingEngine output budgets", () => {
   it.effect(
     "fails with OutputLimitExceeded when the driver budget is exceeded",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ExtractionResult | S.SchemaError> {
       const reason = yield* failureReason({
         config: TikaServerEngineConfig.make({ maxOutputBytes: O.some(PosInt.make(4)) }),
         respond: serving(rmetaFor("PlainText"))
@@ -389,7 +389,7 @@ describe("makeTikaServerFileProcessingEngine output budgets", () => {
 
   it.effect(
     "counts response metadata against the budget, not just extracted text",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ExtractionResult | S.SchemaError> {
       const body = yield* metadataHeavyPayload
       const reason = yield* failureReason({
         config: TikaServerEngineConfig.make({ maxOutputBytes: O.some(PosInt.make(1_024)) }),
@@ -402,7 +402,7 @@ describe("makeTikaServerFileProcessingEngine output budgets", () => {
 
   it.effect(
     "enforces the budget before parsing the response body",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ExtractionResult | S.SchemaError> {
       // The body is oversized and unparseable; the budget wins only if it is checked before JSON decoding.
       const reason = yield* failureReason({
         config: TikaServerEngineConfig.make({ maxOutputBytes: O.some(PosInt.make(64)) }),
@@ -448,7 +448,7 @@ describe("makeTikaServerFileProcessingEngine error boundary", () => {
     { body: "[]", expected: "FileExtractionFailed", name: "an empty rmeta array", status: 200 }
   ])(
     "maps $name to $expected",
-    Effect.fnUntraced(function* (row): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* (row): Effect.fn.Return<void, ExtractionResult | S.SchemaError> {
       const reason = yield* failureReason({
         config: TikaServerEngineConfig.make({}),
         respond: serving(answer({ body: row.body, status: row.status }))
@@ -460,7 +460,7 @@ describe("makeTikaServerFileProcessingEngine error boundary", () => {
 
   it.effect(
     "maps a transport failure to EngineUnavailable",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ExtractionResult | S.SchemaError> {
       const reason = yield* failureReason({
         config: TikaServerEngineConfig.make({}),
         respond: serving(transportFailure)

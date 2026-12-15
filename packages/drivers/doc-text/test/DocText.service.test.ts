@@ -101,7 +101,7 @@ const docxText = Effect.fnUntraced(function* (fixture: DocxFixture): Effect.fn.R
 /** The reason the engine refuses a DOCX with. */
 const docxRefusal = Effect.fnUntraced(function* (
   fixture: DocxFixture
-): Effect.fn.Return<FileProcessingOperationErrorReason, S.SchemaError> {
+): Effect.fn.Return<FileProcessingOperationErrorReason, ExtractionResult | S.SchemaError> {
   const error = yield* refuseDocument({ ...fixture, extension: "docx", format: "Docx" })
   return error.reason
 })
@@ -685,7 +685,7 @@ describe("@beep/doc-text", () => {
 
   it.effect(
     "refuses unsupported formats",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ExtractionResult | S.SchemaError> {
       const error = yield* refuseDocument({
         bytes: new TextEncoder().encode("text"),
         extension: "txt",
@@ -698,7 +698,7 @@ describe("@beep/doc-text", () => {
 
   it.effect(
     "maps corrupt document bytes to an extraction failure",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ExtractionResult | S.SchemaError> {
       const error = yield* refuseDocument({
         bytes: new Uint8Array([0, 1, 2, 3]),
         extension: "pdf",
@@ -711,7 +711,7 @@ describe("@beep/doc-text", () => {
 
   it.effect(
     "refuses an over-cap document before parsing",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ExtractionResult | S.SchemaError> {
       const error = yield* refuseDocument({
         bytes: new Uint8Array([0, 1]),
         extension: "pdf",
@@ -725,7 +725,7 @@ describe("@beep/doc-text", () => {
 
   it.effect(
     "reports an explicit empty text-layer outcome when OCR would be required",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ExtractionResult | Failure> {
       const bytes = yield* makePdf([])
       const error = yield* refuseDocument({ bytes, extension: "pdf", format: "PdfTextLayer" })
 

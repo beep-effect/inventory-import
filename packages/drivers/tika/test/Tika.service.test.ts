@@ -83,14 +83,16 @@ describe("@beep/tika", () => {
       const timeoutError = TikaError.fromReason("Timeout", TikaErrorOptions.make({}))
       const timeout = yield* TikaError.encodeEffect(timeoutError)
       // The tag is checked by decoding it back; the fields by their encoded values.
-      assertTrue(TikaError.equivalence(yield* TikaError.decodeUnknownEffect(timeout), timeoutError))
+      const timeoutDecoded = yield* TikaError.decodeUnknownEffect(timeout)
+      assertTrue(TikaError.equivalence(timeoutDecoded, timeoutError))
       deepStrictEqual(Struct.omit(timeout, ["_tag"]), { reason: "Timeout" })
       const statusError = TikaError.fromReason(
         "ResponseStatus",
         TikaErrorOptions.make({ cause: "exit 1", statusCode: S.Natural.make(503) })
       )
       const status = yield* TikaError.encodeEffect(statusError)
-      assertTrue(TikaError.equivalence(yield* TikaError.decodeUnknownEffect(status), statusError))
+      const statusDecoded = yield* TikaError.decodeUnknownEffect(status)
+      assertTrue(TikaError.equivalence(statusDecoded, statusError))
       deepStrictEqual(Struct.omit(status, ["_tag"]), { cause: "exit 1", reason: "ResponseStatus", statusCode: 503 })
     })
   )

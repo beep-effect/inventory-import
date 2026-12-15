@@ -200,7 +200,7 @@ interface DocxScan {
   readonly parts: MutableRef.MutableRef<ReadonlyArray<readonly [string, Uint8Array]>>
 }
 
-const failed = (scan: DocxScan): boolean => O.isSome(MutableRef.get(scan.failure))
+const failed = (scan: DocxScan): boolean => scan.failure.pipe(MutableRef.get, O.isSome)
 
 /** Record the first limit the read broke; later ones are ignored, so the reported reason is the first. */
 const refuse =
@@ -474,10 +474,13 @@ const scanDocx = (input: {
     refuse(scan)("Extraction")
   }
   collectMammothParts(scan)
-  return O.match(MutableRef.get(scan.failure), {
-    onNone: () => Result.succeed(zipSync(R.fromEntries(MutableRef.get(scan.parts)), { level: 0 })),
-    onSome: (reason) => Result.fail(reason)
-  })
+  return scan.failure.pipe(
+    MutableRef.get,
+    O.match({
+      onNone: () => Result.succeed(zipSync(scan.parts.pipe(MutableRef.get, R.fromEntries), { level: 0 })),
+      onSome: (reason) => Result.fail(reason)
+    })
+  )
 }
 
 /**
