@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5dfaa442b8eb263209320646637eeeaff56c96df9059f3404e01a03e782b7cf5",
+  "review_key": "similar-code:review:v1:f5fd5d9592a9b0e5906353533062dacb8063b3eaf8d316429f9958261ae8cb1d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "nextSteps returns guidance for the developer after creation. filesOf returns paths and file contents to write. Both use PackageTarget to select relevant items, but a reminder to update the README and the initial README have different purposes."
+}

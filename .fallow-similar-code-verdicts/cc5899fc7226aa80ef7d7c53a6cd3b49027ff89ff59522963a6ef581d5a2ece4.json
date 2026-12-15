@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cc5899fc7226aa80ef7d7c53a6cd3b49027ff89ff59522963a6ef581d5a2ece4",
+  "review_key": "similar-code:review:v1:dcee60aa22a6fa347b1700fe0d6b375970da81de794b3952c8abfcf0edcad092",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "moduleData renders the optional starter module and returns no files for a target without modules. filesOf already calls moduleData once while assembling the full package, including the README and tests that every target needs."
+}
