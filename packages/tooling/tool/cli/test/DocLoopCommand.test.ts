@@ -106,7 +106,8 @@ const initial = {
 
 const ok = (stdout = "") => toolAnswer({ stdout, stderr: "", code: 0, bytes: new Uint8Array() })
 
-const structured = (structured_output: unknown) => json({ is_error: false, subtype: "success", structured_output })
+const structured = (structured_output: unknown) =>
+  json({ is_error: false, subtype: "success", modelUsage: { "claude-fable-5-2": {} }, structured_output })
 const auth = json({ loggedIn: true, apiProvider: "firstParty", authMethod: "claude.ai" })
 
 fixtures("docs loop through public command", (spec) => {
@@ -205,6 +206,21 @@ fixtures("docs loop through public command", (spec) => {
               yield* Ref.update(calls, Num.increment)
               const current = yield* Ref.get(mode)
               let payload = auth
+              expect(command.options.extendEnv).toBe(false)
+              if (A.contains(command.args, "--help"))
+                return yield* spawner.spawn(
+                  ChildProcess.make("printf", [
+                    "%s",
+                    "--restricted --safe-mode --setting-sources --no-session-persistence --no-chrome --tools --strict-mcp-config --mcp-config --effort --model --json-schema --output-format --system-prompt"
+                  ])
+                )
+              if (!A.contains(command.args, "auth")) {
+                expect(command.args).toContain("claude-fable-5-2")
+                expect(command.args).toContain("medium")
+                expect(command.args).toContain("--no-session-persistence")
+                expect(command.args).toContain('{"mcpServers":{}}')
+                expect(command.args).toContain("--restricted")
+              }
               const canned = yield* cannedAnswer(command)
               if (O.isSome(canned)) {
                 payload = canned.value
@@ -308,7 +324,7 @@ fixtures("docs loop through public command", (spec) => {
           const declined = yield* Effect.flip(run)
           expect(declined).toBeInstanceOf(Error)
           const callsAfterDecline = yield* Ref.get(calls)
-          expect(callsAfterDecline).toBe(4)
+          expect(callsAfterDecline).toBe(6)
           const afterDecline = yield* git("status", "--porcelain")
           expect(afterDecline).toBe("")
 
@@ -410,7 +426,7 @@ fixtures("docs loop through public command", (spec) => {
           for (const pull of made) {
             expect(pull.body).toContain("Confirmed")
             expect(pull.body).toContain("Refuted")
-            expect(pull.body).toContain("claude-opus-5-5")
+            expect(pull.body).toContain("claude-fable-5-2")
           }
           const elsewhere = yield* stalePackage({ pkg: pkgB, seed: false, write: false, reviewed: [] }).pipe(
             Effect.provideContext(read)

@@ -6,10 +6,14 @@
  */
 
 import * as A from "effect/Array"
+import * as Config from "effect/Config"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $I } from "./internal/identity.ts"
 
 /**
  * Adapter options are paired with the model, never inherited from the previous account.
@@ -145,3 +149,102 @@ export const isolatedLaunch = (accounts: ReadonlyArray<LaunchCapability>) =>
     subscriptionOnly: true,
     capabilities: A.filter(accounts, (account) => account.driver === fable.driver && account.provider === "claude")
   })
+
+class SubscriptionStatus extends S.Opaque<SubscriptionStatus, { readonly brand: unique symbol }>()(
+  S.Struct({
+    loggedIn: S.Boolean.pipe(S.annotateKey({ description: "An active sign-in" })),
+    authMethod: S.String.pipe(S.annotateKey({ description: "The active authentication route" })),
+    apiProvider: S.String.pipe(S.annotateKey({ description: "The service receiving requests" }))
+  }).pipe($I.annotate("SubscriptionStatus", { description: "First-party subscription authentication" }))
+) {
+  static readonly decode = S.decodeOption(S.fromJsonString(SubscriptionStatus))
+}
+
+/**
+ * These are the only parent values an isolated session can inherit. Pass with extendEnv disabled.
+ *
+ * @category constants
+ */
+export const sessionEnvironment = Config.all({
+  PATH: Config.option(Config.String("PATH")),
+  HOME: Config.option(Config.String("HOME")),
+  USER: Config.option(Config.String("USER")),
+  LANG: Config.option(Config.String("LANG"))
+}).pipe(
+  Config.map((env) => ({
+    PATH: O.getOrUndefined(env.PATH),
+    HOME: O.getOrUndefined(env.HOME),
+    USER: O.getOrUndefined(env.USER),
+    LANG: O.getOrUndefined(env.LANG),
+    NO_COLOR: "1",
+    CLAUDE_CODE_SAFE_MODE: "1"
+  }))
+)
+
+/**
+ * Require first-party authentication and the installed controls before preparing any private input.
+ * The bare CLI exposes one active subscription. T3 sessions cannot provide these isolation guarantees.
+ *
+ * @category combinators
+ */
+export const subscriptionSession = (input: {
+  readonly auth: string
+  readonly help: string
+  readonly files: boolean
+}) => {
+  const status = SubscriptionStatus.decode(input.auth)
+  if (
+    !O.exists(
+      status,
+      (value) => value.loggedIn && value.authMethod === "claude.ai" && value.apiProvider === "firstParty"
+    )
+  )
+    return Result.fail("A Claude Code subscription sign-in is required.")
+  const controls = [
+    "--restricted",
+    "--safe-mode",
+    "--setting-sources",
+    "--no-session-persistence",
+    "--no-chrome",
+    "--tools",
+    "--strict-mcp-config",
+    "--mcp-config",
+    "--effort",
+    "--model"
+  ]
+  const required = input.files
+    ? ["--add-dir", "--permission-mode"]
+    : ["--json-schema", "--output-format", "--system-prompt"]
+  if (!A.every(A.appendAll(controls, required), (flag) => Str.includes(flag)(input.help)))
+    return Result.fail("The installed adapter lacks required isolation controls.")
+  const routes = A.map([fable, opus], (tier) => ({
+    ...tier,
+    provider: "claude",
+    plan: "active",
+    remaining: 1,
+    reset: O.none<number>(),
+    stale: false,
+    credit: false
+  }))
+  return Result.map(isolatedLaunch(routes), (route) => ({
+    model: route.model,
+    args: [
+      "--print",
+      "--model",
+      route.model,
+      "--effort",
+      Str.replace("effort=", "")(route.option),
+      "--restricted",
+      "--safe-mode",
+      "--setting-sources",
+      "",
+      "--no-session-persistence",
+      "--no-chrome",
+      "--tools",
+      input.files ? "Read,Glob,Grep,Edit,Write" : "",
+      "--strict-mcp-config",
+      "--mcp-config",
+      '{"mcpServers":{}}'
+    ]
+  }))
+}

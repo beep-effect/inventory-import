@@ -18,7 +18,7 @@ There were 21 active goals before admission at `58dddf95c4`, within the
 | --- | --- | --- |
 | 1 | Inventory launch sites and capabilities. Build the tested selection policy for both objectives, account eligibility, overrides, credits and exhaustion. Add AgentRouting tests in the CLI package. | done |
 | 2 | Wire Successor.schema.ts, Orchestrator.command.ts and successor delivery to the selection. Update the stale Sol example and test flags, effort forwarding and duplicate prevention. Route domain work before Claude dispatch. | doing |
-| 3 | Migrate DocLoopReview.task.ts and the shared DocLoopFix.task.ts path. Update DocLoop.task.ts attribution, command help and decision references. Prove structured output, timeouts and isolation. | todo |
+| 3 | Migrate DocLoopReview.task.ts and the shared DocLoopFix.task.ts path. Update DocLoop.task.ts attribution, command help and decision references. Prove structured output, timeouts and isolation. | doing |
 | 4 | Migrate agent-record’s WeeklyLoop.task.ts. Prove file-only assessment, environment filtering and refusal before private data can reach an unsafe adapter. Preserve the outer publication runner. | todo |
 | 5 | Reconcile account-pool and orchestrate skills, docs/account-pool.md, docs/agents.md, Claude domain guidance and generated command docs. Record the fleet handoff below in history. | todo |
 | 6 | Run the SPEC suites and synthetic local smoke checks. Link sanitized history here, resolve discrepancies and merge each implementation PR through the gate. | todo |
