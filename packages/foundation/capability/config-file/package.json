@@ -7,7 +7,19 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
-    "./package.json": "./package.json"
+    "./ConfigCodec": "./src/ConfigCodec.errors.ts",
+    "./ConfigEvent": "./src/ConfigEvent.ts",
+    "./ConfigFile": "./src/ConfigFile.schema.ts",
+    "./ConfigMigration": "./src/ConfigMigration.ts",
+    "./ConfigProvider": "./src/ConfigProvider.ts",
+    "./ConfigResolver": "./src/ConfigResolver.schema.ts",
+    "./EncryptedCodec": "./src/EncryptedCodec.ts",
+    "./JsonCodec": "./src/JsonCodec.data.ts",
+    "./JsoncCodec": "./src/JsoncCodec.data.ts",
+    "./MergeStrategy": "./src/MergeStrategy.data.ts",
+    "./package.json": "./package.json",
+    "./TomlCodec": "./src/TomlCodec.data.ts",
+    "./YamlCodec": "./src/YamlCodec.data.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -21,12 +33,23 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/jsonc": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/toml": "workspace:*",
+    "@beep/utils": "workspace:*",
+    "@beep/walker": "workspace:*",
+    "@beep/yaml": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@beep/memory-file-system": "workspace:*",
+    "@beep/test-throw": "workspace:*",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
-    "vitest": "catalog:"
+    "jsonc-parser": "catalog:",
+    "smol-toml": "catalog:",
+    "vitest": "catalog:",
+    "yaml": "catalog:"
   },
   "beep": {
     "family": "foundation",
