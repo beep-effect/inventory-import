@@ -51,7 +51,7 @@ export declare namespace ProductionStageName {
  *
  * **Details**
  *
- * The name of staging's stage: `staging`, and no other.
+ *
  *
  * @category models
  */
@@ -177,7 +177,7 @@ export declare namespace PersonalStageName {
  *
  * **Details**
  *
- * A stage's name, as this app has them: `prod`, `staging`, `auth-integration`, `pr-<number>`, `test_<user>` or `dev_<user>`. Alchemy
+ * A stage's name, as this app has them: `prod`, `staging`, `auth-integration`, `auth-access`, `pr-<number>`, `test_<user>` or `dev_<user>`. Alchemy
  * takes any name of lower-case letters, digits, `-` and `_`; a name of none of the six kinds is refused, `live_<user>`
  * among them, which is what a deploy without `--stage` would use.
  *
@@ -268,7 +268,7 @@ export declare namespace VariableName {
  *
  * What a stage is for. Personal is one developer's machine; test is the deploy test's own copy; preview is a pull
  * request's; staging is main's head, deployed when its check passed (an older commit's check never puts it back);
- * production is the one people use. AuthIntegration holds the separate provider trial.
+ * production is the one people use. AuthIntegration holds the separate provider trial; AuthAccess holds the hosted access trial.
  *
  * @category models
  */
@@ -1246,7 +1246,7 @@ export declare namespace PlanSource {
 }
 
 /**
- * Where the stage's test accounts get their password. A test deploy mints its own and rehearsals in CI share one.
+ * Where the stage's test accounts get their password. A test deploy mints its own; previews are given their shared one and staging is given its own; every other stage has none.
  *
  * @category getters
  */

@@ -55,6 +55,15 @@ import {
 import { LeftOutReason, MatrixJob } from "../src/commands/Check/CiPartition.schema.ts"
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import { jobOf } from "../src/commands/Check/CiPlan.rules.ts"
+import {
+  TaskDep,
+  TaskInputRule,
+  TaskSpec,
+  decodeTaskDep,
+  matchesInputRules,
+  resolveTaskSpecs,
+  workspaceTaskReached
+} from "../src/commands/Check/TaskInputs.schema.ts"
 import { prePushPlan } from "../src/commands/Ci/PrePushPlan.task.ts"
 import { planLine } from "./support/plan.ts"
 import { inTree, json } from "./support/tree.ts"
@@ -566,15 +575,29 @@ layer(here)("on this repository", (it) => {
     })
   )
   it.effect(
-    "an idiom index a test of the CLI reads is code of the CLI; a decision and a skill's guide are documents",
+    "an idiom index a test of the CLI reads is code of the CLI (`rest` runs, `slow` skips); a decision and a skill's guide are documents",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const facts = yield* profileFacts()
       for (const index of [
         ".agents/skills/effect-first-development/references/module-index/array.md",
         ".agents/skills/schema-first-development/references/schema-index/README.md"
       ]) {
-        const answer = yield* decide("slow", [index])
-        expect(answer.change, index).toEqual(ChangeKind.cases.Code.make({ files: 1 }))
-        expect(answer.sentence, index).toContain("@beep/repo-cli")
+        const restAnswer = yield* decide("rest", [index])
+        expect(restAnswer.change, index).toEqual(ChangeKind.cases.Code.make({ files: 1 }))
+        expect(restAnswer.run, index).toBe(true)
+        expect(
+          workspaceTaskReached({
+            workspace: "@beep/repo-cli",
+            task: "test",
+            changedFiles: [index],
+            packages: facts.packages,
+            lockNames: [],
+            specs: facts.taskSpecs
+          }),
+          index
+        ).toBe(true)
+        const slowAnswer = yield* decide("slow", [index])
+        expect(slowAnswer.run, index).toBe(false)
       }
       for (const path of ["decisions/2026-12-09-a-choice.md", ".agents/skills/shadcn/SKILL.md"]) {
         const answer = yield* decide("rest", [path])
@@ -618,14 +641,14 @@ layer(here)("on this repository", (it) => {
     })
   )
   it.effect(
-    "the ontology's decision log is code: its tests read it, so the reasoner's job runs",
+    "the ontology's decision log is code read by ontology tests, not the reasoner",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const files = ["explorations/erp-ontology/DECISIONS.md"]
       const rest = yield* decide("rest", files)
       const reason = yield* decide("reason", files)
       const web = yield* decide("web", files)
       expect(documentsOnly(rest)).toBe(false)
-      expect(reason.run).toBe(true)
+      expect(reason.run).toBe(false)
       expect(web.run).toBe(false)
     })
   )
@@ -642,21 +665,34 @@ layer(here)("on this repository", (it) => {
     })
   )
   it.effect(
-    "a change to one law of the CLI runs rest and the slow tests, not the screens or the proofs",
+    "a change to one law of the CLI runs rest, the slow tests and fold (`mutants:sample`), not the screens or proofs",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const files = ["packages/tooling/tool/cli/src/commands/Laws/Tags.check.ts"]
-      for (const job of ["rest", "slow", "fallow"] as const) {
+      for (const job of ["rest", "slow", "fold", "fallow"] as const) {
         const answer = yield* decide(job, files)
         expect(answer.run, job).toBe(true)
       }
-      for (const job of ["web", "prove", "verify", "fold", "reason", "two-reviewers", "preview"] as const) {
+      for (const job of ["web", "prove", "verify", "reason", "two-reviewers", "preview"] as const) {
         const answer = yield* decide(job, files)
         expect(answer.run, `${job}: ${answer.sentence}`).toBe(false)
       }
     })
   )
   it.effect(
-    "the two reviewers run on the review, where a draft is kept and sign-in, not on the ontology",
+    "the app's slow tests read the catalog validator and its generated shapes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      for (const file of [
+        "packages/ontology/src/Catalog.rules.ts",
+        "packages/ontology/generated/inventory.shacl.ttl"
+      ]) {
+        const slow = yield* decide("slow", [file])
+        expect(slow.run, slow.sentence).toBe(true)
+        expect(slow.sentence).toContain("@inventory/app")
+      }
+    })
+  )
+  it.effect(
+    "the two reviewers run on the review, where a draft is kept and sign-in, not on the ontology or docs test inputs",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       for (const file of [
         "packages/review/src/ReviewDraft.rules.ts",
@@ -673,10 +709,23 @@ layer(here)("on this repository", (it) => {
       }
       const ontology = yield* decide("two-reviewers", ["packages/ontology/src/Vocabulary.ts"])
       expect(ontology.run, ontology.sentence).toBe(false)
-      // A document a task of a reached workspace reads is that workspace's own: `check affects` skipped this one.
-      const read = yield* decide("two-reviewers", ["docs/verify.md"])
-      expect(read.run, read.sentence).toBe(true)
-      expect(read.sentence).toContain("docs/verify.md (@inventory/catalog-domain)")
+      // A document a task of a reached workspace reads is that workspace's own: `rest` classifies it as code,
+      // while `two-reviewers` skips because only `@inventory/catalog-domain#test` (not `#transit`) reads it.
+      const facts = yield* profileFacts()
+      const readRest = yield* decide("rest", ["docs/verify.md"])
+      expect(documentsOnly(readRest)).toBe(false)
+      expect(
+        workspaceTaskReached({
+          workspace: "@inventory/catalog-domain",
+          task: "test",
+          changedFiles: ["docs/verify.md"],
+          packages: facts.packages,
+          lockNames: [],
+          specs: facts.taskSpecs
+        })
+      ).toBe(true)
+      const readReviewers = yield* decide("two-reviewers", ["docs/verify.md"])
+      expect(readReviewers.run, readReviewers.sentence).toBe(false)
     })
   )
   it.effect(
@@ -718,8 +767,12 @@ layer(here)("on this repository", (it) => {
           "if: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}"
         )(ci)
       ).toBe(true)
-      // Every `ci plan` of a merge group reads the group's whole change from the main it was built on.
+      // Every `ci plan` of a merge group or queue push reads its change from GROUP_BASE / PUSH_BASE.
       expect(Str.includes("  GROUP_BASE: ${{ github.event.merge_group.base_sha }}")(ci)).toBe(true)
+      expect(Str.includes("  QUEUE_PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main'")(ci)).toBe(
+        true
+      )
+      expect(Str.includes("  PUSH_BASE: ${{ github.event_name == 'push' && github.event.before")(ci)).toBe(true)
       for (const file of ["deploy.yml", "fallow.yml"]) {
         const text = yield* repo.text(repo.join(repo.root, `.github/workflows/${file}`))
         expect(Str.includes("beep check profile")(text), file).toBe(false)
@@ -853,4 +906,94 @@ describe("static reference in the publication plan", () => {
       })
     )
   }
+})
+
+describe("task inputs evaluation", () => {
+  it("applies Turborepo exclusion semantics over inclusion and resolves $TURBO_EXTENDS$ and dependsOn", () => {
+    const defRule = TaskInputRule.make({ mode: "Include", scope: "Default", glob: "" })
+    const noTestsRule = TaskInputRule.make({ mode: "Exclude", scope: "Package", glob: "test/**" })
+    const includeHostedRule = TaskInputRule.make({
+      mode: "Include",
+      scope: "Package",
+      glob: "test/Reference.hosted.test.ts"
+    })
+    expect(
+      matchesInputRules({
+        rules: [defRule, noTestsRule, includeHostedRule],
+        dir: "apps/docs",
+        path: "apps/docs/test/Reference.hosted.test.ts"
+      })
+    ).toBe(false)
+    expect(
+      matchesInputRules({
+        rules: [defRule, noTestsRule],
+        dir: "apps/docs",
+        path: "apps/docs/src/index.ts"
+      })
+    ).toBe(true)
+
+    expect(decodeTaskDep("^transit")).toEqual(O.some(TaskDep.cases.Dependencies.make({ task: "transit" })))
+    expect(decodeTaskDep("@beep/repo-cli#transit")).toEqual(
+      O.some(TaskDep.cases.Package.make({ workspace: "@beep/repo-cli", task: "transit" }))
+    )
+
+    const rootTest = TaskSpec.make({
+      owner: O.none(),
+      task: "test",
+      extendsParent: false,
+      hasExplicitInputs: true,
+      inputs: [defRule],
+      hasExplicitDeps: true,
+      dependsOn: [TaskDep.cases.Local.make({ task: "transit" })]
+    })
+    const cliTest = TaskSpec.make({
+      owner: O.some("@beep/repo-cli"),
+      task: "test",
+      extendsParent: true,
+      hasExplicitInputs: true,
+      inputs: [TaskInputRule.make({ mode: "Include", scope: "Root", glob: ".oxfmtrc.json" })],
+      hasExplicitDeps: false,
+      dependsOn: []
+    })
+    const resolved = resolveTaskSpecs({ workspace: "@beep/repo-cli", task: "test", specs: [rootTest, cliTest] })
+    expect(resolved).toHaveLength(1)
+    expect(A.head(resolved).pipe(O.map((r) => r.inputs.length))).toEqual(O.some(2))
+    expect(A.head(resolved).pipe(O.map((r) => r.dependsOn))).toEqual(
+      O.some([TaskDep.cases.Local.make({ task: "transit" })])
+    )
+
+    const graph = [
+      { name: "@beep/a", dir: "packages/a", dependencies: [] },
+      { name: "@beep/b", dir: "packages/b", dependencies: ["@beep/a"] }
+    ]
+    const transitSpec = TaskSpec.make({
+      owner: O.none(),
+      task: "transit",
+      extendsParent: false,
+      hasExplicitInputs: true,
+      inputs: [defRule, noTestsRule],
+      hasExplicitDeps: true,
+      dependsOn: [TaskDep.cases.Dependencies.make({ task: "transit" })]
+    })
+    expect(
+      workspaceTaskReached({
+        workspace: "@beep/b",
+        task: "test",
+        changedFiles: ["packages/a/test/A.test.ts"],
+        packages: graph,
+        lockNames: [],
+        specs: [rootTest, transitSpec]
+      })
+    ).toBe(false)
+    expect(
+      workspaceTaskReached({
+        workspace: "@beep/b",
+        task: "test",
+        changedFiles: ["packages/a/src/A.ts"],
+        packages: graph,
+        lockNames: [],
+        specs: [rootTest, transitSpec]
+      })
+    ).toBe(true)
+  })
 })

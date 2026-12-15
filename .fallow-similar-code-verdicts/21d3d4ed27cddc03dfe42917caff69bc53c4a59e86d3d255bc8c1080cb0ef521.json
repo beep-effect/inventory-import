@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:21d3d4ed27cddc03dfe42917caff69bc53c4a59e86d3d255bc8c1080cb0ef521",
+  "review_key": "similar-code:review:v1:72172fac334006197e33b3f0c84d711cd63bd6b6781e2fdac1dafca13a6f18c2",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableSortMenu in @inventory/data-table is the full sort popover container managing list state, add/remove/reset actions, and focus restoration, whereas DataTableSortItem in @inventory/ui is a single sortable row item rendering one field/direction selector pair."
+}

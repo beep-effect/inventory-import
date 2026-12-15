@@ -12,6 +12,7 @@ import * as S from "effect/Schema"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { nullAsNone } from "@beep/schema/Wire"
 
+import { aboutClass, noTerm } from "@inventory/kernel/TermsPointer"
 import { Instant } from "@inventory/kernel/Text"
 
 import { personName } from "../../internal/described.ts"
@@ -27,21 +28,35 @@ import { ItemFields } from "./ItemFields.value.ts"
  */
 export class StoredItem extends S.Opaque<StoredItem, { readonly brand: unique symbol }>()(
   S.Struct({
-    id: ItemId.annotateKey({ description: "The item's id, given when the import created it" }),
+    id: ItemId.annotateKey({ description: "The item's id, given when the import created it" }).pipe(
+      S.annotateKey(aboutClass("inv:InventoryItemSpecification"))
+    ),
     ...ItemFields.fields,
     aisleLabel: AisleLabel.pipe(
       nullAsNone({ description: "Where on the floor the item is kept; null until an edit gives it one" }),
-      S.withConstructorDefault(Effect.succeedNone)
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey(noTerm("Deferred", "warehouse"))
     ),
-    createdAt: Instant.pipe(S.annotateKey({ description: "When the import created the item" })),
-    createdBy: personName("Who confirmed the import that created the item"),
-    revision: S.Int.check(S.isGreaterThanOrEqualTo(1)).annotateKey({
-      description:
-        "1 as the import created it, one more after each change. An edit names the revision it was made on, and a " +
-        "take-back of the import removes only items still at 1",
-      examples: [1]
+    createdAt: Instant.pipe(
+      S.annotateKey({ description: "When the import created the item" }),
+      S.annotateKey(noTerm("Bookkeeping"))
+    ),
+    createdBy: personName("Who confirmed the import that created the item").pipe(S.annotateKey(noTerm("Bookkeeping"))),
+    revision: S.Int.check(S.isGreaterThanOrEqualTo(1))
+      .annotateKey({
+        description:
+          "1 as the import created it, one more after each change. An edit names the revision it was made on, and a " +
+          "take-back of the import removes only items still at 1",
+        examples: [1]
+      })
+      .pipe(S.annotateKey(noTerm("Bookkeeping")))
+  }).pipe(
+    $I.annotate("StoredItem", {
+      ...aboutClass("inv:InventoryItemSpecification"),
+      storedForm: true,
+      description: "An item as stored for one organization"
     })
-  }).pipe($I.annotate("StoredItem", { description: "An item as stored for one organization" }))
+  )
 ) {
   /** The item's fields without its id, aisle label, creation metadata, or revision: what an import writes. */
   static readonly fieldsOf = (item: StoredItem): ItemFields => {

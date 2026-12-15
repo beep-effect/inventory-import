@@ -207,7 +207,7 @@ export const isBlank = (text: string): boolean => /^\s*$/.test(text)
  * scalarText({ port: 80 }) // => '{"port":80}'
  * ```
  *
- * @category converting
+ * @category formatting
  */
 export const scalarText = (value: unknown): string =>
   P.isBigInt(value) || P.isFunction(value) ? value.toString() : Inspectable.toStringUnknown(value, 0)

@@ -182,7 +182,7 @@ const confirmReply = ({
 }
 
 /** Establish the exact outgoing body, selected IDs, journal operation, and receipt before any transport.
- * @category getters
+ * @category programs
  */
 export const bindBusinessRoute = Effect.fn("Map.bindBusinessRoute")(function* (input: {
   readonly matched: Match

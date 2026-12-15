@@ -229,7 +229,7 @@ export const ownsViewKey: {
 /**
  * The address with the keys `owns` names replaced by `written`, every other key kept in its place.
  *
- * @category converting
+ * @category combinators
  */
 export const replaceOwned: {
   /**

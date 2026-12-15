@@ -97,7 +97,7 @@ layer(BunServices.layer, { timeout: "60 seconds" })("the ontology's CLI", (it) =
   )
 
   it.effect(
-    "write says a line for each of the three files and writes what is committed, byte for byte",
+    "write says a line for each of the four files and writes what is committed, byte for byte",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services> {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
@@ -114,12 +114,14 @@ layer(BunServices.layer, { timeout: "60 seconds" })("the ontology's CLI", (it) =
       expect(A.map(files, (file) => path.relative(packageFolder, file.path))).toEqual([
         "generated/inventory.owl.ttl",
         "generated/inventory.skos.ttl",
-        "generated/fixtures/CQ-P06.graph.ttl"
+        "generated/fixtures/CQ-P06.graph.ttl",
+        "generated/inventory.shacl.ttl"
       ])
       expect(A.map(out, (line) => Str.replace(/: \d+ triples$/, ": N triples")(String(line)))).toEqual([
         "wrote packages/ontology/generated/inventory.owl.ttl: N triples",
         "wrote packages/ontology/generated/inventory.skos.ttl: N triples",
-        "wrote packages/ontology/generated/fixtures/CQ-P06.graph.ttl: N triples"
+        "wrote packages/ontology/generated/fixtures/CQ-P06.graph.ttl: N triples",
+        "wrote packages/ontology/generated/inventory.shacl.ttl: N triples"
       ])
       const committed = yield* Effect.forEach(files, (file) => fs.readFileString(file.path), { concurrency: 1 })
       expect(A.map(files, (file) => file.text)).toEqual(committed)

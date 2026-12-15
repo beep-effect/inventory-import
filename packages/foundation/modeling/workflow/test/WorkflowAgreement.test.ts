@@ -1,0 +1,130 @@
+/**
+ * Saving, stepping and running a workflow agree on which states a submission can reach.
+ * Both runners must let a corrected submission through after a refusal without recording an extra step.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as S from "effect/Schema"
+
+import { InMemory } from "@alchemy.run/domain"
+
+import { CatalogName } from "@beep/workflow/CatalogName"
+import { checkDefinition } from "@beep/workflow/CheckDefinition"
+import { UnreachableState } from "@beep/workflow/DefinitionProblem"
+import { step } from "@beep/workflow/Step"
+import { WorkflowCatalog } from "@beep/workflow/WorkflowCatalog"
+import { Transition, WorkflowDefinition, WorkflowEvent, WorkflowState } from "@beep/workflow/WorkflowDefinition"
+import { WorkflowDefinitions } from "@beep/workflow/WorkflowDefinitions"
+import type {
+  CatalogMiss,
+  DefinitionNotFound,
+  DefinitionRefused,
+  RunNotFound,
+  VersionTaken
+} from "@beep/workflow/WorkflowErrors"
+import { EventRejected } from "@beep/workflow/WorkflowErrors"
+import { WorkflowRunner } from "@beep/workflow/WorkflowRunner"
+import { TakenStep, WorkflowSnapshot } from "@beep/workflow/WorkflowSnapshot"
+
+const draft = WorkflowState.make({ name: "Draft", ending: false })
+const approved = WorkflowState.make({ name: "Approved", ending: true })
+const submit = Transition.make({ from: "Draft", event: "submit", to: "Approved" })
+const allow = CatalogName.make("allow")
+const approval = WorkflowDefinition.make({
+  id: "order-approval",
+  version: 1,
+  states: [draft, approved],
+  initial: "Draft",
+  transitions: [Transition.make({ from: "Draft", event: "submit", guards: [allow], to: "Approved" })]
+})
+
+describe("Definition and runtime agreement", () => {
+  it("reports a state reachable only by leaving an ending state", () => {
+    const definition = WorkflowDefinition.make({
+      id: "order-approval",
+      version: 1,
+      states: [draft, approved, WorkflowState.make({ name: "Held", ending: false })],
+      initial: "Draft",
+      transitions: [submit, Transition.make({ from: "Approved", event: "hold", to: "Held" })]
+    })
+    const start = WorkflowSnapshot.make({ definition, state: "Draft" })
+    const first = step(start, WorkflowEvent.make({ name: "submit", payload: {} }), [])
+    const second = step(first.snapshot, WorkflowEvent.make({ name: "hold", payload: {} }), [])
+    expect([first.kind, second.kind, second.snapshot.state]).toEqual(["Finished", "Refused", "Approved"])
+    expect(checkDefinition(definition, [], [])).toEqual([UnreachableState.make({ name: "Held" })])
+  })
+
+  it("keeps the alternative route and records both transitions in order", () => {
+    const definition = WorkflowDefinition.make({
+      id: "order-approval",
+      version: 1,
+      states: [draft, approved, WorkflowState.make({ name: "Held", ending: false })],
+      initial: "Draft",
+      transitions: [
+        submit,
+        Transition.make({ from: "Approved", event: "hold", to: "Held" }),
+        Transition.make({ from: "Draft", event: "hold", to: "Held" }),
+        Transition.make({ from: "Held", event: "release", to: "Approved" })
+      ]
+    })
+    expect(checkDefinition(definition, [], [])).toEqual([])
+    const start = WorkflowSnapshot.make({ definition, state: "Draft" })
+    const held = step(start, WorkflowEvent.make({ name: "hold", payload: {} }), [])
+    const result = step(held.snapshot, WorkflowEvent.make({ name: "release", payload: {} }), [])
+    expect(result.snapshot.steps).toEqual([
+      TakenStep.make({ event: "hold", from: "Draft", to: "Held" }),
+      TakenStep.make({ event: "release", from: "Held", to: "Approved" })
+    ])
+  })
+})
+
+const catalogue = WorkflowCatalog.layerMemory({
+  guards: [{ name: allow, passes: (event) => event.payload === true }],
+  actions: [],
+  events: [
+    {
+      name: "submit",
+      decode: (payload) =>
+        S.decodeUnknownEffect(S.Boolean)(payload).pipe(Effect.mapError(() => EventRejected.make({ event: "submit" })))
+    }
+  ]
+})
+const definitions = WorkflowDefinitions.layerMemory.pipe(Layer.provide(catalogue))
+const memory = WorkflowRunner.layerMemory.pipe(Layer.provide(catalogue), Layer.provideMerge(definitions))
+const engine = WorkflowRunner.layerEngine.pipe(
+  Layer.provide(catalogue),
+  Layer.provideMerge(definitions),
+  Layer.provideMerge(InMemory)
+)
+
+type RunnerError = DefinitionRefused | VersionTaken | DefinitionNotFound | RunNotFound | EventRejected | CatalogMiss
+
+const retry = Effect.fnUntraced(function* (): Effect.fn.Return<
+  void,
+  RunnerError,
+  WorkflowDefinitions | WorkflowRunner
+> {
+  const stored = yield* WorkflowDefinitions
+  const runner = yield* WorkflowRunner
+  yield* stored.save(approval)
+  const run = yield* runner.start(approval.id, approval.version)
+  const refused = yield* runner.send(run, "submit", false)
+  expect(refused.snapshot.steps).toEqual([])
+  const invalid = yield* runner.send(run, "submit", "invalid").pipe(Effect.result)
+  assertFailure(invalid, EventRejected.make({ event: "submit" }))
+  const corrected = yield* runner.send(run, "submit", true)
+  const snapshot = yield* runner.read(run)
+  expect([refused.kind, corrected.kind, snapshot.state]).toEqual(["Refused", "Finished", "Approved"])
+  expect(snapshot.steps).toEqual([TakenStep.make({ event: "submit", from: "Draft", to: "Approved" })])
+})
+it.layer(memory, { excludeTestServices: true })((it) => {
+  it.effect("memory accepts a corrected submission after refusal", retry)
+})
+it.layer(engine, { excludeTestServices: true })((it) => {
+  it.effect("engine accepts a corrected submission after refusal", retry)
+})

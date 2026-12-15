@@ -83,11 +83,16 @@ import { HistoryEnds, NotWhatWasUnder } from "@inventory/catalog-domain/Review/c
 import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
 import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
 import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
+import { Upload } from "@inventory/catalog-domain/Upload/Upload.aggregate"
+import * as UploadBegun from "@inventory/catalog-domain/Upload/events/UploadBegun.event"
+import * as UploadFinished from "@inventory/catalog-domain/Upload/events/UploadFinished.event"
 import { Level, letGo, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 
 import { ImportOutcomes } from "../src/Draft/ImportOutcomes.query.ts"
 import { ImportResultCounts } from "../src/Draft/ImportResultCounts.query.ts"
+import { ImportChanges } from "../src/Import/ImportChanges.query.ts"
+import { PastImports } from "../src/Import/PastImports.query.ts"
 import { TakeBackPreview } from "../src/Import/TakeBackPreview.query.ts"
 import { columnsByHand, columnsByHeading, skuInA, skuInB, tagsNone, unitCostListPrice, uomUnit } from "./columnTexts.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
@@ -134,6 +139,9 @@ const oli: Actor = Actor.make({
   role: "admin",
   agent: O.none()
 })
+// The upload the import is staged from, begun by `ana`: it has the import's id.
+const upload = Upload.ref(id)
+const uploadBegun = UploadBegun.Event.make({ organizationId: "org_prairie", by: "ana", rows: 200, pieces: 1 })
 const staged = ImportStaged.Event.make({
   organizationId: "org_prairie",
   fileName: "items.csv",
@@ -425,7 +433,9 @@ it.effect("a viewer may not stage a file; an editor stages it, once", () =>
     Story.when(StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 200, columns: columnsByHeading })),
     Story.rejected(NotPermitted.make({ required: "editor" })),
     Story.provide(CurrentActor, ana),
+    Story.given(upload, uploadBegun),
     Story.when(StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 200, columns: columnsByHeading })),
+    Story.then(upload, UploadFinished.Event.make({ by: "ana" })),
     Story.then(life, staged),
     Story.provide(CurrentActor, dana),
     Story.when(StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 12, columns: skuInA })),
@@ -1849,5 +1859,22 @@ it.effect("a member reads what a take-back would do now; another organization re
     Story.provide(CurrentActor, oli),
     Story.query(TakeBackPreview, { importId: id }),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere }))
+  )
+)
+// The confirmed imports and the values imports wrote, asked of the model after a confirm. A story's store of them reads
+// a state of today's tables that nothing here writes, so both lists are empty; `ImportLists.api.test.ts` and the D1
+// slow test hold the lines once today's tables hold a confirm. What a story holds is that a member is answered.
+it.effect("a member reads the organization's confirmed imports and the values its imports wrote", () =>
+  story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, ana),
+    Story.when(confirm({ seen: 0, planAt: 0 })),
+    Story.then(life, confirmed(1)),
+    Story.query(PastImports, {}, (read) => {
+      expect([read.imports, read.older]).toEqual([[], 0])
+    }),
+    Story.query(ImportChanges, {}, (read) => {
+      expect(read).toEqual([])
+    })
   )
 )

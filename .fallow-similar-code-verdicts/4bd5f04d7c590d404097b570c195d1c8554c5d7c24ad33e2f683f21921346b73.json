@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4bd5f04d7c590d404097b570c195d1c8554c5d7c24ad33e2f683f21921346b73",
+  "review_key": "similar-code:review:v1:ad7bec166e45eb90911e56672bbdc52e56fc3205285628f874487503187f32f2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tables groups keys by term kind for cross-table collisions. termsOf builds a flat namespace allowlist including individual names and qualified concept keys."
+}

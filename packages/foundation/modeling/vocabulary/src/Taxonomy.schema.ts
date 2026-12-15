@@ -126,13 +126,14 @@ const propertyStatements = S.makeFilter(
     const kinds = A.map(term.relations, (relation) => relation.kind)
     return (
       A.dedupe(kinds).length === kinds.length &&
-      A.filter(kinds, (kind) => kind === "Range" || kind === "ValueScheme" || kind === "Datatype").length === 1
+      A.filter(kinds, (kind) => kind === "Range" || kind === "ValueScheme" || kind === "Datatype").length ===
+        (term.id === "inv:reportedIn" ? 0 : 1)
     )
   },
   {
     title: "Property statements",
     description:
-      "A local property has one range and at most one domain and superproperty. External properties have no outgoing statements."
+      "A local property has one range (reportedIn deliberately leaves its target untyped) and at most one domain and superproperty. External properties have no outgoing statements."
   }
 )
 

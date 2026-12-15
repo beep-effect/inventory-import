@@ -141,7 +141,7 @@ export declare namespace AppliedHow {
 /**
  * The fix a value in force came from: none for a value the person typed.
  *
- * @category constructors
+ * @category getters
  */
 export const appliedFix: (how: AppliedHow) => O.Option<Fix> = AppliedHow.match({
   Typed: () => O.none(),

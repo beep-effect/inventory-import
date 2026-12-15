@@ -14,7 +14,7 @@ import { makeRegionTable } from "./RegionTable.runtime.ts"
 /**
  * What a region has once its table exists, as an atom made in the registry that first reads it.
  *
- * @category constants
+ * @category constructors
  */
 export const regionTable = (input: RegionTableInput) => Atom.readable((get) => makeRegionTable(input, get))
 

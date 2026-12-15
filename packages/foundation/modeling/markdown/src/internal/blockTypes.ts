@@ -1316,7 +1316,7 @@ export interface BlockBehaviour {
  * void (typeof materialize)
  * ```
  *
- * @category constructors
+ * @category combinators
  */
 export const leafMaterializer = (
   build: (block: BlockNode, context: MaterializeContext) => MaterializedBlock | undefined
@@ -1349,7 +1349,7 @@ export const leafMaterializer = (
  * void (typeof materialize)
  * ```
  *
- * @category constructors
+ * @category combinators
  */
 export const inlineHostMaterializer = (
   build: (block: BlockNode, inline: PreparedInline, context: MaterializeContext) => InlineHost | undefined
@@ -1375,7 +1375,7 @@ export const inlineHostMaterializer = (
  * void (typeof materialize)
  * ```
  *
- * @category constructors
+ * @category combinators
  */
 export const containerMaterializer = (
   build: (
@@ -1552,7 +1552,7 @@ export class BlockConstruct {
  * void [children.length, children[0]?.type]
  * ```
  *
- * @category combinators
+ * @category getters
  */
 export const flowChildren = (children: ReadonlyArray<MaterializedBlock>): ReadonlyArray<FlowContent> =>
   A.filter(
@@ -1585,7 +1585,7 @@ export const flowChildren = (children: ReadonlyArray<MaterializedBlock>): Readon
  * void [children.length, children[0]?.type]
  * ```
  *
- * @category combinators
+ * @category getters
  */
 export const listItemChildren = (children: ReadonlyArray<MaterializedBlock>): ReadonlyArray<ListItem> =>
   A.filter(children, (child): child is ListItem => MarkdownNodeKind.is.listItem(child.type))
@@ -1611,7 +1611,7 @@ export const listItemChildren = (children: ReadonlyArray<MaterializedBlock>): Re
  * void [children.length, children[0]?.type]
  * ```
  *
- * @category combinators
+ * @category getters
  */
 export const tableRowChildren = (children: ReadonlyArray<MaterializedBlock>): ReadonlyArray<TableRow> =>
   A.filter(children, (child): child is TableRow => MarkdownNodeKind.is.tableRow(child.type))
@@ -1637,7 +1637,7 @@ export const tableRowChildren = (children: ReadonlyArray<MaterializedBlock>): Re
  * void [children.length, children[0]?.type]
  * ```
  *
- * @category combinators
+ * @category getters
  */
 export const tableCellChildren = (children: ReadonlyArray<MaterializedBlock>): ReadonlyArray<TableCell> =>
   A.filter(children, (child): child is TableCell => MarkdownNodeKind.is.tableCell(child.type))

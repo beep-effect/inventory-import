@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { LocalEnrollment } from "@beep/agent-record-model/LocalEnrollment"
 import { PullEvidence } from "@beep/agent-record-model/PullEvidence"
@@ -37,14 +38,15 @@ export const openerClaims = Effect.fn("pr.openerClaims")(function* (input: {
     "--hostname",
     "github.com",
     "--paginate",
-    "--slurp",
     "repos/" + input.repository + "/pulls?state=closed&base=main&per_page=100",
     "--jq",
-    '[.[][] | select(.merged_at != null and .base.ref == "main") | [.merge_commit_sha,.head.repo.full_name,.head.ref,(.body // "")]]'
+    '.[] | select(.merged_at != null and .base.ref == "main") | [.merge_commit_sha,.head.repo.full_name,.head.ref,(.body // "")] | @json'
   ])
   if (response.code !== 0)
     return yield* RepoError.make({ path: "gh", message: "Merged pull request evidence is unavailable." })
-  const rows = yield* reply.FromJson.decodeEffect(response.stdout)
+  // gh projects each page separately and rejects --slurp together with --jq.
+  const lines = A.filter(Str.split(response.stdout, "\n"), Str.isNonEmpty)
+  const rows = yield* reply.FromJson.decodeEffect(`[${A.join(lines, ",")}]`)
   const evidence = yield* Effect.forEach(
     rows,
     ([merge, headRepository, headBranch, body]) => {

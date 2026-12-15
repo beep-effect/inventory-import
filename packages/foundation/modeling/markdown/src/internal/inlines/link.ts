@@ -132,7 +132,7 @@ const leafText = (node: InlineNode): string | undefined => {
  * void (linkOpenConstruct.triggers[0])
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const linkOpenConstruct = new InlineConstruct("linkOpen", [C_OPEN_BRACKET], (scanner) => {
   const startpos = scanner.pos
@@ -170,7 +170,7 @@ export const linkOpenConstruct = new InlineConstruct("linkOpen", [C_OPEN_BRACKET
  * void (makeImageOpenConstruct(false).name)
  * ```
  *
- * @category converting
+ * @category constructors
  */
 export const makeImageOpenConstruct = (caretOpensImage: boolean): InlineConstruct =>
   new InlineConstruct("imageOpen", [C_BANG], (scanner) => {
@@ -200,7 +200,7 @@ export const makeImageOpenConstruct = (caretOpensImage: boolean): InlineConstruc
  * void (imageOpenConstruct.triggers[0])
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const imageOpenConstruct = makeImageOpenConstruct(true)
 
@@ -429,7 +429,7 @@ const appendUnmatchedClose = (args: {
  * void (makeLinkCloseConstruct().triggers[0])
  * ```
  *
- * @category converting
+ * @category constructors
  */
 export const makeLinkCloseConstruct = (onNoMatch?: LinkCloseFallback): InlineConstruct =>
   new InlineConstruct("linkClose", [C_CLOSE_BRACKET], (scanner) => {
@@ -475,6 +475,6 @@ export const makeLinkCloseConstruct = (onNoMatch?: LinkCloseFallback): InlineCon
  * void (linkCloseConstruct.name)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const linkCloseConstruct = makeLinkCloseConstruct()

@@ -37,7 +37,7 @@ import { CheckTier } from "../Check/CheckTier.schema.ts"
 import type { Partition, PartitionId } from "../Check/CiPartition.schema.ts"
 import { PackageSelection, PartitionReach, PartitionWork } from "../Check/CiPartition.schema.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
-import { lawNamesOf, lawsHeldBy } from "../Check/CiPlan.rules.ts"
+import { lawNamesOf, lawsHeldBy, partitionWorkspaces } from "../Check/CiPlan.rules.ts"
 
 const named = (held: ReadonlyArray<string>): string =>
   A.isReadonlyArrayNonEmpty(held) ? A.join(held, ", ") : "no partition"
@@ -288,16 +288,6 @@ interface Holding {
 /** The words the documentation half of the laws is held under. */
 const documentationUnit = "laws --shard documentation"
 
-/** The workspaces a selection takes. */
-const selected =
-  (packages: ReadonlyArray<ProfilePackage>) =>
-  (selection: PackageSelection): ReadonlyArray<ProfilePackage> =>
-    PackageSelection.match({
-      All: () => packages,
-      Named: ({ packages: names }) => A.filter(packages, (pkg) => A.contains(names, pkg.name)),
-      AllBut: ({ packages: names }) => A.filter(packages, (pkg) => !A.contains(names, pkg.name))
-    })(selection)
-
 /** Each task of `tasks` a selected workspace has a script for, as a hold of the partition's. */
 const holdingsOfTasks = (input: {
   readonly partition: Partition
@@ -327,14 +317,14 @@ const holdingsOf =
       Packages: ({ selection }) =>
         holdingsOfTasks({
           partition,
-          packages: selected(packages)(selection),
+          packages: partitionWorkspaces({ packages, selection }),
           tasks: CheckTier.tierTasks("ci"),
           part: whole
         }),
       Turbo: ({ tasks, selection, slowShard }) =>
         holdingsOfTasks({
           partition,
-          packages: selected(packages)(selection),
+          packages: partitionWorkspaces({ packages, selection }),
           tasks,
           part: (pkg) => (task) =>
             O.filter(slowShard, (shard) => shard.package === pkg.name && shard.task === task).pipe(

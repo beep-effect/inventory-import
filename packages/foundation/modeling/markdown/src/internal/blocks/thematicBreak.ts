@@ -42,7 +42,7 @@ const decodeThematicBreakChar = S.decodeUnknownResult(ThematicBreakChar)
  * void (thematicBreakConstruct.canContain("paragraph"))
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const thematicBreakConstruct = new BlockConstruct("thematicBreak", false, {
   canContain: containsNothing,
@@ -70,7 +70,7 @@ export const thematicBreakConstruct = new BlockConstruct("thematicBreak", false,
  * void (thematicBreakStart.name)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const thematicBreakStart = new BlockStart(
   "thematicBreak",

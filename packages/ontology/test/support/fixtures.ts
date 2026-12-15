@@ -29,6 +29,8 @@ import bareTypeFixture from "../../../../explorations/erp-ontology/assets/requir
 import bareTypePlanted from "../../../../explorations/erp-ontology/assets/requirements/cq/bare-type.planted.rq?raw"
 import modelCallFixture from "../../../../explorations/erp-ontology/assets/requirements/cq/model-call.ttl?raw"
 import suttonPartyFixture from "../../../../explorations/erp-ontology/assets/requirements/cq/sutton-party.ttl?raw"
+import days from "../../fixtures/cq/catalog-days.fixture.ttl?raw"
+import catalogFixture from "../../fixtures/cq/catalog.fixture.ttl?raw"
 import ontologyText from "../../generated/inventory.owl.ttl?raw"
 import { threadHandWritten } from "../../src/Thread.rules.ts"
 
@@ -44,7 +46,9 @@ export const handWrittenFixtures: ReadonlyArray<readonly [name: string, text: st
   ["model-call.ttl", modelCallFixture],
   ["CQ-P07.fixture.ttl", stewardshipFixture],
   ["CQ-P03.fixture.ttl", contactsFixture],
-  ["sutton-party.ttl", suttonPartyFixture]
+  ["sutton-party.ttl", suttonPartyFixture],
+  ["catalog.fixture.ttl", catalogFixture],
+  ["catalog-days.fixture.ttl", days]
 ]
 
 /** The fixture of the planted query: one node typed only `inv:Tenant`. */

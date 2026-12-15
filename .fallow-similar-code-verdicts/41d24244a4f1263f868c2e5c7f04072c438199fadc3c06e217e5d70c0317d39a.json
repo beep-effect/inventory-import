@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:41d24244a4f1263f868c2e5c7f04072c438199fadc3c06e217e5d70c0317d39a",
+  "review_key": "similar-code:review:v1:dc2458334d0bc5e70f60eed9beb0d155a5d554605b1cf26820ea2013c37fd9f4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "changeTaskScope classifies a whole change into the ChangeTaskScope union (All | DocumentsOnly | SettingsOnly); changedSettingReach extracts only changed root settings' TaskKinds and SettingTouches for monotonicity during code narrowing."
+}

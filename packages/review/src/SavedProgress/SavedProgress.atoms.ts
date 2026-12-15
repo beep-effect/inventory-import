@@ -58,7 +58,7 @@ const registryOf = Atom.readable((get) => get.registry)
  * Reads and writes fix-group ticks in the same scoped progress as the rest of the review, each write saved at the
  * time `now` reads in the registry it is made in.
  *
- * @category getters
+ * @category constructors
  */
 export const progressUnticked: {
   /**

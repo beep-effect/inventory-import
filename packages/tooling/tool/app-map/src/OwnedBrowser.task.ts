@@ -80,7 +80,7 @@ export const noHiddenDisplay =
  * Why a headed owned browser was not launched on the display `APP_MAP_HIDDEN_DISPLAY` names: that display could not be
  * proven hidden
  *
- * @category constants
+ * @category formatting
  */
 export const notHiddenDisplay = ({ value, reason }: { readonly value: string; readonly reason: string }): string =>
   "APP_MAP_HIDDEN_DISPLAY is " +

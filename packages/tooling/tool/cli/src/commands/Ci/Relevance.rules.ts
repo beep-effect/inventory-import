@@ -32,6 +32,7 @@ import type { ProfilePackage, TaskRead } from "../Check/CheckProfile.schema.ts"
 import { ChangeRead, unmappedRootFiles } from "../Check/CheckProfile.schema.ts"
 import type { Partition, PartitionId } from "../Check/CiPartition.schema.ts"
 import { planFor } from "../Check/CiPlan.rules.ts"
+import type { TaskSpec } from "../Check/TaskInputs.schema.ts"
 import { WholeTreeLaw } from "../Check/WholeTreeLaws.schema.ts"
 import { requiredNames, secondText } from "./Census.rules.ts"
 import type { CensusSpan, RunRead, WorkflowJob, WorkflowRun } from "./Census.schema.ts"
@@ -253,6 +254,7 @@ export const allocatedForPull = (input: {
   readonly pull: PullRequestRead
   readonly packages: ReadonlyArray<ProfilePackage>
   readonly taskReads: ReadonlyArray<TaskRead>
+  readonly taskSpecs?: ReadonlyArray<TaskSpec>
   readonly table: ReadonlyArray<Partition>
 }): ReadonlyArray<PartitionId> => {
   const change = pathsWhole(input.pull)
@@ -260,6 +262,7 @@ export const allocatedForPull = (input: {
         base: `#${input.pull.number}`,
         packages: input.packages,
         taskReads: input.taskReads,
+        taskSpecs: input.taskSpecs ?? A.empty<TaskSpec>(),
         changedFiles: input.pull.paths
       })
     : ChangeRead.cases.Unread.make({ why: `the paths of #${input.pull.number} were not all read` })

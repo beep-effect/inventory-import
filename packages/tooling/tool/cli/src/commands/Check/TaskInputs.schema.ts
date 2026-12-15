@@ -1,0 +1,463 @@
+/**
+ * Models declared `turbo.json` task inputs and `dependsOn` edges (`TaskSpec`) and evaluates whether a workspace
+ * task transitively reads any changed path.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { $I } from "../../internal/identity.ts"
+import { globFits } from "../Laws/ModelInputs.check.ts"
+
+/**
+ * Whether a turbo input rule includes or excludes matching paths
+ *
+ * @category models
+ */
+export const TaskInputMode = LiteralKit(["Include", "Exclude"]).pipe(
+  $I.annotate("TaskInputMode", { description: "Whether a turbo input rule includes or excludes matching paths" })
+)
+
+export type TaskInputMode = typeof TaskInputMode.Type
+
+export declare namespace TaskInputMode {
+  /**
+   * The encoded value of `TaskInputMode`, written out.
+   *
+   * @category models
+   */
+  export type Encoded = "Include" | "Exclude"
+}
+
+/**
+ * The folder a turbo input glob resolves from
+ *
+ * @category models
+ */
+export const TaskInputScope = LiteralKit(["Default", "Package", "Root"]).pipe(
+  $I.annotate("TaskInputScope", { description: "The folder a turbo input glob resolves from" })
+)
+
+export type TaskInputScope = typeof TaskInputScope.Type
+
+export declare namespace TaskInputScope {
+  /**
+   * The encoded value of `TaskInputScope`, written out.
+   *
+   * @category models
+   */
+  export type Encoded = "Default" | "Package" | "Root"
+}
+
+/**
+ * One ordered include or exclude input rule of a turbo task definition
+ *
+ * @category models
+ */
+export class TaskInputRule extends S.Opaque<TaskInputRule, { readonly brand: unique symbol }>()(
+  S.Struct({
+    mode: TaskInputMode,
+    scope: TaskInputScope,
+    glob: S.String.pipe(S.annotateKey({ description: "The glob pattern after the scope prefix, empty for Default" }))
+  }).pipe(
+    $I.annotate("TaskInputRule", {
+      description: "One ordered include or exclude input rule of a turbo task definition"
+    })
+  )
+) {}
+
+export declare namespace TaskInputRule {
+  /**
+   * The encoded value of `TaskInputRule`, written out.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly mode: TaskInputMode.Encoded
+    readonly scope: TaskInputScope.Encoded
+    readonly glob: string
+  }
+}
+
+/**
+ * A dependency edge declared in a turbo task's `dependsOn` array
+ *
+ * @category models
+ */
+export const TaskDep = S.TaggedUnion({
+  Local: { task: S.NonEmptyString.pipe(S.annotateKey({ description: "Task in the same workspace" })) },
+  Dependencies: {
+    task: S.NonEmptyString.pipe(S.annotateKey({ description: "Task in direct workspace dependencies (^task)" }))
+  },
+  Package: {
+    workspace: S.NonEmptyString.pipe(S.annotateKey({ description: "Explicit upstream workspace package name" })),
+    task: S.NonEmptyString.pipe(S.annotateKey({ description: "Task on the explicit upstream workspace" }))
+  }
+}).pipe($I.annotate("TaskDep", { description: "A dependency edge declared in a turbo task's `dependsOn` array" }))
+
+export type TaskDep = typeof TaskDep.Type
+
+export declare namespace TaskDep {
+  /**
+   * Narrows `TaskDep` to records whose `_tag` is `"Local"`. Read the decoded payload from `task`.
+   *
+   * @category models
+   */
+  export type Local = Extract<TaskDep, { readonly _tag: "Local" }>
+  /**
+   * The wire representation of the `Local` case of `TaskDep` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Local {
+    /**
+     * The `Local` case of `TaskDep` in its serialized form, with `task`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Local"
+      readonly task: string
+    }
+  }
+  /**
+   * Narrows `TaskDep` to records whose `_tag` is `"Dependencies"`. Read the decoded payload from `task`.
+   *
+   * @category models
+   */
+  export type Dependencies = Extract<TaskDep, { readonly _tag: "Dependencies" }>
+  /**
+   * The wire representation of the `Dependencies` case of `TaskDep` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Dependencies {
+    /**
+     * The `Dependencies` case of `TaskDep` in its serialized form, with `task`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Dependencies"
+      readonly task: string
+    }
+  }
+  /**
+   * Narrows `TaskDep` to records whose `_tag` is `"Package"`.
+   *
+   * @category models
+   */
+  export type Package = Extract<TaskDep, { readonly _tag: "Package" }>
+  /**
+   * The wire representation of the `Package` case of `TaskDep` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Package {
+    /**
+     * The `Package` case of `TaskDep` in its serialized form, with `workspace` and `task`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Package"
+      readonly workspace: string
+      readonly task: string
+    }
+  }
+  /**
+   * The encoded form accepted by the `TaskDep` schema.
+   *
+   * @category models
+   */
+  export type Encoded = Local.Encoded | Dependencies.Encoded | Package.Encoded
+}
+
+/**
+ * Declared inputs and upstream dependencies of one turbo task definition
+ *
+ * @category models
+ */
+export class TaskSpec extends S.Opaque<TaskSpec, { readonly brand: unique symbol }>()(
+  S.Struct({
+    owner: S.OptionFromNullOr(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "Workspace package owning this definition, or null for root turbo.json" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    task: S.NonEmptyString.pipe(S.annotateKey({ description: "The turbo task name" })),
+    extendsParent: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether inputs start with $TURBO_EXTENDS$ to prepend the root task inputs" })
+    ),
+    hasExplicitInputs: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether the definition declares an inputs array" })
+    ),
+    inputs: S.Array(TaskInputRule).pipe(
+      S.annotateKey({ description: "Ordered include and exclude input rules declared on this task" })
+    ),
+    hasExplicitDeps: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether the definition declares a dependsOn array" })
+    ),
+    dependsOn: S.Array(TaskDep).pipe(S.annotateKey({ description: "Upstream task dependencies in dependsOn" }))
+  }).pipe(
+    $I.annotate("TaskSpec", { description: "Declared inputs and upstream dependencies of one turbo task definition" })
+  )
+) {}
+
+export declare namespace TaskSpec {
+  /**
+   * The encoded value of `TaskSpec`, written out.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly owner: string | null
+    readonly task: string
+    readonly extendsParent: boolean
+    readonly hasExplicitInputs: boolean
+    readonly inputs: ReadonlyArray<TaskInputRule.Encoded>
+    readonly hasExplicitDeps: boolean
+    readonly dependsOn: ReadonlyArray<TaskDep.Encoded>
+  }
+}
+
+/** The package fields `workspaceTaskReached` reads to resolve relative inputs and dependency edges. */
+interface WorkspaceTaskPackage {
+  readonly name: string
+  readonly dir: string
+  readonly dependencies: ReadonlyArray<string>
+}
+
+interface ResolvedTaskSpec {
+  readonly inputs: ReadonlyArray<TaskInputRule>
+  readonly dependsOn: ReadonlyArray<TaskDep>
+}
+
+const nonEmptyOption = S.decodeOption(S.NonEmptyString)
+
+const defaultRule: TaskInputRule = TaskInputRule.make({ mode: "Include", scope: "Default", glob: "" })
+
+/**
+ * Parses a raw `turbo.json` `dependsOn` string (`^task`, `pkg#task`, or `task`) into a `TaskDep`.
+ *
+ * @category converting
+ */
+export const decodeTaskDep = (raw: string): O.Option<TaskDep> => {
+  if (Str.startsWith("^")(raw)) {
+    return O.map(nonEmptyOption(Str.slice(1)(raw)), (task): TaskDep => TaskDep.cases.Dependencies.make({ task }))
+  }
+  return O.match(Str.indexOf("#")(raw), {
+    onNone: () => O.map(nonEmptyOption(raw), (task): TaskDep => TaskDep.cases.Local.make({ task })),
+    onSome: (at) =>
+      O.map(
+        O.all({
+          workspace: nonEmptyOption(Str.slice(0, at)(raw)),
+          task: nonEmptyOption(Str.slice(at + 1)(raw))
+        }),
+        ({ workspace, task }): TaskDep => TaskDep.cases.Package.make({ workspace, task })
+      )
+  })
+}
+
+const resolveOwnSpec = (input: {
+  readonly own: TaskSpec
+  readonly rootInputs: ReadonlyArray<TaskInputRule>
+  readonly rootDeps: ReadonlyArray<TaskDep>
+}): ResolvedTaskSpec => {
+  const inputs = !input.own.hasExplicitInputs
+    ? input.rootInputs
+    : input.own.extendsParent
+      ? [...input.rootInputs, ...input.own.inputs]
+      : input.own.inputs
+  const dependsOn = input.own.hasExplicitDeps ? input.own.dependsOn : input.rootDeps
+  return { inputs, dependsOn }
+}
+
+/**
+ * Resolves the effective ordered input rules and `dependsOn` edges for `(workspace, task)` from root and workspace
+ * `TaskSpec` entries, applying `$TURBO_EXTENDS$` and default `$TURBO_DEFAULT$` fallback.
+ *
+ * @category getters
+ */
+export const resolveTaskSpecs = (input: {
+  readonly workspace: string
+  readonly task: string
+  readonly specs: ReadonlyArray<TaskSpec>
+}): ReadonlyArray<ResolvedTaskSpec> => {
+  const rootSpec = A.findFirst(input.specs, (spec) => O.isNone(spec.owner) && spec.task === input.task)
+  const rootInputs = O.match(rootSpec, {
+    onNone: () => [defaultRule],
+    onSome: (spec) => (spec.hasExplicitInputs ? spec.inputs : [defaultRule])
+  })
+  const rootDeps = O.match(rootSpec, {
+    onNone: () => A.empty<TaskDep>(),
+    onSome: (spec) => (spec.hasExplicitDeps ? spec.dependsOn : A.empty<TaskDep>())
+  })
+  const ownSpecs = A.filter(input.specs, (spec) => O.contains(spec.owner, input.workspace) && spec.task === input.task)
+  if (!A.isReadonlyArrayNonEmpty(ownSpecs)) return [{ inputs: rootInputs, dependsOn: rootDeps }]
+  return A.map(ownSpecs, (own) => resolveOwnSpec({ own, rootInputs, rootDeps }))
+}
+
+const pathInsideDir = (input: { readonly dir: string; readonly path: string }): O.Option<string> => {
+  if (input.dir === ".") return O.some(input.path)
+  const prefix = `${input.dir}/`
+  return Str.startsWith(prefix)(input.path) ? O.some(Str.slice(prefix.length)(input.path)) : O.none()
+}
+
+const ruleMatches = (input: { readonly rule: TaskInputRule; readonly dir: string; readonly path: string }): boolean =>
+  TaskInputScope.match(input.rule.scope, {
+    Root: () => globFits(input.rule.glob)(input.path),
+    Default: () => O.isSome(pathInsideDir(input)),
+    Package: () => O.match(pathInsideDir(input), { onNone: () => false, onSome: globFits(input.rule.glob) })
+  })
+
+/**
+ * Evaluates include and exclude input rules for a file path relative to a workspace directory: matching Turborepo's
+ * exclusion semantics, at least one matching `Include` rule and no matching `Exclude` rule.
+ *
+ * @category predicates
+ */
+export const matchesInputRules = (input: {
+  readonly rules: ReadonlyArray<TaskInputRule>
+  readonly dir: string
+  readonly path: string
+}): boolean => {
+  const fits = (rule: TaskInputRule): boolean => ruleMatches({ rule, dir: input.dir, path: input.path })
+  return (
+    A.some(input.rules, (rule) => TaskInputMode.is.Include(rule.mode) && fits(rule)) &&
+    !A.some(input.rules, (rule) => TaskInputMode.is.Exclude(rule.mode) && fits(rule))
+  )
+}
+
+const directWorkspaceHit = (input: {
+  readonly workspace: string
+  readonly matchingPackages: ReadonlyArray<WorkspaceTaskPackage>
+  readonly resolved: ReadonlyArray<ResolvedTaskSpec>
+  readonly changedFiles: ReadonlyArray<string>
+  readonly lockNames: ReadonlyArray<string>
+}): boolean => {
+  if (A.contains(input.changedFiles, "bun.lock") && A.contains(input.lockNames, input.workspace)) return true
+  return A.some(input.matchingPackages, (pkg) => {
+    const manifest = pkg.dir === "." ? "package.json" : `${pkg.dir}/package.json`
+    if (A.contains(input.changedFiles, manifest)) return true
+    return A.some(input.resolved, ({ inputs }) =>
+      A.some(input.changedFiles, (path) => matchesInputRules({ rules: inputs, dir: pkg.dir, path }))
+    )
+  })
+}
+
+const targetsOfDep = (input: {
+  readonly workspace: string
+  readonly matchingPackages: ReadonlyArray<WorkspaceTaskPackage>
+  readonly packageNames: HashSet.HashSet<string>
+  readonly dep: TaskDep
+}): ReadonlyArray<{ readonly workspace: string; readonly task: string }> =>
+  TaskDep.match({
+    Local: ({ task }) => [{ workspace: input.workspace, task }],
+    Package: ({ workspace, task }) => [{ workspace, task }],
+    Dependencies: ({ task }) =>
+      A.flatMap(input.matchingPackages, (pkg) =>
+        A.map(
+          A.filter(pkg.dependencies, (depName) => HashSet.has(input.packageNames, depName)),
+          (depWorkspace) => ({ workspace: depWorkspace, task })
+        )
+      )
+  })(input.dep)
+
+interface VisitContext {
+  readonly changedFiles: ReadonlyArray<string>
+  readonly packages: ReadonlyArray<WorkspaceTaskPackage>
+  readonly packageNames: HashSet.HashSet<string>
+  readonly lockNames: ReadonlyArray<string>
+  readonly specs: ReadonlyArray<TaskSpec>
+}
+
+interface VisitState {
+  readonly reached: boolean
+  readonly visited: HashSet.HashSet<string>
+}
+
+const visitTask = (input: {
+  readonly ctx: VisitContext
+  readonly workspace: string
+  readonly task: string
+  readonly visited: HashSet.HashSet<string>
+}): VisitState => {
+  const key = `${input.workspace}#${input.task}`
+  if (HashSet.has(input.visited, key)) return { reached: false, visited: input.visited }
+  const nextVisited = HashSet.add(input.visited, key)
+  const matchingPackages = A.filter(input.ctx.packages, (pkg) => pkg.name === input.workspace)
+  if (!A.isReadonlyArrayNonEmpty(matchingPackages)) return { reached: true, visited: nextVisited }
+  const resolved = resolveTaskSpecs({ workspace: input.workspace, task: input.task, specs: input.ctx.specs })
+  if (
+    directWorkspaceHit({
+      workspace: input.workspace,
+      matchingPackages,
+      resolved,
+      changedFiles: input.ctx.changedFiles,
+      lockNames: input.ctx.lockNames
+    })
+  ) {
+    return { reached: true, visited: nextVisited }
+  }
+  const nextTargets = A.flatMap(resolved, ({ dependsOn }) =>
+    A.flatMap(dependsOn, (dep) =>
+      targetsOfDep({
+        workspace: input.workspace,
+        matchingPackages,
+        packageNames: input.ctx.packageNames,
+        dep
+      })
+    )
+  )
+  const initial: VisitState = { reached: false, visited: nextVisited }
+  return A.reduce(nextTargets, initial, (state, target) =>
+    state.reached
+      ? state
+      : visitTask({
+          ctx: input.ctx,
+          workspace: target.workspace,
+          task: target.task,
+          visited: state.visited
+        })
+  )
+}
+
+/**
+ * True when `(workspace, task)` or any upstream task in its transitive `dependsOn` closure reads at least one file in
+ * `changedFiles` (or touches a changed workspace manifest or resolved lockfile package). Unknown workspaces fail safe
+ * and return `true`.
+ *
+ * @category predicates
+ */
+export const workspaceTaskReached = (input: {
+  readonly workspace: string
+  readonly task: string
+  readonly changedFiles: ReadonlyArray<string>
+  readonly packages: ReadonlyArray<{
+    readonly name: string
+    readonly dir: string
+    readonly dependencies: ReadonlyArray<string>
+  }>
+  readonly lockNames: ReadonlyArray<string>
+  readonly specs: ReadonlyArray<TaskSpec>
+}): boolean =>
+  visitTask({
+    ctx: {
+      changedFiles: input.changedFiles,
+      packages: input.packages,
+      packageNames: HashSet.fromIterable(A.map(input.packages, (pkg) => pkg.name)),
+      lockNames: input.lockNames,
+      specs: input.specs
+    },
+    workspace: input.workspace,
+    task: input.task,
+    visited: HashSet.empty<string>()
+  }).reached

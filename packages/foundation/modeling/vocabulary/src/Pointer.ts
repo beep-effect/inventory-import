@@ -250,6 +250,8 @@ export const noTermFor = <Slice extends string>(): NoTermMaker<Slice> => {
 declare module "effect/Schema" {
   namespace Annotations {
     interface Annotations {
+      readonly storedForm?: boolean
+      readonly fieldsOnly?: boolean
       readonly conceptNotations?: Readonly<Record<string, string>>
       readonly term?: string
       readonly path?: LiftPath<string, string, string>

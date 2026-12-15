@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:aed8194d8722b472d01727c19f4199d75260b6e9925ca201e58b83e39629b69b",
+  "review_key": "similar-code:review:v1:2e92493f88f163204af7a62923f2505c67a03f577528434e3913770748f8e296",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "workerOn calls modelsOn: modelsOn builds the hosted models as a Layer, workerOn merges the telemetry layer onto it and provides the result to the Worker's fetch. The shared part is the host's parameter list, which workerOn extends with telemetry; the bodies do different work."
+}

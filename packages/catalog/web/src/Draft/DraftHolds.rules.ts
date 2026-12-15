@@ -196,7 +196,7 @@ const leftByMatch: {
  * earlier decision was made, so it takes any part gone where a match was as gone by it; the server, which knows, has
  * the last word when the row is sent. Values do not say who wrote them: a colleague's equal decision reads the same.
  *
- * @category getters
+ * @category predicates
  */
 export const ownEarlier: {
   /**

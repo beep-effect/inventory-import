@@ -43,7 +43,7 @@ import {
  * wire // => "9007199254740994"
  * ```
  *
- * @category getters
+ * @category constants
  */
 export const sharedCodec = Struct.pick(
   {

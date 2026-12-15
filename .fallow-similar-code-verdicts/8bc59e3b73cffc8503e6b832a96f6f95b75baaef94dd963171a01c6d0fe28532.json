@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8bc59e3b73cffc8503e6b832a96f6f95b75baaef94dd963171a01c6d0fe28532",
+  "review_key": "similar-code:review:v1:fdea90f6ca8ce51407312d0aad4fd5efbf350f0b7d8cf38cc0e59a9fd2ae6f44",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AGroupNeverChangesImportOrOrganization and TheImportIsStagedInItsUploadsOrganization are two named rules of the models' verify lock, each over its own record or pair of records, and each searched, proved and reported by its own name. They share a shape (a predicate over a before and after state, or over two records) but assert different invariants, so one implementation would drop a rule from the lock."
+}

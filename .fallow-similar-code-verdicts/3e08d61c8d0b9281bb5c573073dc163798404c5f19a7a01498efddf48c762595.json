@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3e08d61c8d0b9281bb5c573073dc163798404c5f19a7a01498efddf48c762595",
+  "review_key": "similar-code:review:v1:58aefd0df614672b63a1a8f4c3aa27e83f623fc9e233f434cf506860552b5020",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "offService (production) is a model that is off: its status is Off and every call fails ModelUnavailable as data. dyingModel (test) is a model that is on, keeping the scripted service's status, and every call dies with a defect. Both build an OpenRouterShape with a dual generateObject, but the status and the failure channel differ."
+}

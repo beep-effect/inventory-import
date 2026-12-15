@@ -486,7 +486,7 @@ export const moveSiblings: {
  * void [parent.firstChild, child.parent]
  * ```
  *
- * @category getters
+ * @category programs
  */
 export const unlink = (node: InlineNode): void => {
   if (node.prev !== undefined) {

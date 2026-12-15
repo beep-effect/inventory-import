@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9ca798aba53cb3cad29c6f46b99d2100e51b6338159ea06c7bd8c08d8a229a05",
+  "review_key": "similar-code:review:v1:c301fe8e2679284421dfce5ab4b0695ce2f511134be95db0b700631b0ba65d0a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "onSelectedEvent classifies partitions by ChangeTaskScope and PartitionReach for pull requests, merge groups, and queue pushes; onOtherEvent allocates every non-PR partition unconditionally for schedule, workflow_dispatch, and non-queue pushes."
+}

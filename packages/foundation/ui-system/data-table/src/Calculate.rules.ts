@@ -58,7 +58,7 @@ export interface TotalColumn {
  * The cells whose value is the column's own and not blank (R30: a value that is not the column's own is blank, as the
  * interpreter reads it), so Filled and the blanks add up to the rows.
  *
- * @category combinators
+ * @category getters
  */
 export const filledCells: {
   /**
@@ -145,7 +145,7 @@ export const coverageOf: {
  * The one unit every cell with a value holds, or `MixedUnits` when they hold more than one (a cell with no unit counting
  * as one of its own). Count, Filled and Distinct count rows and values, never quantities, so they never ask.
  *
- * @category predicates
+ * @category getters
  */
 export const likeWithLike = (
   cells: ReadonlyArray<TotalCell>

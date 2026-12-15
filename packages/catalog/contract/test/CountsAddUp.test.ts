@@ -15,7 +15,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { OpenImports, PastImports } from "@inventory/catalog-contract/Import/Import.read"
+import { OpenImports, PastImportList } from "@inventory/catalog-contract/Import/Import.read"
 import type { ChangedItem } from "@inventory/catalog-contract/Import/values/ChangedItem.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
@@ -148,7 +148,7 @@ describe("the import's counts", () => {
     { refused: "a negative count of items imported", decode: PastImport.decodeEffect({ ...pastImport, items: -1 }) },
     {
       refused: "a negative count of older past imports",
-      decode: PastImports.decodeEffect({ imports: [pastImport], older: -1 })
+      decode: PastImportList.decodeEffect({ imports: [pastImport], older: -1 })
     },
     {
       refused: "a negative count of older open imports",

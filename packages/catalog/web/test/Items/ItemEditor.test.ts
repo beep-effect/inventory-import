@@ -47,7 +47,6 @@ import {
   saveEditorOf,
   saveOutOf
 } from "@inventory/catalog-web/Items/ItemEditor.atoms"
-import { withEdit } from "@inventory/catalog-web/Items/ItemEditor.rules"
 import * as ItemEditorState from "@inventory/catalog-web/Items/ItemEditor.state"
 import { itemsPage } from "@inventory/catalog-web/Items/Items.atoms"
 import { ItemSave } from "@inventory/catalog-web/Items/values/ItemSave.value"
@@ -60,7 +59,13 @@ import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { itemEditForm } from "../../src/Items/ItemEdit.form.ts"
-import { itemsModelStart, itemsModelWith, registryOnTestClock, registryStart } from "../support/catalog.ts"
+import {
+  itemOnTheModel,
+  itemsModelStart,
+  itemsModelWith,
+  registryOnTestClock,
+  registryStart
+} from "../support/catalog.ts"
 
 // A desk-wide page on another screen than Items, with no row of any item drawn unless the test says so; where the
 // page is taken to is kept, and so is every toast, so the test can press the button a failed save offers.
@@ -486,47 +491,27 @@ describe("an item edited again after its save has answered, before the table is 
   it.effect(
     "is saved on the revision the first save made, not refused as someone else's change",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      // The server keeps the item and refuses an edit on any revision but the stored one, as the real one does, a
-      // moment after the request (an answer is never in the same tick as the press). The table's first read answers
-      // at once; every read after it (the one a save asks for) answers when the test says.
-      const server = MutableRef.make(item)
+      // The item is the catalog's real model's, in memory: `Item` takes an edit only on the version of the revision it
+      // was made on, and refuses any other as changed since. The server answers a moment after the request (an answer
+      // is never in the same tick as the press). The table's first read answers at once; every read after it (the one
+      // a save asks for) waits until the test lets it through.
+      const held = yield* itemOnTheModel(item)
       const reads = MutableRef.make(0)
       const late = Deferred.makeUnsafe<void>()
-      const pageOf = (row: StoredItem) => ItemPage.make({ data: [row], total: 1, pageCount: 1 })
-      const model = yield* itemsModelWith({
-        ...itemsModelStart,
-        page: () =>
+      const { member } = held
+      const model: typeof member = {
+        ...member,
+        ItemsPage: (input, options) =>
           Effect.suspend(() =>
             MutableRef.incrementAndGet(reads) === 1
-              ? Effect.succeed(server.pipe(MutableRef.get, pageOf))
-              : Deferred.await(late).pipe(Effect.map(() => server.pipe(MutableRef.get, pageOf)))
-          )
-      })
+              ? member.ItemsPage(input, options)
+              : Deferred.await(late).pipe(Effect.andThen(member.ItemsPage(input, options)))
+          ),
+        ImportStatus: { ...member.ImportStatus, watch: itemsModelStart.status }
+      }
       const registry = yield* registryOnTestClock({
         ...registryStart,
-        endpoints: {
-          items: {
-            edit: (request: { readonly payload: ItemEdit }) =>
-              answersAfter("1 millis")(
-                Effect.suspend(() =>
-                  request.payload.revision === MutableRef.get(server).revision
-                    ? Effect.sync(() =>
-                        MutableRef.updateAndGet(server, (stored) =>
-                          StoredItem.make(
-                            Struct.assign(withEdit(stored, request.payload), { revision: stored.revision + 1 })
-                          )
-                        )
-                      )
-                    : Effect.fail(
-                        ItemChanged.make({
-                          reason: "Someone changed this item since you opened it.",
-                          item: MutableRef.get(server)
-                        })
-                      )
-                )
-              )
-          }
-        },
+        endpoints: { items: { edit: (request) => answersAfter("1 millis")(held.edit(request)) } },
         model: O.some(model)
       })
       const rowShown = () => {
@@ -540,24 +525,44 @@ describe("an item edited again after its save has answered, before the table is 
         )
         return expectedSome2.value
       }
+      // Each answer goes through the model's client in process: waited for by what it changes, not by turns.
+      const pageRead = Effect.exit(AtomRegistry.getResult(registry, itemsPage, { suspendOnWaiting: true }))
       registry.mount(itemsPage)
-      registry.mount(editItemOf(itemId))
-      yield* settle
+      yield* pageRead
+      // The model names the item by its own id, and counts its revisions from 1 as created.
+      const first = rowShown()
+      expect(first).toMatchObject({ sku: item.sku, name: item.name, revision: 1 })
+      const id = first.id
+      registry.mount(editItemOf(id))
       const toastsBefore = page.toasts.length
+      const saveOut = (out: boolean) =>
+        AtomRegistry.toStream(registry, saveOutOf(id)).pipe(
+          Stream.filter((saving) => saving === out),
+          Stream.runHead
+        )
 
-      registry.set(editItemOf(itemId), ItemSave.make(Struct.assign(save, { base: rowShown() })))
-      yield* settle
-      expect(registry.get(saveOutOf(itemId))).toBe(true)
+      registry.set(
+        editItemOf(id),
+        ItemSave.make({
+          base: first,
+          edit: ItemEdit.make(Struct.assign(first, { name: "Hex bolt M6 × 16", revision: first.revision })),
+          opened,
+          typed
+        })
+      )
+      yield* saveOut(true)
+      expect(registry.get(saveOutOf(id))).toBe(true)
       yield* TestClock.adjust("1 millis")
+      yield* saveOut(false)
       yield* settle
       // The save has answered and is no longer out, so Edit is offered; the table has not been read again, and its
       // row shows the saved values on the revision before the save.
-      expect(registry.get(saveOutOf(itemId))).toBe(false)
-      expect(rowShown()).toMatchObject({ name: "Hex bolt M6 × 16", revision: 3 })
+      expect(registry.get(saveOutOf(id))).toBe(false)
+      expect(rowShown()).toMatchObject({ name: "Hex bolt M6 × 16", revision: 1 })
 
       // The person opens the editor from that row, as the pencil does, and saves again on the editor's base.
       registry.set(
-        itemEditorOf(itemId),
+        itemEditorOf(id),
         ItemEditorState.Message.cases.Reopened.make({
           editor: ItemEditorState.State.cases.Open.make({
             base: rowShown(),
@@ -568,24 +573,26 @@ describe("an item edited again after its save has answered, before the table is 
           })
         })
       )
-      const base = yield* ItemEditorState.State.match(registry.get(itemEditorOf(itemId)), {
+      const base = yield* ItemEditorState.State.match(registry.get(itemEditorOf(id)), {
         Closed: () => Effect.die(Invariant.make({ message: "the test opened the editor" })),
         Open: (editor) => Effect.succeed(editor.base)
       })
       const again = ItemEdit.make(Struct.assign(base, { name: "Hex bolt M6 × 20", revision: base.revision }))
-      registry.set(editItemOf(itemId), ItemSave.make(Struct.assign(save, { base: StoredItem.make(base), edit: again })))
-      yield* settle
+      registry.set(editItemOf(id), ItemSave.make({ base: StoredItem.make(base), edit: again, opened, typed }))
+      yield* saveOut(true)
       yield* TestClock.adjust("1 millis")
+      yield* saveOut(false)
       yield* settle
 
-      // Nobody else touched the item: the second save is kept, on the revision the first one made.
+      // Nobody else touched the item: the model kept the second save, on the revision the first one made.
       const refused = A.filter(A.drop(page.toasts, toastsBefore), (said) => said.title === "Changed by someone else")
       expect(refused).toEqual([])
-      expect(MutableRef.get(server)).toMatchObject({ name: "Hex bolt M6 × 20", revision: 5 })
+      const kept = yield* held.stored
+      expect(kept).toMatchObject({ name: "Hex bolt M6 × 20", revision: 3 })
 
       yield* Deferred.succeed(late, undefined)
-      yield* settle
-      expect(rowShown()).toMatchObject({ name: "Hex bolt M6 × 20", revision: 5 })
+      yield* pageRead
+      expect(rowShown()).toMatchObject({ name: "Hex bolt M6 × 20", revision: 3 })
     })
   )
 })

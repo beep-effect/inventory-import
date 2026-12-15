@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7b053d64da2c6627f32d8589f76a4012d963ba81422e628e81cec0167352cf14",
+  "review_key": "similar-code:review:v1:1a2fc9bb4f1651b301120e85c3ab47ea3e335451bc147ef8ac643f2d8806149a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "changeProfile is the top-level profile classifier handling empty diffs, runsEverything, unknown files, and documents-only diffs; reachesByTaskSpecs evaluates only JobRule.Reaches jobs against TaskSpec closures after codeProfile validates subjects."
+}

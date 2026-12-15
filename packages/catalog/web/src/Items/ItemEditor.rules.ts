@@ -82,7 +82,7 @@ export const withEdit: {
 })
 
 /**
- * Every fetched page of items, with `item` in place of the row that has its id.
+ * One page of items, with `item` in place of the row that has its id.
  *
  * @category combinators
  */

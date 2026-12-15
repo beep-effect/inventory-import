@@ -80,16 +80,15 @@ class Document extends S.Opaque<Document, { readonly brand: unique symbol }>()(
 }
 
 describe("which requests count", () => {
-  it("sign-in, sign-up and the three endpoints that ask a model, as a POST", () => {
+  it("sign-in, sign-up and the two endpoints that ask a model, as a POST", () => {
     const posts = [
       "/api/auth/sign-in/email",
       "/api/auth/sign-up/email",
       "/api/v1/imports/imp_1/suggest",
-      "/api/v1/assistant/view",
-      "/api/v1/system/ai-check"
+      "/api/v1/assistant/view"
     ]
-    expect(A.map(posts, (path) => counted({ method: "POST", path }))).toEqual([true, true, true, true, true])
-    expect(A.map(posts, (path) => counted({ method: "GET", path }))).toEqual([false, false, false, false, false])
+    expect(A.map(posts, (path) => counted({ method: "POST", path }))).toEqual([true, true, true, true])
+    expect(A.map(posts, (path) => counted({ method: "GET", path }))).toEqual([false, false, false, false])
   })
 
   it("no other write, and no read", () => {
@@ -99,7 +98,7 @@ describe("which requests count", () => {
       "/api/v1/imports/imp_1/commit",
       "/api/v1/imports/uploads",
       "/api/v1/assistant/view/more",
-      "/api/v1/imports/past"
+      "/api/v1/imports/confirmed"
     ]
     expect(A.filter(others, (path) => counted({ method: "POST", path }))).toEqual([])
   })
@@ -127,7 +126,6 @@ layer(App)("the limit through the Worker's own fetch", (it) => {
       const posted = (path: string) => R.get(document.paths, path).pipe(O.flatMap(R.get("post")), O.isSome)
       assertTrue(posted("/api/v1/imports/{id}/suggest"), "imports.suggest is a POST of the API")
       assertTrue(posted("/api/v1/assistant/view"), "assistant.view is a POST of the API")
-      assertTrue(posted("/api/v1/system/ai-check"), "system.checkAi is a POST of the API")
     })
   )
 

@@ -26,12 +26,18 @@ import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+import { Upload } from "@inventory/catalog-domain/Upload/Upload.aggregate"
+import * as UploadBegun from "@inventory/catalog-domain/Upload/events/UploadBegun.event"
+import * as UploadFinished from "@inventory/catalog-domain/Upload/events/UploadFinished.event"
 
 import { WriteOnConfirm } from "../src/Item/WriteOnConfirm.policy.ts"
 import { columnsByHeading } from "./columnTexts.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
 
 const id = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c57")
+// The upload the import is staged from, begun by `ana`: it has the import's id.
+const upload = Upload.ref(id)
+const begun = UploadBegun.Event.make({ organizationId: "org_prairie", by: "ana", rows: 25, pieces: 1 })
 const ana: Actor = Actor.make({
   organizationId: "org_prairie",
   memberId: "ana",
@@ -46,9 +52,11 @@ it.effect(
     expect(A.isReadonlyArrayNonEmpty(Catalog.aggregates)).toBe(true)
     yield* Story.make(Catalog, { layer: CatalogHandlersAnyone })(
       Story.provide(CurrentActor, ana),
+      Story.given(upload, begun),
       Story.when(
         StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 25, columns: columnsByHeading })
       ),
+      Story.then(upload, UploadFinished.Event.make({ by: "ana" })),
       Story.then(
         Import.ref(id),
         ImportStaged.Event.make({
@@ -70,9 +78,11 @@ it.effect(
     yield* Story.make(Catalog, { layer: CatalogHandlersAnyone })(
       Story.provide(CurrentActor, ana),
       Story.view(ImportStatus, Import.ref(id), Story.none),
+      Story.given(upload, begun),
       Story.when(
         StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 25, columns: columnsByHeading })
       ),
+      Story.then(upload, UploadFinished.Event.make({ by: "ana" })),
       Story.then(
         Import.ref(id),
         ImportStaged.Event.make({

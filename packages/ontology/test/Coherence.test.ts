@@ -26,6 +26,7 @@ import { ExceptionList, coherenceFindings, decisionHeadings } from "@beep/vocabu
 import { vocabulary } from "@inventory/kernel/Terms"
 
 import decisionLog from "../../../explorations/erp-ontology/DECISIONS.md?raw"
+import catalogDecision from "../../../explorations/erp-ontology/decisions/2026-12-15-accept-the-catalog-and-value-register.md?raw"
 import exceptionFile from "../exceptions/no-gist-parent.json" with { type: "json" }
 import { constructsExceptions, constructsVocabulary } from "./support/constructs.ts"
 import { coverageFaults, coverageReport, coverageRows, enumSchemes, notTerms } from "./support/coverage.ts"
@@ -34,7 +35,7 @@ const strict = { onExcessProperty: "error", errors: "all" } as const
 const decodeVocabulary = (input: unknown) => Vocabulary.decodeUnknownEffect(input, strict)
 const decodeExceptions = (input: unknown) => ExceptionList.decodeUnknownEffect(input, strict)
 
-const decisions = decisionHeadings(decisionLog)
+const decisions = decisionHeadings(`${decisionLog}\n${catalogDecision}`)
 
 /** A finding as the rule, the table and the key it names, so a changed sentence does not fail the gate's test. */
 const named = (findings: ReadonlyArray<Finding>) => A.map(findings, (found) => [found.rule, found.kind, found.key])
@@ -181,7 +182,7 @@ describe("gate 4, vocabulary coherence", () => {
       ])
       expect(named111).toHaveLength(20)
       expect(A.map(named111, ([key]) => key)).toEqual(expect.arrayContaining(["Person", "Organization", "grantScope"]))
-      expect(termRatifications(decoded)).toHaveLength(116)
+      expect(termRatifications(decoded)).toHaveLength(202)
       expect(A.map(exceptions, (entry) => [entry.class, entry.ratification.decision])).toEqual([
         ["Role", 97],
         ["Party", 176]
@@ -286,7 +287,7 @@ describe("gate 4, vocabulary coherence", () => {
       expect(coherenceFindings({ vocabulary: decoded, exceptions, decisions })).toEqual([])
       // The copy's own terms name decisions 12, 33 and 35, each a heading of the real log (rule C12), beside the
       // kernel's 111 and 176.
-      expect(A.dedupe(termDecisions(decoded))).toEqual([111, 176, 12, 33, 35])
+      expect(A.dedupe(termDecisions(decoded))).toEqual([111, 176, 12, 180, 33, 35])
     })
   )
 

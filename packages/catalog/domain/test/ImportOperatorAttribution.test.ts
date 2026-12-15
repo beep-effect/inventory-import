@@ -19,6 +19,7 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 
+import * as Decision from "@alchemy.run/domain/Decision"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 
 import { UnknownValue } from "@beep/schema/Wire"
@@ -56,6 +57,7 @@ import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTa
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { Digest } from "@inventory/catalog-domain/Import/values/Digest.value"
 import { ColumnAt, ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import * as UploadState from "@inventory/catalog-domain/Upload/Upload.state"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { ImportLines } from "@inventory/kernel/ImportLine"
@@ -276,12 +278,39 @@ const runOperatorLifecycle = Effect.fnUntraced(function* (): Effect.fn.Return<{
   const { initialColumns, matchedColumns } = yield* columnFixtures()
 
   const unstaged = ImportState.Unstaged.make({})
-  const stagedEvent = yield* decideOne(
-    StageImport.decide(
-      unstaged,
-      StageImport.Command.make({ importId, fileName: "items.csv", rows: 1, columns: initialColumns })
+  // A staging is decided across the upload and the import (`Staging`): its `decide` is handed both as it reads them.
+  const uploadStream = `Upload/${importId}`
+  const lifeStream = `Import/${importId}`
+  const staging = yield* StageImport.decide(
+    {
+      upload: {
+        id: importId,
+        stream: uploadStream,
+        state: UploadState.Uploading.make({
+          organizationId: actorWithOperator.organizationId,
+          by: actorWithOperator.memberId,
+          rows: 1,
+          pieces: 1
+        }),
+        version: 1,
+        record: <E>(event: E) => Decision.recorded(uploadStream, event)
+      },
+      life: {
+        id: importId,
+        stream: lifeStream,
+        state: unstaged,
+        version: 0,
+        record: <E>(event: E) => Decision.recorded(lifeStream, event)
+      }
+    },
+    StageImport.Command.make({ importId, fileName: "items.csv", rows: 1, columns: initialColumns })
+  ).pipe(Effect.provideService(CurrentActor, actorWithOperator), Effect.orDie)
+  const stagedEvent = yield* Effect.fromOption(
+    A.findFirst(
+      A.map(staging, (recorded) => recorded.event),
+      ImportStaged.Event.is
     )
-  )
+  ).pipe(Effect.orDie)
   const stagedState = ImportStaged.evolve(unstaged, stagedEvent)
 
   const matchedEvent = yield* decideOne(

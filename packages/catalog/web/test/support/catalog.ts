@@ -62,13 +62,17 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -76,13 +80,24 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { unsafeAssert } from "@beep/unsafe-assert"
 
-import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ItemChanged, ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
+import { ImportView, PastImportList } from "@inventory/catalog-contract/Import/Import.read"
+import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import type { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import type { CatalogApiClient, CatalogClientShape } from "@inventory/catalog-web/Catalog.runtime"
 import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog.runtime"
+import { withEdit } from "@inventory/catalog-web/Items/ItemEditor.rules"
 import { apiRuntime, forgetReads, provideApi } from "@inventory/client/Api.runtime"
 import { makeApi } from "@inventory/client/Call.runtime"
 import { provideMember, provideWhoIsSignedInAsked } from "@inventory/client/Member.runtime"
@@ -116,9 +131,7 @@ export const catalogClientWith = (endpoints: EndpointStandIns): CatalogApiClient
     {
       imports: {
         open: unused,
-        past: unused,
         confirmed: unused,
-        changes: unused,
         beginUpload: unused,
         putChunk: unused,
         finishUpload: unused,
@@ -142,21 +155,28 @@ export const catalogClientWith = (endpoints: EndpointStandIns): CatalogApiClient
   )
 }
 
-/** What the Items page asks the catalog's model, and the import's status a confirm or a take-back follows. */
+/**
+ * What the Items page asks the catalog's model, the import's status a confirm or a take-back follows, and the lists of
+ * confirmed imports and of the values imports wrote.
+ */
 type ItemsReads = {
   readonly page: MemberClient["ItemsPage"]
   readonly facets: MemberClient["ItemFacets"]
   readonly status: MemberClient["ImportStatus"]["watch"]
+  readonly past: MemberClient["PastImports"]
+  readonly changes: MemberClient["ImportChanges"]
 }
 
 /**
  * The reads of a model no test asked anything of: the page dies as never provided, the filters offer what an empty
- * organization has, and an import's status never says anything.
+ * organization has, an import's status never says anything, and no import was confirmed or changed a value.
  */
 export const itemsModelStart: ItemsReads = {
   page: () => Effect.die(Invariant.make({ message: "The test asked ItemsPage, which it did not provide" })),
   facets: () => Effect.succeed(emptyFacets),
-  status: () => Stream.never
+  status: () => Stream.never,
+  past: () => Effect.succeed(PastImportList.make({ imports: [], older: 0 })),
+  changes: () => Effect.succeed([])
 }
 
 /** The member the stand-in model's client is signed in as. */
@@ -169,8 +189,8 @@ const modelOwner = Member.make({
 })
 
 /**
- * A member client of the catalog's model that answers the Items page's two reads and the import status a confirm or a
- * take-back follows with `reads`; every other read and command is the model's own, over an empty import.
+ * A member client of the catalog's model that answers the Items page's two reads, the two lists of imports and the
+ * import status a confirm or a take-back follows with `reads`; every other read and command is the model's own, over an empty import.
  */
 export const itemsModelWith = Effect.fnUntraced(function* (
   reads: ItemsReads
@@ -181,9 +201,136 @@ export const itemsModelWith = Effect.fnUntraced(function* (
     ...member,
     ItemsPage: reads.page,
     ItemFacets: reads.facets,
+    PastImports: reads.past,
+    ImportChanges: reads.changes,
     ImportStatus: { ...member.ImportStatus, watch: reads.status }
   }
   return client
+})
+
+/** What the Items page asks first: the first page, nothing searched, sorted or filtered. */
+const firstItems = ItemQuery.make({ page: 1, perPage: 50, sorting: [], filters: [], joinOperator: "and", search: "" })
+
+/**
+ * The version of an item at a revision: the create's is `r1`, and an edit made on revision n names `rn` as the version
+ * it was made on and makes `r(n+1)`. `ItemRows` counts one revision a write, so the page's revision and the model's
+ * version say the same thing.
+ */
+const versionAt = (revision: number): string => `r${revision}`
+
+/** An item the catalog's real model keeps in memory, and the item endpoints of a server that sends to it. */
+interface ModelItem {
+  /** The model's own member client, signed in as the item's editor: every read and command is the model's. */
+  readonly member: MemberClient
+  /** The item as the Items page reads it now, once `ItemRows` has written what the model recorded. */
+  readonly stored: Effect.Effect<StoredItem>
+  /**
+   * The edit endpoint over the model: the person's edit is sent as `EditItem` on the version of the revision they saw,
+   * and `Item` itself takes it or refuses it; the answer is the item as the page reads it after `ItemRows` wrote it.
+   */
+  readonly edit: (request: {
+    readonly params: { readonly id: ItemId }
+    readonly payload: ItemEdit
+  }) => Effect.Effect<StoredItem, ItemChanged | ItemNotFound>
+}
+
+/**
+ * `item` created in the catalog's real model in memory, as the member the stand-in model's client is signed in as,
+ * with the edit endpoint of a server that sends each edit to the model.
+ *
+ * **Details**
+ *
+ * The endpoint keeps no rule of its own: whether an edit made on a revision is taken is `Item`'s `decide`, on the
+ * version that revision names. The item's id and revision are the ones `ItemsPage` gives (1 as created, one more a
+ * write), not `item`'s own.
+ */
+export const itemOnTheModel = Effect.fn("test.itemOnTheModel")(function* (
+  item: StoredItem
+): Effect.fn.Return<ModelItem, never, Scope.Scope> {
+  const world = yield* modelWorld({ importId, table: emptyTable, owner: modelOwner, members: [modelOwner] })
+  const member = yield* world.memberAs(modelOwner)
+  const organizationId = modelOwner.organizationId
+  const sku = skuKey(item)
+  const sends = yield* Ref.make(0)
+  const fieldsText = Effect.fn("test.itemOnTheModel.fields")(function* (of: StoredItem): Effect.fn.Return<string> {
+    return yield* ItemFields.WriteFromJson.encodeEffect(fieldsOf(of)).pipe(Effect.orDie)
+  })
+  const read = Effect.fn("test.itemOnTheModel.read")(function* (): Effect.fn.Return<O.Option<StoredItem>> {
+    yield* world.drain
+    const page = yield* member.ItemsPage(firstItems).pipe(Effect.orDie)
+    return A.findFirst(page.data, (row) => row.sku === item.sku)
+  })
+  const fields = yield* fieldsText(item)
+  yield* world.createItem(
+    CreateItem.Command.make({
+      organizationId,
+      sku,
+      fields,
+      version: versionAt(1),
+      importId,
+      confirm: "confirm-1",
+      row: 2,
+      part: 0
+    })
+  )
+  // `ItemRows` writes the created row, so the page's first read finds the item.
+  yield* world.drain
+  const stored = read().pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
+  const edit: ModelItem["edit"] = Effect.fn("test.itemOnTheModel.edit")(function* ({
+    params,
+    payload
+  }: {
+    readonly params: { readonly id: ItemId }
+    readonly payload: ItemEdit
+  }): Effect.fn.Return<StoredItem, ItemChanged | ItemNotFound> {
+    const missing = ItemNotFound.make({ reason: "This item is not in your organization any more." })
+    const held = yield* read().pipe(
+      Effect.flatMap((found) => Effect.fromOption(found).pipe(Effect.mapError(() => missing)))
+    )
+    if (held.id !== params.id) return yield* missing
+    const edited = withEdit(held, payload)
+    const text = yield* fieldsText(edited)
+    const { aisle } = yield* S.decodeEffect(S.Struct({ aisle: ItemRow.fields.aisle }))(
+      R.getSomes({ aisle: edited.aisleLabel })
+    ).pipe(Effect.orDie)
+    // Each send is its own command: a refused edit made on a revision is never answered as another one's receipt.
+    const sent = yield* sends.pipe(Ref.getAndUpdate(Num.increment))
+    yield* world.server
+      .EditItem(
+        {
+          organizationId,
+          sku,
+          expect: versionAt(payload.revision),
+          fields: text,
+          aisle,
+          version: versionAt(payload.revision + 1)
+        },
+        { commandId: `send/${sent}` }
+      )
+      .pipe(
+        Effect.catchTags({
+          ItemChanged: () =>
+            read().pipe(
+              Effect.flatMap(Effect.fromOption),
+              Effect.orDie,
+              Effect.flatMap((now) =>
+                Effect.fail(
+                  ItemChanged.make({ reason: `Someone changed ${now.sku} while you were editing it.`, item: now })
+                )
+              )
+            ),
+          ItemNotFound: () => Effect.fail(missing)
+        }),
+        // Anything else (no session, no role, a fault of the client) is the test's own mistake.
+        Effect.catchIf(
+          (error): error is ItemChanged | ItemNotFound => ItemChanged.is(error) || ItemNotFound.is(error),
+          Effect.fail,
+          Effect.die
+        )
+      )
+    return yield* stored
+  })
+  return { member, stored, edit }
 })
 
 /** Exposes the test client through the same service the screen reads. */

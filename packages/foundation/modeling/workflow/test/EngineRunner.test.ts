@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
@@ -112,6 +113,24 @@ describe("WorkflowRunner on the saga engine", () => {
         expect(recorded).toBe(1)
         const snapshot = yield* runner.read(run)
         expect(snapshot.state).toBe("Approved")
+      })
+    )
+
+    it.effect(
+      "resubmission after an action defect keeps its journal even when another event was rejected",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RunnerError, WorkflowDefinitions | WorkflowRunner> {
+        recorded = 0
+        failOnce = true
+        const stored = yield* WorkflowDefinitions
+        const runner = yield* WorkflowRunner
+        yield* stored.save(approval)
+        const run = yield* runner.start(approval.id, approval.version)
+        const first = yield* runner.send(run, "submit", {}).pipe(Effect.exit)
+        const rejected = yield* runner.send(run, "unknown", {}).pipe(Effect.result)
+        assertFailure(rejected, EventRejected.make({ event: "unknown" }))
+        const again = yield* runner.send(run, "submit", {}).pipe(Effect.exit)
+        expect([Exit.isFailure(first), Exit.isFailure(again), recorded]).toEqual([true, true, 1])
+        expect((yield* runner.read(run)).steps).toEqual([])
       })
     )
 

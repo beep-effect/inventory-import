@@ -34,7 +34,7 @@ const unjournaled = "A write is sent only through the capture command's journale
  * (`makeSessionPace`). A write is refused even when its rule would pass it: a write must be named in the record list
  * before it is sent, and the journaled route that does that belongs to `map capture`.
  *
- * @category programs
+ * @category constructors
  */
 export const makeReadJudge = Effect.fn("Map.makeReadJudge")(function* (target: Target): Effect.fn.Return<RequestJudge> {
   const records = RecordList.make({ target: target.id, entries: [] })

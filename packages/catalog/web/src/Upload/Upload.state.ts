@@ -620,7 +620,7 @@ export declare namespace Intent {
 /**
  * Before anyone chooses a file, nothing is uploading.
  *
- * @category constructors
+ * @category constants
  */
 export const initial = State.cases.Idle.make({})
 

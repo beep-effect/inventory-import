@@ -76,7 +76,7 @@ const reHtmlBlockClose: ReadonlyArray<RegExp> = [/./, /<\/(?:script|pre|textarea
  * Only types 1 through 5 have a closing pattern, and the line loop calls this
  * after the line has been appended. Types 6 and 7 end at a blank line instead.
  *
- * @category converting
+ * @category predicates
  */
 export const isHtmlBlockEnd: {
   /**
@@ -135,7 +135,7 @@ export const isHtmlBlockEnd: {
  * void (htmlBlockConstruct.canContain("paragraph"))
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const htmlBlockConstruct = new BlockConstruct("html", true, {
   canContain: containsNothing,
@@ -173,7 +173,7 @@ export const htmlBlockConstruct = new BlockConstruct("html", true, {
  * void (htmlBlockStart.name)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const htmlBlockStart = new BlockStart(
   "htmlBlock",
