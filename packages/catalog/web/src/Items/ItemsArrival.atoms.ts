@@ -23,12 +23,14 @@ import { invalidate } from "@inventory/client/Api.runtime"
 
 import { catalogKeys } from "../Catalog.data.ts"
 import { catalogModel } from "../Catalog.runtime.ts"
+import { askedWhenRefused } from "../Import/ReaderRefused.runtime.ts"
 import { itemsArrived, itemsLeft } from "./ItemsArrival.rules.ts"
 
 /** The import's status, followed until it first says `settled`, then closed. */
 const settledBy = (settled: (state: ImportState.State) => boolean) =>
   catalogModel.watched((client, id: ImportId) =>
     client.ImportStatus.watch(id).pipe(
+      askedWhenRefused,
       Stream.filter((snapshot) => P.isNotNull(snapshot.state) && settled(snapshot.state)),
       Stream.take(1)
     )

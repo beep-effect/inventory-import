@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1f7eb652e1e49468b7855fc65347c2473856ec988ddd5466fdf184fa040a517e",
+  "review_key": "similar-code:review:v1:6ec079e38feb40f20bbbe7681e8383a51b17eb7d82087ed6b5fa665548a7135c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TableHead renders a single th with position and size variants. TableHeader groups header rows in a thead."
+}

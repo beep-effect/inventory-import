@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a1128eeab760bbe520b865b672af769893bcb5babbe9252cdb3a34f62ad4f674",
+  "review_key": "similar-code:review:v1:c4715632a99eda3051c68f6b258151b6cb1351729c84d7fc25ccd2adb8e83d13",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AvatarBadge anchors an indicator to an avatar. FacetedBadge renders selected option content in a replaceable span."
+}

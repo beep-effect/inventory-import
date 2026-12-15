@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:92a5b5fd1ab04b397743d506a848034c4c979dccd59c6082fe632b998b025fbd",
+  "review_key": "similar-code:review:v1:3c64930ec82e30c9811393d80183f76271d4fe81242c67991679c62af8818769",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "MenuContent sets the root side offset. MenuSubContent uses the nested menu primitive and its own positioning. Both already share contentClasses."
+}

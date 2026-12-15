@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e9176fb9b8a08ba6b264500dca401217ff82a4d74375e7c6f46e19d307be59c0",
+  "review_key": "similar-code:review:v1:cba0244316bf364c92930efb69a8d2d7d24adbaec36f17bd744869d4934ee220",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The slider owns the column filter and popover draft. The range editor commits bounds to an individual filter rule and coordinates blur with its menu."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3b57b2f0ab9403af2c1ae1710061534f891dfd9c0fc490b122ecbb92968af72a",
+  "review_key": "similar-code:review:v1:6b234290f121bade32b38943d424dcd46b843ef559f732aed25b2130d10dbe2b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PageHeaderTitle supplies the page's h1 and title treatment. PageHeader is a layout div that also holds actions. The heading semantics only belong to the title."
+}

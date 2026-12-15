@@ -86,6 +86,7 @@ import { ActHeld, ActNotSaved, ActWaiting, ReviewActEntry } from "../Draft/value
 import { Side } from "../Draft/values/Side.value.ts"
 import { importViewOf } from "../Import/ImportView.atoms.ts"
 import { importReviewOf } from "../Import/Imports.atoms.ts"
+import { askedWhenRefused } from "../Import/ReaderRefused.runtime.ts"
 import { $I } from "../internal/identity.ts"
 import { toRegionDecisions } from "./ImportReview.rules.ts"
 
@@ -104,7 +105,7 @@ const reads = (id: ImportId) => ({ keep: "Page" as const, reactivityKeys: [catal
 const history = perKey((id: ImportId) =>
   catalogModel.queried((client) => readReviewHistory({ client, importId: id }), reads(id))
 )
-const changes = catalogModel.watched((client, id: ImportId) => client.ImportActs.watch(id))
+const changes = catalogModel.watched((client, id: ImportId) => client.ImportActs.watch(id).pipe(askedWhenRefused))
 
 type Queue = ReadonlyArray<ReviewActEntry>
 const queueStorage = progressStorage(sharedStorage)

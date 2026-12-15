@@ -83,7 +83,7 @@ billed minutes, and most of that waste is already held by [check-selection](../c
       one: read from `#1671`, `#1786`, and `#1821`.
 - [x] A pull request that changes the app starts the preview, and one that changes code starts the Fallow audit, as
       before: read from their checks.
-- [ ] The weekly step ran once on a week made to exceed the line on purpose and opened the issue naming the jobs.
+- [x] The weekly step ran once on a week made to exceed the line on purpose and opened the issue naming the jobs (run `49614578506`, issue `#1921`, closed after rehearsal).
 - [ ] The "after" week is at most 10% irrelevant, and its documents-only changes cost at most 5 billed minutes
       each at the median, written in PLAN beside the "before" week.
 - [x] `docs/commands.md`, `docs/verify.md` and `docs/standards/engineering.md` say what the report is and what a

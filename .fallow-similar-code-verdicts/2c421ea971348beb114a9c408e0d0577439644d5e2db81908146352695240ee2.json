@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2c421ea971348beb114a9c408e0d0577439644d5e2db81908146352695240ee2",
+  "review_key": "similar-code:review:v1:b3629c7a067f550b4b18920ff2ea07505aa00745cbbe90e0041dd8621df7ed4f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "mergeLeave checks an existing unexpired generation for merge permission and returns its number or a diagnostic. claim can acquire a lapsed lease and produces a new role record. Merge authorization must never acquire a lease."
+}

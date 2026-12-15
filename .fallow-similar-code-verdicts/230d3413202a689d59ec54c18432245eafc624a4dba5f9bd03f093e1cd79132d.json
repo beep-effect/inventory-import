@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:230d3413202a689d59ec54c18432245eafc624a4dba5f9bd03f093e1cd79132d",
+  "review_key": "similar-code:review:v1:7683a56e218981d0cb1ca8b893cba3c2396307ea51f14312eafcd86dfdf3fbdb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "claim can acquire an empty role or renew the current generation for its holder. handover requires the current holder and creates a new generation for a different target. Both use the shared isDelegatedThread predicate on the identity each operation must check."
+}

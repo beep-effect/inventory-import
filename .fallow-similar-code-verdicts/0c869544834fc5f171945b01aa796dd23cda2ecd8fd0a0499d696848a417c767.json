@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0c869544834fc5f171945b01aa796dd23cda2ecd8fd0a0499d696848a417c767",
+  "review_key": "similar-code:review:v1:4f320d515c7de63b2e103bfc19e9e76980a27cbfaabc549b02594a9957a9579a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The h1 carries the title's typography and truncation. Its parent content div holds both that heading and its facts and controls their available width."
+}

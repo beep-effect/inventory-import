@@ -173,10 +173,9 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   this repository and its lane cut) and twelve decisions. Graduated to the goal `ui-sdk-migration` (2026-12-09), not
   yet begun.
 
-- [federated-knowledge](federated-knowledge/README.md): a knowledge domain where a person or an agent proposes an
-  evidence-backed claim about a work item, a reviewer publishes it for a team, and a correction keeps what was true
-  and what was known. Opened on 2026-12-09 from twelve documents Benjamin assembled, kept as captures; four
-  decisions, and research on six providers under way.
+- [Federated knowledge](federated-knowledge/README.md) graduated on 2026-12-15 to
+  [knowledge-domain](../goals/knowledge-domain/SPEC.md). The first goal proves in memory how a correction
+  changes what we know about a blocked step while preserving what we knew earlier. Launch waits for a goal slot.
 
 - [versioning](versioning/README.md) (graduated): what a version is across CLIs, MCP servers, schemas, and APIs, what counts as a
   breaking change, and the check that refuses one. Opened on 2026-12-14 in `capture` stage and graduated on 2026-12-15

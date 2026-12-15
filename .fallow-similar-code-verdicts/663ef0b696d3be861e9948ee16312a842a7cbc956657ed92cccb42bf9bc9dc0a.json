@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:663ef0b696d3be861e9948ee16312a842a7cbc956657ed92cccb42bf9bc9dc0a",
+  "review_key": "similar-code:review:v1:86aa31d8b1be722ae758c9284cd0845f5588db7a9eb6b203ae6ffc0553e350e6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The actions slot wraps a group of buttons with a gap. The content slot reserves width for the title and its line. The component index requires their individual props declarations."
+}

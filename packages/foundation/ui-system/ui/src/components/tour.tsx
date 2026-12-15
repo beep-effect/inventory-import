@@ -38,6 +38,9 @@ import { cn } from "cn"
 import { ChevronLeft, ChevronRight, X } from "lucide-react"
 import * as React from "react"
 
+import { kitActions } from "@inventory/ui/KitActions.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { popupParts } from "@inventory/ui/components/PopupParts.data"
 import { Button } from "@inventory/ui/components/button"
 import type { Direction } from "@inventory/ui/components/direction"
 import { useDirection } from "@inventory/ui/components/direction"
@@ -561,10 +564,7 @@ function StepOnTour(props: TourStepProps & { readonly scope: TourScope }) {
         sideOffset={sideOffset ?? scope.sideOffset}
         alignOffset={alignOffset ?? scope.alignOffset}
         keepMounted={forceMount}
-        className={cn(
-          "flex w-80 origin-(--transform-origin) flex-col gap-4 rounded-lg border bg-popover p-4 text-popover-foreground shadow-md outline-none transition-[opacity,scale] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
-          className
-        )}
+        className={cn(popupParts.StepOnTour.className, className)}
         {...contentProps}
       >
         {children}
@@ -595,10 +595,7 @@ function TourSpotlight(props: SpotlightProps) {
           data-open={scope.open ? "" : undefined}
           data-closed={scope.open ? undefined : ""}
           {...spotlightProps}
-          className={cn(
-            "fixed inset-0 z-50 bg-black/80 transition-opacity starting:opacity-0 data-closed:pointer-events-none data-closed:opacity-0",
-            className
-          )}
+          className={cn(popupParts.TourSpotlight.className, className)}
           style={{ clipPath: mask.path, ...style }}
         />
       )
@@ -619,10 +616,7 @@ function TourSpotlightRing(props: SpotlightProps) {
           data-open={scope.open ? "" : undefined}
           data-closed={scope.open ? undefined : ""}
           {...ringProps}
-          className={cn(
-            "pointer-events-none fixed z-50 border-ring ring-[3px] ring-ring/50 transition-opacity starting:opacity-0 data-closed:opacity-0",
-            className
-          )}
+          className={cn(popupParts.TourSpotlightRing.className, className)}
           style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height, ...style }}
         />
       )
@@ -631,40 +625,15 @@ function TourSpotlightRing(props: SpotlightProps) {
 
 // The popover places the arrow on the edge that faces the target and writes that side on it; the square is turned so
 // its two bordered edges face outward.
-function TourArrow({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof PopoverArrowPart>, "className"> & { readonly className?: string }) {
-  return (
-    <PopoverArrowPart
-      className={cn(
-        "size-2.5 rotate-45 border-border bg-popover side-bottom:border-t side-bottom:border-l side-left:border-t side-left:border-r side-right:border-b side-right:border-l side-top:border-r side-top:border-b",
-        className
-      )}
-      {...props}
-    />
-  )
-}
+const TourArrow = styledPart(PopoverArrowPart)(popupParts.TourArrow)
 
 function TourHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="tour-header" {...props} className={cn("flex flex-col gap-1.5 pe-6 text-start", className)} />
+  return <div data-slot="tour-header" {...props} className={cn(popupParts.TourHeader.className, className)} />
 }
 
-function TourTitle({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof PopoverTitlePart>, "className"> & { readonly className?: string }) {
-  return (
-    <PopoverTitlePart className={cn("text-base leading-snug font-semibold tracking-tight", className)} {...props} />
-  )
-}
+const TourTitle = styledPart(PopoverTitlePart)(popupParts.TourTitle)
 
-function TourDescription({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof PopoverDescriptionPart>, "className"> & { readonly className?: string }) {
-  return <PopoverDescriptionPart className={cn("text-sm text-muted-foreground", className)} {...props} />
-}
+const TourDescription = styledPart(PopoverDescriptionPart)(popupParts.TourDescription)
 
 function TourClose({
   className,
@@ -673,11 +642,8 @@ function TourClose({
 }: Omit<React.ComponentProps<typeof PopoverClosePart>, "className"> & { readonly className?: string }) {
   return (
     <PopoverClosePart
-      aria-label="Close tour"
-      className={cn(
-        "absolute end-4 top-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        className
-      )}
+      aria-label={popupParts.TourClose.label}
+      className={cn(popupParts.TourClose.className, className)}
       {...props}
     >
       {children ?? <X className="size-4" />}
@@ -692,7 +658,7 @@ function TourPrev(props: React.ComponentProps<typeof Button>) {
 
   return (
     <Button
-      aria-label="Previous step"
+      aria-label={kitActions.PreviousStep.label}
       variant="outline"
       disabled={disabled === true || atStart}
       {...prevProps}
@@ -720,7 +686,7 @@ function TourNext(props: React.ComponentProps<typeof Button>) {
 
   return (
     <Button
-      aria-label="Next step"
+      aria-label={kitActions.NextStep.label}
       {...nextProps}
       onClick={(event) => {
         onClickProp?.(event)
@@ -744,7 +710,7 @@ function TourSkip(props: React.ComponentProps<typeof Button>) {
 
   return (
     <Button
-      aria-label="Skip tour"
+      aria-label={kitActions.SkipTour.label}
       variant="outline"
       {...skipProps}
       onClick={(event) => {
@@ -778,7 +744,11 @@ function TourStepCounter(props: TourStepCounterProps) {
   const value = O.match(root, { onNone: () => 0, onSome: (scope) => scope.value })
 
   return (
-    <div data-slot="tour-step-counter" {...counterProps} className={cn("text-sm text-muted-foreground", className)}>
+    <div
+      data-slot="tour-step-counter"
+      {...counterProps}
+      className={cn(popupParts.TourStepCounter.className, className)}
+    >
       {children ?? format(value + 1, steps.length)}
     </div>
   )
@@ -830,7 +800,7 @@ function TourFooter({ className, ref, ...props }: React.ComponentProps<"div">) {
       data-slot="tour-footer"
       {...props}
       ref={footer.ref}
-      className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)}
+      className={cn(popupParts.TourFooter.className, className)}
     />
   )
 }

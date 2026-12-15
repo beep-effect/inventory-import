@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7ded1c19657323033b617ad2100c12c99337067fbf37fbcf2c09b8e7bfaeb4e2",
+  "review_key": "similar-code:review:v1:2a43053ce5f57cd8fcc7160c45b421d8c9881d8d2815b4ce865b72d21377b98a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The faceted control subscribes to a column's filter value. The toolbar dispatches on metadata to choose among text, facet, date and slider controls."
+}

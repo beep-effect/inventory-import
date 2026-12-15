@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:67b4fe5cc42d98ccae882d84ec0885d6f4d9e4bb496f30f4ab871ff4c6bcbe15",
+  "review_key": "similar-code:review:v1:457dec4743c064dc69b192f3dcdfaacee933e6b8a21ab574108545f559561aef",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ScrollArea assembles the root, viewport and scrollbars. ScrollAreaScrollbar draws a single track and thumb within that root."
+}
