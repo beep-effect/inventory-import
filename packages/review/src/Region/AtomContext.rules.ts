@@ -17,6 +17,6 @@ const previous: {
 /**
  * AtomContext has no previous value on its first read; subsequent reads retain that exact value.
  *
- * @category models
+ * @category constants
  */
 export const AtomContext = { previous }

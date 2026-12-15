@@ -42,7 +42,7 @@ const StorageText = S.String.pipe(
 /**
  * Storage failure retains the method, key, cause and existing words for the KVS consumer.
  *
- * @category getters
+ * @category constructors
  */
 export const refusal = (input: { readonly method: string; readonly key: string; readonly cause: unknown }) =>
   new KeyValueStore.KeyValueStoreError({
@@ -56,7 +56,7 @@ export const refusal = (input: { readonly method: string; readonly key: string; 
  * The text kept under `key` as `Atom.kvs` reads it: undefined for a missing key, as a KVS requires, and a legacy bare
  * word (`compact`) read as the JSON string it stands for (`"compact"`); anything else as it was kept.
  *
- * @category converting
+ * @category programs
  */
 export const storedJson = (key: string) => (storage: Storage) =>
   Effect.try({

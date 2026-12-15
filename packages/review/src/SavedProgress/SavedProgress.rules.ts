@@ -54,7 +54,7 @@ const escapePart = (part: string): string => Str.replaceAll(":", "%3A")(Str.repl
  * The progress to keep after a change: what was kept (or a first record), the change over it, and `now`, the time it
  * is saved at, read by the caller from its runtime's clock (the wall clock on the page).
  *
- * @category combinators
+ * @category constructors
  */
 export const progressWith = (input: {
   readonly before: O.Option<SavedProgress>
@@ -79,7 +79,7 @@ export type NowIn = (registry: AtomRegistry.AtomRegistry) => DateTime.Utc
 /**
  * No save of a chosen file current, and nothing to say: at first, and once the file is let go.
  *
- * @category constructors
+ * @category constants
  */
 export const notKeeping: FileKeeping = FileKeeping.make({ save: O.none(), notKept: false })
 

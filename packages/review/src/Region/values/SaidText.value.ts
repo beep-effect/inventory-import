@@ -16,7 +16,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * `SaidText` as it is encoded.
+ * Checks that the string holds a character matching `/\S/`, and exposes `is` as a guard for that check.
  *
  * @category models
  */
@@ -47,6 +47,8 @@ export declare namespace SaidText {
  * import { isSaid } from "@inventory/review/Region/values/SaidText.value"
  *
  * isSaid("  ") // => false
+ * isSaid("hello") // => true
+ * isSaid("  hello  ") // => true
  * ```
  *
  * @category predicates

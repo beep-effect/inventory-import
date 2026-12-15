@@ -15,7 +15,7 @@ import { FixSource } from "./FixSource.value.ts"
 import { Why } from "./Why.value.ts"
 
 /**
- * A change to one cell, prepared by a rule or a model. Applied when lossless, otherwise it waits for an accept.
+ * A change to one cell, prepared by a rule or a model. A lossless fix is applied unless the caller holds rule fixes back as proposals; every other fix waits for an accept.
  *
  * @category models
  */
