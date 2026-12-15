@@ -45,7 +45,7 @@ it("links both internal Said hovers to the opposite declaration", () => {
     { from: encoded.getNameNode(), to: schema, name: "Said" }
   ]) {
     const hover = service.getQuickInfoAtPosition(tree.getFilePath(), from.getStart())
-    const parts = A.filter(hover?.tags ?? [], (tag) => tag.name === "see").pipe(A.flatMap((tag) => tag.text ?? []))
+    const parts = A.flatMap(hover?.tags ?? [], (tag) => (tag.name === "see" ? (tag.text ?? []) : []))
     expect(parts).toContainEqual(
       expect.objectContaining({
         kind: "linkName",
