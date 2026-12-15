@@ -1,5 +1,5 @@
 {
-  "base": "9f15ce410e9534df277addddbd988486cef1a40d",
+  "base": "abc1121fb37e076376ff9429e2f373dab1e1a04d",
   "exports": {
     "Namespace:none:@beep/wink/WinkIntrinsicNounModels.WinkIntrinsicNounResult.Known": "2f57676319937495811ed0b13b4cb8b66fc90d37369f2e39958ce864c131b354:0f4af59f90bc11f3ba98051d8f2a7fbef005540bf9f8dbe0a8d1935a6fad540e",
     "Namespace:none:@beep/wink/WinkIntrinsicNounModels.WinkIntrinsicNounResult.WorkLimit": "f0cfebde82f39e8a227af3d1da31ee5a336750692fb91e3b60b94cda51913d74:a1266a1c69cb3212bea0598508e137e65d0f2bdb4ee90330fec3912b3fd23876",
@@ -105,7 +105,7 @@
     "RootDeclaration:Value:@beep/wink/WinkVectorizer.VectorizerError": "ed1cfb0da9c18ff525e01b47a5668e5efb4cbbc1e8d79e81b97b753f37b80827:ec3bcda9c15b449078cd441aabf4f0f97476c237c7d6b24c3b55c2906b353d39",
     "RootDeclaration:Value:@beep/wink/WinkVectorizer.WinkVectorizer": "7a2b6f8d51beeff2e350a47cdb1ba47c91648340a759a8a2ac2fe6f03834ad7a:55d512d0c624504b6bf2223135b162687ea50f81e78d6703331b199bf0284903",
     "RootDeclaration:Value:@beep/wink/WinkVectorizer.WinkVectorizerLive": "d164c40e12f2223374771aba646fecdeba02e0e9af4e29a39058b0a6d2bfb3d0:783ed815357729b6a09be8274d652e8d4970572d37b18c2a3cf0dcb29d9f1a73",
-    "RootDeclaration:Value:@beep/wink/internal/bm25.loadBM25Vectorizer": "0da3626674f0b8313acbc116d748a45acbbec0b9fda3501bb4e26cc060c3c633:ff24187f8519828487a3bf479bff0a446798f207d1a626449cc041d443dcbcf8",
+    "RootDeclaration:Value:@beep/wink/internal/bm25.loadBM25Vectorizer": "0da3626674f0b8313acbc116d748a45acbbec0b9fda3501bb4e26cc060c3c633:c67d5900671e11936a4bb467ac1c76f90196f550ccd89f90f0d8829fc7005d27",
     "RootDeclaration:Value:@beep/wink/internal/bm25.normalizeTokenText": "861768a9f85af994924fcd0be2c776e3c1e15454f27b0b316072a740a0e2ef50:fb6ce330c62312e6c32c3c808456fe3aca55c751c7371011e193ce0380e55519",
     "RootDeclaration:Value:@beep/wink/internal/decodeOutput.decodeOutput": "058e9cab798ee5402bac3babdf50ff5091ea50e838e14db2fa3fee2a5330a3cf:606599ee2a4514ef7d75482cc6156ff64109fcf32944bccd77a49b7c97a05bdb",
     "RootDeclaration:Value:@beep/wink/internal/identity.$I": "d20335baf4bd43a9e7666c9d7e2a3f00e9cbecdadc63d8d6666a8244b20aa6f1:5c55e7d935ba43a9b5293dc2620a693588d7c371e988736246e4992ffd70e82a",
