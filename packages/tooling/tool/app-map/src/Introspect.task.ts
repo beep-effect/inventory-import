@@ -48,7 +48,7 @@ const failure = (message: string) => IntrospectError.make({ message })
 /**
  * The kind of a kept record, in the words the command prints.
  *
- * @category getters
+ * @category formatting
  */
 export const recordKind: (record: IntrospectionRecord) => string = IntrospectionRecord.match({
   Sent: () => "Sent",

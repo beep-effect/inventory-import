@@ -53,7 +53,7 @@ const steadyLine = (line: string): string => {
  * dates and amounts), collapses spaces within a line and drops blank lines. Names, roles and structure (each line's
  * indentation) stay, so two screens that differ in what they hold, or in what holds it, still differ.
  *
- * @category programs
+ * @category converting
  */
 export const normaliseSnapshot = (snapshot: string): string =>
   pipe(
@@ -120,7 +120,7 @@ const byMostFixed = Order.flip(Order.mapInput(Order.Number, (fit: Fit) => fit.fi
  * agree, is used; of several, the one with the most fixed segments. Otherwise each segment that reads as an id (all
  * digits, a UUID, a long hex or mixed token) becomes `:id`.
  *
- * @category programs
+ * @category converting
  */
 export const routeTemplate = (input: {
   readonly path: string
@@ -167,7 +167,7 @@ const nodeOf = (line: string): O.Option<SnapshotNode> =>
  * name does not make another state. Links are read from
  * the `/url:` lines the Playwright CLI writes under a link; a driver whose snapshot carries no address gives none.
  *
- * @category programs
+ * @category getters
  */
 export const readSnapshot = (
   snapshot: string
@@ -207,7 +207,7 @@ export const readSnapshot = (
  * A relative path, or an absolute address on one of the hosts. A fragment alone stays on the page, and a path with a
  * file ending is a download or an asset, so neither is a route.
  *
- * @category programs
+ * @category getters
  */
 export const linkPath = (input: { readonly link: string; readonly hosts: ReadonlyArray<string> }): O.Option<string> => {
   const path =
@@ -224,7 +224,7 @@ export const linkPath = (input: { readonly link: string; readonly hosts: Readonl
 /**
  * A state's id: the first sixteen hex digits of the SHA-256 of its route, overlay, tabs and snapshot hash
  *
- * @category programs
+ * @category constructors
  */
 export const stateId = (input: {
   readonly route: RouteTemplate
@@ -246,7 +246,7 @@ export const stateId = (input: {
 /**
  * The state one snapshot shows
  *
- * @category programs
+ * @category constructors
  */
 export const stateOf = (input: {
   readonly path: string

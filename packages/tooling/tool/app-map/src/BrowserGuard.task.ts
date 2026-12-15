@@ -163,7 +163,7 @@ const scriptLiteral = (value: string | ReadonlyArray<string>): string =>
  * Each constructor the realm has becomes a function that throws a `SecurityError` with the given message; a name the
  * realm lacks is left alone.
  *
- * @category programs
+ * @category formatting
  */
 export const refuseConstructors = (input: {
   readonly names: ReadonlyArray<string>
@@ -517,7 +517,7 @@ const bodyOf = Effect.fnUntraced(function* ({
 /**
  * The DevTools frame identifier of a Playwright frame, as a held request's `frameId` names it
  *
- * @category programs
+ * @category getters
  */
 export const frameIdOf = (frame: Frame): O.Option<string> => {
   const server = serverOf(frame)

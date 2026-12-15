@@ -164,7 +164,7 @@ interface JournalDisk {
 /**
  * A configured path with a leading `~/` read from the home directory; any other path is returned as it is.
  *
- * @category combinators
+ * @category converting
  */
 export const expandHome: {
   /**
