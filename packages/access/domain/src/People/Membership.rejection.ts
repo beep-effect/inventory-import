@@ -18,7 +18,9 @@ import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
+import type { Member } from "../Member/Member.aggregate.ts"
 import * as MemberState from "../Member/Member.state.ts"
+import type { Organization } from "../Organization/Organization.aggregate.ts"
 import * as OrganizationState from "../Organization/Organization.state.ts"
 import { $I } from "../internal/identity.ts"
 
@@ -123,16 +125,59 @@ export class LastAdmin extends Domain.Rejection(
  */
 export type MembershipRefusal = NotPermitted | OperatorNotPermitted | PersonNotFound
 
-/** What a member command's decide opens on: the organization, the member and the sender it read, and the command. */
+/**
+ * What a member command's decision reads: the organization, the member changed, and the sender, both members keyed
+ * `<organizationId>/<memberId>`.
+ *
+ * @category models
+ */
+export type MemberReads = {
+  readonly organization: Domain.Decision.Read<typeof Organization>
+  readonly member: Domain.Decision.Read<typeof Member>
+  readonly sender: Domain.Decision.Read<typeof Member>
+}
+
+/** What a member command's decide opens on: what its decision read, and the command's organization and sender. */
 type Opening = {
-  readonly organization: OrganizationState.State
-  readonly member: MemberState.State
-  readonly sender: MemberState.State
+  readonly reads: MemberReads
   readonly command: { readonly organizationId: OrganizationId; readonly by: MemberId }
 }
 
 /** What a member command's decide goes on with: the organization founded, and the member in. */
 type Opened = { readonly organization: OrganizationState.Founded; readonly member: MemberState.In }
+
+/**
+ * Refuse a session that may not change members: an operator of either kind, a session that is not an admin's or
+ * carries an agent, a sender that is not the person acting, and another organization.
+ */
+const openSession = Effect.fn("Membership.openSession")(function* (
+  command: Opening["command"]
+): Effect.fn.Return<void, MembershipRefusal, CurrentActor> {
+  const actor = yield* CurrentActor
+  if (actor.operator !== "None") return yield* OperatorNotPermitted.make({})
+  if (actor.role !== "admin" || O.isSome(actor.agent)) {
+    return yield* NotPermitted.make({ required: "admin", held: actor.role })
+  }
+  if (actor.memberId !== command.by) return yield* NotPermitted.make({ required: "admin", held: actor.role })
+  if (actor.organizationId !== command.organizationId) return yield* PersonNotFound.make({})
+})
+
+/**
+ * Refuse what the record does not allow: an organization not founded, a sender the record does not hold as an admin
+ * who is in, and a member who is not in.
+ */
+const openRecords = Effect.fn("Membership.openRecords")(function* ({
+  organization,
+  member,
+  sender
+}: MemberReads): Effect.fn.Return<Opened, MembershipRefusal> {
+  if (!OrganizationState.guards.Founded(organization.state)) return yield* PersonNotFound.make({})
+  if (!MemberState.isAdminIn(sender.state)) {
+    return yield* NotPermitted.make({ required: "admin", held: MemberState.roleHeld(sender.state) })
+  }
+  if (!MemberState.guards.In(member.state)) return yield* PersonNotFound.make({})
+  return { organization: organization.state, member: member.state }
+})
 
 /**
  * Open a member command's decide: read who acts and refuse whoever may not change this member.
@@ -143,29 +188,15 @@ type Opened = { readonly organization: OrganizationState.Founded; readonly membe
  * carries an agent (`NotPermitted`, holding the session's role); a sender that is not the person acting
  * (`NotPermitted`); another organization or one not founded (`PersonNotFound`); a sender the record does not hold as
  * an admin who is in (`NotPermitted`, holding the record's role); and a member who is not in (`PersonNotFound`). The
- * sender is checked before the member, so two admins demoting each other at once refuse the second as no longer an
- * admin.
+ * session is asked first, then the record, and the sender before the member, so two admins demoting each other at
+ * once refuse the second as no longer an admin.
  *
  * @category programs
  */
 export const openMembership = Effect.fn("Membership.openMembership")(function* ({
-  organization,
-  member,
-  sender,
+  reads,
   command
 }: Opening): Effect.fn.Return<Opened, MembershipRefusal, CurrentActor> {
-  const actor = yield* CurrentActor
-  if (actor.operator !== "None") return yield* OperatorNotPermitted.make({})
-  if (actor.role !== "admin" || O.isSome(actor.agent)) {
-    return yield* NotPermitted.make({ required: "admin", held: actor.role })
-  }
-  if (actor.memberId !== command.by) return yield* NotPermitted.make({ required: "admin", held: actor.role })
-  if (!OrganizationState.guards.Founded(organization) || actor.organizationId !== command.organizationId) {
-    return yield* PersonNotFound.make({})
-  }
-  if (!MemberState.isAdminIn(sender)) {
-    return yield* NotPermitted.make({ required: "admin", held: MemberState.roleHeld(sender) })
-  }
-  if (!MemberState.guards.In(member)) return yield* PersonNotFound.make({})
-  return { organization, member }
+  yield* openSession(command)
+  return yield* openRecords(reads)
 })

@@ -13,18 +13,16 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
 import type { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
-import type { Member } from "../../Member/Member.aggregate.ts"
 import * as MemberRemoved from "../../Member/events/MemberRemoved.event.ts"
-import type { Organization } from "../../Organization/Organization.aggregate.ts"
 import * as LeaveCounted from "../../Organization/events/LeaveCounted.event.ts"
 import { $I } from "../../internal/identity.ts"
-import type { MembershipRefusal } from "../Membership.rejection.ts"
+import type { MemberReads, MembershipRefusal } from "../Membership.rejection.ts"
 import {
   LastAdmin,
   NotPermitted,
   OperatorNotPermitted,
-  openMembership,
-  PersonNotFound
+  PersonNotFound,
+  openMembership
 } from "../Membership.rejection.ts"
 
 /**
@@ -47,13 +45,6 @@ export class Command extends Domain.Command(
   },
   $I.named("RemoveMember", { description: "Remove a member from their organization, as an admin of it" })
 ) {}
-
-/** What the decision reads for `RemoveMember`: the organization, the member removed, and the sender. */
-type Reads = {
-  readonly organization: Domain.Decision.Read<typeof Organization>
-  readonly member: Domain.Decision.Read<typeof Member>
-  readonly sender: Domain.Decision.Read<typeof Member>
-}
 
 /**
  * Events recorded by `RemoveMember`.
@@ -114,7 +105,7 @@ export const decide: {
    * recorded[1]?.event._tag // => "LeaveCounted"
    * ```
    */
-  (cmd: Command): (self: Reads) => Effect.Effect<Decided, Refusal, CurrentActor>
+  (cmd: Command): (self: MemberReads) => Effect.Effect<Decided, Refusal, CurrentActor>
   /**
    * Data-first. Pass the input before the other arguments.
    *
@@ -145,23 +136,20 @@ export const decide: {
    * recorded[1]?.event._tag // => "LeaveCounted"
    * ```
    */
-  (self: Reads, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
+  (self: MemberReads, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
 } = dual(
   2,
   Effect.fn("RemovingMember.decide")(function* (
-    { organization, member, sender }: Reads,
+    reads: MemberReads,
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
-    const opened = yield* openMembership({
-      organization: organization.state,
-      member: member.state,
-      sender: sender.state,
-      command: cmd
-    })
+    const opened = yield* openMembership({ reads, command: cmd })
     if (opened.member.role === "admin" && opened.organization.admins <= 1) return yield* LastAdmin.make({})
     return [
-      member.record(MemberRemoved.Event.make({})),
-      organization.record(LeaveCounted.Event.make({ memberId: cmd.memberId, role: opened.member.role, by: cmd.by }))
+      reads.member.record(MemberRemoved.Event.make({})),
+      reads.organization.record(
+        LeaveCounted.Event.make({ memberId: cmd.memberId, role: opened.member.role, by: cmd.by })
+      )
     ]
   })
 )

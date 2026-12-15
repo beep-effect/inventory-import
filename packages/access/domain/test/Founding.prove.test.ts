@@ -15,7 +15,7 @@ import type * as Path from "effect/Path"
 import * as Prove from "@alchemy.run/domain/Prove"
 
 import { Founding } from "../src/People/Founding.decision.ts"
-import { notProved, ruleNames, standingOf, standings } from "./proving.ts"
+import { decisionFailures, notProved, ruleNames, standings } from "./proving.ts"
 
 layer(NodeServices.layer)("Founding", (it) => {
   it.effect(
@@ -36,18 +36,8 @@ layer(NodeServices.layer)("Founding", (it) => {
         "TheFounderIsTheAccountNamed",
         "TheFounderIsTheOneAdmin"
       ])
-      // Every state it leaves is one its aggregate's schema allows.
-      expect(standingOf(report.schema), said).toBe("proved")
-      // Some state lets it record: it is not proved only because it never does anything.
-      expect(report.accepted, said).toBe(true)
-      // No input makes the real decide die.
-      expect(report.dies, said).toBeUndefined()
-      // Past 4,096 paths the prover proves nothing: a rule or a check that adds paths shows here first.
-      expect(report.paths, said).toBeLessThanOrEqual(4_096)
-      // Every check of every schema is one the prover reads, and the code did what it read.
-      expect(report.unread).toEqual([])
-      expect(report.unkept).toEqual([])
-      expect(report.agreement.differs, said).toEqual([])
+      // The rest of its report: the states it leaves, that it records, that it never dies, its paths, its checks.
+      expect(decisionFailures(report), said).toEqual([])
     }),
     1_500_000
   )

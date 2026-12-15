@@ -3,6 +3,7 @@ type: History
 title: "Move 6, slice 1: the people model in memory"
 description: The access model's organizations and members as aggregates, the founding, the change of a role and the removal as decisions, in memory, and what is left to later slices.
 ---
+
 # Move 6, slice 1: the people model in memory
 
 - **access-06**, **access-08**, **access-09** and **access-23** in part, **access-16** and **access-18** `doing`. Not
@@ -28,9 +29,11 @@ description: The access model's organizations and members as aggregates, the fou
   model's count rules, Verify and the lock; `MemberRows`; the host, the screens and hosting; the contract's
   `People.rejection.ts` (access-23's other half); the People handlers, `LastAdmin.rules.ts` and `PeopleStore`, which
   stay as they are.
-- Open for Benjamin, not built: what a second founding of the same organization answers (its stories and mutant wait),
-  the organization's slug, whether a named operator may found with their own account, and the words for a sender the
-  record no longer holds as an admin and for an admin's agent.
+- Open for Benjamin: what a second founding of the same organization answers. Held for now by the recommended answer,
+  `AlreadyFounded` (409), with the rule `AnOrganizationIsFoundedOnce`; no story tells it yet. The other answer, the
+  same answer again with nothing recorded, changes the decide and that rule.
+- Open for Benjamin, not built: the organization's slug, whether a named operator may found with their own account,
+  and the words for a sender the record no longer holds as an admin and for an admin's agent.
 - Decided by the rule, for him to overrule: two admins demoting each other at once refuse the second `NotPermitted`
   (the record now holds them as an editor), not `LastAdmin`; the people commands carry no `seen` mark, each naming its
   whole outcome.

@@ -14,18 +14,30 @@ import { CurrentActor } from "../Actor/Actor.context.ts"
 import * as MemberState from "../Member/Member.state.ts"
 import * as OrganizationState from "../Organization/Organization.state.ts"
 
-/** What a member decision reads, before a step or after it: the organization, the member, and the sender. */
-type States = {
+/**
+ * What a member decision reads, before a step or after it: the organization, the member, and the sender.
+ *
+ * @category models
+ */
+export type MemberStates = {
   readonly organization: OrganizationState.State
   readonly member: MemberState.State
   readonly sender: MemberState.State
 }
-/** What both member decisions' steps hold: the states around the step, and the command's organization and sender. */
-type MemberStep = {
-  readonly before: States
-  readonly after: States
-  readonly command: { readonly organizationId: OrganizationId; readonly by: MemberId }
+
+/**
+ * One step a member decision takes: the states it read, the command, and the states after.
+ *
+ * @category models
+ */
+export type MemberTransition<Command> = {
+  readonly before: MemberStates
+  readonly after: MemberStates
+  readonly command: Command
 }
+
+/** What both member decisions' steps hold: the states around the step, and the command's organization and sender. */
+type MemberStep = MemberTransition<{ readonly organizationId: OrganizationId; readonly by: MemberId }>
 /** A rule that asks who is acting. */
 type Asked = (transition: MemberStep) => Effect.Effect<boolean, never, CurrentActor>
 

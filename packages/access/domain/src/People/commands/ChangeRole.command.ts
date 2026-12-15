@@ -14,18 +14,16 @@ import { Role } from "@inventory/kernel/Role"
 
 import type { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
-import type { Member } from "../../Member/Member.aggregate.ts"
 import * as RoleChanged from "../../Member/events/RoleChanged.event.ts"
-import type { Organization } from "../../Organization/Organization.aggregate.ts"
 import * as RoleChangeCounted from "../../Organization/events/RoleChangeCounted.event.ts"
 import { $I } from "../../internal/identity.ts"
-import type { MembershipRefusal } from "../Membership.rejection.ts"
+import type { MemberReads, MembershipRefusal } from "../Membership.rejection.ts"
 import {
   LastAdmin,
   NotPermitted,
   OperatorNotPermitted,
-  openMembership,
-  PersonNotFound
+  PersonNotFound,
+  openMembership
 } from "../Membership.rejection.ts"
 
 /**
@@ -48,13 +46,6 @@ export class Command extends Domain.Command(
   },
   $I.named("ChangeRole", { description: "Change a member's role, as an admin of their organization" })
 ) {}
-
-/** What the decision reads for `ChangeRole`: the organization, the member changed, and the sender. */
-type Reads = {
-  readonly organization: Domain.Decision.Read<typeof Organization>
-  readonly member: Domain.Decision.Read<typeof Member>
-  readonly sender: Domain.Decision.Read<typeof Member>
-}
 
 /**
  * Events recorded by `ChangeRole`.
@@ -114,7 +105,7 @@ export const decide: {
    * recorded[1]?.event._tag // => "RoleChangeCounted"
    * ```
    */
-  (cmd: Command): (self: Reads) => Effect.Effect<Decided, Refusal, CurrentActor>
+  (cmd: Command): (self: MemberReads) => Effect.Effect<Decided, Refusal, CurrentActor>
   /**
    * Data-first. Pass the input before the other arguments.
    *
@@ -145,24 +136,19 @@ export const decide: {
    * recorded[1]?.event._tag // => "RoleChangeCounted"
    * ```
    */
-  (self: Reads, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
+  (self: MemberReads, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
 } = dual(
   2,
   Effect.fn("ChangingRole.decide")(function* (
-    { organization, member, sender }: Reads,
+    reads: MemberReads,
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
-    const opened = yield* openMembership({
-      organization: organization.state,
-      member: member.state,
-      sender: sender.state,
-      command: cmd
-    })
+    const opened = yield* openMembership({ reads, command: cmd })
     if (opened.member.role === cmd.role) return []
     if (opened.member.role === "admin" && opened.organization.admins <= 1) return yield* LastAdmin.make({})
     return [
-      member.record(RoleChanged.Event.make({ role: cmd.role })),
-      organization.record(
+      reads.member.record(RoleChanged.Event.make({ role: cmd.role })),
+      reads.organization.record(
         RoleChangeCounted.Event.make({ memberId: cmd.memberId, from: opened.member.role, to: cmd.role, by: cmd.by })
       )
     ]

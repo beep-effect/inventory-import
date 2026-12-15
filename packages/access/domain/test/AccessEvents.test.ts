@@ -29,7 +29,11 @@ const isPersonal = (schema: S.Top): boolean =>
   O.exists(O.fromUndefinedOr(SchemaAST.resolveIdentifier(schema.ast)), (identifier) => A.contains(personal, identifier))
 
 it("no event of the access model carries a person's name or email", () => {
-  const events = A.flatMap(Access.aggregates, (aggregate) => aggregate.events)
+  // An event class is a schema class, so it carries its fields' schemas, each read here by its identifier.
+  const events: ReadonlyArray<{ readonly tag: string; readonly fields: R.ReadonlyRecord<string, S.Top> }> = A.flatMap(
+    Access.aggregates,
+    (aggregate) => aggregate.definition.events
+  )
   const carried = A.flatMap(events, (event) =>
     A.map(
       A.filter(R.toEntries(event.fields), ([, schema]) => isPersonal(schema)),

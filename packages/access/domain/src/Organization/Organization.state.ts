@@ -24,7 +24,7 @@ const Status = LiteralKit(["Unfounded", "Founded"]).annotate({
  */
 export class Unfounded extends S.Opaque<Unfounded, { readonly brand: unique symbol }>()(
   S.Struct({ status: S.tag(Status.Enum.Unfounded) }).pipe(
-    $I.annotate("OrganizationStateUnfounded", { description: "An organization no founding was recorded for" })
+    $I.annotate("Unfounded", { description: "An organization no founding was recorded for" })
   )
 ) {}
 export declare namespace Unfounded {
@@ -55,7 +55,7 @@ export class Founded extends S.Opaque<Founded, { readonly brand: unique symbol }
       S.annotateKey({ description: "How many of its members are admins" })
     )
   }).pipe(
-    $I.annotate("OrganizationStateFounded", {
+    $I.annotate("Founded", {
       description: "A founded organization and how many of its members are admins"
     })
   )

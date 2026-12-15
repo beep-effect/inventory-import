@@ -9,7 +9,7 @@ import type * as Effect from "effect/Effect"
 
 import type { CurrentActor } from "../Actor/Actor.context.ts"
 import * as MemberState from "../Member/Member.state.ts"
-import type * as OrganizationState from "../Organization/Organization.state.ts"
+import type { MemberTransition } from "./Acting.transition.ts"
 import {
   noAgentActs,
   noOperatorActs,
@@ -19,14 +19,8 @@ import {
 } from "./Acting.transition.ts"
 import type * as RemoveMember from "./commands/RemoveMember.command.ts"
 
-/** What `RemovingMember` reads, before a step or after it: the organization, the member, and the sender. */
-type States = {
-  readonly organization: OrganizationState.State
-  readonly member: MemberState.State
-  readonly sender: MemberState.State
-}
 /** One step `RemovingMember` takes: the states it read, the command, and the states after. */
-type Transition = { readonly before: States; readonly after: States; readonly command: RemoveMember.Command }
+type Transition = MemberTransition<RemoveMember.Command>
 /** A rule of every step, answered from the step alone. */
 type Rule = (transition: Transition) => boolean
 /** A rule of every step that asks who is acting. */

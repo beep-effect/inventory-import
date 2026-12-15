@@ -30,6 +30,7 @@ const Status = LiteralKit(["Absent", "In", "Removed"]).annotate({
  *
  * @category models
  */
+// literal-case: Better Auth organization role names, which a held role mirrors, and none for no membership
 export const HeldRole = LiteralKit(["none", "viewer", "editor", "admin"]).pipe(
   $I.annotate("HeldRole", {
     description: "The role the record holds for a member, or none when it holds them as no member"
@@ -52,7 +53,7 @@ export declare namespace HeldRole {
  */
 export class Absent extends S.Opaque<Absent, { readonly brand: unique symbol }>()(
   S.Struct({ status: S.tag(Status.Enum.Absent) }).pipe(
-    $I.annotate("MemberStateAbsent", { description: "A member no joining was recorded for" })
+    $I.annotate("Absent", { description: "A member no joining was recorded for" })
   )
 ) {}
 export declare namespace Absent {
@@ -79,7 +80,7 @@ export class In extends S.Opaque<In, { readonly brand: unique symbol }>()(
     userId: UserId.pipe(S.annotateKey({ description: "The account they sign in with" })),
     role: Role.pipe(S.annotateKey({ description: "What they may do there" }))
   }).pipe(
-    $I.annotate("MemberStateIn", {
+    $I.annotate("In", {
       description: "A member who is in their organization, with their account and their role"
     })
   )
@@ -115,7 +116,7 @@ export class Removed extends S.Opaque<Removed, { readonly brand: unique symbol }
     memberId: MemberId.pipe(S.annotateKey({ description: "Who they were there" })),
     userId: UserId.pipe(S.annotateKey({ description: "The account they signed in with" }))
   }).pipe(
-    $I.annotate("MemberStateRemoved", {
+    $I.annotate("Removed", {
       description: "A member removed from their organization, with the ids they were in under"
     })
   )
