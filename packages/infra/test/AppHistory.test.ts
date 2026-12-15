@@ -49,12 +49,12 @@ const second = definition(2)
 const contract = Effect.gen(function* () {
   const store = yield* WorkflowDefinitions
   const missing = yield* Effect.flip(store.read(first.id, 1))
-  expect(S.is(DefinitionNotFound)(missing)).toBe(true)
+  expect(DefinitionNotFound.is(missing)).toBe(true)
   const rejected = yield* Effect.flip(store.save(WorkflowDefinition.make({ ...first, initial: "Unknown" })))
-  expect(S.is(DefinitionRefused)(rejected)).toBe(true)
+  expect(DefinitionRefused.is(rejected)).toBe(true)
   yield* store.save(first)
   const duplicate = yield* Effect.flip(store.save(first))
-  expect(S.is(VersionTaken)(duplicate)).toBe(true)
+  expect(VersionTaken.is(duplicate)).toBe(true)
   yield* store.save(second)
   const pinned = yield* store.read(1)(first.id)
   const latest = yield* store.read(second.id, 2)
@@ -166,7 +166,7 @@ const walk = Effect.gen(function* () {
   const saved = yield* repo.read({ app, version: original })
   expect(saved).toEqual(first)
   const missing = yield* Effect.flip(repo.lookup({ app, id: first.id, version: 2 }))
-  expect(S.is(DefinitionNotFound)(missing)).toBe(true)
+  expect(DefinitionNotFound.is(missing)).toBe(true)
   yield* repo.draft({ app, branch: draft })
   const next = yield* repo.commit({ app, branch: draft, definition: second })
   yield* checkPreview({ app, branch: draft, hash: next, expected: second })
@@ -190,7 +190,7 @@ const walk = Effect.gen(function* () {
   const pinned = yield* repo.lookup({ app, id: first.id, version: 2 })
   expect(pinned).toEqual(second)
   const stale = yield* Effect.flip(repo.publish({ app, branch: draft }))
-  expect(S.is(HistoryUnavailable)(stale)).toBe(true)
+  expect(HistoryUnavailable.is(stale)).toBe(true)
   const target = yield* Config.option(Config.URL("HISTORY_TEST_MIRROR"))
   const checkMirror = Effect.fn("Test.checkMirror")(function* (
     mirror: URL

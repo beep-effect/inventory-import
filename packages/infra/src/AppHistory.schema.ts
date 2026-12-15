@@ -82,7 +82,9 @@ export class HistoryUnavailable extends S.TaggedError<HistoryUnavailable, { read
     app: AppId.pipe(S.annotateKey({ description: "The repository being accessed" }))
   },
   { description: "The requested history could not be read or updated" }
-) {}
+) {
+  static readonly is = S.is(this)
+}
 export declare namespace HistoryUnavailable {
   /**
    * The failed app lookup.
