@@ -1,9 +1,9 @@
 {
   "dialect": "sqlite",
   "version": "7",
-  "id": "54b705e3-0e8e-4429-a15a-76446ffa04a6",
+  "id": "bc723ed8-d0bd-4b0c-a870-de12635e21fd",
   "prevIds": [
-    "9d1961c4-b6b3-4d07-89b2-3d7afee20030"
+    "2c997942-2c6f-4c76-82fe-c13a748026ff"
   ],
   "renames": [],
   "ddl": [
@@ -5660,6 +5660,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "itemRow",
+      "name": "aisle",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
       "generated": null,
       "entityType": "columns"
     },
@@ -12182,6 +12192,12 @@
       "table": "itemRow",
       "name": "itemRow_version_encoded",
       "value": "typeof(\"version\") = 'text' AND \"version\" <> '' AND length(\"version\") <= 64",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRow",
+      "name": "itemRow_aisle_encoded",
+      "value": "typeof(\"aisle\") = 'text' AND length(\"aisle\") <= 64",
       "entityType": "checks"
     },
     {

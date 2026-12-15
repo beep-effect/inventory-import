@@ -11,7 +11,7 @@ Under [his decision of 2026-12-14](../../../explorations/alchemy-domain/decision
 suite on it) are closed by it. Nothing was run on the workstation (the compute limit); hosted CI is the check.
 
 - **modelCall dropped**: nothing read or wrote it since the allowance moved to `Usage`. Migration
-  `20261215041844_drop_model_call` (the generator's) drops the table and its index; its rows are not carried.
+  `20261215061541_drop_model_call` (the generator's, made with `--custom`) drops the table and its index; its rows are not carried.
 - **usage-08**: the admin's page "Model calls today", a React screen on the app's atoms that follows
   `AllowanceToday.watch` through the usage member Api, offered to admins, used and left worked out from the view's
   `{ day, taken }` and today's UTC day.
