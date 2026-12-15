@@ -39,12 +39,13 @@ export type ListTableCellProps = {
 }
 
 // The record's name, first, in semibold; numbers at the right in tabular figures.
-const faces: Readonly<Record<ListTableCellLook, string>> = kitChoices.listTableCell.bind({
-  Number: "block truncate text-end tabular-nums",
+const cellStyles: Readonly<Record<ListTableCellLook, string>> = {
+  Number: "block truncate text-right tabular-nums",
   Name: "block truncate font-semibold",
   Sentence: "block py-1 leading-snug whitespace-normal",
   Plain: "block truncate"
-})
+}
+const cellClasses = kitChoices.listTableCell.bind(cellStyles)
 
 /**
  * One cell of a held list's column that has a value.
@@ -54,7 +55,7 @@ const faces: Readonly<Record<ListTableCellLook, string>> = kitChoices.listTableC
 export function ListTableCell(props: ListTableCellProps) {
   const hover = O.orElse(props.title, () => O.liftPredicate(props.content, P.isString))
   return (
-    <span className={faces[props.look]} {...R.getSomes({ title: hover })}>
+    <span className={cellClasses[props.look]} {...R.getSomes({ title: hover })}>
       {props.content}
     </span>
   )
