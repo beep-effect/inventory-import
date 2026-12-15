@@ -36,7 +36,7 @@ export const providedBy: {
    * import * as Layer from "effect/Layer"
    * import { providedBy } from "@beep/layer-tests/ProvidedBy"
    *
-   * const Greeting = Context.Service<{ readonly text: string }>("Greeting")
+   * class Greeting extends Context.Service<Greeting, { readonly text: string }>()("Greeting") {}
    * const program = Greeting.pipe(Effect.map((greeting) => greeting.text))
    *
    * Effect.runSync(program.pipe(providedBy(Layer.succeed(Greeting, { text: "hello" }))))
@@ -57,10 +57,11 @@ export const providedBy: {
    * import * as Layer from "effect/Layer"
    * import { providedBy } from "@beep/layer-tests/ProvidedBy"
    *
-   * const Greeting = Context.Service<{ readonly text: string }>("Greeting")
+   * class Greeting extends Context.Service<Greeting, { readonly text: string }>()("Greeting") {}
    * const program = Greeting.pipe(Effect.map((greeting) => greeting.text))
    *
-   * Effect.runSync(providedBy(program, Layer.succeed(Greeting, { text: "hello" })))
+   * const greeted = providedBy(program, Layer.succeed(Greeting, { text: "hello" }))
+   * Effect.runSync(greeted)
    * // => "hello"
    * ```
    */
