@@ -33,6 +33,7 @@ import { safeToRecover } from "./TakeBack.rules.ts"
 
 class PendingTakeBack extends S.Opaque<PendingTakeBack, { readonly brand: unique symbol }>()(
   S.Struct({
+    baseline: S.optionalKey(S.Natural).pipe(S.annotateKey({ description: "Items listed before the import" })),
     origin: S.NonEmptyString.pipe(S.annotateKey({ description: "The site that accepted the upload" })),
     id: ImportId.pipe(S.annotateKey({ description: "The draft about to be confirmed" })),
     run: Uuid.pipe(S.annotateKey({ description: "The random identifier in the uploaded filename" }))
@@ -150,9 +151,13 @@ const recover = Effect.fn("journey.takeBack.recover")(function* (
  * @category programs
  */
 export const prepareSample = Effect.fn("journey.takeBack.prepareSample")(function* (
-  input: Site & { readonly samplePath: string }
+  input: Site & {
+    readonly samplePath: string
+    readonly readBaseline: (expected?: number) => Effect.Effect<number, JourneyFailed | StepThrew>
+  }
 ): Effect.fn.Return<
   {
+    readonly baseline: number
     readonly expected: number
     readonly name: string
     readonly path: string
@@ -165,11 +170,13 @@ export const prepareSample = Effect.fn("journey.takeBack.prepareSample")(functio
   const fs = yield* FileSystem.FileSystem
   const file = `${input.folder}/pending-take-back.json`
   const finished = fs.remove(file).pipe(JourneyFailed.mapError())
+  let baseline: number
   if (yield* fs.exists(file).pipe(JourneyFailed.mapError())) {
     const pending = yield* fs.readFileString(file).pipe(Effect.flatMap(receipt.decodeEffect), JourneyFailed.mapError())
     yield* recover({ ...input, pending })
+    baseline = yield* input.readBaseline(pending.baseline)
     yield* finished
-  }
+  } else baseline = yield* input.readBaseline()
   const run = yield* Effect.sync(() => SecureRandom.uuidV4Unsafe())
   const name = nameOf(run)
   const path = `${input.folder}/${name}`
@@ -182,9 +189,9 @@ export const prepareSample = Effect.fn("journey.takeBack.prepareSample")(functio
     if (address.origin !== input.origin)
       return yield* JourneyFailed.make({ message: "Unexpected origin at confirmation" })
     const encoded = yield* receipt
-      .encodeEffect(PendingTakeBack.make({ origin: input.origin, id, run }))
+      .encodeEffect(PendingTakeBack.make({ origin: input.origin, id, run, baseline }))
       .pipe(JourneyFailed.mapError())
     yield* fs.writeFileString(file, encoded, { flag: "wx" }).pipe(JourneyFailed.mapError())
   })
-  return { name, path, beforeConfirm, finished, expected: 155 }
+  return { name, path, baseline, beforeConfirm, finished, expected: 155 }
 })

@@ -156,14 +156,38 @@ const cutThenReload = Effect.fn("journey.takeBack.cutThenReload")(function* (inp
   return read
 })
 
-/** The Items page opened from the side bar, and the line under its title once its count is there. */
-const itemsLine = Effect.fn("journey.takeBack.itemsLine")(function* (page: Page): Effect.fn.Return<string, StepThrew> {
+/** A second tab does not follow item writes. Reload it while the import's items arrive or leave. */
+const itemsLine = Effect.fn("journey.takeBack.itemsLine")(function* (input: {
+  readonly page: Page
+  readonly expected?: number
+}): Effect.fn.Return<string, StepThrew> {
+  const { page, expected } = input
   yield* step(() => page.getByRole("link", { name: "Items", exact: true }).first().click())
   const line = page.getByText(/^(\d[\d,]* items?\b|No items yet)/).first()
-  yield* step(() => line.waitFor({ timeout: stepLimit }))
-  const words = yield* step(() => line.innerText())
-  return spaced(words)
+  const read = Effect.fnUntraced(function* (): Effect.fn.Return<string, StepThrew> {
+    yield* step(() => line.waitFor({ timeout: stepLimit }))
+    return yield* step(() => line.innerText()).pipe(Effect.map(spaced))
+  })
+  let words = yield* read()
+  if (expected === undefined) return words
+  for (let attempt = 0; attempt < 15; attempt++) {
+    if (O.contains(itemsListed(words), expected)) break
+    yield* Effect.sleep("2 seconds")
+    yield* step(() => page.reload())
+    words = yield* read()
+  }
+  return words
 })
+
+const baselineOn = (page: Page) =>
+  Effect.fnUntraced(function* (expected?: number): Effect.fn.Return<number, StepThrew | JourneyFailed> {
+    const initial = yield* itemsLine({ page, ...(expected === undefined ? {} : { expected }) })
+    const count = itemsListed(initial)
+    if (O.isNone(count)) return yield* JourneyFailed.make({ message: `Could not read initial inventory: ${initial}` })
+    if (expected !== undefined && count.value !== expected)
+      return yield* JourneyFailed.make({ message: `After recovery, expected ${expected} items but read ${initial}` })
+    return count.value
+  })
 
 /** The Activity page opened from the side bar, and its take-back row if it shows one in time. */
 const activityRow = Effect.fn("journey.takeBack.activityRow")(function* ({
@@ -230,10 +254,7 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
   })
   yield* step(() => page.goto(input.origin))
   yield* step(() => page.getByText(sampleFile.firstScreen).first().waitFor({ timeout: stepLimit }))
-  const upload = yield* prepareSample({ ...input, page, headers })
-  const initial = yield* itemsLine(page)
-  const count = itemsListed(initial)
-  if (O.isNone(count)) return yield* JourneyFailed.make({ message: `Could not read initial inventory: ${initial}` })
+  const upload = yield* prepareSample({ ...input, page, headers, readBaseline: baselineOn(page) })
   const imported = yield* play({ page, origin: input.origin, folder: input.folder, problems, upload })
   const importWrong = differences(imported)
   if (A.isReadonlyArrayNonEmpty(importWrong))
@@ -244,7 +265,7 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
   const other = yield* step(() => pages.newPage())
   other.on("pageerror", (error) => MutableRef.update(problems, A.append(threwLine(error))))
   yield* step(() => other.goto(input.origin))
-  const itemsBefore = yield* itemsLine(other)
+  const itemsBefore = yield* itemsLine({ page: other, expected: upload.baseline + upload.expected })
   yield* shot({ page: other, folder, name: "05-items-before.png" })
 
   yield* step(() => page.bringToFront())
@@ -276,14 +297,14 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
 
   yield* step(() => other.bringToFront())
   yield* step(() => other.reload())
-  const itemsAfter = yield* itemsLine(other)
+  const itemsAfter = yield* itemsLine({ page: other, expected: upload.baseline })
   yield* shot({ page: other, folder, name: "08-items-after.png" })
   const activity = yield* activityRow({ page: other, rowWords: activityWords(input.cutOff), name: upload.name })
   yield* shot({ page: other, folder, name: "09-activity.png" })
 
   const seen: TookBackSeen = {
     imported,
-    baseline: count.value,
+    baseline: upload.baseline,
     fileName: upload.name,
     cutOff: input.cutOff,
     cuts,

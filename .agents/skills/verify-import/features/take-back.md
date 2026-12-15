@@ -39,13 +39,16 @@ Evidence goes to `.scratch/shots/verify-import/take-back/` unless `--evidence` n
 
 ## Gotchas
 
-- Retry against the same origin with the same evidence folder. Before confirming, the journey saves the draft ID
+- Retry against the same origin with the same evidence folder. Before confirming, the journey saves the starting count, draft ID
   and run ID in `pending-take-back.json`. A retry checks the origin, import ID and filename and uses the app's
   take-back endpoint for an unchanged, creation-only import. It stops if ownership or safety is uncertain.
   Keep the receipt until the retry succeeds. Use separate evidence folders for different sites and never run two
   journeys concurrently in the same folder.
 - On a populated site the Items count must rise by 155 and return to its initial value. Activity must name the
   current file even when several earlier take-backs removed the same number of items.
+- On a preview the Result can arrive while items are still appearing or disappearing. The journey reloads Items
+  up to 15 times, two seconds apart, to check the expected count. Recovery keeps the receipt if the saved
+  starting count does not return.
 - The button is disabled while the take-back is being checked; the journey waits for it (up to a minute).
 - A take-back that fails leaves the heading "Imported <file>"; the journey still reads the Items page and
   Activity and names each page that disagrees, instead of stopping at the heading.
