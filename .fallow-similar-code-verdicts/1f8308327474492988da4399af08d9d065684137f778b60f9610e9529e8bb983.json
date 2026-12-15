@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1f8308327474492988da4399af08d9d065684137f778b60f9610e9529e8bb983",
+  "review_key": "similar-code:review:v1:236f03ab2137ac5359c66b5cafa43fa1ea44006767197d59270e780ebf9bb8cf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "build provides the AppDirs service on the plain paths and returns the service; resolved takes paths and a host platform and returns only the resolved directories. Both use appLayer and providedBy but answer different questions."
+}
