@@ -658,6 +658,12 @@ const makeWinkCorpusManager = Effect.gen(function* () {
       onSome: (compiled) => Effect.succeed({ compiled, state })
     })
 
+  // A stored corpus with its compiled vectorizer, compiling it first when it has none yet.
+  const compiledCorpus = (
+    corpusId: string
+  ): Effect.Effect<{ readonly compiled: CompiledCorpus; readonly state: CorpusSessionState }, CorpusManagerError> =>
+    getState(corpusId).pipe(Effect.flatMap(ensureCompiled))
+
   const createCorpus: WinkCorpusManagerShape["createCorpus"] = Effect.fn("Wink.WinkCorpusManager.createCorpus")(
     function* (request: CreateCorpusParamsInput): Effect.fn.Return<CorpusSummary, CorpusManagerError> {
       const requested = O.fromUndefinedOr(request.corpusId)
@@ -705,8 +711,7 @@ const makeWinkCorpusManager = Effect.gen(function* () {
   ): Effect.fn.Return<CorpusStatsResult, CorpusManagerError> {
     const params = CorpusStatsParams.make(request)
     const { corpusId } = params
-    const stored = yield* getState(corpusId)
-    const { compiled, state } = yield* ensureCompiled(stored)
+    const { compiled, state } = yield* compiledCorpus(corpusId)
     if (A.isReadonlyArrayEmpty(state.documents)) {
       return CorpusStatsResult.make({
         averageDocumentLength: 0,
@@ -829,8 +834,7 @@ const makeWinkCorpusManager = Effect.gen(function* () {
   ): Effect.fn.Return<QueryCorpusResult, CorpusManagerError> {
     const params = QueryCorpusParams.make(request)
     const { corpusId } = params
-    const stored = yield* getState(corpusId)
-    const { compiled, state } = yield* ensureCompiled(stored)
+    const { compiled, state } = yield* compiledCorpus(corpusId)
     if (A.isReadonlyArrayEmpty(state.documents)) {
       return QueryCorpusResult.make({
         corpusId,
