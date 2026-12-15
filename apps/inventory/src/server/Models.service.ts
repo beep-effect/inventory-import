@@ -1162,8 +1162,8 @@ export const ItemCommandsOverCatalog = Layer.effect(
         const refused = Effect.flatMap(
           readItem([]),
           O.match({
-            onNone: () => Effect.fail(missing),
-            onSome: (item) => Effect.fail(changedTo(item))
+            onNone: () => Effect.fail<ContractItemChanged | ContractItemNotFound>(missing),
+            onSome: (item) => Effect.fail<ContractItemChanged | ContractItemNotFound>(changedTo(item))
           })
         )
         const receipt = yield* server
