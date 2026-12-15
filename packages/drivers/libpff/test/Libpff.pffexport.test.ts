@@ -1176,7 +1176,8 @@ exec "$mapped_command" "\${mapped[@]}"`
           yield* awaitFile(path.join(exportRoot, `${operation.source.id}.ready`))
           const cancellation = path.join(exportRoot, `${operation.source.id}.cancelled`)
           yield* TestClock.adjust("249 millis")
-          assertFalse(yield* fs.exists(cancellation))
+          const cancelledEarly = yield* fs.exists(cancellation)
+          assertFalse(cancelledEarly)
           yield* TestClock.adjust("1 milli")
           const error = yield* Fiber.join(exporting)
 
