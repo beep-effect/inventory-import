@@ -45,7 +45,9 @@ const item = StoredItem.make({
 const opened = Result.getOrThrow(encodeBoxesOf(item))
 const kept = { ...opened, name: "Partly typed name" }
 const typed = { ...opened, name: "Final name", quantityOnHand: "007" }
-const edited = EditedItem.make(Struct.assign(item, { name: typed.name, quantityOnHand: 7 }))
+const edited = EditedItem.make(
+  Struct.assign(item, { name: typed.name, quantityOnHand: 7, shelfCode: O.some(item.shelfCode) })
+)
 const clean = ItemEditorState.State.cases.Open.make({
   base: item,
   opened,
