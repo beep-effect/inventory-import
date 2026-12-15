@@ -228,7 +228,11 @@ export const ImportHistoryWriterLive = ImportHistoryWriter.toLayer(
       const entries = yield* entriesOf({ before, input })
       if (!A.isReadonlyArrayNonEmpty(entries)) {
         yield* Effect.logWarning("ImportHistoryWriter was given an event it has no press for, and wrote no line").pipe(
-          Effect.annotateLogs({ stream: input.envelope.stream, seq: input.envelope.seq })
+          Effect.annotateLogs({
+            "app.step": "ImportHistoryWriter.noPress",
+            "import.id": input.key,
+            "domain.correlation_id": `${input.envelope.stream}/${input.envelope.seq}`
+          })
         )
         return held
       }
