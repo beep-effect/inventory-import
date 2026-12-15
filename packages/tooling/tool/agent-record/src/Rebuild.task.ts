@@ -307,6 +307,7 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
 interface RebuildInput {
   readonly data: string
   readonly observeUnread?: ObserveUnread
+  readonly keepSegment?: (segment: Segment, bytes: Uint8Array) => Effect.Effect<void, PlatformError.PlatformError>
   readonly publishRepositoryPartition?: (input: {
     readonly repository: RepositoryName
     readonly table: WitnessTable
@@ -452,14 +453,17 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
   )
   const loadPart = Effect.fnUntraced(function* (
     locations: A.NonEmptyReadonlyArray<Located>
-  ): Effect.fn.Return<TranscriptPart> {
+  ): Effect.fn.Return<TranscriptPart, PlatformError.PlatformError> {
     const { segment } = A.headNonEmpty(locations)
     const file = path.join("segments", `${segment.sha256}.seg`)
     for (const { folder } of locations) {
       const sent = path.join(data, "sent", path.basename(folder))
       for (const directory of A.dedupe([folder, sent])) {
         const bytes = yield* fs.readFile(path.join(directory, file)).pipe(Effect.option)
-        if (O.isSome(bytes) && (yield* hash(bytes.value)) === segment.sha256) return { segment, bytes }
+        if (O.isSome(bytes) && (yield* hash(bytes.value)) === segment.sha256) {
+          if (input.keepSegment !== undefined) yield* input.keepSegment(segment, bytes.value)
+          return { segment, bytes }
+        }
       }
     }
     return { segment, bytes: O.none() }

@@ -8,6 +8,11 @@ ConditionPathExists=%h/.local/share/agent-record/tables
 Type=oneshot
 EnvironmentFile=%h/.config/agent-record/loop.env
 UnsetEnvironment=AGENT_RECORD_REBUILD AGENT_RECORD_ADMIN AGENT_RECORD_ERASE
-ExecStart=/usr/bin/env bun run --cwd ${AGENT_RECORD_CHECKOUT} beep agents loop-weekly beep-effect/inventory-import
+ExecStart=/usr/bin/bwrap --bind / / --unshare-pid --proc /proc --die-with-parent \
+    --tmpfs %h/.config/agent-record \
+    --ro-bind %h/.config/agent-record/enrollment.json %h/.config/agent-record/enrollment.json \
+    --tmpfs %h/.cache/agent-record --dir %h/.cache/agent-record/tmp \
+    --ro-bind %h/.local/share/agent-record %h/.local/share/agent-record \
+    -- /usr/bin/env bun run --cwd ${AGENT_RECORD_CHECKOUT} beep agents loop-weekly beep-effect/inventory-import
 UMask=0077
 TimeoutStartSec=45min
