@@ -122,3 +122,18 @@ At `c555055522` Cursor could receive only the first 10,000 characters of a batch
 files contributed timings. The regression places a long hint between two refusals. Only the
 first refusal should have a delivery time. Count the second as unknown, preserving both refusals.
 Exclude earlier Cursor readings from claims about confirmed delivery.
+
+## Hosted delivery regression
+
+[The payload tests](https://github.com/beep-effect/inventory-import/actions/runs/49636819537/job/152876476747)
+and [the hook and pressure tests](https://github.com/beep-effect/inventory-import/actions/runs/49636819537/job/152876476552)
+checked `35a6911eaf4b46462e1be96ce581ec7034e69e7a`, tree `d0cbe965c7a6501b1ad8e1c4b3e895a5cca36c48`.
+That tree matches the head of PR 1936 at `b889339476`.
+
+- `bun run --cwd packages/tooling/tool/cli test EditPayload.test.ts` passed 11 cases. One
+  compares an exact fit with a partial answer that produces the same visible text. Only the
+  complete answer qualifies. The separator consumes two characters and silent files consume none.
+- `bun run --cwd packages/tooling/tool/cli test:second HookCommand.test.ts Pressure.test.ts`
+  passed 28 hook cases and eight pressure cases. In the three-file regression the recorded outcomes
+  were refused, passed and refused. Only the first record had a diagnostic. The test used the CLI
+  with captured output. It cannot establish when a live agent read the message.
