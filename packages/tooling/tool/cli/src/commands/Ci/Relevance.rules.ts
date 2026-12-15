@@ -18,6 +18,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import { pipe } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -47,6 +48,7 @@ import {
   DocumentsCost,
   EventRelevance,
   JobVerdict,
+  NamedMinutes,
   PullRelevance,
   RelevanceReport,
   RelevanceTotals,
@@ -475,12 +477,63 @@ export const causesTotal = (causes: Causes): number =>
 
 /** What one job adds to its pull request's event. */
 interface JobPart {
+  readonly jobName: string
   readonly billed: number
   readonly planning: number
   readonly wholeTree: number
   readonly causes: Causes
+  readonly irrelevantTasks: ReadonlyArray<NamedMinutes>
   readonly unmapped: O.Option<string>
   readonly timesUnread: number
+}
+
+const byNameDesc: Order.Order<NamedMinutes> = Order.combine(
+  Order.mapInput(Order.flip(Order.Number), (item: NamedMinutes) => item.minutes),
+  Order.mapInput(Str.Order, (item: NamedMinutes) => item.name)
+)
+
+/**
+ * Combines named irrelevant minute totals by name, drops non-positive entries, and orders largest first.
+ *
+ * @category getters
+ */
+export const sumNamedMinutes = (items: ReadonlyArray<NamedMinutes>): ReadonlyArray<NamedMinutes> => {
+  const totals = A.reduce(items, HashMap.empty<string, number>(), (acc, item) =>
+    item.minutes <= 0
+      ? acc
+      : HashMap.set(
+          acc,
+          item.name,
+          acc.pipe(
+            HashMap.get(item.name),
+            O.getOrElse(() => 0)
+          ) + item.minutes
+        )
+  )
+  return A.sort(
+    A.map(HashMap.toEntries(totals), ([name, total]) => NamedMinutes.make({ name, minutes: total })),
+    byNameDesc
+  )
+}
+
+/** Task-level irrelevant minutes inside one reached job's timed tasks. */
+const irrelevantTasksOf = (input: {
+  readonly tasks: ReadonlyArray<TaskFacts>
+  readonly verdicts: ReadonlyArray<TaskVerdict>
+  readonly shares: ReadonlyArray<number>
+}): ReadonlyArray<NamedMinutes> => {
+  const verdictShares = A.zip(input.verdicts, input.shares)
+  return A.flatMap(A.zip(input.tasks, verdictShares), ([task, [verdict, share]]) =>
+    TaskVerdict.guards.Irrelevant(verdict) && share > 0
+      ? [NamedMinutes.make({ name: task.taskId, minutes: share })]
+      : []
+  )
+}
+
+/** Job-level irrelevant minutes contributed by one judged job part. */
+const partJobMinutes = (part: JobPart): ReadonlyArray<NamedMinutes> => {
+  const total = causesTotal(part.causes)
+  return total > 0 ? [NamedMinutes.make({ name: part.jobName, minutes: total })] : []
 }
 
 /**
@@ -504,10 +557,12 @@ export const jobPart = (input: {
 }): JobPart => {
   const billed = billedMinutes(input.job)
   const part = (fields: Partial<JobPart>): JobPart => ({
+    jobName: input.job.name,
     billed,
     planning: 0,
     wholeTree: 0,
     causes: Causes.none,
+    irrelevantTasks: [],
     unmapped: O.none(),
     timesUnread: 0,
     ...fields
@@ -520,13 +575,14 @@ export const jobPart = (input: {
     Reached: () =>
       O.match(input.times, {
         onNone: () => part({ timesUnread: input.timesWanted && billed > 0 ? 1 : 0 }),
-        onSome: (times) =>
-          part(
-            sharesByVerdict({
-              verdicts: taskVerdicts({ tasks: times.tasks, forced: input.forced }),
-              shares: billedShares({ billed, tasks: times.tasks })
-            })
-          )
+        onSome: (times) => {
+          const verdicts = taskVerdicts({ tasks: times.tasks, forced: input.forced })
+          const shares = billedShares({ billed, tasks: times.tasks })
+          return part({
+            ...sharesByVerdict({ verdicts, shares }),
+            irrelevantTasks: irrelevantTasksOf({ tasks: times.tasks, verdicts, shares })
+          })
+        }
       })
   })
 }
@@ -608,7 +664,9 @@ export const pullRelevanceOf = (input: {
     events,
     jobsUnmapped: A.dedupe(A.flatMap(allParts, (part) => O.toArray(part.unmapped))),
     timesUnread: Num.sumAll(A.map(allParts, (part) => part.timesUnread)),
-    unmappedRootFiles: unmappedRootFiles(input.pull.paths)
+    unmappedRootFiles: unmappedRootFiles(input.pull.paths),
+    irrelevantJobs: sumNamedMinutes(A.flatMap(allParts, partJobMinutes)),
+    irrelevantTasks: sumNamedMinutes(A.flatMap(allParts, (part) => part.irrelevantTasks))
   })
 }
 
@@ -687,7 +745,9 @@ export const relevanceReportOf = (input: {
       p90: nearestRank({ values: documents, at: 90 })
     }),
     local: input.local,
-    unmappedRootFiles: combinedUnmapped
+    unmappedRootFiles: combinedUnmapped,
+    irrelevantJobs: sumNamedMinutes(A.flatMap(input.pulls, (pull) => pull.irrelevantJobs)),
+    irrelevantTasks: sumNamedMinutes(A.flatMap(input.pulls, (pull) => pull.irrelevantTasks))
   })
 }
 
@@ -763,15 +823,16 @@ const againstLine = (input: { readonly value: O.Option<number>; readonly line: n
     onSome: (value) => (value <= input.line ? "within the line" : "over the line")
   })
 
-/**
- * The report as a person reads it: the window and the rules, one row for each merged pull request, the causes ranked,
- * the share irrelevant against the 10% line, and the documents-only changes at the median and p90 against 5 minutes.
- *
- * @category formatting
- */
-export const relevanceLines = (report: RelevanceReport): ReadonlyArray<string> => {
-  const totals = report.totals
-  const causes: ReadonlyArray<readonly [string, number]> = A.sort(
+/** Formats an optional minutes metric cell or a dash when absent. */
+const optionMinutesCell = (value: O.Option<number>): string =>
+  O.match(value, { onNone: () => "-", onSome: minutesCell })
+
+/** Escapes Markdown table pipes and line breaks inside an inline label. */
+const markdownCell = (value: string): string => pipe(value, Str.replaceAll("|", "\\|"), Str.replaceAll("\n", " "))
+
+/** A window's irrelevant causes ordered largest first. */
+const rankedCauses = (totals: RelevanceTotals): ReadonlyArray<readonly [string, number]> =>
+  A.sort(
     [
       ["a job the change did not reach", totals.causes.jobNotReached] as const,
       ["a forced run", totals.causes.forcedRun] as const,
@@ -780,6 +841,16 @@ export const relevanceLines = (report: RelevanceReport): ReadonlyArray<string> =
     ],
     Order.mapInput(Order.flip(Order.Number), (cause: readonly [string, number]) => cause[1])
   )
+
+/**
+ * The report as a person reads it: the window and the rules, one row for each merged pull request, the causes ranked,
+ * the share irrelevant against the 10% line, and the documents-only changes at the median and p90 against 5 minutes.
+ *
+ * @category formatting
+ */
+export const relevanceLines = (report: RelevanceReport): ReadonlyArray<string> => {
+  const totals = report.totals
+  const causes = rankedCauses(totals)
   return [
     `Pull requests merged from ${secondText(report.span.since)} to ${secondText(report.span.until)}: ${groupedCount(report.pulls.length)}`,
     "Billed minutes: each job's length rounded up to a whole minute, the planning job's among them; a task's share of its job's minutes is its share of the time its job's tasks ran.",
@@ -807,12 +878,140 @@ export const relevanceLines = (report: RelevanceReport): ReadonlyArray<string> =
     ...alignedRows(A.map(causes, ([name, value]) => [name, minutesCell(value)])),
     "",
     `Billed: ${groupedCount(totals.billedMinutes)} min, ${groupedCount(totals.cancelledMinutes)} of them in cancelled runs; irrelevant: ${minutesCell(totals.irrelevantMinutes)} min, ${percentCell(totals.share)} against the ${irrelevantLine * 100}% line (${againstLine({ value: totals.share, line: irrelevantLine })}). Whole tree: ${minutesCell(totals.wholeTree)} min. Planning job: ${groupedCount(totals.planningMinutes)} min of the billed, never irrelevant.`,
-    `Documents-only changes: ${groupedCount(report.documents.pulls)}; billed minutes from the first push to main at the median ${O.match(report.documents.p50, { onNone: () => "-", onSome: minutesCell })} and p90 ${O.match(report.documents.p90, { onNone: () => "-", onSome: minutesCell })}, against the ${documentsLine}-minute line at the median (${againstLine({ value: report.documents.p50, line: documentsLine })}).`,
+    `Documents-only changes: ${groupedCount(report.documents.pulls)}; billed minutes from the first push to main at the median ${optionMinutesCell(report.documents.p50)} and p90 ${optionMinutesCell(report.documents.p90)}, against the ${documentsLine}-minute line at the median (${againstLine({ value: report.documents.p50, line: documentsLine })}).`,
     ...(A.isReadonlyArrayNonEmpty(report.unmappedRootFiles)
       ? [`Unmapped root files (still running everything): ${A.join(report.unmappedRootFiles, ", ")}.`]
       : [])
   ]
 }
+
+/**
+ * The label on the advisory issue opened when the weekly CI relevance report exceeds its line.
+ *
+ * @category constants
+ */
+export const relevanceIssueLabel = "ci-relevance"
+
+/**
+ * The title of the weekly CI relevance issue, when one is opened.
+ *
+ * @category constants
+ */
+export const relevanceIssueTitle = "Weekly CI relevance exceeded the line"
+
+/**
+ * The UTC weekday index on which the nightly schedule evaluates the weekly CI relevance line (Monday).
+ *
+ * @category constants
+ */
+export const weeklyReportDayUtc = 1
+
+/**
+ * Whether an instant falls on the UTC weekday when the weekly CI relevance report evaluates its line.
+ *
+ * @category predicates
+ */
+export const isReportDayUtc = (at: DateTime.Utc): boolean => DateTime.getPartUtc(at, "weekDay") === weeklyReportDayUtc
+
+/**
+ * Whether a window's relevance report exceeds the 10% irrelevant share or 5-minute documents median line.
+ *
+ * @category predicates
+ */
+export const exceedsRelevanceLine = (report: RelevanceReport): boolean =>
+  O.exists(report.totals.share, (share) => share > irrelevantLine) ||
+  O.exists(report.documents.p50, (median) => median > documentsLine)
+
+/** A Markdown table section listing named irrelevant minute contributors, capped at `limit`. */
+const namedMinutesSection = (input: {
+  readonly heading: string
+  readonly column: string
+  readonly items: ReadonlyArray<NamedMinutes>
+  readonly limit: number
+}): ReadonlyArray<string> => {
+  if (!A.isReadonlyArrayNonEmpty(input.items)) return [input.heading, "", "None."]
+  const shown = A.take(input.items, input.limit)
+  const rest = input.items.length - shown.length
+  const rows = A.map(shown, (item) => `| \`${markdownCell(item.name)}\` | ${minutesCell(item.minutes)} |`)
+  return [
+    input.heading,
+    "",
+    `| ${input.column} | Irrelevant min |`,
+    "| --- | --- |",
+    ...rows,
+    ...(rest > 0 ? ["", `...and ${groupedCount(rest)} more.`] : [])
+  ]
+}
+
+const issueHeaderLines = (input: {
+  readonly report: RelevanceReport
+  readonly address: O.Option<string>
+  readonly rehearse: boolean
+}): ReadonlyArray<string> => [
+  `Pull requests merged from ${secondText(input.report.span.since)} to ${secondText(input.report.span.until)}: ${groupedCount(input.report.pulls.length)}.`,
+  ...O.match(input.address, { onNone: () => [], onSome: (url) => [`Run: ${url}`] }),
+  ...(input.rehearse
+    ? ["Rehearsal (`rehearse_relevance=true`): line check overridden on purpose to verify the weekly issue flow."]
+    : [])
+]
+
+const issueMetricLines = (report: RelevanceReport): ReadonlyArray<string> => {
+  const totals = report.totals
+  return [
+    `- Share irrelevant: ${percentCell(totals.share)} (${minutesCell(totals.irrelevantMinutes)} / ${groupedCount(totals.billedMinutes)} billed min, ${groupedCount(totals.cancelledMinutes)} in cancelled runs) against the ${irrelevantLine * 100}% line (${againstLine({ value: totals.share, line: irrelevantLine })}).`,
+    `- Documents-only (${groupedCount(report.documents.pulls)} PRs): median ${optionMinutesCell(report.documents.p50)} min, p90 ${optionMinutesCell(report.documents.p90)} min against the ${documentsLine}-minute line (${againstLine({ value: report.documents.p50, line: documentsLine })}).`,
+    `- Whole-tree laws: ${minutesCell(totals.wholeTree)} min; Planning job: ${groupedCount(totals.planningMinutes)} min.`
+  ]
+}
+
+const issueCausesSection = (totals: RelevanceTotals): ReadonlyArray<string> => [
+  "### Irrelevant minutes by cause",
+  "",
+  "| Cause | Irrelevant min |",
+  "| --- | --- |",
+  ...A.map(rankedCauses(totals), ([name, value]) => `| ${name} | ${minutesCell(value)} |`)
+]
+
+/**
+ * The Markdown body of a weekly CI relevance issue or workflow summary, naming the window, totals, causes, and
+ * offending jobs and tasks.
+ *
+ * @category formatting
+ */
+export const relevanceIssueBody = (input: {
+  readonly report: RelevanceReport
+  readonly address: O.Option<string>
+  readonly rehearse: boolean
+}): string =>
+  A.join(
+    [
+      ...issueHeaderLines(input),
+      "",
+      ...issueMetricLines(input.report),
+      "",
+      ...issueCausesSection(input.report.totals),
+      "",
+      ...namedMinutesSection({
+        heading: "### Jobs with irrelevant minutes",
+        column: "Job",
+        items: input.report.irrelevantJobs,
+        limit: 15
+      }),
+      "",
+      ...namedMinutesSection({
+        heading: "### Tasks with irrelevant minutes",
+        column: "Task",
+        items: input.report.irrelevantTasks,
+        limit: 15
+      }),
+      ...(A.isReadonlyArrayNonEmpty(input.report.unmappedRootFiles)
+        ? ["", `Unmapped root files (still running everything): ${A.join(input.report.unmappedRootFiles, ", ")}.`]
+        : []),
+      "",
+      "Advisory only: nothing is blocked by this issue (`goals/check-relevance`)."
+    ],
+    "\n"
+  )
 
 /**
  * The calls a read of kept times costs for one run: one to list its artifacts and one for each artifact asked for.

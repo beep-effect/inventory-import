@@ -25,6 +25,7 @@ import {
   LocalRelevance,
   LocalRunRelevance,
   LocalTotals,
+  NamedMinutes,
   PullRelevance,
   RelevanceReport,
   RelevanceTotals,
@@ -56,6 +57,7 @@ describe("the relevance report's schemas", () => {
     new TestSchema.Asserts(TaskVerdict).arbitrary().verifyGeneration()
     new TestSchema.Asserts(Causes).arbitrary().verifyGeneration()
     new TestSchema.Asserts(EventRelevance).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(NamedMinutes).arbitrary().verifyGeneration()
     new TestSchema.Asserts(PullRelevance).arbitrary().verifyGeneration()
     new TestSchema.Asserts(RelevanceTotals).arbitrary().verifyGeneration()
     new TestSchema.Asserts(DocumentsCost).arbitrary().verifyGeneration()

@@ -470,3 +470,9 @@ proofs, journeys, and deploys: for example, a change to `.oxlintrc.json` runs pa
 root laws (`laws-ledgers`, `laws-scratch`, `laws-heavy`, `laws-root`) with no `test`, `build`, proof, Fallow, or
 preview job, while a workspace test change skips `build` (`!test/**` on `transit`) and unreached downstream packages. A
 change to a workspace's `turbo.json` runs every job so a pull request cannot narrow its own declared task inputs.
+
+`bun run beep ci relevance-weekly` warms `~/.cache/beep/ci-census` and `~/.cache/beep/ci-relevance` incrementally within
+`--budget 800` during each `03:17 UTC` nightly run of `.github/workflows/ci.yml` (`relevance` job, `actions/cache`). On
+Mondays UTC (or when dispatched with `rehearse_relevance=true`, or passed `--emit` / `--rehearse`), it evaluates the
+7-day window against the 10% irrelevant share and 5-minute documents median lines and opens or comments on the advisory
+`ci-relevance` issue naming the offending causes, jobs, and tasks without blocking merges.
