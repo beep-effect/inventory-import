@@ -1,5 +1,5 @@
 {
-  "base": "1e2e45963dc77a3a53bfe0166fd4aea1c0d55cb5",
+  "base": "fe2288a34a93c9edde12e761886eeec8540d0dc6",
   "exports": {
     "NamespaceDeclaration:Type:@beep/xdg/Absolute.AbsolutePath.Encoded": "77b6b22e4436ae8e11f85b8970cec73a429f7fa5bffb7497c968348679d7dae3:0c2b034985e7fb2825031dc5ad3eaf3a2665d998a806b7eedf03cc3ca69e4988",
     "NamespaceDeclaration:Type:@beep/xdg/Absolute.AbsolutePosixPath.Encoded": "77b6b22e4436ae8e11f85b8970cec73a429f7fa5bffb7497c968348679d7dae3:1a755a7ccb60a42417dfd1e2809b6555005c57cbf53736c5f695e8d7865af183",
@@ -36,7 +36,7 @@
     "RootDeclaration:Value:@beep/xdg/Xdg.XdgEnvError": "804ad8c75236938fc2a459c670bd8eaaa3c590156e9c97d440a2dc54477896dd:843d6f1d623b932b6b54ca5b964f27823adcf1166a525ec087afb518353a4761",
     "RootDeclaration:Value:@beep/xdg/Xdg.XdgPaths": "80db52d29bee7249f480f28b63251ff3a1fd694e71399e6cc6333b7e382f76ed:a50c681d808edec43d757f511a0bbffb9f1700cd0a2d4691b78e1e439ebac7cf",
     "RootDeclaration:Value:@beep/xdg/Xdg.XdgPlatform": "f14bda34cc569d36cc838a1eb958ec871a784a8f7228f0ae84bacf3f8cdff4ff:8c934648877cb15d364e47cf4f4c042e20e584352b3b53e33fcebb0e52904564",
-    "RootDeclaration:Value:@beep/xdg/Xdg.currentPlatform": "8987a6fa69224338a76d507b7f4e79e2f89767d85a6679d21c90d080f4af1fad:6cc1cd4d283f7567c0669834b07f2c9744e35e23e0bd540ccc1df4675e353cb9",
+    "RootDeclaration:Value:@beep/xdg/Xdg.currentPlatform": "8987a6fa69224338a76d507b7f4e79e2f89767d85a6679d21c90d080f4af1fad:dd273c60d5645d3a7e8cb6adfddfe1c9a33e5102d19425689b47c7672d9ed2ae",
     "RootDeclaration:Value:@beep/xdg/XdgBase.XdgBase": "f633cac6b3665e2896a2caa00c926540a0e127de65eb8dfd72f77d19e2e32e15:ea42a39e12eac72a1c0f77e9a1ead90cc99383eaecd5ba9dfd9dbfc47f5d3ced",
     "RootDeclaration:Value:@beep/xdg/XdgBase.XdgBaseEnv": "f0558f87b779dc0c4f8adaf663498843810d4622ff59a007a1c5d9bdde3b2dec:ef8be436d58d7a92ce0a517354e3a2abfd4c3405e263a6d3d630433978b2d4ac",
     "RootDeclaration:Value:@beep/xdg/XdgBase.XdgBaseKind": "4586b1bf9ec06006185c77beb172b00e879a83185459b1387a644e0942e83d85:56923c25fc884df25b1dbf04b4e8992e305c34a902e99b8b2d3381208f4320e4",
