@@ -17,6 +17,9 @@ import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { Membership } from "@inventory/access-contract/Session/values/Membership.value"
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 import { Activity } from "@inventory/kernel/Activity"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { Member } from "@inventory/kernel/Member"
@@ -47,7 +50,10 @@ export const enrolled: Readonly<Record<string, S.Top>> = {
   [agentRun]: AgentRun,
   [organizationChoice]: OrganizationChoice,
   [modelCallPurpose]: ModelCallPurpose,
-  [membership]: Membership
+  [membership]: Membership,
+  "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields": ItemFields,
+  "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem": StoredItem,
+  "packages/catalog/contract/src/Item/values/Vendor.value.ts#Vendor": Vendor
 }
 
 /**

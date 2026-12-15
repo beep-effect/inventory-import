@@ -137,7 +137,8 @@ const refusedFiles = [
   "test_Ravi> a inv:Tenant",
   "inv:AuditEntry , inv:Person",
   "inv:AuditEntry , inv:Tenant",
-  "test_WorksCoPacker> a inv:Organization"
+  "test_WorksCoPacker> a inv:Organization",
+  "inv:USD a inv:UnitOfMeasure"
 ]
 const honest: {
   (command: RobotCommand): (document: string) => RobotResult
@@ -341,7 +342,9 @@ const expectedLines = (pin: RobotLock): ReadonlyArray<string> => [
   "slice 1, CQ-P07's fixture: a tenant with an active admin, one whose only admin is revoked, one with no members: explorations/erp-ontology/assets/requirements/cq/CQ-P07.fixture.ttl is in the DL profile and consistent",
   "slice 1, CQ-P03's fixture: contacts at two accounts, each for its purpose: explorations/erp-ontology/assets/requirements/cq/CQ-P03.fixture.ttl is in the DL profile and consistent",
   "slice 1, sutton-party.ttl: one record of each Sutton type the coverage table places: explorations/erp-ontology/assets/requirements/cq/sutton-party.ttl is in the DL profile and consistent",
-  "decision 34, refused: a tenant's record of an organization is that organization: fixtures/reason/record-is-organization.ttl is in the DL profile and reported inconsistent"
+  "decision 34, refused: a tenant's record of an organization is that organization: fixtures/reason/record-is-organization.ttl is in the DL profile and reported inconsistent",
+  "Slice 2 catalog, stock and value fixture: fixtures/cq/catalog.fixture.ttl is in the DL profile and consistent",
+  "Decision 62 forbids using USD as a stock unit: fixtures/reason/currency-is-stock-unit.ttl is in the DL profile and reported inconsistent"
 ]
 
 layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
@@ -860,7 +863,9 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
       ["explorations/erp-ontology/assets/requirements/cq/CQ-P07.fixture.ttl", "Consistent", 2],
       ["explorations/erp-ontology/assets/requirements/cq/CQ-P03.fixture.ttl", "Consistent", 2],
       ["explorations/erp-ontology/assets/requirements/cq/sutton-party.ttl", "Consistent", 2],
-      ["fixtures/reason/record-is-organization.ttl", "Inconsistent", 3]
+      ["fixtures/reason/record-is-organization.ttl", "Inconsistent", 3],
+      ["fixtures/cq/catalog.fixture.ttl", "Consistent", 2],
+      ["fixtures/reason/currency-is-stock-unit.ttl", "Inconsistent", 3]
     ])
     expect(A.every(runs, (run) => O.exists(A.head(run.files), Str.includes("inv:Tenant a owl:Class")))).toBe(true)
   })

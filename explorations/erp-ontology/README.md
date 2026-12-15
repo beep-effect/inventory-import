@@ -4,7 +4,7 @@ title: ERP ontology
 description: A taxonomy and ontology for an operations ERP and WMS such as Sutton, built from published ontologies and what is public about Sutton, and tied to this repository's domain model.
 status: graduated
 stage: graduated
-next: Obtain explicit acceptance of the report 20 register for goals/catalog-and-shacl before vocabulary edits.
+next: Verify the accepted report 20 register, stored item SHACL gate and competency questions in goals/catalog-and-shacl.
 ---
 
 # ERP ontology

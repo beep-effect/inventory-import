@@ -797,7 +797,14 @@ export declare namespace IdentityCriterion {
 // A property's range
 // ---------------------------------------------------------------------------------------------------------------
 
-const RangeKind = LiteralKit(["Class", "Scheme"])
+class ExternalRange extends S.Opaque<ExternalRange, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("External"),
+    key: GistName.pipe(S.annotateKey({ description: "A gist class, or Unspecified when no range is asserted" }))
+  }).pipe($I.annotate("ExternalRange", { description: "An external or unspecified object range" }))
+) {}
+
+const RangeKind = LiteralKit(["Class", "Scheme", "External"])
 
 /**
  * Values that are instances of one class
@@ -864,7 +871,7 @@ export declare namespace SchemeRange {
  *
  * @category models
  */
-export const RangeTarget = RangeKind.mapMembers(() => Tuple.make(ClassRange, SchemeRange)).pipe(
+export const RangeTarget = RangeKind.mapMembers(() => Tuple.make(ClassRange, SchemeRange, ExternalRange)).pipe(
   S.toTaggedUnion("kind"),
   $I.annotate("RangeTarget", { description: "The class or the scheme an object property's values come from" })
 )
@@ -876,7 +883,7 @@ export declare namespace RangeTarget {
    *
    * @category models
    */
-  export type Encoded = ClassRange.Encoded | SchemeRange.Encoded
+  export type Encoded = ClassRange.Encoded | SchemeRange.Encoded | typeof ExternalRange.Encoded
 }
 
 /**

@@ -1,8 +1,6 @@
 /**
- * `write`: writes the three generated files of report 14 section 8 into this package, from the kernel's vocabulary
- * and the thread's graph. Everything that decides a byte is in `Generated.data.ts`; the command only puts the texts on
- * disk, through the file system service. Gate 1 fails until what it wrote is committed. It reads no clock and no
- * environment.
+ * Writes OWL, SKOS, the thread graph and the catalog shapes. Generated.data and CatalogShapes determine
+ * the bytes. The command only writes the results and reports their triple counts.
  *
  * @packageDocumentation
  */
@@ -15,6 +13,7 @@ import type * as PlatformError from "effect/PlatformError"
 import type * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
 
+import { catalogShapes } from "../CatalogShapes.rules.ts"
 import { example } from "../Door.data.ts"
 import { generatedFiles } from "../Generated.data.ts"
 import type { LiftRefused } from "../Lift.rules.ts"
@@ -45,6 +44,9 @@ export const write = Effect.fn("ontology.write")(function* (): Effect.fn.Return<
     }),
     { concurrency: 1, discard: true }
   )
+  const shapes = catalogShapes()
+  yield* fs.writeFileString(path.join(root, "generated/inventory.shacl.ttl"), shapes.text)
+  yield* Console.log(`wrote packages/ontology/generated/inventory.shacl.ttl: ${shapes.triples.length} triples`)
 })
 
 /**
@@ -54,5 +56,5 @@ export const write = Effect.fn("ontology.write")(function* (): Effect.fn.Return<
  */
 export const writeCommand = Command.make("write", {}, () => write()).pipe(
   Command.withDescription("Write the generated Turtle files into the package from the kernel's vocabulary"),
-  example({ does: "Writes the three generated files and says how many triples each holds" })
+  example({ does: "Writes the four generated files and says how many triples each holds" })
 )

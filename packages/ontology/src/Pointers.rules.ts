@@ -715,7 +715,16 @@ const pathFindings: {
     const { vocabulary } = context
     const at = O.some(field.name)
     const bad = (detail: string) => finding(entry, "P7", at, detail)
-    const lengthFindings = path.nodes.length > 1 ? [bad("a path takes one node step at most")] : []
+    const lengthFindings =
+      path.nodes.length > (record === "InventoryItemSpecification" ? 3 : 1)
+        ? [
+            bad(
+              record === "InventoryItemSpecification"
+                ? "a catalog path takes three node steps at most"
+                : "a path takes one node step at most"
+            )
+          ]
+        : []
     const [parent, byStep] = A.mapAccum(
       path.nodes,
       record,
@@ -750,9 +759,10 @@ const pathFindings: {
         const nodeFindings = O.contains(nodeSide, node.value)
           ? []
           : [bad(`${step.property}'s ${nodeSideName} is not ${node.value}, the class of the node it makes`)]
-        const parentFindings = O.exists(parentSide, (side) => Iterable.contains(lineage(vocabulary, parent), side))
-          ? []
-          : [bad(`${step.property}'s ${parentSideName} is neither ${parent} nor an ancestor of it`)]
+        const parentFindings =
+          O.isNone(parentSide) || O.exists(parentSide, (side) => Iterable.contains(lineage(vocabulary, parent), side))
+            ? []
+            : [bad(`${step.property}'s ${parentSideName} is neither ${parent} nor an ancestor of it`)]
         const fixedFindings = A.flatMap(step.fixed, (fix) => {
           const fixProperty = O.flatMap(context.local(fix.property), (local) => propertyOf(vocabulary, local))
           const concept = O.flatMap(context.local(fix.concept), (local) => conceptOf(vocabulary, local))
@@ -798,6 +808,7 @@ const pathFindings: {
       return [...found, ...domainFindings, ...valueFindings]
     }
     const caseHolds = RangeTarget.match(property.range, {
+      External: () => false,
       // Case (b): the field points at the property's scheme.
       Scheme: (range) => O.isSome(pointed) && pointed.value === range.key,
       // Case (c): the field points at a scheme whose concept for every literal it allows is also a C.
@@ -981,7 +992,13 @@ const recordFindings: EntryFindings = dual(
     return [
       ...retired,
       ...A.flatMap(fields, (field) => field.findings),
-      ...keyFindings({ entry, record, subjects, tenants, unkeyed: storesNoId(vocabulary, record) })
+      ...keyFindings({
+        entry,
+        record,
+        subjects,
+        tenants,
+        unkeyed: storesNoId(vocabulary, record) || SchemaAST.resolve(schema.ast)?.["fieldsOnly"] === true
+      })
     ]
   }
 )

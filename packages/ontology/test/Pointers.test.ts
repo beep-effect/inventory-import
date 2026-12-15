@@ -117,7 +117,192 @@ const table: ReadonlyArray<readonly [string, string, S.Annotations.Key<string>]>
   [agentRun, "maxRole", aboutProperty("inv:maxRole")],
   [organizationChoice, "id", aboutClass("inv:Tenant")],
   [organizationChoice, "memberId", noTerm("Screen")],
-  [organizationChoice, "name", aboutProperty("inv:name")]
+  [organizationChoice, "name", aboutProperty("inv:name")],
+  [
+    "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+    "sku",
+    aboutPath([
+      {
+        property: "inv:identifiedBy",
+        node: "inv:ItemIdentifier",
+        fixed: [{ property: "inv:identifierKind", concept: "inv:IdentifierKindScheme-sku" }]
+      },
+      { property: "inv:identifierText" }
+    ])
+  ],
+  ["packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields", "name", aboutProperty("inv:name")],
+  [
+    "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+    "description",
+    aboutProperty("inv:description")
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+    "category",
+    aboutProperty("inv:itemCategory")
+  ],
+  ["packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields", "uom", aboutProperty("inv:baseUnit")],
+  [
+    "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+    "unitCost",
+    aboutPath([
+      { property: "inv:costOf", node: "inv:CostObservation", reverse: true },
+      { property: "inv:costAmount", node: "inv:MoneyAmount" },
+      { property: "inv:minorUnits" }
+    ])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+    "quantityOnHand",
+    aboutPath([
+      { property: "inv:forItem", node: "inv:StockPosition", reverse: true },
+      { property: "inv:hasMeasure", node: "inv:InventoryMeasure" },
+      { property: "inv:hasQuantity", node: "inv:QuantityValue" },
+      { property: "inv:numericValue" }
+    ])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+    "reorderPoint",
+    aboutPath([{ property: "inv:reorderPoint", node: "inv:QuantityValue" }, { property: "inv:numericValue" }])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+    "stocking",
+    aboutProperty("inv:lifecycleState")
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+    "lotTracked",
+    aboutProperty("inv:trackingMethod")
+  ],
+  ["packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields", "tags", aboutProperty("inv:taggedWith")],
+  [
+    "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+    "firstReceivedOn",
+    aboutProperty("inv:firstReceivedOn")
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+    "dimensions",
+    aboutPath([{ property: "inv:length", node: "inv:QuantityValue" }, { property: "inv:numericValue" }])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+    "vendors",
+    aboutPath([{ property: "inv:offeredItem", node: "inv:VendorItem", reverse: true }, { property: "inv:vendorName" }])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "sku",
+    aboutPath([
+      {
+        property: "inv:identifiedBy",
+        node: "inv:ItemIdentifier",
+        fixed: [{ property: "inv:identifierKind", concept: "inv:IdentifierKindScheme-sku" }]
+      },
+      { property: "inv:identifierText" }
+    ])
+  ],
+  ["packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem", "name", aboutProperty("inv:name")],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "description",
+    aboutProperty("inv:description")
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "category",
+    aboutProperty("inv:itemCategory")
+  ],
+  ["packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem", "uom", aboutProperty("inv:baseUnit")],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "unitCost",
+    aboutPath([
+      { property: "inv:costOf", node: "inv:CostObservation", reverse: true },
+      { property: "inv:costAmount", node: "inv:MoneyAmount" },
+      { property: "inv:minorUnits" }
+    ])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "quantityOnHand",
+    aboutPath([
+      { property: "inv:forItem", node: "inv:StockPosition", reverse: true },
+      { property: "inv:hasMeasure", node: "inv:InventoryMeasure" },
+      { property: "inv:hasQuantity", node: "inv:QuantityValue" },
+      { property: "inv:numericValue" }
+    ])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "reorderPoint",
+    aboutPath([{ property: "inv:reorderPoint", node: "inv:QuantityValue" }, { property: "inv:numericValue" }])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "stocking",
+    aboutProperty("inv:lifecycleState")
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "lotTracked",
+    aboutProperty("inv:trackingMethod")
+  ],
+  ["packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem", "tags", aboutProperty("inv:taggedWith")],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "firstReceivedOn",
+    aboutProperty("inv:firstReceivedOn")
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "dimensions",
+    aboutPath([{ property: "inv:length", node: "inv:QuantityValue" }, { property: "inv:numericValue" }])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "vendors",
+    aboutPath([{ property: "inv:offeredItem", node: "inv:VendorItem", reverse: true }, { property: "inv:vendorName" }])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "id",
+    aboutClass("inv:InventoryItemSpecification")
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "aisleLabel",
+    noTerm("Deferred", "warehouse")
+  ],
+  ["packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem", "createdAt", noTerm("Bookkeeping")],
+  ["packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem", "createdBy", noTerm("Bookkeeping")],
+  ["packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem", "revision", noTerm("Bookkeeping")],
+  ["packages/catalog/contract/src/Item/values/Vendor.value.ts#Vendor", "vendorName", aboutProperty("inv:vendorName")],
+  [
+    "packages/catalog/contract/src/Item/values/Vendor.value.ts#Vendor",
+    "vendorSku",
+    aboutPath([
+      {
+        property: "inv:identifiedBy",
+        node: "inv:ItemIdentifier",
+        fixed: [{ property: "inv:identifierKind", concept: "inv:IdentifierKindScheme-vendorSku" }]
+      },
+      { property: "inv:identifierText" }
+    ])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/Vendor.value.ts#Vendor",
+    "unitCost",
+    aboutPath([{ property: "inv:unitPrice", node: "inv:MoneyAmount" }, { property: "inv:minorUnits" }])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/Vendor.value.ts#Vendor",
+    "leadTimeDays",
+    aboutPath([{ property: "inv:leadTime", node: "inv:QuantityValue" }, { property: "inv:numericValue" }])
+  ],
+  ["packages/catalog/contract/src/Item/values/Vendor.value.ts#Vendor", "isPreferred", aboutProperty("inv:isPreferred")]
 ]
 
 const placements = A.map(table, ([entry, field, mark]) => Placement.make({ entry, field, mark: reading(mark) }))
@@ -155,7 +340,7 @@ const inspect = Effect.fn("inspect")(function* (
       vocabulary: decoded,
       prefix: "inv",
       tenant: "Tenant",
-      slices: ["party"],
+      slices: ["party", "warehouse"],
       enrolment,
       placements,
       ...metadata
@@ -194,7 +379,7 @@ class Uneven extends Model.Class<Uneven>("Uneven")(
 
 describe("gate 5, record pointers", () => {
   it.effect(
-    "finds nothing in the nine enrolled exports, the committed enrolment list and the vocabulary",
+    "finds nothing in the twelve enrolled exports, the committed enrolment list and the vocabulary",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const found = yield* gate({})
       expect(found).toEqual([])
@@ -202,7 +387,7 @@ describe("gate 5, record pointers", () => {
   )
 
   it.effect(
-    "reads enrolment.json as section 3.7's five entries and report 18's four, its ModelCallPurpose the usage contract's since move 2, and Enrolled.data.ts maps the nine",
+    "reads enrolment.json as section 3.7's five entries and report 18's four, its ModelCallPurpose the usage contract's since move 2, and Enrolled.data.ts maps the twelve",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const enrolment = yield* decodeEnrolment(enrolmentFile)
       const keys = A.map(enrolment, (entry) => `${entry.file}#${entry.export}`)
@@ -215,7 +400,10 @@ describe("gate 5, record pointers", () => {
         agentRun,
         organizationChoice,
         modelCallPurpose,
-        membership
+        membership,
+        "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+        "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+        "packages/catalog/contract/src/Item/values/Vendor.value.ts#Vendor"
       ])
       expect(A.map(enrolment, (entry) => entry.as)).toEqual([
         "record",
@@ -226,15 +414,18 @@ describe("gate 5, record pointers", () => {
         "record",
         "record",
         "scheme",
-        "noTerm"
+        "noTerm",
+        "record",
+        "record",
+        "record"
       ])
       expect(R.keys(enrolled)).toEqual(keys)
     })
   )
 
-  it("states twenty-six placements, every field of the five records once", () => {
-    expect(placements).toHaveLength(26)
-    expect(A.dedupe(A.map(placements, (row) => `${row.entry}#${row.field}`))).toHaveLength(26)
+  it("states sixty-four placements, every field of the eight records once", () => {
+    expect(placements).toHaveLength(64)
+    expect(A.dedupe(A.map(placements, (row) => `${row.entry}#${row.field}`))).toHaveLength(64)
   })
 })
 

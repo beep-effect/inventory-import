@@ -1,0 +1,256 @@
+/**
+ * Lift a confirmed read into a fresh graph and verify gate 11 with isolated failure controls.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { DataFactory as factory, Parser, Store } from "n3"
+import { Validator } from "shacl-engine"
+
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { decimalUnits, UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import { categoryWords } from "@inventory/catalog-contract/values/Category.value"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { vocabulary } from "@inventory/kernel/Terms"
+import { Instant } from "@inventory/kernel/Text"
+
+import { catalogShapes } from "./CatalogShapes.rules.ts"
+import { w3 } from "./Project.rules.ts"
+import { $I } from "./internal/identity.ts"
+
+const { namedNode, literal, quad } = factory
+const inv = (key: string) => namedNode(vocabulary.namespace + key)
+const type = namedNode(w3.rdf + "type")
+const encode = encodeURIComponent
+const amountFromDigits = UnitCost.decodeOption
+const scope = (tenant: string) => vocabulary.base + "/data/" + encode(tenant)
+const target = (tenant: string, id: string) => namedNode(scope(tenant) + "/InventoryItemSpecification/" + encode(id))
+const unit = (code: string) => inv("UnitOfMeasureCodeScheme-" + code)
+const decimal = (n: number) => {
+  const [mantissa = "", power] = Str.split(String(n), "e")
+  if (power === undefined) return mantissa
+  const digits = Str.replace(mantissa, ".", "")
+  const offset = Number(power) + 1
+  return offset <= 0
+    ? "0." + Str.repeat("0", -offset) + digits
+    : offset >= digits.length
+      ? Str.padEnd(digits, offset, "0")
+      : Str.slice(digits, 0, offset) + "." + Str.slice(digits, offset)
+}
+
+/** A test handoff carries the context absent from each encoded StoredItem. */
+export class ConfirmedRead extends S.Opaque<ConfirmedRead, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: S.NonEmptyString.annotateKey({ description: "The tenant of the store read" }),
+    importId: ImportId.annotateKey({ description: "The creating import" }),
+    batchId: ConfirmId.annotateKey({ description: "The creating confirmation" }),
+    at: Instant.annotateKey({ description: "The instant of the confirmation" }),
+    items: StoredItem.Collection.annotateKey({ description: "The first confirmed item read" })
+  }).pipe($I.annotate("ConfirmedRead", { description: "The first confirmed catalog read with its tenant and batch" }))
+) {
+  static readonly fromJson = S.decodeEffect(S.fromJsonString(this))
+  static readonly encode = S.encodeEffect(this)
+}
+export declare namespace ConfirmedRead {
+  /** The encoded handoff. */
+  export interface Encoded {
+    readonly organizationId: string
+    readonly importId: string
+    readonly batchId: string
+    readonly at: string
+    readonly items: ReadonlyArray<StoredItem.Encoded>
+  }
+}
+
+type Node = ReturnType<typeof namedNode>
+/** Materialize every offer and statement separately, even when two values agree. */
+export const catalogGraph = (read: ConfirmedRead.Encoded) => {
+  const graph = new Store()
+  const tenant = namedNode(scope(read.organizationId) + "/Tenant/" + encode(read.organizationId))
+  const batch = namedNode(
+    scope(read.organizationId) + "/confirmation/" + encode(read.importId) + "/" + encode(read.batchId)
+  )
+  const link = (s: Node, key: keyof typeof vocabulary.objectProperties, o: Node) => graph.addQuad(s, inv(key), o)
+  const value = (s: Node, key: keyof typeof vocabulary.datatypeProperties, v: string | boolean | null) => {
+    if (v !== null)
+      graph.addQuad(
+        s,
+        inv(key),
+        literal(String(v), namedNode(w3.xsd + Str.slice(vocabulary.datatypeProperties[key].datatype, 4)))
+      )
+  }
+  const child = (s: Node, key: string, kind: keyof typeof vocabulary.classes) => {
+    const node = namedNode(s.value + "/" + key)
+    graph.addQuad(node, type, inv(kind))
+    return node
+  }
+  const money = (parent: Node, key: "costAmount" | "unitPrice", digits: string) => {
+    const node = child(parent, key, "MoneyAmount")
+    link(parent, key, node)
+    value(node, "minorUnits", amountFromDigits(digits).pipe(O.getOrThrow, decimalUnits).toString())
+    value(node, "minorUnitScale", "4")
+    link(node, "currency", inv("USD"))
+  }
+  const quantity = (
+    parent: Node,
+    key: "length" | "width" | "height" | "leadTime" | "reorderPoint" | "hasQuantity",
+    number: number,
+    u: Node
+  ) => {
+    const node = child(parent, key, "QuantityValue")
+    link(parent, key, node)
+    value(node, "numericValue", decimal(number))
+    link(node, "unit", u)
+  }
+  const identifier = (parent: Node, code: string, kind: "sku" | "vendorSku") => {
+    const node = child(parent, kind, "ItemIdentifier")
+    link(parent, "identifiedBy", node)
+    value(node, "identifierText", code)
+    link(node, "identifierKind", inv("IdentifierKindScheme-" + kind))
+    if (kind === "sku") {
+      value(node, "identifierKey", skuKey({ sku: code }))
+      link(node, "issuedBy", tenant)
+    }
+  }
+  for (const row of read.items) {
+    const item = target(read.organizationId, row.id)
+    graph.addQuad(item, type, inv("InventoryItemSpecification"))
+    link(item, "inTenant", tenant)
+    identifier(item, row.sku, "sku")
+    value(item, "name", row.name)
+    value(item, "description", row.description)
+    value(item, "firstReceivedOn", row.firstReceivedOn)
+    link(item, "itemCategory", inv("ItemCategoryScheme-" + categoryWords[row.category]))
+    const base = unit(row.uom)
+    link(item, "baseUnit", base)
+    link(item, "trackingMethod", inv("TrackingMethodScheme-" + (row.lotTracked ? "lot" : "untracked")))
+    link(item, "lifecycleState", inv("ItemLifecycleScheme-" + Str.toLowerCase(row.stocking.kind)))
+    if (row.stocking.kind === "Discontinued") value(item, "discontinuedOn", row.stocking.on)
+    for (const [index, tag] of row.tags.entries()) {
+      const word = namedNode(item.value + "/tag/" + index)
+      link(item, "taggedWith", word)
+      graph.addQuad(word, type, namedNode(vocabulary.gist.namespace + "Tag"))
+      value(word, "name", tag)
+    }
+    if (row.dimensions !== null)
+      for (const axis of ["length", "width", "height"] as const)
+        quantity(item, axis, row.dimensions[axis], unit(row.dimensions.unit))
+    if (row.reorderPoint !== null) quantity(item, "reorderPoint", row.reorderPoint, base)
+    const cost = child(item, "cost/" + encode(read.batchId), "CostObservation")
+    link(cost, "costOf", item)
+    link(cost, "costBasis", inv("CostBasisScheme-stated"))
+    link(cost, "costPerUnit", base)
+    money(cost, "costAmount", row.unitCost)
+    const position = child(
+      item,
+      "tenant-wide/reported/" + encode(read.batchId) + "/" + encode(read.at),
+      "StockPosition"
+    )
+    link(position, "forItem", item)
+    link(position, "inTenant", tenant)
+    link(position, "reportedIn", batch)
+    link(position, "positionBasis", inv("PositionBasisScheme-reported"))
+    value(position, "asOf", read.at)
+    const measure = child(position, "onHand", "InventoryMeasure")
+    link(position, "hasMeasure", measure)
+    link(measure, "measureKind", inv("InventoryMeasureKindScheme-onHand"))
+    quantity(measure, "hasQuantity", row.quantityOnHand, base)
+    for (const [index, offer] of row.vendors.entries()) {
+      const vendor = child(item, "offer/" + index, "VendorItem")
+      link(vendor, "offeredItem", item)
+      value(vendor, "vendorName", offer.vendorName)
+      if (offer.vendorSku !== null) identifier(vendor, offer.vendorSku, "vendorSku")
+      money(vendor, "unitPrice", offer.unitCost)
+      if (offer.leadTimeDays !== null) quantity(vendor, "leadTime", offer.leadTimeDays, inv("day"))
+      value(vendor, "isPreferred", offer.isPreferred)
+    }
+  }
+  return graph
+}
+
+/** Check the committed shapes and return evidence only after both controls and restoration pass. */
+export const validateCatalog = Effect.fn("validateCatalog")(function* ({
+  read,
+  shapes,
+  expectedCount
+}: {
+  readonly read: ConfirmedRead.Encoded
+  readonly shapes: string
+  readonly expectedCount: number
+}) {
+  if (shapes !== catalogShapes().text) throw new Error("Catalog shapes are stale")
+  const rules = new Store(new Parser().parse(shapes))
+  if (
+    rules.countQuads(
+      inv("InventoryItemSpecificationShape"),
+      namedNode("http://www.w3.org/ns/shacl#targetClass"),
+      inv("InventoryItemSpecification"),
+      null
+    ) === 0
+  )
+    throw new Error("Missing stored target")
+  const validator = new Validator(rules, { factory })
+  const graph = catalogGraph(read)
+  const targets = graph.getSubjects(type, inv("InventoryItemSpecification"), null)
+  const expected = new Set(A.map(read.items, (item) => target(read.organizationId, item.id).value))
+  if (
+    read.items.length !== expectedCount ||
+    targets.length !== expectedCount ||
+    expected.size !== expectedCount ||
+    A.some(targets, (node) => !expected.has(node.value))
+  )
+    throw new Error("Stored item target mismatch")
+  const crate = A.findFirst(read.items, (item) => item.sku === "XRR-0266")
+  if (O.isNone(crate)) throw new Error("Missing control crate")
+  const focus = target(read.organizationId, crate.value.id)
+  const conform = Effect.gen(function* () {
+    const report = yield* Effect.promise(() => validator.validate({ dataset: graph }))
+    if (!report.conforms || report.results.length !== 0)
+      throw new Error(
+        "Unmodified catalog failed validation: " +
+          A.join(
+            A.take(
+              A.map(report.results, (r) => r.focusNode.term.value + " " + r.path?.[0]?.predicates[0]?.value),
+              3
+            ),
+            ", "
+          )
+      )
+  })
+  yield* conform
+  const controls = []
+  for (const key of ["name", "unknown"]) {
+    const copy = new Store(graph.getQuads(null, null, null, null))
+    if (key === "name") copy.removeQuads(copy.getQuads(focus, inv(key), null, null))
+    else copy.addQuad(quad(focus, inv(key), literal("control")))
+    const report = yield* Effect.promise(() => validator.validate({ dataset: copy }))
+    if (
+      report.conforms ||
+      !A.some(
+        report.results,
+        (r) => r.focusNode.term.value === focus.value && r.path?.[0]?.predicates[0]?.value === inv(key).value
+      )
+    )
+      throw new Error("Missing failure at crate/" + key)
+    controls.push(key)
+    yield* conform
+  }
+  return {
+    targets: A.sort(
+      A.map(targets, (node) =>
+        Str.replace(Str.slice(node.value, vocabulary.base.length + 6), "/InventoryItemSpecification/", "/")
+      ),
+      Order.String
+    ),
+    controls,
+    violations: 0
+  }
+})

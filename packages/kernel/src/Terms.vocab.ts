@@ -28,6 +28,8 @@
 
 import type { Vocabulary } from "@beep/vocabulary/Model"
 
+const catalogSlice = { decision: 180 } as const
+
 const base = "https://example.org/inventory-import"
 
 const ratification = { decision: 111 } as const
@@ -44,7 +46,7 @@ const partySlice = { decision: 176 } as const
 export const vocabulary = {
   base,
   namespace: `${base}/ontology/`,
-  version: "0.2.0",
+  version: "0.3.0",
   gist: {
     version: "14.1.0",
     namespace: "https://w3id.org/semanticarts/ns/ontology/gist/",
@@ -52,6 +54,18 @@ export const vocabulary = {
     versionIri: "https://w3id.org/semanticarts/ontology/gistCore14.1.0",
     classes: {
       Organization: {},
+      Intention: {},
+      Specification: { parent: "Intention" },
+      CatalogItem: { parent: "Specification" },
+      Commitment: { parent: "Intention" },
+      ContingentObligation: { parent: "Commitment" },
+      Offer: { parent: "ContingentObligation" },
+      ID: { parent: "Content" },
+      Category: {},
+      Tag: { parent: "Category" },
+      Magnitude: {},
+      UnitOfMeasure: {},
+      Aspect: {},
       Person: { parent: "LivingThing" },
       LivingThing: { parent: "PhysicalIdentifiableItem" },
       PhysicalIdentifiableItem: {},
@@ -68,7 +82,18 @@ export const vocabulary = {
       ["Organization", "Content"],
       ["Organization", "PhysicalIdentifiableItem"],
       ["PhysicalIdentifiableItem", "Content"],
-      ["PhysicalAddress", "ElectronicAddress"]
+      ["PhysicalAddress", "ElectronicAddress"],
+      ["Organization", "Intention"],
+      ["Organization", "Magnitude"],
+      ["Organization", "UnitOfMeasure"],
+      ["PhysicalIdentifiableItem", "Intention"],
+      ["PhysicalIdentifiableItem", "Magnitude"],
+      ["PhysicalIdentifiableItem", "UnitOfMeasure"],
+      ["Intention", "Magnitude"],
+      ["Intention", "UnitOfMeasure"],
+      ["Content", "UnitOfMeasure"],
+      ["Magnitude", "Event"],
+      ["Magnitude", "UnitOfMeasure"]
     ],
     // Report 18 section 8, read from the pinned file: `isCategorizedBy` declares no domain and no range, `isAbout` the
     // domain `gist:Content` and no range, `atDateTime` no domain and the range `xsd:dateTime`, `name` neither, and
@@ -307,6 +332,107 @@ export const vocabulary = {
         restsOn: ["inTenant"]
       },
       ratification: partySlice
+    },
+    ItemSpecification: {
+      prefLabel: "Item",
+      definition: "A description of a kind of good or service precise enough to check a delivery against it.",
+      ratification: catalogSlice,
+      tag: "Kind",
+      parent: { kind: "Gist", name: "CatalogItem" },
+      identity: { kind: "Stated", criterion: "The tenant and the stored item id, preserved across recoding." }
+    },
+    InventoryItemSpecification: {
+      prefLabel: "Inventory item",
+      definition: "An item whose goods are held as stock and counted in a base unit.",
+      ratification: catalogSlice,
+      tag: "Subkind",
+      parent: { kind: "Local", key: "ItemSpecification" },
+      identity: { kind: "Inherited" }
+    },
+    ItemIdentifier: {
+      prefLabel: "Item identifier",
+      definition: "A code assigned to find an item within an issuer's system.",
+      ratification: catalogSlice,
+      tag: "Information",
+      parent: { kind: "Gist", name: "ID" },
+      identity: {
+        kind: "Stated",
+        criterion:
+          "The tenant, issuing organization, identifier kind and text, scoped to the offer when the issuer is unknown."
+      }
+    },
+    VendorItem: {
+      prefLabel: "Vendor item",
+      definition: "One offer to supply an item to the tenant on stated terms.",
+      ratification: catalogSlice,
+      tag: "Relator",
+      parent: { kind: "Gist", name: "Offer" },
+      identity: { kind: "Stated", criterion: "The parent item and offer occurrence in this read." },
+      storesId: false
+    },
+    UnitOfMeasure: {
+      prefLabel: "Unit of measure",
+      definition: "A standard amount used to count or measure a quantity.",
+      ratification: catalogSlice,
+      tag: "Kind",
+      parent: { kind: "Gist", name: "UnitOfMeasure" },
+      identity: { kind: "Stated", criterion: "The governed measurement unit represented by its code." }
+    },
+    PackagingUnit: {
+      prefLabel: "Packaging unit",
+      definition: "A pack unit whose contents depend on the item.",
+      ratification: catalogSlice,
+      tag: "Subkind",
+      parent: { kind: "Local", key: "UnitOfMeasure" },
+      identity: { kind: "Inherited" }
+    },
+    Currency: {
+      prefLabel: "Currency",
+      definition: "A monetary unit identified by its ISO 4217 entry.",
+      ratification: catalogSlice,
+      tag: "Kind",
+      parent: { kind: "Gist", name: "UnitOfMeasure" },
+      identity: { kind: "Stated", criterion: "The monetary unit of the ISO 4217 entry." }
+    },
+    QuantityValue: {
+      prefLabel: "Quantity",
+      definition: "A decimal value together with its nonmonetary unit.",
+      ratification: catalogSlice,
+      tag: "Value",
+      parent: { kind: "Gist", name: "Magnitude" },
+      identity: { kind: "Stated", criterion: "The decimal magnitude and unit together." }
+    },
+    MoneyAmount: {
+      prefLabel: "Money amount",
+      definition: "A whole count at a stated decimal scale in one currency.",
+      ratification: catalogSlice,
+      tag: "Value",
+      parent: { kind: "Gist", name: "Magnitude" },
+      identity: { kind: "Stated", criterion: "The whole count, scale and currency together." }
+    },
+    CostObservation: {
+      prefLabel: "Cost observation",
+      definition: "A statement of the supplied cost per unit of an item.",
+      ratification: catalogSlice,
+      tag: "Information",
+      parent: { kind: "Gist", name: "Content" },
+      identity: { kind: "Stated", criterion: "The item and the particular cost statement in this read." }
+    },
+    StockPosition: {
+      prefLabel: "Stock position",
+      definition: "A statement of stock for one item, scope, instant and basis.",
+      ratification: catalogSlice,
+      tag: "Information",
+      parent: { kind: "Gist", name: "Content" },
+      identity: { kind: "Stated", criterion: "The tenant, item, scope, reporting instant, basis and confirmation." }
+    },
+    InventoryMeasure: {
+      prefLabel: "Inventory measure",
+      definition: "A statement within a position giving one kind of quantity.",
+      ratification: catalogSlice,
+      tag: "Information",
+      parent: { kind: "Gist", name: "Content" },
+      identity: { kind: "Stated", criterion: "The position and the kind of quantity stated." }
     }
   },
   objectProperties: {
@@ -595,6 +721,212 @@ export const vocabulary = {
       subPropertyOf: { kind: "Gist", name: "hasAddress" },
       evidence: "Fixture",
       ratification: partySlice
+    },
+    identifiedBy: {
+      prefLabel: "identified by",
+      definition: "Links an item or offer to an assigned item code.",
+      ratification: catalogSlice,
+      range: { kind: "Class", key: "ItemIdentifier" }
+    },
+    identifierKind: {
+      prefLabel: "identifier kind",
+      definition: "Names the system that issues this code.",
+      ratification: catalogSlice,
+      domain: "ItemIdentifier",
+      range: { kind: "Scheme", key: "IdentifierKindScheme" }
+    },
+    issuedBy: {
+      prefLabel: "issued by",
+      definition: "Names the assigning organization when known.",
+      ratification: catalogSlice,
+      domain: "ItemIdentifier",
+      evidence: "Fixture",
+      range: { kind: "Class", key: "Organization" }
+    },
+    itemCategory: {
+      prefLabel: "item category",
+      definition: "Groups the item by stock purpose.",
+      ratification: catalogSlice,
+      domain: "ItemSpecification",
+      range: { kind: "Scheme", key: "ItemCategoryScheme" }
+    },
+    baseUnit: {
+      prefLabel: "base unit",
+      definition: "Gives the unit in which the item is counted.",
+      ratification: catalogSlice,
+      domain: "ItemSpecification",
+      range: { kind: "Class", key: "UnitOfMeasure" }
+    },
+    reorderPoint: {
+      prefLabel: "reorder point",
+      definition: "Gives the threshold for replenishment.",
+      ratification: catalogSlice,
+      domain: "ItemSpecification",
+      range: { kind: "Class", key: "QuantityValue" }
+    },
+    lifecycleState: {
+      prefLabel: "lifecycle state",
+      definition: "Gives the current use status of the item.",
+      ratification: catalogSlice,
+      domain: "ItemSpecification",
+      range: { kind: "Scheme", key: "ItemLifecycleScheme" }
+    },
+    trackingMethod: {
+      prefLabel: "tracking method",
+      definition: "Gives how stock is distinguished.",
+      ratification: catalogSlice,
+      domain: "ItemSpecification",
+      range: { kind: "Scheme", key: "TrackingMethodScheme" }
+    },
+    taggedWith: {
+      prefLabel: "tagged with",
+      definition: "Links the item to a filing word.",
+      ratification: catalogSlice,
+      domain: "ItemSpecification",
+      range: { kind: "External", key: "Tag" }
+    },
+    length: {
+      prefLabel: "length",
+      definition: "Gives the item's linear extent along its length.",
+      ratification: catalogSlice,
+      domain: "ItemSpecification",
+      range: { kind: "Class", key: "QuantityValue" }
+    },
+    width: {
+      prefLabel: "width",
+      definition: "Gives the item's linear extent across its width.",
+      ratification: catalogSlice,
+      domain: "ItemSpecification",
+      evidence: "Fixture",
+      range: { kind: "Class", key: "QuantityValue" }
+    },
+    height: {
+      prefLabel: "height",
+      definition: "Gives the item's vertical extent.",
+      ratification: catalogSlice,
+      domain: "ItemSpecification",
+      evidence: "Fixture",
+      range: { kind: "Class", key: "QuantityValue" }
+    },
+    offeredItem: {
+      prefLabel: "offered item",
+      definition: "Names the item supplied by this offer.",
+      ratification: catalogSlice,
+      domain: "VendorItem",
+      range: { kind: "Class", key: "ItemSpecification" }
+    },
+    unitPrice: {
+      prefLabel: "unit price",
+      definition: "Gives the asking amount for one unit.",
+      ratification: catalogSlice,
+      domain: "VendorItem",
+      range: { kind: "Class", key: "MoneyAmount" }
+    },
+    leadTime: {
+      prefLabel: "lead time",
+      definition: "Gives the interval from order to delivery.",
+      ratification: catalogSlice,
+      domain: "VendorItem",
+      range: { kind: "Class", key: "QuantityValue" }
+    },
+    costOf: {
+      prefLabel: "cost of",
+      definition: "Names the item costed.",
+      ratification: catalogSlice,
+      domain: "CostObservation",
+      range: { kind: "Class", key: "ItemSpecification" }
+    },
+    costAmount: {
+      prefLabel: "cost amount",
+      definition: "Gives the monetary value of the cost.",
+      ratification: catalogSlice,
+      domain: "CostObservation",
+      range: { kind: "Class", key: "MoneyAmount" }
+    },
+    costPerUnit: {
+      prefLabel: "per unit",
+      definition: "Names the denominator unit for the cost.",
+      ratification: catalogSlice,
+      domain: "CostObservation",
+      evidence: "Fixture",
+      range: { kind: "Class", key: "UnitOfMeasure" }
+    },
+    costBasis: {
+      prefLabel: "cost basis",
+      definition: "Classifies how the figure was obtained.",
+      ratification: catalogSlice,
+      domain: "CostObservation",
+      evidence: "Fixture",
+      range: { kind: "Scheme", key: "CostBasisScheme" }
+    },
+    currency: {
+      prefLabel: "currency",
+      definition: "Names the monetary unit.",
+      ratification: catalogSlice,
+      domain: "MoneyAmount",
+      evidence: "Fixture",
+      range: { kind: "Class", key: "Currency" }
+    },
+    unit: {
+      prefLabel: "unit",
+      definition: "Names what the quantity counts or measures.",
+      ratification: catalogSlice,
+      domain: "QuantityValue",
+      evidence: "Fixture",
+      range: { kind: "Class", key: "UnitOfMeasure" }
+    },
+    hasDimension: {
+      prefLabel: "has dimension",
+      definition: "Relates a unit to the aspect measured.",
+      ratification: catalogSlice,
+      domain: "UnitOfMeasure",
+      evidence: "Fixture",
+      range: { kind: "Scheme", key: "MeasurementDimensionScheme" }
+    },
+    forItem: {
+      prefLabel: "for item",
+      definition: "Names the item counted.",
+      ratification: catalogSlice,
+      domain: "StockPosition",
+      range: { kind: "Class", key: "ItemSpecification" }
+    },
+    positionBasis: {
+      prefLabel: "position basis",
+      definition: "Classifies the source of the position.",
+      ratification: catalogSlice,
+      domain: "StockPosition",
+      evidence: "Fixture",
+      range: { kind: "Scheme", key: "PositionBasisScheme" }
+    },
+    reportedIn: {
+      prefLabel: "reported in",
+      definition: "Links the position to the confirmation that reported it.",
+      ratification: catalogSlice,
+      domain: "StockPosition",
+      evidence: "Fixture",
+      range: { kind: "External", key: "Unspecified" }
+    },
+    hasMeasure: {
+      prefLabel: "has measure",
+      definition: "Names a constituent measurement statement.",
+      ratification: catalogSlice,
+      domain: "StockPosition",
+      range: { kind: "Class", key: "InventoryMeasure" }
+    },
+    measureKind: {
+      prefLabel: "measure kind",
+      definition: "Says what was counted.",
+      ratification: catalogSlice,
+      domain: "InventoryMeasure",
+      evidence: "Fixture",
+      range: { kind: "Scheme", key: "InventoryMeasureKindScheme" }
+    },
+    hasQuantity: {
+      prefLabel: "has quantity",
+      definition: "Links a statement to the measured value with its unit.",
+      ratification: catalogSlice,
+      domain: "InventoryMeasure",
+      range: { kind: "Class", key: "QuantityValue" }
     }
   },
   datatypeProperties: {
@@ -829,6 +1161,87 @@ export const vocabulary = {
       datatype: "xsd:string",
       evidence: "Fixture",
       ratification: partySlice
+    },
+    identifierText: {
+      prefLabel: "identifier text",
+      definition: "Preserves the exact code assigned to the item.",
+      ratification: catalogSlice,
+      domain: "ItemIdentifier",
+      datatype: "xsd:string"
+    },
+    identifierKey: {
+      prefLabel: "identifier key",
+      definition: "Gives the normalized text used to match the item.",
+      ratification: catalogSlice,
+      domain: "ItemIdentifier",
+      evidence: "Fixture",
+      datatype: "xsd:string"
+    },
+    description: {
+      prefLabel: "description",
+      definition: "Gives free text describing the item.",
+      ratification: catalogSlice,
+      domain: "ItemSpecification",
+      datatype: "xsd:string"
+    },
+    discontinuedOn: {
+      prefLabel: "discontinued on",
+      definition: "Gives the day stocking stopped.",
+      ratification: catalogSlice,
+      domain: "ItemSpecification",
+      evidence: "Fixture",
+      datatype: "xsd:date"
+    },
+    firstReceivedOn: {
+      prefLabel: "first received on",
+      definition: "Gives the earliest recorded receipt day.",
+      ratification: catalogSlice,
+      domain: "ItemSpecification",
+      datatype: "xsd:date"
+    },
+    vendorName: {
+      prefLabel: "vendor name",
+      definition: "Preserves the supplier's text name.",
+      ratification: catalogSlice,
+      domain: "VendorItem",
+      datatype: "xsd:string"
+    },
+    isPreferred: {
+      prefLabel: "is preferred",
+      definition: "States whether this is the usual source.",
+      ratification: catalogSlice,
+      domain: "VendorItem",
+      datatype: "xsd:boolean"
+    },
+    minorUnits: {
+      prefLabel: "minor units",
+      definition: "Counts units of size ten to the negative scale.",
+      ratification: catalogSlice,
+      domain: "MoneyAmount",
+      datatype: "xsd:integer"
+    },
+    minorUnitScale: {
+      prefLabel: "minor unit scale",
+      definition: "Gives the number of decimal places.",
+      ratification: catalogSlice,
+      domain: "MoneyAmount",
+      evidence: "Fixture",
+      datatype: "xsd:integer"
+    },
+    numericValue: {
+      prefLabel: "numeric value",
+      definition: "Gives the decimal magnitude of the quantity.",
+      ratification: catalogSlice,
+      domain: "QuantityValue",
+      datatype: "xsd:decimal"
+    },
+    asOf: {
+      prefLabel: "as of",
+      definition: "Gives the reporting instant from the confirmation.",
+      ratification: catalogSlice,
+      domain: "StockPosition",
+      evidence: "Fixture",
+      datatype: "xsd:dateTime"
     }
   },
   schemes: {
@@ -1079,11 +1492,250 @@ export const vocabulary = {
         }
       },
       ratification: partySlice
+    },
+    ItemCategoryScheme: {
+      prefLabel: "Item category",
+      definition: "A controlled vocabulary of the stock groups an item is filed under, by what the stock is for.",
+      ratification: catalogSlice,
+      closed: true,
+      concepts: {
+        "raw-materials": {
+          prefLabel: "Raw materials",
+          definition: "An item category for stock bought to be used up in making other items.",
+          ratification: catalogSlice
+        },
+        components: {
+          prefLabel: "Components",
+          definition: "An item category for stock built into another item and still identifiable in it.",
+          ratification: catalogSlice
+        },
+        "finished-goods": {
+          prefLabel: "Finished goods",
+          definition: "An item category for stock ready to be sold to a customer.",
+          ratification: catalogSlice
+        },
+        packaging: {
+          prefLabel: "Packaging",
+          definition: "An item category for stock that holds, protects or carries other items and goes out with them.",
+          ratification: catalogSlice
+        },
+        supplies: {
+          prefLabel: "Supplies",
+          definition:
+            "An item category for stock used up in running the business that never becomes part of a product.",
+          ratification: catalogSlice
+        }
+      }
+    },
+    ItemLifecycleScheme: {
+      prefLabel: "Item lifecycle",
+      definition:
+        "A controlled vocabulary of the phases an item record passes through, from drafted to no longer stocked.",
+      ratification: catalogSlice,
+      closed: true,
+      concepts: {
+        active: {
+          prefLabel: "Active",
+          definition: "An item lifecycle phase in which the item is in use and may be stocked, bought, made or sold.",
+          ratification: catalogSlice
+        },
+        inactive: {
+          prefLabel: "Inactive",
+          definition:
+            "An item lifecycle phase in which the item is out of use with no day given on which it stopped being stocked.",
+          ratification: catalogSlice
+        },
+        discontinued: {
+          prefLabel: "Discontinued",
+          definition:
+            "An item lifecycle phase in which the item stopped being stocked on a stated day and is out of use.",
+          ratification: catalogSlice
+        }
+      }
+    },
+    TrackingMethodScheme: {
+      prefLabel: "Tracking method",
+      definition:
+        "A controlled vocabulary of the ways an item's stock is told apart, from one pooled quantity to one identifier per unit.",
+      ratification: catalogSlice,
+      closed: true,
+      concepts: {
+        lot: {
+          prefLabel: "By lot",
+          definition:
+            "A tracking method in which stock is told apart by the lot it was made or received in, each lot holding a quantity.",
+          ratification: catalogSlice
+        },
+        untracked: {
+          prefLabel: "Not tracked",
+          definition:
+            "A tracking method in which stock of the item is one interchangeable quantity per place, with no lot, label or serial.",
+          ratification: catalogSlice
+        }
+      }
+    },
+    IdentifierKindScheme: {
+      prefLabel: "Identifier kind",
+      definition:
+        "A controlled vocabulary of the systems that issue identifiers, each saying who assigns the identifier's text and what it identifies.",
+      ratification: catalogSlice,
+      closed: true,
+      concepts: {
+        sku: {
+          prefLabel: "SKU",
+          definition:
+            "An identifier scheme in which the business assigns a code to each of its items, unique in its organization.",
+          ratification: catalogSlice
+        },
+        vendorSku: {
+          prefLabel: "Vendor part number",
+          definition: "An identifier scheme in which a vendor assigns its own code to an item it sells.",
+          ratification: catalogSlice
+        }
+      }
+    },
+    UnitOfMeasureCodeScheme: {
+      prefLabel: "Unit of measure code",
+      definition:
+        "A controlled vocabulary of the units an item's quantities and sizes are written in, each named by the code a record holds.",
+      ratification: catalogSlice,
+      closed: true,
+      concepts: {
+        EA: {
+          prefLabel: "Each",
+          definition: "A unit of measure of count that counts single pieces of an item.",
+          ratification: catalogSlice,
+          alsoInstanceOf: "UnitOfMeasure"
+        },
+        BX: {
+          prefLabel: "Box",
+          definition:
+            "A unit of measure of count that counts boxes, whose number of pieces is set per item by a conversion.",
+          ratification: catalogSlice,
+          alsoInstanceOf: "PackagingUnit"
+        },
+        KG: {
+          prefLabel: "Kilogram",
+          definition: "A unit of measure of mass equal to one thousand grams.",
+          ratification: catalogSlice,
+          alsoInstanceOf: "UnitOfMeasure"
+        },
+        M: {
+          prefLabel: "Metre",
+          definition: "A unit of measure of length equal to one metre.",
+          ratification: catalogSlice,
+          alsoInstanceOf: "UnitOfMeasure"
+        },
+        L: {
+          prefLabel: "Litre",
+          definition: "A unit of measure of volume equal to one cubic decimetre.",
+          ratification: catalogSlice,
+          alsoInstanceOf: "UnitOfMeasure"
+        },
+        cm: {
+          prefLabel: "Centimetre",
+          definition: "A unit of measure of length equal to one hundredth of a metre.",
+          ratification: catalogSlice,
+          alsoInstanceOf: "UnitOfMeasure"
+        },
+        in: {
+          prefLabel: "Inch",
+          definition: "A unit of measure of length equal to 2.54 centimetres.",
+          ratification: catalogSlice,
+          alsoInstanceOf: "UnitOfMeasure"
+        }
+      }
+    },
+    MeasurementDimensionScheme: {
+      prefLabel: "Measurement dimension",
+      definition:
+        "A controlled vocabulary of the kinds of amount a unit measures, such as count, mass, length and volume.",
+      ratification: catalogSlice,
+      closed: true,
+      concepts: {
+        count: {
+          prefLabel: "Count",
+          definition: "A measurement dimension of how many discrete pieces or packs there are.",
+          ratification: catalogSlice
+        },
+        mass: {
+          prefLabel: "Mass",
+          definition: "A measurement dimension of how much matter there is, measured on a scale.",
+          ratification: catalogSlice
+        },
+        length: {
+          prefLabel: "Length",
+          definition: "A measurement dimension of extent along one line.",
+          ratification: catalogSlice
+        },
+        volume: {
+          prefLabel: "Volume",
+          definition: "A measurement dimension of how much three-dimensional space something fills.",
+          ratification: catalogSlice
+        }
+      }
+    },
+    CostBasisScheme: {
+      prefLabel: "Cost basis",
+      definition:
+        "A controlled vocabulary of the ways a unit cost is arrived at, such as from actual purchases and production or from a set standard.",
+      ratification: catalogSlice,
+      closed: true,
+      concepts: {
+        stated: {
+          prefLabel: "Stated",
+          definition:
+            "A cost basis in which a file or a person gave the cost and named no method, so how it was reached is unknown.",
+          ratification: catalogSlice
+        }
+      }
+    },
+    PositionBasisScheme: {
+      prefLabel: "Position basis",
+      definition: "A controlled vocabulary of how the quantities of a stock position were obtained.",
+      ratification: catalogSlice,
+      closed: true,
+      concepts: {
+        reported: {
+          prefLabel: "Reported",
+          definition: "A position basis for a quantity that a source system or a file stated, kept as stated.",
+          ratification: catalogSlice
+        }
+      }
+    },
+    InventoryMeasureKindScheme: {
+      prefLabel: "Inventory measure kind",
+      definition:
+        "A controlled vocabulary of the meanings a stock quantity can have at a place and time, which overlap and are never summed together.",
+      ratification: catalogSlice,
+      closed: true,
+      concepts: {
+        onHand: {
+          prefLabel: "On hand",
+          definition: "The quantity reported present within the position’s scope.",
+          ratification: catalogSlice
+        }
+      }
     }
   }
 } as const satisfies Vocabulary.Encoded
 
 type Terms = typeof vocabulary
+
+/** Catalog axioms and fixed individuals ratified with the register in report 20. */
+export const catalogAxioms = {
+  disjoint: [
+    ["Currency", "UnitOfMeasure"],
+    ["MoneyAmount", "QuantityValue"],
+    ["CostObservation", "ItemIdentifier"]
+  ],
+  individuals: {
+    USD: { type: "Currency", label: "US dollar", definition: "The currency of one US dollar." },
+    day: { type: "UnitOfMeasure", label: "Day", definition: "One day of lead time." }
+  },
+  dimensions: { EA: "count", BX: "count", KG: "mass", M: "length", L: "volume", cm: "length", in: "length" },
+  ratification: catalogSlice
+} as const
 
 /** The vocabulary's one prefix, `inv:`, over the vocabulary's namespace, naming the terms `K`. */
 type InvRegistry<K extends string> = {

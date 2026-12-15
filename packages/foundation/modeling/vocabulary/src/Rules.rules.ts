@@ -631,6 +631,10 @@ const c8 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
     A.flatMap(R.toEntries(vocabulary.objectProperties), ([key, term]) => [
       ...domainFindings(vocabulary, "ObjectProperty", key, term.domain),
       ...RangeTarget.match(term.range, {
+        External: ({ key: name }) =>
+          name === "Unspecified" || R.has(vocabulary.gist.classes, name)
+            ? []
+            : [finding("C8", "ObjectProperty", key, "Unknown gist range.")],
         Class: (range) =>
           R.has(vocabulary.classes, range.key)
             ? []
@@ -751,6 +755,7 @@ const c9 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
             Object: (relation) => [
               ...domainCheck(vocabulary, "ObjectProperty", key, term.domain, relation),
               ...(RangeTarget.match(term.range, {
+                External: () => O.isNone(relation.range),
                 Class: (range) => domainFits(vocabulary, O.some(range.key), relation.range),
                 Scheme: () => O.isNone(relation.range)
               })
@@ -1039,6 +1044,7 @@ const c15 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
     ...A.flatMap(live(objectProperties), ([key, term]) => [
       ...A.flatMap(A.fromOption(term.domain), (domain) => liveLink(classes, "ObjectProperty", key, "domain", domain)),
       ...RangeTarget.match(term.range, {
+        External: () => [],
         Class: (range) => liveLink(classes, "ObjectProperty", key, "range", range.key),
         Scheme: (range) => liveLink(schemes, "ObjectProperty", key, "range", range.key)
       })

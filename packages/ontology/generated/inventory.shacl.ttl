@@ -1,0 +1,67 @@
+# Generated from the enrolled catalog schemas and the accepted vocabulary.
+@prefix inv: <https://example.org/inventory-import/ontology/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+inv:InventoryItemSpecificationShape a sh:NodeShape ; sh:targetClass inv:InventoryItemSpecification ; sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+  sh:property [ sh:path inv:inTenant ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
+  sh:property [ sh:path inv:name ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 120 ; sh:pattern "\\S" ] ;
+  sh:property [ sh:path inv:identifiedBy ; sh:minCount 1 ; sh:maxCount 1 ; sh:class inv:ItemIdentifier ; sh:node [ sh:property [ sh:path inv:identifierText ; sh:pattern "^[A-Z]{3}-[0-9]{4}$" ] ; sh:property [ sh:path inv:identifierKind ; sh:hasValue inv:IdentifierKindScheme-sku ] ; sh:property [ sh:path inv:issuedBy ; sh:minCount 1 ] ; sh:property [ sh:path inv:identifierKey ; sh:minCount 1 ] ] ] ;
+  sh:property [ sh:path inv:description ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+  sh:property [ sh:path inv:itemCategory ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( inv:ItemCategoryScheme-raw-materials inv:ItemCategoryScheme-components inv:ItemCategoryScheme-finished-goods inv:ItemCategoryScheme-packaging inv:ItemCategoryScheme-supplies ) ] ;
+  sh:property [ sh:path inv:baseUnit ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( inv:UnitOfMeasureCodeScheme-EA inv:UnitOfMeasureCodeScheme-BX inv:UnitOfMeasureCodeScheme-KG inv:UnitOfMeasureCodeScheme-M inv:UnitOfMeasureCodeScheme-L ) ] ;
+  sh:property [ sh:path [ sh:inversePath inv:costOf ] ; sh:minCount 1 ; sh:maxCount 1 ; sh:class inv:CostObservation ] ;
+  sh:property [ sh:path [ sh:inversePath inv:forItem ] ; sh:minCount 1 ; sh:maxCount 1 ; sh:class inv:StockPosition ] ;
+  sh:property [ sh:path inv:reorderPoint ; sh:maxCount 1 ; sh:class inv:QuantityValue ; sh:node [ sh:property [ sh:path inv:numericValue ; sh:minInclusive 0 ; sh:maxInclusive 999999999999 ; sh:pattern "^[0-9]+$" ] ] ] ;
+  sh:property [ sh:path inv:lifecycleState ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( inv:ItemLifecycleScheme-active inv:ItemLifecycleScheme-inactive inv:ItemLifecycleScheme-discontinued ) ] ;
+  sh:property [ sh:path inv:discontinuedOn ; sh:maxCount 1 ; sh:datatype xsd:date ] ;
+  sh:or ( [ sh:property [ sh:path inv:lifecycleState ; sh:hasValue inv:ItemLifecycleScheme-discontinued ] ; sh:property [ sh:path inv:discontinuedOn ; sh:minCount 1 ] ] [ sh:property [ sh:path inv:lifecycleState ; sh:in ( inv:ItemLifecycleScheme-active inv:ItemLifecycleScheme-inactive ) ] ; sh:property [ sh:path inv:discontinuedOn ; sh:maxCount 0 ] ] ) ;
+  sh:property [ sh:path inv:trackingMethod ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( inv:TrackingMethodScheme-lot inv:TrackingMethodScheme-untracked ) ] ;
+  sh:property [ sh:path inv:taggedWith ; sh:class <https://w3id.org/semanticarts/ns/ontology/gist/Tag> ] ;
+  sh:property [ sh:path inv:firstReceivedOn ; sh:maxCount 1 ; sh:datatype xsd:date ] ;
+  sh:property [ sh:path inv:length ; sh:maxCount 1 ; sh:class inv:QuantityValue ; sh:node [ sh:property [ sh:path inv:unit ; sh:in ( inv:UnitOfMeasureCodeScheme-cm inv:UnitOfMeasureCodeScheme-in ) ] ; sh:property [ sh:path inv:numericValue ; sh:minExclusive 0 ] ] ] ;
+  sh:property [ sh:path inv:width ; sh:maxCount 1 ; sh:class inv:QuantityValue ; sh:node [ sh:property [ sh:path inv:unit ; sh:in ( inv:UnitOfMeasureCodeScheme-cm inv:UnitOfMeasureCodeScheme-in ) ] ; sh:property [ sh:path inv:numericValue ; sh:minExclusive 0 ] ] ] ;
+  sh:property [ sh:path inv:height ; sh:maxCount 1 ; sh:class inv:QuantityValue ; sh:node [ sh:property [ sh:path inv:unit ; sh:in ( inv:UnitOfMeasureCodeScheme-cm inv:UnitOfMeasureCodeScheme-in ) ] ; sh:property [ sh:path inv:numericValue ; sh:minExclusive 0 ] ] ] ;
+  sh:xone ( [ sh:property [ sh:path inv:length ; sh:maxCount 0 ] ; sh:property [ sh:path inv:width ; sh:maxCount 0 ] ; sh:property [ sh:path inv:height ; sh:maxCount 0 ] ] [ sh:property [ sh:path inv:length ; sh:minCount 1 ] ; sh:property [ sh:path inv:width ; sh:minCount 1 ] ; sh:property [ sh:path inv:height ; sh:minCount 1 ] ] ) ;
+  sh:property [ sh:path [ sh:inversePath inv:offeredItem ] ; sh:maxCount 3 ; sh:class inv:VendorItem ] .
+
+inv:VendorItemShape a sh:NodeShape ; sh:targetClass inv:VendorItem ; sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+  sh:property [ sh:path inv:offeredItem ; sh:minCount 1 ; sh:maxCount 1 ; sh:class inv:InventoryItemSpecification ] ;
+  sh:property [ sh:path inv:vendorName ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
+  sh:property [ sh:path inv:identifiedBy ; sh:maxCount 1 ; sh:class inv:ItemIdentifier ; sh:node [ sh:property [ sh:path inv:identifierKind ; sh:hasValue inv:IdentifierKindScheme-vendorSku ] ] ] ;
+  sh:property [ sh:path inv:unitPrice ; sh:minCount 1 ; sh:maxCount 1 ; sh:class inv:MoneyAmount ] ;
+  sh:property [ sh:path inv:leadTime ; sh:maxCount 1 ; sh:class inv:QuantityValue ; sh:node [ sh:property [ sh:path inv:numericValue ; sh:minInclusive 0 ; sh:maxInclusive 999999999999 ; sh:pattern "^[0-9]+$" ] ] ; sh:node [ sh:property [ sh:path inv:unit ; sh:hasValue inv:day ] ] ] ;
+  sh:property [ sh:path inv:isPreferred ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:boolean ] .
+
+inv:ItemIdentifierShape a sh:NodeShape ; sh:targetClass inv:ItemIdentifier ; sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+  sh:property [ sh:path inv:identifierText ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+  sh:property [ sh:path inv:identifierKind ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( inv:IdentifierKindScheme-sku inv:IdentifierKindScheme-vendorSku ) ] ;
+  sh:property [ sh:path inv:issuedBy ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
+  sh:property [ sh:path inv:identifierKey ; sh:maxCount 1 ; sh:datatype xsd:string ] .
+
+inv:CostObservationShape a sh:NodeShape ; sh:targetClass inv:CostObservation ; sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+  sh:property [ sh:path inv:costOf ; sh:minCount 1 ; sh:maxCount 1 ; sh:class inv:InventoryItemSpecification ] ;
+  sh:property [ sh:path inv:costAmount ; sh:minCount 1 ; sh:maxCount 1 ; sh:class inv:MoneyAmount ] ;
+  sh:property [ sh:path inv:costPerUnit ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( inv:UnitOfMeasureCodeScheme-EA inv:UnitOfMeasureCodeScheme-BX inv:UnitOfMeasureCodeScheme-KG inv:UnitOfMeasureCodeScheme-M inv:UnitOfMeasureCodeScheme-L ) ] ;
+  sh:property [ sh:path inv:costBasis ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue inv:CostBasisScheme-stated ] .
+
+inv:MoneyAmountShape a sh:NodeShape ; sh:targetClass inv:MoneyAmount ; sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+  sh:property [ sh:path inv:minorUnits ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 9999999999999999 ] ;
+  sh:property [ sh:path inv:minorUnitScale ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:hasValue 4 ] ;
+  sh:property [ sh:path inv:currency ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue inv:USD ] .
+
+inv:StockPositionShape a sh:NodeShape ; sh:targetClass inv:StockPosition ; sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+  sh:property [ sh:path inv:forItem ; sh:minCount 1 ; sh:maxCount 1 ; sh:class inv:InventoryItemSpecification ] ;
+  sh:property [ sh:path inv:inTenant ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
+  sh:property [ sh:path inv:asOf ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] ;
+  sh:property [ sh:path inv:reportedIn ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
+  sh:property [ sh:path inv:positionBasis ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue inv:PositionBasisScheme-reported ] ;
+  sh:property [ sh:path inv:hasMeasure ; sh:minCount 1 ; sh:maxCount 1 ; sh:class inv:InventoryMeasure ] .
+
+inv:InventoryMeasureShape a sh:NodeShape ; sh:targetClass inv:InventoryMeasure ; sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+  sh:property [ sh:path inv:measureKind ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue inv:InventoryMeasureKindScheme-onHand ] ;
+  sh:property [ sh:path inv:hasQuantity ; sh:minCount 1 ; sh:maxCount 1 ; sh:class inv:QuantityValue ; sh:node [ sh:property [ sh:path inv:numericValue ; sh:minInclusive 0 ; sh:maxInclusive 999999999999 ; sh:pattern "^[0-9]+$" ] ] ] .
+
+inv:QuantityValueShape a sh:NodeShape ; sh:targetClass inv:QuantityValue ; sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+  sh:property [ sh:path inv:numericValue ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:decimal ] ;
+  sh:property [ sh:path inv:unit ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] .

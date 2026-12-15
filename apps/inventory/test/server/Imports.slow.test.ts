@@ -7,20 +7,27 @@
  * @packageDocumentation
  */
 
+import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as Path from "effect/Path"
 import type * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { RequestRejected } from "@beep/locale/RequestValidation"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import type { ItemChanged, ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
@@ -36,12 +43,14 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
@@ -146,6 +155,46 @@ layer(TypedApp)("an import of items", (it) => {
       // What landed, as any member reads it: nested values decoded, the cost as the digits said.
       const stored = yield* storedItems("org_prairie")
       expect(stored.length).toBe(155)
+      // Gate 11 consumes the read before another import or edit, without loading ontology code in the app.
+      const confirmations = A.filter(confirmed.history, ImportEvent.guards.Confirmed)
+      expect(confirmations).toHaveLength(1)
+      const firstConfirmation = A.head(confirmations)
+      assertTrue(O.isSome(firstConfirmation), "expected the creating confirmation")
+      const { batchId, at } = firstConfirmation.value
+      const expected = A.sort(
+        A.map(stored, (item) => "org_prairie/" + item.id),
+        Order.String
+      )
+      const items = yield* StoredItem.Collection.encodeEffect(stored)
+      const input = yield* UnknownValue.FromJson.encodeEffect({
+        organizationId: "org_prairie",
+        importId: staged.id,
+        batchId,
+        at: DateTime.formatIso(at),
+        items
+      })
+      const receipt = yield* Effect.gen(function* () {
+        const path = yield* Path.Path
+        const cwd = yield* path.fromFileUrl(new URL("../../../../", import.meta.url))
+        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+        const child = yield* spawner.spawn(
+          ChildProcess.make("bun", ["packages/ontology/src/catalog.main.ts"], {
+            cwd,
+            stdin: Stream.make(input).pipe(Stream.encodeText)
+          })
+        )
+        const [code, out, err] = yield* Effect.all(
+          [
+            child.exitCode,
+            child.stdout.pipe(Stream.decodeText(), Stream.mkString),
+            child.stderr.pipe(Stream.decodeText(), Stream.mkString)
+          ],
+          { concurrency: "unbounded" }
+        )
+        expect(code, err).toBe(0)
+        return yield* UnknownValue.FromJson.decodeEffect(out)
+      }).pipe(Effect.timeout("60 seconds"), Effect.scoped, Effect.provide(NodeServices.layer), Effect.orDie)
+      expect(receipt).toEqual({ targets: expected, controls: ["name", "unknown"], violations: 0 })
       const bySku = (sku: string) => {
         const valueOption = A.findFirst(stored, (item) => item.sku === sku)
         assertTrue(O.isSome(valueOption), "expected value to be present")

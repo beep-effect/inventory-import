@@ -50,7 +50,9 @@ import subclass from "../fixtures/negative/gate3-subclass.ttl?raw"
 import restriction from "../fixtures/negative/gate3-type.ttl?raw"
 import committedGraph from "../generated/fixtures/CQ-P06.graph.ttl?raw"
 import committedOwl from "../generated/inventory.owl.ttl?raw"
+import committedShapes from "../generated/inventory.shacl.ttl?raw"
 import committedSkos from "../generated/inventory.skos.ttl?raw"
+import { catalogShapes } from "../src/CatalogShapes.rules.ts"
 import type { FileKind } from "../src/Constructs.rules.ts"
 import {
   ConstructFinding,
@@ -151,7 +153,7 @@ const recordingWrites = Layer.effectContext(
 
 layer(Layer.mergeAll(recordingWrites, Path.layer))("the write command", (it) => {
   it.effect(
-    "writes all three committed texts at the package destinations and reports their triple counts",
+    "writes all four committed texts at the package destinations and reports their triple counts",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | PlatformError.PlatformError
@@ -169,7 +171,10 @@ layer(Layer.mergeAll(recordingWrites, Path.layer))("the write command", (it) => 
       yield* write()
       const entries = R.toEntries(committed)
       const recorded = yield* Ref.get(writes)
-      expect(recorded).toStrictEqual(A.map(entries, ([destination, file]) => [path.join(root, destination), file.text]))
+      expect(recorded).toStrictEqual([
+        ...A.map(entries, ([destination, file]) => [path.join(root, destination), file.text]),
+        [path.join(root, "generated/inventory.shacl.ttl"), committedShapes]
+      ])
       const { vocabulary } = yield* threadContext
       const reported = yield* Effect.forEach(
         entries,
@@ -181,7 +186,10 @@ layer(Layer.mergeAll(recordingWrites, Path.layer))("the write command", (it) => 
         { concurrency: 1 }
       )
       const logs = yield* TestConsole.logLines
-      expect(A.drop(logs, start)).toStrictEqual(reported)
+      expect(A.drop(logs, start)).toStrictEqual([
+        ...reported,
+        `wrote packages/ontology/generated/inventory.shacl.ttl: ${catalogShapes().triples.length} triples`
+      ])
     })
   )
 })

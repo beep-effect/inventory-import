@@ -31,6 +31,8 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { GistProperty, Vocabulary } from "@beep/vocabulary/Model"
 
+import { catalogAxioms } from "@inventory/kernel/Terms"
+
 import type { Iri } from "./Graph.schema.ts"
 import { Triple } from "./Graph.schema.ts"
 import { ontologyIri, owlPredicates, skosPredicates, taxonomyIri, term, w3 } from "./Project.rules.ts"
@@ -386,7 +388,9 @@ const allowedOf: {
 } = dual(2, (vocabulary: Vocabulary, kind: FileKind) =>
   FileKind.match(kind, {
     Owl: () => ({
-      predicates: owlPredicates,
+      predicates: R.has(vocabulary.objectProperties, "hasDimension")
+        ? [...owlPredicates, vocabulary.namespace + "hasDimension"]
+        : owlPredicates,
       types: [
         term("owl", "Ontology"),
         term("owl", "Class"),
@@ -394,6 +398,9 @@ const allowedOf: {
         term("owl", "DatatypeProperty"),
         term("owl", "AnnotationProperty"),
         term("owl", "NamedIndividual"),
+        ...(R.has(vocabulary.classes, "Currency")
+          ? [vocabulary.namespace + "Currency", vocabulary.gist.namespace + "Aspect"]
+          : []),
         ...A.dedupe(
           A.flatMap(R.values(vocabulary.schemes), (scheme) =>
             A.filterMap(
@@ -426,6 +433,7 @@ const allowedOf: {
 /** Every local name the vocabulary holds: its classes, properties and schemes, and each concept. */
 const termsOf = (vocabulary: Vocabulary): ReadonlyArray<string> => [
   ...R.keys(vocabulary.classes),
+  ...(R.has(vocabulary.classes, "Currency") ? R.keys(catalogAxioms.individuals) : []),
   ...R.keys(vocabulary.objectProperties),
   ...R.keys(vocabulary.datatypeProperties),
   ...R.keys(vocabulary.schemes),

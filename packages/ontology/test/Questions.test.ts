@@ -2314,7 +2314,8 @@ describe("gate 8, the guards on the fixture's two parts", () => {
         "model-call.ttl",
         "CQ-P07.fixture.ttl",
         "CQ-P03.fixture.ttl",
-        "sutton-party.ttl"
+        "sutton-party.ttl",
+        "catalog.fixture.ttl"
       ])
       const texts = yield* Effect.forEach(
         handWrittenFixtures,
@@ -2359,6 +2360,17 @@ describe("gate 8, the guards on the fixture's two parts", () => {
         "accountStatus",
         "membershipWorkspace",
         "memberContactPoint",
+        "issuedBy",
+        "width",
+        "height",
+        "costPerUnit",
+        "costBasis",
+        "currency",
+        "unit",
+        "hasDimension",
+        "positionBasis",
+        "reportedIn",
+        "measureKind",
         "sourceSystem",
         "sourceType",
         "sourceId",
@@ -2380,7 +2392,11 @@ describe("gate 8, the guards on the fixture's two parts", () => {
         "familyName",
         "jobTitle",
         "profileImage",
-        "profileText"
+        "profileText",
+        "identifierKey",
+        "discontinuedOn",
+        "minorUnitScale",
+        "asOf"
       ])
       const notIdentity = A.filter(texts, ({ name }) => name !== "CQ-P04.fixture.ttl")
       const withoutIdentity = A.flatMap(notIdentity, ({ graph }) => graph)

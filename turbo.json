@@ -510,7 +510,16 @@
     "test:slow": {
       "dependsOn": ["transit"],
       "env": ["PROPERTY_RUNS", "SLOW_SHARD"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/vitest.shared.ts",
+        "$TURBO_ROOT$/packages/ontology/src/**",
+        "$TURBO_ROOT$/packages/ontology/generated/**",
+        "$TURBO_ROOT$/packages/ontology/enrolment.json",
+        "$TURBO_ROOT$/packages/ontology/package.json",
+        "$TURBO_ROOT$/packages/foundation/modeling/vocabulary/src/**",
+        "$TURBO_ROOT$/packages/kernel/src/**"
+      ],
       "outputs": []
     },
     // A task with no script anywhere: depending on `^transit` folds every workspace dependency's source into a
