@@ -1,7 +1,7 @@
 ---
 type: History
 title: "Move 7 on Durable Objects, 2026-12-15"
-description: Move 7 under his decision of 2026-12-14, Usage stays on Durable Objects: the modelCall table dropped, the admin's page Model calls today, and each day of model calls closed into a history; host-31, ops-03 and tests-37 closed.
+description: "Move 7 under his decision of 2026-12-14, Usage stays on Durable Objects: the modelCall table dropped, the admin's page Model calls today, and each day of model calls closed into a history; host-31, ops-03 and tests-37 closed."
 ---
 
 # Move 7 on Durable Objects
