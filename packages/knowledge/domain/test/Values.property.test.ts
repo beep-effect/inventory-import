@@ -11,23 +11,38 @@ import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { MemberId } from "@inventory/kernel/Ids"
+import { Authorship } from "@inventory/knowledge-contract/values/Authorship.value"
+import { BlockerState } from "@inventory/knowledge-contract/values/BlockerState.value"
+import { Conclusion } from "@inventory/knowledge-contract/values/Conclusion.value"
+import { Correction } from "@inventory/knowledge-contract/values/Correction.value"
+import { Digest } from "@inventory/knowledge-contract/values/Digest.value"
+import { EvidenceRef } from "@inventory/knowledge-contract/values/EvidenceRef.value"
 import { GetPulseInput } from "@inventory/knowledge-contract/values/GetPulseInput.value"
 import { GetWorkItemInput } from "@inventory/knowledge-contract/values/GetWorkItemInput.value"
+import { KeyId } from "@inventory/knowledge-contract/values/KeyId.id"
 import { ListOpenBlockersInput } from "@inventory/knowledge-contract/values/ListOpenBlockersInput.value"
 import { Note } from "@inventory/knowledge-contract/values/Note.value"
 import { Pointer } from "@inventory/knowledge-contract/values/Pointer.value"
 import { Probe } from "@inventory/knowledge-contract/values/Probe.value"
+import { ProbeAnswer } from "@inventory/knowledge-contract/values/ProbeAnswer.value"
 import { ProbeResult } from "@inventory/knowledge-contract/values/ProbeResult.value"
+import { ProposalId } from "@inventory/knowledge-contract/values/ProposalId.id"
+import { ProposalStatus } from "@inventory/knowledge-contract/values/ProposalStatus.value"
 import { Reason } from "@inventory/knowledge-contract/values/Reason.value"
 import { ReturnReason } from "@inventory/knowledge-contract/values/ReturnReason.value"
+import { Revision } from "@inventory/knowledge-contract/values/Revision.value"
 import { Span } from "@inventory/knowledge-contract/values/Span.value"
 import { WorkItemAnswer } from "@inventory/knowledge-contract/values/WorkItemAnswer.value"
 import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.value"
 
-import { WorkItemState } from "../src/WorkItem/WorkItem.state.ts"
+import { Unpublished, WorkItemState } from "../src/WorkItem/WorkItem.state.ts"
 import { Proposal } from "../src/WorkItem/values/Proposal.value.ts"
 import { Proposer } from "../src/WorkItem/values/Proposer.value.ts"
+import { Ruler } from "../src/WorkItem/values/Ruler.value.ts"
+import { SessionLabel } from "../src/WorkItem/values/SessionLabel.value.ts"
+import { Signed } from "../src/WorkItem/values/Signed.value.ts"
 import { Version } from "../src/WorkItem/values/Version.value.ts"
+import { Withdrawal } from "../src/WorkItem/values/Withdrawal.value.ts"
 
 const item = "goals/ui-grammar#12"
 const instant = "2026-12-02T12:00:00.000Z"
@@ -44,7 +59,7 @@ it.effect("2. identifies a numbered step of a goal", () =>
 
 it.effect("3. requires support and keeps claims open ended with only two claimable states", () =>
   Effect.gen(function* () {
-    const decode = S.decodeUnknownEffect(Proposal)
+    const decode = Proposal.decodeUnknownEffect
     const claim = {
       proposalId: "p1",
       item,
@@ -75,6 +90,7 @@ it.effect("4. admits at most 2,000 characters in a review note", () =>
   Effect.gen(function* () {
     const decode = S.decodeUnknownEffect(Note)
     yield* decode(Str.repeat("a", 2000))
+    yield* decode(Str.repeat("😀", 2000))
     yield* Effect.flip(decode(Str.repeat("a", 2001)))
   })
 )
@@ -94,6 +110,7 @@ it.effect("5. counts Unicode code points and requires a forward span", () =>
 it.effect("6. generates and round-trips the public values and refuses unknown reasons", () =>
   Effect.gen(function* () {
     yield* Effect.flip(S.decodeUnknownEffect(S.fromJsonString(Reason))('{"_tag":"SomethingElse"}'))
+    expect(Unpublished.make({}).head).toBe(0)
     const schemas = [
       WorkItemRef,
       Reason,
@@ -105,7 +122,27 @@ it.effect("6. generates and round-trips the public values and refuses unknown re
       Proposal,
       Version,
       WorkItemState,
-      WorkItemAnswer
+      WorkItemAnswer,
+      Authorship,
+      BlockerState,
+      Conclusion,
+      Correction,
+      Digest,
+      EvidenceRef,
+      GetPulseInput,
+      GetWorkItemInput,
+      KeyId,
+      ListOpenBlockersInput,
+      Note,
+      ProbeAnswer,
+      ProposalId,
+      ProposalStatus,
+      Revision,
+      Ruler,
+      SessionLabel,
+      Signed,
+      Span,
+      Withdrawal
     ]
     for (const schema of schemas) {
       const checks = new TestSchema.Asserts(schema)

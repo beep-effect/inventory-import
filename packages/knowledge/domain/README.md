@@ -4,11 +4,15 @@ Review evidence and reconstruct what was known about a goal step at a given time
 
 ## Use
 
-There is no public API yet. Run `bun run test` here to exercise the package identity.
+```ts
+import { Unpublished } from "@inventory/knowledge-domain/WorkItem/WorkItem.state"
+
+const initial = Unpublished.make({})
+```
 
 ## Boundaries
 
-Only package metadata is exported. Keep imports out of `src/internal`.
+The domain keeps review notes on proposals and leaves them out of published versions. It has no storage or HTTP dependency.
 
 ## Verify
 

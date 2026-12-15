@@ -7,7 +7,10 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./*.state": "./src/*.state.ts",
+    "./*.value": "./src/*.value.ts",
+    "./internal/*": null
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -21,6 +24,7 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/schema": "workspace:*",
     "@inventory/kernel": "workspace:*",
     "@inventory/knowledge-contract": "workspace:*",
     "effect": "catalog:"

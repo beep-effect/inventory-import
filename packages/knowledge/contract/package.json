@@ -9,6 +9,7 @@
   "exports": {
     "./package.json": "./package.json",
     "./*.catalog": "./src/*.catalog.ts",
+    "./*.id": "./src/*.id.ts",
     "./*.value": "./src/*.value.ts",
     "./internal/*": null
   },
@@ -24,6 +25,8 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/locale": "workspace:*",
+    "@beep/schema": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

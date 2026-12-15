@@ -1,0 +1,28 @@
+/**
+ * Private text shown only in the review queue.
+ *
+ * @packageDocumentation
+ */
+
+import * as Iterable from "effect/Iterable"
+import * as S from "effect/Schema"
+
+import { $I } from "../internal/identity.ts"
+
+/**
+ * Private text shown only in the review queue.
+ *
+ * @category models
+ */
+export const Note = S.String.check(
+  S.makeFilter((text) => Iterable.size(text) <= 2000 || "A review note may contain at most 2,000 characters.")
+).pipe($I.annotate("Note", { description: "Private text shown only in the review queue." }))
+export type Note = typeof Note.Type
+export declare namespace Note {
+  /**
+   * The encoded form of Note.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}

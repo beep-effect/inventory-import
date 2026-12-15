@@ -46,5 +46,7 @@ it("8. gives each case its own words and distinguishes an unavailable probe", ()
     englishProbeAnswer("NotChecked")
   ]
   for (const word of words) expect(word).toMatch(/\S/)
+  expect(englishReason(Reason.cases.WaitsOnStep.make({ goal: "forms", step: 7 }))).toBe("Waits on step forms#7")
+  expect(englishReason(Reason.cases.WaitsOnPullRequest.make({ number: 704 }))).toBe("Waits on pull request 704")
   expect(englishProbeAnswer("NotChecked")).toBe("Could not check")
 })

@@ -4,11 +4,15 @@ Validate claims about goal steps and name the outcomes of review.
 
 ## Use
 
-There is no public API yet. Run `bun run test` here to exercise the package identity.
+```ts
+import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.value"
+
+const step = WorkItemRef.make("goals/ui-grammar#12")
+```
 
 ## Boundaries
 
-Only package metadata is exported. Keep imports out of `src/internal`.
+The contract exports identifiers, values and review catalogs. Keep review actions in the domain.
 
 ## Verify
 

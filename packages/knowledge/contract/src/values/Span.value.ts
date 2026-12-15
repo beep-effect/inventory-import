@@ -1,0 +1,44 @@
+/**
+ * A half-open evidence range measured in lines or Unicode code points.
+ *
+ * @packageDocumentation
+ */
+
+import * as Iterable from "effect/Iterable"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { $I } from "../internal/identity.ts"
+
+/**
+ * A half-open evidence range measured in lines or Unicode code points.
+ *
+ * @category models
+ */
+export class Span extends S.Opaque<Span, { readonly brand: unique symbol }>()(
+  S.Struct({
+    unit: S.Literals(["Line", "CodePoint"]).annotateKey({ description: "How offsets are counted." }),
+    start: S.Natural.annotateKey({ description: "First included offset." }),
+    end: S.Natural.annotateKey({ description: "First excluded offset." })
+  })
+    .check(S.makeFilter(({ start, end }) => end > start || "The end must follow the start."))
+    .pipe($I.annotate("Span", { description: "A half-open evidence range measured in lines or Unicode code points." }))
+) {
+  /** Count positions in the same units as the evidence reader.
+   * @category utilities
+   */
+  static readonly lengthOf = (text: string, unit: Span["unit"]): number =>
+    unit === "CodePoint" ? Iterable.size(text) : Iterable.size(Str.linesIterator(text))
+}
+export declare namespace Span {
+  /**
+   * The encoded form of Span.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly unit: "Line" | "CodePoint"
+    readonly start: number
+    readonly end: number
+  }
+}
