@@ -2,7 +2,7 @@
 type: Decision
 title: "One successor pull request carries the six knowledge-substrate waves"
 date: 2026-12-10
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -11,6 +11,8 @@ options:
 recommended: "One successor PR"
 answer: "One successor PR"
 decides: goals/knowledge-substrate-ports
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-14-knowledge-substrate-wave-a-checkpoint-merges-now"
 ---
 
 # One successor pull request carries the six waves

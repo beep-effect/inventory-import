@@ -8,10 +8,9 @@ description: The steps of the knowledge-substrate-ports goal, their status, the 
 
 [SPEC](SPEC.md) holds the objective and acceptance. Status is one of `todo`, `doing`, `done`, `dropped`.
 
-There is one pull request, #1509 on `knowledge-substrate-ports/packet`, as Benjamin asked. Every step is one or more
-commits on it, and the branch is never broken between commits. No port commit (steps 4 to 9) lands on it until the
-modeling-ports porting pull request has merged and `main` has been merged into the branch. Upstream is beep-effect
-at `4ea81404b8e`.
+The packet merged in #1509, and Wave A's `text` and `annotation` checkpoint merged in #1674 (`147d606`). Remaining
+waves (`epistemics` and Waves B to F) continue in follow-up pull requests, with no branch left broken between
+commits. Upstream is beep-effect at `4ea81404b8e`.
 
 | # | Step | Status |
 | --- | --- | --- |
@@ -63,8 +62,10 @@ Steps 4 to 9 wait on the modeling-ports porting pull request. At planning it was
 
 - 2026-12-09: the route and the scope, by four decisions asked in one round (see SPEC, Decisions). The goal takes
   the whole brief, against the recommendation to move the nine connectors to a later goal.
-- 2026-12-09: the plan first had seven pull requests, the packet and one for each wave. Benjamin then wrote "Do this
-  in one PR", so the goal is #1509 alone
-  ([decision](../../explorations/ideal-architecture/decisions/2026-12-09-the-knowledge-substrate-goal-is-one-pull-request.md)).
+- 2026-12-09: the plan first had seven pull requests, the packet and one for each wave; Benjamin chose a single
+  pull request then, and later confirmed one successor pull request after #1509.
+- 2026-12-14: Benjamin superseded the single-PR rule and chose to merge #1674 as a Wave A (`text` and `annotation`)
+  checkpoint, continuing `epistemics` and Waves B to F in follow-up pull requests
+  ([checkpoint decision](../../explorations/ideal-architecture/decisions/2026-12-14-knowledge-substrate-wave-a-checkpoint-merges-now.md)).
 - 2026-12-09: the brief asked for an `ops/manifest.json`. No goal here has one, and neither `goals/README.md` nor
   `bun run beep goals` reads one, so the packet has none.

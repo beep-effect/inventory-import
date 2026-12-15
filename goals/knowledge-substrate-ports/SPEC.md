@@ -86,8 +86,9 @@ Measured at `4ea81404b8e`, the thirty-six hold about 180,000 lines of source and
 - Commands only: nothing is added as a script (`docs/standards/commands-only.md`).
 - Proof is hosted CI or a linked worker, never a local run on DankStation (Benjamin's compute rule of 2026-12-09).
   Use bun only.
-- The packet merged in #1509. One successor pull request carries every implementation wave. See the
-  [successor decision](../../explorations/ideal-architecture/decisions/2026-12-10-one-successor-for-the-knowledge-substrate-ports.md).
+- The packet merged in #1509, and Wave A's `text` and `annotation` checkpoint merged in #1674. Remaining waves
+  (`epistemics` and Waves B to F) continue in follow-up pull requests. See the
+  [checkpoint decision](../../explorations/ideal-architecture/decisions/2026-12-14-knowledge-substrate-wave-a-checkpoint-merges-now.md).
 
 ## Acceptance
 
@@ -110,7 +111,8 @@ Measured at `4ea81404b8e`, the thirty-six hold about 180,000 lines of source and
       Benjamin's answer.
 - [ ] `bun run check:full` and `bun run beep docs check` pass on the pull request's head in hosted CI, with no `tsconfig`
       override and no ledger line added.
-- [ ] The successor pull request is merged into `main` through
+- [ ] Every pull request of the goal (#1674 for Wave A's `text` and `annotation` checkpoint and follow-up pull
+      requests for `epistemics` and Waves B to F) is merged into `main` through
       `bun run beep pr merge <n> --wait --head <sha>`, and `bun run beep goals done knowledge-substrate-ports`
       prints `goals/knowledge-substrate-ports: complete`.
 
@@ -123,8 +125,7 @@ In [the exploration's decisions](../../explorations/ideal-architecture/decisions
   chosen against the recommendation
 - [create-package gains a capability kind](../../explorations/ideal-architecture/decisions/2026-12-09-create-package-gains-a-capability-kind.md)
 - [Ported NLP code uses this repository's observability](../../explorations/ideal-architecture/decisions/2026-12-09-ported-nlp-uses-this-repositorys-observability.md)
-- [The goal is one pull request](../../explorations/ideal-architecture/decisions/2026-12-09-the-knowledge-substrate-goal-is-one-pull-request.md),
-  chosen against the plan's seven
+- [Wave A (`text` and `annotation`) merges now as #1674; `epistemics` and Waves B to F continue in follow-up pull requests](../../explorations/ideal-architecture/decisions/2026-12-14-knowledge-substrate-wave-a-checkpoint-merges-now.md)
 - [A capability package may run anywhere; Node ones stay out of the Worker](../../explorations/ideal-architecture/decisions/2026-12-09-a-capability-package-may-run-anywhere-node-ones-stay-out-of-the-worker.md)
 - [The Worker boundary is an acceptance grep](../../explorations/ideal-architecture/decisions/2026-12-09-the-worker-boundary-for-ported-node-packages-is-an-acceptance-grep.md)
 
