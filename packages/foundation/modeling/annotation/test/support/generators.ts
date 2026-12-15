@@ -11,6 +11,7 @@ import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -112,12 +113,32 @@ export const activityIdOf = (seed: string): ActivityId => ActivityId.make(hashOf
  * @category constructors
  */
 export const occurrenceOf = (row: Anchored): OccurrenceId =>
-  OccurrenceId.make(Result.getOrThrow(OccurrencePreimage.mintResult(sha256)(row)))
+  OccurrencePreimage.mintResult(sha256)(row).pipe(Result.getOrThrow, OccurrenceId.make)
 
-const bodyEncoders = R.map(DocumentKinds, (kind) => ({
-  iri: kind.iri,
-  encode: S.encodeUnknownResult(S.toCodecJson(kind.body))
-}))
+const registry: KindRegistry = DocumentKinds
+
+const kindHandlers = R.map(registry, (kind) => {
+  const entry = {
+    name: kind.name,
+    iri: kind.iri,
+    encode: S.encodeUnknownResult(S.toCodecJson(kind.body)),
+    referencedIds: kind.referencedIds
+  }
+  return () => entry
+})
+
+const kindEntryOf = Match.type<{ readonly _tag: string }>().pipe(Match.tags(kindHandlers), Match.option)
+
+/**
+ * The name of the document kind an annotation is a case of; an annotation of no document kind is a defect.
+ *
+ * @category getters
+ */
+export const kindNameOf = (annotation: { readonly _tag: string }): string =>
+  kindEntryOf(annotation).pipe(
+    O.map((entry) => entry.name),
+    O.getOrThrow
+  )
 
 /**
  * The content id of an annotation, through the `annotation/v1` twin.
@@ -125,10 +146,11 @@ const bodyEncoders = R.map(DocumentKinds, (kind) => ({
  * @category constructors
  */
 export const annotationIdOf = (annotation: AnyAnnotation): AnnotationId => {
-  const kind = bodyEncoders[annotation._tag]
+  const kind = kindEntryOf(annotation).pipe(O.getOrThrow)
   const body = Result.getOrThrow(kind.encode(annotation.body))
-  return AnnotationId.make(
-    Result.getOrThrow(AnnotationPreimage.mintResult(sha256)([annotation.targets, kind.iri, body]))
+  return AnnotationPreimage.mintResult(sha256)([annotation.targets, kind.iri, body]).pipe(
+    Result.getOrThrow,
+    AnnotationId.make
   )
 }
 
@@ -149,7 +171,7 @@ export type GenerationPair = {
  * @category constructors
  */
 export const runOf = ({ content, activity }: Omit<GenerationPair, "at">): RunEntityId =>
-  RunEntityId.make(Result.getOrThrow(GenerationPreimage.mintResult(sha256)([content, activity])))
+  GenerationPreimage.mintResult(sha256)([content, activity]).pipe(Result.getOrThrow, RunEntityId.make)
 
 /**
  * The generation of one (content, activity) pair at a stated time.
@@ -236,7 +258,7 @@ const structureBuilders: A.NonEmptyReadonlyArray<(input: StructureInput) => AnyA
   ({ targets }) => K.Word.case.make({ targets, body: Word.make({}) })
 ]
 
-// decision: law-generators-mint-by-construction
+// Membership is drawn as an index into these sets, never filtered after the draw, so no draw is thrown away.
 const activitySets: A.NonEmptyReadonlyArray<ReadonlyArray<0 | 1>> = [[0], [1], [0, 1]]
 
 /**
@@ -321,8 +343,10 @@ export const documentCase: Arbitrary.Arbitrary<GeneratedDocument> = Arbitrary.fl
             (annotation) => [annotationIdOf(annotation), annotation] as const
           )
         )
-        const attribution = HashMap.fromIterable(
-          A.map(annotations.pipe(HashMap.keys, A.fromIterable), (content, index) => {
+        const attribution = annotations.pipe(
+          HashMap.keys,
+          A.fromIterable,
+          A.map((content, index) => {
             const activities = at(activitySets, at(drawn.membership, index))
             const generations = A.map(activities, (activity) =>
               generationOf({
@@ -332,7 +356,8 @@ export const documentCase: Arbitrary.Arbitrary<GeneratedDocument> = Arbitrary.fl
               })
             )
             return [content, HashSet.fromIterable(generations)] as const
-          })
+          }),
+          HashMap.fromIterable
         )
         return {
           text: generated.text,
@@ -385,11 +410,10 @@ export const targetArrayCase = Arbitrary.flatMap(between(1, 6), (count) =>
   )
 )
 
-const registry: KindRegistry = DocumentKinds
-
 const referencesOf = (annotation: AnyAnnotation): ReadonlyArray<AnnotationId> =>
-  A.flatMap(A.fromOption(R.get(registry, annotation._tag)), (kind) =>
-    A.fromIterable(kind.referencedIds(annotation.body))
+  kindEntryOf(annotation).pipe(
+    A.fromOption,
+    A.flatMap((kind) => A.fromIterable(kind.referencedIds(annotation.body)))
   )
 
 const byActivity = Order.mapInput(Order.String, (generation: Generation) => generation.activity)
@@ -397,7 +421,7 @@ const byActivity = Order.mapInput(Order.String, (generation: Generation) => gene
 const byKey = Order.mapInput(Order.String, ([key]: readonly [AnnotationId, AnyAnnotation]) => key)
 
 const partDraw = Arbitrary.all({
-  membership: nonEmptyArray(Arbitrary.schema(S.Boolean), 8),
+  membership: S.Boolean.pipe(Arbitrary.schema, nonEmptyArray(8)),
   generations: nonEmptyArray(between(0, activitySets.length - 1), 8),
   retime: between(0, 7),
   at: statedTime
@@ -409,7 +433,7 @@ const partOf: {
   (draw: PartDraw): (pool: TextDocument) => TextDocument
   (pool: TextDocument, draw: PartDraw): TextDocument
 } = dual(2, (pool: TextDocument, draw: PartDraw): TextDocument => {
-  const entries = A.sort(HashMap.toEntries(pool.annotations), byKey)
+  const entries = pool.annotations.pipe(HashMap.toEntries, A.sort(byKey))
   const chosen = A.filter(entries, (_, index) => at(draw.membership, index))
   const kept = HashSet.fromIterable(A.flatMap(chosen, ([id, annotation]) => A.prepend(referencesOf(annotation), id)))
   const annotations = HashMap.filter(pool.annotations, (_, id) => HashSet.has(kept, id))
@@ -423,10 +447,12 @@ const partOf: {
   const restated = O.filter(A.head(A.sort(activities, Order.String)), () => draw.retime === 0)
   const attribution = HashMap.fromIterable(
     A.flatMap(entries, ([content], index) =>
-      A.map(
-        A.fromOption(O.filter(HashMap.get(pool.attribution, content), () => HashSet.has(kept, content))),
-        (generations) => {
-          const sorted = A.sort(A.fromIterable(generations), byActivity)
+      pool.attribution.pipe(
+        HashMap.get(content),
+        O.filter(() => HashSet.has(kept, content)),
+        A.fromOption,
+        A.map((generations) => {
+          const sorted = generations.pipe(A.fromIterable, A.sort(byActivity))
           const part = A.map(at(activitySets, at(draw.generations, index)), (pick) =>
             A.getUnsafe(sorted, pick % sorted.length)
           )
@@ -436,7 +462,7 @@ const partOf: {
               : generation
           )
           return [content, HashSet.fromIterable(restatedPart)] as const
-        }
+        })
       )
     )
   )
@@ -458,7 +484,7 @@ export type MergeTriple = {
   readonly triple: readonly [TextDocument, TextDocument, TextDocument]
 }
 
-// decision: law-generators-mint-by-construction
+// A band of the draw, not a filter: about four draws of a hundred take the foreign document and none is thrown away.
 const isForeign = (draw: number): boolean => draw >= 48 && draw < 52
 
 /**
@@ -672,7 +698,7 @@ export const oaDocumentCase: Arbitrary.Arbitrary<GeneratedOaDocument> = Arbitrar
     Arbitrary.map(
       Arbitrary.all({
         forms: nonEmptyArray(between(0, importedForms.length - 1), 3),
-        withImport: nonEmptyArray(Arbitrary.schema(S.Boolean), 8),
+        withImport: S.Boolean.pipe(Arbitrary.schema, nonEmptyArray(8)),
         importAt: statedTime,
         digestSeed: label
       }),
@@ -684,7 +710,10 @@ export const oaDocumentCase: Arbitrary.Arbitrary<GeneratedOaDocument> = Arbitrar
         const activities = A.sort(
           A.dedupe(
             A.flatMap(restricted.attribution.pipe(HashMap.values, A.fromIterable), (generations) =>
-              A.map(A.fromIterable(generations), ({ activity }) => activity)
+              generations.pipe(
+                A.fromIterable,
+                A.map(({ activity }) => activity)
+              )
             )
           ),
           Order.String
@@ -697,7 +726,7 @@ export const oaDocumentCase: Arbitrary.Arbitrary<GeneratedOaDocument> = Arbitrar
             imported
           }
         })
-        const contents = A.sort(HashMap.toEntries(restricted.attribution), byContent)
+        const contents = restricted.attribution.pipe(HashMap.toEntries, A.sort(byContent))
         const attribution = HashMap.fromIterable(
           A.map(contents, ([content, generations], index) => {
             const rewritten = A.flatMap(A.fromIterable(generations), (generation) =>
@@ -716,7 +745,10 @@ export const oaDocumentCase: Arbitrary.Arbitrary<GeneratedOaDocument> = Arbitrar
           text,
           importedActivities: HashMap.fromIterable(
             A.flatMap(replaced, ({ to, imported }) =>
-              A.map(A.fromOption(imported), (activity) => [to, activity] as const)
+              imported.pipe(
+                A.fromOption,
+                A.map((activity) => [to, activity] as const)
+              )
             )
           ),
           document: OaDocument.make(Struct.assign(restricted, { attribution }))
@@ -980,7 +1012,10 @@ export const oaInputCase: Arbitrary.Arbitrary<GeneratedOaInput> = Arbitrary.flat
           ]
           return [
             Q.type(subject, iri("oa:Annotation")),
-            ...A.map(A.fromOption(kind), (klass) => Q.type(subject, klass)),
+            ...kind.pipe(
+              A.fromOption,
+              A.map((klass) => Q.type(subject, klass))
+            ),
             ...body,
             ...A.flatMap(targets, (target) => [
               Q.quad(subject, iri("oa:hasTarget"), target.node),

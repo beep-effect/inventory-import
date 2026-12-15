@@ -11,12 +11,11 @@ import * as Digest from "effect/crypto/Digest"
 
 import { DocumentKeyMismatch, DocumentKeyRepeated } from "@beep/annotation/AnnotationDocument"
 import { AnnotationId } from "@beep/annotation/AnnotationId"
-import { TextDocument } from "@beep/annotation/Kinds"
+import { DocumentKinds, TextDocument } from "@beep/annotation/Kinds"
 import { JsoncFingerprint } from "@beep/jsonc/JsoncFingerprint"
 import { ContentHash } from "@beep/schema/ContentHash"
 import { UnknownValue } from "@beep/schema/Wire"
 
-import { $I } from "../src/internal/identity.ts"
 import { fcRuns } from "./support/fcRuns.ts"
 import { codec, fixtureGeneration, fixtureParts } from "./support/fixtures.ts"
 import { documentCase, runOf } from "./support/generators.ts"
@@ -35,11 +34,7 @@ type DecodeError = Effect.Error<ReturnType<typeof codec.decode>>
 
 type CanonicalError = Effect.Error<ReturnType<typeof canonical>>
 
-class TaggedJson extends S.Opaque<TaggedJson, { readonly brand: unique symbol }>()(
-  S.Struct({ _tag: S.String }).pipe($I.annotate("TaggedJson", { description: "Any JSON value with a string tag." }))
-) {
-  static readonly is = S.is(TaggedJson)
-}
+const decodeWord = S.decodeUnknownOption(S.toCodecJson(DocumentKinds.Word.case))
 
 const decodeAnnotationId = S.decodeUnknownOption(AnnotationId)
 
@@ -65,14 +60,10 @@ const replaceEverywhere: {
   )
 )
 
-const keyOfKind: {
-  (kind: string): (encoded: Envelope) => AnnotationId
-  (encoded: Envelope, kind: string): AnnotationId
-} = dual(2, (encoded: Envelope, kind: string): AnnotationId =>
+const keyOfWord = (encoded: Envelope): AnnotationId =>
   A.findFirst(encoded.annotations, ([key, value]) =>
-    TaggedJson.is(value) && value._tag === kind ? decodeAnnotationId(key) : O.none()
+    decodeWord(value).pipe(O.flatMap(() => decodeAnnotationId(key)))
   ).pipe(O.getOrThrow)
-)
 
 it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("@beep/annotation document codec", (it) => {
   it.effect("keeps the bytes of the canonical fixture document", (context) =>
@@ -128,7 +119,11 @@ it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("@beep/annotation doc
 
   it.effect(
     "refuses a repeated key in each table, which the bare schema accepts",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, AssembleError | S.SchemaError, Digest.Digest> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      AssembleError | S.SchemaError | TextDocument,
+      Digest.Digest
+    > {
       const document = yield* codec.assemble(fixtureParts)
       const encoded = yield* codec.encode(document)
       const repeats = [
@@ -147,11 +142,15 @@ it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("@beep/annotation doc
 
   it.effect(
     "refuses a key that is not the hash of its value in each table",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, AssembleError | S.SchemaError, Digest.Digest> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      AssembleError | S.SchemaError | TextDocument,
+      Digest.Digest
+    > {
       const document = yield* codec.assemble(fixtureParts)
       const encoded = yield* codec.encode(document)
       const forgedAnchorWithResolvingTargets = replaceEverywhere(encoded, head(encoded.anchors)[0], fake)
-      const word = keyOfKind(encoded, "Word")
+      const word = keyOfWord(encoded)
       const run = runOf({ content: word, activity: fixtureGeneration.activity })
       const forgedAnnotation = replaceEverywhere(
         replaceEverywhere(
@@ -178,7 +177,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("@beep/annotation doc
 
   it.effect(
     "refuses input that is not a document envelope with the schema error",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Digest.Digest> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, TextDocument, Digest.Digest> {
       const refused = yield* Effect.flip(codec.decode({ anchors: "none" }))
       assertTrue(S.isSchemaError(refused))
     })

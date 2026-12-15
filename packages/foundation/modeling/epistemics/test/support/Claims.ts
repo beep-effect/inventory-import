@@ -11,6 +11,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { ValidTime } from "@beep/epistemics/Claim/ClaimModel"
 import { makeClaimArrows } from "@beep/epistemics/ClaimCore"
 import { ClaimId, makeClaimCore } from "@beep/epistemics/ClaimCoreSchema"
 import type { ClaimLogViolation } from "@beep/epistemics/ClaimLogSchema"
@@ -130,7 +131,7 @@ export const coreAt = (input: Parameters<typeof CoreFacts.make>[0]): Core => {
     supersedes: facts.supersedes,
     generatedBy: activity,
     assertedBy: Claims.AgentRef.cases.Person.make({ principal: "fixture" }),
-    valid: { _tag: "Unknown" },
+    valid: ValidTime.cases.Unknown.make({}),
     knowledgeStart: DateTime.makeUnsafe(facts.at),
     scope: facts.scope
   })

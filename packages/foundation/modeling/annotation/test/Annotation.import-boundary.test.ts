@@ -7,8 +7,9 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import * as ImportGraph from "@beep/import-graph/ImportGraph"
+
 import manifest from "../package.json" with { type: "json" }
-import * as ImportGraph from "./support/importGraph.ts"
 
 const SOURCES = ImportGraph.fromGlob(
   import.meta.glob<string>("../src/**/*.ts", { query: "?raw", import: "default", eager: true }),
@@ -31,9 +32,10 @@ const RDF_DATASET_MODULES: ReadonlyArray<string> = [
 const isRdfDatasetSpecifier = (specifier: string): boolean =>
   A.contains(RDF_DATASET_MODULES, specifier) || Str.startsWith("@beep/rdf/Adapters/")(specifier)
 
-const BASE_ENTRIES = A.filter(
-  sorted(HashMap.keys(SOURCES)),
-  (module) => !isAdapterModule(module) && !Str.startsWith("internal/")(module)
+const BASE_ENTRIES = SOURCES.pipe(
+  HashMap.keys,
+  sorted,
+  A.filter((module) => !isAdapterModule(module) && !Str.startsWith("internal/")(module))
 )
 
 const EXPORT_KEYS = [
@@ -71,7 +73,7 @@ describe("@beep/annotation import boundary: the OA codec stays behind its rdf/ s
   it.effect("imports the adapter from no base module", () =>
     Effect.sync(() => {
       A.forEach(BASE_ENTRIES, (entry) => {
-        const imports = O.getOrThrow(ImportGraph.moduleImportsOf(SOURCES, entry))
+        const imports = SOURCES.pipe(ImportGraph.moduleImportsOf(entry), O.getOrThrow)
         const relative = A.filter(imports, Str.startsWith("."))
         expect([entry, A.filter(relative, Str.includes("rdf/"))]).toStrictEqual([entry, []])
       })

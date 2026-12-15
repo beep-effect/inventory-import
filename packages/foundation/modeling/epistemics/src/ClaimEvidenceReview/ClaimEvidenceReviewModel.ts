@@ -66,6 +66,7 @@ export declare namespace ReviewStalenessReason {
  * ```ts
  * import { makeClaimEvidenceBasis } from "@beep/epistemics/ClaimEvidenceReview/ClaimEvidenceReviewModel"
  * import * as Identity from "@beep/identity/Identity"
+ * import * as R from "effect/Record"
  * import * as S from "effect/Schema"
  *
  * const { ClaimEvidenceBasisSchema } = makeClaimEvidenceBasis({
@@ -73,7 +74,7 @@ export declare namespace ReviewStalenessReason {
  *   claimRef: S.String
  * })
  *
- * Object.keys(ClaimEvidenceBasisSchema.fields) // => ["claimRef", "assertion", "subject", "evidence", "source"]
+ * R.keys(ClaimEvidenceBasisSchema.fields) // => ["claimRef", "assertion", "subject", "evidence", "source"]
  * ```
  *
  * @category constructors
@@ -106,6 +107,7 @@ export const makeClaimEvidenceBasis = <ClaimRef extends S.Top>(config: {
  *   makeClaimEvidenceReview
  * } from "@beep/epistemics/ClaimEvidenceReview/ClaimEvidenceReviewModel"
  * import * as Identity from "@beep/identity/Identity"
+ * import * as R from "effect/Record"
  * import * as S from "effect/Schema"
  *
  * const identity = Identity.make("@beep/scratch")
@@ -116,7 +118,7 @@ export const makeClaimEvidenceBasis = <ClaimRef extends S.Top>(config: {
  *   reviewer: S.NonEmptyString
  * })
  *
- * Object.keys(ClaimEvidenceReviewSchema.fields) // => ["basis", "reviewedBy", "reviewedAt"]
+ * R.keys(ClaimEvidenceReviewSchema.fields) // => ["basis", "reviewedBy", "reviewedAt"]
  * ```
  *
  * @category constructors
@@ -269,7 +271,11 @@ export type ClaimEvidenceVerificationShape = ClaimEvidenceVerified | ClaimEviden
  *   makeClaimEvidenceReviewStatus,
  *   makeReviewStatusFor
  * } from "@beep/epistemics/ClaimEvidenceReview/ClaimEvidenceReviewModel"
+ * import { EvidencePosition, ExtractorConfidence } from "@beep/epistemics/EvidencePosition"
  * import * as Identity from "@beep/identity/Identity"
+ * import { PosixPath } from "@beep/schema/PosixPath"
+ * import { SourceTextDigest, SourceTextExtractor, SourceTextIdentity } from "@beep/text/SourceTextIdentity"
+ * import { TextAnchor } from "@beep/text/TextAnchor"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
  *
@@ -280,7 +286,7 @@ export type ClaimEvidenceVerificationShape = ClaimEvidenceVerified | ClaimEviden
  *   ClaimEvidenceBasis: ClaimEvidenceBasisSchema,
  *   reviewer: S.NonEmptyString
  * })
- * const { ClaimEvidenceReviewStatus } = makeClaimEvidenceReviewStatus({
+ * const { ClaimEvidenceReviewStatus, ClaimEvidenceVerification } = makeClaimEvidenceReviewStatus({
  *   identity,
  *   ClaimEvidenceBasis: ClaimEvidenceBasisSchema,
  *   ClaimEvidenceReview: ClaimEvidenceReviewSchema
@@ -291,8 +297,29 @@ export type ClaimEvidenceVerificationShape = ClaimEvidenceVerified | ClaimEviden
  *   ClaimEvidenceReviewStatus
  * })
  *
- * declare const basis: typeof ClaimEvidenceBasisSchema.Type
- * reviewStatusFor(basis, { _tag: "Verified" }, O.none())._tag // => "Pending"
+ * const sourceDigest = SourceTextDigest.make(
+ *   "sha256:1e7dc6d6c16565406afd121a89164b990879f5f47695e03b9c3fd0f07395a4ca"
+ * )
+ * const basis = ClaimEvidenceBasisSchema.make({
+ *   claimRef: "c-1",
+ *   assertion: "The source states fact.",
+ *   subject: "Example source",
+ *   evidence: EvidencePosition.make({
+ *     position: TextAnchor.make({ startChar: S.Natural.make(0), endChar: S.Natural.make(4), quote: "fact" }),
+ *     extractorConfidence: ExtractorConfidence.cases.Absent.make({ reason: "not-assessed" })
+ *   }),
+ *   source: SourceTextIdentity.make({
+ *     scopeRef: "project:example",
+ *     sourceRef: "document:example",
+ *     locator: PosixPath.make("documents/example.txt"),
+ *     sourceDigest,
+ *     textDigest: sourceDigest,
+ *     extractor: SourceTextExtractor.make({ name: "utf8", version: "1" }),
+ *     normalizationVersion: "1"
+ *   })
+ * })
+ * const verified = ClaimEvidenceVerification.cases.Verified.make({})
+ * ClaimEvidenceReviewStatus.guards.Pending(reviewStatusFor(basis, verified, O.none())) // => true
  * ```
  *
  * @category constructors

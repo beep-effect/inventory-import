@@ -25,9 +25,7 @@ import { $I } from "./internal/identity.ts"
 
 const assessment = <V extends S.Top>(value: V) => {
   const field: S.Codec<V["Type"], V["Encoded"], V["DecodingServices"], V["EncodingServices"]> = value
-  return S.TaggedUnion({ Assessed: { value: field }, Unassessed: { reason: AbsenceReason } }).pipe(
-    $I.annotate("Assessment", { description: "A decoded coordinate observation, or its explicit absence reason." })
-  )
+  return S.TaggedUnion({ Assessed: { value: field }, Unassessed: { reason: AbsenceReason } })
 }
 
 interface AssessmentLambda extends Struct.Lambda {
@@ -37,7 +35,17 @@ interface AssessmentLambda extends Struct.Lambda {
 
 const assessmentLambda = Struct.lambda<AssessmentLambda>(assessment)
 
-const isAssessed = S.is(S.TaggedStruct("Assessed", { value: S.Unknown }))
+const AnyAssessed = S.TaggedStruct("Assessed", { value: S.Unknown })
+
+const isAssessed = S.is(AnyAssessed)
+
+class AssessedRecordUnreadable extends S.TaggedError<AssessedRecordUnreadable, { readonly brand: unique symbol }>(
+  $I.id("AssessedRecordUnreadable")
+)(
+  "AssessedRecordUnreadable",
+  {},
+  { description: "A record built from a decoded record and a decoded coordinate value does not read back." }
+) {}
 
 /**
  * Every declared coordinate is present; unknown is never a passing observation.
@@ -172,7 +180,8 @@ export const makeAssessmentArrows = <const Coords extends R.ReadonlyRecord<strin
 }) => {
   const Assessments = makeAssessments(options)
   type Record = (typeof Assessments)["Type"]
-  const State: FieldSchema<Record, Record, (typeof Assessments)["~type.make.in"]> = S.toType(Assessments)
+  // A declared schema keeps the decoded record as its own make input, so a case is made from a decoded record.
+  const State: FieldSchema<Record, Record, Record> = S.declare<Record>(S.is(S.toType(Assessments)))
   const UpdateResult = S.TaggedUnion({
     Updated: { record: State },
     Invalid: { record: State, refusal: InvalidAssessment },
@@ -201,8 +210,10 @@ export const makeAssessmentArrows = <const Coords extends R.ReadonlyRecord<strin
         })
       })
     }
-    const candidate: unknown = { ...record, [coordinate]: { _tag: "Assessed", value: decoded.success } }
-    const next = yield* decodeState(candidate).pipe(Effect.orDie)
+    const candidate: unknown = { ...record, [coordinate]: AnyAssessed.make({ value: decoded.success }) }
+    const next = yield* decodeState(candidate).pipe(
+      Effect.catchTag("SchemaError", () => Effect.die(AssessedRecordUnreadable.make({})))
+    )
     if (
       !HashSet.every(gate.requiredCoordinates, (required) => R.has(options.coordinates, required)) ||
       !A.every(R.values(next), isAssessed) ||

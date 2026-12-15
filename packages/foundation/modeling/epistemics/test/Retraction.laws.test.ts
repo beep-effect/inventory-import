@@ -1,10 +1,11 @@
 import { expect, it } from "@effect/vitest"
-import { assertEquals, assertNone, assertSome } from "@effect/vitest/utils"
+import { assertEquals, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
@@ -13,17 +14,24 @@ import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 
 import type { AdmissionPorts } from "@beep/epistemics/Admission"
-import { AdmissionRefused, ClaimViewResult, SourceResolution, TrustedClaimBinding } from "@beep/epistemics/Admission"
+import {
+  AdmissionRefused,
+  ClaimEligibility,
+  ClaimViewResult,
+  SourceResolution,
+  TrustedClaimBinding
+} from "@beep/epistemics/Admission"
 import { ClaimId } from "@beep/epistemics/ClaimCoreSchema"
 import { orphanedDerivations } from "@beep/epistemics/ClaimLog"
 import { ClaimLogEntry } from "@beep/epistemics/ClaimLogSchema"
 import type { PreimageMintError } from "@beep/jsonc/Mint"
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { TextAnchor } from "@beep/text/TextAnchor"
 import { TextAnchorVerificationReceipt } from "@beep/text/VerifiedTextAnchor"
 
 import type { Admission, ClaimRecord, FixtureError, Retraction, StanceRecord } from "./support/Admissions.ts"
 import { accepted, fixture, flow, logOf, portsFor, requestFor, tokenFor } from "./support/Admissions.ts"
-import { activity, arrows, Claims, Core, coreAt } from "./support/Claims.ts"
+import { Claims, Core, activity, arrows, coreAt } from "./support/Claims.ts"
 
 const a = ClaimId.make(`sha256:${Str.repeat(64)("a")}`)
 const b = ClaimId.make(`sha256:${Str.repeat(64)("b")}`)
@@ -55,13 +63,15 @@ it.prop(
   ([flags]) => {
     const retracted = HashSet.fromIterable(A.filter(topological, (_, i) => O.contains(A.get(flags, i), true)))
     const dead = A.reduce(topological, retracted, (dead, claim) =>
-      O.match(HashMap.get(graph, claim), {
-        onNone: () => dead,
-        onSome: (parents) =>
-          !HashSet.isEmpty(parents) && HashSet.every(parents, (parent) => HashSet.has(dead, parent))
-            ? HashSet.add(dead, claim)
-            : dead
-      })
+      HashMap.get(graph, claim).pipe(
+        O.match({
+          onNone: () => dead,
+          onSome: (parents) =>
+            !HashSet.isEmpty(parents) && HashSet.every(parents, (parent) => HashSet.has(dead, parent))
+              ? HashSet.add(dead, claim)
+              : dead
+        })
+      )
     )
     const expected = HashSet.difference(dead, retracted)
     assertEquals(orphanedDerivations(graph, retracted), expected)
@@ -71,10 +81,13 @@ it.prop(
   }
 )
 
-const AdmissionJson = S.toCodecJson(Claims.Admission)
+const AdmissionJson = S.toCodecJson(Claims.Admission).pipe(
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
+)
 const utc = DateTime.makeUnsafe
-const stanceOf = (result: ClaimViewResult) =>
-  O.flatMap(O.liftPredicate(ClaimViewResult.guards.Viewed)(result), (viewed) => viewed.stance)
+const viewedOf = O.liftPredicate(ClaimViewResult.guards.Viewed)
+const stanceOf = (result: ClaimViewResult) => O.flatMap(viewedOf(result), (viewed) => viewed.stance)
+const eligibilityOf = (result: ClaimViewResult) => viewedOf(result).pipe(O.map((viewed) => viewed.eligibility))
 const resolvedAt =
   (options: { readonly value: Effect.Success<ReturnType<typeof fixture>>; readonly missing: SourceResolution }) =>
   (request: { readonly at: DateTime.Utc }): Effect.Effect<SourceResolution> =>
@@ -132,10 +145,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("selected-time claim 
           }
         })
       )
-      expect(result).toMatchObject({
-        _tag: "Viewed",
-        eligibility: { _tag: "Ineligible", reasons: ["UnverifiedAdmission"] }
-      })
+      assertSome(eligibilityOf(result), ClaimEligibility.cases.Ineligible.make({ reasons: ["UnverifiedAdmission"] }))
       assertSome(stanceOf(result), "Admitted")
     })
   )
@@ -161,25 +171,25 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("selected-time claim 
         }
       })
       const verifiedHistory = yield* flow.viewAt({ ...base, historicalPorts: request.ports })
-      expect(verifiedHistory).toMatchObject({
-        _tag: "Viewed",
-        eligibility: { _tag: "Unknown", reason: "AuthorizationUnavailable" }
-      })
+      assertSome(
+        eligibilityOf(verifiedHistory),
+        ClaimEligibility.cases.Unknown.make({ reason: "AuthorizationUnavailable" })
+      )
       assertSome(stanceOf(verifiedHistory), "Admitted")
       const historicalUnavailable = yield* flow.viewAt({
         ...base,
         ports: request.ports,
         historicalPorts: base.ports
       })
-      expect(historicalUnavailable).toMatchObject({
-        _tag: "Viewed",
-        eligibility: { _tag: "Unknown", reason: "AuthorizationUnavailable" }
-      })
+      assertSome(
+        eligibilityOf(historicalUnavailable),
+        ClaimEligibility.cases.Unknown.make({ reason: "AuthorizationUnavailable" })
+      )
       const unverifiedHistory = yield* flow.viewAt(base)
-      expect(unverifiedHistory).toMatchObject({
-        _tag: "Viewed",
-        eligibility: { _tag: "Unknown", reason: "AuthorizationUnavailable" }
-      })
+      assertSome(
+        eligibilityOf(unverifiedHistory),
+        ClaimEligibility.cases.Unknown.make({ reason: "AuthorizationUnavailable" })
+      )
       assertNone(stanceOf(unverifiedHistory))
     })
   )
@@ -206,20 +216,18 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("selected-time claim 
         ports: request.ports
       })
       const after = yield* flow.viewAt(base)
-      expect(after).toMatchObject({
-        _tag: "Viewed",
-        eligibility: { _tag: "Ineligible", reasons: ["DirectRetraction"] },
-        directRetraction: true
-      })
+      assertSome(eligibilityOf(after), ClaimEligibility.cases.Ineligible.make({ reasons: ["DirectRetraction"] }))
+      assertSome(viewedOf(after).pipe(O.map((viewed) => viewed.directRetraction)), true)
       assertSome(stanceOf(after), "Admitted")
       const before = yield* flow.viewAt({ ...base, asOf: utc(35) })
-      expect(before).toMatchObject({ _tag: "Viewed", eligibility: { _tag: "Eligible" }, directRetraction: false })
+      assertSome(eligibilityOf(before), ClaimEligibility.cases.Eligible.make({}))
+      assertSome(viewedOf(before).pipe(O.map((viewed) => viewed.directRetraction)), false)
       const current = yield* Ref.make(0)
       const snapshots = yield* Ref.make(A.empty<number>())
       const counting: AdmissionPorts<Admission> = {
         ...request.ports,
         resolveCurrent: () =>
-          Ref.update(current, (count) => count + 1).pipe(
+          Ref.update(current, Num.increment).pipe(
             Effect.as(SourceResolution.cases.Resolved.make({ source: value.source, text: "fact" }))
           ),
         resolveAt: ({ at }) =>
@@ -228,12 +236,11 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("selected-time claim 
           )
       }
       const unknown = yield* flow.viewAt({ ...base, asOf: utc(35), ports: counting, historicalPorts: counting })
-      expect(unknown).toMatchObject({
-        _tag: "Viewed",
-        eligibility: { _tag: "Unknown", reason: "SnapshotUnavailable" }
-      })
-      expect(yield* Ref.get(current)).toBe(0)
-      expect(yield* Ref.get(snapshots)).toEqual([30, 35])
+      assertSome(eligibilityOf(unknown), ClaimEligibility.cases.Unknown.make({ reason: "SnapshotUnavailable" }))
+      const currentReads = yield* Ref.get(current)
+      const snapshotReads = yield* Ref.get(snapshots)
+      expect(currentReads).toBe(0)
+      expect(snapshotReads).toEqual([30, 35])
     })
   )
 
@@ -253,10 +260,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("selected-time claim 
         ports: request.ports
       })
       const unresolved = yield* flow.viewAt(base)
-      expect(unresolved).toMatchObject({
-        _tag: "Viewed",
-        eligibility: { _tag: "Ineligible", reasons: ["UnresolvedStance"] }
-      })
+      assertSome(eligibilityOf(unresolved), ClaimEligibility.cases.Ineligible.make({ reasons: ["UnresolvedStance"] }))
       const proposed = Claims.StanceRecord.cases.Proposed.make({
         claim: value.a.claim,
         generatedBy: activity,
@@ -282,32 +286,26 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("selected-time claim 
         admissions: [admitted],
         stances: [proposed, verbatim, other, future]
       })
-      expect(latest).toMatchObject({
-        _tag: "Viewed",
-        eligibility: { _tag: "Ineligible", reasons: ["NotAdmitted"] }
-      })
+      assertSome(eligibilityOf(latest), ClaimEligibility.cases.Ineligible.make({ reasons: ["NotAdmitted"] }))
       assertSome(stanceOf(latest), "Proposed")
       const reversed = yield* flow.viewAt({
         ...base,
         admissions: [admitted],
         stances: [future, other, verbatim, proposed]
       })
-      expect(reversed).toMatchObject({
-        _tag: "Viewed",
-        eligibility: { _tag: "Ineligible", reasons: ["NotAdmitted"] }
-      })
+      assertSome(eligibilityOf(reversed), ClaimEligibility.cases.Ineligible.make({ reasons: ["NotAdmitted"] }))
       assertSome(stanceOf(reversed), "Proposed")
       const tied = yield* flow.viewAt({
         ...base,
         admissions: [admitted],
         stances: [Claims.StanceRecord.cases.Proposed.make({ ...proposed, at: admitted.at })]
       })
-      expect(tied._tag).toBe("AmbiguousStance")
+      assertTrue(ClaimViewResult.guards.AmbiguousStance(tied))
       const counterfeit = Claims.Admission.make(
         Struct.assign(admitted, { token: tokenFor({ action: "approve-a", revision: "1", issued: 20, nonce: "f" }) })
       )
       const noAuthority = yield* flow.viewAt({ ...base, admissions: [counterfeit] })
-      expect(noAuthority).toMatchObject({ _tag: "Viewed", eligibility: { reasons: ["UnresolvedStance"] } })
+      assertSome(eligibilityOf(noAuthority), ClaimEligibility.cases.Ineligible.make({ reasons: ["UnresolvedStance"] }))
       const malformed = Claims.Admission.make(
         Struct.assign(admitted, {
           grounding: A.make(
@@ -318,7 +316,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("selected-time claim 
         })
       )
       const noMembership = yield* flow.viewAt({ ...base, admissions: [malformed] })
-      expect(noMembership).toMatchObject({ _tag: "Viewed", eligibility: { reasons: ["UnresolvedStance"] } })
+      assertSome(eligibilityOf(noMembership), ClaimEligibility.cases.Ineligible.make({ reasons: ["UnresolvedStance"] }))
       const ascending = yield* flow.viewAt({ ...base, stances: [verbatim, proposed] })
       const descending = yield* flow.viewAt({ ...base, stances: [proposed, verbatim] })
       assertSome(stanceOf(ascending), "Proposed")
@@ -329,10 +327,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("selected-time claim 
         historicalPorts: request.ports,
         ports: { ...request.ports, resolveAt: () => Effect.succeed(SourceResolution.cases.Stale.make({})) }
       })
-      expect(stale).toMatchObject({
-        _tag: "Viewed",
-        eligibility: { _tag: "Ineligible", reasons: ["UnverifiedAdmission"] }
-      })
+      assertSome(eligibilityOf(stale), ClaimEligibility.cases.Ineligible.make({ reasons: ["UnverifiedAdmission"] }))
       const ambiguousPorts = {
         ...request.ports,
         resolveAt: () => Effect.succeed(SourceResolution.cases.Ambiguous.make({}))
@@ -343,19 +338,13 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("selected-time claim 
         ports: ambiguousPorts,
         historicalPorts: ambiguousPorts
       })
-      expect(ambiguous).toMatchObject({
-        _tag: "Viewed",
-        eligibility: { _tag: "Unknown", reason: "AmbiguousGrounding" }
-      })
+      assertSome(eligibilityOf(ambiguous), ClaimEligibility.cases.Unknown.make({ reason: "AmbiguousGrounding" }))
       const forged = Claims.Admission.make(Struct.assign(admitted, { claim: f }))
       const skipped = yield* flow.viewAt({
         ...base,
         admissions: [forged, Claims.Admission.make(Struct.assign(admitted, { at: utc(60) }))]
       })
-      expect(skipped).toMatchObject({
-        _tag: "Viewed",
-        eligibility: { _tag: "Ineligible", reasons: ["UnresolvedStance"] }
-      })
+      assertSome(eligibilityOf(skipped), ClaimEligibility.cases.Ineligible.make({ reasons: ["UnresolvedStance"] }))
     })
   )
 
@@ -375,8 +364,8 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("selected-time claim 
       })
       const absent = yield* flow.viewAt({ ...base, validSelection: HashSet.empty() })
       const future = yield* flow.viewAt({ ...base, asOf: utc(5) })
-      expect(absent).toMatchObject({ _tag: "Viewed", eligibility: { reasons: ["NotSelected"] } })
-      expect(future).toMatchObject({ _tag: "Viewed", eligibility: { reasons: ["NotSelected"] } })
+      assertSome(eligibilityOf(absent), ClaimEligibility.cases.Ineligible.make({ reasons: ["NotSelected"] }))
+      assertSome(eligibilityOf(future), ClaimEligibility.cases.Ineligible.make({ reasons: ["NotSelected"] }))
       const duplicate = yield* flow.viewAt({ ...base, log: A.appendAll(base.log, base.log) })
       const missing = yield* flow.viewAt({ ...base, records: HashMap.empty<ClaimId, ClaimRecord>() })
       const changedCore = Core.make(
@@ -394,8 +383,8 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("selected-time claim 
         ...base,
         retractions: [Claims.Retraction.make({ claim: value.a.claim, actor: "human", reason: "\ud800", at: utc(34) })]
       })
-      expect(A.map([duplicate, missing, changed, projection, invalidRetraction], (result) => result._tag)).toEqual(
-        A.makeBy(5, () => "InvalidLog")
+      assertTrue(
+        A.every([duplicate, missing, changed, projection, invalidRetraction], ClaimViewResult.guards.InvalidLog)
       )
     })
   )
@@ -452,35 +441,30 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("selected-time claim 
         ports
       })
       const live = yield* flow.viewAt(base)
-      expect(live).toMatchObject({ _tag: "Viewed", eligibility: { _tag: "Eligible" }, directRetraction: false })
+      assertSome(eligibilityOf(live), ClaimEligibility.cases.Eligible.make({}))
+      assertSome(viewedOf(live).pipe(O.map((viewed) => viewed.directRetraction)), false)
       const later = Claims.Retraction.make(Struct.assign(prior, { at: utc(70), reason: "again" }))
       const blocked = yield* flow.viewAt({ ...base, asOf: utc(75), retractions: [prior, later] })
-      expect(blocked).toMatchObject({
-        _tag: "Viewed",
-        eligibility: { reasons: ["DirectRetraction"] },
-        directRetraction: true
-      })
+      assertSome(eligibilityOf(blocked), ClaimEligibility.cases.Ineligible.make({ reasons: ["DirectRetraction"] }))
+      assertSome(viewedOf(blocked).pipe(O.map((viewed) => viewed.directRetraction)), true)
       const equal = Claims.Retraction.make(Struct.assign(prior, { at: utc(60), reason: "simultaneous" }))
       const tied = yield* flow.viewAt({ ...base, asOf: utc(60), retractions: [prior, equal] })
-      expect(tied).toMatchObject({ _tag: "Viewed", eligibility: { reasons: ["DirectRetraction"] } })
+      assertSome(eligibilityOf(tied), ClaimEligibility.cases.Ineligible.make({ reasons: ["DirectRetraction"] }))
       const historical = yield* flow.viewAt({ ...base, asOf: utc(50) })
-      expect(historical).toMatchObject({ _tag: "Viewed", eligibility: { reasons: ["DirectRetraction"] } })
+      assertSome(eligibilityOf(historical), ClaimEligibility.cases.Ineligible.make({ reasons: ["DirectRetraction"] }))
       const unknownPorts = {
         ...ports,
         resolveAt: resolvedAt({ value, missing: SourceResolution.cases.Unavailable.make({}) })
       }
       const unknownClear = yield* flow.viewAt({ ...base, ports: unknownPorts, historicalPorts: unknownPorts })
-      expect(unknownClear).toMatchObject({
-        _tag: "Viewed",
-        eligibility: { _tag: "Unknown", reason: "UncertainRetraction" }
-      })
+      assertSome(eligibilityOf(unknownClear), ClaimEligibility.cases.Unknown.make({ reason: "UncertainRetraction" }))
       const stalePorts = { ...ports, resolveAt: resolvedAt({ value, missing: SourceResolution.cases.Stale.make({}) }) }
       const staleClear = yield* flow.viewAt({ ...base, ports: stalePorts, historicalPorts: stalePorts })
-      expect(staleClear).toMatchObject({ _tag: "Viewed", eligibility: { reasons: ["DirectRetraction"] } })
+      assertSome(eligibilityOf(staleClear), ClaimEligibility.cases.Ineligible.make({ reasons: ["DirectRetraction"] }))
       const wrongRetraction = Claims.Retraction.make(Struct.assign(prior, { claim: value.b.claim }))
       const malformedRetraction = Claims.Retraction.make(Struct.assign(prior, { reason: "\ud800" }))
       const justAfter = yield* flow.admit({ ...earlyReadmission, at: utc(41) })
-      expect(justAfter._tag).toBe("Admitted")
+      assertTrue(flow.AdmissionResult.guards.Admitted(justAfter))
       const failures = yield* Effect.all(
         [
           flow.admit({ ...earlyReadmission, at: utc(35) }),
@@ -491,17 +475,14 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("selected-time claim 
         { concurrency: 1 }
       )
       expect(
-        A.map(failures, (result) => (flow.AdmissionResult.guards.Refused(result) ? result.refusal : result._tag))
+        A.map(A.filter(failures, flow.AdmissionResult.guards.Refused), (refused) => refused.refusal)
       ).toStrictEqual(
         A.replicate(AdmissionRefused.cases.InvalidBinding.make({ claim: value.a.claim, reason: "ClearingMismatch" }), 4)
       )
       const second = Claims.Retraction.make(Struct.assign(prior, { at: utc(39), reason: "first withdrawal" }))
       const perDigest = yield* flow.viewAt({ ...base, retractions: [second, prior] })
-      expect(perDigest).toMatchObject({
-        _tag: "Viewed",
-        eligibility: { _tag: "Ineligible", reasons: ["DirectRetraction"] },
-        directRetraction: true
-      })
+      assertSome(eligibilityOf(perDigest), ClaimEligibility.cases.Ineligible.make({ reasons: ["DirectRetraction"] }))
+      assertSome(viewedOf(perDigest).pipe(O.map((viewed) => viewed.directRetraction)), true)
     })
   )
 
@@ -546,10 +527,11 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("selected-time claim 
         ports
       })
       const orphan = yield* flow.viewAt(base)
-      expect(orphan).toMatchObject({ _tag: "Viewed", eligibility: { reasons: ["DerivedOrphan"] }, orphan: true })
+      assertSome(eligibilityOf(orphan), ClaimEligibility.cases.Ineligible.make({ reasons: ["DerivedOrphan"] }))
+      assertSome(viewedOf(orphan).pipe(O.map((viewed) => viewed.orphan)), true)
       const laterAdmission = Claims.Admission.make(Struct.assign(admitted, { at: utc(45) }))
       const stillOrphan = yield* flow.viewAt({ ...base, admissions: [admitted, laterAdmission] })
-      expect(stillOrphan).toMatchObject({ _tag: "Viewed", eligibility: { reasons: ["DerivedOrphan"] } })
+      assertSome(eligibilityOf(stillOrphan), ClaimEligibility.cases.Ineligible.make({ reasons: ["DerivedOrphan"] }))
       const partialCore = Core.make(
         Struct.assign(childCore, { derivedFrom: HashSet.make(value.a.claim, value.b.claim) })
       )
@@ -574,7 +556,8 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("selected-time claim 
           ports: partialPorts
         })
       )
-      expect(live).toMatchObject({ _tag: "Viewed", eligibility: { _tag: "Eligible" }, orphan: false })
+      assertSome(eligibilityOf(live), ClaimEligibility.cases.Eligible.make({}))
+      assertSome(viewedOf(live).pipe(O.map((viewed) => viewed.orphan)), false)
       const digest = yield* flow.retractionDigest(prior)
       const rootToken = tokenFor({ action: "restore-root", revision: "2", issued: 55, nonce: "d" })
       const restoredPorts = portsFor({
@@ -608,16 +591,14 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("selected-time claim 
         historicalPorts: restoredPorts
       }
       const healed = yield* flow.viewAt(healedRequest)
-      expect(healed).toMatchObject({ _tag: "Viewed", eligibility: { _tag: "Eligible" }, orphan: false })
+      assertSome(eligibilityOf(healed), ClaimEligibility.cases.Eligible.make({}))
+      assertSome(viewedOf(healed).pipe(O.map((viewed) => viewed.orphan)), false)
       const uncertainPorts = {
         ...restoredPorts,
         resolveAt: resolvedAt({ value, missing: SourceResolution.cases.Unavailable.make({}) })
       }
       const uncertain = yield* flow.viewAt({ ...healedRequest, ports: uncertainPorts, historicalPorts: uncertainPorts })
-      expect(uncertain).toMatchObject({
-        _tag: "Viewed",
-        eligibility: { _tag: "Unknown", reason: "UncertainRetraction" }
-      })
+      assertSome(eligibilityOf(uncertain), ClaimEligibility.cases.Unknown.make({ reason: "UncertainRetraction" }))
     })
   )
 })

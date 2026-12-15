@@ -1,4 +1,5 @@
 import { expect, it } from "@effect/vitest"
+import { assertTrue, deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -19,8 +20,10 @@ import { DocumentKinds, Sentence, TextDocument } from "@beep/annotation/Kinds"
 import { ClaimCoreInvalid, ClaimPreimage } from "@beep/epistemics/ClaimCore"
 import { ClaimId } from "@beep/epistemics/ClaimCoreSchema"
 import type { ClaimLogEntry } from "@beep/epistemics/ClaimLogSchema"
-import { AppendResult } from "@beep/epistemics/ClaimLogSchema"
+import { AppendResult, ClaimLogViolation } from "@beep/epistemics/ClaimLogSchema"
+import type { PreimageMintError } from "@beep/jsonc/Mint"
 import { ActivityId } from "@beep/schema/ContentHash"
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { Anchored, mintOccurrenceId } from "@beep/text/Occurrence"
 import {
   SourceTextDigest,
@@ -29,10 +32,10 @@ import {
   SourceTextLocator
 } from "@beep/text/SourceTextIdentity"
 import { TextAnchor } from "@beep/text/TextAnchor"
-import { toTextAnchorVerificationReceipt, VerifyTextAnchorInput, verifyTextAnchor } from "@beep/text/VerifiedTextAnchor"
+import { VerifyTextAnchorInput, toTextAnchorVerificationReceipt, verifyTextAnchor } from "@beep/text/VerifiedTextAnchor"
 
 import golden from "./fixtures/claim-core-v1.json" with { type: "json" }
-import { activity, arrows, Claims, Core, coreAt, violationsOf } from "./support/Claims.ts"
+import { Claims, Core, activity, arrows, coreAt, violationsOf } from "./support/Claims.ts"
 
 type ClaimRecord = InstanceType<typeof Claims.ClaimRecord>
 
@@ -48,14 +51,18 @@ const source = SourceTextIdentity.make({
   extractor: SourceTextExtractor.make({ name: "utf8", version: "1" }),
   normalizationVersion: "1"
 })
-const CoreJson = S.toCodecJson(Core)
-const RecordJson = S.toCodecJson(Claims.ClaimRecord)
+const CoreJson = S.toCodecJson(Core).pipe(
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
+)
+const RecordJson = S.toCodecJson(Claims.ClaimRecord).pipe(
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
+)
 const codec = makeDocumentCodec({ schema: TextDocument, kinds: DocumentKinds })
-const isCoreInvalid = S.is(ClaimCoreInvalid)
+const CoreInvalid = S.toType(ClaimCoreInvalid).pipe(withStatics((schema) => ({ is: S.is(schema) })))
 const reason = <A, E>(result: Result.Result<A, E>) =>
   Result.match(result, {
     onSuccess: () => "success",
-    onFailure: (failure) => (isCoreInvalid(failure) ? failure.reason : "success")
+    onFailure: (failure) => (CoreInvalid.is(failure) ? failure.reason : "success")
   })
 const outcome = <A, E, R>(effect: Effect.Effect<A, E, R>) => effect.pipe(Effect.result, Effect.map(reason))
 const generationAt = (millis: number) => ({ activity, at: DateTime.makeUnsafe(millis) })
@@ -91,9 +98,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("immutable claim iden
       const withParents = Core.make(Struct.assign(core, { derivedFrom: HashSet.make(id("b"), id("c")) }))
       const parentId = yield* arrows.mint(withParents)
       const wire = yield* S.encodeEffect(Core)(withParents)
-      const repeated = yield* S.decodeEffect(CoreJson)(
-        Struct.assign(wire, { derivedFrom: [id("c"), id("b"), id("c")] })
-      )
+      const repeated = yield* CoreJson.decodeEffect(Struct.assign(wire, { derivedFrom: [id("c"), id("b"), id("c")] }))
       const repeatedId = yield* arrows.mint(repeated)
       expect(repeatedId).toBe(parentId)
       expect(parentId).not.toBe(claim)
@@ -116,7 +121,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("immutable claim iden
       const core = coreAt({ at: 10 })
       const claim = yield* arrows.mint(core)
       const record = Claims.ClaimRecord.make({ claim: id("f"), core })
-      const wire = yield* S.encodeEffect(RecordJson)(record)
+      const wire = yield* RecordJson.encodeEffect(record)
       const valid = Claims.ClaimRecord.make({ claim, core })
       const reasons = yield* Effect.all(
         [
@@ -147,19 +152,23 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("immutable claim iden
       const extend = Effect.fnUntraced(function* (step: {
         readonly chain: Chain
         readonly n: number
-      }): Effect.fn.Return<Chain, unknown, Digest.Digest> {
+      }): Effect.fn.Return<Chain, ClaimCoreInvalid | PreimageMintError, Digest.Digest> {
         const { chain, n } = step
         const core = coreAt({ at: n, subject: n, scope: "fixture", parents: chain.parents })
         const claim = yield* arrows.mint(core)
         const record = Claims.ClaimRecord.make({ claim, core })
         const appended = yield* arrows.appendClaim({ log: chain.log, record, generation: generationAt(0) })
-        expect(appended._tag).toBe("Appended")
+        assertTrue(AppendResult.guards.Appended(appended))
         return { parents: HashSet.make(claim), log: appended.log, records: A.append(chain.records, record) }
       })
       const chain = yield* Effect.reduce(
         A.range(1, size),
-        { parents: HashSet.empty<ClaimId>(), log: A.empty<ClaimLogEntry>(), records: A.empty<ClaimRecord>() },
-        (current, n) => extend({ chain: current, n })
+        (): Chain => ({
+          parents: HashSet.empty<ClaimId>(),
+          log: A.empty<ClaimLogEntry>(),
+          records: A.empty<ClaimRecord>()
+        }),
+        (current: Chain, n: number) => extend({ chain: current, n })
       )
       const graph = Graph.directed<ClaimId, string>((mutable) => {
         const nodes = HashMap.fromIterable(
@@ -172,8 +181,8 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("immutable claim iden
           A.forEach(A.fromIterable(record.core.derivedFrom), (parent) =>
             Graph.addEdge(
               mutable,
-              O.getOrThrow(HashMap.get(nodes, parent)),
-              O.getOrThrow(HashMap.get(nodes, record.claim)),
+              nodes.pipe(HashMap.get(parent), O.getOrThrow),
+              nodes.pipe(HashMap.get(record.claim), O.getOrThrow),
               "derived"
             )
           )
@@ -208,13 +217,13 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("immutable claim iden
       const childId = yield* arrows.mint(childCore)
       const child = Claims.ClaimRecord.make({ claim: childId, core: childCore })
       const missing = yield* arrows.appendClaim({ log: [], record: child, generation: generationAt(0) })
-      expect(missing._tag).toBe("Refused")
-      expect(A.map(violationsOf(missing), (v) => v._tag)).toContain("ParentMissing")
+      assertTrue(AppendResult.guards.Refused(missing))
+      assertTrue(A.some(violationsOf(missing), ClaimLogViolation.guards.ParentMissing))
       const prefix = yield* arrows.appendClaim({ log: [], record: parent, generation: generationAt(0) })
       const later = yield* arrows.appendClaim({ log: prefix.log, record: child, generation: generationAt(0) })
-      expect(later._tag).toBe("Refused")
-      expect(later.log).toBe(prefix.log)
-      expect(A.map(violationsOf(later), (v) => v._tag)).toContain("ParentStartsLater")
+      assertTrue(AppendResult.guards.Refused(later))
+      deepStrictEqual(later.log, prefix.log)
+      assertTrue(A.some(violationsOf(later), ClaimLogViolation.guards.ParentStartsLater))
     })
   )
 

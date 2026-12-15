@@ -11,27 +11,29 @@ import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 import * as Hex from "effect/encoding/Hex"
 
-import { ClaimCoreInvalid, makeClaimArrows } from "@beep/epistemics/ClaimCore"
+import { ValidTime } from "@beep/epistemics/Claim/ClaimModel"
+import { makeClaimArrows } from "@beep/epistemics/ClaimCore"
 import { ClaimId, makeClaimCore } from "@beep/epistemics/ClaimCoreSchema"
 import type { NanopubId, NanopubIris } from "@beep/epistemics/rdf/NanopubCodec"
 import {
-  makeNanopubCodec,
-  mintNanopubId,
   NanopubAgentPreimage,
   NanopubForeign,
+  NanopubNormalizeResult,
   NanopubPreimage,
   NanopubRefused,
-  nanopubIris,
-  PublicationMetadata
+  PublicationMetadata,
+  makeNanopubCodec,
+  mintNanopubId,
+  nanopubIris
 } from "@beep/epistemics/rdf/NanopubCodec"
 import { IRI } from "@beep/iri/Iri"
-import type { PreimageMintError } from "@beep/jsonc/Mint"
+import type { PreimageGoldenError, PreimageMintError } from "@beep/jsonc/Mint"
 import * as Rdf from "@beep/rdf/Rdf"
 import { iri, mint } from "@beep/rdf/Registry"
 import { Sha256PrefixedDigest } from "@beep/schema/Sha256"
 import { OccurrenceId } from "@beep/text/Occurrence"
 
-import { activity, arrows, Claims, Core, coreAt } from "./support/Claims.ts"
+import { Claims, Core, activity, arrows, coreAt } from "./support/Claims.ts"
 import { fcRuns } from "./support/fcRuns.ts"
 import { $T } from "./support/identity.ts"
 
@@ -60,6 +62,8 @@ const samePublication = S.toEquivalence(codec.NanopubPublication)
 
 const isDecodeResult = S.is(codec.NanopubDecodeResult)
 
+const normalizedOf = O.liftPredicate(NanopubNormalizeResult.guards.Normalized)
+
 const occurrence = (hex: string) => OccurrenceId.make(`sha256:${Str.repeat(64)(hex)}`)
 
 const node = (value: string) => Rdf.makeNamedNode(value)
@@ -75,10 +79,12 @@ const metadataAt = (at: number) => metadataWith({ at, sourceDigest: O.none() })
 
 const instanceSegment = Str.replace("sha256:", "sha256-")
 
-const listOf = (dataset: Rdf.Dataset): ReadonlyArray<Rdf.Quad> => A.fromIterable(dataset.quads)
+// The decode results type their datasets by their fields, so the readers take any value holding quads.
+type Quads = Pick<Rdf.Dataset, "quads">
 
-const quadsOf = (dataset: Rdf.Dataset): ReadonlyArray<string> =>
-  A.sort(A.map(listOf(dataset), Rdf.serializeQuad), Str.Order)
+const listOf = (dataset: Quads): ReadonlyArray<Rdf.Quad> => A.fromIterable(dataset.quads)
+
+const quadsOf = (dataset: Quads): ReadonlyArray<string> => A.sort(A.map(listOf(dataset), Rdf.serializeQuad), Str.Order)
 
 const datasetOf = (quads: Iterable<Rdf.Quad>) => Rdf.makeDataset(quads)
 
@@ -170,14 +176,14 @@ const outcomes = Effect.fnUntraced(function* (
 
 const accepted = Effect.fnUntraced(function* (input: Rdf.Dataset): Effect.fn.Return<Accepted, Failure, Digest.Digest> {
   const decoded = yield* codec.decode(input)
-  assertTrue(decoded._tag === "Accepted", `expected Accepted, got ${reasonOf(decoded)}`)
+  assertTrue(codec.NanopubDecodeResult.guards.Accepted(decoded), `expected Accepted, got ${reasonOf(decoded)}`)
   return decoded
 })
 
 it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("nanopublication adapter", (it) => {
   it.effect(
     "verifies both declared goldens and an independent SHA-256 over their canonical bytes",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, PreimageMintError, Digest.Digest> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PreimageMintError | PreimageGoldenError, Digest.Digest> {
       yield* NanopubPreimage.verifyGolden()
       yield* NanopubAgentPreimage.verifyGolden()
       const crypto = yield* Digest.Digest
@@ -221,12 +227,15 @@ it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("nanopublication adap
         baseCore(),
         Core.make(
           Struct.assign(baseCore(), {
-            valid: { _tag: "Interval", validFrom: DateTime.makeUnsafe(5), validTo: O.some(DateTime.makeUnsafe(50)) }
+            valid: ValidTime.cases.Interval.make({
+              validFrom: DateTime.makeUnsafe(5),
+              validTo: O.some(DateTime.makeUnsafe(50))
+            })
           })
         ),
         Core.make(
           Struct.assign(baseCore(), {
-            valid: { _tag: "Interval", validFrom: DateTime.makeUnsafe(5), validTo: O.none() }
+            valid: ValidTime.cases.Interval.make({ validFrom: DateTime.makeUnsafe(5), validTo: O.none() })
           })
         )
       ]
@@ -237,10 +246,10 @@ it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("nanopublication adap
           expect(isDecodeResult(decoded)).toBe(true)
           expect(samePublication(decoded.accepted, publication)).toBe(true)
           expect(HashSet.size(decoded.residual.quads)).toBe(0)
-          const reencoded = yield* codec.encode(decoded.accepted)
+          const reencoded = yield* codec.encode(codec.NanopubPublication.make(decoded.accepted))
           const normalized = yield* codec.normalize(dataset)
-          expect(normalized._tag).toBe("Normalized")
-          expect(normalized._tag === "Normalized" && quadsOf(normalized.dataset)).toStrictEqual(quadsOf(reencoded))
+          assertTrue(NanopubNormalizeResult.guards.Normalized(normalized))
+          assertSome(normalizedOf(normalized).pipe(O.map((result) => quadsOf(result.dataset))), quadsOf(reencoded))
           expect(quadsOf(reencoded)).toStrictEqual(quadsOf(dataset))
         }
       }
@@ -261,7 +270,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("nanopublication adap
       const decoded = yield* accepted(datasetOf(A.reverse(listOf(dataset))))
       expect(samePublication(decoded.accepted, publication)).toBe(true)
       const normalized = yield* codec.normalize(withQuads({ dataset, extra: dataset.quads }))
-      expect(normalized._tag === "Normalized" && quadsOf(normalized.dataset)).toStrictEqual(quadsOf(dataset))
+      assertSome(normalizedOf(normalized).pipe(O.map((result) => quadsOf(result.dataset))), quadsOf(dataset))
     }),
     { arbitrary: fcRuns(25) }
   )
@@ -277,7 +286,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("nanopublication adap
         expect(samePublication(decoded.accepted, publication)).toBe(true)
         expect(HashSet.size(decoded.residual.quads)).toBe(0)
         const normalized = yield* codec.normalize(input)
-        expect(normalized._tag === "Normalized" && quadsOf(normalized.dataset)).toStrictEqual(quadsOf(dataset))
+        assertSome(normalizedOf(normalized).pipe(O.map((result) => quadsOf(result.dataset))), quadsOf(dataset))
       }
     })
   )
@@ -326,7 +335,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("nanopublication adap
           supersedes: O.none(),
           generatedBy: activity,
           assertedBy: Typed.AgentRef.cases.Organization.make({ organization: "office" }),
-          valid: { _tag: "Unknown" },
+          valid: ValidTime.cases.Unknown.make({}),
           knowledgeStart: DateTime.makeUnsafe(10),
           scope: "fixture"
         })
@@ -339,7 +348,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("nanopublication adap
         const literal = quadOf({ dataset, predicate: P.coreJson }).object
         expect(Rdf.Literal.is(literal) && Str.includes('"observedAt":7')(literal.value)).toBe(true)
         const decoded = yield* typed.decode(dataset)
-        expect(decoded._tag === "Accepted" && samePublished(decoded.accepted, publication)).toBe(true)
+        assertTrue(typed.NanopubDecodeResult.guards.Accepted(decoded) && samePublished(decoded.accepted, publication))
       }
     })
   )
@@ -382,8 +391,8 @@ it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("nanopublication adap
       expect(samePublication(decoded.accepted, publication)).toBe(true)
       expect(quadsOf(decoded.residual)).toStrictEqual(quadsOf(datasetOf(extra)))
       const normalized = yield* codec.normalize(input)
-      expect(normalized._tag === "Normalized" && quadsOf(normalized.dataset)).toStrictEqual(quadsOf(dataset))
-      expect(normalized._tag === "Normalized" && quadsOf(normalized.residual)).toStrictEqual(quadsOf(datasetOf(extra)))
+      assertSome(normalizedOf(normalized).pipe(O.map((result) => quadsOf(result.dataset))), quadsOf(dataset))
+      assertSome(normalizedOf(normalized).pipe(O.map((result) => quadsOf(result.residual))), quadsOf(datasetOf(extra)))
     })
   )
 
@@ -733,15 +742,16 @@ it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("nanopublication adap
 
   it.effect(
     "refuses to encode a record whose key does not re-mint from its core",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Rdf.Dataset, Digest.Digest> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Digest.Digest> {
       const record = Claims.ClaimRecord.make({
         claim: ClaimId.make(`sha256:${Str.repeat(64)("b")}`),
         core: baseCore()
       })
-      const error = yield* codec
-        .encode(codec.NanopubPublication.make({ record, metadata: metadataAt(1000) }))
-        .pipe(Effect.flip)
-      expect(error instanceof ClaimCoreInvalid && error.reason).toBe("KeyMismatch")
+      const refusal = yield* codec.encode(codec.NanopubPublication.make({ record, metadata: metadataAt(1000) })).pipe(
+        Effect.as(O.none<string>()),
+        Effect.catchTag("ClaimCoreInvalid", (error) => Effect.succeed(O.some(error.reason)))
+      )
+      assertSome(refusal, "KeyMismatch")
     })
   )
 })

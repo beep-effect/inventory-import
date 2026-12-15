@@ -49,7 +49,7 @@ const noReferences: (body: unknown) => ReadonlyArray<AnnotationId> = A.empty
  * import * as S from "effect/Schema"
  *
  * const claim = "https://beep-effect.com/ns/office-action/claim"
- * Result.getOrThrow(S.decodeUnknownResult(Mention)({ class: claim })).class // => "https://beep-effect.com/ns/office-action/claim"
+ * S.decodeResult(Mention)({ class: claim }).pipe(Result.getOrThrow).class // => "https://beep-effect.com/ns/office-action/claim"
  * ```
  *
  * @category models
@@ -117,7 +117,7 @@ export declare namespace Chunk {
  * import * as S from "effect/Schema"
  *
  * const mention = "sha256:8a816f6d07f571cb31aba23d9650d0cb67c72ce6832c12b6c89f388b6fd9ddb9"
- * const relation = S.decodeUnknownResult(RelationCandidate)({
+ * const relation = S.decodeResult(RelationCandidate)({
  *   subject: mention,
  *   predicate: "https://beep-effect.com/ns/office-action/claim",
  *   object: mention,
@@ -172,7 +172,7 @@ const CorefMembers = CanonicalHashSet(AnnotationId)
  * import * as S from "effect/Schema"
  *
  * const one = "sha256:8a816f6d07f571cb31aba23d9650d0cb67c72ce6832c12b6c89f388b6fd9ddb9"
- * O.isNone(S.decodeUnknownOption(CorefCandidate)({ members: [one] })) // => true
+ * O.isNone(S.decodeOption(CorefCandidate)({ members: [one] })) // => true
  * ```
  *
  * @category models
@@ -295,11 +295,11 @@ export declare namespace Title {
  * ```ts
  * import { Figure } from "@beep/annotation/Kinds"
  * import * as O from "effect/Option"
- * import * as R from "effect/Record"
  * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  *
- * R.size(Result.getOrThrow(S.encodeResult(Figure)(Figure.make({ label: O.none() })))) // => 0
+ * const encoded = S.encodeResult(Figure)(Figure.make({ label: O.none() })).pipe(Result.getOrThrow)
+ * "label" in encoded // => false
  * ```
  *
  * @category models

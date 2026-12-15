@@ -234,7 +234,7 @@ export const makeValidIntervalCheck = (annotations: ValidIntervalCheckAnnotation
  * ref.version // => 1
  * ```
  *
- * @category models
+ * @category services
  */
 export interface BeliefVersionRefShape {
   readonly edgeVersionId: string | number
@@ -576,7 +576,7 @@ export const makeContradictionMatchBasis = <
     { description: "Internal structural base for a contradiction candidate match basis." }
   )
 
-  type MatchBasisFields = S.Schema.Type<typeof ContradictionMatchBasisStructSchema>
+  type MatchBasisFields = (typeof ContradictionMatchBasisStructSchema)["Type"]
 
   const evidenceSetsAreDisjoint = ({ leftEvidenceIds, rightEvidenceIds }: MatchBasisFields): boolean =>
     A.every(leftEvidenceIds, (leftId) =>
@@ -1080,15 +1080,15 @@ export const makeContradictionCandidate = <
 /**
  * The fields of a match basis that canonicalisation and its evidence digest read.
  *
- * @category models
+ * @category services
  */
 export interface ContradictionMatchBasisShape<EvidenceId> {
   readonly detector: string
   readonly detectorVersion: string
   readonly evidenceDigest: string
   readonly kind: string
-  readonly leftEvidenceIds: readonly [EvidenceId, ...Array<EvidenceId>]
-  readonly rightEvidenceIds: readonly [EvidenceId, ...Array<EvidenceId>]
+  readonly leftEvidenceIds: readonly [EvidenceId, ...ReadonlyArray<EvidenceId>]
+  readonly rightEvidenceIds: readonly [EvidenceId, ...ReadonlyArray<EvidenceId>]
 }
 
 /**
@@ -1168,10 +1168,10 @@ export const makeContradictionBehavior = <
     ContradictionProposalDigest
   } = vocabulary
 
-  type EvidenceDigest = S.Schema.Type<typeof ContradictionEvidenceDigest>
-  type CandidateKey = S.Schema.Type<typeof ContradictionCandidateKey>
-  type ProposalDigest = S.Schema.Type<typeof ContradictionProposalDigest>
-  type CandidateDigest = S.Schema.Type<typeof ContradictionCandidateDigest>
+  type EvidenceDigest = (typeof ContradictionEvidenceDigest)["Type"]
+  type CandidateKey = (typeof ContradictionCandidateKey)["Type"]
+  type ProposalDigest = (typeof ContradictionProposalDigest)["Type"]
+  type CandidateDigest = (typeof ContradictionCandidateDigest)["Type"]
   interface PairInput {
     readonly left: PairSide
     readonly right: PairSide
@@ -1350,7 +1350,7 @@ export const makeContradictionArbitraries = <
     readonly fields: { readonly confidence: S.Top & { readonly Type: ConfidenceValue } }
     readonly make: (input: {
       readonly confidence: ConfidenceValue
-      readonly proposals: readonly [Proposal, ...Array<Proposal>]
+      readonly proposals: readonly [Proposal, ...ReadonlyArray<Proposal>]
     }) => Assessment
   }
   readonly ContradictionCandidateInterval: S.Top & { readonly Type: IntervalFields }
@@ -1433,7 +1433,7 @@ export const makeContradictionArbitraries = <
   const ContradictionAssessmentArbitrary = Arbitrary.all({
     confidence: Arbitrary.schema(ContradictionAssessment.fields.confidence),
     proposals: Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 1, maximum: 8 }))).pipe(
-      Arbitrary.flatMap((count) => Arbitrary.all(A.replicate(ContradictionResolutionProposalArbitrary, count))),
+      Arbitrary.flatMap((count) => ContradictionResolutionProposalArbitrary.pipe(A.replicate(count), Arbitrary.all)),
       Arbitrary.filter(A.isArrayNonEmpty),
       Arbitrary.map((proposals) => A.dedupeWith(proposals, proposalsShareId))
     )

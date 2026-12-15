@@ -134,7 +134,7 @@ export const makeLogicalEdgeIdentity = <Endpoint extends S.Top>(config: {
 /**
  * The fields of any bound logical edge identity that the canonical encoding reads.
  *
- * @category models
+ * @category services
  */
 export interface LogicalEdgeIdentityShape {
   readonly evidenceScope: O.Option<string>
@@ -206,6 +206,7 @@ const relationWord = EdgeRelation.match({
  *   makeLogicalEdgeKey
  * } from "@beep/epistemics/LogicalEdgeIdentity/LogicalEdgeIdentityModel"
  * import * as Identity from "@beep/identity/Identity"
+ * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
  *
  * const identity = Identity.make("@beep/scratch")
@@ -219,7 +220,7 @@ const relationWord = EdgeRelation.match({
  *   LogicalEdgeKey: schemas.LogicalEdgeKey
  * })
  *
- * const edge = S.decodeUnknownSync(schemas.LogicalEdgeIdentitySchema)({
+ * S.decodeOption(schemas.LogicalEdgeIdentitySchema)({
  *   evidenceScope: null,
  *   matterScope: null,
  *   orgScope: "1",
@@ -227,8 +228,8 @@ const relationWord = EdgeRelation.match({
  *   relation: "Supports",
  *   source: { kind: "Evidence", evidenceId: "e-1" },
  *   target: { kind: "Claim", claimId: "c-1" }
- * })
- * encodeLogicalEdgeIdentity(edge) // => "v1|supports|evidence:e-1|claim:c-1|1|<none>|<none>|"
+ * }).pipe(O.map(encodeLogicalEdgeIdentity))
+ * // => O.some("v1|supports|evidence:e-1|claim:c-1|1|<none>|<none>|")
  * ```
  *
  * @category constructors

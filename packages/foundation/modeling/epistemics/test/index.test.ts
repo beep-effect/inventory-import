@@ -15,7 +15,7 @@ describe("@beep/epistemics", () => {
       expect(A.isReadonlyArrayNonEmpty(moduleKeys)).toBe(true)
       const loaded = yield* Effect.forEach(
         moduleKeys,
-        (key) => Effect.promise((): Promise<unknown> => import(`@beep/epistemics/${Str.slice(2)(key)}`)),
+        (key) => Effect.promise(() => import(`@beep/epistemics/${Str.slice(2)(key)}`)),
         { concurrency: 1 }
       )
       expect(A.every(loaded, (module) => typeof module === "object")).toBe(true)

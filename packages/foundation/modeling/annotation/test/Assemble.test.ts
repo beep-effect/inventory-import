@@ -9,6 +9,7 @@ import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 
 import { DocumentAssemblyRefused } from "@beep/annotation/AnnotationDocument"
+import type { TextDocument } from "@beep/annotation/Kinds"
 import { anchoredOn } from "@beep/text/Arbitrary"
 import { SourceTextIdentity } from "@beep/text/SourceTextIdentity"
 
@@ -77,7 +78,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "10 seconds" })("@beep/annotation ass
 
   it.effect(
     "refuses an anchor on another capture, a target without an anchor and an unresolved body reference",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Digest.Digest> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, TextDocument, Digest.Digest> {
       const offCapture = {
         ...fixtureParts,
         anchors: A.append(fixtureParts.anchors, anchoredOn(otherCapture, fixtureText, { start: 0, end: 3 }))

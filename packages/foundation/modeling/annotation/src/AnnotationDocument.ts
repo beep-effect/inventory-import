@@ -31,6 +31,7 @@ import type { PreimageMintError } from "@beep/jsonc/Mint"
 import type { ActivityId } from "@beep/schema/ContentHash"
 import { ContentHash } from "@beep/schema/ContentHash"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { Anchored, OccurrenceId, mintOccurrenceId } from "@beep/text/Occurrence"
 import { SourceTextIdentity } from "@beep/text/SourceTextIdentity"
 
@@ -432,9 +433,9 @@ export const makeDocumentCodec = <
   readonly schema: Document
   readonly kinds: Kinds
 }) => {
-  const json = S.toCodecJson(config.schema)
-  const decodeJson = S.decodeUnknownEffect(json)
-  const encodeJson = S.encodeEffect(json)
+  const json = S.toCodecJson(config.schema).pipe(
+    withStatics((wire) => ({ decodeUnknownEffect: S.decodeUnknownEffect(wire), encodeEffect: S.encodeEffect(wire) }))
+  )
   const validate = S.decodeUnknownEffect(S.toType(config.schema))
   const mintAnnotation = mintAnnotationId(config.kinds)
   const assemblyChecks: ReadonlyArray<
@@ -449,12 +450,12 @@ export const makeDocumentCodec = <
     document: AnnotationDocumentView
   ): Effect.fn.Return<void, DocumentKeyMismatch | PreimageMintError, Digest.Digest> {
     yield* Effect.forEach(
-      HashMap.toEntries(document.anchors),
+      document.anchors.pipe(HashMap.toEntries),
       ([key, anchored]) => Effect.flatMap(mintOccurrenceId(anchored), requireKey({ table: "anchors", key })),
       { concurrency: 1, discard: true }
     )
     yield* Effect.forEach(
-      HashMap.toEntries(document.annotations),
+      document.annotations.pipe(HashMap.toEntries),
       ([key, annotation]) => Effect.flatMap(mintAnnotation(annotation), requireKey({ table: "annotations", key })),
       { concurrency: 1, discard: true }
     )
@@ -481,7 +482,7 @@ export const makeDocumentCodec = <
       onNone: () => Effect.void,
       onSome: (repeated) => Effect.fail(DocumentKeyRepeated.make(repeated))
     })
-    const document = yield* decodeJson(input)
+    const document = yield* json.decodeUnknownEffect(input)
     yield* verify(document)
     return document
   })
@@ -489,7 +490,7 @@ export const makeDocumentCodec = <
   const encode = Effect.fn("AnnotationDocument.encode")(function* (
     document: Document["Type"]
   ): Effect.fn.Return<DocumentJson, S.SchemaError> {
-    const encoded = yield* encodeJson(document)
+    const encoded = yield* json.encodeEffect(document)
     const envelope = yield* decodeEnvelope(encoded).pipe(
       Effect.catchTag("SchemaError", () => Effect.die(EncodedDocumentUnreadable.make({})))
     )

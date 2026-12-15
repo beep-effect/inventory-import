@@ -28,11 +28,12 @@ import { $I } from "../internal/identity.ts"
  *
  * ```ts
  * import { KnowledgeIntervalFields } from "@beep/epistemics/KnowledgeInterval/KnowledgeIntervalModel"
+ * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
  *
  * const Row = S.Struct({ ...KnowledgeIntervalFields, name: S.String })
- * const row = S.decodeUnknownSync(Row)({ expiredAt: null, name: "fact", recordedAt: 1_000 })
- * row.name // => "fact"
+ * S.decodeOption(Row)({ expiredAt: null, name: "fact", recordedAt: 1_000 }).pipe(O.map((row) => row.name))
+ * // => O.some("fact")
  * ```
  *
  * @category models

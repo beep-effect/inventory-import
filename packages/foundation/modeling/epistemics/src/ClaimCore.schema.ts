@@ -131,8 +131,8 @@ export declare namespace ChallengeKind {
  * **Details**
  *
  * `ClaimRecord` is an immutable claim key and its core, and `ProposedClaimRecord` the same with the `Proposed` stance.
- * Decoding either grants no checked integrity: the checked arrows re-mint the key. Each schema is named with the
- * caller's `identity`.
+ * Decoding either grants no checked integrity: the checked arrows re-mint the key. Both classes are named under
+ * this package's own identity, whichever `identity` the caller passes.
  *
  * **Example** (Inspecting the record fields)
  *
@@ -156,14 +156,14 @@ export const makeClaimRecords = <
   const core: FieldSchema<Core["Type"], Core["Encoded"], Core["~type.make.in"]> = options.core
   class ClaimRecord extends S.Opaque<ClaimRecord, { readonly brand: unique symbol }>()(
     S.Struct({ claim: ClaimId, core }).pipe(
-      options.identity.annotate("ClaimRecord", {
+      $I.annotate("ClaimRecord", {
         description: "An immutable claim key and its core; decoding alone grants no checked integrity."
       })
     )
   ) {}
   class ProposedClaimRecord extends S.Opaque<ProposedClaimRecord, { readonly brand: unique symbol }>()(
     S.Struct({ claim: ClaimId, core, stance: S.tag("Proposed") }).pipe(
-      options.identity.annotate("ProposedClaimRecord", {
+      $I.annotate("ProposedClaimRecord", {
         description: "A proposed claim, without admission authority."
       })
     )
@@ -232,7 +232,7 @@ export const makeClaimCore = <
     Organization: { organization: principal },
     SoftwareAgent: { name: S.NonEmptyString, pin: ActivityPin }
   }).pipe(identity.annotate("AgentRef", { description: "The explicit asserting agent and its attribution." }))
-  class ClaimCoreFields extends S.Opaque<ClaimCoreFields, { readonly brand: unique symbol }>()(
+  class ClaimCore extends S.Opaque<ClaimCore, { readonly brand: unique symbol }>()(
     S.Struct({
       proposition,
       logicalKey: S.NonEmptyString,
@@ -244,15 +244,15 @@ export const makeClaimCore = <
       valid: ValidTime,
       knowledgeStart: S.DateTimeUtcFromMillis,
       scope
-    }).pipe(identity.annotate("ClaimCore", { description: "Creation facts only; all fields participate in claim/v1." }))
+    }).pipe($I.annotate("ClaimCore", { description: "Creation facts only; all fields participate in claim/v1." }))
   ) {}
-  const ClaimCore = ClaimCoreFields.check(
-    S.makeFilter((core: ClaimCoreFields) => core.logicalKey === ids.logicalKey(core.proposition), {
+  const CheckedClaimCore = ClaimCore.check(
+    S.makeFilter((core: ClaimCore) => core.logicalKey === ids.logicalKey(core.proposition), {
       title: "Claim logical key",
       description: "The owner key function agrees with the proposition."
     })
   )
-  const { ClaimRecord, ProposedClaimRecord } = makeClaimRecords({ identity, core: ClaimCore })
+  const { ClaimRecord, ProposedClaimRecord } = makeClaimRecords({ identity, core: CheckedClaimCore })
   const Challenge = S.TaggedUnion({
     ByPerson: { from: ClaimId, to: ClaimId, kind: ChallengeKind, actor: principal, at: S.DateTimeUtcFromMillis },
     ByActivity: { from: ClaimId, to: ClaimId, kind: ChallengeKind, generatedBy: ActivityId }
@@ -264,7 +264,7 @@ export const makeClaimCore = <
       reason: S.NonEmptyString,
       at: S.DateTimeUtcFromMillis
     }).pipe(
-      identity.annotate("Retraction", {
+      $I.annotate("Retraction", {
         description: "An explicit direct retraction; the immutable claim remains unchanged."
       })
     )
@@ -276,13 +276,13 @@ export const makeClaimCore = <
       issuedAt: S.DateTimeUtcFromMillis,
       attestation: Sha256PrefixedDigest
     }).pipe(
-      identity.annotate("HumanAdmissionToken", {
+      $I.annotate("HumanAdmissionToken", {
         description:
           "Powerless serialized human attestation; trusted verification and exact claim binding are separate."
       })
     )
   ) {}
-  class AdmissionFields extends S.Opaque<AdmissionFields, { readonly brand: unique symbol }>()(
+  class Admission extends S.Opaque<Admission, { readonly brand: unique symbol }>()(
     S.Struct({
       claim: ClaimId,
       ...BindingFields,
@@ -291,14 +291,14 @@ export const makeClaimCore = <
       at: S.DateTimeUtcFromMillis,
       clearsRetraction: S.OptionFromOptionalKey(ContentHash)
     }).pipe(
-      identity.annotate("Admission", {
+      $I.annotate("Admission", {
         description: "A successful scoped admission record; decoding repeats no authority verification."
       })
     )
   ) {}
-  const Admission = AdmissionFields.check(
+  const CheckedAdmission = Admission.check(
     S.makeFilter(
-      (record: AdmissionFields) =>
+      (record: Admission) =>
         Eq.equals(record.actor, record.token.actor) &&
         Eq.equals(record.scope, record.token.scope) &&
         Eq.equals(record.action, record.token.action) &&
@@ -320,14 +320,14 @@ export const makeClaimCore = <
   return {
     identity,
     AgentRef,
-    ClaimCore,
+    ClaimCore: CheckedClaimCore,
     ClaimRecord,
     ProposedClaimRecord,
     Challenge,
     Retraction,
     StanceRecord,
     HumanAdmissionToken,
-    Admission,
+    Admission: CheckedAdmission,
     logicalKey: ids.logicalKey
   }
 }

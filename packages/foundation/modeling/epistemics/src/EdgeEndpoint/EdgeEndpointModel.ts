@@ -134,6 +134,11 @@ export declare namespace EdgeEndpointShape {
    * @category models
    */
   export type Claim = Extract<EdgeEndpointShape, { readonly kind: "Claim" }>
+  /**
+   * The wire representation of the `Claim` case of `EdgeEndpointShape` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Claim {
     /**
      * Encoded representation of {@link EdgeEndpointShape.Claim}.
@@ -151,6 +156,11 @@ export declare namespace EdgeEndpointShape {
    * @category models
    */
   export type Evidence = Extract<EdgeEndpointShape, { readonly kind: "Evidence" }>
+  /**
+   * The wire representation of the `Evidence` case of `EdgeEndpointShape` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Evidence {
     /**
      * Encoded representation of {@link EdgeEndpointShape.Evidence}.
@@ -168,6 +178,11 @@ export declare namespace EdgeEndpointShape {
    * @category models
    */
   export type Entity = Extract<EdgeEndpointShape, { readonly kind: "Entity" }>
+  /**
+   * The wire representation of the `Entity` case of `EdgeEndpointShape` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Entity {
     /**
      * Encoded representation of {@link EdgeEndpointShape.Entity}.
@@ -185,6 +200,11 @@ export declare namespace EdgeEndpointShape {
    * @category models
    */
   export type Observation = Extract<EdgeEndpointShape, { readonly kind: "Observation" }>
+  /**
+   * The wire representation of the `Observation` case of `EdgeEndpointShape` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Observation {
     /**
      * Encoded representation of {@link EdgeEndpointShape.Observation}.

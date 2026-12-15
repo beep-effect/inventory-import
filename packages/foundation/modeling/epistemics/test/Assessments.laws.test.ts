@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest"
-import { assertFalse } from "@effect/vitest/utils"
+import { assertFalse, assertTrue, deepStrictEqual } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
@@ -14,15 +14,20 @@ import { $T } from "./support/identity.ts"
 const coordinates = { left: S.FiniteFromString, right: S.FiniteFromString }
 const arrows = makeAssessmentArrows({ identity: $T, coordinates })
 const Assessments = makeAssessments({ identity: $T, coordinates })
-const initial = Assessments.make({ left: { _tag: "Assessed", value: 1 }, right: { _tag: "Assessed", value: 2 } })
+const LeftAssessment = Assessments.fields.left
+const RightAssessment = Assessments.fields.right
+const initial = Assessments.make({
+  left: LeftAssessment.cases.Assessed.make({ value: 1 }),
+  right: RightAssessment.cases.Assessed.make({ value: 2 })
+})
 const gate: Gate<typeof coordinates> = {
   name: "positive-coordinates",
   version: "1",
   requiredCoordinates: HashSet.fromIterable<keyof typeof coordinates>(["left", "right"]),
   order: { left: Num.Order, right: Num.Order },
   passes: (record) =>
-    record.left._tag === "Assessed" &&
-    record.right._tag === "Assessed" &&
+    LeftAssessment.guards.Assessed(record.left) &&
+    RightAssessment.guards.Assessed(record.right) &&
     record.left.value >= 0 &&
     record.right.value >= 0
 }
@@ -54,8 +59,8 @@ it.effect(
       input: "not-a-number",
       gate: counted.gate
     })
-    expect(result._tag).toBe("Invalid")
-    expect(result.record).toBe(initial)
+    assertTrue(arrows.UpdateResult.guards.Invalid(result))
+    deepStrictEqual(result.record, initial)
     expect(counted.calls()).toBe(0)
   })
 )
@@ -64,7 +69,9 @@ it.effect(
   "L4-6 unknown coordinates and failed transitions are no-ops before gate side effects",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     // literal-case: the absence reason is the schema kit's own word
-    const unknown = Assessments.make(Struct.assign(initial, { right: { _tag: "Unassessed", reason: "unavailable" } }))
+    const unknown = Assessments.make(
+      Struct.assign(initial, { right: RightAssessment.cases.Unassessed.make({ reason: "unavailable" }) })
+    )
     const counted = counting()
     const absent = yield* arrows.updateAssessment({
       record: unknown,
@@ -72,12 +79,12 @@ it.effect(
       input: "5",
       gate: counted.gate
     })
-    expect(absent._tag).toBe("Refused")
-    expect(absent.record).toBe(unknown)
+    assertTrue(arrows.UpdateResult.guards.Refused(absent))
+    deepStrictEqual(absent.record, unknown)
     expect(counted.calls()).toBe(0)
     const refused = yield* arrows.updateAssessment({ record: initial, coordinate: "left", input: "-1", gate })
-    expect(refused._tag).toBe("Refused")
-    expect(refused.record).toBe(initial)
+    assertTrue(arrows.UpdateResult.guards.Refused(refused))
+    deepStrictEqual(refused.record, initial)
   })
 )
 
@@ -94,11 +101,11 @@ it.effect.prop(
     const lr = yield* arrows.updateAssessment({ record: one.record, coordinate: "right", input: `${right}`, gate })
     const two = yield* arrows.updateAssessment({ record: initial, coordinate: "right", input: `${right}`, gate })
     const rl = yield* arrows.updateAssessment({ record: two.record, coordinate: "left", input: `${left}`, gate })
-    expect(lr._tag).toBe("Updated")
-    expect(rl._tag).toBe("Updated")
+    assertTrue(arrows.UpdateResult.guards.Updated(lr))
+    assertTrue(arrows.UpdateResult.guards.Updated(rl))
     expect(lr.record).toEqual(rl.record)
-    expect(lr.record.left).toEqual({ _tag: "Assessed", value: left })
-    expect(lr.record.right).toEqual({ _tag: "Assessed", value: right })
+    expect(lr.record.left).toEqual(LeftAssessment.cases.Assessed.make({ value: left }))
+    expect(lr.record.right).toEqual(RightAssessment.cases.Assessed.make({ value: right }))
   })
 )
 
@@ -111,10 +118,13 @@ it.prop(
     ])
   ],
   ([[value, delta]]) => {
-    const lower = Assessments.make({ left: { _tag: "Assessed", value }, right: { _tag: "Assessed", value } })
+    const lower = Assessments.make({
+      left: LeftAssessment.cases.Assessed.make({ value }),
+      right: RightAssessment.cases.Assessed.make({ value })
+    })
     const upper = Assessments.make({
-      left: { _tag: "Assessed", value: value + delta },
-      right: { _tag: "Assessed", value: value + delta }
+      left: LeftAssessment.cases.Assessed.make({ value: value + delta }),
+      right: RightAssessment.cases.Assessed.make({ value: value + delta })
     })
     expect(gate.order.left(value, value + delta)).toBeLessThanOrEqual(0)
     expect(!gate.passes(lower) || gate.passes(upper)).toBe(true)

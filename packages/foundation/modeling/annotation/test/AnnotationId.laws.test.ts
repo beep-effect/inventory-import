@@ -9,7 +9,7 @@ import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
 import { AnnotationId, AnnotationPreimage } from "@beep/annotation/AnnotationId"
-import { mintAnnotationId } from "@beep/annotation/Kind"
+import { defineKind, mintAnnotationId } from "@beep/annotation/Kind"
 import { DocumentKinds, Mention, Section } from "@beep/annotation/Kinds"
 import type { PreimageMintError } from "@beep/jsonc/Mint"
 import { iri } from "@beep/rdf/Registry"
@@ -43,6 +43,19 @@ const goldenMention = DocumentKinds.Mention.case.make({
   body: Mention.make({ class: distinction })
 })
 
+const goldenSection = DocumentKinds.Section.case.make({
+  targets: HashSet.make(goldenOccurrence),
+  body: Section.make({ depth: 1 })
+})
+
+const Unregistered = defineKind({
+  name: "Unknown",
+  iri: TermIri.make("https://example.org/Unknown"),
+  body: S.Struct({}),
+  references: [],
+  referencedIds: () => A.empty()
+})
+
 it.layer(Digest.layerWebCrypto, { timeout: "10 seconds" })("@beep/annotation annotation ids", (it) => {
   it.effect.prop(
     "L2-2 the annotation id ignores target order and duplication",
@@ -52,14 +65,10 @@ it.layer(Digest.layerWebCrypto, { timeout: "10 seconds" })("@beep/annotation ann
       PreimageMintError | S.SchemaError,
       Digest.Digest
     > {
-      const fromSet = yield* mint(
-        DocumentKinds.Mention.case.make({ targets: set, body: Mention.make({ class: claim }) })
-      )
-      const decodedFromDrawnOrderWithRepeats = yield* decodeMention({
-        _tag: "Mention",
-        targets: array,
-        body: { class: claim }
-      })
+      const fromSetCase = DocumentKinds.Mention.case.make({ targets: set, body: Mention.make({ class: claim }) })
+      const fromSet = yield* mint(fromSetCase)
+      const encodedFromSet = yield* encodeMention(fromSetCase)
+      const decodedFromDrawnOrderWithRepeats = yield* decodeMention({ ...encodedFromSet, targets: array })
       const fromArray = yield* mint(decodedFromDrawnOrderWithRepeats)
       expect(fromArray).toBe(fromSet)
       expect(HashSet.size(decodedFromDrawnOrderWithRepeats.targets)).toBe(HashSet.size(set))
@@ -67,7 +76,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "10 seconds" })("@beep/annotation ann
       expect(
         encoded.targets,
         "the set codec the preimage hashes writes the targets ascending, never in iteration order"
-      ).toStrictEqual(A.sort(A.fromIterable(set), Str.Order))
+      ).toStrictEqual(set.pipe(A.fromIterable, A.sort(Str.Order)))
     }),
     runs
   )
@@ -132,21 +141,20 @@ it.layer(Digest.layerWebCrypto, { timeout: "10 seconds" })("@beep/annotation ann
 
   it.effect(
     "fails with the preimage's schema error when a kind cannot encode the body",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Digest.Digest> {
-      const refused = yield* Effect.flip(
-        mint({ _tag: "Section", targets: HashSet.make(goldenOccurrence), body: { depth: 9 } })
-      )
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AnnotationId, Digest.Digest> {
+      const refused = yield* Effect.flip(mint({ ...goldenSection, body: { depth: 9 } }))
       assertTrue(S.isSchemaError(refused))
     })
   )
 
   it.effect(
     "dies on a tag outside the registry",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Digest.Digest> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AnnotationId, Digest.Digest> {
       const cause = yield* Effect.sandbox(
-        mint({ _tag: "Unknown", targets: HashSet.make(goldenOccurrence), body: {} })
+        mint(Unregistered.case.make({ targets: HashSet.make(goldenOccurrence), body: {} }))
       ).pipe(Effect.flip)
-      assertTrue(Cause.hasDies(cause))
+      const died = Cause.hasDies(cause)
+      assertTrue(died)
     })
   )
 })

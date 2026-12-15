@@ -117,9 +117,10 @@ const conflictsOfAttributionRow = ([annotation, generations]: readonly [
   AnnotationId,
   HashSet.HashSet<Generation>
 ]): ReadonlyArray<GenerationTimeConflict> =>
-  A.flatMap(
-    R.values(A.groupBy(generations, (generation) => generation.activity)),
-    (group): ReadonlyArray<GenerationTimeConflict> =>
+  generations.pipe(
+    A.groupBy((generation) => generation.activity),
+    R.values,
+    A.flatMap((group): ReadonlyArray<GenerationTimeConflict> =>
       A.match(A.drop(group, 1), {
         onEmpty: A.empty,
         onNonEmpty: () => {
@@ -134,6 +135,7 @@ const conflictsOfAttributionRow = ([annotation, generations]: readonly [
           ]
         }
       })
+    )
   )
 
 type Attribution = AnnotationDocumentView["attribution"]
@@ -146,7 +148,7 @@ const unionAttribution: {
     HashMap.set(
       merged,
       id,
-      O.match(HashMap.get(merged, id), { onNone: () => generations, onSome: HashSet.union(generations) })
+      merged.pipe(HashMap.get(id), O.match({ onNone: () => generations, onSome: HashSet.union(generations) }))
     )
   )
 )

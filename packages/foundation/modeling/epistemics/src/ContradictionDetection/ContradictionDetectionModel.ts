@@ -156,7 +156,7 @@ export const makeDetectionBelief = <
       readonly subject: string
       readonly predicate: string
       readonly value: S.Json
-      readonly polarity: S.Schema.Type<typeof DetectionPolarity>
+      readonly polarity: (typeof DetectionPolarity)["Type"]
     }) =>
       isProposalFact({
         subject: belief.subject,

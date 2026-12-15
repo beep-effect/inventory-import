@@ -45,8 +45,9 @@ const ExtractorObservation = S.Union([Measurement, ReportedConfidence]).pipe(
  *
  * ```ts
  * import { BasisDigest } from "@beep/epistemics/Claim/ClaimModel"
+ * import * as Str from "effect/String"
  *
- * BasisDigest.is("a".repeat(64)) // => true
+ * BasisDigest.is(Str.repeat(64)("a")) // => true
  * ```
  *
  * @category models
@@ -109,6 +110,11 @@ export declare namespace ValidTime {
    * @category models
    */
   export type Unknown = Extract<ValidTime, { readonly _tag: "Unknown" }>
+  /**
+   * The wire representation of the `Unknown` case of `ValidTime` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unknown {
     /**
      * Encoded representation of {@link ValidTime.Unknown}.
@@ -125,6 +131,11 @@ export declare namespace ValidTime {
    * @category models
    */
   export type Interval = Extract<ValidTime, { readonly _tag: "Interval" }>
+  /**
+   * The wire representation of the `Interval` case of `ValidTime` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Interval {
     /**
      * Encoded representation of {@link ValidTime.Interval}.
@@ -251,8 +262,8 @@ const ReviewStateShape = S.TaggedUnion(reviewStateCases({ assertion: S.NonEmptyS
  *
  * **Details**
  *
- * The tags are read from the review-state union itself, so a new review state is a new tag here too. A read scope
- * selects review records by them.
+ * The tags after `Proposed` are read from the review-state union itself, so a new review state is a new tag here
+ * too. A read scope selects review records by them.
  *
  * **Example** (Selecting accepted review records)
  *
@@ -265,7 +276,7 @@ const ReviewStateShape = S.TaggedUnion(reviewStateCases({ assertion: S.NonEmptyS
  * @category models
  */
 export const ReviewTag = LiteralKit([
-  ReviewStateShape.cases.Proposed.fields._tag.schema.literal,
+  "Proposed",
   ...Struct.keys(Struct.omit(ReviewStateShape.cases, ["Proposed"]))
 ]).pipe($I.annotate("ReviewTag", { description: "Read-only projection of the review union discriminants." }))
 

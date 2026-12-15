@@ -22,7 +22,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Digest from "effect/crypto/Digest"
 
-import { definePreimage, type PreimageMintError } from "@beep/jsonc/Mint"
+import type { PreimageMintError } from "@beep/jsonc/Mint"
+import { definePreimage } from "@beep/jsonc/Mint"
 import { CanonicalHashSet } from "@beep/schema/CanonicalHashSet"
 import { ActivityId, ContentHash, DomainTag } from "@beep/schema/ContentHash"
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -492,7 +493,7 @@ export declare namespace ClaimEligibility {
     | { readonly _tag: "Eligible" }
     | {
         readonly _tag: "Ineligible"
-        readonly reasons: readonly [IneligibleReason, ...Array<IneligibleReason>]
+        readonly reasons: readonly [IneligibleReason, ...ReadonlyArray<IneligibleReason>]
       }
     | {
         readonly _tag: "Unknown"
@@ -647,7 +648,7 @@ const isRetractedThrough = (lineage: {
   readonly retracted: HashSet.HashSet<ClaimId>
 }): boolean =>
   HashSet.has(lineage.retracted, lineage.claim) ||
-  HashSet.has(orphanedDerivations(lineage.parents, lineage.retracted), lineage.claim)
+  lineage.parents.pipe(orphanedDerivations(lineage.retracted), HashSet.has(lineage.claim))
 
 const stanceReasons = (facts: {
   readonly stance: O.Option<Stance>
@@ -1174,10 +1175,13 @@ export const makeAdmissionArrows = <
     readonly stored: Admission
     readonly context: ObservationContext<E, R>
   }): Effect.Effect<AdmissionFacts, E, R | Digest.Digest> =>
-    O.match(HashMap.get(check.context.records, check.stored.claim), {
-      onNone: () => Effect.succeed(noFacts),
-      onSome: (record) => observeRecord({ stored: check.stored, record, context: check.context })
-    })
+    check.context.records.pipe(
+      HashMap.get(check.stored.claim),
+      O.match({
+        onNone: () => Effect.succeed(noFacts),
+        onSome: (record) => observeRecord({ stored: check.stored, record, context: check.context })
+      })
+    )
   const viewAt = Effect.fn("ClaimAdmission.viewAt")(function* <E, R>(options: {
     readonly claim: ClaimId
     readonly log: ReadonlyArray<ClaimLogEntry>
@@ -1236,7 +1240,7 @@ export const makeAdmissionArrows = <
     )
     const ambiguous = O.filter(selection, (chosen) => HashSet.size(chosen.stances) > 1)
     if (O.isSome(ambiguous)) return ClaimViewResult.cases.AmbiguousStance.make({ claim, at: ambiguous.value.at })
-    const stance = O.flatMap(selection, (chosen) => A.head(A.fromIterable(chosen.stances)))
+    const stance = O.flatMap(selection, (chosen) => chosen.stances.pipe(A.fromIterable, A.head))
     const cleared = HashSet.fromIterable(A.getSomes(A.map(facts, (fact) => fact.clearing.cleared)))
     const maybeCleared = HashSet.fromIterable(A.getSomes(A.map(facts, (fact) => fact.clearing.maybeCleared)))
     const possiblyRetracted = retractedClaims({ byDigest, kept: (digest) => !HashSet.has(cleared, digest) })
@@ -1248,7 +1252,7 @@ export const makeAdmissionArrows = <
       A.map(log, (entry): readonly [ClaimId, HashSet.HashSet<ClaimId>] => [entry.claim, entry.derivedFrom])
     )
     const directRetraction = HashSet.has(definitelyRetracted, claim)
-    const orphan = HashSet.has(orphanedDerivations(parents, definitelyRetracted), claim)
+    const orphan = parents.pipe(orphanedDerivations(definitelyRetracted), HashSet.has(claim))
     const eligibility = eligibilityOf({
       stance,
       unknown: A.reduce(facts, O.none<UnknownReason>(), (unknown, fact) => O.orElse(fact.own.unknown, () => unknown)),

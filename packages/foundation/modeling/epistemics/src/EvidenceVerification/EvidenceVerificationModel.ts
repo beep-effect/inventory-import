@@ -40,6 +40,7 @@ const manifestationEncodingVersion = "evidence-verification-manifestation/v1"
  * ```ts
  * import { makeEvidenceVerification } from "@beep/epistemics/EvidenceVerification/EvidenceVerificationModel"
  * import * as Identity from "@beep/identity/Identity"
+ * import * as R from "effect/Record"
  * import * as S from "effect/Schema"
  *
  * const { EvidenceVerificationManifestationSchema } = makeEvidenceVerification({
@@ -47,7 +48,7 @@ const manifestationEncodingVersion = "evidence-verification-manifestation/v1"
  *   ids: { evidence: S.String.pipe(S.brand("EvidenceId")) }
  * })
  *
- * Object.keys(EvidenceVerificationManifestationSchema.fields) // => ["evidenceId", "verifiedAnchor"]
+ * R.keys(EvidenceVerificationManifestationSchema.fields) // => ["evidenceId", "verifiedAnchor"]
  * ```
  *
  * @category constructors

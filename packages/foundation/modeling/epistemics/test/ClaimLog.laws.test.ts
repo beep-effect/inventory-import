@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest"
-import { assertNone, assertSome } from "@effect/vitest/utils"
+import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -14,11 +14,11 @@ import { ValidTime } from "@beep/epistemics/Claim/ClaimModel"
 import type { ClaimCoreInvalid } from "@beep/epistemics/ClaimCore"
 import { ClaimId } from "@beep/epistemics/ClaimCoreSchema"
 import { appendProjection, checkClaimLog, claimsAt, knowledgeInterval } from "@beep/epistemics/ClaimLog"
-import { AppendResult, ClaimLogEntry } from "@beep/epistemics/ClaimLogSchema"
+import { AppendResult, ClaimLogEntry, ClaimLogViolation } from "@beep/epistemics/ClaimLogSchema"
 import type { PreimageMintError } from "@beep/jsonc/Mint"
 
 import { logOf } from "./support/Admissions.ts"
-import { activity, arrows, Claims, coreAt, violationsOf } from "./support/Claims.ts"
+import { Claims, activity, arrows, coreAt, violationsOf } from "./support/Claims.ts"
 
 const id = (hex: string) => ClaimId.make(`sha256:${Str.repeat(64)(hex)}`)
 const at = DateTime.makeUnsafe
@@ -37,7 +37,14 @@ const entry = (input: { readonly hex: string; readonly at: number; readonly subj
   })
 }
 
-const tags = (result: AppendResult) => A.map(violationsOf(result), (violation) => violation._tag)
+type ViolationCase = keyof typeof ClaimLogViolation.cases
+
+const holds = (violations: ReadonlyArray<ClaimLogViolation>, key: ViolationCase): boolean =>
+  A.some(violations, ClaimLogViolation.guards[key])
+
+const casesAre = (violations: ReadonlyArray<ClaimLogViolation>, keys: ReadonlyArray<ViolationCase>): boolean =>
+  violations.length === keys.length &&
+  A.every(A.zip(violations, keys), ([violation, key]) => ClaimLogViolation.guards[key](violation))
 
 const intervals = ValidTime.cases.Interval.make({ validFrom: at(0), validTo: O.none() })
 
@@ -66,8 +73,8 @@ it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("claim append prefixe
         const violations = checkClaimLog(prefix)
         expect(violations.length).toBeGreaterThan(0)
         const result = yield* arrows.appendClaim({ log: prefix, record: incoming, generation: { activity, at: at(0) } })
-        expect(result._tag).toBe("Refused")
-        expect(result.log).toBe(prefix)
+        assertTrue(AppendResult.guards.Refused(result))
+        expect(result.log).toStrictEqual(prefix)
         expect(violationsOf(result)).toEqual(violations)
       }
     })
@@ -76,71 +83,92 @@ it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("claim append prefixe
   it("L4-1 detects missing, self, cross-partition and duplicate predecessors before overwriting", () => {
     const first = entry({ hex: "1", at: 10, subject: 1 })
     const missing = ClaimLogEntry.make(Struct.assign(first, { supersedes: O.some(id("f")) }))
-    expect(A.map(checkClaimLog([missing]), (v) => v._tag)).toContain("SupersededMissing")
+    assertTrue(holds(checkClaimLog([missing]), "SupersededMissing"))
     const future = ClaimLogEntry.make(Struct.assign(first, { supersedes: O.some(id("2")) }))
-    expect(A.map(checkClaimLog([future, entry({ hex: "2", at: 20, subject: 1 })]), (v) => v._tag)).toContain(
-      "PredecessorNotEarlier"
-    )
+    assertTrue(holds(checkClaimLog([future, entry({ hex: "2", at: 20, subject: 1 })]), "PredecessorNotEarlier"))
     const invalid = ClaimLogEntry.make(Struct.assign(first, { generatedAt: at(30) }))
     const child = ClaimLogEntry.make(
       Struct.assign(entry({ hex: "2", at: 20, subject: 1 }), { supersedes: O.some(first.claim) })
     )
-    expect(A.map(checkClaimLog([invalid, child]), (v) => v._tag)).toContain("SupersededMissing")
+    assertTrue(holds(checkClaimLog([invalid, child]), "SupersededMissing"))
     const unchanged = [first]
     const replay = appendProjection(unchanged, first)
-    expect(replay.log).toBe(unchanged)
+    expect(replay.log).toStrictEqual(unchanged)
     expect(checkClaimLog([first, first])).toHaveLength(1)
-    expect(tags(appendProjection([first], first))).toEqual(["DuplicateId"])
-    expect(
-      tags(appendProjection([], ClaimLogEntry.make(Struct.assign(first, { supersedes: O.some(id("2")) }))))
-    ).toContain("SupersededMissing")
-    expect(
-      tags(appendProjection([], ClaimLogEntry.make(Struct.assign(first, { supersedes: O.some(first.claim) }))))
-    ).toContain("PredecessorNotEarlier")
-    expect(
-      tags(
-        appendProjection(
-          [first],
-          ClaimLogEntry.make(
-            Struct.assign(entry({ hex: "2", at: 20, subject: 2 }), { supersedes: O.some(first.claim) })
-          )
-        )
+    assertTrue(casesAre(violationsOf(appendProjection([first], first)), ["DuplicateId"]))
+    assertTrue(
+      holds(
+        violationsOf(appendProjection([], ClaimLogEntry.make(Struct.assign(first, { supersedes: O.some(id("2")) })))),
+        "SupersededMissing"
       )
-    ).toContain("SupersededAcrossPartitions")
-    expect(
-      tags(
-        appendProjection(
-          [first],
-          ClaimLogEntry.make(
-            Struct.assign(entry({ hex: "3", at: 20, subject: 1 }), { scope: "other", supersedes: O.some(first.claim) })
-          )
-        )
+    )
+    assertTrue(
+      holds(
+        violationsOf(
+          appendProjection([], ClaimLogEntry.make(Struct.assign(first, { supersedes: O.some(first.claim) })))
+        ),
+        "PredecessorNotEarlier"
       )
-    ).toContain("SupersededAcrossPartitions")
+    )
+    assertTrue(
+      holds(
+        violationsOf(
+          appendProjection(
+            [first],
+            ClaimLogEntry.make(
+              Struct.assign(entry({ hex: "2", at: 20, subject: 2 }), { supersedes: O.some(first.claim) })
+            )
+          )
+        ),
+        "SupersededAcrossPartitions"
+      )
+    )
+    assertTrue(
+      holds(
+        violationsOf(
+          appendProjection(
+            [first],
+            ClaimLogEntry.make(
+              Struct.assign(entry({ hex: "3", at: 20, subject: 1 }), {
+                scope: "other",
+                supersedes: O.some(first.claim)
+              })
+            )
+          )
+        ),
+        "SupersededAcrossPartitions"
+      )
+    )
   })
 
   it("L4-1 refuses regression, generation-after-start, a fork and a late or missing derivation parent", () => {
     const first = entry({ hex: "1", at: 20, subject: 1 })
-    expect(
-      tags(
-        appendProjection(
-          [first],
-          ClaimLogEntry.make(
-            Struct.assign(entry({ hex: "2", at: 10, subject: 1 }), { supersedes: O.some(first.claim) })
+    assertTrue(
+      casesAre(
+        violationsOf(
+          appendProjection(
+            [first],
+            ClaimLogEntry.make(
+              Struct.assign(entry({ hex: "2", at: 10, subject: 1 }), { supersedes: O.some(first.claim) })
+            )
           )
-        )
+        ),
+        ["KnowledgeStartRegression", "StartsBeforeSuperseded"]
       )
-    ).toEqual(["KnowledgeStartRegression", "StartsBeforeSuperseded"])
-    expect(
-      tags(
-        appendProjection(
-          [],
-          ClaimLogEntry.make(Struct.assign(entry({ hex: "2", at: 10, subject: 1 }), { generatedAt: at(11) }))
-        )
+    )
+    assertTrue(
+      casesAre(
+        violationsOf(
+          appendProjection(
+            [],
+            ClaimLogEntry.make(Struct.assign(entry({ hex: "2", at: 10, subject: 1 }), { generatedAt: at(11) }))
+          )
+        ),
+        ["StartsBeforeGeneration"]
       )
-    ).toEqual(["StartsBeforeGeneration"])
+    )
     expect(
-      tags(
+      violationsOf(
         appendProjection(
           [first],
           ClaimLogEntry.make(
@@ -152,36 +180,47 @@ it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("claim append prefixe
     const second = ClaimLogEntry.make(
       Struct.assign(entry({ hex: "2", at: 30, subject: 1 }), { supersedes: O.some(first.claim) })
     )
-    expect(
-      tags(
-        appendProjection(
-          [first, second],
-          ClaimLogEntry.make(
-            Struct.assign(entry({ hex: "3", at: 40, subject: 1 }), { supersedes: O.some(first.claim) })
+    assertTrue(
+      casesAre(
+        violationsOf(
+          appendProjection(
+            [first, second],
+            ClaimLogEntry.make(
+              Struct.assign(entry({ hex: "3", at: 40, subject: 1 }), { supersedes: O.some(first.claim) })
+            )
           )
-        )
+        ),
+        ["SupersessionFork"]
       )
-    ).toEqual(["SupersessionFork"])
-    expect(
-      tags(
-        appendProjection(
-          [first],
-          ClaimLogEntry.make(
-            Struct.assign(entry({ hex: "3", at: 10, subject: 1 }), { derivedFrom: HashSet.make(first.claim, id("f")) })
+    )
+    assertTrue(
+      holds(
+        violationsOf(
+          appendProjection(
+            [first],
+            ClaimLogEntry.make(
+              Struct.assign(entry({ hex: "3", at: 10, subject: 1 }), {
+                derivedFrom: HashSet.make(first.claim, id("f"))
+              })
+            )
           )
-        )
+        ),
+        "ParentStartsLater"
       )
-    ).toContain("ParentStartsLater")
-    expect(
-      tags(
-        appendProjection(
-          [],
-          ClaimLogEntry.make(
-            Struct.assign(entry({ hex: "3", at: 10, subject: 1 }), { derivedFrom: HashSet.make(id("f")) })
+    )
+    assertTrue(
+      casesAre(
+        violationsOf(
+          appendProjection(
+            [],
+            ClaimLogEntry.make(
+              Struct.assign(entry({ hex: "3", at: 10, subject: 1 }), { derivedFrom: HashSet.make(id("f")) })
+            )
           )
-        )
+        ),
+        ["ParentMissing"]
       )
-    ).toEqual(["ParentMissing"])
+    )
   })
 
   it("L4-1 a future superseder cannot hide historical valid-time overlap", () => {
@@ -190,7 +229,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("claim append prefixe
     const future = ClaimLogEntry.make(
       Struct.assign(entry({ hex: "3", at: 30, subject: 1 }), { supersedes: O.some(first.claim) })
     )
-    expect(A.map(checkClaimLog([first, overlap, future]), (v) => v._tag)).toContain("ValidTimeOverlap")
+    assertTrue(holds(checkClaimLog([first, overlap, future]), "ValidTimeOverlap"))
     expect(checkClaimLog([first, ClaimLogEntry.make(Struct.assign(overlap, { scope: "other" }))])).toEqual([])
     expect(
       checkClaimLog([
@@ -224,7 +263,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("claim append prefixe
       Struct.assign(entry({ hex: "4", at: 10, subject: 1 }), { supersedes: O.some(first.claim) })
     )
     expect(A.map(claimsAt([first, equal], at(10)), (r) => r.claim)).toEqual([equal.claim])
-    expect(tags(appendProjection(equal)([first]))).toEqual([])
+    expect(violationsOf(appendProjection(equal)([first]))).toEqual([])
   })
 
   it.effect.prop(
@@ -243,12 +282,14 @@ it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("claim append prefixe
           record: Claims.ClaimRecord.make({ claim, core }),
           generation: { activity, at: at(0) }
         })
-        expect(result._tag).toBe("Appended")
+        assertTrue(AppendResult.guards.Appended(result))
         expect(checkClaimLog(result.log)).toEqual([])
         return result.log
       })
-      const log = yield* Effect.reduce(A.range(1, size), A.empty<ClaimLogEntry>(), (prefix, index) =>
-        appendAt({ log: prefix, index })
+      const log = yield* Effect.reduce(
+        A.range(1, size),
+        (): ReadonlyArray<ClaimLogEntry> => [],
+        (prefix, index) => appendAt({ log: prefix, index })
       )
       const before = claimsAt(log, at(15))
       const core = coreAt({ at: size * 10 + 10, subject: size + 1 })
@@ -258,7 +299,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("claim append prefixe
         record: Claims.ClaimRecord.make({ claim, core }),
         generation: { activity, at: at(0) }
       })
-      expect(appended._tag).toBe("Appended")
+      assertTrue(AppendResult.guards.Appended(appended))
       expect(claimsAt(appended.log, at(15))).toEqual(before)
     })
   )

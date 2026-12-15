@@ -1,9 +1,8 @@
 import { describe, expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertNone, assertSome, assertSuccess } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -13,6 +12,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { TextAnchor } from "@beep/text/TextAnchor"
 
 const decodePosition = S.decodeUnknownResult(EvidencePosition)
+const decodedOrNone = S.decodeUnknownOption(EvidencePosition)
 const positionEquivalent = S.toEquivalence(EvidencePosition)
 const json = S.fromJsonString(EvidencePosition).pipe(
   withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
@@ -22,8 +22,14 @@ const anchor = TextAnchor.make({ startChar: S.Natural.make(0), endChar: S.Natura
 const wire = (input: { readonly quote: string; readonly endChar: number }) => ({
   version: "evidence-position/v2",
   position: { startChar: 0, endChar: input.endChar, quote: input.quote },
-  extractorConfidence: { _tag: "Absent", reason: "not-assessed" }
+  extractorConfidence: ExtractorConfidence.cases.Absent.make({ reason: "not-assessed" })
 })
+
+const confidenceOf = (position: EvidencePosition): O.Option<number> =>
+  ExtractorConfidence.match(position.extractorConfidence, {
+    Present: (present) => O.some(present.value.value),
+    Absent: () => O.none()
+  })
 
 const presentAt = (value: number) =>
   EvidencePosition.make({
@@ -46,13 +52,18 @@ describe("independent evidence position and extraction observation", () => {
   )
 
   it("bounds evidence pages and refuses inconsistent widths and unknown versions", () => {
-    assertTrue(Result.isSuccess(decodePosition(wire({ quote: Str.repeat(65_536)("a"), endChar: 65_536 }))))
-    assertTrue(Result.isFailure(decodePosition(wire({ quote: Str.repeat(65_537)("a"), endChar: 65_537 }))))
-    assertTrue(Result.isFailure(decodePosition(wire({ quote: "fact", endChar: 1 }))))
-    assertTrue(
-      Result.isFailure(decodePosition({ ...wire({ quote: "fact", endChar: 4 }), version: "evidence-position/v3" }))
+    const page = Str.repeat(65_536)("a")
+    assertSuccess(
+      decodePosition(wire({ quote: page, endChar: 65_536 })),
+      EvidencePosition.make({
+        position: TextAnchor.make({ startChar: S.Natural.make(0), endChar: S.Natural.make(65_536), quote: page }),
+        extractorConfidence: ExtractorConfidence.cases.Absent.make({ reason: "not-assessed" })
+      })
     )
-    assertTrue(Result.isFailure(decodePosition(wire({ quote: "", endChar: 0 }))))
+    assertNone(decodedOrNone(wire({ quote: Str.repeat(65_537)("a"), endChar: 65_537 })))
+    assertNone(decodedOrNone(wire({ quote: "fact", endChar: 1 })))
+    assertNone(decodedOrNone({ ...wire({ quote: "fact", endChar: 4 }), version: "evidence-position/v3" }))
+    assertNone(decodedOrNone(wire({ quote: "", endChar: 0 })))
   })
 
   it("preserves explicit zero and one independently of an unchanged anchor", () => {
@@ -64,9 +75,9 @@ describe("independent evidence position and extraction observation", () => {
 
     const one = presentAt(1)
     expect(TextAnchor.equivalence(absent.position, zero.position)).toBe(true)
-    expect(zero.extractorConfidence).toMatchObject({ _tag: "Present", value: { value: 0 } })
+    assertSome(confidenceOf(zero), 0)
     expect(TextAnchor.equivalence(absent.position, one.position)).toBe(true)
-    expect(one.extractorConfidence).toMatchObject({ _tag: "Present", value: { value: 1 } })
-    expect(absent.extractorConfidence).toEqual({ _tag: "Absent", reason: "not-assessed" })
+    assertSome(confidenceOf(one), 1)
+    expect(absent.extractorConfidence).toEqual(ExtractorConfidence.cases.Absent.make({ reason: "not-assessed" }))
   })
 })

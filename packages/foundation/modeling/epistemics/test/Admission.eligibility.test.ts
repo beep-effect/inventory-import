@@ -1,4 +1,5 @@
 import { expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -8,14 +9,20 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Digest from "effect/crypto/Digest"
 
-import type { AdmissionPorts, ClaimViewResult } from "@beep/epistemics/Admission"
-import { GenerationFact, SourceResolution, TrustedClaimBinding } from "@beep/epistemics/Admission"
+import type { AdmissionPorts } from "@beep/epistemics/Admission"
+import {
+  ClaimEligibility,
+  ClaimViewResult,
+  GenerationFact,
+  SourceResolution,
+  TrustedClaimBinding
+} from "@beep/epistemics/Admission"
 import type { ClaimId } from "@beep/epistemics/ClaimCoreSchema"
 import type { PreimageMintError } from "@beep/jsonc/Mint"
 
 import type { Admission, ClaimRecord, FixtureError, Retraction, StanceRecord } from "./support/Admissions.ts"
 import { accepted, fixture, flow, logOf, portsFor, requestFor, tagOf, tokenFor } from "./support/Admissions.ts"
-import { activity, Claims } from "./support/Claims.ts"
+import { Claims, activity } from "./support/Claims.ts"
 import { $T } from "./support/identity.ts"
 
 const utc = DateTime.makeUnsafe
@@ -87,9 +94,10 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("admission eligibilit
           }),
         { concurrency: 1 }
       )
+      assertTrue(A.every(views, ClaimViewResult.guards.Viewed))
       expect(views).toMatchObject([
-        { _tag: "Viewed", eligibility: { _tag: "Unknown", reason: "SnapshotUnavailable" } },
-        { _tag: "Viewed", eligibility: { _tag: "Unknown", reason: "AmbiguousGrounding" } }
+        { eligibility: ClaimEligibility.cases.Unknown.make({ reason: "SnapshotUnavailable" }) },
+        { eligibility: ClaimEligibility.cases.Unknown.make({ reason: "AmbiguousGrounding" }) }
       ])
     })
   )
@@ -146,9 +154,9 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("admission eligibilit
           bindings: HashMap.make(["approve-a:1", approve])
         })
       })
+      assertTrue(ClaimViewResult.guards.Viewed(result))
       expect(result).toMatchObject({
-        _tag: "Viewed",
-        eligibility: { _tag: "Unknown", reason: "UncertainRetraction" },
+        eligibility: ClaimEligibility.cases.Unknown.make({ reason: "UncertainRetraction" }),
         directRetraction: false
       })
     })
@@ -188,9 +196,9 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("admission eligibilit
         ports: { ...ports, resolveAt: () => Effect.fail(failing) },
         historicalPorts: ports
       })
+      assertTrue(ClaimViewResult.guards.Viewed(result))
       expect(result).toMatchObject({
-        _tag: "Viewed",
-        eligibility: { _tag: "Ineligible", reasons: ["UnresolvedStance"] }
+        eligibility: ClaimEligibility.cases.Ineligible.make({ reasons: ["UnresolvedStance"] })
       })
     })
   )
@@ -234,9 +242,9 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("admission eligibilit
         ports: broken,
         historicalPorts: broken
       })
+      assertTrue(ClaimViewResult.guards.Viewed(result))
       expect(result).toMatchObject({
-        _tag: "Viewed",
-        eligibility: { _tag: "Ineligible", reasons: ["UnresolvedStance"] }
+        eligibility: ClaimEligibility.cases.Ineligible.make({ reasons: ["UnresolvedStance"] })
       })
     })
   )

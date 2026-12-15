@@ -17,25 +17,27 @@ import * as Digest from "effect/crypto/Digest"
 import { makeDocumentCodec } from "@beep/annotation/AnnotationDocument"
 import type { Generation } from "@beep/annotation/Generation"
 import { Mention, OaDocument, OaKinds, Word } from "@beep/annotation/Kinds"
+import type { GenerationTimeConflict } from "@beep/annotation/Merge"
 import { merge as mergeDocuments } from "@beep/annotation/Merge"
 import type { OaImport } from "@beep/annotation/rdf/OaCodec"
 import {
-  decodeOa,
-  encodeOa,
   ImportActivity,
   ImportedActivity,
-  normalize,
   OaEncodeRefused,
-  OaRejection
+  OaRejection,
+  decodeOa,
+  encodeOa,
+  normalize
 } from "@beep/annotation/rdf/OaCodec"
 import { IRI } from "@beep/iri/Iri"
-import { CanonicalizationLimitExceeded, CanonicalWorkBound, canonicalDigest, DatasetDigest } from "@beep/rdf/Canonical"
+import { CanonicalWorkBound, CanonicalizationLimitExceeded, DatasetDigest, canonicalDigest } from "@beep/rdf/Canonical"
 import { instanceHash, instanceIri } from "@beep/rdf/InstanceIri"
 import * as Rdf from "@beep/rdf/Rdf"
 import { iri } from "@beep/rdf/Registry"
 import { TermIri } from "@beep/rdf/Term"
 import { ActivityId, ContentHash } from "@beep/schema/ContentHash"
 import { anchoredOn, textDigestOf } from "@beep/text/Arbitrary"
+import type { CaptureMismatch } from "@beep/text/LocatorMap"
 import type { OccurrenceId } from "@beep/text/Occurrence"
 import { Anchored, mintOccurrenceId } from "@beep/text/Occurrence"
 import type { Resolution } from "@beep/text/Resolution"
@@ -52,6 +54,7 @@ import {
 
 import { fcRuns } from "../support/fcRuns.ts"
 import {
+  oaQuads as Q,
   activityIdOf,
   annotationIdOf,
   generationOf,
@@ -61,7 +64,6 @@ import {
   oaInputCase,
   oaSource,
   occurrenceIdOf,
-  oaQuads as Q,
   sha256
 } from "../support/generators.ts"
 
@@ -205,7 +207,10 @@ const annotationOf: {
   (subject: Rdf.Subject, kind: O.Option<string>): ReadonlyArray<Rdf.Quad>
 } = dual(2, (subject: Rdf.Subject, kind: O.Option<string>): ReadonlyArray<Rdf.Quad> => [
   Q.type(subject, term.Annotation),
-  ...A.map(A.fromOption(kind), (klass) => Q.type(subject, klass))
+  ...kind.pipe(
+    A.fromOption,
+    A.map((klass) => Q.type(subject, klass))
+  )
 ])
 
 const targetOn = (link: {
@@ -652,9 +657,10 @@ it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("@beep/annotation OA 
       expect(HashSet.every(decoded.residual.quads, (q) => HashSet.has(inputQuads, Rdf.serializeQuad(q)))).toBe(true)
       const residual = quadSet(decoded.residual)
       for (const rejection of decoded.rejected) {
-        const missing = A.filter(
-          reachedFromIndependentlyOfCodec(A.fromIterable(input.dataset.quads), rejection.subject),
-          (q) => !HashSet.has(residual, Rdf.serializeQuad(q))
+        const missing = input.dataset.quads.pipe(
+          A.fromIterable,
+          reachedFromIndependentlyOfCodec(rejection.subject),
+          A.filter((q) => !HashSet.has(residual, Rdf.serializeQuad(q)))
         )
         expect(
           A.map(missing, Rdf.serializeQuad),
@@ -800,7 +806,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("@beep/annotation OA 
 
   it.effect(
     `${L26}: a blank-node clique past the canonicalization bound is refused`,
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, CodecError, Digest.Digest> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CodecError | OaImport, Digest.Digest> {
       const text = yield* verify(fixtureSource, fixtureText)
       const labels = A.map(A.range(0, 5), (index) => `k${index}`)
       const clique = A.flatMap(labels, (from) =>
@@ -934,11 +940,10 @@ it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("@beep/annotation OA 
         annotations: HashMap.empty(),
         attribution: HashMap.empty()
       })
-      const document = Result.getOrThrow(
-        A.reduce(parts, Result.succeed(empty), (merged, part) =>
-          Result.flatMap(merged, (left) => mergeDocuments(left, part))
-        )
-      )
+      const start: Result.Result<OaDocument, CaptureMismatch | GenerationTimeConflict> = Result.succeed(empty)
+      const document = A.reduce(parts, start, (merged, part) =>
+        Result.flatMap(merged, (left) => mergeDocuments(left, part))
+      ).pipe(Result.getOrThrow)
       const dataset = Result.getOrThrow(encode({ document, importedActivities: HashMap.empty() }, options))
       const literals = A.flatMap(A.fromIterable(dataset.quads), (q) =>
         q.predicate.value === term.generatedAtTime ? [q.object.value] : []
@@ -976,8 +981,9 @@ it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("@beep/annotation OA 
         activity: importActivityIdOf(placeholderDigest),
         at: O.some(DateTime.makeUnsafe(T1))
       })
-      const merged = Result.getOrThrow(
-        Result.flatMap(mergeDocuments(nativePart, importedPart), (document) => mergeDocuments(document, importPart))
+      const merged = mergeDocuments(nativePart, importedPart).pipe(
+        Result.flatMap((document) => mergeDocuments(document, importPart)),
+        Result.getOrThrow
       )
       const importedActivities = HashMap.make([importedId, imported])
       const dataset = Result.getOrThrow(encode({ document: merged, importedActivities }, options))

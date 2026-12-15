@@ -28,11 +28,12 @@ import { $I } from "../internal/identity.ts"
  *
  * ```ts
  * import { ValidIntervalFields } from "@beep/epistemics/ValidInterval/ValidIntervalModel"
+ * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
  *
  * const Row = S.Struct({ ...ValidIntervalFields, name: S.String })
- * const row = S.decodeUnknownSync(Row)({ name: "fact", validFrom: 1_000, validTo: null })
- * row.name // => "fact"
+ * S.decodeOption(Row)({ name: "fact", validFrom: 1_000, validTo: null }).pipe(O.map((row) => row.name))
+ * // => O.some("fact")
  * ```
  *
  * @category models

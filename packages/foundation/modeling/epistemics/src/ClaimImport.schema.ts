@@ -119,6 +119,11 @@ export declare namespace ClaimReference {
    * @category models
    */
   export type Imported = Extract<ClaimReference, { readonly _tag: "Imported" }>
+  /**
+   * The wire representation of the `Imported` case of `ClaimReference` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Imported {
     /**
      * Encoded representation of {@link ClaimReference.Imported}.
@@ -137,6 +142,11 @@ export declare namespace ClaimReference {
    * @category models
    */
   export type Native = Extract<ClaimReference, { readonly _tag: "Native" }>
+  /**
+   * The wire representation of the `Native` case of `ClaimReference` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Native {
     /**
      * Encoded representation of {@link ClaimReference.Native}.

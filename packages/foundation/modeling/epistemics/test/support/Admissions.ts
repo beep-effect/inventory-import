@@ -16,7 +16,7 @@ import * as Struct from "effect/Struct"
 import type * as Digest from "effect/crypto/Digest"
 
 import type { AdmissionPorts } from "@beep/epistemics/Admission"
-import { GenerationFact, makeAdmissionArrows, SourceResolution, TrustedClaimBinding } from "@beep/epistemics/Admission"
+import { GenerationFact, SourceResolution, TrustedClaimBinding, makeAdmissionArrows } from "@beep/epistemics/Admission"
 import type { ClaimCoreInvalid } from "@beep/epistemics/ClaimCore"
 import { ClaimLogEntry } from "@beep/epistemics/ClaimLogSchema"
 import type { PreimageMintError } from "@beep/jsonc/Mint"
@@ -31,44 +31,44 @@ import {
 } from "@beep/text/SourceTextIdentity"
 import { TextAnchor } from "@beep/text/TextAnchor"
 import type { TextAnchorVerificationReceipt, VerifiedTextAnchorError } from "@beep/text/VerifiedTextAnchor"
-import { toTextAnchorVerificationReceipt, VerifyTextAnchorInput, verifyTextAnchor } from "@beep/text/VerifiedTextAnchor"
+import { VerifyTextAnchorInput, toTextAnchorVerificationReceipt, verifyTextAnchor } from "@beep/text/VerifiedTextAnchor"
 
-import { activity, arrows, Claims, Core, coreAt } from "./Claims.ts"
+import { Claims, Core, activity, arrows, coreAt } from "./Claims.ts"
 
 /**
  * A synthetic claim record.
  *
  * @category models
  */
-export type ClaimRecord = S.Schema.Type<typeof Claims.ClaimRecord>
+export type ClaimRecord = (typeof Claims.ClaimRecord)["Type"]
 
 /**
  * A synthetic stored admission.
  *
  * @category models
  */
-export type Admission = S.Schema.Type<typeof Claims.Admission>
+export type Admission = (typeof Claims.Admission)["Type"]
 
 /**
  * A synthetic direct retraction.
  *
  * @category models
  */
-export type Retraction = S.Schema.Type<typeof Claims.Retraction>
+export type Retraction = (typeof Claims.Retraction)["Type"]
 
 /**
  * A synthetic non-authoritative stance event.
  *
  * @category models
  */
-export type StanceRecord = S.Schema.Type<typeof Claims.StanceRecord>
+export type StanceRecord = (typeof Claims.StanceRecord)["Type"]
 
 /**
  * Synthetic human token data, without authority.
  *
  * @category models
  */
-export type Token = S.Schema.Type<typeof Claims.HumanAdmissionToken>
+export type Token = (typeof Claims.HumanAdmissionToken)["Type"]
 
 /**
  * Admission arrows bound to the synthetic owner.
@@ -82,7 +82,7 @@ export const flow = makeAdmissionArrows(Claims)
  *
  * @category models
  */
-export type AdmissionResult = S.Schema.Type<typeof flow.AdmissionResult>
+export type AdmissionResult = (typeof flow.AdmissionResult)["Type"]
 
 const sameToken = S.toEquivalence(Claims.HumanAdmissionToken)
 
@@ -197,13 +197,16 @@ export const portsFor = (options: {
   authenticate: () => Effect.succeedSome("human"),
   verifyToken: (token) => Effect.succeed(A.some(options.tokens, (known) => sameToken(token, known))),
   resolveBinding: (request) =>
-    O.match(HashMap.get(options.bindings, `${request.action}:${request.revision}`), {
-      onNone: () => Effect.succeed(TrustedClaimBinding.cases.Unavailable.make({ reason: "Missing" })),
-      onSome: (binding) => Effect.succeed(binding)
-    }),
+    options.bindings.pipe(
+      HashMap.get(`${request.action}:${request.revision}`),
+      O.match({
+        onNone: () => Effect.succeed(TrustedClaimBinding.cases.Unavailable.make({ reason: "Missing" })),
+        onSome: (binding) => Effect.succeed(binding)
+      })
+    ),
   generation: (id) =>
     Effect.succeed(
-      HashMap.get(HashMap.make([activity, GenerationFact.make({ activity, at: DateTime.makeUnsafe(0) })]), id)
+      HashMap.make([activity, GenerationFact.make({ activity, at: DateTime.makeUnsafe(0) })]).pipe(HashMap.get(id))
     ),
   resolveCurrent: () => Effect.succeed(options.resolution),
   resolveAt: () => Effect.succeed(options.resolution)

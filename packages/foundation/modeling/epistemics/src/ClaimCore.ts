@@ -26,7 +26,8 @@ import type { PreimageMintError } from "@beep/jsonc/Mint"
 import { definePreimage } from "@beep/jsonc/Mint"
 import { ActivityId, ContentHash, DomainTag } from "@beep/schema/ContentHash"
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import { Anchored, mintOccurrenceId, OccurrenceId } from "@beep/text/Occurrence"
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { Anchored, OccurrenceId, mintOccurrenceId } from "@beep/text/Occurrence"
 import { SourceTextIdentity } from "@beep/text/SourceTextIdentity"
 import type { VerifiedTextAnchor } from "@beep/text/VerifiedTextAnchor"
 import { TextAnchorVerificationReceipt, toTextAnchorVerificationReceipt } from "@beep/text/VerifiedTextAnchor"
@@ -50,7 +51,11 @@ const CoreRefusal = LiteralKit([
 ]).pipe($I.annotate("CoreRefusal", { description: "Sanitized reasons a core boundary refuses input." }))
 
 /**
- * A sanitized core-boundary failure; input text and schema issue details do not escape.
+ * A refused claim identity or creation boundary.
+ *
+ * **Details**
+ *
+ * The failure is sanitized: input text and schema issue details do not escape.
  *
  * **Example** (Describing an invalid record)
  *
@@ -77,6 +82,8 @@ export declare namespace ClaimCoreInvalid {
     readonly reason: "InvalidCore" | "InvalidRecord" | "KeyMismatch" | "InvalidCreationSupport" | "GenerationMismatch"
   }
 }
+
+const GoldenAgent = S.TaggedStruct("Person", { principal: S.String })
 
 /**
  * The declared one-core claim/v1 canonical JSON preimage and its independent golden vector.
@@ -106,8 +113,8 @@ export const ClaimPreimage = definePreimage({
         supportAtCreation: [],
         derivedFrom: [],
         generatedBy: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        assertedBy: { _tag: "Person", principal: "fixture" },
-        valid: { _tag: "Unknown" },
+        assertedBy: GoldenAgent.make({ principal: "fixture" }),
+        valid: ValidTime.cases.Unknown.make({}),
         knowledgeStart: 1000,
         scope: "fixture"
       }
@@ -182,33 +189,31 @@ export const makeClaimArrows = <
   type Core = CoreCodec["Type"]
   type Record = InstanceType<typeof ClaimRecord>
   type Proposed = InstanceType<typeof ProposedClaimRecord>
-  const CoreJson = S.toCodecJson(binding.ClaimCore)
-  const RecordJson = S.toCodecJson(ClaimRecord)
+  const CoreJson = S.toCodecJson(binding.ClaimCore).pipe(
+    withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
+  )
+  const RecordJson = S.toCodecJson(ClaimRecord).pipe(
+    withStatics((schema) => ({
+      decodeUnknownEffect: S.decodeUnknownEffect(schema),
+      encodeEffect: S.encodeEffect(schema)
+    }))
+  )
   const invalidCore = () => ClaimCoreInvalid.make({ reason: "InvalidCore" })
   const invalidRecord = () => ClaimCoreInvalid.make({ reason: "InvalidRecord" })
   const invalidSupport = () => ClaimCoreInvalid.make({ reason: "InvalidCreationSupport" })
-  const encodeCore = S.encodeEffect(CoreJson)
-  const decodeRecord = S.decodeUnknownEffect(RecordJson)
-  const encodeRecord = S.encodeEffect(RecordJson)
 
   const mint = Effect.fn("ClaimCore.mint")(function* (
     core: Core
   ): Effect.fn.Return<ClaimId, ClaimCoreInvalid | PreimageMintError, Digest.Digest> {
-    const encoded = yield* encodeCore(core).pipe(Effect.mapError(invalidCore))
+    const encoded = yield* CoreJson.encodeEffect(core).pipe(Effect.mapError(invalidCore))
     const hash = yield* ClaimPreimage.mint([encoded])
-    yield* Effect.annotateCurrentSpan({
-      "claim.id": hash,
-      "claim.support_count": HashSet.size(core.supportAtCreation),
-      "claim.parent_count": HashSet.size(core.derivedFrom)
-    })
     return ClaimId.make(hash)
   })
 
   const decodeClaimRecord = Effect.fn("ClaimCore.decodeChecked")(function* (
     input: unknown
   ): Effect.fn.Return<Record, ClaimCoreInvalid | PreimageMintError, Digest.Digest> {
-    const record = yield* decodeRecord(input).pipe(Effect.mapError(invalidRecord))
-    yield* Effect.annotateCurrentSpan("claim.id", record.claim)
+    const record = yield* RecordJson.decodeUnknownEffect(input).pipe(Effect.mapError(invalidRecord))
     const claim = yield* mint(record.core)
     if (!Eq.equals(claim, record.claim)) return yield* ClaimCoreInvalid.make({ reason: "KeyMismatch" })
     return record
@@ -219,7 +224,7 @@ export const makeClaimArrows = <
   ): Effect.fn.Return<(typeof RecordJson)["Encoded"], ClaimCoreInvalid | PreimageMintError, Digest.Digest> {
     const claim = yield* mint(record.core)
     if (!Eq.equals(claim, record.claim)) return yield* ClaimCoreInvalid.make({ reason: "KeyMismatch" })
-    return yield* encodeRecord(record).pipe(Effect.mapError(invalidRecord))
+    return yield* RecordJson.encodeEffect(record).pipe(Effect.mapError(invalidRecord))
   })
 
   const appendClaim = Effect.fn("ClaimCore.append")(function* (options: {
@@ -264,22 +269,24 @@ export const makeClaimArrows = <
     readonly generation: Generation
   }): Effect.fn.Return<Proposed, ClaimCoreInvalid | PreimageMintError, Digest.Digest> {
     const { core, document, candidates, verified, generation } = options
-    yield* Effect.annotateCurrentSpan({
-      "claim.support_count": HashSet.size(core.supportAtCreation),
-      "claim.candidate_count": HashSet.size(candidates),
-      "claim.verified_anchor_count": verified.length
-    })
     if (
       !Eq.equals(core.generatedBy, generation.activity) ||
       DateTime.isGreaterThan(generation.at, core.knowledgeStart)
     ) {
       return yield* ClaimCoreInvalid.make({ reason: "GenerationMismatch" })
     }
-    const targetSets = yield* Effect.forEach(A.fromIterable(candidates), (candidate) =>
-      O.match(HashMap.get(document.annotations, candidate), {
-        onNone: () => Effect.fail(invalidSupport()),
-        onSome: (annotation) => Effect.succeed(annotation.targets)
-      })
+    const targetSets = yield* candidates.pipe(
+      Effect.forEach(
+        (candidate: AnnotationId) =>
+          document.annotations.pipe(
+            HashMap.get(candidate),
+            O.match({
+              onNone: () => Effect.fail(invalidSupport()),
+              onSome: (annotation) => Effect.succeed(annotation.targets)
+            })
+          ),
+        { concurrency: 1 }
+      )
     )
     const targets = A.reduce(targetSets, HashSet.empty<OccurrenceId>(), (all, found) => HashSet.union(all, found))
     const occurrences = yield* Effect.forEach(

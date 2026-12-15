@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { assertNone, assertSome, strictEqual } from "@effect/vitest/utils"
+import { assertNone, assertSome, assertTrue, strictEqual } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -61,7 +61,7 @@ describe("L4-7 absent signals stay absent", () => {
         const reread = yield* positionRoundTrip(position)
         expect(reread.extractorConfidence).toEqual(absent)
 
-        const wire = { _tag: "Absent", reason } as const
+        const wire = absent
         const signals = {
           sourceTrust: wire,
           sourceAssertedConfidence: wire,
@@ -70,19 +70,15 @@ describe("L4-7 absent signals stay absent", () => {
           reviewer: wire
         }
         const decodedSignals = yield* decodeSignals(signals)
-        expect(
-          A.map(
-            [
-              decodedSignals.sourceTrust,
-              decodedSignals.sourceAssertedConfidence,
-              decodedSignals.extractorConfidence,
-              decodedSignals.validator,
-              decodedSignals.reviewer
-            ],
-            (field) => (field._tag === "Absent" ? O.some(field.reason) : O.none())
-          )
-        ).toStrictEqual(A.replicate(O.some(reason), 5))
-        expect(yield* encodeSignals(decodedSignals)).toEqual(signals)
+        expect([
+          decodedSignals.sourceTrust,
+          decodedSignals.sourceAssertedConfidence,
+          decodedSignals.extractorConfidence,
+          decodedSignals.validator,
+          decodedSignals.reviewer
+        ]).toStrictEqual(A.replicate(absent, 5))
+        const reencoded = yield* encodeSignals(decodedSignals)
+        expect(reencoded).toEqual(signals)
       }),
       { concurrency: 1, discard: true }
     )
@@ -93,7 +89,7 @@ describe("L4-7 absent signals stay absent", () => {
       [0, 1],
       Effect.fnUntraced(function* (value): Effect.fn.Return<void, S.SchemaError> {
         const decoded = yield* extractorRoundTrip(reported(value))
-        expect(decoded._tag).toBe("Present")
+        assertTrue(ExtractorConfidence.guards.Present(decoded))
         assertSome(numericReading(decoded), value)
         expect(
           A.some(AbsenceReason.literals, (reason) =>
@@ -111,7 +107,7 @@ describe("L4-7 absent signals stay absent", () => {
     Effect.fnUntraced(function* ([signal]): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* extractorRoundTrip(signal)
       expect(extractorEquivalent(decoded, signal)).toBe(true)
-      strictEqual(decoded._tag, signal._tag)
+      strictEqual(ExtractorConfidence.guards.Present(decoded), ExtractorConfidence.guards.Present(signal))
     })
   )
 })

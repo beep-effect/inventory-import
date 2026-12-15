@@ -635,6 +635,7 @@
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@beep/import-graph": "workspace:*",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "vitest": "catalog:",
@@ -671,6 +672,7 @@
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@beep/import-graph": "workspace:*",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "vitest": "catalog:",

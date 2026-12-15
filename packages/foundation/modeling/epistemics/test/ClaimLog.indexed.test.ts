@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
+import { ValidTime } from "@beep/epistemics/Claim/ClaimModel"
 import { ClaimId } from "@beep/epistemics/ClaimCoreSchema"
 import { appendProjection, checkClaimLog, claimsAt, knowledgeInterval } from "@beep/epistemics/ClaimLog"
 import { AppendResult, ClaimKnowledgeInterval, ClaimLogEntry, ClaimLogViolation } from "@beep/epistemics/ClaimLogSchema"
@@ -28,33 +29,38 @@ const entryOf = ([claim, supersedes, otherScope, subject, start, interval, from,
     derivedFrom: parent > 1 ? HashSet.empty() : HashSet.make(id(parent)),
     knowledgeStart: at(start),
     generatedAt: at(0),
-    valid: interval ? { _tag: "Interval", validFrom: at(from), validTo: O.some(at(from + 15)) } : { _tag: "Unknown" }
+    valid: interval
+      ? ValidTime.cases.Interval.make({ validFrom: at(from), validTo: O.some(at(from + 15)) })
+      : ValidTime.cases.Unknown.make({})
   })
+
+interface Fold {
+  readonly accepted: ReadonlyArray<ClaimLogEntry>
+  readonly found: ReadonlyArray<ClaimLogViolation>
+}
 
 const scannedFold = (log: ReadonlyArray<ClaimLogEntry>): ReadonlyArray<ClaimLogViolation> => {
   const first = (claim: ClaimId) => A.findFirstIndex(log, (row) => row.claim === claim)
-  const folded = A.reduce(
-    log,
-    { accepted: A.empty<ClaimLogEntry>(), found: A.empty<ClaimLogViolation>() },
-    (state, row, position) =>
-      AppendResult.match(appendProjection(state.accepted, row), {
-        Appended: (result) => ({ accepted: result.log, found: state.found }),
-        Refused: (result) => ({
-          accepted: state.accepted,
-          found: A.appendAll(
-            state.found,
-            A.map(result.violations, (violation) =>
-              ClaimLogViolation.guards.SupersededMissing(violation) &&
-              O.exists(first(violation.superseded), (index) => index >= position)
-                ? ClaimLogViolation.cases.PredecessorNotEarlier.make({
-                    claim: violation.claim,
-                    superseded: violation.superseded
-                  })
-                : violation
-            )
+  const start: Fold = { accepted: A.empty(), found: A.empty() }
+  const folded = A.reduce(log, start, (state, row, position): Fold =>
+    AppendResult.match(appendProjection(state.accepted, row), {
+      Appended: (result) => ({ accepted: result.log, found: state.found }),
+      Refused: (result) => ({
+        accepted: state.accepted,
+        found: A.appendAll(
+          state.found,
+          A.map(result.violations, (violation) =>
+            ClaimLogViolation.guards.SupersededMissing(violation) &&
+            O.exists(first(violation.superseded), (index) => index >= position)
+              ? ClaimLogViolation.cases.PredecessorNotEarlier.make({
+                  claim: violation.claim,
+                  superseded: violation.superseded
+                })
+              : violation
           )
-        })
+        )
       })
+    })
   )
   return folded.found
 }

@@ -47,8 +47,10 @@ describe("ValidInterval", () => {
       const open = yield* decode({ validFrom: 1_000, validTo: null })
       const closed = yield* decode({ validFrom: 1_000, validTo: 2_000 })
       assertNone(open.validTo)
-      expect(yield* encode(open)).toStrictEqual({ validFrom: 1_000, validTo: null })
-      expect(yield* encode(closed)).toStrictEqual({ validFrom: 1_000, validTo: 2_000 })
+      const openEncoded = yield* encode(open)
+      const closedEncoded = yield* encode(closed)
+      expect(openEncoded).toStrictEqual({ validFrom: 1_000, validTo: null })
+      expect(closedEncoded).toStrictEqual({ validFrom: 1_000, validTo: 2_000 })
     })
   )
 
@@ -79,7 +81,8 @@ describe("ValidInterval", () => {
       const encoded = { name: "fact", validFrom: 1_000, validTo: null }
       const row = yield* ValidRow.decodeEffect(encoded)
       expect(holdsAt(row, at(1_000))).toBe(true)
-      expect(yield* ValidRow.encodeEffect(row)).toStrictEqual(encoded)
+      const reencoded = yield* ValidRow.encodeEffect(row)
+      expect(reencoded).toStrictEqual(encoded)
     })
   )
 })
@@ -93,8 +96,10 @@ describe("KnowledgeInterval", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const current = yield* decode({ expiredAt: null, recordedAt: 1_000 })
       const expired = yield* decode({ expiredAt: 2_000, recordedAt: 1_000 })
-      expect(yield* encode(current)).toStrictEqual({ expiredAt: null, recordedAt: 1_000 })
-      expect(yield* encode(expired)).toStrictEqual({ expiredAt: 2_000, recordedAt: 1_000 })
+      const currentEncoded = yield* encode(current)
+      const expiredEncoded = yield* encode(expired)
+      expect(currentEncoded).toStrictEqual({ expiredAt: null, recordedAt: 1_000 })
+      expect(expiredEncoded).toStrictEqual({ expiredAt: 2_000, recordedAt: 1_000 })
     })
   )
 
@@ -125,7 +130,8 @@ describe("KnowledgeInterval", () => {
       const encoded = { expiredAt: null, name: "fact", recordedAt: 1_000 }
       const row = yield* KnowledgeRow.decodeEffect(encoded)
       expect(knownAt(row, at(1_000))).toBe(true)
-      expect(yield* KnowledgeRow.encodeEffect(row)).toStrictEqual(encoded)
+      const reencoded = yield* KnowledgeRow.encodeEffect(row)
+      expect(reencoded).toStrictEqual(encoded)
     })
   )
 })
@@ -135,10 +141,10 @@ describe("interval schema laws", () => {
     "round-trips schema-derived intervals through their flat columns",
     [Arbitrary.schema(ValidInterval), Arbitrary.schema(KnowledgeInterval)],
     Effect.fnUntraced(function* ([valid, knowledge]): Effect.fn.Return<void, S.SchemaError> {
-      const validRoundTrip = yield* S.decodeEffect(ValidInterval)(yield* S.encodeEffect(ValidInterval)(valid))
-      const knowledgeRoundTrip = yield* S.decodeEffect(KnowledgeInterval)(
-        yield* S.encodeEffect(KnowledgeInterval)(knowledge)
-      )
+      const validEncoded = yield* S.encodeEffect(ValidInterval)(valid)
+      const validRoundTrip = yield* S.decodeEffect(ValidInterval)(validEncoded)
+      const knowledgeEncoded = yield* S.encodeEffect(KnowledgeInterval)(knowledge)
+      const knowledgeRoundTrip = yield* S.decodeEffect(KnowledgeInterval)(knowledgeEncoded)
       expect(S.toEquivalence(ValidInterval)(validRoundTrip, valid)).toBe(true)
       expect(S.toEquivalence(KnowledgeInterval)(knowledgeRoundTrip, knowledge)).toBe(true)
     })
@@ -146,17 +152,11 @@ describe("interval schema laws", () => {
 })
 
 describe("interval ordering", () => {
-  it.effect(
-    "rejects empty and inverted intervals",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const inverted = yield* Effect.exit(S.decodeEffect(ValidInterval)({ validFrom: 200, validTo: 100 }))
-      assertTrue(Exit.isFailure(inverted))
-      const empty = yield* Effect.exit(S.decodeEffect(ValidInterval)({ validFrom: 100, validTo: 100 }))
-      assertTrue(Exit.isFailure(empty))
-      const expiredFirst = yield* Effect.exit(S.decodeEffect(KnowledgeInterval)({ recordedAt: 200, expiredAt: 100 }))
-      assertTrue(Exit.isFailure(expiredFirst))
-    })
-  )
+  it("rejects empty and inverted intervals", () => {
+    assertNone(S.decodeUnknownOption(ValidInterval)({ validFrom: 200, validTo: 100 }))
+    assertNone(S.decodeUnknownOption(ValidInterval)({ validFrom: 100, validTo: 100 }))
+    assertNone(S.decodeUnknownOption(KnowledgeInterval)({ recordedAt: 200, expiredAt: 100 }))
+  })
 
   it.effect.prop(
     "every decoded interval is ordered",
@@ -165,16 +165,20 @@ describe("interval ordering", () => {
       const v = yield* Effect.exit(S.decodeEffect(ValidInterval)(valid))
       const k = yield* Effect.exit(S.decodeEffect(KnowledgeInterval)(knowledge))
       assertTrue(
-        Exit.match(v, {
-          onFailure: () => true,
-          onSuccess: (decoded) => isOrdered({ lower: decoded.validFrom, upper: decoded.validTo })
-        })
+        v.pipe(
+          Exit.match({
+            onFailure: () => true,
+            onSuccess: (decoded) => isOrdered({ lower: decoded.validFrom, upper: decoded.validTo })
+          })
+        )
       )
       assertTrue(
-        Exit.match(k, {
-          onFailure: () => true,
-          onSuccess: (decoded) => isOrdered({ lower: decoded.recordedAt, upper: decoded.expiredAt })
-        })
+        k.pipe(
+          Exit.match({
+            onFailure: () => true,
+            onSuccess: (decoded) => isOrdered({ lower: decoded.recordedAt, upper: decoded.expiredAt })
+          })
+        )
       )
     })
   )

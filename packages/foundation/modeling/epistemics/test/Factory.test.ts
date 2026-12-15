@@ -4,15 +4,24 @@ import * as S from "effect/Schema"
 
 import type { IdCodec, SchemaIdentity } from "@beep/epistemics/Factory/FactoryModel"
 import * as Identity from "@beep/identity/Identity"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 describe("Factory parameter types", () => {
   it("accepts branded string and number ids and any package composer", () => {
-    const partyId: IdCodec = S.String.pipe(S.brand("PartyId"))
-    const evidenceId: IdCodec = S.Int.check(S.isGreaterThan(0)).pipe(S.brand("EvidenceRowId"))
+    const partyId = S.String.pipe(
+      S.brand("PartyId"),
+      withStatics((schema) => ({ is: S.is(schema) }))
+    )
+    const evidenceId = S.Int.check(S.isGreaterThan(0)).pipe(
+      S.brand("EvidenceRowId"),
+      withStatics((schema) => ({ is: S.is(schema) }))
+    )
+    const codecs: ReadonlyArray<IdCodec> = [partyId, evidenceId]
     const domain: SchemaIdentity = Identity.make("@beep/epistemic-domain")
     const scratch: SchemaIdentity = Identity.make("@beep/scratch")
-    assertTrue(S.is(partyId)("party-1"))
-    assertTrue(S.is(evidenceId)(1))
+    expect(codecs).toHaveLength(2)
+    assertTrue(partyId.is("party-1"))
+    assertTrue(evidenceId.is(1))
     expect(scratch.id("Claim")).not.toBe(domain.id("Claim"))
   })
 })

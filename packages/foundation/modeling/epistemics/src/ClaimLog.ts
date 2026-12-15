@@ -16,6 +16,7 @@ import * as Eq from "effect/Equal"
 import { constTrue, dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
@@ -30,7 +31,7 @@ type Partition = HashMap.HashMap<string, ReadonlyArray<ClaimLogEntry>>
 
 type Partitions = HashMap.HashMap<ClaimLogEntry["scope"], Partition>
 
-const listOf = <Item>(found: O.Option<ReadonlyArray<Item>>): ReadonlyArray<Item> => A.flatten(A.fromOption(found))
+const listOf = <Item>(found: O.Option<ReadonlyArray<Item>>): ReadonlyArray<Item> => found.pipe(A.fromOption, A.flatten)
 
 const setOf = <Item>(found: O.Option<HashSet.HashSet<Item>>): HashSet.HashSet<Item> =>
   HashSet.fromIterable(A.flatMap(A.fromOption(found), (items) => A.fromIterable(items)))
@@ -110,13 +111,13 @@ const currentIntervals: {
   (entry: ClaimLogEntry): (intervals: Partitions) => ReadonlyArray<ClaimLogEntry>
   (intervals: Partitions, entry: ClaimLogEntry): ReadonlyArray<ClaimLogEntry>
 } = dual(2, (intervals: Partitions, entry: ClaimLogEntry): ReadonlyArray<ClaimLogEntry> =>
-  listOf(HashMap.get(partitionOrEmpty(HashMap.get(intervals, entry.scope)), entry.logicalKey))
+  intervals.pipe(HashMap.get(entry.scope), partitionOrEmpty, HashMap.get(entry.logicalKey), listOf)
 )
 
 const indexedPrefix = (index: PrefixIndex): PrefixView => ({
   get: (claim) => HashMap.get(index.byClaim, claim),
   last: index.last,
-  superseders: (claim) => setOf(HashMap.get(index.superseders, claim)),
+  superseders: (claim) => index.superseders.pipe(HashMap.get(claim), setOf),
   isSuperseded: (claim) => HashMap.has(index.superseders, claim),
   current: (entry) => currentIntervals(index.intervals, entry)
 })
@@ -125,7 +126,10 @@ const accept: {
   (entry: ClaimLogEntry): (index: PrefixIndex) => PrefixIndex
   (index: PrefixIndex, entry: ClaimLogEntry): PrefixIndex
 } = dual(2, (index: PrefixIndex, entry: ClaimLogEntry): PrefixIndex => {
-  const kept = A.filter(currentIntervals(index.intervals, entry), (row) => !O.contains(entry.supersedes, row.claim))
+  const kept = index.intervals.pipe(
+    currentIntervals(entry),
+    A.filter((row) => !O.contains(entry.supersedes, row.claim))
+  )
   return {
     last: O.some(entry),
     byClaim: HashMap.set(index.byClaim, entry.claim, entry),
@@ -142,7 +146,7 @@ const accept: {
       index.intervals,
       entry.scope,
       HashMap.set(
-        partitionOrEmpty(HashMap.get(index.intervals, entry.scope)),
+        index.intervals.pipe(HashMap.get(entry.scope), partitionOrEmpty),
         entry.logicalKey,
         ValidTime.guards.Interval(entry.valid) ? A.append(kept, entry) : kept
       )
@@ -335,7 +339,10 @@ export const checkClaimLog = (log: ReadonlyArray<ClaimLogEntry>): ReadonlyArray<
           state.violations,
           A.map(refused, (violation) =>
             ClaimLogViolation.guards.SupersededMissing(violation) &&
-            O.exists(HashMap.get(positions, violation.superseded), (position) => position >= at)
+            positions.pipe(
+              HashMap.get(violation.superseded),
+              O.exists((position) => position >= at)
+            )
               ? V.PredecessorNotEarlier.make({ claim: violation.claim, superseded: violation.superseded })
               : violation
           )
@@ -465,9 +472,9 @@ export const claimsAt: {
     })
   )
   return A.filter(log, (row) =>
-    O.exists(
-      HashMap.get(starts, row.claim),
-      (start) => !DateTime.isLessThan(asOf, start) && startsBefore(asOf, HashMap.get(ends, row.claim))
+    starts.pipe(
+      HashMap.get(row.claim),
+      O.exists((start) => !DateTime.isLessThan(asOf, start) && startsBefore(asOf, HashMap.get(ends, row.claim)))
     )
   )
 })
@@ -497,11 +504,10 @@ export const orphanedDerivations: {
    *
    * ```ts
    * import { orphanedDerivations } from "@beep/epistemics/ClaimLog"
-   * import { pipe } from "effect/Function"
    * import * as HashMap from "effect/HashMap"
    * import * as HashSet from "effect/HashSet"
    *
-   * HashSet.size(pipe(HashMap.empty(), orphanedDerivations(HashSet.empty()))) // => 0
+   * HashMap.empty().pipe(orphanedDerivations(HashSet.empty()), HashSet.size) // => 0
    * ```
    */
   (
@@ -532,36 +538,47 @@ export const orphanedDerivations: {
       HashMap.empty<ClaimId, HashSet.HashSet<ClaimId>>(),
       (index, parents, child) =>
         HashSet.reduce(parents, index, (inner, parent) =>
-          HashMap.set(inner, parent, HashSet.add(setOf(HashMap.get(inner, parent)), child))
+          HashMap.set(inner, parent, inner.pipe(HashMap.get(parent), setOf, HashSet.add(child)))
         )
     )
-    const remaining = HashMap.map(derivedFrom, (parents) => HashSet.size(HashSet.difference(parents, retracted)))
+    const remaining = HashMap.map(derivedFrom, (parents) => parents.pipe(HashSet.difference(retracted), HashSet.size))
     const frontier = derivedFrom.pipe(
       HashMap.toEntries,
       A.filterMap(([claim, parents]) =>
-        !HashSet.has(retracted, claim) && !HashSet.isEmpty(parents) && O.contains(HashMap.get(remaining, claim), 0)
+        !HashSet.has(retracted, claim) && !HashSet.isEmpty(parents) && remaining.pipe(HashMap.get(claim), O.contains(0))
           ? Result.succeed(claim)
           : Result.failVoid
       ),
       HashSet.fromIterable
     )
-    const step = (state: Orphaning): Orphaning =>
-      A.reduce(
-        A.fromIterable(state.frontier),
-        { remaining: state.remaining, frontier: HashSet.empty<ClaimId>(), flagged: state.flagged },
-        (outer, dead) =>
-          A.reduce(A.fromIterable(setOf(HashMap.get(dependents, dead))), outer, (inner, child) => {
-            if (HashSet.has(retracted, child)) return inner
-            const lowered = HashMap.modify(inner.remaining, child, (live) => live - 1)
-            return {
-              remaining: lowered,
-              frontier: O.contains(HashMap.get(lowered, child), 0)
-                ? HashSet.add(inner.frontier, child)
-                : inner.frontier,
-              flagged: inner.flagged
-            }
-          })
+    const step = (state: Orphaning): Orphaning => {
+      const start: Orphaning = {
+        remaining: state.remaining,
+        frontier: HashSet.empty<ClaimId>(),
+        flagged: state.flagged
+      }
+      return state.frontier.pipe(
+        A.fromIterable,
+        A.reduce(start, (outer: Orphaning, dead: ClaimId): Orphaning =>
+          dependents.pipe(
+            HashMap.get(dead),
+            setOf,
+            A.fromIterable,
+            A.reduce(outer, (inner: Orphaning, child: ClaimId): Orphaning => {
+              if (HashSet.has(retracted, child)) return inner
+              const lowered = HashMap.modify(inner.remaining, child, Num.decrement)
+              return {
+                remaining: lowered,
+                frontier: lowered.pipe(HashMap.get(child), O.contains(0))
+                  ? HashSet.add(inner.frontier, child)
+                  : inner.frontier,
+                flagged: inner.flagged
+              }
+            })
+          )
+        )
       )
+    }
     let state: Orphaning = { remaining, frontier, flagged: HashSet.empty() }
     while (!HashSet.isEmpty(state.frontier)) {
       state = step({

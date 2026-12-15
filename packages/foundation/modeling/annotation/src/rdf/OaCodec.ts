@@ -33,6 +33,7 @@ import { constant, dual, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Match from "effect/Match"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -46,15 +47,15 @@ import type { PreimageMintError } from "@beep/jsonc/Mint"
 import { definePreimage } from "@beep/jsonc/Mint"
 import type { WebAnnotationAnchorRefused } from "@beep/rdf/Adapters/WebAnnotation"
 import {
-  textAnchorToWebAnnotationTarget,
   WebAnnotationSelector,
   WebAnnotationTarget,
   WebAnnotationTextPositionSelector,
   WebAnnotationTextQuoteSelector,
+  textAnchorToWebAnnotationTarget,
   webAnnotationTargetToTextAnchor
 } from "@beep/rdf/Adapters/WebAnnotation"
 import type { CanonicalizationLimitExceeded } from "@beep/rdf/Canonical"
-import { canonicalDigest, DatasetDigest } from "@beep/rdf/Canonical"
+import { DatasetDigest, canonicalDigest } from "@beep/rdf/Canonical"
 import { instanceHash, instanceIri } from "@beep/rdf/InstanceIri"
 import * as Rdf from "@beep/rdf/Rdf"
 import { iri, mint } from "@beep/rdf/Registry"
@@ -67,8 +68,8 @@ import { convertPosition } from "@beep/text/OffsetUnit"
 import { SourceTextIdentity } from "@beep/text/SourceTextIdentity"
 import type { VerifiedSourceText } from "@beep/text/VerifiedTextAnchor"
 import {
-  toTextAnchorVerificationReceipt,
   VerifyTextAnchorAgainstVerifiedSourceInput,
+  toTextAnchorVerificationReceipt,
   verifyTextAnchorAgainstVerifiedSource
 } from "@beep/text/VerifiedTextAnchor"
 
@@ -846,7 +847,10 @@ const runQuads = (written: {
   readonly imported: O.Option<ImportedActivity>
 }): ReadonlyArray<Rdf.Quad> => [
   quad(written.run, V.specializationOf, written.content),
-  ...A.map(A.fromOption(written.at), (at) => quad(written.run, V.generatedAtTime, timeLiteral(at))),
+  ...written.at.pipe(
+    A.fromOption,
+    A.map((at) => quad(written.run, V.generatedAtTime, timeLiteral(at)))
+  ),
   ...O.match(written.imported, {
     onNone: () => generatedBy({ run: written.run, activity: instanceNode(written.activity) }),
     onSome: importedQuads(written.run)
@@ -897,8 +901,14 @@ const annotationTypeQuadsFor = (kinds: typeof OaKinds) => {
   )
   return (typed: { readonly subject: Rdf.NamedNode; readonly annotation: OaAnnotation }): ReadonlyArray<Rdf.Quad> => [
     quad(typed.subject, V.type, V.Annotation),
-    ...A.map(A.fromOption(kindIriOf(typed.annotation)), (kindIri) => quad(typed.subject, V.type, node(kindIri))),
-    ...A.map(A.fromOption(mentionClassOf(typed.annotation)), (klass) => quad(typed.subject, V.hasBody, node(klass)))
+    ...kindIriOf(typed.annotation).pipe(
+      A.fromOption,
+      A.map((kindIri) => quad(typed.subject, V.type, node(kindIri)))
+    ),
+    ...mentionClassOf(typed.annotation).pipe(
+      A.fromOption,
+      A.map((klass) => quad(typed.subject, V.hasBody, node(klass)))
+    )
   ]
 }
 
@@ -972,7 +982,10 @@ export const encodeOa = (kinds: typeof OaKinds): OaEncoder => {
     const sourceText = options.text.sourceText
     const annotations = HashMap.toEntries(document.annotations)
     const used = HashSet.fromIterable(A.flatMap(annotations, ([, annotation]) => A.fromIterable(annotation.targets)))
-    const rows = A.filter(HashMap.toEntries(document.anchors), ([id]) => HashSet.has(used, id))
+    const rows = document.anchors.pipe(
+      HashMap.toEntries,
+      A.filter(([id]) => HashSet.has(used, id))
+    )
     return Result.all(
       A.map(rows, ([id, row]) =>
         textAnchorToWebAnnotationTarget(row.receipt.anchor, { source: wireSource, sourceText }).pipe(
@@ -1001,8 +1014,10 @@ export const encodeOa = (kinds: typeof OaKinds): OaEncoder => {
               ] as const
           )
         )
-        const targetQuads = A.flatMap(A.fromIterable(HashMap.values(wireOf)), (wire) =>
-          A.flatMap(wire, targetSelectorQuads)
+        const targetQuads = wireOf.pipe(
+          HashMap.values,
+          A.fromIterable,
+          A.flatMap((wire) => A.flatMap(wire, targetSelectorQuads))
         )
         const annotationQuads = A.flatMap(annotations, ([id, annotation]) => {
           const subject = instanceNode(id)
@@ -1012,8 +1027,11 @@ export const encodeOa = (kinds: typeof OaKinds): OaEncoder => {
             ...A.map(targetIds, (target) => quad(subject, V.hasTarget, instanceNode(target))),
             ...A.flatMap(A.fromOption(nifClassFor(annotation)), (nifClass) =>
               A.flatMap(targetIds, (target) =>
-                A.flatMap(A.flatten(A.fromOption(HashMap.get(wireOf, target))), (wire) =>
-                  nifQuads({ ...wire, nifClass })
+                wireOf.pipe(
+                  HashMap.get(target),
+                  A.fromOption,
+                  A.flatten,
+                  A.flatMap((wire) => nifQuads({ ...wire, nifClass }))
                 )
               )
             )
@@ -1059,8 +1077,9 @@ const hasPredicate =
 const bySubjectKey = Order.mapInput(Order.String, keyOf)
 
 const indexOf = (dataset: Rdf.Dataset): Index => {
-  const quads = pipe(
-    A.map(A.filter(dataset.quads, isDefaultGraph), (q) => [Rdf.serializeQuad(q), q] as const),
+  const quads = dataset.quads.pipe(
+    A.filter(isDefaultGraph),
+    A.map((q) => [Rdf.serializeQuad(q), q] as const),
     HashMap.fromIterable,
     HashMap.values,
     A.fromIterable
@@ -1069,8 +1088,8 @@ const indexOf = (dataset: Rdf.Dataset): Index => {
   const bySubject = A.groupBy(quads, (q) => keyOf(q.subject))
   const runsOf = A.groupBy(A.filter(quads, hasPredicate(V.specializationOf)), (q) => keyOf(q.object))
   return {
-    about: (subject) => A.flatten(A.fromOption(R.get(bySubject, subject))),
-    runsOf: (annotation) => A.flatten(A.fromOption(R.get(runsOf, annotation))),
+    about: (subject) => R.get(bySubject, subject).pipe(A.fromOption, A.flatten),
+    runsOf: (annotation) => R.get(runsOf, annotation).pipe(A.fromOption, A.flatten),
     annotations: pipe(
       A.map(typed, (q) => [keyOf(q.subject), q.subject] as const),
       HashMap.fromIterable,
@@ -1114,7 +1133,7 @@ const naturalOf = (q: Rdf.Quad): O.Option<number> =>
 const DateTimeLexical = /^(-?)([1-9]\d{3,}|0\d{3})(-\d{2}-\d{2})(T\d{2}:\d{2}:\d{2})((?:\.\d+)?)(Z|[+-]\d{2}:\d{2}|)$/
 
 const ecmaYear = (year: number): string =>
-  year >= 0 && year <= 9999
+  Num.between(year, { minimum: 0, maximum: 9999 })
     ? Str.padStart(4, "0")(`${year}`)
     : `${year < 0 ? "-" : "+"}${Str.padStart(6, "0")(`${Math.abs(year)}`)}`
 
@@ -1154,9 +1173,12 @@ type StatedTime = {
 }
 
 const statedTime = (statements: ReadonlyArray<Rdf.Quad>): StatedTime => {
-  const read = (predicate: Rdf.NamedNode) =>
-    A.flatMap(A.filter(statements, hasPredicate(predicate)), (q) =>
-      A.map(A.fromOption(timeOf(q)), (at) => [q, at] as const)
+  const read = (predicate: Rdf.NamedNode): ReadonlyArray<readonly [Rdf.Quad, DateTime.Utc]> =>
+    A.flatMap(A.filter(statements, hasPredicate(predicate)), (q: Rdf.Quad) =>
+      timeOf(q).pipe(
+        A.fromOption,
+        A.map((at) => [q, at] as const)
+      )
     )
   const generated = read(V.generatedAtTime)
   const created = read(V.created)
@@ -1327,11 +1349,11 @@ const readSelectorIn =
         Result.flatMap(atMostOne(quads), (only) =>
           O.match(only, {
             onNone: () => Result.succeedNone,
-            onSome: (q) => Result.map(Result.fromOption(literalValue(q), refuseTarget), O.some)
+            onSome: (q) => literalValue(q).pipe(Result.fromOption(refuseTarget), Result.map(O.some))
           })
         )
       return Result.all({
-        exact: Result.fromOption(O.filter(O.flatMap(single(exacts), literalValue), Str.isNonEmpty), refuseTarget),
+        exact: single(exacts).pipe(O.flatMap(literalValue), O.filter(Str.isNonEmpty), Result.fromOption(refuseTarget)),
         prefix: literalOf(prefixes),
         suffix: literalOf(suffixes)
       }).pipe(
@@ -1668,11 +1690,17 @@ export const decodeOa = (kinds: typeof OaKinds): OaDecoder => {
         importedActivities: HashMap.fromIterable(
           A.flatMap(accepted, (candidate) =>
             A.flatMap(candidate.generations, (generation) =>
-              A.map(A.fromOption(generation.imported), (imported) => [generation.activity, imported] as const)
+              generation.imported.pipe(
+                A.fromOption,
+                A.map((imported) => [generation.activity, imported] as const)
+              )
             )
           )
         ),
-        residual: Rdf.makeDataset(A.filter(input.quads, (q) => !HashSet.has(consumed, Rdf.serializeQuad(q)))),
+        residual: input.quads.pipe(
+          A.filter((q) => !HashSet.has(consumed, Rdf.serializeQuad(q))),
+          Rdf.makeDataset
+        ),
         rejected
       })
     })
@@ -1752,12 +1780,21 @@ export const normalize: {
   /**
    * Data-last: project any input over one source IRI, its verified text and the import activity.
    *
-   * **Example** (Project inputs over one source)
+   * **Example** (Project every input of one source in a pipe)
    *
    * ```ts
+   * import { pipe } from "effect/Function"
+   * import type { ImportActivity } from "@beep/annotation/rdf/OaCodec"
    * import { normalize } from "@beep/annotation/rdf/OaCodec"
+   * import type { IRI } from "@beep/iri/Iri"
+   * import type * as Rdf from "@beep/rdf/Rdf"
+   * import type { VerifiedSourceText } from "@beep/text/VerifiedTextAnchor"
    *
-   * typeof normalize // => "function"
+   * const projectOver =
+   *   (source: IRI, text: VerifiedSourceText, importActivity: ImportActivity) => (input: Rdf.Dataset) =>
+   *     pipe(input, normalize({ source, text, importActivity }))
+   *
+   * typeof projectOver // => "function"
    * ```
    */
   (options: DecodeOptions): (input: Rdf.Dataset) => Effect.Effect<Rdf.Dataset, DecodeError, Digest.Digest>
@@ -1767,9 +1804,20 @@ export const normalize: {
    * **Example** (Project one input)
    *
    * ```ts
+   * import type { ImportActivity } from "@beep/annotation/rdf/OaCodec"
    * import { normalize } from "@beep/annotation/rdf/OaCodec"
+   * import type { IRI } from "@beep/iri/Iri"
+   * import type * as Rdf from "@beep/rdf/Rdf"
+   * import type { VerifiedSourceText } from "@beep/text/VerifiedTextAnchor"
    *
-   * typeof normalize // => "function"
+   * const projectOne = (input: {
+   *   readonly dataset: Rdf.Dataset
+   *   readonly source: IRI
+   *   readonly text: VerifiedSourceText
+   *   readonly importActivity: ImportActivity
+   * }) => normalize(input.dataset, input)
+   *
+   * typeof projectOne // => "function"
    * ```
    */
   (input: Rdf.Dataset, options: DecodeOptions): Effect.Effect<Rdf.Dataset, DecodeError, Digest.Digest>

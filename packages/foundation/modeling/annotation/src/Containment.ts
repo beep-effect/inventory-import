@@ -41,17 +41,20 @@ const locate = (input: {
   readonly document: AnnotationDocumentView
   readonly id: AnnotationId
 }): O.Option<Located> =>
-  O.flatMap(HashMap.get(input.document.annotations, input.id), (annotation) =>
-    O.all({
-      range: annotation.targets.pipe(
-        A.fromIterable,
-        O.liftPredicate((targets) => A.isReadonlyArrayEmpty(A.drop(targets, 1))),
-        O.flatMap(A.head),
-        O.flatMap((target) => HashMap.get(input.document.anchors, target)),
-        O.map(Anchored.range)
-      ),
-      level: input.level(annotation)
-    })
+  input.document.annotations.pipe(
+    HashMap.get(input.id),
+    O.flatMap((annotation) =>
+      O.all({
+        range: annotation.targets.pipe(
+          A.fromIterable,
+          O.liftPredicate((targets) => A.isReadonlyArrayEmpty(A.drop(targets, 1))),
+          O.flatMap(A.head),
+          O.flatMap((target) => HashMap.get(input.document.anchors, target)),
+          O.map(Anchored.range)
+        ),
+        level: input.level(annotation)
+      })
+    )
   )
 
 const covers: {

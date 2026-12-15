@@ -67,8 +67,9 @@ import { $I } from "../internal/identity.ts"
  * ```ts
  * import { NanopubId } from "@beep/epistemics/rdf/NanopubCodec"
  * import * as S from "effect/Schema"
+ * import * as Str from "effect/String"
  *
- * S.is(NanopubId)(`sha256:${"a".repeat(64)}`) // => true
+ * S.is(NanopubId)(`sha256:${Str.repeat(64)("a")}`) // => true
  * ```
  *
  * @category models
@@ -172,6 +173,8 @@ export const NanopubPreimage = definePreimage({
   }
 })
 
+const GoldenAgent = S.TaggedStruct("Person", { principal: S.String })
+
 /**
  * The `nanopub-agent/v1` preimage over one encoded asserting agent: the provenance graph names the agent by the
  * instance IRI of this hash.
@@ -190,7 +193,7 @@ export const NanopubAgentPreimage = definePreimage({
   domainTag: DomainTag.make("nanopub-agent/v1"),
   schema: S.Tuple([S.Json]),
   golden: {
-    preimage: [{ _tag: "Person", principal: "fixture" }],
+    preimage: [GoldenAgent.make({ principal: "fixture" })],
     hash: ContentHash.make("sha256:1b83e19ee6c45de593bd100226e92600e4b95eb14e1d652d36df79758ae81afe")
   }
 })
@@ -228,6 +231,7 @@ export const mintNanopubId: {
    * import { pipe } from "effect/Function"
    * import * as O from "effect/Option"
    * import * as Digest from "effect/crypto/Digest"
+   * import * as Str from "effect/String"
    *
    * const metadata = PublicationMetadata.make({
    *   publisher: IRI.make("https://example.org/publisher"),
@@ -235,7 +239,7 @@ export const mintNanopubId: {
    *   sourceDigest: O.none()
    * })
    * const id = await Effect.runPromise(
-   *   pipe(ClaimId.make(`sha256:${"a".repeat(64)}`), mintNanopubId(metadata), Effect.provide(Digest.layerWebCrypto))
+   *   pipe(ClaimId.make(`sha256:${Str.repeat(64)("a")}`), mintNanopubId(metadata), Effect.provide(Digest.layerWebCrypto))
    * )
    * id // => "sha256:9dc83c31afa5a7ea916e6b251bab9295a8b0ee6ad02b2c46a2ec59343595d8a5"
    * ```
@@ -254,6 +258,7 @@ export const mintNanopubId: {
    * import * as Effect from "effect/Effect"
    * import * as O from "effect/Option"
    * import * as Digest from "effect/crypto/Digest"
+   * import * as Str from "effect/String"
    *
    * const metadata = PublicationMetadata.make({
    *   publisher: IRI.make("https://example.org/publisher"),
@@ -261,7 +266,7 @@ export const mintNanopubId: {
    *   sourceDigest: O.none()
    * })
    * const id = await Effect.runPromise(
-   *   mintNanopubId(ClaimId.make(`sha256:${"a".repeat(64)}`), metadata).pipe(Effect.provide(Digest.layerWebCrypto))
+   *   mintNanopubId(ClaimId.make(`sha256:${Str.repeat(64)("a")}`), metadata).pipe(Effect.provide(Digest.layerWebCrypto))
    * )
    * id // => "sha256:9dc83c31afa5a7ea916e6b251bab9295a8b0ee6ad02b2c46a2ec59343595d8a5"
    * ```
@@ -285,8 +290,9 @@ export const mintNanopubId: {
  *
  * ```ts
  * import { NanopubId, NanopubIris, nanopubIris } from "@beep/epistemics/rdf/NanopubCodec"
+ * import * as Str from "effect/String"
  *
- * const id = NanopubId.make(`sha256:${"a".repeat(64)}`)
+ * const id = NanopubId.make(`sha256:${Str.repeat(64)("a")}`)
  * NanopubIris.equivalence(nanopubIris(id), nanopubIris(id)) // => true
  * ```
  *
@@ -338,7 +344,7 @@ const instanceSegment = Str.replace("sha256:", "sha256-")
  * import { NanopubId, nanopubIris } from "@beep/epistemics/rdf/NanopubCodec"
  * import * as Str from "effect/String"
  *
- * Str.endsWith("/assertion")(nanopubIris(NanopubId.make(`sha256:${"a".repeat(64)}`)).assertion) // => true
+ * Str.endsWith("/assertion")(nanopubIris(NanopubId.make(`sha256:${Str.repeat(64)("a")}`)).assertion) // => true
  * ```
  *
  * @category getters
@@ -763,8 +769,11 @@ const pubinfoQuads = (parts: {
         graph
       })
     ],
-    A.map(A.fromOption(parts.metadata.sourceDigest), (digest) =>
-      quadIn({ subject: publication, predicate: V.sourceDigest, object: Rdf.Literal.typed(digest, xsdString), graph })
+    parts.metadata.sourceDigest.pipe(
+      A.fromOption,
+      A.map((digest) =>
+        quadIn({ subject: publication, predicate: V.sourceDigest, object: Rdf.Literal.typed(digest, xsdString), graph })
+      )
     )
   )
 }
@@ -913,7 +922,7 @@ const placeProfile = (read: {
     })
     const profile = dedupeQuads(A.map(placed, ({ quad }) => quad))
     const inRole = (role: GraphRole): ReadonlyArray<Rdf.Quad> =>
-      A.filter(profile, (q) => O.contains(HashMap.get(roles, q.graph.value), role))
+      A.filter(profile, (q) => roles.pipe(HashMap.get(q.graph.value), O.contains(role)))
     yield* refuseUnless({
       ok: Eq.equals(keyOf(inRole(GraphRole.Enum.head)), keyOf(headQuads(read.iris))),
       reason: NanopubRefusal.Enum.HeadCardinality
@@ -939,12 +948,13 @@ const publicationMetadata = (read: {
   readonly iris: NanopubIris
   readonly pubinfo: ReadonlyArray<Rdf.Quad>
 }): Result.Result<PublicationMetadata, NanopubRefusal> =>
-  Result.flatMap(
-    Result.fromOption(readMetadata(read.pubinfo), () => NanopubRefusal.Enum.InvalidPublicationMetadata),
-    (metadata) =>
+  readMetadata(read.pubinfo).pipe(
+    Result.fromOption(() => NanopubRefusal.Enum.InvalidPublicationMetadata),
+    Result.flatMap((metadata) =>
       Eq.equals(keyOf(read.pubinfo), keyOf(pubinfoQuads({ iris: read.iris, metadata })))
         ? Result.succeed(metadata)
         : refusal(NanopubRefusal.Enum.InvalidPublicationMetadata)
+    )
   )
 
 class AssertedByJson extends S.Opaque<AssertedByJson, { readonly brand: unique symbol }>()(
@@ -1000,13 +1010,13 @@ export const makeNanopubCodec = <
 }) => {
   const { identity, ClaimCore } = options.binding
   const { ClaimRecord } = makeClaimRecords({ identity, core: ClaimCore })
-  type Core = S.Schema.Type<CoreCodec>
+  type Core = CoreCodec["Type"]
   class NanopubPublication extends S.Opaque<NanopubPublication, { readonly brand: unique symbol }>()(
     S.Struct({
       record: ClaimRecord.pipe(S.annotateKey({ description: "The checked claim record." })),
-      metadata: PublicationMetadata.pipe(S.annotateKey({ description: "The explicit publication metadata." }))
+      metadata: PublicationMetadata.annotateKey({ description: "The explicit publication metadata." })
     }).pipe(
-      identity.annotate("NanopubPublication", {
+      $I.annotate("NanopubPublication", {
         description: "A checked claim record and the explicit metadata of its publication."
       })
     )
@@ -1017,7 +1027,7 @@ export const makeNanopubCodec = <
       publication: NanopubId.pipe(S.annotateKey({ description: "The recomputed publication id." })),
       residual: Rdf.Dataset.pipe(S.annotateKey({ description: "The quads outside the profile." }))
     }).pipe(
-      identity.annotate("NanopubAccepted", {
+      $I.annotate("NanopubAccepted", {
         description: "An accepted profile publication, its recomputed id and the quads outside the profile."
       })
     )
@@ -1029,7 +1039,6 @@ export const makeNanopubCodec = <
     S.toTaggedUnion("_tag")
   )
   interface ProfileRead {
-    readonly _tag: "Read"
     readonly accepted: NanopubPublication
     readonly publication: NanopubId
     readonly profile: ReadonlyArray<Rdf.Quad>
@@ -1107,7 +1116,6 @@ export const makeNanopubCodec = <
     )
     const consumed = keyOf(profile)
     return {
-      _tag: "Read",
       accepted: NanopubPublication.make({ record: ClaimRecord.make({ claim: checked.claim, core }), metadata }),
       publication: native,
       profile,
@@ -1170,13 +1178,16 @@ export const makeNanopubCodec = <
   ): Effect.fn.Return<ProfileRead | NanopubForeign, NanopubRefusal | PreimageMintError, Digest.Digest> {
     const quads = A.fromIterable(input.quads)
     const iris = yield* Effect.fromResult(locateIris(quads))
-    return yield* O.match(O.map(instanceHash(iris.publication), NanopubId.make), {
-      onNone: () => readForeign({ input, quads, iris }),
-      onSome: (
-        native
-      ): Effect.Effect<ProfileRead | NanopubForeign, NanopubRefusal | PreimageMintError, Digest.Digest> =>
-        readNative({ input, quads, iris, native })
-    })
+    return yield* instanceHash(iris.publication).pipe(
+      O.map(NanopubId.make),
+      O.match({
+        onNone: () => readForeign({ input, quads, iris }),
+        onSome: (
+          native
+        ): Effect.Effect<ProfileRead | NanopubForeign, NanopubRefusal | PreimageMintError, Digest.Digest> =>
+          readNative({ input, quads, iris, native })
+      })
+    )
   })
 
   const read = (
@@ -1187,7 +1198,7 @@ export const makeNanopubCodec = <
     )
 
   const isRead = (reading: ProfileRead | NanopubForeign | NanopubRefused): reading is ProfileRead =>
-    reading._tag === "Read"
+    "profile" in reading
 
   const decode = Effect.fn("NanopubCodec.decode")(function* (
     input: Rdf.Dataset

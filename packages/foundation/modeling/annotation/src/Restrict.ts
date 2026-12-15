@@ -87,7 +87,7 @@ class OaRestrictionBroken extends S.TaggedError<OaRestrictionBroken, { readonly 
  * import * as HashSet from "effect/HashSet"
  *
  * const relations: ReadonlyArray<KindName<typeof DocumentKinds>> = ["RelationCandidate"]
- * HashSet.has(closure(DocumentKinds)(HashSet.fromIterable(relations)), "Mention") // => true
+ * HashSet.fromIterable(relations).pipe(closure(DocumentKinds), HashSet.has("Mention")) // => true
  * ```
  *
  * @category combinators
@@ -142,7 +142,7 @@ const tagged = (annotation: { readonly _tag: string }) => (name: string) =>
 export const restrict = <const Kinds extends KindRegistry>(kinds: Kinds) => {
   const close = closure(kinds)
   return (keep: HashSet.HashSet<KindName<Kinds>>) => {
-    const missing = HashSet.difference(close(keep), keep)
+    const missing = keep.pipe(close, HashSet.difference(keep))
     const kept: HashSet.HashSet<string> = keep
     return <Document extends AnnotationDocumentView>(
       document: Document

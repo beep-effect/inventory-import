@@ -16,6 +16,7 @@ import * as Digest from "effect/crypto/Digest"
 import { makeAnnotationDocument, makeDocumentCodec, referencesResolve } from "@beep/annotation/AnnotationDocument"
 import { AnnotationTargets } from "@beep/annotation/AnnotationId"
 import type { ClosedKindRegistry, KindRegistry } from "@beep/annotation/Kind"
+import { defineKind } from "@beep/annotation/Kind"
 import {
   Chunk,
   CorefCandidate,
@@ -29,12 +30,13 @@ import {
   TextDocument
 } from "@beep/annotation/Kinds"
 import { expand } from "@beep/rdf/Registry"
+import { TermIri } from "@beep/rdf/Term"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../src/internal/identity.ts"
 import { fcRuns } from "./support/fcRuns.ts"
 import { fixtureAnnotations, fixtureMentions, fixtureParts } from "./support/fixtures.ts"
-import { annotationIdOf } from "./support/generators.ts"
+import { annotationIdOf, kindNameOf } from "./support/generators.ts"
 
 const closedAtTypeLevel: ReadonlyArray<ClosedKindRegistry<KindRegistry>> = [
   ExtractionKinds satisfies ClosedKindRegistry<typeof ExtractionKinds>,
@@ -52,12 +54,20 @@ const AnyCase = makeAnnotationDocument(DocumentKinds).Annotation
 const ExtractionCase = makeAnnotationDocument(ExtractionKinds).Annotation
 
 class EncodedCase extends S.Opaque<EncodedCase, { readonly brand: unique symbol }>()(
-  S.Struct({ _tag: S.String, body: S.Unknown }).pipe(
-    $I.annotate("EncodedCase", { description: "The tag and JSON body of one encoded annotation." })
+  S.Struct({ body: S.Unknown }).pipe(
+    $I.annotate("EncodedCase", { description: "The JSON body of one encoded annotation." })
   )
 ) {
   static readonly decodeUnknownResult = S.decodeUnknownResult(EncodedCase)
 }
+
+const Unregistered = defineKind({
+  name: "Unknown",
+  iri: TermIri.make("https://example.org/Unknown"),
+  body: S.Struct({}),
+  references: [],
+  referencedIds: () => A.empty()
+})
 
 const widen = S.decodeUnknownEffect(S.toType(TextDocument))
 
@@ -126,8 +136,8 @@ describe("@beep/annotation kinds", () => {
 
   it("encodes each body to its JSON form", () => {
     const encoded = A.map(fixtureAnnotations, (annotation) => {
-      const { _tag, body } = encodeCase(annotation)
-      return [_tag, body] as const
+      const { body } = encodeCase(annotation)
+      return [kindNameOf(annotation), body] as const
     })
     const examiner = annotationIdOf(fixtureMentions.examiner)
     const claim = annotationIdOf(fixtureMentions.claim)
@@ -176,7 +186,7 @@ describe("@beep/annotation kinds", () => {
     const view = {
       text: fixtureParts.text,
       anchors: HashMap.empty(),
-      annotations: HashMap.make([annotationIdOf(first), { _tag: "Unknown", targets: first.targets, body: {} }]),
+      annotations: HashMap.make([annotationIdOf(first), Unregistered.case.make({ targets: first.targets, body: {} })]),
       attribution: HashMap.empty()
     }
     expect(referencesResolve(DocumentKinds)(view)).toBe(false)

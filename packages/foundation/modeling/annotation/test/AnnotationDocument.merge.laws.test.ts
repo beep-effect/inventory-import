@@ -41,7 +41,7 @@ const generationsOf: {
   (id: AnnotationId): (document: TextDocument) => HashSet.HashSet<Generation>
   (document: TextDocument, id: AnnotationId): HashSet.HashSet<Generation>
 } = dual(2, (document: TextDocument, id: AnnotationId): HashSet.HashSet<Generation> =>
-  HashSet.fromIterable(A.flatMap(A.fromOption(HashMap.get(document.attribution, id)), A.fromIterable))
+  document.attribution.pipe(HashMap.get(id), A.fromOption, A.flatMap(A.fromIterable), HashSet.fromIterable)
 )
 
 const sameCapture = S.toEquivalence(SourceTextIdentity)
@@ -54,8 +54,11 @@ const conflictOrder = Order.combine(
 )
 
 const timed = (document: TextDocument) =>
-  A.flatMap(A.fromIterable(document.attribution), ([annotation, generations]) =>
-    A.map(A.fromIterable(generations), ({ activity, at }) => ({ annotation, activity, at }))
+  document.attribution.pipe(
+    A.fromIterable,
+    A.flatMap(([annotation, generations]) =>
+      A.map(A.fromIterable(generations), ({ activity, at }) => ({ annotation, activity, at }))
+    )
   )
 
 const leastConflictReadFromDesign: {

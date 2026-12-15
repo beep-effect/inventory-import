@@ -4,16 +4,18 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import { validAt } from "@beep/epistemics/Claim/ClaimBehavior"
-import { makeClaimReview, ReviewTag, ValidTime } from "@beep/epistemics/Claim/ClaimModel"
+import { ReviewTag, ValidTime, makeClaimReview } from "@beep/epistemics/Claim/ClaimModel"
+import { Confidence, ReportedConfidence } from "@beep/epistemics/Confidence"
 import type { SchemaIdentity } from "@beep/epistemics/Factory/FactoryModel"
 import * as Identity from "@beep/identity/Identity"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { fcRuns } from "./support/fcRuns.ts"
 import { $T } from "./support/identity.ts"
@@ -29,7 +31,6 @@ const bind = (identity: SchemaIdentity) =>
   })
 
 const review = bind($T)
-const absent = { _tag: "Absent", reason: "not-assessed" } as const
 const basis = Str.repeat(64)("b")
 const disposition = (value: string) => ({
   disposition: value,
@@ -53,34 +54,45 @@ describe("Claim review vocabulary", () => {
 
   it.effect(
     "rejects a review state whose disposition contradicts its tag",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decode = S.decodeUnknownEffect(review.ReviewState)
-      const accepted = yield* Effect.exit(decode({ _tag: "Accepted", disposition: disposition("Accepted") }))
-      const mismatched = yield* Effect.exit(decode({ _tag: "Accepted", disposition: disposition("Rejected") }))
-      assertTrue(Exit.isSuccess(accepted))
-      assertTrue(Exit.isFailure(mismatched))
+      const Accepted = review.ReviewState.cases.Accepted
+      const reviewed = yield* S.decodeUnknownEffect(Accepted.fields.disposition)(disposition("Accepted"))
+      const encoded = yield* S.encodeEffect(review.ReviewState)(Accepted.make({ disposition: reviewed }))
+      const accepted = yield* decode(encoded)
+      const mismatched = yield* Effect.flip(decode(Struct.assign(encoded, { disposition: disposition("Rejected") })))
+      assertTrue(review.ReviewState.guards.Accepted(accepted))
+      expect(mismatched).toBeInstanceOf(S.SchemaError)
     })
   )
 
   it.effect(
     "keeps five independent signals and accepts reported extractor confidence",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const reported = {
-        sourceTrust: absent,
-        sourceAssertedConfidence: absent,
-        extractorConfidence: {
-          _tag: "Present",
-          value: { _tag: "ReportedConfidence", value: 0, method: "synthetic-report" }
-        },
-        validator: absent,
-        reviewer: { _tag: "Present", value: disposition("Abstained") }
-      }
+      const signals = review.EvidenceSignals.fields
+      const reviewer = yield* S.decodeUnknownEffect(review.ReviewerDisposition)(disposition("Abstained"))
+      const reported = yield* S.encodeEffect(review.EvidenceSignals)(
+        review.EvidenceSignals.make({
+          sourceTrust: signals.sourceTrust.cases.Absent.make({ reason: "not-assessed" }),
+          sourceAssertedConfidence: signals.sourceAssertedConfidence.cases.Absent.make({ reason: "not-assessed" }),
+          extractorConfidence: signals.extractorConfidence.cases.Present.make({
+            value: ReportedConfidence.make({
+              value: Confidence.make(0),
+              method: "synthetic-report",
+              producer: O.none()
+            })
+          }),
+          validator: signals.validator.cases.Absent.make({ reason: "not-assessed" }),
+          reviewer: signals.reviewer.cases.Present.make({ value: reviewer })
+        })
+      )
       const decoded = yield* S.decodeUnknownEffect(review.EvidenceSignals)(reported)
-      expect(yield* S.encodeEffect(review.EvidenceSignals)(decoded)).toEqual(reported)
-      const missing = yield* Effect.exit(
+      const reencoded = yield* S.encodeEffect(review.EvidenceSignals)(decoded)
+      expect(reencoded).toEqual(reported)
+      const missing = yield* Effect.flip(
         S.decodeUnknownEffect(review.EvidenceSignals)({ ...reported, validator: undefined })
       )
-      assertTrue(Exit.isFailure(missing))
+      expect(missing).toBeInstanceOf(S.SchemaError)
     })
   )
 
@@ -103,9 +115,12 @@ describe("Claim review vocabulary", () => {
 describe("ValidTime", () => {
   it.effect(
     "rejects an inverted Interval valid time",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const exit = yield* Effect.exit(S.decodeEffect(ValidTime)({ _tag: "Interval", validFrom: 10, validTo: 5 }))
-      assertTrue(Exit.isFailure(exit))
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const inverted = yield* S.encodeEffect(ValidTime.cases.Interval)(
+        ValidTime.cases.Interval.make({ validFrom: DateTime.makeUnsafe(10), validTo: O.some(DateTime.makeUnsafe(5)) })
+      )
+      const refused = yield* Effect.flip(S.decodeEffect(ValidTime)(inverted))
+      expect(refused).toBeInstanceOf(S.SchemaError)
     })
   )
 
@@ -116,7 +131,10 @@ describe("ValidTime", () => {
   it.effect(
     "selects instants inside a half-open interval",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const interval = yield* S.decodeEffect(ValidTime)({ _tag: "Interval", validFrom: 10, validTo: 20 })
+      const encoded = yield* S.encodeEffect(ValidTime)(
+        ValidTime.cases.Interval.make({ validFrom: DateTime.makeUnsafe(10), validTo: O.some(DateTime.makeUnsafe(20)) })
+      )
+      const interval = yield* S.decodeEffect(ValidTime)(encoded)
       assertTrue(validAt(interval, DateTime.makeUnsafe(10)))
       assertFalse(validAt(DateTime.makeUnsafe(20))(interval))
     })
@@ -124,14 +142,17 @@ describe("ValidTime", () => {
 })
 
 describe("Claim review vocabulary properties", () => {
-  const json = S.fromJsonString(review.EvidenceSignals)
+  const json = S.fromJsonString(review.EvidenceSignals).pipe(
+    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
+  )
   const equivalent = S.toEquivalence(review.EvidenceSignals)
 
   it.effect.prop(
     "every generated evidence-signal set survives its JSON codec unchanged",
     [Arbitrary.schema(review.EvidenceSignals)],
     Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
-      const decoded = yield* S.decodeEffect(json)(yield* S.encodeEffect(json)(value))
+      const encoded = yield* json.encodeEffect(value)
+      const decoded = yield* json.decodeEffect(encoded)
       assertTrue(equivalent(decoded, value))
     }),
     { arbitrary: fcRuns(50) }

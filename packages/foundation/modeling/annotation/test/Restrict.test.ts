@@ -11,11 +11,11 @@ import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
 import { DocumentKinds, OaDocument, OaKinds } from "@beep/annotation/Kinds"
-import { closure, RestrictionNotClosed, restrict, restrictToOa } from "@beep/annotation/Restrict"
+import { RestrictionNotClosed, closure, restrict, restrictToOa } from "@beep/annotation/Restrict"
 
 import { fcRuns } from "./support/fcRuns.ts"
 import { codec, fixtureParts, fixtureRows } from "./support/fixtures.ts"
-import { documentCase, kindSet, occurrenceOf } from "./support/generators.ts"
+import { documentCase, kindNameOf, kindSet, occurrenceOf } from "./support/generators.ts"
 
 const runs = { arbitrary: fcRuns(60) }
 
@@ -30,12 +30,7 @@ const oaNames: ReadonlyArray<string> = R.keys(OaKinds)
 type AssembleError = Effect.Error<ReturnType<typeof codec.assemble>>
 
 const tagsOf = (document: { readonly annotations: HashMap.HashMap<unknown, { readonly _tag: string }> }) =>
-  document.annotations.pipe(
-    HashMap.values,
-    A.fromIterable,
-    A.map((annotation) => annotation._tag),
-    A.sort(Str.Order)
-  )
+  document.annotations.pipe(HashMap.values, A.fromIterable, A.map(kindNameOf), A.sort(Str.Order))
 
 it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("@beep/annotation restriction", (it) => {
   it.effect("closes a kind set under body references", () =>

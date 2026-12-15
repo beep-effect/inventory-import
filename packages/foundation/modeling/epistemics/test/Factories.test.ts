@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -80,7 +81,7 @@ const identifierOf = (schema: S.Top): unknown => S.resolveAnnotations(schema)?.i
 const decode =
   <Schema extends S.Top & { readonly DecodingServices: never }>(schema: Schema) =>
   (input: unknown): Schema["Type"] =>
-    S.decodeUnknownSync(schema)(input)
+    S.decodeUnknownResult(schema)(input).pipe(Result.getOrThrow)
 
 const sourceDigest = SourceTextDigest.make("sha256:1e7dc6d6c16565406afd121a89164b990879f5f47695e03b9c3fd0f07395a4ca")
 const source = SourceTextIdentity.make({
@@ -188,15 +189,13 @@ describe("second binding of the evidence factories", () => {
 
   it("decides review applicability over a local reviewer and claim reference", () => {
     const basisSchemas = makeClaimEvidenceBasis({ identity: $T, claimRef: PartyClaimId })
-    class Basis extends S.Opaque<Basis, { readonly brand: unique symbol }>()(basisSchemas.ClaimEvidenceBasisSchema) {}
+    const Basis = basisSchemas.ClaimEvidenceBasisSchema
     const reviewSchemas = makeClaimEvidenceReview({
       identity: $T,
       ClaimEvidenceBasis: Basis,
       reviewer: S.NonEmptyString
     })
-    class Review extends S.Opaque<Review, { readonly brand: unique symbol }>()(
-      reviewSchemas.ClaimEvidenceReviewSchema
-    ) {}
+    const Review = reviewSchemas.ClaimEvidenceReviewSchema
     const status = makeClaimEvidenceReviewStatus({
       identity: $T,
       ClaimEvidenceBasis: Basis,
@@ -227,9 +226,9 @@ describe("second binding of the evidence factories", () => {
     const verified = status.ClaimEvidenceVerification.cases.Verified.make({})
     const unverified = status.ClaimEvidenceVerification.cases.Unverified.make({ reason: "StaleSource" })
 
-    expect(reviewStatusFor(basis, verified, O.none())._tag).toBe("Pending")
-    expect(reviewStatusFor(basis, verified, O.some(review))._tag).toBe("Current")
-    expect(reviewStatusFor(basis, unverified, O.some(review))._tag).toBe("Stale")
+    assertTrue(status.ClaimEvidenceReviewStatus.guards.Pending(reviewStatusFor(basis, verified, O.none())))
+    assertTrue(status.ClaimEvidenceReviewStatus.guards.Current(reviewStatusFor(basis, verified, O.some(review))))
+    assertTrue(status.ClaimEvidenceReviewStatus.guards.Stale(reviewStatusFor(basis, unverified, O.some(review))))
   })
 })
 
@@ -323,7 +322,7 @@ const SEED_THAT_EXHAUSTED_FILTERED_FACTS = 433213354620349
 const refusedAt = <Value>(check: {
   readonly result: Result.Result<Value, S.SchemaError>
   readonly refusal: string
-}): Result.Result<Value, boolean> => Result.mapError(failureMessage(check.result), Str.includes(check.refusal))
+}): Result.Result<Value, boolean> => check.result.pipe(failureMessage, Result.mapError(Str.includes(check.refusal)))
 
 const basisFor = (sides: {
   readonly left: A.NonEmptyReadonlyArray<string>
@@ -391,27 +390,27 @@ describe("second binding of the contradiction factories", () => {
       const samples = yield* Arbitrary.sampleEffect(arbitraries.ContradictionCandidateContentArbitrary, { count: 10 })
       A.forEach(samples, (content) => {
         assertTrue(S.is(CandidateContent)(content))
-        Result.match(failureMessage(behavior.contradictionCandidateDigest(content)), {
-          onSuccess: (digest) => expect(digest).toMatch(/^[0-9a-f]{64}$/),
-          onFailure: (message) =>
-            expect(
-              message,
-              "this binding's ids are free S.String, so a sample can hold an unpaired surrogate, which the seal refuses typed"
-            ).toMatch(/LoneSurrogate at "\//)
-        })
+        behavior.contradictionCandidateDigest(content).pipe(
+          failureMessage,
+          Result.match({
+            onSuccess: (digest) => expect(digest).toMatch(/^[0-9a-f]{64}$/),
+            onFailure: (message) =>
+              expect(
+                message,
+                "this binding's ids are free S.String, so a sample can hold an unpaired surrogate, which the seal refuses typed"
+              ).toMatch(/LoneSurrogate at "\//)
+          })
+        )
       })
       const matchBases = yield* Arbitrary.sampleEffect(arbitraries.ContradictionMatchBasisArbitrary, { count: 10 })
-      A.forEach(matchBases, (basis) => expect(S.is(MatchBasis)(basis)).toBe(true))
+      A.forEach(matchBases, (basis) => assertTrue(S.is(MatchBasis)(basis)))
     })
   )
 
   it.effect(
     "samples candidate content on fixed seeds without exhausting the generator",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Arbitrary.SampleError> {
-      const seeds = A.prepend(
-        A.makeBy(FIXED_SAMPLER_SEED_COUNT, (index) => index + 1),
-        SEED_THAT_EXHAUSTED_FILTERED_FACTS
-      )
+      const seeds = A.prepend(A.makeBy(FIXED_SAMPLER_SEED_COUNT, Num.increment), SEED_THAT_EXHAUSTED_FILTERED_FACTS)
       for (const seed of seeds) {
         const samples = yield* Arbitrary.sampleEffect(arbitraries.ContradictionCandidateContentArbitrary, {
           count: 10,

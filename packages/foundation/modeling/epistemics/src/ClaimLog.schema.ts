@@ -119,6 +119,11 @@ export declare namespace ClaimLogViolation {
    * @category models
    */
   export type DuplicateId = Extract<ClaimLogViolation, { readonly _tag: "DuplicateId" }>
+  /**
+   * The wire representation of the `DuplicateId` case of `ClaimLogViolation` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DuplicateId {
     /**
      * Encoded representation of the `DuplicateId` case.
@@ -136,6 +141,11 @@ export declare namespace ClaimLogViolation {
    * @category models
    */
   export type CoreKeyMismatch = Extract<ClaimLogViolation, { readonly _tag: "CoreKeyMismatch" }>
+  /**
+   * The wire representation of the `CoreKeyMismatch` case of `ClaimLogViolation` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace CoreKeyMismatch {
     /**
      * Encoded representation of the `CoreKeyMismatch` case.
@@ -153,6 +163,11 @@ export declare namespace ClaimLogViolation {
    * @category models
    */
   export type SupersessionFork = Extract<ClaimLogViolation, { readonly _tag: "SupersessionFork" }>
+  /**
+   * The wire representation of the `SupersessionFork` case of `ClaimLogViolation` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace SupersessionFork {
     /**
      * Encoded representation of the `SupersessionFork` case.
@@ -171,6 +186,11 @@ export declare namespace ClaimLogViolation {
    * @category models
    */
   export type SupersededMissing = Extract<ClaimLogViolation, { readonly _tag: "SupersededMissing" }>
+  /**
+   * The wire representation of the `SupersededMissing` case of `ClaimLogViolation` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace SupersededMissing {
     /**
      * Encoded representation of the `SupersededMissing` case.
@@ -189,6 +209,11 @@ export declare namespace ClaimLogViolation {
    * @category models
    */
   export type PredecessorNotEarlier = Extract<ClaimLogViolation, { readonly _tag: "PredecessorNotEarlier" }>
+  /**
+   * The wire representation of the `PredecessorNotEarlier` case of `ClaimLogViolation` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace PredecessorNotEarlier {
     /**
      * Encoded representation of the `PredecessorNotEarlier` case.
@@ -207,6 +232,11 @@ export declare namespace ClaimLogViolation {
    * @category models
    */
   export type SupersededAcrossPartitions = Extract<ClaimLogViolation, { readonly _tag: "SupersededAcrossPartitions" }>
+  /**
+   * The wire representation of the `SupersededAcrossPartitions` case of `ClaimLogViolation` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace SupersededAcrossPartitions {
     /**
      * Encoded representation of the `SupersededAcrossPartitions` case.
@@ -225,6 +255,11 @@ export declare namespace ClaimLogViolation {
    * @category models
    */
   export type StartsBeforeSuperseded = Extract<ClaimLogViolation, { readonly _tag: "StartsBeforeSuperseded" }>
+  /**
+   * The wire representation of the `StartsBeforeSuperseded` case of `ClaimLogViolation` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace StartsBeforeSuperseded {
     /**
      * Encoded representation of the `StartsBeforeSuperseded` case.
@@ -243,6 +278,11 @@ export declare namespace ClaimLogViolation {
    * @category models
    */
   export type StartsBeforeGeneration = Extract<ClaimLogViolation, { readonly _tag: "StartsBeforeGeneration" }>
+  /**
+   * The wire representation of the `StartsBeforeGeneration` case of `ClaimLogViolation` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace StartsBeforeGeneration {
     /**
      * Encoded representation of the `StartsBeforeGeneration` case.
@@ -260,6 +300,11 @@ export declare namespace ClaimLogViolation {
    * @category models
    */
   export type KnowledgeStartRegression = Extract<ClaimLogViolation, { readonly _tag: "KnowledgeStartRegression" }>
+  /**
+   * The wire representation of the `KnowledgeStartRegression` case of `ClaimLogViolation` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace KnowledgeStartRegression {
     /**
      * Encoded representation of the `KnowledgeStartRegression` case.
@@ -278,6 +323,11 @@ export declare namespace ClaimLogViolation {
    * @category models
    */
   export type ParentMissing = Extract<ClaimLogViolation, { readonly _tag: "ParentMissing" }>
+  /**
+   * The wire representation of the `ParentMissing` case of `ClaimLogViolation` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ParentMissing {
     /**
      * Encoded representation of the `ParentMissing` case.
@@ -296,6 +346,11 @@ export declare namespace ClaimLogViolation {
    * @category models
    */
   export type ParentStartsLater = Extract<ClaimLogViolation, { readonly _tag: "ParentStartsLater" }>
+  /**
+   * The wire representation of the `ParentStartsLater` case of `ClaimLogViolation` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ParentStartsLater {
     /**
      * Encoded representation of the `ParentStartsLater` case.
@@ -314,6 +369,11 @@ export declare namespace ClaimLogViolation {
    * @category models
    */
   export type ValidTimeOverlap = Extract<ClaimLogViolation, { readonly _tag: "ValidTimeOverlap" }>
+  /**
+   * The wire representation of the `ValidTimeOverlap` case of `ClaimLogViolation` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ValidTimeOverlap {
     /**
      * Encoded representation of the `ValidTimeOverlap` case.
@@ -377,6 +437,11 @@ export declare namespace AppendResult {
    * @category models
    */
   export type Appended = Extract<AppendResult, { readonly _tag: "Appended" }>
+  /**
+   * The wire representation of the `Appended` case of `AppendResult` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Appended {
     /**
      * Encoded representation of the `Appended` case.
@@ -394,6 +459,11 @@ export declare namespace AppendResult {
    * @category models
    */
   export type Refused = Extract<AppendResult, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `AppendResult` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
     /**
      * Encoded representation of the `Refused` case.
@@ -403,7 +473,7 @@ export declare namespace AppendResult {
     export interface Encoded {
       readonly _tag: "Refused"
       readonly log: ReadonlyArray<ClaimLogEntry.Encoded>
-      readonly violations: readonly [ClaimLogViolation.Encoded, ...Array<ClaimLogViolation.Encoded>]
+      readonly violations: readonly [ClaimLogViolation.Encoded, ...ReadonlyArray<ClaimLogViolation.Encoded>]
     }
   }
   /**

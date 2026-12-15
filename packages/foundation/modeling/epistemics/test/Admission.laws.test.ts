@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest"
-import { assertFailure } from "@effect/vitest/utils"
+import { assertFailure, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -13,27 +13,32 @@ import * as Digest from "effect/crypto/Digest"
 import {
   ClaimSetPreimage,
   GenerationFact,
-  makeAdmissionArrows,
   RetractionPreimage,
   SourceResolution,
-  TrustedClaimBinding
+  TrustedClaimBinding,
+  makeAdmissionArrows
 } from "@beep/epistemics/Admission"
 import { ClaimId } from "@beep/epistemics/ClaimCoreSchema"
 import type { PreimageGoldenError, PreimageMintError } from "@beep/jsonc/Mint"
 import { ActivityId } from "@beep/schema/ContentHash"
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { TextAnchor } from "@beep/text/TextAnchor"
 import { TextAnchorVerificationReceipt } from "@beep/text/VerifiedTextAnchor"
 
 import type { FixtureError } from "./support/Admissions.ts"
 import { accepted, fixture, flow, requestFor, tagOf, tokenFor } from "./support/Admissions.ts"
-import { activity, Claims, Core } from "./support/Claims.ts"
+import { Claims, Core, activity } from "./support/Claims.ts"
 import { $T } from "./support/identity.ts"
 
 const id = (char: string): ClaimId => ClaimId.make(`sha256:${Str.repeat(64)(char)}`)
 const utc = DateTime.makeUnsafe
 const isAdmission = S.is(Claims.Admission)
-const TokenJson = S.toCodecJson(Claims.HumanAdmissionToken)
-const AdmissionJson = S.toCodecJson(Claims.Admission)
+const TokenJson = S.toCodecJson(Claims.HumanAdmissionToken).pipe(
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
+)
+const AdmissionJson = S.toCodecJson(Claims.Admission).pipe(
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
+)
 const ownerRefuses = makeAdmissionArrows({
   identity: Claims.identity,
   ClaimCore: Claims.ClaimCore,
@@ -180,7 +185,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("scoped admission arr
         ...A.makeBy(5, () => "InvalidToken")
       ])
       const owner = yield* ownerRefuses.admit(request)
-      expect(owner._tag).toBe("Refused")
+      assertTrue(ownerRefuses.AdmissionResult.guards.Refused(owner))
     })
   )
 
@@ -189,7 +194,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("scoped admission arr
     Effect.fnUntraced(function* (reason): Effect.fn.Return<void, FixtureError | S.SchemaError, Digest.Digest> {
       const value = yield* fixture()
       const request = requestFor(value)
-      const binding = yield* S.decodeEffect(TrustedClaimBinding)({ _tag: "Unavailable", reason })
+      const binding = TrustedClaimBinding.cases.Unavailable.make({ reason })
       const result = yield* flow.admit({
         ...request,
         ports: { ...request.ports, resolveBinding: () => Effect.succeed(binding) }

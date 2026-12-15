@@ -20,10 +20,11 @@ import type { IdentityConfig, SchemaIdentity } from "../Factory/FactoryModel.ts"
  * ```ts
  * import { makeClaimStateCounts } from "@beep/epistemics/ClaimProjection/ClaimProjectionViewModel"
  * import * as Identity from "@beep/identity/Identity"
+ * import * as R from "effect/Record"
  *
  * const { ClaimStateCountsSchema } = makeClaimStateCounts({ identity: Identity.make("@beep/scratch") })
  *
- * Object.keys(ClaimStateCountsSchema.fields) // => ["candidate", "shape_valid", "consistency_checked", "admitted"]
+ * R.keys(ClaimStateCountsSchema.fields) // => ["candidate", "shape_valid", "consistency_checked", "admitted"]
  * ```
  *
  * @category constructors
@@ -57,6 +58,7 @@ export const makeClaimStateCounts = (config: IdentityConfig) => ({
  *   makeClaimStateCounts
  * } from "@beep/epistemics/ClaimProjection/ClaimProjectionViewModel"
  * import * as Identity from "@beep/identity/Identity"
+ * import * as R from "effect/Record"
  * import * as S from "effect/Schema"
  *
  * const identity = Identity.make("@beep/scratch")
@@ -67,7 +69,7 @@ export const makeClaimStateCounts = (config: IdentityConfig) => ({
  *   claimRef: S.String
  * })
  *
- * Object.keys(ClaimProjectionViewSchema.fields) // => ["total", "counts", "admittedKeys"]
+ * R.keys(ClaimProjectionViewSchema.fields) // => ["total", "counts", "admittedKeys"]
  * ```
  *
  * @category constructors

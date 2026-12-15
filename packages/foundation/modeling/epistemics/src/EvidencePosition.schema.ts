@@ -12,7 +12,8 @@
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { type AbsenceReason, makeSignal } from "@beep/schema/Signal"
+import type { AbsenceReason } from "@beep/schema/Signal"
+import { makeSignal } from "@beep/schema/Signal"
 import { TextAnchor } from "@beep/text/TextAnchor"
 
 import { ReportedConfidence } from "./Confidence.schema.ts"
@@ -46,6 +47,11 @@ export declare namespace ExtractorConfidence {
    * @category models
    */
   export type Present = Extract<ExtractorConfidence, { readonly _tag: "Present" }>
+  /**
+   * The wire representation of the `Present` case of `ExtractorConfidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Present {
     /**
      * Encoded representation of {@link ExtractorConfidence.Present}.
@@ -63,6 +69,11 @@ export declare namespace ExtractorConfidence {
    * @category models
    */
   export type Absent = Extract<ExtractorConfidence, { readonly _tag: "Absent" }>
+  /**
+   * The wire representation of the `Absent` case of `ExtractorConfidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Absent {
     /**
      * Encoded representation of {@link ExtractorConfidence.Absent}.

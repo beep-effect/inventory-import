@@ -17,7 +17,7 @@ import { AnnotationId, GenerationPreimage, RunEntityId } from "@beep/annotation/
 import { Generation, mintRunEntityId } from "@beep/annotation/Generation"
 import type { TextDocument } from "@beep/annotation/Kinds"
 import { DocumentKinds } from "@beep/annotation/Kinds"
-import { merge } from "@beep/annotation/Merge"
+import { GenerationTimeConflict, merge } from "@beep/annotation/Merge"
 import { closure, restrict } from "@beep/annotation/Restrict"
 import type { PreimageMintError } from "@beep/jsonc/Mint"
 import { ActivityId } from "@beep/schema/ContentHash"
@@ -25,6 +25,8 @@ import { ActivityId } from "@beep/schema/ContentHash"
 import { fcRuns } from "./support/fcRuns.ts"
 import { codec } from "./support/fixtures.ts"
 import { activityIdOf, documentCase, generationOf, kindSetCase, mergeTripleCase } from "./support/generators.ts"
+
+const isGenerationTimeConflict = S.is(GenerationTimeConflict)
 
 const runs = { arbitrary: fcRuns(60) }
 
@@ -57,7 +59,11 @@ it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("@beep/annotation gen
   it.effect.prop(
     "L2-3 every annotation is attributed and each content and activity pair is one generation",
     [documentCase],
-    Effect.fnUntraced(function* ([{ document }]): Effect.fn.Return<void, DecodeError | S.SchemaError, Digest.Digest> {
+    Effect.fnUntraced(function* ([{ document }]): Effect.fn.Return<
+      void,
+      DecodeError | S.SchemaError | TextDocument,
+      Digest.Digest
+    > {
       for (const id of HashMap.keys(document.annotations)) {
         expect(document.attribution.pipe(HashMap.get(id), O.exists(flow(HashSet.size, (size) => size > 0)))).toBe(true)
       }
@@ -144,7 +150,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("@beep/annotation gen
         Result.match(merge(left, right), {
           onSuccess: () => undefined,
           onFailure: (refusal) => {
-            if (refusal._tag === "GenerationTimeConflict") {
+            if (isGenerationTimeConflict(refusal)) {
               const times = A.map(
                 A.filter(
                   A.appendAll(generationsOf(left), generationsOf(right)),

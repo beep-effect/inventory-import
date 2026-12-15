@@ -2,9 +2,10 @@ import { expect, it } from "@effect/vitest"
 import { assertEquals, assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { constFalse, constTrue, dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -24,7 +25,7 @@ import { AnnotationId } from "@beep/annotation/AnnotationId"
 import { defineKind } from "@beep/annotation/Kind"
 import { DocumentKinds, StructureKinds, TextDocument } from "@beep/annotation/Kinds"
 import { merge } from "@beep/annotation/Merge"
-import { closure, RestrictionNotClosed, restrict } from "@beep/annotation/Restrict"
+import { RestrictionNotClosed, closure, restrict } from "@beep/annotation/Restrict"
 import { TermIri } from "@beep/rdf/Term"
 import { ContentHash } from "@beep/schema/ContentHash"
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -116,7 +117,10 @@ const replaceEverywhere: {
   )
 )
 
-const structureNames: ReadonlyArray<string> = R.keys(StructureKinds)
+const isStructure = Match.type<{ readonly _tag: string }>().pipe(
+  Match.tags(R.map(StructureKinds, () => constTrue)),
+  Match.orElse(constFalse)
+)
 
 const expectIntegrity = Effect.fnUntraced(function* (
   document: TextDocument
@@ -175,10 +179,10 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("@beep/annotation ref
   it.effect.prop(
     "L2-4 a consistently forged annotation key passes the bare schema and fails the checked decode",
     [documentCase],
-    Effect.fnUntraced(function* ([{ document }]): Effect.fn.Return<void, S.SchemaError, Digest.Digest> {
+    Effect.fnUntraced(function* ([{ document }]): Effect.fn.Return<void, S.SchemaError | TextDocument, Digest.Digest> {
       const encoded = yield* codec.encode(document)
       const leastUnreferencedStructureKey = document.annotations.pipe(
-        HashMap.filter((annotation) => A.contains(structureNames, annotation._tag)),
+        HashMap.filter(isStructure),
         HashMap.keys,
         A.fromIterable,
         A.sort(Str.Order),
@@ -212,7 +216,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("@beep/annotation ref
 
   it.effect(
     "L2-4 assemble refuses an anchor off the capture, a target without an anchor and an unresolved reference",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Digest.Digest> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, TextDocument, Digest.Digest> {
       const otherCapture = SourceTextIdentity.make(Struct.assign(fixtureParts.text, { scopeRef: "matter:other" }))
       const cases = [
         [

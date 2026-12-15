@@ -7,8 +7,9 @@ import * as HashMap from "effect/HashMap"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import * as ImportGraph from "@beep/import-graph/ImportGraph"
+
 import manifest from "../package.json" with { type: "json" }
-import * as ImportGraph from "./support/importGraph.ts"
 
 const SOURCES = ImportGraph.fromGlob(
   import.meta.glob<string>("../src/**/*.ts", { query: "?raw", import: "default", eager: true }),
@@ -24,15 +25,14 @@ const isAdapterModule = Str.startsWith("rdf/")
 const isRdfSpecifier = (specifier: string): boolean =>
   specifier === "@beep/rdf" || Str.startsWith("@beep/rdf/")(specifier) || Str.includes("/rdf/")(specifier)
 
-const BASE_ENTRIES = A.filter(
-  sorted(HashMap.keys(SOURCES)),
-  (module) => !isAdapterModule(module) && !Str.startsWith("internal/")(module)
-)
+const MODULES = SOURCES.pipe(HashMap.keys, sorted)
+
+const BASE_ENTRIES = A.filter(MODULES, (module) => !isAdapterModule(module) && !Str.startsWith("internal/")(module))
 
 describe("@beep/epistemics import boundary", () => {
   it.effect("keeps @beep/rdf and every rdf adapter out of each base entry's runtime closure", () =>
     Effect.sync(() => {
-      expect(A.filter(sorted(HashMap.keys(SOURCES)), isAdapterModule)).toStrictEqual([ADAPTER])
+      expect(A.filter(MODULES, isAdapterModule)).toStrictEqual([ADAPTER])
       expect(A.isReadonlyArrayNonEmpty(BASE_ENTRIES)).toBe(true)
       A.forEach(BASE_ENTRIES, (entry) => {
         const closure = ImportGraph.closure(SOURCES, entry)
@@ -51,7 +51,7 @@ describe("@beep/epistemics import boundary", () => {
 
   it.effect("imports no node built-in from any module", () =>
     Effect.sync(() => {
-      const nodeImports = A.flatMap(sorted(HashMap.keys(SOURCES)), (module) =>
+      const nodeImports = A.flatMap(MODULES, (module) =>
         A.filter(ImportGraph.closure(SOURCES, module).packages, Str.startsWith("node:"))
       )
       expect(nodeImports).toStrictEqual([])

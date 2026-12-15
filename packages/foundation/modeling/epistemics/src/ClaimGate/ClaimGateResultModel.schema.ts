@@ -155,6 +155,11 @@ export declare namespace ClaimGateResult {
    * @category models
    */
   export type Admitted = Extract<ClaimGateResult, { readonly verdict: "Admitted" }>
+  /**
+   * The wire representation of the `Admitted` case of `ClaimGateResult` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Admitted {
     /**
      * Encoded representation of {@link ClaimGateResult.Admitted}.
@@ -171,6 +176,11 @@ export declare namespace ClaimGateResult {
    * @category models
    */
   export type Rejected = Extract<ClaimGateResult, { readonly verdict: "Rejected" }>
+  /**
+   * The wire representation of the `Rejected` case of `ClaimGateResult` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Rejected {
     /**
      * Encoded representation of {@link ClaimGateResult.Rejected}.
