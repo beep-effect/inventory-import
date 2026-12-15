@@ -1055,7 +1055,7 @@ const endsWithDocEnd = (cst: CstNode): boolean => {
  * A.some(state.errors.items(), error => error.code === "InvalidDirective") // => true
  * ```
  *
- * @category predicates
+ * @category programs
  */
 export const validateCrossDocumentDirectives: {
   /**

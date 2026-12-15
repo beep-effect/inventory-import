@@ -43,7 +43,7 @@ import { extractDefinitions } from "./linkReferenceDefinition.ts"
  * void (paragraphConstruct.canContain("list"))
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const paragraphConstruct = new BlockConstruct("paragraph", true, {
   canContain: containsNothing,

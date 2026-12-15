@@ -48,7 +48,7 @@ const isSeq = S.is(YamlSeq)
  * state.errors.items()[0]?.message // => "Anchor &other cannot be applied to alias *name"
  * ```
  *
- * @category predicates
+ * @category programs
  */
 export function checkAnchorOnAlias(
   ...[pendingMeta, cst, state]: [pendingMeta: NodeMeta, cst: CstNode, state: ComposerState]
@@ -155,7 +155,7 @@ export function makeAlias(...[cst, state]: [cst: CstNode, state: ComposerState])
  * state.warnings.items()[0]?.code // => "DuplicateAnchor"
  * ```
  *
- * @category getters
+ * @category programs
  */
 export function registerAnchor(
   ...[node, anchor, state, offset]: [node: YamlNode, anchor: string, state: ComposerState, offset: number]
@@ -193,7 +193,7 @@ export function registerAnchor(
  * MutableHashMap.has(state.anchors, "s") // => true
  * ```
  *
- * @category getters
+ * @category programs
  */
 export function registerMetaAnchor(
   ...[node, meta, state, offset]: [node: YamlNode, meta: NodeMeta | undefined, state: ComposerState, offset: number]
@@ -218,7 +218,7 @@ export function registerMetaAnchor(
  * getAnchorName(CstNode.make({ type: "Anchor", source: "&name", offset: 0, length: 1 }), "&name value") // => "name"
  * ```
  *
- * @category converting
+ * @category getters
  */
 export function getAnchorName(...[cst, text]: [cst: CstNode, text: string]): string {
   const rawStart = text[cst.offset]
@@ -245,7 +245,7 @@ export function getAnchorName(...[cst, text]: [cst: CstNode, text: string]): str
  * getAliasName(CstNode.make({ type: "Alias", source: "*name", offset: 0, length: 1 }), "*name value") // => "name"
  * ```
  *
- * @category converting
+ * @category getters
  */
 export function getAliasName(...[cst, text]: [cst: CstNode, text: string]): string {
   const rawStart = text[cst.offset]

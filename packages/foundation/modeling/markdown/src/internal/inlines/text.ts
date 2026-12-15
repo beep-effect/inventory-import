@@ -73,7 +73,7 @@ const runConstruct: {
  * void (textConstruct.triggers.length)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const textConstruct: InlineConstruct = runConstruct("text", reMain)
 
@@ -93,6 +93,6 @@ export const textConstruct: InlineConstruct = runConstruct("text", reMain)
  * void (gfmTextConstruct.triggers.length)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const gfmTextConstruct: InlineConstruct = runConstruct("text", reMainGfm)

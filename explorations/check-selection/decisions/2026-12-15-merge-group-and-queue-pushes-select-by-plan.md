@@ -33,8 +33,9 @@ Benjamin chose "Select on merge_group and queue pushes"; the agent recommended t
   merge-queue-pushed `push` runs to `main` (`github.event.pusher.name == 'github-merge-queue[bot]'`, planned against
   `HEAD^1`) select partitions, root settings, and tasks by declared inputs once `bun run beep check replay` prints `0`.
 - Non-queue pushes to `main` (direct/admin pushes), release branches, and the `03:17 UTC` nightly run on `main` keep
-  allocating every non-PR partition in full; `merge_group` continues running its allocated `laws-root` partition with
-  `--force` in `laws`, while queue-pushed `main` documents-only runs may execute `laws-root` inline in `plan`.
+  allocating every non-PR partition in full; `merge_group` runs its allocated `laws-root` partition with `--force` in
+  `laws`, and queue-pushed `main` runs execute their allocated `laws-root` partition in `laws` so `push` runs retain
+  `LEDGER_BASE` comparisons against the last passing push.
 - This reconciles [check-relevance SPEC](../../../goals/check-relevance/SPEC.md) Non-goals (`"not the merge group's
   selection"`) with Objective 5 (`<= 5` billed minutes for documents-only changes, merge queue included).
 

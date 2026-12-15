@@ -105,6 +105,23 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      # Compare every retained blob with the independent merge base before loading any fixture. New contracts
+      # join the run alongside existing ones. Renames count as deletions even if the new blob is identical.
+      - name: Reject changed or missing supported read contracts
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        env:
+          BASE: ${{ github.event.merge_group.base_sha || 'HEAD^1' }}
+        run: git diff --exit-code --no-renames --diff-filter=MDT "$BASE" HEAD -- apps/inventory/test/server/supported
+      - name: Require both read generators and their live trials
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        working-directory: apps/inventory/test/server
+        run: git ls-files --error-unmatch ItemsPageCompatibility.test.ts McpCompatibility.test.ts ImportsTwin.test.ts Imports.slow.test.ts TrialMcp.slow.test.ts supported/page.ts supported/mcp.ts supported/items-page.json
+      - name: Compare deployed read callers and rollback replies
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        run: bun run --cwd apps/inventory test ItemsPageCompatibility McpCompatibility ApiSurface ImportsTwin.test.ts test/server/supported/
+      - name: Exercise the registered reads with isolated tenants
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        run: bun run --cwd apps/inventory test:slow Imports.slow.test.ts TrialMcp.slow.test.ts test/server/supported/
       # The main this run merged the head with (`HEAD^1`, as below), named in the next step's name: the merge gate
       # (`bun run beep pr merge`) reads it there from the run's jobs, and checks the head merged with the current main
       # when main has moved since (explorations/ideal-architecture/decisions/
@@ -134,15 +151,15 @@ jobs:
       - name: The commits this pull request adds, reported
         if: github.event_name == 'pull_request'
         run: bun run beep commits check --report HEAD^1..HEAD^2
-      # On a documents-only pull request or queue-pushed main run, the first-stage laws run here before any heavy job
-      # takes a runner (goals/check-selection, step 2; goals/check-relevance, step 3): a superseded push or a law
-      # failure costs one runner. Code runs, merge groups, non-queue pushes and nights run laws in `laws` below.
+      # On a pull request, the first-stage laws run here before any heavy job takes a runner (goals/check-selection,
+      # step 2): a superseded push or a law failure costs one runner. Merge groups (forced), pushes (retaining
+      # `LEDGER_BASE` comparisons against the last passing push), and nights run laws in the `laws` matrix job below.
       - name: Install scratchpad dependencies
-        if: ${{ (github.event_name == 'pull_request' || env.QUEUE_PUSH == 'true') && steps.plan.outputs.root_law_parts != '' && hashFiles('scratchpad/bun.lock') != '' }}
+        if: ${{ github.event_name == 'pull_request' && steps.plan.outputs.root_law_parts != '' && hashFiles('scratchpad/bun.lock') != '' }}
         working-directory: scratchpad
         run: bun install --frozen-lockfile
       - name: The shared cache
-        if: ${{ (github.event_name == 'pull_request' || env.QUEUE_PUSH == 'true') && (steps.plan.outputs.root_law_parts != '' || steps.plan.outputs.docs_law_parts != '') }}
+        if: ${{ github.event_name == 'pull_request' && (steps.plan.outputs.root_law_parts != '' || steps.plan.outputs.docs_law_parts != '') }}
         env:
           API: ${{ vars.TURBO_CACHE_API }}
           TEAM: ${{ vars.TURBO_CACHE_TEAM }}
@@ -150,17 +167,17 @@ jobs:
           MODE: local:rw,remote:r
         run: bun run beep ci shared-cache
       - name: The root laws
-        if: ${{ !cancelled() && (github.event_name == 'pull_request' || env.QUEUE_PUSH == 'true') && steps.plan.outputs.root_law_parts != '' }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.plan.outputs.root_law_parts != '' }}
         run: bun run beep check laws --shard root ${{ steps.plan.outputs.root_law_parts }} -- --concurrency=10
         env:
           VITEST_MAX_WORKERS: 1
       - name: The documentation laws
-        if: ${{ !cancelled() && (github.event_name == 'pull_request' || env.QUEUE_PUSH == 'true') && steps.plan.outputs.docs_law_parts != '' }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.plan.outputs.docs_law_parts != '' }}
         run: bun run beep check laws --shard documentation -- --concurrency=2
         env:
           VITEST_MAX_WORKERS: 1
       - name: Keep turbo's times
-        if: ${{ !cancelled() && (github.event_name == 'pull_request' || env.QUEUE_PUSH == 'true') && (steps.plan.outputs.root_law_parts != '' || steps.plan.outputs.docs_law_parts != '') }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && (steps.plan.outputs.root_law_parts != '' || steps.plan.outputs.docs_law_parts != '') }}
         uses: actions/upload-artifact@v7
         with:
           name: turbo-runs-plan-laws

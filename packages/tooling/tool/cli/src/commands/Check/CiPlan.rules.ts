@@ -719,24 +719,17 @@ export const matrixFor = (input: {
  *
  * **Details**
  *
- * True on a documents-only pull request or queue-pushed `main` run (`selectPush: true`) when `leftOut` is non-empty
- * and every left-out partition is `DocumentsOnly` or `PullRequestsOnly`. On code runs, merge groups, non-queue pushes,
- * and nights the 5-runner `laws` matrix runs instead.
+ * True on a documents-only pull request (change was read, `leftOut` is non-empty, and every left-out partition is
+ * `DocumentsOnly`). On code pull requests, merge groups (forced), pushes (retaining `LEDGER_BASE` comparisons against
+ * the last passing push), and nights the `laws` matrix runs instead.
  *
  * @category predicates
  */
-export const runsLawsInPlan = (input: {
-  readonly plan: CiPlan
-  readonly change: ChangeRead
-  readonly selectPush?: boolean
-}): boolean =>
-  (input.plan.event === "pull_request" || (input.plan.event === "push" && input.selectPush === true)) &&
+export const runsLawsInPlan = (input: { readonly plan: CiPlan; readonly change: ChangeRead }): boolean =>
+  input.plan.event === "pull_request" &&
   ChangeRead.guards.Read(input.change) &&
   A.isReadonlyArrayNonEmpty(input.plan.leftOut) &&
-  A.every(
-    input.plan.leftOut,
-    (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason) || LeftOutReason.guards.PullRequestsOnly(entry.reason)
-  )
+  A.every(input.plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))
 
 /**
  * The jobs of `ci.yml` a plan gives work, in the order `MatrixJob` lists them: a job it gives none is skipped by the

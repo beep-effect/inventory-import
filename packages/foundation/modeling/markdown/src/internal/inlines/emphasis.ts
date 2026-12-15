@@ -152,7 +152,7 @@ const capabilitiesOf = (args: {
  * The `_` arm is the only character-specific rule here, so `~` (which follows
  * `*`'s rules) reuses this as it stands.
  *
- * @category converting
+ * @category getters
  */
 export const scanDelims: {
   /**
@@ -208,7 +208,7 @@ export const scanDelims: {
  * the run becomes a text node either way, because a run that never pairs has
  * to survive as the characters it is.
  *
- * @category converting
+ * @category programs
  */
 export const pushDelimiterRun: {
   /**
@@ -285,7 +285,7 @@ const handleDelim: {
  * void (emphasisConstruct.triggers)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const emphasisConstruct = new InlineConstruct("emphasis", [C_ASTERISK, C_UNDERSCORE], (scanner) =>
   handleDelim(scanner, scanner.peek())

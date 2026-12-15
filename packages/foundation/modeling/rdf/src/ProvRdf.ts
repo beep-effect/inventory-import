@@ -1458,7 +1458,7 @@ export const datasetToProvBundle: {
  * {@link datasetToProvBundle} refuses a quad no supported record reads, so a
  * dataset that mixes provenance with other statements is sliced first.
  *
- * @category converting
+ * @category getters
  */
 export const provSlice: {
   /**

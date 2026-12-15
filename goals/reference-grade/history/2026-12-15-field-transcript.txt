@@ -1,0 +1,647 @@
+
+$ printf '%s\n' '$ pwd; ls -la; rg --files -g !node_modules -g !bun.lock | head -90' 'Exit 0. Confirmed isolated fixture, preinstalled node_modules and source tree. Absolute working directory omitted.' 'Scope limits: no memory/history, assistance, delegation, Git mutations or publishing. Skipping check, check:changed, check:full, prove, mutants and heavy repo-wide checks per compute relief.' >> ../field-transcript.txt
+rg --files apps packages docs | rg -i 'inventory|schema-first|effect-imports' | head -150
+sed -n '1,155p' CLAUDE.md
+$ pwd; ls -la; rg --files -g !node_modules -g !bun.lock | head -90
+Exit 0. Confirmed isolated fixture, preinstalled node_modules and source tree. Absolute working directory omitted.
+Scope limits: no memory/history, assistance, delegation, Git mutations or publishing. Skipping check, check:changed, check:full, prove, mutants and heavy repo-wide checks per compute relief.
+Exit 0. Mapped fixture and read standing repository guidance.
+
+$ rg --files packages apps/inventory/src | rg '(Item|Migration|Column)' | rg 'inventory|apps/inventory' | head -200
+sed -n '1,150p' docs/standards/schema-first.md
+rg -n 'laws|test' apps/inventory/package.json | head -30
+rg -n 'location|sku' packages/inventory -g '*.ts' -l | head -75
+Exit 0. Located item schemas, persistence, import and UI boundaries.
+
+$ rg --files packages apps/inventory/src | rg -i '(item|migration|column)' | head -220
+ls packages; ls apps/inventory
+rg -n 'sku:|sku\(' apps/inventory/src packages --glob '*.ts' --glob '*.tsx' | head -130
+sed -n '1,100p' docs/standards/effect-imports.md
+Exit 0. The package is not under packages/inventory. Found actual model and call sites by SKU and filename.
+
+$ rg -l 'aisle|Aisle' packages/catalog/{contract,domain,host,web}/src apps/inventory/{src,migrations} | sort
+cat packages/catalog/contract/src/Item/values/{AisleLabel,ItemFields,Stocking,StoredItem}.value.ts
+ls apps/inventory/migrations | tail -12
+cat packages/catalog/host/src/internal/{stockingColumns,itemRow}.ts
+Exit 0. Identified the existing optional aisle field as the implementation pattern.
+
+$ rg -n -C 2 'aisleLabel|aisle_label|AisleLabel' packages/catalog/{contract,domain,host,web}/src apps/inventory/src/server/Models.service.ts
+cat apps/inventory/migrations/20261215043658_item_row_aisle/migration.sql
+rg -n 'encoded|laws' docs/laws.md | head -25
+Exit 0. Traced the aisle field across item edit, event, both SQL projections, list reads and editor.
+
+$ rg -n -C 3 '\baisle\b' packages/catalog/{domain,host}/src apps/inventory/src/server/Models.service.ts
+sed -n '85,122p' packages/catalog/contract/src/Item/Item.read.ts
+cat apps/inventory/migrations/20261215064244_item_row_pages/migration.sql | head -70
+rg -n -- '--package|laws imports|laws encoded' docs/commands.md | head -35
+Exit 0. Mapped state transitions, old event decoding, conditional SQL writes and migration layout.
+
+$ rg -n 'aisle|Aisle' packages/catalog/domain/src/Item/{StoredItemEdit.rules.ts,ItemText.schema.ts,ItemRows.projection.ts,ItemRowStore.memory.ts,Item.state.ts,commands/EditItem.command.ts,events/ItemEdited.event.ts,values/ItemRow.value.ts,Item.transition.ts}
+cat packages/catalog/host/src/ItemRow.table.ts
+sed -n '138,230p' packages/catalog/host/src/ItemStore.adapter.ts
+rg -n 'aisle' packages/catalog/{contract,domain,host,web}/test apps/inventory/test/server | cut -d: -f1 | sort | uniq -c
+rg -n 'migrat|drizzle' apps/inventory/package.json
+date -u +%T
+Exit 0. Identified targeted tests and checked the migration tooling.
+
+$ sed -n '145,200p' packages/catalog/domain/src/Item/ItemText.schema.ts
+sed -n '1,150p' packages/catalog/domain/src/Item/StoredItemEdit.rules.ts
+sed -n '75,142p' packages/catalog/host/src/ItemStore.adapter.ts
+rg -n 'catalogChecks|itemRow:|ItemRow.fields|itemRow\.aisle|before\.aisle|aisleLabel' packages/catalog/host/src/internal/{catalogChecks,itemStorageRows}.ts packages/catalog/domain/src/Item/{ItemReply.rules.ts,ItemRowWrite.rules.ts,SeedItems.handler.ts}
+rg -n 'projection.*ItemRows|version:' packages/catalog/domain/src/Item/ItemRows.projection.ts
+rg -n 'make-migrations|name' apps/inventory/cli/src -g '*Migration*'
+Exit 0. Checked how edit patches are constructed and how migration SQL checks are produced.
+
+$ sed -n '1260,1375p' apps/inventory/src/server/Models.service.ts
+rg -n 'applyEdit|editFields|\.edit\(' packages/catalog/domain/src/Catalog.memory.ts packages/catalog/host/src/ItemStore.adapter.ts
+sed -n '350,398p' packages/catalog/domain/src/Catalog.memory.ts
+cat packages/catalog/host/src/internal/catalogChecks.ts
+rg -n '\baisle\b' packages/catalog/domain/src/Item/{commands/ItemCommand.union.ts,events/ItemEvent.union.ts}
+sed -n '10,42p' packages/catalog/web/src/Items/ItemColumnLayout.data.ts
+sed -n '250,272p' apps/inventory/cli/src/commands/Db/Migrations.service.ts
+rg -n 'nullAsNone' packages/foundation -g '*Wire*'
+Exit 0. Confirmed both edit paths and the current Items projection read path.
+
+$ cat packages/catalog/host/src/internal/catalogRows.ts | head -150
+sed -n '152,188p' packages/catalog/domain/src/Item/StoredItemEdit.rules.ts
+sed -n '210,260p' packages/catalog/domain/src/Item/Item.state.ts
+sed -n '165,191p' packages/catalog/web/src/Items/ItemEdit.form.ts
+sed -n '1,36p' packages/catalog/contract/src/Item/Item.read.ts
+sed -n '1,36p' packages/catalog/domain/src/Item/ItemText.schema.ts
+sed -n '156,193p' packages/catalog/web/src/Items/ItemColumns.rules.ts
+rg -n 'ItemEdit\.fields|ItemBoxes\.fields' packages/catalog/{web,domain,host}/src
+Exit 0. Identified reusable field derivations and confirmed the item-page column configuration.
+
+$ python3 - <<'PY'
+from pathlib import Path
+base = Path('packages/catalog')
+def edit(file, *pairs):
+    p = Path(file)
+    s = p.read_text()
+    for old, new in pairs:
+        assert old in s, (file, old)
+        s = s.replace(old, new, 1)
+    p.write_text(s)
+def after(file, old, new):
+    edit(file, (old, old + new))
+c = base / 'contract/src/Item'
+p = c / 'values/ShelfCode.value.ts'
+assert not p.exists()
+p.write_text('''/**
+ * The optional code printed on the shelf where an item is kept.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { $I } from "../../internal/identity.ts"
+
+/** The longest shelf code an item can hold.
+ * @category constants
+ */
+export const maxShelfCodeLength = 64
+
+/** A shelf code without surrounding whitespace.
+ * @category models
+ */
+export const ShelfCode = S.String.check(S.isMinLength(1), S.isMaxLength(maxShelfCodeLength), S.isTrimmed()).pipe(
+  $I.annotate("ShelfCode", { description: "The code printed on the shelf where an item is kept", examples: ["B-12"] })
+)
+''')
+f = c / 'values/StoredItem.value.ts'
+after(f, 'import { ItemFields } from "./ItemFields.value.ts"\n', 'import { ShelfCode } from "./ShelfCode.value.ts"\n')
+after(f, '      S.withConstructorDefault(Effect.succeedNone)\n    ),\n', '''    shelfCode: ShelfCode.pipe(
+      nullAsNone({ description: "The code on the shelf where the item is kept; null when unset" }),
+      S.withConstructorDefault(Effect.succeedNone),
+      S.withDecodingDefaultTypeKey(Effect.succeedNone)
+    ),
+''')
+edit(f, ('aisleLabel: _aisle, createdAt', 'aisleLabel: _aisle, shelfCode: _shelf, createdAt'))
+after(f, '    readonly aisleLabel: string | null\n', '    readonly shelfCode?: string | null\n')
+f = c / 'Item.read.ts'
+after(f, 'import * as S from "effect/Schema"\n', '')
+edit(f, ('import * as S from "effect/Schema"', 'import * as Effect from "effect/Effect"\nimport * as S from "effect/Schema"'))
+after(f, 'import { ItemFields } from "./values/ItemFields.value.ts"\n', 'import { maxShelfCodeLength } from "./values/ShelfCode.value.ts"\n')
+edit(f, ('      })\n    )\n  }).pipe(', '''      })
+    ),
+    shelfCode: S.String.pipe(
+      S.decodeTo(
+        S.String.check(S.isMinLength(1), S.isMaxLength(maxShelfCodeLength), S.isTrimmed()),
+        SchemaTransformation.trim()
+      ),
+      nullAsNone({ description: "The code on the shelf; spaces around it are trimmed; null clears it" }),
+      S.withConstructorDefault(Effect.succeedNone),
+      S.withDecodingDefaultTypeKey(Effect.succeedNone)
+    )
+  }).pipe('''))
+after(f, '    readonly aisleLabel: string | null\n', '    readonly shelfCode?: string | null\n')
+d = base / 'domain/src/Item'
+f = d / 'ItemText.schema.ts'
+after(f, 'import * as S from "effect/Schema"\n', '\nimport { maxShelfCodeLength } from "@inventory/catalog-contract/Item/values/ShelfCode.value"\n')
+after(f, '    S.withDecodingDefaultTypeKey(Effect.succeed(""))\n  )\n})\n', '''
+/**
+ * The shelf code in the item model. Empty text is the stored representation of an unset code.
+ * @category models
+ */
+export const HeldShelfCode = S.String.check(S.isMaxLength(maxShelfCodeLength), S.isTrimmed()).pipe(
+  S.annotateKey({ description: "The shelf code; empty when unset" }),
+  S.withConstructorDefault(Effect.succeed("")),
+  S.withDecodingDefaultTypeKey(Effect.succeed(""))
+)
+''')
+for name in ('Item.state.ts', 'values/ItemRow.value.ts'):
+    f = d / name
+    edit(f, ('Version, ', 'HeldShelfCode, Version, '), ('...heldAisle()', '...heldAisle(),\n    shelfCode: HeldShelfCode'))
+    after(f, '    readonly aisle?: Aisle.Encoded\n', '    readonly shelfCode?: string\n')
+f = d / 'Item.state.ts'
+edit(f, ('aisle: s.aisle', 'aisle: s.aisle,\n        shelfCode: s.shelfCode'), ('readonly aisle: Aisle; readonly version', 'readonly aisle: Aisle; readonly shelfCode: string; readonly version'), ('aisle: edit.aisle', 'aisle: edit.aisle,\n        shelfCode: edit.shelfCode'))
+s = f.read_text().replace('aisle: "A-12", version: "e1" })', 'aisle: "A-12", shelfCode: "", version: "e1" })')
+f.write_text(s)
+for name in ('commands/EditItem.command.ts','events/ItemEdited.event.ts','values/ItemRowWrite.value.ts'):
+    f = d / name
+    edit(f, ('{ Aisle, Fields,', '{ Aisle, Fields, HeldShelfCode,'))
+    s = f.read_text()
+    lines = s.splitlines(keepends=True)
+    f.write_text(''.join(line + (line[:len(line)-len(line.lstrip())] + 'shelfCode: HeldShelfCode,\n' if line.lstrip().startswith('aisle: Aisle.pipe(') else '') for line in lines))
+for name in ('commands/ItemCommand.union.ts','events/ItemEvent.union.ts','values/ItemRowWrite.value.ts'):
+    f = d / name
+    after(f, '        readonly aisle: Aisle.Encoded\n' if 'union' in name else '      readonly aisle: Aisle.Encoded\n',
+          ('        ' if 'union' in name else '      ') + 'readonly shelfCode?: string\n')
+f = d / 'commands/EditItem.command.ts'
+edit(f, ('item.aisle === cmd.aisle)', 'item.aisle === cmd.aisle && item.shelfCode === cmd.shelfCode)'),
+     ('aisle: item.aisle, version', 'aisle: item.aisle, shelfCode: item.shelfCode, version'),
+     ('aisle: cmd.aisle,', 'aisle: cmd.aisle,\n        shelfCode: cmd.shelfCode,'))
+f = d / 'Item.transition.ts'
+edit(f, ('after.aisle === command.aisle', 'after.aisle === command.aisle && after.shelfCode === command.shelfCode'),
+     ('after.aisle === before.aisle)', 'after.aisle === before.aisle && after.shelfCode === before.shelfCode)'),
+     ('|| before.aisle !== command.aisle', '|| before.aisle !== command.aisle\n  || before.shelfCode !== command.shelfCode'),
+     ('|| after.aisle === before.aisle', '|| (after.aisle === before.aisle && after.shelfCode === before.shelfCode)'))
+for name, old, new in (
+ ('ItemRows.projection.ts', 'aisle: e.aisle, version', 'aisle: e.aisle, shelfCode: e.shelfCode, version'),
+ ('ItemRowStore.memory.ts', 'aisle: w.aisle, version', 'aisle: w.aisle, shelfCode: w.shelfCode, version'),
+ ('ItemPage.rules.ts', '      aisleLabel: O.liftPredicate(read.row.aisle, Str.isNonEmpty),', '      aisleLabel: O.liftPredicate(read.row.aisle, Str.isNonEmpty),\n      shelfCode: O.liftPredicate(read.row.shelfCode, Str.isNonEmpty),'),
+ ('SeedItems.handler.ts', 'O.isNone(item.aisleLabel))', 'O.isNone(item.aisleLabel) && O.isNone(item.shelfCode))')
+):
+    edit(d / name, (old, new))
+edit(d / 'SeedItems.handler.ts', ('aisle: item.aisleLabel.value,', 'aisle: O.getOrElse(item.aisleLabel, () => ""),\n        shelfCode: O.getOrElse(item.shelfCode, () => ""),'))
+after(base / 'domain/src/Catalog.memory.ts', '            aisleLabel: change.aisleLabel,\n', '            shelfCode: change.shelfCode,\n')
+h = base / 'host/src'
+for name, line, new in (
+ ('Item.table.ts', '    aisleLabel: text("aisleLabel"),\n', '    shelfCode: text("shelfCode"),\n'),
+ ('ItemRow.table.ts', '    aisle: text("aisle").notNull().default(""),\n', '    shelfCode: text("shelfCode").notNull().default(""),\n'),
+ ('internal/itemSelection.ts', '  aisleLabel: item.aisleLabel,\n', '  shelfCode: item.shelfCode,\n'),
+ ('ItemPages.adapter.ts', '  aisleLabel: sql`NULLIF(${itemRow.aisle}, \'\')`.as("aisleLabel"),\n', '  shelfCode: sql`NULLIF(${itemRow.shelfCode}, \'\')`.as("shelfCode"),\n'),
+ ('ItemStore.adapter.ts', '        readonly aisleLabel: ItemEdit.Encoded["aisleLabel"]\n', '        readonly shelfCode?: string | null\n')
+):
+    after(h / name, line, new)
+for name, old, new in (
+ ('internal/heldItemRows.ts','aisle: ItemRow.fields.aisle','aisle: ItemRow.fields.aisle,\n    shelfCode: ItemRow.fields.shelfCode'),
+ ('internal/createdColumns.ts','aisle: itemRow.aisle','aisle: itemRow.aisle,\n  shelfCode: itemRow.shelfCode')
+):
+    edit(h / name, (old, new))
+f = h / 'ItemRowStore.adapter.ts'
+after(f, '        aisle: ItemRow.fields.aisle,\n', '        shelfCode: ItemRow.fields.shelfCode,\n')
+edit(f, ('at, fields, aisle, version', 'at, fields, aisle, shelfCode, version'), ('.set({ fields, aisle, version', '.set({ fields, aisle, shelfCode, version'),
+     ('Edited: ({ fields, aisle, version }) => [edit({ at, fields, aisle, version })]', 'Edited: ({ fields, aisle, shelfCode, version }) => [edit({ at, fields, aisle, shelfCode, version })]'))
+after(f, '                aisle: sql`${row.aisle}`.as("aisle"),\n', '                shelfCode: sql`${row.shelfCode}`.as("shelfCode"),\n')
+after(f, '              aisle: sql`excluded.aisle`,\n', '              shelfCode: sql`excluded.shelfCode`,\n')
+f = 'apps/inventory/src/server/Models.service.ts'
+edit(f, ('const { aisle } = yield* S.decodeEffect(S.Struct({ aisle: ItemRow.fields.aisle }))(\n        R.getSomes({ aisle: after.aisleLabel })', '''const { aisle, shelfCode } = yield* S.decodeEffect(
+        S.Struct({ aisle: ItemRow.fields.aisle, shelfCode: ItemRow.fields.shelfCode })
+      )(
+        R.getSomes({ aisle: after.aisleLabel, shelfCode: after.shelfCode })'''),
+      ("An edit's aisle label did not read as a row's", "An edit's location did not read as a row's"),
+      ('fields, aisle, version: commandId', 'fields, aisle, shelfCode, version: commandId'))
+PY
+Exit 0. Added shelf code to the item contract, aggregate, events, projection, SQL declarations and both item edit paths.
+
+$ sed -n '30,59p' packages/catalog/domain/src/Item/commands/EditItem.command.ts
+sed -n '9,22p' packages/catalog/domain/src/Item/values/ItemRowWrite.value.ts
+sed -n '10,82p' packages/catalog/host/src/internal/itemStorageRows.ts
+rg -n 'editedOf|aisleLabel' packages/catalog/domain/src/Item/ItemReply.rules.ts apps/inventory/src/server/Models.service.ts
+sed -n '324,376p' packages/catalog/web/src/Items/ItemEdit.form.ts
+rg -n 'const column|const order|widths' packages/catalog/web/src/Items/ItemColumnLayout.data.ts
+rg -n '"(test|name)"' packages/catalog/{contract,domain,host,web}/package.json
+Exit 0. Checked structural fields and identified any additional generated projections.
+
+$ bun run --cwd apps/inventory db:make-migrations --name item_shelf_code --custom 2>&1 | sed "s|$PWD/||g; s|$HOME/|<home>/|g"
+exit ${pipestatus[1]}
+
+$ python3 - <<'PY'
+from pathlib import Path
+base = Path('packages/catalog/web/src/Items')
+def edit(file, *pairs):
+    p = base / file
+    s = p.read_text()
+    for old, new in pairs:
+        assert old in s, (file, old)
+        s = s.replace(old, new, 1)
+    p.write_text(s)
+def after(file, old, new):
+    edit(file, (old, old + new))
+f = 'ItemEdit.form.ts'
+after(f, 'import { IsoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"\n',
+      'import { maxShelfCodeLength } from "@inventory/catalog-contract/Item/values/ShelfCode.value"\n')
+p = base / f
+s = p.read_text()
+start = s.index('/** The aisle label as typed')
+end = s.index('/** A cost typed', start)
+s = s[:end] + '''/** The shelf code as typed, without surrounding spaces. */
+const ShelfCodeField = fieldCodec(S.Option(S.String))({
+  read: (text) => {
+    const code = cellValue(text)
+    return code.length > maxShelfCodeLength
+      ? Result.fail(`Shelf code can hold ${count.format(maxShelfCodeLength)} characters: shorten it.`)
+      : Result.succeed(Str.isEmpty(code) ? O.none() : O.some(code))
+  },
+  show: shownOrBlank
+})
+
+''' + s[end:]
+p.write_text(s.replace('aisleLabel: "" })', 'aisleLabel: "", shelfCode: "" })'))
+edit(f, ('aisleLabel: AisleLabelField.annotateKey({ description: "The aisle label, blank for none" })',
+         'aisleLabel: AisleLabelField.annotateKey({ description: "The aisle label, blank for none" }),\n    shelfCode: ShelfCodeField.annotateKey({ description: "The shelf code, blank for none" })'),
+     ('    readonly aisleLabel: string\n', '    readonly aisleLabel: string\n    readonly shelfCode: string\n'),
+     ('aisleLabel: item.aisleLabel', 'aisleLabel: item.aisleLabel,\n      shelfCode: item.shelfCode'),
+     ('aisleLabel: keep("aisleLabel")', 'aisleLabel: keep("aisleLabel"),\n    shelfCode: keep("shelfCode")'))
+after('ItemEditor.component.tsx', '''          <form.AppField name="aisleLabel">
+            {(field) => <field.TextField label="Aisle label" placeholder="Not set" />}
+          </form.AppField>
+''', '''          <form.AppField name="shelfCode">
+            {(field) => <field.TextField label="Shelf code" placeholder="Not set" />}
+          </form.AppField>
+''')
+after('ItemColumnLayout.data.ts', '  aisleLabel: [116, O.some(10)],\n', '  shelfCode: [116, O.some(11)],\n')
+after('ItemColumnLayout.data.ts', '  aisleLabel: "Aisle label",\n', '  shelfCode: "Shelf code",\n')
+after('ItemsTable.data.ts', '    aisleLabel: { enableSorting: false },\n', '    shelfCode: { enableSorting: false },\n')
+edit('ItemsPage.rules.ts', ('''  // The aisle label is the item's own, not a column of the file, so it is not a `Field`.
+  columnId === "aisleLabel"
+    ? O.isNone(item.aisleLabel)
+    : O.exists''', '''  // These item fields have no corresponding import field.
+  columnId === "aisleLabel" || columnId === "shelfCode"
+    ? O.isNone(item[columnId])
+    : O.exists'''))
+p = base / 'ItemCell.component.tsx'
+s = p.read_text()
+start = s.rindex('/**', 0, s.index('export type ItemCellAisleLabelProps'))
+end = s.index('\n/**', s.index('export const ItemCellAisleLabel', start))
+block = s[start:end].replace('AisleLabel', 'ShelfCode').replace('aisleLabel', 'shelfCode').replace('where on the floor the item is kept', 'the code printed on the item’s shelf')
+p.write_text(s[:end] + '\n' + block + s[end:])
+f = 'ItemColumns.rules.ts'
+after(f, '  ItemCellReorderPoint,\n', '  ItemCellShelfCode,\n')
+after(f, '''  catalogColumn("aisleLabel", "Aisle label", "Text", {
+    sortable: false,
+    hideable: true,
+    filterable: false,
+    values: []
+  }),
+''', '''  catalogColumn("shelfCode", "Shelf code", "Text", {
+    sortable: false,
+    hideable: true,
+    filterable: false,
+    values: []
+  }),
+''')
+after(f, '''    col.accessor("aisleLabel", {
+      id: "aisleLabel",
+      header: labels.aisleLabel,
+      cell: ItemCellAisleLabel,
+      meta: { label: labels.aisleLabel },
+      size: widths.aisleLabel[0]
+    }),
+''', '''    col.accessor("shelfCode", {
+      id: "shelfCode",
+      header: labels.shelfCode,
+      cell: ItemCellShelfCode,
+      meta: { label: labels.shelfCode },
+      size: widths.shelfCode[0]
+    }),
+''')
+PY
+sed -n '1230,1255p' apps/inventory/src/server/Models.service.ts
+sed -n '272,324p' packages/catalog/web/src/Items/ItemEdit.form.ts
+rg -n 'shelfCode' packages/catalog/web/src/Items | wc -l
+Exit 0. Added editor, validation, conflict retry and Items table display.
+
+$ rg -n -C 7 'shelfCode' apps/inventory/migrations/20261215123241_item_shelf_code/snapshot.json
+rg -n 'aisleLabel|columns.*toEqual' packages/catalog/{contract,web,host}/test/{ItemEdit.test.ts,Items/ItemEdit.form.test.ts,Items/ItemColumns.test.ts,Rows.test.ts,EditRequest.property.test.ts}
+rg -n 'aisle|shelfCode' packages/catalog/domain/src/Item/events/ItemEdited.event.ts
+rg -n 'encoded|imports' packages/tooling/tool/cli/src/commands/Laws/{Imports*,Encoded*} | head -45
+Exit 0. Read generated SQL check expressions and checked fixtures for expected output changes.
+
+$ cat > apps/inventory/migrations/20261215123241_item_shelf_code/migration.sql <<'SQL'
+-- Shelf codes are item metadata. Add the columns in place so existing rows, projection markers and FTS triggers stay intact.
+ALTER TABLE `item` ADD COLUMN `shelfCode` text
+  CONSTRAINT "item_shelfCode_encoded"
+  CHECK("shelfCode" IS NULL OR (typeof("shelfCode") = 'text' AND "shelfCode" <> '' AND length("shelfCode") <= 64));
+--> statement-breakpoint
+ALTER TABLE `itemRow` ADD COLUMN `shelfCode` text DEFAULT '' NOT NULL
+  CONSTRAINT "itemRow_shelfCode_encoded"
+  CHECK(typeof("shelfCode") = 'text' AND length("shelfCode") <= 64);
+SQL
+printf '%s\n' 'Migration generator exited 0 and wrote apps/inventory/migrations/20261215123241_item_shelf_code. The subsequent diagnostic read encountered unmatched exploratory globs after printing the needed files.' >> ../field-transcript.txt
+sed -n '1,102p' packages/catalog/contract/test/ItemEdit.test.ts
+sed -n '1,125p' packages/catalog/web/test/Items/ItemEdit.form.test.ts
+sed -n '1,85p' packages/catalog/web/test/Items/ItemColumns.test.ts
+sed -n '150,190p' packages/catalog/domain/src/Item/Item.state.ts
+Migration generator exited 0 and wrote apps/inventory/migrations/20261215123241_item_shelf_code. The subsequent diagnostic read encountered unmatched exploratory globs after printing the needed files.
+Exit 0. Wrote additive SQL and reviewed focused test fixtures.
+
+$ bun run --cwd packages/catalog/host test Rows.test.ts EditRequest.property.test.ts ItemRows.property.test.ts --maxWorkers=1
+
+$ bun run --cwd packages/catalog/domain test Item.story.test.ts ItemRows.test.ts ItemQueries.api.test.ts SeedItems.test.ts --maxWorkers=1
+
+$ bun run --cwd packages/catalog/contract test ItemEdit.test.ts ItemFieldsOnWrites.test.ts --maxWorkers=1
+
+$ rg --files packages/tooling/tool/cli/src | rg '/(Imports|Encoded|Edit)\.(command|check)\.ts$'
+rg -n 'shelfCode|Aisle' packages/catalog/domain/src/Item/commands/ItemCommand.union.ts
+sed -n '30,95p' packages/catalog/host/test/EditRequest.property.test.ts
+date -u +%T
+
+$ bun run --cwd packages/catalog/web test ItemEdit.form.test.ts ItemEditor.test.ts ItemEditor.state.test.ts ItemColumns.test.ts --maxWorkers=1
+Exit 0. Looked up scoped law entry points and checked the trial clock.
+Exit 0. Scoped contract tests.
+Exit 1. Scoped SQL row and edit codec tests.
+Exit 0. Scoped model tests, without prove or mutants.
+Exit 1. Scoped editor and columns tests.
+
+$ printf '%s\n' 'Initial scoped test results: contract 18 passed; domain 37 passed; web 30 passed and 2 fingerprint failures; host 43 passed, 3 encoded fixture failures, and 1 row fixture suite load failure. All failures identify newly added field expectations.' >> ../field-transcript.txt
+sed -n '38,145p' packages/catalog/host/test/Rows.test.ts
+rg -n 'aisle|it\.' apps/inventory/test/server/ItemRowStore.slow.test.ts | tail -45
+rg -n '"imports"|importsCommand|encodedCommand' packages/tooling/tool/cli/src/commands/Laws*
+rg -n 'const (encoded|packageFlag)|Flag\.' packages/tooling/tool/cli/src/commands/Laws/Encoded.check.ts
+rg -n 'shelfCode|ItemChanged' packages/catalog/domain/src/Item/Item.rejection.ts
+rg -n 'aisle' packages/catalog/host/test/support/catalogTables.ts
+sed -n '251,278p' packages/catalog/web/test/Items/ItemEdit.form.test.ts
+Initial scoped test results: contract 18 passed; domain 37 passed; web 30 passed and 2 fingerprint failures; host 43 passed, 3 encoded fixture failures, and 1 row fixture suite load failure. All failures identify newly added field expectations.
+Exit 0. Recorded first test verdicts and identified scoped law flags and the SQL projection integration case.
+
+$ sed -n '213,292p' apps/inventory/test/server/ItemRowStore.slow.test.ts
+sed -n '335,392p' apps/inventory/test/server/ItemRowStore.slow.test.ts
+sed -n '455,482p' packages/tooling/tool/cli/src/commands/Laws/Laws.command.ts
+sed -n '633,655p' packages/tooling/tool/cli/src/commands/Laws/Laws.command.ts
+cat apps/inventory/vitest.slow.config.ts | head -100
+rg -n 'itemRow\.aisle|aisleLabel: item\.aisleLabel|aisleLabel: null' apps/inventory/src packages/catalog/host/src
+Exit 0. Read test SQL and confirmed scoped law syntax.
+
+$ python3 - <<'PY'
+from pathlib import Path
+def edit(file, *pairs):
+    p = Path(file)
+    s = p.read_text()
+    for old, new in pairs:
+        assert old in s, (file, old)
+        s = s.replace(old, new, 1)
+    p.write_text(s)
+edit('packages/catalog/contract/test/ItemEdit.test.ts',
+     ('  for (const [name, input, field] of [', '''  it.effect(
+    "reads old edits and explicit clears, and trims a shelf code",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SchemaIssue.Issue> {
+      assertNone((yield* decoding.decodeUnknownEffect(wire)).shelfCode)
+      assertNone((yield* decoding.decodeUnknownEffect({ ...wire, shelfCode: null })).shelfCode)
+      assertSome((yield* decoding.decodeUnknownEffect({ ...wire, shelfCode: "  B-12  " })).shelfCode, "B-12")
+    })
+  )
+
+  for (const [name, input, field] of ['''),
+     ('    ["revision 0",', '    ["a 65-character shelf code", { ...wire, shelfCode: Str.repeat(65)("x") }, "shelfCode"],\n    ["a blank shelf code", { ...wire, shelfCode: "  " }, "shelfCode"],\n    ["revision 0",'))
+edit('packages/catalog/host/test/Rows.test.ts', ('  aisleLabel: null,', '  aisleLabel: null,\n  shelfCode: "B-12",'),
+     ('  aisleLabel: O.none(),', '  aisleLabel: O.none(),\n  shelfCode: O.some("B-12"),'),
+     ('      assertNone(item.reorderPoint)', '      assertSome(item.shelfCode, "B-12")\n      assertNone(item.reorderPoint)'))
+edit('packages/catalog/host/test/EditRequest.property.test.ts', ('  aisleLabel: "Aisle 4"', '  aisleLabel: "Aisle 4",\n  shelfCode: "B-12"'),
+     ('          aisleLabel: O.some(columns.aisleLabel),', '          aisleLabel: O.some(columns.aisleLabel),\n          shelfCode: O.some(columns.shelfCode),'))
+edit('packages/catalog/web/test/Items/ItemEdit.form.test.ts',
+     ('["aisleLabel", "sku"]', '["aisleLabel", "shelfCode", "sku"]'),
+     ('Struct.omit(boxes, ["aisleLabel"])', 'Struct.omit(boxes, ["aisleLabel", "shelfCode"])'),
+     ('describe("the item form\'s sentences"', '''it.effect(
+  "opens a saved shelf code and sends a trimmed code or an explicit clear",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Problems> {
+    const labelled = StoredItem.make({ ...stored, shelfCode: O.some("B-12") })
+    const boxes = yield* boxesOf(labelled)
+    expect(boxes.shelfCode).toBe("B-12")
+    expect((yield* boxesOf(stored)).shelfCode).toBe("")
+    for (const [typed, wanted] of [["  C-03  ", "C-03"], ["  ", null]] as const) {
+      const edited = yield* Effect.fromResult(itemEditForm.read({ ...boxes, shelfCode: typed }))
+      const wire = yield* ItemEdit.encodeEffect(ItemEdit.make({ ...edited, revision, sku }))
+      expect(wire.shelfCode).toBe(wanted)
+    }
+    const invalid = itemEditForm.read({ ...boxes, shelfCode: Str.repeat(65)("x") })
+    expect(Result.isFailure(invalid)).toBe(true)
+  })
+)
+
+describe("the item form's sentences"'''))
+f='apps/inventory/test/server/ItemRowStore.slow.test.ts'
+edit(f, ('    readonly aisle: string\n', '    readonly aisle: string\n    readonly shelfCode?: string\n'),
+     ('aisle: e.aisle, version: e.version', 'aisle: e.aisle, shelfCode: e.shelfCode ?? "", version: e.version'),
+     ('sourcePart AS part, fields, version, aisle', 'sourcePart AS part, fields, version, aisle, shelfCode'),
+     ('a replace and its restore after an edit leave the aisle label, and the edit handed again writes nothing over them',
+      'a replace after an edit leaves the aisle label and shelf code, and a repeated edit writes nothing over them'),
+     ('const edit = bolt.edited({ seq: 2, fields: asEdited, aisle: "A-12", version: "e1" })\n      const replace',
+      'const edit = bolt.edited({ seq: 2, fields: asEdited, aisle: "A-12", shelfCode: "B-12", version: "e1" })\n      const replace'),
+     ('(row) => [row.fields, row.aisle, row.version])).toEqual([\n        [asSecond, "A-12", "v2"]',
+      '(row) => [row.fields, row.aisle, row.shelfCode, row.version])).toEqual([\n        [asSecond, "A-12", "B-12", "v2"]'),
+     ('bolt.edited({ seq: 2, fields: asEdited, aisle: "A-12", version: "e1" }),\n          bolt.edited({ seq: 3, fields: asEdited, aisle: "", version: "e2" })',
+      'bolt.edited({ seq: 2, fields: asEdited, aisle: "A-12", shelfCode: "B-12", version: "e1" }),\n          bolt.edited({ seq: 3, fields: asEdited, aisle: "", shelfCode: "", version: "e2" })'),
+     ('(row) => [row.aisle, row.version])).toEqual([\n        ["", "e2"],\n        ["", "v1"]',
+      '(row) => [row.aisle, row.shelfCode, row.version])).toEqual([\n        ["", "", "e2"],\n        ["", "", "v1"]'))
+PY
+rg -n 'const stored' packages/catalog/web/test/Items/ItemEdit.form.test.ts
+rg -n 'test.*Item.*(edit|page)|new name|editItem' apps/inventory/test/server -l | head -25
+date -u +%T
+Exit 0. Updated codec fixtures and added focused assertions for set, clear, trim, validation and replace preservation.
+
+$ bun run --cwd packages/catalog/web test ItemEdit.form.test.ts ItemEditor.test.ts ItemEditor.state.test.ts ItemColumns.test.ts --maxWorkers=1
+
+$ bun run --cwd packages/catalog/contract test ItemEdit.test.ts ItemFieldsOnWrites.test.ts --maxWorkers=1
+
+$ bun run beep laws imports $(rg -l 'shelfCode|ShelfCode' packages/catalog/{contract,domain,host,web}/{src,test} apps/inventory/{src,test} -g '*.ts' -g '*.tsx')
+
+$ bun run --cwd packages/catalog/host test Rows.test.ts EditRequest.property.test.ts ItemRows.property.test.ts --maxWorkers=1
+
+$ bun run --cwd apps/inventory test:slow ItemRowStore.slow.test.ts --maxWorkers=1
+Exit 0. Imports law scoped to actual change files.
+Exit 0. Retested contract with shelf-code cases.
+Exit 0. Retested row codecs and write requests.
+Exit 0. Retested editor and table.
+
+$ rg -n 'export const effectImports|files|tracked|root' packages/tooling/tool/cli/src/commands/Laws/EffectImports.check.ts | tail -35
+sed -n '288,360p' packages/tooling/tool/cli/src/commands/Laws/Encoded.check.ts
+rg -n 'case.*edit|it.*edit|aisleLabel|EditItem' apps/inventory/test/server/ItemSearch.slow.test.ts
+rg -n 'ItemChanged.*Encoded|aisle: Aisle.Encoded' packages/catalog/domain/src
+rg -n 'visibleColumns|columnIds|defaultVisibility' packages/catalog/web/src/Items
+Exit 0. The scoped imports law reported zero files. Inspected its fixture path resolution and the API edit integration test.
+Exit 0. Single integration suite comparing memory and D1 projection behavior.
+
+$ printf '%s\n' 'Second test results: 21 contract, 33 web, 56 host, and 13 app projection tests passed. The import law exited 0 but resolved zero files: its Git-index path discovery does not cover this nested fixture. This is not a passing fixture law result.' >> ../field-transcript.txt
+rg -n -i 'aisle label|aisleLabel|edit the item|edits an item|edit an item' apps/inventory/test packages/catalog/host/test/Items.slow.test.ts | head -80
+rg -n 'findRoot|BEEP.*ROOT|git.*rev-parse' packages/tooling/tool/cli/src -g '*Repo*'
+ls node_modules/.bin | rg 'oxfmt|oxlint|tsgo'
+rg -n 'ColumnId|aisleLabel' packages/catalog/contract/src/Assistant/values/ColumnId.value.ts
+date -u +%T
+Second test results: 21 contract, 33 web, 56 host, and 13 app projection tests passed. The import law exited 0 but resolved zero files: its Git-index path discovery does not cover this nested fixture. This is not a passing fixture law result.
+Exit 0. Recorded green scoped suites and investigated meaningful validation for the nested source fixture.
+
+$ cat apps/inventory/test/server/ConfirmReplaceChanged.slow.test.ts | head -240
+sed -n '528,580p' packages/catalog/host/test/Items.slow.test.ts
+rg -n 'database|check' apps/inventory/cli/src/commands/Db/MakeMigrations.command.ts
+rg -n '^export class Repo|RepoLive|rootFrom' packages/tooling/tool/cli/src -g '*.ts' | head -35
+ls -l node_modules/.bin/effect-tsgo
+Exit 0. Read HTTP and SQL test entry points to extend an existing use case.
+
+$ python3 - <<'PY'
+from pathlib import Path
+p=Path('apps/inventory/test/server/ConfirmReplaceChanged.slow.test.ts')
+s=p.read_text()
+s=s.replace('import * as Effect from "effect/Effect"\n', 'import * as Effect from "effect/Effect"\nimport * as O from "effect/Option"\n')
+s=s.replace('      yield* client.items\n        .edit', '      expect(insert.shelfCode).toEqual(O.none())\n      const edited = yield* client.items\n        .edit', 1)
+s=s.replace('{ name: "Oak Foam Insert, edited" }', '{ name: "Oak Foam Insert, edited", shelfCode: O.some("B-12") }')
+s=s.replace('      // Confirm, pressed', '      expect(edited.shelfCode).toEqual(O.some("B-12"))\n      // Confirm, pressed')
+s=s.replace('      expect([kept.name, after.length])', '      expect(kept.shelfCode).toEqual(O.some("B-12"))\n      expect([kept.name, after.length])')
+p.write_text(s)
+p=Path('packages/catalog/host/test/Items.slow.test.ts')
+s=p.read_text()
+s=s.replace('stores an aisle label an edit gives, reads it back, clears it to NULL, and leaves other items without one', 'stores and clears the aisle label and shelf code, leaving other items without either')
+s=s.replace('      assertNone(target.aisleLabel)\n', '      assertNone(target.aisleLabel)\n      assertNone(target.shelfCode)\n')
+s=s.replace('{ aisleLabel: O.some("Aisle 12, bay 4") }', '{ aisleLabel: O.some("Aisle 12, bay 4"), shelfCode: O.some("B-12") }')
+s=s.replace('      assertSome(labelled.aisleLabel, "Aisle 12, bay 4")', '      assertSome(labelled.aisleLabel, "Aisle 12, bay 4")\n      assertSome(labelled.shelfCode, "B-12")')
+s=s.replace('      assertSome(reread.aisleLabel, "Aisle 12, bay 4")', '      assertSome(reread.aisleLabel, "Aisle 12, bay 4")\n      assertSome(reread.shelfCode, "B-12")')
+s=s.replace('{ aisleLabel: O.none() }', '{ aisleLabel: O.none(), shelfCode: O.none() }')
+s=s.replace('      assertNone(cleared.aisleLabel)', '      assertNone(cleared.aisleLabel)\n      assertNone(cleared.shelfCode)')
+s=s.replace('SELECT sku, aisleLabel FROM item', 'SELECT sku, aisleLabel, shelfCode FROM item')
+s=s.replace('aisleLabel: null }', 'aisleLabel: null, shelfCode: null }')
+p.write_text(s)
+PY
+node_modules/.bin/oxfmt $(rg -l 'shelfCode|ShelfCode' packages/catalog/{contract,domain,host,web}/{src,test} apps/inventory/{src,test} -g '*.ts' -g '*.tsx')
+sed -n '481,513p' packages/tooling/tool/cli/src/Repo.service.ts
+rg -n '"test:slow"' packages/catalog/host/package.json
+date -u +%T
+Exit 0. Extended HTTP and compatibility storage tests, formatted changed source, and inspected the law root detector.
+
+$ bun run --cwd apps/inventory test:slow ConfirmReplaceChanged.slow.test.ts --maxWorkers=1
+
+$ bun run --cwd apps/inventory db:make-migrations --check
+
+$ rg -n -A 7 'schema-types|literal-case|check.*files' packages/tooling/tool/cli/src/commands/Laws/Laws.command.ts | head -78
+rg -n 'SELECT.*aisle|\baisle\b' apps/inventory/src packages/catalog/host/src | cut -d: -f1 | sort -u
+date -u +%T
+
+$ bun run --cwd packages/catalog/host test:slow Items.slow.test.ts --maxWorkers=1 -t 'stores and clears the aisle label and shelf code'
+Exit 0. Checked scoped law options and projection SQL references.
+Exit 1. Inventory migration declaration, snapshot and in-memory SQL drift law.
+Exit 0. Focused compatibility SQL edit, reread and clear.
+Exit 0. Focused HTTP edit and reread after a real CSV import.
+
+$ bun run beep laws schema-operations $(rg -l 'shelfCode|ShelfCode' packages/catalog/{contract,domain,host,web}/src apps/inventory/src -g '*.ts' -g '*.tsx')
+
+$ sed -n '92,130p' packages/catalog/domain/src/Item/Item.transition.ts
+sed -n '1,100p' packages/catalog/contract/src/Item/values/ShelfCode.value.ts
+rg -n '"(typecheck|type-check|types|tsgo)"' packages/catalog/{contract,domain,host,web}/package.json
+rg -n 'changed|encoded' packages/catalog/domain/src/Item/Item.rejection.ts
+date -u +%T
+
+$ bun run beep laws empty-checks $(rg -l 'shelfCode|ShelfCode' packages/catalog/{contract,domain,host,web}/src apps/inventory/src -g '*.ts' -g '*.tsx')
+Exit 0. Reviewed new model invariants and targeted type verification options.
+Exit 0. Scoped empty-checks law.
+Exit 0. Scoped schema operations law.
+
+$ printf '%s\n' 'HTTP integration passed (1). Compatibility SQL integration passed (1, 18 skipped by name). The migration drift law refused column order: SQLite appends ADD COLUMN, but declarations placed shelfCode mid-table. Scoped schema-operations and empty-checks reported OK.' >> ../field-transcript.txt
+python3 - <<'PY'
+from pathlib import Path
+for name, typ, last in (
+    ('Item', 'text("shelfCode")', '    updatedAt: text("updatedAt")'),
+    ('ItemRow', 'text("shelfCode").notNull().default("")', '    revision: integer("revision").notNull().default(1)')
+):
+    p = Path(f'packages/catalog/host/src/{name}.table.ts')
+    s = p.read_text()
+    original = f'    shelfCode: {typ},\n'
+    assert original in s and f'{last}\n' in s
+    p.write_text(s.replace(original, '', 1).replace(f'{last}\n', f'{last},\n    shelfCode: {typ}\n', 1))
+PY
+mv apps/inventory/migrations/20261215123241_item_shelf_code .shelf-migration-original
+bun run --cwd apps/inventory db:make-migrations --name item_shelf_code --custom
+HTTP integration passed (1). Compatibility SQL integration passed (1, 18 skipped by name). The migration drift law refused column order: SQLite appends ADD COLUMN, but declarations placed shelfCode mid-table. Scoped schema-operations and empty-checks reported OK.
+Exit 0. Moved declarations to the physical end of each table and regenerated the matching snapshot.
+
+$ cp .shelf-migration-original/migration.sql apps/inventory/migrations/20261215123612_item_shelf_code/migration.sql
+rm .shelf-migration-original/migration.sql .shelf-migration-original/snapshot.json
+rmdir .shelf-migration-original
+python3 - <<'PY'
+from pathlib import Path
+p=Path('packages/catalog/contract/src/Item/values/ShelfCode.value.ts')
+s=p.read_text().replace('/** The longest shelf code an item can hold.\n', '/**\n * The longest shelf code an item can hold.\n').replace('/** A shelf code without surrounding whitespace.\n', '/**\n * A shelf code without surrounding whitespace.\n')
+p.write_text(s + '''export type ShelfCode = typeof ShelfCode.Type
+export declare namespace ShelfCode {
+  /**
+   * The shelf code passed on the wire.
+   * @category models
+   */
+  export type Encoded = string
+}
+''')
+p=Path('packages/catalog/domain/src/Item/Item.transition.ts')
+s=p.read_text().replace(' * After an edit of a stored item, the item holds exactly the record and the aisle label the edit brings when the edit\n * was made on the version it names, and the record and the aisle label it had on any other version.', ' * An edit changes the record, aisle label and shelf code only on the version it names.').replace(' * Only an edit changes where an item is kept: an import\'s replace and a take-back\'s restore leave the aisle label as\n * it was.', ' * An import replacement and its take-back preserve the aisle label and shelf code.')
+p.write_text(s)
+PY
+node_modules/.bin/oxfmt --threads=2 packages/catalog/contract/src/Item/values/ShelfCode.value.ts packages/catalog/domain/src/Item/Item.transition.ts packages/catalog/host/src/Item.table.ts packages/catalog/host/src/ItemRow.table.ts
+bun run --cwd apps/inventory db:make-migrations --check
+Exit 0. Installed the regenerated snapshot beside the additive SQL and reran migration drift verification.
+
+$ printf '%s\n' 'Regenerated migration drift check exited 0: declared tables match the snapshot and the migrated database.' >> ../field-transcript.txt
+rg -n 'Catalog.lock|aisleLabel|ItemEdit' packages/catalog/domain/test/{CatalogApi.api.test.ts,CatalogApis.api.test.ts,Endpoints.test.ts} | head -35
+sed -n '109,134p' apps/inventory/test/server/ItemRowStore.slow.test.ts
+date -u +%T
+Regenerated migration drift check exited 0: declared tables match the snapshot and the migrated database.
+Exit 0. Recorded passing migration drift verification and checked remaining scoped tests.
+
+$ python3 - <<'PY'
+from pathlib import Path
+p=Path('apps/inventory/test/server/ItemRowStore.slow.test.ts')
+s=p.read_text()
+start=s.index('  const edited = (e: {')
+end=s.index('  const secondOverFirst', start)
+s=s[:start]+'''  const edited = ({ seq, ...edit }: {
+    readonly seq: number
+    readonly fields: string
+    readonly aisle: string
+    readonly shelfCode?: string
+    readonly version: string
+  }) => ItemRowWrite.cases.Edited.make({ place: at(seq), item, ...edit })
+'''+s[end:]
+p.write_text(s)
+p=Path('apps/inventory/test/server/ConfirmReplaceChanged.slow.test.ts')
+s=p.read_text()
+s=s.replace('      expect([kept.name, after.length]).toEqual(["Oak Foam Insert, edited", storedBefore.length])', '''      expect([kept.name, after.length]).toEqual(["Oak Foam Insert, edited", storedBefore.length])
+
+      const cleared = yield* client.items
+        .edit({
+          params: { id: pageIdOf({ organizationId: "org_prairie", sku: kept.sku }) },
+          payload: ItemEdit.make(Struct.assign(kept, { shelfCode: O.none() }))
+        })
+        .pipe(marcus)
+      expect(cleared.revision).toBe(kept.revision + 1)
+      expect(cleared.shelfCode).toEqual(O.none())
+      const reloaded = yield* storedItems("org_prairie")
+      const clearedOnRead = yield* Effect.fromOption(A.findFirst(reloaded, (item) => item.sku === kept.sku))
+      expect(clearedOnRead.shelfCode).toEqual(O.none())''')
+p.write_text(s)
+PY
+node_modules/.bin/oxfmt --threads=2 apps/inventory/test/server/ConfirmReplaceChanged.slow.test.ts apps/inventory/test/server/ItemRowStore.slow.test.ts
+node_modules/.bin/oxfmt --threads=2 --check $(rg -l 'shelfCode|ShelfCode' packages/catalog/{contract,domain,host,web}/{src,test} apps/inventory/{src,test} -g '*.ts' -g '*.tsx')
+bun run --cwd apps/inventory test:slow ConfirmReplaceChanged.slow.test.ts ItemRowStore.slow.test.ts --maxWorkers=1
+Exit 0. Added HTTP coverage for a shelf-only clear and reran final migration-backed integration tests.
+
+$ bun run --cwd packages/catalog/domain test Item.story.test.ts ItemRows.test.ts ItemQueries.api.test.ts SeedItems.test.ts Endpoints.test.ts --maxWorkers=1
+
+$ rg -n '(/home/|/run/user/|[[:alnum:]_-]{30,}://)' ../field-transcript.txt || test $? -eq 1
+ls apps/inventory/migrations | tail -3
+date -u +%T
+Exit 0. Verified transcript path hygiene and confirmed the sole shelf-code migration directory.
+Exit 0. Final focused aggregate, projection, seed, query and endpoint regressions.
+
+$ printf '%s\n' 'Final outcome: optional shelf code is wired through the browser form and Items column, edit/read contracts, item model, item projection, and compatibility storage. The form trims surrounding whitespace, accepts up to 64 characters, and uses null to clear a blank box. Existing stored values without the key decode as unset. The field is item metadata and survives import replacement.' 'Final scoped results: 21 contract, 62 domain, 56 host fast, 33 web, 14 app integration, and 1 focused host SQL test passed (187 total). In the focused host SQL command 18 other cases were filtered. Formatting passed on all 40 touched TypeScript files. Migration declarations, snapshot and migrated database agree. No browser visual check or broad typecheck; the imports law could not enumerate the nested fixture. No history, delegation, Git mutations, or publication.' >> ../field-transcript.txt
+tail -8 ../field-transcript.txt
+Final outcome: optional shelf code is wired through the browser form and Items column, edit/read contracts, item model, item projection, and compatibility storage. The form trims surrounding whitespace, accepts up to 64 characters, and uses null to clear a blank box. Existing stored values without the key decode as unset. The field is item metadata and survives import replacement.
+Final scoped results: 21 contract, 62 domain, 56 host fast, 33 web, 14 app integration, and 1 focused host SQL test passed (187 total). In the focused host SQL command 18 other cases were filtered. Formatting passed on all 40 touched TypeScript files. Migration declarations, snapshot and migrated database agree. No browser visual check or broad typecheck; the imports law could not enumerate the nested fixture. No history, delegation, Git mutations, or publication.
+Exit 0. Closed the trial transcript with final results and verification limits.

@@ -340,24 +340,29 @@ describe("the plan of a run", () => {
     }
   })
 
-  it("a queue-pushed main run (`selectPush: true`) selects by change, running docs-only laws in `plan`", () => {
+  it("a queue-pushed main run (`selectPush: true`) selects by change and keeps `laws` matrix for `LEDGER_BASE` checks", () => {
     const docsChange = changeOf(["docs/ci.md", "goals/x/PLAN.md"])
     const docsQueue = planFor({ event: "push", change: docsChange, table: partitions, selectPush: true })
     expect(ids(docsQueue)).toEqual(["laws-root"])
-    expect(runsLawsInPlan({ plan: docsQueue, change: docsChange, selectPush: true })).toBe(true)
-    expect(jobsFor({ plan: docsQueue, table: partitions, lawsInPlan: true })).toEqual([])
+    expect(runsLawsInPlan({ plan: docsQueue, change: docsChange })).toBe(false)
+    expect(jobsFor({ plan: docsQueue, table: partitions, lawsInPlan: false })).toEqual(["laws"])
     expect(startedFor({ plan: docsQueue, table: partitions })).toEqual([])
 
     const docsManual = planFor({ event: "push", change: docsChange, table: partitions, selectPush: false })
     expect(ids(docsManual)).toEqual(A.filter(everyId, (id) => !A.contains(pullRequestIds, id)))
-    expect(runsLawsInPlan({ plan: docsManual, change: docsChange, selectPush: false })).toBe(false)
+    expect(runsLawsInPlan({ plan: docsManual, change: docsChange })).toBe(false)
 
     const codeChange = changeOf(["packages/tooling/tool/cli/src/commands/Ci/Census.task.ts"])
     const codeQueue = planFor({ event: "push", change: codeChange, table: partitions, selectPush: true })
     expect(ids(codeQueue)).toContain("rest-longest")
     expect(leftIds(codeQueue)).toContain("preview")
     expect(leftIds(codeQueue)).toContain("web")
-    expect(runsLawsInPlan({ plan: codeQueue, change: codeChange, selectPush: true })).toBe(false)
+    expect(runsLawsInPlan({ plan: codeQueue, change: codeChange })).toBe(false)
+
+    const rootPkgChange = changeOf(["package.json"])
+    const rootPkgQueue = planFor({ event: "push", change: rootPkgChange, table: partitions, selectPush: true })
+    expect(ids(rootPkgQueue)).toEqual(A.filter(everyId, (id) => !A.contains(pullRequestIds, id)))
+    expect(runsLawsInPlan({ plan: rootPkgQueue, change: rootPkgChange })).toBe(false)
   })
 
   it("a documents-only merge group selects `laws-root` alone and runs it in `laws` with `--force` (`runsLawsInPlan: false`)", () => {

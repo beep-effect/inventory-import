@@ -146,7 +146,7 @@ const nestingAfter = ({ char, openParens }: { readonly char: string; readonly op
  * void [scanner.pos, scanner.peek()]
  * ```
  *
- * @category converting
+ * @category constructors
  */
 export class ReferenceScanner {
   private readonly _pos = MutableRef.make(0)

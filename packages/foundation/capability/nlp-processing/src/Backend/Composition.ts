@@ -422,7 +422,7 @@ export const withCaching: {
  * The input order is the preference order: useful before building a layer when a caller has several engines but
  * only one operation needs a specialized capability.
  *
- * @category combinators
+ * @category getters
  */
 export const selectByCapability: {
   /**

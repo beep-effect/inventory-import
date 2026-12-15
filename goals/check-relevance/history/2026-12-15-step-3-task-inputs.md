@@ -22,7 +22,7 @@ Built on 2026-12-15 on `check-relevance/step-3-task-inputs` to close [step 3](..
   - Live `bunx turbo run test:reference --filter=@inventory/docs --dry=json`: `dependencies: ["@inventory/docs#build"]`, includes `test/Reference.hosted.test.ts`, `vitest.reference.config.ts`, `../../vitest.shared.ts`.
 - `packages/tooling/tool/cli/src/commands/Check/TaskInputs.schema.ts`: Added `TaskSpec`, `TaskInputRule`, `TaskDep`, `resolveTaskSpecs`, `matchesInputRules` (matching Turborepo v2 exclusion-over-inclusion semantics), and transitive `workspaceTaskReached` closure walker.
 - `packages/tooling/tool/cli/src/commands/Check/CiPlan.rules.ts`: Narrowed code partitions by declared task inputs/dependencies while preserving root-setting monotonicity (`changedSettingReach`), `rest-docs` `test:reference -> StaticReference`, `slow-grid` `@inventory/app#transit -> DataGrid`, and `NotReached` leaving out unreached partitions.
-- `.github/workflows/ci.yml` & `CiPlan.task.ts`: Added `QUEUE_PUSH` and `PUSH_BASE` env propagation, inline `plan` law conditions for `QUEUE_PUSH`, and `PrePushWorkflows.data.ts` sha256 update (`3b806ffec64f7d18e68a41819ea3feaff8bf440814c3dd5ae161880553b2a9a9`).
+- `.github/workflows/ci.yml` & `CiPlan.task.ts`: Added `QUEUE_PUSH` and `PUSH_BASE` env propagation (keeping `runsLawsInPlan` `pull_request`-only so queue pushes retain `LEDGER_BASE` ledger verification in `laws`), and updated `PrePushWorkflows.data.ts` sha256 (`a514c8d0938a5ef2a724c82d84d4f54e7b3d57fc0a71abadc1c2b3e47241d94a`).
 
 ## Dry-run verification over live `profileFacts()` (`84` packages, `253` `taskReads`, `53` `taskSpecs`)
 
@@ -34,12 +34,14 @@ Built on 2026-12-15 on `check-relevance/step-3-task-inputs` to close [step 3](..
 - `docs/ci.md`:
   - `pull_request`: `laws-root` alone, `runsLawsInPlan=true`.
   - `merge_group`: `laws-root` alone, `runsLawsInPlan=false`.
-  - `push` (`selectPush: true`): `laws-root` alone, `runsLawsInPlan=true`.
+  - `push` (`selectPush: true`): `laws-root` alone, `runsLawsInPlan=false` (runs `laws-root` in `laws` so `LEDGER_BASE` comparisons against the last passing push remain active).
   - `push` (`selectPush: false`) & `schedule`: all `21` non-PR partitions, `runsLawsInPlan=false`.
 - `.oxlintrc.json` + `packages/kernel/test/Kernel.test.ts`: `rest-longest[lint]`, `rest-others[check,lint,test]`, `rest-docs[lint]`, `rest-app[lint]`, `web[lint]`, `laws-*`, `fallow-audit`, `similar-code-review` (`lint` kept monotonically alongside `check` and `test` on `@inventory/kernel`).
 - `packages/tooling/tool/cli/src/commands/Check/TaskInputs.schema.ts`: Always-run rule file allocates all `23` partitions without task narrowing.
 
 ## Mandatory historical replay before enforcement (`bun run beep check replay --last 200`)
+
+`check:replay` classifies skips at the job/partition level (`jobPartition`, e.g., `rest-others` for `rest`), so the zero unresolved skipped reds below cover job-level skips across 200 merged pull requests. Task-level skips inside retained partitions (such as omitting `build` inside an allocated `rest-others` run) are not individually replayed by `check:replay` and rely on declared `turbo.json` inputs plus the nightly forced run on `main`.
 
 ```text
 check:replay: 200 merged pull requests (#1654 to #1854), 998 commits, 723 with checks; classified with the workspaces of each commit and its base as one graph, and today's turbo inputs.

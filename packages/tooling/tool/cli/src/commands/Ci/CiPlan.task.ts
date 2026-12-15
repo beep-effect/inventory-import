@@ -261,7 +261,7 @@ export const ciPlanStep = Effect.fn("Ci.plan")(function* (options: {
     discard: true
   })
   if (options.github) {
-    yield* writeOutputs({ plan, lawsInPlan: runsLawsInPlan({ plan, change, selectPush }) })
+    yield* writeOutputs({ plan, lawsInPlan: runsLawsInPlan({ plan, change }) })
     if (event === "pull_request" && O.isSome(options.pr)) {
       yield* syncMarks({ plan, pr: options.pr.value })
     }

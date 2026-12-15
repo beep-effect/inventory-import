@@ -253,7 +253,7 @@ export const isSpaceOrTab = (char: string): boolean => char === " " || char === 
  * void [columnsToNextTabStop(2), columnsToNextTabStop(4)]
  * ```
  *
- * @category combinators
+ * @category getters
  */
 export const columnsToNextTabStop = (column: number): number => TAB_STOP - (column % TAB_STOP)
 
