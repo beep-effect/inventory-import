@@ -195,6 +195,7 @@ const serverItemCases: Readonly<Record<string, (client: Server) => Effect.Effect
         expect: "v1",
         fields: '{"name":"Bolt, zinc"}',
         aisle: "A-12",
+        shelfCode: "",
         version: "e1"
       })
     ),

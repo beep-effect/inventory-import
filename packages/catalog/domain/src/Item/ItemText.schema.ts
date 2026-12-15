@@ -187,7 +187,7 @@ export const heldAisle = () => ({
 })
 
 /**
- * The shelf identifier in the item model, with empty text for an unset shelf.
+ * The shelf identifier in the item model, with empty text for an unset shelf
  *
  * @category models
  */

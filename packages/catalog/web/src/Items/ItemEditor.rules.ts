@@ -13,6 +13,7 @@ import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
 import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { shelfCodeAfter } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
 
 /**
  * The item with an edit's values in it: what the table shows the moment the person saves.
@@ -30,6 +31,7 @@ export const withEdit: {
    * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
    * import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
    * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { shelfCodeAfter } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
    * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
    * import * as BigDecimal from "effect/BigDecimal"
    * import * as DateTime from "effect/DateTime"
@@ -42,7 +44,7 @@ export const withEdit: {
    *   stocking: active, lotTracked: false, tags: [], firstReceivedOn: O.none(), dimensions: O.none(),
    *   vendors: [], createdAt: DateTime.makeUnsafe(0), createdBy: "Dana", revision: 3
    * })
-   * const edit = ItemEdit.make({ ...item, name: "Box of bolts", revision: 2 })
+   * const edit = ItemEdit.make({ ...item, shelfCode: O.some(item.shelfCode), name: "Box of bolts", revision: 2 })
    *
    * withEdit(edit)(item).revision // => 3
    * ```
@@ -58,6 +60,7 @@ export const withEdit: {
    * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
    * import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
    * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { shelfCodeAfter } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
    * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
    * import * as BigDecimal from "effect/BigDecimal"
    * import * as DateTime from "effect/DateTime"
@@ -70,7 +73,7 @@ export const withEdit: {
    *   stocking: active, lotTracked: false, tags: [], firstReceivedOn: O.none(), dimensions: O.none(),
    *   vendors: [], createdAt: DateTime.makeUnsafe(0), createdBy: "Dana", revision: 3
    * })
-   * const edit = ItemEdit.make({ ...item, name: "Box of bolts", revision: 2 })
+   * const edit = ItemEdit.make({ ...item, shelfCode: O.some(item.shelfCode), name: "Box of bolts", revision: 2 })
    *
    * withEdit(item, edit).name // => "Box of bolts"
    * ```
@@ -78,7 +81,7 @@ export const withEdit: {
   (item: StoredItem, edit: ItemEdit): StoredItem
 } = dual(2, (item: StoredItem, edit: ItemEdit): StoredItem => {
   const { revision: _revision, sku: _sku, ...values } = edit
-  return StoredItem.make(Struct.assign(item, values))
+  return StoredItem.make(Struct.assign(item, { ...values, shelfCode: shelfCodeAfter({ edit, item }) }))
 })
 
 /**
@@ -97,6 +100,7 @@ export const putItem: {
    * import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
    * import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
    * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { shelfCodeAfter } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
    * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
    * import * as BigDecimal from "effect/BigDecimal"
    * import * as DateTime from "effect/DateTime"
@@ -125,6 +129,7 @@ export const putItem: {
    * import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
    * import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
    * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { shelfCodeAfter } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
    * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
    * import * as BigDecimal from "effect/BigDecimal"
    * import * as DateTime from "effect/DateTime"
@@ -171,6 +176,7 @@ export const newerOf: {
    * import { newerOf } from "@inventory/catalog-web/Items/ItemEditor.rules"
    * import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
    * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { shelfCodeAfter } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
    * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
    * import * as BigDecimal from "effect/BigDecimal"
    * import * as DateTime from "effect/DateTime"
@@ -197,6 +203,7 @@ export const newerOf: {
    * import { newerOf } from "@inventory/catalog-web/Items/ItemEditor.rules"
    * import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
    * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { shelfCodeAfter } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
    * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
    * import * as BigDecimal from "effect/BigDecimal"
    * import * as DateTime from "effect/DateTime"

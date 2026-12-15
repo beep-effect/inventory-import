@@ -5,13 +5,29 @@
  */
 
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
-import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
-const sameEditableFields = S.toEquivalence(S.Struct(Struct.omit(ItemEdit.fields, ["revision", "sku"])))
+const sameEditableFields = S.toEquivalence(
+  S.Struct({ ...Struct.omit(ItemEdit.fields, ["revision", "sku"]), shelfCode: StoredItem.fields.shelfCode })
+)
+
+/**
+ * The shelf code after an edit. An omitted input keeps the stored value.
+ *
+ * @category getters
+ */
+export const shelfCodeAfter = ({
+  edit,
+  item
+}: {
+  readonly edit: ItemEdit
+  readonly item: StoredItem
+}): StoredItem["shelfCode"] => O.flatten(O.orElse(edit.shelfCode, () => O.some(item.shelfCode)))
 
 /**
  * Whether the stored item already says what the edit says.
@@ -26,7 +42,8 @@ export const sameAsEdit: {
    *
    * ```ts
    * import * as O from "effect/Option"
-   * import * as S from "effect/Schema"
+   * import * as O from "effect/Option"
+import * as S from "effect/Schema"
    * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
    * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
    * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
@@ -40,7 +57,7 @@ export const sameAsEdit: {
    *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null, aisleLabel: null
    * }))
    * const item = StoredItem.make({
-   *   ...edit, id: ItemId.make("10000000-0000-4000-8000-000000000010"), sku: "BLT-0008",
+   *   ...edit, shelfCode: O.none(), id: ItemId.make("10000000-0000-4000-8000-000000000010"), sku: "BLT-0008",
    *   createdAt: DateTime.makeUnsafe(0), createdBy: "ana", tags: [], dimensions: O.none(), vendors: []
    * })
    * const after = sameAsEdit(item, edit)
@@ -56,7 +73,8 @@ export const sameAsEdit: {
    *
    * ```ts
    * import * as O from "effect/Option"
-   * import * as S from "effect/Schema"
+   * import * as O from "effect/Option"
+import * as S from "effect/Schema"
    * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
    * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
    * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
@@ -70,7 +88,7 @@ export const sameAsEdit: {
    *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null, aisleLabel: null
    * }))
    * const item = StoredItem.make({
-   *   ...edit, id: ItemId.make("10000000-0000-4000-8000-000000000010"), sku: "BLT-0008",
+   *   ...edit, shelfCode: O.none(), id: ItemId.make("10000000-0000-4000-8000-000000000010"), sku: "BLT-0008",
    *   createdAt: DateTime.makeUnsafe(0), createdBy: "ana", tags: [], dimensions: O.none(), vendors: []
    * })
    * const after = sameAsEdit(edit)(item)
@@ -80,7 +98,7 @@ export const sameAsEdit: {
    */
   (edit: ItemEdit): (item: StoredItem) => boolean
 } = dual(2, (item: StoredItem, edit: ItemEdit): boolean =>
-  sameEditableFields(item, Struct.assign(edit, { shelfCode: edit.shelfCode ?? item.shelfCode }))
+  sameEditableFields(item, Struct.assign(edit, { shelfCode: shelfCodeAfter({ edit, item }) }))
 )
 
 /**
@@ -98,7 +116,8 @@ export const sameEditable: {
    * import * as DateTime from "effect/DateTime"
    * import * as Effect from "effect/Effect"
    * import * as O from "effect/Option"
-   * import * as S from "effect/Schema"
+   * import * as O from "effect/Option"
+import * as S from "effect/Schema"
    * import * as Struct from "effect/Struct"
    * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
    * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -111,7 +130,7 @@ export const sameEditable: {
    *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null, aisleLabel: null
    * }))
    * const item = StoredItem.make({
-   *   ...edit, id: ItemId.make("10000000-0000-4000-8000-000000000010"), sku: "BLT-0008",
+   *   ...edit, shelfCode: O.none(), id: ItemId.make("10000000-0000-4000-8000-000000000010"), sku: "BLT-0008",
    *   createdAt: DateTime.makeUnsafe(0), createdBy: "ana", tags: [], dimensions: O.none(), vendors: []
    * })
    * const later = StoredItem.make(Struct.assign(item, { revision: 2 }))
@@ -130,7 +149,8 @@ export const sameEditable: {
    * import * as DateTime from "effect/DateTime"
    * import * as Effect from "effect/Effect"
    * import * as O from "effect/Option"
-   * import * as S from "effect/Schema"
+   * import * as O from "effect/Option"
+import * as S from "effect/Schema"
    * import * as Struct from "effect/Struct"
    * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
    * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -143,7 +163,7 @@ export const sameEditable: {
    *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null, aisleLabel: null
    * }))
    * const item = StoredItem.make({
-   *   ...edit, id: ItemId.make("10000000-0000-4000-8000-000000000010"), sku: "BLT-0008",
+   *   ...edit, shelfCode: O.none(), id: ItemId.make("10000000-0000-4000-8000-000000000010"), sku: "BLT-0008",
    *   createdAt: DateTime.makeUnsafe(0), createdBy: "ana", tags: [], dimensions: O.none(), vendors: []
    * })
    * const renamed = StoredItem.make(Struct.assign(item, { name: "Steel bolt, long" }))

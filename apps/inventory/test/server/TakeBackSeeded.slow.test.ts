@@ -14,6 +14,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -105,7 +106,9 @@ layer(testAppOn(ModelsSeeding))("a take-back of an import staged before the mode
       yield* client.items
         .edit({
           params: { id: pageIdOf({ organizationId: "org_prairie", sku: edited.sku }) },
-          payload: ItemEdit.make(Struct.assign(edited, { name: `${edited.name}, edited` }))
+          payload: ItemEdit.make(
+            Struct.assign(edited, { shelfCode: O.some(edited.shelfCode), name: `${edited.name}, edited` })
+          )
         })
         .pipe(marcus)
 

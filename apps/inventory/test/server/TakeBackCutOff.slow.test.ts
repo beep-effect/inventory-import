@@ -14,6 +14,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -232,7 +233,9 @@ layer(TypedApp)("a take-back cut off between the model and D1, then an item edit
       const { client, marcus, confirmed } = yield* importedAndCutOff()
       const written = yield* storedItems("org_prairie")
       const first = yield* Effect.fromOption(A.head(written))
-      const payload = ItemEdit.make(Struct.assign(first, { name: `${first.name}, edited` }))
+      const payload = ItemEdit.make(
+        Struct.assign(first, { shelfCode: O.some(first.shelfCode), name: `${first.name}, edited` })
+      )
       // On the Items page the item is gone: the model's walk removed its row, so its edit is refused and D1 keeps
       // the item as the import wrote it.
       const refused = yield* client.items

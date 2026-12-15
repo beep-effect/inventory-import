@@ -1,7 +1,7 @@
 {
   "dialect": "sqlite",
   "version": "7",
-  "id": "76671bf9-640c-4412-8625-25f99d50e642",
+  "id": "ebac7069-96cf-4cf1-bfda-35993e867d47",
   "prevIds": [
     "de22e999-ef92-409c-b860-d8b258f5e0ce"
   ],
@@ -5465,16 +5465,6 @@
     },
     {
       "table": "item",
-      "name": "shelfCode",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "item",
       "name": "importId",
       "type": "text",
       "notNull": true,
@@ -5576,6 +5566,16 @@
     {
       "table": "item",
       "name": "updatedAt",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "item",
+      "name": "shelfCode",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
@@ -12072,12 +12072,6 @@
     },
     {
       "table": "item",
-      "name": "item_shelfCode_encoded",
-      "value": "\"shelfCode\" IS NULL OR (typeof(\"shelfCode\") = 'text' AND \"shelfCode\" <> '' AND length(\"shelfCode\") <= 64)",
-      "entityType": "checks"
-    },
-    {
-      "table": "item",
       "name": "item_importId_encoded",
       "value": "typeof(\"importId\") = 'text'",
       "entityType": "checks"
@@ -12140,6 +12134,12 @@
       "table": "item",
       "name": "item_updatedAt_encoded",
       "value": "\"updatedAt\" IS NULL OR typeof(\"updatedAt\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_shelfCode_encoded",
+      "value": "\"shelfCode\" IS NULL OR (typeof(\"shelfCode\") = 'text' AND \"shelfCode\" <> '' AND length(\"shelfCode\") <= 64)",
       "entityType": "checks"
     },
     {

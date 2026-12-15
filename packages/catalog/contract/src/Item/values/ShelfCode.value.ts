@@ -16,7 +16,11 @@ import { $I } from "../../internal/identity.ts"
 export const maxShelfCodeLength = 64
 
 /**
- * A nonempty shelf identifier of at most 64 characters.
+ * The shelf identifier on the item
+ *
+ * **Details**
+ *
+ * A nonempty identifier of at most 64 characters with no surrounding whitespace.
  *
  * @category models
  */

@@ -486,7 +486,9 @@ layer(stores)("D1 confirm", (it) => {
           const edited = yield* items.edit(
             id,
             editor,
-            ItemEdit.make(Struct.assign(found.value, { name: "Edited bracket" }))
+            ItemEdit.make(
+              Struct.assign(found.value, { shelfCode: O.some(found.value.shelfCode), name: "Edited bracket" })
+            )
           )
           expect(EditOutcome.guards.Edited(edited)).toBe(true)
         }),

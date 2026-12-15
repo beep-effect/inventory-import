@@ -113,7 +113,7 @@ import { ItemOrigins } from "@inventory/catalog-domain/Item/ItemOrigins.port"
 import { itemIdOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
 import type { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
-import { sameAsEdit } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
+import { sameAsEdit, shelfCodeAfter } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
 import { takeBackSeeded as removeSeeded } from "@inventory/catalog-domain/Item/TakeBackSeeded.handler"
 import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import * as RemoveItem from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
@@ -1330,7 +1330,12 @@ const pageOfSku = (sku: string): ItemQuery =>
 
 /** The item with the values an edit gives it: every value of the edit but the revision it was made on and the SKU. */
 const editedOf = (input: { readonly item: StoredItem; readonly edit: ItemEdit }): StoredItem =>
-  StoredItem.make(Struct.assign(input.item, Struct.omit(input.edit, ["revision", "sku"])))
+  StoredItem.make(
+    Struct.assign(input.item, {
+      ...Struct.omit(input.edit, ["revision", "sku"]),
+      shelfCode: shelfCodeAfter(input)
+    })
+  )
 
 /**
  * Sends a person's edit of one item to the catalog's model as `EditItem`, as the person making the request, and answers

@@ -12,6 +12,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
@@ -109,7 +110,8 @@ export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol
         SchemaTransformation.trim()
       ),
       nullAsNone({ description: "The shelf identifier; null to clear it, omitted to keep it" }),
-      S.optionalKey
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe(
     $I.annotate("ItemEdit", {

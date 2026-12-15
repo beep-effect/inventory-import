@@ -286,6 +286,7 @@ describe("The Items page's queries through the member Api", () => {
           expect: "confirm-m/2/0",
           fields: recordOf({ sku: "BLT-0042", name: "Steel Bolt, zinc plated", unitCost: "9.75", quantityOnHand: 4 }),
           aisle: "A-12",
+          shelfCode: "",
           version: "e1"
         },
         { commandId: "e1" }

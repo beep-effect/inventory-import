@@ -268,7 +268,9 @@ describe("a stored item's boxes against formOf", () => {
           const boxes = yield* boxesOf(item)
           const edited = yield* Effect.fromResult(itemEditForm.read(boxes))
           const back = yield* ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(edited, { revision, sku: item.sku })))
-          const asStored = yield* ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(item, { revision })))
+          const asStored = yield* ItemEdit.encodeEffect(
+            ItemEdit.make(Struct.assign(item, { shelfCode: O.some(item.shelfCode), revision }))
+          )
           expect(back).toEqual(asStored)
         }),
         { concurrency: 1, discard: true }

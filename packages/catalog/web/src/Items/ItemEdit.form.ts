@@ -176,14 +176,14 @@ const AisleLabelField = fieldCodec(S.Option(S.String))({
 })
 
 /** A shelf code as typed, trimmed, with a blank box read as none. */
-const ShelfCodeField = fieldCodec(S.Option(S.String))({
+const ShelfCodeField = fieldCodec(S.Option(S.Option(S.String)))({
   read: (text) => {
     const code = cellValue(text)
     return code.length > maxShelfCodeLength
       ? Result.fail(`Shelf code is longer than ${count.format(maxShelfCodeLength)} characters. Shorten it.`)
-      : Result.succeed(O.liftPredicate(code, Str.isNonEmpty))
+      : Result.succeed(O.some(O.liftPredicate(code, Str.isNonEmpty)))
   },
-  show: shownOrBlank
+  show: (shelfCode) => shownOrBlank(O.flatten(shelfCode))
 })
 
 /** A cost typed as digits, read as the import reads a cell: the digits it holds. */
@@ -317,7 +317,6 @@ const editValues = {
   encode: ({ stocking, ...edited }: EditedItem) =>
     ItemBoxes.makeEffect({
       ...edited,
-      shelfCode: edited.shelfCode ?? O.none(),
       isActive: isActive(stocking),
       discontinuedOn: discontinuedOn(stocking)
     })
@@ -388,7 +387,7 @@ export const encodeBoxesOf = (item: StoredItem): Result.Result<ItemBoxes.Encoded
       firstReceivedOn: item.firstReceivedOn,
       discontinuedOn: discontinuedOn(item.stocking),
       aisleLabel: item.aisleLabel,
-      shelfCode: item.shelfCode
+      shelfCode: O.some(item.shelfCode)
     })
   )
 

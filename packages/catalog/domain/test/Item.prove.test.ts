@@ -31,7 +31,7 @@ layer(NodeServices.layer)("Item", (it) => {
       const report = yield* Prove.report(Item, { source: new URL("../src/Item/Item.aggregate.ts", import.meta.url) })
       const said = whatBroke(Prove.render(report))
       expect(aggregateFailures(report), said).toEqual([])
-      // The seventeen rules, each asked of each of the five commands.
+      // The sixteen rules, each asked of each of the five commands.
       expect(report.transitions.length, said).toBe(16)
       expect(
         A.every(report.transitions, (rule) => rule.commands.length === 5),
@@ -41,7 +41,7 @@ layer(NodeServices.layer)("Item", (it) => {
       expect(
         A.map(report.commands, (command) => `${command.command} ${command.paths}`),
         said
-      ).toEqual(["CreateItem 23", "ReplaceItem 23", "RestoreItem 25", "RemoveItem 21", "EditItem 33"])
+      ).toEqual(["CreateItem 23", "ReplaceItem 23", "RestoreItem 25", "RemoveItem 21", "EditItem 43"])
       // Every event of the item is recorded by one of its own commands.
       expect(report.outside).toEqual([])
       // Every check of every schema is one the prover reads, so a broken rule comes back with its counterexample.

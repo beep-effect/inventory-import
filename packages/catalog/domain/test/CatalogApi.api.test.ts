@@ -231,7 +231,16 @@ const itemCases: Readonly<Record<string, (client: Client) => Effect.Effect<unkno
     ),
   RestoreItem: (client) => answer(client.RestoreItem({ ...bolt, after: "v2", fields: "{}", version: "v1", importId })),
   EditItem: (client) =>
-    answer(client.EditItem({ ...bolt, expect: "v1", fields: '{"name":"Bolt, zinc"}', aisle: "A-12", version: "e1" })),
+    answer(
+      client.EditItem({
+        ...bolt,
+        expect: "v1",
+        fields: '{"name":"Bolt, zinc"}',
+        aisle: "A-12",
+        shelfCode: "",
+        version: "e1"
+      })
+    ),
   RemoveItem: (client) => answer(client.RemoveItem({ ...bolt, after: "v1", importId }))
 }
 

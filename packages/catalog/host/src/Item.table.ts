@@ -41,7 +41,6 @@ export const item = sqliteTable(
     dimensions: text("dimensions"),
     vendors: text("vendors").notNull().default("[]"),
     aisleLabel: text("aisleLabel"),
-    shelfCode: text("shelfCode"),
     importId: text("importId").notNull(),
     batchId: text("batchId").notNull(),
     sourceRow: integer("sourceRow").notNull(),
@@ -52,7 +51,8 @@ export const item = sqliteTable(
     revision: integer("revision").notNull().default(1),
     updatedById: text("updatedById"),
     updatedBy: text("updatedBy"),
-    updatedAt: text("updatedAt")
+    updatedAt: text("updatedAt"),
+    shelfCode: text("shelfCode")
   },
   (t) => [
     ...catalogChecks({ table: "item", columns: t }),

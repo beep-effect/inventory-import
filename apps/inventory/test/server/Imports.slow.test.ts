@@ -371,7 +371,7 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
             lotTracked: crate.lotTracked,
             firstReceivedOn: crate.firstReceivedOn,
             aisleLabel: crate.aisleLabel,
-            shelfCode: O.some("C-02")
+            shelfCode: O.some(O.some("C-02"))
           })
         })
         .pipe(marcus)

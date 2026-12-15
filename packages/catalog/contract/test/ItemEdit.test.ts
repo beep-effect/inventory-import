@@ -63,10 +63,10 @@ describe("the item edit request", () => {
   it.effect(
     "distinguishes an omitted shelf code from clearing or setting one",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SchemaIssue.Issue> {
-      expect((yield* decoding.decodeUnknownEffect(wire)).shelfCode).toBeUndefined()
-      expect((yield* decoding.decodeUnknownEffect({ ...wire, shelfCode: null })).shelfCode).toEqual(O.none())
+      assertNone((yield* decoding.decodeUnknownEffect(wire)).shelfCode)
+      expect((yield* decoding.decodeUnknownEffect({ ...wire, shelfCode: null })).shelfCode).toEqual(O.some(O.none()))
       const code = yield* decoding.decodeUnknownEffect({ ...wire, shelfCode: "  B-04-2  " })
-      expect(code.shelfCode).toEqual(O.some("B-04-2"))
+      expect(code.shelfCode).toEqual(O.some(O.some("B-04-2")))
     })
   )
 

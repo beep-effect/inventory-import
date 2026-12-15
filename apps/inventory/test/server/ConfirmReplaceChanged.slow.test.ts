@@ -14,6 +14,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
@@ -86,7 +87,9 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
       yield* client.items
         .edit({
           params: { id: pageIdOf({ organizationId: "org_prairie", sku: insert.sku }) },
-          payload: ItemEdit.make(Struct.assign(insert, { name: "Oak Foam Insert, edited" }))
+          payload: ItemEdit.make(
+            Struct.assign(insert, { shelfCode: O.some(insert.shelfCode), name: "Oak Foam Insert, edited" })
+          )
         })
         .pipe(marcus)
       // Confirm, pressed on the preview read before the edit.

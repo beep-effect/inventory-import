@@ -68,7 +68,7 @@ import { DraftStatus } from "./Import/values/DraftStatus.value.ts"
 import { facetsOf, pageOf } from "./Item/ItemPage.rules.ts"
 import type { ItemStoreShape } from "./Item/ItemStore.port.ts"
 import { ItemStore } from "./Item/ItemStore.port.ts"
-import { sameAsEdit } from "./Item/StoredItemEdit.rules.ts"
+import { sameAsEdit, shelfCodeAfter } from "./Item/StoredItemEdit.rules.ts"
 import { EditOutcome } from "./Item/values/EditOutcome.value.ts"
 import type { SuggestionStoreShape } from "./Suggestion/SuggestionStore.port.ts"
 import { SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
@@ -386,7 +386,7 @@ export const ItemStoreMemory: Layer.Layer<ItemStore, never, CatalogMemoryRef> = 
             lotTracked: change.lotTracked,
             firstReceivedOn: change.firstReceivedOn,
             aisleLabel: change.aisleLabel,
-            shelfCode: change.shelfCode ?? stored.shelfCode,
+            shelfCode: shelfCodeAfter({ edit: change, item: stored }),
             revision: stored.revision + 1
           })
           return [

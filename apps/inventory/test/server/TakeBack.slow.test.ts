@@ -475,7 +475,9 @@ layer(TypedApp)("take-back counts from D1", (it) => {
       yield* client.items
         .edit({
           params: { id: pageIdOf({ organizationId: "org_prairie", sku: insert.sku }) },
-          payload: ItemEdit.make(Struct.assign(insert, { name: "Oak Foam Insert XL, edited" }))
+          payload: ItemEdit.make(
+            Struct.assign(insert, { shelfCode: O.some(insert.shelfCode), name: "Oak Foam Insert XL, edited" })
+          )
         })
         .pipe(marcus)
       const replacementOnly = yield* store.takeBackCounts(second.id, org)
@@ -484,7 +486,12 @@ layer(TypedApp)("take-back counts from D1", (it) => {
       yield* client.items
         .edit({
           params: { id: pageIdOf({ organizationId: "org_prairie", sku: created.value.sku }) },
-          payload: ItemEdit.make(Struct.assign(created.value, { name: "Poly Label Roll, edited" }))
+          payload: ItemEdit.make(
+            Struct.assign(created.value, {
+              shelfCode: O.some(created.value.shelfCode),
+              name: "Poly Label Roll, edited"
+            })
+          )
         })
         .pipe(marcus)
       const bothEdited = yield* store.takeBackCounts(second.id, org)
@@ -519,13 +526,20 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)))(
         yield* client.items
           .edit({
             params: { id: pageIdOf({ organizationId: "org_prairie", sku: insert.sku }) },
-            payload: ItemEdit.make(Struct.assign(insert, { name: "Oak Foam Insert XL, edited" }))
+            payload: ItemEdit.make(
+              Struct.assign(insert, { shelfCode: O.some(insert.shelfCode), name: "Oak Foam Insert XL, edited" })
+            )
           })
           .pipe(marcus)
         yield* client.items
           .edit({
             params: { id: pageIdOf({ organizationId: "org_prairie", sku: created.value.sku }) },
-            payload: ItemEdit.make(Struct.assign(created.value, { name: "Poly Label Roll, edited" }))
+            payload: ItemEdit.make(
+              Struct.assign(created.value, {
+                shelfCode: O.some(created.value.shelfCode),
+                name: "Poly Label Roll, edited"
+              })
+            )
           })
           .pipe(marcus)
         const after = yield* previewOf
@@ -610,7 +624,9 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
       yield* client.items
         .edit({
           params: { id: pageIdOf({ organizationId: "org_prairie", sku: first.sku }) },
-          payload: ItemEdit.make(Struct.assign(first, { name: `${first.name}, edited` }))
+          payload: ItemEdit.make(
+            Struct.assign(first, { shelfCode: O.some(first.shelfCode), name: `${first.name}, edited` })
+          )
         })
         .pipe(marcus)
 
@@ -779,7 +795,9 @@ layer(TypedApp)(
         yield* client.items
           .edit({
             params: { id: pageIdOf({ organizationId: "org_prairie", sku: first.sku }) },
-            payload: ItemEdit.make(Struct.assign(first, { name: `${first.name}, edited` }))
+            payload: ItemEdit.make(
+              Struct.assign(first, { shelfCode: O.some(first.shelfCode), name: `${first.name}, edited` })
+            )
           })
           .pipe(marcus)
         const mark = yield* logMark

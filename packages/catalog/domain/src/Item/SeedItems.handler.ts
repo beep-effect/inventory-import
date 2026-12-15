@@ -12,7 +12,8 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import type * as S from "effect/Schema"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
 
 import type { Identifier } from "@alchemy.run/domain/Aggregate"
 
@@ -35,7 +36,7 @@ import { CreatedOn } from "./values/CreatedOn.value.ts"
 import type { ItemBeforeTheModel } from "./values/ItemBeforeTheModel.value.ts"
 import { SeedTotals } from "./values/ItemBeforeTheModel.value.ts"
 import { ItemInstanceId } from "./values/ItemInstance.value.ts"
-import type { ItemRow } from "./values/ItemRow.value.ts"
+import { ItemRow } from "./values/ItemRow.value.ts"
 
 // Items of one organization sent side by side: each is its own instance, so their sends do not wait on one another.
 const sendsAtOnce = 16
@@ -94,6 +95,9 @@ const seedOne = Effect.fn("SeedItems.item")(function* ({
     )
   if (!CreateItem.Outcome.is.Created(created.reply.outcome)) return kept
   if (O.isNone(item.aisleLabel) && O.isNone(item.shelfCode)) return { created: true, placed: false }
+  const { aisle, shelfCode } = yield* S.decodeEffect(
+    S.Struct({ aisle: ItemRow.fields.aisle, shelfCode: ItemRow.fields.shelfCode })
+  )(R.getSomes({ aisle: item.aisleLabel, shelfCode: item.shelfCode }))
   const placing = `${commandId}/aisle`
   const placed = yield* items
     .send(
@@ -102,8 +106,8 @@ const seedOne = Effect.fn("SeedItems.item")(function* ({
         sku,
         expect: version,
         fields,
-        aisle: O.getOrElse(item.aisleLabel, () => ""),
-        shelfCode: O.getOrElse(item.shelfCode, () => ""),
+        aisle,
+        shelfCode,
         version: placing
       }),
       { commandId: placing }
