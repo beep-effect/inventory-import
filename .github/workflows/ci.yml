@@ -183,12 +183,12 @@ jobs:
         run: bun run beep ci shared-cache
       - name: The root laws
         if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.plan.outputs.root_law_parts != '' }}
-        run: bun run beep check laws --shard root ${{ steps.plan.outputs.root_law_parts }} -- --concurrency=10
+        run: bun run beep check laws --shard root ${{ steps.plan.outputs.root_law_parts }} -- --concurrency=2
         env:
           VITEST_MAX_WORKERS: 1
       - name: The documentation laws
         if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.plan.outputs.docs_law_parts != '' }}
-        run: bun run beep check laws --shard documentation -- --concurrency=2
+        run: bun run beep check laws --shard documentation -- --concurrency=1
         env:
           VITEST_MAX_WORKERS: 1
       - name: Keep turbo's times
@@ -215,8 +215,8 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.laws) }}
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    # Fifteen minutes, the table's: a merge group forces, so every law runs uncached in a group, about seven minutes of
-    # work on the longest part of the root laws, which the room here has to cover or no group ever passes.
+    # Thirty minutes, the table's: a merge group forces, so every law runs uncached in a group, and the longest part of
+    # the root laws finishes cleanly inside this budget on private runners too.
     timeout-minutes: ${{ matrix.timeoutMinutes }}
     # A job's permissions replace the workflow's: the bans' ledgers are compared, on a push, with the last commit of the
     # branch whose run passed, so this job alone reads the runs.
@@ -285,19 +285,19 @@ jobs:
           TOKEN: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
           MODE: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
         run: bun run beep ci shared-cache
-      # A merge group runs every law again with `--force`, and the queue's push to main replays them. Ten at once is
-      # turbo's own default, named so the check's host budget, which bounds a run that names no width, leaves it as it
-      # was. The one law that starts vitest (`patches:prove`) runs one test file at a time, so one worker is what it
-      # always used. A step runs when the runner holds its partition, and after another partition's failure too. The root
+      # A merge group runs every law again with `--force`, and the queue's push to main replays them. Two tasks at once
+      # fits private-runner memory while keeping both cores busy, named so the check's host budget leaves it as it was.
+      # The one law that starts vitest (`patches:prove`) runs one test file at a time, so one worker is what it always
+      # used. A step runs when the runner holds its partition, and after another partition's failure too. The root
       # laws' step runs the laws the table gives each partition this runner holds (`--part`, one for each).
       - name: The root laws
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && (contains(matrix.partitions, 'laws-ledgers') || contains(matrix.partitions, 'laws-scratch') || contains(matrix.partitions, 'laws-heavy') || contains(matrix.partitions, 'laws-root')) }}
-        run: bun run beep check laws --shard root --part ${{ join(matrix.partitions, ' --part ') }} -- --concurrency=10 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        run: bun run beep check laws --shard root --part ${{ join(matrix.partitions, ' --part ') }} -- --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
       - name: The documentation laws
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'laws-documentation') }}
-        run: bun run beep check laws --shard documentation -- --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        run: bun run beep check laws --shard documentation -- --concurrency=1 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
       # The laws with a ledger that this step names, again, against the base the step above named: in the check above they compared
