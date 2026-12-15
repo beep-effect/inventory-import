@@ -1,0 +1,14 @@
+{
+  "base": "1370ae4245942d43a446d0847c76fd8389f61b04",
+  "exports": {
+    "NamespaceDeclaration:Type:@beep/iri/Iri.AbsoluteIRI.Encoded": "77b6b22e4436ae8e11f85b8970cec73a429f7fa5bffb7497c968348679d7dae3:7aca2edd552dfe6b501c6a080c4537dd3eca62e63ec177573bbdb14bbc374393",
+    "NamespaceDeclaration:Type:@beep/iri/Iri.IRI.Encoded": "77b6b22e4436ae8e11f85b8970cec73a429f7fa5bffb7497c968348679d7dae3:c61fd4810b2cf88f6b5379a6b6f334d3cd85c28027bd96dae6e874295f275856",
+    "NamespaceDeclaration:Type:@beep/iri/Iri.IRIReference.Encoded": "77b6b22e4436ae8e11f85b8970cec73a429f7fa5bffb7497c968348679d7dae3:a5bb8780324f691586c8b37510f5ee75109ddc3ab8fa768d24e69aa1c1a20859",
+    "NamespaceDeclaration:Type:@beep/iri/Iri.RelativeIRIReference.Encoded": "77b6b22e4436ae8e11f85b8970cec73a429f7fa5bffb7497c968348679d7dae3:5c84dab8c807938e5479767fd664f4ed4907536e79e8db8921cadedf4ae51d23",
+    "RootDeclaration:Value:@beep/iri/Iri.AbsoluteIRI": "7d4bf0044ab3c76ef3d07855a4c656427012f72664a0302109dcdeb866f245d2:a596af34af6e4bcd810d11ae7ff2f19ba7a2c8bc322f77f31ee81842ca259fd1",
+    "RootDeclaration:Value:@beep/iri/Iri.IRI": "ab47b50b8020d435b0825ef59077f7298d8a911c9ce1a139e38b2a893027ce8b:c839631b972da2f763bc8d04befe3a0ac24238331a2c6a41165b7c95f8c4e2b6",
+    "RootDeclaration:Value:@beep/iri/Iri.IRIReference": "a520f5b135f2654208c5975becb7bde2495e864e9a5b04bdbb03be2a6a816602:7c14338beb3e4771ff378f2126159bf73b6b3f5ddcbd7509505323b441e29626",
+    "RootDeclaration:Value:@beep/iri/Iri.RelativeIRIReference": "5f2bf1be56f300033de26c7490615ea69bb93811e3067e3ac3d4e55077d165da:30f1fd33c7fd6b2844c012f7938bddea7fb4de5cabc20ae33c6eec163277b2fe",
+    "RootDeclaration:Value:@beep/iri/internal/identity.$I": "943eba695371a6daae64b2190298fa393965c51c36222e7572ceb73edad3ace4:d45ea86f2a39a8695e06e53e2494592624a860b77e846ad132ca637ae80bd431"
+  }
+}
