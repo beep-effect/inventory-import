@@ -155,7 +155,7 @@ export const closeMatches = (word: string): ReadonlyArray<string> => {
  *
  * **Details**
  *
- * How one word of a search is compared. `Indexed`: looked up in the full-text index as typed. `Contains`: too short
+ *  `Indexed`: looked up in the full-text index as typed. `Contains`: too short
  * for the index, compared as text. `Close`: not in the organization's items as typed, so compared with one letter
  * different.
  *

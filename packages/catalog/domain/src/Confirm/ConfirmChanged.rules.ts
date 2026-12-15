@@ -74,7 +74,7 @@ import { ReviewedRow } from "../Review/Review.rules.ts"
  * O.isSome(refusal) && refusal.value.sku // => "BLT-0008"
  * ```
  *
- * @category formatting
+ * @category constructors
  */
 export const itemsChangedFailure = (input: {
   readonly rows: ReadonlyArray<ReviewedRow>
@@ -119,7 +119,7 @@ export const itemsChangedFailure = (input: {
 /**
  * The same refusal said for today's review screen.
  *
- * @category models
+ * @category formatting
  */
 export const itemsChangedReason = (input: Parameters<typeof itemsChangedFailure>[0]): O.Option<string> =>
   O.map(itemsChangedFailure(input), englishFailure)

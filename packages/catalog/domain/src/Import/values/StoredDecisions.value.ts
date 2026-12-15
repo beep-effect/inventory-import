@@ -149,6 +149,6 @@ export declare namespace StoredDecisions {
 /**
  * Nothing stored: a draft with no decision, read by nobody.
  *
- * @category constructors
+ * @category constants
  */
 export const noStoredDecisions: StoredDecisions = StoredDecisions.make({})

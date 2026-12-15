@@ -13,7 +13,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * Why the reader took the sheet it took: the only one with data, the one with the most, or the person's choice.
+ * Why the reader took the sheet it took: the only one with data, the one with the most, the person's choice, or the largest hidden one when only hidden sheets had data.
  *
  * @category models
  */

@@ -59,7 +59,7 @@ const GeneratedWorkbook = S.declare(isWorkbook).pipe(
  *
  * **Details**
  *
- * How a workbook was read: every sheet, and the one the table came from.
+ * The chosen sheet's position, name and sheet count must agree with the listed sheets.
  *
  * @category models
  */

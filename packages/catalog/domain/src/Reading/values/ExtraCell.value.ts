@@ -14,7 +14,7 @@ import { Cell } from "./Cell.value.ts"
  *
  * **Details**
  *
- * A non-empty cell outside the named columns, kept so nothing in the file disappears.
+ * `letter` is the spreadsheet's column letter of the cell, past the last named column.
  *
  * @category models
  */

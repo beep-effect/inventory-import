@@ -55,7 +55,9 @@ import type { Upload } from "./values/Upload.value.ts"
 export const draftTries = 6
 
 /**
- * What the import store does, member by member.
+ * Storage for the import lifecycle: staging an upload in chunks, reading drafts and their decisions, writing a
+ * confirm or take-back in one atomic batch, and recording writes that failed. Every member fails only with
+ * `StorageUnavailable`.
  *
  * @category services
  */

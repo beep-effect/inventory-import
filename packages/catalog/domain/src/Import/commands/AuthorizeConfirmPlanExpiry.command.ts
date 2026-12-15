@@ -87,7 +87,7 @@ type Decision = Effect.Effect<ReadonlyArray<ConfirmPlanFenced.Event>, ImportNotF
 /**
  * Check the committed state in the same serialized path as ConfirmImport.
  *
- * @category combinators
+ * @category programs
  */
 export const decide: {
   /**

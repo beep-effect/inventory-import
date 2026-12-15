@@ -1494,7 +1494,7 @@ declare namespace ColumnsAsked {
  *
  * **Details**
  *
- * A request's earlier tries, held: what they answered, and the columns they were asked with.
+ * The tries all belong to one request.
  *
  * @category models
  */
@@ -1623,7 +1623,7 @@ export type CompareAtMatch = (asked: {
 /**
  * A match that does not have the file's review at hand: no Replace is taken back for a column other than the SKU.
  *
- * @category getters
+ * @category constants
  */
 export const noComparison: CompareAtMatch = () => Effect.succeed(Compared.make({ changed: [], read: noItemsRead }))
 
@@ -1822,7 +1822,7 @@ type MatchPlan = {
  * as not known and names it, one made after the old match and unchanged by this one too. From then on the field's moves
  * are kept.
  *
- * @category getters
+ * @category programs
  */
 export const planMatch = Effect.fnUntraced(function* (input: {
   readonly head: StagedHead

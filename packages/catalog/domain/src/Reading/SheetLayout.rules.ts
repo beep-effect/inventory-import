@@ -123,7 +123,7 @@ const plainNumber = new Intl.NumberFormat("en-US", { useGrouping: false, maximum
  * // => "123456789012346000"
  * ```
  *
- * @category converting
+ * @category formatting
  */
 export const numberText = (value: number): string => (value === 0 ? "0" : plainNumber.format(value))
 
@@ -151,7 +151,7 @@ const two = (n: number): string => Str.padStart(2, "0")(String(n))
  * // => "14:30:00"
  * ```
  *
- * @category converting
+ * @category formatting
  */
 export const dateText = (parts: {
   readonly day: number
@@ -704,7 +704,8 @@ export interface SheetCount {
 
 /**
  * A workbook as the table of one of its sheets, from what is known of every sheet and the grid of the one that is
- * read. `sheet` is the person's choice; without it the visible sheet with the most data is read. Only the chosen
+ * read. `sheet` is the person's choice; without it, or when it names no sheet, the sheet with the most data is read:
+ * a visible one when any has data, otherwise a hidden one. Only the chosen
  * sheet's grid is asked for, so a reader need not hold the others.
  *
  * @category converting

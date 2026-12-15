@@ -16,7 +16,7 @@ import type { ItemBeforeTheModel } from "./values/ItemBeforeTheModel.value.ts"
 import type { ItemRow } from "./values/ItemRow.value.ts"
 
 /**
- * What `ItemsBeforeTheModel` does.
+ * Reads of the organizations and items the model has no row of, and of the seeded rows the stored records no longer hold.
  *
  * @category services
  */

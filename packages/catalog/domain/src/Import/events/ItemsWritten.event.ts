@@ -48,7 +48,7 @@ export declare namespace Event {
 }
 
 /**
- * Mark the standing confirm's change without numbering another change.
+ * Reconcile the standing confirm's counts with what was actually written and mark its change as written, without numbering another change.
  *
  * **Example** (Count a planned create that was already there)
  *

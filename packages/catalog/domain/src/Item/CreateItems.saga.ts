@@ -88,7 +88,7 @@ export class CreateItems extends Domain.Saga(
 ) {}
 
 /**
- * Create ready rows and mark completion after their receipts have committed.
+ * Create ready rows, replace update rows and mark completion after their receipts have committed.
  *
  * @category layers
  */

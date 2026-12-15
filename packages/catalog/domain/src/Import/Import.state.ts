@@ -314,7 +314,7 @@ export declare namespace TakenBack {
  *
  * **Details**
  *
- * It keeps only its organization, and no step leaves it.
+ * It keeps its organization and plan history, and no step leaves it.
  *
  * **Example** (Remove an import, keeping its organization)
  *
@@ -425,7 +425,7 @@ export const guards = State.guards
  * An event's `evolve` that changes only an open import: `f` gives the state after the event from the open import
  * before it, and any other state is left as it was.
  *
- * @category constructors
+ * @category combinators
  */
 export const whileOpen = <Event>(
   f: (s: Open, e: Event) => State

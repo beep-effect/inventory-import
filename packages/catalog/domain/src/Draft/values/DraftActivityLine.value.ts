@@ -21,7 +21,7 @@ import { DraftUploadActivity } from "./DraftUploadActivity.value.ts"
  *
  * **Details**
  *
- * Which of the three an Activity line of a draft is.
+ *
  *
  * @category models
  */
