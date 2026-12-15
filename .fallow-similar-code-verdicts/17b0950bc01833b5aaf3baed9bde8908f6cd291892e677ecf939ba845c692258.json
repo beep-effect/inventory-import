@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:17b0950bc01833b5aaf3baed9bde8908f6cd291892e677ecf939ba845c692258",
+  "review_key": "similar-code:review:v1:282949c1a8e78c6c762a5aa555a2331241bcdfd153941d96c321481629873665",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "sessionOf (access-domain test/people.ts) builds the access model's Actor with an operator presence and no name; actorOf (catalog-web test/support/modelWorld.ts) builds the catalog model's Actor with a display name and no operator. Two models' own actor schemas, each built in its own package's test support, which neither exports to the other."
+}

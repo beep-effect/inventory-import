@@ -31,6 +31,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { PullState } from "@beep/agent-record-model/Outcome"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { ghOf } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -126,7 +128,7 @@ class TargetOnWire extends S.Opaque<TargetOnWire, { readonly brand: unique symbo
     id: S.String.pipe(S.annotateKey({ description: "Its node id" })),
     headRefOid: S.String.pipe(S.annotateKey({ description: "Its head commit" })),
     body: S.String.pipe(S.annotateKey({ description: "Its body" })),
-    state: S.String.pipe(S.annotateKey({ description: "OPEN, CLOSED or MERGED" })),
+    state: PullState.pipe(S.annotateKey({ description: "OPEN, CLOSED or MERGED" })),
     isDraft: S.Boolean.pipe(S.annotateKey({ description: "Whether it is a draft" })),
     baseRefName: S.String.pipe(S.annotateKey({ description: "The branch it merges into" }))
   }).pipe($I.annotate("TargetOnWire", { description: "A pull request as gh views it" }))
@@ -135,7 +137,7 @@ class TargetOnWire extends S.Opaque<TargetOnWire, { readonly brand: unique symbo
 /** What GitHub reports after a merge request. */
 class MergeReadback extends S.Opaque<MergeReadback, { readonly brand: unique symbol }>()(
   S.Struct({
-    state: S.String.annotateKey({ description: "GitHub's pull request state after submission" }),
+    state: PullState.pipe(S.annotateKey({ description: "GitHub's pull request state after submission" })),
     mergeCommit: S.OptionFromNullOr(S.Struct({ oid: S.String.annotateKey({ description: "The actual merge commit" }) }))
   }).pipe($I.annotate("MergeReadback", { description: "The pull request's state and merge commit after submission" }))
 ) {}
@@ -355,7 +357,7 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
         id: wire.id,
         head: wire.headRefOid,
         body: wire.body,
-        open: wire.state === "OPEN",
+        open: PullState.is.OPEN(wire.state),
         draft: wire.isDraft,
         base: wire.baseRefName
       })
@@ -684,8 +686,8 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
         stdin: ""
       })
       const readback = yield* decoded(MergeReadback, step)(said)
-      if (readback.state === "OPEN") return MergeSubmission.cases.Queued.make({})
-      if (readback.state === "MERGED" && O.isSome(readback.mergeCommit))
+      if (PullState.is.OPEN(readback.state)) return MergeSubmission.cases.Queued.make({})
+      if (PullState.is.MERGED(readback.state) && O.isSome(readback.mergeCommit))
         return MergeSubmission.cases.Merged.make({ commit: readback.mergeCommit.value.oid })
       return yield* RepoError.make({
         path: "pr merge",

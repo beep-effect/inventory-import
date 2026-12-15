@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:68977054b4f9d314b426783beabd68c592cc50643347604b70c47876b1688d52",
+  "review_key": "similar-code:review:v1:b61ef92110121c8e6839aaba2c36ea0788a712dcd3991a6bc01b0a1ed592eb60",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "noLongerTakenBack explains why a confirmed import cannot be undone after every affected item changed. That state must fail automatic recovery and retain the receipt. needsNoRecovery clears the receipt only for an already reversed import or an open draft without a result or confirmations."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e90fcd9611f87c3fbba2763780c97b469507b07560f56708c307a826ffe02302",
+  "review_key": "similar-code:review:v1:44f7581ef34bf4002532e3a722eca73c28defdd96a695e3c2c4d1751398c2275",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "operatorAs builds an admin's session with an operator at the keyboard and no agent; agentFor builds an admin's session with an agent's run acting for them and no operator. Different sessions, refused for different reasons in the stories."
+}

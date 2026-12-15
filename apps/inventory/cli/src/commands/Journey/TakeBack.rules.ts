@@ -13,7 +13,27 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import type { Seen } from "./ImportSample.rules.ts"
-import { countLabels, firstNumber, sampleFile, seenRecord, spaced, verdictJson } from "./ImportSample.rules.ts"
+import { countLabels, firstNumber, seenRecord, spaced, verdictJson } from "./ImportSample.rules.ts"
+
+/**
+ * A retry may undo just one confirmation that only created items, all still removable.
+ *
+ * @category predicates
+ */
+export const safeToRecover = (input: {
+  readonly created: number
+  readonly updated: number
+  readonly restorable: number
+  readonly changedCount: number
+  readonly removable: number
+  readonly confirmations: number
+}): boolean =>
+  input.confirmations === 1 &&
+  input.created > 0 &&
+  input.updated === 0 &&
+  input.restorable === 0 &&
+  input.changedCount === 0 &&
+  input.removable === input.created
 
 /**
  * The words the journey presses and waits for after the import.
@@ -23,7 +43,6 @@ import { countLabels, firstNumber, sampleFile, seenRecord, spaced, verdictJson }
 export const takeBackWords = {
   button: "Take back this import",
   dialog: "Take back this import?",
-  tookBack: `Took back ${sampleFile.name}`,
   activity: "Took back an import",
   activityLate: "Finished a take-back that was interrupted",
   interrupted: "was interrupted and has now finished",
@@ -38,6 +57,8 @@ export const takeBackWords = {
 export interface TookBackSeen {
   /** What `import-sample`'s steps read, up to the Result step. */
   readonly imported: Seen
+  readonly fileName: string
+  readonly baseline: number
   /** Whether the take-back's request was cut off mid-walk and the Result step opened again, rather than waited for. */
   readonly cutOff: boolean
   /** Each cut-off take-back tried, how it ended and what the Result step read after it. */
@@ -54,7 +75,7 @@ export interface TookBackSeen {
   readonly notice: O.Option<string>
   /** The Items page's line under its title after the take-back. */
   readonly itemsAfter: string
-  /** The Activity page's newest take-back row ("Took back an import", or the finished one after a cut-off). */
+  /** The Activity page's take-back row for this file ("Took back an import", or the finished one after a cut-off). */
   readonly activity: O.Option<string>
   /** What a page threw after the import, while the journey ran. */
   readonly problems: ReadonlyArray<string>
@@ -88,7 +109,7 @@ export const removedIn = (line: string): O.Option<number> =>
  */
 export const activityWords = (cutOff: boolean): string => (cutOff ? takeBackWords.activityLate : takeBackWords.activity)
 
-/** What the import's Result step counted Imported, which is what a take-back must remove on a fresh stack. */
+/** What the import's Result step counted Imported, which is what this take-back must remove. */
 const importedCount = (seen: TookBackSeen): O.Option<number> =>
   A.findFirst(seen.imported.result, (count) => count.label === countLabels.imported).pipe(O.map((count) => count.n))
 
@@ -137,9 +158,10 @@ export const takeBackDifferences = (seen: TookBackSeen): ReadonlyArray<string> =
       ...seen.problems,
       ...agrees({
         read: itemsListed(seen.itemsBefore),
-        expected: imported,
+        expected: seen.baseline + imported,
         unread: `Items: its line "${seen.itemsBefore}" gives no number of items before the take-back`,
-        differs: (n) => `Items: it listed ${n} before the take-back, but the import created ${imported}`
+        differs: (n) =>
+          `Items: it listed ${n} before the take-back, but the import created ${imported} on top of ${seen.baseline}`
       }),
       ...agrees({
         read: firstNumber(seen.confirmWords),
@@ -147,9 +169,9 @@ export const takeBackDifferences = (seen: TookBackSeen): ReadonlyArray<string> =
         unread: `Take back: its confirm said "${seen.confirmWords}", with no number of items`,
         differs: () => `Take back: its confirm said "${seen.confirmWords}", but the import created ${imported}`
       }),
-      ...(seen.heading === takeBackWords.tookBack
+      ...(seen.heading === `Took back ${seen.fileName}`
         ? []
-        : [`Result: its heading reads "${seen.heading}" after the take-back, not "${takeBackWords.tookBack}"`]),
+        : [`Result: its heading reads "${seen.heading}" after the take-back, not "Took back ${seen.fileName}"`]),
       ...agrees({
         read: removedIn(seen.headerLine),
         expected: imported,
@@ -159,19 +181,24 @@ export const takeBackDifferences = (seen: TookBackSeen): ReadonlyArray<string> =
       ...noticeAgrees(seen, imported),
       ...agrees({
         read: itemsListed(seen.itemsAfter),
-        expected: 0,
+        expected: seen.baseline,
         unread: `Items: its line "${seen.itemsAfter}" gives no number of items after the take-back`,
-        differs: (n) => `Items: it still lists ${n} after the take-back; every item the import created should be gone`
+        differs: (n) =>
+          seen.baseline > 0
+            ? `Items: it lists ${n} after the take-back, expected the original ${seen.baseline}`
+            : `Items: it still lists ${n} after the take-back; every item the import created should be gone`
       }),
       ...O.match(seen.activity, {
         onNone: () => [`Activity: it shows no "${activityWords(seen.cutOff)}" line`],
         onSome: (line) =>
-          agrees({
-            read: removedIn(line),
-            expected: imported,
-            unread: `Activity: its line "${line}" says nothing removed`,
-            differs: (n) => `Activity: it says removed ${n}, but the import created ${imported}`
-          })
+          !Str.includes(` ${seen.fileName}: removed `)(line)
+            ? [`Activity: the take-back does not name ${seen.fileName}`]
+            : agrees({
+                read: removedIn(line),
+                expected: imported,
+                unread: `Activity: its line "${line}" says nothing removed`,
+                differs: (n) => `Activity: it says removed ${n}, but the import created ${imported}`
+              })
       })
     ]
   })
@@ -182,6 +209,7 @@ export const takeBackDifferences = (seen: TookBackSeen): ReadonlyArray<string> =
  * @category rules
  */
 export const tookBackLines = (seen: TookBackSeen): ReadonlyArray<string> => [
+  `Items, initial: ${seen.baseline}`,
   `Items, before: ${seen.itemsBefore}`,
   `Take back: ${seen.confirmWords}`,
   `Result: ${seen.heading} · ${seen.headerLine}`,

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fba0719c3d38f67bc4f2672fb25270817bc7f919d75212771d41ebb6755ae9f4",
+  "review_key": "similar-code:review:v1:46c42af066ed57c5b6542b59318bbf4943e79b75ff448d5ee925e34484283877",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "aViewerChangesNothing (catalog-domain) builds the rule that the member acting on a row is not a viewer; onlyAnAdminInTheRecord (access-domain) builds the rule that the sender is an admin by session, sends as themselves in the command's organization, and is held as an admin by the record. Different rules over two models' request contexts."
+}
