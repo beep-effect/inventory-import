@@ -54,6 +54,7 @@ import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
 import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
+import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -119,6 +120,7 @@ const takenBackThenReopened = Effect.fnUntraced(function* (
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
+      Layer.provide(suggestionPassTwins),
       Layer.provide(EveryoneStillIn),
       Layer.provideMerge(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
       Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),

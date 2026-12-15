@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fb4d9f5977388c075734df2a97a2fe48fc4284f3bea3c1b6a0c9ff99bd02082d",
+  "review_key": "similar-code:review:v1:7d7ec63e5870a55664ed329eed158b9f03f346aff0c4ab55e49793391c6495e3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "askRefusalFor words a refused Suggest press while the import's pass still runs, and hands every other refusal to importRefusalFor; importRefusalFor words a missing import, a changed draft and an unfinished take-back. One composes the other."
+}

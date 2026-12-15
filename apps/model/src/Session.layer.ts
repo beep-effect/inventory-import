@@ -5,8 +5,7 @@
  *
  * **Gotchas**
  *
- * The private catalog server API can narrow a resolved member to an agent acting on their behalf. No caller
- * header supplies a member identity. Traces and logs carry IDs and role without names or email addresses.
+ * No caller header supplies a member identity or names an agent acting for one. Traces and logs carry IDs and role without names or email addresses.
  *
  * decision: 2026-11-26-shared-session-lookup
  *
@@ -28,12 +27,9 @@ import * as Span from "@beep/observability/Span"
 
 import * as CatalogActor from "@inventory/catalog-domain/Actor/Actor.context"
 import * as CatalogSessionMiddleware from "@inventory/catalog-domain/Actor/Session.middleware"
-import { ActingAgent, actingAgentHeader } from "@inventory/catalog-domain/Actor/values/ActingAgent.value"
-import { asSuggester } from "@inventory/catalog-domain/Suggestion/Suggestions.handler"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { ActingOperator } from "@inventory/kernel/Actor"
 import { MemberId } from "@inventory/kernel/Ids"
-import { Invariant } from "@inventory/kernel/Invariant"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
@@ -306,98 +302,6 @@ export const CatalogSession = Layer.effect(
     const sessions = yield* SessionLookup
     return CatalogSessionMiddleware.Session.of((effect, { headers }) =>
       asCatalogMember(effect, headers).pipe(Effect.provideService(SessionLookup, sessions))
-    )
-  })
-)
-
-/**
- * `self` run as `asCatalogMember` runs it, for a call to the catalog's server Api: when the site's Worker names one of
- * the server's agents in `actingAgentHeader`, the member the session found acts with that agent's run in their
- * `CurrentActor` (`Suggestions`: `asSuggester`), so the command's `decide` holds the agent to its cap and its event
- * names it. With no header the member acts alone. A header that names no agent of the server is a defect of the
- * site's own code, never a refusal a person reads.
- *
- * @category combinators
- */
-export const asCatalogServerCall: {
-  /**
-   * Data-first: the operation, then the request headers.
-   *
-   * **Example** (Propagating a failed session read on a catalog server call)
-   *
-   * ```ts
-   * import * as Effect from "effect/Effect"
-   * import * as Headers from "effect/http/Headers"
-   * import { SessionLookup } from "@inventory/kernel/SessionLookup"
-   * import { StorageUnavailable } from "@inventory/kernel/Storage"
-   * import { asCatalogServerCall } from "./Session.layer.ts"
-   *
-   * const refusal = StorageUnavailable.make({ during: "Read" })
-   * const lookup = SessionLookup.of({
-   *   verdictOf: Effect.fn("SessionLookup.verdictOf")(() => Effect.fail(refusal)),
-   *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone)
-   * })
-   * const operation = asCatalogServerCall(Effect.succeed("allowed"), Headers.empty)
-   * const failure = await Effect.runPromise(operation.pipe(Effect.provideService(SessionLookup, lookup), Effect.flip))
-   * failure._tag // => "StorageUnavailable"
-   * ```
-   */
-  <A, E, R>(self: Effect.Effect<A, E, R>, headers: Headers.Headers): CatalogCalled<A, E, R>
-  /**
-   * Data-last: the request headers first, for a pipe.
-   *
-   * **Example** (Refusing a signed-out catalog server call)
-   *
-   * ```ts
-   * import * as Effect from "effect/Effect"
-   * import * as Headers from "effect/http/Headers"
-   * import { SessionLookup } from "@inventory/kernel/SessionLookup"
-   * import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
-   * import { asCatalogServerCall } from "./Session.layer.ts"
-   *
-   * const refusal = NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
-   * const lookup = SessionLookup.of({
-   *   verdictOf: Effect.fn("SessionLookup.verdictOf")(() => Effect.fail(refusal)),
-   *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone)
-   * })
-   * const operation = Effect.succeed("allowed").pipe(asCatalogServerCall(Headers.empty))
-   * const failure = await Effect.runPromise(operation.pipe(Effect.provideService(SessionLookup, lookup), Effect.flip))
-   * failure._tag // => "NotSignedIn"
-   * ```
-   */
-  (headers: Headers.Headers): <A, E, R>(self: Effect.Effect<A, E, R>) => CatalogCalled<A, E, R>
-} = dual(
-  2,
-  Effect.fn("Catalog.ServerSession")(function* <A, E, R>(
-    self: Effect.Effect<A, E, R>,
-    headers: Headers.Headers
-  ): Effect.fn.Return<A, E | NotSignedIn | StorageUnavailable, SessionLookup | Exclude<R, CatalogActor.CurrentActor>> {
-    const named = Headers.get(headers, actingAgentHeader)
-    if (O.isNone(named)) return yield* asCatalogMember(self, headers)
-    const agent = yield* ActingAgent.decodeUnknownEffect(named.value).pipe(
-      Effect.catchTag("SchemaError", () =>
-        Effect.die(Invariant.make({ message: "A call to the catalog's server Api named an agent the server has not" }))
-      )
-    )
-    const acting = (actor: CatalogActor.Actor): CatalogActor.Actor =>
-      ActingAgent.match(agent, { Suggestions: () => asSuggester(actor) })
-    return yield* self.pipe(Effect.updateService(CatalogActor.CurrentActor, acting), asCatalogMember(headers))
-  })
-)
-
-/**
- * The catalog's `Session` for its server Api: each call run `asCatalogServerCall` of its own headers, so the site's
- * Worker may name the agent acting for the member. The member Api keeps `CatalogSession`, which reads no agent, so a
- * page never names one.
- *
- * @category layers
- */
-export const CatalogServerSession = Layer.effect(
-  CatalogSessionMiddleware.Session,
-  Effect.gen(function* () {
-    const sessions = yield* SessionLookup
-    return CatalogSessionMiddleware.Session.of((effect, { headers }) =>
-      asCatalogServerCall(effect, headers).pipe(Effect.provideService(SessionLookup, sessions))
     )
   })
 )

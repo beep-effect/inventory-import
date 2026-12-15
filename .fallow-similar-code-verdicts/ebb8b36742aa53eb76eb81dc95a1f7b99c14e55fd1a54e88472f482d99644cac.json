@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ebb8b36742aa53eb76eb81dc95a1f7b99c14e55fd1a54e88472f482d99644cac",
+  "review_key": "similar-code:review:v1:314c26444e3d60a4bbdf4044b8cb751d32d7d6743bb13cc45f62cac376ca6086",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyAnImportWithAConfirmStandingIsTakenBack and ofAConfirmThatCloses are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

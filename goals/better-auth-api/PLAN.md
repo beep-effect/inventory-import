@@ -22,7 +22,7 @@ implementation.
 | 8 | `ReaderPreferences`: `language` declared as an additional user field and written through `api.updateUser` with the person's headers. | 1, 2 | done |
 | 9 | The law that refuses a Drizzle or raw SQL write of Better Auth's tables in the access host outside the named exceptions. | 3–8 | done |
 | 10 | The integration trial serves `/organization/update` again; `/organization/delete` stays off site-wide. Proved on the hosted integration stage with a receipt. | 4–9 | done |
-| 11 | Apply better-auth-plugins step 20 on staging with the changes from pull request 1520 with one store and its route list no longer limited, stable identifiers read before and after, receipt and readback. | 10 | doing |
+| 11 | Apply better-auth-plugins step 20 on staging with the changes from pull request 1520 with one store and its route list no longer limited, stable identifiers read before and after, receipt and readback. | 10 | done [staging receipt](history/2026-12-15-staging-postgres.md) |
 | 12 | Close the goal in its own pull request: SPEC `status: done`, Acceptance checked, the closing note. | 1–11 | todo |
 
 ## Current blocker

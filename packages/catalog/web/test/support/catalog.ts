@@ -111,9 +111,6 @@ import { modelWorld } from "./modelWorld.ts"
 /** The catalog model's member client, as a test gives the model's reads. */
 type MemberClient = Context.Service.Shape<typeof CatalogMemberApi.Client>
 
-declare const typedClient: CatalogApiClient
-export type SuggestAnswer = Effect.Success<ReturnType<typeof typedClient.imports.suggest<"decoded-only">>>
-
 type EndpointStandIns = {
   readonly [Group in keyof CatalogApiClient]?: {
     readonly [Endpoint in keyof CatalogApiClient[Group]]?: CatalogApiClient[Group][Endpoint] extends (
@@ -141,7 +138,6 @@ export const catalogClientWith = (endpoints: EndpointStandIns): CatalogApiClient
         get: unused,
         table: unused,
         match: unused,
-        suggest: unused,
         commit: unused,
         takeBack: unused,
         reopen: unused,

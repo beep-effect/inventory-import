@@ -660,6 +660,7 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     declares: "one Domain.ExternalSystem",
     heldBy: words,
     importedBy: serverSide,
+    exportedBy: ["domain"],
     block: O.some("Domain.ExternalSystem"),
     alone: true,
     holds: ["external"]

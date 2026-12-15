@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:197ed1b8d2c7c22e19ee75da3a5493886057f892073c39d88fb083c622de0c73",
+  "review_key": "similar-code:review:v1:7c851481c0525719fe0d261353034b8d19e7220b3627ece47b761cd6ab07693a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyOnePassRunsAtATime and TheRestNameEveryChangeToo are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}
