@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:815766669c1f8d4e4f8ee3141e77e7115a5250c277bfd9f81e0f0ba173e2d26e",
+  "review_key": "similar-code:review:v1:547485c144e3b924d1b157139c78b37a84b07256b0315eca56a4f78f487bbae2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both are one-line public passes over the shared addSentenceAnnotations, each with its own backend collector, node guard and edge relation; the common body is already factored out."
+}

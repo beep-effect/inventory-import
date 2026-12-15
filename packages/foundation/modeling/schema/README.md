@@ -21,6 +21,12 @@ here under the same name and the same export subpaths, and is replaced by the pu
   listed under `local` in `vendor.json`. `bun run beep vendor sync` keeps it, its export and its `local` entry.
 - `src/internal/identity.ts`, is not copied: it is inventory-import's own file,
   listed under `local` in `vendor.json`. `bun run beep vendor sync` keeps it, its export and its `local` entry.
+- `src/internal/mimeTypes.supplement.json`, is not copied: it is inventory-import's own file,
+  listed under `local` in `vendor.json`. `bun run beep vendor sync` keeps it, its export and its `local` entry.
+- `src/internal/mimeTypes.supplement.ts`, is not copied: it is inventory-import's own file,
+  listed under `local` in `vendor.json`. `bun run beep vendor sync` keeps it, its export and its `local` entry.
+- `src/internal/mimeTypes.ts`, is not copied: it is inventory-import's own file,
+  listed under `local` in `vendor.json`. `bun run beep vendor sync` keeps it, its export and its `local` entry.
 - `test/Cap.test.ts`, is not copied: it is inventory-import's own file,
   listed under `local` in `vendor.json`. `bun run beep vendor sync` keeps it, its export and its `local` entry.
 - `test/FileType.types.ts`, is not copied: it is inventory-import's own file,

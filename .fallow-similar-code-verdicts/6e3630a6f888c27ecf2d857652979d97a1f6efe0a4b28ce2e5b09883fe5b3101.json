@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6e3630a6f888c27ecf2d857652979d97a1f6efe0a4b28ce2e5b09883fe5b3101",
+  "review_key": "similar-code:review:v1:0af96cf7c90afe5e40824703767435ce86e0b6e0e6e49ce9b6b47504a5e544b6",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "xdg's codecOf only gathers a schema's encode, decode and equivalence into a record; jsonl's roundTrip runs the whole law on a value and returns the decoded value."
+}

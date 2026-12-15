@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a72f1897d1e83e9d493b4af26b8c4585fb95f688544fd8bee6aaf6b73a36fc57",
+  "review_key": "similar-code:review:v1:19e445d4bc94d81bd039856fc450854dfe1a76f7e85cfb5ec8e9f6c0b5f4f195",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two stub backend operations for the test: posTag tags every word NOUN, lemmatize gives each word as its own lemma. Different node kinds."
+}

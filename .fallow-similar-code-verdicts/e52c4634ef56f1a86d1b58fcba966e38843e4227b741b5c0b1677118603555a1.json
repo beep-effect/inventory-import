@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e52c4634ef56f1a86d1b58fcba966e38843e4227b741b5c0b1677118603555a1",
+  "review_key": "similar-code:review:v1:96fcda2fdddce032eb966d643dfb06a58347ead21c6051b459edab6ee6cfd2cc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "findExact is findUniqueMatch with a match function that returns the raw query at the start found; findUniqueMatch is the shared unique-occurrence rule. Wrapper and base."
+}

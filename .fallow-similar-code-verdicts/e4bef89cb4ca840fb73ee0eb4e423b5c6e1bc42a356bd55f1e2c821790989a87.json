@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e4bef89cb4ca840fb73ee0eb4e423b5c6e1bc42a356bd55f1e2c821790989a87",
+  "review_key": "similar-code:review:v1:73e3e39cd9fc2cbf8dc46b2c4fabe98f5f7cda50cb89986b7c52fcdbb8149cda",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "segmentTokens turns one matched segment into tokens (an optional hyphen, a space, or lower-cased literals) and calls minimalFoldLiteralTokens for the literal case. Caller and callee."
+}

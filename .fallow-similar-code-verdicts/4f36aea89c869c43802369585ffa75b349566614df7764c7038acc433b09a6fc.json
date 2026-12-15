@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4f36aea89c869c43802369585ffa75b349566614df7764c7038acc433b09a6fc",
+  "review_key": "similar-code:review:v1:d89a4c3aab6a5aed3e1c97e69b2000336fae6c901d6f7b3782e05181f7f4e3a7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "encodeFrame and decodeFrame are the two directions of the same JSON-RPC line codec, each turning its failure into a defect."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c3c38aec59c075f2f077a28b0e198ca43e75c7bc7ec3ce1f72c9b4cb3213ec55",
+  "review_key": "similar-code:review:v1:007dd24a00dd563c24c51f6564164cc3c8d819c0a70260fe7dbd7da19c206ee2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "verifyLocatedAnchors verifies every located anchor against the source and turns the receipts into an outcome; verifiedAttemptOutcome only builds the outcome from receipts. Caller and callee."
+}

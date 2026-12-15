@@ -56,6 +56,7 @@ import {
   allowedOutside,
   entries,
   fcRuns,
+  npmDependencies,
   packages,
   sourcePatches,
   testRewrites,
@@ -334,7 +335,10 @@ const vendorClosure = Effect.fnUntraced(function* ({
     const bytes = yield* show(`${byName[next.pkg]?.dir ?? ""}/${next.file}`)
     const source = decoder.decode(bytes)
     const patches = A.filter(sourcePatches, (patch) => patch.pkg === next.pkg && patch.file === next.file)
-    const patched = A.reduce(patches, source, (text, patch) => Str.replace(patch.from, patch.to)(text))
+    // A `$` in a patch's text is literal, as `SourcePatch.applyAll` reads it.
+    const patched = A.reduce(patches, source, (text, patch) =>
+      Str.replace(patch.from, Str.replaceAll("$", "$$$$")(patch.to))(text)
+    )
     const patchImports = () => {
       if (patched === source) return state.introduced
       const before = readImports({ file: next.file, source })
@@ -560,7 +564,7 @@ export const vendorSync: {
       )
 
     // ── Package files written here (not vendored) ─────────────────────────────────────────────────────────────────
-    /** Workspace packages a set of files imports, from their import specifiers. */
+    /** Workspace packages, and the npm packages of `npmDependencies`, a set of files imports, from their specifiers. */
     const dependenciesOf: {
       (files: ReadonlyArray<string>): (pkg: KitPackage) => Effect.Effect<ReadonlyArray<string>, RepoError>
       (pkg: KitPackage, files: ReadonlyArray<string>): Effect.Effect<ReadonlyArray<string>, RepoError>
@@ -579,7 +583,7 @@ export const vendorSync: {
               importsOf(text),
               Filter.fromPredicateOption((specifier) => packageNameOf(specifier))
             ),
-            (name) => (Str.startsWith("@beep/")(name) || name === "type-fest") && name !== pkg.name
+            (name) => (Str.startsWith("@beep/")(name) || A.contains(npmDependencies, name)) && name !== pkg.name
           )
         )
         return A.sort(A.dedupe(found), Order.String)
@@ -590,7 +594,8 @@ export const vendorSync: {
     const rootPackage = yield* repo.text(repo.join(repo.root, "package.json"))
     const asked = vendoredSpec(cataloguedIn(rootPackage))
     const asking = (entries: Record<string, string>) => R.map(entries, (version, name) => asked(name, version))
-    const versionOf = (name: string): string => (name === "type-fest" ? "^6.0.3" : "workspace:*")
+    const versionOf = (name: string): string =>
+      name === "type-fest" ? "^6.0.3" : name === "mime-db" ? "1.54.0" : "workspace:*"
     const versioned = (names: ReadonlyArray<string>) => A.map(names, (name) => [name, versionOf(name)] as const)
 
     /**
@@ -924,9 +929,19 @@ ${A.join(ownLines, "")}- Licensed under MIT, as the package's own LICENSE file i
             ]
           })
           const rewritten = { body: rewrittenBody, rewrites: A.getSomes(rewriteNotes) }
+          // A test's patches apply to the text its rewrites left, in order, as a source file's do, and before the
+          // subset check, so a patch may move an import onto a vendored subpath.
+          const patches = A.filter(sourcePatches, (patch) => patch.pkg === pkg.name && patch.file === file)
+          const patched = SourcePatch.applyAll(rewritten.body, patches)
+          if (Result.isFailure(patched)) {
+            return yield* stop(
+              `${pkg.name} ${file}: the text a patch replaces is gone upstream; remove or update the patch`
+            )
+          }
+          const body = patched.success
           const reached = yield* Effect.forEach(
             A.filter(
-              importsOf(rewritten.body),
+              importsOf(body),
               (specifier) => Str.startsWith("@beep/")(specifier) && !A.contains(testWorkspaceImports, specifier)
             ),
             (specifier) => Effect.map(resolveSpecifier(specifier), (resolved) => [specifier, resolved] as const),
@@ -939,15 +954,6 @@ ${A.join(ownLines, "")}- Licensed under MIT, as the package's own LICENSE file i
           if (O.isSome(beyond)) {
             return yield* stop(`${pkg.name} ${file} imports ${beyond.value[0]}, which is outside the vendored subset`)
           }
-          // A test's patches apply to the text its rewrites left, in order, as a source file's do.
-          const patches = A.filter(sourcePatches, (patch) => patch.pkg === pkg.name && patch.file === file)
-          const patched = SourcePatch.applyAll(rewritten.body, patches)
-          if (Result.isFailure(patched)) {
-            return yield* stop(
-              `${pkg.name} ${file}: the text a patch replaces is gone upstream; remove or update the patch`
-            )
-          }
-          const body = patched.success
           yield* repo.write(repo.join(target, file), header(pkg.dir, file, A.isReadonlyArrayNonEmpty(patches)) + body)
           const sourceSha256 = yield* repo.sha256(source)
           const sha256 = yield* repo.sha256(encoder.encode(body))

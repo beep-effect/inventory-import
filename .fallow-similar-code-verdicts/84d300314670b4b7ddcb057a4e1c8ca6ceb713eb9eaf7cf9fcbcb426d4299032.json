@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:84d300314670b4b7ddcb057a4e1c8ca6ceb713eb9eaf7cf9fcbcb426d4299032",
+  "review_key": "similar-code:review:v1:a848ef274d48d624cc158746cae0b48e0f5a1ddbe188f6afcf21b47bb9cfe67d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pos keeps the given tags (a lone blank when none); optionalPos prepends the empty choice so the element may match nothing. Two public builders with different results."
+}

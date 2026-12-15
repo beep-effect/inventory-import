@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f0363d6e4cb772462024772d38a8f4e30e4667e0157d47419c44fe2aa0ccac52",
+  "review_key": "similar-code:review:v1:d616374fc5f35c479043e7ff01a0e19d33cb98ebecb261a34ae1254f25c46108",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "entity keeps the given types (a lone blank when none); optionalEntity prepends the empty choice so the element may match nothing. Two public builders with different results."
+}

@@ -16,11 +16,16 @@
     "./Cap": "./src/Cap.schema.ts",
     "./Conformance": "./src/Conformance/index.ts",
     "./ContentHash": "./src/ContentHash.ts",
+    "./CredentialPatternBank": "./src/CredentialPatternBank/index.ts",
     "./Email": "./src/Email.ts",
+    "./FileExtension": "./src/FileExtension.ts",
+    "./FileName": "./src/FileName.ts",
+    "./FilePath": "./src/FilePath/index.ts",
     "./FileType": "./src/FileType.schema.ts",
     "./IeeeNumber": "./src/IeeeNumber.ts",
     "./LiteralKit": "./src/LiteralKit/index.ts",
     "./LocalDate": "./src/LocalDate/index.ts",
+    "./MimeType": "./src/MimeType.ts",
     "./OpenApiDocument": "./test/support/openApiDocument.ts",
     "./PatternOntology": "./src/PatternOntology/index.ts",
     "./PosixPath": "./src/PosixPath.ts",
@@ -53,7 +58,8 @@
   "dependencies": {
     "@beep/identity": "workspace:*",
     "@beep/utils": "workspace:*",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "mime-db": "catalog:"
   },
   "devDependencies": {
     "@beep/test-throw": "workspace:*",

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4f337d2aa542f644869c8d20164015dafcf9ec2b40513cdb97981c8940a8b5dc",
+  "review_key": "similar-code:review:v1:8e1e8c8d28320392a624691d67eacd40216ff99758aad05312364eaf591c88c5",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "makeSentence and makeDocument are fixtures for two different models (Sentence with its token range, Document with its sentences and id); they share only the Chunk wrapping."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d8a5df97417335384a28bb97cc0bae8065265b9c498681f00a8351f73dc73519",
+  "review_key": "similar-code:review:v1:9e32c5993ad689bbdbf420828f39e0e26fb242c650849c233990b4a885b064ab",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "xdg's roundTrips registers an it.effect.prop suite over a schema's arbitrary, whereas jsonl's roundTrip is a composable Effect that encodes and decodes one value and returns it; one is a suite, the other a step inside a test."
+}

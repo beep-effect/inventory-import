@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c19b447c228cb403ab270da0941228b21af4846c4c371391e9365b1d3eb4fdc4",
+  "review_key": "similar-code:review:v1:5700ed274a8cad82e92c5fac4a958b4450b75448e9c70f4740865072fa90cc47",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "faultDerived is the exported wrapper that spreads faultedDerived's faulted methods over a made file system; faultedDerived builds only those methods. Wrapper and helper."
+}

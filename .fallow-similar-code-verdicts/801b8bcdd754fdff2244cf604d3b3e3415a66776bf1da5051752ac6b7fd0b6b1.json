@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:801b8bcdd754fdff2244cf604d3b3e3415a66776bf1da5051752ac6b7fd0b6b1",
+  "review_key": "similar-code:review:v1:26c9de7bff0d5e6a0b613f1b8ef62c75b1a637c2da9197f17012ba6aff20f47a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isStaleSourceFailure asks whether one outcome failed with StaleSource; hasAllowedAttemptTransition checks a whole transition between two attempts, of which a stale previous outcome is one condition."
+}

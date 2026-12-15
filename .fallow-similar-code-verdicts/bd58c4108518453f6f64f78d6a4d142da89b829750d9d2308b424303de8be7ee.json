@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bd58c4108518453f6f64f78d6a4d142da89b829750d9d2308b424303de8be7ee",
+  "review_key": "similar-code:review:v1:018d9523613e8575a674c8eeedc90fd6b910255ea168b520939375a7cc86eb32",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "candidateFromGrounded builds an ExtractionCandidate back from a grounded extraction for the codec's encoding; candidateFields copies the same four fields into a plain object to spread into a grounded case. Same fields, different results and modules."
+}

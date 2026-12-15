@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:23e77cb14a01d5cf98632396e64ec61812bd80551ea89a86c3d22344c231035f",
+  "review_key": "similar-code:review:v1:524a66c959134befb485f115889c9fe22172c68cc0642d604e5a738761c62a04",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "projectToolResult turns a handler result into a call result, sending non-handler failures to a classifier; makeToolFailureClassifier builds that classifier from a tool's failure schema. Different jobs."
+}

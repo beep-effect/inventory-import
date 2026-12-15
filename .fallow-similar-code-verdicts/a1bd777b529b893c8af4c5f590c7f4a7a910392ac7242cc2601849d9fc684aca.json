@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a1bd777b529b893c8af4c5f590c7f4a7a910392ac7242cc2601849d9fc684aca",
+  "review_key": "similar-code:review:v1:9af27d53ea69fab5312726903ad744174b17e068d1c956d3f269464c27fc9fdb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "lockfileStatics gives decode, encode, equivalence and is; file-processing's identifierStatics gives decode, decodeUnknown, encode and is. Different static sets in different packages."
+}

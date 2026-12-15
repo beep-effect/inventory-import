@@ -12,11 +12,16 @@
     "./Cap": "./src/Cap.schema.ts",
     "./Conformance": "./src/Conformance/index.ts",
     "./ContentHash": "./src/ContentHash.ts",
+    "./CredentialPatternBank": "./src/CredentialPatternBank/index.ts",
     "./Email": "./src/Email.ts",
+    "./FileExtension": "./src/FileExtension.ts",
+    "./FileName": "./src/FileName.ts",
+    "./FilePath": "./src/FilePath/index.ts",
     "./FileType": "./src/FileType.schema.ts",
     "./IeeeNumber": "./src/IeeeNumber.ts",
     "./LiteralKit": "./src/LiteralKit/index.ts",
     "./LocalDate": "./src/LocalDate/index.ts",
+    "./MimeType": "./src/MimeType.ts",
     "./OpenApiDocument": "./test/support/openApiDocument.ts",
     "./PatternOntology": "./src/PatternOntology/index.ts",
     "./PosixPath": "./src/PosixPath.ts",
@@ -443,9 +448,493 @@
       ]
     },
     {
+      "path": "src/CredentialPatternBank/CredentialPatternBank.policy.ts",
+      "sourceSha256": "336e653d65c0076c8c865990abd746a559c3c988d0c866bdd05828316674124c",
+      "sha256": "a546ca83b761c2a5f2d4189d2993cea6556fdca757d6ecaf0616ca9f57259e07",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "  let output = \"\";\n  for (const match of rawMatches(text, grammar)) { ->   let output = \"\";\n  const masked = (match: RegExpMatchArray): string =>\n    Str.replace(new RegExp(grammar.pattern, \"iu\"), replacement)(capture(match, 0));\n  for (const match of rawMatches(text, grammar)) {",
+          "reason": "renderAssignmentUnion masked a selected match in two places with the same call; one local function masks it, so the clones law finds no copy. Unnecessary once beep-effect names the call itself."
+        },
+        {
+          "change": "      output += Str.replace(new RegExp(grammar.pattern, \"iu\"), replacement)(capture(selected.value, 0));\n ->       output += masked(selected.value);\n",
+          "reason": "renderAssignmentUnion masked a selected match in two places with the same call; one local function masks it, so the clones law finds no copy. Unnecessary once beep-effect names the call itself."
+        },
+        {
+          "change": "    output += Str.replace(new RegExp(grammar.pattern, \"iu\"), replacement)(capture(selected.value, 0));\n ->     output += masked(selected.value);\n",
+          "reason": "renderAssignmentUnion masked a selected match in two places with the same call; one local function masks it, so the clones law finds no copy. Unnecessary once beep-effect names the call itself."
+        }
+      ]
+    },
+    {
+      "path": "src/CredentialPatternBank/CredentialPatternBank.schema.ts",
+      "sourceSha256": "bcff3d05d7048c1ee0abf0a6e323efa1957a3f13433dc91720f9aef3991368ca",
+      "sha256": "3f71e196c8b976d645b6fa1aff3945b9d361a05f1a41cab2150e881e9a9822b3",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"CredentialPatternBank\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"CredentialCategory\", {\n ->   $I.annotate(\"CredentialCategory\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"CredentialRule\", {\n ->     $I.annotate(\"CredentialRule\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"CredentialMatch\", {\n ->     $I.annotate(\"CredentialMatch\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/CredentialPatternBank/index.ts",
+      "sourceSha256": "b8d75b376b9f04947346dea950064d63079ed2987574c55f07048c36f45f8938",
+      "sha256": "b8d75b376b9f04947346dea950064d63079ed2987574c55f07048c36f45f8938",
+      "rewrites": []
+    },
+    {
       "path": "src/Email.ts",
       "sourceSha256": "0c1f7fd218e5b2505200936d6b5cca63d76507ec35f671f149dbafebc4f4a71f",
       "sha256": "0c1f7fd218e5b2505200936d6b5cca63d76507ec35f671f149dbafebc4f4a71f",
+      "rewrites": []
+    },
+    {
+      "path": "src/FileExtension.ts",
+      "sourceSha256": "80cc8df875f4869b357b6dc97ba855e7f88938809fd4990e865afee399b8d00b",
+      "sha256": "7cd03036c92eedabc0b41ed9f6e33c283a2df32a82c767f2148cf9854a743978",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"FileExtension\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ApplicationExtension\", {\n ->   $I.annotate(\"ApplicationExtension\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"VideoExtension\", {\n ->   $I.annotate(\"VideoExtension\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"TextExtension\", {\n ->   $I.annotate(\"TextExtension\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ImageExtension\", {\n ->   $I.annotate(\"ImageExtension\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"AudioExtension\", {\n ->   $I.annotate(\"AudioExtension\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"MiscExtension\", {\n ->   $I.annotate(\"MiscExtension\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"FileExtension\", {\n ->   $I.annotate(\"FileExtension\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "import { application, audio, image, misc, text, video } from \"@beep/data/MimeTypes\"; -> import { application, audio, image, misc, text, video } from \"./internal/mimeTypes.ts\";",
+          "reason": "beep-effect's MIME tables live in @beep/data, which is not vendored: here they are read from the npm mime-db package the root catalog pins, by @beep/schema's own src/internal/mimeTypes.ts, grouped as upstream groups them and merged with a local supplement (src/internal/mimeTypes.supplement.ts) of what upstream accepted that mime-db lacks, so nothing upstream accepted is refused (Benjamin, 2026-12-14: explorations/ideal-architecture/decisions/2026-12-14-file-processing-mime-sets-come-from-mime-db). Unnecessary once beep-effect builds these schemas from mime-db itself."
+        },
+        {
+          "change": "import { A, Struct } from \"@beep/utils\"; -> import * as A from \"@beep/utils/Array\";\nimport * as Struct from \"@beep/utils/Struct\";",
+          "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check, and the closure would reach the root's every module. The subpath holds the same module. Unnecessary once beep-effect's FileExtension.ts imports the subpath itself."
+        }
+      ]
+    },
+    {
+      "path": "src/FileName.ts",
+      "sourceSha256": "24ae4fbf6fbcaaac06377db9d027f1507a5b6242d803ae17ccb065d93acceafa",
+      "sha256": "87406052e54e0cf01cffb1120a5ec0fb56e2c3f131f9433da43ba0726b06be1d",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"FileName\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"FileNameStemNonEmptyCheck\", {\n        title: \"File Name Stem Non Empty\",\n        description: \"A file name with a non-empty stem before the final extension separator.\",\n        message: \"File name stems must not be empty\",\n      }) -> {\n        title: \"File Name Stem Non Empty\",\n        description: \"A file name with a non-empty stem before the final extension separator.\",\n        message: \"File name stems must not be empty\",\n      }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"FileNameStemNoNullByteCheck\", {\n        title: \"File Name Stem No Null Byte\",\n        description: \"A file-name stem without embedded NUL bytes.\",\n        message: \"File name stems must not contain embedded NUL bytes\",\n      }) -> {\n        title: \"File Name Stem No Null Byte\",\n        description: \"A file-name stem without embedded NUL bytes.\",\n        message: \"File name stems must not contain embedded NUL bytes\",\n      }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"FileNameStemNoPosixSeparatorCheck\", {\n        title: \"File Name Stem No Posix Separator\",\n        description: \"A file-name stem that does not contain the POSIX path separator /.\",\n        message: \"File name stems must not contain /\",\n      }) -> {\n        title: \"File Name Stem No Posix Separator\",\n        description: \"A file-name stem that does not contain the POSIX path separator /.\",\n        message: \"File name stems must not contain /\",\n      }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"FileNameStemNoWindowsSeparatorCheck\", {\n        title: \"File Name Stem No Windows Separator\",\n        description: \"A file-name stem that does not contain the Windows path separator \\\\.\",\n        message: \"File name stems must not contain \\\\\",\n      }) -> {\n        title: \"File Name Stem No Windows Separator\",\n        description: \"A file-name stem that does not contain the Windows path separator \\\\.\",\n        message: \"File name stems must not contain \\\\\",\n      }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"FileNameKnownExtensionCheck\", {\n        arbitraryConstraint: {\n          patterns: [{ source: `^[a-zA-Z0-9_-]{1,16}\\\\.(?:${A.join(FileExtension.literals, \"|\")})$`, flags: \"\" }],\n        },\n        title: \"File Name Known Extension\",\n        description: \"A file name whose final extension segment is a known file extension.\",\n        message: \"File names must end with a known file extension\",\n      }) -> {\n        arbitraryConstraint: {\n          patterns: [{ source: `^[a-zA-Z0-9_-]{1,16}\\\\.(?:${A.join(FileExtension.literals, \"|\")})$`, flags: \"\" }],\n        },\n        title: \"File Name Known Extension\",\n        description: \"A file name whose final extension segment is a known file extension.\",\n        message: \"File names must end with a known file extension\",\n      }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"FileNameChecks\", {\n    title: \"File Name\",\n    description: \"Checks for a portable file name with a non-empty stem and known final extension.\",\n  }) -> {\n    title: \"File Name\",\n    description: \"Checks for a portable file name with a non-empty stem and known final extension.\",\n  }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"FileName\", {\n ->   $I.annotate(\"FileName\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const FileNameSchema = S.String.check(FileNameChecks).pipe(\n -> const FileNameSchema = S.String.pipe(\n  S.refine((value: string): value is `${string}.${string}` => Str.includes(\".\")(value))\n).check(FileNameChecks).pipe(\n",
+          "reason": "FileName was its String schema cast through unknown to a codec of file-name template strings, which the assertions law refuses. A guard that the name holds a dot types the schema, and toType gives its encoded side the same type, so no cast is needed. Every name the checks accept holds a dot, so the names accepted are unchanged. Unnecessary once beep-effect types FileName without the cast."
+        },
+        {
+          "change": "export const FileName: S.Codec<`${string}.${string}`, `${string}.${string}`> = FileNameSchema as unknown as S.Codec<\n  `${string}.${string}`,\n  `${string}.${string}`\n>;\n -> export const FileName: S.Codec<`${string}.${string}`, `${string}.${string}`> = S.toType(FileNameSchema);\n",
+          "reason": "FileName was its String schema cast through unknown to a codec of file-name template strings, which the assertions law refuses. A guard that the name holds a dot types the schema, and toType gives its encoded side the same type, so no cast is needed. Every name the checks accept holds a dot, so the names accepted are unchanged. Unnecessary once beep-effect types FileName without the cast."
+        }
+      ]
+    },
+    {
+      "path": "src/FilePath/FilePath.guards.ts",
+      "sourceSha256": "8a15860727f518119de2973e24cb2ad9b49dc7938c85da15ba601f050dd1015b",
+      "sha256": "e5a11bf27d1f21bd35d5b09d651ce80328f61ee8f4e615a87d2c7f1f7cc75e61",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "$I.annote(\"HasNullByteCheck\", {\n      title: \"Has Null Byte\",\n      description: \"A string that contains an embedded NUL byte.\",\n      message: \"Path text must contain an embedded NUL byte\",\n    }) -> {\n      title: \"Has Null Byte\",\n      description: \"A string that contains an embedded NUL byte.\",\n      message: \"Path text must contain an embedded NUL byte\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"HasNullByte\", {\n ->   $I.annotate(\"HasNullByte\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"SupportedWindowsNamespaceCheck\", {\n      title: \"Supported Windows Namespace\",\n      description: \"A path string that does not start with \\\\\\\\?\\\\ or \\\\\\\\.\\\\.\",\n      message: \"Windows namespace paths starting with \\\\\\\\?\\\\ or \\\\\\\\.\\\\ are not supported\",\n    }) -> {\n      title: \"Supported Windows Namespace\",\n      description: \"A path string that does not start with \\\\\\\\?\\\\ or \\\\\\\\.\\\\.\",\n      message: \"Windows namespace paths starting with \\\\\\\\?\\\\ or \\\\\\\\.\\\\ are not supported\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"SupportedWindowsNamespace\", {\n ->   $I.annotate(\"SupportedWindowsNamespace\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"UsesPosixSeparatorCheck\", {\n      title: \"Uses Posix Separator\",\n      description: \"A string that contains the POSIX path separator /.\",\n      message: \"Path text must contain the POSIX separator /\",\n    }) -> {\n      title: \"Uses Posix Separator\",\n      description: \"A string that contains the POSIX path separator /.\",\n      message: \"Path text must contain the POSIX separator /\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"UsesPosixSeparator\", {\n ->   $I.annotate(\"UsesPosixSeparator\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"UsesWindowsSeparatorCheck\", {\n      title: \"Uses Windows Separator\",\n      description: \"A string that contains the Windows path separator \\\\.\",\n      message: \"Path text must contain the Windows separator \\\\\",\n    }) -> {\n      title: \"Uses Windows Separator\",\n      description: \"A string that contains the Windows path separator \\\\.\",\n      message: \"Path text must contain the Windows separator \\\\\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"UsesWindowsSeparator\", {\n ->   $I.annotate(\"UsesWindowsSeparator\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"EndsWithSeparatorCheck\", {\n      title: \"Ends With Separator\",\n      description: \"A string that ends with either / or \\\\.\",\n      message: \"Path text must end with a path separator\",\n    }) -> {\n      title: \"Ends With Separator\",\n      description: \"A string that ends with either / or \\\\.\",\n      message: \"Path text must end with a path separator\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"EndsWithSeparator\", {\n ->   $I.annotate(\"EndsWithSeparator\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "import { Str } from \"@beep/utils\"; -> import * as Str from \"@beep/utils/Str\";",
+          "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check, and the closure would reach the root's every module. The subpath holds the same module. Unnecessary once beep-effect's FilePath.guards.ts imports the subpath itself."
+        }
+      ]
+    },
+    {
+      "path": "src/FilePath/FilePath.roots.ts",
+      "sourceSha256": "e7b0e090c1f72e34b895a7a72e07f252fc1246b951632f684fce640afd5881b2",
+      "sha256": "02758a380c7a972d1e4acdd6093a80deff34b578cc1eefbd2f67e6dc7190a08c",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "$I.annote(\"WindowsDriveRootCheck\", {\n      title: \"Windows Drive Root\",\n      description: \"A Windows drive root in the form `<letter>:` with an optional trailing separator.\",\n      message: \"Windows drive roots must look like C: or C:\\\\\",\n    }) -> {\n      title: \"Windows Drive Root\",\n      description: \"A Windows drive root in the form `<letter>:` with an optional trailing separator.\",\n      message: \"Windows drive roots must look like C: or C:\\\\\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"WindowsDriveRoot\", {\n ->   $I.annotate(\"WindowsDriveRoot\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsUncRootCheck\", {\n      title: \"Windows UNC Root\",\n      description: \"A UNC root in the form \\\\\\\\server\\\\share without a trailing separator.\",\n      message: \"Windows UNC roots must look like \\\\\\\\server\\\\share\",\n    }) -> {\n      title: \"Windows UNC Root\",\n      description: \"A UNC root in the form \\\\\\\\server\\\\share without a trailing separator.\",\n      message: \"Windows UNC roots must look like \\\\\\\\server\\\\share\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"WindowsUncRoot\", {\n ->   $I.annotate(\"WindowsUncRoot\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"HasLeafSegmentNotPosixRootCheck\", {\n          title: \"Has Leaf Segment Not Posix Root\",\n          description: \"A path that is not exactly the POSIX root /.\",\n          message: \"File paths must not be the POSIX root /\",\n        }) -> {\n          title: \"Has Leaf Segment Not Posix Root\",\n          description: \"A path that is not exactly the POSIX root /.\",\n          message: \"File paths must not be the POSIX root /\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"HasLeafSegmentNoTrailingSeparatorCheck\", {\n          title: \"Has Leaf Segment No Trailing Separator\",\n          description: \"A path that does not end with a trailing path separator.\",\n          message: \"File paths must not end with a path separator\",\n        }) -> {\n          title: \"Has Leaf Segment No Trailing Separator\",\n          description: \"A path that does not end with a trailing path separator.\",\n          message: \"File paths must not end with a path separator\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"HasLeafSegmentNotWindowsDriveRootCheck\", {\n          title: \"Has Leaf Segment Not Windows Drive Root\",\n          description: \"A path that is not only a Windows drive root.\",\n          message: \"File paths must not be only a Windows drive root\",\n        }) -> {\n          title: \"Has Leaf Segment Not Windows Drive Root\",\n          description: \"A path that is not only a Windows drive root.\",\n          message: \"File paths must not be only a Windows drive root\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"HasLeafSegmentNotWindowsUncRootCheck\", {\n          title: \"Has Leaf Segment Not Windows UNC Root\",\n          description: \"A path that is not only a Windows UNC root.\",\n          message: \"File paths must not be only a Windows UNC root\",\n        }) -> {\n          title: \"Has Leaf Segment Not Windows UNC Root\",\n          description: \"A path that is not only a Windows UNC root.\",\n          message: \"File paths must not be only a Windows UNC root\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"HasLeafSegmentChecks\", {\n      title: \"Has Leaf Segment\",\n      description: \"Checks for a path string that includes a concrete leaf segment.\",\n    }) -> {\n      title: \"Has Leaf Segment\",\n      description: \"Checks for a path string that includes a concrete leaf segment.\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"HasLeafSegment\", {\n ->   $I.annotate(\"HasLeafSegment\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/FilePath/FilePath.schema.ts",
+      "sourceSha256": "8d3bb11f6b854c8c35c63c5eb22ef39dc546177cc8195906f3624d2e122331f2",
+      "sha256": "6e0293ee1f2ffb9d1c3709723327db27c73a8bc304865cac4e34fd602f192237",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "  $I.annoteSchema(\"SupportedPathFamily\", {\n ->   $I.annotate(\"SupportedPathFamily\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"FilePathNonEmptyCheck\", {\n        title: \"File Path Non-empty\",\n        description: \"A file path string that is not empty.\",\n        message: \"File path must not be empty\",\n      }) -> {\n        title: \"File Path Non-empty\",\n        description: \"A file path string that is not empty.\",\n        message: \"File path must not be empty\",\n      }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"FilePathNoNullByteCheck\", {\n        title: \"File Path No Null Byte\",\n        description: \"A file path string without embedded NUL bytes.\",\n        message: \"File path must not contain embedded NUL bytes\",\n      }) -> {\n        title: \"File Path No Null Byte\",\n        description: \"A file path string without embedded NUL bytes.\",\n        message: \"File path must not contain embedded NUL bytes\",\n      }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"FilePathHasLeafSegmentCheck\", {\n        title: \"File Path Has Leaf Segment\",\n        description: \"A file path string that includes a leaf segment and is not just a root.\",\n        message: \"File path must include a leaf segment\",\n      }) -> {\n        title: \"File Path Has Leaf Segment\",\n        description: \"A file path string that includes a leaf segment and is not just a root.\",\n        message: \"File path must include a leaf segment\",\n      }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"FilePathSupportedFamilyCheck\", {\n        title: \"File Path Supported Family\",\n        description: \"A file path string that matches a supported POSIX or Windows path family.\",\n        message: \"File path must use supported POSIX or Windows file path syntax\",\n      }) -> {\n        title: \"File Path Supported Family\",\n        description: \"A file path string that matches a supported POSIX or Windows path family.\",\n        message: \"File path must use supported POSIX or Windows file path syntax\",\n      }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"FilePathChecks\", {\n    title: \"File Path\",\n    description: \"Checks for a file path string accepted by at least one supported filesystem path family.\",\n  }) -> {\n    title: \"File Path\",\n    description: \"Checks for a file path string accepted by at least one supported filesystem path family.\",\n  }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"FilePath\", {\n ->   $I.annotate(\"FilePath\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "import { Str, thunkTrue } from \"@beep/utils\"; -> import * as Str from \"@beep/utils/Str\";\nimport { thunkTrue } from \"@beep/utils/thunk\";",
+          "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check, and the closure would reach the root's every module. The subpath holds the same module. Unnecessary once beep-effect's FilePath.schema.ts imports the subpath itself."
+        }
+      ]
+    },
+    {
+      "path": "src/FilePath/FilePath.segments.ts",
+      "sourceSha256": "96f9d84b7eab99b37963818cdce6b65a69319e5addf03c4a96df346901d39b6f",
+      "sha256": "43cf48ea24a7dd73a4f985b34e6c47d181b8964d4dc7ebff5d39b5d19fbe8bcc",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "  $I.annoteSchema(\"WindowsDotSegment\", {\n ->   $I.annotate(\"WindowsDotSegment\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsPlainPathSegmentNoSeparatorsCheck\", {\n          title: \"Windows Plain Path Segment Without Separators\",\n          description: \"A Windows path segment that does not contain / or \\\\.\",\n          message: \"Windows path segments must not contain / or \\\\\",\n        }) -> {\n          title: \"Windows Plain Path Segment Without Separators\",\n          description: \"A Windows path segment that does not contain / or \\\\.\",\n          message: \"Windows path segments must not contain / or \\\\\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsPlainPathSegmentCharacterCheck\", {\n          title: \"Windows Plain Path Segment Characters\",\n          description: 'A Windows path segment without reserved characters <>:\"|?*.',\n          message: 'Windows path segments must not contain <>:\"|?*',\n        }) -> {\n          title: \"Windows Plain Path Segment Characters\",\n          description: 'A Windows path segment without reserved characters <>:\"|?*.',\n          message: 'Windows path segments must not contain <>:\"|?*',\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsPlainPathSegmentTrailingCheck\", {\n          title: \"Windows Plain Path Segment Trailing Character\",\n          description: \"A Windows path segment that does not end with a trailing dot or space.\",\n          message: \"Windows path segments must not end with a dot or space\",\n        }) -> {\n          title: \"Windows Plain Path Segment Trailing Character\",\n          description: \"A Windows path segment that does not end with a trailing dot or space.\",\n          message: \"Windows path segments must not end with a dot or space\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"ValidWindowsPlainPathSegmentChecks\", {\n      title: \"Valid Windows Plain Path Segment\",\n      description: \"Checks for a Windows path segment that is neither empty nor structurally invalid.\",\n    }) -> {\n      title: \"Valid Windows Plain Path Segment\",\n      description: \"Checks for a Windows path segment that is neither empty nor structurally invalid.\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ValidWindowsPlainPathSegment\", {\n ->   $I.annotate(\"ValidWindowsPlainPathSegment\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"ValidWindowsRootSegmentCheck\", {\n      title: \"Valid Windows Root Segment\",\n      description: \"A Windows root segment that is not . or ..\",\n      message: \"Windows root segments must not be . or ..\",\n    }) -> {\n      title: \"Valid Windows Root Segment\",\n      description: \"A Windows root segment that is not . or ..\",\n      message: \"Windows root segments must not be . or ..\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ValidWindowsRootSegment\", {\n ->   $I.annotate(\"ValidWindowsRootSegment\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ValidWindowsPathSegment\", {\n ->   $I.annotate(\"ValidWindowsPathSegment\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"WindowsSegments\", {\n ->   $I.annotate(\"WindowsSegments\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ValidWindowsUncRest\", {\n ->   $I.annotate(\"ValidWindowsUncRest\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ValidWindowsUncSegments\", {\n ->   $I.annotate(\"ValidWindowsUncSegments\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/FilePath/FilePath.shared.ts",
+      "sourceSha256": "859e1d71d48651cdc1f1c1c4884efd657c05aba3df2af2c8f5070ce8aa5ac5e7",
+      "sha256": "f5c641234aceccd56c00d1f8fdeb6ea57a6230daf1a3b8c4b56ce4a4fb07bffa",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I as $SchemaIdentity } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": " * const identifier = $I`ExampleCheck`\n ->  * const identifier = $I.id(\"ExampleCheck\")\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "export const $I = $SchemaId.create(\"FilePath\");\n -> export const $I = $SchemaIdentity;\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "import { A, Str, thunkFalse, thunkTrue } from \"@beep/utils\"; -> import * as A from \"@beep/utils/Array\";\nimport * as Str from \"@beep/utils/Str\";\nimport { thunkFalse, thunkTrue } from \"@beep/utils/thunk\";",
+          "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check, and the closure would reach the root's every module. The subpath holds the same module. Unnecessary once beep-effect's FilePath.shared.ts imports the subpath itself."
+        }
+      ]
+    },
+    {
+      "path": "src/FilePath/FilePath.windows.ts",
+      "sourceSha256": "d8c1393104f487f5e6bc0ecab139658aabf1a786d0295976d6c4ef0cdec48468",
+      "sha256": "ff6eeb0dbf098396bc3e01ec1e9bae681e95f82d7664adec013b9dde3bb8aeac",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "$I.annote(\"WindowsDrivePathSupportedNamespaceCheck\", {\n          title: \"Windows Drive Path Supported Namespace\",\n          description: \"A drive path that does not use an unsupported Windows namespace prefix.\",\n          message: \"Windows drive paths must not use unsupported namespace prefixes\",\n        }) -> {\n          title: \"Windows Drive Path Supported Namespace\",\n          description: \"A drive path that does not use an unsupported Windows namespace prefix.\",\n          message: \"Windows drive paths must not use unsupported namespace prefixes\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsDrivePathPrefixCheck\", {\n          title: \"Windows Drive Path Prefix\",\n          description: \"A drive path that starts with `<letter>:`.\",\n          message: \"Windows drive paths must start with a drive prefix like C:\",\n        }) -> {\n          title: \"Windows Drive Path Prefix\",\n          description: \"A drive path that starts with `<letter>:`.\",\n          message: \"Windows drive paths must start with a drive prefix like C:\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsDrivePathLeafSegmentCheck\", {\n          title: \"Windows Drive Path Leaf Segment\",\n          description: \"A drive path that includes a leaf segment and is not only a drive root.\",\n          message: \"Windows drive paths must include a leaf segment\",\n        }) -> {\n          title: \"Windows Drive Path Leaf Segment\",\n          description: \"A drive path that includes a leaf segment and is not only a drive root.\",\n          message: \"Windows drive paths must include a leaf segment\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsDrivePathSegmentsCheck\", {\n          title: \"Windows Drive Path Segments\",\n          description: \"A drive path whose segments after the drive prefix are valid Windows path segments.\",\n          message: \"Windows drive paths must contain valid Windows path segments after the drive prefix\",\n        }) -> {\n          title: \"Windows Drive Path Segments\",\n          description: \"A drive path whose segments after the drive prefix are valid Windows path segments.\",\n          message: \"Windows drive paths must contain valid Windows path segments after the drive prefix\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsDrivePathChecks\", {\n      title: \"Windows Drive Path\",\n      description: \"Checks for a Windows drive path with a leaf segment.\",\n    }) -> {\n      title: \"Windows Drive Path\",\n      description: \"Checks for a Windows drive path with a leaf segment.\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"WindowsDrivePath\", {\n ->   $I.annotate(\"WindowsDrivePath\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsUncPathSupportedNamespaceCheck\", {\n          title: \"Windows UNC Path Supported Namespace\",\n          description: \"A UNC path that does not use an unsupported Windows namespace prefix.\",\n          message: \"Windows UNC paths must not use unsupported namespace prefixes\",\n        }) -> {\n          title: \"Windows UNC Path Supported Namespace\",\n          description: \"A UNC path that does not use an unsupported Windows namespace prefix.\",\n          message: \"Windows UNC paths must not use unsupported namespace prefixes\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsUncPathPrefixCheck\", {\n          title: \"Windows UNC Path Prefix\",\n          description: \"A UNC path that starts with two leading backslashes.\",\n          message: \"Windows UNC paths must start with \\\\\\\\\",\n        }) -> {\n          title: \"Windows UNC Path Prefix\",\n          description: \"A UNC path that starts with two leading backslashes.\",\n          message: \"Windows UNC paths must start with \\\\\\\\\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsUncPathNoPosixSeparatorCheck\", {\n          title: \"Windows UNC Path No Posix Separator\",\n          description: \"A UNC path that does not contain the POSIX separator /.\",\n          message: \"Windows UNC paths must not contain /\",\n        }) -> {\n          title: \"Windows UNC Path No Posix Separator\",\n          description: \"A UNC path that does not contain the POSIX separator /.\",\n          message: \"Windows UNC paths must not contain /\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsUncPathLeafSegmentCheck\", {\n          title: \"Windows UNC Path Leaf Segment\",\n          description: \"A UNC path that includes a leaf segment and is not only a UNC root.\",\n          message: \"Windows UNC paths must include a leaf segment\",\n        }) -> {\n          title: \"Windows UNC Path Leaf Segment\",\n          description: \"A UNC path that includes a leaf segment and is not only a UNC root.\",\n          message: \"Windows UNC paths must include a leaf segment\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsUncPathSegmentsCheck\", {\n          title: \"Windows UNC Path Segments\",\n          description: \"A UNC path whose segments form `[server, share, ...rest]` with valid Windows path segments.\",\n          message: \"Windows UNC paths must include valid server, share, and leaf segments\",\n        }) -> {\n          title: \"Windows UNC Path Segments\",\n          description: \"A UNC path whose segments form `[server, share, ...rest]` with valid Windows path segments.\",\n          message: \"Windows UNC paths must include valid server, share, and leaf segments\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsUncPathChecks\", {\n      title: \"Windows UNC Path\",\n      description: \"Checks for a Windows UNC file path.\",\n    }) -> {\n      title: \"Windows UNC Path\",\n      description: \"Checks for a Windows UNC file path.\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"WindowsUncPath\", {\n ->   $I.annotate(\"WindowsUncPath\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsRelativePathSupportedNamespaceCheck\", {\n          title: \"Windows Relative Path Supported Namespace\",\n          description: \"A Windows relative path that does not use an unsupported namespace prefix.\",\n          message: \"Windows relative paths must not use unsupported namespace prefixes\",\n        }) -> {\n          title: \"Windows Relative Path Supported Namespace\",\n          description: \"A Windows relative path that does not use an unsupported namespace prefix.\",\n          message: \"Windows relative paths must not use unsupported namespace prefixes\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsRelativePathWindowsSeparatorCheck\", {\n          title: \"Windows Relative Path Uses Windows Separator\",\n          description: \"A Windows relative path that contains at least one backslash separator.\",\n          message: \"Windows relative paths must contain a Windows separator\",\n        }) -> {\n          title: \"Windows Relative Path Uses Windows Separator\",\n          description: \"A Windows relative path that contains at least one backslash separator.\",\n          message: \"Windows relative paths must contain a Windows separator\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsRelativePathNoPosixSeparatorCheck\", {\n          title: \"Windows Relative Path No Posix Separator\",\n          description: \"A Windows relative path that does not contain the POSIX separator /.\",\n          message: \"Windows relative paths must not contain /\",\n        }) -> {\n          title: \"Windows Relative Path No Posix Separator\",\n          description: \"A Windows relative path that does not contain the POSIX separator /.\",\n          message: \"Windows relative paths must not contain /\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsRelativePathNotUncCheck\", {\n          title: \"Windows Relative Path Not UNC\",\n          description: \"A Windows relative path that does not start with a UNC prefix.\",\n          message: \"Windows relative paths must not start with \\\\\\\\\",\n        }) -> {\n          title: \"Windows Relative Path Not UNC\",\n          description: \"A Windows relative path that does not start with a UNC prefix.\",\n          message: \"Windows relative paths must not start with \\\\\\\\\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsRelativePathNotDrivePrefixedCheck\", {\n          title: \"Windows Relative Path Not Drive Prefixed\",\n          description: \"A Windows relative path that does not begin with a drive prefix.\",\n          message: \"Windows relative paths must not start with a drive prefix like C:\",\n        }) -> {\n          title: \"Windows Relative Path Not Drive Prefixed\",\n          description: \"A Windows relative path that does not begin with a drive prefix.\",\n          message: \"Windows relative paths must not start with a drive prefix like C:\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsRelativePathLeafSegmentCheck\", {\n          title: \"Windows Relative Path Leaf Segment\",\n          description: \"A Windows relative path that includes a leaf segment and does not end with a separator.\",\n          message: \"Windows relative paths must include a leaf segment\",\n        }) -> {\n          title: \"Windows Relative Path Leaf Segment\",\n          description: \"A Windows relative path that includes a leaf segment and does not end with a separator.\",\n          message: \"Windows relative paths must include a leaf segment\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsRelativePathSegmentsCheck\", {\n          title: \"Windows Relative Path Segments\",\n          description: \"A Windows relative path whose segments are valid Windows path segments.\",\n          message: \"Windows relative paths must contain valid Windows path segments\",\n        }) -> {\n          title: \"Windows Relative Path Segments\",\n          description: \"A Windows relative path whose segments are valid Windows path segments.\",\n          message: \"Windows relative paths must contain valid Windows path segments\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsRelativePathChecks\", {\n      title: \"Windows Relative Path\",\n      description: \"Checks for a Windows relative path that uses backslashes and contains a leaf segment.\",\n    }) -> {\n      title: \"Windows Relative Path\",\n      description: \"Checks for a Windows relative path that uses backslashes and contains a leaf segment.\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"WindowsRelativePath\", {\n ->   $I.annotate(\"WindowsRelativePath\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "import { Str } from \"@beep/utils\"; -> import * as Str from \"@beep/utils/Str\";",
+          "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check, and the closure would reach the root's every module. The subpath holds the same module. Unnecessary once beep-effect's FilePath.windows.ts imports the subpath itself."
+        }
+      ]
+    },
+    {
+      "path": "src/FilePath/index.ts",
+      "sourceSha256": "35c0d457e5b81864021124ac21146bca215e0805db90ca81a32548ef7c0991ff",
+      "sha256": "35c0d457e5b81864021124ac21146bca215e0805db90ca81a32548ef7c0991ff",
       "rewrites": []
     },
     {
@@ -699,6 +1188,34 @@
       "sourceSha256": "5b778f6d873d9b96232d6eb8269b92f6a8abaf92c3ace4ab8f9e60f8fbdf2983",
       "sha256": "5b778f6d873d9b96232d6eb8269b92f6a8abaf92c3ace4ab8f9e60f8fbdf2983",
       "rewrites": []
+    },
+    {
+      "path": "src/MimeType.ts",
+      "sourceSha256": "3a0755458c6fe558fe29b5564471b4c5813b26905b5ba71fcaf4fa2e9155ea1f",
+      "sha256": "9e13bf3a41a9da84ee817d91f3d7888cbee4a166864bfead2d7fba8125703723",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"MimeType\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"MimeType\", {\n ->     $I.annotate(\"MimeType\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "} from \"@beep/data/MimeTypes\"; -> } from \"./internal/mimeTypes.ts\";",
+          "reason": "beep-effect's MIME tables live in @beep/data, which is not vendored: here they are read from the npm mime-db package the root catalog pins, by @beep/schema's own src/internal/mimeTypes.ts, grouped as upstream groups them and merged with a local supplement (src/internal/mimeTypes.supplement.ts) of what upstream accepted that mime-db lacks, so nothing upstream accepted is refused (Benjamin, 2026-12-14: explorations/ideal-architecture/decisions/2026-12-14-file-processing-mime-sets-come-from-mime-db). Unnecessary once beep-effect builds these schemas from mime-db itself."
+        },
+        {
+          "change": "import { A, Struct } from \"@beep/utils\"; -> import * as A from \"@beep/utils/Array\";\nimport * as Struct from \"@beep/utils/Struct\";",
+          "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check, and the closure would reach the root's every module. The subpath holds the same module. Unnecessary once beep-effect's MimeType.ts imports the subpath itself."
+        }
+      ]
     },
     {
       "path": "src/PatternOntology/PatternOntology.schema.ts",
@@ -1133,11 +1650,63 @@
       ]
     },
     {
+      "path": "test/CredentialPatternBank.test.ts",
+      "sourceSha256": "f695d8f6aaddcaca372597762c5095073dddf4fa5484b2a5717a4b18d5d6c865",
+      "sha256": "4a7cbb810da0711d5bd2e0d00ca61dfb9f5c98ffda7816f38e771bbf6d41571b",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { CredentialPatternBank as Bank } from \"@beep/schema\"; -> import * as Bank from \"@beep/schema/CredentialPatternBank\";",
+          "reason": "The test imports the bank from @beep/schema's root, which is not vendored here; the CredentialPatternBank subpath holds the same module, the namespace the root re-exports. Unnecessary once beep-effect's test imports the subpath itself."
+        }
+      ]
+    },
+    {
       "path": "test/Email.test.ts",
       "sourceSha256": "f3dc419e7e8be16149dba3db23cd7c7310c0ec73f32734678d52753bb379479f",
       "sha256": "83a5d2b7b37bb012d9bf5edcb207e785c8b44b4e0d713f97e938e975308c1352",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest"
+      ]
+    },
+    {
+      "path": "test/FileName.test.ts",
+      "sourceSha256": "c691f4ccc9cc2be3a79404fba7b09028861f1e31ad08c0986433a6ac6cf1f8b3",
+      "sha256": "0d8749ec8d9ea26cb93c3b11622b9f963f8da23e40caaf5ec3b4d50bf1b95e78",
+      "rewrites": [
+        "@beep/test-runner -> @effect/vitest",
+        "@beep/fc-runs -> ./support/fcRuns.ts"
+      ]
+    },
+    {
+      "path": "test/FilePath.test.ts",
+      "sourceSha256": "d667d9e5787903a71dc60a2fb01aca7d6b70f059200ad49ea3e3db1dc63e40c8",
+      "sha256": "faadb08b9031f8c2ee30b12fea605e87c06ab5f7b26e8f4faf8ed966c90bc1a0",
+      "rewrites": [
+        "@beep/test-runner -> @effect/vitest",
+        "@beep/fc-runs -> ./support/fcRuns.ts"
+      ],
+      "patches": [
+        {
+          "change": "Users/test/file.txt\" -> Data/test/file.txt\"",
+          "reason": "The private-paths law refuses a Windows profile folder in any file, a test's too. A folder of no one's profile shows the same decode. Unnecessary once beep-effect's test names no profile folder."
+        },
+        {
+          "change": "Users/test/file.txt\" -> Data/test/file.txt\"",
+          "reason": "The private-paths law refuses a Windows profile folder in any file, a test's too. A folder of no one's profile shows the same decode. Unnecessary once beep-effect's test names no profile folder."
+        },
+        {
+          "change": "Users/test/file.txt\" -> Data/test/file.txt\"",
+          "reason": "The private-paths law refuses a Windows profile folder in any file, a test's too. A folder of no one's profile shows the same decode. Unnecessary once beep-effect's test names no profile folder."
+        },
+        {
+          "change": "Users/test/file.txt\" -> Data/test/file.txt\"",
+          "reason": "The private-paths law refuses a Windows profile folder in any file, a test's too. A folder of no one's profile shows the same decode. Unnecessary once beep-effect's test names no profile folder."
+        },
+        {
+          "change": "Users/Test/Mixed-Case.txt\" -> Data/Test/Mixed-Case.txt\"",
+          "reason": "The private-paths law refuses a Windows profile folder in any file, a test's too. A folder of no one's profile shows the same decode. Unnecessary once beep-effect's test names no profile folder."
+        }
       ]
     },
     {
@@ -1171,6 +1740,28 @@
         {
           "change": "    assertSome(calendarDayFromParts({ year: 4, month: 2, day: 29 }), \"0004-02-29\");\n    assertSome(calendarDayFromParts({ year: 2024, month: 3, day: 4 }), \"2024-03-04\"); ->     assertSome(calendarDayFromParts({ year: 4, month: 2, day: 29 }), CalendarDay.make(\"0004-02-29\"));\n    assertSome(calendarDayFromParts({ year: 2024, month: 3, day: 4 }), CalendarDay.make(\"2024-03-04\"));",
           "reason": "CalendarDay carries a brand, so a plain string is refused where a day is asked and the repository has one branded day (Benjamin, 2026-12-05: explorations/data-table/decisions/2026-12-05-the-day-brand-moves-into-beep-schema). Unnecessary once beep-effect's CalendarDay is branded itself. The expected days are made through the schema, since a plain string is no longer a CalendarDay."
+        }
+      ]
+    },
+    {
+      "path": "test/MimeType.test.ts",
+      "sourceSha256": "fbc3fba721119be0e4d98783cf4e246e2ee547ce35afb10071c3aa01c6865e38",
+      "sha256": "044b762e88dbbc827e61eba6cdc7d31a7049d740a2de8b4c06195c9366f7603f",
+      "rewrites": [
+        "@beep/test-runner -> @effect/vitest"
+      ],
+      "patches": [
+        {
+          "change": "import { MimeTypesData } from \"@beep/data\";\nimport {\n  AudioMimeType,\n  extractMimeExtensions,\n  extractMimeTypes,\n  ImageMimeType,\n  MimeType,\n  TextMimeType,\n} from \"@beep/schema\"; -> import { extractMimeExtensions } from \"@beep/schema/FileExtension\";\nimport {\n  AudioMimeType,\n  extractMimeTypes,\n  ImageMimeType,\n  MimeType,\n  TextMimeType,\n} from \"@beep/schema/MimeType\";",
+          "reason": "The test compares the kinds with @beep/data's generated IANA tables, which are not vendored. Here the kinds are mime-db's IANA entries merged with the local supplement of what upstream accepted (Benjamin, 2026-12-14: explorations/ideal-architecture/decisions/2026-12-14-file-processing-mime-sets-come-from-mime-db), so the test checks that each of those is accepted, and in its kind, instead of an equality with tables that are not here. Its other imports move off the package roots, which are not vendored. Unnecessary once beep-effect builds these schemas from mime-db itself."
+        },
+        {
+          "change": "import { Struct } from \"@beep/utils\"; -> import catalog from \"mime-db/db.json\" with { type: \"json\" };\nimport * as A from \"effect/Array\";\nimport * as HashSet from \"effect/HashSet\";\nimport * as R from \"effect/Record\";\nimport * as Str from \"effect/String\";\nimport { registeredSupplement } from \"../src/internal/mimeTypes.supplement.ts\";",
+          "reason": "The test compares the kinds with @beep/data's generated IANA tables, which are not vendored. Here the kinds are mime-db's IANA entries merged with the local supplement of what upstream accepted (Benjamin, 2026-12-14: explorations/ideal-architecture/decisions/2026-12-14-file-processing-mime-sets-come-from-mime-db), so the test checks that each of those is accepted, and in its kind, instead of an equality with tables that are not here. Its other imports move off the package roots, which are not vendored. Unnecessary once beep-effect builds these schemas from mime-db itself."
+        },
+        {
+          "change": "  it(\"keeps the category kits aligned with the generated IANA media type data\", () => {\n    expect(MimeType.literals).toEqual(MimeTypesData.OfficialMimeTypeDataTypeValues);\n    expect(MimeType.kinds.Application.literals).toEqual(\n      Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.application)\n    );\n    expect(MimeType.kinds.Video.literals).toEqual(Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.video));\n    expect(MimeType.kinds.Text.literals).toEqual(Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.text));\n    expect(MimeType.kinds.Image.literals).toEqual(Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.image));\n    expect(MimeType.kinds.Audio.literals).toEqual(Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.audio));\n    expect(MimeType.kinds.Misc.literals).toEqual(Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.misc));\n  }); ->   it(\"accepts every media type upstream registered, each in its kind: mime-db's IANA entries and the supplement\", () => {\n    const entries: Readonly<\n      Record<\n        string,\n        {\n          readonly source?: string;\n          readonly charset?: string;\n          readonly compressible?: boolean;\n          readonly extensions?: ReadonlyArray<string>;\n        }\n      >\n    > = catalog;\n    const registered = R.filter(entries, ({ source }) => source === \"iana\");\n    const fromCatalog = R.keys(registered);\n    const supplemented = R.values(registeredSupplement);\n    const fromSupplement = A.flatten(supplemented);\n    const upstream = A.appendAll(fromCatalog, fromSupplement);\n    const accepted = HashSet.fromIterable<string>(MimeType.literals);\n    const refused = A.filter(upstream, (type) => !HashSet.has(accepted, type));\n    expect(refused).toEqual([]);\n    expect(MimeType.literals).toContain(\"application/ecmascript (obsoleted in favor of text/javascript)\");\n    const kinds = [\n      [\"application/\", MimeType.kinds.Application.literals],\n      [\"audio/\", MimeType.kinds.Audio.literals],\n      [\"image/\", MimeType.kinds.Image.literals],\n      [\"text/\", MimeType.kinds.Text.literals],\n      [\"video/\", MimeType.kinds.Video.literals],\n    ] as const;\n    const misplaced = A.flatMap(kinds, ([prefix, literals]) => {\n      const held = HashSet.fromIterable<string>(literals);\n      return A.filter(upstream, (type) => Str.startsWith(prefix)(type) && !HashSet.has(held, type));\n    });\n    expect(misplaced).toEqual([]);\n  });",
+          "reason": "The test compares the kinds with @beep/data's generated IANA tables, which are not vendored. Here the kinds are mime-db's IANA entries merged with the local supplement of what upstream accepted (Benjamin, 2026-12-14: explorations/ideal-architecture/decisions/2026-12-14-file-processing-mime-sets-come-from-mime-db), so the test checks that each of those is accepted, and in its kind, instead of an equality with tables that are not here. Its other imports move off the package roots, which are not vendored. Unnecessary once beep-effect builds these schemas from mime-db itself."
         }
       ]
     },
@@ -1224,6 +1815,9 @@
     "src/FileType.schema.ts",
     "src/Wire.schema.ts",
     "src/internal/identity.ts",
+    "src/internal/mimeTypes.supplement.json",
+    "src/internal/mimeTypes.supplement.ts",
+    "src/internal/mimeTypes.ts",
     "test/Cap.test.ts",
     "test/FileType.types.ts",
     "test/LiteralKitGuard.test.ts",

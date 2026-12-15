@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ce30209cfb3f9a3632cdbb58727223dd6df8b0c763a043cf081b80ac10ee42f6",
+  "review_key": "similar-code:review:v1:8c5a0dd219d4040cb24de8d341cdaa737ca8e02735312667231c414c92ece1b1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "github-reporting's withLayer and nlp-processing's provideScopedLayer both build a layer in its own scope and provide it to one effect; withLayer also wraps the run in a traced Effect.fn span. Each package keeps its own test support."
+}

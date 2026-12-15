@@ -146,7 +146,9 @@
         "fallow-similar-code",
         "fallow-type-aware",
         "jsdom",
+        "jsonc-parser",
         "lucide-react",
+        "mime-db",
         "oxfmt",
         "oxlint",
         "oxlint-tsgolint",
@@ -156,6 +158,7 @@
         "react-dom",
         "recharts",
         "samlify",
+        "smol-toml",
         "stripe",
         "tailwindcss",
         "traits",
@@ -163,7 +166,8 @@
         "type-fest",
         "typescript",
         "vitest",
-        "wrangler"
+        "wrangler",
+        "yaml"
       ],
       "dependencyTypes": ["prod", "dev", "peer"]
     }

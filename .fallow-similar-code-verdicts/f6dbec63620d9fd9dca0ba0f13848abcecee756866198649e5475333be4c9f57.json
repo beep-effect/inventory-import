@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f6dbec63620d9fd9dca0ba0f13848abcecee756866198649e5475333be4c9f57",
+  "review_key": "similar-code:review:v1:8f25366a32e93dd35d54793857292b4242ff565a2940de3f00a0649c395c2276",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "recordingFs records each makeDirectory and carries it out; hostileFs fails every write with EROFS and makes makeDirectory a defect. Two hosts with opposite faults."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2cbc59f58b366f08c8f4fce7a5c2399fbd0209e559ced6a560b104592cd3b201",
+  "review_key": "similar-code:review:v1:b78addde40b31d342a56b2fd7e6b98880a780c8ab49c12dc41a9683995ce7531",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "childOf builds a child's path inside a folder; under says whether a path lies below a folder at any depth. A constructor and a predicate over the same root rule."
+}
