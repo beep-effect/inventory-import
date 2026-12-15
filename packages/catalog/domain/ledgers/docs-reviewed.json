@@ -1,5 +1,5 @@
 {
-  "base": "7b78782d2ac35c1f8cc28d6beec70b0f5d0a1327",
+  "base": "27d7dfb89229bcad5fd9ee84feb02771fa55c978",
   "exports": {
     "Namespace:none:@inventory/catalog-domain/Draft/values/DecisionStep.value.DecisionStep.Group": "806c60f116268fb095c87019f62865a0219716d2a13e90ee16d3e363f670aeac:88f0f3373e0faa06ffeda1879cab998f69e93ee86676b65c7c3c9333043ddfc9",
     "Namespace:none:@inventory/catalog-domain/Draft/values/DecisionStep.value.DecisionStep.Row": "836aeb4005c97dc0e17f18ca0e6542e2685263dd3afcac08d4684c7d4e5816db:0493ba19e932aa73b1bd8d67e8e52fa334746525d8dcdfd9c8f5d7d7454bf15c",
@@ -1240,7 +1240,7 @@
     "RootDeclaration:Value:@inventory/catalog-domain/Review/Review.rules.Review": "b7548d8bc76b193b2dbdcd85bbdb0f084e9633759cb3831bb47205c29da950fa:2ea64cd918eaa0edb74311617d531ca042b94c9e8416e411d60f5eb7d03bd8a0",
     "RootDeclaration:Value:@inventory/catalog-domain/Review/Review.rules.ReviewedRow": "2a67eabf07df960dc00b9a3c93a880213cc9032c3304e759a1f2a64bddf86c6b:f65eef624f4f499d4820f2dd7439b04fe657170bc4d755ec053ce714fd9a7f7a",
     "RootDeclaration:Value:@inventory/catalog-domain/Review/Review.rules.RivalStanding": "e98db7b63801a1ae4f5c3adfd6626d901b6f2ed79695da192ffb5f348892d677:27b232c4d788aa389759963c2fb2db6cb5aafb58a2edac10bbc81eb9c991248b",
-    "RootDeclaration:Value:@inventory/catalog-domain/Review/Review.rules.RowItem": "ebbc3636f0d19426e03002e2259f84ba1a787c701e37898b01159d1b6db236fa:96e97d3429a20ec29a03da875a2217850fbe3a3a3adc7f9c4d51719c67764f78",
+    "RootDeclaration:Value:@inventory/catalog-domain/Review/Review.rules.RowItem": "ebbc3636f0d19426e03002e2259f84ba1a787c701e37898b01159d1b6db236fa:bd42b9616f5055804c9e02167b1c64c8f1f723f4bfce2a12b161b38614ba9d90",
     "RootDeclaration:Value:@inventory/catalog-domain/Review/Review.rules.RowOutcome": "633b0950757e3fa6264b372839027c1ae1421abdd83f811476d3f3ae459a2610:87401dfa8b0ed5dd86686227d4f295def843f6b5d6f3cf7e83fb240e1d38f451",
     "RootDeclaration:Value:@inventory/catalog-domain/Review/Review.rules.RowPart": "f3c4bf018d18b610ecc673c5559e6cef678d1ac5b7b588f62348eaa19a68cf48:42026af480ee82929b0d0a14dd65fbfb12c52f69a5c96ff4d34229233303fe4c",
     "RootDeclaration:Value:@inventory/catalog-domain/Review/Review.rules.StoredDifference": "5ed4f5546b27dffade1ad28e54747735cd416a7201ebd0e76044a4e6cd1c7b65:b7c2f65eb4856cb15073aa652148de9258accb1ab2573e9e1e5c5cf514bf234c",

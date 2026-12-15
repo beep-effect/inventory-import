@@ -111,7 +111,7 @@ export {
 } from "./values/Proposal.value.ts"
 export {
   /**
-   * The review's RowItem record.
+   * One item held by a row of the file.
    *
    * @category models
    */
