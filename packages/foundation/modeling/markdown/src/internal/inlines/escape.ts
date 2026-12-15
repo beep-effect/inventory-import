@@ -33,7 +33,7 @@ const reEscapable = new RegExp(`^${ESCAPABLE}`)
  * void (escapeConstruct.triggers)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const escapeConstruct: InlineConstruct = {
   name: "escape",

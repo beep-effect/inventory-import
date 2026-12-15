@@ -90,7 +90,7 @@ export interface SessionPace {
 }
 
 /** Create one budget shared by the guard before and after the profile restart.
- * @category programs
+ * @category constructors
  */
 export const makeSessionPace = Effect.fn("Map.makeSessionPace")(function* (
   target: Pick<Target, "pace" | "apiHost" | "apiPaths">

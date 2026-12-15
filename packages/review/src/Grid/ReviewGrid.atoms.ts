@@ -15,7 +15,7 @@ import { makeGrid } from "./ReviewGrid.runtime.ts"
 /**
  * One grid's atoms and its virtual list, as an atom made in the registry that first reads it.
  *
- * @category constants
+ * @category constructors
  */
 export const grid = (input: { readonly region: Region; readonly table: RegionTable }) =>
   Atom.readable((get) => makeGrid(input, get))

@@ -1,0 +1,5 @@
+{
+  "signedOut": { "_tag": "NotSignedIn", "detail": { "_tag": "SignIn" }, "cause": "NoSession" },
+  "unavailable": { "_tag": "StorageUnavailable", "during": "Read" },
+  "waiting": { "_tag": "ConsistencyTimeout", "view": "ItemRows", "key": "test", "stream": "item", "version": 1 }
+}

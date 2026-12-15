@@ -6,7 +6,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { layer } from "@effect/vitest"
-import { assertFailure, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
+import { assertFailure, assertNone, assertSome, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -39,12 +39,14 @@ import * as Toml from "@iarna/toml"
 import { Miniflare, convertV4MiniflareOptions } from "miniflare"
 
 import { Briefing, BriefingCandidate, buildBriefing } from "@beep/agent-record-model/Briefing"
+import { Sha256 } from "@beep/agent-record-model/Common"
 import { WitnessSqlResult } from "@beep/agent-record-model/WitnessSql"
 import type { RebuildStopped } from "@beep/agent-record/AgentRecordTool"
 import { TransferStopped } from "@beep/agent-record/AgentRecordTool"
 import { LocalEnrollment } from "@beep/agent-record/LocalEnrollment"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { localSegments } from "../src/ReplayCut.task.ts"
 import { publishSharedRebuild } from "../src/SharedRebuild.task.ts"
 import { enrollCommand, sendCommand, urlOf } from "../src/Transfer.command.ts"
 import { send } from "../src/Transfer.task.ts"
@@ -309,8 +311,12 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
         yield* candidate({ link: "Inferred", reference: "commit-2" })
       ]
       const rebuildConfig = ConfigProvider.fromUnknown({ AGENT_RECORD_REBUILD: rebuildSecret })
+      const directory = path.join(root, "weekly")
+      const local = { directory, repositories: [stamp.repository] }
+      const tables = path.join(directory, "tables")
       const publication = yield* publishSharedRebuild({
         url,
+        local,
         build: ({ publish, unread }) =>
           publish(
             buildBriefing(
@@ -325,6 +331,34 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
         Effect.provideService(ConfigProvider.ConfigProvider, rebuildConfig)
       )
       strictEqual(publication.summary, Str.trim(firstSummary))
+      const pinned = yield* fs.realPath(tables)
+      strictEqual(path.basename(pinned), `.loop-${publication.generation}`)
+      const segments = yield* fs.readDirectory(path.join(pinned, "segments"))
+      deepStrictEqual(segments, [`${sha256}.seg`])
+      const read = yield* localSegments({ data: directory, tables: pinned })
+      const digestOfSample = yield* Sha256.decodeEffect(sha256)
+      const kept = yield* read(digestOfSample)
+      assertSome(
+        O.map(kept, (value) => new TextDecoder().decode(value)),
+        sample
+      )
+      const failedBuild = TransferStopped.make({ reason: "Synthetic briefing failure" })
+      const aborted = yield* Effect.scoped(
+        publishSharedRebuild({
+          url,
+          local,
+          build: () => Effect.fail(failedBuild)
+        })
+      ).pipe(
+        Effect.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto]),
+        Effect.provideService(ConfigProvider.ConfigProvider, rebuildConfig),
+        Effect.result
+      )
+      assertFailure(aborted, failedBuild)
+      const afterFailure = yield* fs.realPath(tables)
+      strictEqual(afterFailure, pinned)
+      const unchanged = yield* read(digestOfSample)
+      deepStrictEqual(unchanged, kept)
       const pointer = yield* Effect.promise(() => bucket.get("witness/current"))
       assertTrue(pointer !== null)
       const generation = pointer === null ? "" : yield* Effect.promise(() => pointer.text())
@@ -369,6 +403,9 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
           const physical = path.join(root, "witness.parquet")
           const contents = yield* Effect.promise(() => parquet.arrayBuffer())
           yield* fs.writeFile(physical, new Uint8Array(contents))
+          const copy = path.join(pinned, "session", "date=2031-01-01", path.basename(partition.key))
+          const copied = yield* fs.readFile(copy)
+          deepStrictEqual(new Uint8Array(copied), new Uint8Array(contents))
           const db = yield* Effect.acquireRelease(
             Effect.promise(() => DuckDBInstance.create(":memory:")),
             (db) => Effect.sync(() => db.closeSync())
@@ -520,10 +557,23 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
           }
           const exported = yield* fs.exists(output)
           assertTrue(!exported)
-          const refreshed = yield* publishSharedRebuild({ url }).pipe(
+          const refreshed = yield* publishSharedRebuild({ url, local: { directory, repositories: [] } }).pipe(
             Effect.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto]),
             Effect.provideService(ConfigProvider.ConfigProvider, rebuildConfig)
           )
+          const replacement = yield* fs.realPath(tables)
+          strictEqual(path.basename(replacement), `.loop-${refreshed.generation}`)
+          const entries = yield* fs.readDirectory(replacement)
+          deepStrictEqual(entries, ["segments"])
+          const excluded = yield* fs.readDirectory(path.join(replacement, "segments"))
+          deepStrictEqual(excluded, [])
+          assertTrue(!(yield* fs.exists(pinned)))
+          const fallback = path.join(directory, "sent", "legacy", "segments")
+          yield* fs.makeDirectory(fallback, { recursive: true })
+          yield* fs.writeFile(path.join(fallback, `${sha256}.seg`), bytes)
+          const restricted = yield* localSegments({ data: directory, tables: replacement })
+          const missing = yield* restricted(digestOfSample)
+          assertNone(missing)
           const retained = yield* call({
             method: "GET",
             target: Str.replace(generation, refreshed.generation)(briefingPath) + "example/project",

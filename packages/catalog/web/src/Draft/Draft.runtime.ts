@@ -296,7 +296,7 @@ const letRemovedGo = (
  * member's, or whoever is signed in). Its rows are then let go and named (`letRemovedGo`), and this says true. Anywhere
  * else (the session's organization was switched in another tab) nothing kept is touched, and it says false.
  *
- * @category predicates
+ * @category programs
  */
 export const removedHere = (input: DraftIn & { readonly error: ImportNotFound }): boolean => {
   const { error, id, registry } = input

@@ -37,7 +37,7 @@ const reNonSpace = /[^ ]/
  * void (codeSpanConstruct.triggers)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const codeSpanConstruct: InlineConstruct = {
   name: "codeSpan",

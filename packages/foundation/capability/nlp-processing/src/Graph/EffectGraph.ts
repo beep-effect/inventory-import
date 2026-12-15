@@ -826,7 +826,7 @@ export const map: {
  * // => ["root"]
  * ```
  *
- * @category getters
+ * @category converting
  */
 export const toArray = <A>(graph: EffectGraph<A>): ReadonlyArray<GraphNode<A>> =>
   A.fromIterable(graph.graph.pipe(Graph.nodes, Graph.values))

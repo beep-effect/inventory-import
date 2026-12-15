@@ -89,7 +89,7 @@ const handleTilde = (scanner: InlineScanner): boolean => {
  * Only equal-length runs form a `delete` node. Both matched and mismatched
  * pairs remove the delimiters from the closer back through the opener.
  *
- * @category converting
+ * @category programs
  */
 export const insertStrikethrough: {
   /**
@@ -175,6 +175,6 @@ export const insertStrikethrough: {
  * void (strikethroughConstruct.triggers[0])
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const strikethroughConstruct = new InlineConstruct("strikethrough", [C_TILDE], handleTilde)

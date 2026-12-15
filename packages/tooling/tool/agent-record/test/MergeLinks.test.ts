@@ -158,11 +158,11 @@ exec "${gitExecutable}" "$@"
       yield* fs.writeFileString(
         gh,
         `#!/bin/sh
-case "$6" in
-  *${one}/check-runs*) echo '[{"name":"test","conclusion":"Failure"}]' ;;
-  *${three}/check-runs*) echo '[{"name":"test","conclusion":"Success"}]' ;;
+case "$5" in
+  *${one}/check-runs*) echo '{"name":"test","conclusion":"Failure"}' ;;
+  *${three}/check-runs*) echo '{"name":"test","conclusion":"Success"}' ;;
   */check-runs*) exit 1 ;;
-  *) cat "$HOME/response" ;;
+  *) jq -c '.[]' "$HOME/response" ;;
 esac
 `
       )

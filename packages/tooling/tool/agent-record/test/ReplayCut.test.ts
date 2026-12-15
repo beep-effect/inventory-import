@@ -108,7 +108,7 @@ layer(services)("the replay cut", (it) => {
         { concurrency: 1 }
       )
       const repository = yield* RepositoryName.decodeEffect("example/widgets")
-      const read = yield* localSegments(data)
+      const read = yield* localSegments({ data })
       const once = yield* cutFailedMerges({ repository, failed, read })
       expect(once.written).toBe(1)
       expect(once.alreadyStored).toBe(0)

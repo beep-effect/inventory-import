@@ -59,7 +59,7 @@ const headingDepth = (hashes: number): HeadingDepth => Result.getOrThrow(S.decod
  * void (headingConstruct.canContain("paragraph"))
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const headingConstruct = new BlockConstruct("heading", false, {
   canContain: containsNothing,
@@ -89,7 +89,7 @@ export const headingConstruct = new BlockConstruct("heading", false, {
  * void (atxHeadingStart.name)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const atxHeadingStart = new BlockStart(
   "atxHeading",

@@ -110,7 +110,7 @@ export const waitingReviewPress: {
 /**
  * Claim the oldest waiting act only when this tab has no send in flight.
  *
- * @category getters
+ * @category combinators
  */
 export const sendNextAct = (queue: ReadonlyArray<ReviewActEntry>): O.Option<ReviewActSend> => {
   if (A.some(queue, ReviewActEntry.guards.Sent)) return O.none()
@@ -212,7 +212,7 @@ export const acknowledgeAct: {
 )
 
 /**
- * Persist the row change from this receipt with the next press that explicitly followed it.
+ * Acknowledge this receipt and pass its row change on to the waiting presses that explicitly followed it.
  *
  * @category combinators
  */

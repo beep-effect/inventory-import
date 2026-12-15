@@ -48,7 +48,7 @@ export class QueuedReviewAct extends S.Opaque<QueuedReviewAct, { readonly brand:
 
 export declare namespace QueuedReviewAct {
   /**
-   * The encoded form accepted by the `QueuedReviewAct` schema, with `commandId`, `command`.
+   * The encoded form accepted by the `QueuedReviewAct` schema.
    *
    * @category models
    */

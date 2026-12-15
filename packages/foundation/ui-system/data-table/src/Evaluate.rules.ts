@@ -287,7 +287,7 @@ const combine: {
  * every operand is read once with the port's `operandCodec` for its property's type. Every refusal of either is kept,
  * none skipped. `Not` is two-valued: "is not" keeps the rows where the value is blank.
  *
- * @category getters
+ * @category converting
  */
 export const compileFilter: {
   /**

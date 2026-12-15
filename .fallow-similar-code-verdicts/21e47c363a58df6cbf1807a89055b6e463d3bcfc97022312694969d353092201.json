@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:21e47c363a58df6cbf1807a89055b6e463d3bcfc97022312694969d353092201",
+  "review_key": "similar-code:review:v1:504ddb53f578b63a4685309972dc1940c3b5862b4704ad25ddf9156fad7f83bb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableSortMenu in @inventory/data-table is a controlled menu over plain SortMenuKey arrays with Asc/Desc direction and Said labels, whereas DataTableSortMenuContent in @inventory/ui is bound directly to a TanStack Table instance (table.setSorting, SortingState desc booleans, columnDef.meta)."
+}

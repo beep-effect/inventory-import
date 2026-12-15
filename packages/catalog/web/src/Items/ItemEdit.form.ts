@@ -210,7 +210,7 @@ const DiscontinuedField = fieldCodec(IsoDate.pipe(S.toType, S.Option))({
  *
  * **Details**
  *
- * The item editor's twelve boxes, each read on its own.
+ * Optional boxes stay blank for none, and a new item starts active and not lot-tracked.
  *
  * @category models
  */

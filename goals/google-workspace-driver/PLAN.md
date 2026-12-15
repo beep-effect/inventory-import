@@ -15,7 +15,7 @@ The [specification](SPEC.md) defines acceptance. Implementation has not started.
 | 3 | Exercise the resolved SDK against fixtures. Wrap compatible reads and isolate any evidenced fallback. Test paging, retry delays and redaction. | done |
 | 4 | Implement the scoped scan and tab-aware read. Test exclusions and changes during hydration. | done |
 | 5 | Implement incremental reads and rescan recovery. Test replay, interrupted pages, scope mismatch and loss of access. | done |
-| 6 | Run the Friday-to-Thursday scenario through the public service. Verify withdrawal, record all acceptance results and follow the repository closure process. | doing |
+| 6 | Run the Friday-to-Thursday scenario through the public service. Verify withdrawal, record all acceptance results and follow the repository closure process. | done [Closing note](history/2026-12-15-driver.md#closing-note) |
 
 ## Current blocker
 

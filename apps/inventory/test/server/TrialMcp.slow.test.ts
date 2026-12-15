@@ -19,7 +19,7 @@ import * as Str from "effect/String"
 import * as Cookies from "effect/http/Cookies"
 
 import { loopbackIssuer } from "@beep/better-auth/BetterAuth"
-import type { D1Binding } from "@beep/d1/D1"
+import { D1Binding } from "@beep/d1/D1"
 
 import { deviceGrantType } from "@inventory/access-host/DeviceGrant"
 import { itemsReadScope, mcpResourceOf } from "@inventory/access-host/McpIssuer"
@@ -29,6 +29,19 @@ import type { temporaryPostgres } from "../../cli/src/commands/Auth/TemporaryPos
 import { SeededAccounts, TestDatabase, testOrigin } from "./support/app.ts"
 import type { TrialApp } from "./support/trialApp.ts"
 import { callSite, loginWithOrg, mergeCookies, openTrialApp, readJson } from "./support/trialApp.ts"
+import {
+  JsonArray,
+  McpErrorResponse,
+  McpListResult,
+  call,
+  checkTool,
+  diagnostic,
+  discovery,
+  inventory,
+  refusals,
+  rows,
+  trials
+} from "./supported/mcp.ts"
 
 class ClientAnswer extends S.Opaque<ClientAnswer, { readonly brand: unique symbol }>()(
   S.Struct({ client_id: S.String })
@@ -51,26 +64,6 @@ class TokenErrorAnswer extends S.Opaque<TokenErrorAnswer, { readonly brand: uniq
 ) {}
 
 class ConsentEntry extends S.Opaque<ConsentEntry, { readonly brand: unique symbol }>()(S.Struct({ id: S.String })) {}
-
-class McpListAnswer extends S.Opaque<McpListAnswer, { readonly brand: unique symbol }>()(
-  S.Struct({
-    result: S.Struct({
-      content: S.Array(
-        S.Struct({
-          // literal-case: MCP content block type is lowercase "text"
-          type: S.Literal("text"),
-          text: S.String
-        })
-      )
-    })
-  })
-) {}
-
-class McpErrorAnswer extends S.Opaque<McpErrorAnswer, { readonly brand: unique symbol }>()(
-  S.Struct({
-    error: S.Struct({ code: S.Finite, message: S.String })
-  })
-) {}
 
 const issuer = loopbackIssuer
 const resource = mcpResourceOf(issuer)
@@ -154,11 +147,51 @@ const listItemsCall = ({
 }) =>
   callSite({
     site,
-    method: "POST",
-    path: "/mcp",
+    method: inventory.method,
+    path: inventory.path,
     bearer,
-    jsonBody: { jsonrpc: "2.0", id, method: "tools/call", params: { name: "list_items" } }
+    jsonBody: call(id)
   })
+
+const checkList = ({
+  body,
+  fixture,
+  label
+}: {
+  readonly body: unknown
+  readonly fixture: "empty" | keyof typeof rows
+  readonly label: string
+}) => {
+  const expected = fixture === "empty" ? [] : rows[fixture]
+  const items = McpListResult.decode(body).pipe(
+    O.flatMap((reply) => A.head(reply.result.content)),
+    O.flatMap((block) => JsonArray.decodeOption(block.text))
+  )
+  expect(items, label).toMatchObject(O.some(expected))
+  expect(O.map(items, A.length), label).toEqual(O.some(expected.length))
+}
+
+const checkReply = Effect.fnUntraced(function* ({
+  response,
+  id,
+  fixture
+}: {
+  readonly response: Response
+  readonly id: string
+  readonly fixture: "empty" | keyof typeof rows | keyof typeof refusals
+}): Effect.fn.Return<void, S.SchemaError> {
+  const denied = fixture === "revoked" || fixture === "removed"
+  for (const trial of trials) {
+    expect(response.status, diagnostic({ revision: trial.revision, fixture })).toBe(denied ? 403 : 200)
+  }
+  const body = yield* readJson({ schema: S.Unknown, response })
+  for (const trial of trials) {
+    const label = diagnostic({ revision: trial.revision, fixture })
+    expect(body, label).toMatchObject({ jsonrpc: "2.0", id })
+    if (denied) expect(McpErrorResponse.decode(body), label).toEqual(O.some({ error: refusals[fixture] }))
+    else checkList({ body, fixture, label })
+  }
+})
 
 layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
   "integration trial MCP and device routes",
@@ -231,9 +264,63 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           state: "dana-prairie"
         })
         const danaList = yield* listItemsCall({ site, bearer: danaToken, id: "dana-1" })
-        expect(danaList.status).toBe(200)
-        const danaPayload = yield* readJson({ schema: McpListAnswer, response: danaList })
-        expect(danaPayload.result.content[0]?.text).toBe("[]")
+        yield* checkReply({ response: danaList, id: "dana-1", fixture: "empty" })
+        for (const request of discovery) {
+          const response = yield* callSite({
+            site,
+            method: inventory.method,
+            path: inventory.path,
+            bearer: danaToken,
+            jsonBody: request
+          })
+          expect(response.status, diagnostic({ revision: trials[0].revision, fixture: request.method })).toBe(200)
+          const body = yield* readJson({ schema: S.Unknown, response })
+          for (const trial of trials) {
+            const label = diagnostic({ revision: trial.revision, fixture: request.method })
+            expect(response.status, label).toBe(200)
+            expect(body, label).toMatchObject({ jsonrpc: "2.0", id: request.id })
+            if (request.method === "initialize") expect(body, label).toMatchObject({ result: inventory.initialize })
+            else checkTool({ body, label })
+          }
+        }
+        const db = yield* D1Binding
+        for (const tenant of ["prairie", "northline"] as const) {
+          const org = "org_" + tenant
+          const member = tenant === "prairie" ? "mem_dana" : "mem_dana_northline"
+          const draft = "imp_" + tenant
+          const batch = "bat_" + tenant
+          const row = rows[tenant][0]
+          yield* Effect.promise(() =>
+            db.batch([
+              db
+                .prepare(`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount, status, createdAt)
+              VALUES (?, ?, ?, ?, 'items.csv', '{}', 1, 'Imported', ?)`)
+                .bind(draft, org, member, row.createdBy, row.createdAt),
+              db
+                .prepare(`INSERT INTO importBatch (id, organizationId, importId, confirmedById, confirmedByName, confirmedAt)
+              VALUES (?, ?, ?, ?, ?, ?)`)
+                .bind(batch, org, draft, member, row.createdBy, row.createdAt),
+              db
+                .prepare(`INSERT INTO item (id, organizationId, sku, skuKey, name, category, uom, unitCost, importId,
+              batchId, sourceRow, createdById, createdBy, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`)
+                .bind(
+                  row.id,
+                  org,
+                  row.sku,
+                  row.sku,
+                  row.name,
+                  row.category,
+                  row.uom,
+                  row.unitCost,
+                  draft,
+                  batch,
+                  member,
+                  row.createdBy,
+                  row.createdAt
+                )
+            ])
+          )
+        }
 
         const consents = yield* callSite({
           site,
@@ -253,10 +340,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         })
         expect(deletedConsent.status).toBe(200)
         const revoked = yield* listItemsCall({ site, bearer: danaToken, id: "dana-revoked" })
-        expect(revoked.status).toBe(403)
-        const revokedBody = yield* readJson({ schema: McpErrorAnswer, response: revoked })
-        expect(revokedBody.error.message).toBe("This client's access was revoked.")
-
+        yield* checkReply({ response: revoked, id: "dana-revoked", fixture: "revoked" })
         const memberPrairie = yield* loginWithOrg({
           site,
           email: "mcp-member@example-works.test",
@@ -270,7 +354,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           state: "member-prairie"
         })
         const prairieOk = yield* listItemsCall({ site, bearer: prairieToken, id: "m-p-1" })
-        expect(prairieOk.status).toBe(200)
+        yield* checkReply({ response: prairieOk, id: "m-p-1", fixture: "prairie" })
 
         const switchedNorthline = yield* callSite({
           site,
@@ -289,7 +373,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           state: "member-northline"
         })
         const northlineOk = yield* listItemsCall({ site, bearer: northlineToken, id: "m-n-1" })
-        expect(northlineOk.status).toBe(200)
+        yield* checkReply({ response: northlineOk, id: "m-n-1", fixture: "northline" })
 
         const removed = yield* callSite({
           site,
@@ -299,11 +383,9 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         })
         expect(removed.status).toBe(204)
         const removedMcp = yield* listItemsCall({ site, bearer: prairieToken, id: "m-p-2" })
-        expect(removedMcp.status).toBe(403)
-        const removedBody = yield* readJson({ schema: McpErrorAnswer, response: removedMcp })
-        expect(removedBody.error.message).toBe("You are no longer a member of this organization.")
+        yield* checkReply({ response: removedMcp, id: "m-p-2", fixture: "removed" })
         const northlineKept = yield* listItemsCall({ site, bearer: northlineToken, id: "m-n-2" })
-        expect(northlineKept.status).toBe(200)
+        yield* checkReply({ response: northlineKept, id: "m-n-2", fixture: "northline" })
 
         const deviceCodeRes = yield* callSite({
           site,

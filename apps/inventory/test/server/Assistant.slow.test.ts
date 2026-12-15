@@ -32,10 +32,9 @@ import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import type { CrossSiteRequest, NotSignedIn } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
-import { ModelCallsUsedUp, usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import { usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 
-import type { AiCheck } from "../../src/api/v1/Api.contract.ts"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp as TestApp, as, testAppWith } from "./support/app.ts"
@@ -308,8 +307,8 @@ layer(testAppWith(answering({ changes: [{ kind: "Search", text: "  steel bracket
   }
 )
 
-// The assistant draws on the organization's one daily allowance of model calls (`dailyModelCalls`), the same one the
-// check that the key works takes from, counted by the Usage model (in memory here, as under `bun run dev`). Once it is
+// The assistant draws on the organization's one daily allowance of model calls (`dailyModelCalls`), the same one a
+// request for suggestions takes from, counted by the Usage model (in memory here, as under `bun run dev`). Once it is
 // used up the rules answer and say so, and the check is refused, until midnight UTC. The clock is the test clock: it
 // starts at midnight UTC, and the next day comes without waiting for one.
 layer(testAppWith(answering({ changes: [{ kind: "Sort", column: "name", direction: "Asc" }], cannot: "" })))(
@@ -320,7 +319,6 @@ layer(testAppWith(answering({ changes: [{ kind: "Sort", column: "name", directio
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         | S.SchemaError
-        | AiCheck
         | NotSignedIn
         | StorageUnavailable
         | BadRequestProblem
@@ -329,9 +327,9 @@ layer(testAppWith(answering({ changes: [{ kind: "Sort", column: "name", directio
         | CrossSiteRequest
         | HttpClientError,
         // literal-case: HttpApi group names.
-        TestApiNeeds<"system" | "assistant">
+        TestApiNeeds<"assistant">
       > {
-        const client = yield* HttpApiTest.groups(Api, ["assistant", "system"])
+        const client = yield* HttpApiTest.groups(Api, ["assistant"])
         const ask = client.assistant.view(request("sort by name")).pipe(as("mem_priya"))
         const answers = yield* Effect.forEach(A.range(1, dailyModelCalls + 1), () => ask, { concurrency: 1 })
         const by = A.map(answers, (answer) => Result.match(answer, { onSuccess: who, onFailure: who }))
@@ -344,11 +342,6 @@ layer(testAppWith(answering({ changes: [{ kind: "Sort", column: "name", directio
         expect(lastValue.answeredBy).toEqual(AnsweredBy.cases.Rules.make({ reason: usedUpSentence(usedUpWords) }))
         // The rules still do the work: the same sort, read from the words.
         expect(lastValue.changes).toEqual([{ kind: "Sort", column: "name", direction: "Asc" }])
-        // The allowance is the organization's, shared: the check that the key works is refused too, in words.
-        const check = yield* client.system.checkAi().pipe(as("mem_marcus"), Effect.flip)
-        expect(ModelCallsUsedUp.is(check) ? check.reason : check).toBe(
-          `The day's ${dailyModelCalls} AI calls are used. They come back at midnight UTC.`
-        )
         // Another organization has its own allowance.
         const elsewhere = yield* client.assistant.view(request("sort by name")).pipe(as("mem_tom"))
         assertTrue(Result.isSuccess(elsewhere), "expected elsewhereValue to be present")

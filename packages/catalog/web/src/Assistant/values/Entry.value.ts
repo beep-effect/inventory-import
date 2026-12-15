@@ -22,7 +22,7 @@ import type { ViewState } from "./ViewState.value.ts"
  *
  * **Details**
  *
- * One request and what came of it.
+ * `answeredBy` is kept as its case, not as a name. `applied` lists the changes the request made and starts empty; `undone` starts false, and `undo` sets it while marking every applied change removed.
  *
  * @category models
  */

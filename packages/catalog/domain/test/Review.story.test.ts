@@ -91,6 +91,8 @@ import { AgentRun } from "@inventory/kernel/AgentRun"
 
 import { ImportOutcomes } from "../src/Draft/ImportOutcomes.query.ts"
 import { ImportResultCounts } from "../src/Draft/ImportResultCounts.query.ts"
+import { ImportChanges } from "../src/Import/ImportChanges.query.ts"
+import { PastImports } from "../src/Import/PastImports.query.ts"
 import { TakeBackPreview } from "../src/Import/TakeBackPreview.query.ts"
 import { columnsByHand, columnsByHeading, skuInA, skuInB, tagsNone, unitCostListPrice, uomUnit } from "./columnTexts.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
@@ -1857,5 +1859,22 @@ it.effect("a member reads what a take-back would do now; another organization re
     Story.provide(CurrentActor, oli),
     Story.query(TakeBackPreview, { importId: id }),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere }))
+  )
+)
+// The confirmed imports and the values imports wrote, asked of the model after a confirm. A story's store of them reads
+// a state of today's tables that nothing here writes, so both lists are empty; `ImportLists.api.test.ts` and the D1
+// slow test hold the lines once today's tables hold a confirm. What a story holds is that a member is answered.
+it.effect("a member reads the organization's confirmed imports and the values its imports wrote", () =>
+  story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, ana),
+    Story.when(confirm({ seen: 0, planAt: 0 })),
+    Story.then(life, confirmed(1)),
+    Story.query(PastImports, {}, (read) => {
+      expect([read.imports, read.older]).toEqual([[], 0])
+    }),
+    Story.query(ImportChanges, {}, (read) => {
+      expect(read).toEqual([])
+    })
   )
 )

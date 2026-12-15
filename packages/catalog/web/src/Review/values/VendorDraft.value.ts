@@ -63,6 +63,6 @@ export declare namespace VendorDraft {
 /**
  * The vendor draft before a name has been entered.
  *
- * @category constructors
+ * @category constants
  */
 export const emptyVendor = VendorDraft.empty

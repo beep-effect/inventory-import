@@ -50,7 +50,7 @@ export const modelColumnMapping = (input: {
 /**
  * Use the same matching for both the replacement columns and the command's stale-match check.
  *
- * @category converting
+ * @category constructors
  */
 export const modelColumnPick = Effect.fnUntraced(function* (input: {
   readonly importId: ImportId
