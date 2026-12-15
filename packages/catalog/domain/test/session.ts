@@ -21,10 +21,9 @@ import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memo
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
-import {
-  SuggestionStoreOnDrafts,
-  suggestionPassMemory
-} from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
+import { SuggestOnAsk } from "@inventory/catalog-domain/Suggestion/SuggestOnAsk.policy"
+import { SuggestionDeadline } from "@inventory/catalog-domain/Suggestion/SuggestionDeadline.policy"
+import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
@@ -88,10 +87,14 @@ export const CatalogHandlersAnyone = stillInOverTwins.pipe(
 )
 
 /**
- * `CatalogHandlersAnyone` without the model and the allowance a suggestion pass calls: a story that names `Suggester`,
- * `SuggesterStatus` and `CallAllowance` in its `stub` answers each call itself, and Verify, which gives a stubbed
- * system the answers its search picked, runs on this one.
+ * `CatalogHandlersAnyone` with the two policies a press of "Suggest fixes" starts doing nothing: what Verify replays
+ * each sequence of its search on. The search skips `SuggestOnAsk` and `SuggestionDeadline` (the test's
+ * `allow.skipped` names both), so the events it expects of a sequence have no pass ended by them; a replay on the real
+ * policies would end each pass and fail on that event. The pass, its end and its deadline are
+ * checked by the deadline's story and the pass's Api test.
  */
-export const CatalogHandlersAsking = stillInOverTwins.pipe(
-  Layer.provide(Layer.provideMerge(SuggestionStoreOnDrafts, draftRowsMemory))
+export const CatalogHandlersSearched = Layer.mergeAll(
+  CatalogHandlersAnyone,
+  SuggestOnAsk.toLayer(Effect.succeed(() => Effect.void)),
+  SuggestionDeadline.toLayer(Effect.succeed(() => Effect.void))
 )

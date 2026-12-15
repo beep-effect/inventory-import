@@ -71,8 +71,14 @@ class Worked extends S.Opaque<Worked, { readonly brand: unique symbol }>()(
   )
 ) {}
 
+// The outcome is read through `S.suspend`, which has the same types and carries no `tag`: the library's source loader
+// takes any function with a string `tag` that the model lists for a domain class, so `PassOutcome` itself here would
+// stand for every other `_tag` union the prover loads (an import's commands and events), and their guards would be
+// PassOutcome's.
 const result = {
-  outcome: PassOutcome.pipe(S.annotateKey({ description: "What the pass did" }))
+  outcome: S.suspend((): S.Codec<PassOutcome, PassOutcome.Encoded> => PassOutcome).pipe(
+    S.annotateKey({ description: "What the pass did" })
+  )
 }
 
 /**
