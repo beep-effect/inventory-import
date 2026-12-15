@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
@@ -171,8 +172,9 @@ export const repositoryLayer = (access: ArtifactsAccess) =>
           const json = yield* WorkflowDefinition.FromJson.encodeEffect(definition)
           yield* fs.writeFileString(`${cwd}/${path}`, json, { flag: "wx" })
           yield* fs.writeFileString(`${cwd}/active.json`, json)
-          if (source !== undefined) {
-            yield* fs.writeFileString(`${cwd}/app.mjs`, source)
+          const module = O.fromNullishOr(source)
+          if (O.isSome(module)) {
+            yield* fs.writeFileString(`${cwd}/app.mjs`, module.value)
             yield* git("add", "--", "app.mjs")
           }
           yield* git("add", "--", path, "active.json")
@@ -234,17 +236,12 @@ export const repositoryLayer = (access: ArtifactsAccess) =>
         },
         (effect, { app }) => transaction(app)(effect)
       )
-      const commit: AppRepositoryShape["commit"] = Effect.fn("AppRepository.commit")(function* ({
-        app,
-        branch,
-        source,
-        definition
-      }: Parameters<AppRepositoryShape["commit"]>[0]): Effect.fn.Return<
-        AppVersion,
-        HistoryUnavailable | DefinitionRefused | VersionTaken
-      > {
+      const commit: AppRepositoryShape["commit"] = Effect.fn("AppRepository.commit")(function* (
+        input: Parameters<AppRepositoryShape["commit"]>[0]
+      ): Effect.fn.Return<AppVersion, HistoryUnavailable | DefinitionRefused | VersionTaken> {
+        const { definition } = input
         yield* check(definition)
-        const result = yield* write({ app, branch, definition, ...(source === undefined ? {} : { source }) })
+        const result = yield* write(input)
         if (result === false) return yield* VersionTaken.make({ id: definition.id, version: definition.version })
         return result
       })

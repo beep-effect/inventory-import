@@ -185,7 +185,10 @@ const walk = Effect.gen(function* () {
   expect(newCode).toBe(secondModule)
   const oldCode = yield* repo.source({ app, version: original })
   expect(oldCode).toBe(firstModule)
-  if (O.isSome(run)) yield* Effect.log(`Sandbox fixture ${app} ${original} ${next}`)
+  yield* O.match(run, {
+    onNone: () => Effect.void,
+    onSome: () => Effect.log(`Sandbox fixture ${app} ${original} ${next}`)
+  })
   yield* checkPreview({ app, branch: main, hash: next, expected: second })
 
   const runner = yield* WorkflowRunner
@@ -228,6 +231,9 @@ const walk = Effect.gen(function* () {
     O.flatMap(() => target),
     O.match({ onNone: () => Effect.void, onSome: checkMirror })
   )
+  const workflowOnly = yield* repo.commit({ app, branch: main, definition: definition(4) })
+  const retained = yield* repo.source({ app, version: workflowOnly })
+  expect(retained).toBe(firstModule)
 })
 
 layer(history, { excludeTestServices: true })((it) => {
