@@ -6,9 +6,11 @@ description: Field inventory, a gate 11 process boundary and the proposed vocabu
 
 # Stored catalog records and proposed Slice 2 terms
 
-Draft for [catalog-and-shacl](../../../goals/catalog-and-shacl/SPEC.md), steps 1 and 2. Nothing here ratifies a term.
-[Report 19](19-catalog-and-shacl.md) sets the proof. Record each answer in the packet's decisions folder, revise
-this report to match, then seek one explicit acceptance of the resulting term list before vocabulary edits.
+All 17 applicable choices for [catalog-and-shacl](../../../goals/catalog-and-shacl/SPEC.md) are recorded below.
+**Register awaiting acceptance.** This proposal covers 12 local classes, 39 new properties, three local
+disjoint pairs, nine schemes with 26 concepts, and two fixed individuals. It reuses name and inTenant.
+[Report 19](19-catalog-and-shacl.md) sets the proof. Implementation waits for one explicit decision accepting
+this register, including its labels, definitions, parent chains, codes and field mappings.
 
 ## Two rows at the first confirmation
 
@@ -101,7 +103,24 @@ Counts are integers from 0 through 999999999999. The proposed paths describe sem
 selection, repeated nodes, branching, sibling/context values and fixed individuals where the current path
 language cannot express them. Keep the annotations typed. Compare encoded schemas before and after any change.
 
-## Draft class register
+### Identity, matching and values
+
+Use the tenant and stored id for the item IRI. A wider catalog may recode an item without changing that IRI.
+The current contract keeps its SKU immutable. A re-import matches within the tenant by skuKey, preserving
+punctuation. Only a missing SKU in a wider fixture permits a scoped source id fallback. With neither identifier,
+leave the match for review. Never merge items or parties based on equal codes or names.
+
+A VendorItem represents one offer occurrence. Its optional vendorSku follows identifiedBy to an ItemIdentifier
+of kind vendorSku. The literal sits on identifierText. No separate vendorSku predicate or party link is implied.
+Price and lead time remain on that offer even when another offer has the same supplier name.
+
+Use xsd:decimal for numericValue with integer digits for counts and shortest round-trip decimals expanded
+without exponents for measurements. Standalone floats use xsd:double. Match the property datatype in SHACL.
+Project both IsoDate paths as xsd:date, preserving the encoded string. Review the format metadata change.
+For money use exact integer minorUnits at minorUnitScale 4 and USD. Group totals by currency. For example,
+the crate’s stated 4.58 per BX gives 45800, while Tidewater’s asking price 3.87 gives 38700 on its own offer.
+
+## Class register
 
 The proposed subset follows [07](07-catalog-and-value-terms.md), [08](08-warehouse-and-stock-terms.md)
 and [11](11-gist-projection-and-alignments.md). Parent names without a prefix are local.
@@ -117,7 +136,7 @@ and [11](11-gist-projection-and-alignments.md). Parent names without a prefix ar
 | Currency | Currency | gist:UnitOfMeasure | A monetary unit identified by its ISO 4217 entry. |
 | QuantityValue | Quantity | gist:Magnitude | A decimal value together with its nonmonetary unit. |
 | MoneyAmount | Money amount | gist:Magnitude | A whole count at a stated decimal scale in one currency. |
-| CostObservation | Cost observation | gist:Content | A statement of the cost per unit of an item at the time of the read. |
+| CostObservation | Cost observation | gist:Content | A statement of the supplied cost per unit of an item. |
 | StockPosition | Stock position | gist:Content | A statement of stock for one item, scope, instant and basis. |
 | InventoryMeasure | Inventory measure | gist:Content | A statement within a position giving one kind of quantity. |
 
@@ -127,7 +146,7 @@ ancestor chains CatalogItem → Specification → Intention, Offer → Contingen
 ID → Content and Tag → Category, plus Magnitude, UnitOfMeasure and Aspect. Apply decisions 14 and 15 to
 the selected gist subset. Preserve the existing party parents and the deferral of gist property parent triples.
 
-## Draft properties and schemes
+## Properties and schemes
 
 Each property label is its key split at capitals in lower case, except `costPerUnit` (“per unit”).
 Each clause below defines the named predicate. The tables above give its subject and value paths.
@@ -141,11 +160,12 @@ Each clause below defines the named predicate. The tables above give its subject
 | CostObservation | costOf names the item costed. costAmount gives the monetary value. costPerUnit names the denominator unit. costBasis classifies how the figure was obtained. |
 | MoneyAmount | minorUnits counts units of size ten to the negative scale. minorUnitScale gives decimal places. currency names the monetary unit. |
 | QuantityValue and UnitOfMeasure | numericValue gives the decimal magnitude. unit names what it counts. hasDimension relates a unit to the aspect measured. |
-| StockPosition | forItem names the item counted. positionBasis classifies the source of the position. asOf gives the observation instant. reportedIn links to the confirmation IRI with no declared range. hasMeasure names a constituent measurement statement. |
+| StockPosition | forItem names the item counted. positionBasis classifies the source of the position. asOf gives the reporting instant from the confirmation. reportedIn links to the confirmation IRI with no declared range. hasMeasure names a constituent measurement statement. |
 | InventoryMeasure | measureKind says what was counted. hasQuantity links to the measured value with unit. |
 
-Use [10](10-taxonomies.md) sections 4.3–4.7 and its corresponding scheme rows for concept labels and
-definitions restricted to the codes below. Scheme labels are their keys split at capitals without “Scheme”.
+Use [10](10-taxonomies.md) sections 4.3–4.7 and the named scheme rows for concept labels and
+definitions restricted to the codes below. For onHand use the definition below, which allows the
+tenant-wide reporting scope of decision 76 without asserting a physical count. Scheme labels are their keys split at capitals without “Scheme”.
 No broader concepts. No additional tenant lists.
 
 | Scheme | Meaning and selected notations |
@@ -158,18 +178,18 @@ No broader concepts. No additional tenant lists.
 | MeasurementDimensionScheme | Aspect measured — count (EA, BX), mass (KG), length (M, cm, in), volume (L). Each also a gist:Aspect. |
 | CostBasisScheme | Origin of a cost — stated, supplied without a known costing method |
 | PositionBasisScheme | How stock was obtained — reported, supplied by the confirmation |
-| InventoryMeasureKindScheme | Meaning of a stock quantity — onHand, the quantity reported present |
+| InventoryMeasureKindScheme | Meaning of a stock quantity — onHand (On hand), the quantity reported present within the position’s scope |
 
-Additional fixed individuals under the recommendations are day (Day, a UnitOfMeasure for a lead time of
+The two fixed individuals are day (Day, a UnitOfMeasure for a lead time of
 one day, outside the seven wire codes) and USD (US dollar, the Currency of one US dollar). No unit conversion
 or pack size is implied. Keep definitions and fixed values in the typed source after acceptance.
 
-## Decision sequence for the dialog
+## Recorded choices
 
 [The brief](../BRIEF.md) corrects the original count to 18 after [decision 90](../DECISIONS.md) settled
 punctuation. XRR-0266 and XRR0266 remain distinct match keys. Decision 66 waits for a bill of materials,
 absent here. Round 1 settled 49, 88 and 76. Round 2 settled 48, 74 and 59. Round 3 settled 60, 61 and 62.
-Round 4 settled 65, 63, 50 and 51. Four choices remain open (54, 55, 64 and 92).
+Round 4 settled 65, 63, 50 and 51. Round 5 settled 54, 55, 64 and 92.
 The proposed vocabulary still requires explicit acceptance.
 
 | Decision | Concrete choice and consequence | Alternative |
@@ -186,11 +206,10 @@ The proposed vocabulary still requires explicit acceptance.
 | [63 answered](../decisions/2026-12-15-unit-code-m-means-metre.md) | Interpret M as metre, as in sample line 16, CJH-7015, 2696 M. | Leave M unresolved pending another meaning. |
 | [50 answered](../decisions/2026-12-15-shared-numeric-values-use-decimal.md) | For mixed numericValue use xsd:decimal with integer digits for counts and shortest round-trip non-exponent decimals for 97.4, 6.9, 4.4. Standalone floats use double. Match shape to property. | All decimals or wait for explicit field datatypes. |
 | [51 answered](../decisions/2026-12-15-iso-days-project-as-dates.md) | Type encoded "2025-02-26" as xsd:date with an explicit IsoDate format annotation. Review the intended schema metadata diff separately. | Keep patterned strings and forgo native date comparisons. |
-| 54 | Match XRR-0266 by tenant-scoped skuKey. For wider fixtures only, fall back to source record id, then human review. | SKU only leaves no-SKU cases unresolved. Source id only misses current matching. |
-| 55 | Preserve the tenant/id if a wider model recodes the crate. Keep the app's immutable SKU rule. | Make SKU immutable throughout the ontology. |
-| 64 | Represent Acme and Tidewater as separate offers, even if two offers later share a name. | Flatten into item fields and lose the association of price and lead time. |
+| [54 answered](../decisions/2026-12-15-reimports-match-by-scoped-sku-then-source.md) | Match XRR-0266 by tenant-scoped skuKey. Only if a wider fixture lacks a SKU, try a scoped source record id, then human review. | SKU only leaves no-SKU cases unresolved. Source id only misses current matching. |
+| [55 answered](../decisions/2026-12-15-recoding-preserves-item-identity.md) | Preserve the tenant/id if a wider model recodes the crate. Keep the app's immutable SKU rule. | Make SKU immutable throughout the ontology. |
+| [64 answered](../decisions/2026-12-15-each-vendor-offer-has-its-own-node.md) | Represent Acme and Tidewater as separate offers, even if two offers later share a name. | Flatten into item fields and lose the association of price and lead time. |
 | [65 answered](../decisions/2026-12-15-inventory-items-form-a-subclass.md) | Classify the crate as an instance of InventoryItemSpecification under ItemSpecification. Leave other kinds uninstantiated and outside this release. | A kind scheme alone cannot express different stock structures. |
-| 92 | Give the inventory class just ItemSpecification as identity-bearing parent. | A second gist specification parent requires revisiting the one-parent rule. |
+| [92 answered](../decisions/2026-12-15-inventory-items-inherit-through-item-specification.md) | Give the inventory class just ItemSpecification as identity-bearing parent. | A second gist specification parent requires revisiting the one-parent rule. |
 
-After these choices, ask whether to accept the revised register in one decision or return it for named changes.
-Approval of a data choice alone does not authorize editing the vocabulary.
+The acceptance decision should identify this revision of the register. Existing terms retain their earlier ratification.
