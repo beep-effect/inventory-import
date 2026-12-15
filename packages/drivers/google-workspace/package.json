@@ -7,6 +7,9 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
+    "./Workspace": "./src/Workspace.service.ts",
+    "./Model": "./src/Workspace.schema.ts",
+    "./Errors": "./src/Workspace.errors.ts",
     "./package.json": "./package.json"
   },
   "scripts": {
