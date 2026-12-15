@@ -1,0 +1,34 @@
+---
+type: History
+title: Enrolling workflow and interrupted take-back
+description: How the two pilots select their cases, what the temporary package demonstrates and what still requires a hosted run.
+---
+
+# Enrolling workflow and interrupted take-back
+
+[Step 2](../PLAN.md) starts at `99e850a7ad`. The [guide](../../../docs/standards/new-packages.md#verifying-a-domain)
+describes the enrollment format and the command to run from a new package's generated README.
+The [registry](../../../verification/domains.json) includes both pilots.
+
+- Workflow checks ordered history, the refusal of a route through an ending state and an action
+  interrupted by a defect. The `history-origin` control writes the destination into the history's
+  origin. The two-step path must expose the wrong origin.
+- Catalog checks the Import proof, a busy draft and recovery that preserves an edited SKU. The
+  existing `reopen-still-taken-back` control removes the walk guard. Its proof must still catch
+  `NothingReopensOrConfirmsWhileItemsAreTakenBack`. The D1 recovery test covers the gap between
+  writes separately.
+
+## Local fixture evidence
+
+The focused command was `bun run --cwd packages/tooling/tool/cli test CheckVerification.test.ts CreatePackage.test.ts -t 'enrolls a generated|identifies the package|skipped case|CI skips unrelated|hide a domain|previews and writes the same shell for pricing domain'`.
+Six tests passed. The fixture generated a pricing domain, applied the mutation in a copy and read
+the changed source with a test runner stand-in. It rejected a missing requirement, deleted file,
+skipped test, surviving fault and dropped enrollment. A surviving fault left the registry unchanged.
+A detected fault let the new domain enroll. The selection test skipped an unrelated package and
+ran on a dependency, test or checker edit.
+
+A single real workflow test confirmed that Vitest writes the JSON report to a file and prints its
+path. The checker gives each test file a fresh report path and verifies the exact file, case and result.
+The fixture does not establish a pass for either pilot. Hosted CI runs the real cases and mutations
+with `bun run beep check verification --base HEAD^1` on this change. The unrestricted command runs
+on the merge group and main.

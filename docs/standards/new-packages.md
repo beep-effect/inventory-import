@@ -135,3 +135,42 @@ the command makes needs an edit by hand, and the slow test runs its laws over th
 set aside.
 
 What no check sees: a package made by copying. Its laws still run on it, but nothing says it was copied.
+
+## Verifying a domain
+
+When a package changes business records, give the next agent a way to reproduce a bad outcome.
+Start with a real example and run the existing suite against the fault first. Record the revision,
+what caught it and what passed despite it. If the fault survives, add a test that fails on the
+broken behavior and passes on the unchanged implementation.
+
+1. Make the shell with `bun run beep create-package pricing --family context --layer domain --description "Calculate prices before tax."`.
+   Add the rules and their tests. Use examples for known failures, properties for families of inputs
+   and proofs for invariants the prover can read. A proof of one aggregate leaves the storage adapter
+   and its recovery behavior to integration tests.
+2. In the package's `test/verification.json`, supply `invariant`, `refusal`, `recovery` and `mutant` as in
+   [workflow](../../packages/foundation/modeling/workflow/test/verification.json) or
+   [catalog](../../packages/catalog/domain/test/verification.json). Each of the three cases needs a
+   failing `example`, the repository-relative `test` file, its exact Vitest `title` without suite
+   prefixes and nonempty `inputs` naming source or fixture files. Check the stored result after a
+   refusal. Interrupt a write, retry, and count the side effects after recovery. The host test can
+   live in a different workspace.
+3. Set `mutant` to a key in the package's `mutants/mutants.json`. The
+   [workflow example](../../packages/foundation/modeling/workflow/mutants/mutants.json) changes one
+   expression and names a test that should catch it. Run `bun run beep mutants packages/pricing/domain --only <key>`.
+   The original must pass in a clean copy. A survived mutation, an edit that no longer applies,
+   a timeout alone or a test file that cannot load needs repair.
+4. From the root run `bun run beep check verification --enroll packages/pricing/domain`. Commit the
+   package files and the resulting change to [the registry](../../verification/domains.json).
+   The command adds the folder only after the tests and control pass. Recheck all packages with
+   `bun run beep check verification`.
+
+The command prints the package, requirement, example, command and title before running the cases.
+The test workspace must provide `test`, `prove` for a `.prove.test.ts` file, or `test:slow` for a
+`.slow.test.ts` file. An absent case or a skipped one cannot pass on the strength of another test
+in that file. A changed title needs a matching declaration.
+
+For a pull request, CI passes `--base HEAD^1` on the prospective merge. It inventories every
+package, rejects lost enrollment, and selects cases when their package, test workspace, dependency,
+declared input or checker changes. Unknown files outside a workspace trigger the full run unless
+the repository recognizes them as documents. Merge groups, pushes and nightly runs check every
+enrollment. The ordinary suites and proof jobs still run under their existing selection rules.

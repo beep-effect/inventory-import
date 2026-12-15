@@ -526,6 +526,31 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
 
+  # Keep expensive checks out of the first stage. A PR inventories every contract and runs the
+  # cases of affected workspaces. The queue, pushes and nightly runs check every enrollment.
+  verification:
+    name: Domain verification
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: Check affected domains
+        if: github.event_name == 'pull_request'
+        run: bun run beep check verification --base HEAD^1
+      - name: Check every domain
+        if: github.event_name != 'pull_request'
+        run: bun run beep check verification
+
   # The name the rule on main requires. It runs whatever became of the plan and the jobs it waits for, and is red
   # unless the plan passed and each job passed or was skipped by the plan, which it says in words: a job that is skipped
   # counts as passed for a required check, so this one is never skipped, and a job skipped for any other reason (its
@@ -533,7 +558,7 @@ jobs:
   check:
     name: Check, test and build
     if: ${{ always() }}
-    needs: [plan, laws, parts]
+    needs: [plan, laws, parts, verification]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -542,11 +567,12 @@ jobs:
           PLAN: ${{ needs.plan.result }}
           LAWS: ${{ needs.plan.result == 'success' && needs.laws.result == 'skipped' && !contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'laws') && 'skipped by the plan' || needs.laws.result }}
           PARTS: ${{ needs.plan.result == 'success' && needs.parts.result == 'skipped' && !contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'parts') && 'skipped by the plan' || needs.parts.result }}
+          VERIFICATION: ${{ needs.verification.result }}
           SKIPPED: ${{ needs.plan.outputs.check_skipped }}
         run: |
-          echo "The plan: $PLAN. The laws: $LAWS. The other parts: $PARTS."
+          echo "The plan: $PLAN. The laws: $LAWS. The other parts: $PARTS. Domain verification: $VERIFICATION."
           echo "Left out by the plan: ${SKIPPED:-not known, the plan did not finish}."
-          for result in "$PLAN" "$LAWS" "$PARTS"; do case "$result" in success | "skipped by the plan") ;; *) exit 1 ;; esac; done
+          for result in "$PLAN" "$LAWS" "$PARTS" "$VERIFICATION"; do case "$result" in success | "skipped by the plan") ;; *) exit 1 ;; esac; done
 
   # The models: the review's model and the usage model each with its proofs, its search and a sample of its mutants
   # (`mutants:sample` in packages/catalog/domain and packages/usage/domain), and the property that holds the review's

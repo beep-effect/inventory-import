@@ -187,6 +187,7 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
   )
   return [
     ...todaysLaws,
+    { name: "CI domain verification", args: beep("check", "verification", "--base", "0123abc") },
     ...(documents
       ? []
       : [
@@ -539,6 +540,7 @@ describe("the push's plan", () => {
       expect(printed).toContain("ci plan (pull_request): 13 of 23 partitions allocated")
       expect(A.map(first, checked)).toEqual(A.map(todaysLaws, checked))
       expect(A.filter(printed, Str.startsWith("CI ONLY: "))).toEqual([
+        "CI ONLY: CI domain verification",
         "CI ONLY: CI packages (CLI and catalog domain)",
         "CI ONLY: CI CLI tests (second set)",
         "CI ONLY: CI packages (the app and the longest tests)",
