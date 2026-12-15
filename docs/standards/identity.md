@@ -14,6 +14,12 @@ literal, beside Effect's own constructor, and an identifier is the package's npm
 
 The composer is exported by `@beep/identity/Identity`.
 
+**Pending change.** [Service key enforcement](../../goals/identity-keys/SPEC.md) replaces the literal requirement
+for request contexts in rule 5. Until the composer and law ship together, the current check still requires
+the literal. The target is `$I.requestContext("Actor", "CurrentActor")` with identical stored bytes. Ordinary
+services keep `$I.id("Name")`. The [compiler probe](../../explorations/identity/decisions/2026-12-15-keep-id-over-template-tags.md)
+explains why template tags remain excluded.
+
 ## The composer line
 
 A package that declares a schema, a service or a block has `src/internal/identity.ts`, one import and one statement,
