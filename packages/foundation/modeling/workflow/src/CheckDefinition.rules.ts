@@ -45,13 +45,15 @@ const reachableFrom = (definition: WorkflowDefinition): HashSet.HashSet<string> 
     HashSet.fromIterable
   )
   if (!HashSet.has(known, initial)) return HashSet.empty()
+  const traversable = A.filter(
+    transitions,
+    (transition) => !HashSet.has(endings, transition.from) && HashSet.has(known, transition.to)
+  )
   const queue = [initial]
   let seen = HashSet.make(initial)
   for (const current of queue) {
-    if (HashSet.has(endings, current)) continue
-    for (const transition of transitions) {
-      if (transition.from !== current || !HashSet.has(known, transition.to) || HashSet.has(seen, transition.to))
-        continue
+    for (const transition of traversable) {
+      if (transition.from !== current || HashSet.has(seen, transition.to)) continue
       seen = HashSet.add(seen, transition.to)
       queue.push(transition.to)
     }
