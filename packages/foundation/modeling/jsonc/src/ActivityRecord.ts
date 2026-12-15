@@ -257,7 +257,7 @@ export declare namespace ActivityRecordInvalid {
  * verified.outcome // => "Completed"
  * ```
  *
- * @category predicates
+ * @category programs
  */
 export const verifyActivityRecord = Effect.fn("ActivityRecord.verify")(function* (
   record: ActivityRecord

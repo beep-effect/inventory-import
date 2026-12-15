@@ -81,7 +81,7 @@ const tokenEnd = (cursor: SkipCursor): number => cursor.tokenStart() + cursor.to
  * scanner.getToken() // => "Comma"
  * ```
  *
- * @category getters
+ * @category programs
  */
 export const skipBalancedValue = (cursor: SkipCursor): number => {
   if (isNotAValue(cursor.getToken())) {
