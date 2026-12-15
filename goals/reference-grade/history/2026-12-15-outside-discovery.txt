@@ -1,0 +1,1702 @@
+$ /usr/bin/zsh -lc "git ls-tree -r --name-only 9b1febab28 | rg -i 'reference|claude.md|inventory'"
+.agents/skills/agent-sign-in/inventory-import-agent-capture@.service
+.agents/skills/agent-sign-in/inventory-import-agent-chrome.service
+.agents/skills/agent-sign-in/inventory-import-agent-display.service
+.agents/skills/crispen/references/crispening.md
+.agents/skills/design-taste-frontend/references/app-screens.md
+.agents/skills/design-taste-frontend/references/colour.md
+.agents/skills/design-taste-frontend/references/copy.md
+.agents/skills/design-taste-frontend/references/critique.md
+.agents/skills/design-taste-frontend/references/imagery.md
+.agents/skills/design-taste-frontend/references/layout.md
+.agents/skills/design-taste-frontend/references/motion.md
+.agents/skills/design-taste-frontend/references/research.md
+.agents/skills/design-taste-frontend/references/scenes.md
+.agents/skills/design-taste-frontend/references/tells.md
+.agents/skills/design-taste-frontend/references/type.md
+.agents/skills/effect-first-development/references/always-never-core.md
+.agents/skills/effect-first-development/references/module-index/README.md
+.agents/skills/effect-first-development/references/module-index/ai.md
+.agents/skills/effect-first-development/references/module-index/caching.md
+.agents/skills/effect-first-development/references/module-index/cli.md
+.agents/skills/effect-first-development/references/module-index/collections.md
+.agents/skills/effect-first-development/references/module-index/comparison.md
+.agents/skills/effect-first-development/references/module-index/concurrency.md
+.agents/skills/effect-first-development/references/module-index/config.md
+.agents/skills/effect-first-development/references/module-index/crypto.md
+.agents/skills/effect-first-development/references/module-index/distributed.md
+.agents/skills/effect-first-development/references/module-index/files-processes.md
+.agents/skills/effect-first-development/references/module-index/modeling.md
+.agents/skills/effect-first-development/references/module-index/mutable-state.md
+.agents/skills/effect-first-development/references/module-index/network.md
+.agents/skills/effect-first-development/references/module-index/numbers.md
+.agents/skills/effect-first-development/references/module-index/observability.md
+.agents/skills/effect-first-development/references/module-index/resilience.md
+.agents/skills/effect-first-development/references/module-index/storage.md
+.agents/skills/effect-first-development/references/module-index/streaming.md
+.agents/skills/effect-first-development/references/module-index/testing.md
+.agents/skills/effect-first-development/references/module-index/text.md
+.agents/skills/effect-first-development/references/module-index/time.md
+.agents/skills/effect-first-development/references/module-index/wiring.md
+.agents/skills/effect-first-development/references/observability-here.md
+.agents/skills/effect-first-development/references/observability-runtime.md
+.agents/skills/effect-first-development/references/resilience-recovery.md
+.agents/skills/okf-open-knowledge-format/references/conversion.md
+.agents/skills/okf-open-knowledge-format/references/examples.md
+.agents/skills/okf-open-knowledge-format/references/spec-v01.md
+.agents/skills/okf-open-knowledge-format/references/spec-v02.md
+.agents/skills/ontology-architect/references/robot-and-programmatic-axioms.md
+.agents/skills/ontology-foundational-auditor/references/anti-patterns.md
+.agents/skills/ontology-foundational-auditor/references/error-handling.md
+.agents/skills/ontology-foundational-auditor/references/known-limits.md
+.agents/skills/ontology-foundational-auditor/references/next-run-rotation.md
+.agents/skills/ontology-foundational-auditor/references/outputs.md
+.agents/skills/quality-review-fix-loop/references/reviewer-roles.md
+.agents/skills/quality-review-fix-loop/references/templates.md
+.agents/skills/schema-first-development/references/examples.md
+.agents/skills/schema-first-development/references/local-primitives.md
+.agents/skills/schema-first-development/references/pattern-catalog.md
+.agents/skills/schema-first-development/references/repo-laws.md
+.agents/skills/schema-first-development/references/schema-index/README.md
+.agents/skills/schema-first-development/references/schema-index/checks-collections.md
+.agents/skills/schema-first-development/references/schema-index/getters.md
+.agents/skills/schema-first-development/references/schema-index/takes-a-schema.md
+.agents/skills/schema-first-development/references/schema-index/wire-bigint.md
+.agents/skills/schema-first-development/references/schema-index/wire-date.md
+.agents/skills/schema-first-development/references/schema-index/wire-number.md
+.agents/skills/schema-first-development/references/schema-index/wire-other.md
+.agents/skills/schema-first-development/references/schema-index/wire-string.md
+.github/workflows/reference.yml
+CLAUDE.md
+apps/docs/src/Reference.rules.ts
+apps/docs/src/ReferenceGraph.rules.ts
+apps/docs/src/ReferencePage.component.ts
+apps/docs/test/Reference.hosted.test.ts
+apps/docs/test/Reference.test.ts
+apps/docs/vitest.reference.config.ts
+apps/inventory/.dev.vars.example
+apps/inventory/.oxlintrc.json
+apps/inventory/cli/src/App.service.ts
+apps/inventory/cli/src/Cli.errors.ts
+apps/inventory/cli/src/Cli.rules.ts
+apps/inventory/cli/src/Door.data.ts
+apps/inventory/cli/src/Root.command.ts
+apps/inventory/cli/src/bin.main.ts
+apps/inventory/cli/src/commands/Api/Api.command.ts
+apps/inventory/cli/src/commands/Auth/Auth.command.ts
+apps/inventory/cli/src/commands/Auth/AuthSchema.command.ts
+apps/inventory/cli/src/commands/Auth/AuthSchema.rules.ts
+apps/inventory/cli/src/commands/Auth/AuthSchemaPlan.task.ts
+apps/inventory/cli/src/commands/Auth/AuthStore.command.ts
+apps/inventory/cli/src/commands/Auth/AuthStoreCopy.rules.ts
+apps/inventory/cli/src/commands/Auth/AuthStoreCopy.schema.ts
+apps/inventory/cli/src/commands/Auth/AuthStoreCopy.task.ts
+apps/inventory/cli/src/commands/Auth/AuthStores.service.ts
+apps/inventory/cli/src/commands/Auth/AuthTrial.command.ts
+apps/inventory/cli/src/commands/Auth/AuthTrialAccounts.command.ts
+apps/inventory/cli/src/commands/Auth/AuthTrialAgent.command.ts
+apps/inventory/cli/src/commands/Auth/AuthTrialAvailable.command.ts
+apps/inventory/cli/src/commands/Auth/AuthTrialChallenge.command.ts
+apps/inventory/cli/src/commands/Auth/AuthTrialDevice.command.ts
+apps/inventory/cli/src/commands/Auth/AuthTrialDirectory.command.ts
+apps/inventory/cli/src/commands/Auth/AuthTrialEmailCode.command.ts
+apps/inventory/cli/src/commands/Auth/AuthTrialGroups.command.ts
+apps/inventory/cli/src/commands/Auth/AuthTrialInbox.command.ts
+apps/inventory/cli/src/commands/Auth/AuthTrialKeys.command.ts
+apps/inventory/cli/src/commands/Auth/AuthTrialMcp.command.ts
+apps/inventory/cli/src/commands/Auth/AuthTrialOperators.command.ts
+apps/inventory/cli/src/commands/Auth/AuthTrialOrganization.command.ts
+apps/inventory/cli/src/commands/Auth/AuthTrialOutputs.command.ts
+apps/inventory/cli/src/commands/Auth/AuthTrialPasskey.command.ts
+apps/inventory/cli/src/commands/Auth/AuthTrialProviders.command.ts
+apps/inventory/cli/src/commands/Auth/AuthTrialReference.command.ts
+apps/inventory/cli/src/commands/Auth/AuthTrialRemoved.command.ts
+apps/inventory/cli/src/commands/Auth/AuthTrialSocial.command.ts
+apps/inventory/cli/src/commands/Auth/AuthTrialSso.command.ts
+apps/inventory/cli/src/commands/Auth/AuthTrialTokens.command.ts
+apps/inventory/cli/src/commands/Auth/PostgresSchema.task.ts
+apps/inventory/cli/src/commands/Auth/TemporaryPostgres.resource.ts
+apps/inventory/cli/src/commands/Auth/TrialAuthenticatorScreen.task.ts
+apps/inventory/cli/src/commands/Auth/TrialBrowser.task.ts
+apps/inventory/cli/src/commands/Auth/TrialImport.task.ts
+apps/inventory/cli/src/commands/Auth/TrialMailBindings.rules.ts
+apps/inventory/cli/src/commands/Auth/TrialOauth.task.ts
+apps/inventory/cli/src/commands/Auth/TrialRemoval.task.ts
+apps/inventory/cli/src/commands/Auth/TrialSamlIdp.task.ts
+apps/inventory/cli/src/commands/Auth/TrialSite.task.ts
+apps/inventory/cli/src/commands/Auth/TrialSso.task.ts
+apps/inventory/cli/src/commands/Auth/TrialStageDb.task.ts
+apps/inventory/cli/src/commands/Auth/TrialWidget.rules.ts
+apps/inventory/cli/src/commands/Build/Build.command.ts
+apps/inventory/cli/src/commands/Build/BundleReport.rules.ts
+apps/inventory/cli/src/commands/Build/Identity.command.ts
+apps/inventory/cli/src/commands/Build/Preview.command.ts
+apps/inventory/cli/src/commands/Build/Report.command.ts
+apps/inventory/cli/src/commands/Build/Startup.command.ts
+apps/inventory/cli/src/commands/Db/Accounts.command.ts
+apps/inventory/cli/src/commands/Db/Accounts.rules.ts
+apps/inventory/cli/src/commands/Db/Db.command.ts
+apps/inventory/cli/src/commands/Db/MakeMigrations.command.ts
+apps/inventory/cli/src/commands/Db/Migrate.command.ts
+apps/inventory/cli/src/commands/Db/Migrate.rules.ts
+apps/inventory/cli/src/commands/Db/Migrations.service.ts
+apps/inventory/cli/src/commands/Db/Reset.command.ts
+apps/inventory/cli/src/commands/Db/Studio.command.ts
+apps/inventory/cli/src/commands/Db/Violations.command.ts
+apps/inventory/cli/src/commands/Dev/Dev.command.ts
+apps/inventory/cli/src/commands/Dev/Https.command.ts
+apps/inventory/cli/src/commands/Dev/Https.rules.ts
+apps/inventory/cli/src/commands/Dev/Local.command.ts
+apps/inventory/cli/src/commands/Dev/LocalProxy.service.ts
+apps/inventory/cli/src/commands/Dev/Stack.command.ts
+apps/inventory/cli/src/commands/I18n/Catalog.task.ts
+apps/inventory/cli/src/commands/I18n/Fill.task.ts
+apps/inventory/cli/src/commands/I18n/I18n.command.ts
+apps/inventory/cli/src/commands/I18n/Publish.task.ts
+apps/inventory/cli/src/commands/I18n/Translation.rules.ts
+apps/inventory/cli/src/commands/Journey/AccessRoute.task.ts
+apps/inventory/cli/src/commands/Journey/ApiReference.command.ts
+apps/inventory/cli/src/commands/Journey/BrowserAccounts.command.ts
+apps/inventory/cli/src/commands/Journey/BrowserHandoff.command.ts
+apps/inventory/cli/src/commands/Journey/GridKeys.command.ts
+apps/inventory/cli/src/commands/Journey/GridKeys.rules.ts
+apps/inventory/cli/src/commands/Journey/ImportSample.command.ts
+apps/inventory/cli/src/commands/Journey/ImportSample.rules.ts
+apps/inventory/cli/src/commands/Journey/ItemEditor.command.ts
+apps/inventory/cli/src/commands/Journey/Journey.command.ts
+apps/inventory/cli/src/commands/Journey/Journey.errors.ts
+apps/inventory/cli/src/commands/Journey/Journey.rules.ts
+apps/inventory/cli/src/commands/Journey/Journey.service.ts
+apps/inventory/cli/src/commands/Journey/TakeBack.command.ts
+apps/inventory/cli/src/commands/Journey/TakeBack.rules.ts
+apps/inventory/cli/src/commands/Journey/TwoReviewers.command.ts
+apps/inventory/cli/src/commands/Journey/TwoReviewers.rules.ts
+apps/inventory/cli/src/commands/Journey/Username.command.ts
+apps/inventory/cli/src/commands/Lighthouse/Lighthouse.command.ts
+apps/inventory/cli/src/commands/Lighthouse/Lighthouse.rules.ts
+apps/inventory/cli/src/commands/Parity/Record.command.ts
+apps/inventory/cli/src/commands/QuickBooks/QuickBooksSandbox.command.ts
+apps/inventory/cli/src/commands/QuickBooks/QuickBooksSandbox.task.ts
+apps/inventory/cli/src/commands/Telemetry/Telemetry.command.ts
+apps/inventory/cli/src/commands/Telemetry/Telemetry.rules.ts
+apps/inventory/cli/src/commands/Telemetry/TelemetryBinding.service.ts
+apps/inventory/cli/test/AuthSchema.test.ts
+apps/inventory/cli/test/AuthStoreCopy.slow.test.ts
+apps/inventory/cli/test/AuthStoreCopy.test.ts
+apps/inventory/cli/test/CliErrors.test.ts
+apps/inventory/cli/test/Https.test.ts
+apps/inventory/cli/test/Identity.test.ts
+apps/inventory/cli/test/ImportSample.test.ts
+apps/inventory/cli/test/Journey.test.ts
+apps/inventory/cli/test/Lighthouse.test.ts
+apps/inventory/cli/test/Local.test.ts
+apps/inventory/cli/test/Migrate.test.ts
+apps/inventory/cli/test/MigrateLedger.slow.test.ts
+apps/inventory/cli/test/Parity.test.ts
+apps/inventory/cli/test/PostgresAuthSchema.slow.test.ts
+apps/inventory/cli/test/QuickBooksSandbox.test.ts
+apps/inventory/cli/test/Report.test.ts
+apps/inventory/cli/test/TakeBack.test.ts
+apps/inventory/cli/test/Telemetry.test.ts
+apps/inventory/cli/test/TrialAccounts.test.ts
+apps/inventory/cli/test/TrialChallenge.test.ts
+apps/inventory/cli/test/TrialDirectory.test.ts
+apps/inventory/cli/test/TrialEmailCode.test.ts
+apps/inventory/cli/test/TrialInbox.test.ts
+apps/inventory/cli/test/TrialMailBindings.test.ts
+apps/inventory/cli/test/TrialOutputs.test.ts
+apps/inventory/cli/test/TrialPasskey.test.ts
+apps/inventory/cli/test/TrialPlugins.test.ts
+apps/inventory/cli/test/TrialRemoval.test.ts
+apps/inventory/cli/test/TrialSamlIdp.test.ts
+apps/inventory/cli/test/TrialSso.test.ts
+apps/inventory/cli/test/TrialWidget.test.ts
+apps/inventory/cli/test/support/folder.ts
+apps/inventory/cli/test/support/trialSite.ts
+apps/inventory/cli/tsconfig.json
+apps/inventory/cloudflare.config.ts
+apps/inventory/drizzle.config.ts
+apps/inventory/index.html
+apps/inventory/ledgers/direction-classes.json
+apps/inventory/ledgers/docs-prose-reviewed.json
+apps/inventory/ledgers/docs-reviewed.json
+apps/inventory/ledgers/test-asserts.json
+apps/inventory/migrations/20261118191225_0001_init/migration.sql
+apps/inventory/migrations/20261120112313_0002_column_moves/migration.sql
+apps/inventory/migrations/20261120131349_0003_match_take_backs/migration.sql
+apps/inventory/migrations/20261122053306_0004_write_lists/migration.sql
+apps/inventory/migrations/20261122072713_0005_decision_revision/migration.sql
+apps/inventory/migrations/20261122081730_0006_take_backs_kept_from/migration.sql
+apps/inventory/migrations/20261122103203_0007_decision_last_saved/migration.sql
+apps/inventory/migrations/20261123060612_0008_item_checks/migration.sql
+apps/inventory/migrations/20261129210828_0009_activity_reference/migration.sql
+apps/inventory/migrations/20261130030346_0010_draft_rows/migration.sql
+apps/inventory/migrations/20261130033003_0011_item_rows/migration.sql
+apps/inventory/migrations/20261130044507_0012_confirm_plans/migration.sql
+apps/inventory/migrations/20261130070638_0013_confirm_plan_expiry/migration.sql
+apps/inventory/migrations/20261201022556_0014_import_batch_rows/migration.sql
+apps/inventory/migrations/20261201022556_0014_import_batch_rows/snapshot.json
+apps/inventory/migrations/20261203151250_0015_reader_settings/migration.sql
+apps/inventory/migrations/20261203151250_0015_reader_settings/snapshot.json
+apps/inventory/migrations/20261203181724_0016_pascal_case_literals/migration.sql
+apps/inventory/migrations/20261203181724_0016_pascal_case_literals/snapshot.json
+apps/inventory/migrations/20261203211430_0017_locale_records/migration.sql
+apps/inventory/migrations/20261203211430_0017_locale_records/snapshot.json
+apps/inventory/migrations/20261204185440_member_lookup_index/migration.sql
+apps/inventory/migrations/20261204185440_member_lookup_index/snapshot.json
+apps/inventory/migrations/20261204185712_auth_checks/migration.sql
+apps/inventory/migrations/20261204185712_auth_checks/snapshot.json
+apps/inventory/migrations/20261205001006_item_checks/migration.sql
+apps/inventory/migrations/20261205001006_item_checks/snapshot.json
+apps/inventory/migrations/20261205011241_import_checks/migration.sql
+apps/inventory/migrations/20261205011241_import_checks/snapshot.json
+apps/inventory/migrations/20261205011753_rest_checks/migration.sql
+apps/inventory/migrations/20261205011753_rest_checks/snapshot.json
+apps/inventory/migrations/20261205013627_confirm_plan_expiry_predicate/migration.sql
+apps/inventory/migrations/20261205013627_confirm_plan_expiry_predicate/snapshot.json
+apps/inventory/migrations/20261205040535_item_revision_derived/migration.sql
+apps/inventory/migrations/20261205040535_item_revision_derived/snapshot.json
+apps/inventory/migrations/20261205090436_sign_in_username/migration.sql
+apps/inventory/migrations/20261205090436_sign_in_username/snapshot.json
+apps/inventory/migrations/20261205143600_admin_operators/migration.sql
+apps/inventory/migrations/20261205143600_admin_operators/snapshot.json
+apps/inventory/migrations/20261205151000_signed_in_by/migration.sql
+apps/inventory/migrations/20261205151000_signed_in_by/snapshot.json
+apps/inventory/migrations/20261205151045_teams_and_roles/migration.sql
+apps/inventory/migrations/20261205151045_teams_and_roles/snapshot.json
+apps/inventory/migrations/20261205153300_oauth_mcp/migration.sql
+apps/inventory/migrations/20261205153300_oauth_mcp/snapshot.json
+apps/inventory/migrations/20261205222405_oauth_column_checks/migration.sql
+apps/inventory/migrations/20261205222405_oauth_column_checks/snapshot.json
+apps/inventory/migrations/20261208100000_organization_api_keys/migration.sql
+apps/inventory/migrations/20261208100000_organization_api_keys/snapshot.json
+apps/inventory/migrations/20261209024230_apikey_id_not_null/migration.sql
+apps/inventory/migrations/20261209024230_apikey_id_not_null/snapshot.json
+apps/inventory/migrations/20261209090000_device_code/migration.sql
+apps/inventory/migrations/20261209090000_device_code/snapshot.json
+apps/inventory/migrations/20261209095000_organization_subscription/migration.sql
+apps/inventory/migrations/20261209095000_organization_subscription/snapshot.json
+apps/inventory/migrations/20261209164524_item_aisle_label/migration.sql
+apps/inventory/migrations/20261209164524_item_aisle_label/snapshot.json
+apps/inventory/migrations/20261210140025_import_line_press/migration.sql
+apps/inventory/migrations/20261210140025_import_line_press/snapshot.json
+apps/inventory/migrations/20261210225745_taken_back_late/migration.sql
+apps/inventory/migrations/20261210225745_taken_back_late/snapshot.json
+apps/inventory/migrations/20261212002126_import_operator_attribution/migration.sql
+apps/inventory/migrations/20261212002126_import_operator_attribution/snapshot.json
+apps/inventory/migrations/20261212043912_confirm_line_preservation/migration.sql
+apps/inventory/migrations/20261212043912_confirm_line_preservation/snapshot.json
+apps/inventory/migrations/20261215043658_item_row_aisle/migration.sql
+apps/inventory/migrations/20261215043658_item_row_aisle/snapshot.json
+apps/inventory/migrations/20261215061541_drop_model_call/migration.sql
+apps/inventory/migrations/20261215061541_drop_model_call/snapshot.json
+apps/inventory/migrations/20261215064244_item_row_pages/migration.sql
+apps/inventory/migrations/20261215064244_item_row_pages/snapshot.json
+apps/inventory/package.json
+apps/inventory/public/LICENSE-brand.txt
+apps/inventory/public/LICENSE-fonts.txt
+apps/inventory/public/_headers
+apps/inventory/public/apple-touch-icon.png
+apps/inventory/public/favicon-32.png
+apps/inventory/public/favicon.svg
+apps/inventory/public/robots.txt
+apps/inventory/public/samples/items_clean.csv
+apps/inventory/public/samples/items_messy.csv
+apps/inventory/public/theme-init.js
+apps/inventory/seeds/accounts.sql
+apps/inventory/seeds/organizations.sql
+apps/inventory/src/api/Model.contract.ts
+apps/inventory/src/api/Otlp.contract.ts
+apps/inventory/src/api/Settings.schema.ts
+apps/inventory/src/api/v1/Api.contract.ts
+apps/inventory/src/api/v1/Document.rules.ts
+apps/inventory/src/api/v1/Version.data.ts
+apps/inventory/src/build/LocalSettings.rules.ts
+apps/inventory/src/build/ProductionIdentity.rules.ts
+apps/inventory/src/build/ReachableSources.service.ts
+apps/inventory/src/internal/identity.ts
+apps/inventory/src/server/AddressLimit.service.ts
+apps/inventory/src/server/ApiResponse.rules.ts
+apps/inventory/src/server/App.handlers.ts
+apps/inventory/src/server/App.layer.ts
+apps/inventory/src/server/AuthTrial.layer.ts
+apps/inventory/src/server/Model.layer.ts
+apps/inventory/src/server/Model.route.ts
+apps/inventory/src/server/Models.service.ts
+apps/inventory/src/server/Observability.layer.ts
+apps/inventory/src/server/RequestTelemetry.service.ts
+apps/inventory/src/server/SameOrigin.layer.ts
+apps/inventory/src/server/Security.rules.ts
+apps/inventory/src/server/Settings.config.ts
+apps/inventory/src/server/SignInCodeDelivery.layer.ts
+apps/inventory/src/server/Telemetry.layer.ts
+apps/inventory/src/server/Telemetry.metrics.ts
+apps/inventory/src/server/TurnstileFrame.rules.ts
+apps/inventory/src/server/UsernameDirectory.layer.ts
+apps/inventory/src/server/WhenLeft.rules.ts
+apps/inventory/src/server/WorkerApp.layer.ts
+apps/inventory/src/server/env.d.ts
+apps/inventory/src/server/worker.main.ts
+apps/inventory/src/web/Activity/ActivityList.component.tsx
+apps/inventory/src/web/Activity/ActivityPage.atoms.ts
+apps/inventory/src/web/Activity/ActivityPage.screen.tsx
+apps/inventory/src/web/Activity/values/ActivityView.value.ts
+apps/inventory/src/web/Gallery/GridGallery.atoms.ts
+apps/inventory/src/web/Gallery/GridGallery.data.ts
+apps/inventory/src/web/Gallery/GridGallery.screen.tsx
+apps/inventory/src/web/Gallery/GridGalleryCell.component.tsx
+apps/inventory/src/web/Gallery/JobsReview.atoms.ts
+apps/inventory/src/web/Gallery/JobsReview.component.tsx
+apps/inventory/src/web/Gallery/JobsReview.data.ts
+apps/inventory/src/web/Gallery/JobsReview.rules.ts
+apps/inventory/src/web/Gallery/JobsTable.rules.ts
+apps/inventory/src/web/Gallery/JobsTableCell.component.tsx
+apps/inventory/src/web/Gallery/ReviewGallery.atoms.ts
+apps/inventory/src/web/Gallery/ReviewGallery.browser.ts
+apps/inventory/src/web/Gallery/ReviewGallery.data.ts
+apps/inventory/src/web/Gallery/ReviewGallery.rules.ts
+apps/inventory/src/web/Gallery/ReviewGallery.screen.tsx
+apps/inventory/src/web/Gallery/values/GallerySelection.value.ts
+apps/inventory/src/web/Gallery/values/GalleryState.value.ts
+apps/inventory/src/web/Gallery/values/GridRow.value.ts
+apps/inventory/src/web/Gallery/values/JobFilter.value.ts
+apps/inventory/src/web/Gallery/values/JobQuestion.value.ts
+apps/inventory/src/web/Gallery/values/JobView.value.ts
+apps/inventory/src/web/Gallery/values/MonthCheck.value.ts
+apps/inventory/src/web/Gallery/values/MonthComparison.value.ts
+apps/inventory/src/web/Runtime/Api.runtime.ts
+apps/inventory/src/web/Runtime/Form.rules.ts
+apps/inventory/src/web/Runtime/Inventory.runtime.ts
+apps/inventory/src/web/Runtime/Models.runtime.ts
+apps/inventory/src/web/Runtime/OfThisPage.rules.ts
+apps/inventory/src/web/Runtime/Page.atoms.ts
+apps/inventory/src/web/Runtime/Page.runtime.ts
+apps/inventory/src/web/Runtime/Session.runtime.ts
+apps/inventory/src/web/Runtime/Settings.config.ts
+apps/inventory/src/web/Shell/AgentBridge.browser.ts
+apps/inventory/src/web/Shell/App.component.tsx
+apps/inventory/src/web/Shell/AppShell.component.tsx
+apps/inventory/src/web/Shell/AppSidebar.component.tsx
+apps/inventory/src/web/Shell/BrandMark.component.tsx
+apps/inventory/src/web/Shell/PageSkeleton.component.tsx
+apps/inventory/src/web/Shell/Pages.data.ts
+apps/inventory/src/web/Shell/Preload.browser.ts
+apps/inventory/src/web/Shell/Root.component.tsx
+apps/inventory/src/web/Shell/Shell.atoms.ts
+apps/inventory/src/web/Shell/Shell.data.ts
+apps/inventory/src/web/Shell/Shell.rules.ts
+apps/inventory/src/web/Shell/SignOutConfirmation.component.tsx
+apps/inventory/src/web/Shell/SignOutProgress.browser.ts
+apps/inventory/src/web/Shell/SignedIn.component.tsx
+apps/inventory/src/web/Shell/StalePage.component.tsx
+apps/inventory/src/web/Shell/Workspace.component.tsx
+apps/inventory/src/web/Shell/values/AppPath.value.ts
+apps/inventory/src/web/Shell/values/DevelopmentSignIn.value.ts
+apps/inventory/src/web/Shell/values/Initials.value.ts
+apps/inventory/src/web/Telemetry/DevTools.layer.ts
+apps/inventory/src/web/Telemetry/Failures.browser.ts
+apps/inventory/src/web/Telemetry/Failures.layer.ts
+apps/inventory/src/web/Telemetry/Otlp.layer.ts
+apps/inventory/src/web/Telemetry/Otlp.metrics.ts
+apps/inventory/src/web/Telemetry/Telemetry.layer.ts
+apps/inventory/src/web/Telemetry/TraceContext.layer.ts
+apps/inventory/src/web/Usage/ModelCalls.atoms.ts
+apps/inventory/src/web/Usage/ModelCalls.component.tsx
+apps/inventory/src/web/Usage/ModelCallsPage.screen.tsx
+apps/inventory/src/web/Usage/ModelCallsSkeleton.component.tsx
+apps/inventory/src/web/Usage/PastDays.component.tsx
+apps/inventory/src/web/index.css
+apps/inventory/src/web/web.main.tsx
+apps/inventory/telemetry/compose.yaml
+apps/inventory/telemetry/grafana-dashboard-provider.yaml
+apps/inventory/telemetry/inventory-observability.json
+apps/inventory/test/server/AbandonedUploads.slow.test.ts
+apps/inventory/test/server/ActivityModelLines.slow.test.ts
+apps/inventory/test/server/AddressLimit.slow.test.ts
+apps/inventory/test/server/AddressLimit.test.ts
+apps/inventory/test/server/AiCheck.test.ts
+apps/inventory/test/server/ApiSurface.test.ts
+apps/inventory/test/server/Assistant.slow.test.ts
+apps/inventory/test/server/Auth.slow.test.ts
+apps/inventory/test/server/AuthChecks.slow.test.ts
+apps/inventory/test/server/AuthIndexes.slow.test.ts
+apps/inventory/test/server/AuthReference.slow.test.ts
+apps/inventory/test/server/AuthSchema.slow.test.ts
+apps/inventory/test/server/BrowserHandoff.slow.test.ts
+apps/inventory/test/server/BrowserSignOut.slow.test.ts
+apps/inventory/test/server/ConfirmBehind.slow.test.ts
+apps/inventory/test/server/ConfirmPlanStore.slow.test.ts
+apps/inventory/test/server/ConfirmRefusedAfterModel.slow.test.ts
+apps/inventory/test/server/ConfirmReplaceChanged.slow.test.ts
+apps/inventory/test/server/ConfirmResult.slow.test.ts
+apps/inventory/test/server/ConfirmRevision.slow.test.ts
+apps/inventory/test/server/Correlation.slow.test.ts
+apps/inventory/test/server/Crashes.test.ts
+apps/inventory/test/server/Docs.test.ts
+apps/inventory/test/server/Document.property.test.ts
+apps/inventory/test/server/DraftRowsTwice.slow.test.ts
+apps/inventory/test/server/DraftStore.slow.test.ts
+apps/inventory/test/server/FailedWrites.slow.test.ts
+apps/inventory/test/server/HeldItems.slow.test.ts
+apps/inventory/test/server/I18nFill.test.ts
+apps/inventory/test/server/I18nPublish.test.ts
+apps/inventory/test/server/ImportBatchStore.slow.test.ts
+apps/inventory/test/server/ImportBatchesHosted.slow.test.ts
+apps/inventory/test/server/Imports.slow.test.ts
+apps/inventory/test/server/ImportsTwin.test.ts
+apps/inventory/test/server/ItemChecks.slow.test.ts
+apps/inventory/test/server/ItemPages.slow.test.ts
+apps/inventory/test/server/ItemRowStore.slow.test.ts
+apps/inventory/test/server/ItemRowsRebuilt.slow.test.ts
+apps/inventory/test/server/ItemSearch.slow.test.ts
+apps/inventory/test/server/LongReasons.slow.test.ts
+apps/inventory/test/server/MemberStillIn.slow.test.ts
+apps/inventory/test/server/MigrationCommands.slow.test.ts
+apps/inventory/test/server/MigrationsRehoused.slow.test.ts
+apps/inventory/test/server/Model.test.ts
+apps/inventory/test/server/ModelCallCopies.test.ts
+apps/inventory/test/server/ModelFallback.slow.test.ts
+apps/inventory/test/server/ModelGateway.test.ts
+apps/inventory/test/server/ModelRoute.test.ts
+apps/inventory/test/server/NewestFirst.slow.test.ts
+apps/inventory/test/server/OauthColumnChecks.slow.test.ts
+apps/inventory/test/server/Observability.test.ts
+apps/inventory/test/server/OperatorRecovery.slow.test.ts
+apps/inventory/test/server/OtlpHeaders.test.ts
+apps/inventory/test/server/People.slow.test.ts
+apps/inventory/test/server/ProductionIdentity.test.ts
+apps/inventory/test/server/Pwned.live.test.ts
+apps/inventory/test/server/Pwned.test.ts
+apps/inventory/test/server/QueryPlans.slow.test.ts
+apps/inventory/test/server/ReachableSources.test.ts
+apps/inventory/test/server/Reference.test.ts
+apps/inventory/test/server/RefusalLines.test.ts
+apps/inventory/test/server/RequestTelemetry.test.ts
+apps/inventory/test/server/RichSpans.slow.test.ts
+apps/inventory/test/server/ScimLifecycle.slow.test.ts
+apps/inventory/test/server/ScimPostgres.slow.test.ts
+apps/inventory/test/server/ScimUpgrade.slow.test.ts
+apps/inventory/test/server/Security.test.ts
+apps/inventory/test/server/Settings.property.test.ts
+apps/inventory/test/server/SignUp.slow.test.ts
+apps/inventory/test/server/Spans.test.ts
+apps/inventory/test/server/StagePassword.slow.test.ts
+apps/inventory/test/server/StagedTableHeld.slow.test.ts
+apps/inventory/test/server/StorageRefused.slow.test.ts
+apps/inventory/test/server/SuggestionRecorded.slow.test.ts
+apps/inventory/test/server/Suggestions.slow.test.ts
+apps/inventory/test/server/Suggestions.test.ts
+apps/inventory/test/server/TakeBack.slow.test.ts
+apps/inventory/test/server/TakeBackBatch.slow.test.ts
+apps/inventory/test/server/TakeBackCutOff.slow.test.ts
+apps/inventory/test/server/TakeBackPreviewHosted.slow.test.ts
+apps/inventory/test/server/TakeBackSeeded.slow.test.ts
+apps/inventory/test/server/Telemetry.slow.test.ts
+apps/inventory/test/server/Telemetry.test.ts
+apps/inventory/test/server/Tenancy.slow.test.ts
+apps/inventory/test/server/TrialGroups.slow.test.ts
+apps/inventory/test/server/TrialMail.test.ts
+apps/inventory/test/server/TrialMcp.slow.test.ts
+apps/inventory/test/server/TrialOrganization.slow.test.ts
+apps/inventory/test/server/TurnstileFrame.test.ts
+apps/inventory/test/server/WebsiteStartup.test.ts
+apps/inventory/test/server/WhenLeft.slow.test.ts
+apps/inventory/test/server/WhenLeft.test.ts
+apps/inventory/test/server/WorkerFaults.slow.test.ts
+apps/inventory/test/server/WriteLimits.slow.test.ts
+apps/inventory/test/server/fixtures/pascal-literals-before.sql
+apps/inventory/test/server/support/app.ts
+apps/inventory/test/server/support/checks.ts
+apps/inventory/test/server/support/columns.ts
+apps/inventory/test/server/support/confirmAgain.ts
+apps/inventory/test/server/support/files.ts
+apps/inventory/test/server/support/members.ts
+apps/inventory/test/server/support/model.ts
+apps/inventory/test/server/support/plan.ts
+apps/inventory/test/server/support/press.ts
+apps/inventory/test/server/support/saved.ts
+apps/inventory/test/server/support/scim/browserHandoff.ts
+apps/inventory/test/server/support/scim/legacy.ts
+apps/inventory/test/server/support/scim/migrations.ts
+apps/inventory/test/server/support/scim/model.ts
+apps/inventory/test/server/support/scim/options.ts
+apps/inventory/test/server/support/scim/review.ts
+apps/inventory/test/server/support/scim/upgrade.ts
+apps/inventory/test/server/support/spans.ts
+apps/inventory/test/server/support/stored.ts
+apps/inventory/test/server/support/trail.ts
+apps/inventory/test/server/support/trialApp.ts
+apps/inventory/test/server/support/upload.ts
+apps/inventory/test/server/support/view.ts
+apps/inventory/test/stack/Stack.slow.test.ts
+apps/inventory/test/support/cost.ts
+apps/inventory/test/web/Gallery/gridCallbacks.test.ts
+apps/inventory/test/web/Runtime/form.test.ts
+apps/inventory/test/web/Runtime/root.test.ts
+apps/inventory/test/web/Shell/offeredPages.test.ts
+apps/inventory/test/web/Shell/refusals.test.ts
+apps/inventory/test/web/Shell/refusedStorage.test.ts
+apps/inventory/test/web/Shell/samples.test.ts
+apps/inventory/test/web/Shell/session.test.ts
+apps/inventory/test/web/Shell/sessionStoredKeys.test.ts
+apps/inventory/test/web/Shell/themeInit.test.ts
+apps/inventory/test/web/Shell/uploadProgress.test.ts
+apps/inventory/test/web/Shell/workspace.test.ts
+apps/inventory/test/web/Telemetry/failures.test.ts
+apps/inventory/test/web/Telemetry/modelTrace.test.ts
+apps/inventory/test/web/Telemetry/traceContext.test.ts
+apps/inventory/test/web/Usage/pastDays.test.ts
+apps/inventory/test/web/support/page.ts
+apps/inventory/test/web/support/root.ts
+apps/inventory/test/web/support/session.ts
+apps/inventory/test/web/support/toast.ts
+apps/inventory/tsconfig.app.json
+apps/inventory/tsconfig.json
+apps/inventory/tsconfig.node.json
+apps/inventory/tsconfig.public.json
+apps/inventory/tsconfig.test-web.json
+apps/inventory/tsconfig.test.json
+apps/inventory/tsconfig.worker.json
+apps/inventory/vite.config.ts
+apps/inventory/vitest.config.ts
+apps/inventory/vitest.slow.config.ts
+apps/inventory/wrangler.jsonc
+decisions/2026-12-03-the-inventory-model-fills-spanish-catalogs.md
+decisions/2026-12-05-a-member-can-hand-off-a-session-to-another-inventory-browser.md
+docs/reference.md
+docs/terms/inventory-value.md
+docs/terms/reference-point.md
+explorations/agent-autonomy/decisions/2026-12-09-benjamin-names-inventory-import-staging-as-the-staging-account.md
+explorations/better-auth/decisions/2026-12-05-inventory-gets-its-own-google-and-entra-test-clients.md
+explorations/better-auth/research/04-issuer-and-api-reference.md
+explorations/documentation/decisions/2026-12-03-the-reference-is-public.md
+explorations/documentation/decisions/2026-12-03-the-reference-is-static-html.md
+explorations/documentation/research/06-effect-ui-and-the-reference-site.md
+explorations/effect-test-services/research/02-testclock-inventory.md
+explorations/effect-test-services/research/03-testconsole-inventory.md
+explorations/effect-test-services/research/04-testschema-inventory.md
+explorations/federated-knowledge/capture/08-Architecture-Reference.md
+explorations/ideal-architecture/decisions/2026-11-30-reference-grade-closes-at-alchemys-ceiling.md
+explorations/ideal-architecture/decisions/2026-12-01-the-reference-point-is-the-branch-reference.md
+explorations/ideal-architecture/decisions/2026-12-01-the-reference-points-ruleset-is-deployed-later.md
+explorations/ideal-architecture/decisions/2026-12-03-the-reference-point-moves-forward-only.md
+explorations/ideal-architecture/decisions/2026-12-04-temporal-codecs-belong-in-inventory-import.md
+explorations/ideal-architecture/decisions/2026-12-04-the-hook-runs-the-static-reference-test-too.md
+explorations/ideal-architecture/decisions/2026-12-08-the-internals-audit-is-steps-of-reference-grade.md
+explorations/knowledge-source-drivers/research/01-source-inventory.md
+explorations/observability/decisions/2026-11-29-defect-words-with-reference.md
+explorations/observability/decisions/2026-11-29-reference-is-the-trace-id.md
+explorations/observability/decisions/2026-11-29-reference-on-its-own-line.md
+explorations/versioning/decisions/2026-12-15-first-baseline-protects-inventory-v1-and-list-items-mcp.md
+explorations/versioning/research/01-surface-inventory.md
+goals/alchemy-domain-uptake/INVENTORY.md
+goals/better-auth-plugins/history/2026-12-05-composition-reference-and-sign-in-checks.md
+goals/doc-link-inventory/PLAN.md
+goals/doc-link-inventory/SPEC.md
+goals/doc-link-inventory/history/2026-12-15-companion-identities.md
+goals/doc-link-inventory/history/2026-12-15-direct-companions.md
+goals/effect-process-exits/INVENTORY.md
+goals/fallow-burndown/history/2026-12-05-workspace-inventory.md
+goals/identity-keys/history/2026-12-15-service-inventory.md
+goals/inventory-read-compatibility/PLAN.md
+goals/inventory-read-compatibility/SPEC.md
+goals/onepassword-write-route/history/2026-12-15-closing-inventory.md
+goals/pure-accumulation/INVENTORY.md
+goals/pure-accumulation/inventory/Array.md
+goals/pure-accumulation/inventory/Combiner.md
+goals/pure-accumulation/inventory/Filter.md
+goals/pure-accumulation/inventory/Graph.md
+goals/pure-accumulation/inventory/HashMap.md
+goals/pure-accumulation/inventory/HashSet.md
+goals/pure-accumulation/inventory/Iterable.md
+goals/pure-accumulation/inventory/JsonPatch.md
+goals/pure-accumulation/inventory/JsonPointer.md
+goals/pure-accumulation/inventory/Match.md
+goals/pure-accumulation/inventory/Number.md
+goals/pure-accumulation/inventory/Option.md
+goals/pure-accumulation/inventory/PathFilter.md
+goals/pure-accumulation/inventory/Predicate.md
+goals/pure-accumulation/inventory/Record.md
+goals/pure-accumulation/inventory/Reducer.md
+goals/pure-accumulation/inventory/Struct.md
+goals/pure-accumulation/inventory/Take.md
+goals/pure-accumulation/inventory/TextDiff.md
+goals/pure-accumulation/inventory/Trie.md
+goals/pure-accumulation/inventory/Tuple.md
+goals/reference-grade/PLAN.md
+goals/reference-grade/SPEC.md
+goals/reference-grade/decisions/2026-12-03-an-oversized-cell-asks-to-shorten-the-file.md
+goals/reference-grade/decisions/2026-12-03-deploy-the-merge-queue-after-local-proof.md
+goals/reference-grade/decisions/2026-12-03-enable-the-merge-queue-in-place.md
+goals/reference-grade/decisions/2026-12-03-keep-merge-queue-deployment-deferred.md
+goals/reference-grade/decisions/2026-12-03-the-old-held-row-form-goes-with-web-20.md
+goals/reference-grade/decisions/2026-12-03-the-result-line-stays-one-line-on-a-desk.md
+goals/reference-grade/decisions/2026-12-03-the-scan-checks-stay-as-written.md
+goals/reference-grade/decisions/2026-12-03-the-way-out-of-the-alchemy-pin-is-a-goal-run-after-reference-grade.md
+goals/reference-grade/decisions/2026-12-03-why-flagged-keeps-no-tick-box.md
+goals/reference-grade/decisions/2026-12-04-an-oversized-heading-asks-to-shorten-the-column-name.md
+goals/reference-grade/decisions/2026-12-04-shorten-generated-upload-warnings.md
+goals/reference-grade/defects-census.md
+goals/reference-grade/history/2026-12-03-mend-stale-mutants.md
+goals/reference-grade/history/2026-12-03-nofile.md
+goals/reference-grade/history/2026-12-03-queue-and-forward-only-readback.md
+goals/reference-grade/history/2026-12-03-queue-fixture-pair.md
+goals/reference-grade/history/2026-12-03-step-10-map.md
+goals/reference-grade/history/2026-12-03-step-11-reach.md
+goals/reference-grade/history/2026-12-03-step-12-alchemy-ceiling.md
+goals/reference-grade/history/2026-12-03-step-5-access-domain.md
+goals/reference-grade/history/2026-12-03-step-5-access-host.md
+goals/reference-grade/history/2026-12-03-step-5-catalog-contract.md
+goals/reference-grade/history/2026-12-03-step-5-catalog-domain.md
+goals/reference-grade/history/2026-12-03-step-5-catalog-host.md
+goals/reference-grade/history/2026-12-03-step-5-form.md
+goals/reference-grade/history/2026-12-03-step-5-infra.md
+goals/reference-grade/history/2026-12-03-step-5-item-editor.md
+goals/reference-grade/history/2026-12-03-step-5-reader.md
+goals/reference-grade/history/2026-12-03-step-5-review.md
+goals/reference-grade/history/2026-12-03-step-5-suggestion.md
+goals/reference-grade/history/2026-12-03-step-5-tooling-cli.md
+goals/reference-grade/history/2026-12-03-step-5-xlsx.md
+goals/reference-grade/history/2026-12-03-step-6-catalog-web.md
+goals/reference-grade/history/2026-12-03-step-8-done.md
+goals/reference-grade/history/2026-12-03-step-8-every-mutant-applies.md
+goals/reference-grade/history/2026-12-03-step-8-mutants-access-domain.md
+goals/reference-grade/history/2026-12-03-step-8-mutants-catalog-contract.md
+goals/reference-grade/history/2026-12-03-step-8-mutants-review.md
+goals/reference-grade/history/2026-12-03-step-8-mutants-small-contracts.md
+goals/reference-grade/history/2026-12-03-step-8-story-only-mutants.md
+goals/reference-grade/history/2026-12-03-step-9-audit.md
+goals/reference-grade/history/2026-12-03-step-9-line-1.md
+goals/reference-grade/history/2026-12-03-step-9-line-16.md
+goals/reference-grade/history/2026-12-03-step-9-line-18.md
+goals/reference-grade/history/2026-12-03-step-9-line-2-activity.md
+goals/reference-grade/history/2026-12-03-step-9-line-2.md
+goals/reference-grade/history/2026-12-03-step-9-line-4.md
+goals/reference-grade/history/2026-12-03-step-9-line-5.md
+goals/reference-grade/history/2026-12-03-undo-mutation-witnesses.md
+goals/reference-grade/history/2026-12-03-walk-897273c24.md
+goals/reference-grade/history/2026-12-03-xlsx-one-check.md
+goals/reference-grade/history/2026-12-04-hosted-readback.md
+goals/reference-grade/history/2026-12-04-live-queue-merge-runs.md
+goals/reference-grade/history/2026-12-04-step-5-catalog-web.md
+goals/schema-and-unions/census/app-inventory.md
+goals/schema-owned-operations/INVENTORY.md
+packages/access/host/src/AuthReference.config.ts
+packages/access/host/src/ReaderPreferences.adapter.ts
+packages/catalog/domain/src/Review/ItemsOfRow.reference.ts
+packages/catalog/web/test/fixtures/xlsx-expected/built-bare-references.json
+packages/client/test/Reference.test.ts
+packages/drivers/quickbooks-online/spec/inventory.json
+packages/foundation/modeling/github-references/LICENSE
+packages/foundation/modeling/github-references/ledgers/docs-categories-reviewed.json
+packages/foundation/modeling/github-references/ledgers/docs-reviewed.json
+packages/foundation/modeling/github-references/package.json
+packages/foundation/modeling/github-references/src/ClosingList.ts
+packages/foundation/modeling/github-references/src/IssueReferences.ts
+packages/foundation/modeling/github-references/src/KeywordFamily.ts
+packages/foundation/modeling/github-references/src/internal/identity.ts
+packages/foundation/modeling/github-references/src/internal/lines.ts
+packages/foundation/modeling/github-references/test/ClosingList.coverage.test.ts
+packages/foundation/modeling/github-references/test/ClosingList.property.test.ts
+packages/foundation/modeling/github-references/test/ClosingList.test.ts
+packages/foundation/modeling/github-references/test/Identity.test.ts
+packages/foundation/modeling/github-references/test/IssueReferences.coverage.test.ts
+packages/foundation/modeling/github-references/test/IssueReferences.property.test.ts
+packages/foundation/modeling/github-references/test/IssueReferences.test.ts
+packages/foundation/modeling/github-references/test/KeywordFamily.property.test.ts
+packages/foundation/modeling/github-references/test/KeywordFamily.test.ts
+packages/foundation/modeling/github-references/test/support/fcRuns.ts
+packages/foundation/modeling/github-references/test/support/harvest.ts
+packages/foundation/modeling/github-references/test/support/spellings.ts
+packages/foundation/modeling/github-references/tsconfig.json
+packages/foundation/modeling/github-references/tsconfig.test.json
+packages/foundation/modeling/github-references/vitest.config.ts
+packages/foundation/modeling/markdown/src/internal/blocks/linkReferenceDefinition.ts
+packages/foundation/modeling/markdown/src/internal/inlines/footnoteReference.ts
+packages/foundation/modeling/markdown/src/internal/references.ts
+packages/foundation/modeling/markdown/test/internal/blocks/linkReferenceDefinition.coverage.test.ts
+packages/foundation/modeling/markdown/test/internal/blocks/linkReferenceDefinition.property.test.ts
+packages/foundation/modeling/markdown/test/internal/references.coverage.test.ts
+packages/foundation/modeling/markdown/test/internal/references.property.test.ts
+packages/foundation/ui-system/ui/src/ReferenceLine.component.tsx
+packages/infra/src/Inventory.stack.ts
+packages/infra/src/InventoryDev.stack.ts
+packages/infra/src/InventoryLocal.stack.ts
+packages/infra/src/InventoryPreview.stack.ts
+packages/infra/src/OpReferences.rules.ts
+packages/infra/src/OpReferences.stack.ts
+packages/infra/test/InventoryLocalSettings.test.ts
+packages/infra/test/OpReferences.secrets.property.test.ts
+packages/infra/test/OpReferences.test.ts
+packages/ontology/generated/inventory.owl.ttl
+packages/ontology/generated/inventory.skos.ttl
+packages/tooling/tool/app-map/targets/inventory-dev-import.json
+packages/tooling/tool/app-map/targets/inventory-dev.json
+packages/tooling/tool/app-map/targets/inventory-preview-signed-in.json
+packages/tooling/tool/app-map/targets/inventory-preview.json
+packages/tooling/tool/app-map/targets/inventory.json
+packages/tooling/tool/cli/test/ReferenceWorkflow.test.ts
+scratchpad/experiments/documentation-site/Reference.model.json
+scratchpad/experiments/documentation-site/Reference.rules.ts
+scratchpad/experiments/documentation-site/Reference.schema.ts
+scratchpad/experiments/documentation-site/ReferencePage.component.ts
+
+$ /usr/bin/zsh -lc "ls -la .scratch/reference-trials; git ls-tree -r --name-only 9b1febab28 -- docs kit packages/kit | rg 'reference|kit|context'"
+total 4
+drwxr-xr-x 1 [user] [user]   66 Dec 15 06:29 .
+drwxr-xr-x 1 [user] [user]   68 Dec 15 06:29 ..
+drwxr-xr-x 1 [user] [user] 1628 Dec 15 06:29 field
+-rw-r--r-- 1 [user] [user] 1814 Dec 15 06:29 outside.log
+drwxr-xr-x 1 [user] [user]  790 Dec 15 06:29 reference-outside
+docs/kit.md
+docs/reference.md
+docs/terms/kit.md
+docs/terms/reference-point.md
+
+$ /usr/bin/zsh -lc 'git show 9b1febab28:docs/reference.md; ls -A .scratch/reference-trials/reference-outside; git show 9b1febab28:CLAUDE.md'
+---
+type: Guide
+title: The reference point
+description: "Where an agent from another project reads this repository: the branch `reference`, the last commit whose push run of main passed, which CI advances after a passing run and which a ruleset protects from deletion and rewrites."
+tags: [tooling, reference]
+---
+
+# The reference point
+
+What is where, generated from the structure (each module kind with the one file to copy and the laws that hold it,
+and the standards), is [the map](map.md).
+
+Read this repository at the branch **`reference`**, not at `main`. It is the last commit of `main` whose push run of
+CI passed, every job of it: `main` can be red for the minutes between a merge and its fix, and `reference` is not.
+
+```bash
+git clone -b reference https://github.com/beep-effect/inventory-import.git
+git fetch origin reference   # in a clone you have, to bring it up to date
+```
+
+If you make a feature branch from this checkout and open a pull request, follow the
+[first-push instructions for a fresh HTTPS clone](publication.md#first-push-from-a-fresh-https-clone).
+
+## What moves it
+
+After a push run of `main` passes, `.github/workflows/reference.yml` runs `bun run beep ci reference
+<commit>`, which moves the branch forward to the commit that run checked:
+
+- the first time, it makes the branch at that commit;
+- when the branch is behind the commit, it moves it there, by a push that is never forced;
+- when the branch already holds the commit (an older commit's run that passed after a newer one's), it stays;
+- when `main`'s history does not hold the commit, or the branch was moved off `main`'s history, it refuses and the
+  job fails.
+
+A failed or cancelled run moves nothing: the workflow's one job runs only when CI's run concluded `success`.
+
+## Who else may push it
+
+No one should. The ruleset "reference point" in `packages/infra/src/GitHub.stack.ts` refuses the branch's deletion and
+every rewrite to everyone, an admin too, with no bypass, so the branch only moves forward. It does not refuse a push
+forward: GitHub refused GitHub Actions as the ruleset's one bypass before the repository moved to the organization, so
+someone with write access could move the branch to a commit of `main` that CI did not pass. Only the workflow is
+meant to move it. The ruleset is live. Decisions: [the reference point is the branch
+`reference`](../explorations/ideal-architecture/decisions/2026-12-01-the-reference-point-is-the-branch-reference.md),
+and [it moves forward only](../explorations/ideal-architecture/decisions/2026-12-03-the-reference-point-moves-forward-only.md).
+.agents
+.claude
+.codex
+.dev.vars.example
+.git
+.gitignore
+.mcp.json
+.oxfmtrc.json
+.oxlintrc.json
+.syncpackrc.json
+AGENTS.md
+CLAUDE.md
+README.md
+beep.json
+bun.lock
+components.json
+docs
+index.html
+migrations
+node_modules
+package-lock.json
+package.json
+public
+scripts
+src
+test
+tsconfig.app.json
+tsconfig.base.json
+tsconfig.json
+tsconfig.node.json
+tsconfig.test.json
+tsconfig.worker.json
+vite.config.ts
+vitest.config.ts
+wrangler.jsonc
+# Working in this repo
+
+Standing context for any coding agent here (`AGENTS.md` points to it): what the app is, how we work and the rules
+for an import. The rest of the standing rules live under `docs/`, one file a subject, each linked from "Where the
+rest is" below; read the one a task touches before starting it.
+
+## What this is
+
+Inventory import: an operations admin moving off spreadsheets loads inventory items in bulk from a messy .csv or
+.xlsx, sees what was fixed for them, settles what is wrong in the app, and knows exactly what got in. It began as a
+one-hour build on Benjamin's own project starter; `README.md` says so in its opening lines, and `DECISIONS.md` holds
+the product decisions made then.
+
+**The person's experience comes first.** The more the app does for the person using it, and the less effort it asks
+of them, the better. Every other rule here serves that, or stays out of its way.
+
+**Benjamin decides priorities and product questions.** When you are unsure what he wants, ask him instead of guessing
+on anything that is costly to undo.
+
+**Where the work is going** is in `explorations/` (questions being shaped: research, decisions, a brief) and `goals/`
+(work with a definition of done: `SPEC.md` and `PLAN.md`). Their READMEs state the scheme and the graduation rule. Run `bun run beep docs links explorations/<slug>` to list a packet’s goals and their current status.
+The direction is `explorations/ideal-architecture/`, graduated into its goals: a bun + Turborepo workspace in
+beep-effect's model-first package shape. Its decisions stay the binding architecture log: binding where a
+decision is answered; an open one is Benjamin's, not yours. Each other packet's decisions bind its own goals. A
+packet's decisions are its frozen `DECISIONS.md` (to 2026-11-29) and the files of its `decisions/` folder (since).
+Keep the `PLAN.md` of the goal you work on current as you work.
+
+**Before building, read `docs/index.md` and the standards under "Read before building" in `docs/standards/`**:
+Benjamin's rules, each with its check; the ones the person feels come first. Look up the rest, and `docs/reviewing/`
+before calling a screen done.
+
+**Before writing or changing any Effect Schema, read `docs/standards/schema-first.md`**: Benjamin's schema rules
+(SF-1 to SF-10), each with its check. They bind every new package and all code as it moves into one.
+
+**Every Effect import follows `docs/standards/effect-imports.md`** (beep-effect's rules): each module whole from its
+own path under its one name (`import * as O from "effect/Option"`, `import * as HttpClient from
+"effect/http/HttpClient"`), never from `"effect"` or a folder of modules such as `effect/http`; only `pipe`, `flow`,
+`identity` and `dual` are picked by name, from `effect/Function`. `bun run check` fails on anything else and prints
+the line to write; `bun run beep laws imports --write` repairs code, and so do `bun run lint:fix` and the pre-commit hook. The order of the imports, which path reaches which file, React and the app's `@/` follow
+`docs/standards/imports.md` (IM-1 to IM-9).
+
+## How we work
+
+- **Design before code.** Schema first, then the Effect `Context.Service` contract, then the implementation. For
+  anything larger than a small fix, say what you will build, what you will leave out and how you will check it.
+- **Smallest thing that is true.** A working plain version first, then improve it. Never leave the app broken between
+  commits.
+- **Use what exists before building.** Before writing a reader, a table, a review screen, an upload or a service,
+  look for one in this project (`docs/kit.md`, `docs/index.md`). For a screen behaviour, use the template's own
+  helper first: the upload's atoms (`startUpload`, `uploadState`, `cancelUpload`: a file read in a worker and sent up
+  in pieces, with progress and Cancel), `useSavedProgress` (a refresh loses nothing), the review region's undo,
+  `sayError` (words for any failure). A new package of an offered family is made with `bun run beep create-package
+  <name> --family <family>`, never by copying a sibling (`docs/standards/new-packages.md`).
+  Building a second one is a decision for Benjamin, with the reason the first does not fit.
+- **Commands only, never a script** (Benjamin, 2026-11-29; `docs/standards/commands-only.md`). Anything run is an
+  `effect/cli` command in a `*.command.ts` on the `bin.main.ts` of the CLI that owns it: the app's
+  (`apps/inventory/cli`), the repository's (`bun run beep`), or a package's own. No `.mjs`, `.sh` or `.py` file, no
+  `scripts/` folder, no `.ts` run directly, no `node -e` in a `package.json`, no inline script in a workflow.
+  `bun run check` refuses each (`scripts:check`), wherever it is: the law has no ledger, since `goals/commands-only`
+  ported every script it listed. An exception is Benjamin's to give: ask, never add one.
+- **Commit at each working step** with a conventional header such as `fix(repo-cli): install the trailer hook`. The
+  scope names a place (workspace, exploration, `scratch` or `repo`). The `Change-Class:` trailer lists the classes
+  derived from staged paths. Add `doc-comment` for a documentation comment. The hook also fills `Advances: goals/<slug>`
+  on a goal branch. Append `#<step>` to name a numbered plan step. Check with `bun run beep commits check origin/main..HEAD`.
+  CI reports these findings during the observation week. Run `bun run check:changed` before every commit and
+  the [publication checks](docs/publication.md) before publishing. The pre-push hook runs the first stage of CI's plan for the
+  prospective merge, the laws the change touches; the heavier checks are CI's. Run `bun run format -- <your files>` if the format check fails. If you commit while the check fails, say so with the
+  reason in the commit message.
+- **Prove it, then say it.** Check a change in the running app or with a test before calling it done. Report what you
+  checked and what you did not. "Not verified" is an acceptable sentence. A claim you did not check is not.
+- **Look at it.** A change to what the person sees is done only when it was seen on screen, and your message says
+  what you typed and what you read ("row 12: typed 8 in Quantity, it reads 8 pcs, Ready"). A test or an API call
+  alone is not enough: it can pass on a field the screen does not use. Where nobody looked, say "not seen on screen".
+  Never change stored rows by hand to reach a case: show it from a real import on a fresh database, or write "seen on
+  a row edited by hand". Look in the headless browser (`mcp__playwright__*`). Screenshots go to `.scratch/shots/`
+  (git-ignored); what they showed is written down as text. For the import's flow (its screens, its counts, its
+  confirm), run the `verify-import` skill first: it drives the sample file from the first screen to the Result step
+  and checks the counts agree; then look by hand at whatever it does not cover.
+- **Decisions by dialog.** Ask Benjamin through the harness's own ask tool (`AskUserQuestion` in Claude Code).
+  Ask at most four questions a round, most consequential first, with two to four options each, within the tool's
+  limits. Put your recommendation first with its label ending "(Recommended)" where the tool allows it, in every question, and
+  mark no other; in Claude Code a hook refuses a question without it (`bun run beep hook ask`). Give the
+  reason and what happens to the person's data. A question on the data is one rule about one kind of record, with
+  the count of rows it touches and one example. Look in the files before asking how records match. Start everything
+  no open decision blocks before asking, and build nothing his answer would change. Write each answer down at once,
+  each as its own file named `<date>-<slug>.md`, never a line added to a `DECISIONS.md` (those are frozen, and
+  `bun run check` refuses an edit). Product decisions go in the root's `decisions/` in his voice ("I chose; the agent
+  recommended the same" or "I chose against the recommendation"). Architecture decisions go in the exploration's
+  `decisions/`. The frontmatter is `type: Decision`, `title`, `date` and `state` (`open`, `answered` or
+  `superseded`), and a decision `main` does not hold yet also says who chose (`chose: benjamin`, or `orchestrator`
+  when he delegated it), how it was asked (`asked: dialog`, `chat` or `delegated`), the labels offered (`options:`, a
+  list), the one recommended (`recommended:`) and the answer (`answer:`, one of the labels, or his own words when he
+  answered outside them); an open one carries `options` and `recommended` only (both examples are in
+  `.agents/skills/grill-with-docs/ADR-FORMAT.md`; `bun run check` refuses a new decision without them). `bun run beep
+  decisions list` prints them, `bun run beep decisions list --against <packet>` those taken against the
+  recommendation, and `bun run beep decisions move` moves an entry a
+  branch added to a frozen log. A decision `main` holds as answered is never edited (`bun run check` refuses it; a
+  link's target may be repaired and `governs:` follows the code): a change of mind is a new answered file whose
+  `supersedes:` names the old one by its path without `.md` (`#<part>` for one part of it; an open decision supersedes
+  nothing), and `bun run beep decisions supersede <new file>` marks the old one. Omit the dialog’s ` (Recommended)`
+  suffix from every stored label. For a question with several answers, offer the sets as labels (for example, “All
+  four” and “The first three”) and write one label each in `recommended` and `answer`. A decision that `main` holds
+  as answered or superseded cannot gain any of these fields. One that `main` holds as open may gain them when
+  answered; any supplied fields must be valid. A sub-agent or headless run hands the question and options up under
+  **Needs Benjamin**. The orchestrator asks him with its own tool. The hand-back states the pull request address, if
+  there is one, and whether anything needs him. If nothing does, say "Nothing needs Benjamin."
+  When Benjamin confirms a delegated choice, record his words in a new dated, answered decision with
+  `chose: benjamin` and `confirms:`. List each whole decision once by its quoted path without `.md`.
+  Leave the earlier files intact. Run `bun run beep decisions list --unconfirmed` to find outstanding choices.
+- A decision may name the one goal, numbered step or exploration it decides with a scalar `decides:`, for
+  example `decides: goals/forms#7`. Its folder already establishes packet membership. A product decision may
+  omit the field. `bun run beep docs packet goals/forms` prints the goal's files, its deciding files and cited frozen logs.
+- **Sign-ins.** Try the API or CLI first. In a browser, paste the password and one-time code from 1Password with
+  `op-clip`. If a passkey with no other method, a device approval or a CAPTCHA stops you, name the screen and
+  ask with the harness's ask tool. Write no script for Benjamin to run. See [Asking Benjamin](AGENTS.md#sign-ins-and-credentials).
+- **Do it yourself.** Store secrets, mint tokens, sign in, change console settings, deploy outside production,
+  push your feature branch, pick a free port and run your own dev server, remove your own merged worktree, and
+  merge your own green pull request through the gate. Run checks without a slot. Plan these as your work.
+  Use Alchemy or the API first for staging, previews, the GitHub stack and account settings. Record account
+  changes in the goal plan. See [deploy and account settings](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md),
+  [merge through the gate](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-merge-through-the-gate-when-green.md) and [pushes, ports, checks and cleanup](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-push-ports-slots-and-cleanup-need-no-ask.md).
+- **Still his.** Product and architecture decisions, production releases and production data exports. The
+  [hard stops](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-the-hard-stops-are-money-deletion-people-and-dns.md) also stay his whatever a goal says. They cover payment methods and
+  paid plans, deleting or archiving a 1Password item or vault, deleting a repository, database or resource that
+  holds data, adding or removing organization or account members, and DNS or registrar records of a live domain.
+- **Product decisions are Benjamin's.** What a rule means, which outcome a kind of row gets, who may do what, a
+  threshold, how an ambiguous value is read, what a second load does to a changed record: each is his, not a default,
+  even one that only holds rows back.
+- **Report to the orchestrator the record names.** The holder is the thread `bun run beep orchestrator who` prints,
+  never one you remember. It reaches an owner with `bun run beep orchestrator route <pr>`. Holding the role follows
+  the `orchestrate` skill (goals/orchestrate).
+- **Finished work becomes a pull request, without being asked** (Benjamin, 2026-11-26). Work is done on a branch,
+  never on `main`. Agents publish their current feature branch with `bun run beep push`. The
+  [publication guide](docs/publication.md#push-a-feature-branch) covers credentials and the pre-push check.
+  Then open a pull request into
+  `main` with `bun run beep pr open --title <title> --body-file <md>`: a title in the
+  commit style, and a body that says what changed, what was checked and what was not. It ends the body with a
+  provenance footer naming the session that owns the pull request. A branch that already has a pull request is
+  pushed again, not given a second one, and `bun run beep pr open` is run again after the push. A body is replaced
+  with `bun run beep pr body <n> --body-file <md>`, never `gh pr edit --body`. A branch built on another unmerged
+  branch says so in its body. Say the pull request's address in the hand-back. Opening one starts CI and, by the
+  deploy workflow, the pull request's preview (`docs/releasing.md`): that is the workflow's deploy, not the agent's.
+  A sub-agent given a lane of a split commits and hands back; the agent that owns the branch pushes and opens the
+  pull request.
+- **Worktrees go under `.claude/worktrees/<lane>`**, where the Claude app puts them; the global rule that puts
+  workstation apps' worktrees under `~/YeeBois/workstation-apps/worktrees/` does not cover this repository. Once your
+  worktree's commit is in main and the worktree is clean, remove it without asking (`git worktree remove`, then
+  `git worktree prune`) and delete its local branch. List any worktree with changes or an unmerged branch for
+  Benjamin. Never remove it.
+- **Never** commit a secret. Never push to `main` or a `release/*` branch, force-push or push a tag. Merge your own
+  green pull request on work Benjamin has started and tell him after it lands.
+- **A goal is done when a command says so, never before** (Benjamin, 2026-12-04). A goal packet is done when all its
+  success criteria are met and its pull requests are all merged into `main`, and the one proof is
+  `bun run beep goals done <slug>` printing `goals/<slug>: complete`. Until it printed that in your run, never say
+  the goal is complete and never mark it complete in your harness (Codex: its goal tool; Claude Code: the `/goal`
+  condition in [goals/README.md](goals/README.md#running-a-goal-with-goal)). Launching `/goal` on a packet is his ask
+  for the merge of that goal's pull requests when green, through the gate below and nothing else: no deploy, and no
+  step the plan names as his. Wait for checks and merges inside the turn (the gate's `--wait`, run in the
+  background), never by ending it. Where the work left is his, ask him with the ask tool and hold the turn.
+- **Merge through the gate** with `bun run beep pr merge <n> --wait --head <sha>`. The gate refuses while `main` or the
+  pull request's own run is red, and submits that head at once, to `main`'s merge queue with GitHub's enqueue (where
+  `main` has no queue, `gh pr merge --match-head-commit`); when `main` has moved since that run,
+  `main`'s merge queue checks the head merged with it before it lands (Benjamin, 2026-12-04; where `main` has no
+  queue, the gate checks that merge here first). It deletes the branch. `--auto` is gone: it merged later, on a `main`
+  nobody checked (Benjamin, 2026-11-30). The Bash hook refuses `gh pr merge`.
+
+## Rules for an import
+
+An import is judged on being coherent for the person importing the file. These rules cover where an import usually
+goes wrong.
+
+- **The task's words are the data model.** Where a requirement says what one record is ("each row is one ..."),
+  tables and keys follow it literally: two rows that look alike are still two records, never merged, summed or
+  dropped unless it says so. A row rule that rests on your inference, not on a stated requirement or a recorded
+  decision, is a question for Benjamin before it is built.
+- **The person decides; the app proposes.** Never change a value silently. Every normalisation (a unit spelling, a
+  date format, a trimmed code, a guessed match) is shown as before and after, can be accepted for all similar rows
+  at once, and can be rejected. If two readings are possible (03/04 as a date, the newer of two revisions, which of
+  two duplicates wins), it is a question for the person, not a default. A question with no default may still carry a
+  suggestion, said in words with its reason ("40 L, as 6 of 7 lines say (suggested)"), never preselected.
+- **One decision where one settles a column.** When one reading explains a whole column or file (a date format, a
+  unit spelling), propose it once with its evidence as counts from the file, before any question row by row, and list
+  the rows it does not explain for a look. A row the proposal does not explain is never loaded without a word.
+- **The outcomes, and they add up.** What happens to a row is Ready, Needs a decision, Cannot import, Left out (the
+  person, or a keep they chose, left it out) or Already there (a second import found it stored), and every count on
+  screen and in the documents uses those names (Benjamin, 2026-11-29: five, as the screens count). They add up to
+  the rows in the file, shown on screen. Offering a fix does not change a row's outcome: a row that cannot be
+  loaded as written is counted there, with the fix offered beside it. A row that could be right is never
+  auto-accepted, and a one-click "accept all suggestions" never includes rows that are probably wrong.
+- **Every row that is left out has a reason** a person can act on, naming the column and the value, and the left-out
+  rows can be downloaded with their reasons. No empty reason cells.
+- **Show totals before the commit**: row counts, and the sums that matter (value per currency, a quantity per item),
+  so the person can compare them with the source. If the file has its own total row, use it as a check, not as data.
+- **Nothing is written until the person confirms**, and the confirm button says what it will do ("Import 149
+  items"). The server runs the same pure review function as the preview and refuses what the preview refused.
+- **After Confirm, the result tells the whole truth**: what was imported, changed and left out, the left-out in named
+  parts with counts and reasons that add up to the rows in the file, each number read back from what is stored
+  (`docs/standards/after-confirm.md`).
+- **A confirmed import can be taken back** while its records are unchanged: one atomic write, a changed record kept
+  and named, the take-back recorded (`takeBack` in `packages/catalog/host/src/ImportStore.adapter.ts`, the Result step's button).
+- **A second import of the same file adds nothing** and says so, counted from what is stored. Keys are normalised
+  before comparing (case and spaces; punctuation is kept, so SHH-9574 and SHH9574 are two items: Benjamin,
+  2026-11-29). Whether a re-import of a changed row updates it, keeps what is stored or asks is Benjamin's decision
+  (recorded in `DECISIONS.md`), and is said before Confirm.
+- **Money is whole cents read from the digits**, never `Math.round(Number(x) * 100)`: "1.005" becomes 100.
+- **Check the domain rule, not just the type.** A quantity of 21.5 is a number and still wrong for an item counted
+  in Each. Ask what each column means for this business before accepting it.
+- **The sample file is one click away.** The samples live in `public/samples/`. The first screen offers "Use the
+  sample file", which loads it through the same code path as a chosen file, and a plain download link beside it. Whoever opens the app should reach the review without hunting for a file.
+- **Read everything in the file**: notes sheets, remarks, header blocks and footers often hold the rule that
+  decides a case.
+- **Reference data that already exists** (such as a catalogue) is a seed migration for one organization only, so
+  the other proves tenancy. Generate the `INSERT` migration from its file with a short throwaway script (never committed); do not type
+  rows by hand.
+- **Say only what you checked.** A claim in `DECISIONS.md` that the server re-validates is checked by sending the
+  server a bad row.
+
+## UI, in short
+
+The house style for screens of dense business tables: quiet chrome, a hairline grid, numbers that line up, and colour
+only where it means something. Every rule of it is in [docs/ui.md](docs/ui.md): read it before building or
+changing a screen. The ones a change breaks most often:
+
+- Compose the installed components (`@inventory/ui`); colour comes from the theme's tokens only. `bun run check`
+  refuses a raw `button` or `input`, a hex value and a palette colour.
+- Status is words plus colour through `StatusPill`, and the words are set once (`defaultReviewWords`,
+  `importWords`).
+- One filled primary button per surface, last in the top-right action group.
+- State is atoms: `bun run check` refuses `useState`, `useMemo`, `useEffect` and the other React state hooks in our
+  own code.
+
+## Where the rest is
+
+Each section below moved out of this file word for word on 2026-11-26; its heading is unchanged, so a pointer to
+`CLAUDE.md`, "<section>" finds it in the file named here.
+
+| Section | File |
+| --- | --- |
+| What is there (the frame, sign-in, the import's four steps, Items, Activity, People, the model service) | [docs/architecture.md](docs/architecture.md) |
+| Layout (every folder, and which package may import which) | [docs/architecture.md](docs/architecture.md) |
+| Skills, Sub-agents | [docs/agents.md](docs/agents.md) |
+| Commands (which runner, every root and app command, a second dev server, running with AI turned off; generated, never edited by hand: `docs/standards/commands-only.md`) | [docs/commands.md](docs/commands.md) |
+| Adding a feature: follow the Items example | [docs/building.md](docs/building.md) |
+| Effect (version 4), The model's blocks: what Verify reads, Tests | [docs/building.md](docs/building.md) |
+| What the type-check enforces | [docs/laws.md](docs/laws.md) |
+| Platform: Cloudflare Workers and D1, Identity and permissions, AI features, Comments and documentation | [docs/building.md](docs/building.md) |
+| UI | [docs/ui.md](docs/ui.md) |
+
+Paths in this file and in `docs/` that start `src/`, `test/`, `migrations/`, `public/` or `scripts/` are inside
+`apps/inventory/`.
+
+$ /usr/bin/zsh -lc 'git status --short; cat README.md; cat package.json; rg --files src test docs | head -100'
+# Reference Outside
+
+TODO: one sentence on what this app does and who it is for. This page stays short: what the app is,
+how to run it and what to try first come before anything else.
+
+## Run it
+
+Needs Bun and Node 22 or newer. Nothing else: no Docker, no accounts, no keys. In a fresh clone, one command installs
+and starts it:
+
+```bash
+bun install && bun run dev
+```
+
+Open http://localhost:5173. In development the app opens already signed in, as the first test account, Dana
+Whitfield, admin of Example Works (test); the others are one click away in the menu under her name. The
+database is a local SQLite file created on first run. `npm install && npm run dev` works too. Both lockfiles are
+committed.
+
+What to try first, on the sample file (`public/samples/records.csv`, also as `.xlsx`):
+
+1. On Import, press "Use records.csv". The rows go up in pieces, and the review opens with the rows that need
+   you: an empty code, a unit written two ways ("ea", "kg"), one code on two rows with different values, a date that
+   reads two ways ("03/04/2026") and a quantity with a comma ("1,250").
+2. Accept the "kg" proposal for its group, pick a reading of the date, keep one of the two rows, leave one out, undo
+   and redo; then press the button that says how many records it will import. The result counts what was stored.
+3. On Records, search "brakcet" (one letter wrong) and ask the assistant "sort by quantity descending and only
+   Kilogram": with no key its rules answer, and it says so. Load the same file again: nothing is created twice.
+   Back on the result, take the import back.
+
+TODO(after turning Record into your app's thing): the same three steps on your own sample file, each one
+walked in the browser exactly as written here.
+
+AI features are optional. To turn them on, copy `.dev.vars.example` to `.dev.vars` and add an OpenRouter key (or a
+Vercel AI Gateway key). Without a key the app says so and uses its non-AI path.
+
+The API reference (Scalar) is at http://localhost:5173/api/v1/docs while `bun run dev` runs; the OpenAPI document is
+at `/api/v1/openapi.json` in development and production. Logs: `LOG_LEVEL` and `LOG_FORMAT` in `.dev.vars` (valid
+values in `.dev.vars.example`). After pulling a change to `migrations/0001_init.sql`, run `bun run db:reset` once.
+
+| Command | What it does |
+| --- | --- |
+| `bun run dev` | App and API on http://localhost:5173, signed in as the first test account in development |
+| `bun run check` | Type-check with Effect diagnostics, lint, format check and the fast tests |
+| `bun run check:full` | Type-check with Effect diagnostics, lint, format check, every test, and a check of `docs/` |
+| `bun run test` | Every test, fast and slow (Vitest, on Node) |
+| `bun run db:reset` | Start again with an empty database (restart `bun run dev` afterwards) |
+| `bun run preview` | The production build on http://localhost:4173, with every security header, compressed as Cloudflare compresses it (`PREVIEW_COMPRESSION=off` sends it as it is) |
+| `bun run build:report` | The production build, and what each of its chunks is made of (`.scratch/bundle/client.html`, a treemap) |
+| `bun run auth:schema` | After a change to Better Auth's options, prints the migration it still needs (Node 22.18 or newer) |
+| `bun run deploy:setup`, then `bun run deploy` | Host it on Cloudflare (both need a Cloudflare login) |
+
+### Signing in
+
+Sign-in is real: Better Auth, with email and password, sessions, organizations and three roles. Nobody has to sign
+up: `bun run dev` adds five test accounts in two organizations, and the sign-in page offers each in one click (their
+password is `local-test-password`). In development the app signs in as the first of them by itself, through a real
+session, unless you signed out in that tab; a production build always shows the sign-in page and offers none:
+
+| Email | Role |
+| --- | --- |
+| `dana@example-works.test` | admin of Example Works (test), viewer of Sample Supply Co. (test) |
+| `marcus@example-works.test` | editor, Example Works (test) |
+| `priya@example-works.test` | viewer, Example Works (test) |
+| `elena@sample-supply.test` | admin, Sample Supply Co. (test) |
+| `tom@sample-supply.test` | editor, Sample Supply Co. (test) |
+
+"Create an account" makes a new person and their own organization, which they are the admin of. Someone in two
+organizations switches in the menu under their name.
+
+Sessions are signed with `BETTER_AUTH_SECRET`. The first `bun run dev` writes a random one into `.dev.vars`
+(git-ignored) when that file has none, so there is nothing to set up; to make your own, run `openssl rand -base64 32`
+(`.dev.vars.example` has the line). A deployed copy needs `wrangler secret put BETTER_AUTH_SECRET`: a production build
+refuses to start without it.
+
+New passwords can be checked against known data breaches (Have I Been Pwned: only the first five characters of the
+password's SHA-1 hash are sent). `PWNED_PASSWORD_CHECK` turns it on: on in a production build, off in development.
+While it is on, sign-up is refused whenever the service cannot be reached (no connection, or a network that blocks it),
+so turn it on locally only with a connection. The test accounts are offered while `TEST_ACCOUNTS` is on (development;
+off in a production build). [docs/auth.md](docs/auth.md) says how it is wired.
+
+### Optional: HTTPS in development
+
+`bun run dev:https` serves the app over HTTPS with a certificate for localhost, so it behaves as a deployed copy (an
+`https:` origin, Secure cookies, HSTS). It is not needed: `bun run dev` is the normal way. It needs
+[mkcert](https://github.com/FiloSottile/mkcert); the first run makes a certificate in `.wrangler/certs`. Run
+`mkcert -install` once if you want the browser to trust it without a warning (it adds mkcert's local authority to
+your trust store, so it is your call). To use your own certificate instead, set `DEV_HTTPS_CERT` and `DEV_HTTPS_KEY`
+to its PEM files. Pass Vite options after `--`: `bun run dev:https -- --port 5174`.
+
+## What is in the repository
+
+A working app around a neutral example record (a code, a name, a quantity in a unit, a price, a date and a note):
+
+- The frame (sidebar, breadcrumb, page header; the sidebar lists only screens that exist), and sign-in with Better
+  Auth on D1: organizations, roles, sessions, rate limits, one-click test accounts.
+- An import in four steps (`src/web/pages/import/`): upload in pieces, match columns, review every row with the
+  review region (`docs/review-table.md`), and a result counted from what is stored, with a take-back.
+- The Records page (paged by the server, one forgiving search box, a table assistant), Activity and People.
+- One AI service on the Vercel AI SDK with one daily allowance of model calls; without a key its rules answer.
+- The toolchain: Vite, React, Tailwind, every shadcn/ui component and more from Dice UI's and tablecn's registries
+  (MIT; `docs/kit.md` says what was changed), Effect, Wrangler, Vitest, a .csv and .xlsx reader, and syncpack.
+- `CLAUDE.md`, and the skills and agents my coding agent works from. Some skills are mine (`/references`, `/verify`,
+  `/qa`); the rest are vendored
+  unchanged, and [.agents/skills/README.md](.agents/skills/README.md) credits each author and licence.
+- Better Auth's six skills and its docs server (read only), for sign-in work. Their repository has no licence file.
+- `docs/`: my standards for this work, each rule with its check, and guides to the kit and the review region.
+- A session record. `bun run session` turns the hook-written log into `docs/session/`.
+- The skills, documentation and practices in this repository come from years of building software, including Rocket
+  Inventory, a warehouse-management product I designed, built and led, where I designed its inventory import and
+  review features.
+
+## How it is put together
+
+One package, one runtime. `bun run dev` runs a Cloudflare Worker locally in workerd, next to the React app.
+
+```
+src/domain/   Schemas and pure rules (Effect Schema)
+src/api/      The HTTP contract, shared by server and browser (Effect HttpApi)
+src/server/   Worker: services, handlers, identity, the AI service
+src/web/      React 19, Tailwind 4, shadcn/ui, TanStack Query
+migrations/   D1 (SQLite) schema
+```
+
+The browser calls the API through a client derived from the contract in `src/api/`, so payloads and errors are typed
+end to end. Storage is Cloudflare D1.
+
+### New to Effect
+
+Effect runs the server because it gives a lot for little code. Every request and every function written with
+`Effect.fn` is a span, and log lines carry who acted: the identity middleware stamps them, and one short file sets
+the log format (`src/server/Observability.ts`). In development Effect DevTools can show the spans, the browser's and the
+Worker's (`.dev.vars.example`). Errors a caller can act on
+are part of each function's type, so a missing case fails the type-check, not a request. One contract serves the
+server and the browser. Start with `src/api/v1/Api.ts`, then `src/server/Records.ts`, then
+`src/server/handlers.ts`.
+
+## Secrets and security
+
+- **Secrets** are read on the server only. Locally they come from `.dev.vars`, which is git-ignored.
+  `.dev.vars.example` explains what a real project would do instead (a secrets manager at start-up, the platform's
+  encrypted store when deployed).
+- **Security headers** are set for every response in the production build: a content security policy with no inline
+  scripts, HSTS, `nosniff`, no framing, a strict referrer policy, same-origin opener and resource policies and
+  `Cross-Origin-Embedder-Policy: require-corp` (`public/_headers` for the app, `src/server/security.ts` for the API).
+  The Vite dev server does not send the app's, because hot reload needs inline scripts; `bun run preview` serves the
+  production build with them. A write sent from another site is refused, and no other origin may read the API.
+- **Observability**: every request and every named Effect is a span, and log lines written inside a handler carry
+  the actor and organization (the per-request access line does not). Logs are JSON in production for Cloudflare's
+  Workers Logs. Spans leave the Worker one request at a time, after the answer (`src/server/RequestTelemetry.ts`):
+  a client built once for the isolate goes silent after the first request.
+- **Identity** comes from the session cookie only (HttpOnly, SameSite=Lax, Secure in production). Permissions and
+  tenancy are enforced on the server. [docs/auth.md](docs/auth.md) lists each security setting.
+
+Scaffolded with create-beep-app 0.1.0: base, docs, agent-kit.
+{
+  "name": "reference-outside",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Reference Outside",
+  "type": "module",
+  "scripts": {
+    "predev": "node scripts/migrate-local.mjs",
+    "dev": "vite",
+    "build": "tsc -b && vite build && node scripts/check-production-identity.mjs",
+    "build:report": "BUNDLE_REPORT=1 vite build && node scripts/bundle-report.mjs",
+    "typecheck": "effect-tsgo tsrs -b --fast",
+    "test": "vitest run",
+    "lint": "oxlint",
+    "preview": "tsc -b && vite build && node scripts/check-production-identity.mjs && vite preview",
+    "db:migrate": "node scripts/migrate-local.mjs",
+    "db:reset": "node -e \"require('node:fs').rmSync('.wrangler/state',{recursive:true,force:true})\" && node scripts/migrate-local.mjs",
+    "deploy": "tsc -b && vite build && wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "lighthouse": "bash scripts/lighthouse.sh",
+    "deploy:setup": "node scripts/deploy-setup.mjs",
+    "dev:portless": "node scripts/migrate-local.mjs && portless reference-outside vite",
+    "dev:https": "node scripts/migrate-local.mjs && node scripts/dev-https.mjs",
+    "prepare": "effect-tsgo patch --typescript --oxlint",
+    "typecheck:tsc": "effect-tsgo tsc -b",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "check": "effect-tsgo tsrs -b --fast && oxlint --quiet && oxfmt --check && node scripts/check-images.mjs && vitest run --project fast",
+    "check:full": "effect-tsgo tsrs -b --fast && oxlint --quiet && oxfmt --check && node scripts/check-images.mjs && vitest run && bash scripts/docs-check.sh",
+    "check:strict": "node scripts/check-strict.mjs",
+    "shot": "node scripts/shot.mjs",
+    "docs:check": "bash scripts/docs-check.sh",
+    "deps:lint": "syncpack lint",
+    "deps:outdated": "syncpack update --check",
+    "test:watch": "vitest",
+    "session": "node scripts/session-report.mjs",
+    "auth:schema": "node scripts/auth-schema.mjs"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.9.0",
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/modifiers": "^9.0.0",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
+    "@effect/sql-d1": "4.1.4",
+    "@floating-ui/react-dom": "^2.1.9",
+    "@fontsource-variable/ibm-plex-sans": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@hookform/resolvers": "^7.0.6",
+    "@openrouter/ai-sdk-provider": "^3.1.0",
+    "@shadcn/react": "^0.3.1",
+    "@tanstack/react-query": "^5.107.1",
+    "@tanstack/react-table": "^9.3.1",
+    "@tanstack/react-virtual": "^3.14.26",
+    "ai": "^7.0.172",
+    "better-auth": "1.7.22",
+    "class-variance-authority": "^0.7.1",
+    "cmdk": "^1.1.1",
+    "cn": "^0.5.2",
+    "date-fns": "^4.4.0",
+    "effect": "4.1.4",
+    "embla-carousel-react": "^8.6.0",
+    "input-otp": "^1.5.0",
+    "lucide-react": "^1.72.0",
+    "papaparse": "^5.7.1",
+    "radix-ui": "^1.8.1",
+    "react": "^19.3.1",
+    "react-day-picker": "^10.0.2",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.92.0",
+    "react-resizable-panels": "^4.22.0",
+    "recharts": "^3.8.0",
+    "sonner": "^2.0.8",
+    "tw-animate-css": "^1.4.0",
+    "vaul": "^1.1.2",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.69.1",
+    "@cloudflare/workers-types": "^5.20261113.1",
+    "@effect/tsgo": "0.68.1",
+    "@effect/vitest": "4.1.4",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/compression": "^1.8.1",
+    "@types/node": "^24.19.2",
+    "@types/papaparse": "^5.5.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "compression": "1.8.2",
+    "oxfmt": "^0.78.0",
+    "oxlint": "1.93.0",
+    "oxlint-tsgolint": "7.0.2006",
+    "react-grab": "^0.2.0",
+    "rollup-plugin-visualizer": "7.0.1",
+    "syncpack": "^15.3.3",
+    "tailwindcss": "^4.3.5",
+    "tsrs": "0.24.0-ts7.1.0-beta",
+    "typescript": "~7.0.2",
+    "vite": "^8.3.6",
+    "vitest": "^5.1.0",
+    "wrangler": "^4.161.0"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "npm@11.19.1",
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261110.1": true
+  }
+}
+docs/standards/working.md
+docs/standards/working-method.md
+docs/standards/without-a-key.md
+docs/standards/undo.md
+docs/standards/sign-in.md
+docs/standards/security.md
+docs/standards/saved-progress.md
+docs/standards/review-screen.md
+docs/standards/reading-files.md
+docs/standards/proposals.md
+docs/standards/phone.md
+docs/standards/index.md
+docs/standards/honest-reporting.md
+docs/standards/handing-over.md
+docs/standards/first-screen.md
+docs/standards/errors.md
+docs/standards/engineering.md
+docs/standards/config-and-logs.md
+docs/standards/building-screens.md
+docs/standards/agent-decisions.md
+docs/standards/after-confirm.md
+docs/session/README.md
+test/web/tableView.test.ts
+test/web/savedProgress.test.ts
+test/web/reviewParity.test.ts
+test/web/reviewLayout.test.ts
+test/web/reviewHonesty.test.ts
+test/web/review.test.ts
+test/web/readSpreadsheet.test.ts
+test/web/readInPieces.test.ts
+test/web/optimistic.test.ts
+test/web/form.test.ts
+test/web/errors.test.ts
+src/web/shadcn-utilities.css
+src/web/preload.ts
+docs/reviewing/screen-review.md
+docs/reviewing/recurring-defects.md
+docs/reviewing/index.md
+docs/review-table.md
+test/tooling/Profiles.slow.test.ts
+test/tooling/Images.test.ts
+docs/qa/README.md
+docs/qa/QA.md
+docs/patterns.md
+docs/kit.md
+docs/index.md
+docs/glossary.md
+docs/auth.md
+src/web/pages/import/reviewAdapter.ts
+src/web/pages/import/format.tsx
+src/web/pages/import/UploadStep.tsx
+src/web/pages/import/SheetButton.tsx
+src/web/pages/import/ReviewStep.tsx
+src/web/pages/import/ResultStep.tsx
+src/web/pages/import/MatchStep.tsx
+src/web/pages/gallery/jobs.ts
+src/web/pages/gallery/fabrication.ts
+src/web/pages/gallery/JobsReview.tsx
+src/web/pages/SignIn.tsx
+src/web/pages/ReviewGallery.tsx
+src/web/pages/RecordsPage.tsx
+src/web/pages/RecordEditor.tsx
+src/web/pages/PeoplePage.tsx
+src/web/pages/ImportPage.tsx
+src/web/pages/ActivityPage.tsx
+src/web/main.tsx
+test/server/support/wrangler.test.jsonc
+test/server/support/upload.ts
+test/server/support/parts.ts
+test/server/support/files.ts
+test/server/support/app.ts
+test/server/Tenancy.slow.test.ts
+test/server/Spans.test.ts
+test/server/Security.test.ts
+test/server/SameOrigin.test.ts
+test/server/RowParts.slow.test.ts
+test/server/RequestTelemetry.test.ts
+test/server/Records.slow.test.ts
+test/server/QueryPlans.test.ts
+test/server/Pwned.test.ts
+test/server/Pwned.slow.test.ts
+test/server/People.slow.test.ts
+test/server/Observability.test.ts
+test/server/Imports.slow.test.ts
+test/server/Docs.test.ts
+test/server/AuthSchema.slow.test.ts
+test/server/AuthIndexes.test.ts
+test/server/Auth.slow.test.ts
+test/server/Assistant.slow.test.ts
+test/server/Ai.test.ts
+test/server/Agent.test.ts
+test/fixtures/spreadsheet/windows-1252.csv
+test/domain/Upload.test.ts
+test/fixtures/spreadsheet/utf8-bom.csv
+test/domain/TableView.test.ts
+test/domain/SheetLayout.test.ts
+test/fixtures/spreadsheet/tab.csv
+test/domain/RowParts.test.ts
+test/fixtures/spreadsheet/sheets.xlsx
+test/domain/RecordSearch.test.ts
+
+$ /usr/bin/zsh -lc "git ls-tree -r --name-only 9b1febab28 -- docs explorations goals | rg 'kit|reference-trial|outside' | rg -v '/history/'"
+docs/kit.md
+docs/terms/kit.md
+explorations/agent-autonomy/decisions/2026-12-09-auth-integration-and-docs-public-hostname-stay-outside-github-stack.md
+explorations/alchemy-domain/research/concepts/foldkit.md
+explorations/app-mapping-tools/decisions/2026-12-09-named-outside-hosts-are-dropped-quietly.md
+explorations/app-mapping-tools/decisions/2026-12-09-playwright-configs-and-specs-stay-outside-the-promises-law.md
+explorations/builder-runtime/decisions/2026-12-08-one-kit-two-renderers.md
+explorations/documentation/decisions/2026-12-03-a-property-takes-the-kits-type.md
+explorations/documentation/decisions/2026-12-05-the-ts-check-allowance-stays-outside-the-ledger-box.md
+explorations/fallow/decisions/2026-12-10-scratchpad-experiments-stay-outside-the-crap-cleanup.md
+explorations/ideal-architecture/decisions/2026-11-29-the-kit-moves-to-packages-foundation-ui-system.md
+explorations/ideal-architecture/decisions/2026-11-29-the-kits-house-files-get-pattern-keys-the-vendored-files-stay.md
+explorations/ideal-architecture/decisions/2026-11-29-the-throw-law-reads-the-vendored-kit.md
+explorations/ideal-architecture/decisions/2026-11-30-a-named-literal-domain-is-a-literalkit.md
+explorations/ideal-architecture/decisions/2026-11-30-the-vendored-kit-passes-every-effect-rule.md
+explorations/ideal-architecture/decisions/2026-12-01-the-vendored-kit-findings-go-to-beep-effect-one-pr-per-package.md
+explorations/ideal-architecture/decisions/2026-12-03-a-reach-is-kit-offered-to-the-kit-beep-effect-or-own.md
+explorations/ideal-architecture/decisions/2026-12-03-a-stored-email-the-kit-refuses-is-an-accepted-risk.md
+explorations/ideal-architecture/decisions/2026-12-03-alchemy-applies-migrations-drizzle-kit-generates-them.md
+explorations/ideal-architecture/decisions/2026-12-03-the-sinks-outside-effect-are-audited-and-a-leak-is-fixed.md
+explorations/ideal-architecture/decisions/2026-12-05-literal-kit-callable-is.md
+explorations/ideal-architecture/decisions/2026-12-05-literalkit-anyof-narrows-exact-selections.md
+explorations/ideal-architecture/decisions/2026-12-15-mcp-kit-keeps-two-unsafe-asserts-in-sanitized-span.md
+explorations/module-taxonomy/decisions/2026-11-29-review-and-the-app-get-module-folders-the-client-and-the-kit-stay-flat.md
+explorations/module-taxonomy/research/07-the-review-region-and-the-kit-placed.md
+explorations/ui-sdk-migration/decisions/2026-12-09-kit-file-names-follow-ui-sdk.md
+explorations/ui-sdk-migration/decisions/2026-12-09-kit-keeps-its-vendored-exemption.md
+explorations/ui-sdk-migration/decisions/2026-12-09-the-kits-look-alike-wrappers-keep-their-verdicts-and-five-duplicates-merge-later.md
+explorations/verification-ladder/decisions/2026-12-09-the-verify-skill-follows-pstacks-contract-in-the-agent-kit.md
+
+$ /usr/bin/zsh -lc "git show 9b1febab28:docs/building.md | head -150; git show 9b1febab28:docs/map.md | rg -in 'context|kit|laws' | head -55; git show 9b1febab28:docs/kit.md | rg -in 'context|laws|outside|test'"
+---
+type: Standard
+title: "Building a feature"
+description: "How a feature is built here: the Items example step by step, Effect 4, the review model's blocks that Verify reads, tests, Cloudflare Workers and D1, identity and permissions, AI features, and comments."
+---
+
+# Building a feature
+
+Moved here from `CLAUDE.md` word for word on 2026-11-26 (goals/focus-and-friction, step 4); `CLAUDE.md` keeps a line that links each section.
+
+What the type-check and the laws refuse is in [laws](laws.md).
+
+## Adding a feature: follow the Items example
+
+Design in this order. Do not start from the UI.
+
+1. **Schema** in the context's contract package (`packages/catalog/contract/src/Item/Item.read.ts`,
+   `ItemQuery.payload.ts`): the data and its rules, as Effect Schemas. A value a second file reads takes a file of its
+   own in `values/`, named for it (`Item/values/Uom.value.ts`), and an id one to a file (`values/ItemId.id.ts`); the
+   kinds of file and their folders are in [architecture](architecture.md), "Layout". Parse,
+   don't validate: payloads, database rows and model output are decoded through a Schema. File cells are read by
+   small functions that return a value or a reason naming the column and value: a Schema error is not a sentence
+   for the person.
+2. **Contract** in the same package (`Catalog.contract.ts`; `src/api/v1/Api.contract.ts` adds the group): endpoints under
+   `/api/v1` (sign-in's `/api/auth/*` never),
+   payloads, every expected failure as a `Schema.TaggedError` with an `httpApiStatus`. Pattern 2 in
+   `docs/patterns.md` has a path parameter and several failures.
+3. **Port and adapter**: the port (a `Context.Service` with no Layer) in the domain package
+   (`Item/ItemStore.port.ts`), its Layer on D1 in the host package (`ItemStore.adapter.ts`). SQL lives in the host only, every
+   statement through a Schema (`SqlSchema` for a read, `D1.statement` run with `run` or `batch` of `@beep/d1/D1` for a write).
+   Another package imports a domain's or a contract's file by its path and kind, through the package's pattern key:
+   `@inventory/catalog-domain/Item/ItemStore.port`.
+4. **Handler** in the domain package (`Item/Items.handler.ts`: what each endpoint does, the ports resolved once);
+   the group Layer is built in `src/server/App.handlers.ts`, and the adapter added to `servicesWith` in
+   `src/server/App.layer.ts`.
+5. **UI** in the web package (`ItemsPage.screen.tsx`). A read is an atom, made once in the module's `.atoms.ts`:
+   `catalogApi.query((api) => api.group.endpoint(...), { reactivityKeys })` (the package's `Catalog.runtime.ts`, from
+   `makeApiAtoms` in `@inventory/client/Api.runtime`), read with `useAtomValue`, with loading, empty and error states; what a
+   write changed is said with `invalidate(keys)`. A write of a value the person chose is optimistic through
+   `optimisticWrite` (`@inventory/client/Optimistic.atoms`; copy `Items/ItemEditor.component.tsx` or the People page's role
+   change); a write whose outcome only the server knows (a confirm, a take-back) is `catalogApi.ask` and shows its
+   progress instead. A screen's own state is an atom too ("UI" in [ui](ui.md), "State is atoms"). A new page is one line in
+   `appPages` and one branch in `Workspace.component.tsx`.
+6. **Test** the rule that would hurt most if it were wrong ("Tests" below).
+
+## Effect (version 4)
+
+Models often write Effect 3 from memory. This repo uses Effect 4.2. Before using an API you have not already seen in
+this repo, check it in `node_modules/effect/src/` or the guides in `node_modules/effect/ai-docs/src/`.
+
+Import `$I` from the package's `src/internal/identity.ts` ([Identity](standards/identity.md)).
+
+- Services: `class X extends Context.Service<X, Shape>()($I.id("X")) { static readonly layer =
+  Layer.effect(X, ...) }`.
+- Errors a caller can act on are `Schema.TaggedError`s in the function's error type. Everything else is a defect
+  (`Effect.orDie`). Never `throw`, never `try/catch` around Effects.
+- Resolve services once, in the Layer or the handler group's constructor (`const x = yield* X` above
+  `handlers.handleAll`). A service yielded inside a request handler must be provided per request, and only
+  `CurrentActor` is.
+- Modules live under `effect/http/`, `effect/http-api/`, `effect/sql/`, `effect/schema/`, `effect/ai/`, each imported
+  from its own path (`effect/sql/SqlClient`; `docs/standards/effect-imports.md`). Not `@effect/platform`.
+- A literal domain that has a name, or that any code branches on, is a `LiteralKit` (`@beep/schema/LiteralKit`), read
+  with its `.match` or `.matchOrElse`; an inline `Schema.Literals([...])` in one field that nothing branches on may
+  stay (Benjamin, 2026-11-30; SF-6 in `docs/standards/schema-first.md`). Classes are `Schema.Class`, `Model.Class`, `Schema.TaggedError`.
+- A tagged value's case is told by what its type gives: `O.isSome` and `O.match`, `AsyncResult.isFailure`, a
+  `Data.taggedEnum`'s `$is` and `$match`, a `Schema.TaggedUnion`'s `guards`, `isAnyOf` and `match`, `Match.valueTags`
+  for plain data, `Schema.is` of one error class. Never `x._tag === "A"` or `switch (x._tag)`:
+  `bun run check` refuses both, in every src and test folder (`tags:check`).
+- `bun run beep check types` catches wiring mistakes (a missing Layer shows as a type error in `worker.main.ts`). Run it early.
+- A route beside the HttpApi (a frame document, a stream) has its own shape: pattern 6 in `docs/patterns.md`.
+
+### The model's blocks: what Verify reads
+
+The review is also a model of `@alchemy.run/domain` (`packages/catalog/domain`: the `Import/` module, one block to a file of its kind
+(`Import.aggregate.ts`, `Import.state.ts`, `Import.transition.ts`, `Import.rejection.ts`, `commands/`, `events/`),
+the `Row/`, `Group/` and `Item/` modules in the same shape, the four `Review/*.decision.ts` each with its command's file
+(`Review/commands/DecideRow.command.ts`) and its rules (`Review/Deciding.transition.ts`), `Catalog.model.ts` and its Api,
+`Catalog.api.ts`). Verify proves its rules from the code of `decide` and `evolve`, so that code is written for two
+readers. Before changing one of those files, read [docs/verify.md](verify.md).
+
+- A named event keeps its literal first argument and takes its annotations last, as in
+  `Domain.Event("OneCounted", fields, $I.named("OneCounted", { description: "One more was counted on a shelf" }))`.
+  A decision uses its class name in the record. A request context keeps its literal key and a relation takes no name.
+- **`.make` everywhere, a `decide` included**: an event or a rejection is built with `X.make(...)` in `*.aggregate.ts`
+  and `*.decision.ts` as in every other file, and no file turns a diagnostic off. The prover reads `X.make(...)` as the
+  instance it builds, through the repository's third patch to it (`docs/patches.md`).
+- **A case is told by its schema's own guard** (`ImportState.guards.Open`, `ImportCommand.isAnyOf([...])`,
+  `ImportEvent.guards.ActCounted`), never by a copy written beside it: the prover reads a tagged union's `guards`,
+  `isAnyOf`, `match` and `matchOrElse`, and `Schema.is`, through the repository's third patch to it
+  (`docs/patches.md`), from a union the file exports. **A state is built by its case's own `make`, and the status is
+  not written** (`ImportState.Open.make({ ... })`): `make` gives the case's tag and every field left out that
+  has a constructor default, and the prover reads both through the repository's fifth patch to it (`docs/patches.md`):
+  a default that is a number, a text, a truth or `null` already there (`Effect.succeed(0)`); of any other it says the
+  code is not read. A state's union is keyed by `status`.
+- **A rule is one comparison.** The prover takes both sides of every `&&`, `||` and `?:` it cannot settle, in the code
+  and in every rule a decision reads; past 4,096 paths it proves nothing. The proof tests state each decision's paths.
+  A relation of the model is proved across each decision too, with paths of its own that no proof test states: a
+  `decide` that asks the same thing of its command twice (`cmd.covered`, then `cmd.covered` again after other checks)
+  doubles them, and the relation is then only searched, which fails `verify`. Ask once, and branch. What counts most
+  is how many ways through the `decide` reach the record: a check that lets an act go on in two ways ("the text
+  differs, or the matching does") is written as one comparison (`onItsMatching`).
+- **An aggregate's rule reads only what its own commands' middleware provides.** `Row` and `Group` have no command, so
+  the rules about who may change a row or a group are rules of each decision that records on it, under the same
+  name in each, and only where the rule can fail: who may take a decision or a group back is the undo's rule, not the
+  act's. A new decision that records on one states them too, and its proof calls the check that it
+  does with the events its command records, as the four do (`missingRules` in `test/proving.ts`, which runs only where a proof calls it): ours, because the lock and the list of rules that must stay proved take its
+  rules as they are written, and nothing in the library asks whose act a decision records.
+- **Annotate `keyOf`'s parameter** in a decision (`keyOf: (cmd: DecideRow) => ...`): without it the parameters of
+  `decide` are `any`, and a typo in one passes the type-check.
+- **Which rules there are, and that each stays proved, is the library's**: the lock (below), and Verify's
+  `require: { proved }` in `test/Catalog.verify.test.ts`, given the lock's rules of the kinds a proof covers. A proof
+  file (`Prove.report`, `Prove.decisionReport`) takes neither, so each has a check of ours: every rule its report
+  names is proved. A model's invariant is only searched, and a `sometimes` rule says only that one sequence gets
+  there.
+- **Every check a `decide` makes has a mutant** (`packages/catalog/domain/mutants/`, and the usage model's in
+  `packages/usage/domain/mutants/`): a change that removes it, and one for each field of a new event, which a proof or
+  a story must notice. A new check without one is a gap the nightly cannot see; how to add one is in the catalog's
+  README, and what a second domain package must add to use the runner is in its section "A second domain package".
+- **The rules as written are locked** (`test/Catalog.lock.json`, written by Verify): a rule taken out or whose text
+  changed fails `bun run --cwd packages/catalog/domain verify`, and in CI so does a rule the file does not list. To
+  change a rule on purpose, run that once with `UPDATE_VERIFY_LOCK=1` and commit the file. Never set it to make a
+  failing run pass, and never edit the file by hand.
+- **A model's task names what it reads** (`packages/catalog/domain/turbo.json`): a file a block of the model imports
+  from outside those inputs is added there, or its change replays an old proof.
+
+### Tests
+
+- **Test the rules where a wrong result hurts the person**: a count, a total,
+  a match, a unit, a permission that guards a write. None for plumbing or screens. Many inputs: one `it.prop` from
+  the Schema; anything timed: the `TestClock`; HTTP: the Worker's own `fetch` (`send`, `test/server/support/app.ts`).
+  What a command or a log prints: `TestConsole`, which `it.effect` already provides (`docs/standards/engineering.md`,
+  "Tests"). A new codec test: `effect/testing/TestSchema`, its Effect forms and `verifyGeneration` only
+  (`docs/standards/schema-first.md`, SF-7).
+- **A test narrows with an assert, never a check.** `assertSome`, `assertNone`, `assertDefined`, `assertSuccess`,
+  `assertFailure`, `assertExitSuccess` and `assertExitFailure` from `@effect/vitest/utils` narrow the type and fail
+  with the value. No `if (x === undefined)`, no `??`, no `if (O.isSome(x))` around an expectation: `defaults:check`
+  counts those in tests too.
+- **Fast by default.** A test that needs sign-in or a real database is slow: name it `*.slow.test.ts`, and write it
+  only when the rule cannot be shown another way. `bun run check` runs the fast tests; `bun run check:full` runs all.
+- **Tests run in Node under the same Effect rules.** Read a sample file with
+  `import text from "../../public/samples/items_messy.csv?raw"`. `node:fs` fails `bun run check`. A test that
+  reads a binary file (a PDF) is to read it without `node:fs` and without a diagnostics comment; no reader for that is
+  set up yet. The eight test files that read one through `node:fs` today do it under an `@effect-diagnostics` comment
+  held in `ledgers/diagnostics.json` of each package, and come off as they move. No new such comment is
+  written (`diagnostics:check` refuses one), and a test writes no Promise: for example no `async` function,
+  `await`, `new Promise`, `Promise.*` call or `.then` chain (`promises:check`; a Promise a call hands back without naming one
+  is caught by TypeScript's checker, unless it is returned into a slot whose own type asks for one). Provide layers with `layer(...)` from `@effect/vitest`, not `Effect.provide` inside the test.
+
+In `src/web` the same compiler flags apply, but the type-check's rules that forbid native array methods, truthiness
+checks, `async` and browser globals are off there; `async` is refused everywhere all the same, by `promises:check`. The vendored components in `packages/foundation/ui-system/ui/src/components` (`@inventory/ui`) are not checked by the Effect
+4:description: "Generated from the structure: every module kind with what it holds, the layers that hold it, the one file to copy and the laws that hold it; every law with its reach; and every standard with its numbered rules counted and its reach; goals and explorations are described in their own indexes."
+9:Written by `bun run beep docs map --write` from the module kinds' registry (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`), each kind's guide beside it (`KindGuides.data.ts`), the laws of `bun run beep laws` with the reach each carries, the standards' frontmatter and numbered rules (explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md). Never edit this page by hand: change the registry, a guide or a document, then run the command. `bun run beep docs check` refuses a page that is behind them, a file to copy that is not there or is of another kind, a law that `bun run beep laws` does not have, and a law or a standard that names no reach. [The reference point](reference.md) says which commit to read it at.
+13:A file's ending says what it is. Each row is one ending: what a file of it declares, the layers whose packages may hold it, the one file to copy when you write another, and the laws of `bun run check` that hold it (`bun run beep laws <law>` runs one). `laws block-files` refuses a file whose ending is not one of these, or that sits in a layer its row does not name. A kind no file of the repository has yet names no file to copy.
+15:| Ending | What it holds | Layers | Copy | Laws |
+23:| `.contract.ts` | the context's HTTP groups; in an app, the Api that joins them | contract, app | [`packages/catalog/contract/src/Catalog.contract.ts`](../packages/catalog/contract/src/Catalog.contract.ts) | `block-files`, `boundaries` |
+34:| `.reference.ts` | one Context.Reference and its default | domain | [`packages/catalog/domain/src/Review/ItemsOfRow.reference.ts`](../packages/catalog/domain/src/Review/ItemsOfRow.reference.ts) | `block-files`, `boundaries`, `model-inputs` |
+35:| `.context.ts` | one Domain.RequestContext | domain, kernel | [`packages/catalog/domain/src/Actor/Actor.context.ts`](../packages/catalog/domain/src/Actor/Actor.context.ts) | `block-files`, `boundaries` |
+48:| `.port.ts` | one Context.Service the model asks for | contract, domain, kernel | [`packages/catalog/domain/src/Item/ItemStore.port.ts`](../packages/catalog/domain/src/Item/ItemStore.port.ts) | `block-files`, `boundaries`, `service-shape` |
+49:| `.ports.ts` | the context's ports, as one type | domain | [`packages/catalog/domain/src/Catalog.ports.ts`](../packages/catalog/domain/src/Catalog.ports.ts) | `block-files`, `boundaries`, `service-shape` |
+51:| `.handlers.ts` | every handler of the context; in an app, of the app | domain, app | [`packages/catalog/domain/src/Catalog.handlers.ts`](../packages/catalog/domain/src/Catalog.handlers.ts) | `block-files`, `boundaries` |
+54:| `.http.ts` | the context's endpoints, served | host | [`packages/catalog/host/src/Catalog.http.ts`](../packages/catalog/host/src/Catalog.http.ts) | `block-files`, `boundaries`, `reporting` |
+60:| `.toolkit.ts` | an Api as tools of an assistant | host | none yet | `block-files`, `boundaries` |
+65:| `.relations.ts` | the Drizzle relations of a context's tables, which a query reads | host | [`packages/access/host/src/Auth.relations.ts`](../packages/access/host/src/Auth.relations.ts) | `block-files`, `boundaries` |
+68:| `.runtime.ts` | the context's atom runtime, the factories that make a kit of atoms and the functions and Effects that work through the registry | web, client, review, app, library | [`packages/access/web/src/Access.runtime.ts`](../packages/access/web/src/Access.runtime.ts) | `block-files`, `boundaries`, `atom-builds`, `runs` |
+70:| `.service.ts` | one Context.Service and the Layer that makes it | kernel, driver, infra, ontology, tool, app | [`packages/tooling/tool/cli/src/Repo.service.ts`](../packages/tooling/tool/cli/src/Repo.service.ts) | `block-files`, `boundaries`, `service-shape` |
+85:## Laws
+87:Each law of `bun run beep laws`, what it checks and its reach: what another project can take of it. `kit` means `create-beep-app` carries it today; `offered to the kit`, that it fits any repository the kit makes and is not there yet; `offered to beep-effect`, that it fits every Effect codebase; `own`, that it is this app's alone (explorations/ideal-architecture/decisions/2026-12-03-a-reach-is-kit-offered-to-the-kit-beep-effect-or-own.md). A law carries its reach on its own command, as the `LawReach` annotation in `packages/tooling/tool/cli/src/commands/Laws/Laws.command.ts`, and a standard as the `reach:` key of its frontmatter (explorations/ideal-architecture/decisions/2026-12-03-each-law-and-standard-names-its-reach-on-itself.md).
+98:| `ci-partitions` | Every workspace's task of the full tier, each root law and the documentation laws is held exactly once by the partition table (CiPartitions.data.ts), whole or in every part, and every workspace, law and profile rule a partition names exists | own |
+104:| `conflict-markers` | No line of a merge conflict is left in any file git would commit | offered to the kit |
+117:| `doc-ledgers` | Checks the workspace documentation laws from cached package findings, none allowed | offered to beep-effect |
+127:| `fast-refresh` | Every file of screens exports components only, so fast refresh keeps its state | offered to the kit |
+129:| `format` | Every file is as oxfmt writes it (oxfmt --check); nothing is written | kit |
+130:| `format-hook` | Formats the file Claude Code's payload names with its checkout's oxfmt, for a checkout whose settings still call it; the edit hook is now hook edit, which formats the file and runs the laws | offered to the kit |
+135:| `keys` | No key-shaped string is in any file git would commit | offered to the kit |
+136:| `late-checks` | A refusing step of ci.yml is a late check or an edit-stage law, and the edit stage is the laws hook edit runs | own |
+138:| `literal-aliases` | Every named set of words is a LiteralKit, never a type alias that is a union of string literals, but in the files listed | offered to beep-effect |
+157:| `private-paths` | Check every repository file for private home paths and the scratchpad for private folders | offered to the kit |
+172:| `scripts` | Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow, and the root package.json keeps only the names of its closed list | offered to the kit |
+173:| `scripts-hook` | The edit hook on Write: reads Claude Code's payload on standard input and refuses a new script file with exit 2 | offered to the kit |
+186:| `tracked-ignored` | No tracked file is one .gitignore names | offered to the kit |
+199:The rules in `docs/standards/`, one file a subject, each with what it covers. A numbered rule (`## XX-N.`) ends with one line: `Check:` and the command that holds it, or `Judged:` and who judges it; `bun run beep docs check` refuses a rule with neither (explorations/ideal-architecture/decisions/2026-12-03-every-numbered-rule-ends-with-its-check-or-who-judges-it.md). A standard with none numbered yet waits for its ids. Its reach is the `reach:` of its frontmatter, in the words of the laws above.
+203:| [The result tells the whole truth](standards/after-confirm.md) | After Confirm, the screen says what was imported, changed and left out, in named parts that add up to the file, each number read from what is stored. | none numbered yet | kit |
+204:| [Agent decisions are structured and attributed](standards/agent-decisions.md) | Agent decisions are structured outputs with a confidence level and its basis, and who decided is recorded. | none numbered yet | kit |
+205:| [Building screens](standards/building-screens.md) | The installed components and a reference's components before anything hand-built, every table on tablecn, the product's own look, and taste checked with a tool. | none numbered yet | kit |
+207:| [Settings, logs and traces](standards/config-and-logs.md) | Settings and secrets come through Effect Config on the server, a missing setting turns its feature off, and logs, failures and spans are useful without leaking anything. | none numbered yet | kit |
+211:| [Engineering targets](standards/engineering.md) | How the code is designed, tested, documented and measured, the server's rules for data, and how close development stays to production. | none numbered yet | kit |
+212:| [An error says what to do next](standards/errors.md) | An error says what went wrong and what to do instead, in the person's words, every problem at once, and never shows technical detail. | none numbered yet | kit |
+213:| [Someone new can start](standards/first-screen.md) | A first-time user can say what the screen is for and reaches the review in one click. | none numbered yet | kit |
+215:| [Handing work to me](standards/handing-over.md) | Put working pieces where I can try them and read the code, say exactly what was looked at, and keep open questions, defaults and findings in front of me. | none numbered yet | kit |
+216:| [Say only what was checked](standards/honest-reporting.md) | Claims name their check, decisions name who made them, and trust fields are honest. | none numbered yet | kit |
+217:| [Identity](standards/identity.md) | Every package names its declarations through one composer with four verbs, id, requestContext, annotate and named, each name a PascalCase literal under the package's npm name; what the types refuse, the eight rules the identity law checks, and what the composer does not name. | none numbered yet | offered to beep-effect |
+221:| [A reader’s language and time zone](standards/locale.md) | How to carry a message case, word it for a reader, preserve what an import recorded and fill Spanish catalogs. | none numbered yet | kit |
+223:| [A new package is made by the command](standards/new-packages.md) | A package of an offered family (context, drivers, foundation, tooling, ui-system) is made with `bun run beep create-package`, never by copying a sibling; a foundation package of the kind `browser` gets a DOM project with no Node types and the browser lint; a package with module folders (a context's web layer, a review package) is made with its first module (`--module`), listed in `beep.modules`, its data file `src/<Module>/<Module>.data.ts` holding the module's name and its first test in `test/<Module>/`, which reads that name. No shell needs an edit by hand, and the command's slow test holds every family to the 35 laws it lists. | none numbered yet | offered to beep-effect |
+227:| [The phone gets its own design](standards/phone.md) | Below 768 px the review is an approval flow, one decision at a time, not a squeezed table. | none numbered yet | kit |
+228:| [The app proposes, the person decides](standards/proposals.md) | No value changes silently; changes and agent actions are shown first, and the person accepts them. | none numbered yet | kit |
+229:| [Reading the file](standards/reading-files.md) | A .csv or .xlsx is read as it is, what the reader noticed reaches the person, and a refused file says what to do. | none numbered yet | kit |
+230:| [One screen, few words](standards/review-screen.md) | A review screen fits 1440 x 900 with no page scroll, at most 40 words outside the table, one filled button. | none numbered yet | kit |
+231:| [Leaving is safe](standards/saved-progress.md) | A hard refresh, a closed tab or a mis-click never makes the person repeat work, and they resume where they stopped. | none numbered yet | kit |
+234:| [Security and tenancy](standards/security.md) | Production headers on every response, secrets kept on the server, every write checked for its role and origin, and one organization never sees another's rows. | none numbered yet | kit |
+236:| [Sign-in](standards/sign-in.md) | Better Auth on D1 with organizations, one-click test accounts and a signed-in start in development, its security settings, and the settings that keep it fast. | none numbered yet | kit |
+240:| [Every step can be undone](standards/undo.md) | Every decision can be undone until Confirm, Confirm says what it will do, and a confirmed import can be taken back while its records are unchanged. | none numbered yet | kit |
+241:| [Complete without an AI key](standards/without-a-key.md) | The whole job works with no AI key, someone without a key still sees the AI path, a provider's outage falls back in order, and keys stay secret. | none numbered yet | kit |
+242:| [How I work](standards/working-method.md) | Design order, pushback, plain before ambitious, measured numbers, and how agents share work. | none numbered yet | kit |
+243:| [The app shows it is working](standards/working.md) | Nothing blocks the screen, every press shows its result or its progress at once, a large file never freezes the page, and data already fetched shows without a wait. | none numbered yet | kit |
+29:| A form and its problems | `@inventory/form`: declare it through the context's `makeForms` factory (`@inventory/form/Form.runtime`) and open it with the definition's `useForm`; `fieldCodec` and `across` from `@inventory/form/Form.rules`, `Problems` and `noProblems` from `@inventory/form/values/Problems.value`, a form's state as an atom with `formStateOf` (`@inventory/form/Form.atoms`) | [Forms standard](standards/forms.md), `packages/catalog/web/src/Items/ItemEdit.form.ts` and `Items/ItemEditor.component.tsx` |
+198:table in the app is one of these three; nothing outside `@inventory/ui` draws a table of its own.
+385:hand-rolled `table`, `tr` or `td` outside `@inventory/ui`. Each page is its own chunk (`Workspace.component.tsx`), so the
+455:   (`"./components/<name>": "./src/components/<name>.tsx"`); `beep-cli laws exports` in the kit's `check` names a
+471:- **Screens import the kit, never ui-sdk.** Code outside `@inventory/ui` imports components only from
+485:The main agent looks at the app in a headless browser (`CLAUDE.md` "Look at it"), and the `qa` agent tests in one
+498:**A production build** (`bun run start`) opens on the sign-in page and offers no test accounts, as a deployed copy
+499:does. Its local database has the test accounts all the same (migrate applies `seeds/accounts.sql`): sign in
+500:with the first one's email and the test password (`README.md` lists them all). The dev server opens signed in.
+505:in Chrome tools are never used for testing. To update, change the version in `.mcp.json` and `.codex/config.toml`
+535:**Hand-rolled elements** (`react/forbid-elements` in the root `.oxlintrc.web.jsonc`, which each package's `.oxlintrc.json` extends, outside `packages/foundation/ui-system/ui/src/components` (`@inventory/ui`)): `button`
