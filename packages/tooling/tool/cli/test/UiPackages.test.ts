@@ -141,7 +141,7 @@ describe("the kit's vendored folders, said once", () => {
 
 layer(here)("the repository's UI packages", (it) => {
   it.effect(
-    "are the two slices' web packages, the client, the review kit, the kit, the data table, the form package and the app's src/web",
+    "lists all current UI workspaces and the inventory app web folder",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const found = yield* folders
       expect(found).toEqual([
@@ -152,7 +152,8 @@ layer(here)("the repository's UI packages", (it) => {
         "packages/foundation/ui-system/data-table/",
         "packages/foundation/ui-system/form/",
         "packages/foundation/ui-system/ui/",
-        "packages/review/"
+        "packages/review/",
+        "packages/warehouse/web/"
       ])
     })
   )

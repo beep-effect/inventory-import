@@ -6,5 +6,9 @@
  * @packageDocumentation
  */
 
-/** The module's name, as the package's `beep.modules` lists it and its folder is named. */
+/**
+ * The module's name, as the package's `beep.modules` lists it and its folder is named.
+ *
+ * @category constants
+ */
 export const moduleName = "Warehouses"
