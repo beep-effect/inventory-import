@@ -15,7 +15,7 @@ Pre-step-5 numbers come from [step 5's note](2026-12-09-step-5-local-first-stage
 | Command and change class | Before step 5 | Post-step-5 median (range, n) | Change |
 | --- | --- | --- | --- |
 | `check:changed`, documents | `13 min 49 s` overall median (`11 min 37 s` to `23 min 49 s`, 58 runs; 15 failed, 40 interrupted) | `41 s` (`19 s` to `1 min 5 s`, 12 runs) | first-stage laws alone, `62` tasks (`42`–`45` replayed) |
-| `check:changed`, code | `13 min 49 s` overall median; `1 h 14 min 59 s` cold CLI run on `tbk-worker` | `7 min 42 s` (`3 min 27 s` to `8 min 29 s`, 5 runs; `3 min 27 s` warm with `181/229` replayed) | first-stage laws alone; tests, proofs and builds stay in CI |
+| `check:changed`, code | `13 min 49 s` overall median; `1 h 14 min 59 s` cold CLI run on `tbk-worker` | `7 min 42 s` (`3 min 27 s` to `8 min 29 s`, 5 runs; `3 min 27 s` to `6 min 27 s` on the 2 `core-version` runs with full task counts) | first-stage laws alone; tests, proofs and builds stay in CI |
 | pre-push hook, documents | `1 h 25 min 47 s` (finished full hook push) | `1 min 12 s` (`58 s` to `3 min 31 s`, 8 runs; `58 s` to `1 min 16 s` across 6 warm runs) | single `CI root laws` step (`62` tasks, `43`–`48` replayed when warm) |
 | pre-push hook, code | `1 h 25 min 47 s` | `6 min 52 s` (`4 min 51 s` to `8 min 2 s`, 4 runs; `4 min 51 s` uncontended) | two steps: `CI documentation laws` + `CI root laws` (`226`–`230` tasks) |
 
@@ -45,6 +45,8 @@ Pre-step-5 numbers come from [step 5's note](2026-12-09-step-5-local-first-stage
 
 ### `bun run check:changed`
 
+Every row below is a finished `Passed` run from DankStation's record.
+
 | Run ID | Worktree (paths, class) | Wall | CPU | Peak private | Tasks (replayed) |
 | --- | --- | --- | --- | --- | --- |
 | `mxo71v4t-jhgc22` | `explore-boundaries-and--efe439c7a39b2f9f` (4, documents) | `19 s` | `95 s` | `2.4 GiB` | `62` (`45`) |
@@ -54,6 +56,8 @@ Pre-step-5 numbers come from [step 5's note](2026-12-09-step-5-local-first-stage
 | `mxocnc8k-cmmybe` | `grill-decisions-2026-12-15` (9, documents) | `1 min 5 s` | `168 s` | `1.7 GiB` | `62` (`43`) |
 | `mxod4jqx-3q8y4t` | `core-version` (14, code) | `3 min 27 s` | `1,043 s` | `15.8 GiB` | `229` (`181`) |
 | `mxocdn8t-sjp94x` | `core-version` (12, code) | `6 min 27 s` | `2,004 s` | `17.0 GiB` | `229` (`6`) |
-| `mxo7es43-ncm0sn` | `inventory-import` (7, code / unknown root path) | `7 min 59 s` | `1,933 s` | `12.8 GiB` | `0` (`0`) |
-| `mxo5sla7-yu3gq` | `inventory-import` (15, code / unknown root path) | `7 min 42 s` | `1,938 s` | `12.0 GiB` | `4` (`0`) |
-| `mxo5i407-uo9gc5` | `inventory-import` (10, code / unknown root path) | `8 min 29 s` | `2,120 s` | `17.3 GiB` | `4` (`0`) |
+| `mxo7es43-ncm0sn` | `inventory-import` (7, code) | `7 min 59 s` | `1,933 s` | `12.8 GiB` | counts omitted (2 turbo runs) |
+| `mxo5sla7-yu3gq` | `inventory-import` (15, code) | `7 min 42 s` | `1,938 s` | `12.0 GiB` | `4` (`0`); 2nd run omitted |
+| `mxo5i407-uo9gc5` | `inventory-import` (10, code) | `8 min 29 s` | `2,120 s` | `17.3 GiB` | `4` (`0`); 2nd run omitted |
+
+The three `inventory-import` runs (`mxo7es43-ncm0sn`, `mxo5sla7-yu3gq`, `mxo5i407-uo9gc5`) executed both first-stage turbo invocations (`dual:check`, `ledger-laws:check`, `promises:check` and the remaining law checks) and finished `Passed`, while turbo omitted the `counts` summary on the second invocation (and on the first for `mxo7es43-ncm0sn`). Across all 5 `Passed` code runs the median is `7 min 42 s` (`3 min 27 s` to `8 min 29 s`; `3 min 27 s` to `6 min 27 s` for the 2 `core-version` runs with full task counts `229`).
