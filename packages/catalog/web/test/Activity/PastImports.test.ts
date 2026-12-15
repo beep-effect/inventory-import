@@ -43,7 +43,7 @@ import { settle } from "@inventory/client/TestWorld"
 import { when } from "@inventory/ui/Dates.rules"
 import type { ListColumn, ListTable } from "@inventory/ui/ListTable.component"
 
-import { importNo, registryOnTestClock, registryStart } from "../support/catalog.ts"
+import { importNo, itemsModelStart, itemsModelWith, registryOnTestClock, registryStart } from "../support/catalog.ts"
 
 const table = vi.hoisted(() => vi.fn<(props: Parameters<typeof ListTable<PastImport>>[0]) => null>(() => null))
 vi.mock("@inventory/ui/ListTable.component", () => ({ ListTable: table }))
@@ -194,14 +194,15 @@ it.effect(
     )
     const recent = A.take(all, 50)
     const fullRead = yield* Deferred.make<void>()
+    const model = yield* itemsModelWith({ ...itemsModelStart, past: () => Deferred.await(answer) })
     const registry = yield* registryOnTestClock({
       ...registryStart,
       endpoints: {
         imports: {
-          past: () => Deferred.await(answer),
           confirmed: () => Deferred.succeed(fullRead, undefined).pipe(Effect.as(all))
         }
-      }
+      },
+      model: O.some(model)
     })
     expect(registry.get(props.columns)).toBe(pastImportColumns)
     expect(registry.get(pastImportShortColumnList)).toBe(pastImportColumnsShort)

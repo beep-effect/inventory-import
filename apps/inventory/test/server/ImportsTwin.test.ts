@@ -106,7 +106,7 @@ import { confirmTwice } from "./support/confirmAgain.ts"
 import { stage } from "./support/files.ts"
 import { marcus } from "./support/members.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
-import { storedItems } from "./support/stored.ts"
+import { pastImportsOf, storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId.make("test/model")) }))(
@@ -234,8 +234,8 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
           { kind: "Discontinued", on: DateTime.makeUnsafe("2025-02-26") },
           "3.87"
         ])
-        const past = yield* client.imports.past()
-        expect(A.map(past.imports, (row) => [row.status, row.items, row.notImported])).toEqual([["Imported", 155, 45]])
+        const past = yield* pastImportsOf(marcus.organizationId)
+        expect(A.map(past, (row) => [row.status, row.items, row.notImported])).toEqual([["Imported", 155, 45]])
         // The Items table's questions, on the twin of D1's store.
         const items = yield* ItemStore
         const prairie = marcus.organizationId

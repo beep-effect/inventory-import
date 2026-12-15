@@ -185,6 +185,15 @@ it.effect(
     const asked: Array<{ readonly id: typeof importId; readonly keptAlive: boolean }> = []
     let openReads = 0
     let pastReads = 0
+    // The catalog's model answers the confirmed imports; the first screen's open imports are still the endpoint's.
+    const model = yield* itemsModelWith({
+      ...itemsModelStart,
+      past: () =>
+        Effect.sync(() => {
+          pastReads += 1
+          return PastImportList.make({ imports: [], older: 0 })
+        })
+    })
     const registry = yield* registryOnTestClock({
       ...registryStart,
       endpoints: {
@@ -194,11 +203,6 @@ it.effect(
             Effect.sync(() => {
               openReads += 1
               return OpenImports.make({ views: [], older: 0 })
-            }),
-          past: () =>
-            Effect.sync(() => {
-              pastReads += 1
-              return PastImportList.make({ imports: [], older: 0 })
             }),
           // Sent as the browser keeps it when the page is left (`keepalive`), like the take-back.
           reopen: ({ params }) =>
@@ -210,7 +214,8 @@ it.effect(
               })
             )
         }
-      }
+      },
+      model: O.some(model)
     })
     const read = importViewOf(importId)
     registry.mount(read)

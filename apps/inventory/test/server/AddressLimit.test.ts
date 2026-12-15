@@ -98,7 +98,7 @@ describe("which requests count", () => {
       "/api/v1/imports/imp_1/commit",
       "/api/v1/imports/uploads",
       "/api/v1/assistant/view/more",
-      "/api/v1/imports/past"
+      "/api/v1/imports/confirmed"
     ]
     expect(A.filter(others, (path) => counted({ method: "POST", path }))).toEqual([])
   })

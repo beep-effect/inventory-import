@@ -68,13 +68,14 @@ export const openImports = shown(
 
 /**
  * The imports confirmed at least once, last confirmed first, each with how many of its items are stored now: the way
- * back to a past import's result from the first screen. The server counts the older ones.
+ * back to a past import's result from the first screen. The catalog's model answers it (`PastImports`), counts the
+ * older ones, and is asked with the receipts this read owes.
  *
  * @category constants
  */
-export const pastImports = catalogApi.query((api) => api.imports.past(), {
+export const pastImports = catalogModel.queried((client, _get, atLeast) => client.PastImports({}, { atLeast }), {
   keep: "Unwatched",
-  reactivityKeys: O.some(catalogKeys.pastImports)
+  reactivityKeys: catalogKeys.pastImports
 })
 
 /** Goes to the first screen when the address names this import, and stays where it is otherwise. */

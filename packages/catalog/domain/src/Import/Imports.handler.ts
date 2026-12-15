@@ -36,10 +36,8 @@ import { ConfirmRequest, rowId } from "@inventory/catalog-contract/Import/Decisi
 import {
   ImportView,
   OpenImports,
-  PastImportList,
   SuggestOutcome,
-  openImportsShown,
-  pastImportsShown
+  openImportsShown
 } from "@inventory/catalog-contract/Import/Import.read"
 import {
   AcceptsTakenBack,
@@ -61,7 +59,6 @@ import type {
 } from "@inventory/catalog-contract/Import/Press.payload"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { CatalogStamp, stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
-import type { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import type { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
@@ -1323,21 +1320,6 @@ export const importsEndpoints = Effect.gen(function* () {
     return OpenImports.make({ views, older: Math.max(0, total - views.length) })
   })
 
-  const past = Effect.fn("imports.past")(function* (): Effect.fn.Return<
-    PastImportList,
-    StorageUnavailable,
-    CurrentActor
-  > {
-    const actor = yield* CurrentActor
-    const { imports: listed, total } = yield* imports.listPast(
-      PastImportListQuery.make({
-        organizationId: actor.organizationId,
-        limit: O.some(pastImportsShown)
-      })
-    )
-    return PastImportList.make({ imports: listed, older: Math.max(0, total - listed.length) })
-  })
-
   const confirmed = Effect.fn("imports.confirmed")(function* (): Effect.fn.Return<
     ReadonlyArray<PastImport>,
     StorageUnavailable,
@@ -1348,15 +1330,6 @@ export const importsEndpoints = Effect.gen(function* () {
       PastImportListQuery.make({ organizationId: actor.organizationId, limit: O.none() })
     )
     return list.imports
-  })
-
-  const changes = Effect.fn("imports.changes")(function* (): Effect.fn.Return<
-    ReadonlyArray<ChangeRecord>,
-    StorageUnavailable,
-    CurrentActor
-  > {
-    const actor = yield* CurrentActor
-    return yield* imports.changes(actor.organizationId)
   })
 
   // Asks for suggestions where the rules have none. It stores proposals only: no decision and no item changes,
@@ -1785,9 +1758,7 @@ export const importsEndpoints = Effect.gen(function* () {
     get,
     table,
     open,
-    past,
     confirmed,
-    changes,
     suggest,
     commit,
     takeBack,
