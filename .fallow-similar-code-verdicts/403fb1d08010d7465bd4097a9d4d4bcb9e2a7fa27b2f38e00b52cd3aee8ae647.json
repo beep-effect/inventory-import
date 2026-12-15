@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:403fb1d08010d7465bd4097a9d4d4bcb9e2a7fa27b2f38e00b52cd3aee8ae647",
+  "review_key": "similar-code:review:v1:72cb5062489ed4b12219d76c46818015608e75b2ca368dbaacd9fb455c2a6da2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The contract's facetsOf builds arbitrary facets from arbitrary FacetItems for the CountedFacets schema's test arbitrary, unordered; the domain's facetsOf counts stored items for the memory twin of ItemPages, in D1's order (categories ascending, flags true first) with costs read from their digits. Different inputs, ordering and purpose; the contract may not import the domain."
+}
