@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cadeaafbe0a0214fdb48dd9093ee3085afb565c0a3e5e141db3ba1a999974301",
+  "review_key": "similar-code:review:v1:55491df972fdf913e0aeb0831fdc12187de885dd17af6e68df375a2dcfca6ce6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "firstText reads a result's first text content; firstJson decodes that text as JSON through firstText. Caller and callee."
+}

@@ -33,6 +33,8 @@ import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as Digest from "effect/crypto/Digest"
 
+import { FileType } from "@beep/schema/FileType"
+
 import type { IdiomScanner } from "./IdiomHook.rules.ts"
 import { parseIdiomSource, writtenFragments } from "./IdiomHook.rules.ts"
 import {
@@ -93,7 +95,7 @@ const isSymbolicLinkState = Effect.fn("IdiomHook.isSymbolicLinkState")(function*
     onNone: () => Effect.succeed(false),
     onSome: (file) =>
       fs.lstat(file).pipe(
-        Effect.map((info) => info.type === "SymbolicLink"),
+        Effect.map((info) => FileType.is.SymbolicLink(info.type)),
         Effect.orElseSucceed(constFalse)
       )
   })

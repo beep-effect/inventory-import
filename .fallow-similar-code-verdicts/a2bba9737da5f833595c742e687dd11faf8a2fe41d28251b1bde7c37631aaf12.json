@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a2bba9737da5f833595c742e687dd11faf8a2fe41d28251b1bde7c37631aaf12",
+  "review_key": "similar-code:review:v1:cba6c8ce9426ddd0b2b7f13941ed5aa49cc83aaf0e954c18d6e9ec0909a1e4d9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "findMinimalFold tokenizes the query and loops over every start, merging and checking ambiguity; findMinimalFoldAtStart is the budgeted search from one start it calls. Caller and callee."
+}

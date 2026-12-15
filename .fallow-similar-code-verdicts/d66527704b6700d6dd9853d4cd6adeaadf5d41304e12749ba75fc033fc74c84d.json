@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d66527704b6700d6dd9853d4cd6adeaadf5d41304e12749ba75fc033fc74c84d",
+  "review_key": "similar-code:review:v1:4680b8ac5ae602a5afa5d594a1a6e80102276396b6db284fd45a5e11b149892d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fromApprovedToolsPolicy builds the gate service around verdictFor, which decides one request. Constructor and the decision it uses."
+}

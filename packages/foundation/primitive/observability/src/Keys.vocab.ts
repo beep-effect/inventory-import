@@ -88,6 +88,19 @@ export const SpanKey = LiteralKit([
   "app.ai.answered_by",
   "app.ai.fallback",
   "app.ai.cost_micro_usd",
+  // A text-processing run: the workflow and the step a span ran, a cache lookup's result and whether a backend fell
+  // back, each a word from a fixed set, never the text.
+  "app.nlp.workflow",
+  "app.nlp.operation",
+  "app.nlp.cache",
+  "app.nlp.fallback",
+  // An attributed operation run: its activity id, the operation term it ran, how many entities it used and
+  // generated, and how it ended.
+  "app.activity.id",
+  "app.activity.operation",
+  "app.activity.used",
+  "app.activity.generated",
+  "app.activity.outcome",
   // The Items list: counts of filters and words, never the words.
   "items.filters",
   "items.sorts",

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:85a8ff09167288584b41a764f5046deea7e3693cc4e2d2be27ba45e0083b0080",
+  "review_key": "similar-code:review:v1:6b34e03e86f2be846d7cee350f6054fcb00853e435e6496ef2b540913022e33e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "completeMatches dispatches the private-tag rule to privateMatches, which tracks nesting depth; other rules are matched value by value. Caller and callee."
+}

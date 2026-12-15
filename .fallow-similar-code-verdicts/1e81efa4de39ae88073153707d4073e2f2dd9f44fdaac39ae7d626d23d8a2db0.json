@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1e81efa4de39ae88073153707d4073e2f2dd9f44fdaac39ae7d626d23d8a2db0",
+  "review_key": "similar-code:review:v1:0f96a745a65da7d42e0749845241af7cebbdca9a1ef3f6a589a11426081818a5",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "jsonl's roundTrip returns a composable Effect helper that yields the decoded value for its own property tests, while the other roundTrips registers a whole it.effect.prop suite from the schema's arbitrary."
+}

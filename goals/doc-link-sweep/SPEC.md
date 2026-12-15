@@ -1,0 +1,39 @@
+---
+type: Goal
+title: doc-link-sweep
+description: Review every first-party block with two readers and eliminate missing companion links.
+status: active
+from: explorations/jsdoc-interconnections
+carriedFrom: goals/doc-link-law
+---
+
+# doc-link-sweep
+
+Opened by [graduation](../../explorations/jsdoc-interconnections/decisions/2026-12-15-graduate-jsdoc-interconnections.md).
+See the [brief](../../explorations/jsdoc-interconnections/BRIEF.md), [account trial](../../explorations/jsdoc-interconnections/research/01-links-today.md) and [plan](PLAN.md).
+
+## Objective
+
+Repair each package under the regression gate. Independently verify edits and omissions and retire the transition once the entire inventory is clean.
+
+## Non-goals
+
+No runtime changes, model calls in CI, new block requirements for exempt exports or edits to vendored files.
+
+## Constraints
+
+Wait for the law. Start each batch from a checked commit. Use one PR per package per sweep, disjoint fixer ownership and at most three unresolved rounds before escalation.
+
+## Acceptance
+
+- [ ] Run `bun run test` for missing verdicts, no-change decisions, interrupted work, changed targets, newly added files and an unchanged rerun with no work.
+- [ ] Run the planned full-inventory mode of `bun run beep docs loop @inventory/access-domain`. Record timings, corrections, disagreements, checks and independent verdicts for every item. Escalate open findings after three rounds.
+- [ ] Reconcile `bun run beep docs link-inventory` against both readers’ receipts at the final revision. Require no omitted blocks or unresolved findings. Record each merged PR and its checks in history.
+- [ ] Remove the comparison and run `bun run beep laws doc-links` and `bun run check` at absolute zero. Prove a fresh missing direction fails without a merge base.
+
+## Decisions
+
+- [scope](../../explorations/jsdoc-interconnections/decisions/2026-12-15-scope.md)
+- [review proof](../../explorations/jsdoc-interconnections/decisions/2026-12-15-review-proof.md)
+- [rollout](../../explorations/jsdoc-interconnections/decisions/2026-12-15-rollout.md)
+- [required relationships](../../explorations/jsdoc-interconnections/decisions/2026-12-15-required-relationships.md)

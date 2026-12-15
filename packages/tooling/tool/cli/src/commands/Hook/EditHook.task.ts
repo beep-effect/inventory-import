@@ -29,6 +29,7 @@ import * as Str from "effect/String"
 import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { FileType } from "@beep/schema/FileType"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { HookRefused, RepoError } from "../../Cli.errors.ts"
@@ -522,12 +523,12 @@ export const schemaIdiomState = Effect.fn("EditHook.schemaIdiomState")(function*
   const folder = path.join(under, `beep-schema-idiom-${uid}`)
   yield* fs.makeDirectory(folder, { recursive: true, mode: 0o700 })
   const info = yield* fs.lstat(folder)
-  if (info.type !== "Directory" || !O.contains(info.uid, uid)) return O.none()
+  if (!FileType.is.Directory(info.type) || !O.contains(info.uid, uid)) return O.none()
   yield* fs.chmod(folder, 0o700)
   const named = yield* variable(SCHEMA_IDIOM_STATE_ENV)
   const file = O.getOrElse(named, () => path.join(folder, `${posixCksum(new TextEncoder().encode(root))}.json`))
   const linked = yield* fs.lstat(file).pipe(
-    Effect.map((info) => info.type === "SymbolicLink"),
+    Effect.map((info) => FileType.is.SymbolicLink(info.type)),
     Effect.orElseSucceed(() => false)
   )
   return linked ? O.none() : O.some(file)

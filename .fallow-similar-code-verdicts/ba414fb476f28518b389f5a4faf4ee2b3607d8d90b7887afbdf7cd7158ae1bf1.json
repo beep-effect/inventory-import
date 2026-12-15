@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ba414fb476f28518b389f5a4faf4ee2b3607d8d90b7887afbdf7cd7158ae1bf1",
+  "review_key": "similar-code:review:v1:f773ad80c0405d8ce8a414931afa970f285765248488744fa2abee2bc388565b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "github-reporting's withLayer and xdg's providedBy both build a layer in its own scope and provide it to one effect; withLayer also wraps the run in a traced Effect.fn span. Each package keeps its own test support."
+}

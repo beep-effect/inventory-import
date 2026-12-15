@@ -26,7 +26,9 @@ export class DefinitionRefused extends S.TaggedError<DefinitionRefused, { readon
     )
   },
   { description: "A definition was refused because the save-time check found problems" }
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 export declare namespace DefinitionRefused {
   /**
@@ -52,7 +54,9 @@ export class VersionTaken extends S.TaggedError<VersionTaken, { readonly brand: 
     version: S.Int.pipe(S.annotateKey({ description: "The version that is already stored" }))
   },
   { description: "A definition with this id and version is already stored" }
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 export declare namespace VersionTaken {
   /**
@@ -81,7 +85,9 @@ export class DefinitionNotFound extends S.TaggedError<DefinitionNotFound, { read
     version: S.Int.pipe(S.annotateKey({ description: "The version that is not stored" }))
   },
   { description: "No definition is stored for this id and version" }
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 export declare namespace DefinitionNotFound {
   /**

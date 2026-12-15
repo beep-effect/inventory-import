@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:24fdc54ff8dfcac79fd1650f16861b12e741a352337cb12315e507d777c84a67",
+  "review_key": "similar-code:review:v1:56e71e620047e657618eb0955dfc26e1404b56221e7e811f01af97d32f013695",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AppDirs.layer is the production layer that validates options and resolves and creates the directories; the test's build provides that layer on the plain paths and the memory file system and returns the service. A test use of the layer."
+}

@@ -40,7 +40,7 @@
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "vitest": "catalog:",
-    "yaml": "2.9.1"
+    "yaml": "catalog:"
   },
   "beep": {
     "family": "foundation",

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c8d5c14940e67ab95900b28eef5af4067f40d5cd0141e01fc2f6e991b90a88fc",
+  "review_key": "similar-code:review:v1:7f9bb7ee42a24f53e0e4520ee1dd7c868f7f7bb3545143efbbf8792a821e2051",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "appLayer builds the AppDirs layer from options, paths and a file system; resolved runs it on the memory file system with a platform and returns the resolved directories. resolved uses appLayer."
+}

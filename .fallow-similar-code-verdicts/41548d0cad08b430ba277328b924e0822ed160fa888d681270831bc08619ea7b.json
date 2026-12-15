@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:41548d0cad08b430ba277328b924e0822ed160fa888d681270831bc08619ea7b",
+  "review_key": "similar-code:review:v1:b6b6774b86921dafeeb8eff06bf23dd4627db325d8dc23d9a5f89353cd574047",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "beginInput builds a BeginVerifiedSpanHistoryInput, which carries expectedSource and matterRef; continuationInput builds a ContinueVerifiedSpanHistoryInput, which does not. Fixtures for two input schemas."
+}

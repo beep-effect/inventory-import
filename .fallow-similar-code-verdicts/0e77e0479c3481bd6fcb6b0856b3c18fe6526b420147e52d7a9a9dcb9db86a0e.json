@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0e77e0479c3481bd6fcb6b0856b3c18fe6526b420147e52d7a9a9dcb9db86a0e",
+  "review_key": "similar-code:review:v1:c2ee1da1633711a8ea463bf108668178573869df15f199412c1de3a5208d3746",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "resolveAll builds every ladder of an app's directories from overrides, the XDG homes and, when asked, NativeDirs.resolve; NativeDirs.resolve only maps a platform to its native folders. Caller and callee."
+}

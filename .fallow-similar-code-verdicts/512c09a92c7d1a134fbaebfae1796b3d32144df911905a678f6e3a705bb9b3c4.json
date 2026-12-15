@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:512c09a92c7d1a134fbaebfae1796b3d32144df911905a678f6e3a705bb9b3c4",
+  "review_key": "similar-code:review:v1:c041b9520ff9d6dd7054c6ba6c43a561e7a38244d954b4603d7969feebee27a9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both build a layer in a scope of their own, provide its context to one effect and close the scope when it ends; they sit in different packages (xdg test support against another package's test support or the cli's production hook combinator), and packages do not share test support, so each keeps its copy."
+}

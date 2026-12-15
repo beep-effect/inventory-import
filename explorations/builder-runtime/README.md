@@ -4,7 +4,7 @@ title: Builder runtime
 description: What an app builder runs on (actors, durable workflows, sandboxes, git, state machines, a screen kit drawn by two renderers), read from Effect, Alchemy and Cloudflare before any domain is designed.
 status: graduated
 stage: graduated
-next: "the goal workflow-table is seeded, not yet started; it starts when an active goal has closed. The other three goals of the brief are seeded when their turn comes."
+next: "workflow-table and app-history are done; app-sandbox is seeded and active, with kit-description saved for the next wave."
 ---
 
 # Builder runtime
@@ -83,3 +83,6 @@ its research [starts now on three lanes](../ideal-architecture/decisions/2026-12
   running workflow finishes on the version it started on, and the app's history is built before the sandbox.
 - 2026-12-09 — Benjamin said the brief matches. The packet graduated; the goal
   [workflow-table](../../goals/workflow-table/SPEC.md) is seeded from it and not begun.
+- 2026-12-15 — After `workflow-table` and `app-history` closed, Benjamin answered
+  [the next-wave decision](../../decisions/2026-12-15-start-app-sandbox-and-catalog-and-shacl.md) to seed and start
+  [app-sandbox](../../goals/app-sandbox/SPEC.md) and hold `kit-description` for the next wave.

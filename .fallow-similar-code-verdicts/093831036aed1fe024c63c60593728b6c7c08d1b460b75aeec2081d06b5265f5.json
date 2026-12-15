@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:093831036aed1fe024c63c60593728b6c7c08d1b460b75aeec2081d06b5265f5",
+  "review_key": "similar-code:review:v1:dbecf06c1afe3cca9ce959ede40b2d3f97ea88c3a8b59221a00c19340d224c8f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "alignPreparedCandidate calls bestAlignedMatch with the candidate's text and grounds the match it returns, or marks the candidate Unaligned; bestAlignedMatch only chooses the tier. Caller and callee."
+}

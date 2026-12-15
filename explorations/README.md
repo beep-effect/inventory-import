@@ -48,7 +48,7 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
 - [An account pool for every machine](account-pool/README.md) (graduated): each Claude plan, Console credit pool and ChatGPT plan as its own signed-in T3 Code instance on every machine, with a spent thread moved to the next account. Its [goal](../goals/account-pool/SPEC.md) is being built.
 - [Turbo's remote cache for every agent, worktree and machine](turbo-remote-cache/README.md) (graduated): one enrollment per machine through the CLI and a write token per machine, so every worktree reads and writes the shared turbo cache. Its [goal](../goals/turbo-remote-cache/SPEC.md) follows the approved brief and is done; [turbo-cache-more-machines](../goals/turbo-cache-more-machines/SPEC.md) enrolled the two machines it deferred, and is done too.
 - [Worktree local development](worktree-local-dev/README.md) examines named local app URLs and private Docker services for concurrent agent worktrees.
-- [Architectural boundaries](architectural-boundaries/README.md) tests which import boundaries Oxlint can enforce against the repository's existing law.
+- [Architectural boundaries](architectural-boundaries/README.md) (graduated): tests which import boundaries Oxlint can enforce against the repository's existing law. Graduated on 2026-12-15 to [catalog-boundary-diagnostics](../goals/catalog-boundary-diagnostics/SPEC.md).
 - [Better Auth for inventory](better-auth/README.md) graduated to [auth-provider-foundations](../goals/auth-provider-foundations/SPEC.md) on 2026-12-03. It covers provider setup, Access migrations and authentication for people, organizations and software clients.
 - [ideal-architecture](ideal-architecture/README.md): what inventory-import becomes as a model-first Turborepo of deep
   packages, shipped with Alchemy. Graduated on 2026-11-29 to eighteen goals, eleven done; every step of its order of
@@ -100,7 +100,8 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   ladder on 24 files from history, and 24 decisions. Graduated to the goal `traits` (2026-12-03), not yet begun.
 
 - [JSDoc interconnections](jsdoc-interconnections/README.md) explores how to require links between schemas and
-  their encoded types and review every first-party module for useful connections.
+  their encoded types and review every first-party module for useful connections. Graduated on 2026-12-15 to
+  `doc-link-inventory`, `doc-link-law` and `doc-link-sweep`.
 
 - [documentation](documentation/README.md): what a doc comment and a code comment may hold, how the standard is
   checked and kept true, and how it is published as an API reference. Eleven reports, a trial page on `effect/ui`
@@ -174,9 +175,9 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   and what was known. Opened on 2026-12-09 from twelve documents Benjamin assembled, kept as captures; four
   decisions, and research on six providers under way.
 
-- [versioning](versioning/README.md): what a version is across CLIs, MCP servers, schemas, and APIs, what counts as a
-  breaking change, and the check that refuses one. Opened on 2026-12-14 in `capture` stage after brief-complete held
-  packets were exempted from the active exploration cap.
+- [versioning](versioning/README.md) (graduated): what a version is across CLIs, MCP servers, schemas, and APIs, what counts as a
+  breaking change, and the check that refuses one. Opened on 2026-12-14 in `capture` stage and graduated on 2026-12-15
+  to [inventory-read-compatibility](../goals/inventory-read-compatibility/SPEC.md) (launch held until PR #1805 merges).
 
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.

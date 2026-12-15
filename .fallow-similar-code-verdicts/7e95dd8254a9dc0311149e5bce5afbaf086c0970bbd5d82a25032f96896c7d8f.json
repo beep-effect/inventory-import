@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7e95dd8254a9dc0311149e5bce5afbaf086c0970bbd5d82a25032f96896c7d8f",
+  "review_key": "similar-code:review:v1:2af351295e95f191eac339f069bf8335393ed94f57d0d31aae02faed84b56e07",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "declaredFailureResult renders a declared tool failure as an error result; plainToolResult renders a handler result, adding structured content on success. Different results for different branches."
+}

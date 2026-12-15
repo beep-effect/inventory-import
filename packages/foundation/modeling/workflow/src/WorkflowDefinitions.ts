@@ -148,6 +148,23 @@ export class WorkflowDefinitions extends Context.Service<WorkflowDefinitions, Wo
   $I.id("WorkflowDefinitions")
 ) {
   /**
+   * Build the check each store runs against the current catalogue before saving a definition.
+   *
+   * @category programs
+   */
+  static readonly saveCheck = Effect.gen(function* () {
+    const catalog = yield* WorkflowCatalog
+    return Effect.fn("WorkflowDefinitions.check")(function* (
+      definition: WorkflowDefinition
+    ): Effect.fn.Return<void, DefinitionRefused> {
+      const guards = yield* catalog.guards
+      const actions = yield* catalog.actions
+      const problems = checkDefinition(definition, guards, actions)
+      if (A.isReadonlyArrayNonEmpty(problems)) return yield* DefinitionRefused.make({ problems })
+    })
+  })
+
+  /**
    * Definitions kept in memory for the length of one run. Saving asks the catalogue which names it holds.
    *
    * @category layers
@@ -155,14 +172,11 @@ export class WorkflowDefinitions extends Context.Service<WorkflowDefinitions, Wo
   static readonly layerMemory: Layer.Layer<WorkflowDefinitions, never, WorkflowCatalog> = Layer.effect(
     WorkflowDefinitions,
     Effect.gen(function* () {
-      const catalog = yield* WorkflowCatalog
+      const check = yield* WorkflowDefinitions.saveCheck
       const byId = MutableHashMap.empty<string, MutableHashMap.MutableHashMap<number, WorkflowDefinition>>()
       const save: WorkflowDefinitionsShape["save"] = Effect.fn("WorkflowDefinitions.save")(
         function* (definition): Effect.fn.Return<WorkflowDefinition, DefinitionRefused | VersionTaken> {
-          const guards = yield* catalog.guards
-          const actions = yield* catalog.actions
-          const problems = checkDefinition(definition, guards, actions)
-          if (A.isReadonlyArrayNonEmpty(problems)) return yield* DefinitionRefused.make({ problems })
+          yield* check(definition)
           let versions = MutableHashMap.empty<number, WorkflowDefinition>()
           if (MutableHashMap.has(byId, definition.id)) {
             MutableHashMap.modify(

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6d178f27009ef84f57005fe13af2de72f9f73305d37d7fa5a71233cd27e85341",
+  "review_key": "similar-code:review:v1:f7270cd5592cd7321d7b7b167cea6e9d1715372b6d22c6337e0dd1fd941bd461",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makePattern makes a new pattern from an id string and an array; withElements replaces a pattern's elements from a Chunk, keeps its id and clears its mark."
+}

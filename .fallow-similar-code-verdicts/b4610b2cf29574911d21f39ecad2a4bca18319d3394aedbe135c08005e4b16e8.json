@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b4610b2cf29574911d21f39ecad2a4bca18319d3394aedbe135c08005e4b16e8",
+  "review_key": "similar-code:review:v1:e5a72c5455879545869e02cccca2c34e838499ae9ca590cfe68bfdf863ab09ab",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "resolver walks the app's XDG config search path through AppDirs; nativeResolver checks the one native config folder from NativeDirs. Different services and candidates."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ebbc3b86a59a6fc8337b7b2a0bc1681056894594f86fa14888ae840ef2887958",
+  "review_key": "similar-code:review:v1:3e822c3b7b503596f097c6be576398b08eeb5f9b9a45989c01647d54389f45a6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "detectCredentials runs completeMatches for each rule and adds residue and partial matches; completeMatches is the complete-form step. Caller and callee."
+}

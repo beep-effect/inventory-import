@@ -998,6 +998,7 @@ layer(declarationLayer({ stage: "prod", env: { OPENROUTER_API_KEY: modelKeyValue
         const result = yield* inventoryForStage
         const stack = yield* Alchemy.Stack
         expect(resourceProps(stack, "Database")).toMatchObject({ importFiles: [] })
+        expect(websiteEnv(stack)).not.toHaveProperty("APP_HISTORY")
         expect(resourceProps(stack, "Website")).toMatchObject({
           workersDev: false,
           domain: { name: "inventory.beep-effect.com", zoneName: "beep-effect.com" }
@@ -1078,6 +1079,7 @@ layer(
       expect(websiteEnv(stack)).not.toHaveProperty("AUTH_EMAIL")
       expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env.AUTH_DATABASE")
       expect(resourceProps(stack, "Website")).toMatchObject({ workersDev: true })
+      expect(websiteEnv(stack)).toMatchObject({ APP_HISTORY: { namespace: "inventory-history-pr-42" } })
       expect(resourceProps(stack, "Website")).not.toHaveProperty("domain")
       expect(resourceProps(stack, "Website")).toMatchObject({
         access: {

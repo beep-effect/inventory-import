@@ -29,6 +29,7 @@ import type { Enrollment } from "@beep/agent-record-model/Evidence"
 import { AppendOnly, CaptureMethod, Rewritten, Source, WholeFile } from "@beep/agent-record-model/Evidence"
 import type { ReadRequest, SourceReaderShape } from "@beep/agent-record-model/SourceReader"
 import { Chunk, SourceFiles, SourceReader } from "@beep/agent-record-model/SourceReader"
+import { FileType } from "@beep/schema/FileType"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { bytesCaptured, readLines } from "./CaptureFile.task.ts"
@@ -148,7 +149,7 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
         fs.stat(path.join(folder, entry)).pipe(
           Effect.mapBoth({
             onFailure: SourceUnreadable.fromError(path.join(folder, entry)),
-            onSuccess: (info) => info.type === "File"
+            onSuccess: (info) => FileType.is.File(info.type)
           })
         ),
       { concurrency: 1 }

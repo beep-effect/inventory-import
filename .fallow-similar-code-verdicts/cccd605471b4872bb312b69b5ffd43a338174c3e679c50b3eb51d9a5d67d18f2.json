@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cccd605471b4872bb312b69b5ffd43a338174c3e679c50b3eb51d9a5d67d18f2",
+  "review_key": "similar-code:review:v1:3e3545e2b75cec77a9dbf8022c314854b0393c721c7cf955da5225554c3d174a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "detectCredentials runs every rule over the text, adding residue matches; rawMatches yields one rule's regex matches, with the de-duplicating scan for secret assignments. Caller and callee."
+}

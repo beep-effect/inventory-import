@@ -17,6 +17,7 @@ import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import { AppendOnly, CaptureMethod, Rewritten, Source, WholeFile } from "@beep/agent-record-model/Evidence"
 import type { SourceReaderShape } from "@beep/agent-record-model/SourceReader"
 import { Chunk, SourceFiles } from "@beep/agent-record-model/SourceReader"
+import { FileType } from "@beep/schema/FileType"
 
 import { bytesCaptured, readLines } from "./CaptureFile.task.ts"
 import { GrokSessionId, GrokSummary } from "./GrokCapture.schema.ts"
@@ -138,7 +139,7 @@ export const makeGrokReader = Effect.fn("makeGrokReader")(function* (input: {
       const stat = yield* fs
         .stat(folder)
         .pipe(Effect.mapError(() => failed(folder)("could not inspect the session directory")))
-      if (stat.type !== "Directory") return []
+      if (!FileType.is.Directory(stat.type)) return []
       yield* summary({ source, id })
       const entries = yield* folders(folder)
       const append = CaptureMethod.guards.AppendOnly(source.capture)

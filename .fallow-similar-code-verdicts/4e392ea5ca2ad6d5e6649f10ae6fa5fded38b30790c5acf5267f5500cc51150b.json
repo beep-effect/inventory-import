@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4e392ea5ca2ad6d5e6649f10ae6fa5fded38b30790c5acf5267f5500cc51150b",
+  "review_key": "similar-code:review:v1:9e71b84546eaf187dcad4dd6976a7505d905a4c447c13761a212bac5e36efa61",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refusalReason and approvalReason give the audit wording for the two outcomes of the tier gate; different sentences for different facts."
+}
