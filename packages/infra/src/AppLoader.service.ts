@@ -50,7 +50,7 @@ const refused = () => SandboxRefused.make({})
  * @category services
  */
 export class AppLoader extends Context.Service<AppLoader, AppLoaderShape>()($I.id("AppLoader")) {
-  static readonly layer = ({
+  static readonly make = ({
     repository,
     executor,
     limits
@@ -71,8 +71,11 @@ export class AppLoader extends Context.Service<AppLoader, AppLoaderShape>()($I.i
     const published: AppLoaderShape["published"] = (pin) =>
       repository.source(pin).pipe(Effect.mapError(refused), Effect.flatMap(run(`${pin.app}:${pin.version}`)), bounded)
     const agent: AppLoaderShape["agent"] = (source) => bounded(run(null)(source))
-    return Layer.succeed(AppLoader, AppLoader.of({ published, agent }))
+    return AppLoader.of({ published, agent })
   }
+
+  static readonly layer = (options: Parameters<typeof AppLoader.make>[0]) =>
+    Layer.succeed(AppLoader, AppLoader.make(options))
 
   /** Resolve fixture commits without evaluating untrusted JavaScript on the host. */
   static readonly layerMemory = ({
