@@ -1533,5 +1533,32 @@
         "to": "  $I.annotate(\"AnyFn\", {\n"
       }
     ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/SafeRemoteHost.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"SafeRemoteHost\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I`BlockedHostError`\n",
+        "to": "  $I.id(\"BlockedHostError\")\n"
+      },
+      {
+        "from": "  $I.annoteError<BlockedHostError>(\"BlockedHostError\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "    description: \"Raised when an outbound request targets internal network space or an unparseable URL.\",\n  })\n",
+        "to": "    description: \"Raised when an outbound request targets internal network space or an unparseable URL.\",\n  }\n"
+      }
+    ]
   }
 ]

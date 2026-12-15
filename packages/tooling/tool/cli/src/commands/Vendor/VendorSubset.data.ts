@@ -60,6 +60,7 @@ export const entries: ReadonlyArray<string> = [
   "@beep/schema/MimeType",
   "@beep/schema/PatternOntology",
   "@beep/schema/PosixPath",
+  "@beep/schema/SafeRemoteHost",
   "@beep/schema/SchemaUtils/index",
   "@beep/schema/SchemaUtils/defectDiagnostics",
   "@beep/schema/SchemaUtils/optionalDefect",
@@ -94,6 +95,7 @@ export const tests: Readonly<Record<string, ReadonlyArray<string>>> = {
     "LiteralKit.test.ts",
     "LocalDate.calendarDay.test.ts",
     "MimeType.test.ts",
+    "SafeRemoteHost.test.ts",
     "collectAnnotationsAt.test.ts",
     "withKeyDefaults.test.ts",
     "SchemaUtils/defectDiagnostics.test.ts",
@@ -169,6 +171,10 @@ const utilsSubpathReason = (file: string): string =>
 // The reason the patch gives that moves CredentialPatternBank.test.ts off the package's root.
 const credentialBankImportReason =
   "The test imports the bank from @beep/schema's root, which is not vendored here; the CredentialPatternBank subpath holds the same module, the namespace the root re-exports. Unnecessary once beep-effect's test imports the subpath itself."
+
+// The reason the patch gives that moves SafeRemoteHost.test.ts off the package's root.
+const safeRemoteHostImportReason =
+  "The test imports the host guards from @beep/schema's root, which is not vendored here; the SafeRemoteHost subpath holds the same module, the one the root re-exports. Unnecessary once beep-effect's test imports the subpath itself."
 
 // The reason the patches give that type FileName without a cast.
 const fileNameCodecReason =
@@ -824,6 +830,13 @@ ${statement} * as GlobalValue from "./GlobalValue.ts";`,
     from: `${statement} { CredentialPatternBank as Bank } from "@beep/schema";`,
     to: `${statement} * as Bank from "@beep/schema/CredentialPatternBank";`,
     reason: credentialBankImportReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "test/SafeRemoteHost.test.ts",
+    from: `${statement} { assertAllowedRemoteHost, assertAllowedRemoteUrl, isBlockedRemoteHost } from "@beep/schema";`,
+    to: `${statement} { assertAllowedRemoteHost, assertAllowedRemoteUrl, isBlockedRemoteHost } from "@beep/schema/SafeRemoteHost";`,
+    reason: safeRemoteHostImportReason
   },
   {
     pkg: "@beep/schema",
