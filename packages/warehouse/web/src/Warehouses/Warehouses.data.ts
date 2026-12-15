@@ -1,8 +1,7 @@
 /**
  * The Warehouses module of the warehouse context's web.
  *
- * What the person sees there is built in this folder: its first screen or component beside this file, and its
- * tests in `test/Warehouses/`.
+ * Keep the module's screens and components together, with their tests grouped by module.
  *
  * @packageDocumentation
  */
