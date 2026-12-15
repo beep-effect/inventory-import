@@ -81,7 +81,7 @@ const createdItem = (n: number): ItemRowWrite => {
       confirm: "confirm-1",
       row: n + 1,
       part: 0,
-      fields: S.encodeSync(S.UnknownFromJsonString)(fields),
+      fields: Effect.runSync(S.encodeEffect(S.fromJsonString(S.Unknown))(fields)),
       version: `confirm-1/${n + 1}/0`
     })
   })

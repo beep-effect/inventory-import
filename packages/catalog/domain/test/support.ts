@@ -306,5 +306,5 @@ export const recordOf = (input: {
     dimensions: null,
     vendors: []
   }
-  return S.encodeSync(S.UnknownFromJsonString)(fields)
+  return Effect.runSync(S.encodeEffect(S.fromJsonString(S.Unknown))(fields))
 }
