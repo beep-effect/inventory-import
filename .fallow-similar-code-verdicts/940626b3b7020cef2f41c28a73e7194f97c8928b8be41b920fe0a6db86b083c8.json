@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:940626b3b7020cef2f41c28a73e7194f97c8928b8be41b920fe0a6db86b083c8",
+  "review_key": "similar-code:review:v1:f3adee3bfc5a0b635dc6674fb1d64e58a2674c11c119557aac79169e0dbb78f1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TheImportIsStagedInItsUploadsOrganization and AnUploadNeverChangesOrganization are two named rules of the models' verify lock, each over its own record or pair of records, and each searched, proved and reported by its own name. They share a shape (a predicate over a before and after state, or over two records) but assert different invariants, so one implementation would drop a rule from the lock."
+}

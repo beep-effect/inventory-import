@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:57f6385fa367b861a5712049d9c27b36ce2a68a93423d3a0bcff0bd112021c65",
+  "review_key": "similar-code:review:v1:eb8f84cc37a70557cef269ffea0c40f0aa926179164a24d5c9404cbc0238a970",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AGroupBelongsToItsImportsOrganization(relation) and AnImportIsOfItsUploadsOrganization(relation) are two named rules of the models' verify lock, each over its own record or pair of records, and each searched, proved and reported by its own name. They share a shape (a predicate over a before and after state, or over two records) but assert different invariants, so one implementation would drop a rule from the lock."
+}
