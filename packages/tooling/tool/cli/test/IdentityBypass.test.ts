@@ -486,6 +486,17 @@ describe("service key ownership", () => {
     expect(rulesOf([fileIn("A.ts")(composer + 'const X = $I.requestContext("Actor", "X")')])).toContain("R7")
   })
 
+  it("rejects extra arguments at either step of a request key", () => {
+    for (const args of [
+      '("Actor", "CurrentActor", "Extra")',
+      '("CurrentActor", "Extra")("Actor")',
+      '("CurrentActor")("Actor", "Extra")'
+    ]) {
+      const malformed = Str.replace('("Actor", "CurrentActor")', args)(actor)
+      expect(rulesOf([fileIn("A.ts")(domain + malformed)])).toContain("R5")
+    }
+  })
+
   it("checks both pinned segments even when the key is otherwise well formed", () => {
     for (const name of ["@inventory/catalog-domain", "@inventory/usage-domain"]) {
       const files = [identityFile, fileIn("A.ts")(domain + Str.replace('"Actor"', '"Other"')(actor))]

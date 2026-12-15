@@ -28,12 +28,14 @@ import {
   folderOf,
   functionModule,
   isBlockCall as isBlockCallOf,
+  isKeySegment,
   isLiteralKitCall,
   lastSegment,
   middlewareModules,
   modelModule,
   preservesName,
   relativePath,
+  requestGroupRule,
   schemaMakers,
   schemaMethods,
   schemaModule,
@@ -1205,6 +1207,22 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     })
   }
 
+  const matchKey = ({
+    text,
+    leaf,
+    persisted
+  }: {
+    readonly text: string
+    readonly leaf: string
+    readonly persisted: boolean
+  }) => {
+    const prefix = input.package.name + "/"
+    const group = Str.slice(prefix.length, -leaf.length - 1)(text)
+    const { accepts } = requestGroupRule({ packageName: input.package.name, name: leaf })
+    const exact = persisted ? text === prefix + group + "/" + leaf && accepts(group) : text === prefix + leaf
+    return { group, exact: exact && isKeySegment(leaf) }
+  }
+
   const keyRepair = ({
     key,
     name,
@@ -1224,25 +1242,20 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     const text = textOf(key)
     if (O.isNone(text)) return
     const leaf = Str.capitalize(name)
-    const prefix = input.package.name + "/"
-    const group = Str.slice(prefix.length, -leaf.length - 1)(text.value)
-    const pinned =
-      leaf === "CurrentActor" &&
-      A.contains(["@inventory/catalog-domain", "@inventory/usage-domain"], input.package.name)
-    const exact = persisted
-      ? text.value === prefix + group + "/" + leaf &&
-        /^[A-Z][A-Za-z0-9]{0,99}$/.test(group) &&
-        (!pinned || group === "Actor")
-      : text.value === prefix + leaf
-    if (scope.inFunction || !exact || !/^[A-Z][A-Za-z0-9]{0,99}$/.test(leaf))
+    const { group, exact } = matchKey({ text: text.value, leaf, persisted })
+    if (scope.inFunction || !exact)
       return leave({
         node: key,
         reason: `Verify the stored key for ${name} before composing it. Keep every segment unchanged.`
       })
     MutableHashSet.add(taken, key.start)
-    const call = persisted ? `$I.requestContext(${quoted(group)}, ${quoted(leaf)})` : `$I.id(${quoted(leaf)})`
-    return rewrite({ node: key, what: persisted ? "$I.requestContext" : "$I.id", edits: [replace(key, call)] })
+    const what = persisted ? "$I.requestContext" : "$I.id"
+    const args = persisted ? [quoted(group), quoted(leaf)] : [quoted(leaf)]
+    return rewrite({ node: key, what, edits: [replace(key, what + "(" + A.join(args, ", ") + ")")] })
   }
+
+  const serviceFactory = ({ object, property }: { readonly object: string; readonly property: string }) =>
+    property === "Service" && isModule({ name: object, modules: [contextModule, ...middlewareModules] })
 
   function* namedClassFactory({
     node,
@@ -1272,13 +1285,11 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     }
 
     const persisted = property === "RequestContext" && isModule({ name: object, modules: domainModules })
-    if (
-      !persisted &&
-      (property !== "Service" || !isModule({ name: object, modules: [contextModule, ...middlewareModules] }))
+    if (!persisted && !serviceFactory({ object, property })) return
+    yield* A.head(argumentsOf(outer)).pipe(
+      O.flatMap((key) => O.fromNullishOr(keyRepair({ key, name: className, scope, persisted }))),
+      O.toArray
     )
-      return
-    const key = A.head(argumentsOf(outer))
-    if (O.isSome(key)) yield* A.fromNullishOr(keyRepair({ key: key.value, name: className, scope, persisted }))
   }
 
   /** A class: a schema class, an `S.Opaque`, a service, a middleware or a request context. */
