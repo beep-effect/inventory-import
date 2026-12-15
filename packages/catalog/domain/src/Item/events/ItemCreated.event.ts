@@ -12,6 +12,7 @@ import { evolveBy } from "../../internal/evolveBy.ts"
 import { $I } from "../../internal/identity.ts"
 import * as ItemState from "../Item.state.ts"
 import { Version, createdFields } from "../ItemText.schema.ts"
+import { createdOnField } from "../values/CreatedOn.value.ts"
 
 /**
  * An import's confirm created the item
@@ -31,7 +32,8 @@ export class Event extends Domain.Event(
   {
     organizationId: S.String.pipe(S.annotateKey({ description: "The organization the item is" })),
     ...createdFields(),
-    version: Version.pipe(S.annotateKey({ description: "The id of this create, which the record's version becomes" }))
+    version: Version.pipe(S.annotateKey({ description: "The id of this create, which the record's version becomes" })),
+    ...createdOnField()
   },
   $I.named("ItemCreated", { description: "An import's confirm created the item" })
 ) {}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fba6f77015640970270854ebf1ace24da54d40a04efeee3831aca1a39f7792eb",
+  "review_key": "similar-code:review:v1:937a19d17d4e31722ee6c1fa51eb35956300ca7dea07cd8bbe4120c93a9dfe3d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "writeOf is the projection's reading of one event envelope into the write it makes; HeldItems' itemOf is a test fixture that builds such writes by hand for chosen imports and rows. Both make ItemRowWrite values; one reads events, the other has none."
+}

@@ -1,19 +1,24 @@
 /**
- * `ItemRowStore` in memory: the twin a test runs `ItemRows` on. One state holds what the tables would, and a batch is
- * one pure step from a state to the next, as one organization's batch on D1 is one atomic batch. The one thing not to break:
- * a write whose place is among the marks writes nothing, as the D1 batch's statements are conditional on its marker
- * row, and every write that is made leaves its mark.
+ * `ItemRowStore` in memory: the twin a test runs `ItemRows` on, and `ItemPages` over the same rows, which the Items
+ * page's queries read. One state holds what the tables would, and a batch is one pure step from a state to the next,
+ * as one organization's batch on D1 is one atomic batch. The one thing not to break: a write whose place is among the
+ * marks writes nothing, as the D1 batch's statements are conditional on its marker row, and every write that is made
+ * leaves its mark.
  *
  * **Details**
  *
  * It keeps its own rows, not the `items` the other twins share (`Catalog.memory.ts`): those are today's Items table,
- * with its integer revision, and the Items page reads them from the confirm's write until move 4 moves that read.
+ * which `GET /items/page` reads until the Items page moves to the model's queries. Two things `ItemPages` here does
+ * not imitate, and a test of them belongs on D1: the search's forgiveness of one wrong letter and its ranking, and
+ * the creator's name, which the D1 adapter reads from the member record (here the creator is named by their member
+ * id).
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
@@ -21,12 +26,21 @@ import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
+import type { ItemFacets, ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { OrganizationId } from "@inventory/kernel/Ids"
+import { ownValue } from "@inventory/kernel/Invariant"
+
 import { $I } from "../internal/identity.ts"
+import { facetsOf, pageOf, storedItemOf } from "./ItemPage.rules.ts"
+import type { ItemPagesShape } from "./ItemPages.port.ts"
+import { ItemPages } from "./ItemPages.port.ts"
 import type { ItemRowStoreShape } from "./ItemRowStore.port.ts"
 import { ItemRowStore } from "./ItemRowStore.port.ts"
 import { onlyOfOrganization } from "./ItemRowWrite.rules.ts"
@@ -38,18 +52,56 @@ import { ReplacedCopy } from "./values/ReplacedCopy.value.ts"
 import { WritePlace } from "./values/WritePlace.value.ts"
 
 /**
+ * When a stored item was created and how many changes it has had since
+ *
+ * **Details**
+ *
+ * What D1 keeps beside a row in its `createdAt` and `revision` columns: the create's commit time, and 1 as the create
+ * made it, one more for each replace, restore and edit.
+ *
+ * @category models
+ */
+export class RowStanding extends S.Opaque<RowStanding, { readonly brand: unique symbol }>()(
+  S.Struct({
+    createdAt: S.DateTimeUtc.pipe(
+      S.annotateKey({ description: "When the item was created: the date its create carries, or else its commit" })
+    ),
+    revision: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
+      S.annotateKey({ description: "1 as the create made it, one more for each replace, restore and edit since" })
+    )
+  }).pipe(
+    $I.annotate("RowStanding", {
+      description: "When a stored item was created and how many changes it has had since"
+    })
+  )
+) {}
+export declare namespace RowStanding {
+  /**
+   * The `RowStanding` shape as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly createdAt: DateTime.Utc
+    readonly revision: number
+  }
+}
+
+/**
  * The item projection's in-memory records and write marks.
  *
  * **Details**
  *
- * What the item rows in memory hold: each stored item's row by its instance, every copy a replace put aside in the
- * order they were written, and the place of every write already made.
+ * What the item rows in memory hold: each stored item's row by its instance, when it was created and how many changes
+ * it has had (`standing`, by the same instance), every copy a replace put aside in the order they were written, and
+ * the place of every write already made.
  *
  * @category models
  */
 export class ItemRowsState extends S.Opaque<ItemRowsState, { readonly brand: unique symbol }>()(
   S.Struct({
     rows: S.HashMap(ItemInstance, ItemRow).pipe(S.withConstructorDefault(Effect.sync(HashMap.empty))),
+    standing: S.HashMap(ItemInstance, RowStanding).pipe(S.withConstructorDefault(Effect.sync(HashMap.empty))),
     copies: S.Array(ReplacedCopy).pipe(S.withConstructorDefault(Effect.sync(A.empty<ReplacedCopy>))),
     marks: S.HashSet(WritePlace).pipe(S.withConstructorDefault(Effect.sync(HashSet.empty)))
   }).pipe($I.annotate("ItemRowsState", { description: "The item projection's in-memory records and write marks." }))
@@ -62,6 +114,7 @@ export declare namespace ItemRowsState {
    */
   export interface Encoded {
     readonly rows: HashMap.HashMap<ItemInstance.Encoded, ItemRow.Encoded>
+    readonly standing: HashMap.HashMap<ItemInstance.Encoded, RowStanding.Encoded>
     readonly copies: ReadonlyArray<ReplacedCopy.Encoded>
     readonly marks: HashSet.HashSet<WritePlace.Encoded>
   }
@@ -112,24 +165,47 @@ const restoring: {
 })
 
 /** One write made on the state, as its statements are on D1. */
+// One more change on a stored item: its revision goes up by one, as D1's `revision + 1` on the same row.
+const changedOnce: {
+  (item: ItemInstance): (standing: ItemRowsState["standing"]) => ItemRowsState["standing"]
+  (standing: ItemRowsState["standing"], item: ItemInstance): ItemRowsState["standing"]
+} = dual(2, (standing: ItemRowsState["standing"], item: ItemInstance): ItemRowsState["standing"] =>
+  HashMap.modify(standing, item, (was) => RowStanding.make(Struct.assign(was, { revision: was.revision + 1 })))
+)
+
 const applied: {
   (write: ItemRowWrite): (state: ItemRowsState) => ItemRowsState
   (state: ItemRowsState, write: ItemRowWrite): ItemRowsState
 } = dual(2, (state: ItemRowsState, write: ItemRowWrite): ItemRowsState =>
   ItemRowWrite.match(write, {
-    Created: (w) => Struct.assign(state, { rows: HashMap.set(state.rows, w.row.item, w.row) }),
+    Created: (w) =>
+      Struct.assign(state, {
+        rows: HashMap.set(state.rows, w.row.item, w.row),
+        standing: HashMap.set(state.standing, w.row.item, RowStanding.make({ createdAt: w.at, revision: 1 }))
+      }),
     Replaced: (w) =>
       Struct.assign(state, {
         rows: withRecord(state.rows, w.copy.item, w),
+        standing: changedOnce(state.standing, w.copy.item),
         copies: A.append(state.copies, w.copy)
       }),
-    Restored: (w) => Struct.assign(state, { rows: withRecord(state.rows, w.item, w), copies: restoring(state, w) }),
-    Removed: (w) => Struct.assign(state, { rows: HashMap.remove(state.rows, w.item) }),
+    Restored: (w) =>
+      Struct.assign(state, {
+        rows: withRecord(state.rows, w.item, w),
+        standing: changedOnce(state.standing, w.item),
+        copies: restoring(state, w)
+      }),
+    Removed: (w) =>
+      Struct.assign(state, {
+        rows: HashMap.remove(state.rows, w.item),
+        standing: HashMap.remove(state.standing, w.item)
+      }),
     Edited: (w) =>
       Struct.assign(state, {
         rows: HashMap.modify(state.rows, w.item, (row) =>
           ItemRow.make(Struct.assign(row, { fields: w.fields, aisle: w.aisle, version: w.version }))
-        )
+        ),
+        standing: changedOnce(state.standing, w.item)
       })
   })
 )
@@ -146,6 +222,7 @@ export const writeOnce: {
    * **Example** (Apply a create event once)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
    * import * as HashMap from "effect/HashMap"
    * import { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -160,7 +237,8 @@ export const writeOnce: {
    *   row: ItemRow.make({
    *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
    *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
-   *   })
+   *   }),
+   *   at: DateTime.makeUnsafe(0)
    * })
    * const state = ItemRowsState.make({})
    * const after = writeOnce(write)(state)
@@ -176,6 +254,7 @@ export const writeOnce: {
    * **Example** (Apply a create event once)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
    * import * as HashMap from "effect/HashMap"
    * import { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -190,7 +269,8 @@ export const writeOnce: {
    *   row: ItemRow.make({
    *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
    *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
-   *   })
+   *   }),
+   *   at: DateTime.makeUnsafe(0)
    * })
    * const state = ItemRowsState.make({})
    * const after = writeOnce(state, write)
@@ -221,6 +301,7 @@ export const versionsIn: {
    * **Example** (Read a newly created version in its organization)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -237,7 +318,8 @@ export const versionsIn: {
    *   row: ItemRow.make({
    *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
    *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
-   *   })
+   *   }),
+   *   at: DateTime.makeUnsafe(0)
    * })
    * const state = ItemRowsState.make({})
    * const written = writeOnce(state, write)
@@ -257,6 +339,7 @@ export const versionsIn: {
    * **Example** (Read a newly created version in its organization)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -273,7 +356,8 @@ export const versionsIn: {
    *   row: ItemRow.make({
    *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
    *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
-   *   })
+   *   }),
+   *   at: DateTime.makeUnsafe(0)
    * })
    * const state = ItemRowsState.make({})
    * const written = writeOnce(state, write)
@@ -366,11 +450,83 @@ export const ItemRowStoreMemory: Layer.Layer<ItemRowStore, never, ItemRowsMemory
   })
 )
 
+const bySkuOrder = Order.mapInput(Order.String, (item: StoredItem) => item.sku)
+
 /**
- * `ItemRowStore` in memory with its own empty state, which a test reads through `ItemRowsMemory`.
+ * `ItemPages` over the item rows in memory: an organization's rows, each with when it was created and its revision,
+ * read as the Items page reads them.
  *
  * @category layers
  */
-export const itemRowsMemory: Layer.Layer<ItemRowStore | ItemRowsMemory> = ItemRowStoreMemory.pipe(
-  Layer.provideMerge(ItemRowsMemory.layer)
+export const ItemPagesMemory: Layer.Layer<ItemPages, never, ItemRowsMemory> = Layer.effect(
+  ItemPages,
+  Effect.gen(function* () {
+    const { ref } = yield* ItemRowsMemory
+    const itemsOf = Effect.fn("ItemPages.itemsOf")(function* (
+      organizationId: OrganizationId
+    ): Effect.fn.Return<ReadonlyArray<StoredItem>> {
+      const state = yield* Ref.get(ref)
+      const rows = state.rows.pipe(
+        HashMap.values,
+        A.fromIterable,
+        A.filter((row) => row.organizationId === organizationId)
+      )
+      const standing = A.filterMap(
+        rows,
+        Filter.fromPredicateOption((row: ItemRow) =>
+          state.standing.pipe(
+            HashMap.get(row.item),
+            O.map((stood) => ({
+              row,
+              createdAt: stood.createdAt,
+              createdBy: row.createdBy,
+              revision: stood.revision
+            }))
+          )
+        )
+      )
+      // A row's fields were checked when it was written, so one that no longer reads is a defect of the twin.
+      return yield* Effect.forEach(standing, storedItemOf, { concurrency: 1 }).pipe(
+        ownValue("ItemPages.itemsOf: a row the twin wrote no longer reads as an item")
+      )
+    })
+    const page: ItemPagesShape["page"] = Effect.fn("ItemPages.page")(function* ({
+      organizationId,
+      query
+    }): Effect.fn.Return<ItemPage> {
+      const items = yield* itemsOf(organizationId)
+      return pageOf(items, query)
+    })
+    const facets: ItemPagesShape["facets"] = Effect.fn("ItemPages.facets")(
+      function* (organizationId): Effect.fn.Return<ItemFacets> {
+        const items = yield* itemsOf(organizationId)
+        return facetsOf(items)
+      }
+    )
+    const bySku: ItemPagesShape["bySku"] = Effect.fn("ItemPages.bySku")(function* ({
+      organizationId,
+      after,
+      take
+    }): Effect.fn.Return<ReadonlyArray<StoredItem>> {
+      const items = yield* itemsOf(organizationId)
+      const sorted = A.sort(items, bySkuOrder)
+      const past = O.match(after, {
+        onNone: () => sorted,
+        onSome: (sku) => A.filter(sorted, (item) => item.sku > sku)
+      })
+      return A.take(past, take)
+    })
+    return ItemPages.of({ page, facets, bySku })
+  })
 )
+
+/**
+ * `ItemRowStore` in memory with its own empty state, which a test reads through `ItemRowsMemory`, and `ItemPages`
+ * over the same rows.
+ *
+ * @category layers
+ */
+export const itemRowsMemory: Layer.Layer<ItemRowStore | ItemPages | ItemRowsMemory> = Layer.merge(
+  ItemRowStoreMemory,
+  ItemPagesMemory
+).pipe(Layer.provideMerge(ItemRowsMemory.layer))

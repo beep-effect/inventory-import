@@ -64,7 +64,9 @@
     // import, named by its ending (views, queries, projections, streams, policies, sagas, external systems, Apis,
     // middleware, request contexts, rewrites, compactions and the schemas they share), the ports the projections'
     // Layers write through and their in-memory twins (`Item/ItemRowStore`, `Draft/DraftStore`), the port the take-back's
-    // saga reads the items through (`Item/HeldItems`), the port the query `TakeBackPreview` reads through
+    // saga reads the items through (`Item/HeldItems`), the port the Items page's queries read through and the rules its
+    // twin answers them by (`Item/ItemPages.port.ts`, `Item/ItemPage.rules.ts`, `Item/ItemSearch.rules.ts`), the port
+    // the query `TakeBackPreview` reads through
     // (`Import/TakeBackPreviewStore`), the port the Result step's queries read through and its rules
     // (`Draft/ImportResultStore.port.ts`, `Draft/ImportResult.rules.ts`), the rules `DraftRows`
     // reads a match with (`Import/Rematch.rules.ts` and the review's rules it calls), the choices `ImportReview` reads
@@ -96,6 +98,8 @@
         "src/**/*.model.ts",
         "src/**/*.{view,query,projection,stream,policy,saga,external,api,middleware,context,rewrite,compaction,schema,value,id}.ts",
         "src/Item/ItemRowStore.{port,memory}.ts",
+        "src/Item/ItemPages.port.ts",
+        "src/Item/{ItemPage,ItemSearch}.rules.ts",
         "src/Item/HeldItems.port.ts",
         "src/Draft/DraftStore.{port,memory}.ts",
         "src/Draft/ImportBatchStore.port.ts",
@@ -164,6 +168,8 @@
         "src/**/*.{command,event,state,transition,union,rejection}.ts",
         "src/**/*.{view,query,projection,stream,policy,saga,external,api,middleware,context,rewrite,compaction,schema,value,id}.ts",
         "src/Item/ItemRowStore.{port,memory}.ts",
+        "src/Item/ItemPages.port.ts",
+        "src/Item/{ItemPage,ItemSearch}.rules.ts",
         "src/Item/HeldItems.port.ts",
         "src/Draft/DraftStore.{port,memory}.ts",
         "src/Draft/ImportBatchStore.port.ts",
@@ -236,6 +242,8 @@
         "src/**/*.{command,event,state,transition,union,rejection}.ts",
         "src/**/*.{view,query,projection,stream,policy,saga,external,api,middleware,context,rewrite,compaction,schema,value,id}.ts",
         "src/Item/ItemRowStore.{port,memory}.ts",
+        "src/Item/ItemPages.port.ts",
+        "src/Item/{ItemPage,ItemSearch}.rules.ts",
         "src/Item/HeldItems.port.ts",
         "src/Draft/DraftStore.{port,memory}.ts",
         "src/Draft/ImportBatchStore.port.ts",

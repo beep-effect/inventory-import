@@ -75,8 +75,12 @@ import type { TakeBackPreviewStore } from "./Import/TakeBackPreviewStore.port.ts
 import { CreateItems, CreateItemsLive } from "./Item/CreateItems.saga.ts"
 import type { HeldItems } from "./Item/HeldItems.port.ts"
 import { Item } from "./Item/Item.aggregate.ts"
+import { ItemFacets, ItemFacetsLive } from "./Item/ItemFacets.query.ts"
+import type { ItemPages } from "./Item/ItemPages.port.ts"
 import type { ItemRowStore } from "./Item/ItemRowStore.port.ts"
 import { ItemRows, ItemRowsLive } from "./Item/ItemRows.projection.ts"
+import { ItemsBySku, ItemsBySkuLive } from "./Item/ItemsBySku.query.ts"
+import { ItemsPage, ItemsPageLive } from "./Item/ItemsPage.query.ts"
 import { TakeBackItems, TakeBackItemsLive } from "./Item/TakeBackItems.saga.ts"
 import { TakeBackItemsOnTakenBack, TakeBackItemsOnTakenBackLive } from "./Item/TakeBackItemsOnTakenBack.policy.ts"
 import { WriteOnConfirm, WriteOnConfirmLive } from "./Item/WriteOnConfirm.policy.ts"
@@ -110,7 +114,17 @@ export class Catalog extends Domain.Model(
     projections: [ItemRows, DraftRows, ImportBatches],
     sagas: [CreateItems, TakeBackItems],
     policies: [WriteOnConfirm, TakeBackItemsOnTakenBack],
-    queries: [ImportReview, MySteps, MyStepUnder, ImportResultCounts, ImportOutcomes, TakeBackPreview],
+    queries: [
+      ImportReview,
+      MySteps,
+      MyStepUnder,
+      ImportResultCounts,
+      ImportOutcomes,
+      TakeBackPreview,
+      ItemsPage,
+      ItemFacets,
+      ItemsBySku
+    ],
     relations: {
       ARowBelongsToItsImportsOrganization: Domain.Relation({
         over: { life: Import, row: Row },
@@ -163,7 +177,9 @@ export class Catalog extends Domain.Model(
  * confirm plans (`ConfirmPlanStore`), what an import's confirms wrote that a take-back reaches (`HeldItems`), and
  * what each confirm and take-back did, which `ImportBatches` writes (`ImportBatchStore`) and the Result step's two
  * queries read (`ImportResultStore`), and what a take-back would do now, which `TakeBackPreview` reads
- * (`TakeBackPreviewStore`). A host gives these; the model gives the rest (its aggregates, views and streams) itself.
+ * (`TakeBackPreviewStore`), and the Items page's reads of the rows `ItemRows` writes, which `ItemsPage`, `ItemFacets`
+ * and `ItemsBySku` ask (`ItemPages`). A host gives these; the model gives the rest (its aggregates, views and streams)
+ * itself.
  * The HTTP handlers that stay have their own ports, `CatalogPorts` in `Catalog.ports.ts`, checked by `handlersOf`.
  *
  * @category services
@@ -177,6 +193,7 @@ export type CatalogModelPorts =
   | ImportBatchStore
   | ImportResultStore
   | TakeBackPreviewStore
+  | ItemPages
 
 /**
  * What `Catalog.layer` asks of its handlers: the `toLayer` of each projection and query and the `validate` of each
@@ -221,6 +238,9 @@ export const CatalogHandlers: Layer.Layer<CatalogHandled, never, CatalogModelPor
     ImportResultCountsLive,
     ImportOutcomesLive,
     TakeBackPreviewLive,
+    ItemsPageLive,
+    ItemFacetsLive,
+    ItemsBySkuLive,
     CreateItemsLive,
     WriteOnConfirmLive,
     TakeBackItemsLive,

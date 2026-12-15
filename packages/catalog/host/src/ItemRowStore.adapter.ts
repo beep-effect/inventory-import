@@ -26,6 +26,7 @@ import { and, eq, sql } from "drizzle-orm"
 import type { D1Query } from "@beep/d1/D1"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
+import { D1Instant } from "@beep/d1/D1Instant"
 import type { DrizzleBuilders } from "@beep/d1/Drizzle"
 import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
@@ -137,7 +138,7 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
       build: ({ request: { at, fields, version }, db }) =>
         db
           .update(itemRow)
-          .set({ fields, version })
+          .set({ fields, version, revision: sql`${itemRow.revision} + 1` })
           .where(and(item(at), fresh({ db, at })))
     })
     // A person's edit: the record, the aisle label and the version it made. A replace and a restore leave the label.
@@ -152,13 +153,14 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
       build: ({ request: { at, fields, aisle, version }, db }) =>
         db
           .update(itemRow)
-          .set({ fields, aisle, version })
+          .set({ fields, aisle, version, revision: sql`${itemRow.revision} + 1` })
           .where(and(item(at), fresh({ db, at })))
     })
+    // A create starts the row at revision 1, created when the create was committed.
     const create = yield* Drizzle.statement({
-      Request: S.Struct({ at: WriteAt, row: ItemRow }),
+      Request: S.Struct({ at: WriteAt, row: ItemRow, createdAt: D1Instant }),
       Result: NoRows,
-      build: ({ request: { at, row }, db }) =>
+      build: ({ request: { at, row, createdAt }, db }) =>
         db
           .insert(itemRow)
           .select(
@@ -173,7 +175,9 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
                 sourcePart: sql`${row.part}`.as("sourcePart"),
                 fields: sql`${row.fields}`.as("fields"),
                 version: sql`${row.version}`.as("version"),
-                aisle: sql`${row.aisle}`.as("aisle")
+                aisle: sql`${row.aisle}`.as("aisle"),
+                createdAt: sql`${createdAt}`.as("createdAt"),
+                revision: sql`1`.as("revision")
               })
               .from(sql`(SELECT 1)`)
               .where(fresh({ db, at }))
@@ -188,7 +192,9 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
               sourcePart: sql`excluded.sourcePart`,
               fields: sql`excluded.fields`,
               version: sql`excluded.version`,
-              aisle: sql`excluded.aisle`
+              aisle: sql`excluded.aisle`,
+              createdAt: sql`excluded.createdAt`,
+              revision: sql`excluded.revision`
             }
           })
     })
@@ -261,7 +267,7 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
       (write: ItemRowWrite, organizationId: string): ReadonlyArray<Effect.Effect<D1Query<NoRows>, D1Error>> => {
         const at = WriteAt.make({ organizationId, place: write.place, item: itemOfWrite(write) })
         const made = ItemRowWrite.match(write, {
-          Created: ({ row }) => [create({ at, row })],
+          Created: ({ row, at: createdAt }) => [create({ at, row, createdAt })],
           Replaced: ({ copy, fields, version }) => [record({ at, fields, version }), keepCopy({ at, copy })],
           // The copy is marked against the version the row is on before the restore, so it goes first.
           Restored: ({ importId, fields, version }) => [

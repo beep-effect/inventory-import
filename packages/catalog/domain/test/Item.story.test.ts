@@ -13,11 +13,16 @@
  * @packageDocumentation
  */
 
-import { it } from "@effect/vitest"
+import { expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 
 import { Story } from "@alchemy.run/domain/Story"
 
+import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
+import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
@@ -36,9 +41,14 @@ import * as ItemEdited from "@inventory/catalog-domain/Item/events/ItemEdited.ev
 import * as ItemRemoved from "@inventory/catalog-domain/Item/events/ItemRemoved.event"
 import * as ItemReplaced from "@inventory/catalog-domain/Item/events/ItemReplaced.event"
 import * as ItemRestored from "@inventory/catalog-domain/Item/events/ItemRestored.event"
+import { CreatedOn } from "@inventory/catalog-domain/Item/values/CreatedOn.value"
 
+import { ItemFacets } from "../src/Item/ItemFacets.query.ts"
 import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
+import { ItemsBySku } from "../src/Item/ItemsBySku.query.ts"
+import { ItemsPage } from "../src/Item/ItemsPage.query.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
+import { recordOf } from "./support.ts"
 
 const story = Story.make(Catalog, { layer: CatalogHandlersAnyone })
 
@@ -662,5 +672,167 @@ it.effect("a later import's replace of an edited item, and its take-back, leave 
     Story.then(bolt, ItemRestored.Event.make({ importId: second, fields: asEdited, version: "e1" })),
     Story.replied({ outcome: "Restored" } as const),
     Story.state(bolt, storedAsEdited)
+  )
+)
+
+/** A create of a whole record for the Items page's stories, and the event it records when `by` sends it. */
+const pageItem = (input: {
+  readonly organizationId: string
+  readonly sku: string
+  readonly name: string
+  readonly unitCost: string
+  readonly row: number
+}) => {
+  const fields = recordOf({ sku: input.sku, name: input.name, unitCost: input.unitCost, quantityOnHand: 10 })
+  const version = `confirm-q/${input.row}/0`
+  return {
+    ref: Item.ref(itemKeyOf(input)),
+    command: CreateItem.Command.make({
+      organizationId: input.organizationId,
+      sku: input.sku,
+      fields,
+      version,
+      importId: first,
+      confirm: "confirm-q",
+      row: input.row,
+      part: 0
+    }),
+    created: (by: Actor) =>
+      ItemCreated.Event.make({
+        organizationId: input.organizationId,
+        createdBy: by.memberId,
+        importId: first,
+        confirm: "confirm-q",
+        row: input.row,
+        part: 0,
+        fields,
+        version
+      })
+  }
+}
+
+const steelBolt = pageItem({
+  organizationId: "org_prairie",
+  sku: "BLT-0042",
+  name: "Steel Bolt",
+  unitCost: "3.25",
+  row: 2
+})
+const hexNut = pageItem({ organizationId: "org_prairie", sku: "NUT-0007", name: "Hex Nut", unitCost: "0.40", row: 3 })
+const dowelPin = pageItem({
+  organizationId: "org_northline",
+  sku: "PIN-0004",
+  name: "Dowel Pin",
+  unitCost: "1.10",
+  row: 2
+})
+
+/** The first page of ten, sorted by name, narrowed by `filters`. */
+const byName = (filters: ReadonlyArray<ItemFilter>): ItemQuery =>
+  ItemQuery.make({
+    page: 1,
+    perPage: 10,
+    sorting: [ItemSort.make({ id: "name", desc: false })],
+    filters,
+    joinOperator: "and",
+    search: ""
+  })
+
+it.effect("the Items page's queries answer the signed-in organization's items, from the rows ItemRows wrote", () =>
+  story(
+    Story.provide(CurrentActor, ana),
+    Story.when(steelBolt.command),
+    Story.then(steelBolt.ref, steelBolt.created(ana)),
+    Story.replied({ outcome: "Created" } as const),
+    Story.when(hexNut.command),
+    Story.then(hexNut.ref, hexNut.created(ana)),
+    Story.replied({ outcome: "Created" } as const),
+    Story.provide(CurrentActor, elena),
+    Story.when(dowelPin.command),
+    Story.then(dowelPin.ref, dowelPin.created(elena)),
+    Story.replied({ outcome: "Created" } as const),
+    Story.provide(CurrentActor, ana),
+    // By name, Hex Nut first; the other organization's pin is in no answer of Ana's.
+    Story.query(ItemsPage, byName([]), (page) => {
+      expect([A.map(page.data, (item) => item.sku), page.total, page.pageCount]).toEqual([
+        ["NUT-0007", "BLT-0042"],
+        2,
+        1
+      ])
+    }),
+    // A filter on the cost: only the bolt costs more than a dollar.
+    Story.query(
+      ItemsPage,
+      byName([ItemFilter.make({ id: "unitCost", value: "1", variant: "number", operator: "gt" })]),
+      (page) => {
+        expect([A.map(page.data, (item) => item.sku), page.total]).toEqual([["BLT-0042"], 1])
+      }
+    ),
+    Story.query(ItemFacets, {}, (facets) => {
+      expect([facets.total, facets.uom]).toEqual([2, [{ value: "EA", count: 2 }]])
+    }),
+    // By SKU, a page of one at a time: the cursor is the last SKU of the page.
+    Story.query(
+      ItemsBySku,
+      {},
+      (page) => {
+        expect([A.map(page.entries, (item) => item.sku), page.cursor]).toEqual([["BLT-0042"], "BLT-0042"])
+      },
+      { take: 1 }
+    ),
+    Story.query(
+      ItemsBySku,
+      {},
+      (page) => {
+        expect([A.map(page.entries, (item) => item.sku), page.cursor]).toEqual([["NUT-0007"], null])
+      },
+      { take: 1, after: "BLT-0042" }
+    ),
+    Story.provide(CurrentActor, elena),
+    Story.query(ItemsBySku, {}, (page) => {
+      expect(A.map(page.entries, (item) => item.sku)).toEqual(["PIN-0004"])
+    })
+  )
+)
+
+/** The date the seed's bolt was stored on before the model held items. */
+const storedOn = DateTime.makeUnsafe("2026-01-05T09:00:00Z")
+/** The seed's create of a bolt stored before the model, carrying that date. */
+const seededBolt = CreateItem.Command.make({
+  organizationId: steelBolt.command.organizationId,
+  sku: steelBolt.command.sku,
+  fields: steelBolt.command.fields,
+  version: steelBolt.command.version,
+  importId: first,
+  confirm: "confirm-q",
+  row: 2,
+  part: 0,
+  createdOn: CreatedOn.cases.On.make({ at: storedOn })
+})
+
+it.effect("a seeded create keeps the date its item was stored on, and the Items page shows it", () =>
+  story(
+    Story.provide(CurrentActor, ana),
+    Story.when(seededBolt),
+    Story.then(
+      steelBolt.ref,
+      ItemCreated.Event.make({
+        organizationId: "org_prairie",
+        createdBy: "ana",
+        importId: first,
+        confirm: "confirm-q",
+        row: 2,
+        part: 0,
+        fields: steelBolt.command.fields,
+        version: steelBolt.command.version,
+        createdOn: CreatedOn.cases.On.make({ at: storedOn })
+      })
+    ),
+    Story.replied({ outcome: "Created" } as const),
+    Story.query(ItemsPage, byName([]), (page) => {
+      expect(A.map(page.data, (item) => [item.sku, DateTime.formatIso(item.createdAt), item.revision])).toEqual([
+        ["BLT-0042", "2026-01-05T09:00:00.000Z", 1]
+      ])
+    })
   )
 )

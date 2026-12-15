@@ -12,9 +12,20 @@ import { D1Instant } from "@beep/d1/D1Instant"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
-import { copyFields, heldItemRows } from "./heldItemRows.ts"
+import { copyFields, createdFields } from "./heldItemRows.ts"
 import { $I } from "./identity.ts"
 import { itemReadFields } from "./itemRow.ts"
+
+/** All stored columns of `itemRow`, including when the item was created and its revision, which `HeldItems` omits. */
+class ItemRowStorageRow extends S.Opaque<ItemRowStorageRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...createdFields,
+    createdAt: D1Instant.annotateKey({ description: "When the item's create was committed" }),
+    revision: S.Int.check(S.isGreaterThanOrEqualTo(1)).annotateKey({
+      description: "1 as the create made it, one more for each replace, restore and edit"
+    })
+  }).pipe($I.annotate("ItemRowStorageRow", { description: "The complete stored row of itemRow" }))
+) {}
 
 /** All stored columns of `itemRowCopy`, including those omitted from the reader. */
 class ItemRowCopyStorageRow extends S.Opaque<ItemRowCopyStorageRow, { readonly brand: unique symbol }>()(
@@ -51,6 +62,6 @@ class ItemStorageRow extends S.Opaque<ItemStorageRow, { readonly brand: unique s
  */
 export const itemFamilyRows = {
   item: ItemStorageRow,
-  itemRow: heldItemRows.created,
+  itemRow: ItemRowStorageRow,
   itemRowCopy: ItemRowCopyStorageRow
 }

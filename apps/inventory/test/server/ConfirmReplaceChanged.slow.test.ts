@@ -23,6 +23,8 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -30,6 +32,7 @@ import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { pressed } from "./support/press.ts"
+import { storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 layer(TypedApp)("a Confirm whose replacement target was edited after the preview", (it) => {
@@ -40,12 +43,12 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
       | Effect.Error<ReturnType<typeof stage>>
       | Effect.Error<ReturnType<typeof upload>>
       | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
-      | Effect.Error<ReturnType<TestClient["items"]["list"]>>
       | Effect.Error<ReturnType<TestClient["items"]["edit"]>>
       | ImportView
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"imports" | "items">
+      TestApiNeeds<"imports" | "items"> | ImportStore
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
       const marcus = as("mem_marcus")
@@ -63,7 +66,7 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
       expect(copy).not.toBe(clean)
       // The preview: the second file, read with its Replace not yet sent.
       const preview = yield* upload({ client, table: yield* stage(new File([copy], "items_changed.csv")) }).pipe(marcus)
-      const storedBefore = yield* client.items.list().pipe(marcus)
+      const storedBefore = yield* storedItems("org_prairie")
       const insert = yield* Effect.fromOption(A.findFirst(storedBefore, (item) => item.sku === "SHH-9574"))
       // Another tab edits that item on the Items page.
       yield* client.items
@@ -90,7 +93,7 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
       expect(refused.reason).toBe(
         "An item this import would replace, or one it compares with, changed since this review, so nothing was changed. Look again at SHH-9574 (Oak Foam Insert, edited) before you confirm."
       )
-      const after = yield* client.items.list().pipe(marcus)
+      const after = yield* storedItems("org_prairie")
       const kept = yield* Effect.fromOption(A.findFirst(after, (item) => item.sku === "SHH-9574"))
       expect([kept.name, after.length]).toEqual(["Oak Foam Insert, edited", storedBefore.length])
     })

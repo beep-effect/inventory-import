@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import type * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
@@ -25,7 +26,7 @@ import { WritePlace } from "./WritePlace.value.ts"
  *
  * What one event of an item writes, told by `_tag`, each with the place of its event:
  *
- * - `Created`: the item's row, as its create wrote it.
+ * - `Created`: the item's row, as its create wrote it, and when the create was committed.
  * - `Replaced`: the new record and version on the row, and the copy of what was there (`ItemReplaced`'s `was` and
  *   `wasVersion`).
  * - `Restored`: the record and version put back on the row, and the copy that held them marked `restored`.
@@ -42,7 +43,10 @@ import { WritePlace } from "./WritePlace.value.ts"
 export const ItemRowWrite = S.TaggedUnion({
   Created: {
     place: WritePlace,
-    row: ItemRow
+    row: ItemRow,
+    at: S.DateTimeUtc.pipe(
+      S.annotateKey({ description: "When the item was created: the date its create carries, or else its commit" })
+    )
   },
   Replaced: {
     place: WritePlace,
@@ -97,6 +101,7 @@ export declare namespace ItemRowWrite {
       readonly _tag: "Created"
       readonly place: WritePlace.Encoded
       readonly row: ItemRow.Encoded
+      readonly at: DateTime.Utc
     }
   }
   /**
@@ -234,6 +239,7 @@ export const isOfOrganization: {
    * **Example** (Recognize which organization can write the row)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
    * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
@@ -246,7 +252,8 @@ export const isOfOrganization: {
    *   row: ItemRow.make({
    *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
    *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
-   *   })
+   *   }),
+   *   at: DateTime.makeUnsafe(0)
    * })
    * const after = isOfOrganization("org-2")(write)
    *
@@ -260,6 +267,7 @@ export const isOfOrganization: {
    * **Example** (Recognize which organization can write the row)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
    * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
@@ -272,7 +280,8 @@ export const isOfOrganization: {
    *   row: ItemRow.make({
    *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
    *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
-   *   })
+   *   }),
+   *   at: DateTime.makeUnsafe(0)
    * })
    * const after = isOfOrganization(write, "org-2")
    *

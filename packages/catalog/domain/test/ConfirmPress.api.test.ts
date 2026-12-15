@@ -63,6 +63,7 @@ import type { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import type { ItemRowStoreShape } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+import { CreatedOn } from "@inventory/catalog-domain/Item/values/CreatedOn.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -389,7 +390,8 @@ describe("preparing a confirm press on the memory host", () => {
           importId: earlierImport,
           confirm: "confirm-0",
           row: 3,
-          part: 0
+          part: 0,
+          createdOn: CreatedOn.cases.AtCommit.make({})
         })
       )
       expect(O.map(HashMap.get(created.rows, instance), (row) => row.version)).toEqual(O.some("v1"))

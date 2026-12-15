@@ -49,13 +49,12 @@ import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportSt
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import type { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
-import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { activityActionWord } from "@inventory/kernel/Activity"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { as, confirmPress, fiveLines, marcus, priya, stage, tableOf, takeBackPress } from "./support.ts"
+import { as, confirmPress, fiveLines, marcus, priya, stage, storedOfActor, tableOf, takeBackPress } from "./support.ts"
 
 /** The defect a write dies with here: a bug on our side, as a D1 batch that throws would be. */
 class Broken extends S.TaggedError<Broken, { readonly brand: unique symbol }>()("Broken", { message: S.String }) {
@@ -192,7 +191,6 @@ describe("a confirm or take-back that dies on our side", () => {
         | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
-        const items = yield* itemsEndpoints
         const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
         const params = { id: view.id }
         yield* breaking({ commit: "Before" })
@@ -233,7 +231,7 @@ describe("a confirm or take-back that dies on our side", () => {
           )
         ).toEqual([1])
         // Nothing was written: no item, the import open at the revision it had, no line for an import.
-        const stored = yield* items.list().pipe(as(marcus))
+        const stored = yield* storedOfActor().pipe(as(marcus))
         const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         const imported = yield* Effect.map(
           trail,
@@ -257,7 +255,6 @@ describe("a confirm or take-back that dies on our side", () => {
         | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
-        const items = yield* itemsEndpoints
         const view = yield* stage(tableOf({ fileName: "after.csv", lines: fiveLines })).pipe(as(marcus))
         const before = yield* failedLines
         yield* breaking({ commit: "After" })
@@ -277,7 +274,7 @@ describe("a confirm or take-back that dies on our side", () => {
           A.filter((line) => line.action === "ImportedItems" && Str.includes("after.csv")(line.detail))
         )
         expect(imported.length).toBe(1)
-        expect((yield* items.list().pipe(as(marcus))).length).toBeGreaterThan(0)
+        expect((yield* storedOfActor().pipe(as(marcus))).length).toBeGreaterThan(0)
       })
     )
 
@@ -305,7 +302,6 @@ describe("a confirm or take-back that dies on our side", () => {
         | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
-        const items = yield* itemsEndpoints
         const view = yield* stage(tableOf({ fileName: "back.csv", lines: fiveLines })).pipe(as(marcus))
         const params = { id: view.id }
         const confirmed = yield* imports
@@ -321,7 +317,7 @@ describe("a confirm or take-back that dies on our side", () => {
         expect(confirmed.result.value.created).toBe(3)
         const created = A.map(A.filter(confirmed.result.value.rows, RowOutcome.guards.Created), (row) => row.sku)
         expect(created).toEqual(["AAA-0001", "AAA-0002", "AAA-0003"])
-        const allBefore = yield* items.list().pipe(as(marcus))
+        const allBefore = yield* storedOfActor().pipe(as(marcus))
         const storedBefore = A.filter(allBefore, (item) => A.contains(created, item.sku))
         const itemIds = A.map(storedBefore, (item) => item.id)
         expect(A.dedupe(itemIds)).toHaveLength(3)
@@ -335,7 +331,7 @@ describe("a confirm or take-back that dies on our side", () => {
           ["Take-back failed, nothing was changed", "back.csv", "Marcus Oyelaran"]
         ])
         expect(A.map(added, (line) => O.isSome(line.reference))).toEqual([true])
-        const allAfter = yield* items.list().pipe(as(marcus))
+        const allAfter = yield* storedOfActor().pipe(as(marcus))
         const storedAfter = A.filter(allAfter, (item) => A.contains(itemIds, item.id))
         const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         expect([storedAfter, still.status]).toEqual([storedBefore, "Imported"])

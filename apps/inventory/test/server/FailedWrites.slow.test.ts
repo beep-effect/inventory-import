@@ -61,6 +61,7 @@ import * as Members from "./support/members.ts"
 import { itemsTakenBack } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { savedBy } from "./support/saved.ts"
+import { storedItems } from "./support/stored.ts"
 import { trailHolding } from "./support/trail.ts"
 import { upload } from "./support/upload.ts"
 
@@ -275,15 +276,16 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
-      | HttpClientError,
+      | HttpClientError
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items">
+      TestApiNeeds<"activity" | "imports" | "items"> | ImportStore
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
       const params = { id: staged.id }
-      const itemsBefore = yield* client.items.list().pipe(marcus)
+      const itemsBefore = yield* storedItems("org_prairie")
       yield* arm({ at: "Commit", how: "Midway" })
       const exit = yield* client.imports
         .commit({ params, payload: confirmOf(staged, staged.revision) })
@@ -299,7 +301,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       expect(A.map(failed, (line) => O.exists(line.reference, (id) => /^[0-9a-f]{32}$/.test(id)))).toEqual([true])
       // The batch ran up to the failing statement and was rolled back: no item, no line for an import, the import
       // open at the revision it had.
-      const itemsAfter = yield* client.items.list().pipe(marcus)
+      const itemsAfter = yield* storedItems("org_prairie")
       const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       expect([
         itemsAfter.length,
@@ -386,9 +388,10 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
-      | HttpClientError,
+      | HttpClientError
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items"> | Models
+      TestApiNeeds<"activity" | "imports" | "items"> | Models | ImportStore
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
       const marcus = as("mem_marcus")
@@ -397,7 +400,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       const confirmed = yield* client.imports
         .commit({ params, payload: confirmOf(staged, staged.revision) })
         .pipe(marcus)
-      const itemsBefore = yield* client.items.list().pipe(marcus)
+      const itemsBefore = yield* storedItems("org_prairie")
       yield* arm({ at: "TakeBack", how: "Midway" })
       const exit = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) }).pipe(marcus, Effect.exit)
       expect(refusalOf(exit)).toEqual(O.some(StorageUnavailable.make({ during: "Write" })))
@@ -407,7 +410,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
         ["taken.csv", "Marcus Oyelaran", true]
       ])
       expect(A.filter(trail, (line) => line.action === "TookBackAnImport").length).toBe(0)
-      const itemsAfter = yield* client.items.list().pipe(marcus)
+      const itemsAfter = yield* storedItems("org_prairie")
       expect(itemsAfter.length).toBe(itemsBefore.length)
       // The model took the import back before D1's batch failed: once its walk is recorded, the next read finishes
       // D1's take-back as a take-back cut off between the two (decision "a cut-off take-back is finished and said").

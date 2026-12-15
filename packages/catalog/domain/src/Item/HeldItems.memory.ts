@@ -39,6 +39,7 @@ export const heldIn: {
    * **Example** (Find the item created by the import)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
    * import { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
    * import { writeOnce } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -53,7 +54,8 @@ export const heldIn: {
    *   row: ItemRow.make({
    *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
    *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
-   *   })
+   *   }),
+   *   at: DateTime.makeUnsafe(0)
    * })
    * const state = ItemRowsState.make({})
    * const written = writeOnce(state, write)
@@ -70,6 +72,7 @@ export const heldIn: {
    * **Example** (Find the item created by the import)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
    * import { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
    * import { writeOnce } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -84,7 +87,8 @@ export const heldIn: {
    *   row: ItemRow.make({
    *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
    *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
-   *   })
+   *   }),
+   *   at: DateTime.makeUnsafe(0)
    * })
    * const state = ItemRowsState.make({})
    * const written = writeOnce(state, write)

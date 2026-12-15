@@ -58,7 +58,7 @@ import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
-import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
+import type { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
 import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
 import type { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
@@ -73,7 +73,7 @@ import { CreateItems, CreateItemsLive } from "../src/Item/CreateItems.saga.ts"
 import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
 import { WriteOnConfirm, WriteOnConfirmLive } from "../src/Item/WriteOnConfirm.policy.ts"
 import { confirmStock, confirmTable, reviewForConfirm, unstocked } from "./confirmFixture.ts"
-import { as, heldItemRows, marcus, nudgeOf, stage, stagedTableOf } from "./support.ts"
+import { as, heldItemRows, marcus, nudgeOf, stage, stagedTableOf, storedOfActor } from "./support.ts"
 
 class CreateItemsModel extends Domain.Model("CreateItemsModel", {
   aggregates: [Import, Item],
@@ -560,11 +560,12 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("the memory confi
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Effect.Error<ReturnType<typeof stage>> | StorageUnavailable,
-      Exclude<Effect.Services<ReturnType<typeof stage>>, KernelCurrentActor> | Effect.Services<typeof itemsEndpoints>
+      | Exclude<Effect.Services<ReturnType<typeof stage>>, KernelCurrentActor>
+      | Effect.Services<typeof itemsEndpoints>
+      | ImportStore
     > {
       const staged = yield* stage(confirmTable).pipe(as(marcus))
       const store = yield* ImportStore
-      const items = yield* itemsEndpoints
       const itemIds = [
         ItemId.make("00000000-0000-4000-8000-000000000091"),
         ItemId.make("00000000-0000-4000-8000-000000000092"),
@@ -596,7 +597,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("the memory confi
           audit
         })
       )
-      const stored = yield* items.list().pipe(as(marcus))
+      const stored = yield* storedOfActor().pipe(as(marcus))
       expect(A.map(stored, (item) => [item.sku, item.id])).toEqual([
         ["AAA-0001", itemIds[0]],
         ["AAA-0002", itemIds[1]],

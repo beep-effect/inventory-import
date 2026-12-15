@@ -400,8 +400,8 @@ test(
       O.map(confirmed.result, (result) => result.created),
       25
     )
-    const items = yield* client.items.list()
-    deepStrictEqual(items.length, 25)
+    const items = yield* client.items.facets()
+    deepStrictEqual(items.total, 25)
     // The confirm reached the model's Worker as the member whose cookie the page sent (host-18): recorded by them,
     // under the press's own id, with its items marked written.
     const me = yield* client.identity.me()

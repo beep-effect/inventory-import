@@ -55,8 +55,9 @@ import * as ItemEdited from "@inventory/catalog-domain/Item/events/ItemEdited.ev
 import * as ItemRemoved from "@inventory/catalog-domain/Item/events/ItemRemoved.event"
 import * as ItemReplaced from "@inventory/catalog-domain/Item/events/ItemReplaced.event"
 import * as ItemRestored from "@inventory/catalog-domain/Item/events/ItemRestored.event"
+import { CreatedOn } from "@inventory/catalog-domain/Item/values/CreatedOn.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
-import type { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -185,6 +186,37 @@ describe("ItemRows, each event handed twice to its handler", () => {
       expect(HashMap.get(late.rows, bolt)).toEqual(
         O.some(ItemRow.make(Struct.assign(rowAsFirst, { fields: asSecond, version: "v2" })))
       )
+    })
+  )
+
+  it.effect(
+    "a create that carries the date its item was stored on writes that date, not its commit's, and a rebuild writes it again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const stored = DateTime.makeUnsafe("2026-01-05T09:00:00Z")
+      const seeded = input(
+        ItemCreated.Event.make({
+          organizationId: "org_prairie",
+          createdBy: "ana",
+          importId: first,
+          confirm: "confirm-1",
+          row: 7,
+          part: 0,
+          fields: asFirst,
+          version: "v1",
+          createdOn: CreatedOn.cases.On.make({ at: stored })
+        }),
+        1
+      )
+      const committed = input(created, 1)
+      // What each create writes: the date it carries, and a create with no date its commit's.
+      expect(
+        A.map([writeOf(seeded), writeOf(committed)], (write) => (ItemRowWrite.guards.Created(write) ? write.at : null))
+      ).toEqual([stored, committed.envelope.at])
+      const once = yield* handed([seeded], [seeded])
+      expect(O.map(HashMap.get(once.standing, bolt), (standing) => standing.createdAt)).toEqual(O.some(stored))
+      // The rows written again from the same events, on a store that holds nothing: the same date.
+      const rebuilt = yield* handed([seeded])
+      expect(rebuilt.standing).toEqual(once.standing)
     })
   )
 
@@ -399,7 +431,8 @@ describe("ItemRows on the memory host, from the item's own commands", () => {
           importId: first,
           confirm: "confirm-1",
           row: 7,
-          part: 0
+          part: 0,
+          createdOn: CreatedOn.cases.AtCommit.make({})
         })
       )
       expect(HashMap.get(afterCreate.rows, bolt)).toEqual(O.some(rowAsFirst))
