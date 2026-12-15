@@ -9,7 +9,6 @@ import * as O from "effect/Option"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { invalidate } from "@inventory/client/Api.runtime"
 
 import { catalogKeys } from "../Catalog.data.ts"
