@@ -2,9 +2,9 @@
 type: Exploration
 title: Verifying the UI with ui-sdk
 description: Which ui-sdk checks could expose failures in the kit and the inventory app, and where browser and human review still matter.
-status: active
-stage: shape
-next: "Review the draft brief with Benjamin before seeding the goal."
+status: graduated
+stage: graduated
+next: "The ui-sdk-verification goal is seeded. Implementation has not started."
 ---
 
 # Verifying the UI with ui-sdk
@@ -15,9 +15,13 @@ The [first report](research/01-coverage.md) compares the installed SDK with chec
 Benjamin chose [verification across the kit and app](decisions/2026-12-15-verification-scope.md).
 For each candidate, identify the regression an agent can catch and what still needs a browser or visual review.
 
-## Next question
+## Graduation
 
-Does the [draft brief](BRIEF.md) capture the [suite](decisions/2026-12-15-repeatable-suite.md) and [merge policy](decisions/2026-12-15-merge-policy.md) Benjamin wants?
+Benjamin [approved](decisions/2026-12-15-ui-sdk-verification-brief-matches.md) the [brief](BRIEF.md) on 2026-12-15.
+The [goal](../../goals/ui-sdk-verification/SPEC.md) and [plan](../../goals/ui-sdk-verification/PLAN.md) are ready for a future launch. No open question blocks the first goal.
+
+Run `bun run beep docs links explorations/ui-sdk-verification` or search goal specifications with
+`rg "^from: explorations/ui-sdk-verification$" goals -g SPEC.md`.
 
 ## Trail
 
@@ -27,3 +31,4 @@ Does the [draft brief](BRIEF.md) capture the [suite](decisions/2026-12-15-repeat
 - 2026-12-15 — Three Chromium runs distinguished missing names, skipped focus, clipping and a missing confirmation marker.
 - 2026-12-15 — Benjamin chose a repeatable suite with three required checks and advisory geometry.
 - 2026-12-15 — Reran all five cases successfully after integrating main at `8354b66fa4`, then drafted the brief.
+- 2026-12-15 — Benjamin approved the brief. Graduated the exploration and seeded the goal without launching it.

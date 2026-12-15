@@ -6,7 +6,7 @@ description: Require expected names, keyboard reachability and agent refusal in 
 
 # A repeatable browser suite for the kit and the Result screen
 
-Draft for Benjamin's review. The [scope](decisions/2026-12-15-verification-scope.md),
+[Approved by Benjamin](decisions/2026-12-15-ui-sdk-verification-brief-matches.md) on 2026-12-15. The [scope](decisions/2026-12-15-verification-scope.md),
 [evidence standard](decisions/2026-12-15-fault-injection.md),
 [first goal](decisions/2026-12-15-repeatable-suite.md) and
 [merge policy](decisions/2026-12-15-merge-policy.md) are settled.
@@ -75,7 +75,7 @@ paired evidence before they expand this goal.
 
 ## Map
 
-Proposed goal `ui-sdk-verification`. Each addition below is NET-NEW.
+Goal [ui-sdk-verification](../../goals/ui-sdk-verification/SPEC.md). Each addition below is NET-NEW.
 
 1. **First slice** — add one runnable name check and its broken comparison on the
    [kit button](../../packages/foundation/ui-system/ui/src/components/button.tsx), using the
