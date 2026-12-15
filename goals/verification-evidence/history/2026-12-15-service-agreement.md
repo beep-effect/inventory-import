@@ -96,6 +96,28 @@ commit records give their trees, each equal to its PR head's tree.
 These runs show the affected checks on the PRs. The completion command requires a separate full
 verification on a push to main.
 
+## Hosted counterexamples and their limits
+
+On `49bcf3404f`, [the first CLI group](https://github.com/beep-effect/inventory-import/actions/runs/49618570957/job/152811185688)
+passed five verification cases and 54 creation cases. The pricing fixture refused a missing recovery
+obligation, a deleted invariant test and a surviving `drop-price` mutation. Removing enrollment or
+giving a skipped case the title of a passing case also failed. The generated package entered the
+registry only after its runner detected the fault. The selection case skipped an unrelated workspace
+and ran on edits to a transitive dependency, the test or the checker. The fixture controls the
+runner's response. The two pilot runs above use real tests.
+
+The [diagnostic tests](https://github.com/beep-effect/inventory-import/actions/runs/49619808131/job/152813814318)
+checked `cfd82def971238eca268a3944cda2f2dcd0a83ed`, tree `5a6756fc2cc761686ad22b405be2ca21e411cab2`.
+All eight pressure cases, eight by-file cases and 27 hook-command cases passed. A refused edit recorded
+the first correction in its reply. The two reduced failing edits and their repairs agreed with the full
+checks. Those timings cannot supply a week of ordinary edits.
+
+The [agent-record tests](https://github.com/beep-effect/inventory-import/actions/runs/49620998307/job/152819242930)
+checked `813c05b4b5e9c85575a1b143724d0465c0964422`, tree `f20d9ffc90137a6eabe903ed84095f2331074904`.
+Six settlement, two replay, three proposal and two command cases passed. A positive rework mark
+without supporting rows and a negative mark with rows both left rework unknown. A separately
+observed main failure still counted. The forge and clock were fixtures.
+
 ## Operational evidence still outstanding
 
 The [weekly service](../../agent-loop/history/2026-12-15-weekly-rework-budget.md) reported at most
