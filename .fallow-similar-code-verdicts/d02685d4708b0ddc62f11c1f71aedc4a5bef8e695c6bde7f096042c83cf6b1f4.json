@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d02685d4708b0ddc62f11c1f71aedc4a5bef8e695c6bde7f096042c83cf6b1f4",
+  "review_key": "similar-code:review:v1:578b96f228c3213fb3ad56e3c09b423a430b793a4632fc1440a9a13b60426e38",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parentOf slices before the last slash and returns '/' when no slash or a leading slash is found; beforeFirstSlashScannedNotRegexMatched slices before the first slash and returns the whole input unchanged when no slash is found."
+}
