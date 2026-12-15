@@ -1,6 +1,6 @@
 /**
  * The model Worker's runtime: every model on Cloudflare's Durable Objects, the confirm-plan sweep, the daily closing
- * of the day's model calls and the Worker's `fetch`. The Worker's entry loads this module on its first event, so Cloudflare's startup check evaluates only the
+ * of the day's model calls, the seed of the items stored before the model and the Worker's `fetch`. The Worker's entry loads this module on its first event, so Cloudflare's startup check evaluates only the
  * entry's class declarations and bindings.
  *
  * @packageDocumentation
@@ -25,6 +25,7 @@ import {
   startScheduledConfirmPlanSweep
 } from "./ConfirmPlanSweep.host.ts"
 import { closeDaysOnCron, dayCloseCron } from "./DayClose.host.ts"
+import { itemSeedCron, seedItemsOnCron } from "./ItemSeed.host.ts"
 import { modelServices } from "./ModelServices.layer.ts"
 import { modelsWorker } from "./Models.host.ts"
 import { modelRetention } from "./Retention.data.ts"
@@ -51,12 +52,15 @@ const runtimeIn = Effect.gen(function* () {
   yield* Cloudflare.Workers.cron(dayCloseCron, () => closeDaysOnCron().pipe(Effect.provideContext(services))).pipe(
     Effect.provideContext(cron)
   )
+  yield* Cloudflare.Workers.cron(itemSeedCron, () => seedItemsOnCron().pipe(Effect.provideContext(services))).pipe(
+    Effect.provideContext(cron)
+  )
   return yield* modelsWorker.pipe(Effect.provideContext(services))
 })
 
 /**
  * Build the Worker's services, declare its Durable Object and Workflow classes, attach the hourly confirm-plan sweep
- * cron trigger and the daily day-close cron trigger, and answer with the models' `fetch`.
+ * cron trigger, the daily day-close cron trigger and the item seed's cron trigger, and answer with the models' `fetch`.
  *
  * **Details**
  *

@@ -28,7 +28,7 @@ import * as P from "effect/Predicate"
  * Array.from(walkFrames(["root", "child"])) // => ["root", "child"]
  * ```
  *
- * @category combinators
+ * @category getters
  */
 export function* walkFrames<T>(frames: ReadonlyArray<T | undefined>): Generator<T> {
   for (let head = 0; head < frames.length; head += 1) {

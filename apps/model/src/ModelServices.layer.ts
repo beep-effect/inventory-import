@@ -1,5 +1,5 @@
 /**
- * Services shared by the model Worker's HTTP API and confirm-plan sweep.
+ * Services shared by the model Worker's HTTP API, its confirm-plan sweep and its item seed.
  *
  * @packageDocumentation
  */
@@ -18,6 +18,7 @@ import * as Domain from "@alchemy.run/domain"
 import { trialDirectory } from "@inventory/access-host/DirectoryHandoff"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { trialBrowserDatabaseLayer, trialConnection } from "@inventory/access-host/TrialPostgres"
+import { ItemsBeforeTheModelD1 } from "@inventory/catalog-host/ItemsBeforeTheModelD1"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -86,6 +87,7 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
         // Every isolate of the Worker signs with the stack's one secret, so a receipt one signs, another checks.
         receipts: Domain.SecretReceiptKey(Config.Redacted(receiptKeyBinding))
       })
-      return Layer.mergeAll(models, CatalogStoresD1, ModelObservability).pipe(Layer.provide(sql))
+      // The item seed's cron reads the items stored before the model from the same database the models write.
+      return Layer.mergeAll(models, CatalogStoresD1, ItemsBeforeTheModelD1, ModelObservability).pipe(Layer.provide(sql))
     })
   )

@@ -91,7 +91,7 @@ export declare namespace XdgPlatform {
  * Effect.runSync(currentPlatform.pipe(Effect.provideService(HostProcessPlatform, "browser"))) // => "linux"
  * ```
  *
- * @category services
+ * @category getters
  */
 export const currentPlatform: Effect.Effect<XdgPlatform> = Effect.map(HostProcessPlatform, (platform) =>
   A.headNonEmpty(A.append(A.getSomes([O.liftPredicate(platform, XdgPlatform.is)]), XdgPlatform.Enum.linux))

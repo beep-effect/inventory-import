@@ -238,8 +238,9 @@ it.effect(
   }, Effect.scoped)
 )
 
-// What a person types into the Items search or a filter is private: the request's own span
-// would carry the query string, so those two parameters are redacted there (RichSpans.slow.test.ts reads our own).
+// What a person types into the Items search or a filter is private: a request's own span would carry the query
+// string, so those two parameters are redacted there on any address that carries them (the Items page now asks the
+// catalog's model; RichSpans.slow.test.ts reads that query's spans).
 it.live(
   "a search leaves its words, and a filter its value, in no span attribute",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
@@ -255,7 +256,7 @@ it.live(
         search: "steel bracket"
       })
     )
-    const address = `${testOrigin}/api/v1/items/page?${UrlParams.toString(UrlParams.fromInput(query))}`
+    const address = `${testOrigin}/api/v1/activity?${UrlParams.toString(UrlParams.fromInput(query))}`
     const answer = yield* served.serve(new Request(address))
     expect(answer.status).toBe(200)
     yield* settled(served.pending)

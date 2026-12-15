@@ -238,7 +238,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   const mcpItems = McpItemsFromImports.pipe(Layer.provide(catalog))
   // Confirm, Take back and Remove send their commands to the catalog's model, reading its rows and plans on D1.
   const commands = ImportCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(reach, catalog, CatalogStoresD1)))
-  // An item's edit is sent to the catalog's model after D1's write, on the version its rows hold.
+  // An item's edit is the catalog's model's, on the version its rows hold; D1's item row follows it.
   const itemCommands = ItemCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(reach, CatalogStoresD1)))
   return Layer.mergeAll(
     base,

@@ -31,7 +31,6 @@ import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import type { ItemChanged, ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
-import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
@@ -50,11 +49,14 @@ import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/va
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
@@ -66,9 +68,9 @@ import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { confirmTwice } from "./support/confirmAgain.ts"
 import { stage } from "./support/files.ts"
-import { recorded } from "./support/model.ts"
+import { itemsWritten, recorded } from "./support/model.ts"
 import { pressed, removeOf, takeBackOf } from "./support/press.ts"
-import { storedItems } from "./support/stored.ts"
+import { pageIdOf, storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
@@ -97,7 +99,12 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       | HttpClientError
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items"> | ImportStore | ChildProcessSpawner.ChildProcessSpawner | Path.Path
+      | TestApiNeeds<"activity" | "imports" | "items">
+      | Models
+      | ImportStore
+      | ItemStore
+      | ChildProcessSpawner.ChildProcessSpawner
+      | Path.Path
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
       const marcus = as("mem_marcus")
@@ -228,27 +235,28 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       // "Internal Notes" was never stored: no item carries the text.
       expect(A.some(stored, (item) => O.exists(item.description, Str.includes("purchasing")))).toBe(false)
 
-      // The Items table's questions run in SQL: a cost filter, a select, a search and the facets.
-      const page = yield* client.items
-        .page({
-          query: ItemQueryParams.make({
-            page: 1,
-            perPage: 10,
-            sort: [ItemSort.make({ id: "unitCost", desc: true })],
-            filters: [
-              ItemFilter.make({ id: "unitCost", value: "500", variant: "number", operator: "gt" }),
-              ItemFilter.make({ id: "category", value: ["finished-goods"], variant: "select", operator: "inArray" })
-            ],
-            joinOperator: "and",
-            search: "oak"
-          })
-        })
-        .pipe(marcus)
+      // The Items table's questions run in SQL on D1's store: a cost filter, a select, a search and the facets.
+      const items = yield* ItemStore
+      const prairie = OrganizationId.make("org_prairie")
+      const page = yield* items.page(
+        ItemQuery.make({
+          page: 1,
+          perPage: 10,
+          sorting: [ItemSort.make({ id: "unitCost", desc: true })],
+          filters: [
+            ItemFilter.make({ id: "unitCost", value: "500", variant: "number", operator: "gt" }),
+            ItemFilter.make({ id: "category", value: ["finished-goods"], variant: "select", operator: "inArray" })
+          ],
+          joinOperator: "and",
+          search: "oak"
+        }),
+        prairie
+      )
       expect(page.total).toBeGreaterThan(0)
       expect(
         A.every(page.data, (item) => Number(digits(item.unitCost)) > 500 && item.category === "FinishedGoods")
       ).toBe(true)
-      const facets = yield* client.items.facets().pipe(marcus)
+      const facets = yield* items.facets(prairie)
       expect([facets.total, A.reduce(facets.uom, 0, (n, row) => n + row.count)]).toEqual([155, 155])
 
       // The same file again: nothing is created twice. All 155 items it created are already there: row 55 too,
@@ -305,11 +313,13 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       expect([insert.name, insert.revision, after.length]).toEqual(["Oak Foam Insert XL", 2, 181])
 
       // An edit by hand, then the take-back of the clean import: 24 removed, the replaced item kept and named.
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
       const edited = yield* client.items
         .edit({
-          params: { id: crate.id },
+          params: { id: pageIdOf({ organizationId: "org_prairie", sku: crate.sku }) },
           payload: ItemEdit.make({
             revision: crate.revision,
+            sku: crate.sku,
             name: "Fiberglass Crate, large",
             description: crate.description,
             category: crate.category,
