@@ -5,7 +5,6 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -20,12 +19,11 @@ import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import { checkDefinition } from "@beep/workflow/CheckDefinition"
-import { WorkflowCatalog } from "@beep/workflow/WorkflowCatalog"
 import { WorkflowDefinition } from "@beep/workflow/WorkflowDefinition"
 import type { WorkflowDefinitionsShape } from "@beep/workflow/WorkflowDefinitions"
 import { WorkflowDefinitions } from "@beep/workflow/WorkflowDefinitions"
-import { DefinitionNotFound, DefinitionRefused, VersionTaken } from "@beep/workflow/WorkflowErrors"
+import type { DefinitionRefused } from "@beep/workflow/WorkflowErrors"
+import { DefinitionNotFound, VersionTaken } from "@beep/workflow/WorkflowErrors"
 
 import type { AppId } from "./AppHistory.schema.ts"
 import { AppBranch, AppVersion, HistoryUnavailable } from "./AppHistory.schema.ts"
@@ -72,7 +70,7 @@ export const repositoryLayer = (access: ArtifactsAccess) =>
   Layer.effect(
     AppRepository,
     Effect.gen(function* () {
-      const catalog = yield* WorkflowCatalog
+      const check = yield* WorkflowDefinitions.saveCheck
       const fs = yield* FileSystem.FileSystem
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
       const checkout = Effect.fn("AppRepository.checkout")(function* (
@@ -228,10 +226,7 @@ export const repositoryLayer = (access: ArtifactsAccess) =>
         AppVersion,
         HistoryUnavailable | DefinitionRefused | VersionTaken
       > {
-        const guards = yield* catalog.guards
-        const actions = yield* catalog.actions
-        const problems = checkDefinition(definition, guards, actions)
-        if (A.isReadonlyArrayNonEmpty(problems)) return yield* DefinitionRefused.make({ problems })
+        yield* check(definition)
         const result = yield* write({ app, branch, definition })
         if (result === false) return yield* VersionTaken.make({ id: definition.id, version: definition.version })
         return result
