@@ -1,4 +1,4 @@
-// Vendored from beep-effect aeeca4c81468:packages/foundation/modeling/schema/test/Fn.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect aeeca4c81468:packages/foundation/modeling/schema/test/Fn.test.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import { AnyFn, Fn, ThunkOf } from "@beep/schema/Fn";
 import { it } from "@effect/vitest";
 import { Str } from "@beep/utils";
@@ -7,6 +7,7 @@ import { assertExitFailure, assertTrue } from "@effect/vitest/utils";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as N from "effect/Number";
 import { pipe } from "effect/Function";
 import * as S from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
@@ -189,7 +190,7 @@ describe("Fn unary functions", () => {
       input: S.FiniteFromString,
       output: S.FiniteFromString,
     });
-    const impl = schema.implementSync((count) => count + 1);
+    const impl = schema.implementSync(N.increment);
 
     expect(impl("1")).toBe(2);
   });

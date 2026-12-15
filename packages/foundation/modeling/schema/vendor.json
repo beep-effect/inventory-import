@@ -1792,9 +1792,19 @@
     {
       "path": "test/Fn.test.ts",
       "sourceSha256": "768e5177122c67971416898dde76e9162f6220e6487179b007090cf2d787295f",
-      "sha256": "36bf648b43339b90160b60c14ec04b9523204ade87ed2639fac977c740257a9c",
+      "sha256": "2781f5f699fa47632012a06f12744d844eaad7f59373acb31e0d60a5ffc61c61",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest"
+      ],
+      "patches": [
+        {
+          "change": "import * as Exit from \"effect/Exit\";\n -> import * as Exit from \"effect/Exit\";\nimport * as N from \"effect/Number\";\n",
+          "reason": "The Effect language service refuses a callback that adds 1 where effect/Number's increment says the same (preferEffectNumber), in tests too. Unnecessary once beep-effect's Fn.test.ts calls increment itself."
+        },
+        {
+          "change": "schema.implementSync((count) => count + 1) -> schema.implementSync(N.increment)",
+          "reason": "The Effect language service refuses a callback that adds 1 where effect/Number's increment says the same (preferEffectNumber), in tests too. Unnecessary once beep-effect's Fn.test.ts calls increment itself."
+        }
       ]
     },
     {

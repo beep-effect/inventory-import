@@ -214,7 +214,25 @@ const fnCastReason =
 const maskedReason =
   "renderAssignmentUnion masked a selected match in two places with the same call; one local function masks it, so the clones law finds no copy. Unnecessary once beep-effect names the call itself."
 
+// The reason the patches give that write Fn.test.ts's increment with effect/Number.
+const fnIncrementReason =
+  "The Effect language service refuses a callback that adds 1 where effect/Number's increment says the same (preferEffectNumber), in tests too. Unnecessary once beep-effect's Fn.test.ts calls increment itself."
+
 const listed: ReadonlyArray<SourcePatch.Encoded> = [
+  {
+    pkg: "@beep/schema",
+    file: "test/Fn.test.ts",
+    from: `${statement} * as Exit from "effect/Exit";\n`,
+    to: `${statement} * as Exit from "effect/Exit";\n${statement} * as N from "effect/Number";\n`,
+    reason: fnIncrementReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "test/Fn.test.ts",
+    from: "schema.implementSync((count) => count + 1)",
+    to: "schema.implementSync(N.increment)",
+    reason: fnIncrementReason
+  },
   {
     pkg: "@beep/schema",
     file: "src/Fn/Fn.schema.ts",
