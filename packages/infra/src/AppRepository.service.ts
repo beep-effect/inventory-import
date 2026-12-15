@@ -21,11 +21,13 @@ type History<A, E = never> = Effect.Effect<A, HistoryUnavailable | E>
  * @category services
  */
 export interface AppRepositoryShape {
+  readonly source: (pin: { readonly app: AppId; readonly version: AppVersion }) => History<string>
   readonly create: (app: AppId) => History<void>
   readonly commit: (input: {
     readonly app: AppId
     readonly branch: AppBranch
     readonly definition: WorkflowDefinition
+    readonly source?: string
   }) => History<AppVersion, DefinitionRefused | VersionTaken>
   readonly head: (input: { readonly app: AppId; readonly branch: AppBranch }) => History<AppVersion>
   readonly read: (input: { readonly app: AppId; readonly version: AppVersion }) => History<WorkflowDefinition>

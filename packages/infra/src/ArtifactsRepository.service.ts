@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
@@ -158,6 +159,7 @@ export const repositoryLayer = (access: ArtifactsAccess) =>
         function* ({
           app,
           branch,
+          source,
           definition
         }: Parameters<AppRepositoryShape["commit"]>[0]): Effect.fn.Return<AppVersion | false, GitFailure, Scope.Scope> {
           const { git, key, push, cwd, initialized } = yield* checkout(app)
@@ -170,6 +172,11 @@ export const repositoryLayer = (access: ArtifactsAccess) =>
           const json = yield* WorkflowDefinition.FromJson.encodeEffect(definition)
           yield* fs.writeFileString(`${cwd}/${path}`, json, { flag: "wx" })
           yield* fs.writeFileString(`${cwd}/active.json`, json)
+          const module = O.fromNullishOr(source)
+          if (O.isSome(module)) {
+            yield* fs.writeFileString(`${cwd}/app.mjs`, module.value)
+            yield* git("add", "--", "app.mjs")
+          }
           yield* git("add", "--", path, "active.json")
           yield* git("commit", "--no-verify", "-m", `Save workflow version ${definition.version}`)
           return yield* push(branch)
@@ -207,6 +214,17 @@ export const repositoryLayer = (access: ArtifactsAccess) =>
         },
         (effect, { app }) => transaction(app)(effect)
       )
+      const source: AppRepositoryShape["source"] = Effect.fn("AppRepository.source")(
+        function* ({
+          app,
+          version
+        }: Parameters<AppRepositoryShape["source"]>[0]): Effect.fn.Return<string, GitFailure, Scope.Scope> {
+          const { git } = yield* checkout(app)
+          yield* git("merge-base", "--is-ancestor", version, refOf(main))
+          return yield* git("show", `${version}:app.mjs`)
+        },
+        (effect, { app }) => transaction(app)(effect)
+      )
       const read: AppRepositoryShape["read"] = Effect.fn("AppRepository.read")(
         function* ({
           app,
@@ -218,16 +236,12 @@ export const repositoryLayer = (access: ArtifactsAccess) =>
         },
         (effect, { app }) => transaction(app)(effect)
       )
-      const commit: AppRepositoryShape["commit"] = Effect.fn("AppRepository.commit")(function* ({
-        app,
-        branch,
-        definition
-      }: Parameters<AppRepositoryShape["commit"]>[0]): Effect.fn.Return<
-        AppVersion,
-        HistoryUnavailable | DefinitionRefused | VersionTaken
-      > {
+      const commit: AppRepositoryShape["commit"] = Effect.fn("AppRepository.commit")(function* (
+        input: Parameters<AppRepositoryShape["commit"]>[0]
+      ): Effect.fn.Return<AppVersion, HistoryUnavailable | DefinitionRefused | VersionTaken> {
+        const { definition } = input
         yield* check(definition)
-        const result = yield* write({ app, branch, definition })
+        const result = yield* write(input)
         if (result === false) return yield* VersionTaken.make({ id: definition.id, version: definition.version })
         return result
       })
@@ -272,6 +286,10 @@ export const repositoryLayer = (access: ArtifactsAccess) =>
           yield* git("merge-base", "--is-ancestor", version, refOf(main))
           yield* git("checkout", "--detach", refOf(main))
           yield* git("restore", "--source", version, "--staged", "--worktree", "--", "active.json")
+          const module = yield* git("ls-tree", "--name-only", version, "--", "app.mjs")
+          if (Str.isNonEmpty(module))
+            yield* git("restore", "--source", version, "--staged", "--worktree", "--", "app.mjs")
+          else yield* git("rm", "--ignore-unmatch", "--", "app.mjs")
           yield* git("commit", "--no-verify", "-m", `Restore ${version}`)
           return yield* push(main)
         },
@@ -311,7 +329,7 @@ export const repositoryLayer = (access: ArtifactsAccess) =>
         },
         (effect, { app }) => transaction(app)(effect)
       )
-      return AppRepository.of({ create, head, read, commit, draft, publish, revert, lookup, exportHistory })
+      return AppRepository.of({ create, head, read, source, commit, draft, publish, revert, lookup, exportHistory })
     })
   )
 

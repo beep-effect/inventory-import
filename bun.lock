@@ -1501,6 +1501,7 @@
         "@beep/schema": "workspace:*",
         "@beep/utils": "workspace:*",
         "@beep/workflow": "workspace:*",
+        "@cloudflare/workers-types": "catalog:",
         "@inventory/model-app": "workspace:*",
         "alchemy": "2.0.0-beta.88-f01970b",
         "effect": "catalog:",

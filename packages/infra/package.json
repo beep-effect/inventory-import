@@ -10,6 +10,8 @@
     "./package.json": "./package.json",
     "./AgentRecord": "./src/AgentRecord.stack.ts",
     "./AppHistory": "./src/AppHistory.schema.ts",
+    "./AppLoader": "./src/AppLoader.service.ts",
+    "./AppSandbox": "./src/AppSandbox.schema.ts",
     "./AppPreview": "./src/AppPreview.rules.ts",
     "./AppRepository": "./src/AppRepository.service.ts",
     "./ArtifactsRepository": "./src/ArtifactsRepository.service.ts",
@@ -46,6 +48,7 @@
     "@beep/schema": "workspace:*",
     "@beep/utils": "workspace:*",
     "@beep/workflow": "workspace:*",
+    "@cloudflare/workers-types": "catalog:",
     "@inventory/model-app": "workspace:*",
     "alchemy": "2.0.0-beta.88-f01970b",
     "effect": "catalog:"
