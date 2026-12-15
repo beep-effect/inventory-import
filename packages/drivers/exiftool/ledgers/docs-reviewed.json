@@ -1,5 +1,5 @@
 {
-  "base": "9f15ce410e9534df277addddbd988486cef1a40d",
+  "base": "d36cb53cd475dfa26d4eca4399b9776a983a89ee",
   "exports": {
     "NamespaceDeclaration:Type:@beep/exiftool/Exiftool.BuildReadTagsArgsOptions.Encoded": "d9184f86ca5bc3dea189776f050d9d8dfc27a29ad7eb15f193ffc565b74273f4:72a84c70ef9151b82e602f9e86706a6cedcf6fdc7ffd444c04f5be24a4fedf7b",
     "NamespaceDeclaration:Type:@beep/exiftool/Exiftool.BuildWriteTagsArgsOptions.Encoded": "e5a4088699fbab390369ab58e7896df20cd254d8a48fc0058cf05269577a9be6:2a1093d8fdbdc3c79f40de8f893d2c2d5b9aa885cf541e870dd4ce3cfde6aa71",
@@ -46,7 +46,7 @@
     "RootDeclaration:Value:@beep/exiftool/ExiftoolConfig.beepQaRawTagKey": "199cd67a5d38d25095e6020860c2c9fa92d66a3f3b998c83dfa7d0ecf97d7ce0:292fe5e2cdcb84a3f0b9b3229b43a99687f7a335d0daa16fe3b4251c3246597b",
     "RootDeclaration:Value:@beep/exiftool/ExiftoolConfig.provenanceFromRawTags": "07f274c5ec12c2e65304cba2dfe79da296fc6d3cc950409a71b45d3675cd7e9a:2dfd9e8e6fbca4585364f344b2cb85999aaa7d3f179a407e254d5eb3f076597b",
     "RootDeclaration:Value:@beep/exiftool/ExiftoolConfig.provenanceTagAssignments": "6d20357311464c7d2d9d37440db9aa8d09ea97162b6d6daaba75062dc8602719:49f3965651e94775271caf018381ec7afbf557fe856c49d4f4dca0e0f6a383c0",
-    "RootDeclaration:Value:@beep/exiftool/ExiftoolConfig.renderBeepQaExiftoolConfig": "7f95b461ef38bd70a62c91ce9b0ee78503ee22b93ec41f333e1d3b18e86d23ca:360ef2aeb0deabe1915ea24ce025bea857f6e15018ba6c495ee0b6bfea1f6cc6",
+    "RootDeclaration:Value:@beep/exiftool/ExiftoolConfig.renderBeepQaExiftoolConfig": "7f95b461ef38bd70a62c91ce9b0ee78503ee22b93ec41f333e1d3b18e86d23ca:84a5500a19feeb7bfa0b7f5b41617e6538c98f7ee245fb47293da3c1870cdf23",
     "RootDeclaration:Value:@beep/exiftool/ExiftoolError.ExiftoolError": "5f1570ab1ee5e88fce293d2f1f49ceb21ff38f32029da146e63d57a10b65ff05:cf96426c36ff8852e4aa36e097676c9ef7073a49526aa7e27261dc4880c8fb1e",
     "RootDeclaration:Value:@beep/exiftool/ExiftoolError.ExiftoolErrorContext": "38693257863f6bebbcbf36d2eea9ebfbf34f0ebe78df475e2801c6dcae9092cf:ad9f48e8fdf35f6024e71d91ed7fb3e62f493806b2ff492172b3d280021d01c3",
     "RootDeclaration:Value:@beep/exiftool/ExiftoolError.ExiftoolErrorFromUnknownOptions": "1c5a60cc73761c11288704ab3241519e913442a726b1b3551d0d72c6b9697d4a:856719dd9a84f105c2991b646d9e75a32a519cb8a68d172199a332c89e3c5ae6",
@@ -70,8 +70,8 @@
     "RootDeclaration:Value:@beep/exiftool/ExiftoolModels.decodeWriteTagsRequest": "ed649d7ca8d169c94c90f8a1fd1f74edf05d2a20a30914b4fea262c79243c8aa:e11cf827bf1dc4fabe08325be2f901727676ee0f4414bab8a89d96669da18621",
     "RootDeclaration:Value:@beep/exiftool/ExiftoolModels.decodeWriteXmpPacketRequest": "16cfce3cb2e29886ddf767bca11ae0398d519aa92184fa44d26d5fbf587b5d70:d9089349279c358e6a8e5a16c55a01bbe4449ff13b9aac95446997cf72af776b",
     "RootDeclaration:Value:@beep/exiftool/internal/identity.$I": "a32f5c3472a7b71480d63ee0969eba22e662b5588de75ee9fa743860a6deb3be:c224b9a03a4e88c253ba937ecb212a31e534a2f1e9955f9c41f3f5615dce497a",
-    "RootDeclaration:Value:@beep/exiftool/internal/tagValues.finiteNumberOf": "0aeba8a001094d1168bcbce70dbcc58b9e89afa07815adacd3e4f6a20740df21:e4fa41b9546f52d73104d86b4ad0945d4d991101ddfdf1ddc4a1012753982581",
-    "RootDeclaration:Value:@beep/exiftool/internal/tagValues.textOf": "a4e1a03115a9e482306b2eba1a901a0dc5d348b1b446abe51c81bf344ecc4e82:c7b799d062b130ad14ee906f786fb587095073cd25c770f7195722d3d4c599eb",
+    "RootDeclaration:Value:@beep/exiftool/internal/tagValues.finiteNumberOf": "0aeba8a001094d1168bcbce70dbcc58b9e89afa07815adacd3e4f6a20740df21:ceb531756812d4c942b57c78b243ea713caf287c1580487357b3e7243dec9f27",
+    "RootDeclaration:Value:@beep/exiftool/internal/tagValues.textOf": "a4e1a03115a9e482306b2eba1a901a0dc5d348b1b446abe51c81bf344ecc4e82:5436fce4124f10e75c884712e5f6dd4cd403d23af3471456b5aa91b6ecda9c12",
     "RootDeclaration:Value:@beep/exiftool/internal/text.WritableExtensionText": "c62a2defaeea8c9e7eed9287d86e01070b9f747f9a2a92546deadd8a4806f322:164bd4d42867d0e34170402a42d08f62eeabe9246d892dfcadd36a64414d6047",
     "RootDeclaration:Value:@beep/exiftool/internal/text.stripEdges": "5fc73a296eabf14209794f5bdcbc48f24efb2f429aba3699d729069818ae61b3:ee27c0c369e899e7bbbbfed0b9bb7d7803bdcb5365934adcc0f5b01a8bf830d1"
   }
