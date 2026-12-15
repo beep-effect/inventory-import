@@ -40,6 +40,7 @@ import type { ImportNotFound, NotPermitted } from "@inventory/catalog-domain/Imp
 import { NoImportThere } from "@inventory/catalog-domain/Import/Import.rejection"
 import { Command as AuthorizePlanExpiry } from "@inventory/catalog-domain/Import/commands/AuthorizeConfirmPlanExpiry.command"
 import { Command as EndSuggestionPass } from "@inventory/catalog-domain/Import/commands/EndSuggestionPass.command"
+import { Command as ExpireSuggestionPass } from "@inventory/catalog-domain/Import/commands/ExpireSuggestionPass.command"
 import type { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { ItemsStillBeingWritten } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
@@ -331,6 +332,8 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
     expect(served).not.toContain(AuthorizePlanExpiry.tag)
     // The end of a suggestion pass is the pass's own to send, from inside the model: neither Api serves it.
     expect(served).not.toContain(EndSuggestionPass.tag)
+    // Nor the deadline of one: the model schedules it for itself, and it refuses nobody.
+    expect(served).not.toContain(ExpireSuggestionPass.tag)
     expect(
       A.dedupe(
         tagsOf([
@@ -338,7 +341,8 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
           ...CatalogServerApi.commands,
           ...Item.definition.commands,
           AuthorizePlanExpiry,
-          EndSuggestionPass
+          EndSuggestionPass,
+          ExpireSuggestionPass
         ])
       )
     ).toEqual(tagsOf(Catalog.commands))

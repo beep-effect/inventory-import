@@ -94,6 +94,7 @@ import { UndoingGroup } from "./Review/UndoingGroup.decision.ts"
 import { Row } from "./Row/Row.aggregate.ts"
 import { SuggestOnAsk, SuggestOnAskLive } from "./Suggestion/SuggestOnAsk.policy.ts"
 import type { Suggester } from "./Suggestion/Suggester.external.ts"
+import { SuggestionDeadline, SuggestionDeadlineLive } from "./Suggestion/SuggestionDeadline.policy.ts"
 import { SuggestionPass, SuggestionPassLive } from "./Suggestion/SuggestionPass.saga.ts"
 import type { SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
 import { $I } from "./internal/identity.ts"
@@ -120,7 +121,7 @@ export class Catalog extends Domain.Model(
     streams: [ImportActs],
     projections: [ItemRows, DraftRows, ImportBatches],
     sagas: [CreateItems, TakeBackItems, SuggestionPass],
-    policies: [WriteOnConfirm, TakeBackItemsOnTakenBack, SuggestOnAsk],
+    policies: [WriteOnConfirm, TakeBackItemsOnTakenBack, SuggestOnAsk, SuggestionDeadline],
     queries: [
       ImportReview,
       MySteps,
@@ -259,5 +260,6 @@ export const CatalogHandlers: Layer.Layer<CatalogHandled, never, CatalogModelPor
     TakeBackItemsLive,
     TakeBackItemsOnTakenBackLive,
     SuggestionPassLive,
-    SuggestOnAskLive
+    SuggestOnAskLive,
+    SuggestionDeadlineLive
   )

@@ -10,6 +10,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
@@ -54,6 +55,13 @@ import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
  * @category constants
  */
 export const suggestCap = 20
+
+/**
+ * How long after a press of Suggest fixes a pass that never reported back is ended, so the person can press again.
+ *
+ * @category constants
+ */
+export const passEndsAfter: Duration.Duration = Duration.minutes(10)
 
 /**
  * The import as the suggestions see it: the staged file, its review as it stands, and what was suggested before.

@@ -29,6 +29,7 @@ import { ImportKey } from "../values/ImportKey.id.ts"
 import * as ImportState from "./Import.state.ts"
 import {
   AConfirmLeavesAClosedImportsStatusAsItWas,
+  ADeadlineEndsOnlyThePassItWasSetFor,
   AConfirmNamesEveryChange,
   AMatchHoldsTheColumnsItSays,
   AMatchIsMadeOnTheLastOne,
@@ -63,6 +64,7 @@ import {
 import * as AuthorizeConfirmPlanExpiry from "./commands/AuthorizeConfirmPlanExpiry.command.ts"
 import * as ConfirmImport from "./commands/ConfirmImport.command.ts"
 import * as EndSuggestionPass from "./commands/EndSuggestionPass.command.ts"
+import * as ExpireSuggestionPass from "./commands/ExpireSuggestionPass.command.ts"
 import * as MarkItemsTakenBack from "./commands/MarkItemsTakenBack.command.ts"
 import * as MarkItemsWritten from "./commands/MarkItemsWritten.command.ts"
 import * as MatchColumn from "./commands/MatchColumn.command.ts"
@@ -140,13 +142,15 @@ export class Import extends Domain.Aggregate(
       AViewerChangesNothing,
       AnAgentAsksNoHigherThanItsRole,
       ASuggestionNamesItsAgent,
-      OnlyOnePassRunsAtATime
+      OnlyOnePassRunsAtATime,
+      ADeadlineEndsOnlyThePassItWasSetFor
     },
     commands: [
       StageImport.Command,
       MatchColumn.Command,
       RecordSuggestion.Command,
       EndSuggestionPass.Command,
+      ExpireSuggestionPass.Command,
       ConfirmImport.Command,
       MarkItemsWritten.Command,
       AuthorizeConfirmPlanExpiry.Command,
@@ -163,6 +167,7 @@ export class Import extends Domain.Aggregate(
       MatchColumn: MatchColumn.decide,
       RecordSuggestion: RecordSuggestion.decide,
       EndSuggestionPass: EndSuggestionPass.decide,
+      ExpireSuggestionPass: ExpireSuggestionPass.decide,
       ConfirmImport: ConfirmImport.decide,
       MarkItemsWritten: MarkItemsWritten.decide,
       AuthorizeConfirmPlanExpiry: AuthorizeConfirmPlanExpiry.decide,

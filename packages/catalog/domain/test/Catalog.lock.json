@@ -40,7 +40,7 @@
       },
       "Import.EveryChangeHasItsOwnNumber": {
         "kind": "transition",
-        "source": "({ before, after, command }) =>\n  ImportState.guards.Unstaged(before)\n  || ImportState.guards.Removed(before)\n  || ImportState.guards.Unstaged(after)\n  || ImportState.guards.Removed(after)\n  || after.changes\n    === before.changes\n      + (ImportCommand.isAnyOf([\n        \"RecordSuggestion\",\n        \"EndSuggestionPass\",\n        \"MarkItemsWritten\",\n        \"MarkItemsTakenBack\",\n        \"AuthorizeConfirmPlanExpiry\"\n      ])(command)\n        ? 0\n        : 1)"
+        "source": "({ before, after, command }) =>\n  ImportState.guards.Unstaged(before)\n  || ImportState.guards.Removed(before)\n  || ImportState.guards.Unstaged(after)\n  || ImportState.guards.Removed(after)\n  || after.changes\n    === before.changes\n      + (ImportCommand.isAnyOf([\n        \"RecordSuggestion\",\n        \"EndSuggestionPass\",\n        \"ExpireSuggestionPass\",\n        \"MarkItemsWritten\",\n        \"MarkItemsTakenBack\",\n        \"AuthorizeConfirmPlanExpiry\"\n      ])(command)\n        ? 0\n        : 1)"
       },
       "Import.OnlyAnImportWithAConfirmStandingIsTakenBack": {
         "kind": "transition",
@@ -96,11 +96,11 @@
       },
       "Import.OnlyItsOwnOrganizationChangesAnImport": {
         "kind": "transition",
-        "source": "Effect.fn(\"Import.OnlyItsOwnOrganizationChangesAnImport\")(function* ({\n        before\n      }) {\n        if (ImportState.guards.Unstaged(before)) return true\n        const actor = yield* CurrentActor\n        return actor.organizationId === before.organizationId\n      })"
+        "source": "Effect.fn(\"Import.OnlyItsOwnOrganizationChangesAnImport\")(\n  function* ({ before, command }) {\n    if (ImportState.guards.Unstaged(before) || ImportCommand.guards.ExpireSuggestionPass(command)) return true\n    const actor = yield* CurrentActor\n    return actor.organizationId === before.organizationId\n  }\n)"
       },
       "Import.AViewerChangesNothing": {
         "kind": "transition",
-        "source": "Effect.fn(\"Import.AViewerChangesNothing\")(function* () {\n        const actor = yield* CurrentActor\n        return actor.role !== \"viewer\"\n      })"
+        "source": "Effect.fn(\"Import.AViewerChangesNothing\")(function* ({ command }) {\n  const actor = yield* CurrentActor\n  return ImportCommand.guards.ExpireSuggestionPass(command) || actor.role !== \"viewer\"\n})"
       },
       "Row.TheSizeOfByIsTrue": {
         "kind": "invariant",
@@ -741,6 +741,10 @@
       "Import.OnlyOnePassRunsAtATime": {
         "kind": "transition",
         "source": "({ before, after, command }) =>\n  !ImportCommand.guards.RecordSuggestion(command)\n  || !ImportState.guards.Open(before)\n  || !ImportState.guards.Open(after)\n  || (before.passAt === 0 && after.passAt !== 0)"
+      },
+      "Import.ADeadlineEndsOnlyThePassItWasSetFor": {
+        "kind": "transition",
+        "source": "Effect.fn(\"Import.ADeadlineEndsOnlyThePassItWasSetFor\")(\n  function* ({ before, after, command }): Effect.fn.Return<boolean, never, CurrentActor> {\n    const actor = yield* CurrentActor\n    return (\n      !ImportCommand.guards.ExpireSuggestionPass(command)\n      || !ImportState.guards.Open(before)\n      || !ImportState.guards.Open(after)\n      || after.passAt === before.passAt\n      || (before.passAt === command.pass && actor.organizationId === before.organizationId && actor.role !== \"viewer\")\n    )\n  }\n)"
       },
       "Catalog.ASuggestionPassCanEnd": {
         "kind": "sometimes",
