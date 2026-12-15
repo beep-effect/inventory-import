@@ -683,7 +683,7 @@ is the package's `beep.context`: `Catalog.runtime.ts`, `Catalog.data.ts`), and t
 the module that reads it; a file under `test/` that is no `*.test.ts(x)` (support, fixtures, a helper) is no test,
 nor is the drift test `encoded:write` writes at `test/Encoded.types.test.ts`. The client, the kit's house files and
 the form package are flat, `src/<Stem>.<kind>.ts` and `src/values/`, their tests flat in `test/`. Checked by
-`bun run beep laws module-folders`. The app declares Activity, Gallery, Runtime, Shell and Telemetry as modules.
+`bun run beep laws module-folders`. The app declares Activity, Gallery, Runtime, Shell, Telemetry and Usage as modules.
 
 **How an import names a file.** A domain and a contract export by one pattern key for each kind another package
 reads, `"./*.command": "./src/*.command.ts"`, beside `./package.json`. An import names the file by its path under

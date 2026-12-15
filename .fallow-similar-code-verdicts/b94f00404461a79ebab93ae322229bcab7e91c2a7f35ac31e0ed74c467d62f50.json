@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b94f00404461a79ebab93ae322229bcab7e91c2a7f35ac31e0ed74c467d62f50",
+  "review_key": "similar-code:review:v1:7b24d8a5020a3116a9ba36152760e65beb9108d7bdd8726debf1d57b584b21b4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AGroupTakenBackStaysTakenBack says a decided group once undone keeps its undo time; ANewDayStartsAtOne says the allowance's count after a day change is 1. Different aggregates and different invariants; only the guarded-implication shape of a transition rule is shared."
+}

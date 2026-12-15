@@ -42,8 +42,8 @@ import { Button } from "@inventory/ui/components/button"
 import { AppShell } from "./AppShell.component.tsx"
 import { AppSidebar } from "./AppSidebar.component.tsx"
 import { PageSkeleton } from "./PageSkeleton.component.tsx"
+import type { AppPage } from "./Pages.data.ts"
 import { noImport } from "./Shell.atoms.ts"
-import type { AppPage } from "./Shell.data.ts"
 import { offeredPages } from "./Shell.rules.ts"
 import { AppPath } from "./values/AppPath.value.ts"
 
@@ -138,7 +138,10 @@ export default function Workspace() {
   // The browser asks before the page is left while an import has rows still to be sent, whatever page is shown.
   useAtomMount(askBeforeLeaving)
   // An address that names no page, or a page not offered to the member's role, shows the first one.
-  const offered = offeredPages(O.map(actor, (member) => member.role))
+  const offered = actor.pipe(
+    O.map((member) => member.role),
+    offeredPages
+  )
   const current = O.orElse(
     A.findFirst(offered, (page) => page.path === path),
     () => A.head(offered)

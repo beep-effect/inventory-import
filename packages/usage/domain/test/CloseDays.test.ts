@@ -7,11 +7,11 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { expect, layer } from "@effect/vitest"
+import type * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import type * as Scope from "effect/Scope"
 import * as TestClock from "effect/testing/TestClock"
 
 import type * as Domain from "@alchemy.run/domain"
@@ -28,38 +28,35 @@ const thursdayMorning = DateTime.toEpochMillis(DateTime.makeUnsafe("2026-11-26T0
 const thursdayNight = DateTime.toEpochMillis(DateTime.makeUnsafe("2026-11-26T23:59:00.000Z"))
 const fridayAfterMidnight = DateTime.toEpochMillis(DateTime.makeUnsafe("2026-11-27T00:05:00.000Z"))
 
-type TakeCallEffect = ReturnType<Effect.Success<typeof UsageServerApi.Client>["TakeCall"]>
+/** The usage model in memory, and a server client acting as Ana, composed once for every test here. */
+const AsAnaOnTheHost = UsageServerApi.pipe(inProcess(ana), Layer.provideMerge(Layer.unwrap(usageInMemory)))
 
-describe("the daily closing of the day's model calls", () => {
+type ServerClient = Context.Service.Shape<typeof UsageServerApi.Client>
+
+layer(AsAnaOnTheHost)("the daily closing of the day's model calls", (it) => {
   it.effect(
     "closes a finished day once with its count, and never a day still running",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      Effect.Error<TakeCallEffect> | Domain.ConsistencyTimeout | Domain.WaitTimeout,
-      Scope.Scope
+      Effect.Error<ReturnType<ServerClient["TakeCall"]>> | Domain.ConsistencyTimeout | Domain.WaitTimeout,
+      Layer.Success<typeof AsAnaOnTheHost>
     > {
       yield* TestClock.setTime(thursdayMorning)
-      const hostLayer = yield* usageInMemory
-      const host = yield* Layer.build(hostLayer)
-      const inHost = Effect.provideContext(host)
-      const take = Effect.service(UsageServerApi.Client).pipe(
-        Effect.flatMap((usage) => usage.TakeCall({ organizationId: ana.organizationId, purpose: "View" })),
-        Effect.provide(Layer.provide(inProcess(UsageServerApi, ana), Layer.succeedContext(host))),
-        Effect.scoped
-      )
+      const server = yield* UsageServerApi.Client
+      const toClose = yield* DaysToClose
+      const closedDays = yield* AllowanceDays
+      const take = server.TakeCall({ organizationId: ana.organizationId, purpose: "View" })
       yield* Effect.replicateEffect(take, 3, { discard: true })
-      const toClose = yield* DaysToClose.pipe(inHost)
-      const closedDays = yield* AllowanceDays.pipe(inHost)
       // The cron's list holds Thursday once the calls reach it.
       yield* toClose.waitFor("All", { open: { length: { equals: 1 } } }, { timeout: "5 seconds" })
 
       // Before midnight the day is still running: nothing is sent.
       yield* TestClock.setTime(thursdayNight)
-      const beforeMidnight = yield* closeEndedDays().pipe(inHost)
+      const beforeMidnight = yield* closeEndedDays()
       expect(beforeMidnight).toBe(0)
 
       yield* TestClock.setTime(fridayAfterMidnight)
-      const afterMidnight = yield* closeEndedDays().pipe(inHost)
+      const afterMidnight = yield* closeEndedDays()
       expect(afterMidnight).toBe(1)
       const history = yield* closedDays.waitFor(
         Allowance.ref(ana.organizationId),
@@ -70,7 +67,7 @@ describe("the daily closing of the day's model calls", () => {
       yield* toClose.waitFor("All", { open: { isEmpty: true } }, { timeout: "5 seconds" })
 
       // A second fire finds nothing left to close.
-      const again = yield* closeEndedDays().pipe(inHost)
+      const again = yield* closeEndedDays()
       expect(again).toBe(0)
     }),
     60_000

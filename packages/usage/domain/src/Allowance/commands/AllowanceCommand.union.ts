@@ -23,20 +23,21 @@ import * as TakeCall from "./TakeCall.command.ts"
  *
  * The cases are told by `_tag`, read with the union's `guards`.
  *
- * **Example** (Tell a closing from a call)
+ * **Example** (Find the allowance a closing addresses)
  *
  * ```ts
+ * import * as A from "effect/Array"
  * import * as DateTime from "effect/DateTime"
  *
  * import { OrganizationId } from "@inventory/kernel/Ids"
- * import { AllowanceCommand } from "@inventory/usage-domain/Allowance/commands/AllowanceCommand.union"
+ * import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
  * import * as CloseDay from "@inventory/usage-domain/Allowance/commands/CloseDay.command"
  *
  * const organizationId = OrganizationId.make("org_prairie")
  * const command = CloseDay.Command.make({ organizationId, day: DateTime.makeUnsafe("2026-12-01T00:00:00Z") })
  *
- * AllowanceCommand.guards.TakeCall(command)
- * // => false
+ * A.some(Allowance.definition.commands, (candidate) => candidate.tag === command._tag) // => true
+ * Allowance.definition.keyOf?.(command) // => organizationId
  * ```
  *
  * @category models

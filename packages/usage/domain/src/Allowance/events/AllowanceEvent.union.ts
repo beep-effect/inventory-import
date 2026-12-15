@@ -23,20 +23,21 @@ import * as DayClosed from "./DayClosed.event.ts"
  *
  * The cases are told by `_tag`, read with the union's `guards`.
  *
- * **Example** (Tell a closing from a call)
+ * **Example** (Read the count a closing records)
  *
  * ```ts
  * import * as DateTime from "effect/DateTime"
+ * import * as S from "effect/Schema"
  *
  * import { OrganizationId } from "@inventory/kernel/Ids"
- * import { AllowanceEvent } from "@inventory/usage-domain/Allowance/events/AllowanceEvent.union"
+ * import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
  * import * as DayClosed from "@inventory/usage-domain/Allowance/events/DayClosed.event"
  *
- * const organizationId = OrganizationId.make("org_prairie")
- * const event = DayClosed.Event.make({ organizationId, day: DateTime.makeUnsafe("2026-12-01T00:00:00Z"), calls: 3 })
+ * type Recorded = S.Schema.Type<(typeof Allowance.definition.events)[number]>
+ * const callsOf = (event: Recorded): number => (S.is(DayClosed.Event)(event) ? event.calls : 1)
  *
- * AllowanceEvent.guards.DayClosed(event)
- * // => true
+ * const organizationId = OrganizationId.make("org_prairie")
+ * callsOf(DayClosed.Event.make({ organizationId, day: DateTime.makeUnsafe("2026-12-01T00:00:00Z"), calls: 3 })) // => 3
  * ```
  *
  * @category models

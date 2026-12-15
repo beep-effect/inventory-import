@@ -404,7 +404,10 @@ export function AppSidebar(props: AppSidebarProps) {
   const { isMobile, setOpenMobile } = useSidebar()
   const { actor } = useAtomValue(sessionView)
   // Only the pages offered to the member's role: an admin's page is not listed for a viewer or an editor.
-  const pages = offeredPages(O.map(actor, (member) => member.role))
+  const pages = actor.pipe(
+    O.map((member) => member.role),
+    offeredPages
+  )
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>

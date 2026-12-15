@@ -19,11 +19,11 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 import { Actor } from "@inventory/usage-domain/Actor/Actor.context"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
+import * as AllowanceState from "@inventory/usage-domain/Allowance/Allowance.state"
 import { AllowanceTodayState } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import * as TakeCall from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.event"
 
-import * as AllowanceState from "../src/Allowance/Allowance.state.ts"
 import { ana } from "./session.ts"
 
 const boundaryId = Str.repeat(64)("a")

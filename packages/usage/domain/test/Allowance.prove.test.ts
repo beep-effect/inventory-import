@@ -22,10 +22,10 @@ import * as Prove from "@alchemy.run/domain/Prove"
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
 
 /** How many paths the prover follows through `TakeCall`; it was 34 before the first call of a later day closed one. */
-const TAKE_CALL_PATHS = 40
+const TAKE_CALL_PATHS = 56
 
 /** How many paths the prover follows through `CloseDay`. */
-const CLOSE_DAY_PATHS = 4
+const CLOSE_DAY_PATHS = 5
 
 /** How a rule stands after its proof, in the report's own words. Only "proved" is a proof for every state and input. */
 const standingOf = Match.type<Prove.Verdict>().pipe(

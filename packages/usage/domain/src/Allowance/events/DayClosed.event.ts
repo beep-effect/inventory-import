@@ -40,6 +40,39 @@ export class Event extends Domain.Event(
 }
 
 /**
+ * What closing an allowance's day records: `DayClosed` with the counted day and its count, or nothing.
+ *
+ * **Details**
+ *
+ * Only a counting allowance has a day to close: a fresh one has none and a closed one was closed already. The first
+ * call of a later day records this before its own `CallTaken`.
+ *
+ * **Example** (Close a counted day, and nothing for one already closed)
+ *
+ * ```ts
+ * import * as DateTime from "effect/DateTime"
+ *
+ * import { OrganizationId } from "@inventory/kernel/Ids"
+ * import { Closed, Counting } from "@inventory/usage-domain/Allowance/Allowance.state"
+ * import { closing } from "@inventory/usage-domain/Allowance/events/DayClosed.event"
+ *
+ * const organizationId = OrganizationId.make("org_prairie")
+ * const day = DateTime.makeUnsafe("2026-12-01T00:00:00Z")
+ *
+ * closing(Counting.make({ organizationId, day, taken: 12 })).length
+ * // => 1
+ * closing(Closed.make({ organizationId, day, taken: 12 })).length
+ * // => 0
+ * ```
+ *
+ * @category constructors
+ */
+export const closing = (s: AllowanceState.State): ReadonlyArray<Event> =>
+  AllowanceState.guards.Counting(s)
+    ? [Event.make({ organizationId: s.organizationId, day: s.day, calls: s.taken })]
+    : []
+
+/**
  * What an allowance is after `DayClosed`: the counting day closed with its count, anything else as it was.
  *
  * **Details**

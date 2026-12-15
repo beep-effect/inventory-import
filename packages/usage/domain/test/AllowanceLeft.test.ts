@@ -15,13 +15,14 @@ import { Story } from "@alchemy.run/domain/Story"
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
+import { dayOf } from "@inventory/usage-domain/Allowance/Allowance.state"
+import { leftOn, usedOn } from "@inventory/usage-domain/Allowance/AllowanceLeft.rules"
 import { AllowanceTodayState } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import * as TakeCall from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.event"
+import * as DayClosed from "@inventory/usage-domain/Allowance/events/DayClosed.event"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 
-import { dayOf } from "../src/Allowance/Allowance.state.ts"
-import { leftOn, usedOn } from "../src/Allowance/AllowanceLeft.rules.ts"
 import { AllowanceTodayAnyone, ana } from "./session.ts"
 
 const lastMinute = DateTime.makeUnsafe("2026-11-26T23:59:59.999Z")
@@ -113,6 +114,8 @@ describe("dayOf", () => {
       Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "View" })),
       Story.then(
         Allowance.ref(ana.organizationId),
+        // The first call of the new day closes the day before it, then counts its own.
+        DayClosed.Event.make({ organizationId: ana.organizationId, day: dayOf(lastMinute), calls: 1 }),
         CallTaken.Event.make({
           organizationId: ana.organizationId,
           day: dayOf(midnight),

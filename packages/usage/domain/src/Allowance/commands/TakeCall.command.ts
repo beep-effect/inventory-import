@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
@@ -220,28 +221,17 @@ export const decide: {
     if (actor.role === "viewer" && cmd.purpose !== "View") return yield* NotPermitted.make({ required: "editor" })
     if (actor.organizationId !== cmd.organizationId) return yield* AllowanceNotFound.make({})
     const today = AllowanceState.dayOf(now)
-    // A later day's first call closes the day still counted, when no CloseDay has closed it yet, then starts its own.
-    if (AllowanceState.guards.Counting(s) && DateTime.isLessThan(s.day, today)) {
-      return [
-        DayClosed.Event.make({ organizationId: s.organizationId, day: s.day, calls: s.taken }),
-        CallTaken.Event.make({
-          organizationId: cmd.organizationId,
-          day: today,
-          by: actor.memberId,
-          purpose: cmd.purpose
-        })
-      ]
-    }
-    // A later day starts its own count; a clock behind the stored day counts against the stored day.
+    // A later day starts its own count, after closing the day still counted when no CloseDay has; a clock behind the
+    // stored day counts against the stored day.
     if (AllowanceState.guards.Fresh(s) || DateTime.isGreaterThan(today, s.day)) {
-      return [
+      return A.appendAll(DayClosed.closing(s), [
         CallTaken.Event.make({
           organizationId: cmd.organizationId,
           day: today,
           by: actor.memberId,
           purpose: cmd.purpose
         })
-      ]
+      ])
     }
     if (s.taken >= dailyModelCalls) return yield* DayUsedUp.make({ day: s.day })
     return [

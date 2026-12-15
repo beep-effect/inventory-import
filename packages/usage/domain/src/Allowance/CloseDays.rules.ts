@@ -44,7 +44,7 @@ const closer = MemberId.make("usage-day-close")
  * import { closeEndedDays } from "@inventory/usage-domain/Allowance/CloseDays.rules"
  *
  * // Run inside the usage model's context, as the model Worker's cron does.
- * const nightly = closeEndedDays().pipe(Effect.tap((sent) => Effect.log(`closed ${sent} days`)))
+ * export const nightly = closeEndedDays().pipe(Effect.tap((sent) => Effect.log(`closed ${sent} days`)))
  * ```
  *
  * @category programs

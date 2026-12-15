@@ -11,8 +11,8 @@ import * as O from "effect/Option"
 import type { Role } from "@inventory/kernel/Role"
 import { hasRole } from "@inventory/kernel/Role"
 
-import type { AppPage } from "./Shell.data.ts"
-import { appPages } from "./Shell.data.ts"
+import type { AppPage } from "./Pages.data.ts"
+import { appPages } from "./Pages.data.ts"
 
 /**
  * Where the page goes as the person switches organization. An import belongs to the organization being left: its address
@@ -48,9 +48,14 @@ export const addressInAnother = (at: { readonly pathname: string; readonly searc
  * import * as A from "effect/Array"
  * import * as O from "effect/Option"
  *
+ * import type { Role } from "@inventory/kernel/Role"
+ *
  * import { offeredPages } from "./Shell.rules.ts"
  *
- * A.map(offeredPages(O.some("viewer")), (page) => page.path)
+ * const viewer: O.Option<Role> = O.some("viewer")
+ * const pages = offeredPages(viewer)
+ *
+ * A.map(pages, (page) => page.path)
  * // => ["/", "/items", "/activity", "/people"]
  * ```
  *

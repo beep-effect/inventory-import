@@ -25,14 +25,13 @@ import type { ModelCallPurpose } from "@inventory/usage-contract/Allowance/value
 import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
+import { Counting, Fresh, dayOf } from "@inventory/usage-domain/Allowance/Allowance.state"
 import { AllowanceToday, AllowanceTodayState } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import * as TakeCall from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.event"
 import * as DayClosed from "@inventory/usage-domain/Allowance/events/DayClosed.event"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 
-import { Counting, Fresh } from "../src/Allowance/Allowance.state.ts"
-import { dayOf } from "../src/Allowance/Allowance.state.ts"
 import { AllowanceTodayAnyone, ana, hal, vic } from "./session.ts"
 
 const story = Story.make(Usage, { layer: AllowanceTodayAnyone })

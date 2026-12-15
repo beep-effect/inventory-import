@@ -35,7 +35,7 @@ export const dayCloseCron = "5 0 * * *"
  * import { closeDaysOnCron } from "./DayClose.host.ts"
  *
  * // Inside the Worker's runtime, with `HostedModels` built.
- * const fire = closeDaysOnCron().pipe(Effect.asVoid)
+ * export const fire = closeDaysOnCron().pipe(Effect.asVoid)
  * ```
  *
  * @category programs
@@ -50,7 +50,5 @@ export const closeDaysOnCron = Effect.fn("DayClose.cron")(function* (): Effect.f
       )
     )
   )
-  yield* Effect.logInfo("Day close sent CloseDay for each finished day").pipe(
-    Effect.annotateLogs("app.days_closed", sent)
-  )
+  yield* Effect.logInfo(`Day close sent CloseDay for ${sent} finished days`)
 })

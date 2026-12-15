@@ -12,10 +12,14 @@ import * as O from "effect/Option"
 
 import { Role } from "@inventory/kernel/Role"
 
-import { appPages } from "../../../src/web/Shell/Shell.data.ts"
+import { appPages } from "../../../src/web/Shell/Pages.data.ts"
 import { offeredPages } from "../../../src/web/Shell/Shell.rules.ts"
 
-const pathsFor = (role: O.Option<Role>) => A.map(offeredPages(role), (page) => page.path)
+const pathsFor = (role: O.Option<Role>) =>
+  role.pipe(
+    offeredPages,
+    A.map((page) => page.path)
+  )
 
 describe("offeredPages", () => {
   it("offers a viewer and an editor every page but the admin's Model calls today", () => {
@@ -34,7 +38,7 @@ describe("offeredPages", () => {
 
   it("offers each role the pages of every lower role", () => {
     const nested = A.map(A.zip(Role.literals, A.drop(Role.literals, 1)), ([lower, higher]) =>
-      A.every(pathsFor(O.some(lower)), (path) => A.contains(pathsFor(O.some(higher)), path))
+      A.every(O.some(lower).pipe(pathsFor), (path) => A.contains(O.some(higher).pipe(pathsFor), path))
     )
     expect(nested).toEqual([true, true])
   })

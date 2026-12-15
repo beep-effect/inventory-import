@@ -82,6 +82,7 @@ export class AllowanceDaysState extends S.Opaque<AllowanceDaysState, { readonly 
      * **Example** (A day closed twice is listed once, with the later count)
      *
      * ```ts
+     * import * as A from "effect/Array"
      * import * as DateTime from "effect/DateTime"
      *
      * import { AllowanceDaysState, ClosedDay } from "@inventory/usage-domain/Allowance/AllowanceDays.view"
@@ -89,7 +90,9 @@ export class AllowanceDaysState extends S.Opaque<AllowanceDaysState, { readonly 
      * const day = DateTime.makeUnsafe("2026-12-01T00:00:00Z")
      * const once = AllowanceDaysState.close(AllowanceDaysState.make({ days: [] }), ClosedDay.make({ day, calls: 3 }))
      *
-     * AllowanceDaysState.close(once, ClosedDay.make({ day, calls: 4 })).days.map((closed) => closed.calls)
+     * const twice = AllowanceDaysState.close(once, ClosedDay.make({ day, calls: 4 }))
+     *
+     * A.map(twice.days, (closed) => closed.calls)
      * // => [4]
      * ```
      */
@@ -166,9 +169,11 @@ export class AllowanceDays extends Domain.View(
  *
  * @category models
  */
-export const DaysToCloseKey = LiteralKit(["All"]).annotate({
-  description: "The one key of the list of days still to close"
-})
+export const DaysToCloseKey = LiteralKit(["All"]).pipe(
+  $I.annotate("DaysToCloseKey", {
+    description: "The one key of the list of days still to close"
+  })
+)
 export type DaysToCloseKey = typeof DaysToCloseKey.Type
 export declare namespace DaysToCloseKey {
   /**
@@ -232,9 +237,7 @@ export class DaysToCloseState extends S.Opaque<DaysToCloseState, { readonly bran
      * ```ts
      * import * as DateTime from "effect/DateTime"
      *
-     * import { LiteralKit } from "@beep/schema/LiteralKit"
-
-import { OrganizationId } from "@inventory/kernel/Ids"
+     * import { OrganizationId } from "@inventory/kernel/Ids"
      * import { DaysToCloseState, OpenDay } from "@inventory/usage-domain/Allowance/AllowanceDays.view"
      *
      * const organizationId = OrganizationId.make("org_prairie")
@@ -254,9 +257,7 @@ import { OrganizationId } from "@inventory/kernel/Ids"
      * ```ts
      * import * as DateTime from "effect/DateTime"
      *
-     * import { LiteralKit } from "@beep/schema/LiteralKit"
-
-import { OrganizationId } from "@inventory/kernel/Ids"
+     * import { OrganizationId } from "@inventory/kernel/Ids"
      * import { DaysToCloseState, OpenDay } from "@inventory/usage-domain/Allowance/AllowanceDays.view"
      *
      * const organizationId = OrganizationId.make("org_prairie")
@@ -286,9 +287,7 @@ import { OrganizationId } from "@inventory/kernel/Ids"
      * ```ts
      * import * as DateTime from "effect/DateTime"
      *
-     * import { LiteralKit } from "@beep/schema/LiteralKit"
-
-import { OrganizationId } from "@inventory/kernel/Ids"
+     * import { OrganizationId } from "@inventory/kernel/Ids"
      * import { DaysToCloseState, OpenDay } from "@inventory/usage-domain/Allowance/AllowanceDays.view"
      *
      * const open = OpenDay.make({
@@ -309,9 +308,7 @@ import { OrganizationId } from "@inventory/kernel/Ids"
      * ```ts
      * import * as DateTime from "effect/DateTime"
      *
-     * import { LiteralKit } from "@beep/schema/LiteralKit"
-
-import { OrganizationId } from "@inventory/kernel/Ids"
+     * import { OrganizationId } from "@inventory/kernel/Ids"
      * import { DaysToCloseState, OpenDay } from "@inventory/usage-domain/Allowance/AllowanceDays.view"
      *
      * const organizationId = OrganizationId.make("org_prairie")
