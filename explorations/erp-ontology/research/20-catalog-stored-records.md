@@ -155,7 +155,7 @@ No broader concepts. No additional tenant lists.
 | TrackingMethodScheme | How stock is distinguished — lot, untracked |
 | IdentifierKindScheme | Issuing system — sku, vendorSku |
 | UnitOfMeasureCodeScheme | Units on the wire — EA, BX, KG, M, L, cm, in. BX is a PackagingUnit, the others UnitOfMeasure. |
-| MeasurementDimensionScheme | Aspect measured — count (EA, BX), mass (KG), length (M, cm, in), volume (L). Each also a gist:Aspect. |
+| MeasurementDimensionScheme | Aspect measured — count (EA, BX), mass (KG), length (cm, in and, pending decision 63, M), volume (L). Each also a gist:Aspect. |
 | CostBasisScheme | Origin of a cost — stated, supplied without a known costing method |
 | PositionBasisScheme | How stock was obtained — reported, supplied by the confirmation |
 | InventoryMeasureKindScheme | Meaning of a stock quantity — onHand, the quantity reported present |
@@ -168,7 +168,8 @@ or pack size is implied. Keep definitions and fixed values in the typed source a
 
 [The brief](../BRIEF.md) corrects the original count to 18 after [decision 90](../DECISIONS.md) settled
 punctuation. XRR-0266 and XRR0266 remain distinct match keys. Decision 66 waits for a bill of materials,
-absent here. Round 1 settled 49, 88 and 76. Round 2 settled 48, 74 and 59. Eleven choices remain open.
+absent here. Round 1 settled 49, 88 and 76. Round 2 settled 48, 74 and 59. Round 3 settled 60, 61 and 62.
+Eight choices remain open.
 The proposed vocabulary still requires explicit acceptance.
 
 | Decision | Concrete choice and consequence | Alternative |
@@ -179,9 +180,9 @@ The proposed vocabulary still requires explicit acceptance.
 | [76 answered](../decisions/2026-12-15-confirmed-on-hand-is-tenant-wide.md) | Treat 3911 BX as reported across org_prairie at the Confirmed event's at. Scope by tenant, item, whole tenant, instant, reported basis and batch. Use inTenant and a whole-tenant scope in the position key, never atLocation. | Defer quantityOnHand with an explicit coverage gap. Moving data changes the app. |
 | [74 answered](../decisions/2026-12-15-inventory-measures-point-to-quantities.md) | Distinguish each position's onHand statement from its value. Two positions can state the same 3911 BX. | A QuantityValue subtype conflates position and value identity. |
 | [59 answered](../decisions/2026-12-15-catalog-money-uses-scale-four.md) | Encode 35.82 as 358200 and 3.87 as 38700 at scale 4 using exact digits. 0.0125 survives as 125. | Exact decimal plus currency is viable. Cents alone would round. |
-| 60 | Mark 4.58 per BX as stated. | Leave basis unknown. Neither actual nor standard is documented. |
-| 62 | Make USD a gist:UnitOfMeasure sibling disjoint from local UnitOfMeasure. | Use an unparented currency or a code scheme alone. |
-| 61 | Use codes and typed units together. 3911 BX counts boxes, with no inferred number of pieces. | Class-only or scheme-only loses code checks or typed units. |
+| [60 answered](../decisions/2026-12-15-imported-item-costs-have-a-stated-basis.md) | Mark 4.58 per BX as stated. | Leave basis unknown. Neither actual nor standard is documented. |
+| [62 answered](../decisions/2026-12-15-currency-and-stock-units-are-disjoint.md) | Currency and local UnitOfMeasure are disjoint siblings under gist:UnitOfMeasure. USD is a Currency. | Use an unparented currency or a code scheme alone. |
+| [61 answered](../decisions/2026-12-15-catalog-unit-codes-name-typed-units.md) | Use codes and typed units together. 3911 BX counts boxes, with no inferred number of pieces. | Class-only or scheme-only loses code checks or typed units. |
 | 63 | Interpret M as metre, as in sample line 16, CJH-7015, 2696 M. | Leave M unresolved pending another meaning. |
 | 50 | For mixed numericValue use decimal digits for counts and shortest round-trip non-exponent decimals for 97.4, 6.9, 4.4. Standalone floats use double. Match shape to property. | All decimals or wait for explicit field datatypes. |
 | 51 | Type encoded "2025-02-26" as xsd:date with an explicit IsoDate format annotation. Review the intended schema metadata diff separately. | Keep patterned strings and forgo native date comparisons. |
