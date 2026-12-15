@@ -1242,11 +1242,11 @@ describe("the push's widths on this host's budget", () => {
       expect(names).not.toContain("CI static reference")
       const docsStep = A.findFirst(steps, (step) => step.name === "CI packages (documentation site)")
       expect(O.map(docsStep, (step) => checkedWords(step.args))).toEqual(
-        O.some(["lint", "--filter=@inventory/docs", "--summarize", "--continue"])
+        O.some(["run", "lint", "--filter=@inventory/docs", "--summarize", "--continue"])
       )
       const webStep = A.findFirst(steps, (step) => step.name === "CI catalog web")
       expect(O.map(webStep, (step) => checkedWords(step.args))).toEqual(
-        O.some(["lint", "--filter=@inventory/catalog-web", "--summarize", "--continue"])
+        O.some(["run", "lint", "--filter=@inventory/catalog-web", "--summarize", "--continue"])
       )
     })
   )
