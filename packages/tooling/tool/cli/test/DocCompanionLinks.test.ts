@@ -16,8 +16,10 @@ import * as TestConsole from "effect/testing/TestConsole"
 
 import { vi } from "vitest"
 
+import { CheckFailed, RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { checkChanged } from "../src/commands/Check/CheckChanged.command.ts"
+import { workspaceCompanions } from "../src/commands/Laws/DocCompanionBase.task.ts"
 import { checkCompanions } from "../src/commands/Laws/DocCompanionLinks.task.ts"
 import { documentationLaw, documentationLedgers } from "../src/commands/Laws/DocLaw.task.ts"
 import { firstStageTree } from "./support/firstStage.ts"
@@ -118,8 +120,80 @@ describe("companion link callers", () => {
   )
 })
 
+const complete = Str.replace("Input.Encoded", "Account.Encoded")(tree[reader])
+const reversed = Str.replace(" * @see {@link Account} for the schema that derives the key.", " *")(complete)
+
+describe("companion regression gate", () => {
+  it.effect("allows old debt after a line shift but refuses a different missing direction", () =>
+    inGitTree(
+      tree,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const file = repo.join(repo.root, reader)
+        yield* repo.write(file, `\n\n${tree[reader]}`)
+        yield* workspaceCompanions(false)
+        yield* repo.write(file, reversed)
+        const failure = yield* Effect.flip(workspaceCompanions(false))
+        expect(CheckFailed.is(failure)).toBe(true)
+        yield* repo.write(file, complete)
+        yield* workspaceCompanions(false)
+      })
+    )
+  )
+
+  it.effect("refuses renamed schemas and a new pair with no written links", () =>
+    inGitTree(
+      tree,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const file = repo.join(repo.root, reader)
+        yield* repo.write(file, Str.replaceAll("Account", "Customer")(tree[reader]))
+        const renamed = yield* Effect.flip(workspaceCompanions(false))
+        expect(CheckFailed.is(renamed)).toBe(true)
+        yield* repo.write(file, complete)
+        yield* repo.write(
+          repo.join(repo.root, "packages/fixture/src/New.ts"),
+          Str.replaceAll(/.*@see.*\n/g, "")(tree[reader])
+        )
+        const added = yield* Effect.flip(workspaceCompanions(false))
+        expect(CheckFailed.is(added)).toBe(true)
+      })
+    )
+  )
+
+  it.effect("treats a moved module as a new obligation and releases the comparison tree on failure", () =>
+    inGitTree(
+      tree,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const before = yield* repo.run("git", ["worktree", "list", "--porcelain"])
+        const move = yield* repo.run("git", ["mv", reader, "packages/fixture/src/Moved.ts"])
+        expect(move.code).toBe(0)
+        const moved = yield* Effect.flip(workspaceCompanions(false))
+        expect(CheckFailed.is(moved)).toBe(true)
+        const after = yield* repo.run("git", ["worktree", "list", "--porcelain"])
+        expect(after.stdout).toEqual(before.stdout)
+      })
+    )
+  )
+
+  it.effect("refuses a missing comparison ref instead of accepting an empty baseline", () =>
+    inGitTree(
+      tree,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const renamed = yield* repo.run("git", ["branch", "-m", "main", "other"])
+        expect(renamed.code).toBe(0)
+        const failure = yield* Effect.flip(workspaceCompanions(false))
+        expect(RepoError.is(failure)).toBe(true)
+        if (RepoError.is(failure)) expect(failure.message).toContain("neither origin/main nor main")
+      })
+    )
+  )
+})
+
 layer(TestConsole.layer)("companion diagnostics through the commands", (it) => {
-  it.effect("reports unavailable advisory evidence after strict findings pass", () =>
+  it.effect("refuses unreadable comparison inputs even when strict findings pass", () =>
     inGitTree(
       {
         ...tree,
@@ -127,9 +201,9 @@ layer(TestConsole.layer)("companion diagnostics through the commands", (it) => {
         "packages/fixture/.data/docs/doc-links.json": json({ files: [reader, target], places: [] })
       },
       Effect.gen(function* () {
-        yield* documentationLedgers({ law: O.some("doc-links"), list: false })
-        const warnings = yield* TestConsole.warnLines
-        expect(A.some(warnings, containsText("doc-links companions unavailable"))).toBe(true)
+        const failure = yield* Effect.flip(documentationLedgers({ law: O.some("doc-links"), list: false }))
+        expect(RepoError.is(failure)).toBe(true)
+        if (RepoError.is(failure)) expect(failure.path).toContain("Broken.ts")
       })
     )
   )
