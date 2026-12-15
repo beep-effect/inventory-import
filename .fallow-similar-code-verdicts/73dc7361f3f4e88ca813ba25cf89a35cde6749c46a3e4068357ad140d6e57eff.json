@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:73dc7361f3f4e88ca813ba25cf89a35cde6749c46a3e4068357ad140d6e57eff",
-  "review_key": "similar-code:review:v1:28fa20e19443d89df20ac6e68ce9b2d62488336015bde74b13febe8c97ad5c2c",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "C8 resolves local domains and ranges. C9 checks compatibility with the parent gist property, including its kind and inherited restrictions."
-}
