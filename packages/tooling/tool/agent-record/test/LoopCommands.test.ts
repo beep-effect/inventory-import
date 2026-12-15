@@ -86,6 +86,9 @@ const assessmentText = (input: { readonly keys: ReadonlyArray<string>; readonly 
 const loopScript = (openPulls: string) =>
   answerOf({
     exact: {
+      "claude auth status --json": '{"loggedIn":true,"apiProvider":"firstParty","authMethod":"claude.ai"}',
+      "claude --help":
+        "--restricted --safe-mode --setting-sources --no-session-persistence --no-chrome --tools --strict-mcp-config --mcp-config --effort --model --add-dir --permission-mode",
       "git config --get remote.origin.url": `https://github.com/${repository}.git`,
       "git rev-parse --is-shallow-repository": "false",
       "git rev-parse refs/remotes/origin/main": tip,
@@ -312,7 +315,7 @@ layer(services)("the loop's commands", (it) => {
       /** The weekly run's processes; with `writes`, the review session leaves its assessment where it was told to. */
       const weekly = (input: { readonly openPulls: string; readonly writes: boolean }) =>
         effectfulSpawner((command) =>
-          command.program === "claude" && input.writes
+          command.program === "claude" && A.contains(command.args, "--print") && input.writes
             ? assessmentText({ keys, cases: pattern }).pipe(
                 Effect.flatMap((text) =>
                   fs.writeFileString(
