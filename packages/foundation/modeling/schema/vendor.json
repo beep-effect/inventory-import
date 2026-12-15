@@ -18,6 +18,7 @@
     "./FileName": "./src/FileName.ts",
     "./FilePath": "./src/FilePath/index.ts",
     "./FileType": "./src/FileType.schema.ts",
+    "./Fn": "./src/Fn/index.ts",
     "./IeeeNumber": "./src/IeeeNumber.ts",
     "./LiteralKit": "./src/LiteralKit/index.ts",
     "./LocalDate": "./src/LocalDate/index.ts",
@@ -938,6 +939,40 @@
       "rewrites": []
     },
     {
+      "path": "src/Fn/Fn.schema.ts",
+      "sourceSha256": "903a31f02996b8a35114f495d55771671b5f865b5c2449a61e07d52d97e2b0e2",
+      "sha256": "4014399a044f81d9ec68a9dfda115ccc964d1bfdfa6e537247ce8197015aaab5",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"Fn\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"Fn\", {\n ->     $I.annotate(\"Fn\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"Fn\", {\n ->     $I.annotate(\"Fn\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"AnyFn\", {\n ->   $I.annotate(\"AnyFn\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/Fn/index.ts",
+      "sourceSha256": "d549cf0f5c188f609dad0bc927613d2cb52b68a1bbe02b69103af30f711f0148",
+      "sha256": "d549cf0f5c188f609dad0bc927613d2cb52b68a1bbe02b69103af30f711f0148",
+      "rewrites": []
+    },
+    {
       "path": "src/IeeeNumber.ts",
       "sourceSha256": "af80c1d4975d5c5d83ed4d4b04183703b3abe519ec3c43374ebf28531348be6f",
       "sha256": "9adb2bdf56da2bfda35d8cdeda3224dd94fe3ec46d0c4452b5e3dd5ae88f8006",
@@ -1707,6 +1742,14 @@
           "change": "Users/Test/Mixed-Case.txt\" -> Data/Test/Mixed-Case.txt\"",
           "reason": "The private-paths law refuses a Windows profile folder in any file, a test's too. A folder of no one's profile shows the same decode. Unnecessary once beep-effect's test names no profile folder."
         }
+      ]
+    },
+    {
+      "path": "test/Fn.test.ts",
+      "sourceSha256": "768e5177122c67971416898dde76e9162f6220e6487179b007090cf2d787295f",
+      "sha256": "36bf648b43339b90160b60c14ec04b9523204ade87ed2639fac977c740257a9c",
+      "rewrites": [
+        "@beep/test-runner -> @effect/vitest"
       ]
     },
     {

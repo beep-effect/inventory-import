@@ -1506,5 +1506,32 @@
         "to": "    $I.annotate(\"MimeType\", {\n"
       }
     ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/Fn/Fn.schema.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"../internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"Fn\");\n",
+        "to": ""
+      },
+      {
+        "from": "    $I.annoteSchema(\"Fn\", {\n",
+        "to": "    $I.annotate(\"Fn\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"Fn\", {\n",
+        "to": "    $I.annotate(\"Fn\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"AnyFn\", {\n",
+        "to": "  $I.annotate(\"AnyFn\", {\n"
+      }
+    ]
   }
 ]

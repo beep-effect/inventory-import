@@ -22,6 +22,7 @@
     "./FileName": "./src/FileName.ts",
     "./FilePath": "./src/FilePath/index.ts",
     "./FileType": "./src/FileType.schema.ts",
+    "./Fn": "./src/Fn/index.ts",
     "./IeeeNumber": "./src/IeeeNumber.ts",
     "./LiteralKit": "./src/LiteralKit/index.ts",
     "./LocalDate": "./src/LocalDate/index.ts",
