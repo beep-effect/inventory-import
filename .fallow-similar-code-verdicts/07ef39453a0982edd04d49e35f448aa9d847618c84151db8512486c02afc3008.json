@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:07ef39453a0982edd04d49e35f448aa9d847618c84151db8512486c02afc3008",
+  "review_key": "similar-code:review:v1:244456e7e7d923b1b232b5f761375429755d09dc59aafc987a5e84aef52380ec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both slice the parent directory before the last slash, returning '/' at root; store.ts is internal to @beep/memory-file-system while Sbom.coverage.test.ts keeps a 5-line test-local helper rather than importing another package's internal store module."
+}

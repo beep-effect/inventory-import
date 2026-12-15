@@ -182,6 +182,7 @@ const editOnItemsPage: {
     const item = yield* Effect.fromOption(A.findFirst(stored, (one) => one.sku === sku))
     const edit = ItemEdit.make({
       revision: item.revision,
+      sku: item.sku,
       name: `${item.name}, edited`,
       description: item.description,
       category: item.category,

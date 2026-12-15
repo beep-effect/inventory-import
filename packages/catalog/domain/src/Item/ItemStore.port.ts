@@ -111,7 +111,7 @@ export interface ItemStoreShape {
      * const organizationId = OrganizationId.make("org-1")
      * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
      * const edit = await Effect.runPromise(S.decodeEffect(ItemEdit)({
-     *   revision: 1, name: "Steel bolt", description: null, category: "Components", uom: "EA",
+     *   revision: 1, sku: "BLT-0001", name: "Steel bolt", description: null, category: "Components", uom: "EA",
      *   unitCost: "1.25", quantityOnHand: 8, reorderPoint: null,
      *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null, aisleLabel: null
      * }))
@@ -144,7 +144,7 @@ export interface ItemStoreShape {
      * const organizationId = OrganizationId.make("org-1")
      * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
      * const edit = await Effect.runPromise(S.decodeEffect(ItemEdit)({
-     *   revision: 1, name: "Steel bolt", description: null, category: "Components", uom: "EA",
+     *   revision: 1, sku: "BLT-0001", name: "Steel bolt", description: null, category: "Components", uom: "EA",
      *   unitCost: "1.25", quantityOnHand: 8, reorderPoint: null,
      *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null, aisleLabel: null
      * }))

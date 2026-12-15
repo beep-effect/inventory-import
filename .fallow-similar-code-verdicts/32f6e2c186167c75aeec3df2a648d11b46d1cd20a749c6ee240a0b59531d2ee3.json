@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:32f6e2c186167c75aeec3df2a648d11b46d1cd20a749c6ee240a0b59531d2ee3",
+  "review_key": "similar-code:review:v1:911fcc9a1868c2d539e352f59ed61e3f12c7550905f9c230a49356d4ba48ce2f",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "segmentsOf splits a POSIX file path on '/' and drops empty and '.' segments; normalizePath in vendored @beep/utils accepts a string or segment array for object-property paths and splits strings on '.' without filtering."
+}

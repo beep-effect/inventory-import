@@ -69,6 +69,7 @@ it.effect.each([
           firstReceivedOn: O.some(DateTime.makeUnsafe(columns.firstReceivedOn)),
           aisleLabel: O.some(columns.aisleLabel),
           revision: 3,
+          sku: "ABC-0001",
           stocking,
           lotTracked
         })
@@ -76,7 +77,11 @@ it.effect.each([
       {
         ...request,
         at,
-        edit: { revision: 3, columns: { ...columns, isActive: activeBit, lotTracked: lotBit, discontinuedOn: date } }
+        edit: {
+          revision: 3,
+          sku: "ABC-0001",
+          columns: { ...columns, isActive: activeBit, lotTracked: lotBit, discontinuedOn: date }
+        }
       }
     )
 )

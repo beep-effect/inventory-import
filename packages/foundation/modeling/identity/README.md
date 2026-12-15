@@ -13,7 +13,8 @@ const invoiceId = $I.id("Invoice")
 
 A package creates its composer with `Identity.make` in `src/internal/identity.ts`.
 The composer supplies `id` for a declaration key, `annotate` for a schema, and
-`named` for an annotation record. Each name is qualified by the package name.
+`named` for an annotation record. Use `$I.requestContext("Actor", "CurrentActor")` for the persisted
+segment and class name of a request context. Each key starts with the package name.
 
 ## Boundaries
 
@@ -26,4 +27,4 @@ Run `bun run check` here to type-check the workspace. Run `bun run test` for the
 ## Related docs
 
 - [Entry point](./src/Identity.ts)
-- [Identity standard](../../../../docs/standards/identity.md)
+- [Identity standard and all four verbs](../../../../docs/standards/identity.md)

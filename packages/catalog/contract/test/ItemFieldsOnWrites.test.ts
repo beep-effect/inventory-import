@@ -22,6 +22,7 @@ import type { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.valu
 
 const edit: ItemEdit.Encoded = {
   revision: 1,
+  sku: "STL-0001",
   name: "Steel Coil",
   description: null,
   category: "RawMaterials",

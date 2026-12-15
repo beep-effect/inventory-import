@@ -426,6 +426,7 @@ const smokeTest = (target: PackageTarget): PackageFile => {
       `describe("${PackageTarget.packageNameOf(target)}", () => {`,
       '  it("composes its identifiers under its own path", () => {',
       `    expect($I.id("Smoke")).toBe("${PackageTarget.packageNameOf(target)}/Smoke")`,
+      `    expect($I.requestContext("Actor", "CurrentActor")).toBe("${PackageTarget.packageNameOf(target)}/Actor/CurrentActor")`,
       "  })",
       ...O.match(module, {
         onNone: A.empty<string>,

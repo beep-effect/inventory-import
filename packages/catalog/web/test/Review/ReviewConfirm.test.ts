@@ -46,7 +46,7 @@ import { settle, testTime } from "@inventory/client/TestWorld"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 
-import { importNo, registryOnTime, registryStart, viewAt } from "../support/catalog.ts"
+import { importNo, itemsModelStart, itemsModelWith, registryOnTime, registryStart, viewAt } from "../support/catalog.ts"
 import { modelWorld } from "../support/modelWorld.ts"
 import { memberOf, memberStart } from "../support/session.ts"
 
@@ -157,12 +157,15 @@ const worldOver = Effect.fnUntraced(function* (input: {
     readonly answer: Deferred.Deferred<ImportView, Refusal>
     readonly keptAlive: boolean
   }> = []
+  // A made confirm follows the import's status until its items are written: here it says nothing.
+  const quiet = yield* itemsModelWith(itemsModelStart)
   const registry = yield* registryOnTime({
     ...registryStart,
     time,
     signedIn: O.some(signedIn),
     asked: O.some(asked),
     model: input.model,
+    watchedOn: O.some(quiet),
     endpoints: {
       imports: {
         get: () => {

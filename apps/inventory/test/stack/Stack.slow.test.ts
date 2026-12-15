@@ -36,6 +36,7 @@ import * as P from "effect/Predicate"
 import * as Queue from "effect/Queue"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
+import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
@@ -57,10 +58,10 @@ import * as State from "alchemy/State"
 import InventoryDev, { localStackState } from "@beep/infra/InventoryDev"
 import { FileType } from "@beep/schema/FileType"
 
-import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -401,8 +402,6 @@ test(
       O.map(confirmed.result, (result) => result.created),
       25
     )
-    const items = yield* client.items.facets()
-    deepStrictEqual(items.total, 25)
     // The confirm reached the model's Worker as the member whose cookie the page sent (host-18): recorded by them,
     // under the press's own id, with its items marked written.
     const me = yield* client.identity.me()
@@ -417,6 +416,14 @@ test(
       O.map(completion, (entry) => (P.hasProperty(entry, "event") ? entry.event : entry)),
       ItemsWritten.Event.make({ plan: press.commandId, created: 25, updated: 0, skipped: [] })
     )
+    // What the Items page counts, the model's `ItemFacets`, once its item rows have caught up with the write.
+    const items = yield* member
+      .ItemFacets({}, { headers, atLeast: [] })
+      .pipe(
+        Effect.repeat({ until: (read) => read.total === 25, schedule: Schedule.spaced("500 millis") }),
+        Effect.timeout("30 seconds")
+      )
+    deepStrictEqual(items.total, 25)
     const history = yield* member.ImportStatus.list(staged.id, { headers })
     deepStrictEqual(
       A.map(history.entries, ({ event }) => [event._tag, P.hasProperty(event, "by") ? event.by : undefined]),
@@ -554,11 +561,16 @@ test(
       [155, 0, 0, 45, 0, 200]
     )
 
+    // The Items page's table, the model's `ItemsPage`, asked once its item rows have caught up with the write.
     const pageOf = (page: number) =>
-      client.items.page({
-        query: ItemQueryParams.make({ page, perPage: 50, sort: [], filters: [], joinOperator: "and", search: "" })
-      })
-    const first = yield* pageOf(1)
+      member.ItemsPage(
+        ItemQuery.make({ page, perPage: 50, sorting: [], filters: [], joinOperator: "and", search: "" }),
+        { headers, atLeast: [] }
+      )
+    const first = yield* pageOf(1).pipe(
+      Effect.repeat({ until: (read) => read.total === counts.created, schedule: Schedule.spaced("500 millis") }),
+      Effect.timeout("30 seconds")
+    )
     deepStrictEqual(first.pageCount, 4)
     const rest = yield* Effect.forEach(A.range(2, first.pageCount), pageOf, { concurrency: 1 })
     const skus = A.flatMap([first, ...rest], (page) => A.map(page.data, (item) => item.sku))

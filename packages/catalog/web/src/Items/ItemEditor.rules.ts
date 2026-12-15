@@ -77,7 +77,7 @@ export const withEdit: {
    */
   (item: StoredItem, edit: ItemEdit): StoredItem
 } = dual(2, (item: StoredItem, edit: ItemEdit): StoredItem => {
-  const { revision: _revision, ...values } = edit
+  const { revision: _revision, sku: _sku, ...values } = edit
   return StoredItem.make(Struct.assign(item, values))
 })
 

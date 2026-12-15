@@ -349,6 +349,7 @@ describe("create-package's first module", () => {
           'describe("@inventory/pricing-web", () => {',
           '  it("composes its identifiers under its own path", () => {',
           '    expect($I.id("Smoke")).toBe("@inventory/pricing-web/Smoke")',
+          '    expect($I.requestContext("Actor", "CurrentActor")).toBe("@inventory/pricing-web/Actor/CurrentActor")',
           "  })",
           "",
           '  it("names its first module as its folder is named", () => {',
