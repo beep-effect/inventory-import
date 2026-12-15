@@ -4,7 +4,7 @@
  * **Details**
  *
  * The edit lines are the ones whose call began inside the window. The runs are every completed run of `ci.yml` in
- * that window, through the census's own GitHub client. A budget that leaves runs unread marks the take incomplete,
+ * that window, through the census's own GitHub client. The tell's record gives a told job its read. A budget that leaves runs unread marks the take incomplete,
  * and the text withholds the median.
  *
  * @packageDocumentation
@@ -27,6 +27,7 @@ import type { CensusCache } from "../Ci/CensusCache.service.ts"
 import type { CoreQuota } from "../Ci/CensusQuota.schema.ts"
 import { CiGitHub } from "../Ci/CiGitHub.service.ts"
 import { EditRecords } from "../Hook/EditRecords.service.ts"
+import { ToldRecord } from "../Orchestrator/ToldRecord.service.ts"
 import { partitions } from "./CiPartitions.data.ts"
 import { lateChecks } from "./LateChecks.data.ts"
 import { PressureTake } from "./Pressure.schema.ts"
@@ -68,9 +69,10 @@ const withheld = (input: { readonly reads: number; readonly left: number }): str
 const makePressure = Effect.fn("Pressure.make")(function* (): Effect.fn.Return<
   PressureShape,
   never,
-  EditRecords | CiGitHub | CensusCache | Repo
+  EditRecords | ToldRecord | CiGitHub | CensusCache | Repo
 > {
   const records = yield* EditRecords
+  const toldRecord = yield* ToldRecord
   const repo = yield* Repo
   const ofWindow = Effect.fn("Pressure.ofWindow")(function* (
     options: CensusOptions
@@ -81,6 +83,7 @@ const makePressure = Effect.fn("Pressure.make")(function* (): Effect.fn.Return<
     const kept = A.filter(lines, (record) =>
       inSpan({ at: record.at, since: query.span.since, until: query.span.until })
     )
+    const told = yield* toldRecord.read
     const workflow = yield* repo.text(repo.join(repo.root, workflowFile))
     const late = lateNamesOf({
       workflow,
@@ -90,6 +93,7 @@ const makePressure = Effect.fn("Pressure.make")(function* (): Effect.fn.Return<
     const report = reportOf({
       records: kept,
       jobs: A.flatMap(read.reads, (one) => one.jobs),
+      told,
       late: (check) => HashSet.has(late, check)
     })
     const complete = read.plan.left === 0
@@ -114,10 +118,10 @@ const makePressure = Effect.fn("Pressure.make")(function* (): Effect.fn.Return<
  */
 export class Pressure extends Context.Service<Pressure, PressureShape>()($I.id("Pressure")) {
   /**
-   * Over the edit record and the census's GitHub client.
+   * Over the edit record, the tell's record and the census's GitHub client.
    *
    * @category layers
    */
-  static readonly layer: Layer.Layer<Pressure, never, EditRecords | CiGitHub | CensusCache | Repo> =
+  static readonly layer: Layer.Layer<Pressure, never, EditRecords | ToldRecord | CiGitHub | CensusCache | Repo> =
     makePressure().pipe(Effect.map(Pressure.of), Layer.effect(Pressure))
 }

@@ -4,9 +4,9 @@
  *
  * **Details**
  *
- * `written` and `read` are none when that instant is not known. A refusal read from a CI job has neither: the commit
- * time is later than the write, and the job's end is when the check refused, not when a session read the log. The
- * median is taken only over refusals that have both. `PressureHarness` is also the edit record's harness.
+ * `written` and `read` are none when that instant is not known. A refusal read from a CI job has no write: the commit
+ * time is later than the write. Its read is when the tell sent the job's refusal lines to the owning session, and none
+ * when the tell did not. The median is taken only over refusals that have both. `PressureHarness` is also the edit record's harness.
  *
  * @packageDocumentation
  */
@@ -100,7 +100,8 @@ const instant = (description: string) =>
  * **Details**
  *
  * The check that refused, the stage it ran at, the harness when one ran it, and when the mistake was written, when
- * the check refused, and when the agent read that. A CI refusal leaves the harness, the write and the read empty.
+ * the check refused, and when the agent read that. A CI refusal leaves the harness and the write empty, and the read
+ * too unless the tell sent it.
  *
  * @category models
  */

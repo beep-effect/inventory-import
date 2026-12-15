@@ -27,8 +27,8 @@ import type { CoreQuota } from "../Ci/CensusQuota.schema.ts"
 import type { PrNumber } from "../Pr/Provenance.schema.ts"
 import { SessionKey } from "../Pr/Provenance.schema.ts"
 import { RouteFinding } from "./Route.schema.ts"
-import type { FailedJob, TellPull } from "./Tell.schema.ts"
-import { OrchestratorTell, TellDelivery, ToldEntry, ToldJob, ToldOutcome } from "./Tell.schema.ts"
+import type { FailedJob, JobAnnotation, TellPull } from "./Tell.schema.ts"
+import { AnnotationLevel, OrchestratorTell, TellDelivery, ToldEntry, ToldJob, ToldOutcome } from "./Tell.schema.ts"
 
 /**
  * The most logs one pass reads.
@@ -61,11 +61,12 @@ export const TELL_LINES = 60
 export const TELL_LINE_WIDTH = 600
 
 /**
- * How long a line of the tell's record is kept, in hours: past the window, a job is never told again anyway.
+ * How long a line of the tell's record is kept, in hours: eight days, so `check pressure` finds the read of every
+ * job told in a week's window. Past the tell's own window a job is never told again anyway.
  *
  * @category constants
  */
-export const TELL_KEEP_HOURS = 48
+export const TELL_KEEP_HOURS = 192
 
 /**
  * The workflow whose red job is a hold, not a refusal: `Not held` fails while a pull request carries the `hold` label,
@@ -103,6 +104,35 @@ const isStepStart = Str.startsWith("##[group]Run ")
  */
 const pointing =
   /##\[error\]|\berror TS\d+|\bFAIL\b|AssertionError|similar-code:candidate:|^\s*Failed:|^\s*[-+] (?:Expected|Received)\b|[\w./@-]+\.(?:[cm]?[jt]sx?|json|ya?ml|md)(?::\d+|\(\d+,\d+\))/u
+
+/** A `file:line` place: a source, JSON, YAML or Markdown file with a line. */
+const place = /[\w./@-]+\.(?:[cm]?[jt]sx?|json|ya?ml|md)(?::\d+|\(\d+,\d+\))/u
+
+/**
+ * Whether told lines name no `file:line` place, so the job's annotations are read for the files: a Fallow audit, for
+ * one, writes its findings only as annotations, whose files never reach the log.
+ *
+ * @category predicates
+ */
+export const namesNoPlace = (lines: ReadonlyArray<string>): boolean => !A.some(lines, (line) => place.test(line))
+
+/** The path of the runner's own annotations of the workflow, such as the exit code: no file of the change. */
+const workflowPath = ".github"
+
+/**
+ * The lines a job's failure annotations add, each `path:line: message`, its message's first line: the runner's own
+ * annotations of the workflow are left out, as the log already says them.
+ *
+ * @category getters
+ */
+export const annotationLines = (annotations: ReadonlyArray<JobAnnotation>): ReadonlyArray<string> =>
+  A.map(
+    A.filter(
+      annotations,
+      (one) => AnnotationLevel.is.failure(one.annotation_level) && !Str.Equivalence(one.path, workflowPath)
+    ),
+    (one) => `${one.path}:${one.start_line}: ${Str.trim(O.getOrElse(A.head(Str.split("\n")(one.message)), () => ""))}`
+  )
 
 /** A line's words without the runner's error mark, to compare a summary line with the error it repeats. */
 const unmarked = (line: string): string => Str.trim(Str.replace("##[error]", "")(line))
@@ -154,13 +184,17 @@ export const refusalLines = (log: string): ReadonlyArray<string> => {
 }
 
 /**
- * A red job with what its log said: the first `TELL_LINES` lines that refused, each at most `TELL_LINE_WIDTH`
- * characters, and how many more the log holds.
+ * A red job with what its log said: the first `TELL_LINES` lines that refused, then the places its failure
+ * annotations name, each at most `TELL_LINE_WIDTH` characters, and how many more there are.
  *
  * @category constructors
  */
-export const toldJobOf = (ask: { readonly job: FailedJob; readonly log: string }): ToldJob => {
-  const lines = refusalLines(ask.log)
+export const toldJobOf = (ask: {
+  readonly job: FailedJob
+  readonly log: string
+  readonly annotations: ReadonlyArray<JobAnnotation>
+}): ToldJob => {
+  const lines = A.appendAll(refusalLines(ask.log), annotationLines(ask.annotations))
   return ToldJob.make({
     job: ask.job,
     lines: A.map(A.take(lines, TELL_LINES), (line) =>

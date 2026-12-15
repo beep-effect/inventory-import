@@ -77,6 +77,68 @@ export declare namespace FailedJob {
 }
 
 /**
+ * How loud a check run's annotation is
+ *
+ * @category models
+ */
+// literal-case: GitHub's annotation levels, as its REST API writes them
+export const AnnotationLevel = LiteralKit(["notice", "warning", "failure"]).pipe(
+  $I.annotate("AnnotationLevel", { description: "How loud a check run's annotation is" })
+)
+
+export type AnnotationLevel = typeof AnnotationLevel.Type
+
+export declare namespace AnnotationLevel {
+  /**
+   * `AnnotationLevel` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded = "notice" | "warning" | "failure"
+}
+
+/**
+ * One annotation of a job's check run: the file and line it points at, and what it says
+ *
+ * **Details**
+ *
+ * A job's log holds an annotation's words but not its file: the runner writes the file only to the check run. The
+ * path `.github` is the runner's own annotation of the workflow, such as the exit code, which names no file.
+ *
+ * @category models
+ */
+export class JobAnnotation extends S.Opaque<JobAnnotation, { readonly brand: unique symbol }>()(
+  S.Struct({
+    path: S.String.pipe(S.annotateKey({ description: "The file the annotation points at" })),
+    start_line: S.Int.pipe(S.annotateKey({ description: "The line it starts on" })),
+    annotation_level: AnnotationLevel.pipe(S.annotateKey({ description: "How loud it is" })),
+    message: S.String.pipe(S.annotateKey({ description: "What it says, maybe over several lines" }))
+  }).pipe(
+    $I.annotate("JobAnnotation", {
+      description: "One annotation of a job's check run: the file and line it points at, and what it says"
+    })
+  )
+) {
+  static readonly ListFromJson = S.fromJsonString(S.Array(JobAnnotation)).pipe(
+    withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
+  )
+}
+
+export declare namespace JobAnnotation {
+  /**
+   * `JobAnnotation` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly path: string
+    readonly start_line: number
+    readonly annotation_level: AnnotationLevel.Encoded
+    readonly message: string
+  }
+}
+
+/**
  * An open pull request with its body and the jobs that ended red on its head
  *
  * @category models

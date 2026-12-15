@@ -19,6 +19,7 @@ import { nearestRank, pressureLines, reportOf } from "../src/commands/Check/Pres
 import { WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
 import { EditRecord, EditTimes, LawCount } from "../src/commands/Hook/EditOnce.schema.ts"
 import { LateChecksFinding, lateCheckFindings } from "../src/commands/Laws/LateChecks.check.ts"
+import { ToldEntry } from "../src/commands/Orchestrator/Tell.schema.ts"
 
 const at = DateTime.makeUnsafe
 
@@ -77,6 +78,7 @@ describe("a window's refusals", () => {
     const report = reportOf({
       records: [record],
       jobs: [job],
+      told: [],
       late: (check) => HashSet.has(late, check)
     })
     expect(A.map(report.refusals, (one) => one.check)).toEqual(["shapes", "Fallow audit"])
@@ -95,6 +97,49 @@ describe("a window's refusals", () => {
     expect(A.some(lines, (line) => line === "shapes  edit  claude-code  900ms")).toBe(true)
     expect(A.some(lines, (line) => line === "Fallow audit  ci  ci  write or read unknown")).toBe(true)
     expect(A.some(lines, (line) => line === "late median: 900ms")).toBe(true)
+  })
+
+  it("reads a CI refusal when the tell first sent it, and leaves its write unknown", () => {
+    const ended = at("2026-12-10T12:14:00.000Z")
+    const job = (name: string) =>
+      WorkflowJob.make({
+        name,
+        conclusion: O.some("failure"),
+        created_at: at("2026-12-10T12:10:00.000Z"),
+        started_at: O.some(at("2026-12-10T12:12:00.000Z")),
+        completed_at: O.some(ended)
+      })
+    const told = (input: { readonly job: string; readonly toldAt: string; readonly outcome: "Sent" | "Unreachable" }) =>
+      ToldEntry.make({
+        jobId: 1,
+        pull: 1,
+        job: input.job,
+        endedAt: ended,
+        toldAt: at(input.toldAt),
+        outcome: input.outcome
+      })
+    const report = reportOf({
+      records: [],
+      jobs: [job("The root laws"), job("Fallow audit"), job("Check, test and build")],
+      told: [
+        told({ job: "The root laws", toldAt: "2026-12-10T12:15:00.000Z", outcome: "Sent" }),
+        told({ job: "The root laws", toldAt: "2026-12-10T12:14:40.000Z", outcome: "Sent" }),
+        told({ job: "Fallow audit", toldAt: "2026-12-10T12:14:30.000Z", outcome: "Unreachable" })
+      ],
+      late: () => true
+    })
+    const reads = A.map(report.refusals, (one) => [one.check, O.map(one.read, DateTime.formatIso), one.written])
+    expect(reads).toEqual([
+      ["The root laws", O.some("2026-12-10T12:14:40.000Z"), O.none()],
+      ["Fallow audit", O.none(), O.none()],
+      ["Check, test and build", O.none(), O.none()]
+    ])
+    expect(report.lateComplete).toBe(0)
+    expect(report.lateIncomplete).toBe(3)
+    const lines = pressureLines(PressureTake.make({ report, complete: true, note: O.none() }))
+    expect(A.some(lines, (line) => line === "The root laws  ci  ci  write unknown")).toBe(true)
+    expect(A.some(lines, (line) => line === "Fallow audit  ci  ci  write or read unknown")).toBe(true)
+    expect(A.some(lines, (line) => line === "late with an unknown end: 1 (write unknown)")).toBe(true)
   })
 
   it("holds a workflow whose refusing step is the late list and whose edit stage is the hook", () => {
