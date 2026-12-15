@@ -2,7 +2,7 @@
 type: Goal
 title: "app-history"
 description: Keep one app's version history in a Cloudflare Artifacts repository, with draft previews, publish by merge, and export to a GitHub mirror.
-status: active
+status: done
 from: explorations/builder-runtime
 ---
 
@@ -35,13 +35,13 @@ A customer can export history to a GitHub mirror.
 
 ## Acceptance
 
-- [ ] An integration test creates a repository for a test app, commits a checked `WorkflowDefinition`, and reads the
+- [x] An integration test creates a repository for a test app, commits a checked `WorkflowDefinition`, and reads the
       same definition by its committed app version. A second app has its own history.
-- [ ] A preview walk shows a draft branch at its own preview, then verifies that merging publishes its version.
+- [x] A preview walk shows a draft branch at its own preview, then verifies that merging publishes its version.
       A revert changes the app version served and preserves the counts and values of its test records.
-- [ ] An export test verifies that the GitHub mirror contains the requested app history and that reads and commits
+- [x] An export test verifies that the GitHub mirror contains the requested app history and that reads and commits
       continue to use Artifacts.
-- [ ] The shared `WorkflowDefinitions` contract tests pass against the Artifacts-backed adapter, including reads
+- [x] The shared `WorkflowDefinitions` contract tests pass against the Artifacts-backed adapter, including reads
       pinned to an earlier workflow version.
 
 ## Decisions

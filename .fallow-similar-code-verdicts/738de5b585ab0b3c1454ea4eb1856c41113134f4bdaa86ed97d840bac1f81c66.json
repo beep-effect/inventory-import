@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:738de5b585ab0b3c1454ea4eb1856c41113134f4bdaa86ed97d840bac1f81c66",
+  "review_key": "similar-code:review:v1:652b383146120680d2bb9201434d5c17f7d5448f18db01d52953b60369f77f52",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AppHistory varies only the version of a terminal Ready workflow to exercise storage and pinned reads. Step builds a Draft workflow whose submit transition goes to Approved or Held, so the reducer can prove a running workflow retains its original destination. Sharing the fixture would couple the storage contract to transition behavior."
+}
