@@ -626,10 +626,12 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/iri": "workspace:*",
         "@beep/jsonc": "workspace:*",
         "@beep/rdf": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/text": "workspace:*",
+        "@beep/utils": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -657,7 +659,15 @@
       "name": "@beep/epistemics",
       "version": "0.0.0",
       "dependencies": {
+        "@beep/annotation": "workspace:*",
         "@beep/identity": "workspace:*",
+        "@beep/iri": "workspace:*",
+        "@beep/jsonc": "workspace:*",
+        "@beep/rdf": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "@beep/text": "workspace:*",
+        "@beep/utils": "workspace:*",
+        "@noble/hashes": "catalog:",
         "effect": "catalog:",
       },
       "devDependencies": {

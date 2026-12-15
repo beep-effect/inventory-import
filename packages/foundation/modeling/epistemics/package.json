@@ -7,7 +7,35 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
-    "./package.json": "./package.json"
+    "./Admission": "./src/Admission.ts",
+    "./Assessments": "./src/Assessments.ts",
+    "./Claim/ClaimBehavior": "./src/Claim/ClaimBehavior.ts",
+    "./Claim/ClaimModel": "./src/Claim/ClaimModel.ts",
+    "./ClaimCore": "./src/ClaimCore.ts",
+    "./ClaimCoreSchema": "./src/ClaimCore.schema.ts",
+    "./ClaimDispositionStatus/ClaimDispositionStatusModel": "./src/ClaimDispositionStatus/ClaimDispositionStatusModel.schema.ts",
+    "./ClaimEvidenceReview/ClaimEvidenceReviewModel": "./src/ClaimEvidenceReview/ClaimEvidenceReviewModel.ts",
+    "./ClaimGate/ClaimGateResultModel": "./src/ClaimGate/ClaimGateResultModel.schema.ts",
+    "./ClaimImport": "./src/ClaimImport.schema.ts",
+    "./ClaimLog": "./src/ClaimLog.ts",
+    "./ClaimLogSchema": "./src/ClaimLog.schema.ts",
+    "./ClaimProjection/ClaimProjectionViewModel": "./src/ClaimProjection/ClaimProjectionViewModel.ts",
+    "./Confidence": "./src/Confidence.schema.ts",
+    "./Contradiction/ContradictionModel": "./src/Contradiction/ContradictionModel.ts",
+    "./ContradictionDetection/ContradictionDetectionBehavior": "./src/ContradictionDetection/ContradictionDetectionBehavior.ts",
+    "./ContradictionDetection/ContradictionDetectionModel": "./src/ContradictionDetection/ContradictionDetectionModel.ts",
+    "./EdgeEndpoint/EdgeEndpointModel": "./src/EdgeEndpoint/EdgeEndpointModel.ts",
+    "./EdgeRelation/EdgeRelationModel": "./src/EdgeRelation/EdgeRelationModel.ts",
+    "./EvidencePosition": "./src/EvidencePosition.schema.ts",
+    "./EvidenceVerification/EvidenceVerificationModel": "./src/EvidenceVerification/EvidenceVerificationModel.ts",
+    "./Factory/FactoryModel": "./src/Factory/FactoryModel.ts",
+    "./KnowledgeInterval/KnowledgeIntervalBehavior": "./src/KnowledgeInterval/KnowledgeIntervalBehavior.ts",
+    "./KnowledgeInterval/KnowledgeIntervalModel": "./src/KnowledgeInterval/KnowledgeIntervalModel.schema.ts",
+    "./LogicalEdgeIdentity/LogicalEdgeIdentityModel": "./src/LogicalEdgeIdentity/LogicalEdgeIdentityModel.ts",
+    "./ValidInterval/ValidIntervalBehavior": "./src/ValidInterval/ValidIntervalBehavior.ts",
+    "./ValidInterval/ValidIntervalModel": "./src/ValidInterval/ValidIntervalModel.schema.ts",
+    "./package.json": "./package.json",
+    "./rdf/NanopubCodec": "./src/rdf/NanopubCodec.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -20,7 +48,15 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@beep/annotation": "workspace:*",
     "@beep/identity": "workspace:*",
+    "@beep/iri": "workspace:*",
+    "@beep/jsonc": "workspace:*",
+    "@beep/rdf": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/text": "workspace:*",
+    "@beep/utils": "workspace:*",
+    "@noble/hashes": "catalog:",
     "effect": "catalog:"
   },
   "devDependencies": {
