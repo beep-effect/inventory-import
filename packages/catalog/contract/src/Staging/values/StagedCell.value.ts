@@ -68,6 +68,6 @@ export declare namespace StagedCell {
  * shownText(StagedCell.make({ text: "45306", shown: O.some("2024-01-15") })) // => "2024-01-15"
  * ```
  *
- * @category formatting
+ * @category getters
  */
 export const shownText = StagedCell.shownText
