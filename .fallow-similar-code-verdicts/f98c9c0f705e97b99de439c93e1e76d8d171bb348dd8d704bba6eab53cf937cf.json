@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f98c9c0f705e97b99de439c93e1e76d8d171bb348dd8d704bba6eab53cf937cf",
+  "review_key": "similar-code:review:v1:f42fd5beb28f921cc16ef0e0174b529b665008d42715536d9b179a9ea6e632b0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "tagsOf in access-domain's AccessApis.api.test.ts and in catalog-domain's CatalogApis.api.test.ts both sort the tags of a list of commands, to compare what an Api serves with what its model holds. A test helper kept local to each package's tests: neither package's test support is exported to the other."
+}

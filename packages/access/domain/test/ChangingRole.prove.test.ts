@@ -1,0 +1,47 @@
+/**
+ * Proves `ChangingRole`, the decision behind `ChangeRole`, for every state of the organization, the member and the sender and every input: no operator or agent changing a role, only an admin in the record, only a member who is in, the count of admins following the role, and the role asked held, and every rule of the
+ * two aggregates it records on. A rule that is no longer proved fails here by name. What it holds is what must never
+ * happen; that a valid act is taken is a story's (`Members.story.test.ts`).
+ *
+ * @packageDocumentation
+ */
+
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { expect, layer } from "@effect/vitest"
+import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import type * as Path from "effect/Path"
+
+import * as Prove from "@alchemy.run/domain/Prove"
+
+import { ChangingRole } from "../src/People/ChangingRole.decision.ts"
+import { decisionFailures, notProved, ruleNames } from "./proving.ts"
+
+layer(NodeServices.layer)("ChangingRole", (it) => {
+  it.effect(
+    "keeps every rule of the organization, of the member and its own, for every state and every input",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
+      const report = yield* Prove.decisionReport(ChangingRole, {
+        source: new URL("../src/People/ChangingRole.decision.ts", import.meta.url)
+      })
+      const said = Prove.renderDecision(report)
+      // Ours, because `Prove` takes no lock: what is not proved, by name, with what the solver found.
+      expect(notProved(report), said).toEqual([])
+      // The rules it keeps: the aggregates' under their names, then its own.
+      expect(ruleNames(report), said).toEqual([
+        "Member.AMemberKeepsItsOrganizationAndAccount",
+        "NoAgentChangesAMember",
+        "NoOperatorChangesAMember",
+        "OnlyAMemberWhoIsInIsChanged",
+        "OnlyAnAdminInTheRecordChangesAMember",
+        "Organization.AFoundedOrganizationStaysFounded",
+        "Organization.AnOrganizationKeepsAnAdmin",
+        "TheAdminCountMovesOnlyWithTheMembersRole",
+        "TheMemberHoldsTheRoleAsked"
+      ])
+      // The rest of its report: the states it leaves, that it records, that it never dies, its paths, its checks.
+      expect(decisionFailures(report), said).toEqual([])
+    }),
+    1_500_000
+  )
+})
