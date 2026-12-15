@@ -19,7 +19,7 @@ import type { Token } from "@beep/nlp-processing/Core/Token"
  *
  * A call may throw on a configuration the vectorizer refuses; a caller wraps it in `Effect.try`.
  *
- * @category constructors
+ * @category getters
  */
 export const loadBM25Vectorizer = (): BM25VectorizerFactory => bm25Vectorizer
 
