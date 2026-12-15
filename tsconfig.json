@@ -82,6 +82,7 @@
     { "path": "./packages/foundation/capability/semantic-web/tsconfig.test.json" },
     { "path": "./packages/foundation/capability/nlp-processing/tsconfig.test.json" },
     { "path": "./packages/foundation/capability/config-file/tsconfig.test.json" },
-    { "path": "./packages/foundation/capability/xdg/tsconfig.test.json" }
+    { "path": "./packages/foundation/capability/xdg/tsconfig.test.json" },
+    { "path": "./packages/foundation/testing/memory-file-system/tsconfig.test.json" }
   ]
 }

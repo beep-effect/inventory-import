@@ -458,7 +458,8 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         full tag builds, typed MessageFormat 2 catalogs, the ReaderLocale, FileLocale and Words
                         services and the en-XA pseudo-locale. `@beep/unsafe-assert` (typing/) holds
                         the sole explicit compiler claim for approved library typing gaps; `@beep/test-throw`
-                        (testing/) the sole `throw`, for a test double that fails as the platform does. And
+                        (testing/) the sole `throw`, for a test double that fails as the platform does, and
+                        `@beep/memory-file-system` (testing/) the in-memory FileSystem tests seed and fault. And
                         @beep/identity (modeling/identity) supplies each package’s composer (docs/standards/identity.md). And
                         `@beep/browser` (browser/browser): the browser's APIs as calls that answer an Option or an
                         Effect, the page's one runtime and `perKey` (goals/ui-grammar, step 7); every family may

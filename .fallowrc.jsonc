@@ -227,6 +227,8 @@
       "packages/foundation/primitive/system-chrome/tsconfig.test.json",
       "packages/foundation/primitive/types/tsconfig.json",
       "packages/foundation/primitive/types/tsconfig.test.json",
+      "packages/foundation/testing/memory-file-system/tsconfig.json",
+      "packages/foundation/testing/memory-file-system/tsconfig.test.json",
       "packages/foundation/testing/test-throw/tsconfig.json",
       "packages/foundation/testing/test-throw/tsconfig.test.json",
       "packages/foundation/typing/unsafe-assert/tsconfig.json",
