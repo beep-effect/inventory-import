@@ -35,6 +35,7 @@ export const ReviewFailure = S.TaggedUnion({
   MovedDownload: {},
   MovedReviewDownload: {},
   Ahead: {},
+  DecisionsInConfirm: {},
   BusyDraft: {},
   BusyItems: {},
   BusyBoth: {},
@@ -172,6 +173,25 @@ export declare namespace ReviewFailure {
      * @category models
      */
     export type Encoded = { readonly _tag: "Ahead" }
+  }
+  /**
+   * Narrows `ReviewFailure` to records whose `_tag` is `"DecisionsInConfirm"`.
+   *
+   * @category models
+   */
+  export type DecisionsInConfirm = Extract<ReviewFailure, { readonly _tag: "DecisionsInConfirm" }>
+  /**
+   * The wire representation of the `DecisionsInConfirm` case of `ReviewFailure` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace DecisionsInConfirm {
+    /**
+     * The `DecisionsInConfirm` case of `ReviewFailure` in its serialized form.
+     *
+     * @category models
+     */
+    export type Encoded = { readonly _tag: "DecisionsInConfirm" }
   }
   /**
    * Narrows `ReviewFailure` to records whose `_tag` is `"BusyDraft"`.
@@ -612,6 +632,7 @@ export declare namespace ReviewFailure {
     | { readonly _tag: "MovedDownload" }
     | { readonly _tag: "MovedReviewDownload" }
     | Ahead.Encoded
+    | DecisionsInConfirm.Encoded
     | BusyDraft.Encoded
     | BusyItems.Encoded
     | BusyBoth.Encoded

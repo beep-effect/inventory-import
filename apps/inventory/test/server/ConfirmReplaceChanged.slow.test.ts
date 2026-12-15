@@ -32,8 +32,10 @@ import type { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import * as Members from "./support/members.ts"
 import { itemsWritten } from "./support/model.ts"
 import { pressed } from "./support/press.ts"
+import { savedBy } from "./support/saved.ts"
 import { pageIdOf, storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
@@ -46,6 +48,8 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
       | Effect.Error<ReturnType<typeof upload>>
       | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
       | Effect.Error<ReturnType<TestClient["items"]["edit"]>>
+      | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
+      | Effect.Error<ReturnType<typeof savedBy>>
       | ImportView
       | Cause.NoSuchElementError
       | StorageUnavailable,
@@ -66,12 +70,19 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
         "SHH-9574,Oak Foam Insert XL,Oak foam insert for general use.,packaging,EA,14.10,"
       )(clean)
       expect(copy).not.toBe(clean)
-      // The preview: the second file, read with its Replace not yet sent.
-      const preview = yield* upload({ client, table: yield* stage(new File([copy], "items_changed.csv")) }).pipe(marcus)
+      // The second file, staged, once the model has written the first import's items.
+      const staged = yield* upload({ client, table: yield* stage(new File([copy], "items_changed.csv")) }).pipe(marcus)
+      yield* itemsWritten({ importId: first.id, memberId: "mem_marcus" })
+      // The preview: Marcus chooses Replace for the row, as the screen sends the act, and reads the review with it.
+      yield* savedBy({
+        who: Members.marcus,
+        id: staged.id,
+        set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) }
+      })
+      const preview = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
       const storedBefore = yield* storedItems("org_prairie")
       const insert = yield* Effect.fromOption(A.findFirst(storedBefore, (item) => item.sku === "SHH-9574"))
-      // Another tab edits that item on the Items page, once the model has written the first import's items.
-      yield* itemsWritten({ importId: first.id, memberId: "mem_marcus" })
+      // Another tab edits that item on the Items page.
       yield* client.items
         .edit({
           params: { id: pageIdOf({ organizationId: "org_prairie", sku: insert.sku }) },
@@ -85,8 +96,8 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
           payload: ConfirmRequest.make({
             ...pressed(preview),
             revision: preview.revision,
-            madeOn: { "row-2": preview.revision },
-            set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) },
+            madeOn: {},
+            set: {},
             clear: []
           })
         })

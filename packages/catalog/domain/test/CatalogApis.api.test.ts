@@ -1,10 +1,11 @@
 /**
  * The catalog's two Apis in process, through the `Session` middleware every command names, on the memory host: what a
  * member's browser may send (`CatalogMemberApi`) and what only the server sends (`CatalogServerApi`). Each command is
- * on exactly one of the two, but four of the item's, which neither serves: a saga of the model sends them, with no
- * Api between. The item's fifth, `EditItem`, is the server's: the endpoint that edits an item sends it. A command of the server's is not a call a member's client has; and every command of
- * either, sent by nobody, by a viewer and by a member of another organization, is refused with nothing committed, as
- * `CatalogApi.api.test.ts` shows for the whole model. Said plainly: a test of each served call, not a proof.
+ * on exactly one of the two, but three of the item's, which neither serves: a saga of the model sends them, with no
+ * Api between. Two more, `EditItem` and `RemoveItem`, are the server's: the endpoint that edits an item sends the
+ * edit, and a take-back of an import staged before the model sends the removals. A command of the server's is not a
+ * call a member's client has; and every command of either, sent by nobody, by a viewer and by a member of another
+ * organization, is refused with nothing committed, as `CatalogApi.api.test.ts` shows for the whole model. Said plainly: a test of each served call, not a proof.
  *
  * The one thing not to break: the cases are the Apis' own lists. A command either Api serves with no case here fails
  * by name, and so does a command of the model that neither serves or both do.
@@ -181,7 +182,7 @@ const serverCases: Readonly<Record<string, (client: Server) => Effect.Effect<unk
   RecordSuggestion: (client) => answer(client.RecordSuggestion({ importId }))
 }
 
-/** The one command of an item the server sends, on an item of Prairie's: a person's edit. */
+/** The commands of an item the server sends, on an item of Prairie's: a person's edit, and a take-back's removal. */
 const serverItemCases: Readonly<Record<string, (client: Server) => Effect.Effect<unknown>>> = {
   EditItem: (client) =>
     answer(
@@ -192,6 +193,15 @@ const serverItemCases: Readonly<Record<string, (client: Server) => Effect.Effect
         fields: '{"name":"Bolt, zinc"}',
         aisle: "A-12",
         version: "e1"
+      })
+    ),
+  RemoveItem: (client) =>
+    answer(
+      client.RemoveItem({
+        organizationId: "org_prairie",
+        sku: "BLT-0042",
+        after: "v1",
+        importId
       })
     )
 }
@@ -306,14 +316,14 @@ const stageForWrite = Effect.fnUntraced(function* (): Effect.fn.Return<
 })
 
 describe("CatalogMemberApi and CatalogServerApi, served in process through Session", () => {
-  it("each command of the model but four of the item's is on exactly one of the two, and only a member's serves a read", () => {
+  it("each command of the model but three of the item's is on exactly one of the two, and only a member's serves a read", () => {
     expect(tagsOf(CatalogMemberApi.commands)).toEqual(A.sort(R.keys(memberCases), Order.String))
     expect(tagsOf(CatalogServerApi.commands)).toEqual(
       A.sort([...R.keys(serverCases), ...R.keys(serverItemCases)], Order.String)
     )
     expect(A.intersection(tagsOf(CatalogMemberApi.commands), tagsOf(CatalogServerApi.commands))).toEqual([])
-    // Of the item's commands only the edit is served, by the server's Api, and none by a member's: taken from the
-    // aggregate itself, so a sixth joins this list by being its.
+    // Of the item's commands only the edit and the removal are served, by the server's Api, and none by a member's:
+    // taken from the aggregate itself, so a sixth joins this list by being its.
     const served = tagsOf([...CatalogMemberApi.commands, ...CatalogServerApi.commands])
     expect(A.intersection(served, tagsOf(Item.definition.commands))).toEqual(R.keys(serverItemCases))
     expect(A.intersection(tagsOf(CatalogMemberApi.commands), tagsOf(Item.definition.commands))).toEqual([])

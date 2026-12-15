@@ -16,10 +16,12 @@ import type * as O from "effect/Option"
 import type { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ConfirmStillSaving } from "../Confirm/ConfirmStillSaving.rejection.ts"
+import type { SeededTakeBack } from "../Item/values/SeededTakeBack.value.ts"
 import { $I } from "../internal/identity.ts"
 import type { ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn, StillBeingTakenBack } from "./Import.rejection.ts"
 import type { ConfirmPlanExpired, NotWhatWasShown, PlanBehind } from "./commands/ConfirmImport.command.ts"
@@ -31,7 +33,8 @@ import type { TakeBackCounts } from "./values/TakeBackCounts.value.ts"
 import type { TakeBackHeld } from "./values/TakeBackHeld.value.ts"
 
 /**
- * What the model may refuse a confirm with, or the handler's wait for `DraftRows` answer, before anything is written.
+ * What the model may refuse a confirm with, or the handler's wait for `DraftRows` answer, before anything is written:
+ * `ItemsStillBeingWritten` when an item it would replace is one an earlier import is still writing.
  *
  * @category errors
  */
@@ -39,6 +42,7 @@ export type ConfirmRefused =
   | ConfirmPlanExpired
   | ConfirmStillSaving
   | ImportNotFound
+  | ItemsStillBeingWritten
   | NotOpen
   | NotPermitted
   | NotWhatWasShown
@@ -115,6 +119,18 @@ export interface ImportCommandsShape {
     readonly seen: number
     readonly counts: TakeBackCounts
   }) => Effect.Effect<void, TakeBackRefused | StorageUnavailable>
+  /**
+   * Once the take-back `takeBack` of an import the model has no record of is written to D1, sends `RemoveItem` for
+   * each item the seed copied of the import into the model that D1 no longer holds (`takeBackSeeded`), as the person
+   * taking it back, and waits until `ItemRows` has written what it removed. An item D1 still holds (a changed record
+   * the take-back kept) is left. It never fails: D1's take-back is written, so a refusal, or a model that cannot be
+   * reached, is logged with what it touched, and the answer counts it refused.
+   */
+  readonly takeBackSeeded: (input: {
+    readonly importId: ImportId
+    readonly organizationId: OrganizationId
+    readonly takeBack: string
+  }) => Effect.Effect<SeededTakeBack>
   /**
    * Where the model's view of the import holds its take-back (`TakeBackHeld`): `Walked` is what a take-back cut off
    * between the model's write and D1's leaves behind once the model is done with it. `NotHeld` for every other state,

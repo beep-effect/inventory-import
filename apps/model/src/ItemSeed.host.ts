@@ -2,6 +2,8 @@
  * Send the items stored before the catalog's model held items on to it, from the model Worker's cron, so the Items page,
  * which reads the model alone, lists every item. The one thing not to break: the seed may run any number of times and
  * creates each item once, and it never reads an item of an import the model holds, whose confirm creates it itself.
+ * Each run also removes the seed's copies the stored records no longer hold, so a take-back whose removal was missed
+ * heals within ten minutes.
  *
  * @packageDocumentation
  */
@@ -23,7 +25,7 @@ import { HostedModels } from "./Models.host.ts"
 export const itemSeedCron = "*/10 * * * *"
 
 /** What a run that could not read what to send did: nothing, and the next run sends it. */
-const nothingSent = SeedTotals.make({ created: 0, alreadyThere: 0, placed: 0 })
+const nothingSent = SeedTotals.make({ created: 0, alreadyThere: 0, placed: 0, removed: 0 })
 
 /**
  * Sends each item stored before the model on to the hosted catalog model, and says in the log what it did.
@@ -61,6 +63,6 @@ export const seedItemsOnCron = Effect.fn("ItemSeed.cron")(function* (): Effect.f
     )
   )
   yield* Effect.logInfo(
-    `The item seed created ${totals.created} items, found ${totals.alreadyThere} already there, and placed ${totals.placed}`
+    `The item seed removed ${totals.removed} items no longer stored, created ${totals.created}, found ${totals.alreadyThere} already there, and placed ${totals.placed}`
   )
 })

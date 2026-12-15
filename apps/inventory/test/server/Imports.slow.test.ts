@@ -28,6 +28,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportKept,
@@ -58,8 +59,10 @@ import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { confirmTwice } from "./support/confirmAgain.ts"
 import { stage } from "./support/files.ts"
+import * as Members from "./support/members.ts"
 import { itemsWritten, recorded } from "./support/model.ts"
 import { pressed, removeOf, takeBackOf } from "./support/press.ts"
+import { savedBy } from "./support/saved.ts"
 import { pageIdOf, storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
@@ -78,6 +81,7 @@ layer(TypedApp)("an import of items", (it) => {
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | ItemNotFound
@@ -111,18 +115,25 @@ layer(TypedApp)("an import of items", (it) => {
       ])
       expect(staged.unusedColumns).toEqual([{ index: 15, letter: "P", label: "Internal Notes", filled: 20 }])
 
-      // The person accepts the decimal comma on row 55 and undoes the rule's "bx" on row 18: the confirm carries both.
+      // The person accepts the decimal comma on row 55 and undoes the rule's "bx" on row 18, each saved as the screen
+      // saves it, an act before the press: a confirm carrying decisions of its own is refused.
+      yield* savedBy({
+        who: Members.marcus,
+        id: staged.id,
+        set: {
+          "row-55": RowDecision.fromFlags({ accepted: ["unitCost"] }),
+          "row-18": RowDecision.fromFlags({ reverted: ["uom"] })
+        }
+      })
+      const decided = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
       const confirmed = yield* client.imports
         .commit({
           params: { id: staged.id },
           payload: ConfirmRequest.make({
-            ...pressed(staged),
-            revision: staged.revision,
-            madeOn: { "row-55": staged.revision, "row-18": staged.revision },
-            set: {
-              "row-55": RowDecision.fromFlags({ accepted: ["unitCost"] }),
-              "row-18": RowDecision.fromFlags({ reverted: ["uom"] })
-            },
+            ...pressed(decided),
+            revision: decided.revision,
+            madeOn: {},
+            set: {},
             clear: []
           })
         })
@@ -235,14 +246,22 @@ layer(TypedApp)("an import of items", (it) => {
         .pipe(marcus)
       const third = yield* upload({ client, table: changed }).pipe(marcus)
       expect([third.progress.decision, third.storedItems.length]).toEqual([1, 25])
+      // Replace is chosen as the screen sends it, an act before the press, once the first import's items are written.
+      yield* itemsWritten({ importId: first.id, memberId: "mem_marcus" })
+      yield* savedBy({
+        who: Members.marcus,
+        id: third.id,
+        set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) }
+      })
+      const chosen = yield* client.imports.get({ query: { row: [] }, params: { id: third.id } }).pipe(marcus)
       const replaced = yield* client.imports
         .commit({
           params: { id: third.id },
           payload: ConfirmRequest.make({
-            ...pressed(third),
-            revision: third.revision,
-            madeOn: { "row-2": third.revision },
-            set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) },
+            ...pressed(chosen),
+            revision: chosen.revision,
+            madeOn: {},
+            set: {},
             clear: []
           })
         })

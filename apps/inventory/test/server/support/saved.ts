@@ -25,13 +25,15 @@ import type { Member } from "@inventory/kernel/Member"
 import { Models } from "../../../src/server/Models.service.ts"
 
 /**
- * Sends each row of `set` as `who`'s act on the import, waits until the review reads them, and answers the change of
- * the import the last act recorded.
+ * Sends each row of `set` as `who`'s act on the import in its `opening` (how many times it was confirmed before: an
+ * act of another opening is refused), waits until the review reads them, and answers the change of the import the last
+ * act recorded.
  */
-export const savedBy = Effect.fn("test.savedBy")(function* (input: {
+export const savedIn = Effect.fn("test.savedIn")(function* (input: {
   readonly who: Member
   readonly id: ImportId
   readonly set: SavedDecisions
+  readonly opening: number
 }): Effect.fn.Return<number, S.SchemaError, Models | Scope.Scope> {
   const models = yield* Models
   const member = yield* models.catalogMember
@@ -49,7 +51,7 @@ export const savedBy = Effect.fn("test.savedBy")(function* (input: {
               sawGroup: 0,
               covered: false,
               asItReads: false,
-              opening: 0,
+              opening: input.opening,
               saw: 0,
               sawUndone: 0,
               flags,
@@ -72,3 +74,7 @@ export const savedBy = Effect.fn("test.savedBy")(function* (input: {
   )
   return last.reply.change
 }, Effect.scoped)
+
+/** `savedIn` on an import never confirmed: its first opening. */
+export const savedBy = (input: { readonly who: Member; readonly id: ImportId; readonly set: SavedDecisions }) =>
+  savedIn({ who: input.who, id: input.id, set: input.set, opening: 0 })

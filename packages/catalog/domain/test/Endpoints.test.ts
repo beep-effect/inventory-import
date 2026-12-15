@@ -36,6 +36,7 @@ import type { ImportKept, UploadNotFound } from "@inventory/catalog-contract/Imp
 import {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
@@ -64,8 +65,12 @@ import type { ModelQuestion } from "@inventory/catalog-domain/Answer/values/Mode
 import { assistantEndpoints } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { tooLarge, usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import type { AssistantLog } from "@inventory/catalog-domain/Assistant/AssistantLog.port"
-import { CatalogMemoryRef, catalogMemory, catalogMemoryWith } from "@inventory/catalog-domain/Catalog.memory"
-import { MemDecision } from "@inventory/catalog-domain/CatalogRows.memory"
+import {
+  CatalogMemoryRef,
+  catalogMemory,
+  catalogMemoryWith,
+  decisionLanded
+} from "@inventory/catalog-domain/Catalog.memory"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
@@ -79,7 +84,6 @@ import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import { EditTaken } from "@inventory/catalog-domain/Item/values/EditTaken.value"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
-import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { activityActionWord } from "@inventory/kernel/Activity"
 import type { CurrentActor } from "@inventory/kernel/Actor"
@@ -143,38 +147,12 @@ const none = { set: {}, clear: [] }
  * A write the handler did not see, landed in the twin: Dana's decision of `row` stored on import `id`, and the draft one
  * revision on, as a write that moves the draft leaves them.
  */
-const landed = Effect.fnUntraced(function* (input: {
+const landed = (input: {
   readonly memory: CatalogMemoryRef["Service"]
   readonly id: string
   readonly row: string
   readonly decision: RowDecision
-}): Effect.fn.Return<void> {
-  const json = yield* FlagsText.encodeEffect(input.decision).pipe(Effect.orDie)
-  yield* Ref.update(input.memory, (state) =>
-    Struct.assign(state, {
-      drafts: A.map(state.drafts, (entry) => {
-        if (entry.draft.id !== input.id) return entry
-        const revision = entry.draft.revision + 1
-        return Struct.assign(entry, {
-          draft: Draft.make(Struct.assign(entry.draft, { revision })),
-          decisions: A.append(
-            A.filter(entry.decisions, (old) => old.rowId !== input.row),
-            MemDecision.make({
-              rowId: input.row,
-              json,
-              decision: input.decision,
-              author: dana.name,
-              authorId: dana.id,
-              savedAt: revision,
-              lastSavedBy: dana.id,
-              lastSavedOn: entry.draft.revision
-            })
-          )
-        })
-      })
-    })
-  )
-})
+}) => decisionLanded({ ...input, author: dana })
 
 layer(App)("confirmed import history", (it) => {
   it.effect(
@@ -253,6 +231,7 @@ describe("an import, over the twins", () => {
         | DraftBusy
         | ImportNotFound
         | RevisionAhead
+        | DecisionsInConfirm
         | AcceptsTakenBack
         | DraftMoved
         | StorageUnavailable,
@@ -410,9 +389,10 @@ describe("an import, over the twins", () => {
         void,
         | Effect.Error<ReturnType<typeof stage>>
         | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
+        | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["get"]>>
         | Effect.Error<ReturnType<Effect.Success<typeof itemsEndpoints>["edit"]>>
         | StorageUnavailable,
-        Effect.Services<typeof importsEndpoints | typeof itemsEndpoints | typeof stage> | ImportStore
+        Effect.Services<typeof importsEndpoints | typeof itemsEndpoints | typeof stage> | ImportStore | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
         const items = yield* itemsEndpoints
@@ -445,17 +425,19 @@ describe("an import, over the twins", () => {
             ]
           })
         ).pipe(as(marcus))
+        // Replace is saved before the press, as a decision of its own: a confirm carrying one is refused.
+        yield* landed({
+          memory: yield* CatalogMemoryRef,
+          id: second.id,
+          row: "row-2",
+          decision: RowDecision.fromFlags({ stored: "Replace" })
+        })
+        const chosen = yield* imports.get({ params: { id: second.id }, query: { row: [] } }).pipe(as(marcus))
         const confirmed = yield* imports
           .commit({
             params: { id: second.id },
             payload: ConfirmRequest.make(
-              {
-                ...confirmPress(),
-                revision: second.revision,
-                madeOn: { "row-2": second.revision },
-                set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) },
-                clear: []
-              },
+              { ...confirmPress(), ...none, revision: chosen.revision, madeOn: {} },
               { disableChecks: true }
             )
           })
@@ -486,6 +468,49 @@ describe("an import, over the twins", () => {
         expect(bothEdited).toEqual(TakeBackCounts.make({ kept: 1, keptReplaced: 1 }))
         const otherOrganization = yield* store.takeBackCounts(second.id, elena.organizationId)
         expect(otherOrganization).toEqual(TakeBackCounts.make({ kept: 0, keptReplaced: 0 }))
+      })
+    )
+  })
+
+  layer(App)("a confirm carrying decisions of its own", (it) => {
+    it.effect(
+      "is refused, whether it sets a row or clears one, and writes nothing: the draft, its decisions and Items stay",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | Effect.Error<ReturnType<typeof stage>>
+        | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
+        | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["get"]>>
+        | ImportView
+        | StorageUnavailable,
+        Effect.Services<typeof importsEndpoints | typeof stage> | CatalogMemoryRef | ImportStore
+      > {
+        const imports = yield* importsEndpoints
+        const staged = yield* stage(tableOf({ fileName: "carried.csv", lines: fiveLines })).pipe(as(marcus))
+        yield* landed({
+          memory: yield* CatalogMemoryRef,
+          id: staged.id,
+          row: "row-3",
+          decision: RowDecision.fromFlags({ out: true })
+        })
+        const read = yield* imports.get({ params: { id: staged.id }, query: { row: [] } }).pipe(as(marcus))
+        const carrying = (choices: { readonly set: ConfirmRequest["set"]; readonly clear: ReadonlyArray<string> }) =>
+          imports
+            .commit({
+              params: { id: staged.id },
+              payload: ConfirmRequest.make(
+                { ...confirmPress(), ...choices, revision: read.revision, madeOn: {} },
+                { disableChecks: true }
+              )
+            })
+            .pipe(as(marcus))
+        yield* refusedAs(
+          carrying({ set: { "row-2": RowDecision.fromFlags({ out: true }) }, clear: [] }),
+          DecisionsInConfirm
+        )
+        yield* refusedAs(carrying({ set: {}, clear: ["row-3"] }), DecisionsInConfirm)
+        const after = yield* imports.get({ params: { id: staged.id }, query: { row: [] } }).pipe(as(marcus))
+        expect([after.status, after.revision, R.keys(after.decisions)]).toEqual(["Open", read.revision, ["row-3"]])
+        expect((yield* storedOfActor().pipe(as(marcus))).length).toBe(0)
       })
     )
   })
@@ -1118,10 +1143,12 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
       | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
       | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["takeBack"]>>
       | Effect.Error<ReturnType<Effect.Success<typeof itemsEndpoints>["edit"]>>
+      | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["get"]>>
       | StorageUnavailable,
       | Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor>
       | Effect.Services<typeof itemsEndpoints>
       | ImportStore
+      | CatalogMemoryRef
     > {
       const imports = yield* importsEndpoints
       const items = yield* itemsEndpoints
@@ -1132,20 +1159,21 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
         })
       ).pipe(as(marcus))
       const params = { id: view.id }
+      // Each decision is saved before the confirm, as a confirm carrying decisions of its own is refused.
+      const memory = yield* CatalogMemoryRef
+      yield* landed({ memory, id: view.id, row: "row-2", decision: RowDecision.fromFlags({ accepted: ["name"] }) })
+      yield* landed({
+        memory,
+        id: view.id,
+        row: "row-3",
+        decision: RowDecision.fromFlags({ edits: { name: "Steel Bolt, large" } })
+      })
+      const decided = yield* imports.get({ params, query: { row: [] } }).pipe(as(marcus))
       yield* imports
         .commit({
           params,
           payload: ConfirmRequest.make(
-            {
-              ...confirmPress(),
-              revision: view.revision,
-              madeOn: { "row-2": view.revision, "row-3": view.revision },
-              set: {
-                "row-2": RowDecision.fromFlags({ accepted: ["name"] }),
-                "row-3": RowDecision.fromFlags({ edits: { name: "Steel Bolt, large" } })
-              },
-              clear: []
-            },
+            { ...confirmPress(), ...none, revision: decided.revision, madeOn: {} },
             { disableChecks: true }
           )
         })
