@@ -90,7 +90,8 @@ export const organizationOfItem = (item: ItemInstance): string => A.headNonEmpty
  * For a caller outside the model that holds an organization and a SKU's key and must name the item's instance, such
  * as the server's bridge that tells the model of an edit D1 stored.
  *
- * @example Naming an item's instance
+ * **Example** (Naming an item's instance)
+ *
  * ```ts
  * import { itemInstanceOf } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
  *

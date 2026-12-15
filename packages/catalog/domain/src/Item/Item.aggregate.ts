@@ -34,6 +34,8 @@ import {
   ASecondCreateChangesNothing,
   AViewerChangesNothing,
   AnEditIsOnlyOfAStoredItemOnTheVersionItNames,
+  AnEditOnAnotherVersionChangesNothing,
+  AnEditOnTheVersionItNamesStoresWhatItSays,
   AnEditThatChangesNothingRecordsNothing,
   AnItemIsOfTheOrganizationItsKeyNames,
   AnItemKeepsWhoCreatedIt,
@@ -85,6 +87,8 @@ export class Item extends Domain.Aggregate(
       OnlyItsOwnOrganizationChangesIt,
       AViewerChangesNothing,
       AnEditIsOnlyOfAStoredItemOnTheVersionItNames,
+      AnEditOnTheVersionItNamesStoresWhatItSays,
+      AnEditOnAnotherVersionChangesNothing,
       AnEditThatChangesNothingRecordsNothing,
       OnlyAnEditChangesTheAisleLabel
     },

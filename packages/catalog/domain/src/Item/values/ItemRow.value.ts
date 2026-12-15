@@ -5,12 +5,11 @@
  * @packageDocumentation
  */
 
-import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
-import type { ConfirmKey, Fields, SourcePart, SourceRow } from "../ItemText.schema.ts"
-import { Aisle, OrganizationKey, Version, createdFields } from "../ItemText.schema.ts"
+import type { Aisle, ConfirmKey, Fields, SourcePart, SourceRow } from "../ItemText.schema.ts"
+import { OrganizationKey, Version, createdFields, heldAisle } from "../ItemText.schema.ts"
 import { ItemInstance } from "./ItemInstance.value.ts"
 
 /**
@@ -31,11 +30,7 @@ export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }
     organizationId: OrganizationKey.pipe(S.annotateKey({ description: "The organization the item is" })),
     ...createdFields(),
     version: Version.pipe(S.annotateKey({ description: "The id of the change that made this record" })),
-    aisle: Aisle.pipe(
-      S.annotateKey({ description: "Where on the floor it is kept, as an edit gave it; empty when none did" }),
-      S.withConstructorDefault(Effect.succeed("")),
-      S.withDecodingDefaultTypeKey(Effect.succeed(""))
-    )
+    ...heldAisle()
   }).pipe($I.annotate("ItemRow", { description: "One stored item: its origin, its record and its version" }))
 ) {}
 export declare namespace ItemRow {

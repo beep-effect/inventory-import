@@ -35,20 +35,21 @@ import type { Session } from "@inventory/catalog-domain/Actor/Session.middleware
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
-import { ImportNotFound, NoImportThere, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { ImportNotFound, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import { NoImportThere } from "@inventory/catalog-domain/Import/Import.rejection"
 import { Command as AuthorizePlanExpiry } from "@inventory/catalog-domain/Import/commands/AuthorizeConfirmPlanExpiry.command"
 import type { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { ItemsStillBeingWritten } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
-import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { columnsByHeading, skuInA } from "./columnTexts.ts"
 import { memoryOnTestClock } from "./memory.ts"
+import { told } from "./refusals.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
@@ -79,16 +80,6 @@ const elena: Actor = Actor.make({
 /** A member's client, and the server's, as a caller holds each. */
 type Member = Context.Service.Shape<typeof CatalogMemberApi.Client>
 type Server = Context.Service.Shape<typeof CatalogServerApi.Client>
-
-/** What a refusal says, as plain data a test compares; anything else is left as it came, so a diff shows it whole. */
-const told = (refusal: unknown): unknown =>
-  NotPermitted.is(refusal)
-    ? { refused: refusal._tag, required: refusal.required }
-    : ImportNotFound.is(refusal)
-      ? { refused: refusal._tag, reason: refusal.reason }
-      : NotSignedIn.is(refusal) || ItemNotFound.is(refusal)
-        ? { refused: refusal._tag }
-        : refusal
 
 /** A call's answer as data: what it was refused with, or that it was taken. */
 const answer = <A, E>(call: Effect.Effect<A, E>): Effect.Effect<unknown> =>

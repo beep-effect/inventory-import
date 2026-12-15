@@ -36,24 +36,19 @@ import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.conte
 import type { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
-import {
-  ImportNotFound,
-  MatchedSince,
-  NoImportThere,
-  NotPermitted,
-  ReviewMovedOn
-} from "@inventory/catalog-domain/Import/Import.rejection"
+import type { ImportNotFound, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import { MatchedSince, NoImportThere, ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import { NotClosed } from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
 import { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
-import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import { NotYourStep } from "@inventory/catalog-domain/Review/Review.rejection"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { columnsByHeading, skuInA } from "./columnTexts.ts"
 import { memoryOnTestClock } from "./memory.ts"
+import { told } from "./refusals.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
 
 it("keeps the catalog request context key", () => {
@@ -87,16 +82,6 @@ const elena: Actor = Actor.make({
 
 /** The client of `CatalogApi`, as a caller holds it. */
 type Client = Context.Service.Shape<typeof CatalogApi.Client>
-
-/** What a refusal says, as plain data a test compares; anything else is left as it came, so a diff shows it whole. */
-const told = (refusal: unknown): unknown =>
-  NotPermitted.is(refusal)
-    ? { refused: refusal._tag, required: refusal.required }
-    : ImportNotFound.is(refusal)
-      ? { refused: refusal._tag, reason: refusal.reason }
-      : NotSignedIn.is(refusal) || ItemNotFound.is(refusal)
-        ? { refused: refusal._tag }
-        : refusal
 
 /** A call's answer as data: what it was refused with, or that it was taken. */
 const answer = <A, E>(call: Effect.Effect<A, E>): Effect.Effect<unknown> =>

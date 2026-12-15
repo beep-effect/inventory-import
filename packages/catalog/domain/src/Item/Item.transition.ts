@@ -83,8 +83,8 @@ export const ARestoreIsOnlyOfAnUnchangedItemAndExact: Rule = ({ before, after, c
     : after.status === before.status)
 
 /**
- * An edit changes only a stored item, only on the version it names, and to exactly the record, the aisle label and
- * the version it brings: an edit never writes over a change the person did not see.
+ * An edit changes only a stored item and leaves it stored, and gives it a new version only on the version it names,
+ * and then the version it brings: an edit never writes over a change the person did not see.
  *
  * @category properties
  */
@@ -92,12 +92,34 @@ export const AnEditIsOnlyOfAStoredItemOnTheVersionItNames: Rule = ({ before, aft
   !ItemCommand.guards.EditItem(command)
   || (ItemState.guards.Stored(before)
     ? ItemState.guards.Stored(after)
-      && ((after.fields === before.fields && after.aisle === before.aisle && after.version === before.version)
-        || (before.version === command.expect
-          && after.fields === command.fields
-          && after.aisle === command.aisle
-          && after.version === command.version))
+      && (after.version === before.version || (before.version === command.expect && after.version === command.version))
     : after.status === before.status)
+
+/**
+ * After an edit of a stored item on the version it names, the item holds exactly the record and the aisle label the
+ * edit brings: taken, or already what the item said.
+ *
+ * @category properties
+ */
+export const AnEditOnTheVersionItNamesStoresWhatItSays: Rule = ({ before, after, command }) =>
+  !ItemCommand.guards.EditItem(command)
+  || !ItemState.guards.Stored(before)
+  || !ItemState.guards.Stored(after)
+  || before.version !== command.expect
+  || (after.fields === command.fields && after.aisle === command.aisle)
+
+/**
+ * An edit of a stored item on any other version than the one it names changes neither the record nor the aisle
+ * label.
+ *
+ * @category properties
+ */
+export const AnEditOnAnotherVersionChangesNothing: Rule = ({ before, after, command }) =>
+  !ItemCommand.guards.EditItem(command)
+  || !ItemState.guards.Stored(before)
+  || !ItemState.guards.Stored(after)
+  || before.version === command.expect
+  || (after.fields === before.fields && after.aisle === before.aisle)
 
 /**
  * The same edit sent again writes nothing: an edit that says what the item already says records no event.

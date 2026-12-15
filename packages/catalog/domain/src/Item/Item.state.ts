@@ -12,7 +12,8 @@ import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import { $I } from "../internal/identity.ts"
-import { Aisle, Fields, Version } from "./ItemText.schema.ts"
+import type { Aisle } from "./ItemText.schema.ts"
+import { Fields, Version, heldAisle } from "./ItemText.schema.ts"
 
 /**
  * An item no import created yet
@@ -50,12 +51,7 @@ export class Stored extends S.Opaque<Stored, { readonly brand: unique symbol }>(
     createdBy: S.String.pipe(S.annotateKey({ description: "The member whose confirm created it" })),
     fields: Fields.pipe(S.annotateKey({ description: "Its whole record, as one text" })),
     version: Version.pipe(S.annotateKey({ description: "The id of the change that made this record" })),
-    // An optional key on the wire (decision 35), read as empty on an item stored before an edit could give one.
-    aisle: Aisle.pipe(
-      S.annotateKey({ description: "Where on the floor it is kept, as an edit gave it; empty when none did" }),
-      S.withConstructorDefault(Effect.succeed("")),
-      S.withDecodingDefaultTypeKey(Effect.succeed(""))
-    )
+    ...heldAisle()
   }).pipe($I.annotate("Stored", { description: "A stored item: its record and the version that made it" }))
 ) {}
 export declare namespace Stored {

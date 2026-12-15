@@ -9,6 +9,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { $I } from "../internal/identity.ts"
@@ -168,6 +169,20 @@ export declare namespace Aisle {
    */
   export type Encoded = string
 }
+
+/**
+ * The aisle label as an item's state and its stored row both hold it: an optional key on the wire (decision 35), read
+ * as empty on an item stored before an edit could give one, and empty on an item made without one.
+ *
+ * @category models
+ */
+export const heldAisle = () => ({
+  aisle: Aisle.pipe(
+    S.annotateKey({ description: "Where on the floor it is kept, as an edit gave it; empty when none did" }),
+    S.withConstructorDefault(Effect.succeed("")),
+    S.withDecodingDefaultTypeKey(Effect.succeed(""))
+  )
+})
 
 /**
  * One confirm of an import, as its sender names it

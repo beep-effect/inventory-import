@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d457ab3db220386a16d3c9a534544e9797ae7b8cfb547d907452f36d2f09ef55",
+  "review_key": "similar-code:review:v1:b06190704423c9f474a9c861a9c5c3be722ddb32540b044d76a082574602b2e0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "servicesWith merges the service Layers every handler uses (access, the models, the catalog, the commands sent to the catalog's model) for a given model service; makeApp builds the whole HTTP app on those services with its routes, middleware and telemetry. One composes services, the other the app over them."
+}

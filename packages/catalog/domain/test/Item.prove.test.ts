@@ -1,5 +1,5 @@
 /**
- * Proves the item's fifteen rules for each of its five commands, for every state and every input: a second create
+ * Proves the item's seventeen rules for each of its five commands, for every state and every input: a second create
  * changes nothing; a replace, a restore, a removal and an edit each land only on the version they name; a restore puts
  * back exactly what is named; an edit that changes nothing records nothing, and only an edit changes the aisle label;
  * nothing changes organization or creator. It also says that some state lets each command
@@ -31,8 +31,8 @@ layer(NodeServices.layer)("Item", (it) => {
       const report = yield* Prove.report(Item, { source: new URL("../src/Item/Item.aggregate.ts", import.meta.url) })
       const said = whatBroke(Prove.render(report))
       expect(aggregateFailures(report), said).toEqual([])
-      // The fifteen rules, each asked of each of the five commands.
-      expect(report.transitions.length, said).toBe(15)
+      // The seventeen rules, each asked of each of the five commands.
+      expect(report.transitions.length, said).toBe(17)
       expect(
         A.every(report.transitions, (rule) => rule.commands.length === 5),
         said
@@ -41,7 +41,7 @@ layer(NodeServices.layer)("Item", (it) => {
       expect(
         A.map(report.commands, (command) => `${command.command} ${command.paths}`),
         said
-      ).toEqual(["CreateItem 19", "ReplaceItem 23", "RestoreItem 25", "RemoveItem 21", "EditItem 24"])
+      ).toEqual(["CreateItem 19", "ReplaceItem 23", "RestoreItem 25", "RemoveItem 21", "EditItem 27"])
       // Every event of the item is recorded by one of its own commands.
       expect(report.outside).toEqual([])
       // Every check of every schema is one the prover reads, so a broken rule comes back with its counterexample.

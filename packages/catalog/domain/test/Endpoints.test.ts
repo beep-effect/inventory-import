@@ -72,6 +72,7 @@ import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/Confi
 import type { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
+import type { ItemCommandsShape } from "@inventory/catalog-domain/Item/ItemCommands.port"
 import { ItemCommands } from "@inventory/catalog-domain/Item/ItemCommands.port"
 import type { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
@@ -863,7 +864,12 @@ layer(App)("an item's edit, told to the catalog's model", (it) => {
       // Every edit the endpoint tells the model of: the item's name and revision, and who it was told as.
       const told = yield* Ref.make<ReadonlyArray<readonly [string, number, string]>>([])
       const recording = ItemCommands.of({
-        edited: ({ item, actor }) => Ref.update(told, A.append([item.name, item.revision, actor.name] as const))
+        edited: Effect.fn("ItemCommands.edited")(function* ({
+          item,
+          actor
+        }: Parameters<ItemCommandsShape["edited"]>[0]): Effect.fn.Return<void> {
+          yield* Ref.update(told, A.append([item.name, item.revision, actor.name] as const))
+        })
       })
       const items = yield* itemsEndpoints.pipe(Effect.provideService(ItemCommands, recording))
       const stored = yield* items.list().pipe(as(marcus))
@@ -872,9 +878,11 @@ layer(App)("an item's edit, told to the catalog's model", (it) => {
       const payload = ItemEdit.make(Struct.assign(crate, { name: "Oak Crate, told" }))
       // A viewer's edit is refused before the store, and the model hears nothing.
       yield* refusedAs(items.edit({ params, payload }).pipe(as(priya)), Forbidden)
-      expect(yield* Ref.get(told)).toEqual([])
+      const afterViewer = yield* Ref.get(told)
+      expect(afterViewer).toEqual([])
       const edited = yield* items.edit({ params, payload }).pipe(as(dana))
-      expect(yield* Ref.get(told)).toEqual([["Oak Crate, told", edited.revision, dana.name]])
+      const afterEdit = yield* Ref.get(told)
+      expect(afterEdit).toEqual([["Oak Crate, told", edited.revision, dana.name]])
       // The same edit again writes nothing, and one made on the revision before it is refused: neither is told.
       yield* items.edit({ params, payload }).pipe(as(dana))
       yield* refusedAs(
@@ -883,7 +891,8 @@ layer(App)("an item's edit, told to the catalog's model", (it) => {
           .pipe(as(dana)),
         ItemChanged
       )
-      expect(yield* Ref.get(told)).toEqual([["Oak Crate, told", edited.revision, dana.name]])
+      const afterRepeats = yield* Ref.get(told)
+      expect(afterRepeats).toEqual([["Oak Crate, told", edited.revision, dana.name]])
     })
   )
 })
