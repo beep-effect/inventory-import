@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:35ee60e20d4bd16b151d6eee0e60ab5f4deed5b08839685cd1f41b3f4945b1c2",
+  "review_key": "similar-code:review:v1:475548862e524dbef7a74ff307764ae10286f422bc3d1ee73cb725333027ffc8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "said turns typed errors and success into strings. defectOf examines exit reasons and asserts that no typed failure occurred."
+}

@@ -8,6 +8,7 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
+    "./FirstDivergence": "./src/FirstDivergence.ts",
     "./ProvidedBy": "./src/ProvidedBy.ts"
   },
   "scripts": {

@@ -73,6 +73,8 @@ const compiler = Effect.fn("Docs.inventoryCompiler")(function* (input: {
 interface Group {
   readonly dir: string
   readonly files: ReadonlyArray<string>
+  readonly review: boolean
+  readonly changed: HashSet.HashSet<string>
   readonly pkg: O.Option<DocPackage>
 }
 
@@ -93,6 +95,36 @@ const forwarded = (checker: ts.TypeChecker) => (root: string) => (source: ts.Sou
   })
 }
 
+const dependencies = (checker: ts.TypeChecker) => (source: ts.SourceFile) =>
+  A.flatMap(source.statements, (node) => {
+    if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) return []
+    if (node.moduleSpecifier === undefined) return []
+    const symbol = checker.getSymbolAtLocation(node.moduleSpecifier)
+    return A.map(symbol?.declarations ?? [], (declaration) => ({
+      target: declaration.getSourceFile().fileName,
+      reader: source.fileName
+    }))
+  })
+
+// Follow reverse edges only within this owner. A visited file never re-enters the
+// frontier, even when a barrel exports the schema that imports it.
+const affectedReaders =
+  (checker: ts.TypeChecker) => (changed: HashSet.HashSet<string>) => (read: ReadonlyArray<Reading>) => {
+    if (HashSet.size(changed) === 0) return changed
+    const readers = A.groupBy(
+      A.flatMap(read, ({ sourceFile }) => dependencies(checker)(sourceFile)),
+      (edge) => edge.target
+    )
+    let seen = changed
+    let frontier = A.fromIterable(changed)
+    while (A.isArrayNonEmpty(frontier)) {
+      const next = A.flatMap(frontier, (file) => A.map(readers[file] ?? [], (edge) => edge.reader))
+      frontier = A.dedupe(A.filter(next, (file) => !HashSet.has(seen, file)))
+      seen = HashSet.union(seen, HashSet.fromIterable(frontier))
+    }
+    return seen
+  }
+
 interface Reading extends Pick<ReturnType<typeof readSource>, "apis" | "module"> {
   readonly file: string
   readonly sourceFile: ts.SourceFile
@@ -103,7 +135,7 @@ interface Reading extends Pick<ReturnType<typeof readSource>, "apis" | "module">
 }
 
 interface Batch extends ReturnType<typeof companionInventory> {
-  readonly files: ReadonlyArray<Omit<Reading, "sourceFile"> & { readonly owner: string }>
+  readonly files: ReadonlyArray<Omit<Reading, "sourceFile"> & { readonly owner: string; readonly affected: boolean }>
 }
 
 const readGroup = Effect.fn("Docs.inventoryGroup")(function* (group: Group): Effect.fn.Return<Batch, RepoError, Repo> {
@@ -125,28 +157,63 @@ const readGroup = Effect.fn("Docs.inventoryGroup")(function* (group: Group): Eff
       })
       const context = { ...named, root: repo.root, file, checker, program }
       const { apis, module } = readSource({ context, sourceFile })
-      const { blocks, errors } = reviewBlocks({ source: sourceFile, checker, file, apis })
+      const { blocks, errors } = group.review
+        ? reviewBlocks({ source: sourceFile, checker, file, apis })
+        : { blocks: [], errors: [] }
       if (A.isReadonlyArrayNonEmpty(errors)) return yield* refuse(file)(A.join(errors, "\n"))
       return {
+        forwards:
+          group.review || HashSet.has(group.changed, sourceFile.fileName)
+            ? forwarded(checker)(repo.root)(sourceFile)
+            : [],
         sourceFile,
         apis,
         file,
         module,
         blocks,
-        forwards: forwarded(checker)(repo.root)(sourceFile),
         moduleName: named.moduleName,
         required: O.isSome(reference)
       }
     }),
     { concurrency: 1 }
   )
+  const affected = affectedReaders(checker)(group.changed)(read)
   const companions = companionInventory({ checker, sources: read })
   return {
     directions: companions.directions,
     diagnostics: A.map(companions.diagnostics, (item) => ({ ...item, file: repo.relative(item.file, repo.root) })),
-    files: A.map(read, ({ sourceFile: _sourceFile, ...entry }) => ({ ...entry, owner: group.dir }))
+    files: A.map(read, ({ sourceFile, ...entry }) => ({
+      ...entry,
+      owner: group.dir,
+      affected: HashSet.has(affected, sourceFile.fileName)
+    }))
   }
 })
+
+// A barrel may see a foreign schema without owning its records. Only the exact
+// declaration in the defining program can settle that diagnostic.
+const reconcile = (batches: ReadonlyArray<Batch>): ReadonlyArray<Batch> => {
+  const required = A.groupBy(
+    A.flatMap(batches, (batch) => batch.directions),
+    ([from]) => from
+  )
+  const paired = HashSet.fromIterable(
+    A.flatMap(batches, (batch) =>
+      A.flatMap(batch.files, ({ file, apis }) =>
+        A.flatMap(apis, ({ id, source: { range } }) =>
+          A.length(required[id] ?? []) === 1 ? [`${file}:${range[0]}:${range[1]}`] : []
+        )
+      )
+    )
+  )
+  return A.map(batches, (batch) => ({
+    ...batch,
+    diagnostics: A.filter(
+      batch.diagnostics,
+      ({ code, file, range }) => code !== "companion-record" || !HashSet.has(paired, `${file}:${range[0]}:${range[1]}`)
+    )
+  }))
+}
 
 const reportOf = (batches: ReadonlyArray<Batch>) => {
   const files = A.sort(
@@ -209,31 +276,25 @@ const reportOf = (batches: ReadonlyArray<Batch>) => {
       })
     }
   })
-  // A barrel program can see a foreign schema without owning its records. Only its exact
-  // declaration in the defining program can settle that diagnostic.
-  const paired = HashSet.fromIterable(
-    A.flatMap(records, ({ file, exports }) =>
-      A.flatMap(exports, ({ range, expected }) => (A.length(expected) === 1 ? [`${file}:${range[0]}:${range[1]}`] : []))
-    )
-  )
-  const diagnostics = A.flatMap(batches, (batch) =>
-    A.filter(
-      batch.diagnostics,
-      ({ code, file, range }) => code !== "companion-record" || !HashSet.has(paired, `${file}:${range[0]}:${range[1]}`)
-    )
-  )
+  const diagnostics = A.flatMap(batches, (batch) => batch.diagnostics)
   return { files: records, diagnostics }
 }
 
-/**
- * Inventory every owned module or one requested package. Missing links remain review data.
- *
- * @category programs
- */
-export const linkInventory = Effect.fn("Docs.linkInventory")(function* (
-  asked: O.Option<string>
-): Effect.fn.Return<string, RepoError, Repo | DocExtractor> {
+interface Population {
+  readonly batches: ReadonlyArray<Batch>
+  readonly files: ReadonlyArray<string>
+  readonly excluded: ReadonlyArray<{ readonly file: string; readonly owner: string; readonly reason: string }>
+  readonly model: ReadonlyArray<string>
+  readonly selected: O.Option<DocPackage>
+}
+
+const population = Effect.fn("Docs.population")(function* (input: {
+  readonly asked: O.Option<string>
+  readonly changed: O.Option<ReadonlyArray<string>>
+  readonly review: boolean
+}): Effect.fn.Return<Population, RepoError, Repo | DocExtractor> {
   const repo = yield* Repo
+  const { asked, changed, review } = input
   const packages = yield* (yield* DocExtractor).packages
   const workspaces = yield* repo.workspaces
   const folders = A.dedupe([
@@ -257,17 +318,58 @@ export const linkInventory = Effect.fn("Docs.linkInventory")(function* (
     A.filter(files, (file) => O.isNone(skip(file))),
     owner
   )
+  const owners = O.map(changed, (paths) => HashSet.fromIterable(A.map(paths, owner)))
+  const pathsChanged = changed.pipe(
+    O.getOrElse(A.empty<string>),
+    A.map((file) => repo.join(repo.root, file)),
+    HashSet.fromIterable
+  )
   const batches = yield* Effect.forEach(
-    R.toEntries(groups),
-    ([dir, paths]) => readGroup({ dir, files: paths, pkg: A.findFirst(packages, (pkg) => pkg.dir === dir) }),
+    A.filter(R.toEntries(groups), ([dir]) => O.isNone(owners) || HashSet.has(owners.value, dir)),
+    ([dir, paths]) =>
+      readGroup({
+        review,
+        changed: pathsChanged,
+        dir,
+        files: paths,
+        pkg: A.findFirst(packages, (pkg) => pkg.dir === dir)
+      }),
     { concurrency: 1 }
   )
-  const report = reportOf(batches)
   const model = A.flatMap(packages, (pkg) => (O.isNone(selected) || pkg.dir === selected.value.dir ? pkg.files : []))
+  return {
+    batches: reconcile(batches),
+    files,
+    excluded,
+    model: A.filter(model, (file) => O.isNone(skip(file))),
+    selected
+  }
+})
+
+/**
+ * Read fresh declaration and target indexes for changed owners or the whole workspace.
+ * Skip the physical block audit and leave the review report untouched.
+ *
+ * @category programs
+ */
+export const companionBatches = (changed: O.Option<ReadonlyArray<string>>) =>
+  Effect.map(population({ asked: O.none(), changed, review: false }), (data) => data.batches)
+
+/**
+ * Inventory every owned module or one requested package. Missing links remain review data.
+ *
+ * @category programs
+ */
+export const linkInventory = Effect.fn("Docs.linkInventory")(function* (
+  asked: O.Option<string>
+): Effect.fn.Return<string, RepoError, Repo | DocExtractor> {
+  const repo = yield* Repo
+  const { batches, files, excluded, model, selected } = yield* population({ asked, changed: O.none(), review: true })
+  const report = reportOf(batches)
   const problems = [
     ...inventoryProblems({ listed: files, entries: [...report.files, ...excluded] }),
     ...inventoryProblems({
-      listed: A.filter(model, (file) => O.isNone(skip(file))),
+      listed: model,
       entries: A.filter(report.files, (entry) => entry.inModel)
     })
   ]

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6f3ba525cef9ceb459d81e99baccfc4d0adb0fd83805412cb26e0278f72854f7",
+  "review_key": "similar-code:review:v1:8eb20f80bb2e1c6008e12536e6c0e021303f2c96a968aa1c6a2981593db011bd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readJson awaits a Response body and decodes it with a schema. Wink converts a supplied decoder Result and replaces schema errors with a caller-defined error."
+}

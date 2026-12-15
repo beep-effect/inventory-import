@@ -7,6 +7,8 @@
 
 import type * as React from "react"
 
+import { screenParts } from "./ScreenParts.data.ts"
+
 /**
  * What `Code` takes: the identifier to show.
  *
@@ -21,5 +23,5 @@ export type CodeProps = { readonly children: React.ReactNode }
  * @category constructors
  */
 export function Code(props: CodeProps) {
-  return <span className="font-mono">{props.children}</span>
+  return <span className={screenParts.Code.className}>{props.children}</span>
 }

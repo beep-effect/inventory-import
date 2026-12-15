@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:102c182b189374215b0af8d345a5bd0ebc7c8318f2c84d679ab30ccd49d342df",
+  "review_key": "similar-code:review:v1:d2c620fc3e8650c140f45cdfa114f7fc07a67065eb98fa78dd87a262226cb50e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The shared filesystem derives type and size from tagged nodes. JSONL uses a directory flag and mutable byte length with fixed device and link metadata."
+}

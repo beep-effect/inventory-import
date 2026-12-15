@@ -103,7 +103,7 @@ export const decodeListing: {
  * Effect.succeed("payload").pipe(found, Effect.runSync) // => true
  * ```
  *
- * @category converting
+ * @category combinators
  */
 export const found = <A, R>(read: Effect.Effect<A, GitHubError, R>): Effect.Effect<boolean, GitHubError, R> =>
   foundOption(read).pipe(Effect.map(O.isSome))
@@ -129,7 +129,7 @@ export const found = <A, R>(read: Effect.Effect<A, GitHubError, R>): Effect.Effe
  * Effect.succeed("payload").pipe(foundOption, Effect.runSync, O.isSome) // => true
  * ```
  *
- * @category converting
+ * @category combinators
  */
 export const foundOption = <A, R>(read: Effect.Effect<A, GitHubError, R>): Effect.Effect<O.Option<A>, GitHubError, R> =>
   read.pipe(

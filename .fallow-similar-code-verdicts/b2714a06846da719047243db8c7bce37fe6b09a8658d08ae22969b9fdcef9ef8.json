@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b2714a06846da719047243db8c7bce37fe6b09a8658d08ae22969b9fdcef9ef8",
+  "review_key": "similar-code:review:v1:692c14a9cb68094a29bd593780db42abb11eca534c0d601e90f932374d0f7f1f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The carousel controls invoke opposite navigation primitives. Their vertical positions, horizontal offsets and arrow directions differ."
+}

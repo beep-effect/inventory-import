@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4aebf2455b5c76946de9b106dcdd01373a96be40f9a2647f2bf256e1c8a542fd",
+  "review_key": "similar-code:review:v1:5642b0958318e7e6e18a98453ef7ef8bdb0f217bfdb59760c45ad3947c83a651",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The tour reads its popover and target scope. The stepper reads a step selection controller from a separate React context."
+}

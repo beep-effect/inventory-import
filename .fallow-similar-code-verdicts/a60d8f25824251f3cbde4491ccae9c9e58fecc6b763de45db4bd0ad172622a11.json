@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a60d8f25824251f3cbde4491ccae9c9e58fecc6b763de45db4bd0ad172622a11",
+  "review_key": "similar-code:review:v1:4e674b1f635debb3b0ea0ad93fbdf8edd02ccc99d1462049097abd09e5107119",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "withFixes requires Repo and an existing Scope for SafeFixes. The NLP helper scopes any layer internally."
+}

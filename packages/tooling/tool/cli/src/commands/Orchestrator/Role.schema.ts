@@ -439,6 +439,7 @@ export const RoleFinding = S.TaggedUnion({
   HandedOver: { generation: generationKey, holder: RoleHolder, lapsesAt: atKey },
   HeldByAnother: { generation: generationKey, holder: RoleHolder, lapsesAt: atKey },
   NotHolder: { generation: generationKey, holder: RoleHolder },
+  DelegatedThread: {},
   Unidentified: {},
   StaleTip: {},
   StoreFailed: { said: saidKey },
@@ -496,6 +497,7 @@ export declare namespace RoleFinding {
         readonly lapsesAt: string
       }
     | { readonly _tag: "NotHolder"; readonly generation: number; readonly holder: RoleHolder.Encoded }
+    | { readonly _tag: "DelegatedThread" }
     | { readonly _tag: "Unidentified" }
     | { readonly _tag: "StaleTip" }
     | { readonly _tag: "StoreFailed"; readonly said: string }

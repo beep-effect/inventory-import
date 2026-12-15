@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1c1cb63aa58cbe30d9f66f9f91c4360b79f31f1804e8940d5b08fa1280baec62",
+  "review_key": "similar-code:review:v1:4b838930e98248a5d6cef3754e6ff9770ee283b98f1fc142f4df4b5618cf2733",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TourPrev moves the active tour target through instance.go. StepperPrev selects a registered step with the stepper controller."
+}

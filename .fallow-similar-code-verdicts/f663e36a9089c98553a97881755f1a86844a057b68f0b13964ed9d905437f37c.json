@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f663e36a9089c98553a97881755f1a86844a057b68f0b13964ed9d905437f37c",
+  "review_key": "similar-code:review:v1:fe1478bfbbe365ab77640285a647c828405f6971ff36e0ff7ecd890b4cb2ff57",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "StickyTableColumn draws a heading with start or end pinning and flush spacing. StickyTableCell draws a body value with end pinning and danger tone."
+}

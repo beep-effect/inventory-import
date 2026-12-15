@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6cfd1a44511e9689ba198d98a6dcb9369b492b4bc08c13d68819b5b5b6073210",
+  "review_key": "similar-code:review:v1:d2f1b5881239ba80755216d1e4e48822a33176ee1ffe0933de122311fb2213af",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ButtonGroupSeparator defaults to a vertical divider in a group. The underlying Separator retains its general orientation and semantics."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:286f6c35693c7c36c9e378d5872aaa6895d7f8f0e4495dd77c1d5dc7d1a7bcb6",
+  "review_key": "similar-code:review:v1:2976503835525d2f9192b4fc330bacb683396e381e12845a13050422d8ed632d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "saidPerCall builds SessionSaidPerCall in the caller's scope. inBuildOf takes a layer and closes its scope around the test."
+}

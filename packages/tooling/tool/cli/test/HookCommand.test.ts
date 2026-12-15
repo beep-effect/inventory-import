@@ -813,6 +813,9 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
       expect(A.map(lines, (line) => line.outcome)).toEqual(["Refused"])
       expect(A.flatMap(lines, (line) => A.take(countsOf(line), 1))).toEqual([["hazards", 1, 0]])
       expect(A.some(A.flatMap(lines, countsOf), ([, , refusedLines]) => refusedLines > 0)).toBe(true)
+      const diagnostics = A.getSomes(A.map(lines, (entry) => entry.diagnostic))
+      const first = Str.includes("and may hold ")(said) ? "defaults" : "shapes"
+      expect(A.map(diagnostics, (entry) => entry.first)).toEqual([O.some(first)])
     }, Effect.scoped)
   )
 

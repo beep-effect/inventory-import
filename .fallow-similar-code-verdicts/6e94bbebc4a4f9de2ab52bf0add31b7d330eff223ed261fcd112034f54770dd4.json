@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6e94bbebc4a4f9de2ab52bf0add31b7d330eff223ed261fcd112034f54770dd4",
+  "review_key": "similar-code:review:v1:aa32b9e074c9f3926092fed22edc219a3b2a1b6d630eb9921f6e95e8d0197e2b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "optionalCap describes an optional positive integer. HelpTree constructs an optional string with help-specific wording."
+}
