@@ -31,13 +31,14 @@ import { TurboFile } from "../src/commands/ConfigSync/ConfigSync.task.ts"
 import { filesOf, manifestOf } from "../src/commands/CreatePackage/CreatePackage.data.ts"
 import { targetOf } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
 import { PackageJson, PackageRequest } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
+import type { FixtureRequest } from "./support/createPackage.ts"
 
 const here = new URL("../../../../../", import.meta.url).pathname
 
 /** One family and layer or kind, the sibling it is held to, and what may differ, each with its reason. */
 interface Case {
   readonly label: string
-  readonly request: PackageRequest.Encoded
+  readonly request: FixtureRequest
   readonly sibling: string
   /** Files of the sibling the shell has not, by path or folder prefix, with the reason. */
   readonly siblingFiles: Readonly<Record<string, string>>
@@ -250,6 +251,7 @@ layer(real)("create-package parity", (it) => {
         const target = yield* Effect.fromResult(
           targetOf(
             PackageRequest.make({
+              description: "Read clipboard text.",
               name: each.request.name,
               family: each.request.family,
               layer: O.fromUndefinedOr(each.request.layer),
@@ -267,7 +269,7 @@ layer(real)("create-package parity", (it) => {
         )
         const shellFiles = A.filter(
           A.append(
-            A.map(filesOf(target), (file) => file.path),
+            A.map(filesOf({ target, description: "Read clipboard text." }), (file) => file.path),
             "package.json"
           ),
           isShell
@@ -290,7 +292,7 @@ layer(real)("create-package parity", (it) => {
         )
 
         const sibling = yield* repo.json(Manifest)(repo.join(repo.root, each.sibling, "package.json"))
-        const shell = yield* PackageJson.encodeEffect(manifestOf({ target, description: O.none() }))
+        const shell = yield* PackageJson.encodeEffect(manifestOf({ target, description: "Read clipboard text." }))
         expect(shell.dependencies["@beep/identity"]).toBe("workspace:*")
         // A law's script line is the repository CLI's alone: each law its turbo.json declares,
         // named by that rule and not one by one.

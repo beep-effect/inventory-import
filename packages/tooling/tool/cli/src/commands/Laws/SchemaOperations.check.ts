@@ -47,7 +47,7 @@ const packageSources = () => {
     PackageTarget.cases.tooling.make({ name: "example" })
   ]
   return A.flatMap(targets, (target, index) =>
-    A.filterMap(packageFilesOf(target), ({ path, text }) => {
+    A.filterMap(packageFilesOf({ target, description: "Exercise the template." }), ({ path, text }) => {
       const file = `packages/tooling/tool/cli/template-check/create-package/${index}/${path}`
       return sources(file) ? Result.succeed({ file, source: text }) : Result.fail(undefined)
     })

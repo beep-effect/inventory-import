@@ -71,10 +71,7 @@ const catalog = (names: ReadonlyArray<string>): Readonly<Record<string, string>>
  *
  * @category getters
  */
-export const manifestOf = (input: {
-  readonly target: PackageTarget
-  readonly description: O.Option<string>
-}): PackageJson => {
+export const manifestOf = (input: { readonly target: PackageTarget; readonly description: string }): PackageJson => {
   const folder = PackageTarget.folderOf(input.target)
   const screens = hasScreens(input.target)
   const lint = screens
@@ -84,10 +81,7 @@ export const manifestOf = (input: {
     name: PackageTarget.packageNameOf(input.target),
     version: "0.0.0",
     private: true,
-    description: O.getOrElse(
-      input.description,
-      () => `${PackageTarget.wordsOf(input.target)}: what it holds is said here once it holds something`
-    ),
+    description: input.description,
     license: "MIT",
     type: "module",
     sideEffects: [],
@@ -454,13 +448,49 @@ const smokeTest = (target: PackageTarget): PackageFile => {
  *
  * @category getters
  */
-export const filesOf = (target: PackageTarget): ReadonlyArray<PackageFile> => {
+export const filesOf = ({
+  target,
+  description
+}: {
+  readonly target: PackageTarget
+  readonly description: string
+}): ReadonlyArray<PackageFile> => {
   const folder = PackageTarget.folderOf(target)
   const up = upFrom(folder)
   const runs = runsOf(target)
   const domain = PackageTarget.isDomain(target)
   return A.flatten<ReadonlyArray<ReadonlyArray<PackageFile>>>([
     [{ path: "LICENSE", text: license }],
+    [
+      {
+        path: "README.md",
+        text: A.join(
+          [
+            `# ${PackageTarget.packageNameOf(target)}`,
+            "",
+            description,
+            "",
+            "## Use",
+            "",
+            "There is no public API yet. Run `bun run test` here to exercise the package identity.",
+            "",
+            "## Boundaries",
+            "",
+            "Only package metadata is exported. Keep imports out of `src/internal`.",
+            "",
+            "## Verify",
+            "",
+            "Run `bun run check` here to type-check the source and tests.",
+            "",
+            "## Related docs",
+            "",
+            `- [Package conventions](${up}/docs/standards/new-packages.md)`,
+            ""
+          ],
+          "\n"
+        )
+      }
+    ],
     tsconfigs({ up, runs }),
     [vitestConfig({ up, domain })],
     domain ? [turboJson(up)] : [],
