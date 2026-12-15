@@ -153,7 +153,8 @@ export declare namespace SourceAuthRegistration {
  *   gate: "soft"
  * })
  *
- * O.isNone(Effect.runSync(resolveSourceCredential(registration))) // => true
+ * const credential = Effect.runSync(resolveSourceCredential(registration))
+ * O.isNone(credential) // => true
  * ```
  *
  * @category programs
@@ -163,8 +164,13 @@ export const resolveSourceCredential = (
 ): Effect.Effect<O.Option<Redacted.Redacted<string>>, Config.ConfigError> =>
   Config.Redacted(registration.envVar).pipe(Config.option)
 
+export type SourceAuthDecision = Data.TaggedEnum<{
+  readonly Mount: { readonly credential: O.Option<Redacted.Redacted<string>> }
+  readonly Vanish: {}
+}>
+
 /**
- * The composition-time verdict for one registered source.
+ * The composition-time verdict for one registered source, with its constructors and matchers.
  *
  * **Details**
  *
@@ -183,16 +189,6 @@ export const resolveSourceCredential = (
  * const decision: SourceAuthDecision = SourceAuthDecision.Mount({ credential: O.none() })
  * SourceAuthDecision.$is("Mount")(decision) // => true
  * ```
- *
- * @category models
- */
-export type SourceAuthDecision = Data.TaggedEnum<{
-  readonly Mount: { readonly credential: O.Option<Redacted.Redacted<string>> }
-  readonly Vanish: {}
-}>
-
-/**
- * Tagged-enum constructors and matchers for {@link SourceAuthDecision}.
  *
  * **Example** (Make a vanish decision)
  *
@@ -234,7 +230,8 @@ const mountWhenPresent = (credential: O.Option<Redacted.Redacted<string>>): Sour
  *   gate: "hard"
  * })
  *
- * SourceAuthDecision.$is("Vanish")(Effect.runSync(decideSourceAuthMount(registration))) // => true
+ * const decision = Effect.runSync(decideSourceAuthMount(registration))
+ * SourceAuthDecision.$is("Vanish")(decision) // => true
  * ```
  *
  * @category programs

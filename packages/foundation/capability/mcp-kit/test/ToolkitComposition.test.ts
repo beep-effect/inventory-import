@@ -11,6 +11,7 @@ import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -41,10 +42,11 @@ const buildComposedFixture = (env: Record<string, string>) => {
   const acquisitions = Ref.makeUnsafe(0)
   const executions = Ref.makeUnsafe(0)
   const handlers = HardToolkit.toLayer({
-    hard_source_tool: () => Ref.update(executions, (count) => count + 1).pipe(Effect.as("ok"))
+    hard_source_tool: () => Ref.update(executions, Num.increment).pipe(Effect.as("ok"))
   })
   const hardSourceLayer = Layer.unwrap(
-    Ref.update(acquisitions, (count) => count + 1).pipe(
+    acquisitions.pipe(
+      Ref.update(Num.increment),
       Effect.as(McpServer.toolkit(HardToolkit).pipe(Layer.provide(handlers)))
     )
   )
@@ -77,8 +79,10 @@ describe("composeGatedLayers (hard gate)", () => {
         const server = yield* McpServer.McpServer
         assert.isFalse(A.some(server.tools, isHardTool))
         const result = yield* callHardTool
-        assert.strictEqual(yield* Ref.get(absent.acquisitions), 0)
-        assert.strictEqual(yield* Ref.get(absent.executions), 0)
+        const absentAcquisitions = yield* Ref.get(absent.acquisitions)
+        assert.strictEqual(absentAcquisitions, 0)
+        const absentExecutions = yield* Ref.get(absent.executions)
+        assert.strictEqual(absentExecutions, 0)
         assertFailure(
           Result.mapError(result, (error) => ({ code: error.code, message: error.message })),
           { code: McpSchema.INVALID_PARAMS_ERROR_CODE, message: "Tool 'hard_source_tool' not found" }
@@ -96,10 +100,13 @@ describe("composeGatedLayers (hard gate)", () => {
           A.some(server.tools, isHardTool),
           "composeGatedLayers decides while it builds, so the ConfigProvider is provided upstream, not merged"
         )
-        assert.strictEqual(yield* Ref.get(present.acquisitions), 1)
-        assert.strictEqual(yield* Ref.get(present.executions), 0)
+        const presentAcquisitions = yield* Ref.get(present.acquisitions)
+        assert.strictEqual(presentAcquisitions, 1)
+        const executionsBeforeCall = yield* Ref.get(present.executions)
+        assert.strictEqual(executionsBeforeCall, 0)
         const result = yield* callHardTool
-        assert.strictEqual(yield* Ref.get(present.executions), 1)
+        const executionsAfterCall = yield* Ref.get(present.executions)
+        assert.strictEqual(executionsAfterCall, 1)
         assertSuccess(
           Result.map(result, (value) => value.isError),
           false

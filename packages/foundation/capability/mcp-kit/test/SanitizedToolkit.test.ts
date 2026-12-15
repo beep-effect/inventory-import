@@ -27,14 +27,14 @@ import * as Toolkit from "effect/ai/Toolkit"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 
 import { CurrentMcpCaller } from "@beep/mcp-kit/McpCaller"
-import { sanitizedToolkit, StrictDynamicToolRefused } from "@beep/mcp-kit/SanitizedSpan"
+import { StrictDynamicToolRefused, sanitizedToolkit } from "@beep/mcp-kit/SanitizedSpan"
 import type { ConformanceHttp } from "@beep/mcp-kit/test/ConformanceTestKit"
 import { connectHttp, layerConformanceHttp } from "@beep/mcp-kit/test/ConformanceTestKit"
 import { withJsonText } from "@beep/schema/Wire"
 
 import { $I } from "../src/internal/identity.ts"
 import { fixtureHost } from "./fixtures/FixtureHost.ts"
-import { makeStubMcpClient, StubMcpClientLayer } from "./fixtures/McpClient.ts"
+import { StubMcpClientLayer, makeStubMcpClient } from "./fixtures/McpClient.ts"
 import { makeRecordingTracer } from "./support/RecordingTracer.ts"
 import { firstJson, firstText } from "./support/ToolText.ts"
 
@@ -348,7 +348,8 @@ describe("sanitizedToolkit", () => {
         const result = yield* server.callTool({ name: "fixture_tool", arguments: { secret: "value" } })
 
         assert.isFalse(result.isError)
-        assert.strictEqual(yield* firstText(result), '"ok:value"')
+        const text = yield* firstText(result)
+        assert.strictEqual(text, '"ok:value"')
       })
     )
 
@@ -357,7 +358,8 @@ describe("sanitizedToolkit", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, McpServer.McpServer | McpSchema.McpServerClient> {
         const server = yield* McpServer.McpServer
         const result = yield* server.callTool({ name: "expected_failure_tool", arguments: {} })
-        const failure = yield* ExpectedFixtureFailure.decodeUnknownEffect(yield* firstJson(result))
+        const json = yield* firstJson(result)
+        const failure = yield* ExpectedFixtureFailure.decodeUnknownEffect(json)
 
         assert.isTrue(result.isError)
         assert.isUndefined(
@@ -384,8 +386,9 @@ describe("sanitizedToolkit", () => {
         const server = yield* McpServer.McpServer
         const result = yield* server.callTool({ name: "caller_tool", arguments: {} }).pipe(withSessionClient(7))
 
+        const report = yield* reportOf(result)
         assert.strictEqual(
-          yield* reportOf(result),
+          report,
           "client=7;session=none",
           "without an HTTP request there is no mcp-session-id header, yet the caller identity still exists"
         )
@@ -401,8 +404,9 @@ describe("sanitizedToolkit", () => {
           .callTool({ name: "caller_tool", arguments: {} })
           .pipe(withSessionHeader("session-under-test"), withSessionClient(11))
 
+        const report = yield* reportOf(result)
         assert.strictEqual(
-          yield* reportOf(result),
+          report,
           "client=11;session=session-under-test",
           "the header is read from the request fiber, before dispatch swaps in the layer-build context"
         )
@@ -418,8 +422,9 @@ describe("sanitizedToolkit", () => {
           .callTool({ name: "caller_tool", arguments: {} })
           .pipe(withSessionHeader(""), withSessionClient(13))
 
+        const report = yield* reportOf(result)
         assert.strictEqual(
-          yield* reportOf(result),
+          report,
           "client=13;session=none",
           'keying run state on "" would merge every empty-header caller into one run'
         )
@@ -487,8 +492,9 @@ describe("sanitizedToolkit", () => {
           const result = yield* server.callTool({ name: "declared_error_tool", arguments: {} })
 
           assert.isTrue(result.isError)
+          const text = yield* firstText(result)
           assert.strictEqual(
-            yield* firstText(result),
+            text,
             "declared refusal",
             "an Error failure answers with its message, not its encoded payload"
           )
@@ -509,7 +515,8 @@ describe("sanitizedToolkit", () => {
           })
 
           assert.isTrue(declared.isError)
-          assert.strictEqual(yield* firstJson(declared), 42)
+          const json = yield* firstJson(declared)
+          assert.strictEqual(json, 42)
 
           const undeclared = yield* server.callTool({
             arguments: { declared: false },
@@ -517,8 +524,9 @@ describe("sanitizedToolkit", () => {
           })
 
           assert.isTrue(undeclared.isError)
+          const text = yield* firstText(undeclared)
           assert.strictEqual(
-            yield* firstText(undeclared),
+            text,
             boundaryFailureText,
             "1.5 types as the declared failure but fails S.Int, so it is scrubbed to the boundary text"
           )
@@ -536,7 +544,8 @@ describe("sanitizedToolkit", () => {
           const result = yield* server.callTool({ name: "die_tool", arguments: {} })
 
           assert.isTrue(result.isError)
-          assert.strictEqual(yield* firstText(result), boundaryFailureText)
+          const text = yield* firstText(result)
+          assert.strictEqual(text, boundaryFailureText)
         })
       )
 
@@ -673,8 +682,9 @@ describe("sanitizedToolkit", () => {
           const result = yield* rpc["tools/call"]({ name: "caller_report", arguments: {} })
 
           assert.notStrictEqual(result.isError, true)
+          const report = yield* reportOf(result)
           assert.match(
-            yield* reportOf(result),
+            report,
             /^client=\d+;session=none$/u,
             "the stateless transport yields a per-POST client id and never a session"
           )
@@ -708,7 +718,7 @@ declare namespace TemplateLiteralReply {
    * @category models
    */
   export interface Encoded {
-    readonly content: readonly [{ readonly text: string }, ...Array<{ readonly text: string }>]
+    readonly content: readonly [{ readonly text: string }, ...ReadonlyArray<{ readonly text: string }>]
   }
 }
 
@@ -745,9 +755,10 @@ describe("named template literal tool schemas", () => {
           .pipe(withJsonText)
           .FromJson.decodeEffect(A.headNonEmpty(decoded.content).text)
         assert.strictEqual(value.id, "item:A:42")
-        assert.isTrue(
-          yield* Effect.isFailure(server.callTool({ name: "template_literal_tool", arguments: { id: "other:A:42" } }))
+        const failed = yield* Effect.isFailure(
+          server.callTool({ name: "template_literal_tool", arguments: { id: "other:A:42" } })
         )
+        assert.isTrue(failed)
       })
     )
   })

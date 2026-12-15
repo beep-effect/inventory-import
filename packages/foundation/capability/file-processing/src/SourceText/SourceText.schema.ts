@@ -12,8 +12,8 @@ import * as Str from "effect/String"
 
 import { SourceTextIdentity } from "@beep/text/SourceTextIdentity"
 
+import { PosInt } from "../PosInt/PosInt.schema.ts"
 import { $I } from "../internal/identity.ts"
-import { PosInt } from "../internal/posInt.ts"
 
 /**
  * Number of UTF-16 code units in each nominal source-text page.

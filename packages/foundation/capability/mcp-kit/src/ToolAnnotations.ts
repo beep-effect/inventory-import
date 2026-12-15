@@ -140,10 +140,11 @@ export const annotateFourHints: {
    *
    * ```ts
    * import * as Tool from "effect/ai/Tool"
+   * import { pipe } from "effect/Function"
    *
    * import { annotateFourHints, readOnlyToolHints } from "@beep/mcp-kit/ToolAnnotations"
    *
-   * const searchTool = Tool.make("search_patents").pipe(annotateFourHints(readOnlyToolHints))
+   * const searchTool = pipe(Tool.make("search_patents"), annotateFourHints(readOnlyToolHints))
    * searchTool.name // => "search_patents"
    * ```
    */

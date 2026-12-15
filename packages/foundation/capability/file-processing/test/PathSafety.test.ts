@@ -35,8 +35,7 @@ const PathSafetyTestLayer = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
 const payload = new TextEncoder().encode("safe payload")
 
 const cleanupFailure = (): PlatformError.PlatformError =>
-  PlatformError.systemError({
-    _tag: "PermissionDenied",
+  PlatformError.badArgument({
     module: "FileSystem",
     method: "remove",
     description: "simulated temporary-directory cleanup failure"

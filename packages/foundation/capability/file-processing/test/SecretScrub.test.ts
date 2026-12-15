@@ -39,7 +39,8 @@ import { scrubSecretText } from "@beep/file-processing/SecretScrub/SecretScrubSe
 import * as Bank from "@beep/schema/CredentialPatternBank"
 import { UnknownValue } from "@beep/schema/Wire"
 
-import { canaryBuilders, type SecretScrubFixture, secretScrubFixtures } from "./fixtures/SecretScrub.fixtures.ts"
+import type { SecretScrubFixture } from "./fixtures/SecretScrub.fixtures.ts"
+import { canaryBuilders, secretScrubFixtures } from "./fixtures/SecretScrub.fixtures.ts"
 import { countCanaries } from "./support/CanaryScan.ts"
 
 const evidenceStaysNonSecret = (input: { readonly evidence: SecretEvidence; readonly text: string }): boolean =>
@@ -94,11 +95,14 @@ const checkFixture = Effect.fnUntraced(function* (fixture: SecretScrubFixture): 
   const encodedMessages = yield* UnknownValue.FromJson.encodeEffect(MutableRef.get(messages))
   strictEqual(countCanaries(encodedMessages, canaryBuilders), fixture.expected.logCanaryCount)
   const encodedSpans = yield* UnknownValue.FromJson.encodeEffect(
-    A.map(MutableRef.get(spans), (span) => ({
-      name: span.name,
-      attributes: A.fromIterable(span.attributes),
-      status: span.status._tag
-    }))
+    spans.pipe(
+      MutableRef.get,
+      A.map((span) => ({
+        name: span.name,
+        attributes: A.fromIterable(span.attributes),
+        status: span.status._tag
+      }))
+    )
   )
   strictEqual(countCanaries(encodedSpans, canaryBuilders), 0)
 
@@ -136,7 +140,7 @@ describe("secret scrub proof and prompt admission", () => {
         SecretScrubResult.make(Struct.assign(clean, { residue: "Present" as const })),
         SecretScrubResult.make(Struct.assign(clean, { safeForPrompt: false }))
       ]) {
-        assertNone(O.map(promptTextFromScrub(result), constTrue))
+        promptTextFromScrub(result).pipe(O.map(constTrue), assertNone)
       }
     })
   )

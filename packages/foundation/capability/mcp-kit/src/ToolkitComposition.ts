@@ -24,7 +24,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 
 import type { SourceAuthRegistration } from "./SourceAuth.ts"
-import { decideSourceAuthMount, SourceAuthDecision } from "./SourceAuth.ts"
+import { SourceAuthDecision, decideSourceAuthMount } from "./SourceAuth.ts"
 
 /**
  * One credential-gated layer entry: a `SourceAuthRegistration` paired with
@@ -74,6 +74,7 @@ export const gatedLayer: {
    * **Example** (Create an entry)
    *
    * ```ts
+   * import { pipe } from "effect/Function"
    * import * as Layer from "effect/Layer"
    *
    * import { SourceAuthRegistration } from "@beep/mcp-kit/SourceAuth"
@@ -106,7 +107,7 @@ export const gatedLayer: {
    *   gate: "none"
    * })
    *
-   * registration.pipe(gatedLayer(Layer.empty)).registration.name // => "Example"
+   * pipe(registration, gatedLayer(Layer.empty)).registration.name // => "Example"
    * ```
    */
   <ROut, E, RIn>(layer: Layer.Layer<ROut, E, RIn>): (registration: SourceAuthRegistration) => GatedLayer<ROut, E, RIn>
@@ -153,7 +154,8 @@ const mountedLayer = <E, RIn>(
  * })
  *
  * const composed = composeGatedLayers(gatedLayer(hardGated, Layer.empty))
- * Effect.runSync(Effect.scoped(Layer.build(composed).pipe(Effect.as("built")))) // => "built"
+ * const built = Layer.build(composed).pipe(Effect.as("built"), Effect.scoped)
+ * Effect.runSync(built) // => "built"
  * ```
  *
  * @category layers

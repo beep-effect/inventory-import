@@ -67,7 +67,8 @@ export const encodeProcessRunManifestJson: {
    *   sourceRootLabel: "input",
    *   strategies: []
    * })
-   * const json = Effect.runSync(Effect.succeed(manifest).pipe(Effect.flatMap(encodeProcessRunManifestJson())))
+   * const encode = encodeProcessRunManifestJson({ errors: "all" })
+   * const json = Effect.runSync(Effect.succeed(manifest).pipe(Effect.flatMap(encode)))
    * Str.includes('"outputRoot":"."')(json) // => true
    * ```
    */
@@ -108,9 +109,8 @@ export const encodeProcessRunManifestJson: {
    *   sourceRootLabel: "input",
    *   strategies: []
    * })
-   * Str.includes('"manifestVersion":"beep.file-processing.run.v1"')(
-   *   Effect.runSync(encodeProcessRunManifestJson(manifest))
-   * ) // => true
+   * const json = Effect.runSync(encodeProcessRunManifestJson(manifest, { errors: "all" }))
+   * Str.includes('"manifestVersion":"beep.file-processing.run.v1"')(json) // => true
    * ```
    */
   (input: ProcessRunManifest, options?: SchemaAST.ParseOptions): Effect.Effect<string, S.SchemaError>
@@ -144,7 +144,8 @@ export const encodeFileProcessingCoverageSummaryJson: {
    *   succeededCount: 0,
    *   textArtifactCount: 0
    * })
-   * const json = Effect.runSync(Effect.succeed(summary).pipe(Effect.flatMap(encodeFileProcessingCoverageSummaryJson())))
+   * const encode = encodeFileProcessingCoverageSummaryJson({ errors: "all" })
+   * const json = Effect.runSync(Effect.succeed(summary).pipe(Effect.flatMap(encode)))
    * Str.includes('"sourceCount":0')(json) // => true
    * ```
    */
@@ -171,7 +172,8 @@ export const encodeFileProcessingCoverageSummaryJson: {
    *   succeededCount: 0,
    *   textArtifactCount: 0
    * })
-   * Str.includes('"textArtifactCount":0')(Effect.runSync(encodeFileProcessingCoverageSummaryJson(summary))) // => true
+   * const json = Effect.runSync(encodeFileProcessingCoverageSummaryJson(summary, { errors: "all" }))
+   * Str.includes('"textArtifactCount":0')(json) // => true
    * ```
    */
   (input: FileProcessingCoverageSummary, options?: SchemaAST.ParseOptions): Effect.Effect<string, S.SchemaError>
@@ -204,9 +206,8 @@ export const encodeSourceProcessingRecordJson: {
    *   sizeBytes: 4,
    *   status: "Succeeded"
    * })
-   * const json = Effect.runSync(
-   *   SourceProcessingRecord.FromJson.decodeUnknownEffect(line).pipe(Effect.flatMap(encodeSourceProcessingRecordJson()))
-   * )
+   * const encode = encodeSourceProcessingRecordJson({ errors: "all" })
+   * const json = Effect.runSync(SourceProcessingRecord.FromJson.decodeUnknownEffect(line).pipe(Effect.flatMap(encode)))
    * Str.includes('"status":"Succeeded"')(json) // => true
    * ```
    */
@@ -234,7 +235,8 @@ export const encodeSourceProcessingRecordJson: {
    *   status: "Skipped"
    * })
    * const record = Effect.runSync(SourceProcessingRecord.FromJson.decodeUnknownEffect(line))
-   * Str.includes('"skipReason":"FormatOutOfScope"')(Effect.runSync(encodeSourceProcessingRecordJson(record))) // => true
+   * const json = Effect.runSync(encodeSourceProcessingRecordJson(record, { errors: "all" }))
+   * Str.includes('"skipReason":"FormatOutOfScope"')(json) // => true
    * ```
    */
   (input: SourceProcessingRecord, options?: SchemaAST.ParseOptions): Effect.Effect<string, S.SchemaError>
@@ -267,10 +269,9 @@ export const encodeFileProcessingFailureRecordJson: {
    *   relativePath: "table.xls",
    *   status: "Skipped"
    * })
+   * const encode = encodeFileProcessingFailureRecordJson({ errors: "all" })
    * const json = Effect.runSync(
-   *   FileProcessingFailureRecord.FromJson.decodeUnknownEffect(line).pipe(
-   *     Effect.flatMap(encodeFileProcessingFailureRecordJson())
-   *   )
+   *   FileProcessingFailureRecord.FromJson.decodeUnknownEffect(line).pipe(Effect.flatMap(encode))
    * )
    * Str.includes('"status":"Skipped"')(json) // => true
    * ```
@@ -297,7 +298,8 @@ export const encodeFileProcessingFailureRecordJson: {
    *   status: "Failed"
    * })
    * const record = Effect.runSync(FileProcessingFailureRecord.FromJson.decodeUnknownEffect(line))
-   * Str.includes('"reason":"UnsupportedFileFormat"')(Effect.runSync(encodeFileProcessingFailureRecordJson(record))) // => true
+   * const json = Effect.runSync(encodeFileProcessingFailureRecordJson(record, { errors: "all" }))
+   * Str.includes('"reason":"UnsupportedFileFormat"')(json) // => true
    * ```
    */
   (input: FileProcessingFailureRecord, options?: SchemaAST.ParseOptions): Effect.Effect<string, S.SchemaError>
@@ -325,9 +327,8 @@ export const encodeChildArtifactRecordJson: {
    *   child: { id: `artifact:${hex}`, relativePath: "children/message.txt" },
    *   sourceArtifactId: `artifact:${hex}`
    * })
-   * const json = Effect.runSync(
-   *   ChildArtifactRecord.FromJson.decodeUnknownEffect(line).pipe(Effect.flatMap(encodeChildArtifactRecordJson()))
-   * )
+   * const encode = encodeChildArtifactRecordJson({ errors: "all" })
+   * const json = Effect.runSync(ChildArtifactRecord.FromJson.decodeUnknownEffect(line).pipe(Effect.flatMap(encode)))
    * Str.includes("children/message.txt")(json) // => true
    * ```
    */
@@ -349,7 +350,8 @@ export const encodeChildArtifactRecordJson: {
    *   sourceArtifactId: `artifact:${hex}`
    * })
    * const record = Effect.runSync(ChildArtifactRecord.FromJson.decodeUnknownEffect(line))
-   * Str.includes('"sizeBytes":12')(Effect.runSync(encodeChildArtifactRecordJson(record))) // => true
+   * const json = Effect.runSync(encodeChildArtifactRecordJson(record, { errors: "all" }))
+   * Str.includes('"sizeBytes":12')(json) // => true
    * ```
    */
   (input: ChildArtifactRecord, options?: SchemaAST.ParseOptions): Effect.Effect<string, S.SchemaError>

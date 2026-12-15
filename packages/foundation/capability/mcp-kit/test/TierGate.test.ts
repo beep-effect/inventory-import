@@ -12,6 +12,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import { dual, pipe } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
@@ -19,14 +20,14 @@ import * as Tool from "effect/ai/Tool"
 
 import type { TierGateShape, ToolCallRequest } from "@beep/mcp-kit/TierGate"
 import {
-  dispatchWithTierGate,
-  fromApprovedToolsPolicy,
   TierGate,
   TierGateAuditRecord,
   TierGateDispatchResult,
   TierGatePolicy,
   TierGateSettlement,
-  TierGateVerdict
+  TierGateVerdict,
+  dispatchWithTierGate,
+  fromApprovedToolsPolicy
 } from "@beep/mcp-kit/TierGate"
 
 import { assertSchemaRoundTrip } from "./support/SchemaRoundTrip.ts"
@@ -66,10 +67,11 @@ describe("dispatchWithTierGate", () => {
       const executions = yield* Ref.make(0)
       const result = yield* dispatchWithTierGate(
         { tool: writeTool, toolCallId: O.some("call-1") },
-        Ref.update(executions, (count) => count + 1).pipe(Effect.as("this handler must never run"))
+        Ref.update(executions, Num.increment).pipe(Effect.as("this handler must never run"))
       ).pipe(Effect.provideService(TierGate, fromApprovedToolsPolicy(policyOf([]))))
 
-      assert.strictEqual(yield* Ref.get(executions), 0)
+      const executionCount = yield* Ref.get(executions)
+      assert.strictEqual(executionCount, 0)
       const audit = expectRefused(result)
       assert.isTrue(TierGateAuditRecord.is(audit))
       assert.strictEqual(audit.tool, "delete_document")
@@ -86,10 +88,11 @@ describe("dispatchWithTierGate", () => {
       const executions = yield* Ref.make(0)
       const result = yield* dispatchWithTierGate(
         { tool: writeTool, toolCallId: O.none() },
-        Ref.update(executions, (count) => count + 1).pipe(Effect.as("deleted"))
+        Ref.update(executions, Num.increment).pipe(Effect.as("deleted"))
       ).pipe(Effect.provideService(TierGate, fromApprovedToolsPolicy(policyOf(["delete_document"]))))
 
-      assert.strictEqual(yield* Ref.get(executions), 1)
+      const executionCount = yield* Ref.get(executions)
+      assert.strictEqual(executionCount, 1)
       const dispatched = expectDispatched(result)
       assert.strictEqual(dispatched.value, "deleted")
       assert.isTrue(TierGateAuditRecord.is(dispatched.audit))
@@ -120,10 +123,11 @@ describe("dispatchWithTierGate", () => {
       const executions = yield* Ref.make(0)
       const result = yield* dispatchWithTierGate(
         { tool: nonReadOnlyWriteTool, toolCallId: O.none() },
-        Ref.update(executions, (count) => count + 1).pipe(Effect.as("this handler must never run"))
+        Ref.update(executions, Num.increment).pipe(Effect.as("this handler must never run"))
       ).pipe(Effect.provideService(TierGate, fromApprovedToolsPolicy(policyOf([]))))
 
-      assert.strictEqual(yield* Ref.get(executions), 0)
+      const executionCount = yield* Ref.get(executions)
+      assert.strictEqual(executionCount, 0)
       const audit = expectRefused(result)
       assert.isTrue(TierGateAuditRecord.is(audit))
       assert.strictEqual(audit.tool, "write_cache")
@@ -139,10 +143,11 @@ describe("dispatchWithTierGate", () => {
       const executions = yield* Ref.make(0)
       const result = yield* dispatchWithTierGate(
         { tool: unannotatedTool, toolCallId: O.none() },
-        Ref.update(executions, (count) => count + 1).pipe(Effect.as("this handler must never run"))
+        Ref.update(executions, Num.increment).pipe(Effect.as("this handler must never run"))
       ).pipe(Effect.provideService(TierGate, fromApprovedToolsPolicy(policyOf([]))))
 
-      assert.strictEqual(yield* Ref.get(executions), 0)
+      const executionCount = yield* Ref.get(executions)
+      assert.strictEqual(executionCount, 0)
       const audit = expectRefused(result)
       assert.isTrue(TierGateAuditRecord.is(audit))
       assert.strictEqual(audit.tool, "unannotated_tool")
@@ -186,7 +191,8 @@ describe("recordOutcome settlement", () => {
       ).pipe(Effect.provideService(TierGate, gate))
 
       expectDispatched(result)
-      assert.deepStrictEqual(yield* Ref.get(recorded), [{ settlement: "Completed", tool: "delete_document" }])
+      const settlements = yield* Ref.get(recorded)
+      assert.deepStrictEqual(settlements, [{ settlement: "Completed", tool: "delete_document" }])
     })
   )
 
@@ -196,11 +202,12 @@ describe("recordOutcome settlement", () => {
       const { gate, recorded } = yield* recordingGate(["delete_document"])
       const failure = yield* dispatchWithTierGate({ tool: writeTool, toolCallId: O.none() }, Effect.fail("boom")).pipe(
         Effect.provideService(TierGate, gate),
-        Effect.flip
+        Effect.catch(Effect.succeed)
       )
 
       assert.strictEqual(failure, "boom")
-      assert.deepStrictEqual(yield* Ref.get(recorded), [{ settlement: "Failed", tool: "delete_document" }])
+      const settlements = yield* Ref.get(recorded)
+      assert.deepStrictEqual(settlements, [{ settlement: "Failed", tool: "delete_document" }])
     })
   )
 
@@ -216,7 +223,8 @@ describe("recordOutcome settlement", () => {
       yield* Deferred.await(entered)
       yield* Fiber.interrupt(fiber)
 
-      assert.deepStrictEqual(yield* Ref.get(recorded), [{ settlement: "Interrupted", tool: "delete_document" }])
+      const settlements = yield* Ref.get(recorded)
+      assert.deepStrictEqual(settlements, [{ settlement: "Interrupted", tool: "delete_document" }])
     })
   )
 
@@ -227,12 +235,14 @@ describe("recordOutcome settlement", () => {
       const executions = yield* Ref.make(0)
       const result = yield* dispatchWithTierGate(
         { tool: writeTool, toolCallId: O.none() },
-        Ref.update(executions, (count) => count + 1).pipe(Effect.as("this handler must never run"))
+        Ref.update(executions, Num.increment).pipe(Effect.as("this handler must never run"))
       ).pipe(Effect.provideService(TierGate, gate))
 
-      assert.strictEqual(yield* Ref.get(executions), 0)
+      const executionCount = yield* Ref.get(executions)
+      assert.strictEqual(executionCount, 0)
       expectRefused(result)
-      assert.deepStrictEqual(yield* Ref.get(recorded), [])
+      const settlements = yield* Ref.get(recorded)
+      assert.deepStrictEqual(settlements, [])
     })
   )
 

@@ -9,7 +9,7 @@ import type * as Effect from "effect/Effect"
 
 import { $I } from "../internal/identity.ts"
 import type { SourceTextResolverError } from "./SourceText.errors.ts"
-import type { ResolvedSourceText, ResolveSourceTextRequest } from "./SourceText.schema.ts"
+import type { ResolveSourceTextRequest, ResolvedSourceText } from "./SourceText.schema.ts"
 
 /**
  * Service shape implemented by authority-owning source providers.

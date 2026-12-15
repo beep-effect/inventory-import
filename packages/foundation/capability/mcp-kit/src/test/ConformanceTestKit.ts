@@ -19,7 +19,7 @@
  */
 
 import type { Vitest } from "@effect/vitest"
-import { assert, describe, it as defaultIt } from "@effect/vitest"
+import { assert, it as defaultIt, describe } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
@@ -51,27 +51,30 @@ import type { McpClientConnection, McpHttpExchange } from "../client.ts"
 import {
   CLIENT_CAPABILITIES_META_KEY,
   CLIENT_INFO_META_KEY,
-  connect,
-  decodeLines,
   JsonRpcMessage,
   JsonRpcMessageFromLine,
-  layerProtocolHttp,
-  layerProtocolNdjson,
   MCP_PROTOCOL_VERSION_HEADER,
   McpClientOptions,
   McpHttpProtocolOptions,
   PROTOCOL_VERSION_META_KEY,
+  UNSUPPORTED_PROTOCOL_VERSION_ERROR_CODE,
+  connect,
+  decodeLines,
+  layerProtocolHttp,
+  layerProtocolNdjson,
   postJsonRpc,
   requestMetadata,
   routingHeaders,
-  UNSUPPORTED_PROTOCOL_VERSION_ERROR_CODE,
   withRequestMetadata
 } from "../client.ts"
 import { $I } from "../internal/identity.ts"
 
 /**
- * A step of the conformance harness that failed: a defect of the harness, not
- * of the host under test.
+ * A step of the conformance harness that failed.
+ *
+ * **Details**
+ *
+ * A defect of the harness, not of the host under test.
  *
  * @category errors
  */
@@ -189,7 +192,7 @@ const MCP_URL = "http://localhost/mcp"
  * typeof urlOf // => "function"
  * ```
  *
- * @category models
+ * @category services
  */
 export interface ConformanceHttpShape {
   /**
@@ -200,7 +203,36 @@ export interface ConformanceHttpShape {
    * Posts a hand-built frame with the given headers.
    */
   readonly post: {
+    /**
+     * Data-last: fix the headers, then post a frame.
+     *
+     * **Example** (Post frames with one set of headers)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import type { JsonRpcMessage } from "@beep/mcp-kit/client"
+     * import type { ConformanceHttpShape } from "@beep/mcp-kit/test/ConformanceTestKit"
+     *
+     * const send = (http: ConformanceHttpShape, frame: JsonRpcMessage) =>
+     *   Effect.succeed(frame).pipe(Effect.flatMap(http.post({ accept: "application/json" })))
+     * typeof send // => "function"
+     * ```
+     */
     (headers: Readonly<Record<string, string>>): (self: JsonRpcMessage) => Effect.Effect<McpHttpExchange>
+    /**
+     * Data-first: the frame and its headers.
+     *
+     * **Example** (Post one frame)
+     *
+     * ```ts
+     * import type { JsonRpcMessage } from "@beep/mcp-kit/client"
+     * import type { ConformanceHttpShape } from "@beep/mcp-kit/test/ConformanceTestKit"
+     *
+     * const send = (http: ConformanceHttpShape, frame: JsonRpcMessage) =>
+     *   http.post(frame, { accept: "application/json" })
+     * typeof send // => "function"
+     * ```
+     */
     (self: JsonRpcMessage, headers: Readonly<Record<string, string>>): Effect.Effect<McpHttpExchange>
   }
   /**
@@ -311,12 +343,13 @@ const protocolOptionsFor = (http: {
  *
  * **Example** (Connect inside a harness test)
  *
- * ```ts check
+ * ```ts
  * import * as Effect from "effect/Effect"
  *
  * import { connectHttp } from "@beep/mcp-kit/test/ConformanceTestKit"
  *
  * const versions = connectHttp().pipe(Effect.map(({ discovery }) => discovery.supportedVersions))
+ * Effect.isEffect(versions) // => true
  * ```
  *
  * @category constructors
@@ -409,12 +442,14 @@ const toBytes = (chunk: string | Uint8Array): Uint8Array => (P.isString(chunk) ?
  *
  * **Example** (Drive a server layer)
  *
- * ```ts check
+ * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as Layer from "effect/Layer"
  *
  * import { withStdioServer } from "@beep/mcp-kit/test/ConformanceTestKit"
  *
  * const program = withStdioServer(Layer.empty)((io) => io.close)
+ * Effect.isEffect(program) // => true
  * ```
  *
  * @category programs
@@ -423,7 +458,7 @@ export const withStdioServer =
   <E>(server: Layer.Layer<never, E, Stdio.Stdio>) =>
   <A, E2, R>(use: (io: StdioHost) => Effect.Effect<A, E2, R>): Effect.Effect<A, E2, R> =>
     Effect.scoped(
-      Effect.fnUntraced(function* (): Effect.fn.Return<A, E2, R | Scope.Scope> {
+      Effect.gen(function* () {
         const stdin = yield* Queue.unbounded<Uint8Array, Cause.Done>()
         const stdout = yield* Queue.unbounded<string | Uint8Array>()
         const lines = yield* Queue.unbounded<string>()
@@ -440,7 +475,9 @@ export const withStdioServer =
           Effect.scoped,
           Effect.forkScoped
         )
-        yield* Effect.raceFirst(Deferred.await(serverLayerBuilt), Fiber.join(serverFiber)).pipe(
+        yield* serverLayerBuilt.pipe(
+          Deferred.await,
+          Effect.raceFirst(Fiber.join(serverFiber)),
           Effect.catch(dieAs("build the server layer"))
         )
         yield* Stream.fromQueue(stdout).pipe(
@@ -464,7 +501,7 @@ export const withStdioServer =
           serverExit: Fiber.await(serverFiber),
           metadata
         })
-      })()
+      })
     )
 
 /**
@@ -479,7 +516,8 @@ export const withStdioServer =
  *
  * **Example** (Drive a host over stdio)
  *
- * ```ts check
+ * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as Layer from "effect/Layer"
  *
  * import { withStdioHost } from "@beep/mcp-kit/test/ConformanceTestKit"
@@ -490,6 +528,7 @@ export const withStdioServer =
  *   registrations: Layer.empty,
  *   tool: { name: "echo", arguments: {}, invalidArguments: {} }
  * })((io) => io.close)
+ * Effect.isEffect(program) // => true
  * ```
  *
  * @category programs
@@ -519,13 +558,14 @@ export const withStdioHost = <E>(host: ConformanceHost<E>) =>
  *
  * **Example** (Connect inside a stdio harness)
  *
- * ```ts check
+ * ```ts
  * import * as Effect from "effect/Effect"
  * import * as Layer from "effect/Layer"
  *
  * import { connectStdio, withStdioServer } from "@beep/mcp-kit/test/ConformanceTestKit"
  *
  * const program = withStdioServer(Layer.empty)((io) => connectStdio(io).pipe(Effect.scoped))
+ * Effect.isEffect(program) // => true
  * ```
  *
  * @category constructors
@@ -592,7 +632,7 @@ const isStoppedCleanly = (exit: Exit.Exit<never, unknown>): boolean =>
  *
  * **Example** (Register under a public fixture scope)
  *
- * ```ts check
+ * ```ts
  * import { it } from "@effect/vitest"
  * import * as Effect from "effect/Effect"
  * import * as Layer from "effect/Layer"
@@ -604,6 +644,7 @@ const isStoppedCleanly = (exit: Exit.Exit<never, unknown>): boolean =>
  *   const fixture = Layer.effectDiscard(Effect.addFinalizer(() => Effect.log("Conformance fixture closed")))
  *   it.layer(fixture)((scopedIt) => conformance2026({ ...host, tester: scopedIt }))
  * }
+ * typeof registerScopedHost // => "function"
  * ```
  *
  * @category programs

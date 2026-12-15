@@ -9,9 +9,10 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { WebAnnotation } from "@beep/rdf/Adapters/WebAnnotation"
-import { Dataset, makeDataset, makeLiteral, makeNamedNode, makeQuad, Quad } from "@beep/rdf/Rdf"
+import { Dataset, Quad, makeDataset, makeLiteral, makeNamedNode, makeQuad } from "@beep/rdf/Rdf"
 import { getSemanticSchemaMetadata } from "@beep/rdf/SemanticSchemaMetadata"
 import { RDF_TYPE } from "@beep/rdf/Vocab/Rdf"
 import * as CanonicalizationServiceModule from "@beep/semantic-web/services/canonicalization"
@@ -72,7 +73,7 @@ const DatasetCaseArbitrary = DatasetArbitrary.pipe(
 const requestFields = {
   dataset: DatasetArbitrary,
   algorithm: Arbitrary.schema(CanonicalizationAlgorithm),
-  workLimit: Arbitrary.schema(S.Option(S.Natural))
+  workLimit: Arbitrary.schema(S.Natural.pipe(S.Option))
 }
 const CanonicalizeDatasetRequestArbitrary = Arbitrary.all(requestFields).pipe(
   Arbitrary.map((fields) => CanonicalizeDatasetRequest.make(fields))
@@ -104,7 +105,7 @@ describe("Services and Surface", () => {
   it("keeps the service modules' surface curated to the service contracts", () => {
     const surface = pipe(
       [CanonicalizationServiceModule, ShaclValidationServiceModule, SparqlQueryServiceModule],
-      A.flatMap((contract) => R.keys(contract)),
+      A.flatMap((contract) => Struct.keys(contract)),
       A.sort(Order.String)
     )
     expect(surface).toEqual(

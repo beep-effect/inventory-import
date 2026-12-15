@@ -12,8 +12,8 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import { jsonCollection } from "@beep/schema/Wire"
 
+import { PosInt } from "../PosInt/PosInt.schema.ts"
 import { $I } from "../internal/identity.ts"
-import { PosInt } from "../internal/posInt.ts"
 
 /**
  * Whether this versioned plain-text grammar was fully applied to the supplied text.

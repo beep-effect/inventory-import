@@ -334,8 +334,35 @@ export interface ToolCallRequest {
  */
 export interface TierGateShape {
   readonly evaluate: (request: ToolCallRequest) => Effect.Effect<TierGateVerdict>
+  /** Records how an approved dispatch settled; total, so it never fails the dispatch. */
   readonly recordOutcome: {
+    /**
+     * Data-last: fix the settlement, then name the request.
+     *
+     * **Example** (Record a completed dispatch in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import type { TierGateShape, ToolCallRequest } from "@beep/mcp-kit/TierGate"
+     *
+     * const settle = (gate: TierGateShape, request: ToolCallRequest) =>
+     *   Effect.succeed(request).pipe(Effect.flatMap(gate.recordOutcome("Completed")))
+     * typeof settle // => "function"
+     * ```
+     */
     (settlement: TierGateSettlement): (self: ToolCallRequest) => Effect.Effect<void>
+    /**
+     * Data-first: the request and its settlement.
+     *
+     * **Example** (Record a failed dispatch)
+     *
+     * ```ts
+     * import type { TierGateShape, ToolCallRequest } from "@beep/mcp-kit/TierGate"
+     *
+     * const settle = (gate: TierGateShape, request: ToolCallRequest) => gate.recordOutcome(request, "Failed")
+     * typeof settle // => "function"
+     * ```
+     */
     (self: ToolCallRequest, settlement: TierGateSettlement): Effect.Effect<void>
   }
 }
@@ -347,14 +374,15 @@ export interface TierGateShape {
  *
  * ```ts
  * import * as Effect from "effect/Effect"
- * import * as O from "effect/Option"
  *
  * import { fromApprovedToolsPolicy, TierGate, TierGatePolicy } from "@beep/mcp-kit/TierGate"
  *
- * const program = TierGate.asEffect().pipe(
- *   Effect.map((gate) => typeof gate.evaluate),
- *   Effect.provideService(TierGate, TierGate.of(fromApprovedToolsPolicy(TierGatePolicy.make({ approvedTools: [] }))))
- * )
+ * const policy = TierGatePolicy.make({ approvedTools: [] })
+ * const gate = TierGate.of(fromApprovedToolsPolicy(policy))
+ * const program = Effect.gen(function* () {
+ *   const service = yield* TierGate
+ *   return typeof service.evaluate
+ * }).pipe(Effect.provideService(TierGate, gate))
  *
  * Effect.runSync(program) // => "function"
  * ```
@@ -489,8 +517,17 @@ export const fromApprovedToolsPolicy = (policy: TierGatePolicy): TierGateShape =
   return { evaluate, recordOutcome }
 }
 
+export type TierGateDispatchResult<A> = Data.TaggedEnum<{
+  readonly Dispatched: { readonly value: A; readonly audit: TierGateAuditRecord }
+  readonly Refused: { readonly audit: TierGateAuditRecord }
+}>
+
+interface TierGateDispatchResultDefinition extends Data.TaggedEnum.WithGenerics<1> {
+  readonly taggedEnum: TierGateDispatchResult<this["A"]>
+}
+
 /**
- * The result of dispatching a `tools/call` request through the tier gate.
+ * The result of dispatching a `tools/call` request through the tier gate, with its constructors and matchers.
  *
  * **Details**
  *
@@ -519,20 +556,6 @@ export const fromApprovedToolsPolicy = (policy: TierGatePolicy): TierGateShape =
  * const result: TierGateDispatchResult<string> = TierGateDispatchResult.Dispatched({ value: "deleted", audit })
  * TierGateDispatchResult.$is("Dispatched")(result) // => true
  * ```
- *
- * @category models
- */
-export type TierGateDispatchResult<A> = Data.TaggedEnum<{
-  readonly Dispatched: { readonly value: A; readonly audit: TierGateAuditRecord }
-  readonly Refused: { readonly audit: TierGateAuditRecord }
-}>
-
-interface TierGateDispatchResultDefinition extends Data.TaggedEnum.WithGenerics<1> {
-  readonly taggedEnum: TierGateDispatchResult<this["A"]>
-}
-
-/**
- * Tagged-enum constructors and matchers for {@link TierGateDispatchResult}.
  *
  * **Example** (Construct a refused result)
  *
@@ -688,10 +711,12 @@ export const withEnabledWhenApprovedTool: {
    *
    * ```ts
    * import * as Tool from "effect/ai/Tool"
+   * import { pipe } from "effect/Function"
    *
    * import { TierGatePolicy, withEnabledWhenApprovedTool } from "@beep/mcp-kit/TierGate"
    *
-   * const listed = Tool.make("delete_document").pipe(
+   * const listed = pipe(
+   *   Tool.make("delete_document"),
    *   withEnabledWhenApprovedTool(TierGatePolicy.make({ approvedTools: [] }))
    * )
    * listed.name // => "delete_document"

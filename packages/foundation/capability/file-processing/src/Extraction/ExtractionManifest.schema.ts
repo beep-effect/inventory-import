@@ -20,6 +20,15 @@ import { FileFormatFamily, FileProcessingSkipReason, SelectedStrategy } from "..
 import { $I } from "../internal/identity.ts"
 import { SourceProcessingStatus } from "./Extraction.schema.ts"
 
+const jsonLineCodec = <Schema extends S.Constraint>(schema: Schema) =>
+  S.fromJsonString(schema).pipe(
+    withStatics((json) => ({
+      decodeUnknownEffect: S.decodeUnknownEffect(json),
+      encodeEffect: S.encodeEffect(json),
+      encodeUnknownEffect: S.encodeUnknownEffect(json)
+    }))
+  )
+
 /**
  * JSONL-safe succeeded source processing record emitted by the CLI proof.
  *
@@ -255,15 +264,7 @@ export const SourceProcessingRecord = S.Union([
   FailedSourceProcessingRecord
 ]).pipe(
   S.toTaggedUnion("status"),
-  withStatics((schema) => ({
-    FromJson: S.fromJsonString(schema).pipe(
-      withStatics((json) => ({
-        decodeUnknownEffect: S.decodeUnknownEffect(json),
-        encodeEffect: S.encodeEffect(json),
-        encodeUnknownEffect: S.encodeUnknownEffect(json)
-      }))
-    )
-  })),
+  withStatics((schema) => ({ FromJson: jsonLineCodec(schema) })),
   $I.annotate("SourceProcessingRecord", {
     description: "JSONL-safe source processing record emitted by the CLI proof."
   })
@@ -484,15 +485,7 @@ export const FileProcessingFailureRecord = S.Union([
   FailedFileProcessingFailureRecord
 ]).pipe(
   S.toTaggedUnion("status"),
-  withStatics((schema) => ({
-    FromJson: S.fromJsonString(schema).pipe(
-      withStatics((json) => ({
-        decodeUnknownEffect: S.decodeUnknownEffect(json),
-        encodeEffect: S.encodeEffect(json),
-        encodeUnknownEffect: S.encodeUnknownEffect(json)
-      }))
-    )
-  })),
+  withStatics((schema) => ({ FromJson: jsonLineCodec(schema) })),
   $I.annotate("FileProcessingFailureRecord", {
     description: "JSONL-safe sanitized skipped or failed source record."
   })
@@ -546,13 +539,7 @@ export class ChildArtifactRecord extends S.Opaque<ChildArtifactRecord, { readonl
     })
   )
 ) {
-  static readonly FromJson = S.fromJsonString(ChildArtifactRecord).pipe(
-    withStatics((json) => ({
-      decodeUnknownEffect: S.decodeUnknownEffect(json),
-      encodeEffect: S.encodeEffect(json),
-      encodeUnknownEffect: S.encodeUnknownEffect(json)
-    }))
-  )
+  static readonly FromJson = jsonLineCodec(ChildArtifactRecord)
 }
 
 export declare namespace ChildArtifactRecord {
@@ -612,13 +599,7 @@ export class FileProcessingCoverageSummary extends S.Opaque<
     })
   )
 ) {
-  static readonly FromJson = S.fromJsonString(FileProcessingCoverageSummary).pipe(
-    withStatics((json) => ({
-      decodeUnknownEffect: S.decodeUnknownEffect(json),
-      encodeEffect: S.encodeEffect(json),
-      encodeUnknownEffect: S.encodeUnknownEffect(json)
-    }))
-  )
+  static readonly FromJson = jsonLineCodec(FileProcessingCoverageSummary)
 }
 
 export declare namespace FileProcessingCoverageSummary {
@@ -700,13 +681,7 @@ export class ProcessRunManifest extends S.Opaque<ProcessRunManifest, { readonly 
     })
   )
 ) {
-  static readonly FromJson = S.fromJsonString(ProcessRunManifest).pipe(
-    withStatics((json) => ({
-      decodeUnknownEffect: S.decodeUnknownEffect(json),
-      encodeEffect: S.encodeEffect(json),
-      encodeUnknownEffect: S.encodeUnknownEffect(json)
-    }))
-  )
+  static readonly FromJson = jsonLineCodec(ProcessRunManifest)
 }
 
 export declare namespace ProcessRunManifest {

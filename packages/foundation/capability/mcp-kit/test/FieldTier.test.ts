@@ -15,10 +15,10 @@ import * as Str from "effect/String"
 
 import {
   ColumnarEnvelope,
-  defineFieldTiers,
-  estimateJsonSize,
   FetchableHandle,
   FieldProjectionOutcome,
+  defineFieldTiers,
+  estimateJsonSize,
   projectFieldTier,
   projectWithinBudget,
   toColumnarEnvelope

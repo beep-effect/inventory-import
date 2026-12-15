@@ -13,7 +13,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { PosInt } from "../internal/posInt.ts"
+import { PosInt } from "../PosInt/PosInt.schema.ts"
 import { SourceTextResolverError } from "./SourceText.errors.ts"
 import type { ResolvedSourceText } from "./SourceText.schema.ts"
 import { SOURCE_TEXT_PAGE_CODE_UNITS, SourceTextPage } from "./SourceText.schema.ts"

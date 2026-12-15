@@ -17,18 +17,20 @@ import {
   PageOcrTiming
 } from "@beep/file-processing/PageOcr/PageOcrSchema"
 import type { PageOcrEngineShape } from "@beep/file-processing/PageOcr/PageOcrService"
-import { makePageOcrServiceLayer, PageOcrService, recognizePage } from "@beep/file-processing/PageOcr/PageOcrService"
+import { PageOcrService, makePageOcrServiceLayer, recognizePage } from "@beep/file-processing/PageOcr/PageOcrService"
 
 const hex = Str.repeat(64)("a")
 const digest = ContentDigest.make(`sha256:${hex}`)
 const operationId = OperationId.make(`operation:${hex}`)
 const sourceArtifactId = ArtifactId.make(`artifact:${hex}`)
+// Tesseract names its trained data by ISO 639-2 code, not by a reader's language tag.
+const tesseractEnglish = "eng"
 
 const imageInput = { bytes: new Uint8Array([137, 80, 78, 71]), digest, dpi: 300, mediaType: "image/png" }
 
 const requestInput = {
   image: imageInput,
-  languages: ["eng"],
+  languages: [tesseractEnglish],
   operationId,
   pageCount: 2,
   pageNumber: 1,
@@ -63,7 +65,7 @@ const baselineIdentity = PageOcrEngineIdentity.make({
 const makeRequest = (): PageOcrRequest =>
   PageOcrRequest.make({
     image: PageImage.make({ bytes: imageInput.bytes, digest, dpi: 300, mediaType: "image/png" }),
-    languages: ["eng"],
+    languages: [tesseractEnglish],
     operationId,
     pageCount: 2,
     pageNumber: 1,

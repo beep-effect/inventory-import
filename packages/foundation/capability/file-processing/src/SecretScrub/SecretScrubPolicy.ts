@@ -19,7 +19,7 @@ import { $I } from "../internal/identity.ts"
 import type { SecretRetentionRecord, SecretScrubResult } from "./SecretScrub.schema.ts"
 import { SecretCoverage, SecretResidue, SecretRetentionClass } from "./SecretScrub.schema.ts"
 
-const PromptText = S.String.pipe(
+const PromptAdmissibleText = S.String.pipe(
   S.brand("FileProcessingPromptAdmissibleText"),
   withStatics((schema) => ({
     decodeOption: S.decodeOption(schema)
@@ -71,7 +71,7 @@ export const promptTextFromScrub = (result: SecretScrubResult): O.Option<PromptA
   SecretCoverage.is.Known(result.coverage) &&
   SecretResidue.is.Clear(result.residue) &&
   A.isReadonlyArrayEmpty(Bank.detectCredentials(result.sanitizedText))
-    ? PromptText.decodeOption(result.sanitizedText)
+    ? PromptAdmissibleText.decodeOption(result.sanitizedText)
     : O.none()
 
 /**
@@ -98,7 +98,8 @@ export const secretRetentionDeadline = (record: SecretRetentionRecord): number =
   SecretRetentionClass.match(record.retentionClass, {
     TransientRaw: () => record.createdAtEpochMillis + Duration.toMillis(Duration.days(7)),
     ScrubProof: () => record.createdAtEpochMillis + Duration.toMillis(Duration.days(30)),
-    Audit: () => DateTime.toEpochMillis(DateTime.add(DateTime.makeUnsafe(record.createdAtEpochMillis), { months: 12 }))
+    Audit: () =>
+      DateTime.makeUnsafe(record.createdAtEpochMillis).pipe(DateTime.add({ months: 12 }), DateTime.toEpochMillis)
   })
 
 /**

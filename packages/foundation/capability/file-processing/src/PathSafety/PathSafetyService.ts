@@ -188,19 +188,25 @@ const resolveCandidateWithinCanonicalRoot: (
  *
  * **Example** (Resolve a candidate under a root)
  *
- * ```ts check
+ * ```ts
  * import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
  * import * as NodePath from "@effect/platform-node/NodePath"
  * import { resolvePathWithinRoot } from "@beep/file-processing/PathSafety/PathSafetyService"
  * import * as Effect from "effect/Effect"
+ * import * as FileSystem from "effect/FileSystem"
  * import * as Layer from "effect/Layer"
  * import * as Str from "effect/String"
  *
- * const program = resolvePathWithinRoot({ root: ".", candidate: "README.md" }).pipe(
- *   Effect.map(Str.endsWith("README.md")),
- *   Effect.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer))
- * )
- * // => an Effect that succeeds with true
+ * const program = Effect.gen(function* () {
+ *   const fs = yield* FileSystem.FileSystem
+ *   const root = yield* fs.makeTempDirectoryScoped()
+ *   yield* fs.writeFileString(`${root}/README.md`, "hello")
+ *   const resolved = yield* resolvePathWithinRoot({ root, candidate: "README.md" })
+ *   return Str.endsWith("/README.md")(resolved)
+ * })
+ *
+ * const nodeLayer = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
+ * await Effect.runPromise(program.pipe(Effect.scoped, Effect.provide(nodeLayer))) // => true
  * ```
  *
  * @category programs
@@ -234,20 +240,25 @@ export const resolvePathWithinRoot: (options: {
  *
  * **Example** (Resolve under a pinned root)
  *
- * ```ts check
+ * ```ts
  * import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
  * import * as NodePath from "@effect/platform-node/NodePath"
  * import { resolvePathWithinCanonicalRoot } from "@beep/file-processing/PathSafety/PathSafetyService"
  * import * as Effect from "effect/Effect"
  * import * as FileSystem from "effect/FileSystem"
  * import * as Layer from "effect/Layer"
+ * import * as Str from "effect/String"
  *
- * const program = FileSystem.FileSystem.pipe(
- *   Effect.flatMap((fs) => fs.realPath(".")),
- *   Effect.flatMap((canonicalRoot) => resolvePathWithinCanonicalRoot({ canonicalRoot, candidate: "README.md" })),
- *   Effect.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer))
- * )
- * // => an Effect that succeeds with the canonical README.md path
+ * const program = Effect.gen(function* () {
+ *   const fs = yield* FileSystem.FileSystem
+ *   const canonicalRoot = yield* fs.makeTempDirectoryScoped().pipe(Effect.flatMap(fs.realPath))
+ *   yield* fs.writeFileString(`${canonicalRoot}/README.md`, "hello")
+ *   const resolved = yield* resolvePathWithinCanonicalRoot({ canonicalRoot, candidate: "README.md" })
+ *   return Str.startsWith(canonicalRoot)(resolved)
+ * })
+ *
+ * const nodeLayer = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
+ * await Effect.runPromise(program.pipe(Effect.scoped, Effect.provide(nodeLayer))) // => true
  * ```
  *
  * @category programs
@@ -369,7 +380,7 @@ const writeWithinCanonicalRootAtomically: (
  *
  * **Example** (Write atomically under a pinned root)
  *
- * ```ts check
+ * ```ts
  * import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
  * import * as NodePath from "@effect/platform-node/NodePath"
  * import { writeFileWithinCanonicalRootAtomically } from "@beep/file-processing/PathSafety/PathSafetyService"
@@ -377,18 +388,19 @@ const writeWithinCanonicalRootAtomically: (
  * import * as FileSystem from "effect/FileSystem"
  * import * as Layer from "effect/Layer"
  *
- * const program = FileSystem.FileSystem.pipe(
- *   Effect.flatMap((fs) => fs.realPath(".")),
- *   Effect.flatMap((canonicalRoot) =>
- *     writeFileWithinCanonicalRootAtomically({
- *       canonicalRoot,
- *       candidate: "artifacts/report.txt",
- *       bytes: new TextEncoder().encode("ready")
- *     })
- *   ),
- *   Effect.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer))
- * )
- * // => an Effect that succeeds with the canonical artifacts/report.txt path
+ * const program = Effect.gen(function* () {
+ *   const fs = yield* FileSystem.FileSystem
+ *   const canonicalRoot = yield* fs.makeTempDirectoryScoped().pipe(Effect.flatMap(fs.realPath))
+ *   const written = yield* writeFileWithinCanonicalRootAtomically({
+ *     canonicalRoot,
+ *     candidate: "artifacts/report.txt",
+ *     bytes: new TextEncoder().encode("ready")
+ *   })
+ *   return yield* fs.readFileString(written)
+ * })
+ *
+ * const nodeLayer = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
+ * await Effect.runPromise(program.pipe(Effect.scoped, Effect.provide(nodeLayer))) // => "ready"
  * ```
  *
  * @category programs
@@ -431,19 +443,27 @@ export const writeFileWithinCanonicalRootAtomically: (options: {
  *
  * **Example** (Write atomically under a root)
  *
- * ```ts check
+ * ```ts
  * import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
  * import * as NodePath from "@effect/platform-node/NodePath"
  * import { writeFileWithinRootAtomically } from "@beep/file-processing/PathSafety/PathSafetyService"
  * import * as Effect from "effect/Effect"
+ * import * as FileSystem from "effect/FileSystem"
  * import * as Layer from "effect/Layer"
  *
- * const program = writeFileWithinRootAtomically({
- *   root: ".",
- *   candidate: "artifacts/report.txt",
- *   bytes: new TextEncoder().encode("ready")
- * }).pipe(Effect.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)))
- * // => an Effect that succeeds with the canonical artifacts/report.txt path
+ * const program = Effect.gen(function* () {
+ *   const fs = yield* FileSystem.FileSystem
+ *   const root = yield* fs.makeTempDirectoryScoped()
+ *   const written = yield* writeFileWithinRootAtomically({
+ *     root,
+ *     candidate: "artifacts/report.txt",
+ *     bytes: new TextEncoder().encode("ready")
+ *   })
+ *   return yield* fs.readFileString(written)
+ * })
+ *
+ * const nodeLayer = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
+ * await Effect.runPromise(program.pipe(Effect.scoped, Effect.provide(nodeLayer))) // => "ready"
  * ```
  *
  * @category programs

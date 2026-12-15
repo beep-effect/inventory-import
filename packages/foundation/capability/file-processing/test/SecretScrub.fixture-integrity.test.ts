@@ -10,10 +10,10 @@ import { assertTrue, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 
 import {
-  canaryBuilders,
   ConsumerRedactionFixture,
-  consumerRedactionFixtures,
   SecretScrubFixture,
+  canaryBuilders,
+  consumerRedactionFixtures,
   secretScrubFixtures
 } from "./fixtures/SecretScrub.fixtures.ts"
 import { countCanaries } from "./support/CanaryScan.ts"

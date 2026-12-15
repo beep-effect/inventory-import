@@ -10,8 +10,8 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ArtifactId, OperationId } from "../Artifact/Artifact.schema.ts"
+import { PosInt } from "../PosInt/PosInt.schema.ts"
 import { $I } from "../internal/identity.ts"
-import { PosInt } from "../internal/posInt.ts"
 
 /**
  * Failure reasons for one page OCR request, free of driver and device detail.

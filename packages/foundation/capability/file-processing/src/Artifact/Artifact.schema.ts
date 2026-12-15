@@ -21,6 +21,13 @@ const artifactNamePattern = /^[^/\\\u0000]+$/u
 const artifactExtensionArbitraryPattern = /^[a-z0-9][a-z0-9-]{0,15}$/
 const artifactNameArbitraryPattern = /^[a-z0-9][a-z0-9-]{0,23}\.[a-z0-9][a-z0-9-]{0,15}$/
 
+const identifierStatics = <Schema extends S.Constraint>(schema: Schema) => ({
+  decodeEffect: S.decodeEffect(schema),
+  decodeUnknownEffect: S.decodeUnknownEffect(schema),
+  encodeEffect: S.encodeEffect(schema),
+  is: S.is(schema)
+})
+
 const ArtifactExtension = S.Union([
   FileExtension,
   S.NonEmptyString.check(
@@ -89,12 +96,7 @@ export const ArtifactId = S.TemplateLiteral(["artifact:", Sha256Hex]).pipe(
   $I.annotate("ArtifactId", {
     description: "A stable file-processing artifact identifier derived from a SHA-256 content digest."
   }),
-  withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema),
-    decodeUnknownEffect: S.decodeUnknownEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    is: S.is(schema)
-  }))
+  withStatics(identifierStatics)
 )
 
 export type ArtifactId = typeof ArtifactId.Type
@@ -130,12 +132,7 @@ export const OperationId = S.TemplateLiteral(["operation:", Sha256Hex]).pipe(
   $I.annotate("OperationId", {
     description: "A stable file-processing operation identifier derived from operation inputs."
   }),
-  withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema),
-    decodeUnknownEffect: S.decodeUnknownEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    is: S.is(schema)
-  }))
+  withStatics(identifierStatics)
 )
 
 export type OperationId = typeof OperationId.Type
@@ -171,12 +168,7 @@ export const ContentDigest = Sha256PrefixedDigest.pipe(
   $I.annotate("ContentDigest", {
     description: "A SHA-256 content digest using the sha256:<hex> representation."
   }),
-  withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema),
-    decodeUnknownEffect: S.decodeUnknownEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    is: S.is(schema)
-  }))
+  withStatics(identifierStatics)
 )
 
 export type ContentDigest = typeof ContentDigest.Type

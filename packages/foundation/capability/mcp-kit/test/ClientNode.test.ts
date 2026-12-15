@@ -36,7 +36,10 @@ const fakeSpawner = (io: StdioHost) =>
         isRunning: Effect.succeed(true),
         kill: () => Effect.void,
         stdin: Sink.forEach((bytes: Uint8Array) => io.sendChunk(bytes)),
-        stdout: Stream.encodeText(Stream.map(io.lines, (line) => `${line}\n`)),
+        stdout: io.lines.pipe(
+          Stream.map((line) => `${line}\n`),
+          Stream.encodeText
+        ),
         stderr: Stream.empty,
         all: Stream.empty,
         getInputFd: () => Sink.drain,

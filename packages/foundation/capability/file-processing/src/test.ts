@@ -17,9 +17,9 @@ import { DetectionResult } from "./Operation/Operation.schema.ts"
 import { deriveArchiveChildArtifact } from "./Operation/OperationConstructors.ts"
 import type { FileProcessingEngineShape } from "./Service/FileProcessingService.ts"
 import {
-  classifyFormatFromExtension,
   FileFormatFamily,
-  FileProcessingEngineDescriptor
+  FileProcessingEngineDescriptor,
+  classifyFormatFromExtension
 } from "./Strategy/Strategy.schema.ts"
 
 /**

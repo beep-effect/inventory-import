@@ -20,7 +20,7 @@ import * as Toolkit from "effect/ai/Toolkit"
 
 import { ApiKeyRequiredFailure, apiKeyRequiredFailure } from "@beep/mcp-kit/ApiKeyRequired"
 import { sanitizedToolkit } from "@beep/mcp-kit/SanitizedSpan"
-import { resolveSourceCredential, SourceAuthRegistration } from "@beep/mcp-kit/SourceAuth"
+import { SourceAuthRegistration, resolveSourceCredential } from "@beep/mcp-kit/SourceAuth"
 import { withJsonText } from "@beep/schema/Wire"
 
 import { FixtureConfigUnreadable } from "./fixtures/FixtureHost.ts"

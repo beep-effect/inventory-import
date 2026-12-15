@@ -10,7 +10,6 @@ import { assertInclude, assertTrue, deepStrictEqual, strictEqual } from "@effect
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -46,11 +45,11 @@ import { makeFileProcessingServiceLayer } from "@beep/file-processing/Service/Fi
 import type { FileProcessingService } from "@beep/file-processing/Service/FileProcessingService"
 import { extractFile, processFile } from "@beep/file-processing/Service/FileProcessingService"
 import {
+  FileFormatFamily,
+  StrategyPreference,
   classifyFormatFromExtension,
   classifyFormatFromMediaType,
-  classifySourceFormat,
-  FileFormatFamily,
-  StrategyPreference
+  classifySourceFormat
 } from "@beep/file-processing/Strategy/Strategy"
 import { TestFileProcessingEngine } from "@beep/file-processing/test"
 import { Sha256PrefixedDigest } from "@beep/schema/Sha256"
@@ -213,11 +212,11 @@ describe("@beep/file-processing", () => {
   it.effect(
     "rejects invalid TextSpan offsets at decode",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const negative = yield* Effect.exit(TextSpan.decodeUnknownEffect({ endOffset: 1, startOffset: -1, text: "bad" }))
-      const inverted = yield* Effect.exit(TextSpan.decodeUnknownEffect({ endOffset: 1, startOffset: 2, text: "bad" }))
+      const negative = yield* Effect.flip(TextSpan.decodeUnknownEffect({ endOffset: 1, startOffset: -1, text: "bad" }))
+      const inverted = yield* Effect.flip(TextSpan.decodeUnknownEffect({ endOffset: 1, startOffset: 2, text: "bad" }))
 
-      assertTrue(Exit.isFailure(negative))
-      assertTrue(Exit.isFailure(inverted))
+      assertTrue(S.isSchemaError(negative))
+      assertTrue(S.isSchemaError(inverted))
     })
   )
 

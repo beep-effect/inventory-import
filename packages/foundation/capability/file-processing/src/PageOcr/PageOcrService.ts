@@ -86,8 +86,38 @@ export interface PageOcrEngineShape {
  */
 export interface PageOcrServiceShape {
   readonly engines: ReadonlyArray<PageOcrEngineIdentity>
+  /** Reads one page with the engine that has the given id, never another engine. */
   readonly recognizePage: {
+    /**
+     * Data-last: fix the request, then name the engine.
+     *
+     * **Example** (Read a page once the engine is chosen)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import type { PageOcrRequest } from "@beep/file-processing/PageOcr/PageOcrSchema"
+     * import type { PageOcrServiceShape } from "@beep/file-processing/PageOcr/PageOcrService"
+     *
+     * const readWith = (service: PageOcrServiceShape, request: PageOcrRequest) =>
+     *   Effect.succeed("tesseract/eng").pipe(Effect.flatMap(service.recognizePage(request)))
+     * typeof readWith // => "function"
+     * ```
+     */
     (request: PageOcrRequest): (self: string) => Effect.Effect<PageOcrResult, PageOcrError>
+    /**
+     * Data-first: the engine id and the request.
+     *
+     * **Example** (Read a page with the CPU baseline)
+     *
+     * ```ts
+     * import type { PageOcrRequest } from "@beep/file-processing/PageOcr/PageOcrSchema"
+     * import type { PageOcrServiceShape } from "@beep/file-processing/PageOcr/PageOcrService"
+     *
+     * const read = (service: PageOcrServiceShape, request: PageOcrRequest) =>
+     *   service.recognizePage("tesseract/eng", request)
+     * typeof read // => "function"
+     * ```
+     */
     (self: string, request: PageOcrRequest): Effect.Effect<PageOcrResult, PageOcrError>
   }
 }

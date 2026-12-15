@@ -17,7 +17,7 @@
  */
 
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -479,6 +479,7 @@ export const projectWithinBudget: {
    *
    * ```ts
    * import * as S from "effect/Schema"
+   * import * as Str from "effect/String"
    *
    * import { defineFieldTiers, FetchableHandle, FieldProjectionOutcome, projectWithinBudget } from "@beep/mcp-kit/FieldTier"
    *
@@ -489,7 +490,7 @@ export const projectWithinBudget: {
    * })
    *
    * const projected = projectWithinBudget(
-   *   { id: "doc-1", summary: "s", body: "b".repeat(100) },
+   *   { id: "doc-1", summary: "s", body: Str.repeat(100)("b") },
    *   {
    *     tiers,
    *     budgetBytes: 40,
@@ -543,7 +544,8 @@ export const projectWithinBudget: {
   (options: ProjectWithinBudgetOptions): (value: R.ReadonlyRecord<string, unknown>) => FieldProjectionOutcome
 } = dual(2, (value: R.ReadonlyRecord<string, unknown>, options: ProjectWithinBudgetOptions): FieldProjectionOutcome => {
   const budgetBytes = S.Natural.make(options.budgetBytes)
-  const inline = TIER_ORDER.pipe(
+  const inline = pipe(
+    TIER_ORDER,
     A.findFirst((tier) => {
       const projected = projectFieldTier(value, tier, options.tiers)
       return estimateJsonSize(projected) <= budgetBytes
@@ -586,7 +588,9 @@ export class ColumnarEnvelope extends S.Opaque<ColumnarEnvelope, { readonly bran
         description: "Field names, in the order each row's values appear."
       })
     ),
-    rows: S.Array(S.Array(S.Unknown)).pipe(
+    rows: S.Unknown.pipe(
+      S.Array,
+      S.Array,
       S.annotateKey({
         description: "Row values, one array per row, in `columns` order."
       })
@@ -598,10 +602,18 @@ export class ColumnarEnvelope extends S.Opaque<ColumnarEnvelope, { readonly bran
   )
 ) {
   static readonly fromRows = (rows: ReadonlyArray<R.ReadonlyRecord<string, unknown>>): ColumnarEnvelope => {
-    const columns = rows.pipe(A.flatMap(R.keys), A.dedupe)
+    const columns = pipe(rows, A.flatMap(R.keys), A.dedupe)
     return ColumnarEnvelope.make({
       columns,
-      rows: rows.pipe(A.map((row) => columns.pipe(A.map((column) => cellOf({ row, column })))))
+      rows: pipe(
+        rows,
+        A.map((row) =>
+          pipe(
+            columns,
+            A.map((column) => cellOf({ row, column }))
+          )
+        )
+      )
     })
   }
 

@@ -87,7 +87,8 @@ export declare namespace McpCallerIdentity {
  *
  * import { CurrentMcpCaller } from "@beep/mcp-kit/McpCaller"
  *
- * O.isNone(Effect.runSync(CurrentMcpCaller)) // => true
+ * const caller = Effect.runSync(CurrentMcpCaller)
+ * O.isNone(caller) // => true
  * ```
  *
  * @category services
@@ -143,7 +144,8 @@ export declare namespace McpDispatchAnchor {
  *
  * import { CurrentMcpDispatchAnchor } from "@beep/mcp-kit/McpCaller"
  *
- * O.isNone(Effect.runSync(CurrentMcpDispatchAnchor)) // => true
+ * const anchor = Effect.runSync(CurrentMcpDispatchAnchor)
+ * O.isNone(anchor) // => true
  * ```
  *
  * @category services

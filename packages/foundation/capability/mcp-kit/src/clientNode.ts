@@ -16,7 +16,6 @@ import * as Layer from "effect/Layer"
 import type * as PlatformError from "effect/PlatformError"
 import * as Queue from "effect/Queue"
 import * as S from "effect/Schema"
-import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import type * as ChildProcess from "effect/process/ChildProcess"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -29,8 +28,11 @@ import { $I } from "./internal/identity.ts"
 const encoder = new TextEncoder()
 
 /**
- * A stdio host whose pipes failed after it started: a defect of the protocol
- * layer.
+ * A stdio host whose pipes failed after it started.
+ *
+ * **Details**
+ *
+ * A defect of the protocol layer.
  *
  * @category errors
  */
@@ -110,11 +112,7 @@ export const layerProtocolStdioCommand = (
   options: McpStdioCommandOptions
 ): Layer.Layer<RpcClient.Protocol, PlatformError.PlatformError, ChildProcessSpawner.ChildProcessSpawner> =>
   Layer.unwrap(
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      Layer.Layer<RpcClient.Protocol>,
-      PlatformError.PlatformError,
-      ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
-    > {
+    Effect.gen(function* () {
       const handle = yield* options.command
       const outbound = yield* Queue.unbounded<Uint8Array>()
       yield* Stream.fromQueue(outbound).pipe(
@@ -130,5 +128,5 @@ export const layerProtocolStdioCommand = (
         ),
         client: options.client
       })
-    })()
+    })
   )

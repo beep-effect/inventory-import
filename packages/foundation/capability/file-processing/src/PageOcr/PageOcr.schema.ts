@@ -10,8 +10,8 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { ArtifactId, ContentDigest, OperationId } from "../Artifact/Artifact.schema.ts"
+import { PosInt } from "../PosInt/PosInt.schema.ts"
 import { $I } from "../internal/identity.ts"
-import { PosInt } from "../internal/posInt.ts"
 
 /**
  * Runtime families a page OCR engine can belong to.
@@ -323,8 +323,8 @@ class PageOcrRequestBase extends S.Opaque<PageOcrRequestBase, { readonly brand: 
     sourceDigest: ContentDigest,
     textFormat: PageOcrTextFormat
   }).pipe(
-    $I.annotate("PageOcrRequest", {
-      description: "Request to read the text of one rendered page of a source artifact."
+    $I.annotate("PageOcrRequestBase", {
+      description: "The fields of a page read request, before the page number is checked against the page count."
     })
   )
 ) {}
@@ -373,6 +373,9 @@ export const PageOcrRequest = PageOcrRequestBase.check(
     }
   )
 ).pipe(
+  $I.annotate("PageOcrRequest", {
+    description: "Request to read the text of one rendered page of a source artifact."
+  }),
   withStatics((schema) => ({
     decodeUnknownResult: S.decodeUnknownResult(schema)
   }))

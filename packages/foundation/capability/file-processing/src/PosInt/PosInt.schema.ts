@@ -11,7 +11,7 @@
 
 import * as S from "effect/Schema"
 
-import { $I } from "./identity.ts"
+import { $I } from "../internal/identity.ts"
 
 /**
  * An integer greater than zero.
@@ -24,14 +24,14 @@ import { $I } from "./identity.ts"
  * **Example** (Build a positive limit)
  *
  * ```ts
- * import { PosInt } from "./posInt.ts"
+ * import { PosInt } from "@beep/file-processing/PosInt/PosInt"
  *
  * PosInt.make(25) // => 25
  * ```
  *
  * @category models
  */
-export const PosInt = S.Int.check(S.isGreaterThan(0, { message: "Expected a positive integer" })).pipe(
+export const PosInt = S.Int.check(S.isGreaterThan(0)).pipe(
   $I.annotate("PosInt", {
     description: "An integer greater than zero."
   })

@@ -19,6 +19,7 @@ const $T = Identity.make("@beep/file-processing-test")
 const value = (): string => A.join(["canary", "Alpha", "4927", "Beta"], "")
 const provider = (): string => A.join(["s", "k", "-", "canary", "Provider", "8271"], "")
 const jwt = (): string => A.join(["ey", "J", "HeaderABC", ".", "PayloadABC", ".", "SignatureABC"], "")
+const homePath = (): string => A.join(["", "home", "synthetic", "document.txt"], "/")
 
 /**
  * The builders of every exact canary the fixtures embed.
@@ -267,7 +268,7 @@ export const secretScrubFixtures = (): ReadonlyArray<SecretScrubFixture> => [
   masked({ id: "jwt", text: jwt(), sanitizedText: "[REDACTED]", categories: [count("jwt")] }),
   masked({
     id: "home-posix",
-    text: "/home/synthetic/document.txt",
+    text: homePath(),
     sanitizedText: "/home/[REDACTED]/document.txt",
     categories: [count("home-path")]
   }),

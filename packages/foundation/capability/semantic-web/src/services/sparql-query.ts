@@ -393,12 +393,10 @@ export class SparqlQueryService extends Context.Service<SparqlQueryService, Spar
 
 const execute: SparqlQueryServiceShape["execute"] = Effect.fn("UnsupportedSparqlQueryService.execute")(
   function* (): Effect.fn.Return<never, SparqlQueryError> {
-    return yield* Effect.fail(
-      SparqlQueryError.make({
-        reason: "Unimplemented",
-        message: "No SPARQL engine is wired into the v1 semantic-web package."
-      })
-    )
+    return yield* SparqlQueryError.make({
+      reason: "Unimplemented",
+      message: "No SPARQL engine is wired into the v1 semantic-web package."
+    })
   }
 )
 

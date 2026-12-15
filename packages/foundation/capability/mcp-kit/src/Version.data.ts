@@ -101,7 +101,7 @@ export const statelessMcpProtocols: A.NonEmptyReadonlyArray<McpProtocol.Protocol
  *
  * import { handshakeMcpProtocols } from "@beep/mcp-kit/Version"
  *
- * handshakeMcpProtocols.pipe(A.map((protocol) => protocol.protocolVersion))
+ * A.map(handshakeMcpProtocols, (protocol) => protocol.protocolVersion)
  * // => ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
  * ```
  *

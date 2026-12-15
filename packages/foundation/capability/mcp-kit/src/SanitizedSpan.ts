@@ -24,7 +24,7 @@ import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
-import { dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import type * as JsonSchema from "effect/JsonSchema"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -36,7 +36,7 @@ import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
-import type * as Tracer from "effect/Tracer"
+import * as Tracer from "effect/Tracer"
 import * as AiError from "effect/ai/AiError"
 import * as McpSchema from "effect/ai/McpSchema"
 import * as McpServer from "effect/ai/McpServer"
@@ -124,19 +124,21 @@ export const sanitizeTracerAttributes: {
    * ```
    */
   (tracer: Tracer.Tracer, sanitizedKeys: ReadonlyArray<string>): Tracer.Tracer
-} = dual(2, (tracer: Tracer.Tracer, sanitizedKeys: ReadonlyArray<string>): Tracer.Tracer => ({
-  ...tracer,
-  span(options) {
-    const span = tracer.span(options)
-    const record = span.attribute.bind(span)
-    span.attribute = (key: string, value: unknown): void => {
-      if (!A.contains(sanitizedKeys, key)) {
-        record(key, value)
+} = dual(2, (tracer: Tracer.Tracer, sanitizedKeys: ReadonlyArray<string>): Tracer.Tracer =>
+  Tracer.make({
+    context: tracer.context,
+    span(options) {
+      const span = tracer.span(options)
+      const record = span.attribute.bind(span)
+      span.attribute = (key: string, value: unknown): void => {
+        if (!A.contains(sanitizedKeys, key)) {
+          record(key, value)
+        }
       }
+      return span
     }
-    return span
-  }
-}))
+  })
+)
 
 /**
  * Runs `effect` inside a freshly opened span named `spanName`, created
@@ -182,7 +184,8 @@ export const withSanitizedToolSpan: {
    *
    * import { withSanitizedToolSpan } from "@beep/mcp-kit/SanitizedSpan"
    *
-   * Effect.runSync(withSanitizedToolSpan(Effect.succeed("done"), "mcp.tool.call")) // => "done"
+   * const work = Effect.succeed("done")
+   * Effect.runSync(withSanitizedToolSpan(work, "mcp.tool.call")) // => "done"
    * ```
    */
   <A, E, R>(effect: Effect.Effect<A, E, R>, spanName: string): Effect.Effect<A, E, R>
@@ -208,7 +211,7 @@ const isJsonObject = (value: unknown): value is JsonObject => P.isObject(value) 
 const localDefsRefPrefix = "#/$defs/"
 
 const decodeJsonPointerSegment = (segment: string): string =>
-  segment.pipe(Str.replaceAll("~1", "/"), Str.replaceAll("~0", "~"))
+  pipe(segment, Str.replaceAll("~1", "/"), Str.replaceAll("~0", "~"))
 
 const localDefsRefKey = (ref: string): O.Option<string> =>
   Str.startsWith(localDefsRefPrefix)(ref)
@@ -264,7 +267,7 @@ const inlineTopLevelReference = (
 
 const referencedIdentifier = (reference: {
   readonly ast: SchemaAST.AST
-  readonly identifier: string
+  readonly identifier: string | undefined
 }): string | undefined =>
   SchemaAST.isObjects(reference.ast) || SchemaAST.isArrays(reference.ast) || SchemaAST.isDeclaration(reference.ast)
     ? reference.identifier
@@ -317,8 +320,11 @@ const readCaller = (transport: {
 }
 
 /**
- * A tool's encoded result JSON cannot write: a defect the dispatch scrubs to
- * the boundary text.
+ * A tool's encoded result that JSON cannot write.
+ *
+ * **Details**
+ *
+ * A defect the dispatch scrubs to the boundary text.
  *
  * @category errors
  */
@@ -344,8 +350,11 @@ export declare namespace ToolResultUnencodable {
 }
 
 /**
- * A strict tool whose input is a raw JSON Schema, which `sanitizedToolkit`
- * cannot validate strictly: a defect that fails the layer build.
+ * A strict tool whose input is a raw JSON Schema, which sanitizedToolkit cannot validate strictly.
+ *
+ * **Details**
+ *
+ * A defect that fails the layer build.
  *
  * @category errors
  */
@@ -377,8 +386,11 @@ export declare namespace StrictDynamicToolRefused {
 }
 
 /**
- * A tool whose rendered input or output JSON Schema the MCP wire schema
- * refuses: a defect that fails the layer build.
+ * A tool whose rendered input or output JSON Schema the MCP wire schema refuses.
+ *
+ * **Details**
+ *
+ * A defect that fails the layer build.
  *
  * @category errors
  */
@@ -432,37 +444,40 @@ const plainToolResult = (result: Tool.HandlerResult<Tool.Any>): Effect.Effect<Mc
 const failureOriginOf = (result: Tool.HandlerResult<Tool.Any>): Tool.FailureOrigin =>
   P.isUndefined(result.failureOrigin) ? "result" : result.failureOrigin
 
-const projectToolResult = (result: Tool.HandlerResult<Tool.Any>): Effect.Effect<McpSchema.CallToolResult, unknown> =>
-  result.isFailure && result.failureOrigin !== "handler"
-    ? Effect.failCause(
-        Cause.annotate(Cause.fail(result.result), Context.make(Toolkit.FailureOrigin, failureOriginOf(result)))
-      )
-    : translateApiKeyRequired(
-        ToolHandlerPayload.make({ result: result.result, encodedResult: result.encodedResult })
-      ).pipe(
-        O.match({
-          onNone: () => plainToolResult(result),
-          onSome: Effect.succeed
-        })
-      )
+const projectToolResult =
+  <R>(classify: (cause: Cause.Cause<unknown>) => Effect.Effect<McpSchema.CallToolResult, McpSchema.InvalidParams, R>) =>
+  (result: Tool.HandlerResult<Tool.Any>): Effect.Effect<McpSchema.CallToolResult, McpSchema.InvalidParams, R> =>
+    result.isFailure && result.failureOrigin !== "handler"
+      ? classify(
+          Cause.fail(result.result).pipe(Cause.annotate(Context.make(Toolkit.FailureOrigin, failureOriginOf(result))))
+        )
+      : translateApiKeyRequired(
+          ToolHandlerPayload.make({ result: result.result, encodedResult: result.encodedResult })
+        ).pipe(
+          O.match({
+            onNone: () => plainToolResult(result),
+            onSome: Effect.succeed
+          })
+        )
 
 const makeInternalToolError =
   (services: Context.Context<never>) =>
   (cause: Cause.Cause<unknown>): Effect.Effect<McpSchema.CallToolResult> =>
-    Result.match(Cause.findFail(cause), {
-      onFailure: (rest) =>
-        Cause.hasDies(cause) ? reportInternalToolError({ cause, services }) : Effect.failCause(rest),
-      onSuccess: () => reportInternalToolError({ cause, services })
-    })
+    cause.pipe(
+      Cause.findFail,
+      Result.match({
+        onFailure: (rest) => (Cause.hasDies(cause) ? reportInternalToolError(services)(cause) : Effect.failCause(rest)),
+        onSuccess: () => reportInternalToolError(services)(cause)
+      })
+    )
 
-const reportInternalToolError = (report: {
-  readonly cause: Cause.Cause<unknown>
-  readonly services: Context.Context<never>
-}): Effect.Effect<McpSchema.CallToolResult> =>
-  Effect.logError(report.cause).pipe(
-    Effect.andThen(ErrorReporter.report(report.cause).pipe(Effect.provideContext(report.services))),
-    Effect.as(boundaryFailureResult)
-  )
+const reportInternalToolError =
+  (services: Context.Context<never>) =>
+  (cause: Cause.Cause<unknown>): Effect.Effect<McpSchema.CallToolResult> =>
+    Effect.logError(cause).pipe(
+      Effect.andThen(ErrorReporter.report(cause).pipe(Effect.provideContext(services))),
+      Effect.as(boundaryFailureResult)
+    )
 
 const declaredFailureResult = <R>(declared: {
   readonly error: unknown
@@ -492,19 +507,22 @@ const makeToolFailureClassifier = <Tools extends Record<string, Tool.Any>>(class
   return (
     cause: Cause.Cause<unknown>
   ): Effect.Effect<McpSchema.CallToolResult, McpSchema.InvalidParams, Tool.HandlerServices<Tools[keyof Tools]>> =>
-    Result.match(Cause.findFail(cause), {
-      onFailure: () => internalToolError(cause),
-      onSuccess: (failure) => {
-        const error = failure.error
-        const origin = Context.get(Cause.reasonAnnotations(failure), Toolkit.FailureOrigin)
-        if (origin === "parameters" && isParameterValidationError(error)) {
-          return Effect.fail(McpSchema.InvalidParams.make({ message: error.reason.message }))
+    cause.pipe(
+      Cause.findFail,
+      Result.match({
+        onFailure: () => internalToolError(cause),
+        onSuccess: (failure) => {
+          const error = failure.error
+          const origin = Context.get(Cause.reasonAnnotations(failure), Toolkit.FailureOrigin)
+          if (origin === "parameters" && isParameterValidationError(error)) {
+            return Effect.fail(McpSchema.InvalidParams.make({ message: error.reason.message }))
+          }
+          return origin === "handler" && isDeclaredFailure(error)
+            ? declaredFailureResult({ error, encodeFailure }).pipe(Effect.catchCause(internalToolError))
+            : internalToolError(cause)
         }
-        return origin === "handler" && isDeclaredFailure(error)
-          ? declaredFailureResult({ error, encodeFailure }).pipe(Effect.catchCause(internalToolError))
-          : internalToolError(cause)
-      }
-    })
+      })
+    )
 }
 
 interface WireToolSchemas {
@@ -527,7 +545,7 @@ const wireToolSchemas = Effect.fnUntraced(function* (tool: Tool.Any): Effect.fn.
     )
   }
   const refused = () => Effect.die(WireToolSchemaRefused.make({ tool: tool.name }))
-  const outputSchema = yield* S.decodeUnknownEffect(McpSchema.ToolOutputJson)(
+  const outputSchema = yield* S.decodeEffect(McpSchema.ToolOutputJson)(
     toolJsonSchema({ schema: tool.successSchema, strict: false })
   ).pipe(Effect.catch(refused))
   const inputJson = O.match(rawJsonSchema, {
@@ -567,11 +585,14 @@ const wireToolFor = (wire: { readonly tool: Tool.Any; readonly schemas: WireTool
   })
 }
 
-const readRequestCaller: Effect.Effect<O.Option<McpCallerIdentity>> = Effect.all({
-  requestContext: Effect.serviceOption(McpSchema.McpRequestContext),
-  client: Effect.serviceOption(McpSchema.McpServerClient),
-  httpRequest: Effect.serviceOption(HttpServerRequest.HttpServerRequest)
-}).pipe(Effect.map(readCaller))
+const readRequestCaller: Effect.Effect<O.Option<McpCallerIdentity>> = Effect.all(
+  {
+    requestContext: Effect.serviceOption(McpSchema.McpRequestContext),
+    client: Effect.serviceOption(McpSchema.McpServerClient),
+    httpRequest: Effect.serviceOption(HttpServerRequest.HttpServerRequest)
+  },
+  { concurrency: 1 }
+).pipe(Effect.map(readCaller))
 
 const toolHandlerKey = (toolId: string): Context.Key<never, Tool.Handler<string>> =>
   Context.Service<never, Tool.Handler<string>>(toolId)
@@ -583,14 +604,19 @@ const registerSanitizedToolkit = Effect.fnUntraced(function* <Tools extends Reco
   const built = yield* toolkit.pipe(
     Effect.updateContext((context: Context.Context<Tool.HandlersFor<Tools>>) =>
       A.reduce(R.values<string, Tool.Any>(toolkit.tools), context, (services, tool) =>
-        O.match(Context.getOption(services, toolHandlerKey(tool.id)), {
-          onNone: () => services,
-          onSome: (handler) =>
-            Context.add(services, toolHandlerKey(tool.id), {
-              ...handler,
-              context: omitRequestServices(handler.context)
-            })
-        })
+        services.pipe(
+          Context.getOption(toolHandlerKey(tool.id)),
+          O.match({
+            onNone: () => services,
+            onSome: (handler) =>
+              services.pipe(
+                Context.add(toolHandlerKey(tool.id), {
+                  ...handler,
+                  context: omitRequestServices(handler.context)
+                })
+              )
+          })
+        )
       )
     )
   )
@@ -619,7 +645,7 @@ const registerSanitizedToolkit = Effect.fnUntraced(function* <Tools extends Reco
           Stream.unwrap,
           Stream.runLast,
           Effect.flatMap(Effect.fromOption),
-          Effect.flatMap(projectToolResult),
+          Effect.flatMap(projectToolResult(classifyToolFailure)),
           Effect.catchCause(classifyToolFailure),
           Effect.provideContext(requestServices)
         )

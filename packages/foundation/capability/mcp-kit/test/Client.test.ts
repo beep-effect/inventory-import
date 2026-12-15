@@ -21,28 +21,30 @@ import * as Queue from "effect/Queue"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import type * as McpSchema from "effect/ai/McpSchema"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as RpcClient from "effect/rpc/RpcClient"
+import type * as RpcClientError from "effect/rpc/RpcClientError"
 
 import {
   CLIENT_CAPABILITIES_META_KEY,
-  connect,
-  decodeHttpMessages,
   JsonRpcMessage,
   JsonRpcMessageFromLine,
-  layerProtocolHttp,
-  layerProtocolNdjson,
   MCP_METHOD_HEADER,
   MCP_NAME_HEADER,
   MCP_PROTOCOL_VERSION_HEADER,
   McpClientOptions,
   McpClientRpcs,
   McpHttpProtocolOptions,
-  parseServerSentEvents,
   PROTOCOL_VERSION_META_KEY,
+  connect,
+  decodeHttpMessages,
+  layerProtocolHttp,
+  layerProtocolNdjson,
+  parseServerSentEvents,
   requestMetadata,
   routingHeaders,
   routingName,
@@ -355,7 +357,9 @@ describe("layerProtocolHttp", () => {
 describe("layerProtocolNdjson", () => {
   it.effect("sends server/discover then tools/call over stdio", () =>
     withStdioHost(fixtureHost)(
-      Effect.fnUntraced(function* (io: StdioHost): Effect.fn.Return<void, unknown, Scope.Scope> {
+      Effect.fnUntraced(function* (
+        io: StdioHost
+      ): Effect.fn.Return<void, McpSchema.McpError | RpcClientError.RpcClientError, Scope.Scope> {
         const { discovery, rpc } = yield* connectStdio(io)
         assert.deepStrictEqual(discovery.supportedVersions, ["2026-07-28"])
         const result = yield* rpc["tools/call"]({ name: "echo", arguments: { text: "stdio" } })
@@ -378,7 +382,8 @@ describe("layerProtocolNdjson", () => {
       const rpc = yield* RpcClient.make(McpClientRpcs).pipe(Effect.provideContext(protocol))
       const fiber = yield* Effect.forkScoped(rpc["tools/list"]({}))
       const request = yield* Queue.take(written)
-      const id = idOf(yield* decodeFrame(request))
+      const requestFrame = yield* decodeFrame(request)
+      const id = idOf(requestFrame)
 
       yield* Queue.offerAll(incoming, [
         "   ",
@@ -422,7 +427,8 @@ describe("layerProtocolNdjson", () => {
         "the interrupted waiter leaves no residue to shadow the new id, and the router keeps running"
       )
       yield* Fiber.interrupt(echo)
-      assert.isFalse(yield* Deferred.isDone(answered))
+      const done = yield* Deferred.isDone(answered)
+      assert.isFalse(done)
     })
   )
 })

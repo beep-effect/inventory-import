@@ -18,7 +18,7 @@ import * as Toolkit from "effect/ai/Toolkit"
 import { ApiKeyRequiredFailure, apiKeyRequiredFailure } from "@beep/mcp-kit/ApiKeyRequired"
 import { CurrentMcpCaller, CurrentMcpDispatchAnchor } from "@beep/mcp-kit/McpCaller"
 import { sanitizedToolkit } from "@beep/mcp-kit/SanitizedSpan"
-import { resolveSourceCredential, SourceAuthRegistration } from "@beep/mcp-kit/SourceAuth"
+import { SourceAuthRegistration, resolveSourceCredential } from "@beep/mcp-kit/SourceAuth"
 import type { ConformanceHost } from "@beep/mcp-kit/test/ConformanceTestKit"
 
 import { $I } from "../../src/internal/identity.ts"
@@ -226,7 +226,7 @@ export const FixturePromptLive = McpServer.prompt({
  * @category layers
  */
 export const FixtureRegistrationsLive: Layer.Layer<never, never, McpServer.McpServer> = Layer.merge(
-  sanitizedToolkit(FixtureToolkit).pipe(Layer.provide(FixtureHandlersLive)),
+  FixtureToolkit.pipe(sanitizedToolkit, Layer.provide(FixtureHandlersLive)),
   FixturePromptLive
 )
 

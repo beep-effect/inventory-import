@@ -24,7 +24,7 @@ import { $I } from "../internal/identity.ts"
  * FileProcessingOperationErrorReason.is.EngineUnavailable("EngineUnavailable") // => true
  * ```
  *
- * @category errors
+ * @category models
  */
 export const FileProcessingOperationErrorReason = LiteralKit([
   "FileDetectionFailed",

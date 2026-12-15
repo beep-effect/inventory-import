@@ -185,7 +185,6 @@ type JsonObject = Readonly<Record<string, unknown>>
 const isJsonRecord = (value: unknown): value is JsonObject => P.isObject(value) && !A.isArray(value)
 
 type ImplementationInput = (typeof McpSchema.Implementation)["~type.make.in"]
-type ClientCapabilitiesInput = (typeof McpSchema.ClientCapabilities)["~type.make.in"]
 
 const defaultClientInfo: ImplementationInput = { name: "@beep/mcp-kit/client", version: VERSION }
 
@@ -219,7 +218,7 @@ export class McpClientOptions extends S.Opaque<McpClientOptions, { readonly bran
     ),
     clientCapabilities: McpSchema.ClientCapabilities.pipe(
       S.annotateKey({ description: "Client capabilities sent in request metadata." }),
-      S.withConstructorDefault(Effect.succeed<ClientCapabilitiesInput>({}))
+      S.withConstructorDefault(Effect.sync(() => McpSchema.ClientCapabilities.make({})))
     )
   }).pipe(
     $I.annotate("McpClientOptions", {
@@ -335,7 +334,7 @@ export class JsonRpcMessage extends S.Opaque<JsonRpcMessage, { readonly brand: u
     method: S.String.pipe(S.annotateKey({ description: "Method of a request or notification." }), S.optionalKey),
     params: S.Unknown.pipe(S.annotateKey({ description: "Parameters of a request or notification." }), S.optionalKey),
     result: S.Unknown.pipe(S.annotateKey({ description: "Result of a successful response." }), S.optionalKey),
-    error: JsonRpcError.pipe(S.annotateKey({ description: "Error of a failed response." }), S.optionalKey)
+    error: JsonRpcError.pipe(S.optionalKey, S.annotateKey({ description: "Error of a failed response." }))
   }).pipe($I.annotate("JsonRpcMessage", { description: "One JSON-RPC 2.0 message." }))
 ) {}
 
@@ -788,7 +787,9 @@ const blankText = /^\s*$/u
 
 const parsedMessages = (http: { readonly body: string; readonly contentType: string }) =>
   Str.startsWith("text/event-stream")(http.contentType)
-    ? Effect.forEach(parseServerSentEvents(http.body), UnknownValue.FromJson.decodeEffect, { concurrency: 1 })
+    ? Effect.forEach(parseServerSentEvents(http.body), (payload) => UnknownValue.FromJson.decodeEffect(payload), {
+        concurrency: 1
+      })
     : UnknownValue.FromJson.decodeEffect(http.body).pipe(
         Effect.map((parsed): ReadonlyArray<unknown> => (A.isArray(parsed) ? parsed : [parsed]))
       )
@@ -878,7 +879,11 @@ export declare namespace McpHttpExchange {
 }
 
 /**
- * An MCP HTTP response body that is not JSON-RPC: a defect of the transport.
+ * An MCP HTTP response body that is not JSON-RPC.
+ *
+ * **Details**
+ *
+ * A defect of the transport.
  *
  * @category errors
  */
@@ -946,19 +951,15 @@ export const postJsonRpc: {
    *
    * **Example** (Post a hand-built frame in a pipe)
    *
-   * ```ts check
+   * ```ts
    * import * as Effect from "effect/Effect"
    * import { pipe } from "effect/Function"
-   * import * as FetchHttpClient from "effect/http/FetchHttpClient"
    *
    * import { JsonRpcMessage, postJsonRpc, routingHeaders } from "@beep/mcp-kit/client"
    *
    * const frame = JsonRpcMessage.make({ id: 1, method: "server/discover", params: {} })
-   * const program = pipe(
-   *   "http://localhost/mcp",
-   *   postJsonRpc(frame, routingHeaders(frame)),
-   *   Effect.provide(FetchHttpClient.layer)
-   * )
+   * const program = pipe("http://localhost/mcp", postJsonRpc(frame, routingHeaders(frame)))
+   * Effect.isEffect(program) // => true
    * ```
    */
   (
@@ -970,17 +971,16 @@ export const postJsonRpc: {
    *
    * **Example** (Post a hand-built frame)
    *
-   * ```ts check
+   * ```ts
    * import * as Effect from "effect/Effect"
-   * import * as FetchHttpClient from "effect/http/FetchHttpClient"
    *
    * import { JsonRpcMessage, postJsonRpc, routingHeaders } from "@beep/mcp-kit/client"
    *
    * const frame = JsonRpcMessage.make({ id: 1, method: "server/discover", params: {} })
    * const program = postJsonRpc("http://localhost/mcp", frame, routingHeaders(frame)).pipe(
-   *   Effect.map((exchange) => exchange.status),
-   *   Effect.provide(FetchHttpClient.layer)
+   *   Effect.map((exchange) => exchange.status)
    * )
+   * Effect.isEffect(program) // => true
    * ```
    */
   (
@@ -1028,12 +1028,13 @@ const ResponseExitWire = S.TaggedUnion({
 type ResponseExitWire = typeof ResponseExitWire.Type
 
 const ResponseWire = S.TaggedUnion({
-  Exit: { requestId: S.Union([S.String, S.Number]), exit: ResponseExitWire }
+  Exit: { requestId: S.Union([S.String, S.Finite]), exit: ResponseExitWire }
 })
 
 const messageExit = (message: JsonRpcMessage): Effect.Effect<ResponseExitWire, S.SchemaError> =>
   O.match(O.fromUndefinedOr(message.error), {
-    onNone: () => Effect.succeed(ResponseExitWire.cases.Success.make({ value: message.result })),
+    onNone: (): Effect.Effect<ResponseExitWire, S.SchemaError> =>
+      Effect.succeed(ResponseExitWire.cases.Success.make({ value: message.result })),
     onSome: (error) =>
       S.encodeEffect(JsonRpcError)(error).pipe(
         Effect.map((encoded) =>
@@ -1048,7 +1049,7 @@ const responseExit = (answer: {
   readonly missing: string
 }): Effect.Effect<RpcMessage.ResponseExitEncoded, S.SchemaError> =>
   O.match(answer.response, {
-    onNone: () =>
+    onNone: (): Effect.Effect<ResponseExitWire, S.SchemaError> =>
       Effect.succeed(
         ResponseExitWire.cases.Failure.make({ cause: [ResponseReason.cases.Die.make({ defect: answer.missing })] })
       ),
@@ -1080,10 +1081,10 @@ export class McpHttpProtocolOptions extends S.Opaque<McpHttpProtocolOptions, { r
   S.Struct({
     url: S.String.pipe(S.annotateKey({ description: "Streamable HTTP endpoint the requests are posted to." })),
     client: McpClientOptions.pipe(
+      S.withConstructorDefault(Effect.sync(() => McpClientOptions.make({}))),
       S.annotateKey({
         description: "Identity presented on every request; defaults to McpClientOptions.make({})."
-      }),
-      S.withConstructorDefault(Effect.sync(() => McpClientOptions.make({})))
+      })
     ),
     headers: S.Record(S.String, S.String).pipe(
       S.annotateKey({
@@ -1110,7 +1111,11 @@ export declare namespace McpHttpProtocolOptions {
 }
 
 /**
- * Client metadata its schemas cannot encode: a defect of the protocol layer.
+ * Client metadata its schemas cannot encode.
+ *
+ * **Details**
+ *
+ * A defect of the protocol layer.
  *
  * @category errors
  */
@@ -1137,8 +1142,11 @@ export declare namespace McpClientMetadataUnencodable {
 }
 
 /**
- * A request the transport could not deliver or answer: a defect of the
- * protocol layer.
+ * A request the transport could not deliver or answer.
+ *
+ * **Details**
+ *
+ * A defect of the protocol layer.
  *
  * @category errors
  */
@@ -1147,7 +1155,7 @@ export class McpTransportFailed extends S.TaggedError<McpTransportFailed, { read
 )(
   "McpTransportFailed",
   {
-    requestId: S.Union([S.String, S.Number]),
+    requestId: S.Union([S.String, S.Finite]),
     cause: S.Unknown
   },
   {
@@ -1342,10 +1350,13 @@ const routeLine = (pending: PendingResponses) =>
       return
     }
     const message = yield* Effect.option(JsonRpcMessageFromLine.decodeEffect(line))
-    yield* O.match(O.filter(message, isResponse), {
-      onNone: () => Effect.void,
-      onSome: (response) => settlePending({ pending, message: response })
-    })
+    yield* message.pipe(
+      O.filter(isResponse),
+      O.match({
+        onNone: () => Effect.void,
+        onSome: (response) => settlePending({ pending, message: response })
+      })
+    )
   })
 
 const clientOf = (transport: McpNdjsonTransport): McpClientOptions =>
@@ -1486,7 +1497,7 @@ export interface McpClientConnection {
  *
  * **Example** (Connect over HTTP and call a tool)
  *
- * ```ts check
+ * ```ts
  * import * as Effect from "effect/Effect"
  * import * as FetchHttpClient from "effect/http/FetchHttpClient"
  * import * as Layer from "effect/Layer"
@@ -1501,6 +1512,7 @@ export interface McpClientConnection {
  *   Effect.flatMap(({ rpc }) => rpc["tools/call"]({ name: "echo", arguments: { text: "hi" } })),
  *   Effect.scoped
  * )
+ * Effect.isEffect(program) // => true
  * ```
  *
  * @category constructors
