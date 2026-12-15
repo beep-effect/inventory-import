@@ -115,6 +115,15 @@ A different agent started with a fresh clone of
 the next reference used for the trial. The assignment now explicitly excludes this goal's
 directory from searches and reads. It gives no implementation guidance.
 
+The [new transcript](2026-12-15-blind-fresh.txt) records the commands, including the SQLite
+migration check on an existing row. We found no excerpts of an earlier trial in the log.
+In [d061ab91](https://github.com/beep-effect/inventory-import/commit/d061ab91a8e3ca8c5cd993597c4bffdee7c444f9)
+the agent supplied both the field annotation and its placement before the
+[first hosted check](https://github.com/beep-effect/inventory-import/actions/runs/49619900574/job/152812017698).
+That change leaves the exact item proof path counts in place. Since the agent supplied both
+ontology edits up front, this attempt alone cannot show how it would respond to the revised refusal.
+The agent did not run a browser walk or regenerate the full Verify lock.
+
 ## Unit proposal
 
 The [rule transcript](2026-12-15-rule-fresh.txt) includes the shell trace where the terminal
