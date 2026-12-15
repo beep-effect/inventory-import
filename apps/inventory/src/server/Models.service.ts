@@ -1109,88 +1109,85 @@ export const ItemCommandsOverCatalog = Layer.effect(
     const models = yield* Models
     const itemRows = yield* ItemRowStore
 
-    const edit: ItemCommandsShape["edit"] = Effect.fn("ItemCommands.edit")(
-      function* ({ id, edit, actor }): Effect.fn.Return<
-        StoredItem,
-        ContractItemChanged | ContractItemNotFound | StorageUnavailable,
-        Scope.Scope
-      > {
-        const { organizationId } = actor
-        const sku = skuKey(edit)
-        const key = itemInstanceOf({ organizationId, sku })
-        const missing = ContractItemNotFound.make({
-          reason: "This item is not in your organization any more: the import that created it was taken back."
+    const edit: ItemCommandsShape["edit"] = Effect.fn("ItemCommands.edit")(function* ({
+      id,
+      edit,
+      actor
+    }): Effect.fn.Return<StoredItem, ContractItemChanged | ContractItemNotFound | StorageUnavailable, Scope.Scope> {
+      const { organizationId } = actor
+      const sku = skuKey(edit)
+      const key = itemInstanceOf({ organizationId, sku })
+      const missing = ContractItemNotFound.make({
+        reason: "This item is not in your organization any more: the import that created it was taken back."
+      })
+      const changedTo = (now: StoredItem) =>
+        ContractItemChanged.make({ reason: `Someone changed ${now.sku} while you were editing it.`, item: now })
+      // The id the page names an item by is worked out from its instance: an id this SKU does not give names nothing.
+      if (itemIdOf(key) !== id) return yield* missing
+      const headers = yield* carriedNow
+      const member = yield* models.catalogMember
+      const server = yield* models.catalogServer
+      // The item as the Items page reads it, after `atLeast`; none when the model holds no row of it.
+      const readItem = (atLeast: Query.AtLeastInput) =>
+        member.ItemsPage(pageOfSku(edit.sku), { atLeast, headers }).pipe(
+          Effect.map((page) => A.findFirst(page.data, (item) => item.id === id)),
+          Effect.catch(workerFailed({ step: "ItemCommands.edit", during: "Read" }))
+        )
+      const held = yield* readItem([])
+      if (O.isNone(held)) return yield* missing
+      const now = held.value
+      if (sameAsEdit(now, edit)) return now
+      if (now.revision !== edit.revision) return yield* changedTo(now)
+      const versions = yield* itemRows.versions([key], organizationId)
+      const version = HashMap.get(versions, key)
+      if (O.isNone(version)) return yield* missing
+      const after = editedOf({ item: now, edit })
+      const fields = yield* ItemFields.WriteFromJson.encodeEffect(fieldsOf(after)).pipe(
+        Effect.catchTag("SchemaError", () =>
+          Effect.die(Invariant.make({ message: "An edited item's record, read from the model, did not encode" }))
+        )
+      )
+      // The aisle as the item's row holds it: its schema reads a label never given as empty.
+      const { aisle } = yield* S.decodeEffect(S.Struct({ aisle: ItemRow.fields.aisle }))(
+        R.getSomes({ aisle: after.aisleLabel })
+      ).pipe(
+        Effect.catchTag("SchemaError", () =>
+          Effect.die(Invariant.make({ message: "An edit's aisle label did not read as a row's" }))
+        )
+      )
+      // A version is at most 64 characters: the edit is named by the item's id (36) and the revision it was made on,
+      // so the same edit sent again names the same command.
+      const commandId = `edit/${id}/${edit.revision}`
+      yield* namesFlow(commandId)
+      // Refused by the model: said with the item as it is now, or as gone when the model holds it no more.
+      const refused = Effect.flatMap(
+        readItem([]),
+        O.match({
+          onNone: () => Effect.fail<ContractItemChanged | ContractItemNotFound>(missing),
+          onSome: (item) => Effect.fail<ContractItemChanged | ContractItemNotFound>(changedTo(item))
         })
-        const changedTo = (now: StoredItem) =>
-          ContractItemChanged.make({ reason: `Someone changed ${now.sku} while you were editing it.`, item: now })
-        // The id the page names an item by is worked out from its instance: an id this SKU does not give names nothing.
-        if (itemIdOf(key) !== id) return yield* missing
-        const headers = yield* carriedNow
-        const member = yield* models.catalogMember
-        const server = yield* models.catalogServer
-        // The item as the Items page reads it, after `atLeast`; none when the model holds no row of it.
-        const readItem = (atLeast: Query.AtLeastInput) =>
-          member.ItemsPage(pageOfSku(edit.sku), { atLeast, headers }).pipe(
-            Effect.map((page) => A.findFirst(page.data, (item) => item.id === id)),
-            Effect.catch(workerFailed({ step: "ItemCommands.edit", during: "Read" }))
-          )
-        const held = yield* readItem([])
-        if (O.isNone(held)) return yield* missing
-        const now = held.value
-        if (sameAsEdit(now, edit)) return now
-        if (now.revision !== edit.revision) return yield* changedTo(now)
-        const versions = yield* itemRows.versions([key], organizationId)
-        const version = HashMap.get(versions, key)
-        if (O.isNone(version)) return yield* missing
-        const after = editedOf({ item: now, edit })
-        const fields = yield* ItemFields.WriteFromJson.encodeEffect(fieldsOf(after)).pipe(
-          Effect.catchTag("SchemaError", () =>
-            Effect.die(Invariant.make({ message: "An edited item's record, read from the model, did not encode" }))
+      )
+      const receipt = yield* server
+        .EditItem(
+          { organizationId, sku, expect: version.value, fields, aisle, version: commandId },
+          { commandId, headers }
+        )
+        .pipe(
+          // Another edit took the version first, or the item was removed: said with the item as it is now.
+          Effect.catchTag("CommandIdReused", () => refused),
+          Effect.catchIf(EditRefusal.is, () => refused, workerFailed({ step: "ItemCommands.edit", during: "Write" }))
+        )
+      // The item as ItemRows wrote it; when its row has not caught up, the item the edit gives, one revision on.
+      return yield* readItem(receipt.commits).pipe(
+        Effect.flatMap(Effect.fromOption),
+        Effect.catch(() =>
+          Effect.as(
+            Effect.logWarning("The item's row did not catch up with its edit; the edit is recorded"),
+            StoredItem.make(Struct.assign(after, { revision: now.revision + 1 }))
           )
         )
-        // The aisle as the item's row holds it: its schema reads a label never given as empty.
-        const { aisle } = yield* S.decodeEffect(S.Struct({ aisle: ItemRow.fields.aisle }))(
-          R.getSomes({ aisle: after.aisleLabel })
-        ).pipe(
-          Effect.catchTag("SchemaError", () =>
-            Effect.die(Invariant.make({ message: "An edit's aisle label did not read as a row's" }))
-          )
-        )
-        // A version is at most 64 characters: the edit is named by the item's id (36) and the revision it was made on,
-        // so the same edit sent again names the same command.
-        const commandId = `edit/${id}/${edit.revision}`
-        yield* namesFlow(commandId)
-        // Refused by the model: said with the item as it is now, or as gone when the model holds it no more.
-        const refused = Effect.flatMap(
-          readItem([]),
-          O.match({
-            onNone: () => Effect.fail<ContractItemChanged | ContractItemNotFound>(missing),
-            onSome: (item) => Effect.fail<ContractItemChanged | ContractItemNotFound>(changedTo(item))
-          })
-        )
-        const receipt = yield* server
-          .EditItem(
-            { organizationId, sku, expect: version.value, fields, aisle, version: commandId },
-            { commandId, headers }
-          )
-          .pipe(
-            // Another edit took the version first, or the item was removed: said with the item as it is now.
-            Effect.catchTag("CommandIdReused", () => refused),
-            Effect.catchIf(EditRefusal.is, () => refused, workerFailed({ step: "ItemCommands.edit", during: "Write" }))
-          )
-        // The item as ItemRows wrote it; when its row has not caught up, the item the edit gives, one revision on.
-        return yield* readItem(receipt.commits).pipe(
-          Effect.flatMap(Effect.fromOption),
-          Effect.catch(() =>
-            Effect.as(
-              Effect.logWarning("The item's row did not catch up with its edit; the edit is recorded"),
-              StoredItem.make(Struct.assign(after, { revision: now.revision + 1 }))
-            )
-          )
-        )
-      },
-      Effect.scoped
-    )
+      )
+    }, Effect.scoped)
 
     return ItemCommands.of({ edit })
   })

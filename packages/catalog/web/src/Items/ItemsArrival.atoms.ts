@@ -44,7 +44,8 @@ const reReadWhen = (watch: typeof arrived) =>
         watch(id),
         (read) => {
           // The followed status ends after its one settled frame: asked once, when that frame is final.
-          if (AsyncResult.isSuccess(read) && !read.waiting) invalidate([...catalogKeys.items, ...catalogKeys.itemFacets])
+          if (AsyncResult.isSuccess(read) && !read.waiting)
+            invalidate([...catalogKeys.items, ...catalogKeys.itemFacets])
         },
         { immediate: true }
       )
@@ -63,7 +64,10 @@ const followOf =
     const { registry, view } = input
     // An import staged before the model has no status to follow: D1 wrote its items in one batch, already read.
     if (view.legacyReview) return
-    registry.get(following).pipe(HashMap.get(view.id), O.map((stop) => stop()))
+    registry.get(following).pipe(
+      HashMap.get(view.id),
+      O.map((stop) => stop())
+    )
     registry.refresh(kind.watch(view.id))
     const stop = registry.mount(kind.follower(view.id))
     registry.update(following, HashMap.set(view.id, stop))

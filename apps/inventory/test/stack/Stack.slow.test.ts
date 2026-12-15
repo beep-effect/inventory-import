@@ -416,10 +416,12 @@ test(
       ItemsWritten.Event.make({ plan: press.commandId, created: 25, updated: 0, skipped: [] })
     )
     // What the Items page counts, the model's `ItemFacets`, once its item rows have caught up with the write.
-    const items = yield* member.ItemFacets({}, { headers, atLeast: [] }).pipe(
-      Effect.repeat({ until: (read) => read.total === 25, schedule: Schedule.spaced("500 millis") }),
-      Effect.timeout("30 seconds")
-    )
+    const items = yield* member
+      .ItemFacets({}, { headers, atLeast: [] })
+      .pipe(
+        Effect.repeat({ until: (read) => read.total === 25, schedule: Schedule.spaced("500 millis") }),
+        Effect.timeout("30 seconds")
+      )
     deepStrictEqual(items.total, 25)
     const history = yield* member.ImportStatus.list(staged.id, { headers })
     deepStrictEqual(
