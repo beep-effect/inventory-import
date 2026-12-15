@@ -2,12 +2,15 @@
 type: Decision
 title: "How an external system reaches its adapters"
 date: 2026-12-15
-state: open
+state: answered
+chose: benjamin
+asked: dialog
 options:
   - "Domain exports it"
   - "Adapters behind a port"
   - "Contract holds them"
 recommended: "Domain exports it"
+answer: "Domain exports it"
 ---
 
 Asked in #1879 (move 5, the suggestion pass), which adds the repository's first `Domain.ExternalSystem` files:
@@ -27,5 +30,8 @@ domain's `./*.external` key fails `boundaries:check`. How should an external sys
 - **Contract holds them:** move the declarations to `packages/catalog/contract`, and give the kind
   `exportedBy: ["contract"]`. This also changes the law, and it moves the declarations away from the saga that calls
   them.
+
+**Answer:** I chose that the domain exports it; the agent recommended the same. The `external` kind gains
+`exportedBy: ["domain"]`, and the domain's `./*.external` key opens each system to its adapters.
 
 Sagas and policies are not affected: only the domain's own tests read them, from its source.
