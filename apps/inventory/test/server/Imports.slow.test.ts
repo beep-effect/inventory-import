@@ -97,7 +97,7 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       | HttpClientError
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items"> | ImportStore
+      TestApiNeeds<"activity" | "imports" | "items"> | ImportStore | ChildProcessSpawner.ChildProcessSpawner | Path.Path
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
       const marcus = as("mem_marcus")
@@ -166,13 +166,13 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
         A.map(stored, (item) => "org_prairie/" + item.id),
         Order.String
       )
-      const items = yield* StoredItem.Collection.encodeEffect(stored)
+      const encodedItems = yield* StoredItem.Collection.encodeEffect(stored)
       const input = yield* UnknownValue.FromJson.encodeEffect({
         organizationId: "org_prairie",
         importId: staged.id,
         batchId,
         at: DateTime.formatIso(at),
-        items
+        items: encodedItems
       })
       const receipt = yield* Effect.gen(function* () {
         const path = yield* Path.Path
