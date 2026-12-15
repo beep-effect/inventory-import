@@ -31,6 +31,7 @@ export const itemSelection = {
   dimensions: item.dimensions,
   vendors: item.vendors,
   aisleLabel: item.aisleLabel,
+  shelfCode: item.shelfCode,
   createdAt: item.createdAt,
   createdBy: item.createdBy,
   revision: item.revision

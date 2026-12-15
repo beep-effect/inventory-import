@@ -76,9 +76,9 @@ export const itemBlank: {
    */
   (columnId: string, item: StoredItem): boolean
 } = dual(2, (columnId: string, item: StoredItem): boolean =>
-  // The aisle label is the item's own, not a column of the file, so it is not a `Field`.
-  columnId === "aisleLabel"
-    ? O.isNone(item.aisleLabel)
+  // Location fields are only in the catalog, so they are not file fields.
+  columnId === "aisleLabel" || columnId === "shelfCode"
+    ? O.isNone(item[columnId])
     : O.exists(Field.decodeUnknownOption(columnId), (field) =>
         Field.matchOrElse(
           field,

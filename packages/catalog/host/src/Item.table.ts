@@ -41,6 +41,7 @@ export const item = sqliteTable(
     dimensions: text("dimensions"),
     vendors: text("vendors").notNull().default("[]"),
     aisleLabel: text("aisleLabel"),
+    shelfCode: text("shelfCode"),
     importId: text("importId").notNull(),
     batchId: text("batchId").notNull(),
     sourceRow: integer("sourceRow").notNull(),

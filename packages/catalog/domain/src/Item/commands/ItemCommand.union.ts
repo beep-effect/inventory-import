@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 import type {
   Aisle,
+  ShelfCodeText,
   ConfirmKey,
   Fields,
   OrganizationKey,
@@ -94,6 +95,7 @@ export declare namespace ItemCommand {
         readonly expect: Version.Encoded
         readonly fields: Fields.Encoded
         readonly aisle: Aisle.Encoded
+        readonly shelfCode?: ShelfCodeText.Encoded
         readonly version: Version.Encoded
       }
 }

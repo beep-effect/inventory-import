@@ -217,14 +217,15 @@ describe("The Items page's queries through the member Api", () => {
           expect: "confirm-q/2/0",
           fields: recordOf({ sku: "BLT-0042", name: "Steel Bolt, zinc plated", unitCost: "2.50", quantityOnHand: 4 }),
           aisle: "A-12",
+          shelfCode: "B-04",
           version: "e1"
         },
         { commandId: "e1" }
       )
       const page = yield* member.ItemsPage(firstPage, { atLeast: receipt })
       const bolt = A.findFirst(page.data, (item) => item.sku === "BLT-0042")
-      expect(O.map(bolt, (item) => [item.name, item.aisleLabel, item.revision])).toEqual(
-        O.some(["Steel Bolt, zinc plated", O.some("A-12"), 2])
+      expect(O.map(bolt, (item) => [item.name, item.aisleLabel, item.shelfCode, item.revision])).toEqual(
+        O.some(["Steel Bolt, zinc plated", O.some("A-12"), O.some("B-04"), 2])
       )
     }, Effect.scoped)
   )
@@ -279,6 +280,7 @@ describe("The Items page's queries through the member Api", () => {
           expect: "confirm-m/2/0",
           fields: recordOf({ sku: "BLT-0042", name: "Steel Bolt, zinc plated", unitCost: "9.75", quantityOnHand: 4 }),
           aisle: "A-12",
+          shelfCode: "B-04",
           version: "e1"
         },
         { commandId: "e1" }
@@ -301,8 +303,8 @@ describe("The Items page's queries through the member Api", () => {
       const read = yield* Fiber.join(page)
       const counted = yield* Fiber.join(facets)
       const bolt = A.findFirst(read.data, (item) => item.sku === "BLT-0042")
-      expect(O.map(bolt, (item) => [item.name, item.aisleLabel, item.revision])).toEqual(
-        O.some(["Steel Bolt, zinc plated", O.some("A-12"), 2])
+      expect(O.map(bolt, (item) => [item.name, item.aisleLabel, item.shelfCode, item.revision])).toEqual(
+        O.some(["Steel Bolt, zinc plated", O.some("A-12"), O.some("B-04"), 2])
       )
       expect([counted.total, counted.unitCost.max]).toEqual([1, O.some(9.75)])
     }, Effect.scoped)

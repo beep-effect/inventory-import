@@ -8,8 +8,8 @@
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
-import type { Aisle, ConfirmKey, Fields, SourcePart, SourceRow } from "../ItemText.schema.ts"
-import { OrganizationKey, Version, createdFields, heldAisle } from "../ItemText.schema.ts"
+import type { Aisle, ConfirmKey, Fields, ShelfCodeText, SourcePart, SourceRow } from "../ItemText.schema.ts"
+import { OrganizationKey, Version, createdFields, heldAisle, heldShelfCode } from "../ItemText.schema.ts"
 import { ItemInstance } from "./ItemInstance.value.ts"
 
 /**
@@ -30,7 +30,8 @@ export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }
     organizationId: OrganizationKey.pipe(S.annotateKey({ description: "The organization the item is" })),
     ...createdFields(),
     version: Version.pipe(S.annotateKey({ description: "The id of the change that made this record" })),
-    ...heldAisle()
+    ...heldAisle(),
+    ...heldShelfCode()
   }).pipe($I.annotate("ItemRow", { description: "One stored item: its origin, its record and its version" }))
 ) {}
 export declare namespace ItemRow {
@@ -50,5 +51,6 @@ export declare namespace ItemRow {
     readonly fields: Fields.Encoded
     readonly version: Version.Encoded
     readonly aisle?: Aisle.Encoded
+    readonly shelfCode?: ShelfCodeText.Encoded
   }
 }

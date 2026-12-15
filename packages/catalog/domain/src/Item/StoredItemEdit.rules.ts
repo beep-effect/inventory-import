@@ -11,7 +11,9 @@ import * as Struct from "effect/Struct"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
-const sameEditableFields = S.toEquivalence(S.Struct(Struct.omit(ItemEdit.fields, ["revision", "sku"])))
+const sameEditableFields = S.toEquivalence(S.Struct(Struct.omit(ItemEdit.fields, ["revision", "sku", "shelfCode"])))
+
+const sameShelfCode = S.toEquivalence(S.Option(S.String))
 
 /**
  * Whether the stored item already says what the edit says.
@@ -25,8 +27,7 @@ export const sameAsEdit: {
    * **Example** (Recognize an edit that leaves the item as stored)
    *
    * ```ts
-   * import * as O from "effect/Option"
-   * import * as S from "effect/Schema"
+   *    * import * as S from "effect/Schema"
    * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
    * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
    * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
@@ -55,8 +56,7 @@ export const sameAsEdit: {
    * **Example** (Recognize an edit that leaves the item as stored)
    *
    * ```ts
-   * import * as O from "effect/Option"
-   * import * as S from "effect/Schema"
+   *    * import * as S from "effect/Schema"
    * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
    * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
    * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
@@ -79,7 +79,11 @@ export const sameAsEdit: {
    * ```
    */
   (edit: ItemEdit): (item: StoredItem) => boolean
-} = dual(2, sameEditableFields)
+} = dual(
+  2,
+  (item: StoredItem, edit: ItemEdit): boolean =>
+    sameEditableFields(item, edit) && sameShelfCode(item.shelfCode, edit.shelfCode ?? item.shelfCode)
+)
 
 /**
  * Whether two stored items say the same in every field an edit can change.
@@ -95,8 +99,7 @@ export const sameEditable: {
    * ```ts
    * import * as DateTime from "effect/DateTime"
    * import * as Effect from "effect/Effect"
-   * import * as O from "effect/Option"
-   * import * as S from "effect/Schema"
+   *    * import * as S from "effect/Schema"
    * import * as Struct from "effect/Struct"
    * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
    * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -127,8 +130,7 @@ export const sameEditable: {
    * ```ts
    * import * as DateTime from "effect/DateTime"
    * import * as Effect from "effect/Effect"
-   * import * as O from "effect/Option"
-   * import * as S from "effect/Schema"
+   *    * import * as S from "effect/Schema"
    * import * as Struct from "effect/Struct"
    * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
    * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -151,4 +153,8 @@ export const sameEditable: {
    * ```
    */
   (that: StoredItem): (self: StoredItem) => boolean
-} = dual(2, sameEditableFields)
+} = dual(
+  2,
+  (self: StoredItem, that: StoredItem): boolean =>
+    sameEditableFields(self, that) && sameShelfCode(self.shelfCode, that.shelfCode)
+)

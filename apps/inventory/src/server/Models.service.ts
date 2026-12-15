@@ -1304,11 +1304,11 @@ export const ItemCommandsOverCatalog = Layer.effect(
         )
       )
       // The aisle as the item's row holds it: its schema reads a label never given as empty.
-      const { aisle } = yield* S.decodeEffect(S.Struct({ aisle: ItemRow.fields.aisle }))(
-        R.getSomes({ aisle: after.aisleLabel })
-      ).pipe(
+      const { aisle, shelfCode } = yield* S.decodeEffect(
+        S.Struct({ aisle: ItemRow.fields.aisle, shelfCode: ItemRow.fields.shelfCode })
+      )(R.getSomes({ aisle: after.aisleLabel, shelfCode: after.shelfCode })).pipe(
         Effect.catchTag("SchemaError", () =>
-          Effect.die(Invariant.make({ message: "An edit's aisle label did not read as a row's" }))
+          Effect.die(Invariant.make({ message: "An edit's location fields did not read as a row's" }))
         )
       )
       // A version is at most 64 characters: the edit is named by the item's id (36) and the revision it was made on,
@@ -1325,7 +1325,7 @@ export const ItemCommandsOverCatalog = Layer.effect(
       )
       const receipt = yield* server
         .EditItem(
-          { organizationId, sku, expect: version.value, fields, aisle, version: commandId },
+          { organizationId, sku, expect: version.value, fields, aisle, shelfCode, version: commandId },
           { commandId, headers }
         )
         .pipe(

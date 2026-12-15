@@ -185,6 +185,34 @@ export const heldAisle = () => ({
 })
 
 /**
+ * The shelf code held by an item, with empty text for a shelf code that has never been set or was cleared.
+ * @category models
+ */
+export const ShelfCodeText = S.String.check(S.isMaxLength(64)).pipe(
+  $I.annotate("ShelfCodeText", { description: "The shelf code; empty when unset" })
+)
+export type ShelfCodeText = typeof ShelfCodeText.Type
+export declare namespace ShelfCodeText {
+  /**
+   * The shelf code as recorded by the item model.
+   * @category models
+   */
+  export type Encoded = string
+}
+
+/**
+ * The shelf code field of a model record, defaulting for older records.
+ * @category models
+ */
+export const heldShelfCode = () => ({
+  shelfCode: ShelfCodeText.pipe(
+    S.annotateKey({ description: "The shelf code; empty when unset" }),
+    S.withConstructorDefault(Effect.succeed("")),
+    S.withDecodingDefaultTypeKey(Effect.succeed(""))
+  )
+})
+
+/**
  * One confirm of an import, as its sender names it
  *
  * **Details**

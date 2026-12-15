@@ -26,6 +26,7 @@ import { maxAisleLabelLength } from "@inventory/catalog-contract/Item/values/Ais
 import { Count } from "@inventory/catalog-contract/Item/values/Count.value"
 import { IsoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
 import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { maxShelfCodeLength } from "@inventory/catalog-contract/Item/values/ShelfCode.value"
 import { discontinuedOn, isActive, stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { UnitCost, costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
@@ -174,6 +175,17 @@ const AisleLabelField = fieldCodec(S.Option(S.String))({
   show: shownOrBlank
 })
 
+/** The shelf code as typed, trimmed; none when the box is empty. */
+const ShelfCodeField = fieldCodec(S.Option(S.String))({
+  read: (text) => {
+    const code = cellValue(text)
+    return code.length > maxShelfCodeLength
+      ? Result.fail(`Shelf code can hold up to ${count.format(maxShelfCodeLength)} characters. Shorten it.`)
+      : Result.succeed(O.liftPredicate(code, Str.isNonEmpty))
+  },
+  show: shownOrBlank
+})
+
 /** A cost typed as digits, read as the import reads a cell: the digits it holds. */
 const CostField = fieldCodec(S.toType(UnitCost))({
   read: (text) => Result.fromOption(readUnitCost(text), () => costUnread),
@@ -210,7 +222,7 @@ const DiscontinuedField = fieldCodec(IsoDate.pipe(S.toType, S.Option))({
  *
  * **Details**
  *
- * The item editor's twelve boxes, each read on its own.
+ * The item editor's boxes, each read on its own.
  *
  * @category models
  */
@@ -233,7 +245,8 @@ export class ItemBoxes extends S.Opaque<ItemBoxes, { readonly brand: unique symb
     reorderPoint: ReorderPointField.annotateKey({ description: "The reorder point, blank for none" }),
     firstReceivedOn: FirstReceivedField.annotateKey({ description: "The received date, blank for none" }),
     discontinuedOn: DiscontinuedField.annotateKey({ description: "The discontinued date, blank for none" }),
-    aisleLabel: AisleLabelField.annotateKey({ description: "The aisle label, blank for none" })
+    aisleLabel: AisleLabelField.annotateKey({ description: "The aisle label, blank for none" }),
+    shelfCode: ShelfCodeField.annotateKey({ description: "The shelf code, blank for none" })
   }).pipe($I.annotate("ItemBoxes", { description: "The item editor's boxes, each read as the import reads a cell" }))
 ) {
   static readonly encodeResult = S.encodeResult(this)
@@ -258,6 +271,7 @@ export declare namespace ItemBoxes {
     readonly firstReceivedOn: string
     readonly discontinuedOn: string
     readonly aisleLabel: string
+    readonly shelfCode: string
   }
 }
 
@@ -301,7 +315,12 @@ const editValues = {
   decode: ({ isActive, discontinuedOn, ...read }: Pick<ItemBoxes, keyof ItemBoxes.Encoded>) =>
     EditedItem.makeEffect({ ...read, stocking: stockingOf({ isActive, discontinuedOn }) }),
   encode: ({ stocking, ...edited }: EditedItem) =>
-    ItemBoxes.makeEffect({ ...edited, isActive: isActive(stocking), discontinuedOn: discontinuedOn(stocking) })
+    ItemBoxes.makeEffect({
+      ...edited,
+      shelfCode: edited.shelfCode ?? O.none(),
+      isActive: isActive(stocking),
+      discontinuedOn: discontinuedOn(stocking)
+    })
 }
 
 /**
@@ -368,7 +387,8 @@ export const encodeBoxesOf = (item: StoredItem): Result.Result<ItemBoxes.Encoded
       lotTracked: item.lotTracked,
       firstReceivedOn: item.firstReceivedOn,
       discontinuedOn: discontinuedOn(item.stocking),
-      aisleLabel: item.aisleLabel
+      aisleLabel: item.aisleLabel,
+      shelfCode: item.shelfCode
     })
   )
 
@@ -427,7 +447,8 @@ export const keepChangedBoxes: {
     reorderPoint: keep("reorderPoint"),
     firstReceivedOn: keep("firstReceivedOn"),
     discontinuedOn: keep("discontinuedOn"),
-    aisleLabel: keep("aisleLabel")
+    aisleLabel: keep("aisleLabel"),
+    shelfCode: keep("shelfCode")
   }
 })
 

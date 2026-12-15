@@ -22,5 +22,6 @@ export const createdColumns = {
   sourcePart: itemRow.sourcePart,
   fields: itemRow.fields,
   version: itemRow.version,
-  aisle: itemRow.aisle
+  aisle: itemRow.aisle,
+  shelfCode: itemRow.shelfCode
 }

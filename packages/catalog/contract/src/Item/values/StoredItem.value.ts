@@ -20,6 +20,7 @@ import { $I } from "../../internal/identity.ts"
 import { ItemId } from "../../values/ItemId.id.ts"
 import { AisleLabel } from "./AisleLabel.value.ts"
 import { ItemFields } from "./ItemFields.value.ts"
+import { ShelfCode } from "./ShelfCode.value.ts"
 
 /**
  * An item as stored for one organization
@@ -36,6 +37,12 @@ export class StoredItem extends S.Opaque<StoredItem, { readonly brand: unique sy
       nullAsNone({ description: "Where on the floor the item is kept; null until an edit gives it one" }),
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey(noTerm("Deferred", "warehouse"))
+    ),
+    shelfCode: ShelfCode.pipe(
+      S.annotateKey({ description: "The shelf code, omitted when no code is set" }),
+      S.annotateKey(noTerm("Deferred", "warehouse")),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     ),
     createdAt: Instant.pipe(
       S.annotateKey({ description: "When the import created the item" }),
@@ -58,9 +65,17 @@ export class StoredItem extends S.Opaque<StoredItem, { readonly brand: unique sy
     })
   )
 ) {
-  /** The item's fields without its id, aisle label, creation metadata, or revision: what an import writes. */
+  /** The item's fields without its id, aisle label, shelf code, creation metadata, or revision: what an import writes. */
   static readonly fieldsOf = (item: StoredItem): ItemFields => {
-    const { id: _id, aisleLabel: _aisle, createdAt: _at, createdBy: _by, revision: _revision, ...fields } = item
+    const {
+      id: _id,
+      aisleLabel: _aisle,
+      shelfCode: _shelf,
+      createdAt: _at,
+      createdBy: _by,
+      revision: _revision,
+      ...fields
+    } = item
     // Checked again: a stored item's fields are `ItemFields`' own, so nothing the item held is refused here.
     return ItemFields.make(fields)
   }
@@ -82,6 +97,7 @@ export declare namespace StoredItem {
   export interface Encoded extends ItemFields.Encoded {
     readonly id: string
     readonly aisleLabel: string | null
+    readonly shelfCode?: string
     readonly createdAt: string
     readonly createdBy: string
     readonly revision: number

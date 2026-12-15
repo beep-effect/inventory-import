@@ -276,6 +276,11 @@ const table: ReadonlyArray<readonly [string, string, S.Annotations.Key<string>]>
     "aisleLabel",
     noTerm("Deferred", "warehouse")
   ],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "shelfCode",
+    noTerm("Deferred", "warehouse")
+  ],
   ["packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem", "createdAt", noTerm("Bookkeeping")],
   ["packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem", "createdBy", noTerm("Bookkeeping")],
   ["packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem", "revision", noTerm("Bookkeeping")],

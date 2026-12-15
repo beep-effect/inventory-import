@@ -11,8 +11,8 @@ import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import { $I } from "../internal/identity.ts"
-import type { Aisle } from "./ItemText.schema.ts"
-import { Fields, Version, heldAisle } from "./ItemText.schema.ts"
+import type { Aisle, ShelfCodeText } from "./ItemText.schema.ts"
+import { Fields, Version, heldAisle, heldShelfCode } from "./ItemText.schema.ts"
 
 /**
  * An item no import created yet
@@ -50,7 +50,8 @@ export class Stored extends S.Opaque<Stored, { readonly brand: unique symbol }>(
     createdBy: S.String.pipe(S.annotateKey({ description: "The member whose confirm created it" })),
     fields: Fields.pipe(S.annotateKey({ description: "Its whole record, as one text" })),
     version: Version.pipe(S.annotateKey({ description: "The id of the change that made this record" })),
-    ...heldAisle()
+    ...heldAisle(),
+    ...heldShelfCode()
   }).pipe($I.annotate("Stored", { description: "A stored item: its record and the version that made it" }))
 ) {}
 export declare namespace Stored {
@@ -66,6 +67,7 @@ export declare namespace Stored {
     readonly fields: Fields.Encoded
     readonly version: Version.Encoded
     readonly aisle?: Aisle.Encoded
+    readonly shelfCode?: ShelfCodeText.Encoded
   }
 }
 
@@ -178,13 +180,19 @@ export const withRecord: {
         createdBy: s.createdBy,
         fields: record.fields,
         version: record.version,
-        aisle: s.aisle
+        aisle: s.aisle,
+        shelfCode: s.shelfCode
       })
     : s
 )
 
 /** A record, where the item is kept and the version, as an edit gives them. */
-type Edit = { readonly fields: Fields; readonly aisle: Aisle; readonly version: Version }
+type Edit = {
+  readonly fields: Fields
+  readonly aisle: Aisle
+  readonly shelfCode: ShelfCodeText
+  readonly version: Version
+}
 
 /**
  * A stored item given the record, the aisle label and the version of an edit, keeping whose it is and who created it;
@@ -208,7 +216,7 @@ export const withEdit: {
    *   fields: "BOLT-01|Bolt",
    *   version: "v1"
    * })
-   * const edited = pipe(stored, ItemState.withEdit({ fields: "BOLT-01|Hex bolt", aisle: "A-12", version: "e1" }))
+   * const edited = pipe(stored, ItemState.withEdit({ fields: "BOLT-01|Hex bolt", aisle: "A-12", shelfCode: "B-04", version: "e1" }))
    * ItemState.guards.Stored(edited) ? [edited.fields, edited.aisle, edited.version, edited.createdBy] : []
    * // => ["BOLT-01|Hex bolt", "A-12", "e1", "member-1"]
    * ```
@@ -223,7 +231,7 @@ export const withEdit: {
    * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
    *
    * const removed = ItemState.Removed.make({ organizationId: "org-1" })
-   * ItemState.withEdit(removed, { fields: "BOLT-01|Bolt", aisle: "A-12", version: "e1" }).status
+   * ItemState.withEdit(removed, { fields: "BOLT-01|Bolt", aisle: "A-12", shelfCode: "B-04", version: "e1" }).status
    * // => "Removed"
    * ```
    */
@@ -236,7 +244,8 @@ export const withEdit: {
         createdBy: s.createdBy,
         fields: edit.fields,
         version: edit.version,
-        aisle: edit.aisle
+        aisle: edit.aisle,
+        shelfCode: edit.shelfCode
       })
     : s
 )

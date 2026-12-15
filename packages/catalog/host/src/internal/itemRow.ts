@@ -4,11 +4,13 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Struct from "effect/Struct"
 
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
+import { ShelfCode } from "@inventory/catalog-contract/Item/values/ShelfCode.value"
 import { Stocking, stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
@@ -19,6 +21,7 @@ import { stockingColumns, stockingToColumns } from "./stockingColumns.ts"
 const fields = {
   ...Struct.omit(StoredItem.fields, ["stocking"]),
   lotTracked: S.BooleanFromBit,
+  shelfCode: S.OptionFromNullOr(ShelfCode).pipe(S.withDecodingDefaultTypeKey(Effect.succeedNone)),
   // Read through the item's own tags field: tags stored before they were checked read lower case, each once.
   tags: StoredItem.fields.tags.pipe(S.fromJsonString),
   dimensions: Dimensions.pipe(S.fromJsonString, S.OptionFromNullOr),
@@ -95,6 +98,7 @@ export declare namespace ItemRow {
     StoredItem.Encoded,
     "stocking" | "lotTracked" | "tags" | "dimensions" | "vendors"
   > {
+    readonly shelfCode?: string | null
     readonly isActive: 0 | 1
     readonly discontinuedOn: string | null
     readonly lotTracked: 0 | 1

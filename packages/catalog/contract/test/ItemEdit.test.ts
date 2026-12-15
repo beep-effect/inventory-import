@@ -8,6 +8,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
@@ -58,13 +59,26 @@ describe("the item edit request", () => {
     })
   )
 
+  it.effect(
+    "keeps omission distinct from clearing a shelf code and trims a supplied code",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SchemaIssue.Issue> {
+      const omitted = yield* decoding.decodeUnknownEffect(wire)
+      expect(omitted.shelfCode).toBeUndefined()
+      const cleared = yield* decoding.decodeUnknownEffect({ ...wire, shelfCode: null })
+      expect(cleared.shelfCode).toEqual(O.none())
+      const coded = yield* decoding.decodeUnknownEffect({ ...wire, shelfCode: " B-04 " })
+      expect(coded.shelfCode).toEqual(O.some("B-04"))
+    })
+  )
+
   for (const [name, input, field] of [
     ["revision 0", { ...wire, revision: 0 }, "revision"],
     ["a SKU not in the item's form", { ...wire, sku: "steel coil" }, "sku"],
     ["a 32,768-character description", { ...wire, description: `${atLimit}x` }, "description"],
     ["an omitted description", withoutDescription, "description"],
     ["a 65-character aisle label", { ...wire, aisleLabel: Str.repeat(65)("a") }, "aisleLabel"],
-    ["an aisle label of only spaces", { ...wire, aisleLabel: "   " }, "aisleLabel"]
+    ["an aisle label of only spaces", { ...wire, aisleLabel: "   " }, "aisleLabel"],
+    ["a 65-character shelf code", { ...wire, shelfCode: Str.repeat(65)("a") }, "shelfCode"]
   ] as const) {
     it.effect(
       `refuses ${name} at ${field}`,

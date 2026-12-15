@@ -44,6 +44,7 @@ const stored: ItemRow.Encoded = {
   dimensions: '{"length":69,"width":27.3,"height":45.4,"unit":"cm"}',
   vendors: "[]",
   aisleLabel: null,
+  shelfCode: null,
   createdAt: "2026-11-19T05:06:15.445Z",
   createdBy: "Dana Whitfield",
   revision: 2
@@ -71,6 +72,7 @@ const read = ItemRow.make({
   dimensions,
   vendors: [],
   aisleLabel: O.none(),
+  shelfCode: O.none(),
   createdAt: DateTime.makeUnsafe("2026-11-19T05:06:15.445Z"),
   createdBy: "Dana Whitfield",
   revision: 2
