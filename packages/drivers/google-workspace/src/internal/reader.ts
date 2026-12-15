@@ -21,6 +21,7 @@ import { Page, Progress, Revision, Scan, Scope } from "../Workspace.schema.ts"
 import { docType, expired, inaccessible, malformed, transport, uncertain } from "./transport.ts"
 
 const validId = S.is(S.NonEmptyString.check(S.isPattern(/^[A-Za-z0-9_-]+$/, { expected: "a Drive file ID" })))
+const pageFailure = (error: unknown) => (ReadFailed.is(error) ? error : uncertain)
 const present = S.is(S.NonEmptyString)
 const validTab = S.is(
   S.Struct({
@@ -217,15 +218,12 @@ export const reader = ({ scope, client }: { readonly scope: Scope; readonly clie
       const start = yield* api.start
       if (!present(start.startPageToken)) return yield* malformed
       return yield* listing({ watermark: Redacted.make(start.startPageToken), scan: O.none() })
-    }).pipe(Effect.mapError(() => uncertain))
+    }).pipe(Effect.mapError(pageFailure))
     if (O.isNone(previous)) return yield* restart
     const { watermark, scan } = previous.value
     const isDriveEvent = (change: Drive.Change) => P.isUndefined(change.fileId) && P.isUndefined(change.file)
-    const validChange = (change: Drive.Change) => {
-      if (P.isUndefined(change.file)) return true
-      if (change.file?.id !== change.fileId) return false
-      return change.removed === true || validMetadata(change.file)
-    }
+    // A change record is a hint. Only a fresh file read can establish membership for a known ID.
+    const consistentId = (change: Drive.Change) => P.isUndefined(change.file) || change.file?.id === change.fileId
     const relevant = Effect.fnUntraced(function* (
       changes: Drive.ChangeList_
     ): Effect.fn.Return<MutableHashMap.MutableHashMap<string, Drive.Change>, ReadFailed> {
@@ -235,7 +233,7 @@ export const reader = ({ scope, client }: { readonly scope: Scope; readonly clie
       for (const change of changes) {
         const id = change.fileId
         if (isDriveEvent(change)) continue
-        if (!validId(id) || !validChange(change)) return yield* malformed
+        if (!validId(id) || !consistentId(change)) return yield* malformed
         if (included(id) || matches(change)) MutableHashMap.set(latest, id, change)
       }
       return latest
@@ -257,7 +255,7 @@ export const reader = ({ scope, client }: { readonly scope: Scope; readonly clie
       return yield* finish({ documents, unavailable, watermark: Redacted.make(cursor), scan: O.none() })
     })
     return yield* (O.isSome(scan) ? listing({ watermark, scan }) : delta).pipe(
-      Effect.catch((e) => (expired(e) ? restart : Effect.fail(uncertain)))
+      Effect.catch((e) => (expired(e) ? restart : e.pipe(pageFailure, Effect.fail)))
     )
   })
 }

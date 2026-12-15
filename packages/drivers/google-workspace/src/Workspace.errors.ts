@@ -27,7 +27,9 @@ export class ReadFailed extends S.TaggedError<ReadFailed, { readonly brand: uniq
     )
   },
   { description: "A page could not be verified" }
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 export declare namespace ReadFailed {
   /** Public failure details.

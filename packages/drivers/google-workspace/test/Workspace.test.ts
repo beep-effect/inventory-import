@@ -367,10 +367,48 @@ describe("scoped reads", () => {
       ])
       const service = yield* f.connect(scope)
       const initial = yield* service.read(O.none())
-      yield* Effect.flip(service.read(initial.next))
-      yield* Effect.flip(service.read(initial.next))
+      const quota = yield* Effect.flip(service.read(initial.next))
+      expect(quota.retryable).toBe(true)
+      const malformed = yield* Effect.flip(service.read(initial.next))
+      expect(malformed.retryable).toBe(false)
       const lost = yield* service.read(initial.next)
       expect(lost.unavailable).toEqual(["d1"])
+      f.done()
+    })
+  )
+  it.effect(
+    "rejects malformed initial listing data without suggesting a retry",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Page, Scope.Scope> {
+      const f = fixture([folder, start, { path: "files", json: { files: [{ id: "broken" }] } }])
+      const service = yield* f.connect(scope)
+      const error = yield* Effect.flip(service.read(O.none()))
+      expect(error.retryable).toBe(false)
+      f.done()
+    })
+  )
+  it.effect(
+    "skips an unrelated parentless file and advances to the next change page",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadFailed, Scope.Scope> {
+      const unrelated = { fileId: "shared", file: { id: "shared", mimeType: doc.mimeType, trashed: false } }
+      const f = fixture([
+        ...scan,
+        folder,
+        { ...changes, json: { changes: [unrelated], nextPageToken: "continued" } },
+        folder,
+        folder,
+        { ...changes, cursor: "continued" },
+        file,
+        body("Friday"),
+        file,
+        folder
+      ])
+      const service = yield* f.connect(scope)
+      const initial = yield* service.read(O.none())
+      const skipped = yield* service.read(initial.next)
+      expect(skipped.documents).toEqual([])
+      expect(skipped.unavailable).toEqual([])
+      const next = yield* service.read(skipped.next)
+      expect(next.documents[0]?.id).toBe("d1")
       f.done()
     })
   )
