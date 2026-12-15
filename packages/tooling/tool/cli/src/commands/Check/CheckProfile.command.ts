@@ -66,16 +66,22 @@ const ProfileTaskInput = S.Union([
   )
 ]).pipe(S.toTaggedUnion("_tag"))
 
+type ProfileTaskInput = typeof ProfileTaskInput.Type
+
 /** The tasks of a `turbo.json` and the inputs each names. */
 class TurboInputs extends S.Opaque<TurboInputs, { readonly brand: unique symbol }>()(
   S.Struct({
     tasks: S.Record(
       S.String,
       S.Struct({
-        inputs: S.OptionFromOptionalKey(S.Array(ProfileTaskInput)).pipe(
+        inputs: ProfileTaskInput.pipe(
+          S.Array,
+          S.OptionFromOptionalKey,
           S.annotateKey({ description: "The globs whose files the task's hash is taken from" })
         ),
-        dependsOn: S.OptionFromOptionalKey(S.Array(S.String)).pipe(
+        dependsOn: S.String.pipe(
+          S.Array,
+          S.OptionFromOptionalKey,
           S.annotateKey({ description: "Upstream tasks this task depends on" })
         )
       })
@@ -90,9 +96,9 @@ class TurboInputs extends S.Opaque<TurboInputs, { readonly brand: unique symbol 
 type RootInput = { readonly task: TurboTask; readonly glob: string }
 
 /** All raw `TurboInput` entries on a single task definition. */
-const taskInputItems = (inputs: O.Option<ReadonlyArray<typeof ProfileTaskInput.Type>>): ReadonlyArray<TurboInput> =>
+const taskInputItems = (inputs: O.Option<ReadonlyArray<ProfileTaskInput>>): ReadonlyArray<TurboInput> =>
   A.flatMap(
-    O.getOrElse(inputs, () => A.empty<typeof ProfileTaskInput.Type>()),
+    O.getOrElse(inputs, () => A.empty<ProfileTaskInput>()),
     ProfileTaskInput.match({
       Glob: ({ input }) => A.of(input),
       Jit: ({ globs }) => globs
@@ -148,11 +154,10 @@ const specOfEntry = (input: {
     A.filter(rawInputs, (item) => !isExtendsToken(item)),
     ruleOfTurboInput
   )
-  const dependsOn = A.getSomes(
-    A.map(
-      O.getOrElse(input.entry.dependsOn, () => A.empty<string>()),
-      decodeTaskDep
-    )
+  const dependsOn = input.entry.dependsOn.pipe(
+    O.getOrElse(() => A.empty<string>()),
+    A.map(decodeTaskDep),
+    A.getSomes
   )
   return O.some(
     TaskSpec.make({
