@@ -122,7 +122,7 @@ export class FileProcessingService extends Context.Service<FileProcessingService
  * records.failureRecords.length // => 0
  * ```
  *
- * @category combinators
+ * @category converting
  */
 export const collectSourceOutcomeRecords = (
   outcomes: ReadonlyArray<{
