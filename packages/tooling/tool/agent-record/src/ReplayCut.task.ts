@@ -231,12 +231,13 @@ export const cutFailedMerges = Effect.fn("replay.cutFailedMerges")(function* (in
  *
  * @category constructors
  */
-export const localSegments = Effect.fn("replay.localSegments")(function* (
-  data: string,
-  tables?: string
-): Effect.fn.Return<SegmentReader, never, FileSystem.FileSystem | Path.Path> {
+export const localSegments = Effect.fn("replay.localSegments")(function* (input: {
+  readonly data: string
+  readonly tables?: string
+}): Effect.fn.Return<SegmentReader, never, FileSystem.FileSystem | Path.Path> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
+  const { data, tables } = input
   // A briefing generation owns its segments. Never fill a missing digest from another generation or queue.
   if (tables !== undefined && Str.startsWith(".loop-")(path.basename(tables)))
     return (sha256) => fs.readFile(path.join(tables, "segments", `${sha256}.seg`)).pipe(Effect.option)
@@ -379,7 +380,7 @@ export const replayCandidates = Effect.fn("agents.replayCandidates")(function* (
   const judged = A.reduce(judgments, 0, (total, row) => total + Number(row.judged))
   const unjudged = judgments.length - judged
   const failed = A.getSomes(A.map(judgments, (row) => row.failure))
-  const read = yield* localSegments(input.data, tables)
+  const read = yield* localSegments({ data: input.data, tables })
   const cut = yield* cutFailedMerges({ repository: enrolled.repository, failed, read })
   return CutSummary.make({
     sessionsRead: sessions.length,

@@ -95,10 +95,10 @@ interface LocalEvidence {
 
 // Keep the private download tree separate. Only manifest-backed, hash-checked segments and repository
 // partitions cross this boundary. Both are reached through the same relative symlink.
-const stageEvidence = Effect.fn("agents.stageEvidence")(function* (
-  local: LocalEvidence | undefined,
-  generation: string
-): Effect.fn.Return<
+const stageEvidence = Effect.fn("agents.stageEvidence")(function* (input: {
+  readonly local: LocalEvidence | undefined
+  readonly generation: string
+}): Effect.fn.Return<
   {
     readonly keepSegment: NonNullable<Parameters<typeof rebuild>[0]["keepSegment"]>
     readonly keepPartition: NonNullable<Parameters<typeof rebuild>[0]["publishRepositoryPartition"]>
@@ -109,6 +109,7 @@ const stageEvidence = Effect.fn("agents.stageEvidence")(function* (
 > {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
+  const { local, generation } = input
   if (local === undefined)
     return { keepSegment: () => Effect.void, keepPartition: () => Effect.void, commit: Effect.void }
   const { directory, repositories } = local
@@ -139,7 +140,7 @@ const stageEvidence = Effect.fn("agents.stageEvidence")(function* (
       )
   )
   return {
-    keepSegment: (segment, bytes) =>
+    keepSegment: ({ segment, bytes }) =>
       A.contains(repositories, segment.source.repository)
         ? fs.writeFile(path.join(segments, `${segment.sha256}.seg`), bytes, { mode: 0o600 })
         : Effect.void,
@@ -224,7 +225,7 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
     )
   )
   const generation = yield* SecureRandom.SecureRandom.use((random) => random.uuidV4())
-  const local = yield* stageEvidence(input.local, generation)
+  const local = yield* stageEvidence({ local: input.local, generation })
   let unreadByRepository = HashMap.empty<RepositoryName, HashSet.HashSet<string>>()
   let owners = HashMap.empty<string, RepositoryName>()
   const summary = yield* rebuild({

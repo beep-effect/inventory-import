@@ -6,7 +6,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { layer } from "@effect/vitest"
-import { assertFailure, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
+import { assertFailure, assertNone, assertSome, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -335,10 +335,13 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       strictEqual(path.basename(pinned), `.loop-${publication.generation}`)
       const segments = yield* fs.readDirectory(path.join(pinned, "segments"))
       deepStrictEqual(segments, [`${sha256}.seg`])
-      const read = yield* localSegments(directory, pinned)
+      const read = yield* localSegments({ data: directory, tables: pinned })
       const digestOfSample = yield* Sha256.decodeEffect(sha256)
       const kept = yield* read(digestOfSample)
-      assertTrue(O.isSome(kept) && new TextDecoder().decode(kept.value) === sample)
+      assertSome(
+        O.map(kept, (value) => new TextDecoder().decode(value)),
+        sample
+      )
       const failedBuild = TransferStopped.make({ reason: "Synthetic briefing failure" })
       const aborted = yield* Effect.scoped(
         publishSharedRebuild({
@@ -568,9 +571,9 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
           const fallback = path.join(directory, "sent", "legacy", "segments")
           yield* fs.makeDirectory(fallback, { recursive: true })
           yield* fs.writeFile(path.join(fallback, `${sha256}.seg`), bytes)
-          const restricted = yield* localSegments(directory, replacement)
+          const restricted = yield* localSegments({ data: directory, tables: replacement })
           const missing = yield* restricted(digestOfSample)
-          assertTrue(O.isNone(missing))
+          assertNone(missing)
           const retained = yield* call({
             method: "GET",
             target: Str.replace(generation, refreshed.generation)(briefingPath) + "example/project",
