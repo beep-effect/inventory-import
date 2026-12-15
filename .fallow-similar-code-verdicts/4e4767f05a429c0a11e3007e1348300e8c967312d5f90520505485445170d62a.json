@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4e4767f05a429c0a11e3007e1348300e8c967312d5f90520505485445170d62a",
+  "review_key": "similar-code:review:v1:c4189037d2c9664217e7a643202b8ba46692593fe145a690ae2e529bed1fc17e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both register the round-trip law as a property test, one in xdg's test support and one in markdown's property test; packages do not share test support, so each keeps its copy."
+}
