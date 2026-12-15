@@ -1,5 +1,5 @@
 {
-  "base": "7e379f953af7b714e1d52e5ce180c0f25f6b9c42",
+  "base": "80dde9606dbfd7f3140e807372f43e62502a28d4",
   "exports": {
     "Namespace:none:@beep/epistemics/Claim/ClaimModel.ValidTime.Interval": "40652f4540bcffbbbbfaf1fa6f97289f329e7e9d12b1922fb2b8f9c377f6b0c5:5cb4cc2071c68b2f261f5b12bf7b6c7b386d7d11c5c030eb5117c45d41a593d8",
     "Namespace:none:@beep/epistemics/Claim/ClaimModel.ValidTime.Unknown": "d3a1099e943019c64f50a54f8a8a5fd87d9c3a5b259bff7b71c378ec5e966e02:6f514245ad7e5ddfa4ec5211ab28e8627a23f6a07d900af708b77c9ce267257f",
@@ -184,7 +184,7 @@
     "RootDeclaration:Value:@beep/epistemics/ClaimImport.MissingClaimCreationFact": "2e6b71b6af486c0d6c0af600bd87205e6aca3b5d8b6a7afc02cdb4199e1e3f2b:b220c88014db9357df6a051ad14f248b0c47eb1d5d112dd7fb902b0e67f30f79",
     "RootDeclaration:Value:@beep/epistemics/ClaimImport.claimReferenceKey": "e7ebe27a16690eabf8ce4545dbc522cd1892d09816808b7fa2859f171fe90c70:8c5b2cf8af63bec25a20d96679435d11ef750d8e02f76044a71b2907f01b8f87",
     "RootDeclaration:Value:@beep/epistemics/ClaimImport.makeClaimImport": "8652ce325d5d5a78247ab0bbcab2b0c7b66d153911915e44adec529ef80af7ea:c11d227a75232dd110b7f7a07f959f40bd5deba30766353f808da93a847d98b5",
-    "RootDeclaration:Value:@beep/epistemics/ClaimLog.appendProjection": "7aee2a3958ee9bf445b63ef28398415145c28f83d99bd6d6dd042d522dddf0c4:f503247a2d19e44527aaeba4272561ddfa50cbb0450aa90436d3cd1919013b40",
+    "RootDeclaration:Value:@beep/epistemics/ClaimLog.appendProjection": "7aee2a3958ee9bf445b63ef28398415145c28f83d99bd6d6dd042d522dddf0c4:1945e918d4b871b4c601d2d3c103dcf69787bfc405b214399afdb35b6574d207",
     "RootDeclaration:Value:@beep/epistemics/ClaimLog.checkClaimLog": "1274305690ce93c5a831a1720edf2a4f2ddba4365a7da924d070e2366485fd55:455ada0452371152e9df4863197c0c52213e5593a978962a424b3e3247d98a76",
     "RootDeclaration:Value:@beep/epistemics/ClaimLog.claimsAt": "0f5169d7b3f2dfaed08fac8588a71aa52575165663508c357a9433de8a7097ea:f718ec0ebf792fc2b61962577196d25a7e7f12aae965da15c80e35c0efd51e35",
     "RootDeclaration:Value:@beep/epistemics/ClaimLog.knowledgeInterval": "ca719c62ee09bbc411cdc016dd635f2ffa81ad801e5c9c3bc23e6272bffd9461:daf7bb4f69d9bcd2fe8c0e4d2edc53e2345a5572c1e3d96580076a9212b9c2da",
@@ -258,6 +258,6 @@
     "RootDeclaration:Value:@beep/epistemics/rdf/NanopubCodec.PublicationMetadata": "e358d08dabaf61981ea41e933f09e9ed903dc831482672124c509939bdd90e82:79d8363865e4cc46d97ccc1e1dc4c3684cf14c2d87915ba0a80d0000363ac05c",
     "RootDeclaration:Value:@beep/epistemics/rdf/NanopubCodec.makeNanopubCodec": "f74b1a14205dbffc37dae9ebc5c62e7767a70b108fc7fb764713fc08f2d34587:16baf6a90709df3fbdebb4281c754ee24094b5db4c62d20e9a31af15bb99013f",
     "RootDeclaration:Value:@beep/epistemics/rdf/NanopubCodec.mintNanopubId": "5802ea8a7875dd66e66e6da45ff2eeed93474e3962dec7043b87066166095eeb:3be7aac3724d8d0e385384ebac0cc249f51993bc6a0cbe66f86ee931161ad6fa",
-    "RootDeclaration:Value:@beep/epistemics/rdf/NanopubCodec.nanopubIris": "a279b49658509fd82b901682791dd4a0befd5f920297e538bd2316605ed03a63:d5e2017ead31f27f185953c75c8cc32a4401fee4b3beed8e57a47906d8f0a3c7"
+    "RootDeclaration:Value:@beep/epistemics/rdf/NanopubCodec.nanopubIris": "a279b49658509fd82b901682791dd4a0befd5f920297e538bd2316605ed03a63:e38fb0e275a49bdba494a416a1ac0ee3515bddd0202613e2164c326be99af990"
   }
 }

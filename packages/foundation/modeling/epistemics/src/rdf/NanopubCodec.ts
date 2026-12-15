@@ -345,7 +345,7 @@ const instanceSegment = Str.replace("sha256:", "sha256-")
  * Str.endsWith("/assertion")(nanopubIris(NanopubId.make(`sha256:${Str.repeat(64)("a")}`)).assertion) // => true
  * ```
  *
- * @category getters
+ * @category constructors
  */
 export const nanopubIris = (id: NanopubId): NanopubIris => {
   const graph = (name: string) => IRI.make(mint("instance", [instanceSegment(id), name]))
