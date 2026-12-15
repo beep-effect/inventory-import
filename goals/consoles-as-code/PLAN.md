@@ -20,3 +20,8 @@ Benjamin started this goal on 2026-12-04. [Start decision](../../explorations/ag
 | 3 | Inventory Import | Move GitHub environments, repo and queue rulesets, branch settings and cache configuration to code. Run the cache probes. | 1 | doing [history](history/2026-12-05-step-3-github-settings.md) |
 | 4 | Inventory Import | Move preview Access, signup allowlist and HTTPS redirect to Alchemy where supported. Verify the preview and staging acceptance paths, rotation and the dedicated stage. | 2 | doing [history](history/2026-12-05-step-4-preview-access.md) |
 | 5 | Inventory Import | Close the doc-site deploy and hosted Alchemy move holds as their dependencies are ready. Record proofs and remaining conditional holds against report 02. | 3, 4 | todo |
+
+## Step 4 follow-up
+
+The [December 15 preview and staging probes](history/2026-12-15-preview.md) verify both the anonymous gate and
+agent access. Keep the email PIN, rotation, isolated staging verification and production approval open.
