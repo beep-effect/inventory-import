@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:80c4b2f3fe900ee9cd7c1bedf3bfb7987ee6a6b2e7aa3460244d221d57bacf06",
+  "review_key": "similar-code:review:v1:8f92f2a01da7e6cbb688a094b67f9e2ee99405a6f3478603bb8ae59ae195af7e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Allowance.AnAllowanceNeverChangesOrganization (usage-domain) compares an allowance's organization across two Counting states; Member.AMemberKeepsItsOrganizationAndAccount (access-domain) requires a joined member to keep their organization, id and account and never become unjoined. Two aggregates in two packages, each guarding its own state's cases."
+}

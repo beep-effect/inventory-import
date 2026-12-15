@@ -13,13 +13,17 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
+import * as Csv from "@beep/csv/Csv"
+import { CsvReadOptions } from "@beep/csv/CsvOptions"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
 import { countsOf } from "../src/commands/Journey/ImportSample.rules.ts"
 import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
+import { JourneyFailed } from "../src/commands/Journey/Journey.errors.ts"
 import { Journey } from "../src/commands/Journey/Journey.service.ts"
 import type { TookBackSeen } from "../src/commands/Journey/TakeBack.rules.ts"
-import { itemsListed, removedIn, takeBackDifferences } from "../src/commands/Journey/TakeBack.rules.ts"
+import { itemsListed, removedIn, safeToRecover, takeBackDifferences } from "../src/commands/Journey/TakeBack.rules.ts"
+import { isolatedSample } from "../src/commands/Journey/TakeBackSample.task.ts"
 import { built, cliOf, noTools, ranIn } from "./support/folder.ts"
 
 /** What the journey reads on the messy sample against a fresh Dev stack, imported and taken back. */
@@ -34,6 +38,8 @@ const seen: TookBackSeen = {
     result: countsOf(["Not imported 45", "Imported 155", "Already there 0", "All 200"]),
     problems: []
   },
+  fileName: "items_messy.csv",
+  baseline: 0,
   cutOff: false,
   cuts: [],
   itemsBefore: "155 items",
@@ -47,6 +53,22 @@ const seen: TookBackSeen = {
 }
 
 describe("what take-back reads", () => {
+  it.effect(
+    "isolates valid SKUs and preserves duplicate keys, blanks and quoted cells",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, JourneyFailed> {
+      const text = 'Item,Qty,SKU\n"Crate, large",2,ABC-0100\nBox,2, abc-0100 \nTape,1,invalid\nGloves,3,'
+      const sample = yield* isolatedSample({ text, run: "00000001-0000-4000-8000-000000000001" })
+      const read = yield* Csv.parse(sample, CsvReadOptions.default).pipe(JourneyFailed.mapError())
+      expect(read.table.records).toEqual([
+        ["Item", "Qty", "SKU"],
+        ["Crate, large", "2", "AAA-0002"],
+        ["Box", "2", " aaa-0002 "],
+        ["Tape", "1", "invalid"],
+        ["Gloves", "3", ""]
+      ])
+    })
+  )
+
   it("reads the Items page's line, no items as 0, and the number a line says was removed", () => {
     expect(itemsListed("1,155 items · newest first")).toEqual(O.some(1155))
     expect(itemsListed("No items yet. Import a file to create them.")).toEqual(O.some(0))
@@ -55,7 +77,40 @@ describe("what take-back reads", () => {
   })
 })
 
+describe("recovering a pending import", () => {
+  const original = { created: 155, updated: 0, restorable: 0, changedCount: 0, removable: 155, confirmations: 1 }
+
+  it("allows a single creation-only confirmation with every item removable", () => {
+    expect(safeToRecover(original)).toBe(true)
+  })
+
+  it.each([
+    { confirmations: 0 },
+    { confirmations: 2 },
+    { updated: 1 },
+    { restorable: 1 },
+    { changedCount: 1 },
+    { removable: 154 },
+    { created: 0, removable: 0 }
+  ])("refuses automatic recovery with %j", (change) => {
+    expect(safeToRecover({ ...original, ...change })).toBe(false)
+  })
+})
+
 describe("how take-back judges what is stored", () => {
+  it("rejects a previous import's Activity row even when its action and count match", () => {
+    const earlier = O.some("Took back an import earlier.csv: removed 155 items")
+    expect(takeBackDifferences({ ...seen, activity: earlier })).toEqual([
+      "Activity: the take-back does not name items_messy.csv"
+    ])
+  })
+
+  it("requires the original inventory to survive and counts only the new items", () => {
+    const reused = { ...seen, baseline: 155, itemsBefore: "310 items", itemsAfter: "155 items" }
+    expect(takeBackDifferences(reused)).toEqual([])
+    expect(takeBackDifferences({ ...reused, itemsAfter: "154 items" })).toHaveLength(1)
+  })
+
   it("finds nothing wrong when every item the import created is gone and the take-back is recorded", () => {
     expect(takeBackDifferences(seen)).toEqual([])
   })

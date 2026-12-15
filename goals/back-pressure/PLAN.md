@@ -28,6 +28,8 @@ None for step 0. Step 0 reads GitHub and a file and runs no check; its before we
 proof, one refused Junie edit, waits for Junie's JetBrains cycle, which resets 2026-12-17. Step 2 waits on
 [check-selection](../check-selection/PLAN.md)'s step 3, which proves a law by file. Step 3 waits for step 0's
 seven-day report ([decision](../../explorations/check-selection/decisions/2026-12-14-back-pressure-step-3-waits-for-step-0-report.md)).
+Per [Benjamin's 2026-12-15 split-tracks ruling](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md),
+steps 0–2 proceed on `2026-12-17` independently of the `~2026-12-22` hosted CI measurement window.
 
 ## Benjamin's
 

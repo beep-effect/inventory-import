@@ -448,6 +448,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   const secondHalf = yield* slowShardOf("slow-others")
   const groups: ReadonlyArray<readonly [boolean, ReadonlyArray<PrePushStep>]> = [
     [true, first],
+    [true, [{ name: "CI domain verification", args: beep("check", "verification", "--base", base) }]],
     [rest, restSteps],
     [
       web || rest,

@@ -93,6 +93,7 @@ const handler = () => {
   const prairie = row("prairie")
   const northline = row("northline")
   return configuredBilling({
+    trialPrice: O.none(),
     secretKey: O.some(Redacted.make(key)),
     webhookSecret: O.some(Redacted.make(webhookSecret))
   }).pipe(

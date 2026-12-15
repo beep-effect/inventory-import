@@ -117,3 +117,7 @@ Answered by Benjamin by dialog on 2026-12-09, in
 21. [Merge groups and merge-queue pushes select partitions and tasks by the plan](../../explorations/check-selection/decisions/2026-12-15-merge-group-and-queue-pushes-select-by-plan.md).
 22. [The weekly relevance report warms its cache nightly before Monday's report](../../explorations/check-selection/decisions/2026-12-15-weekly-relevance-warms-cache-nightly.md).
 23. [SPEC Box 7 counts The plan of this run as the one work runner beside the two gate checks](../../explorations/check-selection/decisions/2026-12-15-spec-box-7-counts-one-work-runner.md).
+24. [Split tracks for 2026-12-17 and ~2026-12-22](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md).
+25. [Leave rehearse_relevance coupled during the Dec 15–22 measurement week](../../explorations/check-selection/decisions/2026-12-15-leave-rehearse-relevance-coupled-during-measurement-week.md).
+26. [Wait for organic single-file PRs through ~2026-12-22](../../explorations/check-selection/decisions/2026-12-15-wait-for-organic-single-file-prs-until-step-6.md).
+27. [Defer the local-run line and Relevance.rules.ts cleanup until after step 6](../../explorations/check-selection/decisions/2026-12-15-defer-local-line-and-unmapped-notes-until-step-6.md).

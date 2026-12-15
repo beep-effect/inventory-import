@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d2c4b0649f5dec28c5c245cc23c3d6e32273dc9c42eccab51065912ee9dd1bbc",
+  "review_key": "similar-code:review:v1:8b11e7d4c68cfa09e6f48e510f405010457594ba64ec5d1f00b726c3b684eea0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The UI boolean selector writes a string value by filterId. The draft selector preserves the draft and replaces texts with a singleton array."
+}

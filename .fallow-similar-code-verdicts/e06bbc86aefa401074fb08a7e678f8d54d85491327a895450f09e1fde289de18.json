@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e06bbc86aefa401074fb08a7e678f8d54d85491327a895450f09e1fde289de18",
+  "review_key": "similar-code:review:v1:cefc1978d976817b4f60023963576e4366ff77fb760fad5d2ab0fb99d1da96f8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The draft sort item receives a label and builds explicit field and direction listbox IDs. The UI item resolves its label from a map with an ID fallback."
+}

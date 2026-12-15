@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:707b38c3b001fda55db256d9ed430175ba73f3f11b370161c1c41e845cbee7b2",
+  "review_key": "similar-code:review:v1:91ebcbbe2298ef222eda61ffc3cb0438306a4494cea70f32cdcb52180ae4b1f3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "theAdminCountFollowsTheMember requires the organization's count of admins to move exactly as the member's adminship did; AMemberKeepsItsOrganizationAndAccount requires a joined member to keep their organization, id and account. Different rules over different states, each locked and proved by its own name."
+}

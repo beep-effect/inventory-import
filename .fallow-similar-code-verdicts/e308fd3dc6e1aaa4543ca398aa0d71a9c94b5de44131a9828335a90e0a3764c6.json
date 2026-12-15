@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e308fd3dc6e1aaa4543ca398aa0d71a9c94b5de44131a9828335a90e0a3764c6",
+  "review_key": "similar-code:review:v1:f6c35aefbef2336596fd285b0dd3733d71b91925bfd11e5e525346f7b0c461a1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "aggregateFailures reads an aggregate's report: rules proved per command, the starting state, and commands never accepted. decisionFailures reads a decision's report, a different type with other fields: the states it leaves, a decide that dies, its path count and the checks the prover did not read or the code did not keep. Both list failures as lines; they share only the last line's wording."
+}

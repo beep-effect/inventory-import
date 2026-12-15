@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ddc84d818a42daf0848dd8972b05e76ba56a65fb9220fe7b9c5ed8e3de1d774a",
+  "review_key": "similar-code:review:v1:3045f49aabef67f96ee3bc7effe4daf3e73553b5722c43dd9f781c126367ae30",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both scan for any enumerable key in row selection. Preserve the registry's separate row and checkbox implementations to keep upstream updates local."
+}
