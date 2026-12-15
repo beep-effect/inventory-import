@@ -576,6 +576,25 @@ describe("gate 5's negatives, one rule each", () => {
   )
 
   it.effect(
+    "P7: a reverse grant step cannot reach the record through a scheme range",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const grantedTo = {
+        ...vocabulary.objectProperties.grantedTo,
+        range: vocabulary.objectProperties.grantScope.range
+      }
+      const decoded = yield* decodeVocabulary({
+        ...vocabulary,
+        objectProperties: { ...vocabulary.objectProperties, grantedTo }
+      })
+      const found = yield* gate({ vocabulary: decoded })
+      expect(found).toEqual([
+        ["P7", member, "role"],
+        ["P7", person, "role"]
+      ])
+    })
+  )
+
+  it.effect(
     "P7: refuses a path taking two node steps",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const planted = memberWith({ name: DisplayName.pipe(S.annotateKey(twoNodePath)) })

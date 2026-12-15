@@ -739,16 +739,16 @@ const pathFindings: {
         // the range the parent's class or an ancestor. Forward, the node is the object, the same rule turned round.
         const linking = property.value
         const rangeClass = RangeTarget.guards.Class(linking.range) ? O.some(linking.range.key) : O.none<string>()
-        const { nodeSide, parentSide, nodeSideName, parentSideName } = Direction.match(step.direction, {
+        const { nodeSide, parentFits, nodeSideName, parentSideName } = Direction.match(step.direction, {
           Forward: () => ({
             nodeSide: rangeClass,
-            parentSide: linking.domain,
+            parentFits: domainFits(vocabulary, linking.domain, parent),
             nodeSideName: "range",
             parentSideName: "domain"
           }),
           Reverse: () => ({
             nodeSide: linking.domain,
-            parentSide: rangeClass,
+            parentFits: O.exists(rangeClass, (key) => Iterable.contains(lineage(vocabulary, parent), key)),
             nodeSideName: "domain",
             parentSideName: "range"
           })
@@ -756,7 +756,7 @@ const pathFindings: {
         const nodeFindings = O.contains(nodeSide, node.value)
           ? []
           : [bad(`${step.property}'s ${nodeSideName} is not ${node.value}, the class of the node it makes`)]
-        const parentFindings = domainFits(vocabulary, parentSide, parent)
+        const parentFindings = parentFits
           ? []
           : [bad(`${step.property}'s ${parentSideName} is neither ${parent} nor an ancestor of it`)]
         const fixedFindings = A.flatMap(step.fixed, (fix) => {
