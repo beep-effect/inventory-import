@@ -41,3 +41,21 @@ baselines independently of candidate edits and exercise additions too.
 - [Judge breaking changes by caller direction and deployment skew](../../explorations/versioning/decisions/2026-12-15-breaking-changes-judged-by-caller-direction-and-deployment-skew.md)
 - [Refuse breaking changes with a required CI comparison against explicit supported baselines](../../explorations/versioning/decisions/2026-12-15-required-ci-comparison-against-explicit-supported-baselines.md)
 - [Update versioning HTTP target to GET /api/v1/items/page, graduate, and start after #1805](../../explorations/versioning/decisions/2026-12-15-update-http-target-to-items-page-and-graduate.md)
+
+## Closing note
+
+[PR #1829](https://github.com/beep-effect/inventory-import/pull/1829) merged as `f462562d19`. It added
+the [support register](history/2026-12-15-support-register.md), old caller decoders and tests for both
+deployment directions. The register covers hosted previews and plugin trials. It records the revisions
+separately because the same app version can identify several deployments.
+
+The original plan’s launch blocker cleared when [Move 4](https://github.com/beep-effect/inventory-import/pull/1805)
+merged and retired both Items HTTP reads. The [Items query decision](../../explorations/versioning/decisions/2026-12-15-protect-catalog-member-items-page.md)
+supersedes the HTTP target in Step 1. The browser calls `CatalogMemberApi.ItemsPage` with an empty search
+string on first visit and may omit the consistency receipt. The tests exercise that request alongside
+`list_items`, including exact costs, nulls, refusals and reads across tenant boundaries.
+
+All 24 fast tests and five slow tests passed locally. All 31 hosted checks passed on the implementation
+head. The [CI workflow](../../.github/workflows/ci.yml) checks retained fixtures against the base commit
+before running the callers. The register records how a changed snapshot, a deleted baseline and a missing
+generator each failed the comparison.
