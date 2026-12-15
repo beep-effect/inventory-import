@@ -45,6 +45,7 @@ Each packet keeps its research and decisions. Graduated packets also record deci
 A decision reaching outside its own packet may name a goal, a numbered step or an exploration in one
 `decides:` field. For example, `decides: goals/forms#7` puts that decision in the forms goal's packet.
 
+- [Verifying the UI with ui-sdk](ui-sdk-verification/README.md) asks which failures the SDK can catch in the kit and the app.
 - [Knowledge source drivers](knowledge-source-drivers/README.md) (graduated) maps nine sources for existing prose. Its [first goal](../goals/google-workspace-driver/SPEC.md) covers Google Drive and Docs offline.
 - [Repository and package READMEs](readme-standards/README.md) graduated to [README standards](../goals/readme-standards/SPEC.md) on 2026-12-15. The goal covers generation, checks and migration for the root and every workspace.
 - [An account pool for every machine](account-pool/README.md) (graduated): each Claude plan, Console credit pool and ChatGPT plan as its own signed-in T3 Code instance on every machine, with a spent thread moved to the next account. Its [goal](../goals/account-pool/SPEC.md) is being built.
