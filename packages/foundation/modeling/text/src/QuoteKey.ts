@@ -142,7 +142,7 @@ export declare namespace QuoteKey {
  * QuoteKeyPreimage.domainTag // => "quote-key/v1"
  * ```
  *
- * @category models
+ * @category constants
  */
 export const QuoteKeyPreimage = definePreimage({
   domainTag: DomainTag.make("quote-key/v1"),

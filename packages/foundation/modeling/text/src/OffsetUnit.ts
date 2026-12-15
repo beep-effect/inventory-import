@@ -254,7 +254,7 @@ export const convertPosition: {
 /**
  * The text a position selects, read through its UTF-16 conversion.
  *
- * @category converting
+ * @category getters
  */
 export const slicePosition: {
   /**

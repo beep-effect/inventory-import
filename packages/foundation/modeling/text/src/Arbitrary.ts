@@ -190,7 +190,7 @@ export const scalarRangeIn = (scalars: number) =>
  * rangeIn(boundaries["Utf16CodeUnit"])({ first: 2, last: 3 }) // => { start: 3, end: 4 }
  * ```
  *
- * @category constructors
+ * @category getters
  */
 export const rangeIn =
   (boundaries: A.NonEmptyReadonlyArray<number>) =>

@@ -317,7 +317,7 @@ const OccurrenceSchema = OccurrenceElements.pipe(
  * OccurrencePreimage.golden.preimage.length // => 12
  * ```
  *
- * @category models
+ * @category constants
  */
 export const OccurrencePreimage = definePreimage({
   domainTag: DomainTag.make("occurrence/v1"),
