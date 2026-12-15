@@ -76,6 +76,7 @@
     { "path": "./packages/drivers/quickbooks-online/tsconfig.test.json" },
     { "path": "./packages/foundation/modeling/workflow/tsconfig.test.json" },
     { "path": "./packages/foundation/modeling/annotation/tsconfig.test.json" },
-    { "path": "./packages/foundation/modeling/epistemics/tsconfig.test.json" }
+    { "path": "./packages/foundation/modeling/epistemics/tsconfig.test.json" },
+    { "path": "./packages/foundation/testing/import-graph/tsconfig.test.json" }
   ]
 }

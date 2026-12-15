@@ -215,6 +215,8 @@
       "packages/foundation/primitive/system-chrome/tsconfig.test.json",
       "packages/foundation/primitive/types/tsconfig.json",
       "packages/foundation/primitive/types/tsconfig.test.json",
+      "packages/foundation/testing/import-graph/tsconfig.json",
+      "packages/foundation/testing/import-graph/tsconfig.test.json",
       "packages/foundation/testing/test-throw/tsconfig.json",
       "packages/foundation/testing/test-throw/tsconfig.test.json",
       "packages/foundation/typing/unsafe-assert/tsconfig.json",

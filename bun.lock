@@ -1198,6 +1198,19 @@
         "vitest": "catalog:",
       },
     },
+    "packages/foundation/testing/import-graph": {
+      "name": "@beep/import-graph",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/foundation/testing/test-throw": {
       "name": "@beep/test-throw",
       "version": "0.0.0",
@@ -1754,6 +1767,8 @@
     "@beep/glob": ["@beep/glob@workspace:packages/foundation/modeling/glob"],
 
     "@beep/identity": ["@beep/identity@workspace:packages/foundation/modeling/identity"],
+
+    "@beep/import-graph": ["@beep/import-graph@workspace:packages/foundation/testing/import-graph"],
 
     "@beep/infra": ["@beep/infra@workspace:packages/infra"],
 
