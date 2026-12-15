@@ -7,12 +7,19 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
+    "./Arbitrary": "./src/Arbitrary.ts",
     "./Capture": "./src/Capture.ts",
+    "./LocatorMap": "./src/LocatorMap.schema.ts",
+    "./Occurrence": "./src/Occurrence.ts",
     "./OffsetUnit": "./src/OffsetUnit.ts",
+    "./QuoteKey": "./src/QuoteKey.ts",
+    "./Reanchoring": "./src/Reanchoring.ts",
     "./Resolution": "./src/Resolution.ts",
     "./Selector": "./src/Selector.schema.ts",
     "./SourceTextIdentity": "./src/SourceTextIdentity.ts",
     "./TextAnchor": "./src/TextAnchor.ts",
+    "./TextNormalization": "./src/TextNormalization.ts",
+    "./VerifiedTextAnchor": "./src/VerifiedTextAnchor.ts",
     "./package.json": "./package.json"
   },
   "scripts": {

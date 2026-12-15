@@ -74,6 +74,7 @@
     { "path": "./packages/foundation/modeling/table-schema/tsconfig.test.json" },
     { "path": "./packages/foundation/ui-system/data-table/tsconfig.test.json" },
     { "path": "./packages/drivers/quickbooks-online/tsconfig.test.json" },
-    { "path": "./packages/foundation/modeling/workflow/tsconfig.test.json" }
+    { "path": "./packages/foundation/modeling/workflow/tsconfig.test.json" },
+    { "path": "./packages/foundation/modeling/annotation/tsconfig.test.json" }
   ]
 }

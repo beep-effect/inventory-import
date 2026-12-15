@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f5e6b4b33fa742fc5999dbcd194001c7b37815c8401a1e2f3e498fdb416d1f6e",
+  "review_key": "similar-code:review:v1:20a1a1b55d8ced7cb8439656527de3320df640d4ed2859a485befdcb14870df3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "everyAnnotationAttributed requires a nonempty generation set for every annotation. attributionWellKeyed checks existing attribution rows for a matching annotation, matching content IDs and unique activities. An annotation with no attribution row fails the first check and passes the second when attribution is empty."
+}
