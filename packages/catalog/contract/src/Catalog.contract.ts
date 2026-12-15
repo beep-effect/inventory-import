@@ -25,7 +25,7 @@ import { Identity } from "@inventory/kernel/Identity"
 import { ViewRequest } from "./Assistant/View.payload.ts"
 import { ViewOutcome } from "./Assistant/View.read.ts"
 import { ConfirmRequest } from "./Import/Decision.payload.ts"
-import { ImportView, OpenImports, PastImports, SuggestOutcome } from "./Import/Import.read.ts"
+import { ImportView, OpenImports, PastImportList, SuggestOutcome } from "./Import/Import.read.ts"
 import {
   CommitRejection,
   DraftBusy,
@@ -77,7 +77,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
         "Every import that is still open, each as its own file, so a person who loaded two files (a .csv and an .xlsx of the same list) can continue either or remove either. The newest are sent in full; `older` counts the rest. Any member may read it."
       ),
     // literal-case: HttpApi accessor name
-    HttpApiEndpoint.get("past", "/past", { success: PastImports })
+    HttpApiEndpoint.get("past", "/past", { success: PastImportList })
       .annotate(OpenApi.Summary, "The imports that were confirmed")
       .annotate(
         OpenApi.Description,

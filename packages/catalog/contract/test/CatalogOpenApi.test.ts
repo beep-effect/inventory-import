@@ -131,7 +131,7 @@ describe("the catalog groups' API document", () => {
 
   it.each([
     { schema: component($I.id("OpenImports")), key: "views", most: 5 },
-    { schema: component($I.id("PastImports")), key: "imports", most: 50 }
+    { schema: component($I.id("PastImportList")), key: "imports", most: 50 }
   ])("caps $schema's $key at $most", ({ schema, key, most }) => {
     assertSome(at("components", "schemas", schema, "properties", key, "maxItems"), most)
   })

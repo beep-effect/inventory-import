@@ -16,7 +16,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { vi } from "vitest"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { OpenImports, PastImports, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
+import { OpenImports, PastImportList, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -198,7 +198,7 @@ it.effect(
           past: () =>
             Effect.sync(() => {
               pastReads += 1
-              return PastImports.make({ imports: [], older: 0 })
+              return PastImportList.make({ imports: [], older: 0 })
             }),
           // Sent as the browser keeps it when the page is left (`keepalive`), like the take-back.
           reopen: ({ params }) =>

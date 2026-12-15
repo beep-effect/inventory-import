@@ -36,7 +36,7 @@ import { ConfirmRequest, rowId } from "@inventory/catalog-contract/Import/Decisi
 import {
   ImportView,
   OpenImports,
-  PastImports,
+  PastImportList,
   SuggestOutcome,
   openImportsShown,
   pastImportsShown
@@ -1323,7 +1323,11 @@ export const importsEndpoints = Effect.gen(function* () {
     return OpenImports.make({ views, older: Math.max(0, total - views.length) })
   })
 
-  const past = Effect.fn("imports.past")(function* (): Effect.fn.Return<PastImports, StorageUnavailable, CurrentActor> {
+  const past = Effect.fn("imports.past")(function* (): Effect.fn.Return<
+    PastImportList,
+    StorageUnavailable,
+    CurrentActor
+  > {
     const actor = yield* CurrentActor
     const { imports: listed, total } = yield* imports.listPast(
       PastImportListQuery.make({
@@ -1331,7 +1335,7 @@ export const importsEndpoints = Effect.gen(function* () {
         limit: O.some(pastImportsShown)
       })
     )
-    return PastImports.make({ imports: listed, older: Math.max(0, total - listed.length) })
+    return PastImportList.make({ imports: listed, older: Math.max(0, total - listed.length) })
   })
 
   const confirmed = Effect.fn("imports.confirmed")(function* (): Effect.fn.Return<

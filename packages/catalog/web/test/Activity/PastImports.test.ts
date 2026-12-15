@@ -23,7 +23,7 @@ import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 import { vi } from "vitest"
 
-import { PastImports as PastImportsRead } from "@inventory/catalog-contract/Import/Import.read"
+import { PastImportList as PastImportsRead } from "@inventory/catalog-contract/Import/Import.read"
 import { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import {

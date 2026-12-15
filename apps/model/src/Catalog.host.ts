@@ -21,6 +21,7 @@ import { ConfirmPlanStoreD1 } from "@inventory/catalog-host/ConfirmPlanStoreD1"
 import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
 import { HeldItemsD1 } from "@inventory/catalog-host/HeldItemsD1"
 import { ImportBatchStoreD1 } from "@inventory/catalog-host/ImportBatchStoreD1"
+import { ImportListStoreD1 } from "@inventory/catalog-host/ImportListStoreD1"
 import { ImportResultStoreD1 } from "@inventory/catalog-host/ImportResultStoreD1"
 import { ItemPagesD1 } from "@inventory/catalog-host/ItemPagesD1"
 import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
@@ -50,7 +51,7 @@ export const catalogLayerOptions = {
 /**
  * The catalog's model hosted, on the platform provided to it, with its handlers on the ports a host gives
  * (`CatalogModelPorts`: the kernel's `SessionLookup`, `DraftStore`, `ItemRowStore`, `ConfirmPlanStore`,
- * `HeldItems`, `ImportBatchStore`, `ImportResultStore` and `TakeBackPreviewStore`).
+ * `HeldItems`, `ImportBatchStore`, `ImportResultStore`, `TakeBackPreviewStore`, `ItemPages` and `ImportListStore`).
  *
  * @category layers
  */
@@ -63,7 +64,8 @@ export const CatalogHosted = Catalog.layer(CatalogHandlers, catalogLayerOptions)
  * take-back did through `ImportBatchStoreD1`, in tables of its own, which `ImportResultStoreD1` reads (the batch store
  * reads the confirm plans through the same `ConfirmPlanStoreD1` it gives the model), and what a take-back would do now
  * through `TakeBackPreviewStoreD1` (today's `item`, `importReplaced` and `importBatch`), and the Items page's reads of
- * the rows `ItemRowStoreD1` writes through `ItemPagesD1`, on whatever D1 client the context holds: the site's under plain Vite in local development, where the site's Worker hosts
+ * the rows `ItemRowStoreD1` writes through `ItemPagesD1`, and the lists of confirmed imports and of the values imports
+ * wrote through `ImportListStoreD1` (today's `importDraft`, `importBatch`, `item` and `importChange`), on whatever D1 client the context holds: the site's under plain Vite in local development, where the site's Worker hosts
  * the models in its memory. The Web Crypto random source is the ids' of
  * the rows the import store writes.
  *
@@ -76,6 +78,7 @@ export const CatalogStoresD1 = Layer.mergeAll(
   HeldItemsD1,
   ImportResultStoreD1,
   TakeBackPreviewStoreD1,
+  ImportListStoreD1,
   ImportBatchStoreD1.pipe(Layer.provideMerge(ConfirmPlanStoreD1))
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
 
