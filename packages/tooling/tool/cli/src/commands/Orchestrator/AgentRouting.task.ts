@@ -82,13 +82,15 @@ class LocalHeadroom extends S.Opaque<LocalHeadroom, { readonly brand: unique sym
   }).pipe($I.annotate("LocalHeadroom", { description: "Local account headroom without credentials" }))
 ) {}
 
+type ReportRow = LocalHeadroom["groups"][number]["rows"][number]
+
 const claudePlans = [
   { suffix: "@gmail.com", provider: "claude_gmail" },
   { suffix: "@pm.me", provider: "claude_pm" },
   { suffix: "@oip.law", provider: "claude_oip" },
   { suffix: "@krieg.cloud", provider: "claude_krieg" }
 ]
-const providerOf = (row: PlanReading) =>
+const providerOf = (row: ReportRow) =>
   A.findFirst(claudePlans, (plan) => Str.endsWith(plan.suffix)(row.usage.account.label))
 
 class SupportedEffort extends S.Opaque<SupportedEffort, { readonly brand: unique symbol }>()(
@@ -114,7 +116,7 @@ class CodexCatalog extends S.Opaque<CodexCatalog, { readonly brand: unique symbo
   }).pipe($I.annotate("CodexCatalog", { description: "Models visible to this provider instance" }))
 ) {}
 
-const proPlan = (row: PlanReading) => {
+const proPlan = (row: ReportRow) => {
   const outcome = row.usage.outcome
   return P.hasProperty(outcome, "plan") && typeof outcome.plan === "string" && Str.startsWith("pro")(outcome.plan)
 }
@@ -126,10 +128,7 @@ const acceptsAstra = (catalog: CodexCatalog) =>
       model.slug === astra.model && A.some(model.supported_reasoning_levels, (level) => level.effort === "medium")
   )
 
-const codexPlans = (input: {
-  readonly claude: ReadonlyArray<PlanReading>
-  readonly codex: ReadonlyArray<PlanReading>
-}) => {
+const codexPlans = (input: { readonly claude: ReadonlyArray<ReportRow>; readonly codex: ReadonlyArray<ReportRow> }) => {
   const primary = A.findFirst(input.claude, (row) =>
     O.exists(providerOf(row), (plan) => plan.provider === "claude_gmail")
   )
@@ -141,10 +140,10 @@ const codexPlans = (input: {
   }))
 }
 
-const planCapacity = (row: PlanReading) =>
+const planCapacity = (row: ReportRow) =>
   row.availability === "ready" && O.isSome(row.weeklyRemainingPercent) ? row.weeklyRemainingPercent.value : 0
 
-const readingAt = (time: { readonly now: number; readonly collected: number }) => (row: PlanReading) => {
+const readingAt = (time: { readonly now: number; readonly collected: number }) => (row: ReportRow) => {
   const reset = O.map(row.hoursUntilWeeklyReset, (hours) => time.collected + hours * 3600000)
   const stale =
     O.exists(reset, (instant) => instant <= time.now) ||
@@ -158,9 +157,9 @@ const refusal = (message: string) => RepoError.make({ path: "agent routing", mes
 const availableCodexPlans = Effect.fn("AgentRouting.availableCodexPlans")(function* (input: {
   readonly home: string
   readonly plans: ReturnType<typeof codexPlans>
-}): Effect.fn.Return<ReadonlyArray<{ readonly provider: string; readonly row: PlanReading }>, never, Repo> {
+}): Effect.fn.Return<ReadonlyArray<{ readonly provider: string; readonly row: ReportRow }>, never, Repo> {
   const repo = yield* Repo
-  const available = A.empty<{ readonly provider: string; readonly row: PlanReading }>()
+  const available = A.empty<{ readonly provider: string; readonly row: ReportRow }>()
   for (const plan of input.plans) {
     const file = repo.join(input.home, ".t3/userdata/providers/codex", plan.provider, "shadow/models_cache.json")
     const catalog = yield* Effect.result(repo.json(CodexCatalog)(file))
@@ -182,7 +181,8 @@ const localCapabilities = Effect.fn("AgentRouting.localCapabilities")(function* 
   const report = yield* repo
     .json(LocalHeadroom)(repo.join(home, ".local/state/beep/palantiri/account-headroom.json"))
     .pipe(Effect.mapError(() => refusal("Cannot verify local account headroom.")))
-  const now = DateTime.toEpochMillis(yield* DateTime.now)
+  const instant = yield* DateTime.now
+  const now = DateTime.toEpochMillis(instant)
   const collected = DateTime.toEpochMillis(report.generatedAt)
   const rows = (section: string) => A.flatMap(report.groups, (group) => (group.section === section ? group.rows : []))
   const claude = rows("claude")
@@ -198,7 +198,7 @@ const localCapabilities = Effect.fn("AgentRouting.localCapabilities")(function* 
     tier
   }: {
     readonly provider: string
-    readonly row: PlanReading
+    readonly row: ReportRow
     readonly tier: typeof astra
   }) => {
     if (

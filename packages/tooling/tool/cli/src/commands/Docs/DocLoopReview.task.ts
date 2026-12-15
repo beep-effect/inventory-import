@@ -10,6 +10,7 @@ import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -148,7 +149,7 @@ const structuredAnswer = Effect.fn("DocLoop.structuredAnswer")(function* (run: {
   }
   if (O.isNone(envelope)) return yield* unavailable(`The ${purpose} returned invalid Claude Code JSON.`)
   const received = envelope.value
-  if (!Object.hasOwn(received.modelUsage, run.model))
+  if (!R.has(received.modelUsage, run.model))
     return yield* unavailable("The response did not attribute usage to the selected model.")
   if (O.isNone(received.structured_output)) {
     return yield* unavailable(`The ${purpose} returned no structured output (${received.subtype}).`)

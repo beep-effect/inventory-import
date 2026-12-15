@@ -82,12 +82,12 @@ const sendTo = (ask: {
  *
  * @category programs
  */
-export const orchestratorDeliver = Effect.fn("Orchestrator.deliver")(function* (ask: {
-  readonly account: Effect.Effect<SuccessorAccount, RepoError, Repo>
+export const orchestratorDeliver = Effect.fn("Orchestrator.deliver")(function* <R>(ask: {
+  readonly account: Effect.Effect<SuccessorAccount, RepoError, R>
 }): Effect.fn.Return<
   OrchestratorDelivery,
   RepoError,
-  SweepGitHub | MergeGitHub | RoleStore | ThreadSend | ThreadStart | Repo
+  SweepGitHub | MergeGitHub | RoleStore | ThreadSend | ThreadStart | R
 > {
   const report = yield* orchestratorSweep()
   const store = yield* RoleStore

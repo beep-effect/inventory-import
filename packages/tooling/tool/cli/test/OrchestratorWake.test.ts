@@ -109,7 +109,6 @@ const deliverAt = Effect.fnUntraced(function* (ask: {
   const noRun = Effect.succeed(MainRun.cases.None.make({}))
   const built = yield* Layer.build(
     Layer.mergeAll(
-      Layer.mock(Repo)({}),
       Layer.mock(SweepGitHub)({ openPulls: Effect.succeed([]), pullThreads: Effect.succeed([]) }),
       Layer.mock(MergeGitHub)({ mainRun: noRun, nightRun: noRun }),
       Layer.sync(RoleStore, () => {
@@ -579,7 +578,8 @@ describe("successor provider and effort", () => {
             )
           )
         const prefix = ["thread", "start", "--title", "Synthetic", "--provider"]
-        expect(yield* launch({ provider: O.none(), model: O.none() })).toStrictEqual([
+        const automatic = yield* launch({ provider: O.none(), model: O.none() })
+        expect(automatic).toStrictEqual([
           ...prefix,
           "codex_gmail",
           "--model",
@@ -589,7 +589,8 @@ describe("successor provider and effort", () => {
           ".",
           "-"
         ])
-        expect(yield* launch({ provider: O.some("antigravity"), model: O.none() })).toStrictEqual([
+        const pinnedProvider = yield* launch({ provider: O.some("antigravity"), model: O.none() })
+        expect(pinnedProvider).toStrictEqual([
           ...prefix,
           "antigravity",
           "--model",
@@ -597,7 +598,8 @@ describe("successor provider and effort", () => {
           ".",
           "-"
         ])
-        expect(yield* launch({ provider: O.none(), model: O.some("claude-opus-5-5") })).toStrictEqual([
+        const pinnedModel = yield* launch({ provider: O.none(), model: O.some("claude-opus-5-5") })
+        expect(pinnedModel).toStrictEqual([
           ...prefix,
           "claude_gmail",
           "--model",
