@@ -10,7 +10,7 @@ import { AppId, AppVersion } from "./AppHistory.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * An immutable publication in one app's history.
+ * An app pinned to a published commit
  *
  * @category models
  */
@@ -33,7 +33,7 @@ export declare namespace PublishedApp {
 const budget = (maximum: number) => S.Int.check(S.isBetween({ minimum: 1, maximum }))
 
 /**
- * A host policy for a single invocation, including reading the result.
+ * Execution budgets for a Dynamic Worker
  *
  * @category models
  */
@@ -56,7 +56,11 @@ export declare namespace SandboxLimits {
 }
 
 /**
- * A failure with no guest code, provider messages or credentials attached.
+ * The sandbox could not return a result
+ *
+ * **Details**
+ *
+ * The failure omits guest code, provider messages and credentials.
  *
  * @category errors
  */

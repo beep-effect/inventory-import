@@ -32,7 +32,7 @@ export interface AppLoaderShape {
 /**
  * The only inputs to an isolate. A null key prevents agent code from sharing state.
  *
- * @category services
+ * @category models
  */
 export interface SandboxExecutor {
   readonly execute: (input: {

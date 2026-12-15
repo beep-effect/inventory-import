@@ -110,6 +110,11 @@ const handle = Effect.fn("AppLoader.handle")(function* (
   return new Response(body)
 })
 
+/**
+ * Runs one pinned publication or agent module for a trusted preview caller.
+ *
+ * @category constants
+ */
 export default {
   fetch(request: Request, env: Bindings) {
     return handle(request).pipe(

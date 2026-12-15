@@ -4,6 +4,11 @@
  * @packageDocumentation
  */
 
+/**
+ * Serves the synthetic catalogue read and refuses every other request.
+ *
+ * @category constants
+ */
 export default {
   fetch(request: Request) {
     if (request.method !== "GET" || request.url !== "https://catalogue.test/read") {
