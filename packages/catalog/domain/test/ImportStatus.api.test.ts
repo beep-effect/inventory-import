@@ -252,8 +252,7 @@ describe("ImportActs, read in process through Session", () => {
       yield* server.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
       yield* server
         .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
-        .pipe(Effect.catchTag("NotUploading", Effect.die))
-        .pipe(Effect.flatMap(draftsApplied))
+        .pipe(Effect.catchTag("NotUploading", Effect.die), Effect.flatMap(draftsApplied))
       const emptyPeek = yield* viewer.ImportActs.peek(importId)
       const emptyList = yield* viewer.ImportActs.list(importId)
       const emptyWatch = yield* viewer.ImportActs.watch(importId).pipe(Stream.runHead)

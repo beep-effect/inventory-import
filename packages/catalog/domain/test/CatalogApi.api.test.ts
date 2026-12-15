@@ -435,6 +435,7 @@ describe("CatalogApi, served in process through Session", () => {
       | NotPermitted
       | ImportNotFound
       | AlreadyStaged
+      | NotUploading
       | ConsistencyTimeout
       | RpcClientError.RpcClientError
       | StorageUnavailable
@@ -470,6 +471,7 @@ describe("CatalogApi, served in process through Session", () => {
       | NotPermitted
       | ImportNotFound
       | AlreadyStaged
+      | NotUploading
       | ConsistencyTimeout
       | RpcClientError.RpcClientError
       | StorageUnavailable
@@ -490,6 +492,7 @@ describe("CatalogApi, served in process through Session", () => {
       | NotPermitted
       | ImportNotFound
       | AlreadyStaged
+      | NotUploading
       | ConsistencyTimeout
       | RpcClientError.RpcClientError
       | StorageUnavailable
@@ -510,6 +513,7 @@ describe("CatalogApi, served in process through Session", () => {
       | NotPermitted
       | ImportNotFound
       | AlreadyStaged
+      | NotUploading
       | ConsistencyTimeout
       | RpcClientError.RpcClientError
       | StorageUnavailable

@@ -375,6 +375,7 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       | NotPermitted
       | ImportNotFound
       | AlreadyStaged
+      | NotUploading
       | ConsistencyTimeout
       | RpcClientError.RpcClientError
       | StorageUnavailable
@@ -587,6 +588,7 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       | NotPermitted
       | ImportNotFound
       | AlreadyStaged
+      | NotUploading
       | ConsistencyTimeout
       | RpcClientError.RpcClientError
       | StorageUnavailable
@@ -608,6 +610,7 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       | NotPermitted
       | ImportNotFound
       | AlreadyStaged
+      | NotUploading
       | ConsistencyTimeout
       | RpcClientError.RpcClientError
       | StorageUnavailable
@@ -629,6 +632,7 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       | NotPermitted
       | ImportNotFound
       | AlreadyStaged
+      | NotUploading
       | ConsistencyTimeout
       | RpcClientError.RpcClientError
       | StorageUnavailable
