@@ -54,9 +54,10 @@ export const authStartup = Effect.fn("authStartup")(function* (build: {
   const operators = yield* namedOperators
   const settings = yield* authSettings(build)
   const providers = configuredProviders(settings)
-  const trialPrice = build.stripeTrial
-    ? yield* Config.schema(BillingTrialPrice, "AUTH_INTEGRATION_STRIPE_PRICE").pipe(Config.option)
-    : O.none()
+  const trialPrice =
+    build.stripeTrial === true
+      ? yield* Config.schema(BillingTrialPrice, "AUTH_INTEGRATION_STRIPE_PRICE").pipe(Config.option)
+      : O.none()
   const billing = yield* configuredBilling({
     secretKey: settings.stripeSecretKey,
     webhookSecret: settings.stripeWebhookSecret,

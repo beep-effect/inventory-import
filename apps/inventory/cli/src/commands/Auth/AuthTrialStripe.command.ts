@@ -386,32 +386,35 @@ const expire = Effect.gen(function* () {
   })
   yield* Effect.forEach(
     sessions.data,
-    (session) =>
-      Effect.gen(function* () {
-        if (session.status === "open") {
-          const expired = yield* Stripe.CreateCheckoutSessionExpire({ session: session.id })
-          yield* holds({ ok: expired.status === "expired", message: "The test Checkout session did not expire." })
-        }
-        if (typeof session.subscription === "string") {
-          const subscription = yield* Stripe.GetSubscription({ subscription_exposed_id: session.subscription })
-          yield* holds({
-            ok:
-              !subscription.livemode &&
-              subscription.customer === ids.customer &&
-              A.every(subscription.items.data, (item) => item.price.id === ids.price),
-            message: "This run cannot cancel an unowned Stripe subscription."
+    Effect.fnUntraced(function* (session): Effect.fn.Return<
+      void,
+      CommandFailed | Stripe.StripeOpError,
+      Stripe.StripeOpContext
+    > {
+      if (session.status === "open") {
+        const expired = yield* Stripe.CreateCheckoutSessionExpire({ session: session.id })
+        yield* holds({ ok: expired.status === "expired", message: "The test Checkout session did not expire." })
+      }
+      if (typeof session.subscription === "string") {
+        const subscription = yield* Stripe.GetSubscription({ subscription_exposed_id: session.subscription })
+        yield* holds({
+          ok:
+            !subscription.livemode &&
+            subscription.customer === ids.customer &&
+            A.every(subscription.items.data, (item) => item.price.id === ids.price),
+          message: "This run cannot cancel an unowned Stripe subscription."
+        })
+        if (subscription.status !== "canceled") {
+          const canceled = yield* Stripe.DeleteSubscription({
+            subscription_exposed_id: subscription.id,
+            invoice_now: false,
+            prorate: false
           })
-          if (subscription.status !== "canceled") {
-            const canceled = yield* Stripe.DeleteSubscription({
-              subscription_exposed_id: subscription.id,
-              invoice_now: false,
-              prorate: false
-            })
-            yield* holds({ ok: canceled.status === "canceled", message: "The test subscription did not cancel." })
-          }
-          yield* Console.log(`Verified test subscription ${subscription.id} canceled.`)
+          yield* holds({ ok: canceled.status === "canceled", message: "The test subscription did not cancel." })
         }
-      }),
+        yield* Console.log(`Verified test subscription ${subscription.id} canceled.`)
+      }
+    }),
     { discard: true, concurrency: 1 }
   ).pipe(Effect.mapError(() => failed("Could not retire the run's Stripe Checkout or subscription.")))
 })

@@ -93,13 +93,22 @@ export declare namespace WebhookSecretSetting {
 }
 
 /**
- * A Stripe price identifier for the hosted trial.
+ * A Stripe price identifier for the hosted trial
  *
  * @category models
  */
 export const BillingTrialPrice = S.String.check(S.isPattern(/^price_[A-Za-z0-9]+$/)).pipe(
   $I.annotate("BillingTrialPrice", { description: "A Stripe price identifier for the hosted trial" })
 )
+export type BillingTrialPrice = typeof BillingTrialPrice.Type
+export declare namespace BillingTrialPrice {
+  /**
+   * The Stripe price ID supplied by the trial deployment.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
 
 const OpReference = S.String.check(
   S.isPattern(/^op:\/\/[^\s<>"]+$/, {
