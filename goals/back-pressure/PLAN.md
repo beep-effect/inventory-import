@@ -35,7 +35,9 @@ seven-day report ([decision](../../explorations/check-selection/decisions/2026-1
   rule against local checks does not allow. The run is asked for by dialog with its expected load, on the machine
   he names.
 - **Step 3's ceiling.** How much memory one server may hold on a machine, asked with the measurement.
-- **The ceiling of a call**, if step 0 shows today's hook already passes 5 seconds or 1 GiB.
+- **The ceiling of a call**, if step 0 shows today's hook already passes 5 seconds or 1 GiB. Step 0's week so far shows peaks over
+  1 GiB; Benjamin decides the ceiling with the full week
+  ([decision](../../explorations/check-selection/decisions/2026-12-14-the-edit-call-ceiling-is-decided-at-the-weeks-end.md)).
 - **The 90th percentile**, if step 0's counts show it cannot be met under the ceilings
   ([SPEC](SPEC.md), "What ten times requires").
 
