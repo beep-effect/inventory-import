@@ -187,7 +187,7 @@ const keyEffect = (keySource: EncryptedCodecKey): Effect.Effect<CryptoKey, Confi
  * `parse` rejects a malformed envelope before it resolves the key, so bad input can never force a key resolution such
  * as a KMS round trip.
  *
- * @category constructors
+ * @category combinators
  */
 export const EncryptedCodec: {
   /**
