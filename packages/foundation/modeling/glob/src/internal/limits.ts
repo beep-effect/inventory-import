@@ -308,7 +308,7 @@ export const isGuardExceeded: (u: unknown) => u is GuardExceeded = (u) => GuardE
  * assertCap("expansion", 100_000) // => 100000
  * ```
  *
- * @category predicates
+ * @category programs
  */
 export const assertCap: N.CapAssertion = N.makeCapAssertion("@beep/glob", (message) => InvalidCap.make({ message }))
 
@@ -326,6 +326,6 @@ export const assertCap: N.CapAssertion = N.makeCapAssertion("@beep/glob", (messa
  * Result.isFailure(result) && result.failure // => "boom"
  * ```
  *
- * @category constructors
+ * @category programs
  */
 export const rethrowForeign = (thrown: unknown): never => Result.getOrThrowWith(Result.fail(thrown), identity)
