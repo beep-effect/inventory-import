@@ -19,10 +19,10 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as TestClock from "effect/testing/TestClock"
 
 import { loopPrediction } from "@beep/agent-record-model/LoopProposal"
+import type { TransferStopped } from "@beep/agent-record/AgentRecordTool"
+import { LocalEnrollment } from "@beep/agent-record/LocalEnrollment"
 import { UnknownValue } from "@beep/schema/Wire"
 
-import type { TransferStopped } from "../src/AgentRecordTool.errors.ts"
-import { LocalEnrollment } from "../src/LocalEnrollment.schema.ts"
 import { LoopSettlement } from "../src/LoopSettlement.schema.ts"
 import { SettlementReader, settlementLines, settlementLive } from "../src/LoopSettlement.service.ts"
 import { answerOf, scriptedSpawner } from "./support/Processes.fixture.ts"

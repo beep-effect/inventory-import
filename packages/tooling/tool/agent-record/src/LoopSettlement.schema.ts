@@ -13,20 +13,18 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { Measure, loopPrediction } from "@beep/agent-record-model/LoopProposal"
-import { CommitId } from "@beep/agent-record-model/Outcome"
+import { CommitId, PullState } from "@beep/agent-record-model/Outcome"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 
 const number = S.Int.check(S.isGreaterThan(0))
-// literal-case: state is the word gh reports
-const state = LiteralKit(["OPEN", "CLOSED", "MERGED"])
 
 class LoopPull extends S.Opaque<LoopPull, { readonly brand: unique symbol }>()(
   S.Struct({
     number: number.pipe(S.annotateKey({ description: "Pull request number" })),
-    state: state.pipe(S.annotateKey({ description: "Current forge disposition" })),
+    state: PullState.pipe(S.annotateKey({ description: "Current forge disposition" })),
     body: S.String.pipe(S.annotateKey({ description: "Read only to recover the public prediction" })),
     baseRefName: S.String.pipe(S.annotateKey({ description: "Branch the pull request targets" })),
     mergedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "Actual merge instant" }), S.OptionFromNullOr),
@@ -71,7 +69,7 @@ const status = LiteralKit(["Unmerged", "Invalid", "Waiting", "Unavailable", "Obs
 export class LoopSettlement extends S.Opaque<LoopSettlement, { readonly brand: unique symbol }>()(
   S.Struct({
     number: number.pipe(S.annotateKey({ description: "Loop pull request number" })),
-    state: state.pipe(S.annotateKey({ description: "Forge disposition" })),
+    state: PullState.pipe(S.annotateKey({ description: "Forge disposition" })),
     status: status.pipe(S.annotateKey({ description: "Whether the proposal could be judged" })),
     prediction: Prediction.pipe(
       S.annotateKey({ description: "The stated prediction, when recoverable" }),
@@ -102,7 +100,6 @@ export class LoopSettlement extends S.Opaque<LoopSettlement, { readonly brand: u
     return { prediction, due }
   }
   static readonly matchStatus = status.match
-  static readonly state = state.is
 }
 
 export declare namespace LoopSettlement {
@@ -119,7 +116,7 @@ export declare namespace LoopSettlement {
    */
   export interface Encoded {
     readonly number: number
-    readonly state: "OPEN" | "CLOSED" | "MERGED"
+    readonly state: PullState.Encoded
     readonly status: "Unmerged" | "Invalid" | "Waiting" | "Unavailable" | "Observed"
     readonly prediction?: { readonly expects: Measure.Encoded; readonly day: string }
     readonly due?: string

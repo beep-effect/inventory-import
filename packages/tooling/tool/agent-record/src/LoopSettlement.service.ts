@@ -19,7 +19,7 @@ import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { Measure, loopLabel } from "@beep/agent-record-model/LoopProposal"
-import type { CommitId } from "@beep/agent-record-model/Outcome"
+import { type CommitId, PullState } from "@beep/agent-record-model/Outcome"
 
 import { TransferStopped } from "./AgentRecordTool.errors.ts"
 import type { EnrolledRepository, LocalEnrollment } from "./LocalEnrollment.schema.ts"
@@ -38,7 +38,12 @@ interface Request {
   readonly file: string
 }
 
-interface SettlementShape {
+/**
+ * The read-only operation available to the settlement command.
+ *
+ * @category services
+ */
+export interface SettlementReaderShape {
   readonly read: (input: Request) => Effect.Effect<ReadonlyArray<LoopSettlement>, Failure, Services>
 }
 
@@ -47,7 +52,9 @@ interface SettlementShape {
  *
  * @category services
  */
-export class SettlementReader extends Context.Service<SettlementReader, SettlementShape>()($I.id("SettlementReader")) {}
+export class SettlementReader extends Context.Service<SettlementReader, SettlementReaderShape>()(
+  $I.id("SettlementReader")
+) {}
 
 interface History {
   readonly enrolled: EnrolledRepository
@@ -58,7 +65,7 @@ interface History {
   readonly reverts: O.Option<Readonly<Record<string, CommitId>>>
 }
 
-const mainMerge = (history: History, pull: LoopSettlement.Pull) => {
+const mainMerge = ({ history, pull }: { readonly history: History; readonly pull: LoopSettlement.Pull }) => {
   if (pull.baseRefName !== "main") return O.none()
   return O.all({ commit: pull.mergeCommit, at: pull.mergedAt }).pipe(
     O.filter(({ commit }) => A.contains(history.history, commit.oid)),
@@ -79,10 +86,10 @@ const observe = (history: History) =>
         red: O.none(),
         reverted: O.none()
       })
-    if (!LoopSettlement.state.MERGED(pull.state)) return pending("Unmerged")
+    if (!PullState.is.MERGED(pull.state)) return pending("Unmerged")
     if (O.isNone(due)) return pending("Invalid")
     if (DateTime.isLessThan(history.now, due.value)) return pending("Waiting")
-    const commit = mainMerge(history, pull)
+    const commit = mainMerge({ history, pull })
     if (O.isNone(commit)) return pending("Unavailable")
     const { merge } = commit.value
     const row = yield* forgeFor(enrolled).observe(commit.value).pipe(Effect.option)
@@ -105,7 +112,7 @@ const observe = (history: History) =>
     })
   })
 
-const read: SettlementShape["read"] = Effect.fn("loop.settle")(function* (
+const readProposals = Effect.fn("loop.settle")(function* (
   input: Request
 ): Effect.fn.Return<ReadonlyArray<LoopSettlement>, Failure, Services> {
   const selected = A.findFirst(input.enrollment.repositories, (repo) => repo.repository === input.repository)
@@ -154,7 +161,10 @@ const read: SettlementShape["read"] = Effect.fn("loop.settle")(function* (
  *
  * @category layers
  */
-export const settlementLive = Layer.succeed(SettlementReader, SettlementReader.of({ read }))
+export const settlementLive = Layer.sync(SettlementReader, () => {
+  const read: SettlementReaderShape["read"] = readProposals
+  return SettlementReader.of({ read })
+})
 
 const mark = (value: O.Option<boolean>) =>
   O.match(value, {
