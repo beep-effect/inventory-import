@@ -19,8 +19,8 @@ import {
   ChangeRead,
   ChangeTaskScope,
   LockReach,
-  changedSettingReach,
   changeTaskScope,
+  changedSettingReach,
   profileOfRead,
   skipsWork
 } from "./CheckProfile.schema.ts"
@@ -440,7 +440,7 @@ export const planFor = (input: {
   readonly selectPush?: boolean
 }): CiPlan => {
   const { event, change, table, selectPush } = input
-  const selects = eventSelectsByProfile({ event, selectPush })
+  const selects = eventSelectsByProfile(selectPush === undefined ? { event } : { event, selectPush })
   const scope = selects ? changeTaskScope(change) : ChangeTaskScope.cases.All.make({})
   const entries: ReadonlyArray<Result.Result<Allocation, LeftOut>> = selects
     ? A.map(table, onSelectedEvent({ event, change, scope }))
@@ -469,12 +469,11 @@ export const leftOut = (input: {
   readonly selectPush?: boolean
 }): ReadonlyArray<PlanGap> => {
   const given = held(input.plan)
-  const derivedPlan = planFor({
-    event: input.plan.event,
-    change: input.change,
-    table: input.table,
-    selectPush: input.selectPush
-  })
+  const derivedPlan = planFor(
+    input.selectPush === undefined
+      ? { event: input.plan.event, change: input.change, table: input.table }
+      : { event: input.plan.event, change: input.change, table: input.table, selectPush: input.selectPush }
+  )
   const derived = held(derivedPlan)
   const missing = A.contains(given, input.partition)
     ? A.empty<PlanGap>()

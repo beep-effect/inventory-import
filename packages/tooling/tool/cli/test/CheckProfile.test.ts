@@ -577,6 +577,7 @@ layer(here)("on this repository", (it) => {
   it.effect(
     "an idiom index a test of the CLI reads is code of the CLI (`rest` runs, `slow` skips); a decision and a skill's guide are documents",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const facts = yield* profileFacts()
       for (const index of [
         ".agents/skills/effect-first-development/references/module-index/array.md",
         ".agents/skills/schema-first-development/references/schema-index/README.md"
@@ -584,7 +585,17 @@ layer(here)("on this repository", (it) => {
         const restAnswer = yield* decide("rest", [index])
         expect(restAnswer.change, index).toEqual(ChangeKind.cases.Code.make({ files: 1 }))
         expect(restAnswer.run, index).toBe(true)
-        expect(restAnswer.sentence, index).toContain("@beep/repo-cli")
+        expect(
+          workspaceTaskReached({
+            workspace: "@beep/repo-cli",
+            task: "test",
+            changedFiles: [index],
+            packages: facts.packages,
+            lockNames: [],
+            specs: facts.taskSpecs
+          }),
+          index
+        ).toBe(true)
         const slowAnswer = yield* decide("slow", [index])
         expect(slowAnswer.run, index).toBe(false)
       }
@@ -700,9 +711,19 @@ layer(here)("on this repository", (it) => {
       expect(ontology.run, ontology.sentence).toBe(false)
       // A document a task of a reached workspace reads is that workspace's own: `rest` classifies it as code,
       // while `two-reviewers` skips because only `@inventory/catalog-domain#test` (not `#transit`) reads it.
+      const facts = yield* profileFacts()
       const readRest = yield* decide("rest", ["docs/verify.md"])
       expect(documentsOnly(readRest)).toBe(false)
-      expect(readRest.sentence).toContain("docs/verify.md (@inventory/catalog-domain)")
+      expect(
+        workspaceTaskReached({
+          workspace: "@inventory/catalog-domain",
+          task: "test",
+          changedFiles: ["docs/verify.md"],
+          packages: facts.packages,
+          lockNames: [],
+          specs: facts.taskSpecs
+        })
+      ).toBe(true)
       const readReviewers = yield* decide("two-reviewers", ["docs/verify.md"])
       expect(readReviewers.run, readReviewers.sentence).toBe(false)
     })

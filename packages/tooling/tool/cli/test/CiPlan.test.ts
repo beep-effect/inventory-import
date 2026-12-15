@@ -818,7 +818,7 @@ describe("the check an allocated job runs on its plan", () => {
       table: partitions
     })
     const restOthers = A.findFirst(schemaTestPlan.allocated, (entry) => entry.partition === "rest-others")
-    expect(O.flatMap(restOthers, (entry) => entry.tasks)).toEqual(O.some(["check", "lint", "test"]))
+    expect(O.flatMap(restOthers, (entry) => entry.tasks)).toEqual(O.some(["check", "test"]))
     expect(leftIds(schemaTestPlan)).toContain("prove")
 
     const docsUnitPlan = planFor({

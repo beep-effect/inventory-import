@@ -417,7 +417,8 @@ const visitTask = (input: {
       })
     )
   )
-  return A.reduce(nextTargets, { reached: false, visited: nextVisited } satisfies VisitState, (state, target) =>
+  const initial: VisitState = { reached: false, visited: nextVisited }
+  return A.reduce(nextTargets, initial, (state, target) =>
     state.reached
       ? state
       : visitTask({
