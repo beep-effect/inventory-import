@@ -30,15 +30,32 @@ export class Span extends S.Opaque<Span, { readonly brand: unique symbol }>()(
    */
   static readonly lengthOf: {
     /**
-     * Count the lines or Unicode code points in the supplied text.
+     * Data-first. Count lines or Unicode code points in a single excerpt.
      *
-     * @category utilities
+     * **Example** (Count an emoji as one code point)
+     *
+     * ```ts
+     * import { Span } from "@inventory/knowledge-contract/values/Span.value"
+     *
+     * Span.lengthOf("A😀B", "CodePoint")
+     * // => 3
+     * ```
      */
     (text: string, unit: Span["unit"]): number
     /**
-     * Choose the unit once for a series of evidence excerpts.
+     * Data-last. Choose the unit once for a series of evidence excerpts.
      *
-     * @category utilities
+     * **Example** (Count lines in two excerpts)
+     *
+     * ```ts
+     * import { Span } from "@inventory/knowledge-contract/values/Span.value"
+     *
+     * const countLines = Span.lengthOf("Line")
+     * countLines("one\ntwo")
+     * // => 2
+     * countLines("three")
+     * // => 1
+     * ```
      */
     (unit: Span["unit"]): (text: string) => number
   } = dual(2, (text: string, unit: Span["unit"]): number =>
