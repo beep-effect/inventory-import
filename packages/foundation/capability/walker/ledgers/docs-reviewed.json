@@ -1,5 +1,5 @@
 {
-  "base": "507aba55e882bd42ffced62dca98b44ac7c8141f",
+  "base": "b23427081ef394ed5f8ef31242ac5cc4cd97b4c9",
   "exports": {
     "NamespaceDeclaration:Type:@beep/walker/Descend.DescendError.Encoded": "d015e5235518cbee99a7ea465896ed852fe0ca6e0f47a368ff7bb014647817e6:3fd8bff8ae12da59edb71601f8601e95c4484bb5f60f1dea3166cc3ce68e3e37",
     "NamespaceDeclaration:Type:@beep/walker/Descend.DescendErrorReason.Encoded": "4af4fa0fc30707dd75a73f9de8090469e153e7c285a927242187295978420e93:ac02760b61cdb3222dbe554920d152bb0262283c825d1c539706aafaf0875e76",
@@ -35,6 +35,6 @@
     "RootDeclaration:Value:@beep/walker/internal/identity.$I": "322ea8e0dff3cec9f4007c3ed0143bb08d437d39b090e478cfbd02785f91edeb:2d23469df92a89637392944c3286b91db0e86818a7bfc04cdf8f523a24b68ee5",
     "RootDeclaration:Value:@beep/walker/internal/quote.quoteJson": "083497df12a54a5a0aba9896923516832154619bca1e144d39daad137026d51c:5f44f36c53f01c7863976e3fd61156d2d63b9c6824644c23266d7456fd36e482",
     "RootDeclaration:Value:@beep/walker/internal/worklist.parentRealPath": "90873091b031b5321163008e656b8eae8d22ad4c0159e100342ba14a7ed4dee0:f607a955247be5449c90de1025d8e495c6160688397cdf153192f2753529e410",
-    "RootDeclaration:Value:@beep/walker/internal/worklist.walkFrames": "c111b2cd059523eb5c6d8ae90e35bc8f48156547ea9c378d8f33d13ec5a7c9b0:7012b16c074077a98a4d9ea001f22afa5b0eb99222e55b546b5289f7c768beb6"
+    "RootDeclaration:Value:@beep/walker/internal/worklist.walkFrames": "c111b2cd059523eb5c6d8ae90e35bc8f48156547ea9c378d8f33d13ec5a7c9b0:14a0f5937f113ee518e7c85b0cd5946e66d0a7bb7cf9c5867f50682146cd884e"
   }
 }
