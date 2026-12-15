@@ -26,6 +26,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { ConfirmCounts } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Instant } from "@inventory/kernel/Text"
@@ -111,10 +112,7 @@ export class Confirmed extends Domain.Event(
     ...whoFields,
     plan: S.String.annotateKey({ description: "The confirm's id: the command id its plan was staged under" }),
     at: Instant.pipe(S.annotateKey({ description: "When the confirm was pressed" })),
-    created: S.Natural.annotateKey({ description: "Items this confirm created" }),
-    updated: S.Natural.annotateKey({ description: "Stored items this confirm replaced, as the person chose" }),
-    already: S.Natural.annotateKey({ description: "Rows it found already there" }),
-    notImported: S.Natural.annotateKey({ description: "Rows it left out" })
+    ...ConfirmCounts.fields
   },
   $I.named("ImportHistoryConfirmed", {
     description: "A confirm's line: who confirmed, when, and what its write stored"

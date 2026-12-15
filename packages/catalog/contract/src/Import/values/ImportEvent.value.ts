@@ -17,6 +17,41 @@ import { $I } from "../../internal/identity.ts"
 import { ConfirmId } from "../../values/ConfirmId.id.ts"
 
 /**
+ * What one confirm stored: the items it created and replaced, and the rows it found already there or left out
+ *
+ * **Details**
+ *
+ * The four counts a confirm's line of the history carries, wherever the line is read from.
+ *
+ * @category models
+ */
+export const ConfirmCounts = S.Struct({
+  created: S.Natural.annotateKey({ description: "Items this confirm created" }),
+  updated: S.Natural.annotateKey({ description: "Stored items this confirm replaced, as the person chose" }),
+  already: S.Natural.annotateKey({ description: "Rows it found already there" }),
+  notImported: S.Natural.annotateKey({ description: "Rows it left out" })
+}).pipe(
+  $I.annotate("ConfirmCounts", {
+    description:
+      "What one confirm stored: the items it created and replaced, and the rows it found already there or left out"
+  })
+)
+export type ConfirmCounts = typeof ConfirmCounts.Type
+export declare namespace ConfirmCounts {
+  /**
+   * The `ConfirmCounts` shape as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = {
+    readonly created: number
+    readonly updated: number
+    readonly already: number
+    readonly notImported: number
+  }
+}
+
+/**
  * A confirm of an import, or the take-back of one
  *
  * **Details**
@@ -36,10 +71,7 @@ export const ImportEvent = S.TaggedUnion({
     batchId: ConfirmId.annotateKey({ description: "The confirm's id: what a take-back names in `confirms`" }),
     by: personName("Who confirmed"),
     at: Instant.pipe(S.annotateKey({ description: "When" })),
-    created: S.Natural.annotateKey({ description: "Items this confirm created" }),
-    updated: S.Natural.annotateKey({ description: "Stored items this confirm replaced, as the person chose" }),
-    already: S.Natural.annotateKey({ description: "Rows it found already there" }),
-    notImported: S.Natural.annotateKey({ description: "Rows it left out" })
+    ...ConfirmCounts.fields
   },
   TakenBack: {
     batchId: ConfirmId.annotateKey({
@@ -103,15 +135,11 @@ export declare namespace ImportEvent {
      *
      * @category models
      */
-    export interface Encoded {
+    export interface Encoded extends ConfirmCounts.Encoded {
       readonly _tag: "Confirmed"
       readonly batchId: string
       readonly by: string
       readonly at: string
-      readonly created: number
-      readonly updated: number
-      readonly already: number
-      readonly notImported: number
     }
   }
   /**
