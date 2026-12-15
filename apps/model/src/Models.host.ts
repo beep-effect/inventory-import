@@ -32,7 +32,7 @@ import type { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.e
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 
-import { CallAllowanceOverUsage } from "./CallAllowance.adapter.ts"
+import { CallAllowanceOverUsage } from "./CallAllowance.layer.ts"
 import { CatalogHosted } from "./Catalog.host.ts"
 import type { HostedApis } from "./Model.route.ts"
 import { routeByModel } from "./Model.route.ts"

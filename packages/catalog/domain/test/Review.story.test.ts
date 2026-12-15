@@ -48,10 +48,13 @@ import {
   NotWhatWasShown,
   PlanBehind
 } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import * as EndSuggestionPass from "@inventory/catalog-domain/Import/commands/EndSuggestionPass.command"
+import * as ExpireSuggestionPass from "@inventory/catalog-domain/Import/commands/ExpireSuggestionPass.command"
 import * as MarkItemsTakenBack from "@inventory/catalog-domain/Import/commands/MarkItemsTakenBack.command"
 import * as MarkItemsWritten from "@inventory/catalog-domain/Import/commands/MarkItemsWritten.command"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
+import { SuggestionsStillRunning } from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
 import * as RemoveImport from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
 import { HasItemsInForce } from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
 import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
@@ -481,6 +484,29 @@ it.effect("a suggestion is recorded as its asker's and changes no number; a view
     Story.provide(CurrentActor, anaViewer),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
     Story.rejected(NotPermitted.make({ required: "editor" }))
+  )
+)
+// A pass that has not ended, as history: the press is recorded and nothing has reported back.
+it.effect("a press while a pass runs is refused; the pass's own end frees the next press", () =>
+  story(
+    Story.given(life, staged, suggestionAsked({ agent: O.none(), pass: 1 })),
+    Story.provide(CurrentActor, dana),
+    Story.when(RecordSuggestion.Command.make({ importId: id })),
+    Story.rejected(SuggestionsStillRunning.make({})),
+    Story.when(EndSuggestionPass.Command.make({ importId: id, pass: 1, opening: 0, outcome: nothingToAsk })),
+    Story.then(life, passEnded(1)),
+    Story.when(RecordSuggestion.Command.make({ importId: id })),
+    Story.then(life, suggestionAsked({ agent: O.none(), pass: 2 }), passEnded(2))
+  )
+)
+it.effect("the deadline's command ends the pass it was set for, and the next press is taken", () =>
+  story(
+    Story.given(life, staged, suggestionAsked({ agent: O.none(), pass: 1 })),
+    Story.provide(CurrentActor, dana),
+    Story.when(ExpireSuggestionPass.Command.make({ importId: id, pass: 1, outcome: nothingToAsk })),
+    Story.then(life, passEnded(1)),
+    Story.when(RecordSuggestion.Command.make({ importId: id })),
+    Story.then(life, suggestionAsked({ agent: O.none(), pass: 2 }), passEnded(2))
   )
 )
 // The Suggestions agent as the suggestions' handler runs it (`suggester` in `Suggestions`).

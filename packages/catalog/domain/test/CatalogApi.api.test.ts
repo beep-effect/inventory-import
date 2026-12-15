@@ -373,7 +373,8 @@ describe("CatalogApi, served in process through Session", () => {
       )
       // No pass runs on the import, so each deadline that is answered records nothing: the next press is taken.
       expect(said).toEqual(["NotSignedIn", "accepted", "accepted", "accepted"])
-      expect(named(yield* answer(asAna.RecordSuggestion({ importId })))).toBe("accepted")
+      const pressed = yield* answer(asAna.RecordSuggestion({ importId }))
+      expect(named(pressed)).toBe("accepted")
     }, Effect.scoped)
   )
 

@@ -26,9 +26,11 @@ import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
  * be made. `suggest` asks once for what is open in a file and answers a `SuggestAnswer` with the model that gave it. A
  * model that cannot answer, or whose answer does not fit, fails `AiUnavailable`: the adapter says so itself, because an
  * answer the declared schema rejects would otherwise be a defect. Every answer still passes the guard of
- * `Suggest.rules.ts` before anything is stored.
+ * `Suggest.rules.ts` before anything is stored. Each operation requires the library's `RuntimeContext`, as every
+ * declared system's does.
  *
  * @category models
+ * @effect-expect-leaking RuntimeContext
  */
 export class Suggester extends Domain.ExternalSystem(
   "Suggester",

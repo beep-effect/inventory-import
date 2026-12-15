@@ -93,7 +93,7 @@ const columns = O.getOrThrow(
 
 /** The model's canned reply: it suggests nothing, so what the pass made does not rest on the guard. */
 const nothingSuggested = SuggestAnswer.make({ names: [], categories: [], columns: [] })
-const reply = JSON.stringify({ names: [], categories: [], columns: [] })
+const reply = '{"names":[],"categories":[],"columns":[]}'
 /** The scripted model, as the adapter names the one that answered. */
 const model = AnsweredBy.cases.Model.make({
   provider: "OpenRouter",

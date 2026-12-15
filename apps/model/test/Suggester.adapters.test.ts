@@ -9,7 +9,7 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { expect, layer } from "@effect/vitest"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -45,6 +45,9 @@ const asked = SuggestDigest.make({
 const fits = { names: [{ rowNumber: 2, name: "Hex Bolt M8" }], categories: [], columns: [] }
 /** An answer that does not fit: the names are a sentence, not a list. */
 const unfit = { names: "Hex Bolt M8", categories: [], columns: [] }
+/** The same two answers as the text a provider sends. */
+const fitsText = '{"names":[{"rowNumber":2,"name":"Hex Bolt M8"}],"categories":[],"columns":[]}'
+const unfitText = '{"names":"Hex Bolt M8","categories":[],"columns":[]}'
 
 const status = Suggester.pipe(Effect.flatMap((model) => model.status()))
 const ask = Suggester.pipe(Effect.flatMap((model) => model.suggest({ fileName: "items.csv", asked })))
@@ -67,7 +70,7 @@ const answering: ReadonlyArray<Adapter> = [
     name: "the Answerer port's scripted twin",
     layer: SuggesterViaAnswerer.pipe(Layer.provide(Answerer.scripted(scriptedWith(answer(fits)))))
   },
-  { name: "OpenRouter", layer: CatalogTest.suggesterAnswering(JSON.stringify(fits)) }
+  { name: "OpenRouter", layer: CatalogTest.suggesterAnswering(fitsText) }
 ]
 
 const answeringUnfit: ReadonlyArray<Adapter> = [
@@ -76,8 +79,11 @@ const answeringUnfit: ReadonlyArray<Adapter> = [
     name: "the Answerer port's scripted twin",
     layer: SuggesterViaAnswerer.pipe(Layer.provide(Answerer.scripted(scriptedWith(answer(unfit)))))
   },
-  { name: "OpenRouter", layer: CatalogTest.suggesterAnswering(JSON.stringify(unfit)) }
+  { name: "OpenRouter", layer: CatalogTest.suggesterAnswering(unfitText) }
 ]
+
+/** The adapter with what a declared system's operation requires of a plain test. */
+const running = (adapter: Adapter) => Layer.merge(adapter.layer, RuntimeContext.phantom)
 
 const busyModel: ReadonlyArray<Adapter> = [
   { name: "the scripted twin", layer: suggesterScripted(scriptedWith(busy)) },
@@ -88,9 +94,9 @@ const busyModel: ReadonlyArray<Adapter> = [
   { name: "OpenRouter", layer: CatalogTest.suggesterBusy }
 ]
 
-describe("with no model to ask", () => {
-  for (const adapter of withNoModel) {
-    it.effect(`${adapter.name}: says no key before a call is taken, and asked anyway fails as no key`, () =>
+for (const adapter of withNoModel) {
+  layer(running(adapter))(`with no model to ask: ${adapter.name}`, (it) => {
+    it.effect("says no key before a call is taken, and asked anyway fails as no key", () =>
       Effect.all({ status, trouble }, { concurrency: 1 }).pipe(
         Effect.map((seen) =>
           expect([
@@ -99,16 +105,15 @@ describe("with no model to ask", () => {
             seen.trouble.kind,
             seen.trouble.retryable
           ]).toEqual(["NoKey", true, "NoKey", false])
-        ),
-        Effect.provide(Layer.merge(adapter.layer, RuntimeContext.phantom))
+        )
       )
     )
-  }
-})
+  })
+}
 
-describe("with a model that answers", () => {
-  for (const adapter of answering) {
-    it.effect(`${adapter.name}: says a model can be asked, and answers a SuggestAnswer with the model named`, () =>
+for (const adapter of answering) {
+  layer(running(adapter))(`with a model that answers: ${adapter.name}`, (it) => {
+    it.effect("says a model can be asked, and answers a SuggestAnswer with the model named", () =>
       Effect.all({ status, answered: ask }, { concurrency: 1 }).pipe(
         Effect.map((seen) =>
           expect([
@@ -118,33 +123,28 @@ describe("with a model that answers", () => {
             Str.isNonEmpty(seen.answered.answeredBy.model),
             seen.answered.answeredBy.fallback
           ]).toEqual(["On", SuggestAnswer.make(fits), "OpenRouter", true, false])
-        ),
-        Effect.provide(Layer.merge(adapter.layer, RuntimeContext.phantom))
+        )
       )
     )
-  }
-})
+  })
+}
 
-describe("with a model whose answer does not fit", () => {
-  for (const adapter of answeringUnfit) {
-    it.effect(`${adapter.name}: fails as a bad answer, with nothing of the answer passed on`, () =>
-      trouble.pipe(
-        Effect.map((error) => expect([AiUnavailable.is(error), error.kind]).toEqual([true, "BadAnswer"])),
-        Effect.provide(Layer.merge(adapter.layer, RuntimeContext.phantom))
-      )
+for (const adapter of answeringUnfit) {
+  layer(running(adapter))(`with a model whose answer does not fit: ${adapter.name}`, (it) => {
+    it.effect("fails as a bad answer, with nothing of the answer passed on", () =>
+      trouble.pipe(Effect.map((error) => expect([AiUnavailable.is(error), error.kind]).toEqual([true, "BadAnswer"])))
     )
-  }
-})
+  })
+}
 
-describe("with a model that is busy", () => {
-  for (const adapter of busyModel) {
-    it.effect(`${adapter.name}: fails as busy, to be tried again`, () =>
+for (const adapter of busyModel) {
+  layer(running(adapter))(`with a model that is busy: ${adapter.name}`, (it) => {
+    it.effect("fails as busy, to be tried again", () =>
       trouble.pipe(
         Effect.map((error) =>
           expect([AiUnavailable.is(error), error.kind, error.retryable]).toEqual([true, "Busy", true])
-        ),
-        Effect.provide(Layer.merge(adapter.layer, RuntimeContext.phantom))
+        )
       )
     )
-  }
-})
+  })
+}

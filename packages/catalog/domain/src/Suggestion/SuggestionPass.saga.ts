@@ -154,7 +154,8 @@ export const SuggestionPassLive = SuggestionPass.toLayer(
         const compared = yield* drafts.compared({ importId })
         const { current } = reviewDraft({ written, facts, compared })
         const fileName = O.map(written.start, (start) => start.fileName)
-        const audit = ActivityId.make(yield* random.uuidV4())
+        const auditId = yield* random.uuidV4()
+        const audit = ActivityId.make(auditId)
         const at = yield* DateTime.now
         const held = O.all({ table: compared.table, fileName })
         if (O.isNone(held)) {
@@ -231,7 +232,7 @@ export const SuggestionPassLive = SuggestionPass.toLayer(
         )
       const outcome = yield* worked.pipe(
         Effect.flatMap(kept),
-        Effect.catch(() => Effect.succeed(PassOutcome.cases.Failed.make({})))
+        Effect.orElseSucceed(() => PassOutcome.cases.Failed.make({}))
       )
       yield* Activity.make({
         name: "SuggestionPass.ended",

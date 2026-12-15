@@ -145,7 +145,11 @@ export const actingAs: {
    * import { Actor, actingAs, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
    *
    * const ana = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
-   * const who = CurrentActor.asEffect().pipe(Effect.map((actor) => actor.memberId), actingAs(ana), Effect.runSync)
+   * const asked = Effect.gen(function* () {
+   *   const actor = yield* CurrentActor
+   *   return actor.memberId
+   * })
+   * const who = asked.pipe(actingAs(ana), Effect.runSync)
    *
    * who // => "ana"
    * ```
@@ -163,7 +167,11 @@ export const actingAs: {
    * import { Actor, actingAs, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
    *
    * const ana = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
-   * const who = actingAs(Effect.map(CurrentActor.asEffect(), (actor) => actor.memberId), ana).pipe(Effect.runSync)
+   * const asked = Effect.gen(function* () {
+   *   const actor = yield* CurrentActor
+   *   return actor.memberId
+   * })
+   * const who = actingAs(asked, ana).pipe(Effect.runSync)
    *
    * who // => "ana"
    * ```

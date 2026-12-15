@@ -15,6 +15,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Ref from "effect/Ref"
@@ -44,7 +45,6 @@ import { DraftRowsMemory, DraftStoreMemory } from "@inventory/catalog-domain/Dra
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { SuggestionsStillRunning } from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
-import { ImportEvent } from "../src/Import/events/ImportEvent.union.ts"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
@@ -53,6 +53,7 @@ import { PassOutcome, PassOutcomeText } from "@inventory/catalog-domain/Suggesti
 import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 
+import { ImportEvent } from "../src/Import/events/ImportEvent.union.ts"
 import { columnsByHeading } from "./columnTexts.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
@@ -139,7 +140,7 @@ const hosted = Effect.fnUntraced(function* (input: {
     Effect.succeed({
       status: () => Effect.succeed({ availability: "On" as const }),
       suggest: () =>
-        Ref.update(asks, (count) => count + 1).pipe(
+        Ref.update(asks, Num.increment).pipe(
           Effect.andThen(Deferred.succeed(reached, undefined)),
           Effect.andThen(Deferred.await(gate)),
           Effect.andThen(input.answer)
@@ -170,7 +171,7 @@ const hosted = Effect.fnUntraced(function* (input: {
     .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading }, { consistency: "strong" })
     .pipe(Effect.orDie)
   const stored = Ref.get(rows).pipe(
-    Effect.flatMap((state) => Effect.fromOption(HashMap.get(state.compared, importId))),
+    Effect.flatMap((state) => Effect.fromOption(state.compared.pipe(HashMap.get(importId)))),
     Effect.map((held) => held.suggestions.length),
     Effect.orDie
   )
@@ -229,6 +230,7 @@ describe("a press of Suggest fixes, through CatalogMemberApi", () => {
       const state = yield* endedAfter({ member: host.member, asked: 1 })
       const outcome = yield* lastPass(state)
       const takes = yield* Ref.get(host.takes)
+      const asks = yield* Ref.get(host.asks)
       // One call, for the member who pressed with the role they had, under the pass's own key.
       expect(
         A.map(takes, (take) => [
@@ -239,7 +241,7 @@ describe("a press of Suggest fixes, through CatalogMemberApi", () => {
           Str.startsWith(`suggest/${importId}:`)(take.key)
         ])
       ).toEqual([["org_prairie", "ana", "editor", "Suggest", true]])
-      expect(yield* Ref.get(host.asks)).toBe(1)
+      expect(asks).toBe(1)
       // What the pass says it made is what is stored, and the model is named as who answered.
       expect(PassOutcome.guards.Done(outcome)).toBe(true)
       expect(PassOutcome.guards.Done(outcome) ? [outcome.made, outcome.answeredBy] : []).toEqual([
@@ -248,11 +250,11 @@ describe("a press of Suggest fixes, through CatalogMemberApi", () => {
       ])
       // The end is recorded as the member who pressed, once.
       const recorded = yield* host.member.ImportStatus.list(importId, { after: 0 }).pipe(Effect.orDie)
-      expect(
-        A.filterMap(recorded.entries, ({ event }) =>
-          ImportEvent.guards.SuggestionPassEnded(event) ? O.some([event.pass, event.by]) : O.none()
-        )
-      ).toEqual([[1, "ana"]])
+      const ends = A.filter(
+        A.map(recorded.entries, ({ event }) => event),
+        ImportEvent.guards.SuggestionPassEnded
+      )
+      expect(A.map(ends, (event) => [event.pass, event.by])).toEqual([[1, "ana"]])
     }, Effect.scoped)
   )
 
@@ -272,7 +274,8 @@ describe("a press of Suggest fixes, through CatalogMemberApi", () => {
       yield* press(host.member)
       yield* endedAfter({ member: host.member, asked: 2 })
       expect([(yield* Ref.get(host.takes)).length, yield* Ref.get(host.asks)]).toEqual([2, 2])
-      const keys = A.map(yield* Ref.get(host.takes), (take) => take.key)
+      const allTakes = yield* Ref.get(host.takes)
+      const keys = A.map(allTakes, (take) => take.key)
       expect(A.dedupe(keys).length).toBe(2)
     }, Effect.scoped)
   )
