@@ -1,7 +1,7 @@
 ---
 type: History
-title: Inventory Import Staging support inquiry awaits dashboard verification
-description: Benjamin authorized an account inquiry. Cloudflare sign-in verification blocked submission before a case number was issued.
+title: Cloudflare case 02490555 for Inventory Import Staging
+description: Cloudflare accepted a general support inquiry about Workers enforcement. The Website CPU limit still failed on readback.
 ---
 
 # Inventory Import Staging support inquiry
@@ -17,23 +17,28 @@ The dedicated agent profile received the Email and Password fields from 1Passwor
 reported `600010` and the Sign in button stayed disabled. Reloading produced the same message, “There was a problem
 with verification. Please reload and try again.”
 
-No case was submitted and no ticket number was issued. No payment, plan, billing, DNS, membership or production
-change was requested. Keep activation and the PostgreSQL copy on hold.
+## Case 02490555, December 15 at 12:57 UTC
 
-## Inquiry prepared for Cloudflare
+Benjamin signed in through the dedicated profile in a regular Chrome window. The dashboard listed only Default.
+The separate CLI profile `inventory-staging-admin` authenticated to Inventory Import Staging alone. Its grants
+cover Worker operations and the CLI offers no support-case command.
 
-**Subject** — Inventory Import Staging reports Free CPU restrictions despite an existing Workers Paid entitlement
+I used Default's Support page for a P4 general inquiry. I identified Inventory Import Staging as the affected
+account, explicitly excluded changes to the submitting account and asked for the owner's verification route if
+needed. I selected no zone and added no participants or files. Cloudflare confirmed “Your case number is
+#02490555.” The support portal's case summary showed `02490555` with status **New**.
 
-Please investigate the Workers entitlement for Inventory Import Staging. The account owner reported Workers Paid
-active, but at approximately 12:30 UTC on December 15, 2026, setting `limits.cpu_ms` to 30000 on the Website
-Worker `inventory-website-staging-hgxdu2givsgjk2yz` returned HTTP 400, code 100328, “CPU limits are not supported
-for the Free plan.” The Cloudflare Ray was `a6a575d6dfa95b23-MSP`.
+At 12:57 UTC the isolated Website still ran version `e258ccb2…` on D1 `4373ed9c…`. A repeat PATCH for
+`limits.cpu_ms=30000` returned HTTP 400 code 100328, Ray `a6a59cd25cb79007-MSP`. The Website bindings
+compared equal across the request and its CPU limit remained unset. The case is open. Wait for Cloudflare's
+response and acceptance of the CPU limit before repeating Step 7. Activation and the PostgreSQL copy remain held.
 
-After successful sign-in, three authenticated reads of `GET /api/v1/imports/open` across two test organizations
-returned HTTP 503 with Error 1102. Example Ray `a6a574c91cb41345-MSP`. Wrangler tail recorded `exceededCpu`.
-The Worker has standard usage and no custom CPU limit. This blocks a non-production staging migration.
-There is no production outage.
+## Inquiry submitted to Cloudflare
 
-Please confirm whether the existing entitlement is applied to this account and correct any provisioning discrepancy
-within that entitlement. If that requires a plan or billing change, please stop and explain the discrepancy.
-We authorize no purchase, plan change, payment change or other account configuration change.
+Workers entitlement discrepancy for Inventory Import Staging — Ray a6a575d6dfa95b23-MSP
+
+Please route this general inquiry to the Workers entitlement team. The affected account is Inventory Import Staging, separate from the Default account used to contact you. Please do not change the submitting account or disclose another account’s private information. We can verify the affected account through its administrator if needed.
+
+The owner reported Workers Paid active on Inventory Import Staging. On 15 December 2026 at approximately 12:30 UTC, a Website Worker settings PATCH on that staging account requesting limits.cpu_ms=30000 returned HTTP 400, code 100328, “CPU limits are not supported for the Free plan.” Ray a6a575d6dfa95b23-MSP. Three authenticated reads under load on that staging Worker returned HTTP 503 Error 1102. Wrangler tail showed exceededCpu. This blocks a non-production migration. No production outage.
+
+Please investigate the discrepancy associated with this Ray and correct any provisioning error within the existing entitlement on Inventory Import Staging only, subject to your ownership verification. If you need the staging administrator to verify the account, please provide the supported verification route. No purchase, payment, billing, plan, DNS, membership, or production change is authorized.
