@@ -9,8 +9,13 @@
   "exports": {
     "./AnnotationDocument": "./src/AnnotationDocument.ts",
     "./AnnotationId": "./src/AnnotationId.schema.ts",
+    "./Containment": "./src/Containment.ts",
     "./Generation": "./src/Generation.ts",
     "./Kind": "./src/Kind.ts",
+    "./Kinds": "./src/Kinds.schema.ts",
+    "./Merge": "./src/Merge.ts",
+    "./Restrict": "./src/Restrict.ts",
+    "./rdf/OaCodec": "./src/rdf/OaCodec.ts",
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -25,10 +30,12 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/iri": "workspace:*",
     "@beep/jsonc": "workspace:*",
     "@beep/rdf": "workspace:*",
     "@beep/schema": "workspace:*",
     "@beep/text": "workspace:*",
+    "@beep/utils": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
