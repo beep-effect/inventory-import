@@ -200,3 +200,4 @@ One afternoon read job by job is in [report 01](../../explorations/ci-sharding/r
   (reopening step 4 for a fourth cut),
   [Fallow similar code review is named as a second indivisible pass in the SPEC](../../explorations/ci-sharding/decisions/2026-12-10-the-similar-code-review-is-the-second-indivisible-exception.md),
   and [the pre-push acceptance box is ticked from the hosted receipt test and recorded Hook runs](../../explorations/ci-sharding/decisions/2026-12-10-the-pre-push-box-accepts-the-hosted-receipt-test-and-hook-records.md).
+- 2026-12-15. Benjamin decided to [align step 5's seven-day green census with check-selection and check-relevance step 6 on ~2026-12-22](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md) (`2026-12-16`–`2026-12-23`), cleanly after `check-selection` steps 4–5 and `check-relevance` steps 2–5 landed on `2026-12-15`, while `back-pressure` steps 0–2 proceed on `2026-12-17`.

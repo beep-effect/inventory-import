@@ -110,3 +110,4 @@ In the exploration's `decisions/`, answered on 2026-12-05 unless dated otherwise
 - [The documentation laws build their models in one pass](../../explorations/ci-sharding/decisions/2026-12-10-the-documentation-laws-build-their-models-in-one-pass.md) (2026-12-10)
 - [Fallow similar code review is the second indivisible exception](../../explorations/ci-sharding/decisions/2026-12-10-the-similar-code-review-is-the-second-indivisible-exception.md) (2026-12-10)
 - [The pre-push box accepts the hosted receipt test and recorded Hook entries](../../explorations/ci-sharding/decisions/2026-12-10-the-pre-push-box-accepts-the-hosted-receipt-test-and-hook-records.md) (2026-12-10)
+- [Split tracks: Dec 17 local back-pressure and ~Dec 22 CI verdict](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md) (2026-12-15)
