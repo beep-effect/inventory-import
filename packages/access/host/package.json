@@ -94,7 +94,7 @@
     "test:slow": "vitest run --project slow"
   },
   "dependencies": {
-    "@alchemy.run/better-auth": "2.0.0-beta.88-62821d8",
+    "@alchemy.run/better-auth": "2.0.0-beta.88-f01970b",
     "@beep/better-auth": "workspace:*",
     "@beep/d1": "workspace:*",
     "@beep/identity": "workspace:*",
