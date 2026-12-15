@@ -59,7 +59,7 @@ const takeBackReadOf = perKey((id: ImportId) =>
  * Follow the model while Take back is offered. If the model and Result read different changes, ask
  * for the Result again until its press catches up. A refresh in flight cancels the timer.
  *
- * @category getters
+ * @category constructors
  */
 export const takeBackAvailabilityOf = perKey((id: ImportId) => {
   const read = takeBackReadOf(id)
@@ -77,14 +77,14 @@ export const takeBackAvailabilityOf = perKey((id: ImportId) => {
 /**
  * Refresh the live state after a command refusal, so a retry uses a fresh model snapshot.
  *
- * @category constants
+ * @category programs
  */
 export const refreshTakeBackStatus = Atom.fnSync((id: ImportId, get) => get.refresh(importStatus(id)))
 
 /**
  * Saves the CSV the server issued and recorded for this result revision.
  *
- * @category constants
+ * @category programs
  */
 export const saveNotImported = apiRuntime.fn<ImportView>()((view, get) => {
   const payload = DownloadRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), revision: view.revision })

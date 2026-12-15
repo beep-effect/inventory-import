@@ -474,7 +474,7 @@ const agree: {
  * (`Recursive`); `Never`, `Unknown`, `Any`, `Void`, `Null`, `Undefined`, symbols, `object` (`NoTableType`). A struct
  * reports every field it refused. `Byte`, `Short` and `Float` are never inferred: only a value type says them.
  *
- * @category getters
+ * @category converting
  */
 export const classify: {
   /**
@@ -568,7 +568,7 @@ const structField: {
 /**
  * A field keyed by a symbol: no column can be named by it, so it is refused, its path read from the symbol.
  *
- * @category getters
+ * @category constructors
  */
 export const symbolKey: {
   /**
@@ -614,7 +614,7 @@ type ClassifiedFields = Result.Result<ReadonlyArray<StructFieldType>, A.NonEmpty
  * Classifies a struct's declared fields, keeping each refusal at its path. Named cells use the same field rules
  * for the siblings they read.
  *
- * @category getters
+ * @category converting
  */
 export const classifyStructFields: {
   /**

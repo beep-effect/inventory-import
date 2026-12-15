@@ -219,7 +219,13 @@ export const relevance = Effect.fn("Relevance.relevance")(function* (
   const facts = yield* profileFacts()
   const allocated = A.map(merged, (pull) => ({
     pull,
-    allocated: allocatedForPull({ pull, packages: facts.packages, taskReads: facts.taskReads, table: partitions })
+    allocated: allocatedForPull({
+      pull,
+      packages: facts.packages,
+      taskReads: facts.taskReads,
+      taskSpecs: facts.taskSpecs,
+      table: partitions
+    })
   }))
   const readsOf = (pull: PullRequestRead): ReadonlyArray<RunRead> =>
     A.filter(read.reads, (one) =>

@@ -9,6 +9,6 @@ import { State } from "./values/State.value.ts"
 /**
  * A cell starts reading.
  *
- * @category constructors
+ * @category constants
  */
 export const initial: State = State.cases.Reading.make({})

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8c5f9f568db7bd9d7b2d6d0f2c92c7b9d60702af0179bd73377f20007577830f",
+  "review_key": "similar-code:review:v1:b22dc380a28ea07adbbfd948d47d663514f6851084cf779ba9eba2cd757d7da8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableRangeFilter in @inventory/ui renders inline min/max text inputs tied to a TanStack ExtendedColumnFilter and onFilterUpdate, whereas DataTableSliderFilter in @inventory/data-table renders a controlled popover slider with KeptBounds, locale/unit display, and readable numeric validation."
+}

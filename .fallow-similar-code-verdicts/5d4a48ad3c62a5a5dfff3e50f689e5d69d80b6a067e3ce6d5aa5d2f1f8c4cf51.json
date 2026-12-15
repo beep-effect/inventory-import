@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5d4a48ad3c62a5a5dfff3e50f689e5d69d80b6a067e3ce6d5aa5d2f1f8c4cf51",
+  "review_key": "similar-code:review:v1:2397535514aa2f36d1b528aca6e84787caacdd4d65f38b58423ec736eae50a51",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "restProfileOfRead builds a ProfileInput struct for 'rest' from a ChangeRead.Read; profileOfRead evaluates a ChangeRead (Unread or Read) into a ChangeProfile for any ProfileJob."
+}

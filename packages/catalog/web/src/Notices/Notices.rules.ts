@@ -128,7 +128,7 @@ export const sameNotice: {
 /**
  * A removed import's complete naming, supplying older missing comparisons through the Named maker.
  *
- * @category predicates
+ * @category converting
  */
 export const namedIn = ({ beside, rows, theirs }: Notice.Removed): Named => Named.make({ rows, beside, theirs })
 

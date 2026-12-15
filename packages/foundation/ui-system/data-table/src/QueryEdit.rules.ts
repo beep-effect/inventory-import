@@ -242,7 +242,7 @@ const containsAll: {
  * field of a struct, a nest, an `Or` of different properties): a menu shows it in general words and offers only
  * Remove.
  *
- * @category getters
+ * @category converting
  */
 export const fromFilter: {
   /**
@@ -678,7 +678,7 @@ export const facetChosen: {
  * chosen that the list does not show (held by no row now, past the list's length, or the list not read yet) stays
  * chosen until it is unticked; only the value unticked goes.
  *
- * @category getters
+ * @category combinators
  */
 export const tickedChoice: {
   /**

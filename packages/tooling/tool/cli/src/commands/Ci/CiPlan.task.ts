@@ -66,25 +66,36 @@ const unwritten = (cause: S.SchemaError) =>
 /** The main a merge group was built on, `GROUP_BASE`: empty on any other event. */
 const groupBase = Config.String("GROUP_BASE").pipe(Config.withDefault(""))
 
+/** Whether a push event is a merge-queue landing onto `main`, `"true"` when so. */
+const queuePush = Config.String("QUEUE_PUSH").pipe(Config.withDefault(""))
+
+/** The base commit of a push event (`github.event.before`), empty when unavailable or all zeros. */
+const pushBase = Config.String("PUSH_BASE").pipe(Config.withDefault(""))
+
 /** The repository name (`<owner>/<name>`), `GITHUB_REPOSITORY`, when running in GitHub Actions. */
 const githubRepository = Config.String("GITHUB_REPOSITORY").pipe(Config.withDefault(""))
 
 /**
- * The change a run's plan reads, once: a pull request's against the base given, and a merge group's whole change; a
- * push and the nightly run, which run every partition they start, read none.
+ * The change a run's plan reads, once: a pull request's against the base given, a merge group's whole change, and a
+ * queue push's change since `PUSH_BASE` (or `base`); any other push and the nightly run read none.
  */
 const changeOf = Effect.fn("Ci.plan.change")(function* (input: {
   readonly event: PlanEvent
   readonly base: string
+  readonly selectPush: boolean
 }): Effect.fn.Return<ChangeRead, RepoError, Repo> {
   if (input.event === "pull_request") return yield* readChange(input.base)
-  if (input.event !== "merge_group")
-    return ChangeRead.cases.Unread.make({ why: `a ${input.event} event runs every partition` })
-  // A merge group's whole change, from the main it was built on, so a documents change queued behind a code change
-  // is read with it; read for the one partition that asks it (`GroupChange`), every other runs whatever the change.
-  // With no base named, the base `planBase` gives a group.
-  const base = yield* groupBase.pipe(Effect.mapError(unreadSetting))
-  return yield* readChange(Str.isEmpty(base) ? input.base : base)
+  if (input.event === "merge_group") {
+    // A merge group's whole change, from the main it was built on, so a documents change queued behind a code change
+    // is read with it. With no base named, the base `planBase` gives a group.
+    const base = yield* groupBase.pipe(Effect.mapError(unreadSetting))
+    return yield* readChange(Str.isEmpty(base) ? input.base : base)
+  }
+  if (input.event === "push" && input.selectPush) {
+    const base = yield* pushBase.pipe(Effect.mapError(unreadSetting))
+    return yield* readChange(Str.isEmpty(base) ? input.base : base)
+  }
+  return ChangeRead.cases.Unread.make({ why: `a ${input.event} event runs every partition` })
 })
 
 /** One job's matrix, as `strategy.matrix` takes it: its rows under `include`. */
@@ -183,8 +194,15 @@ const gapsOf = Effect.fn("Ci.plan.gaps")(function* (input: {
   readonly plan: CiPlan
   readonly partition: PartitionId
   readonly change: ChangeRead
+  readonly selectPush: boolean
 }): Effect.fn.Return<ReadonlyArray<PlanGap>> {
-  const gaps = leftOut({ plan: input.plan, partition: input.partition, change: input.change, table: partitions })
+  const gaps = leftOut({
+    plan: input.plan,
+    partition: input.partition,
+    change: input.change,
+    table: partitions,
+    selectPush: input.selectPush
+  })
   yield* Effect.forEach(
     gaps,
     (gap) => Console.error(`ci plan --verify ${input.partition}: ${PlanGap.gapSentence(gap)}`),
@@ -205,12 +223,13 @@ const verifyPlan = Effect.fn("Ci.plan.verify")(function* (input: {
   readonly derived: CiPlan
   readonly partitions: ReadonlyArray<PartitionId>
   readonly change: ChangeRead
+  readonly selectPush: boolean
 }): Effect.fn.Return<void, RepoError | CheckFailed> {
   const published = yield* publishedPlan.pipe(Effect.mapError(unreadSetting))
   const plan = O.getOrElse(published, () => input.derived)
   const gaps = yield* Effect.forEach(
     input.partitions,
-    (partition) => gapsOf({ plan, partition, change: input.change }),
+    (partition) => gapsOf({ plan, partition, change: input.change, selectPush: input.selectPush }),
     {
       concurrency: 1
     }
@@ -234,8 +253,9 @@ export const ciPlanStep = Effect.fn("Ci.plan")(function* (options: {
   readonly pr: O.Option<number>
 }): Effect.fn.Return<void, RepoError | CheckFailed, Repo | Runner | CiGitHub> {
   const event = yield* eventOfRun.pipe(Effect.mapError(unreadSetting))
-  const change = yield* changeOf({ event, base: planBase({ event, given: options.base }) })
-  const plan = planFor({ event, change, table: partitions })
+  const selectPush = (yield* queuePush.pipe(Effect.mapError(unreadSetting))) === "true"
+  const change = yield* changeOf({ event, base: planBase({ event, given: options.base }), selectPush })
+  const plan = planFor({ event, change, table: partitions, selectPush })
   yield* Effect.forEach(planLines({ plan, table: partitions }), (line) => Console.log(line), {
     concurrency: 1,
     discard: true
@@ -247,5 +267,5 @@ export const ciPlanStep = Effect.fn("Ci.plan")(function* (options: {
     }
   }
   if (A.isReadonlyArrayNonEmpty(options.verify))
-    yield* verifyPlan({ derived: plan, partitions: options.verify, change })
+    yield* verifyPlan({ derived: plan, partitions: options.verify, change, selectPush })
 })

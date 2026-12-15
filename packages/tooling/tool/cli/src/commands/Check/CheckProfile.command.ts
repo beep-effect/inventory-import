@@ -42,6 +42,7 @@ import {
   unionPackages
 } from "./CheckProfile.schema.ts"
 import { lockReach } from "./LockReach.rules.ts"
+import { TaskInputRule, TaskSpec, decodeTaskDep } from "./TaskInputs.schema.ts"
 
 const ProfileInputCases = S.TaggedUnion({
   Glob: { input: S.toType(TurboInputText) },
@@ -65,50 +66,126 @@ const ProfileTaskInput = S.Union([
   )
 ]).pipe(S.toTaggedUnion("_tag"))
 
+type ProfileTaskInput = typeof ProfileTaskInput.Type
+
 /** The tasks of a `turbo.json` and the inputs each names. */
 class TurboInputs extends S.Opaque<TurboInputs, { readonly brand: unique symbol }>()(
   S.Struct({
     tasks: S.Record(
       S.String,
       S.Struct({
-        inputs: S.Array(ProfileTaskInput).pipe(
-          S.annotateKey({ description: "The globs whose files the task's hash is taken from" }),
-          S.withDecodingDefaultKey(Effect.succeed([]))
+        inputs: ProfileTaskInput.pipe(
+          S.Array,
+          S.OptionFromOptionalKey,
+          S.annotateKey({ description: "The globs whose files the task's hash is taken from" })
+        ),
+        dependsOn: S.String.pipe(
+          S.Array,
+          S.OptionFromOptionalKey,
+          S.annotateKey({ description: "Upstream tasks this task depends on" })
         )
       })
     ).pipe(
       S.annotateKey({ description: "The tasks, a root task as //#name, a package's as name#task" }),
       S.withDecodingDefaultKey(Effect.succeed({}))
     )
-  }).pipe($I.annotate("TurboInputs", { description: "The inputs each task of a turbo.json names" }))
+  }).pipe($I.annotate("TurboInputs", { description: "The inputs and dependsOn each task of a turbo.json names" }))
 ) {}
 
 /** An input a task reads from the repository's root, and the task. */
 type RootInput = { readonly task: TurboTask; readonly glob: string }
 
+/** All raw `TurboInput` entries on a single task definition. */
+const taskInputItems = (inputs: O.Option<ReadonlyArray<ProfileTaskInput>>): ReadonlyArray<TurboInput> =>
+  A.flatMap(
+    O.getOrElse(inputs, () => A.empty<ProfileTaskInput>()),
+    ProfileTaskInput.match({
+      Glob: ({ input }) => A.of(input),
+      Jit: ({ globs }) => globs
+    })
+  )
+
 /** The inputs a `turbo.json` names from the repository's root, each with the task that names it. */
 const rootInputs = (turbo: TurboInputs): ReadonlyArray<RootInput> =>
   A.flatMap(R.toEntries(turbo.tasks), ([key, { inputs }]) =>
     A.flatMap(O.toArray(TurboTaskKey.decodeOption(key)), (task) =>
-      A.flatMap(
-        A.flatMap(
-          inputs,
-          ProfileTaskInput.match({
-            Glob: ({ input }) => A.of(input),
-            Jit: ({ globs }) => globs
-          })
-        ),
-        (input) =>
-          TurboInput.guards.Reads(input) && TurboGlob.guards.FromRoot(input.files)
-            ? A.of<RootInput>({ task, glob: input.files.glob })
-            : A.empty<RootInput>()
+      A.flatMap(taskInputItems(inputs), (input) =>
+        TurboInput.guards.Reads(input) && TurboGlob.guards.FromRoot(input.files)
+          ? A.of<RootInput>({ task, glob: input.files.glob })
+          : A.empty<RootInput>()
       )
     )
   )
 
-/** Every input a package task reads from outside its workspace, from the root's `turbo.json` and each workspace's. */
-const taskReadsOf = Effect.fn("Check.profile.taskReads")(function* (): Effect.fn.Return<
-  ReadonlyArray<TaskRead>,
+const isExtendsToken = (input: TurboInput): boolean =>
+  TurboInput.guards.Reads(input) && TurboGlob.guards.Local(input.files) && input.files.glob === "$TURBO_EXTENDS$"
+
+const ruleOfTurboInput = (input: TurboInput): TaskInputRule => {
+  const mode = TurboInput.guards.Reads(input) ? "Include" : "Exclude"
+  return TurboGlob.match(input.files, {
+    Default: () => TaskInputRule.make({ mode, scope: "Default", glob: "" }),
+    Local: ({ glob }) => TaskInputRule.make({ mode, scope: "Package", glob }),
+    FromRoot: ({ glob }) => TaskInputRule.make({ mode, scope: "Root", glob })
+  })
+}
+
+const nonEmptyName = S.decodeOption(S.NonEmptyString)
+
+const specOfEntry = (input: {
+  readonly key: string
+  readonly entry: TurboInputs["tasks"][string]
+  readonly defaultOwner: O.Option<string>
+  readonly lawNames: ReadonlyArray<string>
+}): O.Option<TaskSpec> => {
+  const parsed = TurboTaskKey.decodeOption(input.key)
+  if (O.isNone(parsed) || TurboTask.guards.Root(parsed.value)) return O.none()
+  const resolved = TurboTask.match(parsed.value, {
+    Root: () => O.none(),
+    InPackage: ({ package: pkg, task }) => O.all({ owner: O.map(nonEmptyName(pkg), O.some), task: nonEmptyName(task) }),
+    Every: ({ task }) =>
+      A.contains(input.lawNames, task) || Str.startsWith("doc-")(task) || task === "docs:model"
+        ? O.none()
+        : O.map(nonEmptyName(task), (validTask) => ({ owner: input.defaultOwner, task: validTask }))
+  })
+  if (O.isNone(resolved)) return O.none()
+  const rawInputs = taskInputItems(input.entry.inputs)
+  const extendsParent = A.some(rawInputs, isExtendsToken)
+  const rules = A.map(
+    A.filter(rawInputs, (item) => !isExtendsToken(item)),
+    ruleOfTurboInput
+  )
+  const dependsOn = input.entry.dependsOn.pipe(
+    O.getOrElse(() => A.empty<string>()),
+    A.map(decodeTaskDep),
+    A.getSomes
+  )
+  return O.some(
+    TaskSpec.make({
+      owner: resolved.value.owner,
+      task: resolved.value.task,
+      extendsParent,
+      hasExplicitInputs: O.isSome(input.entry.inputs),
+      inputs: rules,
+      hasExplicitDeps: O.isSome(input.entry.dependsOn),
+      dependsOn
+    })
+  )
+}
+
+const specsOfTurbo = (input: {
+  readonly turbo: TurboInputs
+  readonly defaultOwner: O.Option<string>
+  readonly lawNames: ReadonlyArray<string>
+}): ReadonlyArray<TaskSpec> =>
+  A.getSomes(
+    A.map(R.toEntries(input.turbo.tasks), ([key, entry]) =>
+      specOfEntry({ key, entry, defaultOwner: input.defaultOwner, lawNames: input.lawNames })
+    )
+  )
+
+/** Every input and dependency fact read from the root's `turbo.json` and each workspace's. */
+const turboFactsOf = Effect.fn("Check.profile.turboFacts")(function* (): Effect.fn.Return<
+  { readonly taskReads: ReadonlyArray<TaskRead>; readonly taskSpecs: ReadonlyArray<TaskSpec> },
   RepoError,
   Repo
 > {
@@ -120,6 +197,7 @@ const taskReadsOf = Effect.fn("Check.profile.taskReads")(function* (): Effect.fn
   })
   const rootTurbo = yield* read(repo.join(repo.root, "turbo.json"))
   const root = rootInputs(rootTurbo)
+  const rootSpecs = specsOfTurbo({ turbo: rootTurbo, defaultOwner: O.none(), lawNames: A.empty() })
   // The root's laws (`//#name`) run on every change, so their inputs decide nothing; `name#task` is one workspace's.
   const nameOfTask = TurboTask.match({
     Root: ({ name }) => name,
@@ -138,7 +216,13 @@ const taskReadsOf = Effect.fn("Check.profile.taskReads")(function* (): Effect.fn
   const workspaces = yield* repo.workspaces
   const own = yield* Effect.forEach(
     workspaces,
-    Effect.fnUntraced(function* ({ dir, manifest }): Effect.fn.Return<ReadonlyArray<TaskRead>, RepoError> {
+    Effect.fnUntraced(function* ({
+      dir,
+      manifest
+    }): Effect.fn.Return<
+      { readonly reads: ReadonlyArray<TaskRead>; readonly specs: ReadonlyArray<TaskSpec> },
+      RepoError
+    > {
       const turbo = yield* read(repo.join(dir, "turbo.json"))
       // Tooling-package laws also run on documentation-only changes.
       const laws = O.contains(manifest.name, lawPackage)
@@ -148,30 +232,42 @@ const taskReadsOf = Effect.fn("Check.profile.taskReads")(function* (): Effect.fn
         rootInputs(turbo),
         ({ task }) => !(TurboTask.guards.Every(task) && A.contains(laws, task.task))
       )
-      return A.flatMap(O.toArray(manifest.name), (reader) =>
+      const reads = A.flatMap(O.toArray(manifest.name), (reader) =>
         A.map(inputs, ({ task, glob }): TaskRead =>
           TaskRead.cases.One.make({ reader, glob, task: S.decodeOption(S.NonEmptyString)(nameOfTask(task)) })
         )
       )
+      const validOwner = O.flatMap(manifest.name, nonEmptyName)
+      const specs = O.isSome(validOwner)
+        ? specsOfTurbo({ turbo, defaultOwner: validOwner, lawNames: laws })
+        : A.empty<TaskSpec>()
+      return { reads, specs }
     }),
     { concurrency: 1 }
   )
-  return [...shared, ...A.flatten(own)]
+  return {
+    taskReads: [...shared, ...A.flatten(A.map(own, (one) => one.reads))],
+    taskSpecs: [...rootSpecs, ...A.flatten(A.map(own, (one) => one.specs))]
+  }
 })
 
 /**
- * Every workspace and every input a task reads from outside its own, as the profile takes them.
+ * Every workspace and every input and dependency a task declares, as the profile takes them.
  *
  * @category programs
  */
 export const profileFacts = Effect.fn("Check.profile.facts")(function* (): Effect.fn.Return<
-  { readonly packages: ReadonlyArray<ProfilePackage>; readonly taskReads: ReadonlyArray<TaskRead> },
+  {
+    readonly packages: ReadonlyArray<ProfilePackage>
+    readonly taskReads: ReadonlyArray<TaskRead>
+    readonly taskSpecs: ReadonlyArray<TaskSpec>
+  },
   RepoError,
   Repo
 > {
   const packages = yield* workspacePackages()
-  const taskReads = yield* taskReadsOf()
-  return { packages, taskReads }
+  const { taskReads, taskSpecs } = yield* turboFactsOf()
+  return { packages, taskReads, taskSpecs }
 })
 
 /**
@@ -216,6 +312,7 @@ export const readChange = Effect.fn("Check.profile.readChange")(function* (
     base: from.value,
     packages: unionPackages(facts.success.packages, based.success),
     taskReads: facts.success.taskReads,
+    taskSpecs: facts.success.taskSpecs,
     changedFiles: changed.value,
     lock
   })

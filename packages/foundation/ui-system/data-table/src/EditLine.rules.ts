@@ -161,7 +161,7 @@ export const cellSentence: {
  * The name a save's line gives its record: the name saved when its editor opened, the name the rows hold now, or its
  * key where no name is known.
  *
- * @category formatting
+ * @category getters
  */
 export const nameOfRecord: (title: RecordTitle) => string = RecordTitle.match({
   Saved: ({ name }) => name,

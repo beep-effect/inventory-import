@@ -32,6 +32,7 @@ import type { ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemChanged, ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
+import { pastImportsShown } from "@inventory/catalog-contract/Import/Import.read"
 import type { ImportKept, UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import {
   AcceptsTakenBack,
@@ -77,6 +78,7 @@ import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handl
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import type { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
+import { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
 import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
 import type { ItemCommandsShape } from "@inventory/catalog-domain/Item/ItemCommands.port"
 import { ItemCommands } from "@inventory/catalog-domain/Item/ItemCommands.port"
@@ -194,11 +196,15 @@ layer(App)("confirmed import history", (it) => {
       )
       const newest = A.map(staged, (entry) => entry.id)
       const all = yield* imports.confirmed().pipe(as(marcus), Effect.orDie)
-      const short = yield* imports.past().pipe(as(marcus), Effect.orDie)
+      // The first screen's list is the model's `PastImports` now; what it reads is the store's newest 50 and the total.
+      const store = yield* ImportStore
+      const short = yield* store
+        .listPast(PastImportListQuery.make({ organizationId: marcus.organizationId, limit: O.some(pastImportsShown) }))
+        .pipe(Effect.orDie)
       const other = yield* imports.confirmed().pipe(as(elena), Effect.orDie)
       expect(A.map(all, (entry) => entry.id)).toEqual(newest)
       expect(A.map(short.imports, (entry) => entry.id)).toEqual(A.take(newest, 50))
-      expect(short.older).toBe(2)
+      expect(short.total - short.imports.length).toBe(2)
       expect(other).toEqual([])
     })
   )
@@ -355,7 +361,10 @@ describe("an import, over the twins", () => {
         | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
-        const past = yield* imports.past().pipe(as(marcus))
+        const lists = yield* ImportStore
+        const past = yield* lists.listPast(
+          PastImportListQuery.make({ organizationId: marcus.organizationId, limit: O.some(pastImportsShown) })
+        )
         const id = O.getOrThrow(A.head(past.imports)).id
         const before = yield* imports.get({ query: { row: [] }, params: { id } }).pipe(as(marcus))
         expect([before.takeBack.removable, before.takeBack.changedCount]).toEqual([2, 1])
@@ -1178,13 +1187,14 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
           )
         })
         .pipe(as(marcus))
-      const history = yield* imports.changes().pipe(as(marcus))
+      const lists = yield* ImportStore
+      const history = yield* lists.changes(marcus.organizationId)
       expect(O.getOrThrow(A.findFirst(history, ({ sku }) => sku === "AAA-0001"))).toMatchObject({
         change: {
           basis: ProposalEvidence.cases.TrimSpaces.make({ cell: " Oak Crate ", rows: 1 })
         }
       })
-      const takenBackBySku = Effect.map(imports.changes().pipe(as(marcus)), (changes) =>
+      const takenBackBySku = Effect.map(lists.changes(marcus.organizationId), (changes) =>
         R.fromEntries(A.map(changes, ({ sku, takenBack }) => [sku, takenBack]))
       )
       const before = yield* takenBackBySku

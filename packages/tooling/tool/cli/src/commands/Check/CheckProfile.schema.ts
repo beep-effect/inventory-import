@@ -19,6 +19,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { globFits } from "../Laws/ModelInputs.check.ts"
+import { TaskSpec, workspaceTaskReached } from "./TaskInputs.schema.ts"
 
 /**
  * What every install reads, or what decides a skip
@@ -193,6 +194,7 @@ export const ruleFiles: ReadonlyArray<string> = A.map(
     "commands/Check/CheckProfile.schema.ts",
     "commands/Check/CheckProfile.command.ts",
     "commands/Check/CheckTier.schema.ts",
+    "commands/Check/TaskInputs.schema.ts",
     "commands/Check/CheckChange.task.ts",
     "commands/Check/CiPartition.schema.ts",
     "commands/Check/CiPartitions.data.ts",
@@ -1350,6 +1352,10 @@ const changeFields = {
   taskReads: S.Array(TaskRead).pipe(
     S.annotateKey({ description: "Every input a task reads from outside its workspace" })
   ),
+  taskSpecs: S.Array(TaskSpec).pipe(
+    S.annotateKey({ description: "Declared task inputs and dependencies read from root and workspace turbo.json" }),
+    S.withConstructorDefault(Effect.succeed([]))
+  ),
   changedFiles: S.Array(S.String).pipe(
     S.annotateKey({ description: "Paths changed since the base, from the repository's root" })
   ),
@@ -1383,6 +1389,7 @@ export declare namespace ProfileInput {
     readonly base: string
     readonly packages: ReadonlyArray<ProfilePackage.Encoded>
     readonly taskReads: ReadonlyArray<TaskRead.Encoded>
+    readonly taskSpecs: ReadonlyArray<TaskSpec.Encoded>
     readonly changedFiles: ReadonlyArray<string>
     readonly lock: LockReach.Encoded
   }
@@ -1667,6 +1674,71 @@ const reachingWhy = (input: {
     }
   })(input.first)
 
+const subjectTaskTargets = (input: {
+  readonly job: ProfileJob
+  readonly rule: JobRule.Reaches
+  readonly packages: ReadonlyArray<ProfilePackage>
+}): ReadonlyArray<{ readonly workspace: string; readonly task: string }> => {
+  if (A.isReadonlyArrayNonEmpty(input.rule.scripts)) {
+    const fromScripts = A.flatMap(input.packages, (pkg) =>
+      A.flatMap(input.rule.scripts, (script) =>
+        A.contains(pkg.scripts, script) ? [{ workspace: pkg.name, task: script }] : []
+      )
+    )
+    return input.job === "slow" ? [...fromScripts, { workspace: "@inventory/app", task: "transit" }] : fromScripts
+  }
+  const tasks: ReadonlyArray<string> = input.job === "web" ? ["check", "lint", "test"] : ["transit"]
+  return A.flatMap(input.rule.subjects, (workspace) => A.map(tasks, (task) => ({ workspace, task })))
+}
+
+const reachesByTaskSpecs = (input: {
+  readonly profile: ProfileInput
+  readonly rule: JobRule.Reaches
+  readonly settings: ReadonlyArray<Extract<Placed, { readonly _tag: "Setting" }>>
+  readonly kinds: ReadonlyArray<TaskKind>
+  readonly reached: ReadonlyArray<string>
+  readonly since: string
+  readonly answer: PlacedProfileInput["answer"]
+  readonly code: ChangeKind
+}): ChangeProfile => {
+  const lockNames = LockReach.guards.Workspaces(input.profile.lock) ? input.profile.lock.names : A.empty<string>()
+  const settingHit = A.findFirst(input.settings, (entry) =>
+    settingReaches({ entry, job: input.profile.job, kinds: input.kinds, reached: input.reached })
+  )
+  if (O.isSome(settingHit)) {
+    return input.answer(
+      input.code,
+      true,
+      `runs: ${settingHit.value.path} changed ${input.since} and reaches ${input.profile.job}.`
+    )
+  }
+  const targets = subjectTaskTargets({
+    job: input.profile.job,
+    rule: input.rule,
+    packages: input.profile.packages
+  })
+  const hit = A.findFirst(targets, ({ workspace, task }) =>
+    workspaceTaskReached({
+      workspace,
+      task,
+      changedFiles: input.profile.changedFiles,
+      packages: input.profile.packages,
+      lockNames,
+      specs: input.profile.taskSpecs
+    })
+  )
+  return O.match(hit, {
+    onNone: () =>
+      input.answer(
+        input.code,
+        false,
+        `skips: no task of ${input.profile.job} declares any changed file ${input.since} as an input.`
+      ),
+    onSome: ({ workspace, task }) =>
+      input.answer(input.code, true, `runs: ${workspace}#${task} reads a file changed ${input.since}.`)
+  })
+}
+
 /** Decides whether code or root-settings changes reach the job. */
 const codeProfile = ({ input, placed, since, answer }: PlacedProfileInput): ChangeProfile => {
   const count = placed.length
@@ -1726,6 +1798,9 @@ const codeProfile = ({ input, placed, since, answer }: PlacedProfileInput): Chan
     )
   ])
   const reached = reachedFrom(input.packages)(subjects)
+  if (A.isReadonlyArrayNonEmpty(input.taskSpecs)) {
+    return reachesByTaskSpecs({ profile: input, rule, settings, kinds, reached, since, answer, code })
+  }
   const reaching = A.filter(
     A.filter(
       placed,
@@ -1870,6 +1945,7 @@ export declare namespace ChangeRead {
       readonly base: string
       readonly packages: ReadonlyArray<ProfilePackage.Encoded>
       readonly taskReads: ReadonlyArray<TaskRead.Encoded>
+      readonly taskSpecs: ReadonlyArray<TaskSpec.Encoded>
       readonly changedFiles: ReadonlyArray<string>
       readonly lock: LockReach.Encoded
     }
@@ -1914,8 +1990,8 @@ export const profileOfRead =
   (job: ProfileJob) =>
   (read: ChangeRead): ChangeProfile =>
     ChangeRead.match({
-      Read: ({ base, packages, taskReads, changedFiles, lock }) =>
-        changeProfile(ProfileInput.make({ job, base, packages, taskReads, changedFiles, lock })),
+      Read: ({ base, packages, taskReads, taskSpecs, changedFiles, lock }) =>
+        changeProfile(ProfileInput.make({ job, base, packages, taskReads, taskSpecs, changedFiles, lock })),
       Unread: ({ why }) => unreadableProfile({ job, why })
     })(read)
 
@@ -2026,6 +2102,33 @@ export declare namespace ChangeTaskScope {
   export type Encoded = All.Encoded | DocumentsOnly.Encoded | SettingsOnly.Encoded
 }
 
+const restProfileOfRead = (read: ChangeRead.Read): ProfileInput =>
+  ProfileInput.make({
+    job: "rest",
+    base: read.base,
+    packages: read.packages,
+    taskReads: read.taskReads,
+    changedFiles: read.changedFiles,
+    lock: read.lock
+  })
+
+const summarizeSettings = (
+  settings: ReadonlyArray<Extract<Placed, { readonly _tag: "Setting" }>>
+): { readonly kinds: ReadonlyArray<TaskKind>; readonly touches: ReadonlyArray<SettingTouch> } => ({
+  kinds: A.dedupe(A.flatMap(settings, (one) => one.kinds)),
+  touches: dedupeTouches(A.flatMap(settings, (one) => one.touches))
+})
+
+/**
+ * The deduplicated task kinds and workspace touches reached by root settings files changed in `read`.
+ *
+ * @category getters
+ */
+export const changedSettingReach = (
+  read: ChangeRead.Read
+): { readonly kinds: ReadonlyArray<TaskKind>; readonly touches: ReadonlyArray<SettingTouch> } =>
+  summarizeSettings(A.filter(A.map(read.changedFiles, place(restProfileOfRead(read))), Placed.guards.Setting))
+
 /**
  * Classifies a read change into `All`, `DocumentsOnly`, or `SettingsOnly` for partition-level task narrowing.
  *
@@ -2034,14 +2137,7 @@ export declare namespace ChangeTaskScope {
 export const changeTaskScope = (read: ChangeRead): ChangeTaskScope => {
   if (ChangeRead.guards.Unread(read)) return ChangeTaskScope.cases.All.make({})
   if (!A.isReadonlyArrayNonEmpty(read.changedFiles)) return ChangeTaskScope.cases.All.make({})
-  const input = ProfileInput.make({
-    job: "rest",
-    base: read.base,
-    packages: read.packages,
-    taskReads: read.taskReads,
-    changedFiles: read.changedFiles,
-    lock: read.lock
-  })
+  const input = restProfileOfRead(read)
   if (O.isSome(runsEverything(input))) return ChangeTaskScope.cases.All.make({})
   const placed: ReadonlyArray<Placed> = A.map(read.changedFiles, place(input))
   if (O.isSome(A.findFirst(placed, (entry) => Placed.guards.Unknown(entry) || Placed.guards.Code(entry)))) {
@@ -2054,8 +2150,7 @@ export const changeTaskScope = (read: ChangeRead): ChangeTaskScope => {
   const firstSetting = A.headNonEmpty(settings).path
   if (!Str.isNonEmpty(firstSetting)) return ChangeTaskScope.cases.All.make({})
   return ChangeTaskScope.cases.SettingsOnly.make({
-    kinds: A.dedupe(A.flatMap(settings, (one) => one.kinds)),
-    touches: dedupeTouches(A.flatMap(settings, (one) => one.touches)),
+    ...summarizeSettings(settings),
     firstSetting
   })
 }
