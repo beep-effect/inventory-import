@@ -35,11 +35,11 @@ The PATH `op` shim is the write route for the ten agent vaults. Live instruction
 
 ## Acceptance
 
-- [ ] `command -v op-human` fails. `op-doctor` reports the selected backend without referring to the retired helper. A metadata-only check confirms the pre-write-scope backup is absent.
-- [ ] A controlled test item in an approved vault can be created and edited through PATH `op`. The receipt contains only metadata and an `op://` reference. A fresh session selects the current credential.
+- [x] `command -v op-human` fails. `op-doctor` reports the selected backend without referring to the retired helper. A metadata-only check confirms the pre-write-scope backup is absent.
+- [x] A controlled test item in an approved vault can be created and edited through PATH `op`. The receipt contains only metadata and an `op://` reference. A fresh session selects the current credential.
 - [ ] In beep-effect, `bun run beep models check --offline` passes after projection. Vault-layout and GitHub App mint tests exercise PATH `op` and the write-capability failure.
-- [ ] DankStation Ops corpus and GitLab provisioning tests exercise the service-account path. Its record validator passes.
-- [ ] In Inventory Import, `bun test InfraSetup.test.ts` exercises service-account setup and retry guidance. `bun run beep docs check` passes.
+- [x] DankStation Ops corpus and GitLab provisioning tests exercise the service-account path. Its record validator passes.
+- [x] In Inventory Import, `bun test InfraSetup.test.ts` exercises service-account setup and retry guidance. `bun run beep docs check` passes.
 - [ ] The closing `rg -n 'op-human'` inventory across the three repositories and harness config directories lists only frozen or dated records. The receipt also records restarted sessions and verifies that remote, CI and Connect delivery were kept in place.
 
 ## Decisions
