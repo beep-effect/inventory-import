@@ -17,6 +17,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { FileType } from "@beep/schema/FileType"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError } from "../../Cli.errors.ts"
@@ -224,7 +225,7 @@ const contentAt = Effect.fn("Docs.loopContentAt")(function* (
   const exists = yield* repo.exists(file)
   if (!exists) return { content: null, mode: 100644 }
   const info = yield* fs.lstat(file).pipe(Effect.mapError(RepoError.fromPathError(relative)))
-  if (info.type !== "File")
+  if (!FileType.is.File(info.type))
     return yield* RepoError.make({ path: relative, message: "Expected a regular worktree file" })
   const content = yield* repo.text(file)
   return { content, mode: gitMode(info.mode) }

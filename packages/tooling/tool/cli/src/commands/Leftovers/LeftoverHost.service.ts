@@ -29,6 +29,8 @@ import * as Ref from "effect/Ref"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
+import { FileType } from "@beep/schema/FileType"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -211,7 +213,7 @@ const hostLive = Effect.fnUntraced(function* (): Effect.fn.Return<
           Effect.option,
           Effect.map((info) =>
             O.flatMap(info, (file) =>
-              file.type === "File"
+              FileType.is.File(file.type)
                 ? O.map(file.mtime, (mtime) =>
                     SeenRunRecord.make({
                       worktree,
@@ -249,7 +251,7 @@ const hostLive = Effect.fnUntraced(function* (): Effect.fn.Return<
                 A.filter(
                   entries,
                   (entry) =>
-                    entry.type === "Directory" &&
+                    FileType.is.Directory(entry.type) &&
                     (segment === "*"
                       ? !Str.startsWith(".")(entry.name) && entry.name !== "node_modules"
                       : entry.name === segment)
@@ -283,7 +285,7 @@ const hostLive = Effect.fnUntraced(function* (): Effect.fn.Return<
       (entry) => {
         const relative = Str.isEmpty(input.inside) ? entry.name : `${input.inside}/${entry.name}`
         if (isBuildOutput(relative)) return Effect.succeed<ReadonlyArray<string>>([])
-        return entry.type === "Directory"
+        return FileType.is.Directory(entry.type)
           ? heldIn({ folder: input.folder, inside: relative })
           : Effect.succeed<ReadonlyArray<string>>([relative])
       },

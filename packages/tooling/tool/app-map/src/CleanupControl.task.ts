@@ -25,6 +25,7 @@ import * as Str from "effect/String"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js"
 
+import { FileType } from "@beep/schema/FileType"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RecordJournalError } from "./RecordJournal.service.ts"
@@ -176,7 +177,7 @@ const socketDirectory = Effect.fn("Map.cleanupSocketDirectory")(function* (
     Effect.mapError(() => "Could not create the cleanup socket directory")
   )
   const info = yield* fs.lstat(directory).pipe(Effect.mapError(() => "Could not inspect the cleanup socket directory"))
-  if (info.type !== "Directory" || O.getOrUndefined(info.uid) !== uid || (info.mode & 0o077) !== 0)
+  if (!FileType.is.Directory(info.type) || O.getOrUndefined(info.uid) !== uid || (info.mode & 0o077) !== 0)
     return yield* Effect.fail("The cleanup socket directory is not private to this user")
   return directory
 })
@@ -216,7 +217,7 @@ const sameFile: {
 
 // A socket this user owns, the only kind cleanup may reclaim.
 const ownSocket = (info: FileSystem.File.Info) =>
-  info.type === "Socket" && O.getOrUndefined(info.uid) === process.getuid?.()
+  FileType.is.Socket(info.type) && O.getOrUndefined(info.uid) === process.getuid?.()
 
 // A killed owner can leave a filesystem socket. Never unlink a live listener or a replacement inode.
 const clearStaleSocket = Effect.fn("Map.clearStaleSocket")(function* (

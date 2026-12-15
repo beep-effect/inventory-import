@@ -18,6 +18,8 @@ import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { FileType } from "@beep/schema/FileType"
+
 import { outsideGit } from "./RawFolder.task.ts"
 import { StoreError } from "./Store.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -77,7 +79,7 @@ export class MapStore extends Context.Service<MapStore, MapStoreShape>()($I.id("
           (entry) =>
             fs
               .stat(paths.join(folder, entry))
-              .pipe(Effect.mapBoth({ onSuccess: (info) => info.type === "File", onFailure: unreadable })),
+              .pipe(Effect.mapBoth({ onSuccess: (info) => FileType.is.File(info.type), onFailure: unreadable })),
           { concurrency: 8 }
         )
         return A.sort(

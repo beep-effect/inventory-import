@@ -33,6 +33,8 @@ import * as Alchemy from "alchemy"
 import type { StateService, StateStoreError } from "alchemy/State"
 import { InMemoryService, State, makeLocalState } from "alchemy/State"
 
+import { FileType } from "@beep/schema/FileType"
+
 import { InfraStage } from "./InfraStage.service.ts"
 import {
   GivenLocalSettings,
@@ -182,7 +184,7 @@ const linkedWorktree = Effect.gen(function* () {
   const root = path.resolve(import.meta.dirname, "../../..")
   const git = yield* Effect.option(fs.stat(path.join(root, ".git")))
   return git.pipe(
-    O.filter((entry) => entry.type === "File"),
+    O.filter((entry) => FileType.is.File(entry.type)),
     O.as(root)
   )
 })

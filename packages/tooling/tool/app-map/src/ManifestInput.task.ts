@@ -15,6 +15,7 @@ import * as Str from "effect/String"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
 
+import { FileType } from "@beep/schema/FileType"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { outsideGit, rawRoot } from "./RawFolder.task.ts"
@@ -34,7 +35,7 @@ const readText = Effect.fn("Map.readCheckedArtifact")(function* (
   entry: CaptureManifest["files"][number]
 ): Effect.fn.Return<string, string | PlatformError.PlatformError, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
-  if ((yield* fs.realPath(entry.path)) !== entry.path || (yield* fs.stat(entry.path)).type !== "File")
+  if ((yield* fs.realPath(entry.path)) !== entry.path || !FileType.is.File((yield* fs.stat(entry.path)).type))
     return yield* Effect.fail("Expected a regular capture artifact at its recorded location.")
   const bytes = yield* fs.readFile(entry.path)
   if (bytesToHex(sha256(bytes)) !== entry.sha256)
@@ -104,7 +105,7 @@ export const readManifestInput = Effect.fn("Map.readManifestInput")(function* (i
   const inventory = yield* CaptureInput.SecretInventoryFromJson.decodeEffect(input.inventory, {
     onExcessProperty: "error"
   }).pipe(Effect.mapError(() => "Expected the session secret inventory on stdin."))
-  if ((yield* fs.stat(input.manifestPath)).type !== "File")
+  if (!FileType.is.File((yield* fs.stat(input.manifestPath)).type))
     return yield* Effect.fail("Expected a capture manifest file.")
   const text = yield* fs.readFileString(input.manifestPath)
   const manifest = yield* CaptureManifest.FromJson.decodeEffect(text).pipe(

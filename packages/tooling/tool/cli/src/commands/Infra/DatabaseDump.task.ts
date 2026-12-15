@@ -32,6 +32,7 @@ import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
+import { FileType } from "@beep/schema/FileType"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
@@ -766,7 +767,7 @@ const reserveDump = Effect.fn("Infra.reserveDump")(function* ({
     Effect.catchTag("PlatformError", unavailable)
   )
   const directoryInfo = yield* fs.lstat(folder).pipe(Effect.catchTag("PlatformError", unavailable))
-  if (directoryInfo.type !== "Directory") {
+  if (!FileType.is.Directory(directoryInfo.type)) {
     return yield* stop(`${display(folder)} must be a directory, without a symbolic link. Nothing was exported.`)
   }
   yield* fs.chmod(folder, 0o700).pipe(Effect.catchTag("PlatformError", unavailable))

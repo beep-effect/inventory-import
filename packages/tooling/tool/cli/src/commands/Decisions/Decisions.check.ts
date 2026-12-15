@@ -30,6 +30,8 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
+import { FileType } from "@beep/schema/FileType"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo, readRepoTexts } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -226,9 +228,9 @@ export const inventory = Effect.fn("Decisions.inventory")(function* (options?: {
         .lstat(path)
         .pipe(Effect.mapError((cause) => RepoError.make({ path: file, message: cause.message })))
       if (kind.log) return Result.succeed({ file, regular: true })
-      if (kind.decision) return Result.succeed({ file, regular: info.type === "File" })
+      if (kind.decision) return Result.succeed({ file, regular: FileType.is.File(info.type) })
       if (kind.folder) return Result.succeed({ file, regular: false })
-      if (info.type !== "SymbolicLink") return Result.failVoid
+      if (!FileType.is.SymbolicLink(info.type)) return Result.failVoid
       if (kind.top) return Result.succeed({ file, regular: false })
       if (yield* repo.exists(repo.join(path, "decisions")))
         return Result.succeed({ file: `${file}/decisions`, regular: false })
