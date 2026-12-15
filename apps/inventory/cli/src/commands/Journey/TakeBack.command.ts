@@ -13,7 +13,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
-import { dual } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -38,6 +37,7 @@ import type { Journey } from "./Journey.service.ts"
 import type { TookBackSeen } from "./TakeBack.rules.ts"
 import {
   activityWords,
+  itemsListed,
   takeBackDifferences,
   takeBackWords,
   tookBackDiffer,
@@ -45,6 +45,7 @@ import {
   tookBackLines,
   tookBackPassed
 } from "./TakeBack.rules.ts"
+import { prepareSample } from "./TakeBackSample.task.ts"
 
 /** How long the Activity page has to show the take-back's line before the journey says it shows none. */
 const activityLimit = 15_000
@@ -59,10 +60,14 @@ const cutOffAfter = 3_000
 const reloadsAfterCut = 15
 
 /** The Result step's heading for the sample, whichever it reads, and the line under it. */
-const resultHeading = Effect.fn("journey.takeBack.resultHeading")(function* (
-  page: Page
-): Effect.fn.Return<{ readonly heading: string; readonly line: string }, StepThrew> {
-  const heading = page.getByRole("heading", { name: new RegExp(`${Str.replace(/\./g, "\\.")(sampleFile.name)}$`) })
+const resultHeading = Effect.fn("journey.takeBack.resultHeading")(function* ({
+  page,
+  name
+}: {
+  readonly page: Page
+  readonly name: string
+}): Effect.fn.Return<{ readonly heading: string; readonly line: string }, StepThrew> {
+  const heading = page.getByRole("heading", { name: new RegExp(`${Str.replace(/\./g, "\\.")(name)}$`) })
   // A reloaded Result step on a deployed preview takes longer than a read's own wait to show its heading.
   yield* step(() => heading.first().waitFor({ timeout: stepLimit }))
   const read = yield* step(() => heading.first().innerText())
@@ -134,6 +139,7 @@ const cutOffTakeBack = Effect.fn("journey.takeBack.cutOffTakeBack")(function* (i
  * model's view of the import has caught up with its write, a few seconds on. One line a reload, as the record keeps it.
  */
 const cutThenReload = Effect.fn("journey.takeBack.cutThenReload")(function* (input: {
+  readonly name: string
   readonly page: Page
   readonly origin: string
   readonly headers: Readonly<Record<string, string>>
@@ -143,9 +149,9 @@ const cutThenReload = Effect.fn("journey.takeBack.cutThenReload")(function* (inp
   for (const reload of A.range(1, reloadsAfterCut)) {
     yield* step(() => input.page.waitForTimeout(2_000))
     yield* step(() => input.page.reload())
-    const { heading } = yield* resultHeading(input.page)
+    const { heading } = yield* resultHeading(input)
     read = A.append(read, `${cutOffAfter} ms: ${sent.words}, then reload ${reload} read "${heading}"`)
-    if (heading === takeBackWords.tookBack) return read
+    if (heading === `Took back ${input.name}`) return read
   }
   return read
 })
@@ -160,33 +166,35 @@ const itemsLine = Effect.fn("journey.takeBack.itemsLine")(function* (page: Page)
 })
 
 /** The Activity page opened from the side bar, and its take-back row if it shows one in time. */
-const activityRow: {
-  (rowWords: string): (page: Page) => Effect.Effect<O.Option<string>, StepThrew>
-  (page: Page, rowWords: string): Effect.Effect<O.Option<string>, StepThrew>
-} = dual(
-  2,
-  Effect.fn("journey.takeBack.activityRow")(function* (
-    page: Page,
-    rowWords: string
-  ): Effect.fn.Return<O.Option<string>, StepThrew> {
-    yield* step(() => page.getByRole("link", { name: "Activity", exact: true }).first().click())
-    // The page opens on the review's decisions; the take-back is in its audit trail, "Events".
-    yield* step(() =>
-      page
-        .getByRole("button", { name: /^Events\b/ })
-        .first()
-        .click({ timeout: stepLimit })
-    )
-    const row = page.getByRole("row").filter({ hasText: rowWords }).first()
-    const shown = yield* step(() => row.waitFor({ timeout: activityLimit })).pipe(
-      Effect.as(true),
-      Effect.catchTag("StepThrew", () => Effect.succeed(false))
-    )
-    if (!shown) return O.none()
-    const words = yield* step(() => row.innerText())
-    return O.some(spaced(words))
-  })
-)
+const activityRow = Effect.fn("journey.takeBack.activityRow")(function* ({
+  page,
+  rowWords,
+  name
+}: {
+  readonly page: Page
+  readonly rowWords: string
+  readonly name: string
+}): Effect.fn.Return<O.Option<string>, StepThrew> {
+  yield* step(() => page.getByRole("link", { name: "Activity", exact: true }).first().click())
+  // The page opens on the review's decisions; the take-back is in its audit trail, "Events".
+  yield* step(() =>
+    page
+      .getByRole("button", { name: /^Events\b/ })
+      .first()
+      .click({ timeout: stepLimit })
+  )
+  const row = page
+    .getByRole("row")
+    .filter({ hasText: rowWords })
+    .filter({ hasText: `${name}: removed ` })
+  const shown = yield* step(() => row.waitFor({ timeout: activityLimit })).pipe(
+    Effect.as(true),
+    Effect.catchTag("StepThrew", () => Effect.succeed(false))
+  )
+  if (!shown) return O.none()
+  const words = yield* step(() => row.innerText())
+  return O.some(spaced(words))
+})
 
 /** The Result step's notice that a take-back was interrupted and has now finished, if it shows one. */
 const interruptedNotice = Effect.fn("journey.takeBack.interruptedNotice")(function* (
@@ -208,6 +216,7 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
   readonly folder: string
   readonly gate: O.Option<PreviewGate>
   readonly cutOff: boolean
+  readonly samplePath: string
 }): Effect.fn.Return<
   TookBackSeen,
   StepThrew | JourneyFailed | BrowserMissing,
@@ -219,7 +228,13 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
     folder: input.folder,
     gate: input.gate
   })
-  const imported = yield* play({ page, origin: input.origin, folder: input.folder, problems })
+  yield* step(() => page.goto(input.origin))
+  yield* step(() => page.getByText(sampleFile.firstScreen).first().waitFor({ timeout: stepLimit }))
+  const upload = yield* prepareSample({ ...input, page, headers })
+  const initial = yield* itemsLine(page)
+  const count = itemsListed(initial)
+  if (O.isNone(count)) return yield* JourneyFailed.make({ message: `Could not read initial inventory: ${initial}` })
+  const imported = yield* play({ page, origin: input.origin, folder: input.folder, problems, upload })
   const importWrong = differences(imported)
   if (A.isReadonlyArrayNonEmpty(importWrong))
     return yield* JourneyFailed.make({
@@ -247,15 +262,15 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
     // The dialog is closed and the take-back sent as it sends it, by a client that hangs up mid-walk: the model takes
     // the import back and D1 still holds every item. Then the Result step is opened again, as a person reloading.
     yield* step(() => page.keyboard.press("Escape"))
-    cuts = yield* cutThenReload({ page, origin: input.origin, headers })
+    cuts = yield* cutThenReload({ page, origin: input.origin, headers, name: upload.name })
   } else {
     yield* step(() => confirm.click())
   }
   // Waited for, but not required: a take-back that failed leaves the heading as it was, and the record says so.
   yield* step(() =>
-    page.getByRole("heading", { name: takeBackWords.tookBack, exact: true }).waitFor({ timeout: stepLimit })
+    page.getByRole("heading", { name: `Took back ${upload.name}`, exact: true }).waitFor({ timeout: stepLimit })
   ).pipe(Effect.catchTag("StepThrew", () => Effect.void))
-  const after = yield* resultHeading(page)
+  const after = yield* resultHeading({ page, name: upload.name })
   const notice = yield* interruptedNotice(page)
   yield* shot({ page, folder, name: "07-took-back.png" })
 
@@ -263,11 +278,13 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
   yield* step(() => other.reload())
   const itemsAfter = yield* itemsLine(other)
   yield* shot({ page: other, folder, name: "08-items-after.png" })
-  const activity = yield* activityRow(other, activityWords(input.cutOff))
+  const activity = yield* activityRow({ page: other, rowWords: activityWords(input.cutOff), name: upload.name })
   yield* shot({ page: other, folder, name: "09-activity.png" })
 
   const seen: TookBackSeen = {
     imported,
+    baseline: count.value,
+    fileName: upload.name,
     cutOff: input.cutOff,
     cuts,
     itemsBefore,
@@ -289,6 +306,7 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
       `${A.join([...seenLines(imported), ...tookBackLines(seen), ...wrong], "\n")}\n`
     )
     .pipe(JourneyFailed.mapError())
+  if (A.isReadonlyArrayEmpty(wrong)) yield* upload.finished
   return seen
 })
 
@@ -307,8 +325,7 @@ export const takeBack = (input: {
   judged({
     name: "take-back",
     ...input,
-    played: (run: { readonly origin: string; readonly folder: string; readonly gate: O.Option<PreviewGate> }) =>
-      played({ ...run, cutOff: input.cutOff }),
+    played: (run) => played({ ...run, cutOff: input.cutOff }),
     lines: (seen: TookBackSeen) => [...seenLines(seen.imported), ...tookBackLines(seen)],
     differences: takeBackDifferences,
     passed: tookBackPassed,
@@ -317,9 +334,7 @@ export const takeBack = (input: {
 
 const origin = Flag.String("origin").pipe(
   Flag.withSchema(S.URLFromString),
-  Flag.withDescription(
-    "The running app, local or a preview, on a database that holds no items and has not imported items_messy.csv"
-  )
+  Flag.withDescription("The running app, local or a preview. Reuse the same evidence folder when retrying a failed run")
 )
 
 const cutOff = Flag.Boolean("cut-off").pipe(
@@ -350,7 +365,7 @@ export const takeBackCommand = Command.make("take-back", { origin, cutOff, evide
   examples([
     {
       words: "--origin http://localhost:1337",
-      does: "Imports items_messy.csv in the app running at that address, takes it back and keeps a screenshot of each step"
+      does: "Imports a uniquely named copy of items_messy.csv, takes it back and keeps a screenshot of each step"
     },
     {
       words: "--origin http://localhost:1337 --cut-off",
