@@ -1278,6 +1278,7 @@ const stagedCatalog = Effect.gen(function* () {
   const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63")
   const initial = A.map(fields, (field) => ColumnMatch.cases.None.make({ field }))
   const before = yield* ColumnsText.encodeEffect(fieldColumnsOf(initial))
+  yield* server.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }, { consistency: "strong" })
   yield* server.StageImport({ importId, fileName: "items.csv", rows: 3, columns: before }, { consistency: "strong" })
   return { browser, catalogModel, importId, initial }
 })

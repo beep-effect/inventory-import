@@ -44,6 +44,7 @@ export const openReview = Effect.fn("test.openReview")(function* (input: {
     ])
   )
   const editor = { headers: { cookie: input.editor }, consistency: "strong" } as const
+  yield* server.BeginUpload({ uploadId: importId, rows: 1, pieces: 1 }, editor)
   const staged = yield* server.StageImport({ importId, fileName: "upgrade.csv", rows: 1, columns }, editor)
   const frames = yield* Queue.unbounded<unknown>()
   const watching = yield* member.ImportStatus.watch(importId, { headers: { cookie: input.cookie } }).pipe(

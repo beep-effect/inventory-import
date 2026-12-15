@@ -150,6 +150,19 @@ confirmed"): the `StillBeingTakenBack` check taken out of `ReopenImport` (`reope
 `ConfirmImport` (`confirm-still-taken-back`). Run together (`--only`), both as recorded: held by the rule
 `NothingReopensOrConfirmsWhileItemsAreTakenBack`, each naming its own command.
 
+Eighteen more came with the upload (2026-12-15, target `upload`, against `test/Upload.prove.test.ts`, and three
+of them in `StageImport`), and `StageImport`'s eleven were written again (target `StageImport`, against
+`test/Staging.prove.test.ts`) when staging became a decision over the upload and the import. In the upload's three
+commands: the viewer check and the "already begun" check of `BeginUpload`, its act made to record nothing and each
+field of `UploadBegun`; the viewer check, the "not on its way" check and the starter check of `DiscardUpload`, its
+act made to record nothing and the field of `UploadDiscarded`; `ExpireUpload` made to end an upload that has ended,
+to record nothing, and the field of `UploadExpired`. In `StageImport`: the check that an upload is on its way, the
+check that it is the sender's, and the field of `UploadFinished`. All twenty-nine are kept as held by a story
+(`test/Upload.story.test.ts`, now among the story files): none has been run, so what a rule of the upload or of the
+decision notices of them is not known, and the first night's run of every mutant says it. Two checks have no mutant,
+because removing either alone changes no answer: the organization check of `DiscardUpload` and of `StageImport`
+(a member of another organization is not the starter, so the starter check refuses the same way).
+
 ## Where they run
 
 The sample is the turbo task `mutants:sample` (`bun run --cwd packages/catalog/domain mutants:sample`), part of

@@ -24,6 +24,7 @@ import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
 import type * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
+import type { NotUploading } from "@inventory/catalog-domain/Upload/Upload.rejection"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { HostedModel } from "@inventory/model-app/HostedModel"
 import type { AllowanceToday } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
@@ -216,6 +217,7 @@ it.effect(
     | SiteAuthError
     | S.SchemaError
     | StageImport.AlreadyStaged
+    | NotUploading
     | ImportStatusReadError
     | Domain.ConsistencyTimeout
     | CommandIdReused
@@ -230,12 +232,13 @@ it.effect(
         Effect.provideService(HttpClient.HttpClient, client)
       )
       const input = yield* stageRequest(ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63"))
+      yield* server.BeginUpload({ uploadId: input.importId, rows: 3, pieces: 1 }, { headers }).pipe(Effect.orDie)
       const receipt = yield* server.StageImport(input, { headers })
       const read = yield* member.ImportStatus.get(input.importId, { headers, atLeast: [receipt] })
       expect(read).toMatchObject({ status: "Open" })
     }).pipe(saidPerCall, Effect.withTracer(recordInto(spans)), Effect.scoped, withWorkerSettings(O.some(siteSecret)))
     const names = A.map(spans, (span) => span.name)
-    expect(names).toContain("Domain.send Import.StageImport")
+    expect(names).toContain("Domain.send StageImport")
     expect(names).not.toContain("Domain.view ImportStatus")
   })
 )
