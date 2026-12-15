@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
@@ -75,19 +76,75 @@ export const isolatedSample = Effect.fn("journey.isolatedSample")(function* (inp
   return Csv.stringify({ records }, CsvWriteOptions.make({ formulaGuard: "None" }))
 })
 
-interface Site {
-  readonly page: Page
-  readonly origin: string
-  readonly headers: Readonly<Record<string, string>>
-  readonly folder: string
+interface RecoveryView {
+  readonly id: string
+  readonly fileName: string
+  readonly status: ImportView["status"]
+  readonly press: O.Option<{ readonly seen: number }>
+  readonly result: O.Option<{ readonly created: number; readonly updated: number }>
+  readonly takeBack: {
+    readonly confirms: ReadonlyArray<string>
+    readonly removable: number
+    readonly restorable: number
+    readonly changedCount: number
+  }
 }
 
-const needsNoRecovery = (view: ImportView): boolean =>
+interface Site {
+  readonly origin: string
+  readonly folder: string
+  readonly url: () => string
+  readonly read: (address: string) => Effect.Effect<RecoveryView, StepThrew | JourneyFailed>
+  readonly reverse: (request: { readonly address: string; readonly seen: number }) => Effect.Effect<boolean, StepThrew>
+}
+
+/**
+ * Use the signed-in browser session for both recovery requests. Never follow a redirect with preview credentials.
+ *
+ * @category constructors
+ */
+export const recoverySite = (input: {
+  readonly page: Page
+  readonly origin: string
+  readonly folder: string
+  readonly headers: Readonly<Record<string, string>>
+}): Site => {
+  const { page, headers, origin, folder } = input
+  return {
+    origin,
+    folder,
+    url: () => page.url(),
+    read: Effect.fnUntraced(function* (address: string): Effect.fn.Return<ImportView, StepThrew | JourneyFailed> {
+      const response = yield* step(() => page.request.get(address, { headers, maxRedirects: 0 }))
+      if (!response.ok())
+        return yield* JourneyFailed.make({ message: `Could not check pending import: HTTP ${response.status()}` })
+      const data: unknown = yield* step(() => response.json())
+      return yield* ImportView.decodeUnknownEffect(data).pipe(JourneyFailed.mapError())
+    }),
+    reverse: Effect.fnUntraced(function* (request: {
+      readonly address: string
+      readonly seen: number
+    }): Effect.fn.Return<boolean, StepThrew> {
+      const commandId = yield* Effect.sync(() => SecureRandom.uuidV4Unsafe())
+      const response = yield* step(() =>
+        page.request.post(`${request.address}/take-back`, {
+          data: { seen: request.seen, commandId },
+          headers: { ...headers, origin },
+          timeout: stepLimit,
+          maxRedirects: 0
+        })
+      )
+      return response.ok()
+    })
+  }
+}
+
+const needsNoRecovery = (view: RecoveryView): boolean =>
   ImportStatus.is.TakenBack(view.status) ||
   (ImportStatus.is.Open(view.status) && O.isNone(view.result) && A.isReadonlyArrayEmpty(view.takeBack.confirms))
 
 const recoveryVersion = Effect.fn("journey.takeBack.recoveryVersion")(function* (
-  view: ImportView
+  view: RecoveryView
 ): Effect.fn.Return<number, JourneyFailed> {
   if (
     !ImportStatus.is.Imported(view.status) ||
@@ -109,37 +166,24 @@ const recoveryVersion = Effect.fn("journey.takeBack.recoveryVersion")(function* 
 const recover = Effect.fn("journey.takeBack.recover")(function* (
   input: Site & { readonly pending: PendingTakeBack }
 ): Effect.fn.Return<void, StepThrew | JourneyFailed> {
-  const { pending, page, origin, headers } = input
+  const { pending, origin } = input
   if (origin !== pending.origin)
     return yield* JourneyFailed.make({
       message: "Pending take-back belongs to a different origin. Use its original site or another evidence folder."
     })
   const address = `${origin}/api/v1/imports/${pending.id}`
-  const read = Effect.fnUntraced(function* (): Effect.fn.Return<ImportView, StepThrew | JourneyFailed> {
-    const response = yield* step(() => page.request.get(address, { headers, maxRedirects: 0 }))
-    if (!response.ok())
-      return yield* JourneyFailed.make({
-        message: `Could not check pending import ${pending.id}: HTTP ${response.status()}`
-      })
-    const data: unknown = yield* step(() => response.json())
-    const view = yield* ImportView.decodeUnknownEffect(data).pipe(JourneyFailed.mapError())
+  const read = Effect.fnUntraced(function* (): Effect.fn.Return<RecoveryView, StepThrew | JourneyFailed> {
+    const view = yield* input.read(address)
     if (view.id !== pending.id || view.fileName !== nameOf(pending.run))
       return yield* JourneyFailed.make({ message: "The pending import does not match this journey's receipt" })
     return view
   })
   const view = yield* read()
-  if (needsNoRecovery(view)) return
+  if (needsNoRecovery(view)) return yield* Console.log(`Recovery: ${pending.id} is ${view.status}, no reversal needed`)
   const seen = yield* recoveryVersion(view)
-  const commandId = yield* Effect.sync(() => SecureRandom.uuidV4Unsafe())
-  const response = yield* step(() =>
-    page.request.post(`${address}/take-back`, {
-      data: { seen, commandId },
-      headers: { ...headers, origin },
-      timeout: stepLimit,
-      maxRedirects: 0
-    })
-  )
-  if (!response.ok() || !ImportStatus.is.TakenBack((yield* read()).status))
+  yield* Console.log(`Recovery: taking back ${pending.id} at revision ${seen}`)
+  const accepted = yield* input.reverse({ address, seen })
+  if (!accepted || !ImportStatus.is.TakenBack((yield* read()).status))
     return yield* JourneyFailed.make({
       message: `Could not finish pending take-back ${pending.id}. Retry with the same evidence folder.`
     })
@@ -184,7 +228,7 @@ export const prepareSample = Effect.fn("journey.takeBack.prepareSample")(functio
   const sample = yield* isolatedSample({ text, run })
   yield* fs.writeFileString(path, sample).pipe(JourneyFailed.mapError())
   const beforeConfirm = Effect.fnUntraced(function* (): Effect.fn.Return<void, JourneyFailed> {
-    const address = new URL(input.page.url())
+    const address = new URL(input.url())
     const id = yield* S.decodeUnknownEffect(ImportId)(address.searchParams.get("import")).pipe(JourneyFailed.mapError())
     if (address.origin !== input.origin)
       return yield* JourneyFailed.make({ message: "Unexpected origin at confirmation" })
