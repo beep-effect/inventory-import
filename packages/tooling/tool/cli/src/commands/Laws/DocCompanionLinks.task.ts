@@ -100,7 +100,7 @@ const compare = ({ batches, changed }: { readonly batches: Batches; readonly cha
 export const checkCompanions = (changed: Scope) =>
   DocExtractorLive.pipe(
     Layer.build,
-    Effect.flatMap((services) => Effect.provideContext(companionBatches(changed), services)),
+    Effect.flatMap((services) => changed.pipe(companionBatches, Effect.provideContext(services))),
     Effect.map((batches) => compare({ batches, changed })),
     Effect.scoped
   )
