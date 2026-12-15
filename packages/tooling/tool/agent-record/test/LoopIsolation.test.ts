@@ -66,8 +66,6 @@ describe("private assessment", () => {
         expect(env).toStrictEqual({
           HOME: "/home/test",
           PATH: "/bin",
-          LANG: undefined,
-          USER: undefined,
           NO_COLOR: "1",
           CLAUDE_CODE_SAFE_MODE: "1"
         })

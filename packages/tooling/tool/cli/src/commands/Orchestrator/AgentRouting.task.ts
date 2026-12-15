@@ -188,28 +188,39 @@ const localCapabilities = Effect.fn("AgentRouting.localCapabilities")(function* 
   const claude = rows("claude")
   const reading = readingAt({ now, collected })
   const capabilities = A.empty<LaunchCapability>()
-  const enabled = (provider: string, driver: string) => {
+  const enabled = ({ provider, driver }: Pick<LaunchCapability, "provider" | "driver">) => {
     const instance = O.fromUndefinedOr(settings.providerInstances[provider])
     return O.exists(instance, (item) => item.driver === driver && O.contains(item.enabled, true))
   }
-  const add = (provider: string, row: PlanReading, tier: typeof astra) => {
-    if (!enabled(provider, tier.driver) || (row.availability !== "ready" && row.availability !== "weekly-exhausted"))
+  const add = ({
+    provider,
+    row,
+    tier
+  }: {
+    readonly provider: string
+    readonly row: PlanReading
+    readonly tier: typeof astra
+  }) => {
+    if (
+      !enabled({ provider, driver: tier.driver }) ||
+      (row.availability !== "ready" && row.availability !== "weekly-exhausted")
+    )
       return
     capabilities.push({ ...tier, provider, plan: provider, credit: false, ...reading(row) })
   }
   for (const row of claude) {
     const plan = providerOf(row)
     if (O.isNone(plan)) continue
-    add(plan.value.provider, row, fable)
-    add(plan.value.provider, row, opus)
+    add({ provider: plan.value.provider, row, tier: fable })
+    add({ provider: plan.value.provider, row, tier: opus })
   }
   const plans = codexPlans({ claude, codex: rows("codex") })
   const available = yield* availableCodexPlans({
     home,
-    plans: A.filter(plans, (plan) => enabled(plan.provider, astra.driver))
+    plans: A.filter(plans, (plan) => enabled({ provider: plan.provider, driver: astra.driver }))
   })
-  A.forEach(available, ({ provider, row }) => add(provider, row, astra))
-  if (enabled("antigravity", neon.driver))
+  A.forEach(available, ({ provider, row }) => add({ provider, row, tier: astra }))
+  if (enabled({ provider: "antigravity", driver: neon.driver }))
     capabilities.push({
       ...neon,
       provider: "antigravity",

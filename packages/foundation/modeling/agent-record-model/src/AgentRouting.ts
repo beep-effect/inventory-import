@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -202,10 +203,7 @@ export const sessionEnvironment = Config.all({
   LANG: Config.option(Config.String("LANG"))
 }).pipe(
   Config.map((env) => ({
-    PATH: O.getOrUndefined(env.PATH),
-    HOME: O.getOrUndefined(env.HOME),
-    USER: O.getOrUndefined(env.USER),
-    LANG: O.getOrUndefined(env.LANG),
+    ...R.getSomes(env),
     NO_COLOR: "1",
     CLAUDE_CODE_SAFE_MODE: "1"
   }))
