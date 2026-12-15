@@ -304,3 +304,8 @@ Legacy staging in `29979135…` remains intact and quiesced (404 on `workers.dev
 `inventory-website-staging-udqx6w33wfxvivtb` restores it immediately if needed before activation. If legacy
 `workers.dev` is re-enabled for any period before activation, quiesce legacy again and re-run D1 and model
 reconciliation against the current legacy state before resuming Steps 5–7.
+
+## December 15 follow-up
+
+[Cloudflare refused the Website CPU limit](2026-12-15-staging-cpu.md) after both organizations reproduced
+Error 1102. Step 7 and activation remain held.

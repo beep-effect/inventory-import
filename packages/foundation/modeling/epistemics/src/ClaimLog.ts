@@ -240,7 +240,7 @@ const appendViolations: {
  * A lawful append is `Appended` with the extended log. Any violation is `Refused`, with the original log and every
  * violation in a stable order.
  *
- * @category getters
+ * @category combinators
  */
 export const appendProjection: {
   /**

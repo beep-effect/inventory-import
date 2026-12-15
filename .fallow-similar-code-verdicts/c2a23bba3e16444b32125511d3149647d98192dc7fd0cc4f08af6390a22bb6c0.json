@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c2a23bba3e16444b32125511d3149647d98192dc7fd0cc4f08af6390a22bb6c0",
+  "review_key": "similar-code:review:v1:0fb88e4ede30b9bded1f28176eacb92a130ab7f12bd6f2cb024a97e2c81a7e1a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "workspaceTurboRuns checks only whether a changed file is a workspace turbo.json; runsEverything composes alwaysRunMatch, workspaceTurboRuns, and lockfileRuns in priority order."
+}

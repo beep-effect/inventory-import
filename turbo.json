@@ -466,10 +466,17 @@
       "outputs": []
     },
     // oxlint, and the design-system lint in packages with screens. A package's own lint profile is in its files; the
-    // root profiles they extend (the atoms rule, the design lints) are inputs too, so a change to one is not replayed.
+    // root profiles they extend (the base config, web rules, the atoms rule, the design lints) are inputs too, so a
+    // change to one is not replayed.
     "lint": {
       "dependsOn": ["@inventory/patches#patches:installed"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.oxlintrc*.json"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.oxlintrc.json",
+        "$TURBO_ROOT$/.oxlintrc.web.jsonc",
+        "$TURBO_ROOT$/.oxlintrc.atoms.jsonc",
+        "$TURBO_ROOT$/.oxlintrc.shadcn.jsonc"
+      ],
       "outputs": []
     },
     "mutants": { "dependsOn": ["@inventory/patches#patches:installed"], "outputs": [] },

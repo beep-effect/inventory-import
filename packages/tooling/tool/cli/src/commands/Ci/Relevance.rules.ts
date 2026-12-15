@@ -29,7 +29,7 @@ import * as Struct from "effect/Struct"
 import { normalizedPath } from "../../Specifier.schema.ts"
 import { alignedRows, groupedCount } from "../../internal/reportFormatting.ts"
 import type { ProfilePackage, TaskRead } from "../Check/CheckProfile.schema.ts"
-import { ChangeRead } from "../Check/CheckProfile.schema.ts"
+import { ChangeRead, unmappedRootFiles } from "../Check/CheckProfile.schema.ts"
 import type { Partition, PartitionId } from "../Check/CiPartition.schema.ts"
 import { planFor } from "../Check/CiPlan.rules.ts"
 import { WholeTreeLaw } from "../Check/WholeTreeLaws.schema.ts"
@@ -604,7 +604,8 @@ export const pullRelevanceOf = (input: {
     pathsWhole: pathsWhole(input.pull),
     events,
     jobsUnmapped: A.dedupe(A.flatMap(allParts, (part) => O.toArray(part.unmapped))),
-    timesUnread: Num.sumAll(A.map(allParts, (part) => part.timesUnread))
+    timesUnread: Num.sumAll(A.map(allParts, (part) => part.timesUnread)),
+    unmappedRootFiles: unmappedRootFiles(input.pull.paths)
   })
 }
 
@@ -647,6 +648,7 @@ export const relevanceReportOf = (input: {
   readonly span: CensusSpan
   readonly pulls: ReadonlyArray<PullRelevance>
   readonly local: LocalRelevance
+  readonly repoUnmappedRootFiles?: ReadonlyArray<string>
 }): RelevanceReport => {
   const events = A.flatMap(input.pulls, (pull) => pull.events)
   const billed = Num.sumAll(A.map(input.pulls, pullBilled))
@@ -654,6 +656,15 @@ export const relevanceReportOf = (input: {
   const documents = A.map(
     A.filter(input.pulls, (pull) => pull.changeClass === PullChangeClass.Enum.Documents),
     pullBilled
+  )
+  const repoUnmapped = O.getOrElse(O.fromUndefinedOr(input.repoUnmappedRootFiles), A.empty<string>)
+  const combinedUnmapped = pipe(
+    A.appendAll(
+      repoUnmapped,
+      A.flatMap(input.pulls, (pull) => pull.unmappedRootFiles)
+    ),
+    A.dedupe,
+    A.sort(Str.Order)
   )
   return RelevanceReport.make({
     span: input.span,
@@ -672,7 +683,8 @@ export const relevanceReportOf = (input: {
       p50: nearestRank({ values: documents, at: 50 }),
       p90: nearestRank({ values: documents, at: 90 })
     }),
-    local: input.local
+    local: input.local,
+    unmappedRootFiles: combinedUnmapped
   })
 }
 
@@ -707,12 +719,15 @@ const eventMinutes = ({ pull, event }: { readonly pull: PullRelevance; readonly 
 const causeOf = ({ pull, pick }: { readonly pull: PullRelevance; readonly pick: (causes: Causes) => number }): number =>
   Num.sumAll(A.map(pull.events, (event) => pick(event.causes)))
 
-/** The notes of a pull request's row: paths not all read, jobs not in the table, times not found. */
+/** The notes of a pull request's row: paths not all read, jobs not in the table, unmapped root files, times not found. */
 const notesOf = (pull: PullRelevance): string =>
   A.join(
     [
       ...(pull.pathsWhole ? [] : ["paths not all read: every job counted reached"]),
       ...(A.isReadonlyArrayNonEmpty(pull.jobsUnmapped) ? [`not in the table: ${A.join(pull.jobsUnmapped, ", ")}`] : []),
+      ...(A.isReadonlyArrayNonEmpty(pull.unmappedRootFiles)
+        ? [`unmapped root files: ${A.join(pull.unmappedRootFiles, ", ")}`]
+        : []),
       ...(pull.timesUnread > 0 ? [`${pull.timesUnread} reached jobs without kept times`] : [])
     ],
     "; "
@@ -789,7 +804,10 @@ export const relevanceLines = (report: RelevanceReport): ReadonlyArray<string> =
     ...alignedRows(A.map(causes, ([name, value]) => [name, minutesCell(value)])),
     "",
     `Billed: ${groupedCount(totals.billedMinutes)} min, ${groupedCount(totals.cancelledMinutes)} of them in cancelled runs; irrelevant: ${minutesCell(totals.irrelevantMinutes)} min, ${percentCell(totals.share)} against the ${irrelevantLine * 100}% line (${againstLine({ value: totals.share, line: irrelevantLine })}). Whole tree: ${minutesCell(totals.wholeTree)} min. Planning job: ${groupedCount(totals.planningMinutes)} min of the billed, never irrelevant.`,
-    `Documents-only changes: ${groupedCount(report.documents.pulls)}; billed minutes from the first push to main at the median ${O.match(report.documents.p50, { onNone: () => "-", onSome: minutesCell })} and p90 ${O.match(report.documents.p90, { onNone: () => "-", onSome: minutesCell })}, against the ${documentsLine}-minute line at the median (${againstLine({ value: report.documents.p50, line: documentsLine })}).`
+    `Documents-only changes: ${groupedCount(report.documents.pulls)}; billed minutes from the first push to main at the median ${O.match(report.documents.p50, { onNone: () => "-", onSome: minutesCell })} and p90 ${O.match(report.documents.p90, { onNone: () => "-", onSome: minutesCell })}, against the ${documentsLine}-minute line at the median (${againstLine({ value: report.documents.p50, line: documentsLine })}).`,
+    ...(A.isReadonlyArrayNonEmpty(report.unmappedRootFiles)
+      ? [`Unmapped root files (still running everything): ${A.join(report.unmappedRootFiles, ", ")}.`]
+      : [])
   ]
 }
 

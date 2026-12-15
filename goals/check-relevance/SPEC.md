@@ -75,7 +75,7 @@ billed minutes, and most of that waste is already held by [check-selection](../c
       report prints a week of local runs.
 - [ ] A pull request that changes only `.oxlintrc.json` runs the lint tasks and no test, build or proof, after
       `bun run beep check replay` printed 0 for the rule: read from its run.
-- [ ] Every tracked root file outside a workspace is in the settings table with the task kinds it reaches or on the
+- [x] Every tracked root file outside a workspace is in the settings table with the task kinds it reaches or on the
       run-everything list by name. One in neither still runs everything, and the report names it.
 - [ ] A pull request that changes one file under `goals/` starts one runner besides the hold check, and neither the
       preview nor the Fallow audit takes one: read from its checks.
@@ -84,7 +84,7 @@ billed minutes, and most of that waste is already held by [check-selection](../c
 - [ ] The weekly step ran once on a week made to exceed the line on purpose and opened the issue naming the jobs.
 - [ ] The "after" week is at most 10% irrelevant, and its documents-only changes cost at most 5 billed minutes
       each at the median, written in PLAN beside the "before" week.
-- [ ] `docs/commands.md`, `docs/verify.md` and `docs/standards/engineering.md` say what the report is and what a
+- [x] `docs/commands.md`, `docs/verify.md` and `docs/standards/engineering.md` say what the report is and what a
       settings change runs.
 
 ## Decisions

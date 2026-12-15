@@ -320,12 +320,19 @@ export const checkByFileCommand = Command.make(
  */
 export const checkPackagesCommand = Command.make(
   "packages",
-  { args: Argument.String("args").pipe(Argument.withDescription("Turbo's flags, after --"), Argument.variadic()) },
-  ({ args }) => checkPackages(args).pipe(recordedAs(startOf({ subject: RunSubject.cases.Packages.make({}), args })))
+  {
+    part: Flag.Literals("part", PartitionId.literals).pipe(
+      Flag.withDescription("Run only the package tasks the published PLAN allocates to this partition"),
+      Flag.optional
+    ),
+    args: Argument.String("args").pipe(Argument.withDescription("Turbo's flags, after --"), Argument.variadic())
+  },
+  ({ part, args }) =>
+    checkPackages({ part, args }).pipe(recordedAs(startOf({ subject: RunSubject.cases.Packages.make({}), args })))
 ).pipe(
   Command.withShortDescription("Run the package tasks of check:ci through turbo, and no law"),
   Command.withDescription(
-    "Run the package tasks of `bun run beep check run --tier ci` through turbo, and no root law: what CI's two package-check partitions run, without the catalog's screens. With `check laws` it is the whole of `check:ci` (`test/CheckPackages.test.ts`)."
+    "Run the package tasks of `bun run beep check run --tier ci` through turbo, and no root law: what CI's two package-check partitions run, without the catalog's screens. With `--part` and `PLAN` set, runs only the tasks the plan allocated to that partition. With `check laws` it is the whole of `check:ci` (`test/CheckPackages.test.ts`)."
   ),
   example({ does: "The CI tier's package tasks in every workspace, without the laws or the partition filters" })
 )

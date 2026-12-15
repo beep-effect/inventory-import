@@ -141,3 +141,5 @@ created. Its apply stays Benjamin's. The isolated staging cutover goes on under
 
 The [preview and staging readback](2026-12-15-preview.md) covers anonymous redirects, agent access and the
 remaining verification holds.
+
+The [isolated staging CPU check](2026-12-15-staging-cpu.md) records Cloudflare's Free plan refusal.

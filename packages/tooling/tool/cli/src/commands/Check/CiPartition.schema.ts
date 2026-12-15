@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -996,7 +997,15 @@ export declare namespace LeftOutReason {
 export class Allocation extends S.Opaque<Allocation, { readonly brand: unique symbol }>()(
   S.Struct({
     partition: PartitionId,
-    why: S.NonEmptyString.pipe(S.annotateKey({ description: "Why it runs, as a person reads it" }))
+    why: S.NonEmptyString.pipe(S.annotateKey({ description: "Why it runs, as a person reads it" })),
+    tasks: S.NonEmptyString.pipe(
+      S.Array,
+      S.OptionFromNullOr,
+      S.annotateKey({
+        description: "The turbo tasks this partition runs; null runs every task and extra of the partition"
+      }),
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   }).pipe($I.annotate("Allocation", { description: "A partition a run allocates, and why" }))
 ) {}
 
@@ -1009,6 +1018,7 @@ export declare namespace Allocation {
   export interface Encoded {
     readonly partition: PartitionId.Encoded
     readonly why: string
+    readonly tasks: ReadonlyArray<string> | null
   }
 }
 
@@ -1082,13 +1092,18 @@ export declare namespace CiPlan {
  * **Details**
  *
  * `NotHeld`: the plan does not allocate the partition whose job asks; `LeftOutWithWork`: the plan, derived again from
- * the same event and change, allocates a partition the published plan does not.
+ * the same event and change, allocates a partition the published plan does not; `LeftOutTask`: the plan allocates
+ * the partition with fewer tasks than the derived plan gives it.
  *
  * @category models
  */
 export const PlanGap = S.TaggedUnion({
   NotHeld: { partition: PartitionId },
-  LeftOutWithWork: { partition: PartitionId }
+  LeftOutWithWork: { partition: PartitionId },
+  LeftOutTask: {
+    partition: PartitionId,
+    task: S.NonEmptyString.pipe(S.annotateKey({ description: "The task left out of the partition" }))
+  }
 }).pipe(
   $I.annotate("PlanGap", { description: "What a published plan gets wrong for one partition's job" }),
   withStatics((schema) => ({
@@ -1100,7 +1115,9 @@ export const PlanGap = S.TaggedUnion({
     gapSentence: schema.match({
       NotHeld: ({ partition }) => `the plan this run was given does not hold ${partition}, the partition this job runs`,
       LeftOutWithWork: ({ partition }) =>
-        `the plan this run was given leaves out ${partition}, which the same event and change give work: a check that would not run`
+        `the plan this run was given leaves out ${partition}, which the same event and change give work: a check that would not run`,
+      LeftOutTask: ({ partition, task }) =>
+        `the plan this run was given leaves out task ${task} of ${partition}, which the same event and change give work: a check that would not run`
     })
   }))
 )
@@ -1153,11 +1170,35 @@ export declare namespace PlanGap {
     }
   }
   /**
+   * Narrows `PlanGap` to records whose `_tag` is `"LeftOutTask"`. Read the decoded payload from `partition` and
+   * `task`.
+   *
+   * @category models
+   */
+  export type LeftOutTask = Extract<PlanGap, { readonly _tag: "LeftOutTask" }>
+  /**
+   * The wire representation of the `LeftOutTask` case of `PlanGap` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace LeftOutTask {
+    /**
+     * The `LeftOutTask` case of `PlanGap` in its serialized form, with `partition` and `task`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "LeftOutTask"
+      readonly partition: PartitionId.Encoded
+      readonly task: string
+    }
+  }
+  /**
    * The encoded form accepted by the `PlanGap` schema.
    *
    * @category models
    */
-  export type Encoded = NotHeld.Encoded | LeftOutWithWork.Encoded
+  export type Encoded = NotHeld.Encoded | LeftOutWithWork.Encoded | LeftOutTask.Encoded
 }
 
 /**
@@ -1240,7 +1281,15 @@ export class MatrixRow extends S.Opaque<MatrixRow, { readonly brand: unique symb
     timeoutMinutes: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
       S.annotateKey({ description: "The job's timeout, in minutes: its partitions' timeouts added" })
     ),
-    times: S.NonEmptyString.pipe(S.annotateKey({ description: "The artifact its turbo times are kept under" }))
+    times: S.NonEmptyString.pipe(S.annotateKey({ description: "The artifact its turbo times are kept under" })),
+    extras: S.Array(PartitionExtra).pipe(
+      S.annotateKey({ description: "The extra steps this runner runs beside turbo" }),
+      S.withConstructorDefault(Effect.succeed([]))
+    ),
+    webTasks: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The space-separated turbo tasks for the catalog web step" }),
+      S.withConstructorDefault(Effect.succeed("check lint test"))
+    )
   }).pipe(
     $I.annotate("MatrixRow", {
       description:
@@ -1262,5 +1311,7 @@ export declare namespace MatrixRow {
     readonly name: string
     readonly timeoutMinutes: number
     readonly times: string
+    readonly extras: ReadonlyArray<PartitionExtra.Encoded>
+    readonly webTasks: string
   }
 }

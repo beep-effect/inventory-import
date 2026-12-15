@@ -19,10 +19,12 @@ import * as HashMap from "effect/HashMap"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as Str from "effect/String"
 
 import { RepoError } from "../../Cli.errors.ts"
-import type { Repo } from "../../Repo.service.ts"
+import { Repo } from "../../Repo.service.ts"
 import { profileFacts } from "../Check/CheckProfile.command.ts"
+import { unmappedRootFiles } from "../Check/CheckProfile.schema.ts"
 import type { CheckRecordLine } from "../Check/CheckRecord.schema.ts"
 import { HistoryRun, historyRuns } from "../Check/CheckRecord.schema.ts"
 import { CheckRecorder } from "../Check/CheckRecorder.service.ts"
@@ -301,9 +303,18 @@ export const relevance = Effect.fn("Relevance.relevance")(function* (
       O.map((one) => one.times)
     )
   const local = yield* localRelevance(span)
+  const repo = yield* Repo
+  const tree = yield* repo.run("git", ["ls-tree", "HEAD"])
+  const rootBlobs = A.flatMap(Str.split("\n")(tree.stdout), (line) => {
+    const parts = Str.split("\t")(line)
+    const kind = O.flatMap(A.get(parts, 0), (meta) => A.get(Str.split(" ")(meta), 1))
+    const path = A.get(parts, 1)
+    return O.contains(kind, "blob") ? O.toArray(path) : A.empty<string>()
+  })
   const report = relevanceReportOf({
     span,
     local,
+    repoUnmappedRootFiles: unmappedRootFiles(rootBlobs),
     pulls: A.map(allocated, ({ pull, allocated: ids }) =>
       pullRelevanceOf({
         pull,

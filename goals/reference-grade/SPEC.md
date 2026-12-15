@@ -114,7 +114,7 @@ most of it is research.
       the pair's run.
 - [ ] **Each failing job has its cause written down**, as a flake, a limit under load or two branches that met, and
       each flake is fixed or its test rewritten: the plan's table, one line a job.
-- [ ] **The reference point moves forward after CI passes.** A passing push run advances it and a failing run
+- [x] **The reference point moves forward after CI passes.** A passing push run advances it and a failing run
       leaves it in place. The ruleset refuses deletion and rewrites, with no bypass
       ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-reference-point-moves-forward-only.md)).
       The plan records the command's test, the runs and the ruleset evidence.
@@ -141,7 +141,7 @@ most of it is research.
       beep-effect, or named as this app's own, with none unsorted.
 - [ ] **Alchemy has a way out on paper and a signal.** A command says whether the newest published release holds
       every block the code imports, and `vendor/alchemy/README.md` says what is done on the day it does.
-- [ ] **The walk.** At the reference point, in the headless browser: the messy sample from Upload to Confirm, the
+- [x] **The walk.** At the reference point, in the headless browser: the messy sample from Upload to Confirm, the
       result's counts against the stored items, a take-back, the same file a second time, and the review at 375 px.
       What was typed and read is in the plan; each thing wrong is fixed or is a line of the table above.
 - [ ] **Three trials inside.** Three fresh agents each make one named change in a fresh clone at the reference point

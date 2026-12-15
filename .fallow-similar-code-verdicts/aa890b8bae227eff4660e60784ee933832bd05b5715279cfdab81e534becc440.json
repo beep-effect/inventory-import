@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:aa890b8bae227eff4660e60784ee933832bd05b5715279cfdab81e534becc440",
+  "review_key": "similar-code:review:v1:b2e707b0c8513e76c73f4a62a056a5455a200cf7771f83552347248241fd6900",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "checkClaimLog is the production O(n) indexed prefix validator in ClaimLog, whereas scannedFold in ClaimLog.indexed.test.ts is an independent O(n^2) appendProjection oracle for differential property tests."
+}
