@@ -59,7 +59,6 @@ import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.v
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { ActingAgent, actingAgentHeader } from "@inventory/catalog-domain/Actor/values/ActingAgent.value"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
@@ -736,21 +735,13 @@ const RemoveRefusal = S.Union([HasItemsInForce, ImportNotFound, NotOpen, NotPerm
   S.toTaggedUnion("_tag"),
   withStatics((schema) => ({ is: S.is(schema) }))
 )
-/** The refusals a suggestion's record is answered with. */
-const RecordSuggestionRefusal = S.Union([ImportNotFound, NotOpen, NotPermitted]).pipe(
-  S.toTaggedUnion("_tag"),
-  withStatics((schema) => ({ is: S.is(schema) }))
-)
-
 /**
  * Sends import commands as the person making the request. Confirm, Take back and Remove run on the server Api, and reopen runs on the member API.
  * Each send is answered only once `DraftRows` has handled what it recorded (`ImportReview` with the receipt), so the
  * view the endpoint then answers names the import's new last change. A refusal the endpoint says in words comes back
  * typed; anything else (a model that cannot be reached, a count the model finds not adding up) is a defect, said as a
- * 500 with nothing written in D1. A request for suggestions is recorded after its D1 write, as the person with the
- * `Suggestions` agent acting for them (the server Api's session puts the agent's run on them, `ActingAgent`), and its
- * refusals and faults are logged, never said: the suggestions are already stored. The one thing not to break: every
- * send carries the press's own command id, so a press sent again is answered with the first receipt.
+ * 500 with nothing written in D1. The one thing not to break: every send carries the press's own command id, so a
+ * press sent again is answered with the first receipt.
  *
  * @category layers
  */
@@ -1177,29 +1168,6 @@ export const ImportCommandsOverCatalog = Layer.effect(
       yield* settled({ importId, commits: receipt.commits, headers })
     }, Effect.scoped)
 
-    const recordSuggestion: ImportCommandsShape["recordSuggestion"] = Effect.fn("ImportCommands.recordSuggestion")(
-      function* ({ importId, commandId }): Effect.fn.Return<void, never, Scope.Scope> {
-        // The person's own session, with the agent named: the server Api's session acts for them as `Suggestions`.
-        const person = yield* carriedNow
-        const headers = Headers.set(person, actingAgentHeader, ActingAgent.Enum.Suggestions)
-        const server = yield* models.catalogServer
-        yield* namesFlow(commandId)
-        yield* server.RecordSuggestion({ importId }, { commandId, headers }).pipe(
-          Effect.asVoid,
-          // The suggestions and their line are stored: D1's write went ahead, and the log says what each holds.
-          Effect.catchIf(
-            RecordSuggestionRefusal.is,
-            (refused) => disagreed({ importId, press: commandId, headers, refused, d1: { status: "open" } }),
-            () =>
-              Effect.logWarning("The catalog model's Worker failed").pipe(
-                Effect.annotateLogs("app.step", "ImportCommands.recordSuggestion")
-              )
-          )
-        )
-      },
-      Effect.scoped
-    )
-
     return ImportCommands.of({
       press,
       confirm,
@@ -1207,8 +1175,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
       takeBackSeeded,
       heldTakenBack,
       reopen,
-      remove,
-      recordSuggestion
+      remove
     })
   })
 )

@@ -35,7 +35,7 @@ import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
-import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
+import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { provideApi } from "@inventory/client/Api.runtime"
 import { provideMember } from "@inventory/client/Member.runtime"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
@@ -117,7 +117,7 @@ export const modelWorld = Effect.fn("ModelWorld.make")(function* (input: {
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
-      Layer.provide(suggestionPassTwins),
+      Layer.provide(suggestionPassMemory.pipe(Layer.provide(Layer.succeedContext(drafts)))),
       Layer.provide(directory),
       Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
       Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),

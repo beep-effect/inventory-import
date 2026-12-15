@@ -31,8 +31,6 @@ import { PastImport } from "./values/PastImport.value.ts"
 import { Proposal } from "./values/Proposal.value.ts"
 import { RowReason } from "./values/RowReason.value.ts"
 import { SavedDecisions } from "./values/SavedDecisions.value.ts"
-import { SuggestionAnswer } from "./values/SuggestionAnswer.value.ts"
-import { SuggestionLine } from "./values/SuggestionLine.value.ts"
 import { TakeBackState } from "./values/TakeBackState.value.ts"
 import { UnusedColumn } from "./values/UnusedColumn.value.ts"
 
@@ -175,51 +173,6 @@ export declare namespace ImportView {
     readonly takenBack: ReadonlyArray<MatchTakeBack.Encoded>
     readonly legacyReview?: boolean
     readonly press: PressPicture.Encoded | null
-  }
-}
-
-/**
- * What a request for suggestions did: what it stored, who answered and what happened, in lines
- *
- * **Details**
- *
- * What a request for suggestions did: what it stored this time, everything now stored for the import, who answered
- * (a model, or the rules with the reason no model did) and what happened in past-tense lines. Nothing in it has
- * changed a row: each suggestion waits in the review for the person.
- *
- * @category models
- */
-export class SuggestOutcome extends S.Opaque<SuggestOutcome, { readonly brand: unique symbol }>()(
-  S.Struct({
-    made: S.Array(Suggestion).annotateKey({
-      description: "The suggestions this request stored; empty when it added none"
-    }),
-    suggestions: S.Array(Suggestion).annotateKey({
-      description: "Every suggestion now stored for the import: what `ImportView.suggestions` holds from now on"
-    }),
-    answeredBy: SuggestionAnswer.annotateKey({ description: "The model or rules that answered" }),
-    lines: S.NonEmptyArray(
-      SuggestionLine.annotateKey({ description: "One counted result of the request" })
-    ).annotateKey({
-      description: "What was suggested, refused or left open"
-    })
-  }).pipe(
-    $I.annotate("SuggestOutcome", {
-      description: "What a request for suggestions did: what it stored, who answered and what happened, in lines"
-    })
-  )
-) {}
-export declare namespace SuggestOutcome {
-  /**
-   * `SuggestOutcome` on the wire.
-   *
-   * @category models
-   */
-  export interface Encoded {
-    readonly made: ReadonlyArray<Suggestion.Encoded>
-    readonly suggestions: ReadonlyArray<Suggestion.Encoded>
-    readonly answeredBy: SuggestionAnswer.Encoded
-    readonly lines: readonly [SuggestionLine.Encoded, ...ReadonlyArray<SuggestionLine.Encoded>]
   }
 }
 

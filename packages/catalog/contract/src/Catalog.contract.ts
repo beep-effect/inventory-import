@@ -25,7 +25,7 @@ import { Identity } from "@inventory/kernel/Identity"
 import { ViewRequest } from "./Assistant/View.payload.ts"
 import { ViewOutcome } from "./Assistant/View.read.ts"
 import { ConfirmRequest } from "./Import/Decision.payload.ts"
-import { ImportView, OpenImports, PastImports, SuggestOutcome } from "./Import/Import.read.ts"
+import { ImportView, OpenImports, PastImports } from "./Import/Import.read.ts"
 import {
   CommitRejection,
   DraftBusy,
@@ -33,7 +33,6 @@ import {
   ImportNotFound,
   RemoveRejection,
   ReopenRejection,
-  SuggestRejection,
   TakeBackRejection,
   UploadRejection
 } from "./Import/Import.rejection.ts"
@@ -201,17 +200,6 @@ export class ImportsApi extends HttpApiGroup.make("imports")
       .annotate(
         OpenApi.Description,
         "The file's rows as they were staged. They never change after the upload, so the screen fetches them once. Any member may read it."
-      ),
-    // literal-case: HttpApi accessor name
-    HttpApiEndpoint.post("suggest", "/:id/suggest", {
-      params: importId,
-      success: SuggestOutcome,
-      error: SuggestRejection.members
-    })
-      .annotate(OpenApi.Summary, "Suggest what the rules cannot")
-      .annotate(
-        OpenApi.Description,
-        "Asks for a suggestion where the fixed rules have none: a name for a row with an empty name, from its description; a category for a row whose category is not listed, from the item's name and description; a file column for a field no heading matched. A model proposes and never writes: every answer is checked, given a confidence of medium at most by the server and never by the model, stored with its evidence, and shown in the review as a proposal the person accepts or rejects. With no model, or with the day's model calls used up, the rules answer (a name from the description, nothing else) and `answeredBy` says so. Safe to send twice: a row that has a suggestion is not asked about again and nothing is stored twice. Refused with 409 once the import is confirmed. Needs the editor role."
       ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.post("commit", "/:id/commit", {

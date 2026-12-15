@@ -8,7 +8,6 @@
 
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
-import * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -37,7 +36,6 @@ import {
   ImportView,
   OpenImports,
   PastImports,
-  SuggestOutcome,
   openImportsShown,
   pastImportsShown
 } from "@inventory/catalog-contract/Import/Import.read"
@@ -99,8 +97,6 @@ import { ownValue } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { Answerer } from "../Answer/Answerer.port.ts"
-import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { confirmPlan, plannedItems } from "../Confirm/Confirm.rules.ts"
 import { itemsChangedFailure } from "../Confirm/ConfirmChanged.rules.ts"
 import { ItemsOfRow } from "../Review/ItemsOfRow.reference.ts"
@@ -110,7 +106,6 @@ import { carryDecisions, needsAtStart, noHistory, review, ruleFixes } from "../R
 import { stagingProblem } from "../Staging/Staging.rules.ts"
 import { chunkProblem } from "../Staging/Upload.rules.ts"
 import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
-import { suggest as suggestFor } from "../Suggestion/Suggestions.handler.ts"
 import { $I } from "../internal/identity.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { importRows } from "./Import.metrics.ts"
@@ -332,10 +327,6 @@ const withUnsaved: {
 export const importsEndpoints = Effect.gen(function* () {
   const imports = yield* ImportStore
   const suggestionStore = yield* SuggestionStore
-  // What asking for suggestions needs beyond the stores: resolved once, here, like the stores.
-  const asking = yield* Effect.context<SuggestionStore | Answerer | ModelAllowance | SecureRandom.SecureRandom>().pipe(
-    Effect.map(Context.pick(SuggestionStore, Answerer, ModelAllowance, SecureRandom.SecureRandom))
-  )
   const random = yield* SecureRandom.SecureRandom
   // How a row becomes items: the screen's own `itemsOfRow`, so both review the same items.
   const itemsOf = yield* ItemsOfRow
@@ -1003,20 +994,6 @@ export const importsEndpoints = Effect.gen(function* () {
   const closed = (draft: Draft) =>
     AlreadyImported.make({ detail: failure.AlreadyImported.make({ fileName: draft.fileName }) })
 
-  const openDraftTable = Effect.fn("imports.openDraftTable")(function* (
-    id: ImportId
-  ): Effect.fn.Return<
-    { readonly actor: Member; readonly draft: Draft; readonly table: StagedTable },
-    AlreadyImported | Forbidden | ImportNotFound | StorageUnavailable,
-    CurrentActor
-  > {
-    const actor = yield* requireRole("editor")
-    const draft = yield* find(actor, id)
-    if (!DraftStatus.is.Open(draft.status)) return yield* closed(draft)
-    const table = yield* imports.table(draft, actor.organizationId)
-    return { actor, draft, table }
-  })
-
   const moved = (revision: number) =>
     DraftMoved.make({
       detail: failure.MovedConfirm.make({}),
@@ -1355,41 +1332,6 @@ export const importsEndpoints = Effect.gen(function* () {
     return yield* imports.changes(actor.organizationId)
   })
 
-  // Asks for suggestions where the rules have none. It stores proposals only: no decision and no item changes,
-  // and the review the person sees next shows each one waiting on its row.
-  const suggest = Effect.fn("imports.suggest")(function* ({
-    params
-  }: {
-    readonly params: { readonly id: ImportId }
-  }): Effect.fn.Return<
-    SuggestOutcome,
-    AlreadyImported | Forbidden | ImportNotFound | StorageUnavailable,
-    CurrentActor
-  > {
-    const { actor, draft, table } = yield* openDraftTable(params.id)
-    const { current, suggestions } = yield* reviewOf(actor, draft, table, O.none())
-    const done = yield* suggestFor({
-      importId: draft.id,
-      fileName: draft.fileName,
-      source: { table, review: current, suggestions }
-    }).pipe(Effect.provideContext(asking))
-    // Recorded in the catalog's model where the server runs one, once the suggestions and their line are stored, under
-    // the line's id; without a model, or with nothing proposed, the request writes only what it writes today.
-    if (O.isSome(commands) && O.isSome(done.audited)) {
-      yield* commands.value.recordSuggestion({ importId: draft.id, commandId: done.audited.value })
-    }
-    const saved = yield* suggestionStore.list(draft.id, actor.organizationId)
-    const byId = R.fromEntries(A.map(saved, (suggestion) => [suggestion.id, suggestion]))
-    return SuggestOutcome.make({
-      made: A.filterMap(
-        done.made,
-        Filter.fromPredicateOption((suggestion) => R.get(byId, suggestion.id))
-      ),
-      suggestions: saved,
-      answeredBy: done.answeredBy,
-      lines: done.lines
-    })
-  })
   // The model's `NotPermitted`: the role check passed here, and the model read the person's role since it changed.
   const notPermitted = (actor: Member) =>
     Forbidden.make({
@@ -1784,7 +1726,6 @@ export const importsEndpoints = Effect.gen(function* () {
     past,
     confirmed,
     changes,
-    suggest,
     commit,
     takeBack,
     reopen,

@@ -9,22 +9,19 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
-import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
 import { SuggestionLine } from "@inventory/catalog-contract/Import/values/SuggestionLine.value"
-import { Suggestion, storedSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestedByModel, suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { CurrentActor } from "@inventory/kernel/Actor"
@@ -34,20 +31,17 @@ import { AgentRun } from "@inventory/kernel/AgentRun"
 import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { ActivityId } from "@inventory/kernel/Ids"
 import { ownValue } from "@inventory/kernel/Invariant"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import type { DisplayName } from "@inventory/kernel/Text"
 
 import { Actor } from "../Actor/Actor.context.ts"
 import type { ModelAnswered } from "../Answer/Answerer.port.ts"
 import { Answerer } from "../Answer/Answerer.port.ts"
-import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { AllowanceAnswer } from "../Answer/values/AllowanceAnswer.value.ts"
 import { $I } from "../internal/identity.ts"
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import type { SuggestDigest, SuggestSource } from "./Suggest.rules.ts"
 import { ProposedSuggestion, answerByRules, digest, guard, questions, suggestLines } from "./Suggest.rules.ts"
 import { suggestQuestion } from "./SuggestQuestion.rules.ts"
-import { SuggestionStore } from "./SuggestionStore.port.ts"
 import { StoreSuggestions } from "./values/StoreSuggestions.value.ts"
 import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
 /**
@@ -228,78 +222,3 @@ export const suggestionsWrite = (input: {
     })
   })
 }
-
-/** What a request for suggestions stored, who answered, what happened in lines, and the audit line it wrote. */
-class Suggested extends S.Opaque<Suggested, { readonly brand: unique symbol }>()(
-  S.Struct({
-    made: S.Array(Suggestion),
-    answeredBy: SuggestionAnswer,
-    lines: S.NonEmptyArray(SuggestionLine),
-    audited: S.Option(ActivityId).pipe(
-      S.annotateKey({
-        description:
-          'The id of the "AskedForSuggestions" line written with the suggestions; none when nothing was proposed'
-      })
-    )
-  }).pipe($I.annotate("Suggested", { description: "Suggestions stored after answering a request." }))
-) {}
-declare namespace Suggested {
-  export interface Encoded {
-    readonly made: ReadonlyArray<Suggestion.Encoded>
-    readonly answeredBy: SuggestionAnswer.Encoded
-    readonly lines: readonly [SuggestionLine.Encoded, ...ReadonlyArray<SuggestionLine.Encoded>]
-    readonly audited: O.Option<string>
-  }
-}
-
-/**
- * Asks for suggestions for what is still open in an import and stores the ones that pass the guard, with one audit
- * line, in one batch. A row that has a suggestion keeps it, so a second request stores nothing twice. Answers what
- * this request stored, who answered, what happened in lines, and the id of the audit line when one was written (the
- * id `RecordSuggestion` is sent under, so the model records the request once).
- *
- * @category programs
- */
-export const suggest = Effect.fn("Suggestions.suggest")(function* (input: {
-  readonly importId: ImportId
-  readonly fileName: string
-  readonly source: SuggestSource
-}): Effect.fn.Return<
-  Suggested,
-  StorageUnavailable,
-  Answerer | CurrentActor | ModelAllowance | SecureRandom.SecureRandom | SuggestionStore
-> {
-  const actor = yield* CurrentActor
-  const store = yield* SuggestionStore
-  const allowance = yield* ModelAllowance
-  const random = yield* SecureRandom.SecureRandom
-  const proposed = yield* propose({ source: input.source, fileName: input.fileName, take: allowance.take("Suggest") })
-  if (A.isReadonlyArrayEmpty(proposed.suggestions)) {
-    const none: ReadonlyArray<Suggestion> = []
-    return Suggested.make({ made: none, answeredBy: proposed.answeredBy, lines: proposed.lines, audited: O.none() })
-  }
-  const suggestions = yield* Effect.forEach(
-    proposed.suggestions,
-    (made) => Effect.map(random.uuidV4(), (id) => storedSuggestion({ id: SuggestionId.make(id), made })),
-    { concurrency: 1 }
-  )
-  const id = yield* random.uuidV4()
-  const createdAt = yield* DateTime.now
-  const made = yield* store.store(
-    suggestionsWrite({
-      importId: input.importId,
-      fileName: input.fileName,
-      suggestions,
-      answeredBy: proposed.answeredBy,
-      auditId: ActivityId.make(id),
-      by: { organizationId: actor.organizationId, id: actor.id, name: actor.name },
-      createdAt
-    })
-  )
-  return Suggested.make({
-    made,
-    answeredBy: proposed.answeredBy,
-    lines: proposed.lines,
-    audited: O.some(ActivityId.make(id))
-  })
-})

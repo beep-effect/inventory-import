@@ -100,6 +100,7 @@ const cases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>
     answer(client.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })),
   MatchColumn: (client) => answer(client.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 })),
   RecordSuggestion: (client) => answer(client.RecordSuggestion({ importId })),
+  EndSuggestionPass: (client) => answer(client.EndSuggestionPass({ importId, pass: 1, opening: 0, outcome: "" })),
   ConfirmImport: (client) =>
     answer(
       client.ConfirmImport({
@@ -379,6 +380,7 @@ describe("CatalogApi, served in process through Session", () => {
         StageImport: "AlreadyStaged",
         MatchColumn: "accepted",
         RecordSuggestion: "accepted",
+        EndSuggestionPass: "accepted",
         ConfirmImport: "ReviewMovedOn",
         AuthorizeConfirmPlanExpiry: "accepted",
         MarkItemsWritten: "accepted",
