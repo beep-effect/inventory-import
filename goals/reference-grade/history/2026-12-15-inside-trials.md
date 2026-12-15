@@ -171,7 +171,10 @@ The agent rewrote the four expressions as pipelines and removed the duplicate im
 from the four source examples in
 [7a9bbc3c](https://github.com/beep-effect/inventory-import/commit/7a9bbc3c81baa618d6a8961f45f37ba0fdc22d4f).
 The [third hosted job](https://github.com/beep-effect/inventory-import/actions/runs/49659325118/job/152953294954)
-checks this commit.
+checked out this commit and passed 749 of 750 tasks with zero cached. Only the catalog web
+type check failed. TypeScript reported that the editor state fixture supplied a stored value
+where the edit expected a nested Option. Six generated examples imported `shelfCodeAfter`
+without using it. The agent received the full log with timestamps and terminal formatting removed.
 
 ## Unit proposal
 

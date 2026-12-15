@@ -46,3 +46,16 @@ The declared tables match the snapshot and the migrated database.
   packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.3.ts:11  test/doc-examples/Item/StoredItemEdit.rules.3.ts(11,13): error TS2300: Duplicate identifier 'O'.
   packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.4.ts:10  test/doc-examples/Item/StoredItemEdit.rules.4.ts(10,13): error TS2300: Duplicate identifier 'O'.
   packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.4.ts:11  test/doc-examples/Item/StoredItemEdit.rules.4.ts(11,13): error TS2300: Duplicate identifier 'O'.
+
+Hosted job 152953294954
+
+ ✓  fast  test/doc-examples/Item/StoredItemEdit.rules.test.ts (4 tests) 212ms
+##[error]test/Items/ItemEditor.state.test.ts(48,32): error TS2345: Argument of type '{ readonly sku: string; readonly description: Option<string>; readonly category: "Components" | "FinishedGoods" | "Packaging" | "RawMaterials" | "Supplies"; readonly uom: "BX" | "EA" | "KG" | "L" | "M"; readonly unitCost: BigDecimal; readonly reorderPoint: Option<number>; readonly stocking: Active | Discontinued | Inactive; readonly lotTracked: boolean; readonly tags: readonly string[]; readonly firstReceivedOn: Option<Utc>; readonly dimensions: Option<Dimensions>; readonly vendors: readonly Vendor[]; readonly brand: unique symbol; readonly id: string & Brand<"ItemId">; readonly aisleLabel: Option<string>; readonly shelfCode: Option<string>; readonly createdAt: Utc; readonly createdBy: string; readonly revision: number; name: string; quantityOnHand: number; }' is not assignable to parameter of type '{ readonly name: string; readonly description: Option<string>; readonly category: "Components" | "FinishedGoods" | "Packaging" | "RawMaterials" | "Supplies"; readonly uom: "BX" | "EA" | "KG" | "L" | "M"; readonly unitCost: BigDecimal; readonly quantityOnHand: number; readonly reorderPoint: Option<number>; readonly stocking: { readonly kind?: "Active"; } | { readonly kind?: "Inactive"; } | { readonly kind?: "Discontinued"; readonly on: Utc; }; readonly lotTracked: boolean; readonly firstReceivedOn: Option<Utc>; readonly aisleLabel: Option<string>; readonly shelfCode?: Option<Option<string>>; }'.
+##[error]test/doc-examples/Items/ItemEditor.rules.1.ts(12,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+##[error]test/doc-examples/Items/ItemEditor.rules.2.ts(12,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+##[error]test/doc-examples/Items/ItemEditor.rules.3.ts(12,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+##[error]test/doc-examples/Items/ItemEditor.rules.4.ts(12,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+##[error]test/doc-examples/Items/ItemEditor.rules.5.ts(11,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+##[error]test/doc-examples/Items/ItemEditor.rules.6.ts(11,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+  Tasks:    749 successful, 750 total
+ Failed:    @inventory/catalog-web#check
