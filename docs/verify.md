@@ -46,7 +46,7 @@ the lock (`test/Proving.test.ts`).
 **A proved rule says what never happens.** It is proved from the code of `decide` and `evolve`, for every state the
 schemas and the invariants allow and every input, not sampled by a test.
 
-**No rule says that a valid act is taken.** A `decide` that refused everything would keep all 159. That an act is
+**No rule says that a valid act is taken.** A `decide` that refused everything would keep all 158. That an act is
 recorded, with the events it should record, is held by tests: the stories (`test/Review.story.test.ts`,
 `test/Group.story.test.ts` and `test/Item.story.test.ts`, with at least one for each of the sixteen commands),
 and the property that drives the model with the review region's own presses
@@ -392,7 +392,7 @@ stands. Shown on this model: with the line of `UndoingGroup` that refuses an und
 deleted, `OnlyTheLastGroupInForceIsTakenBack` is only `checked`, nothing is left undone, the report is verified,
 and the lock, whose text of the rule has not changed, is silent. So the test also gives Verify the library's list of
 rules that must stay proved (`require: { proved }`, Benjamin, 2026-11-22: "Lock plus the library's proved list"):
-the names the lock keeps of the kinds a proof covers, 159 of them (the Verify test states the number, so it cannot drift from this page unseen). The same deletion then fails by name:
+the names the lock keeps of the kinds a proof covers, 158 of them (the Verify test states the number, so it cannot drift from this page unseen). The same deletion then fails by name:
 
 ```text
 Not done

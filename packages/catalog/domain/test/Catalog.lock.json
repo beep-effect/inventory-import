@@ -690,13 +690,9 @@
         "kind": "transition",
         "source": "({ before, after, command }) =>\n  !ItemCommand.guards.EditItem(command)\n  || (ItemState.guards.Stored(before)\n    ? ItemState.guards.Stored(after)\n      && (after.version === before.version || (before.version === command.expect && after.version === command.version))\n    : after.status === before.status)"
       },
-      "Item.AnEditOnTheVersionItNamesStoresWhatItSays": {
+      "Item.AnEditHoldsWhatItSaysOnlyOnTheVersionItNames": {
         "kind": "transition",
-        "source": "({ before, after, command }) =>\n  !ItemCommand.guards.EditItem(command)\n  || !ItemState.guards.Stored(before)\n  || !ItemState.guards.Stored(after)\n  || before.version !== command.expect\n  || (after.fields === command.fields && after.aisle === command.aisle)"
-      },
-      "Item.AnEditOnAnotherVersionChangesNothing": {
-        "kind": "transition",
-        "source": "({ before, after, command }) =>\n  !ItemCommand.guards.EditItem(command)\n  || !ItemState.guards.Stored(before)\n  || !ItemState.guards.Stored(after)\n  || before.version === command.expect\n  || (after.fields === before.fields && after.aisle === before.aisle)"
+        "source": "({ before, after, command }) =>\n  !ItemCommand.guards.EditItem(command)\n  || !ItemState.guards.Stored(before)\n  || !ItemState.guards.Stored(after)\n  || (before.version === command.expect\n    ? after.fields === command.fields && after.aisle === command.aisle\n    : after.fields === before.fields && after.aisle === before.aisle)"
       },
       "Item.AnEditThatChangesNothingRecordsNothing": {
         "kind": "transition",

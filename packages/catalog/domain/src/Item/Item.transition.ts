@@ -96,30 +96,18 @@ export const AnEditIsOnlyOfAStoredItemOnTheVersionItNames: Rule = ({ before, aft
     : after.status === before.status)
 
 /**
- * After an edit of a stored item on the version it names, the item holds exactly the record and the aisle label the
- * edit brings: taken, or already what the item said.
+ * After an edit of a stored item, the item holds exactly the record and the aisle label the edit brings when the edit
+ * was made on the version it names, and the record and the aisle label it had on any other version.
  *
  * @category properties
  */
-export const AnEditOnTheVersionItNamesStoresWhatItSays: Rule = ({ before, after, command }) =>
+export const AnEditHoldsWhatItSaysOnlyOnTheVersionItNames: Rule = ({ before, after, command }) =>
   !ItemCommand.guards.EditItem(command)
   || !ItemState.guards.Stored(before)
   || !ItemState.guards.Stored(after)
-  || before.version !== command.expect
-  || (after.fields === command.fields && after.aisle === command.aisle)
-
-/**
- * An edit of a stored item on any other version than the one it names changes neither the record nor the aisle
- * label.
- *
- * @category properties
- */
-export const AnEditOnAnotherVersionChangesNothing: Rule = ({ before, after, command }) =>
-  !ItemCommand.guards.EditItem(command)
-  || !ItemState.guards.Stored(before)
-  || !ItemState.guards.Stored(after)
-  || before.version === command.expect
-  || (after.fields === before.fields && after.aisle === before.aisle)
+  || (before.version === command.expect
+    ? after.fields === command.fields && after.aisle === command.aisle
+    : after.fields === before.fields && after.aisle === before.aisle)
 
 /**
  * The same edit sent again writes nothing: an edit that says what the item already says records no event.

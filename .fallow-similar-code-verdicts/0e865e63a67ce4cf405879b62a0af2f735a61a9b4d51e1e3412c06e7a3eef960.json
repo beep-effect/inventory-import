@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0e865e63a67ce4cf405879b62a0af2f735a61a9b4d51e1e3412c06e7a3eef960",
+  "review_key": "similar-code:review:v1:479ac9e66d1671eaafd4bb6436747f53b68b6668c33e652f4469e7b50829de7e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "glossaryDescription (a scratchpad experiment's ontology text) and heldAisle (the item's aisle key with its defaults on Stored and ItemRow) share only a pipe of annotations; they build different values for unrelated packages."
+}
