@@ -23,9 +23,9 @@ import { dual, flow } from "effect/Function"
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { PosInt } from "../PosInt.schema.ts"
 import { $I } from "../internal/identity.ts"
 import * as Obs from "../internal/observability.ts"
-import { PosInt } from "../internal/posInt.ts"
 import type { BackendCapability, NLPBackendShape } from "./NLPBackend.ts"
 import { BackendCapabilities } from "./NLPBackend.ts"
 
@@ -296,6 +296,7 @@ export const withCaching: {
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Str from "effect/String"
    * import { withCaching } from "@beep/nlp-processing/Backend/Composition"
    * import { BackendCapabilities } from "@beep/nlp-processing/Backend/NLPBackend"
    * import type { NLPBackendShape } from "@beep/nlp-processing/Backend/NLPBackend"
@@ -313,7 +314,7 @@ export const withCaching: {
    *     sentencization: true,
    *     tokenization: true
    *   }),
-   *   tokenize: (text) => Effect.succeed(text.split(" ")),
+   *   tokenize: (text) => Effect.succeed(Str.split(" ")(text)),
    *   sentencize: (text) => Effect.succeed([text]),
    *   posTag: () => Effect.succeed([]),
    *   lemmatize: () => Effect.succeed([]),
@@ -334,6 +335,7 @@ export const withCaching: {
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Str from "effect/String"
    * import { withCaching } from "@beep/nlp-processing/Backend/Composition"
    * import { BackendCapabilities } from "@beep/nlp-processing/Backend/NLPBackend"
    * import type { NLPBackendShape } from "@beep/nlp-processing/Backend/NLPBackend"
@@ -351,7 +353,7 @@ export const withCaching: {
    *     sentencization: true,
    *     tokenization: true
    *   }),
-   *   tokenize: (text) => Effect.succeed(text.split(" ")),
+   *   tokenize: (text) => Effect.succeed(Str.split(" ")(text)),
    *   sentencize: (text) => Effect.succeed([text]),
    *   posTag: () => Effect.succeed([]),
    *   lemmatize: () => Effect.succeed([]),
@@ -445,6 +447,7 @@ export const selectByCapability: {
    * ```ts
    * import * as Effect from "effect/Effect"
    * import * as O from "effect/Option"
+   * import * as Str from "effect/String"
    * import { selectByCapability } from "@beep/nlp-processing/Backend/Composition"
    * import { BackendCapabilities } from "@beep/nlp-processing/Backend/NLPBackend"
    * import type { NLPBackendShape } from "@beep/nlp-processing/Backend/NLPBackend"
@@ -462,7 +465,7 @@ export const selectByCapability: {
    *     sentencization: true,
    *     tokenization: true
    *   }),
-   *   tokenize: (text) => Effect.succeed(text.split(" ")),
+   *   tokenize: (text) => Effect.succeed(Str.split(" ")(text)),
    *   sentencize: (text) => Effect.succeed([text]),
    *   posTag: () => Effect.succeed([]),
    *   lemmatize: () => Effect.succeed([]),

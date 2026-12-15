@@ -71,7 +71,7 @@ export declare namespace PipelineDescriptor {
    * @category models
    */
   export interface Encoded {
-    readonly steps: readonly [Step.Encoded, ...Array<Step.Encoded>]
+    readonly steps: A.NonEmptyReadonlyArray<Step.Encoded>
     readonly inputs: ReadonlyArray<number>
   }
 }
@@ -93,7 +93,7 @@ export declare namespace ClockScript {
    *
    * @category models
    */
-  export type Encoded = readonly [number, ...Array<number>]
+  export type Encoded = A.NonEmptyReadonlyArray<number>
 }
 
 /**
@@ -169,7 +169,7 @@ export const mintInputs = (
     HashSet.fromIterable
   )
 
-const sortedIds = (ids: Entities): ReadonlyArray<string> => A.sort(A.fromIterable(ids), Order.String)
+const sortedIds = (ids: Entities): ReadonlyArray<string> => ids.pipe(A.fromIterable, A.sort(Order.String))
 
 const stepOperation = (at: {
   readonly index: number

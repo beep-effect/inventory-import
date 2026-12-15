@@ -11,7 +11,7 @@
 
 import * as S from "effect/Schema"
 
-import { $I } from "./identity.ts"
+import { $I } from "./internal/identity.ts"
 
 /**
  * An integer greater than zero.
@@ -24,7 +24,7 @@ import { $I } from "./identity.ts"
  * **Example** (Build a positive limit)
  *
  * ```ts
- * import { PosInt } from "./posInt.ts"
+ * import { PosInt } from "@beep/nlp-processing/PosInt"
  *
  * PosInt.make(25)
  * // => 25

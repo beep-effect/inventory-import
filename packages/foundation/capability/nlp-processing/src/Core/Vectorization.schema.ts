@@ -7,14 +7,18 @@
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { UnitInterval } from "@beep/schema/UnitInterval"
 
 import { $I } from "../internal/identity.ts"
-import { PositiveNumber } from "../internal/numbers.ts"
 import { DocumentId } from "./Document.schema.ts"
 
 /**
- * A numeric value greater than 0, as the BM25 saturation settings take.
+ * A numeric value greater than 0.
+ *
+ * **Details**
+ *
+ * The BM25 saturation settings take it.
  *
  * **Example** (Checking a positive number)
  *
@@ -22,11 +26,28 @@ import { DocumentId } from "./Document.schema.ts"
  * import { PositiveNumber } from "@beep/nlp-processing/Core/Vectorization"
  *
  * PositiveNumber.is(1.2) // => true
+ * PositiveNumber.is(0) // => false
  * ```
  *
  * @category models
  */
-export { PositiveNumber } from "../internal/numbers.ts"
+export const PositiveNumber = S.Finite.check(
+  S.isGreaterThan(0, { description: "A number greater than 0.", expected: "a number greater than 0" })
+).pipe(
+  $I.annotate("PositiveNumber", { description: "A numeric value greater than 0." }),
+  withStatics((schema) => ({ is: S.is(schema) }))
+)
+
+export type PositiveNumber = typeof PositiveNumber.Type
+
+export declare namespace PositiveNumber {
+  /**
+   * Encoded representation of {@link PositiveNumber}.
+   *
+   * @category models
+   */
+  export type Encoded = number
+}
 
 /**
  * Vector normalization mode used by BM25-compatible vectorizers.

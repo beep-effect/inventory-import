@@ -4,16 +4,16 @@
  * @packageDocumentation
  */
 
-import * as Context from "effect/Context"
 import * as S from "effect/Schema"
 import * as Tool from "effect/ai/Tool"
 
+import { PosInt } from "../PosInt.schema.ts"
 import { $I } from "../internal/identity.ts"
-import { PosInt } from "../internal/posInt.ts"
+import { readOnlyToolHints } from "../internal/toolHints.ts"
 import { AiRankedText, AiToolError } from "./_schemas.schema.ts"
 
-const CandidateText = S.String.pipe(
-  $I.annotate("CandidateText", {
+const RankByRelevanceCandidateText = S.String.pipe(
+  $I.annotate("RankByRelevanceCandidateText", {
     description: "Candidate text to rank against a query."
   })
 )
@@ -24,7 +24,7 @@ class RankByRelevanceParameters extends S.Opaque<RankByRelevanceParameters, { re
       description: "Query to rank texts against",
       examples: ["cats and kittens"]
     }),
-    texts: S.Array(CandidateText).annotateKey({
+    texts: S.Array(RankByRelevanceCandidateText).annotateKey({
       description: "Candidate texts",
       examples: [["Cats are playful", "Quantum computing advances"]]
     }),
@@ -66,10 +66,4 @@ export const RankByRelevance = Tool.make("RankByRelevance", {
   failureMode: "return",
   parameters: RankByRelevanceParameters,
   success: S.toEncoded(RankByRelevanceSuccess)
-}).annotateMerge(
-  Context.make(Tool.Readonly, true).pipe(
-    Context.add(Tool.Destructive, false),
-    Context.add(Tool.Idempotent, true),
-    Context.add(Tool.OpenWorld, false)
-  )
-)
+}).annotateMerge(readOnlyToolHints)

@@ -587,6 +587,11 @@ export declare namespace NLPAnalysis {
   }
 }
 
+const annotationNodeFields = {
+  timestamp: S.Finite.annotateKey({ description: "When the node was created, in epoch milliseconds." }),
+  metadata: S.optionalKey(S.Record(S.String, S.Unknown)).annotateKey({ description: "Free-form metadata." })
+}
+
 /**
  * Part-of-speech annotation node (Penn Treebank tag) for a token at a sentence position
  *
@@ -608,8 +613,7 @@ export class POSNode extends S.Opaque<POSNode, { readonly brand: unique symbol }
     tag: S.String.annotateKey({ description: "The part-of-speech tag." }),
     description: S.optionalKey(S.String).annotateKey({ description: "What the tag means." }),
     position: S.Finite.annotateKey({ description: "The token's position in its sentence." }),
-    timestamp: S.Finite.annotateKey({ description: "When the node was created, in epoch milliseconds." }),
-    metadata: S.optionalKey(S.Record(S.String, S.Unknown)).annotateKey({ description: "Free-form metadata." })
+    ...annotationNodeFields
   }).pipe(
     $I.annotate("POSNode", {
       description: "Part-of-speech annotation node (Penn Treebank tag) for a token at a sentence position"
@@ -661,8 +665,7 @@ export class EntityNode extends S.Opaque<EntityNode, { readonly brand: unique sy
     confidence: S.optionalKey(S.Finite).annotateKey({ description: "How confident the extractor was." }),
     span: Position.pipe(S.annotateKey({ description: "Where the entity sits in its text." }), S.OptionFromOptionalKey),
     normalizedForm: S.optionalKey(S.String).annotateKey({ description: "The entity's normalized form." }),
-    timestamp: S.Finite.annotateKey({ description: "When the node was created, in epoch milliseconds." }),
-    metadata: S.optionalKey(S.Record(S.String, S.Unknown)).annotateKey({ description: "Free-form metadata." })
+    ...annotationNodeFields
   }).pipe(
     $I.annotate("EntityNode", {
       description: "Named-entity node with type label, character span, optional confidence, and normalized form"
@@ -712,8 +715,7 @@ export class LemmaNode extends S.Opaque<LemmaNode, { readonly brand: unique symb
     lemma: S.String.annotateKey({ description: "The token's dictionary form." }),
     pos: S.optionalKey(S.String).annotateKey({ description: "The token's part-of-speech tag." }),
     position: S.Finite.annotateKey({ description: "The token's position in its sentence." }),
-    timestamp: S.Finite.annotateKey({ description: "When the node was created, in epoch milliseconds." }),
-    metadata: S.optionalKey(S.Record(S.String, S.Unknown)).annotateKey({ description: "Free-form metadata." })
+    ...annotationNodeFields
   }).pipe(
     $I.annotate("LemmaNode", {
       description: "Lemma node: the dictionary form of a token, unchanged by lemmatizing it again"
@@ -802,8 +804,7 @@ export class DependencyNode extends S.Opaque<DependencyNode, { readonly brand: u
     head: DependencyToken.annotateKey({ description: "The head token." }),
     dependent: DependencyToken.annotateKey({ description: "The dependent token." }),
     distance: S.Finite.annotateKey({ description: "How many positions apart the two tokens are." }),
-    timestamp: S.Finite.annotateKey({ description: "When the node was created, in epoch milliseconds." }),
-    metadata: S.optionalKey(S.Record(S.String, S.Unknown)).annotateKey({ description: "Free-form metadata." })
+    ...annotationNodeFields
   }).pipe(
     $I.annotate("DependencyNode", {
       description: "Syntactic dependency arc (Universal Dependencies relation) between a head and dependent token"
@@ -903,8 +904,7 @@ export class RelationNode extends S.Opaque<RelationNode, { readonly brand: uniqu
     object: RelationParticipant.annotateKey({ description: "The object entity." }),
     trigger: S.optionalKey(S.String).annotateKey({ description: "The words that signal the relation." }),
     confidence: S.optionalKey(S.Finite).annotateKey({ description: "How confident the extractor was." }),
-    timestamp: S.Finite.annotateKey({ description: "When the node was created, in epoch milliseconds." }),
-    metadata: S.optionalKey(S.Record(S.String, S.Unknown)).annotateKey({ description: "Free-form metadata." })
+    ...annotationNodeFields
   }).pipe(
     $I.annotate("RelationNode", {
       description: "Semantic relation node connecting a subject entity to an object entity via a typed predicate"

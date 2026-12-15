@@ -20,15 +20,15 @@ import { throwInTest } from "@beep/test-throw"
 
 import {
   DistinctPair,
-  failWith,
-  interpret,
-  lawTerm,
   OperationDescriptor,
   OperationFailure,
   SmallInput,
+  failWith,
+  interpret,
+  lawTerm,
   succeedWith
 } from "./support/OperationDescriptor.ts"
-import { appendEvent, ExitShape, observe, Trace } from "./support/OperationObservation.ts"
+import { ExitShape, Trace, appendEvent, observe } from "./support/OperationObservation.ts"
 import { fcRuns } from "./support/fcRuns.ts"
 
 type LawOperation = Operation<number, number, OperationFailure, Trace>
@@ -61,7 +61,7 @@ const effectDroppingCompose = ([self, that]: readonly [LawOperation, LawOperatio
   name: lawTerm,
   run: (input) =>
     Effect.flatMap(Ref.make<ReadonlyArray<number>>([]), (discarded) =>
-      Effect.flatMap(Effect.provideService(self.run(input), Trace, Trace.of({ events: discarded })), that.run)
+      self.run(input).pipe(Effect.provideService(Trace, Trace.of({ events: discarded })), Effect.flatMap(that.run))
     )
 })
 
@@ -69,37 +69,35 @@ describe("Operation", () => {
   it.effect.prop(
     "L5-1 Kleisli identity and associativity under the declared observation",
     [descriptors, descriptors, descriptors, inputs],
-    ([f, g, h, x]) =>
-      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-        const opF = interpret(f)
-        const opG = interpret(g)
-        const opH = interpret(h)
-        const plain = yield* observe({ operation: opF, input: x })
-        const leftUnit = yield* observe({ operation: compose(id, opF, lawTerm), input: x })
-        const rightUnit = yield* observe({ operation: compose(opF, id, lawTerm), input: x })
-        const leftNested = yield* observe({ operation: compose(compose(opF, opG, lawTerm), opH, lawTerm), input: x })
-        const rightNested = yield* observe({ operation: compose(opF, compose(opG, opH, lawTerm), lawTerm), input: x })
-        assertTrue(Eq.equals(leftUnit, plain))
-        assertTrue(Eq.equals(rightUnit, plain))
-        assertTrue(Eq.equals(leftNested, rightNested))
-      })(),
+    Effect.fnUntraced(function* ([f, g, h, x]): Effect.fn.Return<void> {
+      const opF = interpret(f)
+      const opG = interpret(g)
+      const opH = interpret(h)
+      const plain = yield* observe({ operation: opF, input: x })
+      const leftUnit = yield* observe({ operation: compose(id, opF, lawTerm), input: x })
+      const rightUnit = yield* observe({ operation: compose(opF, id, lawTerm), input: x })
+      const leftNested = yield* observe({ operation: compose(compose(opF, opG, lawTerm), opH, lawTerm), input: x })
+      const rightNested = yield* observe({ operation: compose(opF, compose(opG, opH, lawTerm), lawTerm), input: x })
+      assertTrue(Eq.equals(leftUnit, plain))
+      assertTrue(Eq.equals(rightUnit, plain))
+      assertTrue(Eq.equals(leftNested, rightNested))
+    }),
     { arbitrary: fcRuns(100) }
   )
 
   it.effect.prop(
     "L5-1 the observation sees a reordering and a dropped effect",
     [Arbitrary.schema(DistinctPair), inputs],
-    ([[left, right], x]) =>
-      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-        const opF = succeeding({ event: left.event, scale: 2 })
-        const opG = succeeding({ event: right.event, scale: 3 })
-        const lawful = yield* observe({ operation: compose(opF, opG, lawTerm), input: x })
-        const reordered = yield* observe({ operation: reorderedCompose([opF, opG]), input: x })
-        const dropped = yield* observe({ operation: effectDroppingCompose([opF, opG]), input: x })
-        deepStrictEqual(lawful.trace, [left.event, right.event])
-        assertFalse(Eq.equals(lawful, reordered))
-        assertFalse(Eq.equals(lawful, dropped))
-      })(),
+    Effect.fnUntraced(function* ([[left, right], x]): Effect.fn.Return<void> {
+      const opF = succeeding({ event: left.event, scale: 2 })
+      const opG = succeeding({ event: right.event, scale: 3 })
+      const lawful = yield* observe({ operation: compose(opF, opG, lawTerm), input: x })
+      const reordered = yield* observe({ operation: reorderedCompose([opF, opG]), input: x })
+      const dropped = yield* observe({ operation: effectDroppingCompose([opF, opG]), input: x })
+      deepStrictEqual(lawful.trace, [left.event, right.event])
+      assertFalse(Eq.equals(lawful, reordered))
+      assertFalse(Eq.equals(lawful, dropped))
+    }),
     { arbitrary: fcRuns(50) }
   )
 
@@ -115,16 +113,15 @@ describe("Operation", () => {
   it.effect.prop(
     "L5-2 Pure commutes with every operation and a throwing sync is not central",
     [inputs, inputs, descriptors, inputs],
-    ([a, b, q, x]) =>
-      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-        const p = pure({ name: lawTerm, f: (value: number) => a * value + b })
-        const opQ = interpret(q)
-        const ordered = yield* observe({ operation: product(p, opQ, lawTerm), input: x })
-        const commuted = yield* observe({ operation: commute(p, opQ, lawTerm), input: x })
-        const swapped = yield* observe({ operation: map(product(opQ, p, lawTerm), swap), input: x })
-        assertTrue(Eq.equals(ordered, commuted))
-        assertTrue(Eq.equals(ordered, swapped))
-      })(),
+    Effect.fnUntraced(function* ([a, b, q, x]): Effect.fn.Return<void> {
+      const p = pure({ name: lawTerm, f: (value: number) => a * value + b })
+      const opQ = interpret(q)
+      const ordered = yield* observe({ operation: product(p, opQ, lawTerm), input: x })
+      const commuted = yield* observe({ operation: commute(p, opQ, lawTerm), input: x })
+      const swapped = yield* observe({ operation: map(product(opQ, p, lawTerm), swap), input: x })
+      assertTrue(Eq.equals(ordered, commuted))
+      assertTrue(Eq.equals(ordered, swapped))
+    }),
     { arbitrary: fcRuns(100) }
   )
 

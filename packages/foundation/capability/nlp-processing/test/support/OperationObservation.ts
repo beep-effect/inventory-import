@@ -49,9 +49,9 @@ export const appendEvent = Effect.fnUntraced(function* (event: number): Effect.f
  * @category models
  */
 export type ExitShape = Data.TaggedEnum<{
-  Succeeded: { readonly value: unknown }
-  Died: Record<never, never>
-  Failed: { readonly error: O.Option<unknown> }
+  readonly Succeeded: { readonly value: unknown }
+  readonly Died: Record<never, never>
+  readonly Failed: { readonly error: O.Option<unknown> }
 }>
 
 /**

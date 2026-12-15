@@ -8,7 +8,6 @@ import { describe, it } from "@effect/vitest"
 import { assertFalse, assertTrue } from "@effect/vitest/utils"
 import type * as Equivalence from "effect/Equivalence"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import { BackendInitError, BackendNotSupported, BackendOperationError } from "@beep/nlp-processing/Backend/NLPBackend"
 import { TokenizationError } from "@beep/nlp-processing/Core/Tokenization"
@@ -36,7 +35,7 @@ const expectDeclaredEquivalence = <A>(cases: {
 
 describe("NLP processing tagged-error declared equivalence", () => {
   it("compares BackendNotSupported by declared fields", () => {
-    const same = S.toEquivalence(BackendNotSupported)
+    const same = BackendNotSupported.equivalence
     const first = BackendNotSupported.make({
       backend: "minimal",
       message: "Operation is unsupported.",
@@ -57,7 +56,7 @@ describe("NLP processing tagged-error declared equivalence", () => {
   })
 
   it("ignores BackendInitError cause and compares diagnostic fields", () => {
-    const same = S.toEquivalence(BackendInitError)
+    const same = BackendInitError.equivalence
     const first = BackendInitError.make({
       backend: "wink-nlp",
       cause: { diagnostic: "first" },
@@ -78,7 +77,7 @@ describe("NLP processing tagged-error declared equivalence", () => {
   })
 
   it("ignores BackendOperationError cause and compares diagnostic fields", () => {
-    const same = S.toEquivalence(BackendOperationError)
+    const same = BackendOperationError.equivalence
     const first = BackendOperationError.make({
       backend: "wink-nlp",
       cause: { diagnostic: "first" },
@@ -102,7 +101,7 @@ describe("NLP processing tagged-error declared equivalence", () => {
   })
 
   it("ignores TokenizationError cause and compares diagnostic fields", () => {
-    const same = S.toEquivalence(TokenizationError)
+    const same = TokenizationError.equivalence
     const first = TokenizationError.make({ cause: { diagnostic: "first" }, operation: "tokenize" })
     const second = TokenizationError.make({ cause: { diagnostic: "second" }, operation: "tokenize" })
     const different = TokenizationError.make({ cause: { diagnostic: "first" }, operation: "sentences" })
@@ -111,7 +110,7 @@ describe("NLP processing tagged-error declared equivalence", () => {
   })
 
   it("compares NodeNotFoundError by declared fields", () => {
-    const same = S.toEquivalence(NodeNotFoundError)
+    const same = NodeNotFoundError.equivalence
     const first = NodeNotFoundError.make({ nodeId: NodeId.make("node-1") })
     const second = NodeNotFoundError.make({ nodeId: NodeId.make("node-1") })
     const different = NodeNotFoundError.make({ nodeId: NodeId.make("node-2") })
@@ -120,7 +119,7 @@ describe("NLP processing tagged-error declared equivalence", () => {
   })
 
   it("compares ValidationError by declared fields", () => {
-    const same = S.toEquivalence(ValidationError)
+    const same = ValidationError.equivalence
     const nodeId = NodeId.make("node-1")
     const first = ValidationError.make({ errors: ["invalid input"], nodeId, operationName: "validate" })
     const second = ValidationError.make({ errors: ["invalid input"], nodeId, operationName: "validate" })
@@ -130,7 +129,7 @@ describe("NLP processing tagged-error declared equivalence", () => {
   })
 
   it("compares TimeoutError by declared fields", () => {
-    const same = S.toEquivalence(TimeoutError)
+    const same = TimeoutError.equivalence
     const nodeId = NodeId.make("node-1")
     const first = TimeoutError.make({ nodeId, operationName: "summarize", timeoutMs: 1_000 })
     const second = TimeoutError.make({ nodeId, operationName: "summarize", timeoutMs: 1_000 })
@@ -140,7 +139,7 @@ describe("NLP processing tagged-error declared equivalence", () => {
   })
 
   it("ignores OperationError cause and compares diagnostic fields", () => {
-    const same = S.toEquivalence(OperationError)
+    const same = OperationError.equivalence
     const nodeId = NodeId.make("node-1")
     const first = OperationError.make({ cause: { diagnostic: "first" }, nodeId, operationName: "summarize" })
     const second = OperationError.make({ cause: { diagnostic: "second" }, nodeId, operationName: "summarize" })
@@ -150,7 +149,7 @@ describe("NLP processing tagged-error declared equivalence", () => {
   })
 
   it("compares GraphError by declared fields", () => {
-    const same = S.toEquivalence(GraphError)
+    const same = GraphError.equivalence
     const first = GraphError.make({ message: "Graph is invalid.", nodeId: O.none() })
     const second = GraphError.make({ message: "Graph is invalid.", nodeId: O.none() })
     const different = GraphError.make({ message: "Graph contains a cycle.", nodeId: O.none() })
@@ -159,7 +158,7 @@ describe("NLP processing tagged-error declared equivalence", () => {
   })
 
   it("ignores StorageError cause and compares diagnostic fields", () => {
-    const same = S.toEquivalence(StorageError)
+    const same = StorageError.equivalence
     const first = StorageError.make({ cause: { diagnostic: "first" }, operation: "Store" })
     const second = StorageError.make({ cause: { diagnostic: "second" }, operation: "Store" })
     const different = StorageError.make({ cause: { diagnostic: "first" }, operation: "Retrieve" })
@@ -168,7 +167,7 @@ describe("NLP processing tagged-error declared equivalence", () => {
   })
 
   it("ignores ExecutionError cause and compares diagnostic fields", () => {
-    const same = S.toEquivalence(ExecutionError)
+    const same = ExecutionError.equivalence
     const first = ExecutionError.make({ cause: O.some({ diagnostic: "first" }), message: "Execution failed." })
     const second = ExecutionError.make({ cause: O.some({ diagnostic: "second" }), message: "Execution failed." })
     const different = ExecutionError.make({ cause: O.some({ diagnostic: "first" }), message: "Execution timed out." })
@@ -177,7 +176,7 @@ describe("NLP processing tagged-error declared equivalence", () => {
   })
 
   it("compares GraphCycleError by declared fields", () => {
-    const same = S.toEquivalence(GraphCycleError)
+    const same = GraphCycleError.equivalence
     const first = GraphCycleError.make({ parentIndex: 1 })
     const second = GraphCycleError.make({ parentIndex: 1 })
     const different = GraphCycleError.make({ parentIndex: 2 })
@@ -186,7 +185,7 @@ describe("NLP processing tagged-error declared equivalence", () => {
   })
 
   it("ignores ExportedToolError cause and compares diagnostic fields", () => {
-    const same = S.toEquivalence(ExportedToolError)
+    const same = ExportedToolError.equivalence
     const first = ExportedToolError.make({
       cause: O.some({ diagnostic: "first" }),
       message: "Tool export failed.",

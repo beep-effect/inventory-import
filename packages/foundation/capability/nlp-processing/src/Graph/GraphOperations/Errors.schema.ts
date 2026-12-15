@@ -42,7 +42,9 @@ export class ValidationError extends S.TaggedError<ValidationError, { readonly b
     operationName: S.String.annotateKey({ description: "The operation that was refused." })
   },
   { description: "Raised when a graph operation cannot validly be applied to a node." }
-) {}
+) {
+  static readonly equivalence = S.toEquivalence(this)
+}
 
 export declare namespace ValidationError {
   /**
@@ -82,7 +84,9 @@ export class TimeoutError extends S.TaggedError<TimeoutError, { readonly brand: 
     timeoutMs: S.Finite.annotateKey({ description: "The time limit, in milliseconds." })
   },
   { description: "Raised when a graph operation exceeds its configured time limit." }
-) {}
+) {
+  static readonly equivalence = S.toEquivalence(this)
+}
 
 export declare namespace TimeoutError {
   /**
@@ -131,7 +135,9 @@ export class OperationError extends S.TaggedError<OperationError, { readonly bra
     operationName: S.String.annotateKey({ description: "The operation that failed." })
   },
   { description: "Raised when a graph operation fails while being applied to a node." }
-) {}
+) {
+  static readonly equivalence = S.toEquivalence(this)
+}
 
 export declare namespace OperationError {
   /**
@@ -170,7 +176,9 @@ export class GraphError extends S.TaggedError<GraphError, { readonly brand: uniq
     nodeId: NodeId.pipe(S.annotateKey({ description: "The node at fault, when one is." }), S.OptionFromOptionalKey)
   },
   { description: "Raised when a graph has an invalid structure for the requested operation." }
-) {}
+) {
+  static readonly equivalence = S.toEquivalence(this)
+}
 
 export declare namespace GraphError {
   /**
@@ -239,7 +247,9 @@ export class StorageError extends S.TaggedError<StorageError, { readonly brand: 
     operation: StorageOperation.annotateKey({ description: "The store operation that failed." })
   },
   { description: "Raised when the result store fails to store, retrieve, delete, or query a result." }
-) {}
+) {
+  static readonly equivalence = S.toEquivalence(this)
+}
 
 export declare namespace StorageError {
   /**
@@ -283,7 +293,9 @@ export class ExecutionError extends S.TaggedError<ExecutionError, { readonly bra
     message: S.String.annotateKey({ description: "What failed." })
   },
   { description: "Raised on a general graph-operation execution failure (e.g. an unknown strategy)." }
-) {}
+) {
+  static readonly equivalence = S.toEquivalence(this)
+}
 
 export declare namespace ExecutionError {
   /**
@@ -311,7 +323,7 @@ export declare namespace ExecutionError {
  * // => true
  * ```
  *
- * @category errors
+ * @category models
  */
 export const GraphOperationError = S.Union([
   ValidationError,

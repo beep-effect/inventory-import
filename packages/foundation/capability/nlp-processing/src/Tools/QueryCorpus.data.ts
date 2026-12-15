@@ -4,13 +4,13 @@
  * @packageDocumentation
  */
 
-import * as Context from "effect/Context"
 import * as S from "effect/Schema"
 import * as Tool from "effect/ai/Tool"
 
 import { SimilarityMethod } from "../Core/Similarity.schema.ts"
+import { PosInt } from "../PosInt.schema.ts"
 import { $I } from "../internal/identity.ts"
-import { PosInt } from "../internal/posInt.ts"
+import { readOnlyToolHints } from "../internal/toolHints.ts"
 import { AiCorpusRankedDocument, AiToolError } from "./_schemas.schema.ts"
 
 class QueryCorpusParameters extends S.Opaque<QueryCorpusParameters, { readonly brand: unique symbol }>()(
@@ -77,10 +77,4 @@ export const QueryCorpus = Tool.make("QueryCorpus", {
   failureMode: "return",
   parameters: QueryCorpusParameters,
   success: S.toEncoded(QueryCorpusSuccess)
-}).annotateMerge(
-  Context.make(Tool.Readonly, true).pipe(
-    Context.add(Tool.Destructive, false),
-    Context.add(Tool.Idempotent, true),
-    Context.add(Tool.OpenWorld, false)
-  )
-)
+}).annotateMerge(readOnlyToolHints)

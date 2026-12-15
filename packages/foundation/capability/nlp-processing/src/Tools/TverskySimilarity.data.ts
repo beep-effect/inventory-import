@@ -4,7 +4,6 @@
  * @packageDocumentation
  */
 
-import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Tool from "effect/ai/Tool"
@@ -13,6 +12,7 @@ import { UnitInterval } from "@beep/schema/UnitInterval"
 
 import { SimilarityMethod } from "../Core/Similarity.schema.ts"
 import { $I } from "../internal/identity.ts"
+import { readOnlyToolHints } from "../internal/toolHints.ts"
 import { AiToolError } from "./_schemas.schema.ts"
 
 const alphaDefault = UnitInterval.make(0.5)
@@ -87,10 +87,4 @@ export const TverskySimilarity = Tool.make("TverskySimilarity", {
   failureMode: "return",
   parameters: TverskySimilarityParameters,
   success: S.toEncoded(TverskySimilaritySuccess)
-}).annotateMerge(
-  Context.make(Tool.Readonly, true).pipe(
-    Context.add(Tool.Destructive, false),
-    Context.add(Tool.Idempotent, true),
-    Context.add(Tool.OpenWorld, false)
-  )
-)
+}).annotateMerge(readOnlyToolHints)

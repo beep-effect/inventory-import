@@ -1,17 +1,15 @@
 import { describe, expect, it } from "@effect/vitest"
-import { assertExitFailure, assertSome } from "@effect/vitest/utils"
+import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Chunk from "effect/Chunk"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { PatternElement } from "@beep/nlp-processing/Core/Pattern"
-import { EntityPatternOption, LiteralPatternOption, Pattern, POSPatternOption } from "@beep/nlp-processing/Core/Pattern"
+import { EntityPatternOption, LiteralPatternOption, POSPatternOption, Pattern } from "@beep/nlp-processing/Core/Pattern"
 import {
   addElements,
   applyPatch,
@@ -41,6 +39,7 @@ import {
   withId,
   withMark
 } from "@beep/nlp-processing/Core/PatternBuilders"
+import { isEntityElement, isLiteralElement, isPOSElement } from "@beep/nlp-processing/Core/PatternOperations"
 import {
   BracketStringToEntityPatternElement,
   BracketStringToLiteralPatternElement,
@@ -68,21 +67,6 @@ const PatternArbitrary = Arbitrary.schema(Pattern)
 
 const markFirstTwo = [S.Natural.make(0), S.Natural.make(1)] as const
 
-const tagOf = (element: O.Option<PatternElement>): O.Option<string> => O.map(element, (found) => found._tag)
-
-const failureTags = <A>(exit: Exit.Exit<A, S.SchemaError>): Exit.Exit<A, string> =>
-  Exit.match(exit, {
-    onSuccess: Exit.succeed,
-    onFailure: (cause) =>
-      Exit.failCause(
-        Cause.fromReasons(
-          A.map(cause.reasons, (reason) =>
-            Cause.isFailReason(reason) ? Cause.makeFailReason(reason.error._tag) : reason
-          )
-        )
-      )
-  })
-
 describe("Core Pattern", () => {
   it("creates element builders with optional values", () => {
     expect(pos("ADJ", "NOUN").value).toEqual(["ADJ", "NOUN"])
@@ -99,27 +83,28 @@ describe("Core Pattern", () => {
     expect(isEmpty(pattern)).toBe(false)
     expect(hasMark(pattern)).toBe(true)
     assertSome(getMark(pattern), [0, 1])
-    assertSome(tagOf(head(pattern)), "PosPatternElement")
-    assertSome(tagOf(last(pattern)), "LiteralPatternElement")
-    assertSome(tagOf(elementAt(pattern, 1)), "PosPatternElement")
+    assertTrue(O.exists(head(pattern), isPOSElement))
+    assertTrue(O.exists(last(pattern), isLiteralElement))
+    assertTrue(O.exists(elementAt(pattern, 1), isPOSElement))
   })
 
-  it("keeps absent pattern marks absent in the encoded wire shape", () => {
-    const pattern = Pattern.make({
-      _tag: "Pattern",
-      elements: Chunk.of(literal("Effect")),
-      id: Pattern.Id("effect-token")
-    })
+  it.effect(
+    "keeps absent pattern marks absent in the encoded wire shape",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const element = literal("Effect")
+      const pattern = Pattern.make({
+        elements: Chunk.of(element),
+        id: Pattern.Id("effect-token")
+      })
 
-    const encoded = Pattern.encode(pattern)
+      const encoded = yield* Pattern.encode(pattern)
+      const encodedElement = yield* encodePatternElement(element)
 
-    expect(encoded).toEqual({
-      _tag: "Pattern",
-      elements: encoded.elements,
-      id: "effect-token"
+      expect("mark" in encoded).toBe(false)
+      expect(encoded.id).toBe("effect-token")
+      expect(Chunk.toReadonlyArray(encoded.elements)).toEqual([encodedElement])
     })
-    expect(Chunk.toReadonlyArray(encoded.elements)).toEqual([{ _tag: "LiteralPatternElement", value: ["Effect"] }])
-  })
+  )
 
   it("supports structural transforms", () => {
     const base = make("base", [pos("ADJ"), pos("NOUN")])
@@ -151,10 +136,10 @@ describe("Core Pattern", () => {
     )
     const combined = combine(pattern, make("other", [pos("VERB")]), { id: "combined" })
 
-    assertSome(tagOf(elementAt(patched, 0)), "EntityPatternElement")
-    assertSome(tagOf(elementAt(patched, 1)), "PosPatternElement")
-    assertSome(tagOf(elementAt(generalized, 0)), "PosPatternElement")
-    assertSome(tagOf(elementAt(generalized, 1)), "EntityPatternElement")
+    assertTrue(O.exists(elementAt(patched, 0), isEntityElement))
+    assertTrue(O.exists(elementAt(patched, 1), isPOSElement))
+    assertTrue(O.exists(elementAt(generalized, 0), isPOSElement))
+    assertTrue(O.exists(elementAt(generalized, 1), isEntityElement))
     expect(combined.id).toBe("combined")
     expect(length(combined)).toBe(4)
   })
@@ -193,7 +178,7 @@ describe("Core Pattern", () => {
       const decodedLiteralOption = yield* decodeLiteralPatternOption(literalOption)
       const encodedElement = yield* encodePatternElement(patternElement)
       const decodedElement = yield* decodePatternElement(encodedElement)
-      const decodedPattern = Pattern.decode(Pattern.encode(pattern))
+      const decodedPattern = yield* Pattern.encode(pattern).pipe(Effect.flatMap(Pattern.decode()))
 
       expect(decodedPOSOption).toEqual(posOption)
       expect(decodedEntityOption).toEqual(entityOption)
@@ -212,27 +197,28 @@ describe("Core Pattern", () => {
     }
   )
 
-  it("parses mixed pattern strings in order", () => {
-    const elements = PatternFromString(["[ADJ|NOUN]", "[DATE]", "[|the]"])
-    const nounElement = PatternFromString(["[NOUN]"])
+  it.effect(
+    "parses mixed pattern strings in order",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const elements = yield* PatternFromString(["[ADJ|NOUN]", "[DATE]", "[|the]"])
+      const nounElement = yield* PatternFromString(["[NOUN]"])
 
-    expect(A.map(elements, (element) => element._tag)).toEqual([
-      "PosPatternElement",
-      "EntityPatternElement",
-      "LiteralPatternElement"
-    ])
-    expect(A.map(nounElement, (element) => element._tag)).toEqual(["PosPatternElement"])
-  })
+      expect(A.map(elements, isPOSElement)).toEqual([true, false, false])
+      expect(A.map(elements, isEntityElement)).toEqual([false, true, false])
+      expect(A.map(elements, isLiteralElement)).toEqual([false, false, true])
+      expect(A.map(nounElement, isPOSElement)).toEqual([true])
+    })
+  )
 
   it.effect(
     "rejects all-empty pattern options at the schema boundary",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const emptyPos = yield* Effect.exit(decodePOSPatternOption([""]))
-      const emptyEntity = yield* Effect.exit(decodeEntityPatternOption([""]))
-      const emptyLiteral = yield* Effect.exit(decodeLiteralPatternOption([""]))
-      assertExitFailure(failureTags(emptyPos), Cause.fail("SchemaError"))
-      assertExitFailure(failureTags(emptyEntity), Cause.fail("SchemaError"))
-      assertExitFailure(failureTags(emptyLiteral), Cause.fail("SchemaError"))
+      const emptyPos = yield* Effect.flip(decodePOSPatternOption([""]))
+      const emptyEntity = yield* Effect.flip(decodeEntityPatternOption([""]))
+      const emptyLiteral = yield* Effect.flip(decodeLiteralPatternOption([""]))
+      assertTrue(S.isSchemaError(emptyPos))
+      assertTrue(S.isSchemaError(emptyEntity))
+      assertTrue(S.isSchemaError(emptyLiteral))
     })
   )
 
@@ -240,18 +226,21 @@ describe("Core Pattern", () => {
     "rejects reserved literal choices that would collide with typed bracket syntax",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       expect(() => literal("DATE")).toThrow()
-      const reservedLiteral = yield* Effect.exit(decodeBracketStringToLiteralPatternElement("[DATE]"))
-      assertExitFailure(failureTags(reservedLiteral), Cause.fail("SchemaError"))
+      const reservedLiteral = yield* Effect.flip(decodeBracketStringToLiteralPatternElement("[DATE]"))
+      assertTrue(S.isSchemaError(reservedLiteral))
     })
   )
 
-  it("supports Pattern schema helpers", () => {
-    const pattern = make("money-amount", [literal("$"), entity("CARDINAL"), literal("million", "billion")])
-    const encoded = Pattern.encode(pattern)
-    const decoded = Pattern.decode(encoded)
+  it.effect(
+    "supports Pattern schema helpers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const pattern = make("money-amount", [literal("$"), entity("CARDINAL"), literal("million", "billion")])
+      const encoded = yield* Pattern.encode(pattern)
+      const decoded = yield* Pattern.decode(encoded)
 
-    expect(Pattern.is(pattern)).toBe(true)
-    expect(decoded.id).toBe("money-amount")
-    expect(Chunk.size(decoded.elements)).toBe(3)
-  })
+      expect(Pattern.is(pattern)).toBe(true)
+      expect(decoded.id).toBe("money-amount")
+      expect(Chunk.size(decoded.elements)).toBe(3)
+    })
+  )
 })

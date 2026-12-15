@@ -53,7 +53,7 @@ describe("BackendCapabilities", () => {
 describe("Failure constructors", () => {
   it("notSupported carries backend and operation with a default message", () => {
     const failure = Backend.notSupported("wink", "parseDependencies")
-    strictEqual(failure._tag, "BackendNotSupported")
+    assertTrue(Backend.NLPBackendError.guards.BackendNotSupported(failure))
     strictEqual(failure.backend, "wink")
     strictEqual(failure.operation, "parseDependencies")
     assertTrue(Str.includes("parseDependencies")(failure.message))
@@ -69,7 +69,7 @@ describe("Failure constructors", () => {
   it("initError records the backend and keeps the cause", () => {
     const raised = { reason: "boom" }
     const failure = Backend.initError("spacy", raised)
-    strictEqual(failure._tag, "BackendInitError")
+    assertTrue(Backend.NLPBackendError.guards.BackendInitError(failure))
     strictEqual(failure.backend, "spacy")
     assertTrue(Str.includes("spacy")(failure.message))
     strictEqual(failure.cause, raised)
@@ -78,7 +78,7 @@ describe("Failure constructors", () => {
   it("operationError records the operation and keeps the cause", () => {
     const raised = { reason: "nope" }
     const failure = Backend.operationError("corenlp", "posTag", raised)
-    strictEqual(failure._tag, "BackendOperationError")
+    assertTrue(Backend.NLPBackendError.guards.BackendOperationError(failure))
     strictEqual(failure.operation, "posTag")
     assertTrue(Str.includes("posTag")(failure.message))
     strictEqual(failure.cause, raised)
@@ -86,29 +86,29 @@ describe("Failure constructors", () => {
 })
 
 describe("Tagged errors are schema-decodable", () => {
-  const equivalent = S.toEquivalence(Backend.BackendNotSupported)
   it.effect.prop(
     "round-trips schema-derived backend not-supported errors",
     [Arbitrary.schema(Backend.BackendNotSupported)],
     Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
-      const encoded = yield* S.encodeEffect(Backend.BackendNotSupported)(value)
-      const decoded = yield* S.decodeUnknownEffect(Backend.BackendNotSupported)(encoded)
-      assertTrue(equivalent(decoded, value))
+      const encoded = yield* Backend.BackendNotSupported.encodeEffect(value)
+      const decoded = yield* Backend.BackendNotSupported.decodeEffect(encoded)
+      assertTrue(Backend.BackendNotSupported.equivalence(decoded, value))
     }),
     { arbitrary: fcRuns(50) }
   )
 
   it("recognizes constructed backend errors through the union's guard", () => {
-    assertTrue(Backend.NLPBackendError.is(Backend.notSupported("wink", "posTag")))
-    assertTrue(Backend.NLPBackendError.is(Backend.initError("wink", { reason: "boom" })))
-    assertTrue(Backend.NLPBackendError.is(Backend.operationError("wink", "posTag", { reason: "boom" })))
+    assertTrue(Backend.notSupported("wink", "posTag").pipe(Backend.NLPBackendError.is))
+    assertTrue(Backend.initError("wink", { reason: "boom" }).pipe(Backend.NLPBackendError.is))
+    assertTrue(Backend.operationError("wink", "posTag", { reason: "boom" }).pipe(Backend.NLPBackendError.is))
   })
 
   it.effect(
     "BackendNotSupported round-trips through encode and decode",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const encoded = yield* S.encodeEffect(Backend.BackendNotSupported)(Backend.notSupported("wink", "posTag"))
-      const decoded = yield* S.decodeEffect(Backend.BackendNotSupported)(encoded)
+      const failure = Backend.notSupported("wink", "posTag")
+      const encoded = yield* Backend.BackendNotSupported.encodeEffect(failure)
+      const decoded = yield* Backend.BackendNotSupported.decodeEffect(encoded)
       strictEqual(decoded.backend, "wink")
       strictEqual(decoded.operation, "posTag")
     })

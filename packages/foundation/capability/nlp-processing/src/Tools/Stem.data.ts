@@ -4,11 +4,11 @@
  * @packageDocumentation
  */
 
-import * as Context from "effect/Context"
 import * as S from "effect/Schema"
 import * as Tool from "effect/ai/Tool"
 
 import { $I } from "../internal/identity.ts"
+import { readOnlyToolHints } from "../internal/toolHints.ts"
 import { AiToolError } from "./_schemas.schema.ts"
 
 class StemParameters extends S.Opaque<StemParameters, { readonly brand: unique symbol }>()(
@@ -50,10 +50,4 @@ export const Stem = Tool.make("Stem", {
   failureMode: "return",
   parameters: StemParameters,
   success: S.toEncoded(StemSuccess)
-}).annotateMerge(
-  Context.make(Tool.Readonly, true).pipe(
-    Context.add(Tool.Destructive, false),
-    Context.add(Tool.Idempotent, true),
-    Context.add(Tool.OpenWorld, false)
-  )
-)
+}).annotateMerge(readOnlyToolHints)

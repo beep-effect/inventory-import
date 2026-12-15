@@ -56,25 +56,142 @@ interface ExecutionFold {
  * @category services
  */
 export interface GraphExecutorShape {
+  /**
+   * Estimate what applying an operation to every leaf of a graph costs: one leaf's estimate scaled by the leaf count.
+   */
   readonly estimateCost: {
+    /**
+     * Data-last: the operation first, the graph applied last.
+     *
+     * **Example** (Estimate a trim in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { singleton } from "@beep/nlp-processing/Graph/EffectGraph"
+     * import { trim } from "@beep/nlp-processing/Graph/GraphOperations/Catalog"
+     * import { GraphExecutor, GraphExecutorTest } from "@beep/nlp-processing/Graph/GraphOperations/Executor"
+     *
+     * const program = GraphExecutor.use((executor) =>
+     *   singleton(" hi ").pipe(Effect.flatMap((graph) => executor.estimateCost(trim)(graph)))
+     * )
+     * Effect.runSync(program.pipe(Effect.provide(GraphExecutorTest))).memoryCost
+     * // => 0
+     * ```
+     */
     <A, B, R, E>(operation: GraphOperation<A, B, R, E>): (self: EffectGraph<A>) => Effect.Effect<Types.OperationCost>
+    /**
+     * Data-first: the graph, then the operation.
+     *
+     * **Example** (Estimate a trim over one leaf)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { singleton } from "@beep/nlp-processing/Graph/EffectGraph"
+     * import { trim } from "@beep/nlp-processing/Graph/GraphOperations/Catalog"
+     * import { GraphExecutor, GraphExecutorTest } from "@beep/nlp-processing/Graph/GraphOperations/Executor"
+     *
+     * const program = GraphExecutor.use((executor) =>
+     *   singleton(" hi ").pipe(Effect.flatMap((graph) => executor.estimateCost(graph, trim)))
+     * )
+     * Effect.runSync(program.pipe(Effect.provide(GraphExecutorTest))).memoryCost
+     * // => 0
+     * ```
+     */
     <A, B, R, E>(self: EffectGraph<A>, operation: GraphOperation<A, B, R, E>): Effect.Effect<Types.OperationCost>
   }
+  /**
+   * Apply an operation to every leaf of a graph and collect the new nodes, the per-leaf errors and the metrics.
+   */
   readonly execute: {
+    /**
+     * Data-last: the operation and options first, the graph applied last.
+     *
+     * **Example** (Trim every leaf in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { singleton } from "@beep/nlp-processing/Graph/EffectGraph"
+     * import { trim } from "@beep/nlp-processing/Graph/GraphOperations/Catalog"
+     * import { GraphExecutor, GraphExecutorTest } from "@beep/nlp-processing/Graph/GraphOperations/Executor"
+     *
+     * const program = GraphExecutor.use((executor) =>
+     *   singleton(" hi ").pipe(Effect.flatMap((graph) => executor.execute(trim)(graph)))
+     * )
+     * Effect.runSync(program.pipe(Effect.provide(GraphExecutorTest))).newNodes[0]?.data
+     * // => "hi"
+     * ```
+     */
     <A, B, R, E>(
       operation: GraphOperation<A, B, R, E>,
       options?: (typeof Types.ExecutionOptions)["~type.make.in"]
     ): (
       self: EffectGraph<A>
     ) => Effect.Effect<Types.OperationResult<unknown, unknown>, ExecutionError, R | ResultStore.ResultStore>
+    /**
+     * Data-first: the graph, then the operation and options.
+     *
+     * **Example** (Trim every leaf)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { singleton } from "@beep/nlp-processing/Graph/EffectGraph"
+     * import { trim } from "@beep/nlp-processing/Graph/GraphOperations/Catalog"
+     * import { GraphExecutor, GraphExecutorTest } from "@beep/nlp-processing/Graph/GraphOperations/Executor"
+     *
+     * const program = GraphExecutor.use((executor) =>
+     *   singleton(" hi ").pipe(Effect.flatMap((graph) => executor.execute(graph, trim)))
+     * )
+     * Effect.runSync(program.pipe(Effect.provide(GraphExecutorTest))).newNodes.length
+     * // => 1
+     * ```
+     */
     <A, B, R, E>(
       self: EffectGraph<A>,
       operation: GraphOperation<A, B, R, E>,
       options?: (typeof Types.ExecutionOptions)["~type.make.in"]
     ): Effect.Effect<Types.OperationResult<unknown, unknown>, ExecutionError, R | ResultStore.ResultStore>
   }
+  /**
+   * Check that an operation can be applied to every leaf of a graph; a graph with no leaves passes with a warning.
+   */
   readonly validate: {
+    /**
+     * Data-last: the operation first, the graph applied last.
+     *
+     * **Example** (Validate a trim in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { singleton } from "@beep/nlp-processing/Graph/EffectGraph"
+     * import { trim } from "@beep/nlp-processing/Graph/GraphOperations/Catalog"
+     * import { GraphExecutor, GraphExecutorTest } from "@beep/nlp-processing/Graph/GraphOperations/Executor"
+     *
+     * const program = GraphExecutor.use((executor) =>
+     *   singleton(" hi ").pipe(Effect.flatMap((graph) => executor.validate(trim)(graph)))
+     * )
+     * Effect.runSync(program.pipe(Effect.provide(GraphExecutorTest))).valid
+     * // => true
+     * ```
+     */
     <A, B, R, E>(operation: GraphOperation<A, B, R, E>): (self: EffectGraph<A>) => Effect.Effect<Types.ValidationResult>
+    /**
+     * Data-first: the graph, then the operation.
+     *
+     * **Example** (Validate a trim over one leaf)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { singleton } from "@beep/nlp-processing/Graph/EffectGraph"
+     * import { trim } from "@beep/nlp-processing/Graph/GraphOperations/Catalog"
+     * import { GraphExecutor, GraphExecutorTest } from "@beep/nlp-processing/Graph/GraphOperations/Executor"
+     *
+     * const program = GraphExecutor.use((executor) =>
+     *   singleton(" hi ").pipe(Effect.flatMap((graph) => executor.validate(graph, trim)))
+     * )
+     * Effect.runSync(program.pipe(Effect.provide(GraphExecutorTest))).errors.length
+     * // => 0
+     * ```
+     */
     <A, B, R, E>(self: EffectGraph<A>, operation: GraphOperation<A, B, R, E>): Effect.Effect<Types.ValidationResult>
   }
 }

@@ -3,6 +3,7 @@ import { assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as S from "effect/Schema"
 
 import * as GraphSchema from "@beep/nlp-processing/Graph/Schema"
@@ -28,6 +29,15 @@ const encodeGraphSchemaPOSNode = S.encodeEffect(GraphSchema.POSNode)
 const encodeGraphSchemaRelationNode = S.encodeEffect(GraphSchema.RelationNode)
 const encodeGraphSchemaTextEdge = S.encodeEffect(GraphSchema.TextEdge)
 const encodeGraphSchemaTextNode = S.encodeEffect(GraphSchema.TextNode)
+
+const encodedSpan = ({
+  end,
+  start
+}: {
+  readonly end: number
+  readonly start: number
+}): Effect.Effect<Position.Encoded, S.SchemaError> =>
+  pipe(Position.make({ end, start, unit: "Utf16CodeUnit" }), Position.encodeResult, Effect.fromResult)
 
 const TextNodeArbitrary = Arbitrary.schema(GraphSchema.TextNode)
 const TextEdgeArbitrary = Arbitrary.schema(GraphSchema.TextEdge)
@@ -92,14 +102,22 @@ describe("Schema-derived graph payloads", () => {
       const encodedRelationNode = yield* encodeGraphSchemaRelationNode(relationNode)
       const encodedAnalysis = yield* encodeGraphSchemaNLPAnalysis(analysis)
 
-      expect(yield* decodeGraphSchemaTextNode(encodedTextNode)).toEqual(textNode)
-      expect(yield* decodeGraphSchemaTextEdge(encodedTextEdge)).toEqual(textEdge)
-      expect(yield* decodeGraphSchemaEntityNode(encodedEntityNode)).toEqual(entityNode)
-      expect(yield* decodeGraphSchemaPOSNode(encodedPOSNode)).toEqual(posNode)
-      expect(yield* decodeGraphSchemaLemmaNode(encodedLemmaNode)).toEqual(lemmaNode)
-      expect(yield* decodeGraphSchemaDependencyNode(encodedDependencyNode)).toEqual(dependencyNode)
-      expect(yield* decodeGraphSchemaRelationNode(encodedRelationNode)).toEqual(relationNode)
-      expect(yield* decodeGraphSchemaNLPAnalysis(encodedAnalysis)).toEqual(analysis)
+      const decodedTextNode = yield* decodeGraphSchemaTextNode(encodedTextNode)
+      const decodedTextEdge = yield* decodeGraphSchemaTextEdge(encodedTextEdge)
+      const decodedEntityNode = yield* decodeGraphSchemaEntityNode(encodedEntityNode)
+      const decodedPOSNode = yield* decodeGraphSchemaPOSNode(encodedPOSNode)
+      const decodedLemmaNode = yield* decodeGraphSchemaLemmaNode(encodedLemmaNode)
+      const decodedDependencyNode = yield* decodeGraphSchemaDependencyNode(encodedDependencyNode)
+      const decodedRelationNode = yield* decodeGraphSchemaRelationNode(encodedRelationNode)
+      const decodedAnalysis = yield* decodeGraphSchemaNLPAnalysis(encodedAnalysis)
+      expect(decodedTextNode).toEqual(textNode)
+      expect(decodedTextEdge).toEqual(textEdge)
+      expect(decodedEntityNode).toEqual(entityNode)
+      expect(decodedPOSNode).toEqual(posNode)
+      expect(decodedLemmaNode).toEqual(lemmaNode)
+      expect(decodedDependencyNode).toEqual(dependencyNode)
+      expect(decodedRelationNode).toEqual(relationNode)
+      expect(decodedAnalysis).toEqual(analysis)
     }),
     { arbitrary: fcRuns(50) }
   )
@@ -109,8 +127,10 @@ describe("TextEdge", () => {
   it.effect(
     "accepts every declared relation",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const decoded = yield* Effect.forEach(GraphSchema.TextEdgeRelation.literals, (relation) =>
-        decodeGraphSchemaTextEdge({ relation })
+      const decoded = yield* Effect.forEach(
+        GraphSchema.TextEdgeRelation.literals,
+        (relation) => decodeGraphSchemaTextEdge({ relation }),
+        { concurrency: 1 }
       )
       deepStrictEqual(
         A.map(decoded, (edge) => edge.relation),
@@ -143,10 +163,11 @@ describe("Annotation nodes round-trip", () => {
   it.effect(
     "EntityNode preserves span and type",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const span = yield* encodedSpan({ end: 10, start: 0 })
       const decoded = yield* decodeGraphSchemaEntityNode({
         text: "Apple Inc.",
         entityType: "ORG",
-        span: { _tag: "Position", unit: "Utf16CodeUnit", start: 0, end: 10 },
+        span,
         timestamp: 0
       })
       strictEqual(decoded.entityType, "ORG")
@@ -178,17 +199,19 @@ describe("Annotation nodes round-trip", () => {
         timestamp: 0
       })
       strictEqual(dep.relation, "nsubj")
+      const subjectSpan = yield* encodedSpan({ end: 10, start: 0 })
+      const objectSpan = yield* encodedSpan({ end: 24, start: 14 })
       const rel = yield* decodeGraphSchemaRelationNode({
         relationType: "FOUNDED_BY",
         subject: {
           text: "Apple Inc.",
           entityType: "ORG",
-          span: { _tag: "Position", unit: "Utf16CodeUnit", start: 0, end: 10 }
+          span: subjectSpan
         },
         object: {
           text: "Steve Jobs",
           entityType: "PERSON",
-          span: { _tag: "Position", unit: "Utf16CodeUnit", start: 14, end: 24 }
+          span: objectSpan
         },
         timestamp: 0
       })

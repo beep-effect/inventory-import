@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { assertNone, assertSome } from "@effect/vitest/utils"
+import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as O from "effect/Option"
 
 import {
@@ -13,7 +13,7 @@ import {
   optionalPos,
   pos
 } from "@beep/nlp-processing/Core/PatternBuilders"
-import { extractBracketContent } from "@beep/nlp-processing/Core/PatternOperations"
+import { extractBracketContent, isPOSElement } from "@beep/nlp-processing/Core/PatternOperations"
 
 describe("pattern element builders", () => {
   it("build the same element from an array and from variadic arguments", () => {
@@ -33,10 +33,7 @@ describe("pattern element builders", () => {
 
   it("generalizeLiterals replaces every literal with a fixed element", () => {
     const generalized = generalizeLiterals(make("specific", [literal("agreement")]), pos("NOUN"))
-    assertSome(
-      O.map(head(generalized), (element) => element._tag),
-      "PosPatternElement"
-    )
+    assertTrue(O.exists(head(generalized), isPOSElement))
   })
 
   it("extractBracketContent requires both brackets", () => {

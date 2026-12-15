@@ -26,10 +26,10 @@ import {
   ActivityFacts,
   ActivityFloor,
   ActivityLogReducer,
-  composeLogged,
   CurrentActivity,
   Logged,
   LoggedFailure,
+  composeLogged,
   withActivity
 } from "@beep/nlp-processing/Activity"
 import type { ContentHash } from "@beep/schema/ContentHash"
@@ -37,13 +37,13 @@ import type { ContentHash } from "@beep/schema/ContentHash"
 import type { ComposeSteps, Entities, LoggedStep, StepError } from "./support/PipelineDescriptor.ts"
 import {
   ClockScript,
+  PipelineDescriptor,
+  Step,
+  StepFailure,
   composeAtStepTerm,
   foldPipeline,
   loggedStep,
   mintInputs,
-  PipelineDescriptor,
-  Step,
-  StepFailure,
   scriptedClock,
   stepEdition,
   stepTerm
@@ -85,8 +85,9 @@ const logOf = (
     { readonly activities: HashSet.HashSet<ActivityRecord> }
   >
 ): ReadonlyArray<ActivityRecord> =>
-  A.fromIterable(
-    Result.match(result, { onFailure: (failure) => failure.activities, onSuccess: (success) => success.activities })
+  result.pipe(
+    Result.match({ onFailure: (failure) => failure.activities, onSuccess: (success) => success.activities }),
+    A.fromIterable
   )
 
 const usedBeforeGenerated = (records: ReadonlyArray<ActivityRecord>): boolean =>
@@ -94,7 +95,7 @@ const usedBeforeGenerated = (records: ReadonlyArray<ActivityRecord>): boolean =>
     A.some(
       records,
       (consumer) =>
-        HashSet.size(HashSet.intersection(producer.generated, consumer.start.used)) > 0 &&
+        producer.generated.pipe(HashSet.intersection(consumer.start.used), HashSet.size) > 0 &&
         DateTime.isGreaterThan(producer.ended, consumer.start.started)
     )
   )
@@ -151,13 +152,13 @@ describe("Activity", () => {
         for (const record of records) {
           const verified = yield* verifyActivityRecord(record)
           strictEqual(verified, record)
-          assertTrue(DateTime.isLessThanOrEqualTo(record.start.started, record.ended))
+          assertTrue(record.start.started.pipe(DateTime.isLessThanOrEqualTo(record.ended)))
           const fromOthers = A.reduce(
             A.filter(records, (other) => other !== record),
             HashSet.empty<ContentHash>(),
             (all, other) => HashSet.union(all, other.generated)
           )
-          assertTrue(HashSet.isSubset(HashSet.difference(record.start.used, inputs), fromOthers))
+          assertTrue(record.start.used.pipe(HashSet.difference(inputs), HashSet.isSubset(fromOthers)))
         }
         assertFalse(usedBeforeGenerated(records))
         strictEqual(A.length(records), startedSteps(pipeline.steps))
@@ -169,7 +170,7 @@ describe("Activity", () => {
             deepStrictEqual(A.map(failed, editionOf), [stepEdition(failedStep)])
           },
           onSuccess: (success) => {
-            assertTrue(HashSet.isSubset(success.value, generated))
+            assertTrue(success.value.pipe(HashSet.isSubset(generated)))
             assertTrue(A.every(records, (record) => ActivityOutcome.is.Completed(record.outcome)))
           }
         })
@@ -195,8 +196,8 @@ describe("Activity", () => {
           inputs,
           script: descending
         })
-        assertFalse(usedBeforeGenerated(logOf(floored)))
-        assertTrue(usedBeforeGenerated(logOf(unfloored)))
+        assertFalse(floored.pipe(logOf, usedBeforeGenerated))
+        assertTrue(unfloored.pipe(logOf, usedBeforeGenerated))
       })
     )
 
@@ -207,7 +208,7 @@ describe("Activity", () => {
         const inputs = yield* mintInputs([2])
         const pipeline = unflooredCompose([loggedStep(0)(first), successOnly(loggedStep(1)(second))])
         const result = yield* runPipeline({ pipeline, inputs, script: [5] })
-        notDeepStrictEqual(A.length(logOf(result)), startedSteps([first, second]))
+        notDeepStrictEqual(result.pipe(logOf, A.length), startedSteps([first, second]))
       })
     )
 
@@ -254,10 +255,10 @@ describe("Activity", () => {
           )
         strictEqual(DateTime.toEpochMillis(logged.value), 7_000)
         deepStrictEqual(
-          A.map(A.fromIterable(logged.activities), (record) => [
-            DateTime.toEpochMillis(record.start.started),
-            DateTime.toEpochMillis(record.ended)
-          ]),
+          logged.activities.pipe(
+            A.fromIterable,
+            A.map((record) => [DateTime.toEpochMillis(record.start.started), DateTime.toEpochMillis(record.ended)])
+          ),
           [[7_000, 7_000]]
         )
       })
@@ -273,7 +274,7 @@ describe("Activity", () => {
         const inputs = yield* mintInputs([5])
         const pipeline = composeLogged(loggedStep(0)(Step.make({ fanOut: 1, fail: false })), stepTerm)(unlogged)
         const logged = yield* runPipeline({ pipeline, inputs, script: [5] })
-        strictEqual(A.length(logOf(logged)), 1)
+        strictEqual(logged.pipe(logOf, A.length), 1)
       })
     )
   })

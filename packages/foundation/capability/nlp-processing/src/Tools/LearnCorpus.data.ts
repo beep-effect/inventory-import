@@ -4,11 +4,11 @@
  * @packageDocumentation
  */
 
-import * as Context from "effect/Context"
 import * as S from "effect/Schema"
 import * as Tool from "effect/ai/Tool"
 
 import { $I } from "../internal/identity.ts"
+import { corpusWriteToolHints } from "../internal/toolHints.ts"
 import { AiToolError } from "./_schemas.schema.ts"
 
 class LearnCorpusDocument extends S.Opaque<LearnCorpusDocument, { readonly brand: unique symbol }>()(
@@ -63,10 +63,4 @@ export const LearnCorpus = Tool.make("LearnCorpus", {
   failureMode: "return",
   parameters: LearnCorpusParameters,
   success: S.toEncoded(LearnCorpusSuccess)
-}).annotateMerge(
-  Context.make(Tool.Readonly, false).pipe(
-    Context.add(Tool.Destructive, false),
-    Context.add(Tool.Idempotent, false),
-    Context.add(Tool.OpenWorld, false)
-  )
-)
+}).annotateMerge(corpusWriteToolHints)

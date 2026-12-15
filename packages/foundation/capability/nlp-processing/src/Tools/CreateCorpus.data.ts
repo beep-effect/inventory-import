@@ -4,7 +4,6 @@
  * @packageDocumentation
  */
 
-import * as Context from "effect/Context"
 import * as S from "effect/Schema"
 import * as Tool from "effect/ai/Tool"
 
@@ -12,6 +11,7 @@ import { UnitInterval } from "@beep/schema/UnitInterval"
 
 import { BM25Norm, PositiveNumber } from "../Core/Vectorization.schema.ts"
 import { $I } from "../internal/identity.ts"
+import { corpusWriteToolHints } from "../internal/toolHints.ts"
 import { AiCorpusSummary, AiToolError } from "./_schemas.schema.ts"
 
 class CreateCorpusBM25Config extends S.Opaque<CreateCorpusBM25Config, { readonly brand: unique symbol }>()(
@@ -60,10 +60,4 @@ export const CreateCorpus = Tool.make("CreateCorpus", {
   failureMode: "return",
   parameters: CreateCorpusParameters,
   success: S.toEncoded(AiCorpusSummary)
-}).annotateMerge(
-  Context.make(Tool.Readonly, false).pipe(
-    Context.add(Tool.Destructive, false),
-    Context.add(Tool.Idempotent, false),
-    Context.add(Tool.OpenWorld, false)
-  )
-)
+}).annotateMerge(corpusWriteToolHints)

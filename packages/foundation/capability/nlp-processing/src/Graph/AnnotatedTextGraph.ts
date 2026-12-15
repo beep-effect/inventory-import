@@ -17,7 +17,6 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Graph from "effect/Graph"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 import * as Backend from "../Backend/NLPBackend.ts"
@@ -133,7 +132,7 @@ export const isEntityNode: (node: AnnotatedNode) => node is EntityNode = S.is(En
  * import { isLemmaNode } from "@beep/nlp-processing/Graph/AnnotatedTextGraph"
  * import { LemmaNode } from "@beep/nlp-processing/Graph/Schema"
  *
- * isLemmaNode(LemmaNode.make({ lemma: "run", position: 0, timestamp: 0, token: "running" }))
+ * isLemmaNode(LemmaNode.make({ lemma: "run", position: 0, timestamp: 0, tokenText: "running" }))
  * // => true
  * ```
  *
@@ -261,26 +260,40 @@ const addSentenceAnnotations = Effect.fn("AnnotatedTextGraph.addSentenceAnnotati
 ): Effect.fn.Return<AnnotatedTextGraph, Backend.NLPBackendError, Backend.NLPBackend> {
   const backend = yield* Backend.NLPBackend
   const collect = config.collect(backend)
-  const result = yield* Effect.reduce(
-    Graph.findNodes(config.graph, TextNode.guards.Sentence),
-    () => config.graph,
-    (current, sentenceIndex) =>
-      O.match(O.filter(Graph.getNode(config.graph, sentenceIndex), isTextNode), {
-        onNone: () => Effect.succeed(current),
-        onSome: (sentence) =>
-          A.some(Graph.neighbors(current, sentenceIndex), (childIndex) =>
-            O.exists(Graph.getNode(current, childIndex), config.hasAnnotation)
-          )
-            ? Effect.succeed(current)
-            : Effect.map(collect(sentence.text), (annotations) =>
-                Graph.mutate(current, (mutable) =>
-                  A.forEach(annotations, (annotation) => {
-                    const annotationIndex = Graph.addNode(mutable, annotation)
-                    Graph.addEdge(mutable, sentenceIndex, annotationIndex, TextEdge.make({ relation: config.relation }))
-                  })
-                )
+  const result = yield* config.graph.pipe(
+    Graph.findNodes<AnnotatedNode>(TextNode.guards.Sentence),
+    Effect.reduce(
+      () => config.graph,
+      (current, sentenceIndex) =>
+        config.graph.pipe(
+          Graph.getNode(sentenceIndex),
+          O.filter(isTextNode),
+          O.match({
+            onNone: () => Effect.succeed(current),
+            onSome: (sentence) =>
+              current.pipe(
+                Graph.neighbors(sentenceIndex),
+                A.some((childIndex) => current.pipe(Graph.getNode(childIndex), O.exists(config.hasAnnotation)))
               )
-      })
+                ? Effect.succeed(current)
+                : collect(sentence.text).pipe(
+                    Effect.map((annotations) =>
+                      Graph.mutate(current, (mutable) => {
+                        A.forEach(annotations, (annotation) => {
+                          const annotationIndex = Graph.addNode(mutable, annotation)
+                          Graph.addEdge(
+                            mutable,
+                            sentenceIndex,
+                            annotationIndex,
+                            TextEdge.make({ relation: config.relation })
+                          )
+                        })
+                      })
+                    )
+                  )
+          })
+        )
+    )
   )
   yield* Obs.noteNlpStep("addSentenceAnnotations")
   return result
@@ -386,8 +399,6 @@ export const addDependencyAnnotations = (
     relation: TextEdgeRelation.Enum.HeadOf
   })
 
-const isFromDocumentAnnotatedDataFirst = (args: IArguments): boolean => P.isString(args[0])
-
 /**
  * Build an annotated document graph: the document node, a sentence node per sentence the backend finds, and the
  * annotation passes the options ask for.
@@ -418,7 +429,7 @@ export const fromDocumentAnnotated: {
     options: AnnotationOptionsInput
   ): (text: string) => Effect.Effect<AnnotatedTextGraph, Backend.NLPBackendError, Backend.NLPBackend>
   /**
-   * Data-first: the text, then the options.
+   * Data-first: the text, then the options; `{}` runs the default passes.
    *
    * **Example** (Describe a build with the default passes)
    *
@@ -426,19 +437,19 @@ export const fromDocumentAnnotated: {
    * import * as Effect from "effect/Effect"
    * import { fromDocumentAnnotated } from "@beep/nlp-processing/Graph/AnnotatedTextGraph"
    *
-   * Effect.isEffect(fromDocumentAnnotated("Apple makes phones."))
+   * Effect.isEffect(fromDocumentAnnotated("Apple makes phones.", {}))
    * // => true
    * ```
    */
   (
     text: string,
-    options?: AnnotationOptionsInput
+    options: AnnotationOptionsInput
   ): Effect.Effect<AnnotatedTextGraph, Backend.NLPBackendError, Backend.NLPBackend>
 } = dual(
-  isFromDocumentAnnotatedDataFirst,
+  2,
   Effect.fn("AnnotatedTextGraph.fromDocument")(function* (
     text: string,
-    options?: AnnotationOptionsInput
+    options: AnnotationOptionsInput
   ): Effect.fn.Return<AnnotatedTextGraph, Backend.NLPBackendError, Backend.NLPBackend> {
     const backend = yield* Backend.NLPBackend
     const resolved = AnnotationOptions.make({ ...options })
@@ -489,10 +500,12 @@ const entriesWhere: {
     graph: AnnotatedTextGraph,
     refine: (node: AnnotatedNode) => node is K
   ): ReadonlyArray<IndexedNode<K>> =>
-    A.getSomes(
-      A.map(A.fromIterable(Graph.entries(Graph.nodes(graph))), ([index, node]) =>
-        refine(node) ? O.some({ index, node }) : O.none()
-      )
+    graph.pipe(
+      Graph.nodes,
+      Graph.entries,
+      A.fromIterable,
+      A.map(([index, node]) => (refine(node) ? O.some({ index, node }) : O.none())),
+      A.getSomes
     )
 )
 
@@ -567,7 +580,7 @@ export const getTextNodes = (graph: AnnotatedTextGraph): ReadonlyArray<IndexedNo
 /**
  * The entity nodes of one entity type.
  *
- * @category filtering
+ * @category getters
  */
 export const filterEntitiesByType: {
   /**
@@ -597,16 +610,17 @@ export const filterEntitiesByType: {
    */
   (graph: AnnotatedTextGraph, entityType: string): ReadonlyArray<EntityNode>
 } = dual(2, (graph: AnnotatedTextGraph, entityType: string): ReadonlyArray<EntityNode> =>
-  A.map(
-    A.filter(getEntityNodes(graph), (item) => item.node.entityType === entityType),
-    (item) => item.node
+  graph.pipe(
+    getEntityNodes,
+    A.filter((item) => item.node.entityType === entityType),
+    A.map((item) => item.node)
   )
 )
 
 /**
  * The part-of-speech nodes of one tag.
  *
- * @category filtering
+ * @category getters
  */
 export const filterByPOSTag: {
   /**
@@ -636,9 +650,10 @@ export const filterByPOSTag: {
    */
   (graph: AnnotatedTextGraph, tag: string): ReadonlyArray<POSNode>
 } = dual(2, (graph: AnnotatedTextGraph, tag: string): ReadonlyArray<POSNode> =>
-  A.map(
-    A.filter(getPOSNodes(graph), (item) => item.node.tag === tag),
-    (item) => item.node
+  graph.pipe(
+    getPOSNodes,
+    A.filter((item) => item.node.tag === tag),
+    A.map((item) => item.node)
   )
 )
 
@@ -657,14 +672,17 @@ export const filterByPOSTag: {
  * @category getters
  */
 export const countNodesByType = (graph: AnnotatedTextGraph): Record<string, number> =>
-  A.reduce(toArray(graph), { dependency: 0, entity: 0, lemma: 0, pos: 0, relation: 0, text: 0 }, (counts, node) => {
-    if (isTextNode(node)) return { ...counts, text: counts.text + 1 }
-    if (isPOSNode(node)) return { ...counts, pos: counts.pos + 1 }
-    if (isEntityNode(node)) return { ...counts, entity: counts.entity + 1 }
-    if (isLemmaNode(node)) return { ...counts, lemma: counts.lemma + 1 }
-    if (isDependencyNode(node)) return { ...counts, dependency: counts.dependency + 1 }
-    return { ...counts, relation: counts.relation + 1 }
-  })
+  graph.pipe(
+    toArray,
+    A.reduce({ dependency: 0, entity: 0, lemma: 0, pos: 0, relation: 0, text: 0 }, (counts, node) => {
+      if (isTextNode(node)) return { ...counts, text: counts.text + 1 }
+      if (isPOSNode(node)) return { ...counts, pos: counts.pos + 1 }
+      if (isEntityNode(node)) return { ...counts, entity: counts.entity + 1 }
+      if (isLemmaNode(node)) return { ...counts, lemma: counts.lemma + 1 }
+      if (isDependencyNode(node)) return { ...counts, dependency: counts.dependency + 1 }
+      return { ...counts, relation: counts.relation + 1 }
+    })
+  )
 
 /**
  * Every node of the graph, in index order.
@@ -681,7 +699,7 @@ export const countNodesByType = (graph: AnnotatedTextGraph): Record<string, numb
  * @category getters
  */
 export const toArray = (graph: AnnotatedTextGraph): ReadonlyArray<AnnotatedNode> =>
-  A.fromIterable(Graph.values(Graph.nodes(graph)))
+  graph.pipe(Graph.nodes, Graph.values, A.fromIterable)
 
 /**
  * How many nodes the graph holds.
@@ -714,4 +732,4 @@ export const nodeCount = (graph: AnnotatedTextGraph): number => Graph.nodeCount(
  * @category getters
  */
 export const getRoots = (graph: AnnotatedTextGraph): ReadonlyArray<Graph.NodeIndex> =>
-  A.fromIterable(Graph.indices(Graph.externals(graph, { direction: "incoming" })))
+  graph.pipe(Graph.externals({ direction: "incoming" }), Graph.indices, A.fromIterable)

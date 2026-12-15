@@ -15,7 +15,7 @@ import * as Str from "effect/String"
 import * as Tool from "effect/ai/Tool"
 
 import { MarkRange } from "@beep/nlp-processing/Core/Pattern"
-import { BM25Norm } from "@beep/nlp-processing/Core/Vectorization"
+import { BM25Norm, PositiveNumber } from "@beep/nlp-processing/Core/Vectorization"
 import { NlpToolkit } from "@beep/nlp-processing/Tools/NlpToolkit"
 import * as Schemas from "@beep/nlp-processing/Tools/_schemas"
 import { UnitInterval } from "@beep/schema/UnitInterval"
@@ -42,6 +42,7 @@ const stackSchemas: ReadonlyArray<S.Top> = [
   Position,
   UnitInterval,
   BM25Norm,
+  PositiveNumber,
   MarkRange
 ]
 

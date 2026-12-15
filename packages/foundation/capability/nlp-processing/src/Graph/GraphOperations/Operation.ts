@@ -124,7 +124,9 @@ export const pure = <A, B>(config: {
     operation: {
       name: config.name,
       run: (node) =>
-        Effect.forEach(config.f(node.data), makeNode(O.some(node.id), O.some(config.name)), { concurrency: 1 })
+        Effect.forEach(config.f(node.data), makeNode({ operation: O.some(config.name), parentId: O.some(node.id) }), {
+          concurrency: 1
+        })
     }
   })
 
@@ -139,6 +141,8 @@ export const pure = <A, B>(config: {
  * **Example** (Lowercase each leaf)
  *
  * ```ts
+ * import * as Str from "effect/String"
+ *
  * import { transform } from "@beep/nlp-processing/Graph/GraphOperations/Operation"
  * import { OperationCategory } from "@beep/nlp-processing/Graph/GraphOperations/Types"
  * import { iri } from "@beep/rdf/Registry"
@@ -146,7 +150,7 @@ export const pure = <A, B>(config: {
  *
  * const normalize = transform({
  *   name: TermIri.make(iri("operation:ToLowerCase")),
- *   f: (text: string) => text.toLowerCase()
+ *   f: (text: string): string => Str.toLowerCase(text)
  * })
  *
  * normalize.category === OperationCategory.Enum.Transformation
@@ -249,7 +253,7 @@ export const filter = <A>(config: {
  * import { iri } from "@beep/rdf/Registry"
  * import { TermIri } from "@beep/rdf/Term"
  *
- * const category = getCategory(transform({ name: TermIri.make(iri("operation:Trim")), f: Str.trim }))
+ * const category = getCategory(transform({ name: TermIri.make(iri("operation:Trim")), f: (text: string): string => Str.trim(text) }))
  *
  * category === OperationCategory.Enum.Transformation
  * // => true

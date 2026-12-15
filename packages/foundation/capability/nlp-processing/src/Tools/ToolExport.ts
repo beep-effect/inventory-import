@@ -101,6 +101,8 @@ export class ExportedToolError extends S.TaggedError<ExportedToolError, { readon
   },
   { description: "Failure raised while exporting or executing a positional NLP tool." }
 ) {
+  static readonly equivalence = S.toEquivalence(this)
+
   /**
    * Turns an unknown cause into an export-adapter error for the named tool.
    *
@@ -111,10 +113,29 @@ export class ExportedToolError extends S.TaggedError<ExportedToolError, { readon
   static readonly fromCause: {
     /**
      * Data-last: the tool name and message first, for a `mapError`.
+     *
+     * **Example** (Name the tool of a failure in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import { ExportedToolError } from "@beep/nlp-processing/Tools/ToolExport"
+     *
+     * pipe("timed out", ExportedToolError.fromCause("Tokenize", { message: "Tokenize timed out" })).toolName
+     * // => "Tokenize"
+     * ```
      */
     (toolName: string, options: { readonly message: string }): (cause: unknown) => ExportedToolError
     /**
      * Data-first: the cause, the tool name and the message.
+     *
+     * **Example** (Name the tool of a failure)
+     *
+     * ```ts
+     * import { ExportedToolError } from "@beep/nlp-processing/Tools/ToolExport"
+     *
+     * ExportedToolError.fromCause("timed out", "Tokenize", { message: "Tokenize timed out" }).message
+     * // => "Tokenize timed out"
+     * ```
      */
     (cause: unknown, toolName: string, options: { readonly message: string }): ExportedToolError
   } = dual(3, (cause: unknown, toolName: string, options: { readonly message: string }): ExportedToolError =>
@@ -134,7 +155,7 @@ export declare namespace ExportedToolError {
    */
   export interface Encoded {
     readonly _tag: "ExportedToolError"
-    readonly cause?: unknown
+    readonly cause?: S.Json
     readonly message: string
     readonly toolName: string
   }
@@ -195,7 +216,7 @@ const decodeToolParameters: {
   (args: ReadonlyArray<unknown>, target: DecodeTarget): Effect.Effect<S.Json, ExportedToolError>
 } = dual(2, (args: ReadonlyArray<unknown>, target: DecodeTarget): Effect.Effect<S.Json, ExportedToolError> => {
   const input = buildArgsObject(args, target.parameterNames)
-  return S.decodeUnknownEffect(target.tool.parametersSchema)(input).pipe(
+  return S.decodeEffect(target.tool.parametersSchema)(input).pipe(
     Effect.andThen(S.decodeUnknownEffect(S.Json)(input)),
     Obs.nlpStep("decodeToolParameters"),
     Effect.withSpan("ToolExport.decodeParameters"),
@@ -264,10 +285,9 @@ const buildExportedTool: {
       Effect.catchCause((cause) =>
         Obs.recordNlpFailure(cause, { "app.nlp.operation": "handle", "gen_ai.tool.name": tool.name }).pipe(
           Effect.andThen(
-            Effect.fail(
-              ExportedToolError.fromCause(cause, tool.name, {
-                message: `Tool ${tool.name} failed: ${Cause.pretty(cause)}`
-              })
+            cause.pipe(
+              ExportedToolError.fromCause(tool.name, { message: `Tool ${tool.name} failed: ${Cause.pretty(cause)}` }),
+              Effect.fail
             )
           )
         )

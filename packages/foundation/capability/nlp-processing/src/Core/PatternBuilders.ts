@@ -14,26 +14,28 @@
 
 import * as A from "effect/Array"
 import * as Chunk from "effect/Chunk"
-import { dual, identity } from "effect/Function"
+import { dual, identity, pipe } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
 import type { MarkRange, NamedEntityType, PatternElement, UniversalPOSTag } from "./Pattern.schema.ts"
-import { Pattern } from "./Pattern.schema.ts"
+import { EntityPatternElement, LiteralPatternElement, POSPatternElement, Pattern } from "./Pattern.schema.ts"
 
 type LiteralReplacer = (values: ReadonlyArray<string>) => PatternElement
 
-type MakeDualArgs =
-  | readonly [id: string, elements: ReadonlyArray<PatternElement>]
-  | readonly [elements: ReadonlyArray<PatternElement>, id: string]
+type MakePart = string | ReadonlyArray<PatternElement>
 
-const flattenChoices = (choices: ReadonlyArray<string | ReadonlyArray<string>>): ReadonlyArray<string> =>
+const flattenChoices = <C extends string>(choices: ReadonlyArray<C | ReadonlyArray<C>>): ReadonlyArray<C> =>
   A.flatMap(choices, (choice) => (P.isString(choice) ? A.of(choice) : choice))
 
 const plainChoices = (choices: ReadonlyArray<string | ReadonlyArray<string>>): ReadonlyArray<string> =>
   A.filter(flattenChoices(choices), Str.isNonEmpty)
+
+// The lone empty choice stands in for no choices at all, so the element's own check refuses it as before.
+const choicesOrBlank = <C extends string>(choices: ReadonlyArray<C>): readonly [C | "", ...ReadonlyArray<C | "">] =>
+  A.isReadonlyArrayNonEmpty(choices) ? choices : [""]
 
 const toElements = (pattern: Pattern): ReadonlyArray<PatternElement> => Chunk.toReadonlyArray(pattern.elements)
 
@@ -57,17 +59,18 @@ const withElements = ({
   readonly pattern: Pattern
 }): Pattern => Pattern.make({ elements, id: pattern.id, mark: O.none() })
 
-const isIdFirst = (args: MakeDualArgs): args is readonly [id: string, elements: ReadonlyArray<PatternElement>] =>
-  P.isString(A.headNonEmpty(args))
+const isElementList = (part: MakePart): part is ReadonlyArray<PatternElement> => !P.isString(part)
 
-const makeFromArgs = (args: MakeDualArgs): Pattern => {
-  if (isIdFirst(args)) {
-    const [id, elements] = args
-    return makePattern({ elements, id })
-  }
-  const [elements, id] = args
-  return makePattern({ elements, id })
-}
+// The identifier and the elements may come in either order; a missing identifier is refused by `Pattern.Id`.
+const makeFromParts = (first: MakePart, second: MakePart): Pattern =>
+  makePattern({
+    elements: pipe([first, second], A.findFirst(isElementList), O.getOrElse(A.empty<PatternElement>)),
+    id: pipe(
+      [first, second],
+      A.findFirst(P.isString),
+      O.getOrElse(() => Str.empty)
+    )
+  })
 
 /**
  * A part-of-speech element matching any of the given tags; an empty tag makes the element optional.
@@ -86,7 +89,7 @@ const makeFromArgs = (args: MakeDualArgs): Pattern => {
 export function pos(...tags: ReadonlyArray<UniversalPOSTag | "">): POSPatternElement
 export function pos(tags: ReadonlyArray<UniversalPOSTag | "">): POSPatternElement
 export function pos(...choices: ReadonlyArray<UniversalPOSTag | "" | ReadonlyArray<UniversalPOSTag | "">>) {
-  return Pattern.POS.decode({ _tag: "PosPatternElement", value: flattenChoices(choices) })
+  return POSPatternElement.make({ value: choicesOrBlank(flattenChoices(choices)) })
 }
 
 /**
@@ -105,7 +108,7 @@ export function pos(...choices: ReadonlyArray<UniversalPOSTag | "" | ReadonlyArr
 export function entity(...types: ReadonlyArray<NamedEntityType | "">): EntityPatternElement
 export function entity(types: ReadonlyArray<NamedEntityType | "">): EntityPatternElement
 export function entity(...choices: ReadonlyArray<NamedEntityType | "" | ReadonlyArray<NamedEntityType | "">>) {
-  return Pattern.Entity.decode({ _tag: "EntityPatternElement", value: flattenChoices(choices) })
+  return EntityPatternElement.make({ value: choicesOrBlank(flattenChoices(choices)) })
 }
 
 /**
@@ -129,7 +132,7 @@ export function entity(...choices: ReadonlyArray<NamedEntityType | "" | Readonly
 export function literal(...values: ReadonlyArray<string>): LiteralPatternElement
 export function literal(values: ReadonlyArray<string>): LiteralPatternElement
 export function literal(...choices: ReadonlyArray<string | ReadonlyArray<string>>) {
-  return Pattern.Literal.decode({ _tag: "LiteralPatternElement", value: plainChoices(choices) })
+  return LiteralPatternElement.make({ value: choicesOrBlank(plainChoices(choices)) })
 }
 
 /**
@@ -148,7 +151,7 @@ export function literal(...choices: ReadonlyArray<string | ReadonlyArray<string>
 export function optionalPos(...tags: ReadonlyArray<UniversalPOSTag>): POSPatternElement
 export function optionalPos(tags: ReadonlyArray<UniversalPOSTag>): POSPatternElement
 export function optionalPos(...choices: ReadonlyArray<UniversalPOSTag | ReadonlyArray<UniversalPOSTag>>) {
-  return Pattern.POS.decode({ _tag: "PosPatternElement", value: A.prepend(flattenChoices(choices), "") })
+  return POSPatternElement.make({ value: A.prepend(flattenChoices<UniversalPOSTag | "">(choices), "") })
 }
 
 /**
@@ -167,7 +170,7 @@ export function optionalPos(...choices: ReadonlyArray<UniversalPOSTag | Readonly
 export function optionalEntity(...types: ReadonlyArray<NamedEntityType>): EntityPatternElement
 export function optionalEntity(types: ReadonlyArray<NamedEntityType>): EntityPatternElement
 export function optionalEntity(...choices: ReadonlyArray<NamedEntityType | ReadonlyArray<NamedEntityType>>) {
-  return Pattern.Entity.decode({ _tag: "EntityPatternElement", value: A.prepend(flattenChoices(choices), "") })
+  return EntityPatternElement.make({ value: A.prepend(flattenChoices<NamedEntityType | "">(choices), "") })
 }
 
 /**
@@ -186,7 +189,7 @@ export function optionalEntity(...choices: ReadonlyArray<NamedEntityType | Reado
 export function optionalLiteral(...values: ReadonlyArray<string>): LiteralPatternElement
 export function optionalLiteral(values: ReadonlyArray<string>): LiteralPatternElement
 export function optionalLiteral(...choices: ReadonlyArray<string | ReadonlyArray<string>>) {
-  return Pattern.Literal.decode({ _tag: "LiteralPatternElement", value: A.prepend(plainChoices(choices), "") })
+  return LiteralPatternElement.make({ value: A.prepend(plainChoices(choices), "") })
 }
 
 /**
@@ -221,7 +224,7 @@ export const make: {
   (id: string): (elements: ReadonlyArray<PatternElement>) => Pattern
 } = dual(
   (args) => Num.isGreaterThanOrEqualTo(args.length, 2),
-  (...args: MakeDualArgs): Pattern => makeFromArgs(args)
+  (first: MakePart, second: MakePart): Pattern => makeFromParts(first, second)
 )
 
 /**

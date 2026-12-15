@@ -3,9 +3,11 @@ import { assertNone, assertSome, assertTrue, strictEqual } from "@effect/vitest/
 import * as Arbitrary from "effect/Arbitrary"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import * as Composition from "@beep/nlp-processing/Backend/Composition"
 import * as Backend from "@beep/nlp-processing/Backend/NLPBackend"
@@ -47,12 +49,12 @@ describe("withFallback", () => {
     "uses the secondary backend when the primary fails",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Backend.NLPBackendError> {
       const primary = stub({
-        capabilities: Backend.BackendCapabilities.make({ ...baseCapabilities, tokenization: true }),
+        capabilities: Backend.BackendCapabilities.make(Struct.assign(baseCapabilities, { tokenization: true })),
         name: "primary",
         tokenize: () => Effect.fail(Backend.operationError("primary", "tokenize", { reason: "boom" }))
       })
       const secondary = stub({
-        capabilities: Backend.BackendCapabilities.make({ ...baseCapabilities, ner: true }),
+        capabilities: Backend.BackendCapabilities.make(Struct.assign(baseCapabilities, { ner: true })),
         name: "secondary",
         tokenize: () => Effect.succeed(["fallback"])
       })
@@ -91,7 +93,7 @@ describe("withCaching", () => {
     [Arbitrary.schema(Composition.CachingOptions)],
     Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
       const encoded = yield* S.encodeEffect(Composition.CachingOptions)(value)
-      const decoded = yield* S.decodeUnknownEffect(Composition.CachingOptions)(encoded)
+      const decoded = yield* S.decodeEffect(Composition.CachingOptions)(encoded)
       assertTrue(equivalent(decoded, value))
     }),
     { arbitrary: fcRuns(50) }
@@ -100,7 +102,7 @@ describe("withCaching", () => {
   it("fills the capacity and the time to live when neither is given", () => {
     const defaults = Composition.CachingOptions.make({})
     strictEqual(defaults.capacity, 1024)
-    assertTrue(Duration.equals(defaults.timeToLive, Duration.minutes(10)))
+    assertTrue(defaults.timeToLive.pipe(Duration.equals(Duration.minutes(10))))
   })
 
   it.effect(
@@ -108,20 +110,17 @@ describe("withCaching", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Backend.NLPBackendError> {
       const calls = yield* Ref.make(0)
       const backend = stub({
-        capabilities: Backend.BackendCapabilities.make({ ...baseCapabilities, tokenization: true }),
+        capabilities: Backend.BackendCapabilities.make(Struct.assign(baseCapabilities, { tokenization: true })),
         name: "counting",
-        tokenize: (text) =>
-          Effect.as(
-            Ref.update(calls, (count) => count + 1),
-            [text]
-          )
+        tokenize: (text) => calls.pipe(Ref.update(Num.increment), Effect.as([text]))
       })
       const cached = yield* Composition.withCaching(backend, { capacity: 8 })
       const first = yield* cached.tokenize("hello")
       const second = yield* cached.tokenize("hello")
       expect(first).toStrictEqual(["hello"])
       expect(second).toStrictEqual(["hello"])
-      strictEqual(yield* Ref.get(calls), 1)
+      const callCount = yield* Ref.get(calls)
+      strictEqual(callCount, 1)
       strictEqual(cached.name, "cached(counting)")
     })
   )
@@ -131,7 +130,7 @@ describe("selectByCapability", () => {
   it("picks the first backend that supports the capability", () => {
     const a = stub({ capabilities: baseCapabilities, name: "a", tokenize: () => Effect.succeed([]) })
     const b = stub({
-      capabilities: Backend.BackendCapabilities.make({ ...baseCapabilities, ner: true }),
+      capabilities: Backend.BackendCapabilities.make(Struct.assign(baseCapabilities, { ner: true })),
       name: "b",
       tokenize: () => Effect.succeed([])
     })

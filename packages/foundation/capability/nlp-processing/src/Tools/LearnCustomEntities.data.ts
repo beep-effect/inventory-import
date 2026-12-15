@@ -4,7 +4,6 @@
  * @packageDocumentation
  */
 
-import * as Context from "effect/Context"
 import * as S from "effect/Schema"
 import * as Tool from "effect/ai/Tool"
 
@@ -12,6 +11,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { MarkRange } from "../Core/Pattern.schema.ts"
 import { $I } from "../internal/identity.ts"
+import { corpusWriteToolHints } from "../internal/toolHints.ts"
 import { AiToolError } from "./_schemas.schema.ts"
 
 // literal-case: the merge modes an AI tool caller sends, as the tool's published JSON Schema names them
@@ -93,10 +93,4 @@ export const LearnCustomEntities = Tool.make("LearnCustomEntities", {
   failureMode: "return",
   parameters: LearnCustomEntitiesParameters,
   success: S.toEncoded(LearnCustomEntitiesSuccess)
-}).annotateMerge(
-  Context.make(Tool.Readonly, false).pipe(
-    Context.add(Tool.Destructive, false),
-    Context.add(Tool.Idempotent, false),
-    Context.add(Tool.OpenWorld, false)
-  )
-)
+}).annotateMerge(corpusWriteToolHints)

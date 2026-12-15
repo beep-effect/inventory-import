@@ -214,7 +214,7 @@ export declare namespace POSPatternOption {
    *
    * @category models
    */
-  export type Encoded = readonly [UniversalPOSTag.Encoded | "", ...Array<UniversalPOSTag.Encoded | "">]
+  export type Encoded = readonly [UniversalPOSTag.Encoded | "", ...ReadonlyArray<UniversalPOSTag.Encoded | "">]
 }
 
 /**
@@ -247,7 +247,7 @@ export declare namespace EntityPatternOption {
    *
    * @category models
    */
-  export type Encoded = readonly [NamedEntityType.Encoded | "", ...Array<NamedEntityType.Encoded | "">]
+  export type Encoded = readonly [NamedEntityType.Encoded | "", ...ReadonlyArray<NamedEntityType.Encoded | "">]
 }
 
 /**
@@ -282,7 +282,7 @@ export declare namespace LiteralPatternOption {
    *
    * @category models
    */
-  export type Encoded = readonly [string, ...Array<string>]
+  export type Encoded = readonly [string, ...ReadonlyArray<string>]
 }
 
 /**
@@ -488,9 +488,9 @@ export declare namespace MarkRange {
  *
  * **Details**
  *
- * `Pattern.POS`, `Pattern.Entity` and `Pattern.Literal` are the element schemas with helpers: `decode` and `encode`
- * (each throws on a value its schema refuses), `is`, and `toBracketString`, which renders the choices as
- * `[ADJ|NOUN]`.
+ * `Pattern.POS`, `Pattern.Entity` and `Pattern.Literal` are the element schemas with two helpers: `is`, and
+ * `toBracketString`, which renders the choices as `[ADJ|NOUN]`. `Pattern.encode` and `Pattern.decode` answer an
+ * Effect that fails with the schema's error on a value it refuses.
  *
  * **Example** (Making a pattern)
  *
@@ -534,9 +534,10 @@ export class Pattern extends S.Opaque<Pattern, { readonly brand: unique symbol }
      * **Example** (Making identifiers in a map)
      *
      * ```ts
+     * import * as A from "effect/Array"
      * import { Pattern } from "@beep/nlp-processing/Core/Pattern"
      *
-     * ["a", "b"].map(Pattern.Id()) // => ["a", "b"]
+     * A.map(["a", "b"], Pattern.Id()) // => ["a", "b"]
      * ```
      */
     (): (id: string) => PatternId
@@ -564,49 +565,43 @@ export class Pattern extends S.Opaque<Pattern, { readonly brand: unique symbol }
   static readonly Element = PatternElement
 
   /**
-   * The POS element schema, with its decode, encode, guard and bracket rendering.
+   * The POS element schema, with its guard and bracket rendering.
    *
    * @category models
    */
   static readonly POS = POSPatternElement.pipe(
     withStatics(() => ({
-      decode: S.decodeUnknownSync(POSPatternElement),
-      encode: S.encodeSync(POSPatternElement),
       is: S.is(POSPatternElement),
       toBracketString: (value: POSPatternOption): string => renderBracketString(value)
     }))
   )
 
   /**
-   * The entity element schema, with its decode, encode, guard and bracket rendering.
+   * The entity element schema, with its guard and bracket rendering.
    *
    * @category models
    */
   static readonly Entity = EntityPatternElement.pipe(
     withStatics(() => ({
-      decode: S.decodeUnknownSync(EntityPatternElement),
-      encode: S.encodeSync(EntityPatternElement),
       is: S.is(EntityPatternElement),
       toBracketString: (value: EntityPatternOption): string => renderBracketString(value)
     }))
   )
 
   /**
-   * The literal element schema, with its decode, encode, guard and bracket rendering.
+   * The literal element schema, with its guard and bracket rendering.
    *
    * @category models
    */
   static readonly Literal = LiteralPatternElement.pipe(
     withStatics(() => ({
-      decode: S.decodeUnknownSync(LiteralPatternElement),
-      encode: S.encodeSync(LiteralPatternElement),
       is: S.is(LiteralPatternElement),
       toBracketString: (value: LiteralPatternOption): string => renderBracketString(value)
     }))
   )
 
   /**
-   * Encodes a pattern to its wire form, throwing on a pattern its schema refuses.
+   * Encodes a pattern to its wire form, failing with the schema's error on a pattern it refuses.
    *
    * @category converting
    */
@@ -618,6 +613,7 @@ export class Pattern extends S.Opaque<Pattern, { readonly brand: unique symbol }
      *
      * ```ts
      * import * as Chunk from "effect/Chunk"
+     * import * as Effect from "effect/Effect"
      * import { pipe } from "effect/Function"
      * import { LiteralPatternElement, Pattern } from "@beep/nlp-processing/Core/Pattern"
      *
@@ -625,10 +621,10 @@ export class Pattern extends S.Opaque<Pattern, { readonly brand: unique symbol }
      *   elements: Chunk.of(LiteralPatternElement.make({ value: ["Effect"] })),
      *   id: Pattern.Id("effect-token")
      * })
-     * pipe(pattern, Pattern.encode()).id // => "effect-token"
+     * pipe(pattern, Pattern.encode(), Effect.runSync).id // => "effect-token"
      * ```
      */
-    (): (pattern: Pattern) => Pattern.Encoded
+    (): (pattern: Pattern) => Effect.Effect<Pattern.Encoded, S.SchemaError>
     /**
      * Data-first: the pattern in one call.
      *
@@ -636,23 +632,26 @@ export class Pattern extends S.Opaque<Pattern, { readonly brand: unique symbol }
      *
      * ```ts
      * import * as Chunk from "effect/Chunk"
+     * import * as Effect from "effect/Effect"
      * import { LiteralPatternElement, Pattern } from "@beep/nlp-processing/Core/Pattern"
      *
      * const pattern = Pattern.make({
      *   elements: Chunk.of(LiteralPatternElement.make({ value: ["Effect"] })),
      *   id: Pattern.Id("effect-token")
      * })
-     * Pattern.encode(pattern)._tag // => "Pattern"
+     * Pattern.encode(pattern).pipe(Effect.runSync)._tag // => "Pattern"
      * ```
      */
-    (pattern: Pattern): Pattern.Encoded
-  } = dual<() => (pattern: Pattern) => Pattern.Encoded, (pattern: Pattern) => Pattern.Encoded>(
-    isCalledWithData,
-    (pattern: Pattern): Pattern.Encoded => S.encodeSync(Pattern)(pattern)
+    (pattern: Pattern): Effect.Effect<Pattern.Encoded, S.SchemaError>
+  } = dual<
+    () => (pattern: Pattern) => Effect.Effect<Pattern.Encoded, S.SchemaError>,
+    (pattern: Pattern) => Effect.Effect<Pattern.Encoded, S.SchemaError>
+  >(isCalledWithData, (pattern: Pattern): Effect.Effect<Pattern.Encoded, S.SchemaError> =>
+    S.encodeEffect(Pattern)(pattern)
   )
 
   /**
-   * Decodes a pattern from its wire form, throwing on a form its schema refuses.
+   * Decodes a pattern from its wire form, failing with the schema's error on a form it refuses.
    *
    * @category converting
    */
@@ -664,18 +663,18 @@ export class Pattern extends S.Opaque<Pattern, { readonly brand: unique symbol }
      *
      * ```ts
      * import * as Chunk from "effect/Chunk"
+     * import * as Effect from "effect/Effect"
      * import { pipe } from "effect/Function"
-     * import { Pattern } from "@beep/nlp-processing/Core/Pattern"
+     * import { LiteralPatternElement, Pattern } from "@beep/nlp-processing/Core/Pattern"
      *
-     * const encoded = {
-     *   _tag: "Pattern" as const,
-     *   elements: Chunk.of({ _tag: "LiteralPatternElement" as const, value: ["Effect"] as const }),
-     *   id: "effect-token"
-     * }
-     * pipe(encoded, Pattern.decode()).id // => "effect-token"
+     * const pattern = Pattern.make({
+     *   elements: Chunk.of(LiteralPatternElement.make({ value: ["Effect"] })),
+     *   id: Pattern.Id("effect-token")
+     * })
+     * pipe(pattern, Pattern.encode(), Effect.flatMap(Pattern.decode()), Effect.runSync).id // => "effect-token"
      * ```
      */
-    (): (input: Pattern.Encoded) => Pattern
+    (): (input: Pattern.Encoded) => Effect.Effect<Pattern, S.SchemaError>
     /**
      * Data-first: the wire form in one call.
      *
@@ -683,21 +682,22 @@ export class Pattern extends S.Opaque<Pattern, { readonly brand: unique symbol }
      *
      * ```ts
      * import * as Chunk from "effect/Chunk"
-     * import { Pattern } from "@beep/nlp-processing/Core/Pattern"
+     * import * as Effect from "effect/Effect"
+     * import { LiteralPatternElement, Pattern } from "@beep/nlp-processing/Core/Pattern"
      *
-     * const encoded = {
-     *   _tag: "Pattern" as const,
-     *   elements: Chunk.of({ _tag: "LiteralPatternElement" as const, value: ["Effect"] as const }),
-     *   id: "effect-token"
-     * }
-     * Pattern.decode(encoded).id // => "effect-token"
+     * const pattern = Pattern.make({
+     *   elements: Chunk.of(LiteralPatternElement.make({ value: ["Effect"] })),
+     *   id: Pattern.Id("effect-token")
+     * })
+     * const encoded = Pattern.encode(pattern).pipe(Effect.runSync)
+     * Pattern.decode(encoded).pipe(Effect.runSync).id // => "effect-token"
      * ```
      */
-    (input: Pattern.Encoded): Pattern
-  } = dual<() => (input: Pattern.Encoded) => Pattern, (input: Pattern.Encoded) => Pattern>(
-    isCalledWithData,
-    (input: Pattern.Encoded): Pattern => S.decodeSync(Pattern)(input)
-  )
+    (input: Pattern.Encoded): Effect.Effect<Pattern, S.SchemaError>
+  } = dual<
+    () => (input: Pattern.Encoded) => Effect.Effect<Pattern, S.SchemaError>,
+    (input: Pattern.Encoded) => Effect.Effect<Pattern, S.SchemaError>
+  >(isCalledWithData, (input: Pattern.Encoded): Effect.Effect<Pattern, S.SchemaError> => S.decodeEffect(Pattern)(input))
 
   /**
    * Whether a value is a pattern.

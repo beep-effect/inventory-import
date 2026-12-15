@@ -15,13 +15,11 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import { iri } from "@beep/rdf/Registry"
 import { TermIri } from "@beep/rdf/Term"
-import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import * as Backend from "../../Backend/NLPBackend.ts"
 import { $I } from "../../internal/identity.ts"
@@ -38,27 +36,6 @@ const lemmatizeTerm = TermIri.make(iri("operation:Lemmatize"))
 const extractEntitiesTerm = TermIri.make(iri("operation:ExtractEntities"))
 const parseDependenciesTerm = TermIri.make(iri("operation:ParseDependencies"))
 const extractRelationsTerm = TermIri.make(iri("operation:ExtractRelations"))
-
-/** A leaf's text in lower case. */
-const LowerCaseText = S.String.pipe(
-  S.decodeTo(S.String, SchemaTransformation.toLowerCase()),
-  $I.annotate("LowerCaseText", { description: "A leaf's text in lower case" }),
-  withStatics((schema) => ({ decodeSync: S.decodeSync(schema) }))
-)
-
-/** A leaf's text in upper case. */
-const UpperCaseText = S.String.pipe(
-  S.decodeTo(S.String, SchemaTransformation.toUpperCase()),
-  $I.annotate("UpperCaseText", { description: "A leaf's text in upper case" }),
-  withStatics((schema) => ({ decodeSync: S.decodeSync(schema) }))
-)
-
-/** A leaf's text without leading and trailing whitespace. */
-const TrimmedText = S.String.pipe(
-  S.decodeTo(S.String, SchemaTransformation.trim()),
-  $I.annotate("TrimmedText", { description: "A leaf's text without leading and trailing whitespace" }),
-  withStatics((schema) => ({ decodeSync: S.decodeSync(schema) }))
-)
 
 const toLowerCaseTerm = TermIri.make(iri("operation:ToLowerCase"))
 const toUpperCaseTerm = TermIri.make(iri("operation:ToUpperCase"))
@@ -81,7 +58,9 @@ const backendStep = <B>(step: {
       ): Effect.fn.Return<ReadonlyArray<GraphNode<B>>, Backend.NLPBackendError, Backend.NLPBackend> {
         const backend = yield* Backend.NLPBackend
         const values = yield* step.read(backend)(node.data)
-        return yield* Effect.forEach(values, makeNode(O.some(node.id), O.some(step.name)), { concurrency: 1 })
+        return yield* Effect.forEach(values, makeNode({ operation: O.some(step.name), parentId: O.some(node.id) }), {
+          concurrency: 1
+        })
       })
     }
   })
@@ -282,7 +261,7 @@ export const extractRelations: Op.GraphOperation<string, RelationNode, Backend.N
  * @category constants
  */
 export const toLowerCase: Op.GraphOperation<string, string> = Op.transform({
-  f: LowerCaseText.decodeSync,
+  f: (text: string): string => Str.toLowerCase(text),
   name: toLowerCaseTerm
 })
 
@@ -301,7 +280,7 @@ export const toLowerCase: Op.GraphOperation<string, string> = Op.transform({
  * @category constants
  */
 export const toUpperCase: Op.GraphOperation<string, string> = Op.transform({
-  f: UpperCaseText.decodeSync,
+  f: (text: string): string => Str.toUpperCase(text),
   name: toUpperCaseTerm
 })
 
@@ -320,7 +299,7 @@ export const toUpperCase: Op.GraphOperation<string, string> = Op.transform({
  * @category constants
  */
 export const trim: Op.GraphOperation<string, string> = Op.transform({
-  f: TrimmedText.decodeSync,
+  f: (text: string): string => Str.trim(text),
   name: trimTerm
 })
 

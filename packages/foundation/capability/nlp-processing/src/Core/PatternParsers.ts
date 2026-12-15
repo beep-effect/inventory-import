@@ -27,10 +27,10 @@ import {
   EntityPatternOption,
   LiteralPatternElement,
   LiteralPatternOption,
-  Pattern,
-  PatternElement,
   POSPatternElement,
-  POSPatternOption
+  POSPatternOption,
+  Pattern,
+  PatternElement
 } from "./Pattern.schema.ts"
 
 const isEntityPatternOption = S.is(EntityPatternOption)
@@ -49,16 +49,21 @@ const parseBracketValues = (input: string): O.Option<A.NonEmptyReadonlyArray<str
   )
 
 const decodePOSPatternElement = (input: string): O.Option<POSPatternElement> =>
-  O.map(O.filter(parseBracketValues(input), isPOSPatternOption), (parts) => POSPatternElement.make({ value: parts }))
+  parseBracketValues(input).pipe(
+    O.filter(isPOSPatternOption),
+    O.map((parts) => POSPatternElement.make({ value: parts }))
+  )
 
 const decodeEntityPatternElement = (input: string): O.Option<EntityPatternElement> =>
-  O.map(O.filter(parseBracketValues(input), isEntityPatternOption), (parts) =>
-    EntityPatternElement.make({ value: parts })
+  parseBracketValues(input).pipe(
+    O.filter(isEntityPatternOption),
+    O.map((parts) => EntityPatternElement.make({ value: parts }))
   )
 
 const decodeLiteralPatternElement = (input: string): O.Option<LiteralPatternElement> =>
-  O.map(O.filter(parseBracketValues(input), isLiteralPatternOption), (parts) =>
-    LiteralPatternElement.make({ value: parts })
+  parseBracketValues(input).pipe(
+    O.filter(isLiteralPatternOption),
+    O.map((parts) => LiteralPatternElement.make({ value: parts }))
   )
 
 const encodePatternElement = Match.type<PatternElement.Encoded>().pipe(
@@ -89,10 +94,11 @@ const decodePatternElement = (input: string): Effect.Effect<PatternElement, Sche
  * **Example** (Decoding a POS bracket string)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  * import { BracketStringToPOSPatternElement } from "@beep/nlp-processing/Core/PatternParsers"
  *
- * S.decodeUnknownSync(BracketStringToPOSPatternElement)("[ADJ|NOUN]").value // => ["ADJ", "NOUN"]
+ * S.decodeEffect(BracketStringToPOSPatternElement)("[ADJ|NOUN]").pipe(Effect.runSync).value // => ["ADJ", "NOUN"]
  * ```
  *
  * @category models
@@ -100,8 +106,9 @@ const decodePatternElement = (input: string): Effect.Effect<PatternElement, Sche
 export const BracketStringToPOSPatternElement = S.String.pipe(
   S.decodeTo(POSPatternElement, {
     decode: SchemaGetter.transformEffect((input: string) =>
-      Effect.mapError(Effect.fromOption(decodePOSPatternElement(input)), () =>
-        invalidBracketString("POS pattern must be bracketed and contain valid wink POS tags.")
+      decodePOSPatternElement(input).pipe(
+        Effect.fromOption,
+        Effect.mapError(() => invalidBracketString("POS pattern must be bracketed and contain valid wink POS tags."))
       )
     ),
     encode: SchemaGetter.transform((element: POSPatternElement.Encoded) => Pattern.POS.toBracketString(element.value))
@@ -128,10 +135,11 @@ export declare namespace BracketStringToPOSPatternElement {
  * **Example** (Decoding an entity bracket string)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  * import { BracketStringToEntityPatternElement } from "@beep/nlp-processing/Core/PatternParsers"
  *
- * S.decodeUnknownSync(BracketStringToEntityPatternElement)("[DATE|TIME]").value // => ["DATE", "TIME"]
+ * S.decodeEffect(BracketStringToEntityPatternElement)("[DATE|TIME]").pipe(Effect.runSync).value // => ["DATE", "TIME"]
  * ```
  *
  * @category models
@@ -139,8 +147,11 @@ export declare namespace BracketStringToPOSPatternElement {
 export const BracketStringToEntityPatternElement = S.String.pipe(
   S.decodeTo(EntityPatternElement, {
     decode: SchemaGetter.transformEffect((input: string) =>
-      Effect.mapError(Effect.fromOption(decodeEntityPatternElement(input)), () =>
-        invalidBracketString("Entity pattern must be bracketed and contain valid wink entity types.")
+      decodeEntityPatternElement(input).pipe(
+        Effect.fromOption,
+        Effect.mapError(() =>
+          invalidBracketString("Entity pattern must be bracketed and contain valid wink entity types.")
+        )
       )
     ),
     encode: SchemaGetter.transform((element: EntityPatternElement.Encoded) =>
@@ -169,10 +180,11 @@ export declare namespace BracketStringToEntityPatternElement {
  * **Example** (Decoding a literal bracket string)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  * import { BracketStringToLiteralPatternElement } from "@beep/nlp-processing/Core/PatternParsers"
  *
- * S.decodeUnknownSync(BracketStringToLiteralPatternElement)("[|Apple]").value // => ["", "Apple"]
+ * S.decodeEffect(BracketStringToLiteralPatternElement)("[|Apple]").pipe(Effect.runSync).value // => ["", "Apple"]
  * ```
  *
  * @category models
@@ -180,8 +192,11 @@ export declare namespace BracketStringToEntityPatternElement {
 export const BracketStringToLiteralPatternElement = S.String.pipe(
   S.decodeTo(LiteralPatternElement, {
     decode: SchemaGetter.transformEffect((input: string) =>
-      Effect.mapError(Effect.fromOption(decodeLiteralPatternElement(input)), () =>
-        invalidBracketString("Literal pattern must be bracketed and contain non-empty literal choices.")
+      decodeLiteralPatternElement(input).pipe(
+        Effect.fromOption,
+        Effect.mapError(() =>
+          invalidBracketString("Literal pattern must be bracketed and contain non-empty literal choices.")
+        )
       )
     ),
     encode: SchemaGetter.transform((element: LiteralPatternElement.Encoded) =>
@@ -210,10 +225,11 @@ export declare namespace BracketStringToLiteralPatternElement {
  * **Example** (Decoding any bracket string)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  * import { BracketStringToPatternElement } from "@beep/nlp-processing/Core/PatternParsers"
  *
- * S.decodeUnknownSync(BracketStringToPatternElement)("[DATE]")._tag // => "EntityPatternElement"
+ * S.decodeEffect(BracketStringToPatternElement)("[DATE]").pipe(Effect.runSync)._tag // => "EntityPatternElement"
  * ```
  *
  * @category models
@@ -245,10 +261,11 @@ export declare namespace BracketStringToPatternElement {
  * **Example** (Decoding several bracket strings)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  * import { PatternElementsFromString } from "@beep/nlp-processing/Core/PatternParsers"
  *
- * S.decodeUnknownSync(PatternElementsFromString)(["[ADJ]", "[|the]"]).length // => 2
+ * S.decodeEffect(PatternElementsFromString)(["[ADJ]", "[|the]"]).pipe(Effect.runSync).length // => 2
  * ```
  *
  * @category models
@@ -267,22 +284,29 @@ export declare namespace PatternElementsFromString {
    *
    * @category models
    */
-  export type Encoded = readonly [string, ...Array<string>]
+  export type Encoded = readonly [string, ...ReadonlyArray<string>]
 }
 
 /**
- * Reads pattern elements from a non-empty list of bracket strings, in order, throwing on a list it cannot read.
+ * Reads pattern elements from a non-empty list of bracket strings, in order, failing with the schema's error on a list
+ * it cannot read.
  *
  * **Example** (Reading mixed bracket strings)
  *
  * ```ts
+ * import * as A from "effect/Array"
+ * import * as Effect from "effect/Effect"
  * import { PatternFromString } from "@beep/nlp-processing/Core/PatternParsers"
  *
- * PatternFromString(["[ADJ|NOUN]", "[DATE]", "[|the]"]).map((element) => element._tag)
+ * PatternFromString(["[ADJ|NOUN]", "[DATE]", "[|the]"]).pipe(
+ *   Effect.map(A.map((element) => element._tag)),
+ *   Effect.runSync
+ * )
  * // => ["PosPatternElement", "EntityPatternElement", "LiteralPatternElement"]
  * ```
  *
  * @category converting
  */
-export const PatternFromString: (input: unknown) => PatternElementsFromString =
-  S.decodeUnknownSync(PatternElementsFromString)
+export const PatternFromString: (
+  input: PatternElementsFromString.Encoded
+) => Effect.Effect<PatternElementsFromString, S.SchemaError> = S.decodeEffect(PatternElementsFromString)

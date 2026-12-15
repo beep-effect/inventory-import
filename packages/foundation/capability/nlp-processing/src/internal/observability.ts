@@ -54,6 +54,18 @@ export const noteNlpStep = (operation: string): Effect.Effect<void> => Span.note
 export const recordNlpCacheLookup = (hit: boolean): Effect.Effect<void> =>
   Span.note({ "app.nlp.cache": hit ? NlpCacheResult.Enum.Hit : NlpCacheResult.Enum.Miss })
 
+type Noted = Effect.Effect<void>
+
+type RecordCause = <E>(cause: Cause.Cause<E>) => Noted
+
+interface CauseNote {
+  readonly attributes: SpanAttributes
+  readonly cause: Cause.Cause<unknown>
+}
+
+const causeRecorder = (record: (note: CauseNote) => Noted) =>
+  dual(2, <E>(cause: Cause.Cause<E>, attributes: SpanAttributes): Noted => record({ attributes, cause }))
+
 /**
  * Says that a primary backend failed and the secondary is asked: a Warn line naming the failure, and the fallback on
  * the current span.
@@ -63,13 +75,38 @@ export const recordNlpCacheLookup = (hit: boolean): Effect.Effect<void> =>
 export const recordNlpBackendFallback: {
   /**
    * Data-last: the step's attributes first, for a `catchCause` handler.
+   *
+   * **Example** (Record a fallback in a pipe)
+   *
+   * ```ts
+   * import * as Cause from "effect/Cause"
+   * import * as Effect from "effect/Effect"
+   *
+   * import { recordNlpBackendFallback } from "./observability.ts"
+   *
+   * Cause.fail("down").pipe(recordNlpBackendFallback({ "app.nlp.operation": "tokenize" }), Effect.isEffect)
+   * // => true
+   * ```
    */
-  (attributes: SpanAttributes): <E>(cause: Cause.Cause<E>) => Effect.Effect<void>
+  (attributes: SpanAttributes): RecordCause
   /**
    * Data-first: the cause and the step's attributes.
+   *
+   * **Example** (Record a fallback)
+   *
+   * ```ts
+   * import * as Cause from "effect/Cause"
+   * import * as Effect from "effect/Effect"
+   *
+   * import { recordNlpBackendFallback } from "./observability.ts"
+   *
+   * const cause = Cause.fail("down")
+   * recordNlpBackendFallback(cause, { "app.nlp.operation": "tokenize" }).pipe(Effect.isEffect)
+   * // => true
+   * ```
    */
-  <E>(cause: Cause.Cause<E>, attributes: SpanAttributes): Effect.Effect<void>
-} = dual(2, <E>(cause: Cause.Cause<E>, attributes: SpanAttributes): Effect.Effect<void> =>
+  <E>(cause: Cause.Cause<E>, attributes: SpanAttributes): Noted
+} = causeRecorder(({ attributes, cause }) =>
   Span.note({ ...attributes, "app.nlp.fallback": true }).pipe(
     Effect.andThen(
       Effect.logWarning("nlp backend fallback").pipe(
@@ -87,13 +124,38 @@ export const recordNlpBackendFallback: {
 export const recordNlpFailure: {
   /**
    * Data-last: the step's attributes first, for a `catchCause` handler.
+   *
+   * **Example** (Record a failure in a pipe)
+   *
+   * ```ts
+   * import * as Cause from "effect/Cause"
+   * import * as Effect from "effect/Effect"
+   *
+   * import { recordNlpFailure } from "./observability.ts"
+   *
+   * Cause.fail("bad input").pipe(recordNlpFailure({ "app.nlp.operation": "tokenize" }), Effect.isEffect)
+   * // => true
+   * ```
    */
-  (attributes: SpanAttributes): <E>(cause: Cause.Cause<E>) => Effect.Effect<void>
+  (attributes: SpanAttributes): RecordCause
   /**
    * Data-first: the cause and the step's attributes.
+   *
+   * **Example** (Record a failure)
+   *
+   * ```ts
+   * import * as Cause from "effect/Cause"
+   * import * as Effect from "effect/Effect"
+   *
+   * import { recordNlpFailure } from "./observability.ts"
+   *
+   * const cause = Cause.fail("bad input")
+   * recordNlpFailure(cause, { "app.nlp.operation": "tokenize" }).pipe(Effect.isEffect)
+   * // => true
+   * ```
    */
-  <E>(cause: Cause.Cause<E>, attributes: SpanAttributes): Effect.Effect<void>
-} = dual(2, <E>(cause: Cause.Cause<E>, attributes: SpanAttributes): Effect.Effect<void> =>
+  <E>(cause: Cause.Cause<E>, attributes: SpanAttributes): Noted
+} = causeRecorder(({ attributes, cause }) =>
   Span.note({ ...attributes, ...Span.outcomeOf(cause) }).pipe(
     Effect.andThen(
       Effect.logError("nlp operation failed").pipe(Span.logAnnotations({ ...attributes, ...Span.outcomeOf(cause) }))

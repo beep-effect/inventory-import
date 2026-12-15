@@ -65,7 +65,9 @@ export class GraphCycleError extends S.TaggedError<GraphCycleError, { readonly b
     parentIndex: S.Finite.pipe(S.annotateKey({ description: "The node the refused children hang from" }))
   },
   { description: "Raised when a text-graph change would create a cycle" }
-) {}
+) {
+  static readonly equivalence = S.toEquivalence(this)
+}
 
 export declare namespace GraphCycleError {
   /**
@@ -108,10 +110,12 @@ interface TextNodeFields {
 export const makeTextNode = (fields: TextNodeFields): Effect.Effect<TextNode> =>
   Effect.map(Clock.currentTimeMillis, (timestamp) =>
     TextNode.make(
-      O.match(fields.operation, {
-        onNone: () => ({ text: fields.text, timestamp, type: fields.type }),
-        onSome: (operation) => ({ operation, text: fields.text, timestamp, type: fields.type })
-      })
+      fields.operation.pipe(
+        O.match({
+          onNone: () => ({ text: fields.text, timestamp, type: fields.type }),
+          onSome: (operation) => ({ operation, text: fields.text, timestamp, type: fields.type })
+        })
+      )
     )
   )
 
@@ -284,12 +288,12 @@ export const addChildren: {
    */
   (graph: TextGraph, options: AddChildrenOptions): Effect.Effect<TextGraph, GraphCycleError>
 } = dual(2, (graph: TextGraph, options: AddChildrenOptions): Effect.Effect<TextGraph, GraphCycleError> => {
-  const candidate = Graph.mutate(graph, (mutable) =>
+  const candidate = Graph.mutate(graph, (mutable) => {
     A.forEach(options.children, (child) => {
       const childIndex = Graph.addNode(mutable, child)
       Graph.addEdge(mutable, options.parentIndex, childIndex, TextEdge.make({ relation: options.relation }))
     })
-  )
+  })
   return Graph.isAcyclic(candidate)
     ? Effect.succeed(candidate)
     : Effect.fail(GraphCycleError.make({ parentIndex: options.parentIndex }))
@@ -330,8 +334,9 @@ export const tokenizeNodes = Effect.fn("TextGraph.tokenizeNodes")(function* (
     sentenceEntries,
     () => graph,
     (current, [sentenceIndex, sentence]) =>
-      A.some(getChildren(current, sentenceIndex), (childIndex) =>
-        O.exists(Graph.getNode(current, childIndex), TextNode.guards.Token)
+      current.pipe(
+        getChildren(sentenceIndex),
+        A.some((childIndex) => current.pipe(Graph.getNode(childIndex), O.exists(TextNode.guards.Token)))
       )
         ? Effect.succeed(current)
         : Tok.tokenize(sentence.text).pipe(
@@ -344,9 +349,9 @@ export const tokenizeNodes = Effect.fn("TextGraph.tokenizeNodes")(function* (
               )
             ),
             Effect.map((tokenNodes) =>
-              Graph.mutate(current, (mutable) =>
+              Graph.mutate(current, (mutable) => {
                 addContained(mutable, { children: tokenNodes, parentIndex: sentenceIndex })
-              )
+              })
             )
           )
   )
@@ -365,14 +370,22 @@ const rebuild: {
 } = dual(2, (graph: TextGraph, steps: RebuildSteps): TextGraph => {
   const indexMap = MutableHashMap.empty<Graph.NodeIndex, Graph.NodeIndex>()
   return Graph.directed<TextNode, TextEdge>((mutable) => {
-    A.forEach(A.fromIterable(Graph.entries(Graph.nodes(graph))), ([oldIndex, node]) => {
-      if (steps.keep(node)) MutableHashMap.set(indexMap, oldIndex, Graph.addNode(mutable, steps.transform(node)))
-    })
-    A.forEach(A.fromIterable(Graph.values(Graph.edges(graph))), (edge) => {
-      const from = MutableHashMap.get(indexMap, edge.source)
-      const to = MutableHashMap.get(indexMap, edge.target)
-      if (O.isSome(from) && O.isSome(to)) Graph.addEdge(mutable, from.value, to.value, edge.data)
-    })
+    graph.pipe(
+      Graph.nodes,
+      Graph.entries,
+      A.forEach(([oldIndex, node]) => {
+        if (steps.keep(node)) MutableHashMap.set(indexMap, oldIndex, Graph.addNode(mutable, steps.transform(node)))
+      })
+    )
+    graph.pipe(
+      Graph.edges,
+      Graph.values,
+      A.forEach((edge) => {
+        const from = MutableHashMap.get(indexMap, edge.source)
+        const to = MutableHashMap.get(indexMap, edge.target)
+        if (O.isSome(from) && O.isSome(to)) Graph.addEdge(mutable, from.value, to.value, edge.data)
+      })
+    )
   })
 })
 
@@ -420,7 +433,7 @@ export const mapNodes: {
 /**
  * A graph of the nodes that pass `predicate`, with the edges between them.
  *
- * @category filtering
+ * @category combinators
  */
 export const filterNodes: {
   /**
@@ -462,8 +475,15 @@ export const filterNodes: {
 const isTraversalDataFirst = (args: IArguments): boolean =>
   args.length >= 2 || (args.length === 1 && P.isNotUndefined(args[0]) && !A.isArray(args[0]))
 
-const searchFrom = (start: ReadonlyArray<Graph.NodeIndex> | undefined): Graph.SearchConfig =>
+type StartNodes = ReadonlyArray<Graph.NodeIndex>
+
+type TextWalker = Graph.NodeWalker<TextNode>
+
+const searchFrom = (start: StartNodes | undefined): Graph.SearchConfig =>
   P.isUndefined(start) ? {} : { start: A.fromIterable(start) }
+
+const walkWith = (search: (graph: TextGraph, config: Graph.SearchConfig) => TextWalker) =>
+  dual(isTraversalDataFirst, (graph: TextGraph, start?: StartNodes): TextWalker => search(graph, searchFrom(start)))
 
 /**
  * A depth-first walk of the graph, from the given start nodes.
@@ -472,7 +492,7 @@ const searchFrom = (start: ReadonlyArray<Graph.NodeIndex> | undefined): Graph.Se
  *
  * With no start nodes the walk is empty, as `effect/Graph`'s is.
  *
- * @category traversing
+ * @category getters
  */
 export const dfs: {
   /**
@@ -490,7 +510,7 @@ export const dfs: {
    * // => [0]
    * ```
    */
-  (start?: ReadonlyArray<Graph.NodeIndex>): (graph: TextGraph) => Graph.NodeWalker<TextNode>
+  (start?: StartNodes): (graph: TextGraph) => TextWalker
   /**
    * Data-first: the graph, then the start nodes.
    *
@@ -506,10 +526,8 @@ export const dfs: {
    * // => [0]
    * ```
    */
-  (graph: TextGraph, start?: ReadonlyArray<Graph.NodeIndex>): Graph.NodeWalker<TextNode>
-} = dual(isTraversalDataFirst, (graph: TextGraph, start?: ReadonlyArray<Graph.NodeIndex>): Graph.NodeWalker<TextNode> =>
-  Graph.dfs(graph, searchFrom(start))
-)
+  (graph: TextGraph, start?: StartNodes): TextWalker
+} = walkWith(Graph.dfs)
 
 /**
  * A breadth-first walk of the graph, from the given start nodes.
@@ -518,7 +536,7 @@ export const dfs: {
  *
  * With no start nodes the walk is empty, as `effect/Graph`'s is.
  *
- * @category traversing
+ * @category getters
  */
 export const bfs: {
   /**
@@ -536,7 +554,7 @@ export const bfs: {
    * // => [0]
    * ```
    */
-  (start?: ReadonlyArray<Graph.NodeIndex>): (graph: TextGraph) => Graph.NodeWalker<TextNode>
+  (start?: StartNodes): (graph: TextGraph) => TextWalker
   /**
    * Data-first: the graph, then the start nodes.
    *
@@ -552,10 +570,8 @@ export const bfs: {
    * // => [0]
    * ```
    */
-  (graph: TextGraph, start?: ReadonlyArray<Graph.NodeIndex>): Graph.NodeWalker<TextNode>
-} = dual(isTraversalDataFirst, (graph: TextGraph, start?: ReadonlyArray<Graph.NodeIndex>): Graph.NodeWalker<TextNode> =>
-  Graph.bfs(graph, searchFrom(start))
-)
+  (graph: TextGraph, start?: StartNodes): TextWalker
+} = walkWith(Graph.bfs)
 
 /**
  * A topological walk of the graph: each parent before its children.
@@ -571,9 +587,9 @@ export const bfs: {
  * // => [0]
  * ```
  *
- * @category traversing
+ * @category getters
  */
-export const topo = (graph: TextGraph): Graph.NodeWalker<TextNode> => Graph.topo(graph)
+export const topo = (graph: TextGraph): TextWalker => Graph.topo(graph)
 
 /**
  * Every node of the graph, in index order.
@@ -590,7 +606,8 @@ export const topo = (graph: TextGraph): Graph.NodeWalker<TextNode> => Graph.topo
  *
  * @category getters
  */
-export const toArray = (graph: TextGraph): ReadonlyArray<TextNode> => A.fromIterable(Graph.values(Graph.nodes(graph)))
+export const toArray = (graph: TextGraph): ReadonlyArray<TextNode> =>
+  graph.pipe(Graph.nodes, Graph.values, A.fromIterable)
 
 /**
  * How many nodes the graph holds.
@@ -627,7 +644,7 @@ export const edgeCount = (graph: TextGraph): number => Graph.edgeCount(graph)
 /**
  * The indices of every node of one type.
  *
- * @category filtering
+ * @category getters
  */
 export const findNodesByType: {
   /**
@@ -678,7 +695,7 @@ export const findNodesByType: {
  * @category getters
  */
 export const getRoots = (graph: TextGraph): ReadonlyArray<Graph.NodeIndex> =>
-  A.fromIterable(Graph.indices(Graph.externals(graph, { direction: "incoming" })))
+  graph.pipe(Graph.externals({ direction: "incoming" }), Graph.indices, A.fromIterable)
 
 /**
  * The indices of the nodes no edge leaves.
@@ -696,7 +713,7 @@ export const getRoots = (graph: TextGraph): ReadonlyArray<Graph.NodeIndex> =>
  * @category getters
  */
 export const getLeaves = (graph: TextGraph): ReadonlyArray<Graph.NodeIndex> =>
-  A.fromIterable(Graph.indices(Graph.externals(graph, { direction: "outgoing" })))
+  graph.pipe(Graph.externals({ direction: "outgoing" }), Graph.indices, A.fromIterable)
 
 /**
  * The indices of the nodes one node points to.
@@ -813,17 +830,24 @@ export const show = (graph: TextGraph): string => {
   const visit = (step: ShowStep): ReadonlyArray<string> => {
     if (MutableHashSet.has(visited, step.index)) return []
     MutableHashSet.add(visited, step.index)
-    return O.match(Graph.getNode(graph, step.index), {
-      onNone: A.empty<string>,
-      onSome: (node) => [
-        `${Str.repeat(step.depth)("  ")}[${operationLabel(node)}] ${node.type}: ${Str.slice(0, 40)(node.text)}`,
-        ...A.flatMap(getChildren(graph, step.index), (child) => visit({ depth: step.depth + 1, index: child }))
-      ]
-    })
+    return graph.pipe(
+      Graph.getNode(step.index),
+      O.match({
+        onNone: A.empty<string>,
+        onSome: (node) => [
+          `${Str.repeat(step.depth)("  ")}[${operationLabel(node)}] ${node.type}: ${Str.slice(0, 40)(node.text)}`,
+          ...graph.pipe(
+            getChildren(step.index),
+            A.flatMap((child) => visit({ depth: step.depth + 1, index: child }))
+          )
+        ]
+      })
+    )
   }
-  return A.join(
-    A.flatMap(getRoots(graph), (root) => visit({ depth: 0, index: root })),
-    "\n"
+  return graph.pipe(
+    getRoots,
+    A.flatMap((root) => visit({ depth: 0, index: root })),
+    A.join("\n")
   )
 }
 

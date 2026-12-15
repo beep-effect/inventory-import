@@ -140,7 +140,7 @@ export class CurrentActivity extends Context.Service<CurrentActivity, CurrentAct
  *
  * import { ActivityFloor } from "@beep/nlp-processing/Activity"
  *
- * O.isNone(Context.get(Context.empty(), ActivityFloor))
+ * Context.empty().pipe(Context.get(ActivityFloor), O.isNone)
  * // => true
  * ```
  *
@@ -151,7 +151,11 @@ export const ActivityFloor = Context.Reference<O.Option<DateTime.Utc>>($I.id("Ac
 })
 
 /**
- * The schema of a value paired with the activities that produced it.
+ * The schema of a value paired with the activities that produced it; its type, `Logged<B>`, is that pair.
+ *
+ * **Details**
+ *
+ * The schema is unnamed: a caller that publishes it names it in its own declaration.
  *
  * **Example** (Build a logged number schema)
  *
@@ -166,23 +170,20 @@ export const ActivityFloor = Context.Reference<O.Option<DateTime.Utc>>($I.id("Ac
  *
  * @category constructors
  */
-export const Logged = <Value extends S.Top>(value: Value) =>
-  S.Struct({ value, activities: S.HashSet(ActivityRecord) }).pipe(
-    $I.annotate("Logged", { description: "A value paired with the activities that produced it" })
-  )
+export const Logged = <Value extends S.Top>(value: Value) => S.Struct({ value, activities: S.HashSet(ActivityRecord) })
 
-/**
- * A value paired with the activities that produced it.
- *
- * @category models
- */
 export type Logged<B> = S.Struct.Type<{
   readonly value: S.Codec<B>
   readonly activities: S.HashSet<typeof ActivityRecord>
 }>
 
 /**
- * The schema of a logged failure: the typed error and the activities that started, the failed one included.
+ * The schema of a logged failure: the typed error and the activities that started, the failed one included; its
+ * type, `LoggedFailure<E>`, is that typed failure with its activities.
+ *
+ * **Details**
+ *
+ * The schema is unnamed: a caller that publishes it names it in its own declaration.
  *
  * **Example** (Build a logged failure schema)
  *
@@ -198,15 +199,8 @@ export type Logged<B> = S.Struct.Type<{
  * @category constructors
  */
 export const LoggedFailure = <Error extends S.Top>(error: Error) =>
-  S.TaggedStruct("LoggedFailure", { error, activities: S.HashSet(ActivityRecord) }).pipe(
-    $I.annotate("LoggedFailure", { description: "A typed failure with the activities that started" })
-  )
+  S.TaggedStruct("LoggedFailure", { error, activities: S.HashSet(ActivityRecord) })
 
-/**
- * A typed failure with the activities that started, the failed one included.
- *
- * @category models
- */
 export type LoggedFailure<E> = S.Struct.Type<{
   readonly _tag: S.Literal<"LoggedFailure">
   readonly error: S.Codec<E>
@@ -244,7 +238,7 @@ const unstarted = <E>(error: E): LoggedFailure<E> => loggedFailure({ error, acti
 
 const latestEnd = (activities: HashSet.HashSet<ActivityRecord>): O.Option<DateTime.Utc> =>
   HashSet.reduce(activities, O.none<DateTime.Utc>(), (latest, record) =>
-    O.some(O.match(latest, { onNone: () => record.ended, onSome: DateTime.max(record.ended) }))
+    latest.pipe(O.match({ onNone: () => record.ended, onSome: DateTime.max(record.ended) }), O.some)
   )
 
 /**
@@ -321,12 +315,9 @@ export const withActivity =
       const id = yield* Effect.mapError(mintActivityId(start), unstarted)
       const lastStamp = yield* Ref.make(started)
       const stamp = Effect.flatMap(DateTime.now, (at) => Ref.updateAndGet(lastStamp, DateTime.max(at)))
-      const result = yield* Effect.result(
-        Effect.provideService(
-          Effect.suspend(() => operation.run(input)),
-          CurrentActivity,
-          CurrentActivity.of({ id, start, stamp })
-        )
+      const result = yield* Effect.suspend(() => operation.run(input)).pipe(
+        Effect.provideService(CurrentActivity, CurrentActivity.of({ id, start, stamp })),
+        Effect.result
       )
       const ended = yield* stamp
       const record = ActivityRecord.make({
@@ -371,17 +362,34 @@ export const composeLogged: {
    *
    * **Example** (Chain two attributed steps, in a pipe)
    *
-   * ```ts check
+   * ```ts
+   * import * as Effect from "effect/Effect"
    * import { pipe } from "effect/Function"
+   * import * as HashSet from "effect/HashSet"
+   * import * as O from "effect/Option"
    *
-   * import type { Logged, LoggedFailure } from "@beep/nlp-processing/Activity"
-   * import { composeLogged } from "@beep/nlp-processing/Activity"
-   * import type { Operation } from "@beep/nlp-processing/Operation"
+   * import { ActivityPin } from "@beep/jsonc/ActivityStart"
+   * import { ActivityFacts, composeLogged, withActivity } from "@beep/nlp-processing/Activity"
+   * import { pure } from "@beep/nlp-processing/Operation"
+   * import { iri } from "@beep/rdf/Registry"
+   * import { TermIri } from "@beep/rdf/Term"
    *
-   * declare const f: Operation<string, Logged<string>, LoggedFailure<never>>
-   * declare const g: Operation<string, Logged<number>, LoggedFailure<never>>
+   * const attribute = withActivity<string, string>({
+   *   facts: () =>
+   *     Effect.succeed(
+   *       ActivityFacts.make({
+   *         pin: ActivityPin.cases.Engine.make({ engine: "wink", edition: "1.0.0" }),
+   *         promptDigest: O.none(),
+   *         used: HashSet.empty()
+   *       })
+   *     ),
+   *   generated: () => []
+   * })
+   * const trim = attribute(pure({ name: TermIri.make(iri("operation:Trim")), f: (text: string) => text }))
+   * const exclaim = attribute(pure({ name: TermIri.make(iri("operation:Tokenize")), f: (text: string) => `${text}!` }))
    *
-   * const chained: Operation<string, Logged<number>, LoggedFailure<never>> = pipe(f, composeLogged(g, f.name))
+   * pipe(trim, composeLogged(exclaim, trim.name)).name === trim.name
+   * // => true
    * ```
    */
   <B, C, E, R>(
@@ -393,15 +401,33 @@ export const composeLogged: {
    *
    * **Example** (Chain two attributed steps)
    *
-   * ```ts check
-   * import type { Logged, LoggedFailure } from "@beep/nlp-processing/Activity"
-   * import { composeLogged } from "@beep/nlp-processing/Activity"
-   * import type { Operation } from "@beep/nlp-processing/Operation"
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as HashSet from "effect/HashSet"
+   * import * as O from "effect/Option"
    *
-   * declare const f: Operation<string, Logged<string>, LoggedFailure<never>>
-   * declare const g: Operation<string, Logged<number>, LoggedFailure<never>>
+   * import { ActivityPin } from "@beep/jsonc/ActivityStart"
+   * import { ActivityFacts, composeLogged, withActivity } from "@beep/nlp-processing/Activity"
+   * import { pure } from "@beep/nlp-processing/Operation"
+   * import { iri } from "@beep/rdf/Registry"
+   * import { TermIri } from "@beep/rdf/Term"
    *
-   * const chained: Operation<string, Logged<number>, LoggedFailure<never>> = composeLogged(f, g, f.name)
+   * const attribute = withActivity<string, string>({
+   *   facts: () =>
+   *     Effect.succeed(
+   *       ActivityFacts.make({
+   *         pin: ActivityPin.cases.Engine.make({ engine: "wink", edition: "1.0.0" }),
+   *         promptDigest: O.none(),
+   *         used: HashSet.empty()
+   *       })
+   *     ),
+   *   generated: () => []
+   * })
+   * const trim = attribute(pure({ name: TermIri.make(iri("operation:Trim")), f: (text: string) => text }))
+   * const exclaim = attribute(pure({ name: TermIri.make(iri("operation:Tokenize")), f: (text: string) => `${text}!` }))
+   *
+   * composeLogged(trim, exclaim, exclaim.name).name === exclaim.name
+   * // => true
    * ```
    */
   <A, B, C, E, R>(
@@ -422,10 +448,13 @@ export const composeLogged: {
         Effect.suspend(() => f.run(input)),
         (first) => {
           const downstream = Effect.suspend(() => g.run(first.value))
-          const floored = O.match(latestEnd(first.activities), {
-            onNone: () => downstream,
-            onSome: (floor) => Effect.provideService(downstream, ActivityFloor, O.some(floor))
-          })
+          const floored = first.activities.pipe(
+            latestEnd,
+            O.match({
+              onNone: () => downstream,
+              onSome: (floor) => Effect.provideService(downstream, ActivityFloor, O.some(floor))
+            })
+          )
           return Effect.mapBoth(floored, {
             onFailure: (failure): LoggedFailure<E> =>
               loggedFailure({

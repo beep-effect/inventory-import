@@ -4,14 +4,14 @@
  * @packageDocumentation
  */
 
-import * as Context from "effect/Context"
 import * as S from "effect/Schema"
 import * as Tool from "effect/ai/Tool"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { PosInt } from "../PosInt.schema.ts"
 import { $I } from "../internal/identity.ts"
-import { PosInt } from "../internal/posInt.ts"
+import { readOnlyToolHints } from "../internal/toolHints.ts"
 import { AiNGram, AiToolError } from "./_schemas.schema.ts"
 
 // literal-case: the generation modes an AI tool caller sends, as the tool's published JSON Schema names them
@@ -72,10 +72,4 @@ export const NGrams = Tool.make("NGrams", {
   failureMode: "return",
   parameters: NGramsParameters,
   success: S.toEncoded(NGramsSuccess)
-}).annotateMerge(
-  Context.make(Tool.Readonly, true).pipe(
-    Context.add(Tool.Destructive, false),
-    Context.add(Tool.Idempotent, true),
-    Context.add(Tool.OpenWorld, false)
-  )
-)
+}).annotateMerge(readOnlyToolHints)

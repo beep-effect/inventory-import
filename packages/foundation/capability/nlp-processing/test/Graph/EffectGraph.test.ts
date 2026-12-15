@@ -4,6 +4,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -31,8 +32,10 @@ describe("EffectGraph construction", () => {
     "round-trips schema-derived node ids and metadata",
     { NodeId: Arbitrary.schema(EG.NodeId), NodeMetadata: Arbitrary.schema(EG.NodeMetadata) },
     Effect.fnUntraced(function* (values): Effect.fn.Return<void, S.SchemaError> {
-      assertTrue(yield* roundTrips({ schema: EG.NodeId, value: values.NodeId }), "EG.NodeId")
-      assertTrue(yield* roundTrips({ schema: EG.NodeMetadata, value: values.NodeMetadata }), "EG.NodeMetadata")
+      const idRoundTrips = yield* roundTrips({ schema: EG.NodeId, value: values.NodeId })
+      const metadataRoundTrips = yield* roundTrips({ schema: EG.NodeMetadata, value: values.NodeMetadata })
+      assertTrue(idRoundTrips, "EG.NodeId")
+      assertTrue(metadataRoundTrips, "EG.NodeMetadata")
     }),
     { arbitrary: fcRuns(50) }
   )
@@ -54,7 +57,7 @@ describe("EffectGraph construction", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError> {
       const g0 = yield* EG.singleton("parent")
       const parent = yield* firstRoot(g0)
-      const childNode = yield* EG.makeNode("child", O.some(parent.id))
+      const childNode = yield* EG.makeNode("child", { parentId: O.some(parent.id) })
       const g1 = EG.addNode(g0, childNode)
       strictEqual(EG.size(g1), 2)
       const children = EG.getChildren(g1, parent.id)
@@ -72,8 +75,8 @@ describe("EffectGraph construction", () => {
   it.effect(
     "generates distinct node ids",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const a = yield* EG.makeNode("a")
-      const b = yield* EG.makeNode("b")
+      const a = yield* EG.makeNode("a", {})
+      const b = yield* EG.makeNode("b", {})
       notDeepStrictEqual(a.id, b.id)
     })
   )
@@ -85,13 +88,13 @@ describe("Catamorphism", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError | EG.NodeNotFoundError> {
       const g0 = yield* EG.singleton("root")
       const root = yield* firstRoot(g0)
-      const c1 = yield* EG.makeNode("c1", O.some(root.id))
+      const c1 = yield* EG.makeNode("c1", { parentId: O.some(root.id) })
       const g1 = EG.addNode(g0, c1)
-      const c2 = yield* EG.makeNode("c2", O.some(root.id))
+      const c2 = yield* EG.makeNode("c2", { parentId: O.some(root.id) })
       const g2 = EG.addNode(g1, c2)
-      const gc = yield* EG.makeNode("gc", O.some(c1.id))
+      const gc = yield* EG.makeNode("gc", { parentId: O.some(c1.id) })
       const g3 = EG.addNode(g2, gc)
-      const counts = yield* EG.cata<string, number>(g3, ({ children }) => 1 + A.reduce(children, 0, (s, n) => s + n))
+      const counts = yield* EG.cata<string, number>(g3, ({ children }) => 1 + Num.sumAll(children))
       deepStrictEqual(counts, [4])
     })
   )
@@ -101,7 +104,7 @@ describe("Catamorphism", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError | EG.NodeNotFoundError> {
       const g0 = yield* EG.singleton("root")
       const root = yield* firstRoot(g0)
-      const c1 = yield* EG.makeNode("a", O.some(root.id))
+      const c1 = yield* EG.makeNode("a", { parentId: O.some(root.id) })
       const g1 = EG.addNode(g0, c1)
       const collected = yield* EG.cata(
         g1,
@@ -135,7 +138,7 @@ describe("Functor map", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError> {
       const g0 = yield* EG.singleton("root")
       const root = yield* firstRoot(g0)
-      const c1 = yield* EG.makeNode("child", O.some(root.id))
+      const c1 = yield* EG.makeNode("child", { parentId: O.some(root.id) })
       const g1 = EG.addNode(g0, c1)
       const mapped = EG.map(g1, (s) => `<${s}>`)
       strictEqual(EG.size(mapped), 2)

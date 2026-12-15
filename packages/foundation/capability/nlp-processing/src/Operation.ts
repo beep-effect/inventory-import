@@ -45,7 +45,7 @@ export interface Operation<A, B, E = never, R = never> {
 }
 
 /**
- * The brand key only {@link pure} sets on an operation.
+ * The brand key only {@link pure} sets on an operation; its type is the key's literal.
  *
  * **Example** (Read the brand key)
  *
@@ -60,11 +60,6 @@ export interface Operation<A, B, E = never, R = never> {
  */
 export const PureTypeId = "~@beep/nlp-processing/Operation/Pure" as const
 
-/**
- * The type of {@link PureTypeId}.
- *
- * @category models
- */
 export type PureTypeId = typeof PureTypeId
 
 /**

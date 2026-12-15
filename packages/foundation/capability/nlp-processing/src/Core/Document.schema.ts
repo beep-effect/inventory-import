@@ -167,6 +167,27 @@ export class Document extends S.Class<Document, { readonly brand: unique symbol 
   }
 ) {
   /**
+   * Decodes a document from its wire form, failing with the schema's error on a form it refuses.
+   *
+   * @category converting
+   */
+  static readonly decodeEffect = S.decodeEffect(Document)
+
+  /**
+   * Encodes a document to its wire form, failing with the schema's error on a value it refuses.
+   *
+   * @category converting
+   */
+  static readonly encodeEffect = S.encodeEffect(Document)
+
+  /**
+   * Encodes a value of unknown type as a document, failing with the schema's error when it is not one.
+   *
+   * @category converting
+   */
+  static readonly encodeUnknownEffect = S.encodeUnknownEffect(Document)
+
+  /**
    * How many tokens the document holds.
    *
    * @category getters
@@ -337,7 +358,7 @@ export class Document extends S.Class<Document, { readonly brand: unique symbol 
      */
     (document: Document, index: TokenIndex): O.Option<Token>
   } = dual(2, (document: Document, index: TokenIndex): O.Option<Token> =>
-    A.findFirst(Chunk.toReadonlyArray(document.tokens), (token) => token.index === index)
+    document.tokens.pipe(Chunk.findFirst((token) => token.index === index))
   )
 
   /**
@@ -435,7 +456,7 @@ export class Document extends S.Class<Document, { readonly brand: unique symbol 
      */
     (document: Document, index: SentenceIndex): O.Option<Sentence>
   } = dual(2, (document: Document, index: SentenceIndex): O.Option<Sentence> =>
-    A.findFirst(Chunk.toReadonlyArray(document.sentences), (sentence) => sentence.index === index)
+    document.sentences.pipe(Chunk.findFirst((sentence) => sentence.index === index))
   )
 
   /**

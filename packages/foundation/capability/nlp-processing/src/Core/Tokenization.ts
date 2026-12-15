@@ -52,7 +52,9 @@ export class TokenizationError extends S.TaggedError<TokenizationError, { readon
   {
     description: "Failure raised by an NLP tokenization service."
   }
-) {}
+) {
+  static readonly equivalence = S.toEquivalence(this)
+}
 
 export declare namespace TokenizationError {
   /**
@@ -90,17 +92,19 @@ export interface TokenizationShape {
  *
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import { constant } from "effect/Function"
  * import { Tokenization, tokenCount } from "@beep/nlp-processing/Core/Tokenization"
  *
- * const program = Effect.provideService(
- *   tokenCount("typed effects"),
- *   Tokenization,
- *   Tokenization.of({
- *     document: () => Effect.die("unused"),
- *     sentences: () => Effect.succeed([]),
- *     tokenCount: () => Effect.succeed(0),
- *     tokenize: () => Effect.succeed([])
- *   })
+ * const program = tokenCount("typed effects").pipe(
+ *   Effect.provideService(
+ *     Tokenization,
+ *     Tokenization.of({
+ *       document: constant(Effect.die("unused")),
+ *       sentences: constant(Effect.succeed([])),
+ *       tokenCount: constant(Effect.succeed(0)),
+ *       tokenize: constant(Effect.succeed([]))
+ *     })
+ *   )
  * )
  * Effect.runSync(program) // => 0
  * ```
@@ -116,15 +120,16 @@ export class Tokenization extends Context.Service<Tokenization, TokenizationShap
  *
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import { constant } from "effect/Function"
  * import { Tokenization, tokenize } from "@beep/nlp-processing/Core/Tokenization"
  *
  * const nothingFound = Tokenization.of({
- *   document: () => Effect.die("unused"),
- *   sentences: () => Effect.succeed([]),
- *   tokenCount: () => Effect.succeed(0),
- *   tokenize: () => Effect.succeed([])
+ *   document: constant(Effect.die("unused")),
+ *   sentences: constant(Effect.succeed([])),
+ *   tokenCount: constant(Effect.succeed(0)),
+ *   tokenize: constant(Effect.succeed([]))
  * })
- * Effect.runSync(Effect.provideService(tokenize("typed effects"), Tokenization, nothingFound)) // => []
+ * tokenize("typed effects").pipe(Effect.provideService(Tokenization, nothingFound), Effect.runSync) // => []
  * ```
  *
  * @category programs
@@ -143,15 +148,16 @@ export const tokenize = Effect.fn("Nlp.Core.Tokenization.tokenize")(function* (
  *
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import { constant } from "effect/Function"
  * import { Tokenization, sentences } from "@beep/nlp-processing/Core/Tokenization"
  *
  * const nothingFound = Tokenization.of({
- *   document: () => Effect.die("unused"),
- *   sentences: () => Effect.succeed([]),
- *   tokenCount: () => Effect.succeed(0),
- *   tokenize: () => Effect.succeed([])
+ *   document: constant(Effect.die("unused")),
+ *   sentences: constant(Effect.succeed([])),
+ *   tokenCount: constant(Effect.succeed(0)),
+ *   tokenize: constant(Effect.succeed([]))
  * })
- * Effect.runSync(Effect.provideService(sentences("One. Two."), Tokenization, nothingFound)) // => []
+ * sentences("One. Two.").pipe(Effect.provideService(Tokenization, nothingFound), Effect.runSync) // => []
  * ```
  *
  * @category programs
@@ -171,17 +177,20 @@ export const sentences = Effect.fn("Nlp.Core.Tokenization.sentences")(function* 
  * ```ts
  * import * as Chunk from "effect/Chunk"
  * import * as Effect from "effect/Effect"
+ * import { constant, flow } from "effect/Function"
  * import { Document, DocumentId } from "@beep/nlp-processing/Core/Document"
  * import { Tokenization, tokenizeToDocument } from "@beep/nlp-processing/Core/Tokenization"
  *
  * const wholeText = Tokenization.of({
- *   document: (text) =>
- *     Effect.succeed(Document.make({ id: DocumentId.make("doc-1"), sentences: Chunk.empty(), text, tokens: Chunk.empty() })),
- *   sentences: () => Effect.succeed([]),
- *   tokenCount: () => Effect.succeed(0),
- *   tokenize: () => Effect.succeed([])
+ *   document: flow(
+ *     (text: string) => Document.make({ id: DocumentId.make("doc-1"), sentences: Chunk.empty(), text, tokens: Chunk.empty() }),
+ *     Effect.succeed
+ *   ),
+ *   sentences: constant(Effect.succeed([])),
+ *   tokenCount: constant(Effect.succeed(0)),
+ *   tokenize: constant(Effect.succeed([]))
  * })
- * Effect.runSync(Effect.provideService(tokenizeToDocument("typed effects"), Tokenization, wholeText)).text
+ * tokenizeToDocument("typed effects").pipe(Effect.provideService(Tokenization, wholeText), Effect.runSync).text
  * // => "typed effects"
  * ```
  *
@@ -201,15 +210,16 @@ export const tokenizeToDocument = Effect.fn("Nlp.Core.Tokenization.tokenizeToDoc
  *
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import { constant } from "effect/Function"
  * import { Tokenization, tokenCount } from "@beep/nlp-processing/Core/Tokenization"
  *
  * const nothingFound = Tokenization.of({
- *   document: () => Effect.die("unused"),
- *   sentences: () => Effect.succeed([]),
- *   tokenCount: () => Effect.succeed(0),
- *   tokenize: () => Effect.succeed([])
+ *   document: constant(Effect.die("unused")),
+ *   sentences: constant(Effect.succeed([])),
+ *   tokenCount: constant(Effect.succeed(0)),
+ *   tokenize: constant(Effect.succeed([]))
  * })
- * Effect.runSync(Effect.provideService(tokenCount("typed effects"), Tokenization, nothingFound)) // => 0
+ * tokenCount("typed effects").pipe(Effect.provideService(Tokenization, nothingFound), Effect.runSync) // => 0
  * ```
  *
  * @category programs

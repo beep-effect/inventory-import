@@ -68,7 +68,8 @@ export declare namespace NodeId {
  * import * as Str from "effect/String"
  * import { generateNodeId } from "@beep/nlp-processing/Graph/EffectGraph"
  *
- * Str.startsWith("node-")(Effect.runSync(generateNodeId))
+ * const id = Effect.runSync(generateNodeId)
+ * Str.startsWith("node-")(id)
  * // => true
  * ```
  *
@@ -100,7 +101,9 @@ export class NodeNotFoundError extends S.TaggedError<NodeNotFoundError, { readon
   "NodeNotFoundError",
   { nodeId: NodeId.annotateKey({ description: "The id that resolved to no node." }) },
   { description: "Raised when a graph node id cannot be resolved during traversal." }
-) {}
+) {
+  static readonly equivalence = S.toEquivalence(this)
+}
 
 export declare namespace NodeNotFoundError {
   /**
@@ -213,12 +216,22 @@ export interface EffectGraph<A> {
 }
 
 /**
+ * The parent and the operation of a node {@link makeNode} creates; each is `O.none()` when left out.
+ *
+ * @category models
+ */
+export interface MakeNodeOptions {
+  readonly operation?: O.Option<string>
+  readonly parentId?: O.Option<NodeId>
+}
+
+/**
  * Create a graph node with a generated id and a creation timestamp.
  *
  * **Details**
  *
  * A node with a parent starts at depth 1; {@link addNode} sets its real depth from the parent it finds in the graph.
- * An omitted parent or operation is `O.none()`.
+ * An omitted parent or operation is `O.none()`, so `{}` makes a root node with no operation.
  *
  * **Example** (Create a root node)
  *
@@ -226,7 +239,7 @@ export interface EffectGraph<A> {
  * import * as Effect from "effect/Effect"
  * import { makeNode } from "@beep/nlp-processing/Graph/EffectGraph"
  *
- * Effect.runSync(makeNode("root")).metadata.depth
+ * Effect.runSync(makeNode("root", {})).metadata.depth
  * // => 0
  * ```
  *
@@ -234,7 +247,7 @@ export interface EffectGraph<A> {
  */
 export const makeNode: {
   /**
-   * Create a graph node from its data, parent id and operation.
+   * Data-first: the data, then the options naming its parent id and operation.
    *
    * **Example** (Create a child node)
    *
@@ -243,13 +256,13 @@ export const makeNode: {
    * import * as O from "effect/Option"
    * import { NodeId, makeNode } from "@beep/nlp-processing/Graph/EffectGraph"
    *
-   * Effect.runSync(makeNode("child", O.some(NodeId.make("node-1")))).metadata.depth
+   * Effect.runSync(makeNode("child", { parentId: O.some(NodeId.make("node-1")) })).metadata.depth
    * // => 1
    * ```
    */
-  <A>(data: A, parentId?: O.Option<NodeId>, operation?: O.Option<string>): Effect.Effect<GraphNode<A>>
+  <A>(data: A, options: MakeNodeOptions): Effect.Effect<GraphNode<A>>
   /**
-   * Create a node maker for a parent id and operation, applied to data later.
+   * Data-last: the options naming the parent id and operation first, the data applied last.
    *
    * **Example** (Make child nodes with a maker)
    *
@@ -258,20 +271,16 @@ export const makeNode: {
    * import * as O from "effect/Option"
    * import { NodeId, makeNode } from "@beep/nlp-processing/Graph/EffectGraph"
    *
-   * const child = makeNode(O.some(NodeId.make("node-1")), O.some("trim"))
+   * const child = makeNode({ operation: O.some("trim"), parentId: O.some(NodeId.make("node-1")) })
    * Effect.runSync(child("text")).metadata.operation
    * // => O.some("trim")
    * ```
    */
-  (parentId?: O.Option<NodeId>, operation?: O.Option<string>): <A>(data: A) => Effect.Effect<GraphNode<A>>
+  (options: MakeNodeOptions): <A>(data: A) => Effect.Effect<GraphNode<A>>
 } = dual(
-  (args) => args.length >= 3 || !O.isOption(args[0]),
-  Effect.fn("makeNode")(function* <A>(
-    data: A,
-    parentId?: O.Option<NodeId>,
-    operation?: O.Option<string>
-  ): Effect.fn.Return<GraphNode<A>> {
-    const parent = O.flatten(O.fromUndefinedOr(parentId))
+  2,
+  Effect.fn("makeNode")(function* <A>(data: A, options: MakeNodeOptions): Effect.fn.Return<GraphNode<A>> {
+    const parent = O.flatten(O.fromUndefinedOr(options.parentId))
     const timestamp = yield* Clock.currentTimeMillis
     const id = yield* generateNodeId
     return {
@@ -279,7 +288,7 @@ export const makeNode: {
       data,
       parentId: parent,
       metadata: NodeMetadata.make({
-        operation: O.flatten(O.fromUndefinedOr(operation)),
+        operation: O.flatten(O.fromUndefinedOr(options.operation)),
         timestamp,
         depth: S.Natural.make(O.isSome(parent) ? 1 : 0)
       })
@@ -321,11 +330,13 @@ export const empty = <A>(): EffectGraph<A> => ({
  * import * as O from "effect/Option"
  * import { addNode, empty, makeNode, size } from "@beep/nlp-processing/Graph/EffectGraph"
  *
- * const graph = Effect.runSync(
- *   Effect.flatMap(makeNode("root"), (root) =>
- *     Effect.map(makeNode("child", O.some(root.id)), (child) => addNode(addNode(empty<string>(), root), child))
- *   )
- * )
+ * const program = Effect.gen(function* () {
+ *   const root = yield* makeNode("root", {})
+ *   const child = yield* makeNode("child", { parentId: O.some(root.id) })
+ *   const withRoot = addNode(empty<string>(), root)
+ *   return addNode(withRoot, child)
+ * })
+ * const graph = Effect.runSync(program)
  * size(graph)
  * // => 2
  * ```
@@ -334,7 +345,7 @@ export const empty = <A>(): EffectGraph<A> => ({
  */
 export const addNode: {
   /**
-   * Add a node to the given graph.
+   * Data-first: the graph, then the node.
    *
    * **Example** (Add a root node)
    *
@@ -342,13 +353,13 @@ export const addNode: {
    * import * as Effect from "effect/Effect"
    * import { addNode, empty, makeNode, size } from "@beep/nlp-processing/Graph/EffectGraph"
    *
-   * size(addNode(empty<string>(), Effect.runSync(makeNode("root"))))
+   * size(addNode(empty<string>(), Effect.runSync(makeNode("root", {}))))
    * // => 1
    * ```
    */
   <A>(effectGraph: EffectGraph<A>, node: GraphNode<A>): EffectGraph<A>
   /**
-   * Add a node to a graph given later.
+   * Data-last: the node first, the graph applied last.
    *
    * **Example** (Add a root node in a pipe)
    *
@@ -356,7 +367,7 @@ export const addNode: {
    * import * as Effect from "effect/Effect"
    * import { addNode, empty, makeNode, size } from "@beep/nlp-processing/Graph/EffectGraph"
    *
-   * size(addNode(Effect.runSync(makeNode("root")))(empty<string>()))
+   * size(addNode(Effect.runSync(makeNode("root", {})))(empty<string>()))
    * // => 1
    * ```
    */
@@ -366,9 +377,9 @@ export const addNode: {
   const nodeAtParentDepth: GraphNode<A> = O.match(node.parentId, {
     onNone: () => node,
     onSome: () => {
-      const parentDepth = O.match(
-        O.flatMap(parentIndex, (idx) => Graph.getNode(effectGraph.graph, idx)),
-        { onNone: () => 0, onSome: (parent) => parent.metadata.depth }
+      const parentDepth = parentIndex.pipe(
+        O.flatMap((idx) => Graph.getNode(effectGraph.graph, idx)),
+        O.match({ onNone: () => 0, onSome: (parent) => parent.metadata.depth })
       )
       return {
         data: node.data,
@@ -405,14 +416,15 @@ export const addNode: {
  * import * as Effect from "effect/Effect"
  * import { singleton, size } from "@beep/nlp-processing/Graph/EffectGraph"
  *
- * size(Effect.runSync(singleton("root")))
+ * const graph = Effect.runSync(singleton("root"))
+ * size(graph)
  * // => 1
  * ```
  *
  * @category constructors
  */
 export const singleton = Effect.fn("singleton")(function* <A>(data: A): Effect.fn.Return<EffectGraph<A>> {
-  const node = yield* makeNode(data)
+  const node = yield* makeNode(data, {})
   return addNode(empty<A>(), node)
 })
 
@@ -427,7 +439,8 @@ export const singleton = Effect.fn("singleton")(function* <A>(data: A): Effect.f
  * import { getNode, getRoots, singleton } from "@beep/nlp-processing/Graph/EffectGraph"
  *
  * const graph = Effect.runSync(singleton("root"))
- * O.isSome(O.flatMap(O.fromUndefinedOr(getRoots(graph)[0]), (root) => getNode(graph, root.id)))
+ * const root = O.fromUndefinedOr(getRoots(graph)[0])
+ * O.isSome(O.flatMap(root, (node) => getNode(graph, node.id)))
  * // => true
  * ```
  *
@@ -435,7 +448,7 @@ export const singleton = Effect.fn("singleton")(function* <A>(data: A): Effect.f
  */
 export const getNode: {
   /**
-   * Look up a node by its id in the given graph.
+   * Data-first: the graph, then the node id.
    *
    * **Example** (Miss an unknown id)
    *
@@ -449,7 +462,7 @@ export const getNode: {
    */
   <A>(graph: EffectGraph<A>, nodeId: NodeId): O.Option<GraphNode<A>>
   /**
-   * Look up a node by its id in a graph given later.
+   * Data-last: the node id first, the graph applied last.
    *
    * **Example** (Miss an unknown id in a pipe)
    *
@@ -463,7 +476,10 @@ export const getNode: {
    */
   <A>(nodeId: NodeId): (graph: EffectGraph<A>) => O.Option<GraphNode<A>>
 } = dual(2, <A>(graph: EffectGraph<A>, nodeId: NodeId): O.Option<GraphNode<A>> =>
-  O.flatMap(HashMap.get(graph.nodeIdToIndex, nodeId), (idx) => Graph.getNode(graph.graph, idx))
+  graph.nodeIdToIndex.pipe(
+    HashMap.get(nodeId),
+    O.flatMap((idx) => Graph.getNode(graph.graph, idx))
+  )
 )
 
 /**
@@ -482,22 +498,23 @@ export const getNode: {
  */
 export const getChildren: {
   /**
-   * List the children of a node in the given graph.
+   * Data-first: the graph, then the node id.
    *
    * **Example** (List the children of a leaf)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import * as Effect from "effect/Effect"
    * import { getChildren, getRoots, singleton } from "@beep/nlp-processing/Graph/EffectGraph"
    *
    * const graph = Effect.runSync(singleton("root"))
-   * getRoots(graph).flatMap((root) => getChildren(graph, root.id)).length
+   * A.flatMap(getRoots(graph), (root) => getChildren(graph, root.id)).length
    * // => 0
    * ```
    */
   <A>(graph: EffectGraph<A>, nodeId: NodeId): ReadonlyArray<GraphNode<A>>
   /**
-   * List the children of a node in a graph given later.
+   * Data-last: the node id first, the graph applied last.
    *
    * **Example** (List children in a pipe)
    *
@@ -510,11 +527,18 @@ export const getChildren: {
    */
   <A>(nodeId: NodeId): (graph: EffectGraph<A>) => ReadonlyArray<GraphNode<A>>
 } = dual(2, <A>(graph: EffectGraph<A>, nodeId: NodeId): ReadonlyArray<GraphNode<A>> =>
-  O.match(HashMap.get(graph.nodeIdToIndex, nodeId), {
-    onNone: A.empty<GraphNode<A>>,
-    onSome: (idx) =>
-      A.getSomes(A.map(Graph.neighbors(graph.graph, idx), (childIdx) => Graph.getNode(graph.graph, childIdx)))
-  })
+  graph.nodeIdToIndex.pipe(
+    HashMap.get(nodeId),
+    O.match({
+      onNone: A.empty<GraphNode<A>>,
+      onSome: (idx) =>
+        graph.graph.pipe(
+          Graph.neighbors(idx),
+          A.map((childIdx) => Graph.getNode(graph.graph, childIdx)),
+          A.getSomes
+        )
+    })
+  )
 )
 
 /**
@@ -523,10 +547,12 @@ export const getChildren: {
  * **Example** (List the root of a one-node graph)
  *
  * ```ts
+ * import * as A from "effect/Array"
  * import * as Effect from "effect/Effect"
  * import { getRoots, singleton } from "@beep/nlp-processing/Graph/EffectGraph"
  *
- * getRoots(Effect.runSync(singleton("root"))).map((root) => root.data)
+ * const graph = Effect.runSync(singleton("root"))
+ * A.map(getRoots(graph), (root) => root.data)
  * // => ["root"]
  * ```
  *
@@ -562,7 +588,8 @@ export type GraphAlgebra<A, B> = (step: { readonly node: GraphNode<A>; readonly 
  * import * as Effect from "effect/Effect"
  * import { cata, singleton } from "@beep/nlp-processing/Graph/EffectGraph"
  *
- * Effect.runSync(Effect.flatMap(singleton("root"), (graph) => cata(graph, (step: { readonly children: ReadonlyArray<number> }) => 1 + step.children.length)))
+ * const graph = Effect.runSync(singleton("root"))
+ * Effect.runSync(cata(graph, (step: { readonly children: ReadonlyArray<number> }) => 1 + step.children.length))
  * // => [1]
  * ```
  *
@@ -570,7 +597,7 @@ export type GraphAlgebra<A, B> = (step: { readonly node: GraphNode<A>; readonly 
  */
 export const cata: {
   /**
-   * Fold the given graph bottom-up.
+   * Data-first: the graph, then the algebra.
    *
    * **Example** (Fold an empty graph)
    *
@@ -584,7 +611,7 @@ export const cata: {
    */
   <A, B>(graph: EffectGraph<A>, algebra: GraphAlgebra<A, B>): Effect.Effect<ReadonlyArray<B>, NodeNotFoundError>
   /**
-   * Fold a graph given later bottom-up.
+   * Data-last: the algebra first, the graph applied last.
    *
    * **Example** (Fold an empty graph in a pipe)
    *
@@ -642,7 +669,8 @@ export type GraphCoalgebra<A, B> = (seed: B) => Effect.Effect<readonly [A, Reado
  * import * as Effect from "effect/Effect"
  * import { ana, size } from "@beep/nlp-processing/Graph/EffectGraph"
  *
- * size(Effect.runSync(ana(2, (n: number) => Effect.succeed([`n${n}`, n > 0 ? [n - 1] : []] as const))))
+ * const graph = Effect.runSync(ana(2, (n: number) => Effect.succeed([`n${n}`, n > 0 ? [n - 1] : []] as const)))
+ * size(graph)
  * // => 3
  * ```
  *
@@ -650,7 +678,7 @@ export type GraphCoalgebra<A, B> = (seed: B) => Effect.Effect<readonly [A, Reado
  */
 export const ana: {
   /**
-   * Unfold a graph from the given seed.
+   * Data-first: the seed, then the coalgebra.
    *
    * **Example** (Unfold one node)
    *
@@ -658,13 +686,14 @@ export const ana: {
    * import * as Effect from "effect/Effect"
    * import { ana, size } from "@beep/nlp-processing/Graph/EffectGraph"
    *
-   * size(Effect.runSync(ana(0, (n: number) => Effect.succeed([`n${n}`, []] as const))))
+   * const graph = Effect.runSync(ana(0, (n: number) => Effect.succeed([`n${n}`, []] as const)))
+   * size(graph)
    * // => 1
    * ```
    */
   <A, B>(seed: B, coalgebra: GraphCoalgebra<A, B>): Effect.Effect<EffectGraph<A>, NodeNotFoundError>
   /**
-   * Unfold a graph from a seed given later.
+   * Data-last: the coalgebra first, the seed applied last.
    *
    * **Example** (Unfold one node in a pipe)
    *
@@ -672,7 +701,9 @@ export const ana: {
    * import * as Effect from "effect/Effect"
    * import { ana, size } from "@beep/nlp-processing/Graph/EffectGraph"
    *
-   * size(Effect.runSync(ana((n: number) => Effect.succeed([`n${n}`, []] as const))(0)))
+   * const unfold = ana((n: number) => Effect.succeed([`n${n}`, []] as const))
+   * const graph = Effect.runSync(unfold(0))
+   * size(graph)
    * // => 1
    * ```
    */
@@ -690,7 +721,7 @@ export const ana: {
       readonly parentId: O.Option<NodeId>
     }): Effect.fn.Return<NodeId> {
       const [data, childSeeds] = yield* coalgebra(step.currentSeed)
-      const node = yield* makeNode(data, step.parentId)
+      const node = yield* makeNode(data, { parentId: step.parentId })
       graph = addNode(graph, node)
       yield* Effect.all(
         A.map(childSeeds, (childSeed) => go({ currentSeed: childSeed, parentId: O.some(node.id) })),
@@ -710,10 +741,12 @@ export const ana: {
  * **Example** (Measure a one-node graph)
  *
  * ```ts
+ * import * as A from "effect/Array"
  * import * as Effect from "effect/Effect"
  * import { getRoots, map, singleton } from "@beep/nlp-processing/Graph/EffectGraph"
  *
- * getRoots(map(Effect.runSync(singleton("root")), (s) => s.length)).map((root) => root.data)
+ * const graph = Effect.runSync(singleton("root"))
+ * A.map(getRoots(map(graph, (s) => s.length)), (root) => root.data)
  * // => [4]
  * ```
  *
@@ -721,7 +754,7 @@ export const ana: {
  */
 export const map: {
   /**
-   * Transform every node's data in the given graph.
+   * Data-first: the graph, then the function.
    *
    * **Example** (Map an empty graph)
    *
@@ -734,7 +767,7 @@ export const map: {
    */
   <A, B>(graph: EffectGraph<A>, f: (a: A) => B): EffectGraph<B>
   /**
-   * Transform every node's data in a graph given later.
+   * Data-last: the function first, the graph applied last.
    *
    * **Example** (Map an empty graph in a pipe)
    *
@@ -784,10 +817,12 @@ export const map: {
  * **Example** (List a one-node graph)
  *
  * ```ts
+ * import * as A from "effect/Array"
  * import * as Effect from "effect/Effect"
  * import { singleton, toArray } from "@beep/nlp-processing/Graph/EffectGraph"
  *
- * toArray(Effect.runSync(singleton("root"))).map((node) => node.data)
+ * const graph = Effect.runSync(singleton("root"))
+ * A.map(toArray(graph), (node) => node.data)
  * // => ["root"]
  * ```
  *
@@ -805,7 +840,8 @@ export const toArray = <A>(graph: EffectGraph<A>): ReadonlyArray<GraphNode<A>> =
  * import * as Effect from "effect/Effect"
  * import { singleton, size } from "@beep/nlp-processing/Graph/EffectGraph"
  *
- * size(Effect.runSync(singleton("root")))
+ * const graph = Effect.runSync(singleton("root"))
+ * size(graph)
  * // => 1
  * ```
  *
@@ -822,7 +858,8 @@ export const size = <A>(graph: EffectGraph<A>): number => Graph.nodeCount(graph.
  * import * as Effect from "effect/Effect"
  * import { show, singleton } from "@beep/nlp-processing/Graph/EffectGraph"
  *
- * show(Effect.runSync(singleton("hello")), (s) => s)
+ * const graph = Effect.runSync(singleton("hello"))
+ * show(graph, (s) => s)
  * // => "[root] hello"
  * ```
  *
@@ -830,7 +867,7 @@ export const size = <A>(graph: EffectGraph<A>): number => Graph.nodeCount(graph.
  */
 export const show: {
   /**
-   * Render the given graph.
+   * Data-first: the graph, then the data renderer.
    *
    * **Example** (Render an empty graph)
    *
@@ -843,7 +880,7 @@ export const show: {
    */
   <A>(graph: EffectGraph<A>, showData: (a: A) => string): string
   /**
-   * Render a graph given later.
+   * Data-last: the data renderer first, the graph applied last.
    *
    * **Example** (Render an empty graph in a pipe)
    *

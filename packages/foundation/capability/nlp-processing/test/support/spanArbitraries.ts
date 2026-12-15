@@ -111,12 +111,8 @@ const count = between({ minimum: 0, maximum: 1_000 })
 
 const labels = S.String.pipe(S.Array, Arbitrary.schema)
 
-const encodedSpanArbitrary = Arbitrary.map(utf16SpanArbitrary, ({ start, end }) => ({
-  _tag: "Position" as const,
-  unit: "Utf16CodeUnit" as const,
-  start,
-  end
-}))
+// A position's value is already its wire shape, so the span arbitrary serves the encoded tools as it is.
+const encodedSpanArbitrary: Arbitrary.Arbitrary<Position.Encoded> = utf16SpanArbitrary
 
 const encodedAiTokenArbitrary = Arbitrary.map(
   Arbitrary.all([Arbitrary.schema(S.Struct(Struct.omit(AiToken.fields, ["span"]))), encodedSpanArbitrary]),

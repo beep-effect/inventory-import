@@ -4,11 +4,11 @@
  * @packageDocumentation
  */
 
-import * as Context from "effect/Context"
 import * as S from "effect/Schema"
 import * as Tool from "effect/ai/Tool"
 
 import { $I } from "../internal/identity.ts"
+import { readOnlyToolHints } from "../internal/toolHints.ts"
 import { AiAnalysis, AiToolError } from "./_schemas.schema.ts"
 
 class AnalyzeParameters extends S.Opaque<AnalyzeParameters, { readonly brand: unique symbol }>()(
@@ -46,10 +46,4 @@ export const Analyze = Tool.make("Analyze", {
   failureMode: "return",
   parameters: AnalyzeParameters,
   success: S.toEncoded(AiAnalysis)
-}).annotateMerge(
-  Context.make(Tool.Readonly, true).pipe(
-    Context.add(Tool.Destructive, false),
-    Context.add(Tool.Idempotent, true),
-    Context.add(Tool.OpenWorld, false)
-  )
-)
+}).annotateMerge(readOnlyToolHints)

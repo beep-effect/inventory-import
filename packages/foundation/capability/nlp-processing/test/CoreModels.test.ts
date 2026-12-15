@@ -18,18 +18,9 @@ import { Position } from "@beep/text/OffsetUnit"
 import { fcRuns } from "./support/fcRuns.ts"
 import { documentArbitrary, sentenceArbitrary, tokenArbitrary } from "./support/spanArbitraries.ts"
 
-const decodeDocument = S.decodeEffect(Document)
-const decodeSentence = S.decodeEffect(Sentence)
 const decodeSimilarityScore = S.decodeEffect(SimilarityScore)
-const decodeToken = S.decodeEffect(Token)
-const encodeDocument = S.encodeEffect(Document)
-const encodeSentence = S.encodeEffect(Sentence)
 const encodeSimilarityScore = S.encodeEffect(SimilarityScore)
-const encodeToken = S.encodeEffect(Token)
-const encodeUnknownDocument = S.encodeUnknownEffect(Document)
-const encodeUnknownSentence = S.encodeUnknownEffect(Sentence)
 const encodeUnknownSimilarityScore = S.encodeUnknownEffect(SimilarityScore)
-const encodeUnknownToken = S.encodeUnknownEffect(Token)
 
 const SimilarityScoreArbitrary = Arbitrary.schema(SimilarityScore)
 
@@ -103,20 +94,23 @@ const makeDocument = ({
     tokens: Chunk.fromIterable(tokens)
   })
 
-const encodedEffectToken = {
+const effectSpan = Position.make({ unit: "Utf16CodeUnit", start: 0, end: 6 })
+
+const encodedEffectToken = (span: Position.Encoded) => ({
   index: 0,
-  span: { _tag: "Position", unit: "Utf16CodeUnit", start: 0, end: 6 },
+  span,
   tags: [],
   text: "Effect"
-}
+})
 
 describe("Core models", () => {
   it.effect(
     "keeps constructor-defaulted optional fields absent in encoded core wire shapes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const encodedSpan = yield* Position.encodeResult(effectSpan).pipe(Effect.fromResult)
       const token = Token.make({
         index: TokenIndex.make(0),
-        span: Position.make({ unit: "Utf16CodeUnit", start: 0, end: 6 }),
+        span: effectSpan,
         tags: [],
         text: "Effect"
       })
@@ -140,9 +134,9 @@ describe("Core models", () => {
         score: UnitInterval.make(0.8)
       })
 
-      const encodedUnknownToken = yield* encodeUnknownToken(token)
-      expect(encodedUnknownToken).toEqual(encodedEffectToken)
-      const encodedSentence = yield* encodeUnknownSentence(sentence)
+      const encodedUnknownToken = yield* Token.encodeUnknownEffect(token)
+      expect(encodedUnknownToken).toEqual(encodedEffectToken(encodedSpan))
+      const encodedSentence = yield* Sentence.encodeUnknownEffect(sentence)
       expect(encodedSentence).toEqual({
         end: 0,
         index: 0,
@@ -150,9 +144,9 @@ describe("Core models", () => {
         text: "Effect",
         tokens: encodedSentence.tokens
       })
-      expect(Chunk.toReadonlyArray(encodedSentence.tokens)).toEqual([encodedEffectToken])
+      expect(Chunk.toReadonlyArray(encodedSentence.tokens)).toEqual([encodedEffectToken(encodedSpan)])
 
-      const encodedDocument = yield* encodeUnknownDocument(document)
+      const encodedDocument = yield* Document.encodeUnknownEffect(document)
       expect(encodedDocument).toEqual({
         id: "core-models",
         sentences: encodedDocument.sentences,
@@ -160,7 +154,7 @@ describe("Core models", () => {
         tokens: encodedDocument.tokens
       })
       expect(Chunk.toReadonlyArray(encodedDocument.sentences)).toEqual([encodedSentence])
-      expect(Chunk.toReadonlyArray(encodedDocument.tokens)).toEqual([encodedEffectToken])
+      expect(Chunk.toReadonlyArray(encodedDocument.tokens)).toEqual([encodedEffectToken(encodedSpan)])
       const encodedUnknownSimilarityScore = yield* encodeUnknownSimilarityScore(similarity)
       expect(encodedUnknownSimilarityScore).toEqual({
         document1Id: "doc-a",
@@ -175,16 +169,16 @@ describe("Core models", () => {
     "round-trips schema-derived core model values",
     [tokenArbitrary, sentenceArbitrary, documentArbitrary, SimilarityScoreArbitrary],
     Effect.fnUntraced(function* ([token, sentence, document, similarity]): Effect.fn.Return<boolean, S.SchemaError> {
-      const encodedToken = yield* encodeToken(token)
-      const encodedSentence = yield* encodeSentence(sentence)
-      const encodedDocument = yield* encodeDocument(document)
+      const encodedToken = yield* Token.encodeEffect(token)
+      const encodedSentence = yield* Sentence.encodeEffect(sentence)
+      const encodedDocument = yield* Document.encodeEffect(document)
       const encodedSimilarity = yield* encodeSimilarityScore(similarity)
 
-      const decodedToken = yield* decodeToken(encodedToken)
+      const decodedToken = yield* Token.decodeEffect(encodedToken)
       expect(decodedToken).toEqual(token)
-      const decodedSentence = yield* decodeSentence(encodedSentence)
+      const decodedSentence = yield* Sentence.decodeEffect(encodedSentence)
       expect(decodedSentence).toEqual(sentence)
-      const decodedDocument = yield* decodeDocument(encodedDocument)
+      const decodedDocument = yield* Document.decodeEffect(encodedDocument)
       expect(decodedDocument).toEqual(document)
       const decodedSimilarityScore = yield* decodeSimilarityScore(encodedSimilarity)
       expect(decodedSimilarityScore).toEqual(similarity)

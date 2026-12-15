@@ -33,6 +33,7 @@
     "./NLPService": "./src/NLPService.ts",
     "./NlpProcessingInstruments": "./src/NlpProcessingInstruments.schema.ts",
     "./Operation": "./src/Operation.ts",
+    "./PosInt": "./src/PosInt.schema.ts",
     "./Tools/Analyze": "./src/Tools/Analyze.data.ts",
     "./Tools/BagOfWords": "./src/Tools/BagOfWords.data.ts",
     "./Tools/BowCosineSimilarity": "./src/Tools/BowCosineSimilarity.data.ts",
@@ -61,7 +62,6 @@
     "./Tools/TverskySimilarity": "./src/Tools/TverskySimilarity.data.ts",
     "./Tools/WordCount": "./src/Tools/WordCount.data.ts",
     "./Tools/_schemas": "./src/Tools/_schemas.schema.ts",
-    "./Tools/index": "./src/Tools/index.data.ts",
     "./package.json": "./package.json"
   },
   "scripts": {

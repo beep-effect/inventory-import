@@ -8,18 +8,15 @@
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type {
   EntityPatternElement,
   LiteralPatternElement,
-  PatternElement,
-  POSPatternElement
+  POSPatternElement,
+  PatternElement
 } from "./Pattern.schema.ts"
 import { Pattern } from "./Pattern.schema.ts"
-
-const decodeTrimmedChoices = S.decodeSync(S.Array(S.Trim))
 
 /**
  * Whether a pattern element matches part-of-speech tags.
@@ -120,7 +117,7 @@ export const extractBracketContent = (value: string): O.Option<string> =>
  * @category converting
  */
 export const splitBracketValues = (content: string): ReadonlyArray<string> =>
-  decodeTrimmedChoices(Str.split(content, "|"))
+  pipe(content, Str.split("|"), A.map(Str.trim))
 
 /**
  * Joins choices into a bracket string.

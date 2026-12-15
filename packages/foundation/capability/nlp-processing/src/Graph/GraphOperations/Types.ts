@@ -582,7 +582,7 @@ export class ValidationResult extends S.Opaque<ValidationResult, { readonly bran
    */
   static readonly withWarnings: {
     /**
-     * Append warnings to the given result.
+     * Data-first: the result, then the warnings.
      *
      * **Example** (Add a warning to a result)
      *
@@ -595,7 +595,7 @@ export class ValidationResult extends S.Opaque<ValidationResult, { readonly bran
      */
     (result: ValidationResult, warnings: ReadonlyArray<string>): ValidationResult
     /**
-     * Append warnings to a result given later.
+     * Data-last: the warnings first, the result applied last.
      *
      * **Example** (Add a warning in a pipe)
      *
@@ -806,7 +806,8 @@ export declare namespace ExecutionId {
  * import * as Str from "effect/String"
  * import { generateExecutionId } from "@beep/nlp-processing/Graph/GraphOperations/Types"
  *
- * Str.startsWith("exec-")(Effect.runSync(generateExecutionId))
+ * const id = Effect.runSync(generateExecutionId)
+ * Str.startsWith("exec-")(id)
  * // => true
  * ```
  *
@@ -857,7 +858,7 @@ export interface OperationResult<B, E> {
  */
 export const makeOperationResult: {
   /**
-   * Build a result for the given execution id.
+   * Data-first: the execution id, then the result's parts.
    *
    * **Example** (Build a result with no nodes)
    *
@@ -886,7 +887,7 @@ export const makeOperationResult: {
     }
   ): Effect.Effect<OperationResult<B, E>>
   /**
-   * Build a result for an execution id given later.
+   * Data-last: the result's parts first, the execution id applied last.
    *
    * **Example** (Build a result in a pipe)
    *

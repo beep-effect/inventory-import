@@ -69,9 +69,39 @@ export class BackendNotSupported extends S.TaggedError<BackendNotSupported, { re
   },
   { description: "Failure raised when an NLP backend does not support a requested operation" }
 ) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly equivalence = S.toEquivalence(this)
+
   /** The failure for one operation, with a default message unless `options.message` gives one. */
   static readonly forOperation: {
+    /**
+     * Data-first: the backend, the operation and the options.
+     *
+     * **Example** (Name an unsupported parse)
+     *
+     * ```ts
+     * import { BackendNotSupported } from "@beep/nlp-processing/Backend/NLPBackend"
+     *
+     * BackendNotSupported.forOperation("minimal", "parseDependencies", {}).message
+     * // => "Backend minimal does not support parseDependencies"
+     * ```
+     */
     (backend: string, operation: string, options?: BackendNotSupportedOptions): BackendNotSupported
+    /**
+     * Data-last: the operation and options first, the backend applied last.
+     *
+     * **Example** (Name the backend last)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import { BackendNotSupported } from "@beep/nlp-processing/Backend/NLPBackend"
+     *
+     * pipe("minimal", BackendNotSupported.forOperation("parseDependencies", { message: "No parser" })).message
+     * // => "No parser"
+     * ```
+     */
     (operation: string, options?: BackendNotSupportedOptions): (backend: string) => BackendNotSupported
   } = dual(
     isBackendNotSupportedDataFirst,
@@ -136,9 +166,36 @@ export class BackendInitError extends S.TaggedError<BackendInitError, { readonly
   },
   { description: "Failure raised when an NLP backend fails to initialize" }
 ) {
+  static readonly equivalence = S.toEquivalence(this)
+
   /** The failure for a backend that did not start, its message rendering the cause. */
   static readonly fromCause: {
+    /**
+     * Data-first: the backend, then the cause it raised.
+     *
+     * **Example** (A backend whose model is missing)
+     *
+     * ```ts
+     * import { BackendInitError } from "@beep/nlp-processing/Backend/NLPBackend"
+     *
+     * BackendInitError.fromCause("wink-nlp", "missing model").message
+     * // => "Backend wink-nlp failed to initialize: missing model"
+     * ```
+     */
     (backend: string, raised: unknown): BackendInitError
+    /**
+     * Data-last: the cause first, the backend applied last.
+     *
+     * **Example** (Name the backend last)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import { BackendInitError } from "@beep/nlp-processing/Backend/NLPBackend"
+     *
+     * pipe("wink-nlp", BackendInitError.fromCause("missing model")).backend
+     * // => "wink-nlp"
+     * ```
+     */
     (raised: unknown): (backend: string) => BackendInitError
   } = dual(2, (backend: string, raised: unknown): BackendInitError =>
     BackendInitError.make({
@@ -202,9 +259,36 @@ export class BackendOperationError extends S.TaggedError<BackendOperationError, 
   },
   { description: "Failure raised when an NLP backend operation fails at runtime" }
 ) {
+  static readonly equivalence = S.toEquivalence(this)
+
   /** The failure for one operation, its message rendering the cause. */
   static readonly fromCause: {
+    /**
+     * Data-first: the backend, the operation and the cause.
+     *
+     * **Example** (A tagger that failed)
+     *
+     * ```ts
+     * import { BackendOperationError } from "@beep/nlp-processing/Backend/NLPBackend"
+     *
+     * BackendOperationError.fromCause("wink-nlp", "posTag", { cause: "bad input" }).message
+     * // => "Backend wink-nlp operation posTag failed: bad input"
+     * ```
+     */
     (backend: string, operation: string, options: BackendOperationErrorOptions): BackendOperationError
+    /**
+     * Data-last: the operation and the cause first, the backend applied last.
+     *
+     * **Example** (Name the backend last)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import { BackendOperationError } from "@beep/nlp-processing/Backend/NLPBackend"
+     *
+     * pipe("wink-nlp", BackendOperationError.fromCause("posTag", { cause: "bad input" })).operation
+     * // => "posTag"
+     * ```
+     */
     (operation: string, options: BackendOperationErrorOptions): (backend: string) => BackendOperationError
   } = dual(
     isBackendOperationErrorDataFirst,
@@ -249,7 +333,7 @@ export declare namespace BackendOperationError {
  * // => true
  * ```
  *
- * @category errors
+ * @category models
  */
 export const NLPBackendError = S.Union([BackendNotSupported, BackendInitError, BackendOperationError]).pipe(
   S.toTaggedUnion("_tag"),
@@ -528,7 +612,7 @@ export const notSupported: {
    * ```ts
    * import { notSupported } from "@beep/nlp-processing/Backend/NLPBackend"
    *
-   * notSupported("minimal", "dependencyParsing").message
+   * notSupported("minimal", "dependencyParsing", {}).message
    * // => "Backend minimal does not support dependencyParsing"
    * ```
    */

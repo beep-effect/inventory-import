@@ -4,16 +4,16 @@
  * @packageDocumentation
  */
 
-import * as Context from "effect/Context"
 import * as S from "effect/Schema"
 import * as Tool from "effect/ai/Tool"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../internal/identity.ts"
+import { readOnlyToolHints } from "../internal/toolHints.ts"
 import { AiToolError } from "./_schemas.schema.ts"
 
-const TransformOperation = LiteralKit([
+const TransformTextOperation = LiteralKit([
   "Lowercase",
   "Uppercase",
   "Trim",
@@ -24,14 +24,14 @@ const TransformOperation = LiteralKit([
   "RetainAlphaNums",
   "RemoveElisions"
 ]).pipe(
-  $I.annotate("TransformOperation", {
+  $I.annotate("TransformTextOperation", {
     description: "Supported text transformation operation."
   })
 )
 
 class TransformTextParameters extends S.Opaque<TransformTextParameters, { readonly brand: unique symbol }>()(
   S.Struct({
-    operations: S.Array(TransformOperation).annotateKey({
+    operations: S.Array(TransformTextOperation).annotateKey({
       description: "Ordered list of transformations to apply",
       examples: [["RemoveHtml", "Lowercase", "Trim"]]
     }),
@@ -77,10 +77,4 @@ export const TransformText = Tool.make("TransformText", {
   failureMode: "return",
   parameters: TransformTextParameters,
   success: S.toEncoded(TransformTextSuccess)
-}).annotateMerge(
-  Context.make(Tool.Readonly, true).pipe(
-    Context.add(Tool.Destructive, false),
-    Context.add(Tool.Idempotent, true),
-    Context.add(Tool.OpenWorld, false)
-  )
-)
+}).annotateMerge(readOnlyToolHints)

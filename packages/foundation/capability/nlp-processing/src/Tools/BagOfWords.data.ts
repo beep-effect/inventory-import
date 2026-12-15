@@ -4,11 +4,11 @@
  * @packageDocumentation
  */
 
-import * as Context from "effect/Context"
 import * as S from "effect/Schema"
 import * as Tool from "effect/ai/Tool"
 
 import { $I } from "../internal/identity.ts"
+import { readOnlyToolHints } from "../internal/toolHints.ts"
 import { AiNGram, AiToolError } from "./_schemas.schema.ts"
 
 class BagOfWordsParameters extends S.Opaque<BagOfWordsParameters, { readonly brand: unique symbol }>()(
@@ -51,10 +51,4 @@ export const BagOfWords = Tool.make("BagOfWords", {
   failureMode: "return",
   parameters: BagOfWordsParameters,
   success: S.toEncoded(BagOfWordsSuccess)
-}).annotateMerge(
-  Context.make(Tool.Readonly, true).pipe(
-    Context.add(Tool.Destructive, false),
-    Context.add(Tool.Idempotent, true),
-    Context.add(Tool.OpenWorld, false)
-  )
-)
+}).annotateMerge(readOnlyToolHints)

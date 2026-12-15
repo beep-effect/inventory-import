@@ -4,7 +4,6 @@
  * @packageDocumentation
  */
 
-import * as Context from "effect/Context"
 import * as S from "effect/Schema"
 import * as Tool from "effect/ai/Tool"
 
@@ -12,6 +11,7 @@ import { UnitInterval } from "@beep/schema/UnitInterval"
 
 import { SimilarityMethod } from "../Core/Similarity.schema.ts"
 import { $I } from "../internal/identity.ts"
+import { readOnlyToolHints } from "../internal/toolHints.ts"
 import { AiToolError } from "./_schemas.schema.ts"
 
 class BowCosineSimilarityParameters extends S.Opaque<
@@ -59,10 +59,4 @@ export const BowCosineSimilarity = Tool.make("BowCosineSimilarity", {
   failureMode: "return",
   parameters: BowCosineSimilarityParameters,
   success: S.toEncoded(BowCosineSimilaritySuccess)
-}).annotateMerge(
-  Context.make(Tool.Readonly, true).pipe(
-    Context.add(Tool.Destructive, false),
-    Context.add(Tool.Idempotent, true),
-    Context.add(Tool.OpenWorld, false)
-  )
-)
+}).annotateMerge(readOnlyToolHints)

@@ -118,7 +118,7 @@ describe("Operation constructors", () => {
         name: tokenizeTerm,
         f: (s: string) => Str.split("")(s)
       })
-      const root = yield* EG.makeNode("ab")
+      const root = yield* EG.makeNode("ab", {})
       const children = yield* op.operation.run(root)
       expect(children.length).toBe(2)
       expect(A.map(children, (n) => n.data)).toEqual(["a", "b"])
@@ -136,7 +136,7 @@ describe("Operation constructors", () => {
     "transform produces a single mapped child",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const op = Operation.transform({ name: tokenizeTerm, f: (s: string) => s.length })
-      const root = yield* EG.makeNode("hello")
+      const root = yield* EG.makeNode("hello", {})
       const children = yield* op.operation.run(root)
       expect(A.map(children, (n) => n.data)).toEqual([5])
     })
@@ -146,9 +146,9 @@ describe("Operation constructors", () => {
     "filter keeps or drops based on the predicate",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const op = Operation.filter({ name: trimTerm, predicate: Str.isNonEmpty })
-      const kept = yield* EG.makeNode("x")
+      const kept = yield* EG.makeNode("x", {})
       const keep = yield* op.operation.run(kept)
-      const dropped = yield* EG.makeNode("")
+      const dropped = yield* EG.makeNode("", {})
       const drop = yield* op.operation.run(dropped)
       expect(keep.length).toBe(1)
       expect(drop.length).toBe(0)
@@ -207,9 +207,11 @@ describe("ResultStore", () => {
         expect((yield* store.stats).size).toBe(0)
         const key = ResultStore.ResultKey.new(tokenizeTerm, EG.NodeId.make("n1"))
         const result = yield* mkResult()
-        expect(yield* store.has(key)).toBe(false)
+        const hadKey = yield* store.has(key)
+        expect(hadKey).toBe(false)
         yield* store.store(key, result)
-        expect(yield* store.has(key)).toBe(true)
+        const hasKey = yield* store.has(key)
+        expect(hasKey).toBe(true)
         const got = yield* store.get(key)
         pipe(got, O.isSome, assertTrue)
         const stats = yield* store.stats
@@ -226,11 +228,14 @@ describe("ResultStore", () => {
         const store = yield* ResultStore.ResultStore
         expect((yield* store.stats).size).toBe(0)
         const key = ResultStore.ResultKey.new(tokenizeTerm, EG.NodeId.make("n2"))
-        yield* store.store(key, yield* mkResult())
+        const first = yield* mkResult()
+        yield* store.store(key, first)
         yield* store.delete(key)
-        expect(yield* store.has(key)).toBe(false)
+        const hasKey = yield* store.has(key)
+        expect(hasKey).toBe(false)
         const other = ResultStore.ResultKey.new(tokenizeTerm, EG.NodeId.make("n3"))
-        yield* store.store(other, yield* mkResult())
+        const second = yield* mkResult()
+        yield* store.store(other, second)
         yield* store.clear
         expect((yield* store.stats).size).toBe(0)
       })
@@ -368,9 +373,9 @@ describe("GraphExecutor", () => {
             ),
           operation: upper.operation
         })
-        const parent = yield* EG.makeNode("parent")
-        const firstLeaf = yield* EG.makeNode("a", O.some(parent.id))
-        const secondLeaf = yield* EG.makeNode("b", O.some(parent.id))
+        const parent = yield* EG.makeNode("parent", {})
+        const firstLeaf = yield* EG.makeNode("a", { parentId: O.some(parent.id) })
+        const secondLeaf = yield* EG.makeNode("b", { parentId: O.some(parent.id) })
         const twoLeaves = EG.addNode(EG.addNode(EG.addNode(EG.empty<string>(), parent), firstLeaf), secondLeaf)
         const singleCost = yield* executor.estimateCost(graph, priced)
         const multipleCost = yield* executor.estimateCost(twoLeaves, priced)

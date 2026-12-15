@@ -6,10 +6,10 @@
  */
 
 import { describe, it } from "@effect/vitest"
-import { assertFalse, assertTrue, deepStrictEqual } from "@effect/vitest/utils"
+import { assertFalse, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Digest from "effect/crypto/Digest"
@@ -35,7 +35,7 @@ import {
 import { MetricLabel, SpanKey } from "@beep/observability/Keys"
 
 import type { Entities } from "./support/PipelineDescriptor.ts"
-import { mintInputs, StepFailure, stepTerm } from "./support/PipelineDescriptor.ts"
+import { StepFailure, mintInputs, stepTerm } from "./support/PipelineDescriptor.ts"
 import { attributesNamed, recordSpans } from "./support/SpanRecorder.ts"
 
 type RunError = JsoncCanonicalizeError | LoggedFailure<StepFailure | PreimageMintError>
@@ -108,7 +108,10 @@ describe("NlpProcessing telemetry", () => {
         const inputs = yield* mintInputs([1, 2])
         const recorded = yield* recordSpans(attributed(false).run(inputs))
         const logged = yield* recorded.exit
-        const ids = A.map(A.fromIterable(logged.activities), (record) => record.id)
+        const ids = logged.activities.pipe(
+          A.fromIterable,
+          A.map((record) => record.id)
+        )
         deepStrictEqual(
           A.map(attributesNamed({ spans: recorded.spans, name: "Operation.run" }), (attributes) => [
             attributes[OperationTermAttribute],
@@ -124,10 +127,11 @@ describe("NlpProcessing telemetry", () => {
 
     it.effect(
       "notes a failed run with an empty generated count",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError, Digest.Digest> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Digest.Digest> {
         const inputs = yield* mintInputs([3])
         const recorded = yield* recordSpans(attributed(true).run(inputs))
-        assertTrue(Exit.isFailure(recorded.exit))
+        const failure = yield* Effect.flip(recorded.exit)
+        strictEqual(HashSet.size(failure.activities), 1)
         deepStrictEqual(
           A.map(attributesNamed({ spans: recorded.spans, name: "Operation.run" }), (attributes) => [
             attributes[ActivityGeneratedCountAttribute],
@@ -146,7 +150,7 @@ describe("NlpProcessing telemetry", () => {
         backendNamed({ name: "primary", tokenize: (text) => Effect.succeed([text]) }),
         {}
       )
-      const recorded = yield* recordSpans(Effect.andThen(cached.tokenize("same"), cached.tokenize("same")))
+      const recorded = yield* recordSpans(cached.tokenize("same").pipe(Effect.andThen(cached.tokenize("same"))))
       yield* recorded.exit
       deepStrictEqual(
         A.map(

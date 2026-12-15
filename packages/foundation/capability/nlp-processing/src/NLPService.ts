@@ -95,7 +95,7 @@ export const make = (backend: NLPBackendShape): NLPServiceShape => {
     backend.extractRelations(text).pipe(Effect.withSpan("NLPService.extractRelations"))
   const getBackend: NLPServiceShape["getBackend"] = Effect.succeed(backend)
   const processText: NLPServiceShape["processText"] = (text) =>
-    ATG.fromDocumentAnnotated(text).pipe(
+    ATG.fromDocumentAnnotated(text, {}).pipe(
       Effect.provideService(Backend.NLPBackend, backend),
       Effect.withSpan("NLPService.processText")
     )
@@ -113,9 +113,10 @@ export const make = (backend: NLPBackendShape): NLPServiceShape => {
  * import * as Effect from "effect/Effect"
  * import * as Layer from "effect/Layer"
  * import { BackendCapabilities, NLPBackend } from "@beep/nlp-processing/Backend/NLPBackend"
+ * import type { NLPBackendShape } from "@beep/nlp-processing/Backend/NLPBackend"
  * import { layer } from "@beep/nlp-processing/NLPService"
  *
- * const backendLayer = Layer.succeed(NLPBackend, {
+ * const backend: NLPBackendShape = {
  *   name: "minimal",
  *   capabilities: BackendCapabilities.make({
  *     constituencyParsing: false,
@@ -135,15 +136,16 @@ export const make = (backend: NLPBackendShape): NLPServiceShape => {
  *   extractEntities: () => Effect.succeed([]),
  *   parseDependencies: () => Effect.succeed([]),
  *   extractRelations: () => Effect.succeed([])
- * })
- * Layer.isLayer(layer(backendLayer))
+ * }
+ * const backendLayer = Layer.succeed(NLPBackend, backend)
+ * backendLayer.pipe(layer, Layer.isLayer)
  * // => true
  * ```
  *
  * @category layers
  */
 export const layer = <E, R>(backendLayer: Layer.Layer<Backend.NLPBackend, E, R>): Layer.Layer<NLPService, E, R> =>
-  Layer.provide(Layer.effect(NLPService, Effect.map(Backend.NLPBackend, make)), backendLayer)
+  Layer.effect(NLPService, Backend.NLPBackend.pipe(Effect.map(make))).pipe(Layer.provide(backendLayer))
 
 /**
  * Process text into an annotated text graph with the service in the context.

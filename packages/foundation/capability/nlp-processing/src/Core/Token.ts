@@ -138,6 +138,27 @@ export class Token extends S.Class<Token, { readonly brand: unique symbol }>($I.
   }
 ) {
   /**
+   * Decodes a token from its wire form, failing with the schema's error on a form it refuses.
+   *
+   * @category converting
+   */
+  static readonly decodeEffect = S.decodeEffect(Token)
+
+  /**
+   * Encodes a token to its wire form, failing with the schema's error on a value it refuses.
+   *
+   * @category converting
+   */
+  static readonly encodeEffect = S.encodeEffect(Token)
+
+  /**
+   * Encodes a value of unknown type as a token, failing with the schema's error when it is not one.
+   *
+   * @category converting
+   */
+  static readonly encodeUnknownEffect = S.encodeUnknownEffect(Token)
+
+  /**
    * The number of UTF-16 code units the token spans.
    *
    * @category getters

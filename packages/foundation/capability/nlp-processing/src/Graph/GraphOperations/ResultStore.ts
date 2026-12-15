@@ -16,6 +16,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
@@ -138,7 +139,7 @@ export class ResultKey extends S.Opaque<ResultKey, { readonly brand: unique symb
    */
   static readonly new: {
     /**
-     * Build a key from the given operation term and node id.
+     * Data-first: the operation term, then the node id.
      *
      * **Example** (Build a key from both values)
      *
@@ -153,7 +154,7 @@ export class ResultKey extends S.Opaque<ResultKey, { readonly brand: unique symb
      */
     (operationName: TermIri, nodeId: NodeId): ResultKey
     /**
-     * Build a key for an operation term given later.
+     * Data-last: the node id first, the operation term applied last.
      *
      * **Example** (Build a key in a pipe)
      *
@@ -307,8 +308,76 @@ export interface ResultStoreShape {
   readonly get: (key: ResultKey) => Effect.Effect<O.Option<AnyOperationResult>, StorageError>
   readonly has: (key: ResultKey) => Effect.Effect<boolean>
   readonly stats: Effect.Effect<CacheStats>
+  /**
+   * Store a result under its key, with no hits yet and the current time.
+   */
   readonly store: {
+    /**
+     * Data-last: the result first, the key applied last.
+     *
+     * **Example** (Store a result in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { pipe } from "effect/Function"
+     * import { NodeId } from "@beep/nlp-processing/Graph/EffectGraph"
+     * import {
+     *   AnyOperationResult,
+     *   ResultKey,
+     *   ResultStore,
+     *   ResultStoreLive
+     * } from "@beep/nlp-processing/Graph/GraphOperations/ResultStore"
+     * import { ExecutionId, ExecutionMetrics } from "@beep/nlp-processing/Graph/GraphOperations/Types"
+     * import { TermIri } from "@beep/rdf/Term"
+     *
+     * const key = ResultKey.new(TermIri.make("https://example.org/op"), NodeId.make("n"))
+     * const result = AnyOperationResult.make({
+     *   errors: [],
+     *   executionId: ExecutionId.make("exec-1"),
+     *   metrics: ExecutionMetrics.empty(),
+     *   newNodes: [],
+     *   originalGraph: null,
+     *   timestamp: 0
+     * })
+     * const program = ResultStore.use((store) =>
+     *   pipe(key, store.store(result), Effect.andThen(store.has(key)))
+     * )
+     * Effect.runSync(program.pipe(Effect.provide(ResultStoreLive)))
+     * // => true
+     * ```
+     */
     (result: AnyOperationResult): (self: ResultKey) => Effect.Effect<void, StorageError>
+    /**
+     * Data-first: the key, then the result.
+     *
+     * **Example** (Store a result under a key)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { NodeId } from "@beep/nlp-processing/Graph/EffectGraph"
+     * import {
+     *   AnyOperationResult,
+     *   ResultKey,
+     *   ResultStore,
+     *   ResultStoreLive
+     * } from "@beep/nlp-processing/Graph/GraphOperations/ResultStore"
+     * import { ExecutionId, ExecutionMetrics } from "@beep/nlp-processing/Graph/GraphOperations/Types"
+     * import { TermIri } from "@beep/rdf/Term"
+     *
+     * const key = ResultKey.new(TermIri.make("https://example.org/op"), NodeId.make("n"))
+     * const result = AnyOperationResult.make({
+     *   errors: [],
+     *   executionId: ExecutionId.make("exec-1"),
+     *   metrics: ExecutionMetrics.empty(),
+     *   newNodes: [],
+     *   originalGraph: null,
+     *   timestamp: 0
+     * })
+     * const program = ResultStore.use((store) => store.store(key, result).pipe(Effect.andThen(store.stats)))
+     * Effect.runSync(program.pipe(Effect.provide(ResultStoreLive))).size
+     * // => 1
+     * ```
+     */
     (self: ResultKey, result: AnyOperationResult): Effect.Effect<void, StorageError>
   }
 }
@@ -322,7 +391,7 @@ export interface ResultStoreShape {
  * import * as Effect from "effect/Effect"
  * import { ResultStore, ResultStoreLive } from "@beep/nlp-processing/Graph/GraphOperations/ResultStore"
  *
- * Effect.runSync(Effect.provide(Effect.flatMap(ResultStore.asEffect(), (store) => store.stats), ResultStoreLive)).size
+ * Effect.runSync(ResultStore.use((store) => store.stats).pipe(Effect.provide(ResultStoreLive))).size
  * // => 0
  * ```
  *
@@ -330,77 +399,75 @@ export interface ResultStoreShape {
  */
 export class ResultStore extends Context.Service<ResultStore, ResultStoreShape>()($I.id("ResultStore")) {}
 
-const makeResultStore = Effect.map(Ref.make<HashMap.HashMap<string, StoredResult>>(HashMap.empty()), (storeRef) =>
-  ResultStore.of({
-    clear: Ref.set(storeRef, HashMap.empty()),
+const bumpHits = (stored: StoredResult): StoredResult =>
+  StoredResult.make(Struct.assign(stored, { hits: S.Natural.make(stored.hits + 1) }))
 
-    delete: Effect.fn("ResultStore.delete")(function* (key: ResultKey): Effect.fn.Return<void> {
-      yield* Ref.update(storeRef, HashMap.remove(ResultKey.toString(key)))
-    }),
+const makeResultStore = Ref.make<HashMap.HashMap<string, StoredResult>>(HashMap.empty()).pipe(
+  Effect.map((storeRef) =>
+    ResultStore.of({
+      clear: Ref.set(storeRef, HashMap.empty()),
 
-    gc: Effect.fn("ResultStore.gc")(function* (olderThanMs: number): Effect.fn.Return<number> {
-      const cutoff = (yield* Clock.currentTimeMillis) - olderThanMs
-      const map = yield* Ref.get(storeRef)
-      const kept = HashMap.filter(map, (value) => value.timestamp >= cutoff)
-      yield* Ref.set(storeRef, kept)
-      return HashMap.size(map) - HashMap.size(kept)
-    }),
+      delete: Effect.fn("ResultStore.delete")(function* (key: ResultKey): Effect.fn.Return<void> {
+        yield* Ref.update(storeRef, HashMap.remove(ResultKey.toString(key)))
+      }),
 
-    get: Effect.fn("ResultStore.get")(function* (key: ResultKey): Effect.fn.Return<O.Option<AnyOperationResult>> {
-      const keyStr = ResultKey.toString(key)
-      const map = yield* Ref.get(storeRef)
-      return yield* O.match(HashMap.get(map, keyStr), {
-        onNone: () => Effect.succeed(O.none<AnyOperationResult>()),
-        onSome: (stored) =>
-          Effect.as(
-            Ref.update(storeRef, (m) =>
-              HashMap.set(
-                m,
-                keyStr,
-                StoredResult.make(Struct.assign(stored, { hits: S.Natural.make(stored.hits + 1) }))
-              )
-            ),
-            O.some(stored.result)
-          )
-      })
-    }),
+      gc: Effect.fn("ResultStore.gc")(function* (olderThanMs: number): Effect.fn.Return<number> {
+        const cutoff = (yield* Clock.currentTimeMillis) - olderThanMs
+        const map = yield* Ref.get(storeRef)
+        const kept = HashMap.filter(map, (value) => value.timestamp >= cutoff)
+        yield* Ref.set(storeRef, kept)
+        return HashMap.size(map) - HashMap.size(kept)
+      }),
 
-    has: Effect.fn("ResultStore.has")(function* (key: ResultKey): Effect.fn.Return<boolean> {
-      const map = yield* Ref.get(storeRef)
-      return HashMap.has(map, ResultKey.toString(key))
-    }),
-
-    stats: Effect.map(Ref.get(storeRef), (map) => {
-      const entries = A.fromIterable(HashMap.values(map))
-      const timestamps = A.map(entries, (e) => e.timestamp)
-      return CacheStats.make({
-        newestEntry: A.match(timestamps, {
-          onEmpty: O.none<number>,
-          onNonEmpty: (ts) => O.some(Math.max(...ts))
-        }),
-        oldestEntry: A.match(timestamps, {
-          onEmpty: O.none<number>,
-          onNonEmpty: (ts) => O.some(Math.min(...ts))
-        }),
-        size: S.Natural.make(HashMap.size(map)),
-        totalHits: S.Natural.make(A.reduce(entries, 0, (sum, e) => sum + e.hits))
-      })
-    }),
-
-    store: dual(
-      2,
-      Effect.fn("ResultStore.store")(function* (self: ResultKey, result: AnyOperationResult): Effect.fn.Return<void> {
-        const timestamp = yield* Clock.currentTimeMillis
-        const stored = StoredResult.make({
-          hits: S.Natural.make(0),
-          key,
-          result: AnyOperationResult.make(result),
-          timestamp
+      get: Effect.fn("ResultStore.get")(function* (key: ResultKey): Effect.fn.Return<O.Option<AnyOperationResult>> {
+        const keyStr = ResultKey.toString(key)
+        const found = (yield* Ref.get(storeRef)).pipe(HashMap.get(keyStr))
+        yield* O.match(found, {
+          onNone: () => Effect.void,
+          onSome: (stored) => Ref.update(storeRef, HashMap.set(keyStr, bumpHits(stored)))
         })
-        yield* Ref.update(storeRef, HashMap.set(ResultKey.toString(self), stored))
-      })
-    )
-  })
+        return O.map(found, (stored) => AnyOperationResult.make(stored.result))
+      }),
+
+      has: Effect.fn("ResultStore.has")(function* (key: ResultKey): Effect.fn.Return<boolean> {
+        const map = yield* Ref.get(storeRef)
+        return HashMap.has(map, ResultKey.toString(key))
+      }),
+
+      stats: Ref.get(storeRef).pipe(
+        Effect.map((map) => {
+          const entries = A.fromIterable(HashMap.values(map))
+          const timestamps = A.map(entries, (e) => e.timestamp)
+          return CacheStats.make({
+            newestEntry: A.match(timestamps, {
+              onEmpty: O.none<number>,
+              onNonEmpty: (ts) => O.some(A.max(ts, Num.Order))
+            }),
+            oldestEntry: A.match(timestamps, {
+              onEmpty: O.none<number>,
+              onNonEmpty: (ts) => O.some(A.min(ts, Num.Order))
+            }),
+            size: S.Natural.make(HashMap.size(map)),
+            totalHits: S.Natural.make(Num.sumAll(A.map(entries, (e) => e.hits)))
+          })
+        })
+      ),
+
+      store: dual(
+        2,
+        Effect.fn("ResultStore.store")(function* (self: ResultKey, result: AnyOperationResult): Effect.fn.Return<void> {
+          const timestamp = yield* Clock.currentTimeMillis
+          const stored = StoredResult.make({
+            hits: S.Natural.make(0),
+            key: self,
+            result: AnyOperationResult.make(result),
+            timestamp
+          })
+          yield* Ref.update(storeRef, HashMap.set(ResultKey.toString(self), stored))
+        })
+      )
+    })
+  )
 )
 
 /**
@@ -415,7 +482,7 @@ const makeResultStore = Effect.map(Ref.make<HashMap.HashMap<string, StoredResult
  * import { TermIri } from "@beep/rdf/Term"
  *
  * const key = ResultKey.new(TermIri.make("https://example.org/op"), NodeId.make("n"))
- * Effect.runSync(Effect.provide(Effect.flatMap(ResultStore.asEffect(), (store) => store.has(key)), ResultStoreLive))
+ * Effect.runSync(ResultStore.use((store) => store.has(key)).pipe(Effect.provide(ResultStoreLive)))
  * // => false
  * ```
  *
@@ -432,7 +499,7 @@ export const ResultStoreLive: Layer.Layer<ResultStore> = Layer.effect(ResultStor
  * import * as Effect from "effect/Effect"
  * import { ResultStore, ResultStoreTest } from "@beep/nlp-processing/Graph/GraphOperations/ResultStore"
  *
- * Effect.runSync(Effect.provide(Effect.flatMap(ResultStore.asEffect(), (store) => store.stats), ResultStoreTest)).totalHits
+ * Effect.runSync(ResultStore.use((store) => store.stats).pipe(Effect.provide(ResultStoreTest))).totalHits
  * // => 0
  * ```
  *

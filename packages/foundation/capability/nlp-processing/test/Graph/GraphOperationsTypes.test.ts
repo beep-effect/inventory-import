@@ -1,5 +1,5 @@
 import { describe, it } from "@effect/vitest"
-import { assertFalse, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
+import { assertFalse, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as Duration from "effect/Duration"
 
 import * as Types from "@beep/nlp-processing/Graph/GraphOperations/Types"
@@ -23,11 +23,11 @@ describe("graph operation types", () => {
   })
 
   it("builds execution options for each strategy", () => {
-    strictEqual(Types.ExecutionOptions.default().strategy._tag, Types.ExecutionOptions.make({}).strategy._tag)
-    strictEqual(Types.ExecutionOptions.sequential().strategy._tag, "Sequential")
+    deepStrictEqual(Types.ExecutionOptions.default().strategy, Types.ExecutionOptions.make({}).strategy)
+    deepStrictEqual(Types.ExecutionOptions.sequential().strategy, Types.ExecutionStrategy.Sequential)
     deepStrictEqual(Types.ExecutionOptions.parallel(4).strategy, Types.ExecutionStrategy.Parallel(4))
     deepStrictEqual(Types.ExecutionOptions.parallel(2).strategy, Types.ExecutionStrategy.Parallel(2))
-    strictEqual(Types.ExecutionStrategy.Batch(16)._tag, "Batch")
+    assertTrue(Types.ExecutionStrategy.guards.Batch(Types.ExecutionStrategy.Batch(16)))
   })
 
   it("reports an invalid result with its errors and no warnings", () => {

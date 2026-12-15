@@ -747,7 +747,7 @@ export class AiCorpusStats extends S.Opaque<AiCorpusStats, { readonly brand: uni
     }),
     corpusId: S.String.annotateKey({ description: "Stable corpus identifier." }),
     documentTermMatrix: S.optionalKey(
-      S.Array(S.Array(S.Finite)).annotateKey({
+      S.Finite.pipe(S.Array, S.Array).annotateKey({
         description: "Optional document-term matrix, one row per learned document."
       })
     ),

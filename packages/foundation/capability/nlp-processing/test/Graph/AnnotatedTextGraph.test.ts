@@ -5,6 +5,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -39,11 +40,11 @@ const sentencize: NLPBackendShape["sentencize"] = (text) =>
   Effect.succeed(pipe(Str.split(/(?<=[.!?])\s+/)(text), A.filter(Str.isNonEmpty)))
 const posTag: NLPBackendShape["posTag"] = (text) =>
   Effect.succeed(
-    A.map(words(text), (word, position) => POSNode.make({ position, tag: "NN", text: word, timestamp: 0 }))
+    A.map(words(text), (word, position) => POSNode.make({ position, tag: "NOUN", text: word, timestamp: 0 }))
   )
 const lemmatize: NLPBackendShape["lemmatize"] = (text) =>
   Effect.succeed(
-    A.map(words(text), (word, position) => LemmaNode.make({ lemma: word, position, timestamp: 0, token: word }))
+    A.map(words(text), (word, position) => LemmaNode.make({ lemma: word, position, timestamp: 0, tokenText: word }))
   )
 const extractEntities: NLPBackendShape["extractEntities"] = (text) =>
   Effect.succeed(
@@ -85,7 +86,7 @@ describe("AnnotatedTextGraph construction", () => {
     [Arbitrary.schema(ATG.AnnotatedNode)],
     Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
       const encoded = yield* S.encodeEffect(ATG.AnnotatedNode)(value)
-      const decoded = yield* S.decodeUnknownEffect(ATG.AnnotatedNode)(encoded)
+      const decoded = yield* S.decodeEffect(ATG.AnnotatedNode)(encoded)
       assertTrue(equivalent(decoded, value))
     }),
     { arbitrary: fcRuns(50) }
@@ -98,7 +99,7 @@ describe("AnnotatedTextGraph construction", () => {
   it.effect(
     "fromDocumentAnnotated builds the document, its sentences and their annotations",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, NLPBackendError> {
-      const graph = yield* ATG.fromDocumentAnnotated("Apple makes phones. Steve founded it.").pipe(
+      const graph = yield* ATG.fromDocumentAnnotated("Apple makes phones. Steve founded it.", {}).pipe(
         provideScopedLayer(StubBackend)
       )
       strictEqual(ATG.getTextNodes(graph).length, 3)
@@ -143,8 +144,8 @@ describe("AnnotatedTextGraph queries", () => {
   it.effect(
     "countNodesByType sums to the node count",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, NLPBackendError> {
-      const graph = yield* ATG.fromDocumentAnnotated("Hello world.").pipe(provideScopedLayer(StubBackend))
-      const sum = A.reduce(R.values(ATG.countNodesByType(graph)), 0, (total, count) => total + count)
+      const graph = yield* ATG.fromDocumentAnnotated("Hello world.", {}).pipe(provideScopedLayer(StubBackend))
+      const sum = pipe(graph, ATG.countNodesByType, R.values, Num.sumAll)
       strictEqual(sum, ATG.nodeCount(graph))
     })
   )
@@ -157,9 +158,9 @@ describe("AnnotatedTextGraph queries", () => {
         includeLemmas: false,
         includePOS: true
       }).pipe(provideScopedLayer(StubBackend))
-      const nouns = ATG.filterByPOSTag(graph, "NN")
+      const nouns = ATG.filterByPOSTag(graph, "NOUN")
       expect(nouns.length).toBeGreaterThan(0)
-      assertTrue(A.every(nouns, (node) => node.tag === "NN"))
+      assertTrue(A.every(nouns, (node) => node.tag === "NOUN"))
       strictEqual(ATG.filterByPOSTag("VB")(graph).length, 0)
     })
   )

@@ -6,15 +6,13 @@
  */
 
 import { describe, it } from "@effect/vitest"
-import { assertTrue, deepStrictEqual } from "@effect/vitest/utils"
+import { deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as S from "effect/Schema"
+import type * as Tool from "effect/ai/Tool"
 
 import { NlpToolkit } from "@beep/nlp-processing/Tools/NlpToolkit"
-import type { ExportedToolError } from "@beep/nlp-processing/Tools/ToolExport"
 import { exportTools } from "@beep/nlp-processing/Tools/ToolExport"
 
 import { attributesNamed, recordSpans } from "./support/SpanRecorder.ts"
@@ -59,11 +57,13 @@ describe("@beep/nlp-processing exported tool failures", () => {
   it.layer(UnusedHandlers, { timeout: "30 seconds" })("a refused call", (it) => {
     it.effect(
       "an exported tool call that fails to decode its arguments ends Refused on its span",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, ExportedToolError | Cause.NoSuchElementError> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Tool.HandlersFor<typeof NlpToolkit.tools>> {
         const tools = yield* exportTools
-        const tokenize = yield* Effect.fromOption(A.findFirst(tools, (tool) => tool.name === "Tokenize"))
+        const found = A.findFirst(tools, (tool) => tool.name === "Tokenize")
+        const tokenize = yield* Effect.fromOption(found)
         const recorded = yield* recordSpans(tokenize.handle([42, 42, 42]))
-        assertTrue(Exit.isFailure(recorded.exit))
+        const refused = yield* Effect.flip(recorded.exit)
+        strictEqual(refused.toolName, "Tokenize")
         deepStrictEqual(
           A.map(attributesNamed({ spans: recorded.spans, name: "ToolExport.handle" }), (attributes) => [
             attributes["app.outcome"],
