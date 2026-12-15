@@ -58,12 +58,32 @@ class Workflow extends S.Opaque<Workflow, { readonly brand: unique symbol }>()(
   })
 ) {}
 
-/** The workflow, parsed. A key the schema does not name is an error, not ignored. */
+/** The caller workflow, parsed. A key the schema does not name is an error, not ignored. */
+class CallerJob extends S.Opaque<CallerJob, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String,
+    uses: S.String,
+    permissions: S.Record(S.String, S.String)
+  })
+) {}
+
+class CallerWorkflow extends S.Opaque<CallerWorkflow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String,
+    on: S.Unknown,
+    permissions: S.Unknown,
+    jobs: S.Struct({ fleet: CallerJob })
+  })
+) {}
+
+/** The workflows, parsed. A key the schemas do not name is an error, not ignored. */
 const reference = Effect.gen(function* () {
   const repo = yield* Repo
-  const source = yield* repo.text(repo.join(repo.root, workflowsFolder, "reference.yml"))
-  const parsed: unknown = parse(source)
-  return yield* S.decodeUnknownEffect(Workflow, { onExcessProperty: "error" })(parsed)
+  const callerSource = yield* repo.text(repo.join(repo.root, workflowsFolder, "reference.yml"))
+  const calleeSource = yield* repo.text(repo.join(repo.root, workflowsFolder, "fleet-reference.yml"))
+  const caller = yield* S.decodeUnknownEffect(CallerWorkflow, { onExcessProperty: "error" })(parse(callerSource))
+  const callee = yield* S.decodeUnknownEffect(Workflow, { onExcessProperty: "error" })(parse(calleeSource))
+  return { caller, callee }
 })
 
 /** One line: a condition written over several lines reads as one. */
@@ -76,20 +96,25 @@ layer(here)("the reference point's workflow", (it) => {
   it.effect(
     "starts only on CI's completed run on main, and may only read the repository but in its one job",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
-      const workflow = yield* reference
-      expect(workflow.on).toEqual({
+      const { caller, callee } = yield* reference
+      expect(caller.on).toEqual({
         workflow_run: { workflows: ["CI"], types: ["completed"], branches: ["main"] }
       })
-      expect(workflow.permissions).toEqual({ contents: "read" })
-      expect(R.keys(workflow.jobs)).toEqual(["move"])
+      expect(caller.permissions).toEqual({ contents: "read" })
+      expect(caller.jobs.fleet.name).toBe("Fleet")
+      expect(caller.jobs.fleet.uses).toBe("beep-effect/inventory-import/.github/workflows/fleet-reference.yml@main")
+      expect(caller.jobs.fleet.permissions).toEqual({ contents: "write" })
+      expect(callee.on).toEqual({ workflow_call: null })
+      expect(callee.permissions).toEqual({ contents: "read" })
+      expect(R.keys(callee.jobs)).toEqual(["move"])
     })
   )
 
   it.effect(
     "moves the point only after a push run of main in this repository that passed, one move at a time, with write on that job alone",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
-      const { jobs } = yield* reference
-      const move = jobs["move"]
+      const { callee } = yield* reference
+      const move = callee.jobs["move"]
       expect(move).toBeDefined()
       if (move === undefined) return
       expect(flat(move.if)).toBe(greenMain)

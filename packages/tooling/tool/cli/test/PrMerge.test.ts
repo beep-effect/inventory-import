@@ -508,6 +508,30 @@ describe("the merge gate", () => {
         head: O.none()
       })
       expect(mends.merges).toEqual([`#452 at ${HEAD}`])
+      const fleetMain = MainRun.cases.Found.make({
+        runId: 2,
+        head: MAIN_A,
+        jobs: [...required, red("Fleet / The root laws")]
+      })
+      const fleetWorld = {
+        target: target(),
+        mains: [MAIN_A],
+        mainRun: fleetMain,
+        runs: [passedOn(MAIN_A)],
+        recheck: passed
+      }
+      const mendsBare = yield* gate({
+        world: { ...fleetWorld, target: target("Fixes the laws.\nMends main: The root laws\n") },
+        wait: false,
+        head: O.none()
+      })
+      expect(mendsBare.merges).toEqual([`#452 at ${HEAD}`])
+      const mendsPrefixed = yield* gate({
+        world: { ...fleetWorld, target: target("Fixes the laws.\nMends main: Fleet / The root laws\n") },
+        wait: false,
+        head: O.none()
+      })
+      expect(mendsPrefixed.merges).toEqual([`#452 at ${HEAD}`])
     })
   )
 

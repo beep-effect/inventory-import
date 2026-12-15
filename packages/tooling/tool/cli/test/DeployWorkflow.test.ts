@@ -76,6 +76,22 @@ class Workflow extends S.Opaque<Workflow, { readonly brand: unique symbol }>()(
   })
 ) {}
 
+class CallerWorkflow extends S.Opaque<CallerWorkflow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String,
+    on: S.Unknown,
+    permissions: S.Unknown,
+    jobs: S.Struct({
+      fleet: S.Struct({
+        name: S.String,
+        uses: S.String,
+        permissions: S.Record(S.String, S.String),
+        secrets: S.String
+      })
+    })
+  })
+) {}
+
 /** A workflow's text, from the repository's root. */
 const text = Effect.fn("text")(function* (name: string): Effect.fn.Return<string, RepoError, Repo> {
   const repo = yield* Repo
@@ -84,7 +100,7 @@ const text = Effect.fn("text")(function* (name: string): Effect.fn.Return<string
 
 /** The pull request's preview, a job of CI's workflow that its plan starts, parsed alone. */
 const ciPreview = Effect.gen(function* () {
-  const source = yield* text("ci.yml")
+  const source = yield* text("fleet-ci.yml")
   const parsed = yield* S.decodeUnknownEffect(S.Struct({ jobs: S.Struct({ preview: S.Unknown }) }))(parse(source))
   return yield* S.decodeUnknownEffect(Job, { onExcessProperty: "error" })(parsed.jobs.preview)
 })
@@ -94,11 +110,18 @@ const ciPreview = Effect.gen(function* () {
  * workflow is. A key the schema does not name is an error, not ignored.
  */
 const deploy = Effect.gen(function* () {
-  const source = yield* text("deploy.yml")
-  const parsed: unknown = parse(source)
-  const workflow = yield* S.decodeUnknownEffect(Workflow, { onExcessProperty: "error" })(parsed)
+  const callerSource = yield* text("deploy.yml")
+  const caller = yield* S.decodeUnknownEffect(CallerWorkflow, { onExcessProperty: "error" })(parse(callerSource))
+  expect(caller.jobs.fleet.name).toBe("Fleet")
+  expect(caller.jobs.fleet.uses).toBe("beep-effect/inventory-import/.github/workflows/fleet-deploy.yml@main")
+  expect(caller.jobs.fleet.permissions).toEqual({ contents: "read", actions: "read" })
+  expect(caller.jobs.fleet.secrets).toBe("inherit")
+  const calleeSource = yield* text("fleet-deploy.yml")
+  const callee = yield* S.decodeUnknownEffect(Workflow, { onExcessProperty: "error" })(parse(calleeSource))
+  expect(callee.on).toEqual({ workflow_call: null })
+  expect(callee.permissions).toEqual({ contents: "read" })
   const preview = yield* ciPreview
-  return { on: workflow.on, permissions: workflow.permissions, jobs: R.set(workflow.jobs, "preview", preview) }
+  return { on: caller.on, permissions: caller.permissions, jobs: R.set(callee.jobs, "preview", preview) }
 })
 
 /** One fact about each job, by the job's name. */
@@ -287,8 +310,8 @@ layer(here)("the deploy workflow", (it) => {
           "vars.TELEMETRY_TRACE_SAMPLING_RATE"
         ]
       })
-      // No secret is read anywhere else in deploy.yml: not in a command, not in a step's `with`.
-      const source = yield* text("deploy.yml")
+      // No secret is read anywhere else in fleet-deploy.yml: not in a command, not in a step's `with`.
+      const source = yield* text("fleet-deploy.yml")
       expect(A.length(Str.split("secrets.")(source)) - 1).toBe(
         A.length(A.flatMap(R.values(each(R.remove(jobs, "preview"), read)), A.filter(Str.startsWith("secrets."))))
       )
@@ -425,6 +448,7 @@ layer(here)("the deploy workflow", (it) => {
         "oven-sh/setup-bun@v2: always",
         `${install}: always`,
         `${maskEmails}: always`,
+        "Install GitHub CLI for staging turn check: always",
         "Deploy unless a newer commit of main passed: always",
         "Require staging cutover: steps.head.outputs.deploy == 'true'",
         "Show the plan: steps.head.outputs.deploy == 'true'",
@@ -556,6 +580,13 @@ layer(here)("the deploy workflow", (it) => {
           bun(),
           runs("", install, {}),
           runs("", maskEmails, {}),
+          {
+            does: "./.github/actions/setup-fleet-tools",
+            named: "Install GitHub CLI for staging turn check",
+            given: { gh: "true" },
+            told: {},
+            when: "always"
+          },
           runs("Deploy unless a newer commit of main passed", unlessANewerPassed, {
             when: "always",
             told: { CHECKED: ciSha, GH_TOKEN: "${{ github.token }}" }
@@ -596,10 +627,10 @@ layer(here)("the deploy workflow", (it) => {
         ]
       })
       // The only places the files name the deploy tool are those four commands and the three plans before a
-      // deploy: deploy.yml holds five, ci.yml the preview's two, and no script holds another.
-      const source = yield* text("deploy.yml")
+      // deploy: fleet-deploy.yml holds five, fleet-ci.yml the preview's two, and no script holds another.
+      const source = yield* text("fleet-deploy.yml")
       expect(A.length(Str.split("alchemy")(source)) - 1).toBe(5)
-      const ci = yield* text("ci.yml")
+      const ci = yield* text("fleet-ci.yml")
       expect(A.length(Str.split("alchemy")(ci)) - 1).toBe(2)
       // Each job's own variables, by name and by what is written for each: nothing is added to a job unseen.
       const account = {
@@ -688,7 +719,7 @@ layer(here)("the deploy workflow", (it) => {
       expect(Str.includes("backfillTimeout: backfillWait")(platform)).toBe(true)
       // Whoever reads a deploy that ran out of the wait is told, beside the limits, where the wait is stated and that
       // the job is run again (INVENTORY host-08).
-      const workflow = yield* text("deploy.yml")
+      const workflow = yield* text("fleet-deploy.yml")
       expect(
         A.filter(
           [backfillWaitSource, "BackfillStillRunning", "is run again"],
@@ -755,7 +786,7 @@ layer(here)("the deploy workflow", (it) => {
   it.effect(
     "a pull request's run names the main it tested in a step of the plan job, in the words the merge gate reads",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
-      const source = yield* text("ci.yml")
+      const source = yield* text("fleet-ci.yml")
       const ci = yield* S.decodeUnknownEffect(
         S.Struct({
           jobs: S.Struct({
@@ -783,7 +814,7 @@ layer(here)("the deploy workflow", (it) => {
   it.effect(
     "the weekly relevance job warms its cache every night and rehearsal without blocking merges or the red-night issue",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
-      const source = yield* text("ci.yml")
+      const source = yield* text("fleet-ci.yml")
       const ci = yield* S.decodeUnknownEffect(
         S.Struct({
           jobs: S.Struct({
