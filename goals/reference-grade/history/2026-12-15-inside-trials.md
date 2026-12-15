@@ -38,6 +38,9 @@ installed ripgrep for the CLI search test. GitHub lost contact with that runner 
 The [fifth run](https://github.com/beep-effect/inventory-import/actions/runs/49603560557) keeps the same source
 and check with one Turbo task and one Vitest worker. The [template and test change](https://github.com/beep-effect/inventory-import/pull/1896)
 for future contexts is separate from the agent's solution.
+The [workspace test](https://github.com/beep-effect/inventory-import/blob/897d46f7b4103b50e7c67d89da917c519ec2a360/packages/tooling/tool/cli/test/UiPackages.test.ts#L142)
+keeps exact equality and adds Warehouse to the expected list. The Fallow configuration change
+registers the eight new TypeScript configurations.
 
 ## Shelf code
 
@@ -76,6 +79,18 @@ In [b6a9371d](https://github.com/beep-effect/inventory-import/commit/b6a9371d951
 the agent updated the edit fixture and retained both exact counts for the 65 placements and
 65 unique field keys. The [seventh run](https://github.com/beep-effect/inventory-import/actions/runs/49613406769)
 checks that commit.
+
+The sixth job passed ten contract edit tests, sixteen form tests and the item proof test.
+The [contract test](https://github.com/beep-effect/inventory-import/blob/b6a9371d951b805da717f41864660fa1eacba372/packages/catalog/contract/test/ItemEdit.test.ts)
+distinguishes omission, an explicit clear and a trimmed value. The
+[form test](https://github.com/beep-effect/inventory-import/blob/b6a9371d951b805da717f41864660fa1eacba372/packages/catalog/web/test/Items/ItemEdit.form.test.ts#L330)
+checks the new field separately from the recorded fingerprints.
+
+There is a limit to the [item proof test](https://github.com/beep-effect/inventory-import/blob/b6a9371d951b805da717f41864660fa1eacba372/packages/catalog/domain/test/Item.prove.test.ts#L40).
+The agent removed the exact 33-path expectation for `EditItem` after adding another comparison.
+It retained the other four exact counts and checked that every command stays below 4,096 paths.
+This would miss a smaller change in the edit path count. The agent did not regenerate the full
+Verify lock. We rely on the independent repeat for field acceptance.
 
 The ontology refusal named P3, P13 and the field but omitted both required edits. The agent
 looked up the rules independently. The [diagnostic change](https://github.com/beep-effect/inventory-import/pull/1899)
