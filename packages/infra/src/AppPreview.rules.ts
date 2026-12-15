@@ -11,6 +11,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import type * as Artifacts from "@alchemy.run/cloudflare/Artifacts"
+import type { RuntimeContext } from "alchemy/RuntimeContext"
 
 import { WorkflowDefinition } from "@beep/workflow/WorkflowDefinition"
 
@@ -18,7 +19,6 @@ import type { AppBranch, AppId } from "./AppHistory.schema.ts"
 import { AppVersion, HistoryUnavailable } from "./AppHistory.schema.ts"
 import { AppRepository } from "./AppRepository.service.ts"
 
-const file = S.fromJsonString(WorkflowDefinition)
 const preview = Effect.fn("AppPreview.response")(function* ({
   app,
   branch,
@@ -29,8 +29,8 @@ const preview = Effect.fn("AppPreview.response")(function* ({
   readonly branch: AppBranch
   readonly version: AppVersion
   readonly definition: WorkflowDefinition
-}) {
-  const body = yield* S.encodeEffect(file)(definition)
+}): Effect.fn.Return<Response, S.SchemaError> {
+  const body = yield* WorkflowDefinition.FromJson.encodeEffect(definition)
   return new Response(body, {
     headers: {
       "Content-Type": "application/json",
@@ -52,7 +52,7 @@ export const repositoryPreview = Effect.fn("AppPreview.repository")(function* ({
 }: {
   readonly app: AppId
   readonly branch: AppBranch
-}) {
+}): Effect.fn.Return<Response, S.SchemaError | HistoryUnavailable, AppRepository> {
   const repository = yield* AppRepository
   const version = yield* repository.head({ app, branch })
   const definition = yield* repository.read({ app, version })
@@ -72,7 +72,7 @@ export const bindingPreview = Effect.fn("AppPreview.binding")(function* ({
   readonly namespace: Artifacts.ReadNamespaceClient
   readonly app: AppId
   readonly branch: AppBranch
-}) {
+}): Effect.fn.Return<Response, S.SchemaError | HistoryUnavailable | Artifacts.ArtifactsError, RuntimeContext> {
   const repo = yield* namespace.get(app)
   const commits = yield* repo.log({ ref: `refs/heads/${branch}`, limit: 1 })
   const unavailable = () => HistoryUnavailable.make({ app })
@@ -81,6 +81,6 @@ export const bindingPreview = Effect.fn("AppPreview.binding")(function* ({
   const blob = yield* repo.readFile({ ref: version, path: "active.json" })
   const content = yield* Effect.fromOption(O.fromNullishOr(blob), unavailable)
   const json = yield* Effect.tryPromise({ try: () => content.text(), catch: unavailable })
-  const definition = yield* S.decodeEffect(file)(json)
+  const definition = yield* WorkflowDefinition.FromJson.decodeEffect(json)
   return yield* preview({ app, branch, version, definition })
 })

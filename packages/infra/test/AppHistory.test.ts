@@ -12,6 +12,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import type * as PlatformError from "effect/PlatformError"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -71,7 +72,7 @@ const localAccess = Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   return {
     create: Effect.fn("Local.create")(
-      function* (app: AppId) {
+      function* (app: AppId): Effect.fn.Return<void, HistoryUnavailable | PlatformError.PlatformError> {
         const code = yield* spawner.exitCode(
           ChildProcess.make("git", ["init", "--bare", "-b", "main", `${root}/${app}`])
         )
@@ -91,7 +92,7 @@ const previewAccess = Effect.gen(function* () {
   const tokens = MutableHashMap.empty<AppId, Redacted.Redacted<string>>()
   const namespace = "inventory-history-test"
   return {
-    create: Effect.fn("Preview.create")(function* (app: AppId) {
+    create: Effect.fn("Preview.create")(function* (app: AppId): Effect.fn.Return<void, HistoryUnavailable> {
       const failed = () => HistoryUnavailable.make({ app })
       const created = yield* HttpClientRequest.post(
         `https://api.cloudflare.com/client/v4/accounts/${account}/artifacts/namespaces/${namespace}/repos`
@@ -126,12 +127,12 @@ const checkPreview = Effect.fn("Test.preview")(function* ({
   readonly branch: AppBranch
   readonly hash: string
   readonly expected: WorkflowDefinition
-}) {
+}): Effect.fn.Return<void, HistoryUnavailable | S.SchemaError, AppRepository> {
   const response = yield* repositoryPreview({ app, branch })
   expect(response.headers.get("Content-Location")).toBe(`/apps/${app}/preview/${branch}`)
   expect(response.headers.get("ETag")).toBe(`"${hash}"`)
   const json = yield* Effect.promise(() => response.text())
-  const actual = yield* S.decodeEffect(S.fromJsonString(WorkflowDefinition))(json)
+  const actual = yield* WorkflowDefinition.FromJson.decodeEffect(json)
   expect(actual).toEqual(expected)
 })
 
