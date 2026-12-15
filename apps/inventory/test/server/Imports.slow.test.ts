@@ -17,7 +17,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
-import type * as S from "effect/Schema"
+import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -30,6 +30,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import type { ItemChanged, ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
@@ -49,6 +50,7 @@ import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecisi
 import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
@@ -58,12 +60,13 @@ import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.p
 import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
-import type { Models } from "../../src/server/Models.service.ts"
+import { Models } from "../../src/server/Models.service.ts"
 import { cost, digits } from "../support/cost.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
@@ -75,6 +78,10 @@ import { pressed, removeOf, takeBackOf } from "./support/press.ts"
 import { savedBy } from "./support/saved.ts"
 import { pageIdOf, storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
+import { BrowserPage, previews, requests } from "./supported/page.ts"
+
+const pageValues = (data: ItemPage["data"]) =>
+  A.map(data, (item) => [item.sku, digits(item.unitCost), item.description, item.aisleLabel])
 
 layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
   it.effect(
@@ -256,6 +263,38 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       expect(
         A.every(page.data, (item) => Number(digits(item.unitCost)) > 500 && item.category === "FinishedGoods")
       ).toBe(true)
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const member = yield* (yield* Models).catalogMember
+          const initial = { data: A.take(stored, 10), total: 155, pageCount: 16 }
+          const empty = { data: [], total: 0, pageCount: 0 }
+          for (const [name, request, who, expected] of [
+            ["initial", requests.initial, "mem_marcus", initial],
+            ["sorted", requests.sorted, "mem_marcus", page],
+            ["empty", requests.empty, "mem_marcus", empty],
+            ["foreign", requests.initial, "mem_tom", empty]
+          ] as const) {
+            const input = yield* ItemQuery.decodeUnknownEffect(request.input)
+            const result = yield* member
+              .ItemsPage(input, {
+                headers: { [actingAsHeader]: who },
+                ...("atLeast" in request ? { atLeast: request.atLeast } : {})
+              })
+              .pipe(as(who), Effect.orDie)
+            const wire = yield* S.encodeEffect(ItemPage)(result)
+            for (const preview of previews) {
+              const label = `CatalogMemberApi ItemsPage old caller -> candidate server ${preview.revision} ${name}`
+              expect(BrowserPage.accepts(wire), label).toBe(true)
+              const read = yield* Effect.fromOption(BrowserPage.decode(wire), () =>
+                Invariant.make({ message: label })
+              ).pipe(Effect.orDie)
+              expect([read.total, read.pageCount], label).toEqual([expected.total, expected.pageCount])
+              expect(pageValues(read.data), label).toEqual(pageValues(expected.data))
+            }
+          }
+        })
+      )
       const facets = yield* items.facets(prairie)
       expect([facets.total, A.reduce(facets.uom, 0, (n, row) => n + row.count)]).toEqual([155, 155])
 
@@ -315,7 +354,6 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       expect([insert.name, insert.revision, after.length]).toEqual(["Oak Foam Insert XL", 2, 181])
 
       // An edit by hand, then the take-back of the clean import: 24 removed, the replaced item kept and named.
-      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
       const edited = yield* client.items
         .edit({
           params: { id: pageIdOf({ organizationId: "org_prairie", sku: crate.sku }) },

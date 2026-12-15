@@ -14,6 +14,8 @@ recommended: "Update brief to items.page + list_items, graduate, start after #18
 answer: "Update brief to items.page + list_items, graduate, start after #1805 — Record the updated HTTP target (GET /api/v1/items/page) alongside POST /mcp list_items, update BRIEF.md, seed inventory-read-compatibility, and launch once #1805 merges."
 supersedes:
   - "explorations/versioning/decisions/2026-12-15-first-baseline-protects-inventory-v1-and-list-items-mcp#HTTP items.list target replaced by GET /api/v1/items/page after PR #1788"
+superseded_by:
+  - "explorations/versioning/decisions/2026-12-15-protect-catalog-member-items-page#Replace the retired HTTP page target with the member model query"
 ---
 
 # Update versioning HTTP target to GET /api/v1/items/page, graduate, and start after #1805

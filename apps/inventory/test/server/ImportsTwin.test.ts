@@ -95,7 +95,7 @@ import type { CrossSiteRequest, Forbidden } from "@inventory/kernel/AccessError"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -108,6 +108,8 @@ import { marcus } from "./support/members.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
+import { previews, requests } from "./supported/page.ts"
+import failures from "./supported/refusals.json"
 
 layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId.make("test/model")) }))(
   "the messy sample, over the twins",
@@ -385,6 +387,25 @@ it.effect(
     const over = Context.add(services, Session, session)
     const server = yield* CatalogServerApi.clientInProcess.pipe(Effect.provideContext(over))
     const member = yield* CatalogMemberApi.clientInProcess.pipe(Effect.provideContext(over))
+    for (const refusal of [
+      NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }),
+      StorageUnavailable.make({ during: "Read" })
+    ]) {
+      const refused = yield* CatalogMemberApi.clientInProcess.pipe(
+        Effect.provideContext(
+          Context.add(
+            services,
+            Session,
+            Session.of(() => Effect.fail(refusal))
+          )
+        )
+      )
+      const answer = yield* refused.ItemsPage(ItemQuery.make(requests.initial.input)).pipe(Effect.flip, Effect.orDie)
+      for (const preview of previews) {
+        const label = `CatalogMemberApi ItemsPage old caller -> candidate server ${preview.revision} ${refusal._tag}`
+        expect(answer, label).toMatchObject(NotSignedIn.is(refusal) ? failures.signedOut : failures.unavailable)
+      }
+    }
     /** What the screen opens an import with: `ImportReview`'s answer. */
     type Opened = Effect.Success<ReturnType<typeof member.ImportReview>>
     const imports = Context.get(services, Import)
