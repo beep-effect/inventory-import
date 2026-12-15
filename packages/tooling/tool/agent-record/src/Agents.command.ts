@@ -57,6 +57,7 @@ import { makeGrokReader } from "./GrokReader.service.ts"
 import { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { LoopAssessment, assessLoop, loopSpanDays, witnessedLoopCases } from "./LoopProposal.task.ts"
 import { loopOpenRefusal, publishLoopProposal } from "./LoopPublication.task.ts"
+import { SettlementReader, settlementLines, settlementLive } from "./LoopSettlement.service.ts"
 import { workerStore } from "./LoopStore.service.ts"
 import { mergeLinks } from "./MergeLinks.task.ts"
 import { outcomeRates } from "./OutcomeRates.task.ts"
@@ -359,6 +360,27 @@ const ratesCommand = Command.make("rates", mergeReportArgs, (args) =>
   })
 )
 
+const settlementCommand = Command.make(
+  "loop-settle",
+  { repository: mergeReportArgs.repository, enrollment: mergeReportArgs.enrollment },
+  Effect.fnUntraced(function* (args): Effect.fn.Return<
+    void,
+    Config.ConfigError | EnrollmentUnreadable | TransferStopped | PlatformError.PlatformError | S.SchemaError,
+    SettlementReader | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+  > {
+    const reader = yield* SettlementReader
+    const input = yield* mergeReportInput({ ...args, data: O.none() })
+    const rows = yield* reader.read(input)
+    yield* Effect.forEach(settlementLines(rows), (line) => Console.log(line), { discard: true, concurrency: 1 })
+  })
+).pipe(
+  Command.provide(settlementLive),
+  Command.withDescription(
+    "Read labelled loop proposals for an enrolled repository. After the stated date and thirty days from merge, report each proposal's own rework, revert and red-main marks with unknown counts."
+  ),
+  example({ words: "octocat/example", does: "Shows the predictions and outcomes of the repository's loop proposals" })
+)
+
 const loopWorkerFlag = Flag.String("worker").pipe(
   Flag.withDescription("The ingest Worker origin (default the enrollment's, then AGENT_RECORD_WORKER)"),
   Flag.optional
@@ -616,6 +638,7 @@ export const agentsCommand = Command.make("agents").pipe(
       ratesCommand,
       replayCandidatesCommand,
       loopProposalCommand,
+      settlementCommand,
       weeklyLoopCommand,
       helpTreeCommand({ root: (): Command.Command.Any => agentsCommand, door })
     )

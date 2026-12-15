@@ -180,6 +180,14 @@ export declare namespace LoopProposal {
 }
 
 /**
+ * The dated prediction shared by publication and settlement.
+ *
+ * @category getters
+ */
+export const loopPrediction = (proposal: Pick<LoopProposal, "expects" | "settleBy">): string =>
+  `Expects to lower ${Measure.measureWords(proposal.expects)}. Read this pull request's own outcome rows starting on ${proposal.settleBy}, at least thirty days after merge.`
+
+/**
  * The body of a loop pull request: counts and the expectation, never a quote from a session.
  *
  * @category getters
@@ -200,7 +208,7 @@ export const loopBody = (proposal: LoopProposal): string =>
       `| Sessions it could not judge | ${proposal.notJudged} |`,
       `| Days the cases span | ${proposal.spanDays} |`,
       "",
-      `Expects to lower ${Measure.measureWords(proposal.expects)}. Read this pull request's own outcome rows starting on ${proposal.settleBy}, at least thirty days after merge.`
+      loopPrediction(proposal)
     ],
     "\n"
   )

@@ -81,7 +81,12 @@ export const mainTip = Effect.fn("outcomes.mainTip")(function* (
   return yield* git("rev-parse", "refs/remotes/origin/main").pipe(Effect.flatMap(CommitId.decodeEffect))
 })
 
-const forgeFor = (enrolled: EnrolledRepository) => {
+/**
+ * Read the merge outcome and the check runs used by the scheduled sweep.
+ *
+ * @category programs
+ */
+export const forgeFor = (enrolled: EnrolledRepository) => {
   const cwd = enrolled.clones[0]
   const repository = enrolled.repository
   const api = ({ endpoint, query }: { readonly endpoint: string; readonly query: string }) =>
