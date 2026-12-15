@@ -188,6 +188,26 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/*/host/src/**/*.table.ts"],
       "outputs": []
     },
+    // Imports.slow.test.ts launches the validator by path. Transit hashes its dependencies and the
+    // explicit inputs let the CI profile select the app's slow tests when the validator changes.
+    "@inventory/app#test:slow": {
+      "dependsOn": ["transit", "@inventory/ontology#transit"],
+      "env": ["PROPERTY_RUNS", "SLOW_SHARD"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/vitest.shared.ts",
+        "$TURBO_ROOT$/packages/ontology/src/catalog.main.ts",
+        "$TURBO_ROOT$/packages/ontology/src/Catalog*.rules.ts",
+        "$TURBO_ROOT$/packages/ontology/src/Enrolled.data.ts",
+        "$TURBO_ROOT$/packages/ontology/src/Project.rules.ts",
+        "$TURBO_ROOT$/packages/ontology/src/Graph.schema.ts",
+        "$TURBO_ROOT$/packages/ontology/src/internal/**",
+        "$TURBO_ROOT$/packages/ontology/generated/inventory.shacl.ttl",
+        "$TURBO_ROOT$/packages/ontology/enrolment.json",
+        "$TURBO_ROOT$/packages/ontology/package.json"
+      ],
+      "outputs": []
+    },
     // The UI's check runs a repository command after the type checker (`beep-cli laws exports`): the CLI's source,
     // and the kit it is built on, reach its hash through the CLI's own `transit`. The root has no dependency on the
     // CLI, which would put its source into every task's hash (goals/ci-speed).
@@ -511,26 +531,6 @@
       "dependsOn": ["transit"],
       "env": ["PROPERTY_RUNS", "SLOW_SHARD"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
-      "outputs": []
-    },
-    // Imports.slow.test.ts launches the validator by path. Transit hashes its dependencies and the
-    // explicit inputs let the CI profile select the app's slow tests when the validator changes.
-    "@inventory/app#test:slow": {
-      "dependsOn": ["transit", "@inventory/ontology#transit"],
-      "env": ["PROPERTY_RUNS", "SLOW_SHARD"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/vitest.shared.ts",
-        "$TURBO_ROOT$/packages/ontology/src/catalog.main.ts",
-        "$TURBO_ROOT$/packages/ontology/src/Catalog*.rules.ts",
-        "$TURBO_ROOT$/packages/ontology/src/Enrolled.data.ts",
-        "$TURBO_ROOT$/packages/ontology/src/Project.rules.ts",
-        "$TURBO_ROOT$/packages/ontology/src/Graph.schema.ts",
-        "$TURBO_ROOT$/packages/ontology/src/internal/**",
-        "$TURBO_ROOT$/packages/ontology/generated/inventory.shacl.ttl",
-        "$TURBO_ROOT$/packages/ontology/enrolment.json",
-        "$TURBO_ROOT$/packages/ontology/package.json"
-      ],
       "outputs": []
     },
     // A task with no script anywhere: depending on `^transit` folds every workspace dependency's source into a
