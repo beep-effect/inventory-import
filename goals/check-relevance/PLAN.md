@@ -18,7 +18,7 @@ The report comes first, by Benjamin's choice: it records the week every later st
 | 2 | Root settings by task kind: every tracked root file outside a workspace is in a table with the task kinds it reaches or on the run-everything list by name, replayed first | a settings change such as #1438 runs its own kind of task | step 0's week; check-selection step 4, which changes the same list | done [root settings](history/2026-12-15-step-2-root-settings.md) |
 | 3 | Tasks by declared inputs in the plan: each task kind's inputs declared, and the plan allocating inside a partition by them, replayed first | a change to one package's tests runs no build or proof it does not reach | ci-plan step 3b; step 2; check-selection step 1 before the merge group skips by task | done [task inputs](history/2026-12-15-step-3-task-inputs.md) |
 | 4 | The preview and the Fallow audit allocated by the plan | a documents-only pull request starts one runner | ci-plan step 3b | done [live proof](history/2026-12-15-step-4-live-proof.md) |
-| 5 | The weekly report in the nightly workflow, and its issue | the line kept | step 0 | todo |
+| 5 | The weekly report in the nightly workflow, and its issue | the line kept | step 0 | doing |
 | 6 | The "after" week against the line, and the closing note | the goal's proof | steps 2 to 5; check-selection steps 1, 2 and 5 | todo |
 
 ## Blocker
