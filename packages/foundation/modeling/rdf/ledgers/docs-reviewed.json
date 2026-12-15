@@ -1,5 +1,5 @@
 {
-  "base": "951d542948aca7c692592a9327752641e39841e4",
+  "base": "e8bccc3f0c816bf6f25fdee9a5189d7e1a16ffe6",
   "exports": {
     "NamespaceDeclaration:Type:@beep/rdf/Adapters/DocumentAnnotation.DocumentAnnotation.Encoded": "535860c5050430cd0ef1e27650eee9af175fa4751f28406db2156eb15dee4dc2:bbd961df8fcc4a4060c6ba7a153409f4746f9a7fc7f615f7d54253898c64e0b8",
     "NamespaceDeclaration:Type:@beep/rdf/Adapters/DocumentAnnotation.DocumentAnnotationBody.Encoded": "7d0f3ead928de55a6882275cf582cbf4ea0abf12dd908bb51eb2d9786850e628:52f49efd5cfbd882c2059c38c7953da42a563ca96d456200e66023b746269054",
@@ -195,7 +195,7 @@
     "RootDeclaration:Value:@beep/rdf/ProvRdf.ProvRdfCodecOptions": "f14463464f3d51619ad5cdfa072cf0e1a7de8322bae06931d390002b6ec554df:f67fc643992f434f20308543839626d889b7cf6bace996f82194a96d410059e1",
     "RootDeclaration:Value:@beep/rdf/ProvRdf.datasetToProvBundle": "4fbc07f7b6448ed2f604c363104eda6393872d64df90fad7421459a7286a2cff:5ba958313f28bd77fd718f32a65bde77a9923ea115e62b3e059152cf5c14d1ce",
     "RootDeclaration:Value:@beep/rdf/ProvRdf.provBundleToDataset": "862336b0e3e49f259fe2902759debfcefc760c76b7185602e821857f78e449f4:9a8d0fa1194a5084f534ce8f2fd757e4d09b60ec5fa43a897d8828cdb8a8afd3",
-    "RootDeclaration:Value:@beep/rdf/ProvRdf.provSlice": "af690b6d15541f1eae2c4960d443bd4fc927bbce0c654000632a0a36b500a4aa:228f4ba77fdb0b41c96ba5fe56f499d2b05aaed65908eea6dcc4c41b6833776a",
+    "RootDeclaration:Value:@beep/rdf/ProvRdf.provSlice": "af690b6d15541f1eae2c4960d443bd4fc927bbce0c654000632a0a36b500a4aa:15eda18b7ab2e85fd5b800b32d68692f10f750a860e8221cc40cb8caa6d5f13d",
     "RootDeclaration:Value:@beep/rdf/Rdf.BlankNode": "2b02af05b72c64e53284ea4ea016ca6356a041fe7442ad433e1000e7f7efadfb:8cb24822d19d85da07f035c4d4ad5295f41d52c55c8b5dd7c2f2e3b67ea509d3",
     "RootDeclaration:Value:@beep/rdf/Rdf.Dataset": "16a069c637eeb37de184ca084f4fb1024115869a33ab50d55f650680f8671796:0261cf4dc7fde89a5bd4b3e6000f845e3c135591910e21c5f26955e9647ded79",
     "RootDeclaration:Value:@beep/rdf/Rdf.DefaultGraph": "efdb17854385746b0a661d4f65fd9e18bc00e3cb745e5efdf4723b8b5025a500:9e77228b9185b466c7d08782663ee5c8ed19247bf04494c61c42c60097b578db",
@@ -276,7 +276,7 @@
     "RootDeclaration:Value:@beep/rdf/Uri.URI": "fc394130a5429726d62a438979d9984854ee7438a8b11c723b81e969376b4259:1f5a133494bc30c9e3b9dcddd9298d349e3bc0084628a7f9df236bdbea49ca98",
     "RootDeclaration:Value:@beep/rdf/Uri.URIReference": "c8fb4726174829d4213f15042d10adf71a84a4eaac0a434e5ddbfdf2bb057024:d09d2776e210b296658dfc5259c108f7745fcaa4f69b68933e11d265dfcda7b4",
     "RootDeclaration:Value:@beep/rdf/Uri.areUrisEquivalent": "46cc9134ccc6eede8e3e29667ac44b47495daa8eb5d55b640214df26aa653255:d15c685f6eb04cee2148d8af419f1d32d9720b70f862e8c965cc323257876393",
-    "RootDeclaration:Value:@beep/rdf/Uri.normalizeUriReference": "5a3d4e3f72e2317c9355fc89ca1e621ed490f7ec1325b1ac9e5cf42a11f5e5ec:0f84542e1749fed7e523bb8402139251b83156aa878b4b6a93a3f6f17555ccfa",
+    "RootDeclaration:Value:@beep/rdf/Uri.normalizeUriReference": "5a3d4e3f72e2317c9355fc89ca1e621ed490f7ec1325b1ac9e5cf42a11f5e5ec:7b316f0ab69c64b55e3326ce794b9589d3db24a1b8ac54842d0ee01d2c3943c8",
     "RootDeclaration:Value:@beep/rdf/Uri.resolveUriReference": "dd69fff8d281925ea2c052a33e621ea67273aad31f820a2fb93b03f803be6e1c:4a0854ddb016667cc8c87d6710554e057ff6ed1fdb7b20562950c2d7522acede",
     "RootDeclaration:Value:@beep/rdf/Vocab/Cito.CITO_CITES_AS_EVIDENCE": "b874e61f9cd0febf4d65e4e04e4cf9bb330788480d6c3476d55d1aa0d8612c52:feda5823296d03cc4930b5a47abdee2e8a392189e558f05d31a2dba4efc4b8b6",
     "RootDeclaration:Value:@beep/rdf/Vocab/Cito.CITO_NAMESPACE": "6113f1fd6164e6d289827e1b8d9a7f74177cc53159dedbafad219ecb0d897b66:686fddd64ce5339d9f168efd6290ccb6783367eebcc67a20c5571c7f420a2785",
@@ -367,7 +367,7 @@
     "RootDeclaration:Value:@beep/rdf/Vocab/SchemaOrg.SCHEMA_ORG_TERMS": "c0a61b5160ac9f90817e9924c885706eb1fe5c032a148d009b11072553169be1:5ae57c78ce00c1f84ab9c0ff9a1bab5ebbce9f0015928fa109ef0535b82dc314",
     "RootDeclaration:Value:@beep/rdf/Vocab/SchemaOrg.SCHEMA_PERSON": "f7335de8143b58cb61ed082ab3852ff6a1982ea6d5f1cba6faf9cbb08177eb8c:095c71beee86ea94907f69afdcbd0fdc854cd41b500bc89dbba8471e97da8e95",
     "RootDeclaration:Value:@beep/rdf/Vocab/SchemaOrg.SCHEMA_THING": "f955cfe40c58c1070c5156effae0314449a6927f4e946b8fcbea33d54afc1af5:838eb7108e616f154e5d53bce6160543e317e0c6b68ddeb3c6598ba790ea22f2",
-    "RootDeclaration:Value:@beep/rdf/Vocab/SchemaOrg.canonicalizeSchemaOrgIri": "5191b5c3bcd59377e61283a8d4e5461709ae19c2a390fc9f6b38b7886e7245ae:4fa0908b41d55cdf519471143d947dc842cedcef98d06b0087f8444011101897",
+    "RootDeclaration:Value:@beep/rdf/Vocab/SchemaOrg.canonicalizeSchemaOrgIri": "5191b5c3bcd59377e61283a8d4e5461709ae19c2a390fc9f6b38b7886e7245ae:a9df3e98da8eecc1bf2ca48c5f214bb8ca010184dec07b895ec91d622430b19b",
     "RootDeclaration:Value:@beep/rdf/Vocab/Shacl.SHACL_NAMESPACE": "0a4bca2f0ed6cf123ab239bf57d5a172f0795b4aaaf2a75dc149a396003139b2:f269c11027565340689f9adfd7c9870044e62883cb3cef4c46a6afb8cc40d025",
     "RootDeclaration:Value:@beep/rdf/Vocab/Shacl.SHACL_TERMS": "92389b10909da0ac58eeb45ad681aef83cc0dca1e556c2a43a10fd8caae48e6c:6220d4e53f7142485bec3191b42d3c43eac54b701cf62e48e1893b06683c75cd",
     "RootDeclaration:Value:@beep/rdf/Vocab/Shacl.SH_CLASS": "2c4e1b8dcf2455d61b57179e9a6830584bca24394941bbb0a69586782bdd6833:19705cca68cabf299cb8f99e8300ba67093c64f8712cc0b7c567ff086647b561",
@@ -427,7 +427,7 @@
     "RootDeclaration:Value:@beep/rdf/internal/identity.$I": "612937a914caf36bcb7451d5ffdbd5f0f536847cdd31210cf45a43ce89173e57:c208a4029b8e8fec3e8e0f3db41308d4992688710e5243cde13e43acdd047dd4",
     "RootDeclaration:Value:@beep/rdf/internal/rdfc10/rdfc10.issueCanonicalLabels": "af559cc910a82c266b4735768950f5de5e2a9751bce6c053421aa17924f35e19:ab8b425509b4058bbb788e9bfdbd505dc225e11abaa9e5b01a61e280c843f1fe",
     "RootDeclaration:Value:@beep/rdf/internal/rdfc10/rdfc10.relabelQuad": "e50240f435c356517e2394c69a624c74379f2a29fd8c5041a070ea9e5f19850f:795fbd96c4e1441e9e069ed587efbb32f9f91df47a8577060317f3f691b1b401",
-    "RootDeclaration:Value:@beep/rdf/internal/rdfc10/rdfc10.sortByCodePoint": "0098ad81546dc0df3ada375e4488afe1e816e4b3b6a39e3f0064138bb1a4635a:163452d175ad7679cea0e38a181a66ec30c19797b225426d1324f8deb9ce6f7c",
+    "RootDeclaration:Value:@beep/rdf/internal/rdfc10/rdfc10.sortByCodePoint": "0098ad81546dc0df3ada375e4488afe1e816e4b3b6a39e3f0064138bb1a4635a:69f480842531aa96cd05f02231451c0e54d399324a9df54f30b5c4aaf37d5a91",
     "RootDeclaration:Value:@beep/rdf/internal/segment.SegmentSchema": "9b028fd4f21ee9f96331dbbc0f04a6d0db834043a9a31b1a96c6332226a08785:27ec04b0e95eaac31b444ed067ab1fee608d8ea1faecb39c65bfb39c4d719d6e"
   }
 }
