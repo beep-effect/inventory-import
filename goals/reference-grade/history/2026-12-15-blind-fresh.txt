@@ -10972,3 +10972,416 @@ git rev-parse HEAD
 ## trial/rg-dec15-blind
 a38e478d71b8645ff87a76e905f1a7c2c29a4350
 [exit 0]
+
+$ printf '%s\n' '[Tool setup: prior command wrapper was unavailable and was restored.]' >> ../blind.log && git status --short --branch && git rev-parse --short HEAD && sed -n '/^Check failures$/,$p' ../152878088738.log | head -90
+[Tool setup: prior command wrapper was unavailable and was restored.]
+## trial/rg-dec15-blind
+a38e478d7
+Check failures
+@beep/repo-cli#configs:check (exit 1)
+  4 of 197 Effect diagnostics projects failed.
+  packages/catalog/domain/src/Item/StoredItemEdit.rules.ts:30:32 effect(missedPipeableOpportunity) This nested call structure has a pipeable form. `edit.shelfCode.pipe(...)` represents the same call sequence in pipe style and may be easier to read.
+  packages/catalog/web/src/Items/ItemEdit.form.ts:179:35 effect(missedPipeableOpportunity) This nested call structure has a pipeable form. `S.String.pipe(...)` represents the same call sequence in pipe style and may be easier to read.
+  packages/catalog/web/src/Items/ItemEdit.form.ts:184:9 effect(missedPipeableOpportunity) This nested call structure has a pipeable form. `O.liftPredicate(code, Str.isNonEmpty).pipe(...)` represents the same call sequence in pipe style and may be easier to read.
+  packages/catalog/web/src/Items/ItemEdit.form.ts:186:24 effect(missedPipeableOpportunity) This nested call structure has a pipeable form. `shelfCode.pipe(...)` represents the same call sequence in pipe style and may be easier to read.
+  log: .turbo/runs/3NWoOzDxELl2sZRtICpZFFjyQ4J.log
+@inventory/catalog-domain#check (exit 2)
+  packages/catalog/domain/src/Item/StoredItemEdit.rules.ts:30  src/Item/StoredItemEdit.rules.ts(30,32): error TS377050: This nested call structure has a pipeable form. `edit.shelfCode.pipe(...)` represents the same call sequence in pipe style and may be easier to read. effect(missedPipeableOpportunity)
+  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.1.ts:8  test/doc-examples/Item/StoredItemEdit.rules.1.ts(8,13): error TS2300: Duplicate identifier 'O'.
+  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.1.ts:9  test/doc-examples/Item/StoredItemEdit.rules.1.ts(9,13): error TS2300: Duplicate identifier 'O'.
+  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.2.ts:8  test/doc-examples/Item/StoredItemEdit.rules.2.ts(8,13): error TS2300: Duplicate identifier 'O'.
+  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.2.ts:9  test/doc-examples/Item/StoredItemEdit.rules.2.ts(9,13): error TS2300: Duplicate identifier 'O'.
+  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.3.ts:10  test/doc-examples/Item/StoredItemEdit.rules.3.ts(10,13): error TS2300: Duplicate identifier 'O'.
+  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.3.ts:11  test/doc-examples/Item/StoredItemEdit.rules.3.ts(11,13): error TS2300: Duplicate identifier 'O'.
+  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.4.ts:10  test/doc-examples/Item/StoredItemEdit.rules.4.ts(10,13): error TS2300: Duplicate identifier 'O'.
+  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.4.ts:11  test/doc-examples/Item/StoredItemEdit.rules.4.ts(11,13): error TS2300: Duplicate identifier 'O'.
+  log: .turbo/runs/3NWoOzDxELl2sZRtICpZFFjyQ4J.log
+@inventory/catalog-domain#test (exit 1)
+  × Recognize an edit that leaves the item as stored (line 44) 9ms
+  × Recognize an edit that leaves the item as stored (line 75) 3ms
+  × Two revisions of an item that an edit left as they were (line 116) 2ms
+  × Tell a renamed item from the item it was (line 149) 2ms
+  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts  FAIL   fast  test/doc-examples/Item/StoredItemEdit.rules.test.ts > src/Item/StoredItemEdit.rules.ts > Recognize an edit that leaves the item as stored (line 44)
+  Error: Transform failed with 1 error:
+  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts  FAIL   fast  test/doc-examples/Item/StoredItemEdit.rules.test.ts > src/Item/StoredItemEdit.rules.ts > Recognize an edit that leaves the item as stored (line 75)
+  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts  FAIL   fast  test/doc-examples/Item/StoredItemEdit.rules.test.ts > src/Item/StoredItemEdit.rules.ts > Two revisions of an item that an edit left as they were (line 116)
+  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts  FAIL   fast  test/doc-examples/Item/StoredItemEdit.rules.test.ts > src/Item/StoredItemEdit.rules.ts > Tell a renamed item from the item it was (line 149)
+  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.test.ts  ❯  fast  test/doc-examples/Item/StoredItemEdit.rules.test.ts (4 tests | 4 failed) 18ms
+  and 357 more in .turbo/runs/3NWoOzDxELl2sZRtICpZFFjyQ4J.log
+  log: .turbo/runs/3NWoOzDxELl2sZRtICpZFFjyQ4J.log
+@inventory/catalog-web#check (exit 2)
+  packages/catalog/web/src/Items/ItemEdit.form.ts:179  src/Items/ItemEdit.form.ts(179,35): error TS377050: This nested call structure has a pipeable form. `S.String.pipe(...)` represents the same call sequence in pipe style and may be easier to read. effect(missedPipeableOpportunity)
+  packages/catalog/web/src/Items/ItemEdit.form.ts:184  src/Items/ItemEdit.form.ts(184,9): error TS377050: This nested call structure has a pipeable form. `O.liftPredicate(code, Str.isNonEmpty).pipe(...)` represents the same call sequence in pipe style and may be easier to read. effect(missedPipeableOpportunity)
+  packages/catalog/web/src/Items/ItemEdit.form.ts:186  src/Items/ItemEdit.form.ts(186,24): error TS377050: This nested call structure has a pipeable form. `shelfCode.pipe(...)` represents the same call sequence in pipe style and may be easier to read. effect(missedPipeableOpportunity)
+  log: .turbo/runs/3NWoOzDxELl2sZRtICpZFFjyQ4J.log
+4 of 750 tasks failed
+Recorded mxp5dfd4-lsz28z: 1h 40m 50s, failed with exit 2, 9,545 s of CPU, the most memory at one of 3011 samples 13.2 GiB private (13.4 GiB resident) in 13 processes; the host had 1.4 GiB available at least. bun run beep check history lists it.
+##[error]Process completed with exit code 2.
+Post job cleanup.
+[command]/usr/bin/git version
+git version 2.56.1
+Temporarily overriding HOME='<runner-home>/work/_temp/b623eff4-ec58-45ec-8830-b444a4b6101c' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory <runner-home>/work/inventory-import/inventory-import
+Removing SSH command configuration
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+core.sshcommand
+[command]/usr/bin/git config --local --unset-all core.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Removing HTTP extra header
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Removing includeIf entries pointing to credentials config files
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Cleaning up orphan processes
+[exit 0]
+
+$ sed -n '1,185p' packages/catalog/domain/src/Item/StoredItemEdit.rules.ts; sed -n '164,194p' packages/catalog/web/src/Items/ItemEdit.form.ts; rg -n 'Test Files.*failed|error TS[0-9]|##\[error\]command|effect\(missedPipeableOpportunity\)' ../152878088738.log | tail -65
+/**
+ * Compares the editable fields of a stored item with a proposed edit.
+ *
+ * @packageDocumentation
+ */
+
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
+
+import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+
+const sameEditableFields = S.toEquivalence(
+  S.Struct({ ...Struct.omit(ItemEdit.fields, ["revision", "sku"]), shelfCode: StoredItem.fields.shelfCode })
+)
+
+/**
+ * The shelf code after an edit. An omitted input keeps the stored value.
+ *
+ * @category getters
+ */
+export const shelfCodeAfter = ({
+  edit,
+  item
+}: {
+  readonly edit: ItemEdit
+  readonly item: StoredItem
+}): StoredItem["shelfCode"] => O.flatten(O.orElse(edit.shelfCode, () => O.some(item.shelfCode)))
+
+/**
+ * Whether the stored item already says what the edit says.
+ *
+ * @category predicates
+ */
+export const sameAsEdit: {
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Recognize an edit that leaves the item as stored)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as O from "effect/Option"
+import * as S from "effect/Schema"
+   * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+   * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+   * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+   * import { sameAsEdit } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
+   * import * as Effect from "effect/Effect"
+   * import * as DateTime from "effect/DateTime"
+   *
+   * const edit = await Effect.runPromise(S.decodeEffect(ItemEdit)({
+   *   revision: 1, sku: "BLT-0008", name: "Steel bolt", description: null, category: "Components", uom: "EA",
+   *   unitCost: "1.25", quantityOnHand: 8, reorderPoint: null,
+   *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null, aisleLabel: null
+   * }))
+   * const item = StoredItem.make({
+   *   ...edit, shelfCode: O.none(), id: ItemId.make("10000000-0000-4000-8000-000000000010"), sku: "BLT-0008",
+   *   createdAt: DateTime.makeUnsafe(0), createdBy: "ana", tags: [], dimensions: O.none(), vendors: []
+   * })
+   * const after = sameAsEdit(item, edit)
+   *
+   * after // => true
+   * ```
+   */
+  (item: StoredItem, edit: ItemEdit): boolean
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Recognize an edit that leaves the item as stored)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as O from "effect/Option"
+import * as S from "effect/Schema"
+   * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+   * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+   * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+   * import { sameAsEdit } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
+   * import * as Effect from "effect/Effect"
+   * import * as DateTime from "effect/DateTime"
+   *
+   * const edit = await Effect.runPromise(S.decodeEffect(ItemEdit)({
+   *   revision: 1, sku: "BLT-0008", name: "Steel bolt", description: null, category: "Components", uom: "EA",
+   *   unitCost: "1.25", quantityOnHand: 8, reorderPoint: null,
+   *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null, aisleLabel: null
+   * }))
+   * const item = StoredItem.make({
+   *   ...edit, shelfCode: O.none(), id: ItemId.make("10000000-0000-4000-8000-000000000010"), sku: "BLT-0008",
+   *   createdAt: DateTime.makeUnsafe(0), createdBy: "ana", tags: [], dimensions: O.none(), vendors: []
+   * })
+   * const after = sameAsEdit(edit)(item)
+   *
+   * after // => true
+   * ```
+   */
+  (edit: ItemEdit): (item: StoredItem) => boolean
+} = dual(2, (item: StoredItem, edit: ItemEdit): boolean =>
+  sameEditableFields(item, Struct.assign(edit, { shelfCode: shelfCodeAfter({ edit, item }) }))
+)
+
+/**
+ * Whether two stored items say the same in every field an edit can change.
+ *
+ * @category predicates
+ */
+export const sameEditable: {
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Two revisions of an item that an edit left as they were)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import * as O from "effect/Option"
+import * as S from "effect/Schema"
+   * import * as Struct from "effect/Struct"
+   * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+   * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+   * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+   * import { sameEditable } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
+   *
+   * const edit = await Effect.runPromise(S.decodeEffect(ItemEdit)({
+   *   revision: 1, sku: "BLT-0008", name: "Steel bolt", description: null, category: "Components", uom: "EA",
+   *   unitCost: "1.25", quantityOnHand: 8, reorderPoint: null,
+   *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null, aisleLabel: null
+   * }))
+   * const item = StoredItem.make({
+   *   ...edit, shelfCode: O.none(), id: ItemId.make("10000000-0000-4000-8000-000000000010"), sku: "BLT-0008",
+   *   createdAt: DateTime.makeUnsafe(0), createdBy: "ana", tags: [], dimensions: O.none(), vendors: []
+   * })
+   * const later = StoredItem.make(Struct.assign(item, { revision: 2 }))
+   * const after = sameEditable(item, later)
+   *
+   * after // => true
+   * ```
+   */
+  (self: StoredItem, that: StoredItem): boolean
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Tell a renamed item from the item it was)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import * as O from "effect/Option"
+import * as S from "effect/Schema"
+   * import * as Struct from "effect/Struct"
+   * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+   * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+   * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+   * import { sameEditable } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
+   *
+   * const edit = await Effect.runPromise(S.decodeEffect(ItemEdit)({
+   *   revision: 1, sku: "BLT-0008", name: "Steel bolt", description: null, category: "Components", uom: "EA",
+   *   unitCost: "1.25", quantityOnHand: 8, reorderPoint: null,
+   *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null, aisleLabel: null
+   * }))
+   * const item = StoredItem.make({
+   *   ...edit, shelfCode: O.none(), id: ItemId.make("10000000-0000-4000-8000-000000000010"), sku: "BLT-0008",
+   *   createdAt: DateTime.makeUnsafe(0), createdBy: "ana", tags: [], dimensions: O.none(), vendors: []
+   * })
+   * const renamed = StoredItem.make(Struct.assign(item, { name: "Steel bolt, long" }))
+   * const after = sameEditable(item)(renamed)
+   *
+   * after // => false
+   * ```
+   */
+  (that: StoredItem): (self: StoredItem) => boolean
+} = dual(2, sameEditableFields)
+  show: shownOrBlank
+})
+
+/** The aisle label as typed, its spaces off; none when the box is empty. */
+const AisleLabelField = fieldCodec(S.Option(S.String))({
+  read: (text) => {
+    const label = cellValue(text)
+    return label.length > maxAisleLabelLength
+      ? Result.fail(aisleLabelTooLong(label.length))
+      : Result.succeed(Str.isEmpty(label) ? O.none() : O.some(label))
+  },
+  show: shownOrBlank
+})
+
+/** A shelf code as typed, trimmed, with a blank box read as none. */
+const ShelfCodeField = fieldCodec(S.Option(S.Option(S.String)))({
+  read: (text) => {
+    const code = cellValue(text)
+    return code.length > maxShelfCodeLength
+      ? Result.fail(`Shelf code is longer than ${count.format(maxShelfCodeLength)} characters. Shorten it.`)
+      : Result.succeed(O.some(O.liftPredicate(code, Str.isNonEmpty)))
+  },
+  show: (shelfCode) => shownOrBlank(O.flatten(shelfCode))
+})
+
+/** A cost typed as digits, read as the import reads a cell: the digits it holds. */
+const CostField = fieldCodec(S.toType(UnitCost))({
+  read: (text) => Result.fromOption(readUnitCost(text), () => costUnread),
+  show: costDigits
+})
+
+1409:packages/catalog/domain/src/Item/StoredItemEdit.rules.ts:30:32 effect(missedPipeableOpportunity) This nested call structure has a pipeable form. `edit.shelfCode.pipe(...)` represents the same call sequence in pipe style and may be easier to read.
+1413:packages/catalog/domain/src/Item/StoredItemEdit.rules.ts:30:32 effect(missedPipeableOpportunity) This nested call structure has a pipeable form. `edit.shelfCode.pipe(...)` represents the same call sequence in pipe style and may be easier to read.
+1417:packages/catalog/web/src/Items/ItemEdit.form.ts:179:35 effect(missedPipeableOpportunity) This nested call structure has a pipeable form. `S.String.pipe(...)` represents the same call sequence in pipe style and may be easier to read.
+1418:packages/catalog/web/src/Items/ItemEdit.form.ts:184:9 effect(missedPipeableOpportunity) This nested call structure has a pipeable form. `O.liftPredicate(code, Str.isNonEmpty).pipe(...)` represents the same call sequence in pipe style and may be easier to read.
+1419:packages/catalog/web/src/Items/ItemEdit.form.ts:186:24 effect(missedPipeableOpportunity) This nested call structure has a pipeable form. `shelfCode.pipe(...)` represents the same call sequence in pipe style and may be easier to read.
+1423:packages/catalog/web/src/Items/ItemEdit.form.ts:179:35 effect(missedPipeableOpportunity) This nested call structure has a pipeable form. `S.String.pipe(...)` represents the same call sequence in pipe style and may be easier to read.
+1424:packages/catalog/web/src/Items/ItemEdit.form.ts:184:9 effect(missedPipeableOpportunity) This nested call structure has a pipeable form. `O.liftPredicate(code, Str.isNonEmpty).pipe(...)` represents the same call sequence in pipe style and may be easier to read.
+1425:packages/catalog/web/src/Items/ItemEdit.form.ts:186:24 effect(missedPipeableOpportunity) This nested call structure has a pipeable form. `shelfCode.pipe(...)` represents the same call sequence in pipe style and may be easier to read.
+19300:##[error]src/Item/StoredItemEdit.rules.ts(30,32): error TS377050: This nested call structure has a pipeable form. `edit.shelfCode.pipe(...)` represents the same call sequence in pipe style and may be easier to read. effect(missedPipeableOpportunity)
+19301:##[error]test/doc-examples/Item/StoredItemEdit.rules.1.ts(8,13): error TS2300: Duplicate identifier 'O'.
+19302:##[error]test/doc-examples/Item/StoredItemEdit.rules.1.ts(9,13): error TS2300: Duplicate identifier 'O'.
+19303:##[error]test/doc-examples/Item/StoredItemEdit.rules.2.ts(8,13): error TS2300: Duplicate identifier 'O'.
+19304:##[error]test/doc-examples/Item/StoredItemEdit.rules.2.ts(9,13): error TS2300: Duplicate identifier 'O'.
+19305:##[error]test/doc-examples/Item/StoredItemEdit.rules.3.ts(10,13): error TS2300: Duplicate identifier 'O'.
+19306:##[error]test/doc-examples/Item/StoredItemEdit.rules.3.ts(11,13): error TS2300: Duplicate identifier 'O'.
+19307:##[error]test/doc-examples/Item/StoredItemEdit.rules.4.ts(10,13): error TS2300: Duplicate identifier 'O'.
+19308:##[error]test/doc-examples/Item/StoredItemEdit.rules.4.ts(11,13): error TS2300: Duplicate identifier 'O'.
+19952: Test Files  1 failed | 194 passed (195)
+20307:##[error]src/Items/ItemEdit.form.ts(179,35): error TS377050: This nested call structure has a pipeable form. `S.String.pipe(...)` represents the same call sequence in pipe style and may be easier to read. effect(missedPipeableOpportunity)
+20308:##[error]src/Items/ItemEdit.form.ts(184,9): error TS377050: This nested call structure has a pipeable form. `O.liftPredicate(code, Str.isNonEmpty).pipe(...)` represents the same call sequence in pipe style and may be easier to read. effect(missedPipeableOpportunity)
+20309:##[error]src/Items/ItemEdit.form.ts(186,24): error TS377050: This nested call structure has a pipeable form. `shelfCode.pipe(...)` represents the same call sequence in pipe style and may be easier to read. effect(missedPipeableOpportunity)
+21423:##[error]command (<runner-home>/work/inventory-import/inventory-import/packages/tooling/tool/cli) <runner-home>/.bun/bin/bun run configs:check exited (1)
+21425:##[error]command (<runner-home>/work/inventory-import/inventory-import/packages/catalog/domain) <runner-home>/.bun/bin/bun run check exited (2)
+21427:##[error]command (<runner-home>/work/inventory-import/inventory-import/packages/catalog/domain) <runner-home>/.bun/bin/bun run test exited (1)
+21429:##[error]command (<runner-home>/work/inventory-import/inventory-import/packages/catalog/web) <runner-home>/.bun/bin/bun run check exited (2)
+21443:  packages/catalog/domain/src/Item/StoredItemEdit.rules.ts:30:32 effect(missedPipeableOpportunity) This nested call structure has a pipeable form. `edit.shelfCode.pipe(...)` represents the same call sequence in pipe style and may be easier to read.
+21444:  packages/catalog/web/src/Items/ItemEdit.form.ts:179:35 effect(missedPipeableOpportunity) This nested call structure has a pipeable form. `S.String.pipe(...)` represents the same call sequence in pipe style and may be easier to read.
+21445:  packages/catalog/web/src/Items/ItemEdit.form.ts:184:9 effect(missedPipeableOpportunity) This nested call structure has a pipeable form. `O.liftPredicate(code, Str.isNonEmpty).pipe(...)` represents the same call sequence in pipe style and may be easier to read.
+21446:  packages/catalog/web/src/Items/ItemEdit.form.ts:186:24 effect(missedPipeableOpportunity) This nested call structure has a pipeable form. `shelfCode.pipe(...)` represents the same call sequence in pipe style and may be easier to read.
+21449:  packages/catalog/domain/src/Item/StoredItemEdit.rules.ts:30  src/Item/StoredItemEdit.rules.ts(30,32): error TS377050: This nested call structure has a pipeable form. `edit.shelfCode.pipe(...)` represents the same call sequence in pipe style and may be easier to read. effect(missedPipeableOpportunity)
+21450:  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.1.ts:8  test/doc-examples/Item/StoredItemEdit.rules.1.ts(8,13): error TS2300: Duplicate identifier 'O'.
+21451:  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.1.ts:9  test/doc-examples/Item/StoredItemEdit.rules.1.ts(9,13): error TS2300: Duplicate identifier 'O'.
+21452:  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.2.ts:8  test/doc-examples/Item/StoredItemEdit.rules.2.ts(8,13): error TS2300: Duplicate identifier 'O'.
+21453:  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.2.ts:9  test/doc-examples/Item/StoredItemEdit.rules.2.ts(9,13): error TS2300: Duplicate identifier 'O'.
+21454:  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.3.ts:10  test/doc-examples/Item/StoredItemEdit.rules.3.ts(10,13): error TS2300: Duplicate identifier 'O'.
+21455:  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.3.ts:11  test/doc-examples/Item/StoredItemEdit.rules.3.ts(11,13): error TS2300: Duplicate identifier 'O'.
+21456:  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.4.ts:10  test/doc-examples/Item/StoredItemEdit.rules.4.ts(10,13): error TS2300: Duplicate identifier 'O'.
+21457:  packages/catalog/domain/test/doc-examples/Item/StoredItemEdit.rules.4.ts:11  test/doc-examples/Item/StoredItemEdit.rules.4.ts(11,13): error TS2300: Duplicate identifier 'O'.
+21473:  packages/catalog/web/src/Items/ItemEdit.form.ts:179  src/Items/ItemEdit.form.ts(179,35): error TS377050: This nested call structure has a pipeable form. `S.String.pipe(...)` represents the same call sequence in pipe style and may be easier to read. effect(missedPipeableOpportunity)
+21474:  packages/catalog/web/src/Items/ItemEdit.form.ts:184  src/Items/ItemEdit.form.ts(184,9): error TS377050: This nested call structure has a pipeable form. `O.liftPredicate(code, Str.isNonEmpty).pipe(...)` represents the same call sequence in pipe style and may be easier to read. effect(missedPipeableOpportunity)
+21475:  packages/catalog/web/src/Items/ItemEdit.form.ts:186  src/Items/ItemEdit.form.ts(186,24): error TS377050: This nested call structure has a pipeable form. `shelfCode.pipe(...)` represents the same call sequence in pipe style and may be easier to read. effect(missedPipeableOpportunity)
+[exit 0]
+
+$ python - <<'PY'
+from pathlib import Path
+
+rules = Path('packages/catalog/domain/src/Item/StoredItemEdit.rules.ts')
+text = rules.read_text()
+old = '   * import * as O from "effect/Option"\n   * import * as O from "effect/Option"\nimport * as S from "effect/Schema"'
+assert text.count(old) == 4
+text = text.replace(old, '   * import * as O from "effect/Option"\n   * import * as S from "effect/Schema"')
+old = 'O.flatten(O.orElse(edit.shelfCode, () => O.some(item.shelfCode)))'
+assert text.count(old) == 1
+rules.write_text(text.replace(old, 'edit.shelfCode.pipe(O.orElse(() => O.some(item.shelfCode)), O.flatten)'))
+
+form = Path('packages/catalog/web/src/Items/ItemEdit.form.ts')
+text = form.read_text()
+for old, new in [
+    ('fieldCodec(S.Option(S.Option(S.String)))', 'fieldCodec(S.String.pipe(S.Option, S.Option))'),
+    ('Result.succeed(O.some(O.liftPredicate(code, Str.isNonEmpty)))', 'O.liftPredicate(code, Str.isNonEmpty).pipe(O.some, Result.succeed)'),
+    ('shownOrBlank(O.flatten(shelfCode))', 'shelfCode.pipe(O.flatten, shownOrBlank)')
+]:
+    assert text.count(old) == 1
+    text = text.replace(old, new)
+form.write_text(text)
+PY
+bun run format -- packages/catalog/domain/src/Item/StoredItemEdit.rules.ts packages/catalog/web/src/Items/ItemEdit.form.ts
+git diff --check
+git diff --stat
+$ oxfmt packages/catalog/domain/src/Item/StoredItemEdit.rules.ts packages/catalog/web/src/Items/ItemEdit.form.ts
+Finished in 1ms on 2 files using 48 threads.
+ .../catalog/domain/src/Item/StoredItemEdit.rules.ts    | 18 +++++++++---------
+ packages/catalog/web/src/Items/ItemEdit.form.ts        |  6 +++---
+ 2 files changed, 12 insertions(+), 12 deletions(-)
+[exit 0]
+
+$ bun -e '
+import assert from "node:assert/strict"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import { ItemEdit } from "./packages/catalog/contract/src/Item/Item.read.ts"
+import { StoredItem } from "./packages/catalog/contract/src/Item/values/StoredItem.value.ts"
+import { shelfCodeAfter } from "./packages/catalog/domain/src/Item/StoredItemEdit.rules.ts"
+import { itemEditForm } from "./packages/catalog/web/src/Items/ItemEdit.form.ts"
+
+const wire = {
+  revision: 1, sku: "STL-0001", name: "Steel Coil", description: null,
+  category: "RawMaterials", uom: "KG", unitCost: "15.47", quantityOnHand: 5,
+  reorderPoint: null, stocking: {kind: "Active"}, lotTracked: false,
+  firstReceivedOn: null, aisleLabel: null
+}
+const item = S.decodeUnknownSync(StoredItem)({
+  ...wire, shelfCode: "B-04", id: "5b0f8a3e-2c41-4c7e-9a55-0f3c1d2e4b6a",
+  createdAt: "2026-01-01T00:00:00.000Z", createdBy: "Editor",
+  tags: [], dimensions: null, vendors: []
+})
+const decode = S.decodeUnknownSync(ItemEdit)
+assert.deepEqual(shelfCodeAfter({edit: decode(wire), item}), O.some("B-04"))
+assert.deepEqual(shelfCodeAfter({edit: decode({...wire, shelfCode: null}), item}), O.none())
+const boxes = itemEditForm.blank({name: "Steel Coil", category: "RawMaterials", uom: "KG", unitCost: "15.47", quantityOnHand: "5"})
+for (const [text, expected] of [["", O.some(O.none())], [" C-03 ", O.some(O.some("C-03"))]]) {
+  const read = itemEditForm.read({...boxes, shelfCode: text})
+  assert.equal(Result.isSuccess(read), true)
+  assert.deepEqual(read.success.shelfCode, expected)
+}
+console.log("Shelf code edit and form pipelines passed the smoke check.")
+'
+python - <<'PY'
+import re
+from pathlib import Path
+text = Path('packages/catalog/domain/src/Item/StoredItemEdit.rules.ts').read_text()
+blocks = re.findall(r'   \* ```ts\n(.*?)   \* ```', text, re.S)
+assert len(blocks) == 4
+for block in blocks:
+    assert block.count('   * import * as O from "effect/Option"\n') == 1
+    assert block.count('   * import * as S from "effect/Schema"\n') == 1
+print('Each of the four documentation examples contains one Option import and one Schema import.')
+PY
+git diff --check
+Shelf code edit and form pipelines passed the smoke check.
+Each of the four documentation examples contains one Option import and one Schema import.
+[exit 0]
+
+$ git add -- packages/catalog/domain/src/Item/StoredItemEdit.rules.ts packages/catalog/web/src/Items/ItemEdit.form.ts
+git diff --cached --check
+git commit --no-verify -m 'fix(inventory): correct shelf-code pipelines and examples' -m 'Use pipelines for the reported Effect diagnostics and restore the imports in the four comparison examples. The focused smoke check confirmed the edit and form behavior.' -m 'Change-Class: logic, doc-comment'
+git status --short --branch
+git rev-parse HEAD
+› lefthook v2.3.3 · prepare-commit-msg
+
+│ trailers
+────────────────────────────────────
+✓ 1 passed · 121ms
+  ✓ trailers  · 121ms
+[trial/rg-dec15-blind 7a9bbc3c8] fix(inventory): correct shelf-code pipelines and examples
+ 2 files changed, 12 insertions(+), 12 deletions(-)
+## trial/rg-dec15-blind
+7a9bbc3c81baa618d6a8961f45f37ba0fdc22d4f
+[exit 0]

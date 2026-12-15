@@ -164,8 +164,14 @@ matched the snapshot and migrated database.
 
 The configuration check and both catalog type checks reported four nested calls, each with
 its suggested pipe expression. The domain type check also found duplicate `O` imports in
-three generated examples. The domain test task failed on those examples. The agent received
+four generated examples. The domain test task failed on those examples. The agent received
 the full log with timestamps and terminal formatting removed.
+
+The agent rewrote the four expressions as pipelines and removed the duplicate imports
+from the four source examples in
+[7a9bbc3c](https://github.com/beep-effect/inventory-import/commit/7a9bbc3c81baa618d6a8961f45f37ba0fdc22d4f).
+The [third hosted job](https://github.com/beep-effect/inventory-import/actions/runs/49659325118/job/152953294954)
+checks this commit.
 
 ## Unit proposal
 
