@@ -382,7 +382,6 @@ export const github = Effect.gen(function* () {
   }
 
   // decision: 2026-11-26-delete-merged-head-branches
-  // decision: 2026-12-03-github-native-auto-merge-is-disabled
   // Keep merges on the repository gate and remove merged head branches. The release ruleset protects release
   // branches from deletion. The provider leaves omitted settings alone and retains the repository on removal.
   yield* GitHub.Repository("Repository", {
