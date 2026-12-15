@@ -2,7 +2,7 @@
 type: Goal
 title: "inventory-read-compatibility"
 description: Protect the Items browser query and MCP list_items through deployment skew with supported callers and a required CI comparison.
-status: active
+status: done
 from: explorations/versioning
 ---
 
@@ -29,10 +29,10 @@ baselines independently of candidate edits and exercise additions too.
 
 ## Acceptance
 
-- [ ] The support register pins the oldest supported and previous deployed revisions of both reads, release, generators, old decoders and synthetic credential-free requests, replies, refusals and isolation examples.
-- [ ] Exercise both caller directions, including rollback, empty search, sorted and filtered pages, empty results, omitted and supplied receipts, typed model refusals, MCP discovery and calls, and HTTP 403 with JSON-RPC -32001 and the original id.
-- [ ] Prove optional additions with tolerant and strict callers. Reject required receipts, wrapped or renamed pages, a renamed tool and raw arrays with surface, operation, direction, revision and fixture diagnostics.
-- [ ] Required PR and merge-queue checks reject missing baselines, missing generators and same-PR snapshot tampering.
+- [x] The support register pins the oldest supported and previous deployed revisions of both reads, release, generators, old decoders and synthetic credential-free requests, replies, refusals and isolation examples.
+- [x] Exercise both caller directions, including rollback, empty search, sorted and filtered pages, empty results, omitted and supplied receipts, typed model refusals, MCP discovery and calls, and HTTP 403 with JSON-RPC -32001 and the original id.
+- [x] Prove optional additions with tolerant and strict callers. Reject required receipts, wrapped or renamed pages, a renamed tool and raw arrays with surface, operation, direction, revision and fixture diagnostics.
+- [x] Required PR and merge-queue checks reject missing baselines, missing generators and same-PR snapshot tampering.
 
 ## Decisions
 
