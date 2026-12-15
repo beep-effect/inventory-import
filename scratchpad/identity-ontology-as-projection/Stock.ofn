@@ -1,0 +1,18 @@
+Prefix(:=<https://example.org/stock#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+
+Ontology(<https://example.org/stock>
+Declaration(Class(:Shelf))
+AnnotationAssertion(rdfs:comment :Shelf "A storage location whose stock can be counted")
+Declaration(Class(:EmptyShelf))
+SubClassOf(:EmptyShelf :Shelf)
+SubClassOf(:EmptyShelf DataHasValue(:unitsOnHand "0"^^xsd:integer))
+Declaration(DataProperty(:unitsOnHand))
+AnnotationAssertion(rdfs:comment :unitsOnHand "Units on the shelf at the latest count")
+DataPropertyDomain(:unitsOnHand :Shelf)
+DataPropertyRange(:unitsOnHand DatatypeRestriction(xsd:integer xsd:minInclusive "0"^^xsd:integer))
+FunctionalDataProperty(:unitsOnHand)
+)

@@ -1,0 +1,13 @@
+@prefix owl:   <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix stock: <https://example.org/stock#> .
+@prefix south: <https://south.example/warehouse#> .
+
+# South also calls rooms locations. Only the narrower implication is justified.
+south:Location a owl:Class .
+stock:Shelf rdfs:subClassOf south:Location .
+
+# South's location 17 is a different shelf.
+<https://south.example/location/17> a owl:NamedIndividual, south:Location ;
+    rdfs:label "Location 17" ;
+    owl:sameAs <https://example.org/shelf/B2> .
