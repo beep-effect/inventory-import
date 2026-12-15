@@ -29,7 +29,6 @@
     "./SchemaUtils/withKeyDefaults": "./src/SchemaUtils/withKeyDefaults.ts",
     "./SchemaUtils/withLiteralKitStatics": "./src/SchemaUtils/withLiteralKitStatics.ts",
     "./SchemaUtils/withStatics": "./src/SchemaUtils/withStatics.ts",
-    "./SemanticVersion": "./src/SemanticVersion.ts",
     "./Sha256": "./src/Sha256.ts",
     "./Signal": "./src/Signal.ts",
     "./URL": "./src/URL.ts",
@@ -941,26 +940,6 @@
         {
           "change": " *   $I.annoteSchema(\"MySchema\", {\n ->  *   $I.annotate(\"MySchema\", {\n",
           "reason": "Show a package-local composer in the companion-statics example."
-        }
-      ]
-    },
-    {
-      "path": "src/SemanticVersion.ts",
-      "sourceSha256": "2f1cce952cb3a5191ea22f339d1859b18ecfc53fd2ee95b9dce639842114eeae",
-      "sha256": "bec11ebe9ed440fbba17d884e8de3992dffcc84ecf34665fde798581a909acc3",
-      "rewrites": [],
-      "patches": [
-        {
-          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
-          "reason": "Use the package composer for this module’s schema and service names."
-        },
-        {
-          "change": "const $I = $SchemaId.create(\"SemanticVersion\");\n -> ",
-          "reason": "Use the package composer for this module’s schema and service names."
-        },
-        {
-          "change": "  $I.annoteSchema(\"SemanticVersion\", {\n ->   $I.annotate(\"SemanticVersion\", {\n",
-          "reason": "Use the package composer for this module’s schema and service names."
         }
       ]
     },
