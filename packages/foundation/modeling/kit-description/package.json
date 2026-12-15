@@ -8,6 +8,7 @@
   "sideEffects": [],
   "exports": {
     "./ComponentDescription": "./src/ComponentDescription.schema.ts",
+    "./StatusPill": "./src/StatusPill.ts",
     "./package.json": "./package.json"
   },
   "scripts": {
