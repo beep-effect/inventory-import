@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 
-import type * as Config from "effect/Config"
+import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 
