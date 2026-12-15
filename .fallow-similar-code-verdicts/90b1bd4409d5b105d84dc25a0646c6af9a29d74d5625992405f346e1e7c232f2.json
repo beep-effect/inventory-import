@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:90b1bd4409d5b105d84dc25a0646c6af9a29d74d5625992405f346e1e7c232f2",
+  "review_key": "similar-code:review:v1:1d574f991afbefdf6f70d4cd7e93bf4d7fe46f26f3d25ac3f55c773695cf562a",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "unmappedRootFiles filters root-level paths absent from lockfile, alwaysRun, isDocument, and rootSettings; workspaceDirs discovers top-level workspace directories under apps/ and packages/ holding a package.json."
+}
