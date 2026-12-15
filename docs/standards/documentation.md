@@ -161,12 +161,27 @@ runner) to zero, so the law refuses it: a failing example is fixed, not marked.
 
 Check: `bun run beep laws unrun-examples`
 
-### DOC-9. A link is `@see {@link X} for <purpose>`, and X resolves
+### DOC-9. Links resolve and schemas link both ways with their encoded inputs
 
-A link to other code is a `@see` tag: `@see {@link X} for <purpose>`, where X is an export the checker can resolve
-and the purpose says why a reader would follow it. A rename that breaks the link fails the check.
+Use inline `{@link X}` where a reader encounters a related concept in prose. Use a separate
+`@see {@link X} for <purpose>` for each next step. Say what the reader will find there. Both forms
+must resolve. A standalone export can stand alone.
 
-Check: `bun run beep laws doc-links`
+For an exported schema value or class with a proven matching namespace type, put one tag on
+the schema and one on the exported `Encoded` alias or interface. For example, on `SeedAccount` write
+`@see {@link SeedAccount.Encoded} for the fields to supply when seeding an account`. On
+`SeedAccount.Encoded` write `@see {@link SeedAccount} for the schema that derives the email lookup key`.
+
+The first link in the tag must resolve to the other declaration. A label, a link to the schema itself,
+an inline mention or example cannot supply that direction. Keep the folded type twin and namespace
+free of duplicate blocks. Other namespace members have no automatic link requirement.
+
+`bun run check:changed` reports affected directions and defers incomplete evidence. The workspace
+check compares each missing direction by file and declaration identities against the merge base.
+A move or rename creates a fresh obligation. Repairing one gap cannot offset another. An unavailable
+comparison fails the gate. Existing gaps remain visible until the rollout reaches zero.
+
+Check: `bun run beep laws doc-links --list`
 
 ## Duals
 
@@ -315,7 +330,7 @@ Check: `bun run beep laws provenance`
 ### DOC-15. A comment names code, never a path
 
 A comment names code with its identifier in backticks (`` `CatalogServerApi` ``), or, in a doc block, links it with
-`@see {@link X}` (DOC-9), which the checker resolves. A repository path (`src/…`, `goals/…`, `explorations/…`, a
+`{@link X}` inline or in a purpose-bearing `@see` (DOC-9), which the checker resolves. A repository path (`src/…`, `goals/…`, `explorations/…`, a
 file name) is refused: a folder moves, and a path that still resolves after its file changed meaning goes unnoticed.
 
 Check: `bun run beep laws comment-paths`

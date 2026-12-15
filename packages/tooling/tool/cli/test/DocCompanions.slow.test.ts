@@ -5,6 +5,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 
 import { Project } from "ts-morph"
 
@@ -30,3 +31,27 @@ it("finds both account companions without importing the domain module", () => {
     expect(reading.companionDirections).toContainEqual([member, owner])
   }
 }, 60_000)
+
+it("links both internal Said hovers to the opposite declaration", () => {
+  const project = new Project({ compilerOptions: { noResolve: true, noLib: true, types: [] } })
+  const tree = project.addSourceFileAtPath(
+    new URL("../../../../access/domain/src/internal/peopleAudit.ts", import.meta.url).pathname
+  )
+  const schema = tree.getClassOrThrow("Said")
+  const encoded = tree.getModuleOrThrow("Said").getInterfaceOrThrow("Encoded")
+  const service = project.getLanguageService().compilerObject
+  for (const { from, to, name } of [
+    { from: schema.getNameNodeOrThrow(), to: encoded, name: "Said.Encoded" },
+    { from: encoded.getNameNode(), to: schema, name: "Said" }
+  ]) {
+    const hover = service.getQuickInfoAtPosition(tree.getFilePath(), from.getStart())
+    const parts = A.filter(hover?.tags ?? [], (tag) => tag.name === "see").pipe(A.flatMap((tag) => tag.text ?? []))
+    expect(parts).toContainEqual(
+      expect.objectContaining({
+        kind: "linkName",
+        text: name,
+        target: { fileName: tree.getFilePath(), textSpan: { start: to.getStart(), length: to.getWidth() } }
+      })
+    )
+  }
+})
