@@ -15,6 +15,7 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -278,3 +279,32 @@ export const storedOfActor = Effect.fn("test.storedOfActor")(function* (): Effec
   const store = yield* ImportStore
   return yield* store.items(actor.organizationId)
 })
+
+/**
+ * An item's whole record as a create or an edit carries it, the text the Items page's queries read back: a component
+ * counted in each, at the cost and quantity given.
+ */
+export const recordOf = (input: {
+  readonly sku: string
+  readonly name: string
+  readonly unitCost: string
+  readonly quantityOnHand: number
+}): string => {
+  const fields: ItemFields.Encoded = {
+    sku: input.sku,
+    name: input.name,
+    description: null,
+    category: "Components",
+    uom: "EA",
+    unitCost: input.unitCost,
+    quantityOnHand: input.quantityOnHand,
+    reorderPoint: null,
+    stocking: { kind: "Active" },
+    lotTracked: false,
+    tags: [],
+    firstReceivedOn: null,
+    dimensions: null,
+    vendors: []
+  }
+  return S.encodeSync(S.UnknownFromJsonString)(fields)
+}

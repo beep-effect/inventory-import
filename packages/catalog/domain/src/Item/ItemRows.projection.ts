@@ -109,7 +109,8 @@ export type ItemRowsInput = Projection.InputOf<typeof ItemRows>
 
 /**
  * What one input writes: the event read as it says, with the item from its source and the place from the envelope, and
- * a create's commit time from the envelope too: when the item was created, which the Items page shows and sorts by.
+ * when a created item was created, which the Items page shows and sorts by: the date its create carries, or else the
+ * commit's time from the envelope.
  *
  * @category getters
  */

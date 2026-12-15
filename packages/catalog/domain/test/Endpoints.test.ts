@@ -254,7 +254,6 @@ describe("an import, over the twins", () => {
         | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
-        const items = yield* itemsEndpoints
         const open = yield* imports.open().pipe(as(marcus))
         const { id, revision } = O.getOrThrow(A.head(open.views))
         const confirmed = yield* imports
@@ -365,7 +364,6 @@ describe("an import, over the twins", () => {
         | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
-        const items = yield* itemsEndpoints
         const past = yield* imports.past().pipe(as(marcus))
         const id = O.getOrThrow(A.head(past.imports)).id
         const before = yield* imports.get({ query: { row: [] }, params: { id } }).pipe(as(marcus))
@@ -1341,7 +1339,6 @@ describe("a confirm another write overtakes after the handler checked its revisi
           return yield* inner.commit(write)
         })
         const imports = fixture.withImportStore(ImportStore.of({ ...inner, commit }))
-        const items = yield* itemsEndpoints
         const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
         const params = { id: view.id }
         const refused = yield* Effect.flip(

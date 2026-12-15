@@ -20,7 +20,6 @@ import * as O from "effect/Option"
 
 import { Story } from "@alchemy.run/domain/Story"
 
-import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
@@ -49,6 +48,7 @@ import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
 import { ItemsBySku } from "../src/Item/ItemsBySku.query.ts"
 import { ItemsPage } from "../src/Item/ItemsPage.query.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
+import { recordOf } from "./support.ts"
 
 const story = Story.make(Catalog, { layer: CatalogHandlersAnyone })
 
@@ -675,30 +675,6 @@ it.effect("a later import's replace of an edited item, and its take-back, leave 
   )
 )
 
-/**
- * An item's whole record as a create carries it, the text the Items page's queries read back: a component counted in
- * each, at the given cost.
- */
-const recordOf = (input: { readonly sku: string; readonly name: string; readonly unitCost: string }): string => {
-  const fields: ItemFields.Encoded = {
-    sku: input.sku,
-    name: input.name,
-    description: null,
-    category: "Components",
-    uom: "EA",
-    unitCost: input.unitCost,
-    quantityOnHand: 10,
-    reorderPoint: null,
-    stocking: { kind: "Active" },
-    lotTracked: false,
-    tags: [],
-    firstReceivedOn: null,
-    dimensions: null,
-    vendors: []
-  }
-  return JSON.stringify(fields)
-}
-
 /** A create of a whole record for the Items page's stories, and the event it records when `by` sends it. */
 const pageItem = (input: {
   readonly organizationId: string
@@ -707,7 +683,7 @@ const pageItem = (input: {
   readonly unitCost: string
   readonly row: number
 }) => {
-  const fields = recordOf(input)
+  const fields = recordOf({ sku: input.sku, name: input.name, unitCost: input.unitCost, quantityOnHand: 10 })
   const version = `confirm-q/${input.row}/0`
   return {
     ref: Item.ref(itemKeyOf(input)),

@@ -55,9 +55,9 @@ The second pull request of move 4. Nothing was run on the workstation (no local 
   writes it again; `SeedItems.test.ts`, where the seeded nut's row reads the date it was stored on. One new mutant,
   `item-create-itemcreated-createdon` (the field left out of the event), kept as held by that story: written, not run.
 
-These are tests, not proofs: a query has no rule the prover reads. No rule or lock entry changed; the item's proof
-counts (`CreateItem 19` paths) are expected to stay, since the new field is copied and never branched on, but were
-not run.
+These are tests, not proofs: a query has no rule the prover reads. No rule or lock entry changed. The prover now
+walks `CreateItem` over 23 paths, not 19: CI's proof run counted them, and the new field, a union of two cases in the
+command's input, is the only change to that command.
 
 ## Waits
 

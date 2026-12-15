@@ -509,7 +509,7 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "the search's words: compares words or headings the person typed or the file holds, never storing the cleaned text; a decode would leave an Option with no meaning to fall back from (Benjamin, 2026-11-23)"
   },
   {
-    file: "packages/catalog/domain/src/Catalog.memory.ts",
+    file: "packages/catalog/domain/src/Item/ItemPage.rules.ts",
     kinds: ["Normalise"],
     why: "the in-memory twin's search and filters, as the D1 adapter reads them: compares words or headings the person typed or the file holds, never storing the cleaned text; a decode would leave an Option with no meaning to fall back from (Benjamin, 2026-11-23)"
   },

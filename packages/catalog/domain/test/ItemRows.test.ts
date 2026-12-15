@@ -431,7 +431,8 @@ describe("ItemRows on the memory host, from the item's own commands", () => {
           importId: first,
           confirm: "confirm-1",
           row: 7,
-          part: 0
+          part: 0,
+          createdOn: CreatedOn.cases.AtCommit.make({})
         })
       )
       expect(HashMap.get(afterCreate.rows, bolt)).toEqual(O.some(rowAsFirst))

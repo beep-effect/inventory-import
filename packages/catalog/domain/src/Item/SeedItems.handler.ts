@@ -20,6 +20,7 @@ import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.val
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Actor, CurrentActor } from "../Actor/Actor.context.ts"
+import { stepDefect } from "../internal/stepDefect.ts"
 import { Item } from "./Item.aggregate.ts"
 import { ItemsBeforeTheModel } from "./ItemsBeforeTheModel.port.ts"
 import * as CreateItem from "./commands/CreateItem.command.ts"
@@ -75,12 +76,15 @@ const seedOne = Effect.fn("SeedItems.item")(function* ({
         confirm: source.confirm,
         row: source.row,
         part: source.part,
-        // The date the item was stored on, which the Items page has shown since (decision of 2026-12-15).
+        // The date the item was stored on, which the Items page has shown since: the seed keeps it.
         createdOn: CreatedOn.cases.On.make({ at: item.createdAt })
       }),
       { commandId }
     )
-    .pipe(Effect.orDie, Effect.provideService(CurrentActor, actor))
+    .pipe(
+      stepDefect({ step: "SeedItems.item", why: "an editor's create in their own organization was refused" }),
+      Effect.provideService(CurrentActor, actor)
+    )
   if (!CreateItem.Outcome.is.Created(created.reply.outcome)) return kept
   if (O.isNone(item.aisleLabel)) return { created: true, placed: false }
   const placing = `${commandId}/aisle`
@@ -100,7 +104,7 @@ const seedOne = Effect.fn("SeedItems.item")(function* ({
       Effect.as(true),
       // Someone edited the item between its create and this: their edit stands.
       Effect.catchTag("ItemChanged", () => Effect.succeed(false)),
-      Effect.orDie,
+      stepDefect({ step: "SeedItems.aisle", why: "an editor's edit of an item they just created was refused" }),
       Effect.provideService(CurrentActor, actor)
     )
   return { created: true, placed }
@@ -148,10 +152,14 @@ export const seedItems = Effect.fn("SeedItems.run")(function* (): Effect.fn.Retu
 > {
   const before = yield* ItemsBeforeTheModel
   const organizations = yield* before.organizations
-  const seeded = yield* Effect.forEach(organizations, (organizationId) =>
-    Effect.flatMap(before.ofOrganization(organizationId), (sources) =>
-      Effect.forEach(sources, (source) => seedOrSkip({ organizationId, source }), { concurrency: sendsAtOnce })
-    )
+  // One organization after another: its items are read only once the one before is sent.
+  const seeded = yield* Effect.forEach(
+    organizations,
+    (organizationId) =>
+      Effect.flatMap(before.ofOrganization(organizationId), (sources) =>
+        Effect.forEach(sources, (source) => seedOrSkip({ organizationId, source }), { concurrency: sendsAtOnce })
+      ),
+    { concurrency: 1 }
   )
   const all = A.getSomes(A.flatten(seeded))
   return SeedTotals.make({

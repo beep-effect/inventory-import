@@ -23,6 +23,7 @@ import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
@@ -45,7 +46,7 @@ import { ItemRows } from "../src/Item/ItemRows.projection.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { EveryoneStillIn } from "./session.ts"
 
-const importId = "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"
+const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 
 // An item as the Items page stored it before the model held items, with the confirm that stored it.
 const before = Effect.fn("test.before")(function* (input: {
@@ -105,11 +106,12 @@ const hosted = Effect.fn("test.hosted")(function* (
   const byOrganization = HashMap.fromIterable(listed)
   const store = ItemsBeforeTheModel.of({
     organizations: Effect.succeed(A.map(listed, ([organizationId]) => organizationId)),
-    ofOrganization: (organizationId) =>
-      Effect.succeed(A.flatten(O.toArray(HashMap.get(byOrganization, organizationId))))
+    ofOrganization: Effect.fn("ItemsBeforeTheModel.ofOrganization")((organizationId: string) =>
+      Effect.succeed(byOrganization.pipe(HashMap.get(organizationId), O.toArray, A.flatten))
+    )
   })
   // The pages the twin answers from the rows `ItemRows` writes, to read what the seed stored as the Items page does.
-  return Context.add(Context.add(model, ItemsBeforeTheModel, store), ItemPages, Context.get(rows, ItemPages))
+  return model.pipe(Context.add(ItemsBeforeTheModel, store), Context.add(ItemPages, Context.get(rows, ItemPages)))
 })
 
 describe("The seed of the items stored before the model", () => {
@@ -254,8 +256,10 @@ describe("The seed of the items stored before the model", () => {
       // Run again over the same list: each command is answered with its first receipt, and no item changes.
       const second = yield* seedItems().pipe(Effect.provideContext(context))
       expect(second).toEqual(first)
-      expect(yield* stateOf("org_prairie/BLT-0001")).toEqual(seededBolt)
-      expect(yield* stateOf("org_prairie/WSH-0003")).toEqual(keptHeld)
+      const boltAgain = yield* stateOf("org_prairie/BLT-0001")
+      const heldAgain = yield* stateOf("org_prairie/WSH-0003")
+      expect(boltAgain).toEqual(seededBolt)
+      expect(heldAgain).toEqual(keptHeld)
     }, Effect.scoped)
   )
 })

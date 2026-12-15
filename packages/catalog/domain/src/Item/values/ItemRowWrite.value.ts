@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import type * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
@@ -100,7 +101,7 @@ export declare namespace ItemRowWrite {
       readonly _tag: "Created"
       readonly place: WritePlace.Encoded
       readonly row: ItemRow.Encoded
-      readonly at: string
+      readonly at: DateTime.Utc
     }
   }
   /**

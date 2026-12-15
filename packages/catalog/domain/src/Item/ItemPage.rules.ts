@@ -168,7 +168,38 @@ const compareBy = (sorting: ReadonlyArray<ItemSort>): Order.Order<StoredItem> =>
  * @category getters
  */
 export const pageOf: {
+  /**
+   * Data-first: the items, then the query.
+   *
+   * **Example** (No items give an empty page)
+   *
+   * ```ts
+   * import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
+   * import { pageOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
+   *
+   * const query = ItemQuery.make({ page: 1, perPage: 10, sorting: [], filters: [], joinOperator: "and", search: "" })
+   *
+   * pageOf([], query).total
+   * // => 0
+   * ```
+   */
   (items: ReadonlyArray<StoredItem>, query: ItemQuery): ItemPage
+  /**
+   * Data-last: the query first, for a pipe.
+   *
+   * **Example** (Reading the first page of no items in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
+   * import { pageOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
+   *
+   * const query = ItemQuery.make({ page: 1, perPage: 10, sorting: [], filters: [], joinOperator: "and", search: "" })
+   *
+   * pipe([], pageOf(query)).pageCount
+   * // => 0
+   * ```
+   */
   (query: ItemQuery): (items: ReadonlyArray<StoredItem>) => ItemPage
 } = dual(2, (items: ReadonlyArray<StoredItem>, query: ItemQuery): ItemPage => {
   const words = A.map(searchWords(query.search), Str.toLowerCase)
@@ -247,9 +278,13 @@ const laneOf = (lane: {
   readonly index: number
   readonly codes: ReadonlyArray<number>
 }): string =>
-  mixed(A.reduce(lane.codes, lane.offset, (hash, code) => Math.imul(hash ^ (code + lane.index), fnvPrime)))
-    .toString(16)
-    .padStart(8, "0")
+  Str.padStart(
+    mixed(A.reduce(lane.codes, lane.offset, (hash, code) => Math.imul(hash ^ (code + lane.index), fnvPrime))).toString(
+      16
+    ),
+    8,
+    "0"
+  )
 
 /**
  * The id a page of the catalog's model names an item by: a version 4 UUID made from the item's instance, the same for
@@ -280,15 +315,16 @@ const laneOf = (lane: {
  * @category converting
  */
 export const itemIdOf = (instance: ItemInstance): ItemId => {
-  const codes = A.map(Str.split(instance, ""), (unit) => unit.charCodeAt(0))
+  const codes = A.flatMap(Str.split(instance, ""), (unit) => A.fromOption(Str.charCodeAt(unit, 0)))
   const hex = A.join(
     A.map(offsets, (offset, index) => laneOf({ offset, index, codes })),
     ""
   )
   // The variant's two top bits are 10: the digit is 8, 9, a or b, chosen by the hashed digit's two low bits.
-  const variant = (8 + (Number.parseInt(hex.slice(16, 17), 16) % 4)).toString(16)
+  const digits = (start: number, end: number): string => Str.slice(hex, start, end)
+  const variant = (8 + (Number.parseInt(digits(16, 17), 16) % 4)).toString(16)
   return ItemId.make(
-    `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`
+    `${digits(0, 8)}-${digits(8, 12)}-4${digits(13, 16)}-${variant}${digits(17, 20)}-${digits(20, 32)}`
   )
 }
 

@@ -18,6 +18,7 @@
 
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
@@ -34,6 +35,7 @@ import * as Tuple from "effect/Tuple"
 import type { ItemFacets, ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
+import { ownValue } from "@inventory/kernel/Invariant"
 
 import { $I } from "../internal/identity.ts"
 import { facetsOf, pageOf, storedItemOf } from "./ItemPage.rules.ts"
@@ -80,7 +82,7 @@ export declare namespace RowStanding {
    * @category models
    */
   export interface Encoded {
-    readonly createdAt: string
+    readonly createdAt: DateTime.Utc
     readonly revision: number
   }
 }
@@ -464,30 +466,41 @@ export const ItemPagesMemory: Layer.Layer<ItemPages, never, ItemRowsMemory> = La
       organizationId: OrganizationId
     ): Effect.fn.Return<ReadonlyArray<StoredItem>> {
       const state = yield* Ref.get(ref)
-      const rows = A.filter(A.fromIterable(HashMap.values(state.rows)), (row) => row.organizationId === organizationId)
+      const rows = state.rows.pipe(
+        HashMap.values,
+        A.fromIterable,
+        A.filter((row) => row.organizationId === organizationId)
+      )
       const standing = A.filterMap(
         rows,
         Filter.fromPredicateOption((row: ItemRow) =>
-          O.map(HashMap.get(state.standing, row.item), (stood) => ({
-            row,
-            createdAt: stood.createdAt,
-            createdBy: row.createdBy,
-            revision: stood.revision
-          }))
+          state.standing.pipe(
+            HashMap.get(row.item),
+            O.map((stood) => ({
+              row,
+              createdAt: stood.createdAt,
+              createdBy: row.createdBy,
+              revision: stood.revision
+            }))
+          )
         )
       )
       // A row's fields were checked when it was written, so one that no longer reads is a defect of the twin.
-      return yield* Effect.forEach(standing, storedItemOf).pipe(Effect.orDie)
+      return yield* Effect.forEach(standing, storedItemOf, { concurrency: 1 }).pipe(
+        ownValue("ItemPages.itemsOf: a row the twin wrote no longer reads as an item")
+      )
     })
     const page: ItemPagesShape["page"] = Effect.fn("ItemPages.page")(function* ({
       organizationId,
       query
     }): Effect.fn.Return<ItemPage> {
-      return pageOf(yield* itemsOf(organizationId), query)
+      const items = yield* itemsOf(organizationId)
+      return pageOf(items, query)
     })
     const facets: ItemPagesShape["facets"] = Effect.fn("ItemPages.facets")(
       function* (organizationId): Effect.fn.Return<ItemFacets> {
-        return facetsOf(yield* itemsOf(organizationId))
+        const items = yield* itemsOf(organizationId)
+        return facetsOf(items)
       }
     )
     const bySku: ItemPagesShape["bySku"] = Effect.fn("ItemPages.bySku")(function* ({
@@ -495,7 +508,8 @@ export const ItemPagesMemory: Layer.Layer<ItemPages, never, ItemRowsMemory> = La
       after,
       take
     }): Effect.fn.Return<ReadonlyArray<StoredItem>> {
-      const sorted = A.sort(yield* itemsOf(organizationId), bySkuOrder)
+      const items = yield* itemsOf(organizationId)
+      const sorted = A.sort(items, bySkuOrder)
       const past = O.match(after, {
         onNone: () => sorted,
         onSome: (sku) => A.filter(sorted, (item) => item.sku > sku)

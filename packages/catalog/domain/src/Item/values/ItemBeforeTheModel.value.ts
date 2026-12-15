@@ -26,7 +26,7 @@ import { ConfirmKey, SourcePart, SourceRow } from "../ItemText.schema.ts"
  */
 export class ItemBeforeTheModel extends S.Opaque<ItemBeforeTheModel, { readonly brand: unique symbol }>()(
   S.Struct({
-    item: StoredItem.pipe(S.annotateKey({ description: "The item as stored before the model held items" })),
+    item: StoredItem,
     importId: ImportKey.pipe(S.annotateKey({ description: "The import whose confirm created it" })),
     confirm: ConfirmKey.pipe(S.annotateKey({ description: "That confirm, as its batch was named" })),
     row: SourceRow.pipe(S.annotateKey({ description: "The number of the file's row it came from" })),

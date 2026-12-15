@@ -21,7 +21,6 @@ import type { Identifier } from "@alchemy.run/domain/Aggregate"
 import type { CommandIdReused } from "@alchemy.run/domain/Command"
 import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 
-import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
@@ -41,6 +40,7 @@ import { ItemRows } from "../src/Item/ItemRows.projection.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { told } from "./refusals.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
+import { recordOf } from "./support.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const ana: Actor = Actor.make({
@@ -60,27 +60,6 @@ const elena: Actor = Actor.make({
 
 type Model = Layer.Success<ReturnType<typeof Catalog.layer>>
 type Member = Context.Service.Shape<typeof CatalogMemberApi.Client>
-
-/** An item's whole record as a create or an edit carries it: a component counted in each. */
-const recordOf = ({ sku, name }: { readonly sku: string; readonly name: string }): string => {
-  const fields: ItemFields.Encoded = {
-    sku,
-    name,
-    description: null,
-    category: "Components",
-    uom: "EA",
-    unitCost: "2.50",
-    quantityOnHand: 4,
-    reorderPoint: null,
-    stocking: { kind: "Active" },
-    lotTracked: false,
-    tags: [],
-    firstReceivedOn: null,
-    dimensions: null,
-    vendors: []
-  }
-  return JSON.stringify(fields)
-}
 
 const firstPage = ItemQuery.make({ page: 1, perPage: 50, sorting: [], filters: [], joinOperator: "and", search: "" })
 
@@ -104,7 +83,7 @@ const hosted = Effect.fn("test.hosted")(function* (): Effect.fn.Return<
         CreateItem.Command.make({
           organizationId: input.actor.organizationId,
           sku: input.sku,
-          fields: recordOf({ sku: input.sku, name: `Item ${input.sku}` }),
+          fields: recordOf({ sku: input.sku, name: `Item ${input.sku}`, unitCost: "2.50", quantityOnHand: 4 }),
           version,
           importId,
           confirm: "confirm-q",
@@ -166,9 +145,12 @@ describe("The Items page's queries through the member Api", () => {
     "each member is answered their own organization's items only, and nobody signed in is refused by each query",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ConsistencyTimeout, Scope.Scope> {
       const model = yield* hosted()
-      const prairie = yield* answersOf(yield* clientAs({ model, session: sessionAs(ana) }))
-      const northline = yield* answersOf(yield* clientAs({ model, session: sessionAs(elena) }))
-      const nobody = yield* answersOf(yield* clientAs({ model, session: noSession }))
+      const asAna = yield* clientAs({ model, session: sessionAs(ana) })
+      const asElena = yield* clientAs({ model, session: sessionAs(elena) })
+      const asNobody = yield* clientAs({ model, session: noSession })
+      const prairie = yield* answersOf(asAna)
+      const northline = yield* answersOf(asElena)
+      const nobody = yield* answersOf(asNobody)
       expect(prairie).toEqual({
         page: { skus: ["BLT-0042", "NUT-0007"], total: 2 },
         facets: { total: 2 },
@@ -203,17 +185,15 @@ describe("The Items page's queries through the member Api", () => {
     > {
       const model = yield* hosted()
       const over = Layer.merge(sessionAs(ana), Layer.succeedContext(model))
-      const server = Context.get(
-        yield* Layer.build(CatalogServerApi.layerClientInProcess.pipe(Layer.provide(over))),
-        CatalogServerApi.Client
-      )
+      const built = yield* Layer.build(CatalogServerApi.layerClientInProcess.pipe(Layer.provide(over)))
+      const server = Context.get(built, CatalogServerApi.Client)
       const member = yield* clientAs({ model, session: sessionAs(ana) })
       const receipt = yield* server.EditItem(
         {
           organizationId: "org_prairie",
           sku: "BLT-0042",
           expect: "confirm-q/2/0",
-          fields: recordOf({ sku: "BLT-0042", name: "Steel Bolt, zinc plated" }),
+          fields: recordOf({ sku: "BLT-0042", name: "Steel Bolt, zinc plated", unitCost: "2.50", quantityOnHand: 4 }),
           aisle: "A-12",
           version: "e1"
         },

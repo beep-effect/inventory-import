@@ -41,6 +41,7 @@ import { MatchedSince, NoImportThere, ReviewMovedOn } from "@inventory/catalog-d
 import { NotClosed } from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
 import { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import { CreatedOn } from "@inventory/catalog-domain/Item/values/CreatedOn.value"
 import { NotYourStep } from "@inventory/catalog-domain/Review/Review.rejection"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -204,7 +205,16 @@ const bolt = { organizationId: "org_prairie", sku: "BLT-0042" }
 const itemCases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>> = {
   CreateItem: (client) =>
     answer(
-      client.CreateItem({ ...bolt, fields: "{}", version: "v1", importId, confirm: "confirm-1", row: 2, part: 0 })
+      client.CreateItem({
+        ...bolt,
+        fields: "{}",
+        version: "v1",
+        importId,
+        confirm: "confirm-1",
+        row: 2,
+        part: 0,
+        createdOn: CreatedOn.cases.AtCommit.make({})
+      })
     ),
   ReplaceItem: (client) =>
     answer(
