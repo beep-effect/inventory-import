@@ -130,11 +130,9 @@ const taskReadsOf = Effect.fn("Check.profile.taskReads")(function* (): Effect.fn
     TurboTask.match(task, {
       Root: () => A.empty<TaskRead>(),
       InPackage: ({ package: reader, task: taskName }) =>
-        A.of<TaskRead>(
-          TaskRead.cases.One.make({ reader, glob, task: S.decodeUnknownOption(S.NonEmptyString)(taskName) })
-        ),
+        A.of<TaskRead>(TaskRead.cases.One.make({ reader, glob, task: S.decodeOption(S.NonEmptyString)(taskName) })),
       Every: ({ task: name }) =>
-        A.of<TaskRead>(TaskRead.cases.Every.make({ glob, task: S.decodeUnknownOption(S.NonEmptyString)(name) }))
+        A.of<TaskRead>(TaskRead.cases.Every.make({ glob, task: S.decodeOption(S.NonEmptyString)(name) }))
     })
   )
   const workspaces = yield* repo.workspaces
@@ -152,7 +150,7 @@ const taskReadsOf = Effect.fn("Check.profile.taskReads")(function* (): Effect.fn
       )
       return A.flatMap(O.toArray(manifest.name), (reader) =>
         A.map(inputs, ({ task, glob }): TaskRead =>
-          TaskRead.cases.One.make({ reader, glob, task: S.decodeUnknownOption(S.NonEmptyString)(nameOfTask(task)) })
+          TaskRead.cases.One.make({ reader, glob, task: S.decodeOption(S.NonEmptyString)(nameOfTask(task)) })
         )
       )
     }),

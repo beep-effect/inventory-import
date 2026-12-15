@@ -998,7 +998,9 @@ export class Allocation extends S.Opaque<Allocation, { readonly brand: unique sy
   S.Struct({
     partition: PartitionId,
     why: S.NonEmptyString.pipe(S.annotateKey({ description: "Why it runs, as a person reads it" })),
-    tasks: S.OptionFromNullOr(S.Array(S.NonEmptyString)).pipe(
+    tasks: S.NonEmptyString.pipe(
+      S.Array,
+      S.OptionFromNullOr,
       S.annotateKey({
         description: "The turbo tasks this partition runs; null runs every task and extra of the partition"
       }),

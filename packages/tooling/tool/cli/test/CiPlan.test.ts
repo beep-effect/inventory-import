@@ -25,7 +25,8 @@ import {
   MatrixJob,
   PackageSelection,
   Partition,
-  PartitionWork
+  PartitionWork,
+  PlanGap
 } from "../src/commands/Check/CiPartition.schema.ts"
 import { packingCeiling, partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import {
@@ -632,7 +633,11 @@ describe("the check an allocated job runs on its plan", () => {
           change: changeOf([".oxlintrc.json"]),
           table: partitions
         }),
-        (gap) => `${gap._tag} ${gap.partition}${gap._tag === "LeftOutTask" ? `:${gap.task}` : ""}`
+        PlanGap.match({
+          NotHeld: ({ partition }) => `NotHeld ${partition}`,
+          LeftOutWithWork: ({ partition }) => `LeftOutWithWork ${partition}`,
+          LeftOutTask: ({ partition, task }) => `LeftOutTask ${partition}:${task}`
+        })
       )
     ).toEqual(["LeftOutTask rest-longest:lint"])
 

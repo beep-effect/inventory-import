@@ -708,10 +708,7 @@ const rootTaskKindsMap: Readonly<Record<string, ReadonlyArray<TaskKind>>> = {
  * @category getters
  */
 export const taskKindsOfRootTask = (task: string): ReadonlyArray<TaskKind> =>
-  O.match(R.get(rootTaskKindsMap, task), {
-    onNone: () => TaskKind.literals,
-    onSome: (kinds) => kinds
-  })
+  O.getOrElse(R.get(rootTaskKindsMap, task), () => TaskKind.literals)
 
 /**
  * The task kinds each `ProfileJob` exercises; used when routing root settings files without running every job.
@@ -2046,8 +2043,8 @@ export const changeTaskScope = (read: ChangeRead): ChangeTaskScope => {
     lock: read.lock
   })
   if (O.isSome(runsEverything(input))) return ChangeTaskScope.cases.All.make({})
-  const placed = A.map(read.changedFiles, place(input))
-  if (A.some(placed, (entry) => Placed.guards.Unknown(entry) || Placed.guards.Code(entry))) {
+  const placed: ReadonlyArray<Placed> = A.map(read.changedFiles, place(input))
+  if (O.isSome(A.findFirst(placed, (entry) => Placed.guards.Unknown(entry) || Placed.guards.Code(entry)))) {
     return ChangeTaskScope.cases.All.make({})
   }
   const settings = A.filter(placed, Placed.guards.Setting)
