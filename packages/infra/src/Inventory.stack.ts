@@ -474,6 +474,13 @@ export const inventory = Effect.gen(function* () {
 
   // decision: 2026-12-09-pin-the-integration-worker-name
   const websiteName = O.orElse(integration.pinnedName, () => named("website"))
+  const history = StagePlan.guards.Preview(plan)
+    ? {
+        APP_HISTORY: yield* Cloudflare.Artifacts.Namespace("AppHistory", {
+          namespace: `inventory-history-${plan.stage}`
+        })
+      }
+    : {}
   const websiteProps = {
     ...O.match(websiteName, { onNone: () => ({}), onSome: (name) => ({ name }) }),
     // Written out: `enable_request_signal` exposes client disconnects through `Request.signal`. Better Auth's password hashing needs `nodejs_compat`, and Alchemy does not add it for this date.
@@ -510,6 +517,7 @@ export const inventory = Effect.gen(function* () {
       })
     }),
     env: {
+      ...history,
       DB: database,
       // The site forwards member requests and allowance commands through this binding to the model Worker.
       // Standalone Vite development uses in-memory models when the binding is absent.

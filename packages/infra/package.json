@@ -9,6 +9,9 @@
   "exports": {
     "./package.json": "./package.json",
     "./AgentRecord": "./src/AgentRecord.stack.ts",
+    "./AppHistory": "./src/AppHistory.schema.ts",
+    "./AppRepository": "./src/AppRepository.service.ts",
+    "./ArtifactsRepository": "./src/ArtifactsRepository.ts",
     "./AuthTrialWorkflow": "./src/AuthTrialWorkflow.stack.ts",
     "./GitHub": "./src/GitHub.stack.ts",
     "./InfraStage": "./src/InfraStage.service.ts",
@@ -41,11 +44,13 @@
     "@beep/identity": "workspace:*",
     "@beep/schema": "workspace:*",
     "@beep/utils": "workspace:*",
+    "@beep/workflow": "workspace:*",
     "@inventory/model-app": "workspace:*",
     "alchemy": "2.0.0-beta.88-f01970b",
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "vitest": "catalog:"
