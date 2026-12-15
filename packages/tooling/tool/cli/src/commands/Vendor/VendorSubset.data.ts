@@ -255,21 +255,21 @@ const listed: ReadonlyArray<SourcePatch.Encoded> = [
     pkg: "@beep/schema",
     file: "src/Fn/Fn.schema.ts",
     from: "(schema.pipe(S.overrideToEquivalence(alwaysEquivalent)) as Schema)",
-    to: `unsafeAssert<Schema>(\n        schema.pipe(S.overrideToEquivalence(alwaysEquivalent)),\n        ${JSON.stringify(fnNeverEquivalenceReason)}\n      )`,
+    to: `unsafeAssert<Schema>(\n        schema.pipe(S.overrideToEquivalence(alwaysEquivalent)),\n        "${fnNeverEquivalenceReason}"\n      )`,
     reason: fnCastReason
   },
   {
     pkg: "@beep/schema",
     file: "src/Fn/Fn.schema.ts",
     from: 'implementEffect: implementEffect as FnSchemaNoArg<Input, Output, Error>["implementEffect"],',
-    to: `implementEffect: unsafeAssert<FnSchemaNoArg<Input, Output, Error>["implementEffect"]>(\n      implementEffect,\n      ${JSON.stringify(fnNoArgEffectReason)}\n    ),`,
+    to: `implementEffect: unsafeAssert<FnSchemaNoArg<Input, Output, Error>["implementEffect"]>(\n      implementEffect,\n      "${fnNoArgEffectReason}"\n    ),`,
     reason: fnCastReason
   },
   {
     pkg: "@beep/schema",
     file: "src/Fn/Fn.schema.ts",
     from: 'implementEffect: implementEffect as FnSchemaUnary<Input, Output, Error>["implementEffect"],',
-    to: `implementEffect: unsafeAssert<FnSchemaUnary<Input, Output, Error>["implementEffect"]>(\n      implementEffect,\n      ${JSON.stringify(fnUnaryEffectReason)}\n    ),`,
+    to: `implementEffect: unsafeAssert<FnSchemaUnary<Input, Output, Error>["implementEffect"]>(\n      implementEffect,\n      "${fnUnaryEffectReason}"\n    ),`,
     reason: fnCastReason
   },
   {
