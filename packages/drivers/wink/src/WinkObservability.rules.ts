@@ -176,7 +176,7 @@ export const observeWinkWorkflow: {
 const messageOf = (error: unknown): string =>
   P.hasProperty(error, "message") && P.isString(error.message) ? error.message : Inspectable.toStringUnknown(error)
 
-const decodeTagged = S.decodeUnknownOption(S.Record(S.Literal("_tag"), S.String))
+const decodeTagged = S.decodeUnknownOption(S.Struct({ _tag: S.String }))
 
 const reasonOf = (error: unknown): { readonly reason?: string } =>
   O.match(decodeTagged(error), { onNone: () => ({}), onSome: (tagged) => ({ reason: tagged._tag }) })
@@ -253,8 +253,7 @@ export const mapWinkToolError: {
    * const mapped = Effect.fail("bad corpus").pipe(
    *   mapWinkToolError({ operation: "corpus.query", toolName: "QueryCorpus" })
    * )
-   * Exit.isFailure(Effect.runSyncExit(mapped))
-   * // => true
+   * mapped.pipe(Effect.runSyncExit, Exit.isFailure) // => true
    * ```
    */
   (options: WinkToolObservationInput): <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, AiToolError, R>

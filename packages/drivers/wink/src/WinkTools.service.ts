@@ -43,6 +43,7 @@ import type { WinkIntrinsicNounActivationError } from "./WinkIntrinsicNoun.error
 import { WinkLayerAllLive } from "./WinkLayer.schema.ts"
 import { CustomEntityExample, EntityGroupName, WinkEngineCustomEntities } from "./WinkModels.schema.ts"
 import { observeWinkTool } from "./WinkObservability.rules.ts"
+import type { SimilarityError } from "./WinkSimilarity.service.ts"
 import { WinkSimilarity } from "./WinkSimilarity.service.ts"
 import type { WinkUtilsError } from "./WinkUtils.service.ts"
 import { WinkUtils } from "./WinkUtils.service.ts"
@@ -496,7 +497,10 @@ const makeToolkitHandlers = Effect.gen(function* () {
       topN
     }: ParametersOf<"ExtractKeywords">): Effect.fn.Return<SuccessOf<"ExtractKeywords">, unknown> {
       return yield* vectorizer.withFreshInstance(
-        Effect.fnUntraced(function* (isolated): Effect.fn.Return<SuccessOf<"ExtractKeywords">, unknown> {
+        Effect.fnUntraced(function* (isolated): Effect.fn.Return<
+          SuccessOf<"ExtractKeywords">,
+          TokenizationError | VectorizerError
+        > {
           const document = yield* documentFor({ id: "keywords", text })
           yield* isolated.learnDocument(document)
           const frequencies = yield* isolated.getDocumentTermFrequencies(0)
@@ -664,7 +668,10 @@ const makeToolkitHandlers = Effect.gen(function* () {
         return { ranked: A.empty(), returned: 0, totalTexts: 0 }
       }
       return yield* vectorizer.withFreshInstance(
-        Effect.fnUntraced(function* (isolated): Effect.fn.Return<SuccessOf<"RankByRelevance">, unknown> {
+        Effect.fnUntraced(function* (isolated): Effect.fn.Return<
+          SuccessOf<"RankByRelevance">,
+          SimilarityError | TokenizationError | VectorizerError
+        > {
           const documents = yield* Effect.forEach(texts, (text, index) => documentFor({ id: `rank-${index}`, text }), {
             concurrency: 1
           })
@@ -750,7 +757,10 @@ const makeToolkitHandlers = Effect.gen(function* () {
       text2
     }: ParametersOf<"TextSimilarity">): Effect.fn.Return<SuccessOf<"TextSimilarity">, unknown> {
       return yield* vectorizer.withFreshInstance(
-        Effect.fnUntraced(function* (isolated): Effect.fn.Return<SuccessOf<"TextSimilarity">, unknown> {
+        Effect.fnUntraced(function* (isolated): Effect.fn.Return<
+          SuccessOf<"TextSimilarity">,
+          SimilarityError | TokenizationError | VectorizerError
+        > {
           const left = yield* documentFor({ id: "text-similarity-1", text: text1 })
           const right = yield* documentFor({ id: "text-similarity-2", text: text2 })
           yield* isolated.learnDocument(left)

@@ -1,3 +1,4 @@
+/// <reference path="../types/winkVendor.d.ts" />
 /**
  * Similarity scores from wink-nlp's similarity utilities: bag-of-words cosine, set Tversky and vector cosine.
  *

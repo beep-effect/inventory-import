@@ -108,7 +108,7 @@ describe("WinkBackend", () => {
         const first = A.head(tagged)
         strictEqual(A.length(tagged), 2)
         assertSome(first.pipe(O.map((node) => node.text)), "dogs")
-        assertTrue(O.exists(first, (node) => P.isString(node.tag)))
+        assertTrue(first.pipe(O.exists((node) => P.isString(node.tag))))
         assertSome(first.pipe(O.map((node) => node.position)), 0)
       })
     )
@@ -123,7 +123,7 @@ describe("WinkBackend", () => {
         const first = A.head(lemmas)
         strictEqual(A.length(lemmas), 2)
         assertSome(first.pipe(O.map((node) => node.tokenText)), "running")
-        assertTrue(O.exists(first, (node) => P.isString(node.lemma)))
+        assertTrue(first.pipe(O.exists((node) => P.isString(node.lemma))))
       })
     )
   })
@@ -198,7 +198,7 @@ describe("WinkBackend", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, NLPBackendError, NLPBackend> {
         const backend = yield* NLPBackend
         const result = yield* Effect.result(backend.parseDependencies("a sentence"))
-        assertTrue(Result.getFailure(result).pipe(O.exists(NLPBackendError.guards.BackendNotSupported)))
+        assertTrue(result.pipe(Result.getFailure, O.exists(NLPBackendError.guards.BackendNotSupported)))
       })
     )
   })
@@ -209,7 +209,7 @@ describe("WinkBackend", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, NLPBackendError, NLPBackend> {
         const backend = yield* NLPBackend
         const result = yield* Effect.result(backend.extractRelations("a sentence"))
-        assertTrue(Result.getFailure(result).pipe(O.exists(NLPBackendError.guards.BackendNotSupported)))
+        assertTrue(result.pipe(Result.getFailure, O.exists(NLPBackendError.guards.BackendNotSupported)))
       })
     )
   })

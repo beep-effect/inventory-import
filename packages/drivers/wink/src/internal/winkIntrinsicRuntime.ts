@@ -1,3 +1,4 @@
+/// <reference path="../../types/intrinsicRuntime.d.ts" />
 /**
  * The pinned private API of `wink-nlp` that intrinsic membership reads: the owner of one engine's core and features,
  * which activates the private membership cache and answers queries until its engine scope releases it.
@@ -20,6 +21,7 @@ import * as S from "effect/Schema"
 import type model from "wink-eng-lite-web-model"
 import type winkNLP from "wink-nlp"
 import type { WinkMethods } from "wink-nlp"
+import type { MembershipCache } from "wink-nlp/src/cache.js"
 
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
@@ -95,8 +97,8 @@ export declare namespace IntrinsicCache {
    * @category models
    */
   export interface Encoded {
-    readonly hasSamePOS: (form: string, pos: "NOUN") => unknown
-    readonly isOOV: (form: string) => unknown
+    readonly hasSamePOS: MembershipCache["hasSamePOS"]
+    readonly isOOV: MembershipCache["isOOV"]
   }
 }
 

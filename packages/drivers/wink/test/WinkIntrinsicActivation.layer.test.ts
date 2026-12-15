@@ -4,7 +4,6 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 
 import { vi } from "vitest"
 import model from "wink-eng-lite-web-model"
@@ -31,10 +30,11 @@ it.effect(
       1,
       "the protocol-negative SDK ignores the adapter, yet the pinned SDK and model construct once"
     )
-    const refusedForTheCore = Result.getFailure(result).pipe(
+    const refusedForTheCore = result.pipe(
+      Result.getFailure,
       O.exists(
         (failure) =>
-          S.is(WinkIntrinsicNounActivationError)(failure) &&
+          WinkIntrinsicNounActivationError.is(failure) &&
           WinkIntrinsicNounActivationReason.is.CoreOwner(failure.reason) &&
           failure.cause === "fixed engine did not construct exactly one core"
       )

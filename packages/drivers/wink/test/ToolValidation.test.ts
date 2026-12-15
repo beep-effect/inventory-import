@@ -179,12 +179,12 @@ describe("Tool validation", () => {
         encodedSpanFailure,
         '{"_tag":"SentenceSpanFailure","reason":"Unable to derive a stable sentence token span.","sentenceIndex":0,"sentenceText":"Hello world."}'
       )
-      const encodedCorpusError = yield* S.encodeEffect(S.fromJsonString(CorpusManagerError))(corpusManagerError)
+      const encodedCorpusError = yield* CorpusManagerError.FromJson.encodeEffect(corpusManagerError)
       strictEqual(
         encodedCorpusError,
         '{"_tag":"CorpusManagerError","corpusId":"support-docs","message":"Corpus does not exist"}'
       )
-      const encodedVectorizerError = yield* S.encodeEffect(S.fromJsonString(VectorizerError))(vectorizerError)
+      const encodedVectorizerError = yield* VectorizerError.FromJson.encodeEffect(vectorizerError)
       strictEqual(
         encodedVectorizerError,
         '{"_tag":"VectorizerError","message":"Document index is out of range","operation":"tf"}'

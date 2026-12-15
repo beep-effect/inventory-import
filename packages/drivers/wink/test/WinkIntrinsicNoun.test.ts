@@ -7,7 +7,6 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import model from "wink-eng-lite-web-model"
@@ -146,7 +145,7 @@ describe("intrinsic membership preserves raw contextual POS and engine ownership
       const cause = new Error("synthetic SDK constructor failure")
       const failingEngine: typeof winkNLP = () => throwInTest(cause)
       const result = yield* Effect.result(constructWinkWithIntrinsicOwner(failingEngine, model))
-      const engineFailure = result.pipe(Result.getFailure, O.filter(S.is(WinkEngineError)))
+      const engineFailure = result.pipe(Result.getFailure, O.filter(WinkEngineError.is))
       assertSome(
         O.map(engineFailure, (failure) => ({ cause: failure.cause, operation: failure.operation })),
         { cause, operation: "initialize" }

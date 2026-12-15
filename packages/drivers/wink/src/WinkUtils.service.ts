@@ -1,3 +1,4 @@
+/// <reference path="../types/winkVendor.d.ts" />
 /**
  * The string and token helpers of wink-nlp-utils as an Effect service: case, cleaning, sentences, n-grams and
  * phonetic codes.

@@ -149,7 +149,10 @@ export class WinkIntrinsicNounActivationError extends S.TaggedError<
     reason: WinkIntrinsicNounActivationReason.pipe(S.annotateKey({ description: "Why the activation was refused." }))
   },
   { description: "A fixed-asset or owner mismatch cannot masquerade as negative lexical membership." }
-) {}
+) {
+  /** Whether a value is a refused intrinsic membership activation. */
+  static readonly is = S.is(WinkIntrinsicNounActivationError)
+}
 
 export declare namespace WinkIntrinsicNounActivationError {
   /**

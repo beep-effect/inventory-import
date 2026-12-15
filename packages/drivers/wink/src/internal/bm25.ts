@@ -1,3 +1,4 @@
+/// <reference path="../../types/winkVendor.d.ts" />
 /**
  * The BM25 vectorizer of `wink-nlp`, for the corpus and vectorizer services, and the text a token is counted by.
  *

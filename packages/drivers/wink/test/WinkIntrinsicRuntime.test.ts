@@ -7,7 +7,6 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import model from "wink-eng-lite-web-model"
@@ -35,7 +34,7 @@ const failureReason = <A>(
     Effect.map((result) =>
       result.pipe(
         Result.getFailure,
-        O.flatMap((failure) => (S.is(WinkEngineError)(failure) ? O.none() : O.some(failure.reason)))
+        O.flatMap((failure) => (WinkEngineError.is(failure) ? O.none() : O.some(failure.reason)))
       )
     )
   )

@@ -1,3 +1,4 @@
+/// <reference path="../types/winkVendor.d.ts" />
 /**
  * BM25 vectors from wink-nlp's vectorizer: bags of words, document vectors and term frequencies, learned over the
  * documents given.
@@ -58,6 +59,11 @@ export class VectorizerError extends S.TaggedError<VectorizerError, { readonly b
 ) {
   static readonly encodeEffect = S.encodeEffect(VectorizerError)
   static readonly equivalence = S.toEquivalence(VectorizerError)
+
+  /** The failure as JSON text, written by its own `encodeEffect`. */
+  static readonly FromJson = S.fromJsonString(VectorizerError).pipe(
+    withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
+  )
 
   /**
    * Make the failure of one vectorizer operation from the cause it raised.

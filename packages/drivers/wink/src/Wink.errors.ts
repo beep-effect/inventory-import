@@ -68,6 +68,9 @@ export class WinkEngineError extends S.TaggedError<WinkEngineError, { readonly b
   /** The failure of one runtime operation, its message rendering the cause. */
   static readonly equivalence = S.toEquivalence(WinkEngineError)
 
+  /** Whether a value is the failure of one runtime operation. */
+  static readonly is = S.is(WinkEngineError)
+
   /**
    * Make the failure of one runtime operation from the cause it raised.
    *

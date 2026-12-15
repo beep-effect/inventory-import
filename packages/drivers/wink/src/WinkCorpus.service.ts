@@ -1,3 +1,4 @@
+/// <reference path="../types/winkVendor.d.ts" />
 /**
  * Managed BM25 corpora over wink-nlp: create a corpus, learn documents into it, query it by vector cosine and read
  * its statistics.
@@ -19,6 +20,7 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 
+import type { ItsHelpers } from "wink-nlp"
 import type { BM25VectorizerInstance } from "wink-nlp/utilities/bm25-vectorizer.js"
 
 import { Document, DocumentId } from "@beep/nlp-processing/Core/Document"
@@ -80,6 +82,11 @@ export class CorpusManagerError extends S.TaggedError<CorpusManagerError, { read
 ) {
   static readonly encodeEffect = S.encodeEffect(CorpusManagerError)
   static readonly equivalence = S.toEquivalence(CorpusManagerError)
+
+  /** The failure as JSON text, written by its own `encodeEffect`. */
+  static readonly FromJson = S.fromJsonString(CorpusManagerError).pipe(
+    withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
+  )
 
   /**
    * Make the failure of one corpus operation from the cause it raised, what failed and the corpus.
@@ -664,6 +671,19 @@ const makeWinkCorpusManager = Effect.gen(function* () {
   ): Effect.Effect<{ readonly compiled: CompiledCorpus; readonly state: CorpusSessionState }, CorpusManagerError> =>
     getState(corpusId).pipe(Effect.flatMap(ensureCompiled))
 
+  // A corpus that holds documents, compiled, with the engine's helpers; none while it holds no document.
+  const learnedCorpus = Effect.fnUntraced(function* (
+    corpusId: string
+  ): Effect.fn.Return<
+    O.Option<{ readonly compiled: CompiledCorpus; readonly its: ItsHelpers; readonly state: CorpusSessionState }>,
+    CorpusManagerError
+  > {
+    const { compiled, state } = yield* compiledCorpus(corpusId)
+    if (A.isReadonlyArrayEmpty(state.documents)) return O.none()
+    const its = yield* helpersFor(corpusId)
+    return O.some({ compiled, its, state })
+  })
+
   const createCorpus: WinkCorpusManagerShape["createCorpus"] = Effect.fn("Wink.WinkCorpusManager.createCorpus")(
     function* (request: CreateCorpusParamsInput): Effect.fn.Return<CorpusSummary, CorpusManagerError> {
       const requested = O.fromUndefinedOr(request.corpusId)
@@ -710,12 +730,11 @@ const makeWinkCorpusManager = Effect.gen(function* () {
     request: CorpusStatsParamsInput
   ): Effect.fn.Return<CorpusStatsResult, CorpusManagerError> {
     const params = CorpusStatsParams.make(request)
-    const { corpusId } = params
-    const { compiled, state } = yield* compiledCorpus(corpusId)
-    if (A.isReadonlyArrayEmpty(state.documents)) {
+    const learned = yield* learnedCorpus(params.corpusId)
+    if (O.isNone(learned)) {
       return CorpusStatsResult.make({
         averageDocumentLength: 0,
-        corpusId,
+        corpusId: params.corpusId,
         documentTermMatrix: A.empty(),
         idfValues: A.empty(),
         matrixShape: CorpusMatrixShape.make({ cols: 0, rows: 0 }),
@@ -724,7 +743,8 @@ const makeWinkCorpusManager = Effect.gen(function* () {
         vocabularySize: 0
       })
     }
-    const its = yield* helpersFor(corpusId)
+    const { corpusId } = params
+    const { compiled, its, state } = learned.value
     const idfValues = params.includeIdf
       ? yield* Effect.try({
           try: () => compiled.vectorizer.out(its.idf),
@@ -833,11 +853,10 @@ const makeWinkCorpusManager = Effect.gen(function* () {
     request: QueryCorpusParamsInput
   ): Effect.fn.Return<QueryCorpusResult, CorpusManagerError> {
     const params = QueryCorpusParams.make(request)
-    const { corpusId } = params
-    const { compiled, state } = yield* compiledCorpus(corpusId)
-    if (A.isReadonlyArrayEmpty(state.documents)) {
+    const learned = yield* learnedCorpus(params.corpusId)
+    if (O.isNone(learned)) {
       return QueryCorpusResult.make({
-        corpusId,
+        corpusId: params.corpusId,
         method: "VectorCosine",
         query: params.query,
         ranked: A.empty(),
@@ -845,7 +864,8 @@ const makeWinkCorpusManager = Effect.gen(function* () {
         totalDocuments: 0
       })
     }
-    const its = yield* helpersFor(corpusId)
+    const { corpusId } = params
+    const { compiled, its, state } = learned.value
     const queryDocument = yield* engine
       .getWinkDoc(params.query)
       .pipe(Effect.mapError(CorpusManagerError.fromCause("Failed to tokenize query text", { corpusId })))
