@@ -1,0 +1,6 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix stock: <https://example.org/stock#> .
+
+stock:unitsOnHand a owl:DatatypeProperty .
+<https://example.org/shelf/A1> a owl:NamedIndividual, stock:Shelf ; stock:unitsOnHand 6 .
+<https://example.org/shelf/B2> a owl:NamedIndividual, stock:Shelf ; stock:unitsOnHand 11 .

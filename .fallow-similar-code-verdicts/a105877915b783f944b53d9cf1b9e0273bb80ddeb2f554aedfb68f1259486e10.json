@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a105877915b783f944b53d9cf1b9e0273bb80ddeb2f554aedfb68f1259486e10",
+  "review_key": "similar-code:review:v1:14f0daba91da3b21d038b4fe663a96acf500835e4512aac2fa20cd58dfb2f1eb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnEditIsOnlyOfAStoredItemOnTheVersionItNames and OnTheRowToo are separate rules of the catalog's model: each says one thing of one command (or of one kind of act), the prover proves each on its own and the lock names each, so a failing one names what broke. They share the guard shape every rule of the model has (the command's guard, then the state's), not a behaviour."
+}

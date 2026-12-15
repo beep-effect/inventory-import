@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7e3d4a6af4e47e7c695df956cf5550ae2ba0285fd20c469e5774e693b40f1cb9",
+  "review_key": "similar-code:review:v1:2dbed56d1486a02af055564a0e5336dd23adb5281c59b620102b8f26be84b3b5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Item.OnlyAnEditChangesTheAisleLabel requires a stored item's aisle label to change only under EditItem; Deciding.AnActThatChangesNothingLeavesTheImport is a rule of the DecideRow decision over an import and a row, of another aggregate and command. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

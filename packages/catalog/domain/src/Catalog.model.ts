@@ -44,6 +44,7 @@ import {
   AnImportCanBeTakenBack,
   AnImportsItemsCanBeWritten,
   AnItemCanBeCreated,
+  AnItemCanBeEdited,
   AnItemCanBeRemoved,
   AnItemCanBeReplaced,
   AnItemCanBeRestored,
@@ -93,9 +94,9 @@ import { $I } from "./internal/identity.ts"
  *
  * Today the model is the review of an import: three aggregates (`Import`, `Row`, `Group`) and the four decisions that
  * record an act on the import and on a row or a group. `Item` is beside them: each item decides its own create,
- * replace, restore and removal, and no rule of the model ties an item to an import yet. Its two relations are proved.
- * Its invariants are searched over short sequences and never proved, and each `sometimes` rule says only that one
- * sequence records that command's event.
+ * replace, restore, removal and edit, and no rule of the model ties an item to an import yet. Its two relations are
+ * proved. Its invariants are searched over short sequences and never proved, and each `sometimes` rule says only that
+ * one sequence records that command's event.
  *
  * @category models
  */
@@ -147,7 +148,8 @@ export class Catalog extends Domain.Model(
       AnItemCanBeCreated,
       AnItemCanBeReplaced,
       AnItemCanBeRestored,
-      AnItemCanBeRemoved
+      AnItemCanBeRemoved,
+      AnItemCanBeEdited
     }
   },
   $I.named("Catalog", {

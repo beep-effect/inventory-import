@@ -201,7 +201,8 @@ export const Projection: {
  */
 export interface Entry {
   readonly key: unknown
-  readonly event: { readonly _tag: string }
+  /** The source event schema checks this value in statedBy before a property reads it. */
+  readonly event: unknown
   readonly state: unknown
 }
 

@@ -741,10 +741,11 @@ const stalled: Layer.Layer<DraftStore | DraftRowsMemory> = Layer.effect(
     const organizationOf: DraftStoreShape["organizationOf"] = store.organizationOf
     const facts: DraftStoreShape["facts"] = store.facts
     const compared: DraftStoreShape["compared"] = store.compared
+    const stored: DraftStoreShape["stored"] = store.stored
     const read: DraftStoreShape["read"] = store.read
     const mySteps: DraftStoreShape["mySteps"] = store.mySteps
     const undoLevel: DraftStoreShape["undoLevel"] = store.undoLevel
-    return DraftStore.of({ organizationOf, mySteps, undoLevel, facts, compared, read, write })
+    return DraftStore.of({ organizationOf, mySteps, undoLevel, facts, compared, stored, read, write })
   })
 ).pipe(Layer.provide(DraftStoreMemory), Layer.provideMerge(DraftRowsMemory.layer))
 

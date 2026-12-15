@@ -77,7 +77,8 @@ export const HeldItemsD1: Layer.Layer<HeldItems, never, D1Client.D1Client> = Lay
               sourceRow: itemRow.sourceRow,
               sourcePart: itemRow.sourcePart,
               fields: itemRow.fields,
-              version: itemRow.version
+              version: itemRow.version,
+              aisle: itemRow.aisle
             })
             .from(itemRow)
             .where(and(eq(itemRow.organizationId, organizationId), eq(itemRow.importId, importId)))

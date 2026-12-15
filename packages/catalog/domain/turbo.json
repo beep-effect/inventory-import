@@ -68,7 +68,8 @@
     // (`Import/TakeBackPreviewStore`), the port the Result step's queries read through and its rules
     // (`Draft/ImportResultStore.port.ts`, `Draft/ImportResult.rules.ts`), the rules `DraftRows`
     // reads a match with (`Import/Rematch.rules.ts` and the review's rules it calls), the choices `ImportReview` reads
-    // back from the columns for the review it runs (`Draft/ReviewChoices.rules.ts`), the rule of who may read an import (`Import/ImportReader.rules.ts`), its own test, and the lock file
+    // back from the columns for the review it runs (`Draft/ReviewChoices.rules.ts`), the digest it names a confirm's
+    // press with (`Confirm/ConfirmDigest.rules.ts`), the rule of who may read an import (`Import/ImportReader.rules.ts`), its own test, and the lock file
     // that keeps the rules as written. `bun run beep laws model-inputs` walks the relative imports of the model and
     // its Api, and of every code file of the package these inputs read (its own test), and fails on a file no input
     // here reads, so this list cannot fall behind the model.
@@ -103,6 +104,7 @@
         "src/Draft/ImportResultStore.port.ts",
         "src/Draft/ImportResult.rules.ts",
         "src/Confirm/ConfirmPlanStore.port.ts",
+        "src/Confirm/ConfirmDigest.rules.ts",
         "src/Draft/{DecisionHistory,DraftAccess}.rules.ts",
         "src/CommandText.rules.ts",
         "src/internal/pascalReviewText.ts",
@@ -207,6 +209,7 @@
         "test/columnTexts.ts",
         "test/confirmFixture.ts",
         "test/support.ts",
+        "test/refusals.ts",
         "mutants/**",
         "src/**/*.model.ts",
         "$TURBO_ROOT$/packages/catalog/contract/package.json",
@@ -278,6 +281,7 @@
         "test/columnTexts.ts",
         "test/confirmFixture.ts",
         "test/support.ts",
+        "test/refusals.ts",
         "mutants/**",
         "src/**/*.model.ts",
         "$TURBO_ROOT$/packages/catalog/contract/package.json",

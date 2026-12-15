@@ -413,3 +413,10 @@ export const AnItemCanBeRestored: Sometimes = (all) => recorded(all.Item, ItemEv
  * @category properties
  */
 export const AnItemCanBeRemoved: Sometimes = (all) => recorded(all.Item, ItemEvent.guards.ItemRemoved)
+
+/**
+ * An item can be edited.
+ *
+ * @category properties
+ */
+export const AnItemCanBeEdited: Sometimes = (all) => recorded(all.Item, ItemEvent.guards.ItemEdited)

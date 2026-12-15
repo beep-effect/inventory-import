@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c47b28727aeab64b29123407531398d875a3b56ba0a3aa2c1d04d55acfcf11ee",
+  "review_key": "similar-code:review:v1:8304e56a3b350c145d248e0ecfbf2234540c936c74f5f17badd1749e72a608eb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ASuggestionWritesNothing and AnEditHoldsWhatItSaysOnlyOnTheVersionItNames are separate rules of the catalog's model: each says one thing of one command (or of one kind of act), the prover proves each on its own and the lock names each, so a failing one names what broke. They share the guard shape every rule of the model has (the command's guard, then the state's), not a behaviour."
+}

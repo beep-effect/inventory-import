@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8634daebb2fbffc6b2be41b30f02914cf1b5da83a2fd40ed55287abc86e458e8",
+  "review_key": "similar-code:review:v1:9c058f0199a14ed83176ac9a17e64d6d2f2c6a1e181e1e4c19ca8370c040ed8f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnEditIsOnlyOfAStoredItemOnTheVersionItNames and ARestoreIsOnlyOfAnUnchangedItemAndExact are separate rules of the catalog's model: each says one thing of one command (or of one kind of act), the prover proves each on its own and the lock names each, so a failing one names what broke. They share the guard shape every rule of the model has (the command's guard, then the state's), not a behaviour."
+}

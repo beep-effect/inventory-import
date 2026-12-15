@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e258b291a8335fff987bb4cafde1024952a5e3a1670ef344b4e45e6f1d6f0b4d",
+  "review_key": "similar-code:review:v1:f457b8c54bd2b8291d43c8089fce518e8cfada99dbb0298b4d063970341b08e6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AReplaceIsOnlyOfAStoredItemOnTheVersionItNames and AnEditHoldsWhatItSaysOnlyOnTheVersionItNames are separate rules of the catalog's model: each says one thing of one command (or of one kind of act), the prover proves each on its own and the lock names each, so a failing one names what broke. They share the guard shape every rule of the model has (the command's guard, then the state's), not a behaviour."
+}

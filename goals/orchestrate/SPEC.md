@@ -2,7 +2,7 @@
 type: Goal
 title: "orchestrate"
 description: The orchestrator is one registered role with a known holder, kept on a ref on GitHub that every machine and provider reads; a handover moves the role, the register and the sweep together, a lapsed lease frees the role without Benjamin, and a timer sends the sweep to whoever holds it.
-status: active
+status: done
 from: explorations/agent-autonomy
 ---
 
@@ -72,34 +72,34 @@ The sweep is woken by a timer that finds the holder each time, so nothing has to
 
 ## Acceptance
 
-- [ ] `bun run beep orchestrator who` run on DankStation, beep-worker, tbk-worker and dankserver, under Claude and
+- [x] `bun run beep orchestrator who` run on DankStation, beep-worker, tbk-worker and dankserver, under Claude and
   under Codex, prints the same holder and generation; the four outputs are in the plan's history.
-- [ ] Two claims started at the same moment from two sessions: one wins, the other is refused with the winner's name
+- [x] Two claims started at the same moment from two sessions: one wins, the other is refused with the winner's name
   and thread (a test of the store against a real bare repository, and one live run recorded).
-- [ ] A holder that stops renewing: 60 minutes later `who` says the lease lapsed, a claim takes the next generation,
+- [x] A holder that stops renewing: 60 minutes later `who` says the lease lapsed, a claim takes the next generation,
   and the old holder's `renew`, `register` and `handover` refuse, naming the new holder (a test with `TestClock`, and
   one live run).
-- [ ] `bun run beep orchestrator handover --to <thread>` moves the holder, the register and the sweep's target in one
+- [x] `bun run beep orchestrator handover --to <thread>` moves the holder, the register and the sweep's target in one
   commit on the ref, and the next timer firing reaches the successor with nothing rebound (live, recorded).
-- [ ] `bun run beep orchestrator route <pr>` prints the owning session from the pull request's footer, its thread,
+- [x] `bun run beep orchestrator route <pr>` prints the owning session from the pull request's footer, its thread,
   its machine and the literal `t3_thread_send` call; a pull request without a footer falls back to the register, and
   says so.
-- [ ] `bun run beep orchestrator sweep` sorts every open pull request's non-green runs into introduced, inherited and
+- [x] `bun run beep orchestrator sweep` sorts every open pull request's non-green runs into introduced, inherited and
   cancelled-and-superseded (a "not held" job on a cancelled run is the last), names conflicts, open review threads
   and lapsed units, and counts open pull requests per goal; a test on recorded fixtures, and one live report in the
   history.
-- [ ] The sweep is woken by a systemd user timer on DankStation that sends it with `t3 thread send` to the thread the
+- [x] The sweep is woken by a systemd user timer on DankStation that sends it with `t3 thread send` to the thread the
   record names; T3 scheduled task 13025aa3 is deleted.
-- [ ] The `/orchestrate` skill lives in `.agents/skills/orchestrate/` and is linked from `.claude/skills/`, with three
+- [x] The `/orchestrate` skill lives in `.agents/skills/orchestrate/` and is linked from `.claude/skills/`, with three
   procedures (take over, run, hand off) that use these commands. Taking over checks first that the session can send to
   a thread, so a stand-in whose sends are refused never holds the role.
-- [ ] `CLAUDE.md`, `docs/agents.md` and `docs/commands.md` say that a session reports to the thread
+- [x] `CLAUDE.md`, `docs/agents.md` and `docs/commands.md` say that a session reports to the thread
   `bun run beep orchestrator who` prints, never to one it remembers.
-- [ ] A lapsed lease is filled without Benjamin: the timer starts one successor thread with `/orchestrate`, on the
+- [x] A lapsed lease is filled without Benjamin: the timer starts one successor thread with `/orchestrate`, on the
   next account in account-pool's order, and it claims the next generation (live, recorded).
-- [ ] `bun run beep pr merge <n>` from a session that neither owns pull request `<n>` (by its footer) nor holds the
+- [x] `bun run beep pr merge <n>` from a session that neither owns pull request `<n>` (by its footer) nor holds the
   current generation is refused, naming both (a test, and one refusal seen live).
-- [ ] `bun run beep goals done orchestrate` prints `goals/orchestrate: complete`.
+- [x] `bun run beep goals done orchestrate` prints `goals/orchestrate: complete`.
 
 ## Decisions
 
