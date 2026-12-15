@@ -27,8 +27,11 @@ import type { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/Take
 import type { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import type { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import type { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+import type { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
+import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 
+import { CallAllowanceOverUsage } from "./CallAllowance.adapter.ts"
 import { CatalogHosted } from "./Catalog.host.ts"
 import type { HostedApis } from "./Model.route.ts"
 import { routeByModel } from "./Model.route.ts"
@@ -102,7 +105,9 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4>(host: {
     | ItemPages
     | ImportBatchStore
     | ImportResultStore
-    | TakeBackPreviewStore,
+    | TakeBackPreviewStore
+    | SuggestionStore
+    | Context.Service.Identifier<typeof Suggester>,
     E3,
     R3
   >
@@ -115,7 +120,11 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4>(host: {
       const receipts = yield* Layer.build(host.receipts)
       const usageBuilt = yield* Layer.build(usageModel).pipe(Effect.provideContext(shared))
       const usage: HostedModelsShape["usage"] = Context.merge(usageBuilt, receipts)
-      const catalogBuilt = yield* Layer.build(catalogModel).pipe(Effect.provideContext(shared))
+      // The catalog's passes take their model calls from the usage model built here, not over a binding.
+      const allowance = yield* Layer.build(CallAllowanceOverUsage).pipe(Effect.provideContext(usageBuilt))
+      const catalogBuilt = yield* Layer.build(catalogModel).pipe(
+        Effect.provideContext(Context.merge(shared, allowance))
+      )
       const catalog: HostedModelsShape["catalog"] = Context.merge(catalogBuilt, receipts)
       // The built model, with the server Api's session in place of the member's: one model, two sessions.
       const serverSession = yield* Layer.build(CatalogServerSession).pipe(Effect.provideContext(shared))
@@ -167,7 +176,9 @@ export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5>(host: {
     | ItemPages
     | ImportBatchStore
     | ImportResultStore
-    | TakeBackPreviewStore,
+    | TakeBackPreviewStore
+    | SuggestionStore
+    | Context.Service.Identifier<typeof Suggester>,
     E4,
     R4
   >

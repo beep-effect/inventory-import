@@ -474,6 +474,12 @@ export const inventory = Effect.gen(function* () {
         secret: signInSecret,
         receiptKey,
         secureCookies: site.secureCookies,
+        // The model Worker runs the suggestion pass, so it is given the model the site is given.
+        ai: {
+          model: modelIds.AI_MODEL,
+          fallbackModels: modelIds.AI_FALLBACK_MODELS,
+          ...O.getSomesStruct({ key: modelKey })
+        },
         ...O.getSomesStruct({
           authDatabase: trial.pipe(
             O.map(({ connection }) => connection),

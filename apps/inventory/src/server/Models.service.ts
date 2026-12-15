@@ -123,6 +123,8 @@ import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import type { SeededTakeBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
 import { SeededRemoval, nothingTakenBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
+import type { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
+import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId } from "@inventory/kernel/Ids"
@@ -279,7 +281,9 @@ type MemoryHost<A, E, R, E2, R2> = {
     | ItemPages
     | ImportBatchStore
     | ImportResultStore
-    | TakeBackPreviewStore,
+    | TakeBackPreviewStore
+    | SuggestionStore
+    | Context.Service.Identifier<typeof Suggester>,
     E2,
     R2
   >

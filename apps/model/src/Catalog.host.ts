@@ -12,6 +12,7 @@
 import type * as D1Client from "@effect/sql-d1/D1Client"
 import * as Layer from "effect/Layer"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as SqlClient from "effect/sql/SqlClient"
 
 import type { D1 } from "@beep/d1/D1"
@@ -24,6 +25,8 @@ import { ImportBatchStoreD1 } from "@inventory/catalog-host/ImportBatchStoreD1"
 import { ImportResultStoreD1 } from "@inventory/catalog-host/ImportResultStoreD1"
 import { ItemPagesD1 } from "@inventory/catalog-host/ItemPagesD1"
 import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
+import { SuggesterFromSettings } from "@inventory/catalog-host/Suggester"
+import { SuggestionStoreD1 } from "@inventory/catalog-host/SuggestionStoreD1"
 import { TakeBackPreviewStoreD1 } from "@inventory/catalog-host/TakeBackPreviewStoreD1"
 
 /**
@@ -57,6 +60,18 @@ export const catalogLayerOptions = {
 export const CatalogHosted = Catalog.layer(CatalogHandlers, catalogLayerOptions)
 
 /**
+ * The model a suggestion pass asks, from the Worker's own settings, sent with `fetch`.
+ *
+ * **Details**
+ *
+ * A Worker given no `AI_MODEL` has no model: the rules answer. A setting that does not read is a defect of the
+ * deployment, not a refusal a pass could answer.
+ *
+ * @category layers
+ */
+export const CatalogSuggester = SuggesterFromSettings.pipe(Layer.provide(FetchHttpClient.layer), Layer.orDie)
+
+/**
  * The catalog's stores on D1: `DraftStoreD1` (with the import and
  * suggestion readers it is built on) and `ItemRowStoreD1`, the confirm plans through `ConfirmPlanStoreD1`, what a
  * take-back's walk reaches through `HeldItemsD1` (read from the rows `ItemRowStoreD1` writes), and what each confirm and
@@ -76,7 +91,9 @@ export const CatalogStoresD1 = Layer.mergeAll(
   HeldItemsD1,
   ImportResultStoreD1,
   TakeBackPreviewStoreD1,
-  ImportBatchStoreD1.pipe(Layer.provideMerge(ConfirmPlanStoreD1))
+  SuggestionStoreD1,
+  ImportBatchStoreD1.pipe(Layer.provideMerge(ConfirmPlanStoreD1)),
+  CatalogSuggester
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
 
 /**

@@ -18,8 +18,9 @@ import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
 import { ModelStatus, OffReason } from "@beep/openrouter/OpenRouterModel"
 
+import { aiSettings } from "@inventory/catalog-host/AiSettings"
+
 import { AiRoute, AiStatus } from "../api/v1/Api.contract.ts"
-import { aiSettings } from "./Settings.config.ts"
 
 /**
  * Builds the model client from its settings and the supplied HTTP client. Production uses fetch and suppresses
