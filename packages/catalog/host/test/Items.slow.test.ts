@@ -21,6 +21,7 @@ import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.v
 import { maxSearch } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import { active, inactive } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
@@ -115,6 +116,16 @@ const query = { page: 1, perPage: 10, sort: [], filters: [], joinOperator: "and"
 type ItemsNeeds = ImportStore | ItemStore | CurrentActor
 
 const skus = (page: ItemPage) => A.map(page.data, (item) => item.sku)
+
+/** Every item of the editor's organization, as the import store holds them, each with its id and revision. */
+const storedItems = Effect.fn("test.storedItems")(function* (): Effect.fn.Return<
+  ReadonlyArray<StoredItem>,
+  StorageUnavailable,
+  ImportStore
+> {
+  const imports = yield* ImportStore
+  return yield* imports.items(editor.organizationId)
+})
 
 layer(fixture)("the D1 Items endpoints", (it) => {
   it.effect(
@@ -439,7 +450,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
     > {
       const items = yield* itemsEndpoints
       const sql = yield* SqlClient.SqlClient
-      const listed = yield* items.list()
+      const listed = yield* storedItems()
       const target = A.findFirst(listed, (item) => item.sku === "ABC-0002")
       assertTrue(O.isSome(target), "the edit target must exist")
       const original = target.value
@@ -456,7 +467,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       assertTrue(Result.isFailure(stale), "the conflicting revision must be refused")
       assertTrue(ItemChanged.is(stale.failure), "the conflicting revision must return ItemChanged")
       expect(stale.failure.item).toEqual(edited)
-      const final = yield* items.list()
+      const final = yield* storedItems()
       const stored = A.findFirst(final, (item) => item.id === original.id)
       expect(stored).toEqual(O.some(edited))
       const activity =
@@ -492,7 +503,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
           })
         ]
       })
-      const listed = yield* items.list()
+      const listed = yield* storedItems()
       const target = A.findFirst(listed, (item) => item.id === id)
       assertTrue(O.isSome(target), "the edit target must exist before take-back")
       const payload = ItemEdit.make(Struct.assign(target.value, { name: "Edit from an open tab" }))
@@ -511,7 +522,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       const refused = yield* items.edit({ params: { id }, payload }).pipe(Effect.result)
       assertTrue(Result.isFailure(refused), "editing a removed item must fail")
       assertTrue(ItemNotFound.is(refused.failure), "the removed item must return ItemNotFound")
-      const after = yield* items.list()
+      const after = yield* storedItems()
       assertNone(A.findFirst(after, (item) => item.id === id))
       const edits =
         yield* sql`SELECT json_extract(fact, '$.sku') AS sku, json_extract(fact, '$.name') AS name FROM activity WHERE organizationId = ${editor.organizationId}
@@ -528,7 +539,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
     > {
       const items = yield* itemsEndpoints
       const sql = yield* SqlClient.SqlClient
-      const listed = yield* items.list()
+      const listed = yield* storedItems()
       const target = yield* Effect.fromOption(A.findFirst(listed, (item) => item.sku === "ABC-0004"))
       // An item the import created has no aisle label.
       assertNone(target.aisleLabel)
@@ -538,7 +549,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       })
       assertSome(labelled.aisleLabel, "Aisle 12, bay 4")
       // Read again from D1, as a reload does.
-      const relisted = yield* items.list()
+      const relisted = yield* storedItems()
       const reread = yield* Effect.fromOption(A.findFirst(relisted, (item) => item.id === target.id))
       assertSome(reread.aisleLabel, "Aisle 12, bay 4")
       const cleared = yield* items.edit({

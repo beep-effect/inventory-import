@@ -1,6 +1,6 @@
 /**
  * `ItemPages` on D1: the Items page's questions asked of the rows the catalog's model writes (`itemRow`, which
- * `ItemRows` keeps), through the same SQL as today's `item` table (`internal/itemPageReads.ts`). Each column the table
+ * `ItemRows` keeps), through the same SQL as today's `item` table (`itemPageReads`). Each column the table
  * may filter or sort by is read out of the row's record with SQLite's JSON functions, the search reads the
  * `itemRowSearch` index the table's triggers keep, and the creator is named from the member record. The one rule not
  * to break: every read says the organization, outside any filter's group.
@@ -24,6 +24,7 @@ import type { D1Error } from "@beep/d1/D1Error"
 import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
 import { member } from "@inventory/access-host/Member.table"
+import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { itemIdOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
@@ -31,6 +32,7 @@ import type { ItemPagesShape } from "@inventory/catalog-domain/Item/ItemPages.po
 import { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { itemRow } from "./ItemRow.table.ts"
 import { $I } from "./internal/identity.ts"
@@ -164,10 +166,14 @@ export const ItemPagesD1: Layer.Layer<ItemPages, never, D1Client.D1Client | D1> 
       storageRefused({ step: "ItemPages.bySku", during: "Read" })
     )
 
-    return ItemPages.of({
-      page: ({ organizationId, query: asked }) => reads.page({ query: asked, organizationId }),
-      facets: reads.facets,
-      bySku
+    const page: ItemPagesShape["page"] = Effect.fn("ItemPages.page")(function* ({
+      organizationId,
+      query: asked
+    }): Effect.fn.Return<ItemPage, StorageUnavailable> {
+      return yield* reads.page({ query: asked, organizationId })
     })
+    const facets: ItemPagesShape["facets"] = reads.facets
+
+    return ItemPages.of({ page, facets, bySku })
   })
 ).pipe(Layer.provide(Drizzle.layer))

@@ -484,13 +484,13 @@ export const itemPageReads = Effect.fnUntraced(function* (
       .select({ value: sql`${source.columns[column]}`.as("value"), count: sql<number>`COUNT(*)`.as("count") })
       .from(source.table)
       .where(sql`${source.organizationId} = ${org}`)
-      .groupBy(source.columns[column])
+      .groupBy(sql`${source.columns[column]}`)
   // literal-case: names of the D1 columns whose options are counted
   const countsOf = (column: "category" | "uom") =>
     Drizzle.statement({
       Request: OrganizationId,
       Result: Counts,
-      build: ({ request: org, db }) => countedBy({ db, column, org }).orderBy(source.columns[column])
+      build: ({ request: org, db }) => countedBy({ db, column, org }).orderBy(sql`${source.columns[column]}`)
     })
   // Active and lot tracked are stored as 1 and 0 and offered as "true" and "false", the words a filter sends back.
   // literal-case: names of the D1 flag columns whose options are counted

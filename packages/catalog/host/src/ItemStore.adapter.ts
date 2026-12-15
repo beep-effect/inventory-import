@@ -1,6 +1,6 @@
 /**
  * The Items table on D1: one page of an organization's items and what the table's filters can offer, read from
- * today's `item` table through the SQL every source of items shares (`internal/itemPageReads.ts`), and the guarded
+ * today's `item` table through the SQL every source of items shares (`itemPageReads`), and the guarded
  * edit. The one rule not to break: an edit writes only while the item is at the revision it was made on and holds
  * something other than the edit says, and its audit line is written under the same condition.
  *
@@ -31,6 +31,7 @@ import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 import { activity } from "@inventory/access-host/Activity.table"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
+import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import type { ItemStoreShape } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { sameAsEdit } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
@@ -279,6 +280,7 @@ export const ItemStoreD1 = Layer.effect(
     const page: ItemStoreShape["page"] = dual(2, (self: ItemQuery, organizationId: OrganizationId) =>
       reads.page({ query: self, organizationId })
     )
-    return ItemStore.of({ page, facets: reads.facets, edit })
+    const facets: ItemStoreShape["facets"] = reads.facets
+    return ItemStore.of({ page, facets, edit })
   })
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto), Layer.provide(Drizzle.layer))

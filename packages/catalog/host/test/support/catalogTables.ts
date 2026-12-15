@@ -258,7 +258,9 @@ export const catalogFixtures = {
     sourcePart: 1,
     fields: "{}",
     version: "v1",
-    aisle: ""
+    aisle: "",
+    createdAt: at,
+    revision: 1
   },
   itemRowCopy: {
     organizationId: "org_prairie",
