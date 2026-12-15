@@ -157,14 +157,15 @@ const worldOver = Effect.fnUntraced(function* (input: {
     readonly answer: Deferred.Deferred<ImportView, Refusal>
     readonly keptAlive: boolean
   }> = []
+  // A made confirm follows the import's status until its items are written: here it says nothing.
+  const quiet = yield* itemsModelWith(itemsModelStart)
   const registry = yield* registryOnTime({
     ...registryStart,
     time,
     signedIn: O.some(signedIn),
     asked: O.some(asked),
     model: input.model,
-    // A made confirm follows the import's status until its items are written: here it says nothing.
-    watchedOn: O.some(itemsModelWith(itemsModelStart)),
+    watchedOn: O.some(quiet),
     endpoints: {
       imports: {
         get: () => {

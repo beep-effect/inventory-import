@@ -8,7 +8,7 @@
 
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
+import * as Num from "effect/Number"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 
@@ -76,7 +76,12 @@ layer(Hosted)("the item seed on the model Worker's cron", (it) => {
       const asked = yield* Ref.make(0)
       const store = ItemsBeforeTheModel.of({
         organizations: Effect.succeed([organizationId]),
-        ofOrganization: () => Effect.as(Ref.update(asked, (count) => count + 1), [source]),
+        ofOrganization: Effect.fn("ItemsBeforeTheModel.ofOrganization")(function* (): Effect.fn.Return<
+          ReadonlyArray<ItemBeforeTheModel>
+        > {
+          yield* Ref.update(asked, Num.increment)
+          return [source]
+        }),
         seededGone: Effect.succeed([])
       })
       yield* seedItemsOnCron().pipe(Effect.provideService(ItemsBeforeTheModel, store))
@@ -90,7 +95,8 @@ layer(Hosted)("the item seed on the model Worker's cron", (it) => {
         "mem_dana",
         "batch-1/2/0"
       ])
-      expect(yield* Ref.get(asked)).toBe(2)
+      const askedTimes = yield* Ref.get(asked)
+      expect(askedTimes).toBe(2)
     })
   )
 
@@ -99,11 +105,15 @@ layer(Hosted)("the item seed on the model Worker's cron", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels> {
       const store = ItemsBeforeTheModel.of({
         organizations: Effect.fail(StorageUnavailable.make({ during: "Read" })),
-        ofOrganization: () => Effect.succeed([]),
+        ofOrganization: Effect.fn("ItemsBeforeTheModel.ofOrganization")(function* (): Effect.fn.Return<
+          ReadonlyArray<ItemBeforeTheModel>
+        > {
+          return []
+        }),
         seededGone: Effect.succeed([])
       })
-      const fired = yield* seedItemsOnCron().pipe(Effect.provideService(ItemsBeforeTheModel, store), Effect.exit)
-      expect(Exit.isSuccess(fired)).toBe(true)
+      // Ends without failing: a failure would fail this test.
+      yield* seedItemsOnCron().pipe(Effect.provideService(ItemsBeforeTheModel, store))
     })
   )
 })

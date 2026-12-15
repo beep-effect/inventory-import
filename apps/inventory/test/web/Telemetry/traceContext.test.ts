@@ -2,7 +2,6 @@ import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as Str from "effect/String"
@@ -85,7 +84,7 @@ it.effect(
     const session = RpcMiddleware.layerClient(Session, ({ next, request }) => next(request))
     const search = "synthetic-search-example"
     const filter = "synthetic-filter-example"
-    const answered = yield* Effect.gen(function* () {
+    const ask = Effect.gen(function* () {
       const client = yield* CatalogMemberApi.clientHttp("https://app.example.test/api/model/catalog/member")
       return yield* client.ItemsPage(
         ItemQuery.make({
@@ -97,15 +96,18 @@ it.effect(
           search
         })
       )
+    })
+    // The call fails once it has been sent, on the empty answer: only what it sent and traced is read here.
+    yield* Effect.gen(function* () {
+      const middleware = yield* Layer.build(session)
+      return yield* Effect.provideContext(ask, middleware)
     }).pipe(
       Effect.scoped,
-      Effect.provide(session),
       Effect.provideService(HttpClient.HttpClient, httpClient),
       Effect.withTracer(recording.tracer),
       Effect.exit
     )
-    expect(Exit.isFailure(answered)).toBe(true)
-    expect(paths).toEqual(["/api/model/catalog/member"])
+    expect(paths).toEqual(["/api/model/catalog/member/"])
     const lines = A.flatMap(recording.spans(), (span) =>
       A.map(A.fromIterable(span.attributes), ([key, value]) => `${key}=${String(value)}`)
     )

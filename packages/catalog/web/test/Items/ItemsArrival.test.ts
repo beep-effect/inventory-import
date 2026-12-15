@@ -23,9 +23,9 @@ import { vi } from "vitest"
 import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { putConfirmed } from "@inventory/catalog-web/Import/Imports.runtime"
+import { itemsPage } from "@inventory/catalog-web/Items/Items.atoms"
 import { followItemsLeaving } from "@inventory/catalog-web/Items/ItemsArrival.atoms"
 import { itemsArrived, itemsLeft } from "@inventory/catalog-web/Items/ItemsArrival.rules"
-import { itemsPage } from "@inventory/catalog-web/Items/Items.atoms"
 import { settle } from "@inventory/client/TestWorld"
 
 import {
@@ -104,7 +104,7 @@ const itemsOnScreen = Effect.fnUntraced(function* (): Effect.fn.Return<
   const reads = MutableRef.make(0)
   const opened = MutableRef.make(0)
   const statuses = yield* Queue.unbounded<Read.ViewSnapshot<ImportState.State | null>>()
-  const model = itemsModelWith({
+  const model = yield* itemsModelWith({
     ...itemsModelStart,
     page: () =>
       Effect.sync(() => {

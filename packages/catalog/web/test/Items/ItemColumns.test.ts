@@ -73,11 +73,8 @@ describe("the Items table's columns", () => {
     "keep every cell and heading when the filters' answer differs, and the filters offer the new values",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       let answer = facets([["Components", 2]], [1.2, 9.6])
-      const registry = yield* registryOnTestClock({
-        ...registryStart,
-        endpoints: {},
-        model: O.some(itemsModelWith({ ...itemsModelStart, facets: () => Effect.sync(() => answer) }))
-      })
+      const model = yield* itemsModelWith({ ...itemsModelStart, facets: () => Effect.sync(() => answer) })
+      const registry = yield* registryOnTestClock({ ...registryStart, endpoints: {}, model: O.some(model) })
       registry.mount(itemFacets)
       registry.mount(itemColumnsOf(true))
       registry.mount(quickFilterOptions)
@@ -144,11 +141,8 @@ describe("the Items table's columns", () => {
   it.effect(
     "a viewer's have no pencil",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const registry = yield* registryOnTestClock({
-        ...registryStart,
-        endpoints: {},
-        model: O.some(itemsModelWith({ ...itemsModelStart, facets: () => Effect.succeed(facets([], [0, 0])) }))
-      })
+      const model = yield* itemsModelWith({ ...itemsModelStart, facets: () => Effect.succeed(facets([], [0, 0])) })
+      const registry = yield* registryOnTestClock({ ...registryStart, endpoints: {}, model: O.some(model) })
       registry.mount(itemFacets)
       registry.mount(itemColumnsOf(false))
       yield* settle

@@ -205,20 +205,15 @@ describe("the Items server answer corrects an out-of-range address", () => {
         browser.replaced.length = 0
         browser.go(null, "", "/items?page=999")
         const asked: Array<number> = []
-        const registry = yield* registryOnTestClock({
-          ...registryStart,
-          endpoints: {},
-          model: O.some(
-            itemsModelWith({
-              ...itemsModelStart,
-              page: (query) =>
-                Effect.sync(() => {
-                  asked.push(query.page)
-                  return ItemPage.make({ data: [], pageCount: example.pageCount, total: example.total })
-                })
+        const model = yield* itemsModelWith({
+          ...itemsModelStart,
+          page: (query) =>
+            Effect.sync(() => {
+              asked.push(query.page)
+              return ItemPage.make({ data: [], pageCount: example.pageCount, total: example.total })
             })
-          )
         })
+        const registry = yield* registryOnTestClock({ ...registryStart, endpoints: {}, model: O.some(model) })
         registry.mount(itemsPage)
         yield* settle
         expect(here()).toBe(example.address)
@@ -234,20 +229,15 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     browser.go(null, "", "/items?search=washer&category=components&sort=unitCost.desc&perPage=50")
     const queries: Array<ItemQuery> = []
-    const registry = yield* registryOnTestClock({
-      ...registryStart,
-      endpoints: {},
-      model: O.some(
-        itemsModelWith({
-          ...itemsModelStart,
-          page: (query) =>
-            Effect.sync(() => {
-              queries.push(ItemQuery.make(query))
-              return ItemPage.make({ data: [], pageCount: 1, total: 0 })
-            })
+    const model = yield* itemsModelWith({
+      ...itemsModelStart,
+      page: (query) =>
+        Effect.sync(() => {
+          queries.push(ItemQuery.make(query))
+          return ItemPage.make({ data: [], pageCount: 1, total: 0 })
         })
-      )
     })
+    const registry = yield* registryOnTestClock({ ...registryStart, endpoints: {}, model: O.some(model) })
     registry.mount(itemsPage)
     yield* settle
     expect(queries).toMatchObject([

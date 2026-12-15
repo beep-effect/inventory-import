@@ -120,7 +120,7 @@ it.effect(
     let reads = 0
     // The catalog's model answers the Items page; the import's status, which the take-back follows until its items
     // have left, says nothing in this test.
-    const model = itemsModelWith({
+    const model = yield* itemsModelWith({
       ...itemsModelStart,
       page: () =>
         Effect.sync(() => {
