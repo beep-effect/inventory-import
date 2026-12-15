@@ -85,7 +85,12 @@ the edit expected a nested Option. The placement test expected 64 rows after the
 In [b6a9371d](https://github.com/beep-effect/inventory-import/commit/b6a9371d951b805da717f41864660fa1eacba372)
 the agent updated the edit fixture and retained both exact counts for the 65 placements and
 65 unique field keys. The [seventh run](https://github.com/beep-effect/inventory-import/actions/runs/49613406769)
-checks that commit.
+checked that commit.
+
+**Passed.** The [seventh job](https://github.com/beep-effect/inventory-import/actions/runs/49613406769/job/152788634575)
+checked out `b6a9371d951b805da717f41864660fa1eacba372`. All 673 tasks of `bun run check`
+passed in 1 hour 15 minutes 12 seconds, with zero cached. The two suites that failed in the
+sixth job passed all six editor state tests and all 69 ontology pointer tests.
 
 The sixth job passed ten contract edit tests, sixteen form tests and the item proof test.
 The [contract test](https://github.com/beep-effect/inventory-import/blob/b6a9371d951b805da717f41864660fa1eacba372/packages/catalog/contract/test/ItemEdit.test.ts)
@@ -130,6 +135,16 @@ the agent supplied both the field annotation and its placement before the
 That change leaves the exact item proof path counts in place. Since the agent supplied both
 ontology edits up front, this attempt alone cannot show how it would respond to the revised refusal.
 The agent did not run a browser walk or regenerate the full Verify lock.
+
+The first run passed 741 of 750 tasks with zero cached. The agent received the complete
+job log with timestamps and terminal formatting removed. The defaults law named the optional
+key and fallback expressions and suggested schema defaults or Option handling. The props
+law named `ItemCellShelfCodeProps`. The documentation law supplied both annotation leads.
+
+The migration check printed the stored and declared column orders. The compiler named the
+fixtures missing `shelfCode` and the row parity tests named the expected storage values.
+The item proof reported 43 edit paths against the expected 33. The placement test counted
+65 fields against the expected 64. The original P3 and P13 violations did not recur.
 
 ## Unit proposal
 
