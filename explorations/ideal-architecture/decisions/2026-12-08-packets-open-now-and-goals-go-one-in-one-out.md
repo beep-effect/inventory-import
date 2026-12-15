@@ -11,6 +11,8 @@ options:
   - "Freeze everything new"
 recommended: "Packets now, goals one in one out"
 answer: "Packets now, goals one in one out"
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-14-held-brief-complete-explorations-exempt-from-cap-open-versioning#the two-packet active exploration cap"
 ---
 
 # Packets open now and goals go one in, one out

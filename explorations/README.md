@@ -171,6 +171,10 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   and what was known. Opened on 2026-12-09 from twelve documents Benjamin assembled, kept as captures; four
   decisions, and research on six providers under way.
 
+- [versioning](versioning/README.md): what a version is across CLIs, MCP servers, schemas, and APIs, what counts as a
+  breaking change, and the check that refuses one. Opened on 2026-12-14 in `capture` stage after brief-complete held
+  packets were exempted from the active exploration cap.
+
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.
 

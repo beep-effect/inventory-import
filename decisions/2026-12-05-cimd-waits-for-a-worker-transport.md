@@ -2,7 +2,7 @@
 type: Decision
 title: "CIMD waits for a Worker transport"
 date: 2026-12-05
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -13,6 +13,8 @@ options:
 recommended: "Wait for a Worker transport"
 answer: "Wait for a Worker transport"
 decides: goals/better-auth-plugins#16
+superseded_by:
+  - "decisions/2026-12-14-move-cimd-out-of-better-auth-plugins"
 ---
 
 # CIMD waits for a Worker transport
