@@ -1,0 +1,12 @@
+{
+  "packages/foundation/capability/mcp-kit/src/SanitizedSpan.ts": {
+    "Tool.Any types a failure schema's encoding services as unknown; a registered toolkit's handler services provide them.": {
+      "count": 1,
+      "decision": "explorations/ideal-architecture/decisions/2026-12-15-mcp-kit-keeps-two-unsafe-asserts-in-sanitized-span.md"
+    },
+    "The context captured at layer build holds the toolkit's handler services; its type there is Context<never>.": {
+      "count": 1,
+      "decision": "explorations/ideal-architecture/decisions/2026-12-15-mcp-kit-keeps-two-unsafe-asserts-in-sanitized-span.md"
+    }
+  }
+}
