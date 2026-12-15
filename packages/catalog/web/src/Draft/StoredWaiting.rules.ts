@@ -8,7 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -18,8 +18,6 @@ import * as Struct from "effect/Struct"
 import { $I } from "../internal/identity.ts"
 import { Line } from "./values/Line.value.ts"
 import { Named } from "./values/Named.value.ts"
-import type { OlderHeld } from "./values/OlderHeld.value.ts"
-import { OlderHold } from "./values/OlderHold.value.ts"
 import { Side } from "./values/Side.value.ts"
 import { StoredLine } from "./values/StoredLine.value.ts"
 import { StoredSide } from "./values/StoredSide.value.ts"
@@ -64,54 +62,6 @@ const olderSide = (parts: {
 }
 
 /**
- * One row on hold as an older page kept it, as its line. A gone tab's decision held beside this tab's own is told by
- * what is not there: kept as the row's own, with this tab's in `thisTab` or (older still) only among the rows that
- * waited, it has no closed tabs' decisions beside it.
- */
-const olderLine = (input: {
-  readonly held: OlderHeld
-  readonly seen: O.Option<Side["seen"]>
-  /** This tab's own decision of the row waited beside it. */
-  readonly waits: boolean
-}): Line => {
-  const { held, seen, waits } = input
-  const closed = held.closed.pipe(
-    O.match({ onNone: A.empty, onSome: identity }),
-    A.map((one) => olderSide(Struct.assign(one, { madeOn: O.some(one.madeOn), here: false, overtaken: false })))
-  )
-  const own = (parts: { readonly overtaken: boolean; readonly refused: O.Option<string> }): ReadonlyArray<Side> => [
-    olderSide({ decision: held.mine, madeOn: O.some(held.madeOn), seen, here: true, ...parts }),
-    ...closed
-  ]
-  const gone = (refused: O.Option<string>): ReadonlyArray<Side> => [
-    olderSide({
-      decision: held.mine,
-      madeOn: O.some(held.madeOn),
-      seen: O.none(),
-      here: false,
-      overtaken: false,
-      refused
-    }),
-    ...closed
-  ]
-  return OlderHold.match(held.why, {
-    Refused: ({ reason }): Line =>
-      Line.make({
-        sides: waits ? gone(O.some(reason)) : own({ overtaken: false, refused: O.some(reason) }),
-        theirs: O.none()
-      }),
-    Elsewhere: ({ theirs }) =>
-      Line.make({ sides: own({ overtaken: true, refused: O.none() }), theirs: O.some(theirs) }),
-    // This tab's own waits beside the line, or is saved: what is asked about is the others'.
-    OtherTab: ({ thisTab }) =>
-      Line.make({
-        sides: O.isNone(thisTab) && A.isReadonlyArrayNonEmpty(closed) ? closed : gone(O.none()),
-        theirs: O.none()
-      })
-  })
-}
-
-/**
  * The draft's waiting rows from what this browser kept.
  *
  * @category converting
@@ -143,19 +93,11 @@ export const toWaiting = (stored: StoredWaiting): O.Option<Waiting> =>
       })
     )
     const initial = Waiting.make({ rows: older, lines: {}, confirms, leftOver: O.none() })
-    const withHeld = O.match(entry.held, {
-      onNone: () => initial,
-      onSome: (held) =>
-        Struct.assign(initial, {
-          lines: R.map(held, (held, rowId) => olderLine({ held, seen: seenOf(rowId), waits: R.has(older, rowId) }))
-        })
-    })
     const withLines = O.match(entry.lines, {
-      onNone: () => withHeld,
+      onNone: () => initial,
       onSome: (lines) =>
-        Struct.assign(withHeld, {
+        Struct.assign(initial, {
           lines: {
-            ...withHeld.lines,
             ...R.map(lines, (line) => Line.make({ sides: A.map(line.sides, sideFrom), theirs: line.theirs }))
           }
         })
@@ -217,7 +159,6 @@ export const toStored: {
       fileName,
       confirms: O.some(entry.confirms),
       seen: O.none(),
-      held: O.none(),
       madeOn: {},
       ...O.match(entry.leftOver, {
         onSome: (named) => ({
