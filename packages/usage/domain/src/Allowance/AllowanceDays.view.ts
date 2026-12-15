@@ -1,18 +1,21 @@
 /**
  * The history of an organization's closed days of model calls, and the list of organizations with a day still to
  * close, which the model Worker's daily cron reads. The one thing not to break: a day is in the history with the count
- * its `DayClosed` recorded, once, however often it was closed.
+ * its `DayClosed` recorded, once, however often it was closed, and only an admin of the organization reads it.
  *
  * **Details**
  *
- * `AllowanceDays` is on no Api: who may read it, what the admin is shown of it and how many days it keeps are not
- * decided, so it guards nothing and keeps every closed day. `DaysToClose` is the cron's own read and is never served.
+ * `AllowanceDays` is on the usage member Api for the admin's page "Model calls today": its `validate` lets an admin of
+ * the key's organization read, while the member record holds them and their role there is admin. It keeps the last 90
+ * closed days; an older day leaves it as a new one closes, and the `DayClosed` events stay. `DaysToClose` is the cron's
+ * own read and is never served.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
@@ -20,11 +23,30 @@ import * as Domain from "@alchemy.run/domain"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { CurrentActor } from "../Actor/Actor.context.ts"
+import { Session } from "../Actor/Session.middleware.ts"
 import { $I } from "../internal/identity.ts"
 import { Allowance } from "./Allowance.aggregate.ts"
+import { AllowanceNotFound } from "./Allowance.rejection.ts"
 import { UtcDay } from "./Allowance.state.ts"
+import { memberReading } from "./AllowanceToday.view.ts"
+
+/**
+ * How many closed days the history of an organization's model calls keeps: the last 90.
+ *
+ * **Details**
+ *
+ * As a day past the 90th closes, the oldest leaves the history; its `DayClosed` stays recorded.
+ *
+ * @category constants
+ */
+export const daysKept = 90
 
 /**
  * One closed UTC day of an organization's model calls and how many it took
@@ -62,8 +84,8 @@ export declare namespace ClosedDay {
  *
  * **Details**
  *
- * Each closed day once, in the order the days were closed. A day closed again (a clock behind it reopened it) keeps
- * its place and takes the later count.
+ * Each closed day once, in the order the days were closed, at most the last `daysKept`. A day closed again (a clock
+ * behind it reopened it) keeps its place and takes the later count.
  *
  * @category models
  */
@@ -74,7 +96,10 @@ export class AllowanceDaysState extends S.Opaque<AllowanceDaysState, { readonly 
     $I.annotate("AllowanceDaysState", { description: "An organization's closed days of model calls, oldest first" })
   )
 ) {
-  /** Record a closed day: added at the end, or its count replaced where the day is already listed. */
+  /**
+   * Record a closed day: added at the end, or its count replaced where the day is already listed, then the oldest
+   * days beyond `daysKept` left out.
+   */
   static readonly close: {
     /**
      * Data-first. Record the closed day in a particular history.
@@ -117,9 +142,12 @@ export class AllowanceDaysState extends S.Opaque<AllowanceDaysState, { readonly 
     (closed: ClosedDay): (s: AllowanceDaysState) => AllowanceDaysState
   } = dual(2, (s: AllowanceDaysState, closed: ClosedDay): AllowanceDaysState =>
     AllowanceDaysState.make({
-      days: A.some(s.days, (listed) => DateTime.Equivalence(listed.day, closed.day))
-        ? A.map(s.days, (listed) => (DateTime.Equivalence(listed.day, closed.day) ? closed : listed))
-        : A.append(s.days, closed)
+      days: A.takeRight(
+        A.some(s.days, (listed) => DateTime.Equivalence(listed.day, closed.day))
+          ? A.map(s.days, (listed) => (DateTime.Equivalence(listed.day, closed.day) ? closed : listed))
+          : A.append(s.days, closed),
+        daysKept
+      )
     })
   )
 }
@@ -135,12 +163,12 @@ export declare namespace AllowanceDaysState {
 }
 
 /**
- * An organization's closed days of model calls and how many each took
+ * An organization's last 90 closed days of model calls and how many each took, read by its admins
  *
  * **Details**
  *
  * Keyed by the allowance it reads, so each key fills itself from its own allowance's history the first time it is
- * read.
+ * read. Guarded by the session: `AllowanceDaysLive` lets only an admin of the key's organization read it.
  *
  * @category models
  */
@@ -149,16 +177,54 @@ export class AllowanceDays extends Domain.View(
   {
     from: [Allowance],
     key: Allowance,
+    middleware: [Session],
+    rejects: [AllowanceNotFound, Forbidden, StorageUnavailable],
     state: AllowanceDaysState,
     initial: AllowanceDaysState.make({ days: [] }),
     evolve: {
       DayClosed: (s, e) => AllowanceDaysState.close(s, ClosedDay.make({ day: e.day, calls: e.calls }))
-    }
+    },
+    // Rebuild each key from its history, keeping only the last 90 closed days.
+    version: 1
   },
   $I.named("AllowanceDays", {
-    description: "An organization's closed days of model calls and how many each took"
+    description: "An organization's last 90 closed days of model calls and how many each took, read by its admins"
   })
 ) {}
+
+/**
+ * Who may read a key of `AllowanceDays`: an admin of the organization the key is, while the organization's record
+ * still holds them as an admin. A member of another organization, or one removed since their session was read, is
+ * refused `AllowanceNotFound`, as `AllowanceToday` refuses them; a member whose role there is below admin is refused
+ * the kernel's `Forbidden`, in the words every admin-only call of the app says ("This needs the admin role"). The
+ * role is the record's at the read, not the session's, so an admin made an editor sees nothing more at the key's next
+ * change.
+ *
+ * @category layers
+ */
+export const AllowanceDaysLive = AllowanceDays.toLayer(
+  Effect.gen(function* () {
+    const sessions = yield* SessionLookup
+    const reader = memberReading(sessions)
+    return Effect.fn("AllowanceDays.validate")(function* (request): Effect.fn.Return<
+      void,
+      AllowanceNotFound | Forbidden | StorageUnavailable,
+      CurrentActor
+    > {
+      const member = yield* reader(request.key.id)
+      if (!Member.allows(member, "admin")) {
+        return yield* Forbidden.make({
+          detail: AccessReason.cases.MemberRole.make({
+            role: member.role,
+            organization: member.organizationName,
+            required: "admin"
+          }),
+          required: "admin"
+        })
+      }
+    })
+  })
+)
 
 /**
  * The one key of the list of days still to close

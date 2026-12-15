@@ -325,11 +325,12 @@ sign-in secret into `.dev.vars` the first time. [Local development in a worktree
 - **Model calls today** (`src/web/Usage/ModelCallsPage.screen.tsx`), offered to an admin only (`offeredPages` in
   `src/web/Shell/Shell.rules.ts`, each page's `role` in `appPages`): the day's model calls used and left, followed live
   from the usage model's `AllowanceToday` and worked out against today's UTC day. The read itself is open to every
-  member of the organization.
+  member of the organization. Below them, the past days: the last 90 closed days of model calls, newest first, from
+  `AllowanceDays`, which only an admin of the organization may read.
 - **Each day's model calls closed into a history**: the usage model's `CloseDay`, sent at 00:05 UTC by the model
   Worker's daily cron (`apps/model/src/DayClose.host.ts`, `closeEndedDays`), records `DayClosed` with the finished day's
-  count; the first call of a later day records it first when no cron has. `AllowanceDays` holds the closed days and is
-  on no Api yet: who reads it and how many days it keeps are open.
+  count; the first call of a later day records it first when no cron has. `AllowanceDays` holds the last 90 closed days and
+  is on the usage member Api for the organization's admins.
 - **One model service** (`@beep/openrouter`, set up by the app in `src/server/Model.layer.ts` and asked through `@inventory/catalog-host/Model`) with **one daily allowance** (the usage context's `ModelAllowanceGateway`, 40 calls a
   day per organization, taken before each call): every model feature draws on it, and when it is used up the feature
   says so in plain words and its rules answer. `GET /api/v1/system/status` says whether a model is on.
