@@ -27,6 +27,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
@@ -42,13 +43,19 @@ import * as Span from "@beep/observability/Span"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
+import {
+  ItemChanged as ContractItemChanged,
+  ItemNotFound as ContractItemNotFound
+} from "@inventory/catalog-contract/Catalog.contract"
 import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
+import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
+import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ActingAgent, actingAgentHeader } from "@inventory/catalog-domain/Actor/values/ActingAgent.value"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
@@ -96,10 +103,14 @@ import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/va
 import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
 import { TakeBackHeld } from "@inventory/catalog-domain/Import/values/TakeBackHeld.value"
 import type { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
+import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import type { ItemCommandsShape } from "@inventory/catalog-domain/Item/ItemCommands.port"
 import { ItemCommands } from "@inventory/catalog-domain/Item/ItemCommands.port"
+import { itemIdOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
 import type { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+import { sameAsEdit } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
+import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import { itemInstanceOf } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
@@ -1050,21 +1061,45 @@ export const ImportCommandsOverCatalog = Layer.effect(
   })
 )
 
+/** The refusals an item's edit is answered with by the model; anything else is a fault of its Worker. */
+const EditRefusal = S.Union([EditItem.ItemChanged, ItemNotFound, NotPermitted]).pipe(
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({ is: S.is(schema) }))
+)
+
+/** The item an edit asks for, read as the Items page reads it: its SKU, exactly, on the first page. */
+const pageOfSku = (sku: string): ItemQuery =>
+  ItemQuery.make({
+    page: 1,
+    perPage: 10,
+    sorting: [],
+    filters: [ItemFilter.make({ id: "sku", value: sku, variant: "text", operator: "eq" })],
+    joinOperator: "and",
+    search: ""
+  })
+
+/** The item with the values an edit gives it: every value of the edit but the revision it was made on and the SKU. */
+const editedOf = (input: { readonly item: StoredItem; readonly edit: ItemEdit }): StoredItem =>
+  StoredItem.make(Struct.assign(input.item, Struct.omit(input.edit, ["revision", "sku"])))
+
 /**
- * Sends `EditItem` to the catalog's model, as the person making the request, for an edit D1 already holds.
+ * Sends a person's edit of one item to the catalog's model as `EditItem`, as the person making the request, and answers
+ * the item as the Items page reads it after the edit.
  *
  * **Details**
  *
- * The version the edit names is the one `ItemRows` last wrote for the item; an item with no row there was stored
- * before the model held items, and is passed over. `ItemRows` may be behind an edit made a moment before: the model
- * then answers `ItemChanged` with the version the item is on, and the edit is sent once more on that version. The
- * command's id and the version it gives are the item's id and the revision D1 gave the edit, so the same edit sent
- * again is answered with the first receipt.
+ * The item is read as the Items page reads it (`ItemsPage`, its SKU exactly) with the version `ItemRows` last wrote
+ * for it. An edit that says what the item already says answers it as it is: the same edit sent again after it was
+ * taken records nothing. An edit made on another revision is refused with the item as it is. Otherwise `EditItem` is
+ * sent on that version, under a command id made from the item and that version, so the same edit sent again is
+ * answered with the first receipt; the answer waits until `ItemRows` has written it (`atLeast`), so the page read next
+ * shows it and a second edit is made on the revision this one gave. A refusal of the model (another edit took the
+ * version first, or a take-back removed the item) is said as the endpoint says it, with the item read again.
  *
  * **Gotchas**
  *
- * It never fails: D1's `item` row is what the Items page reads, so a refusal of the model, or a model that cannot be
- * reached, is logged and the person's edit stands.
+ * If `ItemRows` has not written the edit when the wait ends, the edit is recorded all the same, and the item answered
+ * is the one the edit gives, one revision on, as `ItemRows` will write it.
  *
  * @category layers
  */
@@ -1074,47 +1109,89 @@ export const ItemCommandsOverCatalog = Layer.effect(
     const models = yield* Models
     const itemRows = yield* ItemRowStore
 
-    const edited: ItemCommandsShape["edited"] = Effect.fn("ItemCommands.edited")(function* ({
-      item,
-      actor
-    }): Effect.fn.Return<void, never, Scope.Scope> {
-      const sku = skuKey(item)
-      const key = itemInstanceOf({ organizationId: actor.organizationId, sku })
-      const commandId = `edit/${item.id}/${item.revision}`
-      const sent = Effect.gen(function* () {
-        const versions = yield* itemRows.versions([key], actor.organizationId)
-        const held = HashMap.get(versions, key)
-        // Stored before the model held items: it has no instance to edit, and D1 alone holds the item.
-        if (O.isNone(held)) return
+    const edit: ItemCommandsShape["edit"] = Effect.fn("ItemCommands.edit")(
+      function* ({ id, edit, actor }): Effect.fn.Return<
+        StoredItem,
+        ContractItemChanged | ContractItemNotFound | StorageUnavailable,
+        Scope.Scope
+      > {
+        const { organizationId } = actor
+        const sku = skuKey(edit)
+        const key = itemInstanceOf({ organizationId, sku })
+        const missing = ContractItemNotFound.make({
+          reason: "This item is not in your organization any more: the import that created it was taken back."
+        })
+        const changedTo = (now: StoredItem) =>
+          ContractItemChanged.make({ reason: `Someone changed ${now.sku} while you were editing it.`, item: now })
+        // The id the page names an item by is worked out from its instance: an id this SKU does not give names nothing.
+        if (itemIdOf(key) !== id) return yield* missing
         const headers = yield* carriedNow
+        const member = yield* models.catalogMember
         const server = yield* models.catalogServer
-        const fields = yield* ItemFields.WriteFromJson.encodeEffect(fieldsOf(item))
+        // The item as the Items page reads it, after `atLeast`; none when the model holds no row of it.
+        const readItem = (atLeast: Query.AtLeastInput) =>
+          member.ItemsPage(pageOfSku(edit.sku), { atLeast, headers }).pipe(
+            Effect.map((page) => A.findFirst(page.data, (item) => item.id === id)),
+            Effect.catch(workerFailed({ step: "ItemCommands.edit", during: "Read" }))
+          )
+        const held = yield* readItem([])
+        if (O.isNone(held)) return yield* missing
+        const now = held.value
+        if (sameAsEdit(now, edit)) return now
+        if (now.revision !== edit.revision) return yield* changedTo(now)
+        const versions = yield* itemRows.versions([key], organizationId)
+        const version = HashMap.get(versions, key)
+        if (O.isNone(version)) return yield* missing
+        const after = editedOf({ item: now, edit })
+        const fields = yield* ItemFields.WriteFromJson.encodeEffect(fieldsOf(after)).pipe(
+          Effect.catchTag("SchemaError", () =>
+            Effect.die(Invariant.make({ message: "An edited item's record, read from the model, did not encode" }))
+          )
+        )
         // The aisle as the item's row holds it: its schema reads a label never given as empty.
         const { aisle } = yield* S.decodeEffect(S.Struct({ aisle: ItemRow.fields.aisle }))(
-          R.getSomes({ aisle: item.aisleLabel })
+          R.getSomes({ aisle: after.aisleLabel })
+        ).pipe(
+          Effect.catchTag("SchemaError", () =>
+            Effect.die(Invariant.make({ message: "An edit's aisle label did not read as a row's" }))
+          )
         )
-        const on = (expect: ItemRow["version"]) =>
-          server.EditItem(
-            { organizationId: actor.organizationId, sku, expect, fields, aisle, version: commandId },
+        const commandId = `edit/${key}/${version.value}`
+        yield* namesFlow(commandId)
+        // Refused by the model: said with the item as it is now, or as gone when the model holds it no more.
+        const refused = Effect.flatMap(
+          readItem([]),
+          O.match({
+            onNone: () => Effect.fail(missing),
+            onSome: (item) => Effect.fail(changedTo(item))
+          })
+        )
+        const receipt = yield* server
+          .EditItem(
+            { organizationId, sku, expect: version.value, fields, aisle, version: commandId },
             { commandId, headers }
           )
-        yield* namesFlow(commandId)
-        // `ItemRows` had not written the edit before this one yet: the model names the version the item is on.
-        yield* on(held.value).pipe(Effect.catchTag("ItemChanged", (changed) => on(changed.version)))
-      })
-      yield* sent.pipe(
-        Effect.catch((failure) =>
-          Effect.logWarning("The catalog's model did not take an item's edit: D1's edit stands").pipe(
-            Effect.annotateLogs({
-              "app.step": "ItemCommands.edited",
-              "domain.correlation_id": commandId,
-              "error.type": Span.errorType(failure)
-            })
+          .pipe(
+            // Another edit took the version first, or the item was removed: said with the item as it is now.
+            Effect.catchTag("CommandIdReused", () => refused),
+            Effect.catchIf(EditRefusal.is, () => refused, workerFailed({ step: "ItemCommands.edit", during: "Write" }))
+          )
+        const written = yield* readItem(receipt.commits).pipe(
+          Effect.catchTag("StorageUnavailable", () =>
+            Effect.as(
+              Effect.logWarning("The item's row did not catch up with its edit; the edit is recorded"),
+              O.none<StoredItem>()
+            )
           )
         )
-      )
-    }, Effect.scoped)
+        return O.match(written, {
+          onNone: () => StoredItem.make(Struct.assign(after, { revision: now.revision + 1 })),
+          onSome: (item) => item
+        })
+      },
+      Effect.scoped
+    )
 
-    return ItemCommands.of({ edited })
+    return ItemCommands.of({ edit })
   })
 )

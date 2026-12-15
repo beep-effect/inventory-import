@@ -75,10 +75,18 @@ const itemSource: ItemSource = {
   row: StoredItemFromRow
 }
 
-const { revision: editRevision, stocking: _stocking, lotTracked: _lotTracked, ...editFields } = ItemEdit.fields
+const {
+  revision: editRevision,
+  sku: editSku,
+  stocking: _stocking,
+  lotTracked: _lotTracked,
+  ...editFields
+} = ItemEdit.fields
 class EditColumns extends S.Opaque<EditColumns, { readonly brand: unique symbol }>()(
   S.Struct({
     revision: editRevision,
+    // The item the edit names, never written: an edit does not change an item's SKU.
+    sku: editSku,
     columns: S.Struct({
       ...editFields,
       ...stockingColumns,
@@ -91,11 +99,12 @@ const itemEditProjection = EditColumns.pipe(
   S.decodeTo(
     S.toType(ItemEdit),
     SchemaTransformation.transform({
-      decode: ({ revision, columns: { isActive, discontinuedOn, ...columns } }) =>
-        ItemEdit.make({ ...columns, revision, stocking: stockingOf({ isActive, discontinuedOn }) }),
-      encode: ({ revision, stocking, ...columns }) =>
+      decode: ({ revision, sku, columns: { isActive, discontinuedOn, ...columns } }) =>
+        ItemEdit.make({ ...columns, revision, sku, stocking: stockingOf({ isActive, discontinuedOn }) }),
+      encode: ({ revision, sku, stocking, ...columns }) =>
         EditColumns.make({
           revision,
+          sku,
           columns: { ...columns, ...stockingToColumns(stocking) }
         })
     })
@@ -139,6 +148,7 @@ export declare namespace EditRequest {
     readonly operator: string | null
     readonly edit: {
       readonly revision: ItemEdit.Encoded["revision"]
+      readonly sku: ItemEdit.Encoded["sku"]
       readonly columns: {
         readonly name: ItemEdit.Encoded["name"]
         readonly description: ItemEdit.Encoded["description"]

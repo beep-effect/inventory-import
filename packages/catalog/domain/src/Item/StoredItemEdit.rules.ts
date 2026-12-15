@@ -11,7 +11,7 @@ import * as Struct from "effect/Struct"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
-const sameEditableFields = S.toEquivalence(S.Struct(Struct.omit(ItemEdit.fields, ["revision"])))
+const sameEditableFields = S.toEquivalence(S.Struct(Struct.omit(ItemEdit.fields, ["revision", "sku"])))
 
 /**
  * Whether the stored item already says what the edit says.
@@ -35,7 +35,7 @@ export const sameAsEdit: {
    * import * as DateTime from "effect/DateTime"
    *
    * const edit = await Effect.runPromise(S.decodeEffect(ItemEdit)({
-   *   revision: 1, name: "Steel bolt", description: null, category: "Components", uom: "EA",
+   *   revision: 1, sku: "BLT-0008", name: "Steel bolt", description: null, category: "Components", uom: "EA",
    *   unitCost: "1.25", quantityOnHand: 8, reorderPoint: null,
    *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null, aisleLabel: null
    * }))
@@ -65,7 +65,7 @@ export const sameAsEdit: {
    * import * as DateTime from "effect/DateTime"
    *
    * const edit = await Effect.runPromise(S.decodeEffect(ItemEdit)({
-   *   revision: 1, name: "Steel bolt", description: null, category: "Components", uom: "EA",
+   *   revision: 1, sku: "BLT-0008", name: "Steel bolt", description: null, category: "Components", uom: "EA",
    *   unitCost: "1.25", quantityOnHand: 8, reorderPoint: null,
    *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null, aisleLabel: null
    * }))
