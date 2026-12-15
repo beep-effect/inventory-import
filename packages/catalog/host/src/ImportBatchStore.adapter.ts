@@ -165,7 +165,7 @@ class ReversedAsked extends S.Opaque<ReversedAsked, { readonly brand: unique sym
 ) {}
 
 /**
- * The recorded outcome and the original English on earlier rows
+ * A stored import outcome, discriminated on `reasonFormat`
  *
  * **Details**
  *

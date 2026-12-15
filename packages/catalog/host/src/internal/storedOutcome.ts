@@ -19,7 +19,7 @@ const outcomeColumns = () => ({ ...BatchOutcome.fields, decidedBy: S.fromJsonStr
 /**
  * The columns of an outcome whose reason was stored as a case.
  *
- * @category constants
+ * @category constructors
  */
 export const currentStoredOutcome = () => ({
   ...outcomeColumns(),
@@ -30,7 +30,7 @@ export const currentStoredOutcome = () => ({
 /**
  * The columns of an outcome whose reason was stored as English, as earlier rows hold it.
  *
- * @category constants
+ * @category constructors
  */
 export const earlierStoredOutcome = () => ({
   ...outcomeColumns(),

@@ -52,7 +52,7 @@ import { uploadsOf } from "./internal/importUploads.ts"
 import { storageRefused } from "./internal/storage.ts"
 
 /**
- * `ImportStore` on D1: every statement as it was, each write one atomic batch.
+ * `ImportStore` on D1: its operations assembled from the per-concern statement groups plus the download activity line, each write one atomic batch.
  *
  * @category layers
  */
