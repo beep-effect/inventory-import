@@ -48,7 +48,7 @@
         "@effect/vitest": "catalog:",
         "@tailwindcss/vite": "^4.3.5",
         "@types/node": "catalog:",
-        "oxigraph": "^0.5.14",
+        "oxigraph": "catalog:",
         "playwright-core": "catalog:",
         "vite": "^8.4.3",
         "vitest": "catalog:",
@@ -494,6 +494,19 @@
         "vitest": "catalog:",
       },
     },
+    "packages/drivers/anthropic": {
+      "name": "@beep/anthropic",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/drivers/better-auth": {
       "name": "@beep/better-auth",
       "version": "0.0.0",
@@ -565,6 +578,19 @@
         "wrangler",
       ],
     },
+    "packages/drivers/doc-text": {
+      "name": "@beep/doc-text",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/drivers/duckdb": {
       "name": "@beep/duckdb",
       "version": "0.0.0",
@@ -596,6 +622,32 @@
         "@beep/memory-file-system": "workspace:*",
         "@beep/schema-tests": "workspace:*",
         "@effect/platform-node": "catalog:",
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/drivers/firecrawl": {
+      "name": "@beep/firecrawl",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/drivers/git": {
+      "name": "@beep/git",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "vitest": "catalog:",
@@ -696,6 +748,19 @@
         "vitest": "catalog:",
       },
     },
+    "packages/drivers/openai": {
+      "name": "@beep/openai",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/drivers/openrouter": {
       "name": "@beep/openrouter",
       "version": "0.0.0",
@@ -712,12 +777,64 @@
         "vitest": "catalog:",
       },
     },
+    "packages/drivers/oxigraph": {
+      "name": "@beep/oxigraph",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/drivers/quickbooks-online": {
       "name": "@beep/quickbooks-online",
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
         "@beep/schema": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/drivers/rdf-canonize": {
+      "name": "@beep/rdf-canonize",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/drivers/shacl": {
+      "name": "@beep/shacl",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/drivers/tika": {
+      "name": "@beep/tika",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -1756,13 +1873,13 @@
         "@inventory/usage-contract": "workspace:*",
         "effect": "catalog:",
         "n3": "catalog:",
-        "shacl-engine": "1.1.6",
+        "shacl-engine": "catalog:",
       },
       "devDependencies": {
         "@effect/vitest": "catalog:",
         "@types/n3": "catalog:",
         "@types/node": "catalog:",
-        "oxigraph": "^0.5.14",
+        "oxigraph": "catalog:",
         "vitest": "catalog:",
       },
     },
@@ -2026,6 +2143,8 @@
     "@better-auth/stripe": "1.7.30",
     "@cloudflare/workers-types": "^5.20261211.1",
     "@duckdb/node-api": "2.0.1-r.1",
+    "@effect/ai-anthropic": "4.2.1",
+    "@effect/ai-openai": "4.2.1",
     "@effect/ai-openrouter": "4.2.1",
     "@effect/atom-react": "4.2.1",
     "@effect/platform-bun": "4.2.1",
@@ -2041,6 +2160,8 @@
     "@octokit/plugin-paginate-rest": "^16.0.0",
     "@octokit/types": "^19.0.0",
     "@peculiar/x509": "1.14.3",
+    "@rdfjs/data-model": "^2.1.2",
+    "@rdfjs/dataset": "^2.0.3",
     "@tanstack/react-table": "^9.3.1",
     "@tanstack/react-virtual": "^3.15.0",
     "@types/bun": "1.4.5",
@@ -2054,6 +2175,7 @@
     "better-auth": "1.7.30",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
+    "docx": "^9.16.2",
     "drizzle-kit": "1.0.0-rc.6",
     "drizzle-orm": "1.0.0-rc.6",
     "dub": "0.75.0",
@@ -2062,20 +2184,27 @@
     "fallow": "3.58.0",
     "fallow-similar-code": "3.58.0",
     "fallow-type-aware": "3.58.0",
+    "fflate": "^0.8.4",
     "jsdom": "31.3.0",
     "jsonc-parser": "3.3.1",
     "lucide-react": "^1.91.0",
+    "mammoth": "^1.13.1",
     "mime-db": "1.54.0",
     "n3": "^2.13.12",
     "oxfmt": "0.83.0",
+    "oxigraph": "^0.5.14",
     "oxlint": "1.95.0",
     "oxlint-tsgolint": "7.0.2009",
+    "pdf-lib": "^1.17.1",
     "pg": "8.23.1",
     "playwright-core": "1.66.0",
+    "rdf-canonize": "^5.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "recharts": "^3.11.3",
     "samlify": "2.15.1",
+    "saxes": "^6.0.0",
+    "shacl-engine": "1.1.6",
     "smol-toml": "1.9.1",
     "stripe": "23.3.0",
     "tailwindcss": "^4.3.5",
@@ -2085,6 +2214,7 @@
     "type-fest": "^6.0.3",
     "typescript": "~7.0.2",
     "universal-github-app-jwt": "^2.2.2",
+    "unpdf": "^3.0.0",
     "vitest": "^5.1.2",
     "wink-eng-lite-web-model": "1.8.1",
     "wink-nlp": "2.4.0",
@@ -2135,6 +2265,8 @@
 
     "@beep/annotation": ["@beep/annotation@workspace:packages/foundation/modeling/annotation"],
 
+    "@beep/anthropic": ["@beep/anthropic@workspace:packages/drivers/anthropic"],
+
     "@beep/app-map": ["@beep/app-map@workspace:packages/tooling/tool/app-map"],
 
     "@beep/better-auth": ["@beep/better-auth@workspace:packages/drivers/better-auth"],
@@ -2153,6 +2285,8 @@
 
     "@beep/doc-model": ["@beep/doc-model@workspace:packages/tooling/tool/doc-model"],
 
+    "@beep/doc-text": ["@beep/doc-text@workspace:packages/drivers/doc-text"],
+
     "@beep/duckdb": ["@beep/duckdb@workspace:packages/drivers/duckdb"],
 
     "@beep/epistemics": ["@beep/epistemics@workspace:packages/foundation/modeling/epistemics"],
@@ -2160,6 +2294,10 @@
     "@beep/exiftool": ["@beep/exiftool@workspace:packages/drivers/exiftool"],
 
     "@beep/file-processing": ["@beep/file-processing@workspace:packages/foundation/capability/file-processing"],
+
+    "@beep/firecrawl": ["@beep/firecrawl@workspace:packages/drivers/firecrawl"],
+
+    "@beep/git": ["@beep/git@workspace:packages/drivers/git"],
 
     "@beep/github": ["@beep/github@workspace:packages/drivers/github"],
 
@@ -2215,13 +2353,19 @@
 
     "@beep/observability": ["@beep/observability@workspace:packages/foundation/primitive/observability"],
 
+    "@beep/openai": ["@beep/openai@workspace:packages/drivers/openai"],
+
     "@beep/openrouter": ["@beep/openrouter@workspace:packages/drivers/openrouter"],
+
+    "@beep/oxigraph": ["@beep/oxigraph@workspace:packages/drivers/oxigraph"],
 
     "@beep/package-json": ["@beep/package-json@workspace:packages/foundation/modeling/package-json"],
 
     "@beep/quickbooks-online": ["@beep/quickbooks-online@workspace:packages/drivers/quickbooks-online"],
 
     "@beep/rdf": ["@beep/rdf@workspace:packages/foundation/modeling/rdf"],
+
+    "@beep/rdf-canonize": ["@beep/rdf-canonize@workspace:packages/drivers/rdf-canonize"],
 
     "@beep/redaction": ["@beep/redaction@workspace:packages/foundation/primitive/redaction"],
 
@@ -2237,6 +2381,8 @@
 
     "@beep/semver": ["@beep/semver@workspace:packages/foundation/modeling/semver"],
 
+    "@beep/shacl": ["@beep/shacl@workspace:packages/drivers/shacl"],
+
     "@beep/span-tests": ["@beep/span-tests@workspace:packages/foundation/testing/span-tests"],
 
     "@beep/spdx": ["@beep/spdx@workspace:packages/foundation/modeling/spdx"],
@@ -2248,6 +2394,8 @@
     "@beep/test-throw": ["@beep/test-throw@workspace:packages/foundation/testing/test-throw"],
 
     "@beep/text": ["@beep/text@workspace:packages/foundation/modeling/text"],
+
+    "@beep/tika": ["@beep/tika@workspace:packages/drivers/tika"],
 
     "@beep/toml": ["@beep/toml@workspace:packages/foundation/modeling/toml"],
 

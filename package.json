@@ -172,7 +172,20 @@
     "wink-nlp": "2.4.0",
     "wink-nlp-utils": "^2.1.0",
     "wrangler": "^4.173.1",
-    "yaml": "2.9.1"
+    "yaml": "2.9.1",
+    "@effect/ai-anthropic": "4.2.1",
+    "@effect/ai-openai": "4.2.1",
+    "@rdfjs/data-model": "^2.1.2",
+    "@rdfjs/dataset": "^2.0.3",
+    "docx": "^9.16.2",
+    "fflate": "^0.8.4",
+    "mammoth": "^1.13.1",
+    "oxigraph": "^0.5.14",
+    "pdf-lib": "^1.17.1",
+    "rdf-canonize": "^5.0.0",
+    "saxes": "^6.0.0",
+    "shacl-engine": "1.1.6",
+    "unpdf": "^3.0.0"
   },
   "patchedDependencies": {
     "@effect/platform-node-shared@4.2.1": "packages/patches/platform-node-shared.patch",

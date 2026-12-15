@@ -32,13 +32,13 @@
     "@inventory/usage-contract": "workspace:*",
     "effect": "catalog:",
     "n3": "catalog:",
-    "shacl-engine": "1.1.6"
+    "shacl-engine": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
     "@types/n3": "catalog:",
     "@types/node": "catalog:",
-    "oxigraph": "^0.5.14",
+    "oxigraph": "catalog:",
     "vitest": "catalog:"
   },
   "beep": {
