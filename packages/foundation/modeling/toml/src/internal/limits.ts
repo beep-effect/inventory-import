@@ -200,6 +200,6 @@ export declare namespace GuardExceeded {
  * assertCap(64)("maxDepth") // => 64
  * ```
  *
- * @category predicates
+ * @category programs
  */
 export const assertCap: N.CapAssertion = N.makeCapAssertion("@beep/toml", (message) => TomlCapError.make({ message }))
