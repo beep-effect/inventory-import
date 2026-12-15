@@ -88,9 +88,9 @@ export const CatalogHandlersAnyone = stillInOverTwins.pipe(
 )
 
 /**
- * `CatalogHandlersAnyone` without the model and the allowance a suggestion pass calls: a story that names `Suggester`
- * and `CallAllowance` in its `stub` answers each call itself, and Verify, which gives a stubbed system the answers
- * its search picked, runs on this one.
+ * `CatalogHandlersAnyone` without the model and the allowance a suggestion pass calls: a story that names `Suggester`,
+ * `SuggesterStatus` and `CallAllowance` in its `stub` answers each call itself, and Verify, which gives a stubbed
+ * system the answers its search picked, runs on this one.
  */
 export const CatalogHandlersAsking = stillInOverTwins.pipe(
   Layer.provide(Layer.provideMerge(SuggestionStoreOnDrafts, draftRowsMemory))

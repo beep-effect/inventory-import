@@ -1,6 +1,6 @@
 /**
- * The model that suggests what the rules cannot, as the catalog's model calls it: whether one can be asked, and one
- * structured answer for what is open in an import.
+ * The model that suggests what the rules cannot, as the catalog's model calls it: one structured answer for what is
+ * open in an import.
  *
  * @packageDocumentation
  */
@@ -13,7 +13,6 @@ import { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 
 import { $I } from "../internal/identity.ts"
-import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import { SuggestDigest } from "./Suggest.rules.ts"
 import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
 
@@ -22,24 +21,16 @@ import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
  *
  * **Details**
  *
- * `status` says whether a model can be asked now, so a pass takes a call from the day's allowance only when one will
- * be made. `suggest` asks once for what is open in a file and answers a `SuggestAnswer` with the model that gave it. A
- * model that cannot answer, or whose answer does not fit, fails `AiUnavailable`: the adapter says so itself, because an
+ * `suggest` asks once for what is open in a file and answers a `SuggestAnswer` with the model that gave it. A model
+ * that cannot answer, or whose answer does not fit, fails `AiUnavailable`: the adapter says so itself, because an
  * answer the declared schema rejects would otherwise be a defect. Every answer still passes the guard of
- * `Suggest.rules.ts` before anything is stored. Each operation requires the library's `RuntimeContext`, as every
- * declared system's does.
+ * `Suggest.rules.ts` before anything is stored. Whether a model can be asked at all is `SuggesterStatus`'s.
  *
  * @category models
- * @effect-expect-leaking RuntimeContext
  */
 export class Suggester extends Domain.ExternalSystem(
   "Suggester",
   {
-    status: {
-      success: {
-        availability: ModelAvailability.pipe(S.annotateKey({ description: "Whether a model can be asked now" }))
-      }
-    },
     suggest: {
       args: {
         fileName: S.String.annotateKey({ description: "The file's name, as the person chose it" }),

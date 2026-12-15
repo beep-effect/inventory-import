@@ -124,6 +124,7 @@ import type { SeededTakeBack } from "@inventory/catalog-domain/Item/values/Seede
 import { SeededRemoval, nothingTakenBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import type { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
+import type { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
@@ -284,6 +285,7 @@ type MemoryHost<A, E, R, E2, R2> = {
     | TakeBackPreviewStore
     | SuggestionStore
     | Context.Service.Identifier<typeof Suggester>
+    | Context.Service.Identifier<typeof SuggesterStatus>
     | ImportListStore,
     E2,
     R2

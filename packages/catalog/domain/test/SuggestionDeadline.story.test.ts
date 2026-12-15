@@ -48,6 +48,7 @@ import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { passEndsAfter } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
 import { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
+import { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
 import { SuggestionStoreOnDrafts } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { PassOutcome, PassOutcomeText } from "@inventory/catalog-domain/Suggestion/values/PassOutcome.value"
 import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
@@ -159,7 +160,7 @@ const handlersWaiting = CatalogHandlers.pipe(
   Layer.provide(Layer.provideMerge(SuggestionStoreOnDrafts, Layer.provideMerge(DraftStoreMemory, fileHeld)))
 )
 
-const waiting = Story.make(Catalog, { layer: handlersWaiting, stub: [Suggester, CallAllowance] })
+const waiting = Story.make(Catalog, { layer: handlersWaiting, stub: [Suggester, SuggesterStatus, CallAllowance] })
 const story = Story.make(Catalog, { layer: CatalogHandlersAnyone })
 
 /** That no pass runs on the import, and what the last one said. */
@@ -180,7 +181,7 @@ it.effect(
       Story.when(press),
       Story.then(life, asked(1)),
       // The pass asks whether a model can be asked, and is never answered.
-      Story.call("first", Suggester.status, undefined),
+      Story.call("first", SuggesterStatus.status, undefined),
       Story.advance(justBefore),
       Story.then(life),
       Story.advance(Duration.millis(1)),
@@ -189,14 +190,14 @@ it.effect(
       // The import can be asked again: the second press is taken as a pass of its own.
       Story.when(press),
       Story.then(life, asked(2)),
-      Story.call("second", Suggester.status, undefined),
+      Story.call("second", SuggesterStatus.status, undefined),
       // The first pass reports at last, by the rules: its end is of a pass that is over, so nothing is recorded.
-      Story.succeed("first", Suggester.status, { availability: "NoKey" }),
+      Story.succeed("first", SuggesterStatus.status, { availability: "NoKey" }),
       Story.call(Suggester.suggest, {}),
       Story.fail(Suggester.suggest, aiUnavailable({ kind: "NoKey", retryable: false })),
       Story.then(life),
       // The second pass reports in time and ends itself.
-      Story.succeed("second", Suggester.status, { availability: "On" }),
+      Story.succeed("second", SuggesterStatus.status, { availability: "On" }),
       Story.call(CallAllowance.take, { memberId: "ana", purpose: "Suggest" }),
       Story.succeed(CallAllowance.take, AllowanceAnswer.cases.Taken.make({})),
       Story.call(Suggester.suggest, {}),

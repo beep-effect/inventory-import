@@ -31,25 +31,27 @@ import { AllowanceAnswer } from "../Answer/values/AllowanceAnswer.value.ts"
 import type { DraftRowsState } from "../Draft/DraftStore.memory.ts"
 import { DraftRowsMemory } from "../Draft/DraftStore.memory.ts"
 import { Suggester } from "./Suggester.external.ts"
+import { SuggesterStatus } from "./SuggesterStatus.external.ts"
 import type { SuggestionStoreShape } from "./SuggestionStore.port.ts"
 import { SuggestionStore } from "./SuggestionStore.port.ts"
 import type { StoreSuggestions } from "./values/StoreSuggestions.value.ts"
 import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
 
 /**
- * `Suggester` with no key set: no model can be asked, so the rules answer and no call is taken.
+ * `Suggester` and `SuggesterStatus` with no key set: no model can be asked, so the rules answer and no call is taken.
  *
  * @category layers
  */
-export const SuggesterOff = Suggester.toLayer(
-  Effect.succeed({
-    status: () => Effect.succeed({ availability: "NoKey" as const }),
-    suggest: () => Effect.fail(aiUnavailable({ kind: "NoKey", retryable: false }))
-  })
+export const SuggesterOff: Layer.Layer<
+  Context.Service.Identifier<typeof Suggester> | Context.Service.Identifier<typeof SuggesterStatus>
+> = Layer.merge(
+  Suggester.toLayer(Effect.succeed({ suggest: () => Effect.fail(aiUnavailable({ kind: "NoKey", retryable: false })) })),
+  SuggesterStatus.toLayer(Effect.succeed({ status: () => Effect.succeed({ availability: "NoKey" as const }) }))
 )
 
 /**
  * `Suggester` answering from a script, one entry a call, in order; a call past the script's end finds the model down.
+ * `SuggesterStatus` says a model can be asked.
  *
  * **Details**
  *
@@ -61,28 +63,31 @@ export const SuggesterOff = Suggester.toLayer(
 export const suggesterScripted = (input: {
   readonly model: string
   readonly answers: ReadonlyArray<ScriptedAnswer>
-}): Layer.Layer<Context.Service.Identifier<typeof Suggester>> =>
-  Suggester.toLayer(
-    Effect.gen(function* () {
-      const left = yield* Ref.make(input.answers)
-      const suggest = Effect.fnUntraced(function* (): Effect.fn.Return<ModelAnswered<SuggestAnswer>, AiUnavailable> {
-        const script = yield* Ref.getAndUpdate(left, (answers) => A.drop(answers, 1))
-        const next = yield* Effect.fromOption(A.head(script)).pipe(
-          Effect.mapError(() => aiUnavailable({ kind: "Down", retryable: true }))
-        )
-        if (ScriptedAnswer.guards.Trouble(next)) {
-          return yield* aiUnavailable({ kind: next.trouble, retryable: next.retryable })
-        }
-        const value = yield* S.decodeUnknownEffect(SuggestAnswer)(next.value).pipe(
-          Effect.mapError(() => aiUnavailable({ kind: "BadAnswer", retryable: true }))
-        )
-        return {
-          value,
-          answeredBy: AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: input.model, fallback: false })
-        }
+}): Layer.Layer<Context.Service.Identifier<typeof Suggester> | Context.Service.Identifier<typeof SuggesterStatus>> =>
+  Layer.merge(
+    SuggesterStatus.toLayer(Effect.succeed({ status: () => Effect.succeed({ availability: "On" as const }) })),
+    Suggester.toLayer(
+      Effect.gen(function* () {
+        const left = yield* Ref.make(input.answers)
+        const suggest = Effect.fnUntraced(function* (): Effect.fn.Return<ModelAnswered<SuggestAnswer>, AiUnavailable> {
+          const script = yield* Ref.getAndUpdate(left, (answers) => A.drop(answers, 1))
+          const next = yield* Effect.fromOption(A.head(script)).pipe(
+            Effect.mapError(() => aiUnavailable({ kind: "Down", retryable: true }))
+          )
+          if (ScriptedAnswer.guards.Trouble(next)) {
+            return yield* aiUnavailable({ kind: next.trouble, retryable: next.retryable })
+          }
+          const value = yield* S.decodeUnknownEffect(SuggestAnswer)(next.value).pipe(
+            Effect.mapError(() => aiUnavailable({ kind: "BadAnswer", retryable: true }))
+          )
+          return {
+            value,
+            answeredBy: AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: input.model, fallback: false })
+          }
+        })
+        return { suggest }
       })
-      return { status: () => Effect.succeed({ availability: "On" as const }), suggest }
-    })
+    )
   )
 
 /**
@@ -150,7 +155,10 @@ export const SuggestionStoreOnDrafts: Layer.Layer<SuggestionStore, never, DraftR
  * @category layers
  */
 export const suggestionPassMemory: Layer.Layer<
-  SuggestionStore | Context.Service.Identifier<typeof Suggester> | Context.Service.Identifier<typeof CallAllowance>,
+  | SuggestionStore
+  | Context.Service.Identifier<typeof Suggester>
+  | Context.Service.Identifier<typeof SuggesterStatus>
+  | Context.Service.Identifier<typeof CallAllowance>,
   never,
   DraftRowsMemory
 > = Layer.mergeAll(SuggesterOff, CallAllowanceTaken, SuggestionStoreOnDrafts)
@@ -161,5 +169,8 @@ export const suggestionPassMemory: Layer.Layer<
  * @category layers
  */
 export const suggestionPassTwins: Layer.Layer<
-  SuggestionStore | Context.Service.Identifier<typeof Suggester> | Context.Service.Identifier<typeof CallAllowance>
+  | SuggestionStore
+  | Context.Service.Identifier<typeof Suggester>
+  | Context.Service.Identifier<typeof SuggesterStatus>
+  | Context.Service.Identifier<typeof CallAllowance>
 > = suggestionPassMemory.pipe(Layer.provide(DraftRowsMemory.layer))

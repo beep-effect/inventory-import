@@ -47,6 +47,7 @@ import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/va
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
+import { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
 import { CallAllowanceTaken, SuggestionStoreOnDrafts } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { PassOutcome, PassOutcomeText } from "@inventory/catalog-domain/Suggestion/values/PassOutcome.value"
 import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
@@ -152,8 +153,8 @@ it.effect(
       ),
       Story.when(RecordSuggestion.Command.make({ importId })),
       // Whether a model can be asked, before a call is taken.
-      Story.call(Suggester.status, undefined),
-      Story.returned(Suggester.status, { availability: "On" }),
+      Story.call(SuggesterStatus.status, undefined),
+      Story.returned(SuggesterStatus.status, { availability: "On" }),
       // One call, for the member who pressed with the role she had.
       Story.call(CallAllowance.take, {
         organizationId: "org_prairie",

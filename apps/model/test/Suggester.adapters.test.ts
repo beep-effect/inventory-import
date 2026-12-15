@@ -1,7 +1,7 @@
 /**
- * What the catalog model's `Suggester` promises a suggestion pass, held by every adapter of it (tests-31): the twin
- * with no key and the scripted twin, the adapter over the `Answerer` port on each of the port's twins, and the
- * OpenRouter adapter on the driver's scripted model. Whether a model can be asked is said before a call is taken; an
+ * What the catalog model's `Suggester` and `SuggesterStatus` promise a suggestion pass, held by every adapter of them
+ * (tests-31): the twin with no key and the scripted twin, the adapter over the `Answerer` port on each of the port's
+ * twins, and the OpenRouter adapter on the driver's scripted model. Whether a model can be asked is said before a call is taken; an
  * answer is a `SuggestAnswer` with the model that gave it; and a model that cannot answer, or whose answer does not
  * fit, is the declared `AiUnavailable`, never a defect, so the pass answers by the rules. What it does not hold: how
  * many times a real provider is tried (the driver's own tests) and what a pass does with an answer (the pass's tests).
@@ -21,15 +21,18 @@ import { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.
 import { Answerer, ScriptedAnswer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import { SuggestDigest } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
 import { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
+import { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
 import { SuggesterOff, suggesterScripted } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
 import { CatalogTest } from "@inventory/catalog-host/CatalogTest"
 import { SuggesterViaAnswerer } from "@inventory/catalog-host/Suggester"
 
-/** One adapter of `Suggester`, by the name a failing test prints. */
+/** One adapter of `Suggester` and `SuggesterStatus`, by the name a failing test prints. */
 interface Adapter {
   readonly name: string
-  readonly layer: Layer.Layer<Context.Service.Identifier<typeof Suggester>>
+  readonly layer: Layer.Layer<
+    Context.Service.Identifier<typeof Suggester> | Context.Service.Identifier<typeof SuggesterStatus>
+  >
 }
 
 /** What is open in a file: one row with a description and no name. */
@@ -49,7 +52,7 @@ const unfit = { names: "Hex Bolt M8", categories: [], columns: [] }
 const fitsText = '{"names":[{"rowNumber":2,"name":"Hex Bolt M8"}],"categories":[],"columns":[]}'
 const unfitText = '{"names":"Hex Bolt M8","categories":[],"columns":[]}'
 
-const status = Suggester.pipe(Effect.flatMap((model) => model.status()))
+const status = SuggesterStatus.pipe(Effect.flatMap((model) => model.status()))
 const ask = Suggester.pipe(Effect.flatMap((model) => model.suggest({ fileName: "items.csv", asked })))
 /** How the model failed to answer: a defect fails the test, since only the declared error is flipped. */
 const trouble = Effect.flip(ask)

@@ -41,6 +41,7 @@ import { stepDefect } from "../internal/stepDefect.ts"
 import { NotReady } from "../internal/stepRetry.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { Suggester } from "./Suggester.external.ts"
+import { SuggesterStatus } from "./SuggesterStatus.external.ts"
 import { SuggestionStore } from "./SuggestionStore.port.ts"
 import { proposeWith, suggestionsWrite } from "./Suggestions.handler.ts"
 import { PassOutcome, PassOutcomeText } from "./values/PassOutcome.value.ts"
@@ -129,6 +130,7 @@ export const SuggestionPassLive = SuggestionPass.toLayer(
     const drafts = yield* DraftStore
     const store = yield* SuggestionStore
     const model = yield* Suggester
+    const modelStatus = yield* SuggesterStatus
     const allowance = yield* CallAllowance
     const random = yield* SecureRandom.SecureRandom
     return Effect.fn("SuggestionPass.run")(function* ({
@@ -169,7 +171,7 @@ export const SuggestionPassLive = SuggestionPass.toLayer(
             at
           })
         }
-        const status = yield* model.status()
+        const status = yield* modelStatus.status()
         const proposed = yield* proposeWith({
           source: { table: held.value.table, review: current, suggestions: compared.suggestions },
           status: status.availability,

@@ -62,6 +62,7 @@ import { NO_DECISION } from "@inventory/catalog-domain/Row/Row.state"
 import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
 import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
 import { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
+import { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { Level } from "@inventory/catalog-domain/values/Level.value"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -126,7 +127,7 @@ const DEPTH = 3
 const INSTANCES = { full: 2, short: 1 }[inject("propertyRuns")]
 
 // The two systems a suggestion pass calls are stubbed, so a sequence the search found is run with the answers it picked.
-const story = Story.make(Catalog, { layer: CatalogHandlersAsking, stub: [Suggester, CallAllowance] })
+const story = Story.make(Catalog, { layer: CatalogHandlersAsking, stub: [Suggester, SuggesterStatus, CallAllowance] })
 const unmatched = fieldColumnsOf([])
 
 // The solver models these fields as bounded strings. Give each distinct witness a distinct encoding when replaying

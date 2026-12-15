@@ -3,7 +3,8 @@
  * one `SuggestionPass`, the pass takes one call, asks the model once, stores what passes the guard and records its
  * end on the import, as the member who pressed. A second press while the pass runs is refused and takes no call; a day
  * that is used up or a model that fails is answered by the rules. The model and the allowance are the test's own
- * Layers of `Suggester` and `CallAllowance`, so each call is counted and the model answers when the test lets it.
+ * Layers of `Suggester`, `SuggesterStatus` and `CallAllowance`, so each call is counted and the model answers when the
+ * test lets it.
  *
  * @packageDocumentation
  */
@@ -48,6 +49,7 @@ import { SuggestionsStillRunning } from "@inventory/catalog-domain/Import/comman
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
+import { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
 import { SuggestionStoreOnDrafts } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { PassOutcome, PassOutcomeText } from "@inventory/catalog-domain/Suggestion/values/PassOutcome.value"
 import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
@@ -136,9 +138,11 @@ const hosted = Effect.fnUntraced(function* (input: {
       compared: HashMap.set(state.compared, importId, { table, storedItems: [], createdIds: [], suggestions: [] })
     })
   )
+  const status = SuggesterStatus.toLayer(
+    Effect.succeed({ status: () => Effect.succeed({ availability: "On" as const }) })
+  )
   const suggester = Suggester.toLayer(
     Effect.succeed({
-      status: () => Effect.succeed({ availability: "On" as const }),
       suggest: () =>
         Ref.update(asks, Num.increment).pipe(
           Effect.andThen(Deferred.succeed(reached, undefined)),
@@ -156,7 +160,7 @@ const hosted = Effect.fnUntraced(function* (input: {
   const built = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
-      Layer.provide(Layer.mergeAll(suggester, allowance)),
+      Layer.provide(Layer.mergeAll(suggester, status, allowance)),
       Layer.provide(SuggestionStoreOnDrafts),
       Layer.provide(EveryoneStillIn),
       Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),

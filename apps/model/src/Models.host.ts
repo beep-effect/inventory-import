@@ -29,6 +29,7 @@ import type { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import type { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import type { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import type { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
+import type { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 
@@ -104,6 +105,7 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4>(host: {
     | TakeBackPreviewStore
     | SuggestionStore
     | Context.Service.Identifier<typeof Suggester>
+    | Context.Service.Identifier<typeof SuggesterStatus>
     | ImportListStore,
     E3,
     R3
@@ -173,6 +175,7 @@ export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5>(host: {
     | TakeBackPreviewStore
     | SuggestionStore
     | Context.Service.Identifier<typeof Suggester>
+    | Context.Service.Identifier<typeof SuggesterStatus>
     | ImportListStore,
     E4,
     R4

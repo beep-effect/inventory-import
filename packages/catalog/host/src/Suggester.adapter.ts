@@ -1,11 +1,12 @@
 /**
- * The catalog model's `Suggester`, answered by a real model: over the `Answerer` port, over OpenRouter, and from the
- * Worker's own settings.
+ * The catalog model's `Suggester` and `SuggesterStatus`, answered by a real model: over the `Answerer` port, over
+ * OpenRouter, and from the Worker's own settings.
  *
  * @packageDocumentation
  */
 
 import * as Config from "effect/Config"
+import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -18,6 +19,7 @@ import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import { SuggestDigest } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
 import { suggestQuestion } from "@inventory/catalog-domain/Suggestion/SuggestQuestion.rules"
 import { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
+import { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
 import { SuggesterOff } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
 import { ownValue } from "@inventory/kernel/Invariant"
@@ -26,7 +28,8 @@ import { aiSettings } from "./AiSettings.config.ts"
 import { AnswererOpenRouter } from "./Answerer.adapter.ts"
 
 /**
- * `Suggester` over the `Answerer` port: the port's availability, and one structured answer held to `SuggestAnswer`.
+ * `Suggester` and `SuggesterStatus` over the `Answerer` port: the port's availability, and one structured answer held
+ * to `SuggestAnswer`.
  *
  * **Details**
  *
@@ -35,30 +38,41 @@ import { AnswererOpenRouter } from "./Answerer.adapter.ts"
  *
  * @category layers
  */
-export const SuggesterViaAnswerer = Suggester.toLayer(
-  Effect.gen(function* () {
-    const answerer = yield* Answerer
-    return {
-      status: () => Effect.succeed({ availability: answerer.status }),
-      suggest: (asked) =>
-        suggestQuestion({ fileName: asked.fileName, asked: SuggestDigest.make(asked.asked) }).pipe(
-          ownValue("Suggester.suggest: the question to the model did not encode"),
-          Effect.flatMap((question) => answerer.ask(question, SuggestAnswer))
-        )
-    }
-  })
+export const SuggesterViaAnswerer: Layer.Layer<
+  Context.Service.Identifier<typeof Suggester> | Context.Service.Identifier<typeof SuggesterStatus>,
+  never,
+  Answerer
+> = Layer.merge(
+  SuggesterStatus.toLayer(
+    Effect.gen(function* () {
+      const answerer = yield* Answerer
+      return { status: () => Effect.succeed({ availability: answerer.status }) }
+    })
+  ),
+  Suggester.toLayer(
+    Effect.gen(function* () {
+      const answerer = yield* Answerer
+      return {
+        suggest: (asked) =>
+          suggestQuestion({ fileName: asked.fileName, asked: SuggestDigest.make(asked.asked) }).pipe(
+            ownValue("Suggester.suggest: the question to the model did not encode"),
+            Effect.flatMap((question) => answerer.ask(question, SuggestAnswer))
+          )
+      }
+    })
+  )
 )
 
 /**
- * `Suggester` over OpenRouter.
+ * `Suggester` and `SuggesterStatus` over OpenRouter.
  *
  * @category layers
  */
 export const SuggesterOpenRouter = SuggesterViaAnswerer.pipe(Layer.provide(AnswererOpenRouter))
 
 /**
- * `Suggester` from the Worker's own settings: OpenRouter with the model, the fallbacks and the key the Worker is
- * given, and no model at all where the Worker is given no `AI_MODEL`.
+ * `Suggester` and `SuggesterStatus` from the Worker's own settings: OpenRouter with the model, the fallbacks and the
+ * key the Worker is given, and no model at all where the Worker is given no `AI_MODEL`.
  *
  * **Details**
  *
