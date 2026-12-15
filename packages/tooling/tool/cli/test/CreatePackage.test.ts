@@ -263,7 +263,11 @@ describe("create-package's first module", () => {
           " * @packageDocumentation",
           " */",
           "",
-          "/** The module's name, as the package's `beep.modules` lists it and its folder is named. */",
+          "/**",
+          " * The module name shared by its folder and the package's `beep.modules` list.",
+          " *",
+          " * @category constants",
+          " */",
           'export const moduleName = "Prices"'
         ])
       })
@@ -281,7 +285,11 @@ describe("create-package's first module", () => {
           " * @packageDocumentation",
           " */",
           "",
-          "/** The module's name, as the package's `beep.modules` lists it and its folder is named. */",
+          "/**",
+          " * The module name shared by its folder and the package's `beep.modules` list.",
+          " *",
+          " * @category constants",
+          " */",
           'export const moduleName = "Charts"'
         ])
       )

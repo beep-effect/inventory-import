@@ -1,0 +1,11 @@
+{
+  "base": "9e49f06f42624632095c10188ce0fddf2934d0f3",
+  "exports": {
+    "NamespaceDeclaration:Type:@beep/kit-description/ComponentDescription.ComponentDescription.Encoded": "ee4a306fef4bae631a06473e71d0662446fccce38102e9413f85de1c0824522c:e2da855bff7a3331231f8f7361b630704dbad1a5cb29e5f7cdfb0e6a49851b50",
+    "RootDeclaration:Type:@beep/kit-description/StatusPill.StatusTone": "2fb345a256ba5afb84dbda7eaae5a97c22ae0524da9734075fdd9c972019d793:b3e17d1ce475df1634f325241906f9ad63d308ad9c364526f73072fa208062d9",
+    "RootDeclaration:Value:@beep/kit-description/ComponentDescription.ComponentDescription": "0cc1750478c4602835664972a1c876c2738eb34535bf9e6d8e9ebbdff900f6d9:01ee5a36140cbf549bc70d08e89d6a7ee4a73d77f0e6e29df645c5b2104ce669",
+    "RootDeclaration:Value:@beep/kit-description/StatusPill.statusPill": "8359386246408da97e74e2ce500982573eb7cefd259cc7a54646f3e98dec5e5d:13556f170fb88822d8403d8751587b99dc1eaf5dcb986de9c96b5200293a61e0",
+    "RootDeclaration:Value:@beep/kit-description/StatusPill.statusPillWithLabel": "8009c0e0f8b892fc25b19f3f017779588bbcdec48959fbda887f52a20abd6956:7effb40688f3b7fde47ebb7c8c013f70eb4c82b97533aa7d621e7b4fff539d94",
+    "RootDeclaration:Value:@beep/kit-description/internal/identity.$I": "d7d8bffe1dfbb8633205d8d19f5ea0624a18bc1e884516d92fbb2891da3a2759:710ffbc628226ac8063c03999dbaca02354051092cfc39f28a606f97fd432b8e"
+  }
+}
