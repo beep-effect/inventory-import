@@ -8,7 +8,6 @@
 
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as Num from "effect/Number"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
@@ -107,8 +106,8 @@ layer(Hosted)("the item seed on the model Worker's cron", (it) => {
           return []
         })
       })
-      const fired = yield* seedItemsOnCron().pipe(Effect.provideService(ItemsBeforeTheModel, store), Effect.exit)
-      expect(Exit.isSuccess(fired)).toBe(true)
+      // Ends without failing: a failure would fail this test.
+      yield* seedItemsOnCron().pipe(Effect.provideService(ItemsBeforeTheModel, store))
     })
   )
 })

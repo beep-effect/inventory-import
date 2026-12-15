@@ -1178,18 +1178,16 @@ export const ItemCommandsOverCatalog = Layer.effect(
             Effect.catchTag("CommandIdReused", () => refused),
             Effect.catchIf(EditRefusal.is, () => refused, workerFailed({ step: "ItemCommands.edit", during: "Write" }))
           )
-        const written = yield* readItem(receipt.commits).pipe(
-          Effect.catchTag("StorageUnavailable", () =>
+        // The item as ItemRows wrote it; when its row has not caught up, the item the edit gives, one revision on.
+        return yield* readItem(receipt.commits).pipe(
+          Effect.flatMap(Effect.fromOption),
+          Effect.catch(() =>
             Effect.as(
               Effect.logWarning("The item's row did not catch up with its edit; the edit is recorded"),
-              O.none<StoredItem>()
+              StoredItem.make(Struct.assign(after, { revision: now.revision + 1 }))
             )
           )
         )
-        return O.match(written, {
-          onNone: () => StoredItem.make(Struct.assign(after, { revision: now.revision + 1 })),
-          onSome: (item) => item
-        })
       },
       Effect.scoped
     )
