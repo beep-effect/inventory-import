@@ -1075,6 +1075,13 @@ const sameProblem = ({ self, that }: { readonly self: BlockProblem; readonly tha
   self.range[0] === that.range[0] &&
   self.range[1] === that.range[1]
 
+/**
+ * Whether a reference tag opens with a link and gives a purpose after “for”.
+ *
+ * @category predicates
+ */
+export const hasSeePurpose = (text: string): boolean => /^\{@link\s+[^}]+\}\s+for\s+\S/s.test(text)
+
 // A tag's problem: a `@see` that does not say what to follow it for, or a tag the block may not carry.
 const tagProblems = ({
   moduleHeader,
@@ -1084,7 +1091,7 @@ const tagProblems = ({
   readonly moduleHeader: boolean
 }): ReadonlyArray<BlockProblem> => {
   if (tag.name === "see") {
-    return /^\{@link\s+[^}]+\}\s+for\s+\S/s.test(tag.value)
+    return hasSeePurpose(tag.value)
       ? []
       : [{ code: "see-purpose", message: "@see must be written as {@link X} for <purpose>", range: tag.range }]
   }

@@ -10,7 +10,7 @@ The [specification](SPEC.md) gives the proof for each step in order.
 
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
-| 1 | Implement shared comparison and diagnostics | doc-link-inventory | todo |
+| 1 | Implement shared comparison and diagnostics | doc-link-inventory | done [evidence](history/2026-12-15-comparison.md) |
 | 2 | Integrate local and full checks | 1 | todo |
 | 3 | Enable the merge-base regression gate | 2 | todo |
 | 4 | Teach the rule and verify navigation | 3 | todo |

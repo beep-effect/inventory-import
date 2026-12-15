@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { Project } from "ts-morph"
@@ -16,7 +17,7 @@ import { linkResolver } from "../src/commands/Docs/DocLinks.rules.ts"
 import { readSource } from "../src/commands/Docs/DocSource.rules.ts"
 import { docBlocks } from "../src/commands/Laws/DocBlocks.check.ts"
 import { docLayout } from "../src/commands/Laws/DocLayout.check.ts"
-import { docLinks } from "../src/commands/Laws/DocLinks.check.ts"
+import { companionFindings, docLinks } from "../src/commands/Laws/DocLinks.check.ts"
 import { docOverloads } from "../src/commands/Laws/DocOverloads.check.ts"
 import { docTags } from "../src/commands/Laws/DocTags.check.ts"
 
@@ -275,5 +276,84 @@ describe("documentation laws", () => {
     expect(read('import { plus as add } from "Rows"; add(1, 2)')).toEqual([])
     expect(read('import { plus } from "Other"; plus(1, 2)')).toHaveLength(1)
     expect(read("const plus = (a: number, b: number) => 42; plus(1, 2)")).toHaveLength(1)
+  })
+})
+
+describe("companion reference tags", () => {
+  const forward = "@see {@link SeedAccount.Encoded} for the fields supplied before deriving the key."
+  const reverse = "@see {@link SeedAccount} for the schema that derives the key."
+  const compare = (lines: ReadonlyArray<string>, back = reverse) => {
+    const source = `
+export declare namespace MemoryAccount { export interface Encoded { email: string } }
+${block("A new account.", "", ...lines)}
+export declare const SeedAccount: unknown
+export declare namespace SeedAccount {
+  ${block("The supplied fields.", "", back)}
+  export type Encoded = MemoryAccount.Encoded
+}`
+    const model = modelOf(source)
+    const owner = O.getOrThrow(
+      A.findFirst(model.apis, (api) => api.apiFqn === "Rows.SeedAccount" && api.bucket === "Value")
+    )
+    const input = O.getOrThrow(A.findFirst(model.apis, (api) => api.apiFqn === "Rows.SeedAccount.Encoded"))
+    return {
+      source,
+      strict: docLinks(model),
+      findings: [
+        ...companionFindings({ source: owner, target: input }),
+        ...companionFindings({ source: input, target: owner })
+      ]
+    }
+  }
+
+  it("reports each absent direction at its declaration", () => {
+    const { findings, source } = compare([], "")
+    expect(A.map(findings, ({ file, offset, direction, expected }) => [file, offset, direction, expected])).toEqual([
+      [
+        file,
+        O.getOrThrow(Str.indexOf("SeedAccount: unknown")(source)),
+        "schema-to-encoded",
+        "Rows.SeedAccount.Encoded"
+      ],
+      [file, O.getOrThrow(Str.indexOf("export type Encoded")(source)), "encoded-to-schema", "Rows.SeedAccount"]
+    ])
+  })
+
+  it("reports the resolved wrong owner even with the right label and a second link in the purpose", () => {
+    const result = compare([
+      "@see {@link MemoryAccount.Encoded | SeedAccount.Encoded} for comparison with {@link SeedAccount.Encoded}."
+    ])
+    expect(result.strict).toEqual([])
+    expect(result.findings).toMatchObject([
+      {
+        rule: "doc-companion-missing",
+        actual: ["Rows.MemoryAccount.Encoded"],
+        message: expect.stringContaining("@see {@link SeedAccount.Encoded} for <purpose>")
+      }
+    ])
+  })
+
+  it("ignores self links, inline mentions and fenced examples", () => {
+    const cases = [
+      ["@see {@link SeedAccount} for itself."],
+      ["Read {@link SeedAccount.Encoded}."],
+      ["```ts", forward, "```"]
+    ]
+    expect(A.map(cases, (lines) => A.map(compare(lines).findings, (finding) => finding.rule))).toEqual([
+      ["doc-companion-missing"],
+      ["doc-companion-missing"],
+      ["doc-companion-missing"]
+    ])
+  })
+
+  it("keeps strict validity and requires a purpose", () => {
+    const result = compare(["@see {@link SeedAccount.Encoded} for"])
+    expect(result.strict).toHaveLength(1)
+    expect(result.findings).toMatchObject([{ rule: "doc-companion-missing" }])
+  })
+
+  it("covers reciprocal links and flags a repeated destination for review", () => {
+    expect(compare([forward]).findings).toEqual([])
+    expect(compare([forward, forward]).findings).toMatchObject([{ rule: "doc-companion-duplicate" }])
   })
 })
