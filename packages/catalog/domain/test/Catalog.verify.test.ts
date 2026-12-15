@@ -41,6 +41,7 @@ import { inject } from "vitest"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { CallAllowance } from "@inventory/catalog-domain/Answer/CallAllowance.external"
 import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
@@ -60,11 +61,12 @@ import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
 import { NO_DECISION } from "@inventory/catalog-domain/Row/Row.state"
 import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
 import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
+import { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { Level } from "@inventory/catalog-domain/values/Level.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import { CatalogHandlersAnyone } from "./session.ts"
+import { CatalogHandlersAsking } from "./session.ts"
 import { afterTakeBackWitness } from "./takeBackWitness.ts"
 
 /** The lock file as Verify writes it: each rule's kind and text, under the model's name. */
@@ -123,7 +125,8 @@ const DEPTH = 3
  */
 const INSTANCES = { full: 2, short: 1 }[inject("propertyRuns")]
 
-const story = Story.make(Catalog, { layer: CatalogHandlersAnyone })
+// The two systems a suggestion pass calls are stubbed, so a sequence the search found is run with the answers it picked.
+const story = Story.make(Catalog, { layer: CatalogHandlersAsking, stub: [Suggester, CallAllowance] })
 const unmatched = fieldColumnsOf([])
 
 // The solver models these fields as bounded strings. Give each distinct witness a distinct encoding when replaying

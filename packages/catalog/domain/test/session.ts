@@ -21,7 +21,10 @@ import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memo
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
-import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
+import {
+  SuggestionStoreOnDrafts,
+  suggestionPassMemory
+} from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
@@ -78,4 +81,16 @@ export const CatalogHandlersAnyone = CatalogHandlers.pipe(
   Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
   Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
   Layer.provide(Layer.provideMerge(suggestionPassMemory, draftRowsMemory))
+)
+
+/**
+ * `CatalogHandlersAnyone` without the model and the allowance a suggestion pass calls: a story that names `Suggester`
+ * and `CallAllowance` in its `stub` answers each call itself, and Verify, which gives a stubbed system the answers
+ * its search picked, runs on this one.
+ */
+export const CatalogHandlersAsking = CatalogHandlers.pipe(
+  Layer.provide(EveryoneStillIn),
+  Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
+  Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
+  Layer.provide(Layer.provideMerge(SuggestionStoreOnDrafts, draftRowsMemory))
 )

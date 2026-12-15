@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
@@ -21,6 +22,8 @@ import * as Struct from "effect/Struct"
 // nothing a command does goes unseen. Keep every accepted step followed by a `then` for each instance it touches.
 import { Story } from "@alchemy.run/domain/Story"
 
+import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
+import { SuggestionLine } from "@inventory/catalog-contract/Import/values/SuggestionLine.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
@@ -71,6 +74,7 @@ import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportSta
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
 import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
+import * as SuggestionPassEnded from "@inventory/catalog-domain/Import/events/SuggestionPassEnded.event"
 import * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/SuggestionRecorded.event"
 import { ItemKept } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
 import { DecidedBeforeTheConfirm, NotYourStep, UndoneSince } from "@inventory/catalog-domain/Review/Review.rejection"
@@ -83,6 +87,7 @@ import { HistoryEnds, NotWhatWasUnder } from "@inventory/catalog-domain/Review/c
 import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
 import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
 import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
+import { PassOutcome, PassOutcomeText } from "@inventory/catalog-domain/Suggestion/values/PassOutcome.value"
 import { Level, letGo, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 
@@ -141,6 +146,32 @@ const staged = ImportStaged.Event.make({
   columns: columnsByHeading,
   by: "ana"
 })
+// What a pass ends with when no file is held for the import: nothing to ask about, said in one line by the rules.
+const nothingToAsk = O.getOrThrow(
+  S.encodeOption(PassOutcomeText)(
+    PassOutcome.cases.Done.make({
+      made: 0,
+      answeredBy: SuggestionAnswer.cases.Rules.make({ cause: SuggestionFallback.cases.NoQuestions.make({}) }),
+      lines: [SuggestionLine.cases.NoQuestions.make({})]
+    })
+  )
+)
+/** Dana's press of Suggest fixes on an import never confirmed, as an editor: who acted for her, and which pass. */
+const suggestionAsked = (asked: {
+  readonly agent: O.Option<"Suggestions">
+  readonly pass: number
+}): SuggestionRecorded.Event =>
+  SuggestionRecorded.Event.make({
+    by: "dana",
+    agent: asked.agent,
+    byName: O.some("Dana"),
+    role: O.some("editor"),
+    pass: asked.pass,
+    opening: 0
+  })
+/** The end of Dana's pass, recorded by the pass as her. */
+const passEnded = (pass: number): SuggestionPassEnded.Event =>
+  SuggestionPassEnded.Event.make({ pass, by: "dana", outcome: nothingToAsk })
 const leftOut = '{"out":true}'
 const kept = '{"kept":true}'
 const typed = '{"edits":{"name":"Hex bolt M8"}}'
@@ -437,7 +468,8 @@ it.effect("a suggestion is recorded as its asker's and changes no number; a view
     Story.given(life, staged),
     Story.provide(CurrentActor, dana),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
-    Story.then(life, SuggestionRecorded.Event.make({ by: "dana", agent: O.none() })),
+    // The press starts its pass, which ends at once: no file is held for this import, so there is nothing to ask.
+    Story.then(life, suggestionAsked({ agent: O.none(), pass: 1 }), passEnded(1)),
     // The next change is still number 1.
     Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
     Story.then(
@@ -458,10 +490,10 @@ it.effect("a suggestion the Suggestions agent asks for names it beside the perso
     Story.given(life, staged),
     Story.provide(CurrentActor, Struct.assign(dana, { agent: O.some(suggestions) })),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
-    Story.then(life, SuggestionRecorded.Event.make({ by: "dana", agent: O.some("Suggestions") })),
+    Story.then(life, suggestionAsked({ agent: O.some("Suggestions"), pass: 1 }), passEnded(1)),
     Story.provide(CurrentActor, dana),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
-    Story.then(life, SuggestionRecorded.Event.make({ by: "dana", agent: O.none() }))
+    Story.then(life, suggestionAsked({ agent: O.none(), pass: 2 }), passEnded(2))
   )
 )
 it.effect("an agent held at viewer asks for no suggestion, though the person it acts for is an editor", () =>
