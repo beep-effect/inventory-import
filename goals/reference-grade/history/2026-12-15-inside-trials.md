@@ -146,7 +146,12 @@ law named `ItemCellShelfCodeProps`. The documentation law supplied both annotati
 The migration check printed the stored and declared column orders. The compiler named the
 fixtures missing `shelfCode` and the row parity tests named the expected storage values.
 The item proof reported 43 edit paths against the expected 33. The placement test counted
-65 fields against the expected 64. The original P3 and P13 violations did not recur.
+65 fields against the expected 64. The check of the enrolled exports passed.
+
+The [regression for the new instructions](https://github.com/beep-effect/inventory-import/blob/d061ab91a8e3ca8c5cd993597c4bffdee7c444f9/packages/ontology/test/Pointers.test.ts#L492)
+also passed in this job. It removes both marks for a member’s name and checks that the report
+names the field twice, with `S.annotateKey(mark)` for P3 and `[entry, field, mark]` for P13.
+This exercises the refusal even though the agent supplied both marks on the first attempt.
 
 ## Unit proposal
 

@@ -6,6 +6,9 @@ packages/catalog/web/src/Items/ItemEdit.form.ts  holds 1 fallback, and may hold 
 packages/catalog/web/src/Items/ItemCell.component.tsx:243  ItemCellShelfCode takes ItemCellRow, a type of another name: its props type is named for it, ItemCellShelfCodeProps, declared in this file (type ItemCellShelfCodeProps = ItemCellRow where a type is shared), and write ItemCellShelfCodeProps on its first parameter; see docs/standards/building-screens.md
   455: @inventory/catalog-contract/Item/values/ShelfCode.value.ShelfCode: Write the annotation description as the lead: The shelf identifier on the item
   6378: @inventory/catalog-domain/Item/ItemText.schema.Shelf: Write the annotation description as the lead: The shelf identifier in the item model, with empty text for an unset shelf
+     ✓ finds nothing in the fourteen enrolled exports, the committed enrolment list and the vocabulary 39ms
+     × states sixty-four placements, every field of the eight records once 8ms
+     ✓ tells the author of a new unmarked field where to write both marks 14ms
 -   "EditItem 33",
 +   "EditItem 43",
 AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(62) ] to have a length of 64 but got 65
