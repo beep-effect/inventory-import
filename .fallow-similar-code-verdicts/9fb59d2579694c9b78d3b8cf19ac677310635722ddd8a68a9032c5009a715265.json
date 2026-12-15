@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9fb59d2579694c9b78d3b8cf19ac677310635722ddd8a68a9032c5009a715265",
+  "review_key": "similar-code:review:v1:3ddc9f463b5942a4f963bfe38349cf3af374496a2568ed5d1012a3d867a6e0f5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The faceted popover reads a column filter array and supports reset. SelectFilterValue edits a draft using single or multiple selection according to its operator."
+}

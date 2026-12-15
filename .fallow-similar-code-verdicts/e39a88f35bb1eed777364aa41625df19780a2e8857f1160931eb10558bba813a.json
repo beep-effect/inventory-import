@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e39a88f35bb1eed777364aa41625df19780a2e8857f1160931eb10558bba813a",
+  "review_key": "similar-code:review:v1:3045f49aabef67f96ee3bc7effe4daf3e73553b5722c43dd9f781c126367ae30",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both short-circuit on the first enumerable key. The grid feature checks caches and the checkbox checks selection. Keep these tiny registry helpers local across upstream updates."
+}
