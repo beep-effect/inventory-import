@@ -258,7 +258,7 @@ layer(
           }
         ]
       })
-      expect(resourceProps(stack, "Repository")).toMatchObject({ deleteBranchOnMerge: true })
+      expect(resourceProps(stack, "Repository")).toMatchObject({ allowAutoMerge: false, deleteBranchOnMerge: true })
     })
   )
 
