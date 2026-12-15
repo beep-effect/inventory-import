@@ -72,6 +72,7 @@ import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/Confi
 import type { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
+import { ItemCommands } from "@inventory/catalog-domain/Item/ItemCommands.port"
 import type { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
@@ -833,6 +834,56 @@ layer(App)("stock-only edits", (it) => {
       expect([quantity.quantityOnHand, quantity.revision]).toEqual([cost.quantityOnHand + 1, cost.revision + 1])
       yield* items.edit({ params, payload }).pipe(as(dana))
       expect((yield* read).revision).toBe(quantity.revision)
+    })
+  )
+})
+
+layer(App)("an item's edit, told to the catalog's model", (it) => {
+  it.effect(
+    "tells the model of an edit the store wrote, once, as the item is after it, and of nothing the store did not write",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<ReturnType<typeof stage>>
+      | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
+      | Effect.Error<ReturnType<Effect.Success<typeof itemsEndpoints>["edit"]>>
+      | StoredItem,
+      Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor> | Effect.Services<typeof itemsEndpoints>
+    > {
+      const imports = yield* importsEndpoints
+      const ready = yield* stage(tableOf({ fileName: "told.csv", lines: A.take(fiveLines, 1) })).pipe(as(marcus))
+      yield* imports
+        .commit({
+          params: { id: ready.id },
+          payload: ConfirmRequest.make(
+            { ...confirmPress(), ...none, revision: ready.revision, madeOn: {} },
+            { disableChecks: true }
+          )
+        })
+        .pipe(as(marcus))
+      // Every edit the endpoint tells the model of: the item's name and revision, and who it was told as.
+      const told = yield* Ref.make<ReadonlyArray<readonly [string, number, string]>>([])
+      const recording = ItemCommands.of({
+        edited: ({ item, actor }) => Ref.update(told, A.append([item.name, item.revision, actor.name] as const))
+      })
+      const items = yield* itemsEndpoints.pipe(Effect.provideService(ItemCommands, recording))
+      const stored = yield* items.list().pipe(as(marcus))
+      const crate = O.getOrThrow(A.findFirst(stored, (item) => item.sku === "AAA-0001"))
+      const params = { id: crate.id }
+      const payload = ItemEdit.make(Struct.assign(crate, { name: "Oak Crate, told" }))
+      // A viewer's edit is refused before the store, and the model hears nothing.
+      yield* refusedAs(items.edit({ params, payload }).pipe(as(priya)), Forbidden)
+      expect(yield* Ref.get(told)).toEqual([])
+      const edited = yield* items.edit({ params, payload }).pipe(as(dana))
+      expect(yield* Ref.get(told)).toEqual([["Oak Crate, told", edited.revision, dana.name]])
+      // The same edit again writes nothing, and one made on the revision before it is refused: neither is told.
+      yield* items.edit({ params, payload }).pipe(as(dana))
+      yield* refusedAs(
+        items
+          .edit({ params, payload: ItemEdit.make(Struct.assign(payload, { name: "Oak Crate, late" })) })
+          .pipe(as(dana)),
+        ItemChanged
+      )
+      expect(yield* Ref.get(told)).toEqual([["Oak Crate, told", edited.revision, dana.name]])
     })
   )
 })

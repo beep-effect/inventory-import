@@ -21,6 +21,7 @@ import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -45,7 +46,9 @@ import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.reject
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ActingAgent, actingAgentHeader } from "@inventory/catalog-domain/Actor/values/ActingAgent.value"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
@@ -93,7 +96,11 @@ import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/va
 import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
 import { TakeBackHeld } from "@inventory/catalog-domain/Import/values/TakeBackHeld.value"
 import type { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
+import type { ItemCommandsShape } from "@inventory/catalog-domain/Item/ItemCommands.port"
+import { ItemCommands } from "@inventory/catalog-domain/Item/ItemCommands.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+import type { Version } from "@inventory/catalog-domain/Item/ItemText.schema"
+import { itemKeyOf } from "@inventory/catalog-domain/Item/ItemText.schema"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
@@ -1038,5 +1045,74 @@ export const ImportCommandsOverCatalog = Layer.effect(
     )
 
     return ImportCommands.of({ press, confirm, takeBack, heldTakenBack, reopen, remove, recordSuggestion })
+  })
+)
+
+/**
+ * Sends `EditItem` to the catalog's model, as the person making the request, for an edit D1 already holds.
+ *
+ * **Details**
+ *
+ * The version the edit names is the one `ItemRows` last wrote for the item; an item with no row there was stored
+ * before the model held items, and is passed over. `ItemRows` may be behind an edit made a moment before: the model
+ * then answers `ItemChanged` with the version the item is on, and the edit is sent once more on that version. The
+ * command's id and the version it gives are the item's id and the revision D1 gave the edit, so the same edit sent
+ * again is answered with the first receipt.
+ *
+ * **Gotchas**
+ *
+ * It never fails: D1's `item` row is what the Items page reads, so a refusal of the model, or a model that cannot be
+ * reached, is logged and the person's edit stands.
+ *
+ * decision: 2026-11-30-when-the-model-and-d1-disagree-d1-wins-and-it-is-logged
+ *
+ * @category layers
+ */
+export const ItemCommandsOverCatalog = Layer.effect(
+  ItemCommands,
+  Effect.gen(function* () {
+    const models = yield* Models
+    const itemRows = yield* ItemRowStore
+
+    const edited: ItemCommandsShape["edited"] = Effect.fn("ItemCommands.edited")(function* ({
+      item,
+      actor
+    }): Effect.fn.Return<void, never, Scope.Scope> {
+      const sku = skuKey(item)
+      const key = itemKeyOf({ organizationId: actor.organizationId, sku })
+      const commandId = `edit/${item.id}/${item.revision}`
+      const sent = Effect.gen(function* () {
+        const versions = yield* itemRows.versions([key], actor.organizationId)
+        const held = HashMap.get(versions, key)
+        // Stored before the model held items: it has no instance to edit, and D1 alone holds the item.
+        if (O.isNone(held)) return
+        const headers = yield* carriedNow
+        const server = yield* models.catalogServer
+        const fields = yield* ItemFields.WriteFromJson.encodeEffect(fieldsOf(item))
+        const aisle = O.getOrElse(item.aisleLabel, () => "")
+        const on = (expect: Version) =>
+          server.EditItem(
+            { organizationId: actor.organizationId, sku, expect, fields, aisle, version: commandId },
+            { commandId, headers }
+          )
+        yield* namesFlow(commandId)
+        // `ItemRows` had not written the edit before this one yet: the model names the version the item is on.
+        yield* on(held.value).pipe(Effect.catchTag("ItemChanged", (changed) => on(changed.version)))
+      })
+      yield* sent.pipe(
+        Effect.catch((failure) =>
+          Effect.logWarning("The catalog's model did not take an item's edit: D1's edit stands").pipe(
+            Effect.annotateLogs({
+              "app.step": "ItemCommands.edited",
+              "item.id": item.id,
+              "domain.correlation_id": commandId,
+              "error.type": Span.errorType(failure)
+            })
+          )
+        )
+      )
+    }, Effect.scoped)
+
+    return ItemCommands.of({ edited })
   })
 )
