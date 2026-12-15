@@ -26,6 +26,7 @@ import { readerWording } from "@inventory/client/Reader.atoms"
 import { catalogApi, catalogModel } from "../Catalog.runtime.ts"
 import { saveCsvAfter } from "../Catalog/Download.runtime.ts"
 import { importViewOf } from "../Import/ImportView.atoms.ts"
+import { askedWhenRefused } from "../Import/ReaderRefused.runtime.ts"
 import { shownResultOf } from "./ResultRead.atoms.ts"
 import { filterOf, shownRows, takeBackAvailability } from "./ResultStep.rules.ts"
 import type { ResultFilter } from "./values/ResultFilter.value.ts"
@@ -44,7 +45,9 @@ export const chosenFilterOf = perKey((_id: ImportId) => Atom.make<O.Option<Resul
  */
 export const noTakeBack = Atom.make("Checking" as const)
 
-const importStatus = catalogModel.watched((client, id: ImportId) => client.ImportStatus.watch(id))
+const importStatus = catalogModel.watched((client, id: ImportId) =>
+  client.ImportStatus.watch(id).pipe(askedWhenRefused)
+)
 
 /**
  * One import's history as the model holds it, oldest first, read again each time an entry is appended.
@@ -60,7 +63,8 @@ const importStatus = catalogModel.watched((client, id: ImportId) => client.Impor
 export const importHistoryOf = catalogModel.watched((client, id: ImportId) =>
   client.ImportHistory.watch(id).pipe(
     Stream.mapEffect(() => client.ImportHistory.list(id)),
-    Stream.map((page) => A.map(page.entries, (entry) => entry.event))
+    Stream.map((page) => A.map(page.entries, (entry) => entry.event)),
+    askedWhenRefused
   )
 )
 

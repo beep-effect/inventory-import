@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1c2c1c01511a296eb4d81155f4ac2568c99273188bfa8c18fe18cc0b886328bf",
+  "review_key": "similar-code:review:v1:3df4cec65e431256eaad1712fba894a9a9952c42aa1318dfc6e5354ac3959f4c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "MCP simulates a live bidirectional process. SecretCapture drains stdin and controls stderr and exit timing to test diagnostic handling."
+}

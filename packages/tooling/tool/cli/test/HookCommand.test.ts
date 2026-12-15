@@ -35,10 +35,13 @@ import * as Digest from "effect/crypto/Digest"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { vi } from "vitest"
+
 import type { RepoError } from "../src/Cli.errors.ts"
 import { HookRefused } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { EditRecord } from "../src/commands/Hook/EditOnce.schema.ts"
+import { CursorEditReply, cursorContextLimit } from "../src/commands/Hook/EditPayload.schema.ts"
 import { EditRecords } from "../src/commands/Hook/EditRecords.service.ts"
 import { hookCommand } from "../src/commands/Hook/Hook.command.ts"
 import { within } from "../src/commands/Hook/Hook.task.ts"
@@ -813,7 +816,41 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
       expect(A.map(lines, (line) => line.outcome)).toEqual(["Refused"])
       expect(A.flatMap(lines, (line) => A.take(countsOf(line), 1))).toEqual([["hazards", 1, 0]])
       expect(A.some(A.flatMap(lines, countsOf), ([, , refusedLines]) => refusedLines > 0)).toBe(true)
+      const diagnostics = A.getSomes(A.map(lines, (entry) => entry.diagnostic))
+      const first = Str.includes("and may hold ")(said) ? "defaults" : "shapes"
+      expect(A.map(diagnostics, (entry) => entry.first)).toEqual([O.some(first)])
     }, Effect.scoped)
+  )
+
+  it.effect(
+    "keeps a refusal past Cursor's cut in the counts with delivery unknown",
+    Effect.fnUntraced(
+      function* (): Effect.fn.Return<void, PlatformError.PlatformError | S.SchemaError, Services | Scope.Scope> {
+        vi.stubEnv("BEEP_EDIT_HARNESS", "cursor")
+        const path = yield* Path.Path
+        const hints = A.makeBy(60, (i) => Str.replace("select(", `select${i}(`)(switchSource))
+        const source = `${header}${spacedFallbacks}`
+        const folder = yield* planted({ "first.ts": source, "hints.ts": A.join(hints, "\n"), "last.ts": source })
+        const files = A.map(
+          ["first.ts", "hints.ts", "last.ts"],
+          (name) => `*** Update File: ${path.join(folder, name)}`
+        )
+        const record = yield* recordFile()
+        const stdin = json({ tool_input: { patch: A.join(files, "\n") } })
+        const ran = yield* hooked({ hook: "edit", stdin }).pipe(recordedAt(record))
+        assertSuccess(ran.ended, undefined)
+        const context = CursorEditReply.FromJson.decodeOption(ran.out)
+        expect(O.map(context, (reply) => Str.length(reply.additional_context))).toEqual(O.some(cursorContextLimit))
+        const { lines } = yield* recordsIn(record)
+        expect(A.map(lines, (line) => [line.outcome, O.isSome(line.diagnostic)])).toEqual([
+          ["Refused", true],
+          ["Passed", false],
+          ["Refused", false]
+        ])
+      },
+      Effect.scoped,
+      Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs()))
+    )
   )
 
   it.effect(

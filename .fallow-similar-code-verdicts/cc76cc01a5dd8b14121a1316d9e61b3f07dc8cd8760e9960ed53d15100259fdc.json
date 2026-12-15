@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cc76cc01a5dd8b14121a1316d9e61b3f07dc8cd8760e9960ed53d15100259fdc",
+  "review_key": "similar-code:review:v1:3f435e9f42e0f40de57ec3405c43d6a6fb051ee7993ddcf4713cae2ba2bd5b86",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "StepperNext selects its next registered target. TourNext advances the tour instance and checks the end of the tour."
+}

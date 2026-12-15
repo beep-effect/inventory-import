@@ -36,6 +36,7 @@ import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImp
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -118,7 +119,7 @@ export const PeopleStillIn = Layer.sync(SessionLookup, () => {
  * Worker's composition gives `modelsOn` in place of the D1 stores.
  */
 export const CatalogTwins = Layer.mergeAll(
-  draftRowsMemory,
+  Layer.provideMerge(suggestionPassMemory, draftRowsMemory),
   Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
   Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
 )

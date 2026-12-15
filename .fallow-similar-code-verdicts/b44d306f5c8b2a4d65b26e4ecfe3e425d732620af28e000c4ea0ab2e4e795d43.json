@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b44d306f5c8b2a4d65b26e4ecfe3e425d732620af28e000c4ea0ab2e4e795d43",
+  "review_key": "similar-code:review:v1:a0a1bc5c7224f63b5b133eea45d9a9283c14db4909b6ab6b93bcade79b03f8e2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "workerOn builds the model Worker's layer from its env; modelsOn builds the hosted models from settings. Same layer-wiring shape over different services and bindings."
+}

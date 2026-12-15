@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:09e628496d8c650cd9972ec8542b81659b216a18185dd88bebb25ddc9bd1bcd2",
+  "review_key": "similar-code:review:v1:359c5d8aceb1d3661db16a5efa56f398b727e337e6c07f5a3614aa1448b73d44",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Lake serializes arbitrary values with a \"null\" fallback. GitHub quotes a string and reports the schema error message."
+}

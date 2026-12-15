@@ -21,10 +21,11 @@ import { drawerBelow, narrowBelow, sidebarFolded, sidebarOpen } from "./ContentW
  * @category constants
  */
 export const windowWidth: Atom.Atom<number> = Atom.readable((get) => {
-  const follow = () => get.setSelf(window.innerWidth)
-  window.addEventListener("resize", follow)
-  get.addFinalizer(() => window.removeEventListener("resize", follow))
-  return window.innerWidth
+  const viewport = window
+  const follow = () => get.setSelf(viewport.innerWidth)
+  viewport.addEventListener("resize", follow)
+  get.addFinalizer(() => viewport.removeEventListener("resize", follow))
+  return viewport.innerWidth
 })
 
 /**

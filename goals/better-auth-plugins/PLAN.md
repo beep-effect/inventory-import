@@ -18,7 +18,7 @@ The [SPEC](SPEC.md) holds the capabilities and their acceptance checks. A step t
 | 6 | Username, Two Factor, Multi Session and One-Time Token, with their screens. | 3, 12 for the operator's reset | done [API & 4-screen receipts](history/2026-12-11-integration-trial-accounts.md) |
 | 7 | Email OTP's remaining flows: address verification, password reset and invitation delivery. | 4 | done [email-code & invitation receipts](history/2026-12-11-integration-trial-email-code.md) |
 | 8 | Passkey, bound to each stage's exact host. | 4 | done [passkey browser & origin receipts](history/2026-12-11-integration-trial-passkey.md) |
-| 9 | Google and Microsoft sign-in, then Google One Tap. | 4 | doing [hosted OAuth & One Tap checks](history/2026-12-12-integration-trial-social.md) |
+| 9 | Google and Microsoft sign-in, then Google One Tap. | 4 | doing [live results, Microsoft address change remains](history/2026-12-15-integration-trial-social-hand-sign-in.md) |
 | 10 | Phone Number. | Nothing | dropped [decision](../../decisions/2026-12-05-phone-number-is-out-of-the-better-auth-goal.md) |
 | 11 | Teams, Team Permissions and Dynamic Access Control on the one membership authority. | 3 | done [team and role checks](history/2026-12-11-integration-trial-groups.md) |
 | 12 | Admin: operators named in a stage setting, with marked impersonation of at most an hour. | 3 | done [operator & impersonation receipts](history/2026-12-12-integration-trial-operators.md) |
@@ -29,10 +29,10 @@ The [SPEC](SPEC.md) holds the capabilities and their acceptance checks. A step t
 | 17 | API Key and Agent Auth. | 15 | done [API key & Agent Auth receipts](history/2026-12-11-integration-trial-keys-agent.md) |
 | 18 | Stripe in test mode. | 4 | doing [waits for test key](decisions/2026-12-14-stripe-proof-waits-for-test-key-in-beep-dev-secrets.md) |
 | 19 | Dub. | 4 | done [slow-test credit](history/2026-12-14-dub-slow-test-credit.md) |
-| 20 | Move staging's authentication store to PostgreSQL through Alchemy as the cutover rehearsal, with stable identifiers read before and after. | 5–19 | doing [apply and rollback](history/2026-12-09-staging-postgres-cutover.md) |
+| 20 | Move staging's authentication store to PostgreSQL through Alchemy as the cutover rehearsal, with stable identifiers read before and after. | 5–19 | done [staging receipt](history/2026-12-15-staging-postgres.md) |
 | 21 | Reconcile every line of the capture against `main`, tear down or name what is kept, and close the goal in its own pull request. | 2–20 | todo |
 
-## Current blocker
+## Remaining work
 
-[Step 20 remains held](../better-auth-api/PLAN.md#current-blocker) pending isolated staging verification,
-its plugin prerequisites and the one-store route checks.
+[Step 20 passed](history/2026-12-15-staging-postgres.md). Step 21 still awaits the remaining social
+sign-in and Stripe checks in steps 9 and 18.

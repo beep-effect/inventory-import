@@ -34,7 +34,6 @@ import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
@@ -72,7 +71,7 @@ import {
 } from "./EditHook.task.ts"
 import type { EditOutcome, FixStageEnd } from "./EditOnce.schema.ts"
 import { EditDone, EditEnding, EditRecord, EditTimes, LawFixed, editNotice, lawCountsOf } from "./EditOnce.schema.ts"
-import { cursorReplyOf, payloadsOf } from "./EditPayload.schema.ts"
+import { cursorDeliveryOf, payloadsOf } from "./EditPayload.schema.ts"
 import type { EditRecordsShape } from "./EditRecords.service.ts"
 import { EditRecords } from "./EditRecords.service.ts"
 import { codeFile } from "./Hook.rules.ts"
@@ -468,6 +467,8 @@ const peakOf = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<PeakByt
 
 /** The record line of one call: its counts, its ending, its times, its harness and its peak, and no path, name or code. */
 const recordOf = (at: {
+  readonly written: DateTime.Utc
+  readonly delivered: O.Option<DateTime.Utc>
   readonly began: DateTime.Utc
   readonly call: EditCall
   readonly total: number
@@ -488,6 +489,17 @@ const recordOf = (at: {
     deferred: O.match(at.call.done, { onNone: () => 0, onSome: (done) => done.deferred }),
     failed: O.match(at.call.done, { onNone: A.empty, onSome: (done) => done.failed }),
     laws: lawCountsOf({ fixed, refused }),
+    diagnostic:
+      A.isReadonlyArrayEmpty(refused) || O.isNone(at.delivered)
+        ? O.none()
+        : O.some({
+            written: at.written,
+            delivered: at.delivered.value,
+            first: O.map(
+              A.findFirst(refused, (entry) => entry.useful),
+              (entry) => entry.law
+            )
+          }),
     ms: EditTimes.make({
       fix: O.match(at.call.done, { onNone: () => 0, onSome: (done) => done.fixMs }),
       total: at.total
@@ -511,15 +523,18 @@ const recordsHere: Effect.Effect<EditRecordsShape, never, Repo | FileSystem.File
   )
 )
 
-/**
- * One call of `hook edit` with its record line appended: the answer it says, none when the hook failed, counted as
- * `Erred`. Appending never fails the call.
- */
+interface TimedCall {
+  readonly answer: O.Option<LawHookAnswer>
+  readonly record: (delivered: O.Option<DateTime.Utc>) => Effect.Effect<void>
+}
+
+/** Time one file separately, then record delivery only once the whole reply has been emitted. */
 const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
+  readonly written: DateTime.Utc
   readonly payload: string
   readonly here: string
   readonly fixes: EditFixes
-}): Effect.fn.Return<O.Option<LawHookAnswer>, never, Repo | Platform> {
+}): Effect.fn.Return<O.Option<TimedCall>, never, Repo | Platform> {
   const began = yield* DateTime.now
   const started = yield* Clock.currentTimeMillis
   const call = yield* editHookCall({ ...input, started }).pipe(
@@ -533,13 +548,20 @@ const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
   const records = yield* recordsHere
   const harness = yield* harnessOf()
   const peak = yield* peakOf()
-  const line = yield* Effect.try({
-    try: () => recordOf({ began, call, total, harness, peak }),
-    catch: () => Unencodable.make({ message: "The edit hook's record line" })
-  }).pipe(Effect.option)
-  yield* O.match(line, { onNone: () => Effect.void, onSome: records.append })
-  return call.answer
+  const record = Effect.fnUntraced(function* (delivered: O.Option<DateTime.Utc>): Effect.fn.Return<void> {
+    const line = yield* Effect.try({
+      try: () => recordOf({ began, call, total, harness, peak, written: input.written, delivered }),
+      catch: () => Unencodable.make({ message: "The edit hook's record line" })
+    }).pipe(Effect.option)
+    yield* O.match(line, { onNone: () => Effect.void, onSome: records.append })
+  })
+  return O.some({ answer: call.answer, record })
 })
+
+interface Delivery {
+  readonly refused: boolean
+  readonly complete: number
+}
 
 /**
  * Cursor's answer: the words of every file's answer, as the JSON whose `additional_context` reaches the agent, on
@@ -548,9 +570,27 @@ const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
  */
 const replyToCursor = Effect.fn("EditOnce.replyToCursor")(function* (
   answers: ReadonlyArray<O.Option<LawHookAnswer>>
-): Effect.fn.Return<void, never, Stdio.Stdio> {
-  const line = cursorReplyOf(A.filterMap(A.getSomes(answers), Filter.fromPredicateOption(answerWords)))
-  yield* sayOnStandardOutput({ line, what: "The reply to Cursor" })
+): Effect.fn.Return<Delivery, never, Stdio.Stdio> {
+  const { line, complete } = cursorDeliveryOf(A.map(answers, (answer) => O.flatMap(answer, answerWords)))
+  const sent = yield* sayOnStandardOutput({ line, what: "The reply to Cursor" })
+  return { refused: false, complete: sent ? complete : 0 }
+})
+
+const deliver = Effect.fn("EditOnce.deliver")(function* (
+  answers: ReadonlyArray<O.Option<LawHookAnswer>>
+): Effect.fn.Return<Delivery, never, Stdio.Stdio> {
+  const harness = yield* harnessOf()
+  if (O.contains(harness, PressureHarness.Enum.cursor)) return yield* replyToCursor(answers)
+  const refused = yield* Effect.forEach(
+    answers,
+    (answer) =>
+      sayAnswer(answer).pipe(
+        Effect.as(false),
+        Effect.catchTag("HookRefused", () => Effect.succeed(true))
+      ),
+    { concurrency: 1 }
+  )
+  return { refused: A.some(refused, (one) => one), complete: answers.length }
 })
 
 /**
@@ -564,21 +604,19 @@ const replyToCursor = Effect.fn("EditOnce.replyToCursor")(function* (
 export const editHookMain = Effect.fn("EditOnce.editHookMain")(function* (
   payload: string
 ): Effect.fn.Return<void, HookRefused, Platform | Stdio.Stdio> {
-  const answers = yield* Effect.forEach(
+  const written = yield* DateTime.now
+  const measured = yield* Effect.forEach(
     payloadsOf(payload),
-    (one) => fromHere((here) => recordedCall({ payload: one, here, fixes: hereFixes })),
+    (one) => fromHere((here) => recordedCall({ payload: one, here, fixes: hereFixes, written })),
     { concurrency: 1 }
   )
-  const harness = yield* harnessOf()
-  if (O.contains(harness, PressureHarness.Enum.cursor)) return yield* replyToCursor(answers)
-  const refused = yield* Effect.forEach(
-    answers,
-    (answer) =>
-      sayAnswer(answer).pipe(
-        Effect.as(false),
-        Effect.catchTag("HookRefused", () => Effect.succeed(true))
-      ),
-    { concurrency: 1 }
-  )
-  if (A.some(refused, (one) => one)) return yield* HookRefused.make({})
+  const calls = A.getSomes(measured)
+  const answers = A.map(calls, (call) => call.answer)
+  const { refused, complete } = yield* deliver(answers)
+  const delivered = yield* DateTime.now
+  yield* Effect.forEach(calls, (call, index) => call.record(index < complete ? O.some(delivered) : O.none()), {
+    concurrency: 1,
+    discard: true
+  })
+  if (refused) return yield* HookRefused.make({})
 })

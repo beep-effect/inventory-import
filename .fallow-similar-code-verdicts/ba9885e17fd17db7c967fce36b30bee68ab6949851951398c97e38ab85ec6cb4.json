@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ba9885e17fd17db7c967fce36b30bee68ab6949851951398c97e38ab85ec6cb4",
+  "review_key": "similar-code:review:v1:4cb2233614ebd34e1b0e39c49db25f791670bebad6b1eca714bdc06397855cd0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The export helper takes the suffix after the last slash. RegistryKind takes the prefix before the first slash."
+}

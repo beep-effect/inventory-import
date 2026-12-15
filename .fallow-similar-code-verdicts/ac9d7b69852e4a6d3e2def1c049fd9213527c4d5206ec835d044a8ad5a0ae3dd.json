@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ac9d7b69852e4a6d3e2def1c049fd9213527c4d5206ec835d044a8ad5a0ae3dd",
+  "review_key": "similar-code:review:v1:758ba55d7bd3396e8bf73e9223f64ec16be7ee279df877c4e4488bd5596f667a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PaginationList formats the items supplied by the pagination root. Pagination owns the accessible navigation label and page state."
+}

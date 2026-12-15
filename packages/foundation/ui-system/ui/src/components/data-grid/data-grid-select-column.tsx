@@ -14,6 +14,8 @@ import { Subscribe } from "@tanstack/react-table"
 import { cn } from "cn"
 import * as React from "react"
 
+import { kitActions } from "@inventory/ui/KitActions.data"
+import { gridParts } from "@inventory/ui/components/GridParts.data"
 import { Checkbox } from "@inventory/ui/components/checkbox"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 
@@ -89,14 +91,14 @@ function DataGridSelectHeader<TData extends RowData>({
   }
 
   if (readOnly === true) {
-    return <div className="flex translate-y-0.5 items-center ps-1 text-sm text-muted-foreground">#</div>
+    return <div className={gridParts.DataGridSelectHeader.className}>#</div>
   }
 
   return (
     <Subscribe source={table.store} selector={selectSelectAllState}>
       {({ rowSelection }) => (
         <DataGridSelectCheckbox
-          aria-label="Select all"
+          aria-label={kitActions.SelectAllRows.label}
           checked={
             getHasKeys(rowSelection) &&
             (table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && "indeterminate"))
@@ -140,11 +142,8 @@ function DataGridSelectCheckbox({
     return (
       <DataGridSelectHitbox htmlFor={id} size={hitboxSize} debug={debug}>
         <div
-          aria-hidden="true"
-          className={cn(
-            "pointer-events-none absolute inset-s-3 top-1.5 flex size-4 translate-y-[3.5px] items-center justify-center text-xs text-muted-foreground tabular-nums group-hover:opacity-0 group-has-focus-visible:opacity-0",
-            checked && "opacity-0"
-          )}
+          aria-hidden={gridParts.DataGridSelectDecoration.hidden}
+          className={cn(gridParts.DataGridSelectDecoration.className, checked && "opacity-0")}
         >
           {rowNumber}
         </div>
@@ -187,7 +186,7 @@ function DataGridSelectHitbox({ htmlFor, size, debug, children }: DataGridSelect
   return (
     <div
       className={cn(
-        "group relative -mt-1.75 -mb-2 h-[calc(100%+0.9375rem)] pt-1.75 pb-2",
+        gridParts.DataGridSelectHitbox.className,
         size === "default" && "-ms-3 -me-2 ps-3 pe-2",
         size === "sm" && "-ms-3 -me-1.5 ps-3 pe-1.5",
         size === "lg" && "-mx-3 px-3"
@@ -258,9 +257,7 @@ function DataGridSelectCell<TData extends RowData>({
     >
       {({ isSelected, rowNumber }) =>
         readOnly === true ? (
-          <div className="flex items-center ps-1 text-xs text-muted-foreground tabular-nums">
-            {rowNumber ?? row.index + 1}
-          </div>
+          <div className={gridParts.DataGridSelectCell.className}>{rowNumber ?? row.index + 1}</div>
         ) : (
           <DataGridSelectCheckbox
             aria-label={rowNumber !== undefined && rowNumber !== 0 ? `Select row ${rowNumber}` : "Select row"}

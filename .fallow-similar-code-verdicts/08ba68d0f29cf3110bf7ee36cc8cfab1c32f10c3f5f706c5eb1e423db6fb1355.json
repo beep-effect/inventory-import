@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:08ba68d0f29cf3110bf7ee36cc8cfab1c32f10c3f5f706c5eb1e423db6fb1355",
+  "review_key": "similar-code:review:v1:32b12f92227e481519ae0885a5d3cf1126eba328f0f766fb634a58bd3fa80651",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "GitHub enumerates objects before testing for arrays. The JSONC property helper maps arrays first, so sparse arrays and extra keys can be handled differently."
+}

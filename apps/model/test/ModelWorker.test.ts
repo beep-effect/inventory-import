@@ -200,7 +200,6 @@ describe("the Apis at each hosted model's two addresses", () => {
       "TakeBackImport",
       "MarkItemsTakenBack",
       "RemoveImport",
-      "RecordSuggestion",
       "EditItem",
       "RemoveItem"
     ])

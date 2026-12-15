@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:da0411c903eebc07fb8b682279c18f9500b4eebbf0eb0cb46fe7290ce50780ca",
+  "review_key": "similar-code:review:v1:f833fa04aac9a62a9b83217a2d1efbf014977895ec907abddb7790d9e5b7f5fb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both scope a built context. The memory filesystem test needs a closed, infallible layer while the inventory fixture admits layer errors and inputs. Sharing would couple their test trees."
+}

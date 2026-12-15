@@ -27,6 +27,7 @@ import * as TestConsole from "effect/testing/TestConsole"
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as GitHub from "@alchemy.run/github"
 import * as Neon from "@alchemy.run/neon"
+import * as Stripe from "@alchemy.run/stripe"
 import * as Alchemy from "alchemy"
 import { LoggingCli, formatPlanLines } from "alchemy/Cli/LoggingCli"
 import * as Output from "alchemy/Output"
@@ -77,6 +78,7 @@ const workerProvider = Context.Service<Alchemy.Provider<Alchemy.ResourceLike>, P
 const declarationLayer = ({ stage, env }: { readonly stage: string; readonly env: Readonly<Record<string, string>> }) =>
   Layer.mergeAll(
     Layer.succeed(Alchemy.Stage, stage),
+    Layer.succeed(Alchemy.AlchemyContext, { dev: false, dotAlchemy: ".alchemy", adopt: false }),
     Layer.effect(
       Alchemy.Stack,
       Effect.sync(() => ({
@@ -89,6 +91,7 @@ const declarationLayer = ({ stage, env }: { readonly stage: string; readonly env
     ),
     Layer.succeed(Cloudflare.Providers, collections),
     Layer.succeed(Neon.Providers, collections),
+    Layer.succeed(Stripe.Providers, collections),
     Layer.succeed(GitHub.Providers, collections),
     Layer.mock(randomProvider, { Type: Alchemy.Random.Type }),
     Layer.mock(workerProvider, {}),
@@ -837,6 +840,7 @@ layer(
       yield* inventoryForStage
       const stack = yield* Alchemy.Stack
       const site = resourceProps(stack, "Website")
+      expect(site).toHaveProperty("vite.mode", "qa-preview")
       expect(site).toMatchObject({ workersDev: true, env: { AUTH_EMAIL_FROM: "sender@example.test" } })
       expect(site).not.toHaveProperty("domain")
       expect(stack.resources).not.toHaveProperty("AuthTurnstile")
@@ -922,6 +926,7 @@ layer(declarationLayer({ stage: "prod", env: { DEPLOY_WITHOUT_MODEL_KEY: "true" 
       > {
         yield* inventoryForStage
         const stack = yield* Alchemy.Stack
+        expect(resourceProps(stack, "Website")).not.toHaveProperty("vite.mode", "qa-preview")
         for (const name of switchNames) expect(websiteEnv(stack)).not.toHaveProperty(name)
       })
     )
@@ -943,6 +948,7 @@ layer(
     > {
       yield* inventoryForStage
       const stack = yield* Alchemy.Stack
+      expect(resourceProps(stack, "Website")).not.toHaveProperty("vite.mode", "qa-preview")
       for (const name of switchNames) expect(websiteEnv(stack)).not.toHaveProperty(name)
     })
   )
@@ -998,6 +1004,7 @@ layer(declarationLayer({ stage: "prod", env: { OPENROUTER_API_KEY: modelKeyValue
         const result = yield* inventoryForStage
         const stack = yield* Alchemy.Stack
         expect(resourceProps(stack, "Database")).toMatchObject({ importFiles: [] })
+        expect(stack.resources).not.toHaveProperty("Documentation")
         expect(websiteEnv(stack)).not.toHaveProperty("APP_HISTORY")
         expect(resourceProps(stack, "Website")).toMatchObject({
           workersDev: false,
@@ -1073,12 +1080,14 @@ layer(
       expect(stack.resources).not.toHaveProperty("AuthTrialProject")
       expect(stack.resources).not.toHaveProperty("AuthDatabase")
       expect(stack.resources).not.toHaveProperty("HttpsRedirect")
+      expect(stack.resources).not.toHaveProperty("Documentation")
       expect(websiteEnv(stack)).not.toHaveProperty("SIGN_UP")
       expect(stack.resources).not.toHaveProperty("AuthSender")
       expect(websiteEnv(stack)).not.toHaveProperty("AUTH_DATABASE")
       expect(websiteEnv(stack)).not.toHaveProperty("AUTH_EMAIL")
       expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env.AUTH_DATABASE")
       expect(resourceProps(stack, "Website")).toMatchObject({ workersDev: true })
+      expect(resourceProps(stack, "Website")).toHaveProperty("vite.mode", "qa-preview")
       expect(websiteEnv(stack)).toMatchObject({ APP_HISTORY: { namespace: "inventory-history-pr-42" } })
       expect(websiteEnv(stack)).toHaveProperty("APP_LOADER")
       expect(resourceProps(stack, "AppLoader")).toMatchObject({
@@ -1256,6 +1265,26 @@ layer(
     env: { STAGING_TEST_ACCOUNT_PASSWORD: repoSettings.STAGING_TEST_ACCOUNT_PASSWORD }
   })
 )("staging inventory without a collector", (it) => {
+  it.effect(
+    "serves the static reference only on the isolated staging workers.dev address",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Config.ConfigError,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack
+    > {
+      const result = yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      const docs = resourceProps(stack, "Documentation")
+      expect(docs).toMatchObject({
+        name: "inventory-docs-staging",
+        workersDev: true,
+        env: { DOCS_WORKERS_DEV_HOSTNAME: "inventory-docs-staging.inventory-import-staging.workers.dev" }
+      })
+      expect(docs).not.toHaveProperty("domain")
+      expect(result).toHaveProperty("docs")
+    })
+  )
+
   it.effect(
     "protects the database and model Worker from removal",
     Effect.fnUntraced(function* (): Effect.fn.Return<

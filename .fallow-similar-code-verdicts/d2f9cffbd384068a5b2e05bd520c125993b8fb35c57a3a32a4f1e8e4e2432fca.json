@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d2f9cffbd384068a5b2e05bd520c125993b8fb35c57a3a32a4f1e8e4e2432fca",
+  "review_key": "similar-code:review:v1:e417f41677cbba537296bb6c64491847ac4d43a167e4a82b23fccd317c30af93",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Tar padding allocates whole blocks with a zero tail. The crypto copy allocates exactly the source length on an ArrayBuffer."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5fffacf18ca978702dc0ee35caeca8afa48651b4181386e579d7473c31a24294",
+  "review_key": "similar-code:review:v1:4d919ce664f61e210addb59db1ab5ed100f8b194b574edc26a71c6a3057ca6b0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "EveryChangeHasItsOwnNumber and AndOfEverythingReplaced are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

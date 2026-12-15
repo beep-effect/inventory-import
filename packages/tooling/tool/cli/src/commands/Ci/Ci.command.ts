@@ -36,6 +36,8 @@
  *   the check an allocated job runs on the plan it was given.
  * - `ci relevance [--since <instant>] [--until <instant>] [--json]`: for each merged pull request, the billed minutes
  *   spent on jobs and tasks its change could not fail, by event and cause.
+ * - `ci relevance-weekly [--budget <calls>] [--emit] [--rehearse]`: nightly cache warming and Monday issue check
+ *   for weekly CI relevance.
  *
  * @packageDocumentation
  */
@@ -74,7 +76,7 @@ import { fallowTestsStep } from "./FallowTests.task.ts"
 import { ciNotHeldCommand } from "./Hold.command.ts"
 import { prePush, preflight } from "./PrePush.task.ts"
 import { PrePushLeases, ciLeftovers } from "./PrePushLeases.service.ts"
-import { ciRelevanceCommand } from "./Relevance.command.ts"
+import { ciRelevanceCommand, ciRelevanceWeeklyCommand } from "./Relevance.command.ts"
 import { RunnerLive } from "./Runner.service.ts"
 import {
   formerVerdictsFile,
@@ -501,7 +503,8 @@ export const ciSteps = A.make(
   ciCensusCommand,
   ciCensusPullsCommand,
   ciPlanCommand,
-  ciRelevanceCommand
+  ciRelevanceCommand,
+  ciRelevanceWeeklyCommand
 )
 
 /**

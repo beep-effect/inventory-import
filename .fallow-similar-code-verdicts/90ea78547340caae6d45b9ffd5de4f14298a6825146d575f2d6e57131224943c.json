@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:90ea78547340caae6d45b9ffd5de4f14298a6825146d575f2d6e57131224943c",
+  "review_key": "similar-code:review:v1:666df04949fd2de57eeb4a3cc1c77789c7eac7ae3c5cb0d3d3b546448363d3a8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "stepDefect turns a tagged failure of a domain step into an Invariant defect naming the step, the tag and why; dieAs dies with the MCP kit's ConformanceHarnessFailed carrying the raw cause. Different defect types in unrelated packages."
+}

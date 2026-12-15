@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9ae6c312743185cb94aeeb44fe5c05abcc602763da58f8067ae500a705169444",
+  "review_key": "similar-code:review:v1:64d861aaf59c5e9d95e52b42b49c2590d512d7d447ad7ea07e1183739ad9c9b2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The review grid computes minimum widths from SkeletonColumn and pins the first column in StickyTable. The list frame uses a fixed Table with ordinary headings. Both already reuse SkeletonBar."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4b2ae372e4dcb05e6a389b260cd68c483c6cb7c07e25fa2f97a36eeb1ae20943",
+  "review_key": "similar-code:review:v1:255647884febcc011dcdb19b762883716638f52270d7833cdfdde559c5f48cd3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The draft row retains a removable quick-filter condition if it cannot be edited. The TanStack row renders nothing when its column is missing."
+}

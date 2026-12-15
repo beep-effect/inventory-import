@@ -14,6 +14,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 import {
   CursorEditReply,
   cursorContextLimit,
+  cursorDeliveryOf,
   cursorReplyOf,
   payloadsOf
 } from "../src/commands/Hook/EditPayload.schema.ts"
@@ -89,6 +90,17 @@ describe("the reply Cursor reads", () => {
 
   it("says nothing when no file said anything", () => {
     expect(cursorReplyOf([])).toEqual(O.none())
+  })
+
+  it("credits only whole replies before the cut, counting silent files and the separator", () => {
+    const first = Str.repeat(cursorContextLimit - 3)("x")
+    const exact = cursorDeliveryOf([O.none(), O.some(first), O.some("y"), O.some("later")])
+    expect(contextOf(exact.line)).toEqual(O.some(`${first}\n\ny`))
+    expect(exact.complete).toBe(3)
+    const clipped = cursorDeliveryOf([O.some(first), O.none(), O.some("yz"), O.some("later")])
+    expect(clipped.line).toEqual(exact.line)
+    expect(clipped.complete).toBe(2)
+    expect(cursorDeliveryOf([O.some(Str.repeat(cursorContextLimit + 1)("z"))]).complete).toBe(0)
   })
 
   it("cuts the words to what Cursor keeps", () => {

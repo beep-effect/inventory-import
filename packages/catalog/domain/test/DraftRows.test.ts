@@ -79,6 +79,7 @@ import type { StepTaken } from "@inventory/catalog-domain/Review/commands/Decide
 import type { DecidedSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import type { NoLongerThere } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import type { PutBackSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { ActivityFact, MatchCount, MatchPart } from "@inventory/kernel/ActivityCatalog"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -823,6 +824,7 @@ const hosted = Effect.gen(function* () {
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
+      Layer.provide(suggestionPassTwins),
       Layer.provide(EveryoneStillIn),
       Layer.provide(Layer.succeedContext(drafts)),
       Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),

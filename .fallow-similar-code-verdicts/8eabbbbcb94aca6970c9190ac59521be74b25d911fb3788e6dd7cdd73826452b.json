@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8eabbbbcb94aca6970c9190ac59521be74b25d911fb3788e6dd7cdd73826452b",
+  "review_key": "similar-code:review:v1:e4e9557987ec62883bac2b79c220846b0f636f56f5041cfb84af5f96c6e406cd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "afterStale replays the supplied decision on the winning tip and returns a refusal even if replay succeeds. claim is one such decision and can return a record to write. Combining them would lose the stale-write fence."
+}

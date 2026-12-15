@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d93147566260d01e1069e8c36007f02b37e8b8eea484060e7552c3d569b1810e",
+  "review_key": "similar-code:review:v1:68bc4368fece0775c775ef23441a80334a5afd16d845173e34b648d4d6170d7f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The slider keeps a faceted span for the open popover. The range editor manages two input drafts and a delayed invalid state for a menu condition."
+}

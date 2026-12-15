@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:51259610e6418b9f1b5eb86ebd67a2990382830ccdbe88e0c740439c52098842",
+  "review_key": "similar-code:review:v1:2bfd94c007e369245e59247a9f08d334a54b0c62783c0a9255fc74c6e4f62ded",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "For /dir/file the export helper returns file while the SBOM fixture returns /dir."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4b290eb8ce09482c54068de4e93133fe62ee58b5d7c35bf6c8bf4bde3b53c3b8",
+  "review_key": "similar-code:review:v1:91b80d445e7170b0767f28dcf6cdc345bb76eb0d706136503be692e0263ab279",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ComboboxClear acts on a combobox with a shared icon button treatment. SelectClear acts on select state and lets callers replace its icon."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:da400b41208d0030d6d1f1cbab5d1e5f42de1167ebcd4d439248c94bbb91016a",
+  "review_key": "similar-code:review:v1:5344a1a72a5c97cff14aee48e38463a905d7b34a0288eefc32dcf9b435d80f7b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnImportIsOpenedAgainOnlyByReopen and EveryChangeHasItsOwnNumber are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

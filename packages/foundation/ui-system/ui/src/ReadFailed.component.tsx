@@ -9,6 +9,7 @@
 import type * as O from "effect/Option"
 
 import { ReferenceLine } from "./ReferenceLine.component.tsx"
+import { screenParts } from "./ScreenParts.data.ts"
 import { Alert, AlertDescription, AlertTitle } from "./components/alert.tsx"
 import { Button } from "./components/button.tsx"
 
@@ -39,7 +40,7 @@ export type ReadFailedProps = {
  */
 export function ReadFailed(props: ReadFailedProps) {
   return (
-    <div className="px-4 sm:px-9">
+    <div className={screenParts.ReadFailed.className}>
       <Alert variant="destructive">
         <AlertTitle>{props.title}</AlertTitle>
         <AlertDescription>

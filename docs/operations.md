@@ -72,6 +72,21 @@ Seen on 2026-11-26: `cf` 1.0.0-rc.4 held one profile, `default`; Alchemy held `d
 belong to the authenticated user". `cf`'s order is from its documentation ("Credential order"), Alchemy's from its
 source at the commit `vendor/alchemy` holds; neither was run against an account.
 
+### Cloudflare CLI consent for isolated staging
+
+Reuse a verified staging profile first. When Cloudflare needs browser consent, use the ChatGPT Chrome
+extension by default for this step. Start the CLI request yourself and claim its new Cloudflare tab in
+the signed-in browser. Never save or share the consent URL or device code.
+
+1. Leave **Grant access to all accounts** off. Select only **Inventory Import Staging** and check the
+   account again on **Review permissions**. Stop if the account or requested permissions differ.
+2. For a staging deploy token update, check that **Account API Token Provisioning** is selected.
+   Cloudflare can show this sensitive permission with its switch off. For the PostgreSQL cutover also
+   verify **Hyperdrive Write** (`query-cache.write`). Keep token provisioning out of the deploy token.
+3. Wait for CLI success. Run `cf auth whoami --profile inventory-staging-hyperdrive` and compare the
+   sole account ID with `STAGING_CLOUDFLARE_ACCOUNT_ID`. Check the scopes, then read back the deploy
+   token's policy and verify access to the staging resource before deploying.
+
 ## The plan
 
 One line for each resource and what a deploy would do to it:

@@ -13,6 +13,8 @@ import type { Columns } from "../values/Columns.value.ts"
 import type { Digest } from "../values/Digest.value.ts"
 import * as AuthorizeConfirmPlanExpiry from "./AuthorizeConfirmPlanExpiry.command.ts"
 import * as ConfirmImport from "./ConfirmImport.command.ts"
+import * as EndSuggestionPass from "./EndSuggestionPass.command.ts"
+import * as ExpireSuggestionPass from "./ExpireSuggestionPass.command.ts"
 import * as MarkItemsTakenBack from "./MarkItemsTakenBack.command.ts"
 import * as MarkItemsWritten from "./MarkItemsWritten.command.ts"
 import * as MatchColumn from "./MatchColumn.command.ts"
@@ -50,6 +52,8 @@ import * as TakeBackImport from "./TakeBackImport.command.ts"
 export const ImportCommand = S.Union([
   MatchColumn.Command,
   RecordSuggestion.Command,
+  EndSuggestionPass.Command,
+  ExpireSuggestionPass.Command,
   ConfirmImport.Command,
   MarkItemsWritten.Command,
   AuthorizeConfirmPlanExpiry.Command,
@@ -74,6 +78,8 @@ export declare namespace ImportCommand {
         readonly opening: number
       }
     | { readonly _tag: "RecordSuggestion"; readonly importId: ImportKey.Encoded }
+    | EndSuggestionPass.Command.Encoded
+    | ExpireSuggestionPass.Command.Encoded
     | {
         readonly _tag: "ConfirmImport"
         readonly importId: ImportKey.Encoded

@@ -1,0 +1,241 @@
+/**
+ * A live read of an import the model refuses asks who is signed in, once per refusal, and stays ended: somebody else or
+ * nobody leaves the page, the same member goes on with nothing more pushed, and a read refused again asks again. A
+ * read that failed any other way asks nothing.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as Effect from "effect/Effect"
+import * as MutableRef from "effect/MutableRef"
+import * as Num from "effect/Number"
+import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as RpcClientError from "effect/rpc/RpcClientError"
+
+import { vi } from "vitest"
+
+import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import { notThere } from "@inventory/catalog-domain/Import/ImportReader.rules"
+import { askedWhenRefused, readerRefused } from "@inventory/catalog-web/Import/ReaderRefused.runtime"
+import { followItemsLeaving } from "@inventory/catalog-web/Items/ItemsArrival.atoms"
+import { memberKey } from "@inventory/client/Member.atoms"
+import { settle } from "@inventory/client/TestWorld"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
+
+import {
+  importNo,
+  itemsModelStart,
+  itemsModelWith,
+  registryOnTestClock,
+  registryStart,
+  viewAt
+} from "../support/catalog.ts"
+import { memberOf, memberStart, sessionStandIn } from "../support/session.ts"
+
+vi.hoisted(() => {
+  Object.assign(globalThis, {
+    window: Object.assign(new EventTarget(), {
+      location: { pathname: "/items", search: "" },
+      history: { replaceState: () => undefined }
+    })
+  })
+})
+
+/** Dana, a member of Prairie: who every page here is opened for. */
+const dana = memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" })
+
+/** A member's acts and history refused: the reader is not a member of the import's organization. */
+const notAMember = NotPermitted.make({ required: "viewer" })
+
+/** The read's connection lost: not a refusal. */
+const lostConnection = RpcClientError.RpcClientError.make({
+  reason: RpcClientError.RpcClientDefect.make({
+    message: "Live read ImportStatus.watch lost its connection",
+    cause: undefined
+  })
+})
+
+/** The session refusing a call: asked about by the model's own atoms, not by this rule. */
+const nobody = NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
+
+describe("whether a live read's failure is the model refusing its reader", () => {
+  it("the view's and the streams' refusals are; a lost connection and a session refusal are not", () => {
+    expect([
+      readerRefused(notThere),
+      readerRefused(notAMember),
+      readerRefused(lostConnection),
+      readerRefused(nobody)
+    ]).toEqual([true, true, false, false])
+  })
+})
+
+/** Dana's page on the test's clock, with no model behind it: the session is counted and answered by the test. */
+const page = Effect.fnUntraced(function* (): Effect.fn.Return<
+  {
+    readonly session: ReturnType<typeof sessionStandIn>
+    /** A live read on this page that ends in `error`: what it failed with, if it failed. */
+    readonly endedIn: (error: unknown) => Effect.Effect<O.Option<unknown>>
+  },
+  never,
+  Scope.Scope
+> {
+  const session = sessionStandIn(dana)
+  const registry = yield* registryOnTestClock({
+    ...registryStart,
+    endpoints: {},
+    signedIn: O.some(session.signedIn),
+    asked: O.some(session.asked)
+  })
+  registry.mount(memberKey)
+  yield* settle
+  return {
+    session,
+    endedIn: (error) =>
+      Stream.fail(error).pipe(
+        askedWhenRefused,
+        Stream.runDrain,
+        Effect.match({ onFailure: (failure) => O.some(failure), onSuccess: () => O.none() }),
+        Effect.provideService(AtomRegistry.AtomRegistry, registry)
+      )
+  }
+})
+
+describe("a live read of an import that ends in a failure", () => {
+  it.effect(
+    "refused by the view: who is signed in is asked once, and the refusal stays the read's failure",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* page()
+      const failure = yield* t.endedIn(notThere)
+      yield* settle
+      expect([failure, t.session.times()]).toEqual([O.some(notThere), 1])
+    })
+  )
+
+  it.effect(
+    "refused by the acts' stream: who is signed in is asked once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* page()
+      const failure = yield* t.endedIn(notAMember)
+      yield* settle
+      expect([failure, t.session.times()]).toEqual([O.some(notAMember), 1])
+    })
+  )
+
+  it.effect(
+    "two reads refused while the session is being asked: asked once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* page()
+      yield* t.endedIn(notThere)
+      yield* settle
+      yield* t.endedIn(notAMember)
+      yield* settle
+      expect(t.session.times()).toBe(1)
+    })
+  )
+
+  it.effect(
+    "a lost connection, or a session refusal: this rule asks nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* page()
+      const lost = yield* t.endedIn(lostConnection)
+      const unsigned = yield* t.endedIn(nobody)
+      yield* settle
+      expect([lost, unsigned, t.session.times(), t.session.left.times]).toEqual([
+        O.some(lostConnection),
+        O.some(nobody),
+        0,
+        0
+      ])
+    })
+  )
+
+  it.effect(
+    "refused where no page reads it: nothing is asked and the refusal is the failure",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const failure = yield* Stream.fail(notThere).pipe(
+        askedWhenRefused,
+        Stream.runDrain,
+        Effect.match({ onFailure: (refused) => O.some(refused), onSuccess: () => O.none() })
+      )
+      expect(failure).toEqual(O.some(notThere))
+    })
+  )
+})
+
+/**
+ * Dana's page following one import's status after a take-back, with the model refusing every watch of it as it refuses
+ * a member removed since their session was read; `opened` counts the watches.
+ */
+const removedWhileFollowing = Effect.fnUntraced(function* (): Effect.fn.Return<
+  {
+    readonly session: ReturnType<typeof sessionStandIn>
+    readonly registry: AtomRegistry.AtomRegistry
+    readonly opened: MutableRef.MutableRef<number>
+    readonly follow: () => void
+  },
+  never,
+  Scope.Scope
+> {
+  const session = sessionStandIn(dana)
+  const opened = MutableRef.make(0)
+  const model = yield* itemsModelWith({
+    ...itemsModelStart,
+    status: () => {
+      MutableRef.update(opened, Num.increment)
+      return Stream.fail(notThere)
+    }
+  })
+  const registry = yield* registryOnTestClock({
+    ...registryStart,
+    endpoints: {},
+    signedIn: O.some(session.signedIn),
+    asked: O.some(session.asked),
+    model: O.some(model),
+    watchedOn: O.some(model)
+  })
+  registry.mount(memberKey)
+  yield* settle
+  const view = viewAt({ id: importNo(91), revision: 12, status: "TakenBack" })
+  return { session, registry, opened, follow: () => followItemsLeaving({ registry, view }) }
+})
+
+describe("a removed person's page that follows an import's status", () => {
+  it.effect(
+    "asks who is signed in once when the watch is refused, and leaves when nobody is",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* removedWhileFollowing()
+      t.follow()
+      yield* settle
+      expect(MutableRef.get(t.opened)).toBeGreaterThan(0)
+      expect([t.session.times(), t.session.left.times]).toEqual([1, 0])
+      yield* t.session.answer(O.none())
+      yield* settle
+      expect([t.session.times(), t.session.left.times]).toEqual([1, 1])
+    })
+  )
+
+  it.effect(
+    "answered as the same member: the page stays, the watch is not opened again, and a watch refused again asks again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* removedWhileFollowing()
+      t.follow()
+      yield* settle
+      const openedFirst = MutableRef.get(t.opened)
+      yield* t.session.answer(dana)
+      yield* settle
+      // The session still names the member: nothing reopens the refused watch, and nobody is asked again by itself.
+      expect([MutableRef.get(t.opened), t.session.times(), t.session.left.times]).toEqual([openedFirst, 1, 0])
+      t.follow()
+      yield* settle
+      expect(MutableRef.get(t.opened)).toBeGreaterThan(openedFirst)
+      expect([t.session.times(), t.session.left.times]).toEqual([2, 0])
+      yield* t.session.answer(O.none())
+      yield* settle
+      expect(t.session.left.times).toBe(1)
+    })
+  )
+})

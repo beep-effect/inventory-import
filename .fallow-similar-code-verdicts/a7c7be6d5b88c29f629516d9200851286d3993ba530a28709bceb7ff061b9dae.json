@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a7c7be6d5b88c29f629516d9200851286d3993ba530a28709bceb7ff061b9dae",
+  "review_key": "similar-code:review:v1:3045f49aabef67f96ee3bc7effe4daf3e73553b5722c43dd9f781c126367ae30",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both return on the first enumerable key. Keep the registry helpers private to row selection and grid cache invalidation so each module can be updated independently."
+}

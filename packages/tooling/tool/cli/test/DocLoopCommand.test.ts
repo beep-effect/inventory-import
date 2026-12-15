@@ -463,4 +463,200 @@ fixtures("docs loop through public command", (spec) => {
       ),
     30_000
   )
+
+  spec.effect(
+    "slices one package cleanly with --under and preserves reviewed hashes for unscoped runs",
+    () => {
+      const sliceAlpha = "packages/sliced/src/alpha/Alpha.rules.ts"
+      const sliceBeta = "packages/sliced/src/beta/Beta.rules.ts"
+      const makeSource = ({ kind, bodyExpr }: { readonly kind: string; readonly bodyExpr: string }) => `/**
+ * Computes the ${kind} reading.
+ *
+ * @category getters
+ */
+export const compute${kind} = (value: number): number => ${bodyExpr}
+
+// The ${kind} output stays deterministic.
+export const ${kind}Stable = true
+`
+      return inTree(
+        {
+          "packages/sliced/package.json": json({ name: "@fixture/sliced" }),
+          "packages/sliced/tsconfig.json": json({ include: ["src"] }),
+          [sliceAlpha]: makeSource({ kind: "Alpha", bodyExpr: "value + 1" }),
+          [sliceBeta]: makeSource({ kind: "Beta", bodyExpr: "value + 1" })
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+          yield* git("init", "-qb", "main")
+          yield* git("config", "user.name", "Test")
+          yield* git("config", "user.email", "test@example.test")
+          yield* git("config", "commit.gpgsign", "false")
+          yield* git("add", "--all")
+          yield* git("commit", "-qm", "initial sliced declarations")
+
+          const read = yield* Layer.build(DocExtractorLive)
+          const extractor = yield* Effect.provideContext(DocExtractor, read)
+          const packages = yield* extractor.packages
+          const pkg = yield* Effect.fromOption(A.findFirst(packages, (entry) => entry.name === "@fixture/sliced"))
+          yield* stalePackage({ pkg, seed: true, write: false, reviewed: [] }).pipe(Effect.provideContext(read))
+          yield* repo.write(repo.join(repo.root, sliceAlpha), makeSource({ kind: "Alpha", bodyExpr: "value + 2" }))
+          yield* repo.write(repo.join(repo.root, sliceBeta), makeSource({ kind: "Beta", bodyExpr: "value + 2" }))
+          yield* git("add", "--all")
+          yield* git("commit", "-qm", "change bodies after seeding")
+
+          const calls = yield* Ref.make(0)
+          const seenTargets = yield* Ref.make<ReadonlyArray<string>>([])
+          const decodeTargets = S.decodeOption(
+            S.fromJsonString(
+              S.Struct({
+                targets: S.Array(S.Struct({ id: S.String, file: S.String, kind: S.String, text: S.String }))
+              })
+            )
+          )
+          const decodeFindings = S.decodeOption(
+            S.fromJsonString(S.Struct({ findings: S.Array(S.Struct({ id: S.String })) }))
+          )
+          const claudeAnswer = Effect.fnUntraced(function* (
+            command: ChildProcess.StandardCommand
+          ): Effect.fn.Return<string, PlatformError.PlatformError> {
+            if (A.contains(command.args, "auth")) return auth
+            if (A.contains(command.args, "--help"))
+              return "--restricted --safe-mode --setting-sources --no-session-persistence --no-chrome --tools --strict-mcp-config --mcp-config --effort --model --json-schema --output-format --system-prompt"
+            const stdin = command.options.stdin
+            const raw = Stream.isStream(stdin) ? yield* stdin.pipe(Stream.decodeText(), Stream.mkString) : ""
+            if (A.some(command.args, (word) => P.isString(word) && Str.includes("Independently verify")(word))) {
+              const parsed = decodeFindings(raw)
+              const findingIds = O.match(parsed, {
+                onNone: () => [],
+                onSome: ({ findings }) => A.map(findings, ({ id }) => id)
+              })
+              return structured({
+                verdicts: A.map(findingIds, (findingId) => ({
+                  findingId,
+                  decision: "Confirmed",
+                  reason: "Adding two creates a new number rather than reading an existing value."
+                }))
+              })
+            }
+            if (A.some(command.args, (word) => P.isString(word) && Str.includes("Resolve the confirmed")(word))) {
+              const parsed = decodeFindings(raw)
+              const findingIds = O.match(parsed, {
+                onNone: () => [],
+                onSome: ({ findings }) => A.map(findings, ({ id }) => id)
+              })
+              return structured({
+                replacements: A.map(findingIds, (id) => ({ id, replacement: "@category converting" }))
+              })
+            }
+            const report = decodeTargets(raw)
+            const targets = O.match(report, { onNone: () => [], onSome: (input) => input.targets })
+            yield* Ref.update(seenTargets, (prior) => [...prior, ...A.map(targets, (target) => target.file)])
+            const findings = A.filterMap(targets, (target) =>
+              target.kind === "DocBlock" && Str.includes("@category getters")(target.text)
+                ? Result.succeed({
+                    id: `cat-${target.file}`,
+                    targetId: target.id,
+                    kind: "WrongCategory",
+                    evidence: "@category getters",
+                    reason: "Adding two produces a new number, so converting fits better."
+                  })
+                : Result.failVoid
+            )
+            return structured({ findings })
+          })
+          const fakeSpawner = ChildProcessSpawner.make(
+            Effect.fnUntraced(function* (
+              command: ChildProcess.Command
+            ): Effect.fn.Return<ChildProcessSpawner.ChildProcessHandle, PlatformError.PlatformError, Scope.Scope> {
+              if (!ChildProcess.isStandardCommand(command) || command.command !== "claude")
+                return yield* spawner.spawn(command)
+              yield* Ref.update(calls, Num.increment)
+              const payload = yield* claudeAnswer(command)
+              return yield* spawner.spawn(
+                ChildProcess.make("printf", ["%s", payload], { stdout: "pipe", stderr: "pipe" })
+              )
+            })
+          )
+          const sliceLoop = (...flags: ReadonlyArray<string>) =>
+            cli(["loop", "@fixture/sliced", "--written-categories", "--apply-only", ...flags]).pipe(
+              Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, fakeSpawner),
+              withEnv({})
+            )
+
+          for (const bad of ["test", "../outside", "src/missing", "src/alph"]) {
+            const failure = yield* Effect.flip(sliceLoop("--under", bad))
+            expect(failure, bad).toBeInstanceOf(Error)
+          }
+          const callsBeforeInvalid = yield* Ref.get(calls)
+          expect(callsBeforeInvalid).toBe(0)
+
+          yield* sliceLoop("--under", "src/alpha")
+          const seenAfterAlpha = yield* Ref.get(seenTargets)
+          expect(seenAfterAlpha).toEqual([sliceAlpha, sliceAlpha])
+          const alphaAfterAlpha = yield* repo.text(repo.join(repo.root, sliceAlpha))
+          expect(alphaAfterAlpha).toContain("@category converting")
+          const betaAfterAlpha = yield* repo.text(repo.join(repo.root, sliceBeta))
+          expect(betaAfterAlpha).toContain("@category getters")
+
+          const staleAfterAlpha = yield* stalePackage({ pkg, seed: false, write: false, reviewed: [] }).pipe(
+            Effect.provideContext(read)
+          )
+          expect(A.map(staleAfterAlpha.candidates, (candidate) => candidate.file)).toEqual([sliceBeta])
+
+          const decodeHashes = S.decodeUnknownEffect(S.fromJsonString(S.Array(S.String)))
+          const proseAlphaJson = yield* repo.text(
+            repo.join(repo.root, "packages/sliced/ledgers/docs-prose-reviewed.json")
+          )
+          const proseAfterAlpha = yield* decodeHashes(proseAlphaJson)
+          const catAlphaJson = yield* repo.text(
+            repo.join(repo.root, "packages/sliced/ledgers/docs-categories-reviewed.json")
+          )
+          const catAfterAlpha = yield* decodeHashes(catAlphaJson)
+          expect(proseAfterAlpha).toHaveLength(1)
+          expect(catAfterAlpha).toHaveLength(1)
+
+          const callsAfterAlpha = yield* Ref.get(calls)
+          yield* sliceLoop("--under", "src/alpha")
+          const callsAfterAlphaRepeat = yield* Ref.get(calls)
+          expect(callsAfterAlphaRepeat).toBe(callsAfterAlpha)
+
+          yield* git("add", "--all")
+          yield* git("commit", "-qm", "land alpha slice review")
+
+          yield* Ref.set(seenTargets, [])
+          yield* sliceLoop()
+          const seenAfterBeta = yield* Ref.get(seenTargets)
+          expect(seenAfterBeta).toEqual([sliceBeta, sliceBeta])
+          const betaAfterBeta = yield* repo.text(repo.join(repo.root, sliceBeta))
+          expect(betaAfterBeta).toContain("@category converting")
+
+          const staleAfterBeta = yield* stalePackage({ pkg, seed: false, write: false, reviewed: [] }).pipe(
+            Effect.provideContext(read)
+          )
+          expect(staleAfterBeta.candidates).toEqual([])
+
+          const proseBetaJson = yield* repo.text(
+            repo.join(repo.root, "packages/sliced/ledgers/docs-prose-reviewed.json")
+          )
+          const proseAfterBeta = yield* decodeHashes(proseBetaJson)
+          const catBetaJson = yield* repo.text(
+            repo.join(repo.root, "packages/sliced/ledgers/docs-categories-reviewed.json")
+          )
+          const catAfterBeta = yield* decodeHashes(catBetaJson)
+          expect(proseAfterBeta).toEqual(expect.arrayContaining([...proseAfterAlpha]))
+          expect(catAfterBeta).toEqual(expect.arrayContaining([...catAfterAlpha]))
+          expect(proseAfterBeta).toHaveLength(2)
+          expect(catAfterBeta).toHaveLength(2)
+
+          const callsAfterBeta = yield* Ref.get(calls)
+          yield* sliceLoop()
+          const callsAfterBetaRepeat = yield* Ref.get(calls)
+          expect(callsAfterBetaRepeat).toBe(callsAfterBeta)
+        })
+      )
+    },
+    60_000
+  )
 })

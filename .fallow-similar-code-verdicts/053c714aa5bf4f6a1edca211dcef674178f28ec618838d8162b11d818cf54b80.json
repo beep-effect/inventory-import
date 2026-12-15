@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:053c714aa5bf4f6a1edca211dcef674178f28ec618838d8162b11d818cf54b80",
+  "review_key": "similar-code:review:v1:c2d0ea3e97422be86f24b70fd184eedf6f22274c8818e61a6dbd9c99f3097991",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "EveryChangeHasItsOwnNumber and OnlyOnePassRunsAtATime are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

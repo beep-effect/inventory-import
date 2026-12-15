@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8bb0ca1d2c11e923a6f55e3901ed07e4c7af9e649a83ee8b21870fd5b9f669e8",
+  "review_key": "similar-code:review:v1:e932e58663c75673e6db3f7224509a8ce4fc67730216bd4e4f159e670601a45a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both provide a layer for a scoped effect. NLP scopes Layer.build implicitly while the journal test passes an explicit scope to buildWithScope. Keep test lifetimes local to each package."
+}

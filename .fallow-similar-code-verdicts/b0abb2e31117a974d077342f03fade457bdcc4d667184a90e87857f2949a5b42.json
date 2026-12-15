@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b0abb2e31117a974d077342f03fade457bdcc4d667184a90e87857f2949a5b42",
+  "review_key": "similar-code:review:v1:696069ae5f21a4537edac15666a18c781c7ca35d003b0229699cb458d6d06577",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "optionalDefect retains stack data and overrides equivalence. optionalCap applies positive integer validation."
+}

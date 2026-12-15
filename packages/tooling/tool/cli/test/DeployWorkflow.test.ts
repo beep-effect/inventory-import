@@ -266,7 +266,6 @@ layer(here)("the deploy workflow", (it) => {
           "secrets.STAGING_CLOUDFLARE_API_TOKEN",
           "secrets.STAGING_TEST_ACCOUNT_PASSWORD",
           "secrets.TELEMETRY_COLLECTOR_AUTHORIZATION",
-          "vars.DOCS_PUBLIC_HOSTNAME",
           "vars.PREVIEW_CLOUDFLARE_ACCOUNT_ID",
           "vars.PRODUCTION_CLOUDFLARE_ACCOUNT_ID",
           "vars.STAGING_AUTH_NEON_ORG",
@@ -634,8 +633,7 @@ layer(here)("the deploy workflow", (it) => {
           STAGING_AUTH_STORE: "${{ vars.STAGING_AUTH_STORE || 'D1' }}",
           STAGING_AUTH_NEON_ORG: "${{ vars.STAGING_AUTH_NEON_ORG }}",
           NEON_API_KEY: "${{ secrets.NEON_API_KEY }}",
-          ...telemetry,
-          DOCS_PUBLIC_HOSTNAME: "${{ vars.DOCS_PUBLIC_HOSTNAME }}"
+          ...telemetry
         },
         "release-tag": {},
         production: {
@@ -729,6 +727,23 @@ layer(here)("the deploy workflow", (it) => {
                 description: "Fail one job on purpose, to rehearse a red night. It stops merges until a green night.",
                 type: "boolean",
                 default: false
+              },
+              rehearse_relevance: {
+                description:
+                  "Run the weekly relevance report and open or comment on the ci-relevance issue on purpose, without blocking merges.",
+                type: "boolean",
+                default: false
+              },
+              relevance_since: {
+                description:
+                  "Optional ISO 8601 start instant for the relevance rehearsal window (default 7 days before now).",
+                type: "string",
+                default: ""
+              },
+              relevance_until: {
+                description: "Optional ISO 8601 end instant for the relevance rehearsal window (default now).",
+                type: "string",
+                default: ""
               }
             }
           }
@@ -761,6 +776,94 @@ layer(here)("the deploy workflow", (it) => {
       expect(O.map(asked, (index) => steps[index]?.run)).toEqual(O.some("bun run beep ci tested-main"))
       expect(O.flatMap(asked, (index) => O.fromUndefinedOr(steps[index + 1]?.name))).toEqual(
         O.some(`${TESTED_MAIN_STEP}\${{ steps.tested.outputs.main }}`)
+      )
+    })
+  )
+
+  it.effect(
+    "the weekly relevance job warms its cache every night and rehearsal without blocking merges or the red-night issue",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
+      const source = yield* text("ci.yml")
+      const ci = yield* S.decodeUnknownEffect(
+        S.Struct({
+          jobs: S.Struct({
+            night: S.Struct({ needs: S.Array(S.String) }),
+            relevance: S.Struct({
+              name: S.String,
+              if: S.String,
+              "runs-on": S.String,
+              "timeout-minutes": S.Int,
+              permissions: S.Record(S.String, S.String),
+              steps: S.Array(
+                S.Struct({
+                  name: S.optionalKey(S.String),
+                  if: S.optionalKey(S.String),
+                  uses: S.optionalKey(S.String),
+                  run: S.optionalKey(S.String),
+                  "continue-on-error": S.optionalKey(S.Boolean),
+                  with: S.optionalKey(S.Record(S.String, S.Unknown)),
+                  env: S.optionalKey(S.Record(S.String, S.String))
+                })
+              )
+            })
+          })
+        })
+      )(parse(source))
+      expect(ci.jobs.night.needs).not.toContain("relevance")
+      const job = ci.jobs.relevance
+      expect(job.name).toBe("Weekly CI relevance")
+      expect(job.if).toBe(
+        "${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}"
+      )
+      expect(job.permissions).toEqual({
+        contents: "read",
+        actions: "read",
+        "pull-requests": "read",
+        issues: "write"
+      })
+      const restore = A.findFirst(job.steps, (step) => step.name === "Restore the relevance cache")
+      const run = A.findFirst(job.steps, (step) => step.name === "Warm the relevance cache and check the weekly line")
+      const save = A.findFirst(job.steps, (step) => step.name === "Save the relevance cache")
+      expect(O.map(restore, (step) => ({ uses: step.uses, with: step.with }))).toEqual(
+        O.some({
+          uses: "actions/cache/restore@v6",
+          with: {
+            path: "~/.cache/beep/ci-census\n~/.cache/beep/ci-relevance\n",
+            key: "ci-relevance-cache-${{ github.run_id }}",
+            "restore-keys": "ci-relevance-cache-\n"
+          }
+        })
+      )
+      expect(
+        O.map(run, (step) => ({
+          continueOnError: step["continue-on-error"],
+          run: step.run,
+          xdg: step.env?.XDG_CACHE_HOME
+        }))
+      ).toEqual(
+        O.some({
+          continueOnError: true,
+          run: "bun run beep ci relevance-weekly --budget 800",
+          xdg: ""
+        })
+      )
+      expect(
+        O.map(save, (step) => ({
+          uses: step.uses,
+          continueOnError: step["continue-on-error"],
+          if: step.if,
+          with: step.with
+        }))
+      ).toEqual(
+        O.some({
+          uses: "actions/cache/save@v6",
+          continueOnError: true,
+          if: "${{ !cancelled() }}",
+          with: {
+            path: "~/.cache/beep/ci-census\n~/.cache/beep/ci-relevance\n",
+            key: "ci-relevance-cache-${{ github.run_id }}"
+          }
+        })
       )
     })
   )

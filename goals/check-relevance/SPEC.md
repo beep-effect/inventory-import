@@ -83,7 +83,7 @@ billed minutes, and most of that waste is already held by [check-selection](../c
       one: read from `#1671`, `#1786`, and `#1821`.
 - [x] A pull request that changes the app starts the preview, and one that changes code starts the Fallow audit, as
       before: read from their checks.
-- [ ] The weekly step ran once on a week made to exceed the line on purpose and opened the issue naming the jobs.
+- [x] The weekly step ran once on a week made to exceed the line on purpose and opened the issue naming the jobs (run `49614578506`, issue `#1921`, closed after rehearsal).
 - [ ] The "after" week is at most 10% irrelevant, and its documents-only changes cost at most 5 billed minutes
       each at the median, written in PLAN beside the "before" week.
 - [x] `docs/commands.md`, `docs/verify.md` and `docs/standards/engineering.md` say what the report is and what a
@@ -117,3 +117,7 @@ Answered by Benjamin by dialog on 2026-12-09, in
 21. [Merge groups and merge-queue pushes select partitions and tasks by the plan](../../explorations/check-selection/decisions/2026-12-15-merge-group-and-queue-pushes-select-by-plan.md).
 22. [The weekly relevance report warms its cache nightly before Monday's report](../../explorations/check-selection/decisions/2026-12-15-weekly-relevance-warms-cache-nightly.md).
 23. [SPEC Box 7 counts The plan of this run as the one work runner beside the two gate checks](../../explorations/check-selection/decisions/2026-12-15-spec-box-7-counts-one-work-runner.md).
+24. [Split tracks for 2026-12-17 and ~2026-12-22](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md).
+25. [Leave rehearse_relevance coupled during the Dec 15–22 measurement week](../../explorations/check-selection/decisions/2026-12-15-leave-rehearse-relevance-coupled-during-measurement-week.md).
+26. [Wait for organic single-file PRs through ~2026-12-22](../../explorations/check-selection/decisions/2026-12-15-wait-for-organic-single-file-prs-until-step-6.md).
+27. [Defer the local-run line and Relevance.rules.ts cleanup until after step 6](../../explorations/check-selection/decisions/2026-12-15-defer-local-line-and-unmapped-notes-until-step-6.md).

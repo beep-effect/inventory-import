@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:34629ed58179c1bc33610d7a52a352750a818315309b82b4327ffa335d4009c7",
+  "review_key": "similar-code:review:v1:694053b8887a45191cb9c2e9548eaf1cd76747e3dcbef49a025c1c25429e99c2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sweepOf indexes threads and computes the main comparison once per report, then calls sweepRowOf for each head. sweepRowOf classifies one pull request and resolves its owner. They already share row construction."
+}

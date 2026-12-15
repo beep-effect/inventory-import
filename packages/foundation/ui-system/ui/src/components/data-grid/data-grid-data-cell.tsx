@@ -17,6 +17,7 @@ import type { Cell, RowData } from "@tanstack/react-table"
 import { flexRender } from "@tanstack/react-table"
 import * as React from "react"
 
+import { kitChoices } from "@inventory/ui/KitChoices.data"
 import { DataGridCell } from "@inventory/ui/components/data-grid/data-grid-cell"
 import { DataGridCellPreview } from "@inventory/ui/components/data-grid/data-grid-cell-preview"
 import {
@@ -161,7 +162,7 @@ function DataGridDataCellImpl<TData extends RowData>({ isScrolling, ...props }: 
     )
   }
 
-  const variant = cell.column.columnDef.meta?.variant ?? "text"
+  const variant = cell.column.columnDef.meta?.variant ?? kitChoices.dataGridDataCell.initial
 
   type CellComponent = React.ComponentType<DataGridCellProps<TData>>
 

@@ -1,53 +1,22 @@
-import { cn } from "cn"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { layoutParts } from "@inventory/ui/components/LayoutParts.data"
 
-function Card({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="card"
-      className={cn("flex flex-col gap-6 rounded-lg border bg-card py-6 text-card-foreground", className)}
-      {...props}
-    />
-  )
-}
+const Card = styledPart("div")({ ...layoutParts.Card, attributes: { "data-slot": "card" } })
 
-function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="card-header"
-      className={cn(
-        "@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-6 has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-6",
-        className
-      )}
-      {...props}
-    />
-  )
-}
+const CardHeader = styledPart("div")({ ...layoutParts.CardHeader, attributes: { "data-slot": "card-header" } })
 
-function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="card-title" className={cn("leading-none font-semibold", className)} {...props} />
-}
+const CardTitle = styledPart("div")({ ...layoutParts.CardTitle, attributes: { "data-slot": "card-title" } })
 
-function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="card-description" className={cn("text-sm text-muted-foreground", className)} {...props} />
-}
+const CardDescription = styledPart("div")({
+  ...layoutParts.CardDescription,
+  attributes: { "data-slot": "card-description" }
+})
 
-function CardAction({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="card-action"
-      className={cn("col-start-2 row-span-2 row-start-1 self-start justify-self-end", className)}
-      {...props}
-    />
-  )
-}
+const CardAction = styledPart("div")({ ...layoutParts.CardAction, attributes: { "data-slot": "card-action" } })
 
-function CardContent({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="card-content" className={cn("px-6", className)} {...props} />
-}
+const CardContent = styledPart("div")({ ...layoutParts.CardContent, attributes: { "data-slot": "card-content" } })
 
-function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="card-footer" className={cn("flex items-center px-6 [.border-t]:pt-6", className)} {...props} />
-}
+const CardFooter = styledPart("div")({ ...layoutParts.CardFooter, attributes: { "data-slot": "card-footer" } })
 
 export {
   /**

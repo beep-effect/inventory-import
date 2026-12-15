@@ -14,6 +14,7 @@ import type * as React from "react"
 
 import { sourceWordsFor } from "./ProposalSource.rules.ts"
 import { changeStateWords } from "./ProposedValue.data.ts"
+import { screenParts } from "./ScreenParts.data.ts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "./components/tooltip.tsx"
 import { ChangeState } from "./values/ChangeState.value.ts"
 import { ProposalSource } from "./values/ProposalSource.value.ts"
@@ -46,7 +47,7 @@ export function ProposedValueSource(props: ProposedValueSourceProps) {
         onSome: (translatedTip) => ({ hidden, tip: translatedTip })
       })
   })
-  const hidden = <span className="sr-only"> ({copy.hidden})</span>
+  const hidden = <span className={screenParts.ProposedValueSource.className}> ({copy.hidden})</span>
   const shown = (icon: React.ReactNode) => (
     // The hidden words name the mark; the tip adds to them, from the first server-rendered HTML on.
     <Tooltip type="description">
@@ -86,7 +87,7 @@ export type ProposedValueChipProps = {
  */
 export function ProposedValueChip(props: ProposedValueChipProps) {
   return O.exists(O.fromUndefinedOr(props.state), ChangeState.is.Accepted) ? (
-    <span className="inline-flex h-5 max-w-full min-w-0 items-center gap-1 rounded-chip bg-success px-1.5 font-medium text-success-foreground">
+    <span className={screenParts.ProposedValueChip.className}>
       <span className="truncate">{props.children}</span>
       <CheckIcon aria-hidden className="size-3 shrink-0" />
     </span>
@@ -133,7 +134,7 @@ export function ProposedValue(props: ProposedValueProps) {
   const mark = props.source === undefined ? null : <ProposedValueSource source={props.source} />
   const chip = (state: Exclude<ChangeState, "Applied">) => (
     <>
-      <ArrowRightIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
+      <ArrowRightIcon aria-hidden className={screenParts.ProposedValue.className} />
       <ins className="shrink-0 no-underline">
         <span className="sr-only">{changeStateWords[state]} </span>
         <ProposedValueChip state={state}>

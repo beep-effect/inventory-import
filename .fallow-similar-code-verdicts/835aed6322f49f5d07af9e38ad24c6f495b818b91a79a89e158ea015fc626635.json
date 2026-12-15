@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:835aed6322f49f5d07af9e38ad24c6f495b818b91a79a89e158ea015fc626635",
+  "review_key": "similar-code:review:v1:e0b45e1d7b3d5d3bb776fb03c247d9d8c3761b4fac5c0be5ac31932efc9458b7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "EveryChangeHasItsOwnNumber and TheMatchingMovesOnlyOnAnOpenImport are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}
