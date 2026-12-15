@@ -282,7 +282,7 @@ describe("documentation laws", () => {
 describe("companion reference tags", () => {
   const forward = "@see {@link SeedAccount.Encoded} for the fields supplied before deriving the key."
   const reverse = "@see {@link SeedAccount} for the schema that derives the key."
-  const compare = (lines: ReadonlyArray<string>, back = reverse) => {
+  const compare = ({ lines, back = reverse }: { readonly lines: ReadonlyArray<string>; readonly back?: string }) => {
     const source = `
 export declare namespace MemoryAccount { export interface Encoded { email: string } }
 ${block("A new account.", "", ...lines)}
@@ -307,7 +307,7 @@ export declare namespace SeedAccount {
   }
 
   it("reports each absent direction at its declaration", () => {
-    const { findings, source } = compare([], "")
+    const { findings, source } = compare({ lines: [], back: "" })
     expect(A.map(findings, ({ file, offset, direction, expected }) => [file, offset, direction, expected])).toEqual([
       [
         file,
@@ -320,9 +320,11 @@ export declare namespace SeedAccount {
   })
 
   it("reports the resolved wrong owner even with the right label and a second link in the purpose", () => {
-    const result = compare([
-      "@see {@link MemoryAccount.Encoded | SeedAccount.Encoded} for comparison with {@link SeedAccount.Encoded}."
-    ])
+    const result = compare({
+      lines: [
+        "@see {@link MemoryAccount.Encoded | SeedAccount.Encoded} for comparison with {@link SeedAccount.Encoded}."
+      ]
+    })
     expect(result.strict).toEqual([])
     expect(result.findings).toMatchObject([
       {
@@ -339,7 +341,7 @@ export declare namespace SeedAccount {
       ["Read {@link SeedAccount.Encoded}."],
       ["```ts", forward, "```"]
     ]
-    expect(A.map(cases, (lines) => A.map(compare(lines).findings, (finding) => finding.rule))).toEqual([
+    expect(A.map(cases, (lines) => A.map(compare({ lines }).findings, (finding) => finding.rule))).toEqual([
       ["doc-companion-missing"],
       ["doc-companion-missing"],
       ["doc-companion-missing"]
@@ -347,13 +349,13 @@ export declare namespace SeedAccount {
   })
 
   it("keeps strict validity and requires a purpose", () => {
-    const result = compare(["@see {@link SeedAccount.Encoded} for"])
+    const result = compare({ lines: ["@see {@link SeedAccount.Encoded} for"] })
     expect(result.strict).toHaveLength(1)
     expect(result.findings).toMatchObject([{ rule: "doc-companion-missing" }])
   })
 
   it("covers reciprocal links and flags a repeated destination for review", () => {
-    expect(compare([forward]).findings).toEqual([])
-    expect(compare([forward, forward]).findings).toMatchObject([{ rule: "doc-companion-duplicate" }])
+    expect(compare({ lines: [forward] }).findings).toEqual([])
+    expect(compare({ lines: [forward, forward] }).findings).toMatchObject([{ rule: "doc-companion-duplicate" }])
   })
 })
