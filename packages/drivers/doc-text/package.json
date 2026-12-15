@@ -7,6 +7,8 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
+    "./DocText": "./src/DocText.service.ts",
+    "./DocTextError": "./src/DocText.errors.ts",
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -20,12 +22,21 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@beep/file-processing": "workspace:*",
     "@beep/identity": "workspace:*",
-    "effect": "catalog:"
+    "@beep/schema": "workspace:*",
+    "@beep/utils": "workspace:*",
+    "effect": "catalog:",
+    "fflate": "catalog:",
+    "mammoth": "catalog:",
+    "saxes": "catalog:",
+    "unpdf": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
+    "docx": "catalog:",
+    "pdf-lib": "catalog:",
     "vitest": "catalog:"
   },
   "beep": {
