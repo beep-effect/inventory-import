@@ -72,3 +72,23 @@ passes through its caller's `id`. The law checks declarations using the exported
 In `packages/foundation/capability/mcp-kit/src/SanitizedSpan.ts`, `toolHandlerKey` passes `tool.id`
 to both the Effect Tool handler lookup and registration. Changing it would disconnect those handlers.
 Tests reject a literal in either adapter and the same parameter forwarding in an unrelated file.
+
+## Acceptance results
+
+[PR #1806](https://github.com/beep-effect/inventory-import/pull/1806) merged at `951d542948`.
+The inventory above describes the opening baseline. Both stored keys survived the migration unchanged.
+
+- The identity package passed its type check and 17 focused tests. The full run reported 24 passed and
+  one skipped in that package. The tests pin literal output and reject invalid or widened names.
+- Catalog passed 611 tests and usage passed 66. Both suites use historical key literals independent of the
+  composer to restore synthetic command metadata, live attachments and scheduled payloads. No production
+  data was used.
+- The CLI identity suite passed 208 tests. Its temporary package feeds a raw request context key to
+  `identityLaw(check)` and expects `Actor.ts:5 R5`. The repair tests check byte preservation, refusal of
+  ambiguous rewrites and a clean second pass. The generator suite passed 58 tests.
+- The local `bun run check` passed 603 tasks after migration, before the Fallow refactor. After integrating
+  the new adapters, `bun run beep laws identity` reported zero files changed and `bun run beep docs check`
+  passed for 3,255 documents.
+- [Hosted CI on the final head](https://github.com/beep-effect/inventory-import/actions/runs/49518396807)
+  passed on `51ef3d665c`, including the root laws, Fallow audit and similar-code review. The merge queue
+  then tested integration with the newer main branch.
