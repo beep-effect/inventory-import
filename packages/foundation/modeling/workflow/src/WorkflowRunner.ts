@@ -13,6 +13,7 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Activity from "effect/workflow/Activity"
 import * as Workflow from "effect/workflow/Workflow"
@@ -37,7 +38,8 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * The idempotency key is the run, the step index and the event, so offering one event at one step is one execution.
+ * The first submission uses the run, step index and event as its key. A refusal or an invalid payload leaves the
+ * step unchanged and advances the attempt for that event. A corrected submission then gets a fresh execution.
  *
  * **Gotchas**
  *
@@ -51,11 +53,17 @@ export const CustomerRun = Workflow.make("CustomerRun", {
     run: S.NonEmptyString,
     event: S.NonEmptyString,
     payload: S.Unknown,
-    step: S.Int
+    step: S.Int,
+    attempt: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
+      S.annotateKey({ description: "Prior refusals of this event at this step" }),
+      S.withConstructorDefault(Effect.succeed(0)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(0))
+    )
   },
   success: StepOutcome,
   error: S.Union([RunNotFound, EventRejected, CatalogMiss]),
-  idempotencyKey: (payload) => `${payload.run}/${payload.step}/${payload.event}`
+  idempotencyKey: ({ run, step, event, attempt }) =>
+    attempt === 0 ? `${run}/${step}/${event}` : `retry/${attempt}/${run}/${step}/${event}`
 })
 
 const ActivityFailure = S.Union([CatalogMiss, S.String])
@@ -421,7 +429,8 @@ export interface WorkflowRunnerShape {
 }
 
 /**
- * The runner of a customer's workflow, in memory.
+ * Runs a customer's workflow in memory or on the saga engine. Both runners accept a corrected submission
+ * after a guard refuses an event or its payload fails to decode. Only a taken transition enters the history.
  *
  * @category services
  */
@@ -496,6 +505,7 @@ export class WorkflowRunner extends Context.Service<WorkflowRunner, WorkflowRunn
       const definitions = yield* WorkflowDefinitions
       const engine = yield* WorkflowEngine.WorkflowEngine
       const opened = openRuns()
+      const refusals = MutableHashMap.empty<string, MutableHashMap.MutableHashMap<string, number>>()
       yield* engine.register(
         CustomerRun,
         Effect.fnUntraced(function* (
@@ -539,12 +549,34 @@ export class WorkflowRunner extends Context.Service<WorkflowRunner, WorkflowRunn
           asked: SendRequest
         ): Effect.fn.Return<StepOutcome, RunNotFound | EventRejected | CatalogMiss> {
           const snapshot = yield* opened.read(asked.self)
-          return yield* CustomerRun.execute({
+          const submission = {
             run: asked.self,
             event: asked.name,
             payload: asked.payload,
             step: snapshot.steps.length
-          }).pipe(Effect.provideService(WorkflowEngine.WorkflowEngine, engine))
+          }
+          const attempts = MutableHashMap.get(refusals, asked.self)
+          const request = attempts.pipe(
+            O.flatMap(MutableHashMap.get(asked.name)),
+            O.match({
+              onNone: () => CustomerRun.payloadSchema.make(submission),
+              onSome: (attempt) => CustomerRun.payloadSchema.make({ ...submission, attempt })
+            })
+          )
+          // Only refusals before any action are safe to retry. Failed activities keep their journal.
+          const refused = Effect.sync(() => {
+            const current = MutableHashMap.get(refusals, asked.self)
+            const events = O.isSome(current) ? current.value : MutableHashMap.empty<string, number>()
+            MutableHashMap.set(events, asked.name, request.attempt + 1)
+            MutableHashMap.set(refusals, asked.self, events)
+          })
+          const outcome = yield* CustomerRun.execute(request).pipe(
+            Effect.provideService(WorkflowEngine.WorkflowEngine, engine),
+            Effect.tapErrorTag("EventRejected", () => refused)
+          )
+          if (StepOutcome.guards.Refused(outcome)) yield* refused
+          else MutableHashMap.remove(refusals, asked.self)
+          return outcome
         })
       )
       const read: WorkflowRunnerShape["read"] = opened.read
