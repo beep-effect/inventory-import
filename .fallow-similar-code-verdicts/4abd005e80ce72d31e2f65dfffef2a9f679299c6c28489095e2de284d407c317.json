@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4abd005e80ce72d31e2f65dfffef2a9f679299c6c28489095e2de284d407c317",
+  "review_key": "similar-code:review:v1:9f427ccef923533976ae61a8063ed563a10131922dec40c483171dcd01c8844c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyAnEditChangesTheAisleLabel and AnEditHoldsWhatItSaysOnlyOnTheVersionItNames are separate rules of the catalog's model: each says one thing of one command (or of one kind of act), the prover proves each on its own and the lock names each, so a failing one names what broke. They share the guard shape every rule of the model has (the command's guard, then the state's), not a behaviour."
+}

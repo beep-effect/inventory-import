@@ -56,7 +56,12 @@ import { Handlers } from "./App.handlers.ts"
 import { ModelLive } from "./Model.layer.ts"
 import { ModelRoute } from "./Model.route.ts"
 import type { Models } from "./Models.service.ts"
-import { ImportCommandsOverCatalog, ModelAllowanceOverUsage, StageUploadOverCatalog } from "./Models.service.ts"
+import {
+  ImportCommandsOverCatalog,
+  ItemCommandsOverCatalog,
+  ModelAllowanceOverUsage,
+  StageUploadOverCatalog
+} from "./Models.service.ts"
 import * as Observability from "./Observability.layer.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
 import { SameOriginLive } from "./SameOrigin.layer.ts"
@@ -233,6 +238,8 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   const mcpItems = McpItemsFromImports.pipe(Layer.provide(catalog))
   // Confirm, Take back and Remove send their commands to the catalog's model, reading its rows and plans on D1.
   const commands = ImportCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(reach, catalog, CatalogStoresD1)))
+  // An item's edit is sent to the catalog's model after D1's write, on the version its rows hold.
+  const itemCommands = ItemCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(reach, CatalogStoresD1)))
   return Layer.mergeAll(
     base,
     reach,
@@ -240,7 +247,8 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
     StageUploadOverCatalog.pipe(Layer.provide(reach)),
     catalog,
     mcpItems,
-    commands
+    commands,
+    itemCommands
   )
 }
 

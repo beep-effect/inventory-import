@@ -2,8 +2,10 @@
  * One item's life as stories on the model in memory: an import's confirm creates it, a second create adds nothing, a
  * later import replaces it only on the version its plan saw, and a take-back removes what its import created and puts
  * back what it replaced, each only while the item is as that import left it. An item changed since is kept and the
- * answer says so. No rule of the model holds that a valid create, replace, restore or removal is taken; these stories
- * do, and `StoryCoverage.test.ts` fails on a command or a rejection of the item that none of them names.
+ * answer says so. A person's edit changes the record and the aisle label only on the version it names, and is refused
+ * `ItemChanged`, carrying the item as it is, on any other. No rule of the model holds that a valid create, replace,
+ * restore, removal or edit is taken; these stories do, and `StoryCoverage.test.ts` fails on a command or a rejection
+ * of the item that none of them names.
  *
  * The one thing not to break: a story fails on a rejection no `rejected` names and on an event no `then` names, so a
  * step that must record nothing is followed by a `then` with no event.
@@ -23,11 +25,14 @@ import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
+import { ItemChanged } from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import * as RemoveItem from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
 import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
 import { ChangedSince } from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
 import * as RestoreItem from "@inventory/catalog-domain/Item/commands/RestoreItem.command"
 import * as ItemCreated from "@inventory/catalog-domain/Item/events/ItemCreated.event"
+import * as ItemEdited from "@inventory/catalog-domain/Item/events/ItemEdited.event"
 import * as ItemRemoved from "@inventory/catalog-domain/Item/events/ItemRemoved.event"
 import * as ItemReplaced from "@inventory/catalog-domain/Item/events/ItemReplaced.event"
 import * as ItemRestored from "@inventory/catalog-domain/Item/events/ItemRestored.event"
@@ -136,12 +141,35 @@ const restore = RestoreItem.Command.make({
 /** The take-back of the first import: remove the bolt, if it is still at `v1`. */
 const remove = RemoveItem.Command.make({ ...prairie, after: "v1", importId: first })
 
+// The record after a person's edit of the first import's bolt: a new name and cost.
+const asEdited = '{"sku":"BLT-0042","name":"Steel Bolt, zinc plated","unitCost":"3.1"}'
+/** A person's edit of the bolt they saw at `v1`: a new record, kept in aisle A-12, as version `e1`. */
+const edit = EditItem.Command.make({
+  ...prairie,
+  expect: "v1",
+  fields: asEdited,
+  aisle: "A-12",
+  version: "e1"
+})
+/** What that edit records when `by` sends it. */
+const edited = (by: Actor) => ItemEdited.Event.make({ fields: asEdited, aisle: "A-12", version: "e1", by: by.memberId })
+/** The bolt after that edit. */
+const storedAsEdited = {
+  status: "Stored",
+  organizationId: "org_prairie",
+  createdBy: "ana",
+  fields: asEdited,
+  aisle: "A-12",
+  version: "e1"
+} as const
+
 /** The bolt as the first import created it. */
 const storedAsFirst = {
   status: "Stored",
   organizationId: "org_prairie",
   createdBy: "ana",
   fields: asFirst,
+  aisle: "",
   version: "v1"
 } as const
 
@@ -232,6 +260,8 @@ it.effect("a viewer creates, replaces, restores and removes nothing", () =>
     Story.rejected(NotPermitted.make({ required: "editor" })),
     Story.when(remove),
     Story.rejected(NotPermitted.make({ required: "editor" })),
+    Story.when(edit),
+    Story.rejected(NotPermitted.make({ required: "editor" })),
     Story.then(bolt),
     Story.state(bolt, storedAsFirst)
   )
@@ -256,6 +286,8 @@ it.effect("a member of another organization is answered as for an item that is n
     Story.when(restore),
     Story.rejected(ItemNotFound.make({})),
     Story.when(remove),
+    Story.rejected(ItemNotFound.make({})),
+    Story.when(edit),
     Story.rejected(ItemNotFound.make({})),
     Story.then(bolt),
     Story.state(bolt, storedAsFirst),
@@ -485,4 +517,150 @@ it.effect(
         version: "v4"
       })
     )
+)
+
+it.effect(
+  "an edit on the version the person saw changes the record, the aisle label and the version, and says who",
+  () =>
+    story(
+      Story.provide(CurrentActor, ana),
+      Story.when(create),
+      Story.then(bolt, created(ana)),
+      Story.provide(CurrentActor, dana),
+      Story.when(edit),
+      Story.then(bolt, edited(dana)),
+      // Who created it stays: Ana.
+      Story.state(bolt, storedAsEdited)
+    )
+)
+
+it.effect("the same edit sent again, after it was taken, records nothing and is not refused", () =>
+  story(
+    Story.provide(CurrentActor, ana),
+    Story.when(create),
+    Story.then(bolt, created(ana)),
+    Story.when(edit),
+    Story.then(bolt, edited(ana)),
+    // The item is at e1 now and the edit names v1: it already says what the edit says.
+    Story.when(edit),
+    Story.then(bolt),
+    Story.state(bolt, storedAsEdited)
+  )
+)
+
+it.effect(
+  "an edit made on a version someone has changed since is refused ItemChanged, carrying the item as it is",
+  () =>
+    story(
+      Story.provide(CurrentActor, ana),
+      Story.when(create),
+      Story.then(bolt, created(ana)),
+      Story.when(edit),
+      Story.then(bolt, edited(ana)),
+      // Dana was still looking at v1 when she changed the cost.
+      Story.provide(CurrentActor, dana),
+      Story.when(
+        EditItem.Command.make({
+          ...prairie,
+          expect: "v1",
+          fields: asThird,
+          aisle: "",
+          version: "e2"
+        })
+      ),
+      Story.rejected(ItemChanged.make({ fields: asEdited, aisle: "A-12", version: "e1" })),
+      Story.then(bolt),
+      Story.state(bolt, storedAsEdited),
+      // Made again on what is there, it is taken; an edit may take the aisle label away.
+      Story.when(
+        EditItem.Command.make({
+          ...prairie,
+          expect: "e1",
+          fields: asThird,
+          aisle: "",
+          version: "e2"
+        })
+      ),
+      Story.then(bolt, ItemEdited.Event.make({ fields: asThird, aisle: "", version: "e2", by: "dana" })),
+      Story.state(bolt, { status: "Stored", createdBy: "ana", fields: asThird, aisle: "", version: "e2" })
+    )
+)
+
+it.effect("an item that was never created, or that a take-back removed, is not edited", () =>
+  story(
+    Story.provide(CurrentActor, ana),
+    Story.when(edit),
+    Story.rejected(ItemNotFound.make({})),
+    Story.then(bolt),
+    Story.state(bolt, { status: "Absent" }),
+    Story.when(create),
+    Story.then(bolt, created(ana)),
+    Story.when(remove),
+    Story.then(bolt, ItemRemoved.Event.make({ importId: first })),
+    Story.replied({ outcome: "Removed" } as const),
+    Story.when(edit),
+    Story.rejected(ItemNotFound.make({})),
+    Story.then(bolt),
+    Story.state(bolt, { status: "Removed", organizationId: "org_prairie" })
+  )
+)
+
+it.effect(
+  "an edited item is kept by the take-back of the import that created it, and is not replaced on the old version",
+  () =>
+    story(
+      Story.provide(CurrentActor, ana),
+      Story.when(create),
+      Story.then(bolt, created(ana)),
+      Story.when(edit),
+      Story.then(bolt, edited(ana)),
+      // The first import's take-back names v1: the item is no longer as that import left it.
+      Story.when(remove),
+      Story.then(bolt),
+      Story.replied({ outcome: "Kept" } as const),
+      // A second import planned while the bolt was at v1.
+      Story.when(replace),
+      Story.rejected(ChangedSince.make({ version: "e1" })),
+      Story.then(bolt),
+      Story.state(bolt, storedAsEdited)
+    )
+)
+
+it.effect("a later import's replace of an edited item, and its take-back, leave the aisle label the edit gave", () =>
+  story(
+    Story.provide(CurrentActor, ana),
+    Story.when(create),
+    Story.then(bolt, created(ana)),
+    Story.when(edit),
+    Story.then(bolt, edited(ana)),
+    Story.when(
+      ReplaceItem.Command.make({
+        ...prairie,
+        expect: "e1",
+        fields: asSecond,
+        version: "v2",
+        importId: second,
+        confirm: "confirm-2"
+      })
+    ),
+    Story.then(
+      bolt,
+      ItemReplaced.Event.make({
+        importId: second,
+        confirm: "confirm-2",
+        fields: asSecond,
+        version: "v2",
+        was: asEdited,
+        wasVersion: "e1",
+        by: "ana"
+      })
+    ),
+    Story.state(bolt, { fields: asSecond, aisle: "A-12", version: "v2" }),
+    Story.when(
+      RestoreItem.Command.make({ ...prairie, after: "v2", fields: asEdited, version: "e1", importId: second })
+    ),
+    Story.then(bolt, ItemRestored.Event.make({ importId: second, fields: asEdited, version: "e1" })),
+    Story.replied({ outcome: "Restored" } as const),
+    Story.state(bolt, storedAsEdited)
+  )
 )

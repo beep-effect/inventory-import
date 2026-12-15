@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:150240aaa4c7e28a68ed612c2a263c2510efbe59431f40610feac369a536df35",
+  "review_key": "similar-code:review:v1:41f00e545221b2f79e74ca13e85724eeb6b20d167270b84b27b35a21a7ee0127",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Item.OnlyAnEditChangesTheAisleLabel requires a stored item's aisle label to change only under EditItem; Item.ARemovalIsOnlyOfAnUnchangedItem requires an item to become Removed only by RemoveItem on the version it names. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

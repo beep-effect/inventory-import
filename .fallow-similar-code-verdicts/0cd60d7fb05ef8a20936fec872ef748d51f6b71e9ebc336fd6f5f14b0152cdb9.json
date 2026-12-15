@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0cd60d7fb05ef8a20936fec872ef748d51f6b71e9ebc336fd6f5f14b0152cdb9",
+  "review_key": "similar-code:review:v1:60db43efe66161d2a1b2304d228a6364ccbed023d017f4555210e62871ea5aec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Item.OnlyAnEditChangesTheAisleLabel requires a stored item's aisle label to change only under EditItem; Item.ARestoreIsOnlyOfAnUnchangedItemAndExact checks RestoreItem against command.after (the version since the replace). Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

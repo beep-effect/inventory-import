@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b75fe0678fe02b275625bb3636a5a202d33a5ec2e9c9159649403ba97ddbfee4",
+  "review_key": "similar-code:review:v1:a020c0cf961129f0485ff81bbe51ab522866ad3f1298a4b35536caf8ab947dd1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Item.OnlyAnEditChangesTheAisleLabel requires a stored item's aisle label to change only under EditItem; Item.AnEditThatChangesNothingRecordsNothing requires an EditItem that names the record and aisle label a stored item already holds to record no event. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

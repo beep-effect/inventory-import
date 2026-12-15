@@ -8,8 +8,8 @@
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
-import type { ConfirmKey, Fields, SourcePart, SourceRow } from "../ItemText.schema.ts"
-import { OrganizationKey, Version, createdFields } from "../ItemText.schema.ts"
+import type { Aisle, ConfirmKey, Fields, SourcePart, SourceRow } from "../ItemText.schema.ts"
+import { OrganizationKey, Version, createdFields, heldAisle } from "../ItemText.schema.ts"
 import { ItemInstance } from "./ItemInstance.value.ts"
 
 /**
@@ -19,7 +19,8 @@ import { ItemInstance } from "./ItemInstance.value.ts"
  *
  * One stored item as its create wrote it: whose it is, who confirmed it, where in which import's file it came from,
  * its record and its version. A replace and a restore change the record and the version only, so the origin always
- * names the import that created it, which is what tells "created by this import" from "was there".
+ * names the import that created it, which is what tells "created by this import" from "was there". An edit changes
+ * the record, the version and the aisle label, which a create starts empty.
  *
  * @category models
  */
@@ -28,7 +29,8 @@ export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }
     item: ItemInstance.pipe(S.annotateKey({ description: "The item's instance" })),
     organizationId: OrganizationKey.pipe(S.annotateKey({ description: "The organization the item is" })),
     ...createdFields(),
-    version: Version.pipe(S.annotateKey({ description: "The id of the change that made this record" }))
+    version: Version.pipe(S.annotateKey({ description: "The id of the change that made this record" })),
+    ...heldAisle()
   }).pipe($I.annotate("ItemRow", { description: "One stored item: its origin, its record and its version" }))
 ) {}
 export declare namespace ItemRow {
@@ -47,5 +49,6 @@ export declare namespace ItemRow {
     readonly part: SourcePart.Encoded
     readonly fields: Fields.Encoded
     readonly version: Version.Encoded
+    readonly aisle?: Aisle.Encoded
   }
 }

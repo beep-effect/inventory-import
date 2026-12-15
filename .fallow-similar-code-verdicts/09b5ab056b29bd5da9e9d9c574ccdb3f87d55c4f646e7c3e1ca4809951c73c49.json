@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:09b5ab056b29bd5da9e9d9c574ccdb3f87d55c4f646e7c3e1ca4809951c73c49",
+  "review_key": "similar-code:review:v1:3ff38a962033ddd2e60774fb47b2852a95ef37963ece3e514b5bebb99e3ac41d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "HeldItems.slow.test itemOf builds creates, replaces and restores whose versions follow the seq and whose import is passed in, for reading an import's held rows; ItemRowStore.slow.test itemOf builds writes with the fixed records and versions its table of cases names, an edit included. Each fixture is shaped by its own test's cases."
+}

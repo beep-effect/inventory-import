@@ -688,74 +688,77 @@ layer(TypedApp)("a take-back walked by the catalog's model (catalog-22)", (it) =
   )
 })
 
-layer(TypedApp)("an item edited on the Items page, then a take-back walked by the model (catalog-22)", (it) => {
-  it.effect(
-    "D1 keeps the edited item, the walk removes it in the model, and the disagreement is logged once",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      | SchemaError
-      | FileProblem
-      | Forbidden
-      | NotSignedIn
-      | StorageUnavailable
-      | UploadNotFound
-      | ImportNotFound
-      | AlreadyImported
-      | DraftBusy
-      | RevisionAhead
-      | DraftMoved
-      | AcceptsTakenBack
-      | ItemNotFound
-      | ItemChanged
-      | BadRequestProblem
-      | RequestRejected
-      | InternalServerErrorProblem
-      | CrossSiteRequest
-      | HttpClientError,
-      // literal-case: HttpApi group names.
-      TestApiNeeds<"imports" | "items"> | Models
-    > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
-      const marcus = as("mem_marcus")
-      const staged = yield* upload({ client, table: yield* stage(new File([messy], "items_messy.csv")) }).pipe(marcus)
-      const params = { id: staged.id }
-      const confirmed = yield* client.imports
-        .commit({
-          params,
-          payload: ConfirmRequest.make({
-            ...pressed(staged),
-            revision: staged.revision,
-            madeOn: {},
-            set: {},
-            clear: []
+layer(TypedApp)(
+  "an item edited on the Items page, then a take-back walked by the model (catalog-22, catalog-31)",
+  (it) => {
+    it.effect(
+      "D1 keeps the edited item, the model was told of the edit and its walk keeps it too, and no disagreement is logged",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | SchemaError
+        | FileProblem
+        | Forbidden
+        | NotSignedIn
+        | StorageUnavailable
+        | UploadNotFound
+        | ImportNotFound
+        | AlreadyImported
+        | DraftBusy
+        | RevisionAhead
+        | DraftMoved
+        | AcceptsTakenBack
+        | ItemNotFound
+        | ItemChanged
+        | BadRequestProblem
+        | RequestRejected
+        | InternalServerErrorProblem
+        | CrossSiteRequest
+        | HttpClientError,
+        // literal-case: HttpApi group names.
+        TestApiNeeds<"imports" | "items"> | Models
+      > {
+        const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
+        const marcus = as("mem_marcus")
+        const staged = yield* upload({ client, table: yield* stage(new File([messy], "items_messy.csv")) }).pipe(marcus)
+        const params = { id: staged.id }
+        const confirmed = yield* client.imports
+          .commit({
+            params,
+            payload: ConfirmRequest.make({
+              ...pressed(staged),
+              revision: staged.revision,
+              madeOn: {},
+              set: {},
+              clear: []
+            })
           })
-        })
-        .pipe(marcus)
-      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
-      const stored = yield* client.items.list().pipe(marcus)
-      const firstOption = A.head(stored)
-      assertTrue(O.isSome(firstOption), "expected the import to have written an item")
-      const first = firstOption.value
-      // An edit on the Items page reaches only D1 until EditItem (catalog-31, move 4).
-      yield* client.items
-        .edit({
-          params: { id: first.id },
-          payload: ItemEdit.make(Struct.assign(first, { name: `${first.name}, edited` }))
-        })
-        .pipe(marcus)
-      const mark = yield* logMark
-      const back = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) }).pipe(marcus)
-      const walked = yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
-      const logged = yield* loggedSince(mark)
-      // What the person reads is D1's: one item kept and named.
-      expect([back.takeBack.keptCount, A.map(back.takeBack.kept, (item) => item.sku)]).toEqual([1, [first.sku]])
-      const left = yield* client.items.list().pipe(marcus)
-      expect(A.map(left, (item) => item.sku)).toEqual([first.sku])
-      // The model never saw the edit: its walk removed every item it held.
-      assertTrue(O.isSome(walked), "expected the model to hold the import")
-      expect(walked.value).toMatchObject({ status: "TakenBack", removed: 155, kept: 0, inForce: 0 })
-      expect(Str.split("The catalog's model and D1 disagree")(logged)).toHaveLength(2)
-      expect(logged).toContain(staged.id)
-    })
-  )
-})
+          .pipe(marcus)
+        yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+        const stored = yield* client.items.list().pipe(marcus)
+        const firstOption = A.head(stored)
+        assertTrue(O.isSome(firstOption), "expected the import to have written an item")
+        const first = firstOption.value
+        // An edit on the Items page is written to D1, then sent to the model as EditItem before the endpoint answers.
+        yield* client.items
+          .edit({
+            params: { id: first.id },
+            payload: ItemEdit.make(Struct.assign(first, { name: `${first.name}, edited` }))
+          })
+          .pipe(marcus)
+        const mark = yield* logMark
+        const back = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) }).pipe(marcus)
+        const walked = yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
+        const logged = yield* loggedSince(mark)
+        // What the person reads is D1's: one item kept and named.
+        expect([back.takeBack.keptCount, A.map(back.takeBack.kept, (item) => item.sku)]).toEqual([1, [first.sku]])
+        const left = yield* client.items.list().pipe(marcus)
+        expect(A.map(left, (item) => item.sku)).toEqual([first.sku])
+        // The model holds the edit: its walk keeps the one item the edit changed, as D1 does.
+        assertTrue(O.isSome(walked), "expected the model to hold the import")
+        expect(walked.value).toMatchObject({ status: "TakenBack", removed: 154, kept: 1 })
+        expect(Str.split("The catalog's model and D1 disagree")(logged)).toHaveLength(1)
+        expect(Str.split("The catalog's model did not take an item's edit")(logged)).toHaveLength(1)
+      })
+    )
+  }
+)
