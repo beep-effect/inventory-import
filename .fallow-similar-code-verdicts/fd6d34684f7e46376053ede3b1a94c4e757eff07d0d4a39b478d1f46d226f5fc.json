@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fd6d34684f7e46376053ede3b1a94c4e757eff07d0d4a39b478d1f46d226f5fc",
+  "review_key": "similar-code:review:v1:45ebef1914995d74155c0b4d691f1c5dbc6bcd7b7bf6a2a069728cb6b5a2a7c1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The UI selector derives options from column metadata and tests inArray operators. The draft selector uses column.options with optional counts and isSeveral."
+}

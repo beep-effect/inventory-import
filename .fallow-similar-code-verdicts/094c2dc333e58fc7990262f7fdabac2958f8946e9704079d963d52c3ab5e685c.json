@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:094c2dc333e58fc7990262f7fdabac2958f8946e9704079d963d52c3ab5e685c",
+  "review_key": "similar-code:review:v1:0e3b566003b6889bb45a56d174ca3751667334b7bc36177cc4d5d0d9c6d988b9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The UI input edits filter.value by filterId. The draft input writes a texts array by filterKey and keys its typed editor by column and operator."
+}
