@@ -24,7 +24,7 @@ export const logNames: ReadonlyArray<string> = LogName.literals
 /**
  * What the entries of a log become, a decisions log's for a file of any other name.
  *
- * @category converting
+ * @category getters
  */
 export const logEntriesOf = (log: string): { readonly folder: string; readonly type: string } =>
   O.match(LogName.decodeUnknownOption(baseName(log)), {
@@ -117,7 +117,7 @@ export const decisionOf = (input: { readonly file: string; readonly text: string
 /**
  * A title as a file's slug: lower case, a hyphen for each run of anything else, sixty characters at most.
  *
- * @category getters
+ * @category converting
  */
 export const slugOf = (title: string): string => {
   const whole = pipe(Str.toLowerCase(title), Str.replace(/[^a-z0-9]+/g, "-"), Str.replace(/^-+|-+$/g, ""))
@@ -316,7 +316,7 @@ export const diffLines = (
 /**
  * A decision or verdict file's text: its frontmatter, then the entry's own lines, word for word.
  *
- * @category getters
+ * @category formatting
  */
 export const fileText = (file: {
   readonly entry: DecisionEntry
