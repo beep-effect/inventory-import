@@ -17,17 +17,17 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@alchemy.run/cloudflare": "2.0.0-beta.88-f01970b",
-    "@alchemy.run/domain": "2.0.0-beta.88-f01970b",
+    "@alchemy.run/cloudflare": "2.0.0-beta.88-6f7c0aa",
+    "@alchemy.run/domain": "2.0.0-beta.88-6f7c0aa",
     "@effect/platform-node-shared": "catalog:",
-    "alchemy": "2.0.0-beta.88-f01970b",
+    "alchemy": "2.0.0-beta.88-6f7c0aa",
     "cloudflare": "5.2.0",
     "effect": "catalog:",
     "miniflare": "5.20261210.0"
   },
   "devDependencies": {
     "@beep/schema": "workspace:*",
-    "@distilled.cloud/cloudflare": "1.0.0-rc.23-f01970b",
+    "@distilled.cloud/cloudflare": "1.0.0-rc.23-6f7c0aa",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/compression": "1.8.1",

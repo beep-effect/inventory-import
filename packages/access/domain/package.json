@@ -40,7 +40,7 @@
     "test": "vitest run --project fast"
   },
   "dependencies": {
-    "@alchemy.run/domain": "2.0.0-beta.88-f01970b",
+    "@alchemy.run/domain": "2.0.0-beta.88-6f7c0aa",
     "@beep/identity": "workspace:*",
     "@beep/locale": "workspace:*",
     "@beep/schema": "workspace:*",
