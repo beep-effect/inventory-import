@@ -22,7 +22,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { CheckFailed } from "../../Cli.errors.ts"
 import { RepoError } from "../../Cli.errors.ts"
-import type { RepoShape } from "../../Repo.service.ts"
+import type { RepoShape, RunOptions } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import { emit, err } from "../../Report.schema.ts"
 import { newCompanionGaps } from "./DocCompanionLinks.rules.ts"
@@ -54,8 +54,8 @@ const isolated = (repo: RepoShape) =>
     ...repo,
     run: dual(
       (args) => P.isString(args[0]),
-      (...[command, args, options]: Parameters<RepoShape["run"]>) =>
-        repo.run("env", [...unsetGit, command, ...args], options)
+      (self: string, args: ReadonlyArray<string>, options?: RunOptions) =>
+        repo.run("env", [...unsetGit, self, ...args], options)
     )
   })
 
