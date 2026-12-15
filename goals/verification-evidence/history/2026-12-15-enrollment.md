@@ -32,3 +32,13 @@ path. The checker gives each test file a fresh report path and verifies the exac
 The fixture does not establish a pass for either pilot. Hosted CI runs the real cases and mutations
 with `bun run beep check verification --base HEAD^1` on this change. The unrestricted command runs
 on the merge group and main.
+
+## A baseline failure in the four-level package
+
+[Hosted verification on c639d09](https://github.com/beep-effect/inventory-import/actions/runs/49604967997/job/152759353349)
+stopped before applying the workflow mutant. Replicating zero padding folders returned one, so the copy's
+relative import missed the root Vitest configuration. The runner now adds one folder for each path segment
+beyond the fourth. The focused regression passed with
+`bun run --cwd packages/tooling/tool/cli test:second Mutants.test.ts -t 'keeps a four-deep'`.
+It resolves the shared configuration path from copies at depths four and five. Hosted verification still
+has to run the unchanged baseline and catch both faults.
