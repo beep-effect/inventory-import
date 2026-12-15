@@ -23,7 +23,7 @@ import * as P from "effect/Predicate"
  * O.isNone(finiteNumberOf("Infinity")) // => true
  * ```
  *
- * @category getters
+ * @category converting
  */
 export const finiteNumberOf = (value: unknown): O.Option<number> => {
   if (P.isNumber(value)) return O.liftPredicate(value, Number.isFinite)
@@ -45,7 +45,7 @@ export const finiteNumberOf = (value: unknown): O.Option<number> => {
  * O.isNone(textOf(true)) // => true
  * ```
  *
- * @category getters
+ * @category converting
  */
 export const textOf = (value: unknown): O.Option<string> =>
   P.isString(value) ? O.some(value) : O.map(finiteNumberOf(value), (number) => `${number}`)

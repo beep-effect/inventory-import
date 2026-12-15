@@ -305,7 +305,7 @@ const RenderBeepQaExiftoolConfig = Fn({ input: RenderBeepQaConfigOptions, output
  * Str.includes("%Image::ExifTool::UserDefined::beepQA = (")(source) // => true
  * ```
  *
- * @category converting
+ * @category formatting
  */
 export const renderBeepQaExiftoolConfig: (options: RenderBeepQaConfigOptions) => string =
   RenderBeepQaExiftoolConfig.implementSync((options) => {

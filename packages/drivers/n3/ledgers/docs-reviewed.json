@@ -1,0 +1,21 @@
+{
+  "base": "9f15ce410e9534df277addddbd988486cef1a40d",
+  "exports": {
+    "NamespaceDeclaration:Type:@beep/n3/N3.N3ParseTurtleRequest.Encoded": "3502d0bebc046c69d5f36cdcd30d51ccac463f5e54a821ef16e0647974a2e6f2:7d7d53525f96114ba8c0dfccb612ac76323e7eff816a30d756ab7965bf8b5859",
+    "NamespaceDeclaration:Type:@beep/n3/N3.N3ParseTurtleResult.Encoded": "15aace7b76cda0f6310157f06ec4e56959724437f5b23ee074ea6d114655eb41:90c4466732b1dfe06bdd8ec6dc729adf1a716fc5b6ca8b0821bd9cf18b813183",
+    "NamespaceDeclaration:Type:@beep/n3/N3.N3SerializeTurtleRequest.Encoded": "15aace7b76cda0f6310157f06ec4e56959724437f5b23ee074ea6d114655eb41:3c8103b17fe81d19819a37f10348a96883854a31654386c2133750fb6e47068e",
+    "NamespaceDeclaration:Type:@beep/n3/N3.N3SerializeTurtleResult.Encoded": "e75731c663117c8548fd4833e15a6bda7960213bbb6906b44eb6954979b4d366:967a131bacd94fd46e27d7bdc690cc340f6ba7528d5ead4cffa1698b88776b79",
+    "NamespaceDeclaration:Type:@beep/n3/N3Error.N3TurtleCodecError.Encoded": "b2ab1c0e733dcaf40b036d86ce9177c23dcf54ce72d4175dc369cf257e5bbc53:07cada38d6823b2e4d4be759995085166adf2648a4c9c6987891d5764ae8b504",
+    "NamespaceDeclaration:Type:@beep/n3/N3Error.N3TurtleCodecErrorReason.Encoded": "4defc780a9a3c67da01e0fb90f2d60bc91c8ff67b315e2ea8131194aef9b1a7d:8de389e8259ffd53decdbfd45dd601f5159fedfc6ca88a7e95c8084523cbd8a7",
+    "RootDeclaration:Type:@beep/n3/N3.N3TurtleCodecShape": "20c25bbd75b6bfb79b064dded95b39a892ca82f66c62c2bcb08ca1970bc35bbe:bf84c10e6b4abf8f215a60e5a688f2d5b3ec60ed09247606b6ba29868abad220",
+    "RootDeclaration:Value:@beep/n3/N3.N3ParseTurtleRequest": "10c42fe14236ec2030cfbc4e35f42ad62fa5e7519cbfe67149103e4a25d9a24d:53a22e8857df26246ed209ad89f33a85e4b2c8593eb32b6c885f43bebc56c867",
+    "RootDeclaration:Value:@beep/n3/N3.N3ParseTurtleResult": "77f10f5b6361bb95fa4d8b391376eb69b3bb7106ed5017e2188a44587e850104:aa9c458ed7351f5635794d67edb80cda8c7fa991cc119658fedd186d20cb2001",
+    "RootDeclaration:Value:@beep/n3/N3.N3SerializeTurtleRequest": "032eac474d82f8503395c30ede1667a3680c1eb3a6dbc269cbdf1befd39afebd:01833c7abfc86f3e7403a39f374e2e6a8b4804a42a9f55ac15bd146eed800f31",
+    "RootDeclaration:Value:@beep/n3/N3.N3SerializeTurtleResult": "74ac107f1e22d92fcbe748bda333724d14f63591e69f6e9501a508acd50e9055:5a002af359feea087c324779ff5ed288bc11661ea84634be478b75f9d5092cf7",
+    "RootDeclaration:Value:@beep/n3/N3.N3TurtleCodec": "a12b2c566af807f77c070ec8d679e0ee64d7f6b471f16bc998f907bfc4c750ac:c69d92214873d4dab9538e9abdbdc2223f65018b5c6cfc8bffb472096f10394c",
+    "RootDeclaration:Value:@beep/n3/N3.N3TurtleCodecLive": "8391a4116de712423c6556500cd16c4e288131bd75688432aefed632c3f0ee13:260c49478b474efd4a28fa0a6b6cfe2357485e2196436283c0fd484350d19a8e",
+    "RootDeclaration:Value:@beep/n3/N3Error.N3TurtleCodecError": "ceb162cce68ef61b75b999febee71690c575a8580bc0c45417b70662f9b906ae:e8fea655745323f8d9e31df0086e475cd22264560bb9edf9f9a75cdf2cffe79e",
+    "RootDeclaration:Value:@beep/n3/N3Error.N3TurtleCodecErrorReason": "02a2f12f830aa5ab1881beab6a9ffbaa758abf0508b514b2e0ae8b0b00539ff7:f61da9266597a5d0377b5ded9c7803576fea091024e349dba7a5375efd92840e",
+    "RootDeclaration:Value:@beep/n3/internal/identity.$I": "08efe33855419c3de0b5f62c34a10670a0d2bf7b3d153df785726369dc0c4cab:cc0bbb6318fb309568cb6217211f553f128277757f12d59e6b44eb610e2870fa"
+  }
+}
