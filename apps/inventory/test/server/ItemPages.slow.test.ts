@@ -141,7 +141,16 @@ layer(pagesDatabase, { timeout: "60 seconds" })("the Items page's reads of the m
 
       const facetsOnD1 = yield* d1.pages.facets(organizationId)
       const facetsInMemory = yield* twin.pages.facets(organizationId)
-      expect(facetsOnD1).toEqual(facetsInMemory)
+      // Field by field, so a difference names the facet it is in.
+      expect(facetsOnD1.total, "facets: total").toEqual(facetsInMemory.total)
+      expect(facetsOnD1.category, "facets: category").toEqual(facetsInMemory.category)
+      expect(facetsOnD1.uom, "facets: uom").toEqual(facetsInMemory.uom)
+      expect(facetsOnD1.isActive, "facets: isActive").toEqual(facetsInMemory.isActive)
+      expect(facetsOnD1.lotTracked, "facets: lotTracked").toEqual(facetsInMemory.lotTracked)
+      expect(facetsOnD1.quantityOnHand, "facets: quantityOnHand").toEqual(facetsInMemory.quantityOnHand)
+      expect(facetsOnD1.unitCost, "facets: unitCost").toEqual(facetsInMemory.unitCost)
+      // A flag's values come "true" first on both, as the Items table offers them.
+      expect(A.map(facetsOnD1.lotTracked, (facet) => facet.value)).toEqual(["true", "false"])
       expect(facetsOnD1.total).toBe(120)
 
       const walk = { organizationId, after: O.some("PRT-0050"), take: 30 }

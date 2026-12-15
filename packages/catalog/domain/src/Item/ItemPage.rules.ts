@@ -235,11 +235,12 @@ export const pageOf: {
  * @category getters
  */
 export const facetsOf = (items: ReadonlyArray<StoredItem>): ItemFacets => {
-  const counts = (read: (item: StoredItem) => string) =>
+  // A category or unit in its stored order; a flag with "true" first, as D1 orders 1 before 0.
+  const counts = (count: { readonly read: (item: StoredItem) => string; readonly order: Order.Order<string> }) =>
     A.map(
       A.sort(
-        R.toEntries(A.groupBy(items, read)),
-        Order.mapInput(Order.String, ([value]: readonly [string, unknown]) => value)
+        R.toEntries(A.groupBy(items, count.read)),
+        Order.mapInput(count.order, ([value]: readonly [string, unknown]) => value)
       ),
       ([value, group]) => ({ value, count: group.length })
     )
@@ -251,10 +252,10 @@ export const facetsOf = (items: ReadonlyArray<StoredItem>): ItemFacets => {
   }
   return {
     total: items.length,
-    category: counts((item) => item.category),
-    uom: counts((item) => item.uom),
-    isActive: counts((item) => `${isActive(item.stocking)}`),
-    lotTracked: counts((item) => `${item.lotTracked}`),
+    category: counts({ read: (item) => item.category, order: Order.String }),
+    uom: counts({ read: (item) => item.uom, order: Order.String }),
+    isActive: counts({ read: (item) => `${isActive(item.stocking)}`, order: Order.flip(Order.String) }),
+    lotTracked: counts({ read: (item) => `${item.lotTracked}`, order: Order.flip(Order.String) }),
     quantityOnHand: range((item) => item.quantityOnHand),
     unitCost: range((item) => Number(costDigits(item.unitCost)))
   }
