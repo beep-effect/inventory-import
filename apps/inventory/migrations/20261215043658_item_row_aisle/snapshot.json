@@ -1,11 +1,10 @@
 {
-  "dialect": "sqlite",
   "version": "7",
-  "id": "781a6e99-1cdf-4d6a-ac42-8c477c8e8fef",
+  "dialect": "sqlite",
+  "id": "2c997942-2c6f-4c76-82fe-c13a748026ff",
   "prevIds": [
     "9d1961c4-b6b3-4d07-89b2-3d7afee20030"
   ],
-  "renames": [],
   "ddl": [
     {
       "name": "account",
@@ -12314,5 +12313,6 @@
       "value": "typeof(\"importId\") = 'text'",
       "entityType": "checks"
     }
-  ]
+  ],
+  "renames": []
 }

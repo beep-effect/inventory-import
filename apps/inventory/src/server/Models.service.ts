@@ -99,8 +99,8 @@ import type { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import type { ItemCommandsShape } from "@inventory/catalog-domain/Item/ItemCommands.port"
 import { ItemCommands } from "@inventory/catalog-domain/Item/ItemCommands.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
-import type { Version } from "@inventory/catalog-domain/Item/ItemText.schema"
-import { itemKeyOf } from "@inventory/catalog-domain/Item/ItemText.schema"
+import { itemInstanceOf } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
+import type { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
@@ -1079,7 +1079,7 @@ export const ItemCommandsOverCatalog = Layer.effect(
       actor
     }): Effect.fn.Return<void, never, Scope.Scope> {
       const sku = skuKey(item)
-      const key = itemKeyOf({ organizationId: actor.organizationId, sku })
+      const key = itemInstanceOf({ organizationId: actor.organizationId, sku })
       const commandId = `edit/${item.id}/${item.revision}`
       const sent = Effect.gen(function* () {
         const versions = yield* itemRows.versions([key], actor.organizationId)
@@ -1090,7 +1090,7 @@ export const ItemCommandsOverCatalog = Layer.effect(
         const server = yield* models.catalogServer
         const fields = yield* ItemFields.WriteFromJson.encodeEffect(fieldsOf(item))
         const aisle = O.getOrElse(item.aisleLabel, () => "")
-        const on = (expect: Version) =>
+        const on = (expect: ItemRow["version"]) =>
           server.EditItem(
             { organizationId: actor.organizationId, sku, expect, fields, aisle, version: commandId },
             { commandId, headers }

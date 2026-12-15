@@ -12,7 +12,7 @@ import * as Str from "effect/String"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
-import { OrganizationKey, SkuKey } from "../ItemText.schema.ts"
+import { OrganizationKey, SkuKey, itemKeyOf } from "../ItemText.schema.ts"
 
 /**
  * An item's instance: its organization's id and its SKU's key, with a `/` between
@@ -81,3 +81,23 @@ export declare namespace ItemInstanceId {
  * @category getters
  */
 export const organizationOfItem = (item: ItemInstance): string => A.headNonEmpty(Str.split(item, "/"))
+
+/**
+ * The instance of an organization's item with the given SKU key, as the `Item` aggregate keys it (`itemKeyOf`)
+ *
+ * **Details**
+ *
+ * For a caller outside the model that holds an organization and a SKU's key and must name the item's instance, such
+ * as the server's bridge that tells the model of an edit D1 stored.
+ *
+ * @example Naming an item's instance
+ * ```ts
+ * import { itemInstanceOf } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
+ *
+ * itemInstanceOf({ organizationId: "org-1", sku: "shh-9574" }) // => "org-1/shh-9574"
+ * ```
+ *
+ * @category constructors
+ */
+export const itemInstanceOf = (item: { readonly organizationId: string; readonly sku: string }): string =>
+  itemKeyOf(item)

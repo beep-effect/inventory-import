@@ -32,7 +32,6 @@ import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 import type { ItemRowStoreShape } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { onlyOfOrganization } from "@inventory/catalog-domain/Item/ItemRowWrite.rules"
-import { Aisle } from "@inventory/catalog-domain/Item/ItemText.schema"
 import { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ItemRowWrite, itemOfWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
@@ -146,7 +145,7 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
       Request: S.Struct({
         at: WriteAt,
         fields: ItemRow.fields.fields,
-        aisle: Aisle,
+        aisle: ItemRow.fields.aisle,
         version: ItemRow.fields.version
       }),
       Result: NoRows,
