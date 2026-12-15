@@ -24,7 +24,7 @@ import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Session, SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 
-import { AllowanceTodayAnyone } from "./session.ts"
+import { ReadsAnyone } from "./session.ts"
 
 /** Both halves of the model's session, which a client here is given and so no longer needs. */
 type Halves = Session | RpcMiddleware.ForClient<Session>
@@ -45,14 +45,12 @@ export const sessionOf = (actor: Actor) =>
   )
 
 /**
- * The usage model on a memory host that stamps each call from the test's clock. Its view validates against a member
+ * The usage model on a memory host that stamps each call from the test's clock. Its views validate against a member
  * record that holds everyone. Built once per test; every client reaches it.
  */
 export const usageInMemory = Effect.clockWith((clock) =>
   Effect.succeed(
-    Usage.layer(AllowanceTodayAnyone).pipe(
-      Layer.provide(InMemory.make({ now: () => clock.currentTimeMillisUnsafe() }).layer)
-    )
+    Usage.layer(ReadsAnyone).pipe(Layer.provide(InMemory.make({ now: () => clock.currentTimeMillisUnsafe() }).layer))
   )
 )
 

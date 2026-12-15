@@ -1,9 +1,9 @@
 /**
- * Gets exact comment replacements from Claude Opus on the workstation's Claude Code subscription.
+ * Gets exact comment replacements from a tool-free session on the workstation's Claude Code subscription.
  *
  * **Details**
  *
- * decision: the-loop-fixer-runs-on-opus-on-the-anthropic-subscription
+ * decision: route-automation
  *
  * @packageDocumentation
  */
@@ -80,7 +80,7 @@ export const proposeDocFixes = Effect.fn("Docs.proposeDocFixes")(function* (inpu
   const { cwd, findings } = input
   if (A.isReadonlyArrayEmpty(findings)) return []
   const refuse = (message: string) => RepoError.make({ path: "docs loop fixer", message })
-  const payload = yield* structuredReview({
+  const { payload } = yield* structuredReview({
     cwd,
     purpose: "documentation fixer",
     instruction: fixerInstruction,

@@ -1,6 +1,7 @@
 /**
  * The admin's live count of the day's model calls: the organization's `AllowanceToday`, followed through the usage
- * model's member Api, and today's UTC day, read again each minute. The one thing a reader must not break: used and
+ * model's member Api, and today's UTC day, read again each minute; and its past days, `AllowanceDays`, followed the
+ * same way. The one thing a reader must not break: used and
  * left are worked out against today's UTC day, never the view's, since the view keeps the day before's count until the
  * first call of a new day.
  *
@@ -32,6 +33,21 @@ import { usageAtoms } from "@/Runtime/Models.runtime"
  */
 export const allowanceTodayOf = usageAtoms.watched((usage, organizationId: OrganizationId) =>
   usage.AllowanceToday.watch(organizationId).pipe(Stream.map((snapshot) => O.fromNullOr(snapshot.state)))
+)
+
+/**
+ * One organization's past days of model calls, followed live: none until its first day closes, then the last 90
+ * closed days and each one's count, oldest first, each closing as the view applies it.
+ *
+ * **Details**
+ *
+ * Read by its admins only: the view refuses anyone else `Forbidden`, which ends the watch with that refusal, as a read
+ * the session refuses does.
+ *
+ * @category getters
+ */
+export const allowanceDaysOf = usageAtoms.watched((usage, organizationId: OrganizationId) =>
+  usage.AllowanceDays.watch(organizationId).pipe(Stream.map((snapshot) => O.fromNullOr(snapshot.state)))
 )
 
 /**

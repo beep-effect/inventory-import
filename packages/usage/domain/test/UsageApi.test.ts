@@ -1,9 +1,10 @@
 /**
  * The usage model's two Apis in process, on the memory host behind the test session (`session.ts`): the server's
- * sends `TakeCall` and reads nothing, a member's reads `AllowanceToday` and sends nothing. Who may read is the view's
- * `validate`: every member of the key's organization, a viewer included, while the member record still holds them, and
- * no one from another organization. With no session, nothing is taken or read. This test exercises the middleware
- * that the story runner and verifier skip.
+ * sends `TakeCall` and reads nothing, a member's reads `AllowanceToday` and `AllowanceDays` and sends nothing. Who may
+ * read is each view's `validate`: the day's count, every member of the key's organization, a viewer included, while
+ * the member record still holds them; the closed days, an admin of it only; and no one from another organization.
+ * With no session, nothing is taken or read. This test exercises the middleware that the story runner and verifier
+ * skip.
  *
  * @packageDocumentation
  */
@@ -21,17 +22,18 @@ import * as TestClock from "effect/testing/TestClock"
 
 import type * as Domain from "@alchemy.run/domain"
 
-import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
+import { AllowanceDays, AllowanceDaysState, ClosedDay } from "@inventory/usage-domain/Allowance/AllowanceDays.view"
 import { AllowanceToday, AllowanceTodayState } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import { Command, DayUsedUp, NotPermitted } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-import { Roster, UsageTest, ana, as, hal, vic } from "./session.ts"
+import { Roster, UsageTest, ada, ana, as, hal, vic } from "./session.ts"
 
 it("keeps the usage request context key", () => {
   expect(CurrentActor.key).toBe("@inventory/usage-domain/Actor/CurrentActor")
@@ -46,6 +48,7 @@ type ApiClients =
 type ApiCallError =
   | AllowanceNotFound
   | DayUsedUp
+  | Forbidden
   | NotPermitted
   | NotSignedIn
   | StorageUnavailable
@@ -54,9 +57,9 @@ type ApiCallError =
   | RpcClientError
 
 layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (it) => {
-  it("serve TakeCall to the server only, and AllowanceToday to a member only", () => {
+  it("serve TakeCall to the server only, and AllowanceToday and AllowanceDays to a member only", () => {
     expect(UsageServerApi.serves).toEqual([Command])
-    expect(UsageMemberApi.serves).toEqual([AllowanceToday])
+    expect(UsageMemberApi.serves).toEqual([AllowanceToday, AllowanceDays])
   })
 
   it.effect(
@@ -219,6 +222,73 @@ layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (i
       const second = yield* server.TakeCall({ organizationId: ana.organizationId, purpose: "View" }, as(ana))
       const after = yield* member.AllowanceToday.get(ana.organizationId, { ...as(ana), atLeast: [second] })
       expect(after).toEqual(AllowanceTodayState.make({ day: DateTime.makeUnsafe("2026-11-27"), taken: 1 }))
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "an admin reads their organization's closed days; its editor and viewer are refused Forbidden, needing the admin role",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ApiCallError, ApiClients> {
+      yield* DateTime.makeUnsafe("2026-11-26T10:00:00.000Z").pipe(DateTime.toEpochMillis, TestClock.setTime)
+      const server = yield* UsageServerApi.clientInProcess
+      const member = yield* UsageMemberApi.clientInProcess
+      yield* server.TakeCall({ organizationId: ana.organizationId, purpose: "View" }, as(ana))
+      yield* server.TakeCall({ organizationId: ana.organizationId, purpose: "View" }, as(vic))
+      // Friday's first call closes Thursday with its two calls.
+      yield* DateTime.makeUnsafe("2026-11-27T09:00:00.000Z").pipe(DateTime.toEpochMillis, TestClock.setTime)
+      const friday = yield* server.TakeCall({ organizationId: ana.organizationId, purpose: "View" }, as(ana))
+      const days = yield* member.AllowanceDays.get(ada.organizationId, { ...as(ada), atLeast: [friday] })
+      expect(days).toEqual(
+        AllowanceDaysState.make({ days: [ClosedDay.make({ day: DateTime.makeUnsafe("2026-11-26"), calls: 2 })] })
+      )
+      const needsAdmin = (role: "editor" | "viewer") =>
+        Forbidden.make({
+          detail: AccessReason.cases.MemberRole.make({
+            role,
+            organization: "Organization org_prairie",
+            required: "admin"
+          }),
+          required: "admin"
+        })
+      const byEditor = yield* member.AllowanceDays.get(ana.organizationId, { ...as(ana), atLeast: [friday] }).pipe(
+        Effect.result
+      )
+      assertFailure(byEditor, needsAdmin("editor"))
+      const byViewer = yield* member.AllowanceDays.get(vic.organizationId, { ...as(vic), atLeast: [friday] }).pipe(
+        Effect.result
+      )
+      assertFailure(byViewer, needsAdmin("viewer"))
+      const watchedByViewer = yield* member.AllowanceDays.watch(vic.organizationId, as(vic)).pipe(
+        Stream.runHead,
+        Effect.result
+      )
+      assertFailure(watchedByViewer, needsAdmin("viewer"))
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "another organization's closed days never show: its admin is refused AllowanceNotFound, and reads only their own",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ApiCallError, ApiClients> {
+      yield* DateTime.makeUnsafe("2026-11-26T10:00:00.000Z").pipe(DateTime.toEpochMillis, TestClock.setTime)
+      const server = yield* UsageServerApi.clientInProcess
+      const member = yield* UsageMemberApi.clientInProcess
+      yield* server.TakeCall({ organizationId: ana.organizationId, purpose: "View" }, as(ana))
+      yield* server.TakeCall({ organizationId: hal.organizationId, purpose: "View" }, as(hal))
+      yield* server.TakeCall({ organizationId: hal.organizationId, purpose: "View" }, as(hal))
+      yield* server.TakeCall({ organizationId: hal.organizationId, purpose: "View" }, as(hal))
+      yield* DateTime.makeUnsafe("2026-11-27T09:00:00.000Z").pipe(DateTime.toEpochMillis, TestClock.setTime)
+      const prairie = yield* server.TakeCall({ organizationId: ana.organizationId, purpose: "View" }, as(ana))
+      const harbor = yield* server.TakeCall({ organizationId: hal.organizationId, purpose: "View" }, as(hal))
+      const read = yield* member.AllowanceDays.get(ana.organizationId, { ...as(hal), atLeast: [prairie] }).pipe(
+        Effect.result
+      )
+      assertFailure(read, AllowanceNotFound.make({}))
+      const watched = yield* member.AllowanceDays.watch(ana.organizationId, as(hal)).pipe(Stream.runHead, Effect.result)
+      assertFailure(watched, AllowanceNotFound.make({}))
+      const thursday = DateTime.makeUnsafe("2026-11-26")
+      const own = yield* member.AllowanceDays.get(hal.organizationId, { ...as(hal), atLeast: [harbor] })
+      expect(own).toEqual(AllowanceDaysState.make({ days: [ClosedDay.make({ day: thursday, calls: 3 })] }))
+      const prairies = yield* member.AllowanceDays.get(ada.organizationId, { ...as(ada), atLeast: [prairie] })
+      expect(prairies).toEqual(AllowanceDaysState.make({ days: [ClosedDay.make({ day: thursday, calls: 1 })] }))
     }, Effect.scoped)
   )
 })

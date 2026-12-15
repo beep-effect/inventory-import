@@ -30,6 +30,7 @@ export const commitsCheckCommand = Command.make(
       Argument.withDescription("The commits to check, as git names a range: origin/main..HEAD")
     ),
     report: Flag.Boolean("report").pipe(
+      Flag.withDefault(false),
       Flag.withDescription(
         "Report only: write what the check found to the run's summary (GITHUB_STEP_SUMMARY, or standard output), and never fail"
       )

@@ -32,9 +32,9 @@ import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.e
 import * as DayClosed from "@inventory/usage-domain/Allowance/events/DayClosed.event"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 
-import { AllowanceTodayAnyone, ana, hal, vic } from "./session.ts"
+import { ReadsAnyone, ana, hal, vic } from "./session.ts"
 
-const story = Story.make(Usage, { layer: AllowanceTodayAnyone })
+const story = Story.make(Usage, { layer: ReadsAnyone })
 
 const prairie = Allowance.ref(ana.organizationId)
 const harbor = Allowance.ref(hal.organizationId)

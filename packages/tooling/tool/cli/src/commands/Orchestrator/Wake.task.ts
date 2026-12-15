@@ -82,12 +82,12 @@ const sendTo = (ask: {
  *
  * @category programs
  */
-export const orchestratorDeliver = Effect.fn("Orchestrator.deliver")(function* (ask: {
-  readonly account: SuccessorAccount
+export const orchestratorDeliver = Effect.fn("Orchestrator.deliver")(function* <R>(ask: {
+  readonly account: Effect.Effect<SuccessorAccount, RepoError, R>
 }): Effect.fn.Return<
   OrchestratorDelivery,
   RepoError,
-  SweepGitHub | MergeGitHub | RoleStore | ThreadSend | ThreadStart
+  SweepGitHub | MergeGitHub | RoleStore | ThreadSend | ThreadStart | R
 > {
   const report = yield* orchestratorSweep()
   const store = yield* RoleStore
@@ -109,7 +109,10 @@ export const orchestratorDeliver = Effect.fn("Orchestrator.deliver")(function* (
       onFailure: () => Effect.succeedNone,
       onSuccess: (read) =>
         SweepDelivery.guards.Lapsed(delivery)
-          ? orchestratorSuccessor({ tip: read, account: ask.account }).pipe(Effect.asSome)
+          ? ask.account.pipe(
+              Effect.flatMap((account) => orchestratorSuccessor({ tip: read, account })),
+              Effect.asSome
+            )
           : Effect.succeedNone
     })
   )

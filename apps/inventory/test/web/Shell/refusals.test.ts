@@ -10,7 +10,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 
 import { sayError } from "@inventory/client/SayError.rules"
-import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
@@ -20,11 +20,28 @@ import "../support/toast.ts"
 describe("the usage model's member Api, as the page meets it", () => {
   const fallback = sayError(undefined, { fields: {} })
 
-  it("has no command, and one view whose refusals are AllowanceNotFound and StorageUnavailable", () => {
+  it("has no command, and two views: the day's count refuses AllowanceNotFound and StorageUnavailable, the past days Forbidden too", () => {
     const ofViews = A.flatMap(UsageMemberApi.serves, (entry) =>
       entry.kind === "View" ? [entry.definition.rejects] : []
     )
-    expect([UsageMemberApi.commands, ofViews]).toEqual([[], [[AllowanceNotFound, StorageUnavailable]]])
+    expect([UsageMemberApi.commands, ofViews]).toEqual([
+      [],
+      [
+        [AllowanceNotFound, StorageUnavailable],
+        [AllowanceNotFound, Forbidden, StorageUnavailable]
+      ]
+    ])
+  })
+
+  it("says Forbidden, a member below admin reading the past days, in its own words: the admin role it needs", () => {
+    const refused = Forbidden.make({
+      detail: AccessReason.cases.MemberRole.make({ role: "editor", organization: "Prairie", required: "admin" }),
+      required: "admin"
+    })
+    const said = sayError(refused, { fields: {} })
+    expect(said).not.toEqual(fallback)
+    expect(said.sentence).toContain("This needs the admin role")
+    expect(`${said.title} ${said.sentence}`).not.toMatch(/Forbidden|Internal server error|\b[45]\d\d\b/)
   })
 
   it("says the records not reached in words: nothing could be loaded", () => {

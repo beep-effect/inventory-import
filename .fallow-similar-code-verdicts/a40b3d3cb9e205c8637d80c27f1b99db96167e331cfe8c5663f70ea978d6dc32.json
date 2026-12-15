@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a40b3d3cb9e205c8637d80c27f1b99db96167e331cfe8c5663f70ea978d6dc32",
+  "review_key": "similar-code:review:v1:4e9fc2b75212365a0c1c866895d8aa7dfd454c5a44dc9453e41d73b82bbcfb79",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "memberNowOf (access host) builds a SessionLookup's memberNow from the member directory and answers an Option. memberReading (usage domain) uses that lookup to judge a view's reader: it refuses another organization's key and a removed member with AllowanceNotFound and returns the member. One is the lookup, the other a caller that guards with it; they live in packages that may not import each other's internals."
+}

@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
@@ -160,6 +161,13 @@ export class ReplayRow extends S.Opaque<ReplayRow, { readonly brand: unique symb
     conclusion: S.String.pipe(
       S.annotateKey({ description: "How the job last ended on that commit; none when it never ran there" }),
       S.OptionFromNullOr
+    ),
+    resolvedBy: S.NonEmptyString.pipe(
+      S.annotateKey({
+        description: "A later commit of the same pull request on which the job passed with no change reaching it"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe($I.annotate("ReplayRow", { description: "A job's past result beside today's profile" }))
 ) {}
@@ -176,6 +184,7 @@ export declare namespace ReplayRow {
     readonly job: ProfileJob.Encoded
     readonly skips: boolean
     readonly conclusion: string | null
+    readonly resolvedBy?: string
   }
 }
 
@@ -196,6 +205,13 @@ export class ReplayLine extends S.Opaque<ReplayLine, { readonly brand: unique sy
     wouldSkip: S.Int.pipe(S.annotateKey({ description: "Of the ended, how many the profile would skip" })),
     skippedRed: S.Array(S.String).pipe(
       S.annotateKey({ description: "Each commit the profile would skip on which the job was red, as #pull@commit" })
+    ),
+    skippedFlake: S.Array(S.String).pipe(
+      S.annotateKey({
+        description:
+          "Each commit the profile would skip on which the job was red and passed on a later commit with no change reaching it"
+      }),
+      S.withConstructorDefault(Effect.succeed([]))
     )
   }).pipe($I.annotate("ReplayLine", { description: "How many runs of a job would be skipped, and the misses" }))
 ) {}
@@ -212,6 +228,7 @@ export declare namespace ReplayLine {
     readonly red: number
     readonly wouldSkip: number
     readonly skippedRed: ReadonlyArray<string>
+    readonly skippedFlake: ReadonlyArray<string>
   }
 }
 
@@ -223,7 +240,12 @@ export declare namespace ReplayLine {
 const Ended = LiteralKit(["success", "failure", "timed_out"])
 const Red = Ended.pick(["failure", "timed_out"])
 
-const isRed = (row: ReplayRow): boolean => O.exists(row.conclusion, Red.is)
+/**
+ * Whether a replay row's last recorded check conclusion failed or timed out.
+ *
+ * @category predicates
+ */
+export const isRedRow = (row: ReplayRow): boolean => O.exists(row.conclusion, Red.is)
 const isGreen = (row: ReplayRow): boolean => O.exists(row.conclusion, Ended.is.success)
 
 /**
@@ -233,14 +255,22 @@ const isGreen = (row: ReplayRow): boolean => O.exists(row.conclusion, Ended.is.s
  */
 export const replayLines = (rows: ReadonlyArray<ReplayRow>): ReadonlyArray<ReplayLine> =>
   A.map(ProfileJob.literals, (job) => {
-    const ended = A.filter(rows, (row) => row.job === job && (isRed(row) || isGreen(row)))
+    const ended = A.filter(rows, (row) => row.job === job && (isRedRow(row) || isGreen(row)))
     const skipped = A.filter(ended, (row) => row.skips)
+    const refOf = (row: ReplayRow) => `#${row.pull}@${Str.slice(0, 8)(row.commit)}`
     return ReplayLine.make({
       job,
       ended: ended.length,
-      red: A.filter(ended, isRed).length,
+      red: A.filter(ended, isRedRow).length,
       wouldSkip: skipped.length,
-      skippedRed: A.map(A.filter(skipped, isRed), (row) => `#${row.pull}@${Str.slice(0, 8)(row.commit)}`)
+      skippedRed: A.map(
+        A.filter(skipped, (row) => isRedRow(row) && O.isNone(row.resolvedBy)),
+        refOf
+      ),
+      skippedFlake: A.map(
+        A.filter(skipped, (row) => isRedRow(row) && O.isSome(row.resolvedBy)),
+        refOf
+      )
     })
   })
 
@@ -249,7 +279,11 @@ export const replayLines = (rows: ReadonlyArray<ReplayRow>): ReadonlyArray<Repla
  *
  * @category formatting
  */
-export const replaySentence = (line: ReplayLine): string =>
-  `${line.job}: ${line.ended} runs, ${line.red} red; ${line.wouldSkip} would be skipped, ${line.skippedRed.length} of them red${
+export const replaySentence = (line: ReplayLine): string => {
+  const base = `${line.job}: ${line.ended} runs, ${line.red} red; ${line.wouldSkip} would be skipped, ${line.skippedRed.length} of them red${
     A.isReadonlyArrayNonEmpty(line.skippedRed) ? ` (${A.join(line.skippedRed, ", ")})` : ""
   }`
+  return A.isReadonlyArrayNonEmpty(line.skippedFlake)
+    ? `${base}; ${line.skippedFlake.length} flake${line.skippedFlake.length === 1 ? "" : "s"} cleared by a later pass (${A.join(line.skippedFlake, ", ")})`
+    : base
+}

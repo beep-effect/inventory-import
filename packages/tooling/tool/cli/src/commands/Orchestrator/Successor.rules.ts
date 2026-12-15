@@ -228,6 +228,7 @@ export const successorOpening = (ask: {
     title: successorTitle(generation),
     message,
     provider: ask.account.provider,
+    option: ask.account.option,
     model: ask.account.model
   })
 }

@@ -111,7 +111,8 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   command does not know is code. On documents only no package task runs and no preview is deployed; the root laws
   run on every change, in the `laws` job. A change to the install, a workflow or the rule files themselves
   (`ruleFiles` in `CheckProfile.schema.ts`, held true by a test of their imports) runs everything, and so does every
-  push to main, and so does every `package.json`. `bun.lock` reaches the workspaces whose resolved packages changed,
+  push to main. A workspace's `package.json` is a change to that workspace, read on the base's graph and the
+  branch's together; the root's runs everything. `bun.lock` reaches the workspaces whose resolved packages changed,
   and runs everything when it reaches the root's own tools or a section the root manifest writes changed
   (`goals/check-selection`, step 4). A job added to a workflow is added to the `jobs` table in
   `CheckProfile.schema.ts`, and a rule that skips more is replayed over merged history first
@@ -159,7 +160,7 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   settings, the profile rule that says which change reaches it, its weight in seconds and, where it keeps a runner
   alone, the reason. The first job of `ci.yml`, "The plan of this run" (`timeout-minutes: 15`), runs
   `bun run beep ci plan --github [--pr <n>] HEAD^1`: a pull request allocates each partition its change reaches (by
-  declared inputs and the workspace graph, with `bun.lock`, non-rule CLI files, and `decisions/`/`.agents/` markdown
+  declared inputs and the workspace graph, with workspace manifests, `bun.lock`, non-rule CLI files, and `decisions/`/`.agents/` markdown
   narrowed off the run-everything list), a merge group plans against `origin/main` and allocates every partition (except
   PR-only jobs and documents-only `similar-code-review`), and a push or nightly run allocates every non-PR-only
   partition. On scoped non-CLI pull requests (`runsLawsInPlan`), `plan` connects to the shared cache read-only and runs

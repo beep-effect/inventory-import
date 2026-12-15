@@ -41,13 +41,12 @@ import { CatalogHosted } from "@inventory/model-app/CatalogHost"
 import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
-import { AllowanceTodayLive } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.event"
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-import { UsageHosted, usageLayerOptions } from "../src/Usage.host.ts"
+import { UsageHosted, UsageReads, usageLayerOptions } from "../src/Usage.host.ts"
 import { CatalogTwins, PeopleStillIn } from "./support/binding.ts"
 import { saidPerCall } from "./support/throughBinding.ts"
 
@@ -332,12 +331,12 @@ describe("how the Worker hosts the usage model", () => {
       const asHosted = yield* startedWith(UsageHosted)
       // The views keyed by the allowance fill themselves; only the cron's list, keyed by one value, is backfilled.
       expect(asHosted.consumers).toEqual(
-        HashSet.make("view:AllowanceToday@1", "view:AllowanceDays", "view:DaysToClose")
+        HashSet.make("view:AllowanceToday@1", "view:AllowanceDays@1", "view:DaysToClose")
       )
       expect(asHosted.backfilled).toEqual(HashSet.make("view:DaysToClose"))
-      // The bumped view rebuilds in place even without an explicit lazy option.
-      const byDefault = yield* startedWith(Usage.layer(AllowanceTodayLive, { legacyData: false }))
-      expect(byDefault.backfilled).toEqual(HashSet.make("view:AllowanceDays", "view:DaysToClose"))
+      // The bumped views rebuild in place even without an explicit lazy option.
+      const byDefault = yield* startedWith(Usage.layer(UsageReads, { legacyData: false }))
+      expect(byDefault.backfilled).toEqual(HashSet.make("view:DaysToClose"))
       const differentKey = yield* startedWith(LazyTrial.layer(Layer.empty))
       expect(differentKey.backfilled).toEqual(differentKey.consumers)
     })
