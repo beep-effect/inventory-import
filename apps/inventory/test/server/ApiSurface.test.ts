@@ -24,16 +24,13 @@ import { Api } from "../../src/api/v1/Api.contract.ts"
  */
 const written = {
   "system.status": "GET /api/v1/system/status",
-  "system.checkAi": "POST /api/v1/system/ai-check",
   "identity.session": "GET /api/v1/identity/session",
   "identity.setLanguage": "PUT /api/v1/identity/language",
   "identity.members": "GET /api/v1/identity/members",
   "identity.me": "GET /api/v1/identity/me",
   "activity.recent": "GET /api/v1/activity",
   "imports.open": "GET /api/v1/imports/open",
-  "imports.past": "GET /api/v1/imports/past",
   "imports.confirmed": "GET /api/v1/imports/confirmed",
-  "imports.changes": "GET /api/v1/imports/changes",
   "imports.beginUpload": "POST /api/v1/imports/uploads",
   "imports.putChunk": "PUT /api/v1/imports/uploads/:id/chunks",
   "imports.finishUpload": "POST /api/v1/imports/uploads/:id/finish",

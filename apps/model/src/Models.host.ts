@@ -23,6 +23,7 @@ import type { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/Confirm
 import type { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import type { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
 import type { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
+import type { ImportListStore } from "@inventory/catalog-domain/Import/ImportListStore.port"
 import type { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
 import type { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import type { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
@@ -102,7 +103,8 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4>(host: {
     | ItemPages
     | ImportBatchStore
     | ImportResultStore
-    | TakeBackPreviewStore,
+    | TakeBackPreviewStore
+    | ImportListStore,
     E3,
     R3
   >
@@ -167,7 +169,8 @@ export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5>(host: {
     | ItemPages
     | ImportBatchStore
     | ImportResultStore
-    | TakeBackPreviewStore,
+    | TakeBackPreviewStore
+    | ImportListStore,
     E4,
     R4
   >

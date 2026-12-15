@@ -394,7 +394,6 @@ layer(App)("the API over HTTP", (it) => {
       expect(document.text).toContain("An item as stored for one organization")
       expect(document.text).toContain("Data rows the pieces will carry in all")
       expect(document.text).toContain("The file column's position, from 0; null for none, on purpose")
-      expect(document.text).toContain("True when trying again may work: a busy or down provider, or a bad answer")
       // The session cookie is the one scheme, required wherever a 401 can come back, and the session answer is open.
       const spec = yield* OpenApiDocument.decodeUnknownEffect(document.json)
       expect(spec.components.schemas["AuditTrail"]).toMatchObject({ items: { title: "Activity.json" } })
