@@ -7,6 +7,7 @@
 import { expect, it } from "@effect/vitest"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
+import { ProposalReading } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 
@@ -40,7 +41,7 @@ it("proposes EA for ecah and uses it only after acceptance", () => {
     outcome: "Decision",
     file: { uom: "ecah" },
     values: { uom: "ecah" },
-    proposals: [{ field: "uom", kind: "Uom", to: "EA", by: "Rule", reading: { _tag: "Likely" } }],
+    proposals: [{ field: "uom", kind: "Uom", to: "EA", by: "Rule", reading: ProposalReading.cases.Likely.make({}) }],
     changes: []
   })
 
