@@ -19,6 +19,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as TestClock from "effect/testing/TestClock"
 
 import { loopPrediction } from "@beep/agent-record-model/LoopProposal"
+import type { Rework } from "@beep/agent-record-model/Outcome"
 import type { TransferStopped } from "@beep/agent-record/AgentRecordTool"
 import { LocalEnrollment } from "@beep/agent-record/LocalEnrollment"
 import { UnknownValue } from "@beep/schema/Wire"
@@ -40,11 +41,21 @@ const proposal = {
   mergeCommit: { oid: merge }
 }
 
+const rewrite: Rework.Encoded = {
+  kind: "Rework",
+  repository,
+  merge,
+  by: tip,
+  lines: 3,
+  at: "2031-01-15T12:00:00Z"
+}
+
 const fixture = {
   pulls: [proposal],
   linked: 7,
   through: tip,
   mark: "NoReworkObserved",
+  rewrites: A.empty<Rework.Encoded>(),
   checks: '{"name":"CI","conclusion":"Failure"}',
   reverted: ""
 }
@@ -66,7 +77,8 @@ const readRows = Effect.fnUntraced(function* (
     repository,
     merge,
     through: input.through,
-    mark: input.mark
+    mark: input.mark,
+    rewrites: input.rewrites
   })
   const answer = answerOf({
     exact: {
@@ -143,10 +155,29 @@ layer(Layer.merge(NodeServices.layer, settlementLive))("proposal settlement", (i
         ...fixture,
         pulls: [{ ...proposal, body }],
         mark: "Reworked",
+        rewrites: [rewrite],
         reverted: `${tip}\nThis reverts commit ${merge}.`
       })
       expect(later).toContain("reworked yes, reverted yes, red main yes")
       expect(later).toContain("targeted failure occurred")
+    })
+  )
+
+  it.effect(
+    "keeps inconsistent rewrite rows out of both judged counts and predictions",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      yield* clock("2031-05-01T00:00:00Z")
+      for (const change of [
+        { mark: "Reworked", rewrites: [] },
+        { mark: "NoReworkObserved", rewrites: [rewrite] },
+        { mark: "Reworked", rewrites: [{ ...rewrite, merge: tip }] },
+        { mark: "Reworked", rewrites: [{ ...rewrite, repository: "octocat/another" }] }
+      ]) {
+        const report = yield* observe({ ...fixture, ...change })
+        expect(report).toContain("Reworked: 0 of 0 judged, 1 unknown")
+        expect(report).toContain("1 not yet judged")
+        expect(report).toContain("Red main: 1 of 1 judged, 0 unknown")
+      }
     })
   )
 

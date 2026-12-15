@@ -43,3 +43,16 @@ At `e20e1551ee` the aggregate counted unjudged proposals but individual lines co
 Each line now gives the verdict and the reason. One case checks every field in the encoded
 observation. A missing rework reading leaves the mark absent while a known red main and a known
 absence of a revert survive. Proposal text stays out of the encoding as well as the printed report.
+
+## Inconsistent rework evidence
+
+At `1a76b01431` a report marked `Reworked` with no rewrite rows counted as a failure in
+settlement and a judged non-failure in replay. The new settlement case failed on that response.
+Replay, rates and settlement now read the same repository, merge, main tip and rewrite rows.
+A positive mark requires a rewrite. A negative mark requires an empty list. A rewrite from
+another merge or repository leaves rework unknown. Independent red-main evidence still counts.
+
+The two focused cases passed with
+`bun run --cwd packages/tooling/tool/agent-record test LoopSettlement.test.ts ReplayCut.test.ts -t 'inconsistent rewrite rows|judges each linked merge once'`.
+In the seven-merge fixture three merges were judged and four remained unknown. A timed-out
+read left two judged and five unknown. Neither result describes a live proposal.

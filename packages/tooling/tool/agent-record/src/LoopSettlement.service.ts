@@ -24,7 +24,7 @@ import { type CommitId, PullState } from "@beep/agent-record-model/Outcome"
 import { TransferStopped } from "./AgentRecordTool.errors.ts"
 import type { EnrolledRepository, LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { LoopSettlement } from "./LoopSettlement.schema.ts"
-import { pinnedRework, redMain } from "./OutcomeRates.task.ts"
+import { pinnedRewrites, redMain } from "./OutcomeRates.task.ts"
 import { forgeFor, mainTip, runOutcomeReader } from "./Outcomes.task.ts"
 import { revertsOn } from "./ReplayCut.task.ts"
 import { $I } from "./internal/identity.ts"
@@ -95,7 +95,7 @@ const observe = (history: History) =>
     const row = yield* forgeFor(enrolled).observe(commit.value).pipe(Effect.option)
     if (!O.exists(row, (item) => O.contains(item.pullRequest, pull.number))) return pending("Unavailable")
     const path = yield* Path.Path
-    const rework = yield* pinnedRework({
+    const rewrites = yield* pinnedRewrites({
       cwd: path.resolve("."),
       repository: enrolled.repository,
       file,
@@ -106,7 +106,7 @@ const observe = (history: History) =>
     return LoopSettlement.make({
       ...proposal,
       status: "Observed",
-      rework,
+      rework: O.map(rewrites, A.isReadonlyArrayNonEmpty),
       red: O.flatMap(checks, redMain),
       reverted: O.map(history.reverts, (reverts) => R.has(reverts, merge))
     })
