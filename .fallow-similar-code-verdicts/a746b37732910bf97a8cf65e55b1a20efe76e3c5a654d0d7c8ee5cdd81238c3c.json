@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a746b37732910bf97a8cf65e55b1a20efe76e3c5a654d0d7c8ee5cdd81238c3c",
+  "review_key": "similar-code:review:v1:07d8d4ae02c00a2045ce68eba533f14b2c4e5ea9c266c3fdffae8d4cbd04cee1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Inverse directions in one package's test support: memberFrom (reviewModelFold) builds a Member from an Actor for the replay's reads; actorOf (modelWorld) builds the Actor a given Member acts as."
+}

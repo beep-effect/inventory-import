@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7d2679518fe32665b216611014314b26475ca7bef5f348c13afa266b4d39e886",
+  "review_key": "similar-code:review:v1:7fc824d2fa6bf82bdeed768e74fccf8798c7e564b9cceebec3b6f9346db7ddf3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Inverse directions: memberOf (the model Worker's test binding) makes a Member record from an Actor, with made-up names; actorOf (the catalog web tests' model world) makes the Actor a Member acts as. Test support of two packages that may not import each other's tests."
+}

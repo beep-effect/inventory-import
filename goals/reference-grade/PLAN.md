@@ -28,7 +28,7 @@ own pull request.
 | 10 | The map: a command writes `docs/reference.md` from the module kinds, the laws' registry and the standards' rules; `docs:check` refuses a stale map and a rule with no check and no judge | Documentation, Fit to purpose | agent | done |
 | 11 | What another project can take: each law and standard sorted as in the kit, offered to beep-effect or this app's own | Fit to purpose | agent | done |
 | 12 | Alchemy, to its ceiling: a command that says whether the newest published release holds every block the code imports, and the way out written in `vendor/alchemy/README.md`; removing the kept files is a later goal that command opens | Dependency risk | agent | done |
-| 13 | The walk, in the headless browser at the reference point, written down here | The person's experience | agent | doing [current reference walk](history/2026-12-03-walk-897273c24.md) |
+| 13 | The walk, in the headless browser at the reference point, written down here | The person's experience | agent | done [December 15 walk](history/2026-12-15-walk-9b1febab28.md) |
 | 14 | Three trials inside and one outside, each by a fresh agent in a fresh clone, written down here as they went | Approachability | agent | todo |
 | 16 | Apply the [standing merge decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-merge-through-the-gate-when-green.md) and the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md) throughout the plan, including step 3. | Trunk health | agent for gate merges, GitHub stack deploys and approved repository settings. Benjamin for rule changes and acceptance judgments | done |
 | 15 | The re-rating, by reviewers in sessions of their own; the closing note | all | reviewers, then agent | todo |
@@ -226,17 +226,14 @@ are not counted.
 | `catalog/contract`, `review`, `tooling/tool/cli` | 2 each | 2 each |
 | `access/domain`, `foundation/ui-system/form`, `infra` | 1 each | 1 each |
 
-The [December 15 check](history/2026-12-15-unchecked.md) found no ledger left. The package notes in
-[history](history/) record where validation happens. These are the checks that could reach a refusal sooner.
+Then the ledger is emptied a package a pull request, in the lanes [schema-and-unions](../schema-and-unions/PLAN.md)
+opens after its `unions:check` lands, one lane clearing both ledgers for its package
+([decision](../../explorations/ideal-architecture/decisions/2026-11-30-the-disablechecks-law-lands-before-unions-check.md)).
+Ahead of each, the places where a refusal now comes earlier than the check it reached before are listed here, each
+with that check; one a person would see is put to Benjamin.
 
-- [Catalog domain](history/2026-12-03-step-5-catalog-domain.md) checks a search over 200 characters before
-  constructing the change, preserving the order of errors from `checkCommand`. Upload completion checks the
-  chunks and staging bounds before building the table, preserving their messages.
-- [The reader](history/2026-12-03-step-5-reader.md) refuses cell text over 32,767 characters before staging.
-  It checks row and column counts there too. The encoded head and chunks retain their size checks.
-- [Catalog web](history/2026-12-04-step-5-catalog-web.md) checks draft edits on transition and requests before
-  sending, and checks the staged head on both sides of the worker boundary. An empty chunk fails before the
-  request. Items checks sorting and filters after address correction, preserving the overlong input messages.
+The schema-and-unions lanes are all done (2026-12-02) and left the ledgers as they were, so this goal empties them,
+a package a pull request. Each package's note is in [history/](history/), named `<date>-step-5-<package>.md`.
 
 ## Step 6, defects
 
