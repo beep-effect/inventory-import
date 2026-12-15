@@ -263,7 +263,11 @@ describe("create-package's first module", () => {
           " * @packageDocumentation",
           " */",
           "",
-          "/** The module's name, as the package's `beep.modules` lists it and its folder is named. */",
+          "/**",
+          " * The module name shared by its folder and the package's `beep.modules` list.",
+          " *",
+          " * @category constants",
+          " */",
           'export const moduleName = "Prices"'
         ])
       })
@@ -281,7 +285,11 @@ describe("create-package's first module", () => {
           " * @packageDocumentation",
           " */",
           "",
-          "/** The module's name, as the package's `beep.modules` lists it and its folder is named. */",
+          "/**",
+          " * The module name shared by its folder and the package's `beep.modules` list.",
+          " *",
+          " * @category constants",
+          " */",
           'export const moduleName = "Charts"'
         ])
       )
@@ -998,8 +1006,8 @@ it.effect("enrolls a generated domain only after its counterexample is detected"
       for (const [path, text] of R.toEntries(evidence)) yield* repo.write(repo.join(repo.root, path), text)
       const file = repo.join(repo.root, registry)
       const enroll = O.some(pricing)
-      const missed = yield* Effect.result(verify({ ...scenario, enroll, detects: false }))
-      expect(Result.isFailure(missed)).toBe(true)
+      const missed = yield* Effect.flip(verify({ ...scenario, enroll, detects: false }))
+      expect(missed.message).toContain("mutant drop-price")
       expect(yield* repo.text(file)).toBe(json(["packages/existing/domain"]))
       yield* verify({ ...scenario, enroll })
       expect(yield* repo.text(file)).toContain(pricing)

@@ -42,3 +42,14 @@ beyond the fourth. The focused regression passed with
 `bun run --cwd packages/tooling/tool/cli test:second Mutants.test.ts -t 'keeps a four-deep'`.
 It resolves the shared configuration path from copies at depths four and five. Hosted verification still
 has to run the unchanged baseline and catch both faults.
+
+## Hosted pilot result
+
+[CI on d9259c5](https://github.com/beep-effect/inventory-import/actions/runs/49608389883) selected both
+enrolled domains with `bun run beep check verification --base HEAD^1`. Workflow passed all three
+obligations and caught `history-origin` at 17:57:51 UTC. Catalog passed all three and caught
+`reopen-still-taken-back` at 17:59:55 UTC. Both unchanged baselines therefore passed first.
+
+[The ledger checks](https://github.com/beep-effect/inventory-import/actions/runs/49608389883/job/152772060538)
+separately refused two comments naming paths and a test narrowing a failure by hand. The generated-package
+test now requires the error to identify `drop-price`. The focused enrollment case passed again after the fix.
