@@ -4,7 +4,7 @@ title: Builder runtime
 description: What an app builder runs on (actors, durable workflows, sandboxes, git, state machines, a screen kit drawn by two renderers), read from Effect, Alchemy and Cloudflare before any domain is designed.
 status: graduated
 stage: graduated
-next: "workflow-table and app-history are done; app-sandbox is seeded and active, with kit-description saved for the next wave."
+next: "workflow-table, app-history, and app-sandbox are done; kit-description is seeded and active."
 ---
 
 # Builder runtime
