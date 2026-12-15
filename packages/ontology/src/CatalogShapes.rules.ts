@@ -4,9 +4,9 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -22,19 +22,13 @@ import { vocabulary } from "@inventory/kernel/Terms"
 import { enrolled } from "./Enrolled.data.ts"
 import { w3 } from "./Project.rules.ts"
 
-const record = (input: unknown) => {
-  if (!S.is(S.Record(S.String, S.Unknown))(input)) throw new Error("Expected an encoded catalog schema")
-  return input
-}
+const record = S.decodeUnknownOption(S.Record(S.String, S.Unknown))
+const asRecord = (input: unknown) => O.getOrThrow(record(input))
 const fields = (schema: S.Top) =>
-  record(S.toJsonSchemaDocument(S.toEncoded(schema), { referencePolicy: () => undefined }).schema["properties"])
-const requiredNumber = (value: unknown) => {
-  if (typeof value !== "number") throw new Error("Missing catalog bound")
-  return value
-}
-const choices = (values: unknown, scheme: string) => {
-  if (!A.isArray(values) || values.length === 0 || !A.every(values, P.isString))
-    throw new Error("Missing catalog codes")
+  asRecord(S.toJsonSchemaDocument(S.toEncoded(schema), { referencePolicy: () => undefined }).schema["properties"])
+const requiredNumber = (value: unknown) => O.getOrThrow(S.decodeUnknownOption(S.Finite)(value))
+const choices = (input: unknown, scheme: string) => {
+  const values = O.getOrThrow(S.decodeUnknownOption(S.NonEmptyArray(S.String))(input))
   return (
     "sh:in ( " +
     A.join(
@@ -51,13 +45,13 @@ const field = (name: string, rule: string, min = 1, max = 1) =>
   path(name) +
   (min > 0 ? " ; sh:minCount " + min : "") +
   (max > 0 ? " ; sh:maxCount " + max : "") +
-  (rule !== "" ? " ; " + rule : "") +
+  (Str.isNonEmpty(rule) ? " ; " + rule : "") +
   " ]"
 const node = (name: string, properties: ReadonlyArray<string>, target = name) =>
   "inv:" +
   name +
   "Shape a sh:NodeShape ; " +
-  (target !== "" ? "sh:targetClass inv:" + target + " ; " : "") +
+  (Str.isNonEmpty(target) ? "sh:targetClass inv:" + target + " ; " : "") +
   "sh:closed true ; sh:ignoredProperties ( rdf:type ) ;\n  " +
   A.join(properties, " ;\n  ") +
   " .\n"
@@ -75,35 +69,40 @@ const group = (keys: ReadonlyArray<string>, present: boolean) =>
   ) +
   " ]"
 
-/** Select exactly one annotated stored form. A second marker must never silently replace the first. */
+/**
+ * Select exactly one annotated stored form. A second marker must never silently replace the first.
+ *
+ * @category converting
+ */
 export const storedTarget = (schemas: ReadonlyArray<S.Top>) => {
   const marked = A.filter(schemas, (schema) => S.resolveAnnotations(schema)?.["storedForm"] === true)
-  if (marked.length !== 1 || marked[0] !== StoredItem) throw new Error("Expected exactly one StoredItem target")
-  return StoredItem
+  return O.filter(A.head(marked), (schema) => marked.length === 1 && schema === StoredItem)
 }
 
-/** Generate and parse the SHACL Core document from the enrolled read contracts. */
+/**
+ * Generate and parse the SHACL Core document from the enrolled read contracts.
+ *
+ * @category converting
+ */
 export const catalogShapes = () => {
   const schemas = R.values(enrolled)
-  const item = fields(storedTarget(schemas))
-  if (!A.contains(schemas, Vendor)) throw new Error("Missing Vendor enrolment")
-  const vendor = fields(Vendor)
+  const item = storedTarget(schemas).pipe(O.getOrThrow, fields)
+  const vendor = A.findFirst(schemas, (schema) => schema === Vendor).pipe(O.getOrThrow, fields)
   const one = (key: string, rule: string, source = item, property = key) => {
-    const schema = record(source[key])
+    const schema = asRecord(source[key])
     const alternatives = schema["anyOf"]
-    const nullable = A.isArray(alternatives) && A.some(alternatives, (a) => record(a)["type"] === "null")
+    const nullable = A.isArray(alternatives) && A.some(alternatives, (a) => asRecord(a)["type"] === "null")
     return field(property, rule, nullable ? 0 : 1)
   }
-  const name = record(item["name"])
-  const count = record(item["quantityOnHand"])
-  const dimensions = record(item["dimensions"])["anyOf"]
-  if (!A.isArray(dimensions)) throw new Error("Expected nullable dimensions")
-  const axes = record(
-    A.findFirst(dimensions, (x) => record(x)["type"] === "object").pipe(O.getOrThrow, record)["properties"]
+  const name = asRecord(item["name"])
+  const count = asRecord(item["quantityOnHand"])
+  const dimensions = O.getOrThrow(S.decodeUnknownOption(S.Array(S.Unknown))(asRecord(item["dimensions"])["anyOf"]))
+  const axes = asRecord(
+    A.findFirst(dimensions, (x) => asRecord(x)["type"] === "object").pipe(O.getOrThrow, asRecord)["properties"]
   )
   const sizes = A.filter(R.keys(axes), (key) => key !== "unit")
-  const units = choices(record(item["uom"])["enum"], "UnitOfMeasureCode")
-  const measurement = choices(record(axes["unit"])["enum"], "UnitOfMeasureCode")
+  const units = choices(asRecord(item["uom"])["enum"], "UnitOfMeasureCode")
+  const measurement = choices(asRecord(axes["unit"])["enum"], "UnitOfMeasureCode")
   const quantity = ref("QuantityValue")
   const counts =
     quantity +
@@ -168,19 +167,19 @@ export const catalogShapes = () => {
               " ; sh:node [ sh:property [ sh:path inv:unit ; " +
               measurement +
               " ] ; sh:property [ sh:path inv:numericValue ; sh:minExclusive " +
-              requiredNumber(record(axes[key])["exclusiveMinimum"]) +
+              requiredNumber(asRecord(axes[key])["exclusiveMinimum"]) +
               " ] ]",
             0
           )
         ),
         "sh:xone ( " + group(sizes, false) + " " + group(sizes, true) + " )",
-        field("^offeredItem", ref("VendorItem"), 0, requiredNumber(record(item["vendors"])["maxItems"]))
+        field("^offeredItem", ref("VendorItem"), 0, requiredNumber(asRecord(item["vendors"])["maxItems"]))
       ]),
       node("VendorItem", [
         field("offeredItem", ref("InventoryItemSpecification")),
         one(
           "vendorName",
-          datatype("vendorName") + " ; sh:minLength " + requiredNumber(record(vendor["vendorName"])["minLength"]),
+          datatype("vendorName") + " ; sh:minLength " + requiredNumber(asRecord(vendor["vendorName"])["minLength"]),
           vendor
         ),
         one(

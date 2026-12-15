@@ -379,7 +379,7 @@ class Uneven extends Model.Class<Uneven>("Uneven")(
 
 describe("gate 5, record pointers", () => {
   it.effect(
-    "finds nothing in the twelve enrolled exports, the committed enrolment list and the vocabulary",
+    "finds nothing in the fourteen enrolled exports, the committed enrolment list and the vocabulary",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const found = yield* gate({})
       expect(found).toEqual([])
@@ -387,7 +387,7 @@ describe("gate 5, record pointers", () => {
   )
 
   it.effect(
-    "reads enrolment.json as section 3.7's five entries and report 18's four, its ModelCallPurpose the usage contract's since move 2, and Enrolled.data.ts maps the twelve",
+    "maps the fourteen enrolled exports in order, including the three catalog records and both literal schemes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const enrolment = yield* decodeEnrolment(enrolmentFile)
       const keys = A.map(enrolment, (entry) => `${entry.file}#${entry.export}`)
@@ -403,7 +403,9 @@ describe("gate 5, record pointers", () => {
         membership,
         "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
         "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
-        "packages/catalog/contract/src/Item/values/Vendor.value.ts#Vendor"
+        "packages/catalog/contract/src/Item/values/Vendor.value.ts#Vendor",
+        "packages/catalog/contract/src/Item/values/Uom.value.ts#Uom",
+        "packages/catalog/contract/src/values/Category.value.ts#Category"
       ])
       expect(A.map(enrolment, (entry) => entry.as)).toEqual([
         "record",
@@ -417,7 +419,9 @@ describe("gate 5, record pointers", () => {
         "noTerm",
         "record",
         "record",
-        "record"
+        "record",
+        "scheme",
+        "scheme"
       ])
       expect(R.keys(enrolled)).toEqual(keys)
     })

@@ -1722,7 +1722,11 @@ export const vocabulary = {
 
 type Terms = typeof vocabulary
 
-/** Catalog axioms and fixed individuals ratified with the register in report 20. */
+/**
+ * Catalog axioms and fixed individuals ratified with the register in report 20.
+ *
+ * @category constants
+ */
 export const catalogAxioms = {
   disjoint: [
     ["Currency", "UnitOfMeasure"],

@@ -13,6 +13,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
@@ -70,7 +71,7 @@ import { pressed, removeOf, takeBackOf } from "./support/press.ts"
 import { storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
-layer(TypedApp)("an import of items", (it) => {
+layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
   it.effect(
     "is confirmed, counted from what is stored, loaded again without creating anything twice, and taken back",
     Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -193,7 +194,7 @@ layer(TypedApp)("an import of items", (it) => {
         )
         expect(code, err).toBe(0)
         return yield* UnknownValue.FromJson.decodeEffect(out)
-      }).pipe(Effect.timeout("60 seconds"), Effect.scoped, Effect.provide(NodeServices.layer), Effect.orDie)
+      }).pipe(Effect.timeout("60 seconds"), Effect.scoped, Effect.orDie)
       expect(receipt).toEqual({ targets: expected, controls: ["name", "unknown"], violations: 0 })
       const bySku = (sku: string) => {
         const valueOption = A.findFirst(stored, (item) => item.sku === sku)

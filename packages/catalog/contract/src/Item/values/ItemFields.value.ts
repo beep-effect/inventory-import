@@ -136,9 +136,10 @@ export class ItemFields extends S.Opaque<ItemFields, { readonly brand: unique sy
     description: S.String.annotate({
       description: "Free text; null for none",
       examples: ["Oak foam insert for general use."]
-    })
-      .pipe(nullAsNone({ description: "What the item is, in a sentence or two; null when the file gives none" }))
-      .pipe(S.annotateKey(aboutProperty("inv:description"))),
+    }).pipe(
+      nullAsNone({ description: "What the item is, in a sentence or two; null when the file gives none" }),
+      S.annotateKey(aboutProperty("inv:description"))
+    ),
     category: Category.annotateKey({
       description:
         "What kind of stock the item is: one of raw-materials, components, finished-goods, packaging, supplies",
@@ -173,8 +174,7 @@ export class ItemFields extends S.Opaque<ItemFields, { readonly brand: unique sy
       )
     ),
     reorderPoint: ReorderAtCount.pipe(
-      nullAsNone({ description: "Reorder when the quantity on hand falls to this number; null when nobody set one" })
-    ).pipe(
+      nullAsNone({ description: "Reorder when the quantity on hand falls to this number; null when nobody set one" }),
       S.annotateKey(
         aboutPath([{ property: "inv:reorderPoint", node: "inv:QuantityValue" }, { property: "inv:numericValue" }])
       )
@@ -200,11 +200,11 @@ export class ItemFields extends S.Opaque<ItemFields, { readonly brand: unique sy
       nullAsNone({ description: "The day the item first came into stock, as year-month-day; null when not known" }),
       S.flip,
       S.annotateKey({ examples: ["2019-03-18"] }),
-      S.flip
-    ).pipe(S.annotateKey(aboutProperty("inv:firstReceivedOn"))),
+      S.flip,
+      S.annotateKey(aboutProperty("inv:firstReceivedOn"))
+    ),
     dimensions: Dimensions.pipe(
-      nullAsNone({ description: "The item's length, width and height with their unit, all together; null for none" })
-    ).pipe(
+      nullAsNone({ description: "The item's length, width and height with their unit, all together; null for none" }),
       S.annotateKey(
         aboutPath([{ property: "inv:length", node: "inv:QuantityValue" }, { property: "inv:numericValue" }])
       )

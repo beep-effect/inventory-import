@@ -34,9 +34,11 @@ export class StoredItem extends S.Opaque<StoredItem, { readonly brand: unique sy
     ...ItemFields.fields,
     aisleLabel: AisleLabel.pipe(
       nullAsNone({ description: "Where on the floor the item is kept; null until an edit gives it one" }),
-      S.withConstructorDefault(Effect.succeedNone)
-    ).pipe(S.annotateKey(noTerm("Deferred", "warehouse"))),
-    createdAt: Instant.pipe(S.annotateKey({ description: "When the import created the item" })).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey(noTerm("Deferred", "warehouse"))
+    ),
+    createdAt: Instant.pipe(
+      S.annotateKey({ description: "When the import created the item" }),
       S.annotateKey(noTerm("Bookkeeping"))
     ),
     createdBy: personName("Who confirmed the import that created the item").pipe(S.annotateKey(noTerm("Bookkeeping"))),

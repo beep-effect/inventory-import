@@ -59,5 +59,15 @@
     "file": "packages/catalog/contract/src/Item/values/Vendor.value.ts",
     "export": "Vendor",
     "as": "record"
+  },
+  {
+    "file": "packages/catalog/contract/src/Item/values/Uom.value.ts",
+    "export": "Uom",
+    "as": "scheme"
+  },
+  {
+    "file": "packages/catalog/contract/src/values/Category.value.ts",
+    "export": "Category",
+    "as": "scheme"
   }
 ]

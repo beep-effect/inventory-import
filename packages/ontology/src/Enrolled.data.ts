@@ -19,7 +19,9 @@ import { Membership } from "@inventory/access-contract/Session/values/Membership
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
+import { Category } from "@inventory/catalog-contract/values/Category.value"
 import { Activity } from "@inventory/kernel/Activity"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { Member } from "@inventory/kernel/Member"
@@ -53,7 +55,9 @@ export const enrolled: Readonly<Record<string, S.Top>> = {
   [membership]: Membership,
   "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields": ItemFields,
   "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem": StoredItem,
-  "packages/catalog/contract/src/Item/values/Vendor.value.ts#Vendor": Vendor
+  "packages/catalog/contract/src/Item/values/Vendor.value.ts#Vendor": Vendor,
+  "packages/catalog/contract/src/Item/values/Uom.value.ts#Uom": Uom,
+  "packages/catalog/contract/src/values/Category.value.ts#Category": Category
 }
 
 /**

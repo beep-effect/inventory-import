@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -10,15 +11,16 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { DataFactory as factory, Parser, Store } from "n3"
+import { Parser, Store, DataFactory as factory } from "n3"
 import { Validator } from "shacl-engine"
 
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import { decimalUnits, UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import { UnitCost, decimalUnits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { vocabulary } from "@inventory/kernel/Terms"
 import { Instant } from "@inventory/kernel/Text"
 
@@ -35,7 +37,7 @@ const scope = (tenant: string) => vocabulary.base + "/data/" + encode(tenant)
 const target = (tenant: string, id: string) => namedNode(scope(tenant) + "/InventoryItemSpecification/" + encode(id))
 const unit = (code: string) => inv("UnitOfMeasureCodeScheme-" + code)
 const decimal = (n: number) => {
-  const [mantissa = "", power] = Str.split(String(n), "e")
+  const [mantissa, power] = Str.split(String(n), "e")
   if (power === undefined) return mantissa
   const digits = Str.replace(mantissa, ".", "")
   const offset = Number(power) + 1
@@ -46,7 +48,11 @@ const decimal = (n: number) => {
       : Str.slice(digits, 0, offset) + "." + Str.slice(digits, offset)
 }
 
-/** A test handoff carries the context absent from each encoded StoredItem. */
+/**
+ * The first confirmed catalog read with its tenant and batch
+ *
+ * @category models
+ */
 export class ConfirmedRead extends S.Opaque<ConfirmedRead, { readonly brand: unique symbol }>()(
   S.Struct({
     organizationId: S.NonEmptyString.annotateKey({ description: "The tenant of the store read" }),
@@ -60,7 +66,11 @@ export class ConfirmedRead extends S.Opaque<ConfirmedRead, { readonly brand: uni
   static readonly encode = S.encodeEffect(this)
 }
 export declare namespace ConfirmedRead {
-  /** The encoded handoff. */
+  /**
+   * The encoded handoff.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly organizationId: string
     readonly importId: string
@@ -71,7 +81,11 @@ export declare namespace ConfirmedRead {
 }
 
 type Node = ReturnType<typeof namedNode>
-/** Materialize every offer and statement separately, even when two values agree. */
+/**
+ * Materialize every offer and statement separately, even when two values agree.
+ *
+ * @category converting
+ */
 export const catalogGraph = (read: ConfirmedRead.Encoded) => {
   const graph = new Store()
   const tenant = namedNode(scope(read.organizationId) + "/Tenant/" + encode(read.organizationId))
@@ -182,7 +196,12 @@ export const catalogGraph = (read: ConfirmedRead.Encoded) => {
   return graph
 }
 
-const storedTargets = (graph: Store, read: ConfirmedRead.Encoded, expectedCount: number) => {
+const refuse = (message: string) => Effect.fail(Invariant.make({ message }))
+const storedTargets = Effect.fn("storedTargets")(function* (
+  graph: Store,
+  read: ConfirmedRead.Encoded,
+  expectedCount: number
+) {
   const targets = graph.getSubjects(type, inv("InventoryItemSpecification"), null)
   const expected = new Set(A.map(read.items, (item) => target(read.organizationId, item.id).value))
   if (
@@ -191,14 +210,18 @@ const storedTargets = (graph: Store, read: ConfirmedRead.Encoded, expectedCount:
     expected.size !== expectedCount ||
     A.some(targets, (node) => !expected.has(node.value))
   )
-    throw new Error("Stored item target mismatch")
+    return yield* refuse("Stored item target mismatch")
   const crate = A.findFirst(read.items, (item) => item.sku === "XRR-0266")
-  if (O.isNone(crate)) throw new Error("Missing control crate")
+  if (O.isNone(crate)) return yield* refuse("Missing control crate")
   const focus = target(read.organizationId, crate.value.id)
   return { targets, focus }
-}
+})
 
-/** Check the committed shapes and return evidence only after both controls and restoration pass. */
+/**
+ * Check the committed shapes and return evidence only after both controls and restoration pass.
+ *
+ * @category programs
+ */
 export const validateCatalog = Effect.fn("validateCatalog")(function* ({
   read,
   shapes,
@@ -208,7 +231,7 @@ export const validateCatalog = Effect.fn("validateCatalog")(function* ({
   readonly shapes: string
   readonly expectedCount: number
 }) {
-  if (shapes !== catalogShapes().text) throw new Error("Catalog shapes are stale")
+  if (shapes !== catalogShapes().text) return yield* refuse("Catalog shapes are stale")
   const rules = new Store(new Parser().parse(shapes))
   if (
     rules.countQuads(
@@ -218,14 +241,14 @@ export const validateCatalog = Effect.fn("validateCatalog")(function* ({
       null
     ) === 0
   )
-    throw new Error("Missing stored target")
+    return yield* refuse("Missing stored target")
   const validator = new Validator(rules, { factory })
   const graph = catalogGraph(read)
-  const { targets, focus } = storedTargets(graph, read, expectedCount)
+  const { targets, focus } = yield* storedTargets(graph, read, expectedCount)
   const conform = Effect.gen(function* () {
     const report = yield* Effect.promise(() => validator.validate({ dataset: graph }))
-    if (!report.conforms || report.results.length !== 0)
-      throw new Error(
+    if (!report.conforms || A.isReadonlyArrayNonEmpty(report.results))
+      return yield* refuse(
         "Unmodified catalog failed validation: " +
           A.join(
             A.take(
@@ -250,7 +273,7 @@ export const validateCatalog = Effect.fn("validateCatalog")(function* ({
         (r) => r.focusNode.term.value === focus.value && r.path?.[0]?.predicates[0]?.value === inv(key).value
       )
     )
-      throw new Error("Missing failure at crate/" + key)
+      return yield* refuse("Missing failure at crate/" + key)
     controls.push(key)
     yield* conform
   }

@@ -3,10 +3,13 @@
  *
  * @packageDocumentation
  */
+
 import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as O from "effect/Option"
 
-import { Parser, Store, DataFactory } from "n3"
+import { DataFactory, Parser, Store } from "n3"
 import { Validator } from "shacl-engine"
 
 import { UnknownValue } from "@beep/schema/Wire"
@@ -60,8 +63,8 @@ const fixture = Effect.fn("fixture")(function* (changes: Partial<StoredItem.Enco
 })
 it("projects exactly the committed Core shapes and rejects missing or duplicate markers", () => {
   expect(catalogShapes().text).toEqual(shapes)
-  expect(() => storedTarget([])).toThrow()
-  expect(() => storedTarget([StoredItem, StoredItem])).toThrow()
+  expect(O.isNone(storedTarget([]))).toBe(true)
+  expect(O.isNone(storedTarget([StoredItem, StoredItem]))).toBe(true)
 })
 it.effect(
   "checks the target set, both focus/path controls and restoration",
@@ -80,7 +83,7 @@ it.effect(
     const result1 = yield* validateCatalog({ read, shapes, expectedCount: 1 })
     expect(result1).toMatchObject({ controls: ["name", "unknown"], violations: 0 })
     const result2 = yield* Effect.exit(validateCatalog({ read, shapes, expectedCount: 155 }))
-    expect(result2).toMatchObject({ _tag: "Failure" })
+    expect(Exit.isFailure(result2)).toBe(true)
   })
 )
 it.effect(
