@@ -89,6 +89,26 @@ const expectGroupKeysAndFirstGroupMembers: {
 })
 
 describe("SemVer", () => {
+  it("keeps core version digits intact and refuses suffixes and noncanonical components", () => {
+    const decode = S.decodeUnknownResult(SemVer.CoreVersionString)
+    for (const value of ["0.0.0", "12.34.56", "9007199254740992.0.0"]) {
+      assertSuccess(decode(value), value)
+    }
+    for (const value of [
+      "1.2",
+      "1.2.3.4",
+      "01.2.3",
+      "1.02.3",
+      "1.2.03",
+      "v1.2.3",
+      " 1.2.3",
+      "1.2.3-rc.1",
+      "1.2.3+sha"
+    ]) {
+      assert.isTrue(Result.isFailure(decode(value)))
+    }
+  })
+
   describe("parse", () => {
     it.effect(
       "parses a full version",

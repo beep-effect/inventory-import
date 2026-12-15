@@ -126,6 +126,7 @@ const versionCore = String.raw`(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)
 const prereleasePart = "(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
 const prereleaseSuffix = String.raw`(-${prereleasePart}(\.${prereleasePart})*)?`
 const buildSuffix = String.raw`(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?`
+const coreVersionPattern = new RegExp(`^${versionCore}$`, "u")
 const pinnableVersionPattern = new RegExp(`^${versionCore}${prereleaseSuffix}$`, "u")
 const exactVersionPattern = new RegExp(`^${versionCore}${prereleaseSuffix}${buildSuffix}$`, "u")
 /** Text that starts or ends with whitespace, which a strict version refuses. */
@@ -345,6 +346,16 @@ export class SemVer extends S.Class<SemVer, { readonly brand: unique symbol }>($
       encodeUnknownEffect: S.encodeUnknownEffect(schema)
     }))
   )
+
+  /**
+   * A bare `MAJOR.MINOR.PATCH` string without leading zeroes, prerelease or build metadata.
+   * Keeps the original digits for identity inputs, even beyond the safe integer range.
+   *
+   * @category models
+   */
+  static readonly CoreVersionString = S.String.check(
+    S.isPattern(coreVersionPattern, { description: "Three dot-separated decimal integers without leading zeroes." })
+  ).pipe($I.annotate("CoreVersionString", { description: "The MAJOR.MINOR.PATCH core of a semantic version." }))
 
   /**
    * `Schema.String` refined by {@link SemVer.isValid}: an exact SemVer 2.0.0
