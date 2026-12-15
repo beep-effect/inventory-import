@@ -1,5 +1,5 @@
 {
-  "base": "d03d7535d589a1bb0fdb7f24be77a715fff6f2ae",
+  "base": "8bbb9597ebacd63db33dc91aa36d6cb0cdb9c73c",
   "exports": {
     "NamespaceDeclaration:Type:@beep/langextract/Alignment/AlignmentModel.AlignedMatch.Encoded": "49886c9bbb4e07fdbca86ebd03cf40416ad41e0a3bd5e73bb5c831060b9b6f3f:c817971037cebf2e5f033be0dbe213ed9954bf3c344286411346a7568ef5b307",
     "NamespaceDeclaration:Type:@beep/langextract/Alignment/AlignmentModel.AlignedStatus.Encoded": "5b15c255e2d3944f43845cc21e9af84900b8d8dcf224da54b50876ea87d0f639:205e3a44cf66e34a3a39e0926d300d6c911304157dd8cfc28fccff5564ca095c",
@@ -108,7 +108,7 @@
     "RootDeclaration:Value:@beep/langextract/Handoff/HandoffModel.HandoffRefused": "d61f1f4fa2edd2c967e3852b65f66e51979cfe67ee0f09ceaa9bbbd00b047e7d:d06b84a2c6812fa544a5ab2aff63cb48e4f42509fc2dea1435dcc6070cbf03af",
     "RootDeclaration:Value:@beep/langextract/Handoff/HandoffModel.ResidualCandidate": "2a4e9ca567b1f261e0bc8947c92ff35a90efdca0f99d57768eb5f8b4aea347cc:342dabb827860c21a4f4b40ae5360ecc34694b7072c9406f20973c0675f8c6d9",
     "RootDeclaration:Value:@beep/langextract/Handoff/HandoffModel.ResidualReason": "eb13fd5174fb3080f2045bad0ea4bc8be56d9dfa7ca8b6ad36570e865d2f9f32:77e5db2ffd49a2caecd00a159cf29758475faba2d19ad81af20eef69bfe312ef",
-    "RootDeclaration:Value:@beep/langextract/Handoff/HandoffModel.extractionDocumentCodec": "d29005fe6d7c0c3c28d67721a94b40418a945e5ac20fd6b269cbd573eee994c3:33eaf8f6d297a690dd8af76d40f95ec8dc6287cdfdba1bd5c379c497790ac6bb",
+    "RootDeclaration:Value:@beep/langextract/Handoff/HandoffModel.extractionDocumentCodec": "d29005fe6d7c0c3c28d67721a94b40418a945e5ac20fd6b269cbd573eee994c3:39612af791e6a3a37ae188915054d2bcdb8596e8b41fed4c206c4b74417cd497",
     "RootDeclaration:Value:@beep/langextract/Service/ServiceLayer.layer": "c7823eb5a2bc285a8b1d1c611cbd6f0eea5f1dd66585aceaf13bff749b8972ce:ccc00b3cb2e0e78e8865884334c285d9e9b2e27d0ecd24991d7af72898504b4b",
     "RootDeclaration:Value:@beep/langextract/Service/ServiceLayer.make": "12aedcac4d52b8d77cfd63d5f6d64d2aa5ecb195114e4ca11536ebbf5a03417e:8a43c0558ee0a1fe026a6590777735005a449b4aba52ff79193d3e4405790b2f",
     "RootDeclaration:Value:@beep/langextract/Service/ServicePolicy.allowRemoteExtractionPolicy": "f24e975537dd96416e7adaa2d215d5b0c40bc6e3eec033778c436e564e01321a:3dc74f904cabe6137ad3446db2999be6981cce8db300b756a60b264fc74a0066",
