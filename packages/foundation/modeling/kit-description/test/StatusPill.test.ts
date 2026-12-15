@@ -29,7 +29,13 @@ describe("status pill description", () => {
   it("carries the visible label without overriding the accessible name", () => {
     const described = statusPillWithLabel("Déjà enregistré")
     const encoded = described.pipe(O.flatMap(ComponentDescription.encodeOption))
-    assertSome(encoded, { ...statusPill, words: [["Label", "Déjà enregistré"]] })
+    assertSome(encoded, {
+      name: "StatusPill",
+      tokens: ["radius-chip"],
+      states: statusPill.states,
+      accessibility: ComponentDescription.accessibility.Content.make({}),
+      words: [["Label", "Déjà enregistré"]]
+    })
     const name = described.pipe(O.flatMap(ComponentDescription.accessibleName))
     assertNone(name)
   })

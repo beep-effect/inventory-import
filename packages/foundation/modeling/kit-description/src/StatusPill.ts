@@ -5,6 +5,8 @@
  * @packageDocumentation
  */
 
+import * as Struct from "effect/Struct"
+
 import { ComponentDescription } from "./ComponentDescription.schema.ts"
 
 const states = [
@@ -52,4 +54,4 @@ export const statusPill = ComponentDescription.make({
  * @category constructors
  */
 export const statusPillWithLabel = (label: string) =>
-  ComponentDescription.makeOption({ ...statusPill, words: [["Label", label]] })
+  ComponentDescription.makeOption(Struct.assign(statusPill, { words: [["Label", label]] as const }))
