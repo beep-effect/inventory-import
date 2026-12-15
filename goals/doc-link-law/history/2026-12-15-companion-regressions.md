@@ -32,4 +32,15 @@ direction. Unproven candidates such as the [runtime aliases](../../doc-link-inve
 remain in the inventory diagnostics. The focused local report still defers incomplete evidence.
 DOC-9 continues to reject invalid written links independently.
 
+## Evidence boundaries
+
+The comparison clears inherited Git location variables for its child processes and checks
+that the workspace root equals the detached checkout before installing dependencies.
+Compiler source files must belong to their own tree, apart from TypeScript's default libraries.
+
+Both scans must classify candidate schema types, records, owners, ambiguous declarations and
+module symbols. A diagnostic in these categories prevents comparison even when the inventory
+could not construct a directed ID. Unresolved re-export aliases, wildcard barrels and star
+conflicts remain review leads because they do not establish a schema and an encoded input.
+
 Hosted verification of the regression cases is pending.

@@ -23,7 +23,7 @@ import { workspaceCompanions } from "../src/commands/Laws/DocCompanionBase.task.
 import { checkCompanions } from "../src/commands/Laws/DocCompanionLinks.task.ts"
 import { documentationLaw, documentationLedgers } from "../src/commands/Laws/DocLaw.task.ts"
 import { firstStageTree } from "./support/firstStage.ts"
-import { inGitTree, json } from "./support/tree.ts"
+import { inGitTree, inTree, json, onMain } from "./support/tree.ts"
 
 const containsText = (text: string) => (line: unknown) => P.isString(line) && Str.includes(text)(line)
 
@@ -169,10 +169,71 @@ describe("companion regression gate", () => {
         const before = yield* repo.run("git", ["worktree", "list", "--porcelain"])
         const move = yield* repo.run("git", ["mv", reader, "packages/fixture/src/Moved.ts"])
         expect(move.code).toBe(0)
-        const moved = yield* Effect.flip(workspaceCompanions(false))
+        const moved = yield* Effect.acquireUseRelease(
+          Effect.sync(() => {
+            vi.stubEnv("GIT_INDEX_FILE", repo.join(repo.root, ".git/index"))
+          }),
+          () => Effect.flip(workspaceCompanions(false)),
+          () =>
+            Effect.sync(() => {
+              vi.unstubAllEnvs()
+            })
+        )
         expect(CheckFailed.is(moved)).toBe(true)
         const after = yield* repo.run("git", ["worktree", "list", "--porcelain"])
         expect(after.stdout).toEqual(before.stdout)
+      })
+    )
+  )
+
+  it.effect("rejects an Encoded candidate whose imported schema base cannot be resolved", () =>
+    inGitTree(
+      tree,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const file = "packages/fixture/src/Unknown.ts"
+        yield* repo.write(
+          repo.join(repo.root, file),
+          `
+        import { Missing } from "./absent"
+        export class Unknown extends Missing {}
+        export declare namespace Unknown { export type Encoded = string }
+      `
+        )
+        const failure = yield* Effect.flip(workspaceCompanions(false))
+        expect(RepoError.is(failure)).toBe(true)
+        expect(failure.message).toContain("companion-type")
+        expect(failure.message).toContain("Unknown.ts")
+      })
+    )
+  )
+
+  it.effect("refuses a comparison commit whose missing workspace would select the enclosing checkout", () =>
+    inTree(
+      tree,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const manifest = repo.join(repo.root, "package.json")
+        const original = yield* repo.text(manifest)
+        yield* repo.write(manifest, json({ name: "old" }))
+        yield* onMain()
+        yield* repo.write(manifest, original)
+        const failure = yield* Effect.flip(workspaceCompanions(false))
+        expect(RepoError.is(failure)).toBe(true)
+        expect(failure.message).toContain("no workspace manifest")
+      })
+    )
+  )
+
+  it.effect("refuses declarations borrowed from the surrounding checkout", () =>
+    inGitTree(
+      { ...tree, [reader]: source("outer-only") },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* repo.write(repo.join(repo.root, "node_modules/outer-only/index.d.ts"), tree[target])
+        const failure = yield* Effect.flip(workspaceCompanions(false))
+        expect(RepoError.is(failure)).toBe(true)
+        expect(failure.message).toContain("Compiler input outside the workspace")
       })
     )
   )
