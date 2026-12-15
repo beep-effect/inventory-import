@@ -27,6 +27,8 @@ import { API_VERSION } from "@distilled.cloud/stripe/ApiVersion"
 import * as Credentials from "@distilled.cloud/stripe/Credentials"
 import * as Stripe from "@distilled.cloud/stripe/stripe"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { $I } from "../../../../src/internal/identity.ts"
 import type { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
@@ -43,6 +45,16 @@ import {
   signIn,
   trialOrigin
 } from "./TrialSite.task.ts"
+
+// literal-case: Stripe Checkout session statuses on the wire
+const CheckoutStatus = LiteralKit(["open", "complete", "expired"]).pipe(
+  $I.annotate("CheckoutStatus", { description: "The status of a Stripe Checkout session" })
+)
+
+// literal-case: Stripe webhook endpoint statuses on the wire
+const EndpointStatus = LiteralKit(["enabled", "disabled"]).pipe(
+  $I.annotate("EndpointStatus", { description: "The status of a Stripe webhook endpoint" })
+)
 
 class Checkout extends S.Opaque<Checkout, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -181,7 +193,7 @@ const verifiedCatalog = Effect.gen(function* () {
   yield* holds({
     ok: Bool.every([
       !endpoint.livemode,
-      endpoint.status === "enabled",
+      EndpointStatus.is.enabled(endpoint.status),
       endpoint.api_version === API_VERSION,
       endpoint.url === `${origin}/api/auth/stripe/webhook`,
       endpoint.metadata.inventory_auth_trial_run === ids.run
@@ -246,7 +258,7 @@ const signedCheckout = Effect.gen(function* () {
       !opened.livemode,
       opened.mode === "subscription",
       opened.customer === ids.customer,
-      opened.status === "open",
+      CheckoutStatus.is.open(opened.status),
       opened.amount_total === 0,
       opened.payment_method_collection === "if_required"
     ]),
@@ -264,7 +276,7 @@ const signedCheckout = Effect.gen(function* () {
   const completed = yield* Stripe.GetCheckoutSession({ session: checkout.id }).pipe(
     Effect.mapError(() => failed("Stripe could not read back completion.")),
     Effect.filterOrFail(
-      (session) => session.status === "complete",
+      (session) => CheckoutStatus.is.complete(session.status),
       () => failed("Stripe Checkout did not complete.")
     ),
     Effect.retry(retry)
@@ -391,9 +403,12 @@ const expire = Effect.gen(function* () {
       CommandFailed | Stripe.StripeOpError,
       Stripe.StripeOpContext
     > {
-      if (session.status === "open") {
+      if (CheckoutStatus.is.open(session.status)) {
         const expired = yield* Stripe.CreateCheckoutSessionExpire({ session: session.id })
-        yield* holds({ ok: expired.status === "expired", message: "The test Checkout session did not expire." })
+        yield* holds({
+          ok: CheckoutStatus.is.expired(expired.status),
+          message: "The test Checkout session did not expire."
+        })
       }
       if (typeof session.subscription === "string") {
         const subscription = yield* Stripe.GetSubscription({ subscription_exposed_id: session.subscription })

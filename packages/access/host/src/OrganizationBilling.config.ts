@@ -262,13 +262,12 @@ const billingPlugin = Effect.fn("billing.plugin")(function* (input: {
       }),
       ...(O.isSome(input.trialPrice)
         ? {
-            getCheckoutSessionParams: () =>
-              Promise.resolve({
-                params: {
-                  payment_method_collection: "if_required",
-                  subscription_data: { trial_settings: { end_behavior: { missing_payment_method: "cancel" } } }
-                }
-              })
+            getCheckoutSessionParams: () => ({
+              params: {
+                payment_method_collection: "if_required",
+                subscription_data: { trial_settings: { end_behavior: { missing_payment_method: "cancel" } } }
+              }
+            })
           }
         : {}),
       authorizeReference: ({ user, referenceId }, ctx) =>
@@ -302,7 +301,7 @@ export const stripeClient = (secretKey: Redacted.Redacted<string>): Effect.Effec
 export const organizationBilling = Effect.fn("billing.organizationBilling")(function* (input: {
   readonly secretKey: O.Option<Redacted.Redacted<string>>
   readonly webhookSecret: O.Option<Redacted.Redacted<string>>
-  readonly trialPrice?: O.Option<string>
+  readonly trialPrice: O.Option<BillingTrialPrice>
   readonly client: (secretKey: Redacted.Redacted<string>) => Effect.Effect<Stripe>
 }): Effect.fn.Return<O.Option<AuthPluginDeclaration>, BillingSecretsIncomplete> {
   const both = O.all({ secretKey: input.secretKey, webhookSecret: input.webhookSecret })
@@ -311,7 +310,7 @@ export const organizationBilling = Effect.fn("billing.organizationBilling")(func
     const plugin = yield* billingPlugin({
       webhookSecret: both.value.webhookSecret,
       client,
-      trialPrice: input.trialPrice ?? O.none()
+      trialPrice: input.trialPrice
     })
     return O.some(plugin)
   }
@@ -329,5 +328,5 @@ export const organizationBilling = Effect.fn("billing.organizationBilling")(func
 export const configuredBilling = (input: {
   readonly secretKey: O.Option<Redacted.Redacted<string>>
   readonly webhookSecret: O.Option<Redacted.Redacted<string>>
-  readonly trialPrice?: O.Option<string>
+  readonly trialPrice: O.Option<BillingTrialPrice>
 }) => organizationBilling({ ...input, client: stripeClient })

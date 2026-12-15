@@ -102,7 +102,11 @@ export const trialStripe = Effect.gen(function* () {
   return O.some({
     bindings: {
       STRIPE_SECRET_KEY: key,
-      STRIPE_WEBHOOK_SECRET: Output.map(endpoint.secret, (secret) => secret ?? Redacted.make("")),
+      STRIPE_WEBHOOK_SECRET: Output.mapEffect((secret: Redacted.Redacted<string> | undefined) =>
+        secret === undefined
+          ? Effect.die(new Error("Stripe did not return the trial webhook signing secret."))
+          : Effect.succeed(secret)
+      )(endpoint.secret),
       AUTH_INTEGRATION_STRIPE_PRICE: price.id
     },
     outputs: {
