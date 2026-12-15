@@ -129,7 +129,7 @@
         "@shadcn/lint": "0.2.5",
         "@tailwindcss/vite": "^4.3.5",
         "@types/compression": "^1.8.1",
-        "@types/n3": "^1.26.6",
+        "@types/n3": "catalog:",
         "@types/node": "catalog:",
         "@types/pg": "catalog:",
         "@types/react": "catalog:",
@@ -140,7 +140,7 @@
         "drizzle-orm": "catalog:",
         "embedded-postgres": "catalog:",
         "messageformat": "4.1.0",
-        "n3": "^2.13.12",
+        "n3": "catalog:",
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",
         "pg": "catalog:",
@@ -528,6 +528,7 @@
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@beep/schema-tests": "workspace:*",
         "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
@@ -616,6 +617,7 @@
       },
       "devDependencies": {
         "@beep/import-graph": "workspace:*",
+        "@beep/schema-tests": "workspace:*",
         "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
@@ -882,6 +884,7 @@
       },
       "devDependencies": {
         "@beep/memory-file-system": "workspace:*",
+        "@beep/schema-tests": "workspace:*",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "vitest": "catalog:",
@@ -999,6 +1002,7 @@
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@beep/schema-tests": "workspace:*",
         "@beep/test-throw": "workspace:*",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
@@ -1214,6 +1218,7 @@
       "version": "0.1.2",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/unsafe-assert": "workspace:*",
         "@beep/utils": "workspace:*",
         "effect": "catalog:",
         "mime-db": "catalog:",
@@ -1514,10 +1519,10 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@effect/vitest": "catalog:",
         "effect": "catalog:",
       },
       "devDependencies": {
-        "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "vitest": "catalog:",
       },
@@ -1689,11 +1694,11 @@
         "@inventory/kernel": "workspace:*",
         "@inventory/usage-contract": "workspace:*",
         "effect": "catalog:",
-        "n3": "^2.13.12",
+        "n3": "catalog:",
       },
       "devDependencies": {
         "@effect/vitest": "catalog:",
-        "@types/n3": "^1.26.6",
+        "@types/n3": "catalog:",
         "@types/node": "catalog:",
         "oxigraph": "^0.5.14",
         "vitest": "catalog:",

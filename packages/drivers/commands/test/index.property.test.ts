@@ -18,8 +18,7 @@ import {
   ToolRefusedError,
   ToolVersionMismatchError
 } from "@beep/commands/ToolDiscovery"
-
-import { roundTrips } from "./support/roundTrips.ts"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 
 describe("commands public subpaths schema property floor", () => {
   roundTrips({ name: "ExecContext", schema: ExecContext })

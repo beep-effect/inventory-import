@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:91237c4f881f67cf7a17aabe799685399cc4370d73ca1826a50cb93c2d4190f8",
+  "review_key": "similar-code:review:v1:9090f242b7d17676317bac8da31fcfcbdf9d941d54eceb0885835fdc41de17c7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "scanAddressCharacter handles escapes and quoted text and hands any other character on; scanUnquotedCharacter tracks comment and angle nesting and splits on a top-level comma. Two stages of one address scanner."
+}

@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertFalse, assertInstanceOf, assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import * as Num from "effect/Number"
 import * as Ref from "effect/Ref"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as TestClock from "effect/testing/TestClock"
@@ -71,11 +72,11 @@ describe("Retry.transient", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, CommandFailedError> {
       const attempts = yield* Ref.make(0)
       const flaky = Effect.gen(function* () {
-        const n = yield* Ref.updateAndGet(attempts, (c) => c + 1)
+        const n = yield* Ref.updateAndGet(attempts, Num.increment)
         if (n < 3) return yield* failedWith("npm error ECONNRESET")
         return "published"
       })
-      const fiber = yield* Effect.forkChild(Effect.retry(flaky, Retry.transient()))
+      const fiber = yield* flaky.pipe(Effect.retry(Retry.transient()), Effect.forkChild)
       yield* TestClock.adjust("1 minute")
       const join1 = yield* Fiber.join(fiber)
       assert.strictEqual(join1, "published")
@@ -89,7 +90,7 @@ describe("Retry.transient", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const attempts = yield* Ref.make(0)
       const doomed = Effect.gen(function* () {
-        yield* Ref.update(attempts, (c) => c + 1)
+        yield* Ref.update(attempts, Num.increment)
         return yield* failedWith("EPUBLISHCONFLICT")
       })
       const fiber = yield* doomed.pipe(Effect.retry(Retry.transient()), Effect.flip, Effect.forkChild)
@@ -105,7 +106,7 @@ describe("Retry.transient", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const attempts = yield* Ref.make(0)
       const alwaysTransient = Effect.gen(function* () {
-        yield* Ref.update(attempts, (c) => c + 1)
+        yield* Ref.update(attempts, Num.increment)
         return yield* failedWith("ECONNRESET")
       })
       const fiber = yield* alwaysTransient.pipe(

@@ -21,6 +21,7 @@ const NegativeInfinity = S.declare((input): input is number => input === Number.
     description:
       "The intentional negative-infinity capture-budget sentinel, declared because non-finite numbers cannot be Schema literals.",
     toCodecArbitrary: () =>
+      // literal-case: "-Infinity" is how JSON writers and Number() spell negative infinity
       S.link<number>()(S.Literal("-Infinity"), {
         decode: SchemaGetter.transform(() => Number.NEGATIVE_INFINITY),
         encode: SchemaGetter.forbiddenEncoding
@@ -56,7 +57,23 @@ export class OutputTooLarge extends S.TaggedError<OutputTooLarge, { readonly bra
     )
   },
   { description: "A captured stream exceeded its byte budget." }
-) {}
+) {
+  /**
+   * Whether a value is an `OutputTooLarge`.
+   *
+   * **Example** (Tell a byte-budget failure)
+   *
+   * ```ts
+   * import { OutputTooLarge } from "./capture.ts"
+   *
+   * OutputTooLarge.is(OutputTooLarge.make({ limit: 1024 }))
+   * // => true
+   * ```
+   *
+   * @category predicates
+   */
+  static readonly is = S.is(this)
+}
 
 export declare namespace OutputTooLarge {
   /**
@@ -83,9 +100,9 @@ const collectFrom = Effect.fnUntraced(function* (
   const { stream, limit } = bounded
   const seen = yield* Ref.make(0)
   const counted = Stream.mapEffect(stream, (chunk) =>
-    Effect.flatMap(
-      Ref.updateAndGet(seen, (total) => total + chunk.length),
-      (total) => (total > limit ? Effect.fail(OutputTooLarge.make({ limit })) : Effect.succeed(chunk))
+    seen.pipe(
+      Ref.updateAndGet((total) => total + chunk.length),
+      Effect.flatMap((total) => (total > limit ? Effect.fail(OutputTooLarge.make({ limit })) : Effect.succeed(chunk)))
     )
   )
   return yield* counted.pipe(Stream.decodeText, Stream.mkString)
@@ -135,7 +152,9 @@ export const collectBounded: {
    *
    * import { collectBounded } from "./capture.ts"
    *
-   * Effect.runSync(collectBounded(Stream.make(new TextEncoder().encode("hello")), 5))
+   * const bytes = Stream.make(new TextEncoder().encode("hello"))
+   * const text = collectBounded(bytes, 5)
+   * Effect.runSync(text)
    * // => "hello"
    * ```
    */

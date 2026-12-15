@@ -19,7 +19,7 @@ import { getSomesStruct } from "@beep/utils/Option"
 import type { CommandFailedError } from "./Run.schema.ts"
 import { CommandFailureKind } from "./Run.schema.ts"
 import { $I } from "./internal/identity.ts"
-import { LowerCaseText } from "./internal/text.ts"
+import { lowerCased } from "./internal/text.ts"
 
 /**
  * The texts that mark a failure as transient: network and socket errors a second attempt can get past. Matching
@@ -59,7 +59,7 @@ const haystack = (error: CommandFailedError): string => {
     O.fromUndefinedOr(error.stdout),
     PlatformError.isPlatformError(error.cause) ? O.some(error.cause.message) : O.none()
   ])
-  return A.join(A.getSomes(A.map(parts, LowerCaseText.decodeOption)), "\n")
+  return A.join(lowerCased(parts), "\n")
 }
 
 /** Whether a failure said any of the patterns, ignoring case. */
@@ -68,7 +68,7 @@ const matches: {
   (error: CommandFailedError, patterns: ReadonlyArray<string>): boolean
 } = dual(2, (error: CommandFailedError, patterns: ReadonlyArray<string>): boolean => {
   const text = haystack(error)
-  return A.some(A.getSomes(A.map(patterns, LowerCaseText.decodeOption)), (pattern) => Str.includes(pattern)(text))
+  return A.some(lowerCased(patterns), (pattern) => Str.includes(pattern)(text))
 })
 
 /** Whether a command failure is worth retrying: never a timeout or a missing executable, else a transient marker. */
@@ -82,7 +82,7 @@ const isTransient = (error: CommandFailedError): boolean =>
 /** The retry policy's settings: how many retries, and the extra markers that make a failure transient. */
 class TransientOptions extends S.Opaque<TransientOptions, { readonly brand: unique symbol }>()(
   S.Struct({
-    times: S.Number.pipe(
+    times: S.Finite.pipe(
       S.withConstructorDefault(Effect.succeed(2)),
       S.annotateKey({ description: "How many retries after the first attempt, 2 when none was given." })
     ),

@@ -3,14 +3,16 @@ import { assertInstanceOf } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Num from "effect/Number"
 import type * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 
-import { collectBounded, OutputTooLarge } from "../../src/internal/capture.ts"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
+
+import { OutputTooLarge, collectBounded } from "../../src/internal/capture.ts"
 import { fcRuns } from "../support/fcRuns.ts"
-import { roundTrips } from "../support/roundTrips.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 const encoder = new TextEncoder()
@@ -45,18 +47,13 @@ describe("capture property floor", () => {
   it.effect.prop(
     "cumulative raw byte budgets fail on the first excess byte without pulling the tail",
     [S.Int.check(S.isBetween({ minimum: 0, maximum: 255 })).pipe(S.Array, Arbitrary.schema)],
-    Effect.fnUntraced(function* ([prefix]): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* ([prefix]): Effect.fn.Return<void, string> {
       const pulled = yield* Ref.make(0)
       const chunks = [...A.map(prefix, (byte) => Uint8Array.of(byte)), Uint8Array.of(65), Uint8Array.of(66)]
       const stream = Stream.fromIterable(chunks).pipe(
-        Stream.mapEffect((chunk) =>
-          Effect.as(
-            Ref.update(pulled, (count) => count + 1),
-            chunk
-          )
-        )
+        Stream.mapEffect((chunk) => pulled.pipe(Ref.update(Num.increment), Effect.as(chunk)))
       )
-      const error = yield* Effect.flip(collectBounded(stream, prefix.length))
+      const error = yield* collectBounded(stream, prefix.length).pipe(Effect.flip)
       assertInstanceOf(error, OutputTooLarge)
       assert.deepStrictEqual(error, OutputTooLarge.make({ limit: prefix.length }))
       const pulledCount = yield* Ref.get(pulled)

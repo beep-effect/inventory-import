@@ -20,9 +20,11 @@ import {
   ToolVersionMismatchError
 } from "@beep/commands/ToolDiscovery"
 
+import { providedBy } from "./support/providedBy.ts"
+
 it.effect(
   "test double members defect by name and layerTest applies overrides",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
     const service = ToolDiscovery.makeTest()
     const tool = Tool.named("tool")
     for (const [name, effect] of [
@@ -31,13 +33,14 @@ it.effect(
       ["invalidate", service.invalidate(tool)],
       ["invalidateAll", service.invalidateAll]
     ] as const) {
-      const cause = yield* Effect.flip(Effect.sandbox(effect))
-      assertTrue(Cause.hasDies(cause))
+      const cause = yield* effect.pipe(Effect.sandbox, Effect.flip)
+      const died = Cause.hasDies(cause)
+      assertTrue(died)
       assert.include(Cause.pretty(cause), name)
       assert.include(Cause.pretty(cause), "not stubbed")
     }
     const available = yield* Effect.flatMap(ToolDiscovery, (discovery) => discovery.isAvailable(tool)).pipe(
-      Effect.provide(ToolDiscovery.layerTest({ isAvailable: () => Effect.succeed(true) }))
+      providedBy(ToolDiscovery.layerTest({ isAvailable: () => Effect.succeed(true) }))
     )
     assertTrue(available)
   })
@@ -83,7 +86,7 @@ it.effect(
       )
       const resolved = yield* Effect.flatMap(ToolDiscovery, (service) =>
         service.resolve(Tool.named("tool", { version }))
-      ).pipe(Effect.provide(layer))
+      ).pipe(providedBy(layer))
       assertNone(resolved.version)
       assert.strictEqual(resolved.source, ResolvedSource.Enum.Global)
     }
@@ -106,7 +109,7 @@ const assertExplicitSourceSelected = Effect.fnUntraced(function* (
   )
   const resolved = yield* Effect.flatMap(ToolDiscovery, (service) =>
     service.resolve(Tool.named("tool", { source }))
-  ).pipe(Effect.provide(layer))
+  ).pipe(providedBy(layer))
   assert.strictEqual(resolved.source, source)
   assertTrue(resolved.mismatch)
   assertSome(resolved.version, expected.version)

@@ -13,12 +13,13 @@ import {
   VersionNone,
   VersionProbe
 } from "@beep/commands/Tool"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { fcRuns } from "./support/fcRuns.ts"
-import { roundTrips } from "./support/roundTrips.ts"
 
 const runs = { arbitrary: fcRuns(100) }
-const EncodedTool = S.toEncoded(Tool)
+const EncodedTool = S.toEncoded(Tool).pipe(withStatics((schema) => ({ is: S.is(schema) })))
 
 describe("Tool schema property floor", () => {
   roundTrips({ name: "ToolSource", schema: ToolSource })
@@ -112,11 +113,11 @@ describe("Tool constructor defaults", () => {
 
   it.effect(
     "constructor defaults keep every decoded and encoded field required",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Tool> {
       const tool = Tool.make({ name: "biome" })
       const encoded = yield* S.encodeEffect(Tool)(tool)
       assertTrue(S.is(Tool)(tool))
-      assertTrue(S.is(EncodedTool)(encoded))
+      assertTrue(EncodedTool.is(encoded))
       assert.strictEqual(encoded.source, ToolSource.Enum.Any)
       assert.strictEqual(encoded.onMismatch, MismatchPolicy.Enum.PreferLocal)
       const defaultProbe = yield* S.encodeEffect(VersionProbe)(VersionFlag.make({ flag: "--version" }))
@@ -129,7 +130,7 @@ describe("Tool constructor defaults", () => {
         { name: encoded.name, version: encoded.version, source: undefined, onMismatch: encoded.onMismatch },
         { name: encoded.name, version: encoded.version, source: encoded.source, onMismatch: undefined }
       ]) {
-        assertFalse(S.is(EncodedTool)(incomplete))
+        assertFalse(EncodedTool.is(incomplete))
         const error = yield* Effect.flip(S.decodeUnknownEffect(Tool)(incomplete))
         assertInstanceOf(error, S.SchemaError)
       }

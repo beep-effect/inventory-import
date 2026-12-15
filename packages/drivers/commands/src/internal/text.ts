@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
@@ -27,7 +28,7 @@ import { $I } from "./identity.ts"
  * // => true
  * ```
  *
- * @category converting
+ * @category models
  */
 export const LowerCaseText = S.String.pipe(
   S.decode(SchemaTransformation.toLowerCase()),
@@ -44,6 +45,25 @@ export declare namespace LowerCaseText {
    * @category models
    */
   export type Encoded = string
+}
+
+/**
+ * Each text in lower case, so a match against them ignores case; a text that does not lower is left out.
+ *
+ * **Example** (Lower a list of flags)
+ *
+ * ```ts
+ * import { lowerCased } from "./text.ts"
+ *
+ * lowerCased(["--TOKEN", "--Password"])
+ * // => ["--token", "--password"]
+ * ```
+ *
+ * @category combinators
+ */
+export const lowerCased = (texts: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const decoded = A.map(texts, (text) => LowerCaseText.decodeOption(text))
+  return A.getSomes(decoded)
 }
 
 /** Whitespace at either edge of a text, line breaks included. */

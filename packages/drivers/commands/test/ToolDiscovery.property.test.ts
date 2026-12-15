@@ -18,10 +18,12 @@ import {
   ToolResolutionFailure,
   ToolVersionMismatchError
 } from "@beep/commands/ToolDiscovery"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../src/internal/identity.ts"
 import { fcRuns } from "./support/fcRuns.ts"
-import { roundTrips } from "./support/roundTrips.ts"
+import { providedBy } from "./support/providedBy.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 
@@ -47,7 +49,7 @@ const discover = (probed: Probed): Effect.Effect<ResolvedTool, ToolResolutionFai
   )
   return Effect.flatMap(ToolDiscovery, (service) =>
     service.resolve(Tool.named("tool", { version: probed.version }))
-  ).pipe(Effect.provide(layer))
+  ).pipe(providedBy(layer))
 }
 
 const VersionComponent = S.Int.check(S.isBetween({ minimum: 0, maximum: 999 }))
@@ -65,6 +67,11 @@ class NestedVersion extends S.Opaque<NestedVersion, { readonly brand: unique sym
     $I.annotate("NestedVersion", { description: "A JSON version report nested under the tool." })
   )
 ) {}
+
+/** The JSON text of a nested version report. */
+const NestedVersionJson = S.fromJsonString(NestedVersion).pipe(
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
+)
 
 it.effect.prop(
   "flag version parsing is stable under canonical rendering and keeps every version component",
@@ -85,15 +92,17 @@ it.effect.prop(
   "JSON version parsing preserves nested strings through JSON stringify/parse fidelity",
   [Arbitrary.schema(S.String)],
   Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, ToolResolutionFailure | S.SchemaError> {
-    const codec = S.fromJsonString(NestedVersion)
     const probe = VersionJson.make({ flag: "info --json", path: "tool.version" })
-    const text = yield* S.encodeEffect(codec)(NestedVersion.make({ tool: { version: value } }))
+    const text = yield* NestedVersionJson.encodeEffect(NestedVersion.make({ tool: { version: value } }))
     const parsed = yield* discover({ stdout: text, version: probe })
     assertSome(parsed.version, value)
-    const canonical = yield* S.encodeEffect(codec)(yield* S.decodeEffect(codec)(text))
-    const recanonical = yield* S.encodeEffect(codec)(yield* S.decodeEffect(codec)(canonical))
+    const decoded = yield* NestedVersionJson.decodeEffect(text)
+    const canonical = yield* NestedVersionJson.encodeEffect(decoded)
+    const redecoded = yield* NestedVersionJson.decodeEffect(canonical)
+    const recanonical = yield* NestedVersionJson.encodeEffect(redecoded)
     assert.strictEqual(recanonical, canonical)
-    assertSome((yield* discover({ stdout: canonical, version: probe })).version, value)
+    const again = yield* discover({ stdout: canonical, version: probe })
+    assertSome(again.version, value)
   }),
   runs
 )

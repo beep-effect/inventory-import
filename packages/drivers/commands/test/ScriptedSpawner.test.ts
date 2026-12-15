@@ -10,14 +10,16 @@ import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import * as Sink from "effect/Sink"
 import * as Stream from "effect/Stream"
+import * as Struct from "effect/Struct"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as TestClock from "effect/testing/TestClock"
 
-import { CommandFailedError, CommandFailureKind, CommandOutputError, Run } from "@beep/commands/Run"
-import { ScriptCompletion, ScriptedSpawner, ScriptResult, SpawnRecord } from "@beep/commands/ScriptedSpawner"
+import { CommandFailedError, CommandFailureKind, CommandOutput, CommandOutputError, Run } from "@beep/commands/Run"
+import { ScriptCompletion, ScriptResult, ScriptedSpawner, SpawnRecord } from "@beep/commands/ScriptedSpawner"
 
 import { fcRuns } from "./support/fcRuns.ts"
+import { providedBy } from "./support/providedBy.ts"
 
 const tool = ChildProcess.make("tool", [])
 
@@ -32,8 +34,8 @@ describe("ScriptedSpawner.make, the fixture every unit suite and downstream spaw
       const spawner = ScriptedSpawner.make(({ command, args }) =>
         command === "git" && args[0] === "rev-parse" ? { stdout: "abc123\n" } : { stdout: "other\n" }
       )
-      const sha = yield* Run.text(ChildProcess.make("git", ["rev-parse", "HEAD"])).pipe(Effect.provide(spawner.layer))
-      const other = yield* Run.text(ChildProcess.make("npm", ["--version"])).pipe(Effect.provide(spawner.layer))
+      const sha = yield* Run.text(ChildProcess.make("git", ["rev-parse", "HEAD"])).pipe(providedBy(spawner.layer))
+      const other = yield* Run.text(ChildProcess.make("npm", ["--version"])).pipe(providedBy(spawner.layer))
       assert.strictEqual(sha, "abc123")
       assert.strictEqual(other, "other")
     })
@@ -43,7 +45,7 @@ describe("ScriptedSpawner.make, the fixture every unit suite and downstream spaw
     "an empty ScriptResult scripts a silent success",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RunFailure> {
       const spawner = ScriptedSpawner.make(() => ({}))
-      const output = yield* Run.collect(tool).pipe(Effect.provide(spawner.layer))
+      const output = yield* Run.collect(tool).pipe(providedBy(spawner.layer))
       assert.strictEqual(output.stdout, "")
       assert.strictEqual(output.stderr, "")
       assert.strictEqual(output.exitCode, 0)
@@ -58,7 +60,7 @@ describe("ScriptedSpawner.make, the fixture every unit suite and downstream spaw
         ChildProcess.setCwd("/repo"),
         Run.extendEnv({ CI: "1" })
       )
-      yield* Run.collect(command).pipe(Effect.provide(spawner.layer))
+      yield* Run.collect(command).pipe(providedBy(spawner.layer))
       const record = spawner.spawns[0]
       assert.strictEqual(record?.command, "pnpm")
       assert.deepStrictEqual(record?.args, ["store", "path"])
@@ -78,10 +80,10 @@ describe("ScriptedSpawner.make, the fixture every unit suite and downstream spaw
     "records spawns in call order, only when the effect actually runs",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RunFailure> {
       const spawner = ScriptedSpawner.make(() => ({}))
-      const program = Run.collect(ChildProcess.make("first", [])).pipe(Effect.provide(spawner.layer))
+      const program = Run.collect(ChildProcess.make("first", [])).pipe(providedBy(spawner.layer))
       assert.lengthOf(spawner.spawns, 0, "constructed but not yet run: nothing may be recorded")
       yield* program
-      yield* Run.collect(ChildProcess.make("second", [])).pipe(Effect.provide(spawner.layer))
+      yield* Run.collect(ChildProcess.make("second", [])).pipe(providedBy(spawner.layer))
       assert.deepStrictEqual(
         A.map(spawner.spawns, (record) => record.command),
         ["first", "second"]
@@ -91,11 +93,9 @@ describe("ScriptedSpawner.make, the fixture every unit suite and downstream spaw
 
   it.effect(
     "a scripted notFound fails the spawn as kind Spawn with notFound set — and is still recorded",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CommandOutput> {
       const spawner = ScriptedSpawner.make(({ command }) => ScriptedSpawner.notFound(command))
-      const error = yield* Effect.flip(
-        Run.collect(ChildProcess.make("missing", [])).pipe(Effect.provide(spawner.layer))
-      )
+      const error = yield* Effect.flip(Run.collect(ChildProcess.make("missing", [])).pipe(providedBy(spawner.layer)))
       assertInstanceOf(error, CommandFailedError)
       assert.strictEqual(error.kind, CommandFailureKind.Enum.Spawn)
       assertTrue(error.notFound, "a NotFound system error must classify as absent")
@@ -105,11 +105,9 @@ describe("ScriptedSpawner.make, the fixture every unit suite and downstream spaw
 
   it.effect(
     "a scripted permissionDenied is kind Spawn but NOT notFound",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CommandOutput> {
       const spawner = ScriptedSpawner.make(({ command }) => ScriptedSpawner.permissionDenied(command))
-      const error = yield* Effect.flip(
-        Run.collect(ChildProcess.make("blocked", [])).pipe(Effect.provide(spawner.layer))
-      )
+      const error = yield* Effect.flip(Run.collect(ChildProcess.make("blocked", [])).pipe(providedBy(spawner.layer)))
       assertInstanceOf(error, CommandFailedError)
       assert.strictEqual(error.kind, CommandFailureKind.Enum.Spawn)
       assertFalse(error.notFound)
@@ -118,10 +116,10 @@ describe("ScriptedSpawner.make, the fixture every unit suite and downstream spaw
 
   it.effect(
     "hang never resolves exitCode, so an opted-in timeout fires",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CommandOutput> {
       const spawner = ScriptedSpawner.make(() => ({ hang: true }))
       const fiber = yield* Run.collect(tool, { timeout: "30 seconds" }).pipe(
-        Effect.provide(spawner.layer),
+        providedBy(spawner.layer),
         Effect.flip,
         Effect.forkChild
       )
@@ -142,7 +140,7 @@ describe("ScriptedSpawner.make, the fixture every unit suite and downstream spaw
           const handle = yield* service.spawn(tool)
           return yield* handle.exitStatus
         })
-      ).pipe(Effect.provide(spawner.layer))
+      ).pipe(providedBy(spawner.layer))
       assert.deepStrictEqual(status, ExitStatus.Exited({ code: ChildProcessSpawner.ExitCode(3) }))
     })
   )
@@ -151,8 +149,8 @@ describe("ScriptedSpawner.make, the fixture every unit suite and downstream spaw
     "unrefed flips only when the handle's unref actually RUNS",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RunFailure> {
       const spawner = ScriptedSpawner.make(() => ({}))
-      yield* Run.collect(ChildProcess.make("plain", [])).pipe(Effect.provide(spawner.layer))
-      yield* Run.detach(ChildProcess.make("daemon", [])).pipe(Effect.provide(spawner.layer))
+      yield* Run.collect(ChildProcess.make("plain", [])).pipe(providedBy(spawner.layer))
+      yield* Run.detach(ChildProcess.make("daemon", [])).pipe(providedBy(spawner.layer))
       assert.strictEqual(spawner.spawns[0]?.unrefed, false, "a plain run must not report unref")
       assert.strictEqual(spawner.spawns[1]?.unrefed, true, "detach runs unref before its scope closes")
     })
@@ -160,12 +158,13 @@ describe("ScriptedSpawner.make, the fixture every unit suite and downstream spaw
 
   it.effect(
     "a piped command dies loudly with the documented message",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CommandOutput> {
       const spawner = ScriptedSpawner.make(() => ({}))
       const piped = ChildProcess.pipeTo(ChildProcess.make("producer", []), ChildProcess.make("consumer", []))
-      const cause = yield* Effect.flip(Effect.sandbox(Run.collect(piped).pipe(Effect.provide(spawner.layer))))
+      const cause = yield* Run.collect(piped).pipe(providedBy(spawner.layer), Effect.sandbox, Effect.flip)
       assertFalse(A.some(cause.reasons, Cause.isFailReason), "must be a die, never a typed failure")
-      assertTrue(Cause.hasDies(cause))
+      const died = Cause.hasDies(cause)
+      assertTrue(died)
       const defects = A.map(A.filter(cause.reasons, Cause.isDieReason), (reason) => reason.defect)
       const [defect] = defects
       assertInstanceOf(defect, Error)
@@ -222,14 +221,14 @@ it("SpawnRecord retains complete options, opaque objects and writable unref stat
     unrefed: false
   }
   assertTrue(S.is(SpawnRecord)(record))
-  const decoded = S.decodeUnknownOption(SpawnRecord)(record)
+  const decoded = S.decodeOption(SpawnRecord)(record)
   assertSome(decoded, SpawnRecord.make(record))
   assert.strictEqual(decoded.value.options, options)
   record.unrefed = true
   assertTrue(record.unrefed)
-  assertFalse(S.is(SpawnRecord)({ ...record, options: { cwd: 1 } }))
-  assertFalse(S.is(SpawnRecord)({ ...record, options: { stdin: { stream: {} } } }))
-  assertFalse(S.is(SpawnRecord)({ ...record, options: { killSignal: "INVALID" } }))
+  assertFalse(S.is(SpawnRecord)(Struct.assign(record, { options: { cwd: 1 } })))
+  assertFalse(S.is(SpawnRecord)(Struct.assign(record, { options: { stdin: { stream: {} } } })))
+  assertFalse(S.is(SpawnRecord)(Struct.assign(record, { options: { killSignal: "INVALID" } })))
 })
 
 it("SpawnRecord accepts numeric-template FD keys and preserves their opaque carriers", () => {

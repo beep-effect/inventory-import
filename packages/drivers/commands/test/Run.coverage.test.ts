@@ -11,6 +11,8 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import { CommandFailedError, CommandFailureKind, CommandOutputError, CommandOutputKind, Run } from "@beep/commands/Run"
 import { ScriptedSpawner } from "@beep/commands/ScriptedSpawner"
 
+import { providedBy } from "./support/providedBy.ts"
+
 it("failure rendering handles missing causes, empty streams, stdout fallback and truncation", () => {
   const error = CommandFailedError.make({ kind: CommandFailureKind.Enum.Spawn, command: "tool", args: [] })
   assertFalse(error.notFound)
@@ -52,7 +54,7 @@ it("failure rendering handles missing causes, empty streams, stdout fallback and
 
 it.effect(
   "jsonLine reports repeated JSON and schema failures with exit and stream context",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, boolean> {
     const command = ChildProcess.make("protocol")
     for (const [stdout, kind] of [
       ["bad\nother bad", CommandOutputKind.Enum.NotJson],
@@ -60,7 +62,7 @@ it.effect(
       ["1\nbad\n2\nother bad", CommandOutputKind.Enum.Schema]
     ] as const) {
       const spawner = ScriptedSpawner.make(() => ({ stdout, stderr: "diagnostic", exit: 9 }))
-      const error = yield* Effect.flip(Run.jsonLine(command, S.Boolean).pipe(Effect.provide(spawner.layer)))
+      const error = yield* Run.jsonLine(command, S.Boolean).pipe(providedBy(spawner.layer), Effect.flip)
       assertInstanceOf(error, CommandOutputError)
       assert.strictEqual(error.kind, kind)
       assert.strictEqual(error.exitCode, 9)
@@ -79,12 +81,12 @@ it("Run runtime namespace constructor creates an empty instance", () => {
 
 it.effect(
   "stream maps platform spawn failures to the command failure contract",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<string>> {
     const command = ChildProcess.make("missing")
     const cause = ScriptedSpawner.notFound("missing")
     const error = yield* Run.stream(command).pipe(
       Stream.runCollect,
-      Effect.provide(ScriptedSpawner.make(() => cause).layer),
+      providedBy(ScriptedSpawner.make(() => cause).layer),
       Effect.flip
     )
     assert.strictEqual(error.kind, CommandFailureKind.Enum.Spawn)

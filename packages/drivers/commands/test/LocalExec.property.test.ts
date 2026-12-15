@@ -1,8 +1,7 @@
 import { describe } from "@effect/vitest"
 
 import { ExecContext, Launcher, LauncherPrefixes, LocalExecError } from "@beep/commands/LocalExec"
-
-import { roundTrips } from "./support/roundTrips.ts"
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 
 describe("LocalExec schema property floor", () => {
   roundTrips({ name: "Launcher", schema: Launcher })

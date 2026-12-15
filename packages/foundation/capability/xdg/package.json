@@ -35,6 +35,7 @@
   },
   "devDependencies": {
     "@beep/memory-file-system": "workspace:*",
+    "@beep/schema-tests": "workspace:*",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "vitest": "catalog:"

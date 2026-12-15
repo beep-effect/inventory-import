@@ -31,6 +31,7 @@ import { ScriptedSpawner } from "@beep/commands/ScriptedSpawner"
 
 import { OutputTooLarge } from "../src/internal/capture.ts"
 import { $I } from "../src/internal/identity.ts"
+import { providedBy } from "./support/providedBy.ts"
 
 const tool = ChildProcess.make("tool", [])
 
@@ -47,7 +48,7 @@ interface Scripted<A, E, R> {
 const withScript = <A, E, R>(
   scripted: Scripted<A, E, R>
 ): Effect.Effect<A, E, Exclude<R, ChildProcessSpawner.ChildProcessSpawner>> =>
-  scripted.program().pipe(Effect.provide(ScriptedSpawner.make(scripted.script).layer))
+  scripted.program().pipe(providedBy(ScriptedSpawner.make(scripted.script).layer))
 
 /** Whether an optional captured stream mentions the text. */
 const mentions =
@@ -160,7 +161,7 @@ describe("Run.collect", () => {
       for (const script of oneByteScripts) {
         const spawner = ScriptedSpawner.make(() => script)
         const error = yield* Effect.flip(
-          Run.collect(tool, { maxOutputBytes: Number.NEGATIVE_INFINITY }).pipe(Effect.provide(spawner.layer))
+          Run.collect(tool, { maxOutputBytes: Number.NEGATIVE_INFINITY }).pipe(providedBy(spawner.layer))
         )
         assert.lengthOf(spawner.spawns, 1)
         assertInstanceOf(error, CommandOutputError)
@@ -708,7 +709,7 @@ describe("Run.collectTee", () => {
           })
         )
       const output = yield* withScript({
-        program: () => Run.collectTee(tool).pipe(Effect.provide(Stdio.layerTest({ stdout: capture, stderr: capture }))),
+        program: () => Run.collectTee(tool).pipe(providedBy(Stdio.layerTest({ stdout: capture, stderr: capture }))),
         script: () => ({ stdout: "hello", stderr: "warn", exit: 0 })
       })
 
@@ -738,7 +739,7 @@ describe("Run.detach", () => {
     "unrefs the handle and returns the pid",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
       const spawner = ScriptedSpawner.make(() => ({ exit: 0 }))
-      const pid = yield* Run.detach(ChildProcess.make("server", [])).pipe(Effect.provide(spawner.layer))
+      const pid = yield* Run.detach(ChildProcess.make("server", [])).pipe(providedBy(spawner.layer))
       assert.strictEqual(Number(pid), 4242)
       assertTrue(
         spawner.spawns[0]?.unrefed,
@@ -770,7 +771,7 @@ describe("Run.extendEnv", () => {
       const command = ChildProcess.make("tool", ["x"], { env: { FROM_CONSTRUCTION: "a" } }).pipe(
         Run.extendEnv({ FROM_COMBINATOR: "b" })
       )
-      yield* Run.collect(command).pipe(Effect.provide(spawner.layer))
+      yield* Run.collect(command).pipe(providedBy(spawner.layer))
       const record = spawner.spawns[0]
       assert.deepStrictEqual(record?.options.env, { FROM_CONSTRUCTION: "a", FROM_COMBINATOR: "b" })
       assert.strictEqual(record?.options.extendEnv, true)
@@ -823,7 +824,7 @@ describe("Run.extendEnv", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
       const spawner = ScriptedSpawner.make(() => ({ stdout: "ok", exit: 0 }))
       const command = ChildProcess.make("tool", []).pipe(ChildProcess.setEnv({ MARKER: "x" }))
-      yield* Run.collect(command).pipe(Effect.provide(spawner.layer))
+      yield* Run.collect(command).pipe(providedBy(spawner.layer))
       const record = spawner.spawns[0]
       assert.deepStrictEqual(record?.options.env, { MARKER: "x" })
       // setEnv never sets extendEnv, so the child gets only these variables; if this fails, re-evaluate Run.extendEnv

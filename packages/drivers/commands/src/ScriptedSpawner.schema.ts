@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
 import * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -469,7 +470,7 @@ const SpawnFailure = S.TaggedUnion({
 /** One scripted spawn: the script, the record list, and the standard command spawned. */
 interface Spawning {
   readonly script: SpawnScript
-  readonly spawns: Array<SpawnRecord>
+  readonly spawns: MutableRef.MutableRef<ReadonlyArray<SpawnRecord>>
   readonly command: ChildProcess.StandardCommand
 }
 
@@ -517,7 +518,7 @@ const spawnScripted = (
       options: command.options,
       unrefed: false
     })
-    spawns.push(record)
+    MutableRef.update(spawns, (recorded): ReadonlyArray<SpawnRecord> => A.append(recorded, record))
     const result = script({ command: command.command, args: argsAsChildReceives })
     if (PlatformError.isPlatformError(result)) return Effect.fail(result)
     return handleOf({ completion: result, record })
@@ -555,19 +556,23 @@ export class ScriptedSpawner {
    */
   readonly layer: Layer.Layer<ChildProcessSpawner.ChildProcessSpawner>
 
+  private readonly recorded: MutableRef.MutableRef<ReadonlyArray<SpawnRecord>>
+
+  private constructor(parts: {
+    readonly layer: Layer.Layer<ChildProcessSpawner.ChildProcessSpawner>
+    readonly recorded: MutableRef.MutableRef<ReadonlyArray<SpawnRecord>>
+  }) {
+    this.layer = parts.layer
+    this.recorded = parts.recorded
+  }
+
   /**
    * Every spawn so far, in order.
    *
    * @category getters
    */
-  readonly spawns: ReadonlyArray<SpawnRecord>
-
-  private constructor(parts: {
-    readonly layer: Layer.Layer<ChildProcessSpawner.ChildProcessSpawner>
-    readonly spawns: ReadonlyArray<SpawnRecord>
-  }) {
-    this.layer = parts.layer
-    this.spawns = parts.spawns
+  get spawns(): ReadonlyArray<SpawnRecord> {
+    return MutableRef.get(this.recorded)
   }
 
   /**
@@ -585,7 +590,7 @@ export class ScriptedSpawner {
    * @category constructors
    */
   static readonly make = (script: SpawnScript): ScriptedSpawner => {
-    const spawns: Array<SpawnRecord> = []
+    const spawns = MutableRef.make<ReadonlyArray<SpawnRecord>>(A.empty())
     const layer = Layer.succeed(
       ChildProcessSpawner.ChildProcessSpawner,
       ChildProcessSpawner.make((command) =>
@@ -599,7 +604,7 @@ export class ScriptedSpawner {
             )
       )
     )
-    return new ScriptedSpawner({ layer, spawns })
+    return new ScriptedSpawner({ layer, recorded: spawns })
   }
 
   /**

@@ -7,12 +7,16 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { Retry, TRANSIENT_PATTERNS } from "@beep/commands/Retry"
 import { CommandFailedError, CommandFailureKind } from "@beep/commands/Run"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 
-const UpperCaseText = S.String.pipe(S.decode(SchemaTransformation.toUpperCase()))
+const UpperCaseText = S.String.pipe(
+  S.decode(SchemaTransformation.toUpperCase()),
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+)
 
 it.effect.prop(
   "every network marker is transient in either stream but cannot make a timeout retryable",
@@ -24,7 +28,7 @@ it.effect.prop(
         Effect.forEach(
           [false, true],
           Effect.fnUntraced(function* (inStdout: boolean): Effect.fn.Return<void, S.SchemaError> {
-            const shouted = yield* S.decodeEffect(UpperCaseText)(pattern)
+            const shouted = yield* UpperCaseText.decodeEffect(pattern)
             const text = `${context}\n${shouted}`
             const error = CommandFailedError.make({
               kind: CommandFailureKind.Enum.NonZero,

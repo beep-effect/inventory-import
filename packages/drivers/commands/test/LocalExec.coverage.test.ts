@@ -5,6 +5,8 @@ import * as ChildProcess from "effect/process/ChildProcess"
 
 import { ExecContext, LocalExec, LocalExecError } from "@beep/commands/LocalExec"
 
+import { providedBy } from "./support/providedBy.ts"
+
 it.effect(
   "empty launcher prefixes preserve argv and optionally set cwd",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, LocalExecError> {
@@ -34,17 +36,17 @@ it.effect(
     const context1 = yield* LocalExec.makeTest().context
     assertNone(context1)
     const fromTestLayer = yield* Effect.flatMap(LocalExec, (service) => service.context).pipe(
-      Effect.provide(LocalExec.layerTest())
+      providedBy(LocalExec.layerTest())
     )
     assertNone(fromTestLayer)
     const { prefix, dlxPrefix, scriptPrefix } = LocalExec.prefixes("bun")
     const expected = ExecContext.make({ label: "bun", prefix, dlxPrefix, scriptPrefix })
     const withoutOptions = yield* Effect.flatMap(LocalExec, (service) => service.context).pipe(
-      Effect.provide(LocalExec.layerFor("bun"))
+      providedBy(LocalExec.layerFor("bun"))
     )
     assertSome(withoutOptions, expected)
     const withEmptyOptions = yield* Effect.flatMap(LocalExec, (service) => service.context).pipe(
-      Effect.provide(LocalExec.layerFor("bun", {}))
+      providedBy(LocalExec.layerFor("bun", {}))
     )
     assertSome(withEmptyOptions, expected)
   })

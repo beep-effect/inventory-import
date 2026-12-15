@@ -17,6 +17,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { CommandFailedError, CommandFailureKind, Run } from "@beep/commands/Run"
 
 import { $I } from "../../src/internal/identity.ts"
+import { providedBy } from "../support/providedBy.ts"
 
 const noopFileSystemWithoutCwd = FileSystem.layerNoop({})
 const Platform = NodeChildProcessSpawner.layer.pipe(
@@ -24,7 +25,7 @@ const Platform = NodeChildProcessSpawner.layer.pipe(
 )
 
 const live = <A, E>(program: Effect.Effect<A, E, ChildProcessSpawner.ChildProcessSpawner>): Effect.Effect<A, E> =>
-  program.pipe(Effect.provide(Platform))
+  program.pipe(providedBy(Platform))
 
 const node = (script: string) => ChildProcess.make(process.execPath, ["-e", script])
 
@@ -56,18 +57,19 @@ describe("Run against real processes: pipe backpressure, ENOENT mapping and unre
 
   it.effect(
     "a real non-zero exit fails typed with the real code",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, string> {
       const error = yield* Run.text(node("process.stderr.write('bad'); process.exit(3)")).pipe(live, Effect.flip)
       assertInstanceOf(error, CommandFailedError)
       assert.strictEqual(error.kind, CommandFailureKind.Enum.NonZero)
       assert.strictEqual(error.exitCode, 3)
-      assertTrue(O.exists(O.fromUndefinedOr(error.stderr), Str.includes("bad")))
+      const saidBad = O.fromUndefinedOr(error.stderr).pipe(O.exists(Str.includes("bad")))
+      assertTrue(saidBad)
     })
   )
 
   it.effect(
     "an absent executable maps to notFound",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, string> {
       const error = yield* Run.text(ChildProcess.make("effected-no-such-binary-xyz", [])).pipe(live, Effect.flip)
       assertInstanceOf(error, CommandFailedError)
       assert.strictEqual(error.kind, CommandFailureKind.Enum.Spawn)

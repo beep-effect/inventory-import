@@ -34,7 +34,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { REDACTED, Redaction } from "./Redaction.rules.ts"
-import { collectBounded, OutputTooLarge } from "./internal/capture.ts"
+import { OutputTooLarge, collectBounded } from "./internal/capture.ts"
 import { $I } from "./internal/identity.ts"
 import { hasText, stripEdges } from "./internal/text.ts"
 
@@ -295,7 +295,7 @@ export declare namespace CommandOutputKind {
 export class RunOptions extends S.Opaque<RunOptions, { readonly brand: unique symbol }>()(
   S.Struct({
     timeout: S.optionalKey(DurationInput).pipe(S.annotateKey({ description: "Optional ceiling for the whole run." })),
-    redact: S.optionalKey(S.Array(S.Redacted(S.String))).pipe(
+    redact: S.optionalKey(S.String.pipe(S.Redacted, S.Array)).pipe(
       S.annotateKey({ description: "Secret values scrubbed from output and errors." })
     ),
     maxOutputBytes: S.optionalKey(PolicyNumber).pipe(
@@ -323,7 +323,9 @@ class RunPolicy extends S.Opaque<RunPolicy, { readonly brand: unique symbol }>()
     timeout: S.OptionFromOptionalKey(DurationInput).pipe(
       S.annotateKey({ description: "The ceiling for the whole run, when one was given." })
     ),
-    redact: S.Array(S.Redacted(S.String)).pipe(
+    redact: S.String.pipe(
+      S.Redacted,
+      S.Array,
       S.withDecodingDefaultKey(Effect.succeed([])),
       S.annotateKey({ description: "The secrets scrubbed from output and errors, none when none were given." })
     ),
@@ -428,18 +430,15 @@ const describeCommand = (command: ChildProcess.Command): Described => {
   return { command: `${left.command} | ${right.command}`, args: [] }
 }
 
-/** The secrets given, none when none were. */
-const declaredSecrets = (
-  secrets: ReadonlyArray<Redacted.Redacted<string>> | undefined
-): ReadonlyArray<Redacted.Redacted<string>> => A.flatten(A.fromOption(O.fromUndefinedOr(secrets)))
-
-/** The arguments of a command with every declared secret and every secret flag's value redacted. */
-const safeArgs: {
-  (secrets: ReadonlyArray<Redacted.Redacted<string>>): (args: ReadonlyArray<string>) => ReadonlyArray<string>
-  (args: ReadonlyArray<string>, secrets: ReadonlyArray<Redacted.Redacted<string>>): ReadonlyArray<string>
-} = dual(2, (args: ReadonlyArray<string>, secrets: ReadonlyArray<Redacted.Redacted<string>>): ReadonlyArray<string> =>
-  Redaction.scrubArgs(Redaction.applyArgs(args, secrets))
-)
+/** A command as an error names it, its arguments with every declared secret and every secret flag's value redacted. */
+const describeSafely = (failed: {
+  readonly command: ChildProcess.Command
+  readonly secrets: ReadonlyArray<Redacted.Redacted<string>> | undefined
+}): Described => {
+  const described = describeCommand(failed.command)
+  const declared = O.fromUndefinedOr(failed.secrets).pipe(A.fromOption, A.flatten)
+  return { command: described.command, args: Redaction.scrubArgs(Redaction.applyArgs(described.args, declared)) }
+}
 
 /** The end of a captured text, at most {@link MAX_MESSAGE_CHARS} characters, saying how much was cut from its head. */
 const tail = (text: string): string => {
@@ -464,6 +463,16 @@ const isNotFound = (error: PlatformError.PlatformError): boolean =>
     Match.tag("NotFound", () => true),
     Match.orElse(() => false)
   )
+
+/** The captured standard streams a failure carries, each redacted and present only when the process ran. */
+const capturedStreams = {
+  stderr: S.optionalKey(S.String).pipe(
+    S.annotateKey({ description: "Captured standard error, redacted, when the process ran." })
+  ),
+  stdout: S.optionalKey(S.String).pipe(
+    S.annotateKey({ description: "Captured standard output, redacted, when the process ran." })
+  )
+}
 
 /**
  * A command that could not be run, or that ran and failed.
@@ -494,12 +503,7 @@ export class CommandFailedError extends S.TaggedError<CommandFailedError, { read
     command: S.String.pipe(S.annotateKey({ description: 'The executable (or `"a | b"` for a pipeline).' })),
     args: S.Array(S.String).pipe(S.annotateKey({ description: "argv, redacted." })),
     exitCode: S.optionalKey(ExitCode).pipe(S.annotateKey({ description: "The exit code, when the process ran." })),
-    stderr: S.optionalKey(S.String).pipe(
-      S.annotateKey({ description: "Captured standard error, redacted, when the process ran." })
-    ),
-    stdout: S.optionalKey(S.String).pipe(
-      S.annotateKey({ description: "Captured standard output, redacted, when the process ran." })
-    ),
+    ...capturedStreams,
     cause: S.optionalKey(S.Defect()).pipe(S.annotateKey({ description: "The absorbed platform failure, for `Spawn`." }))
   },
   { description: "A command that could not be run, or that ran and failed." }
@@ -521,7 +525,7 @@ export class CommandFailedError extends S.TaggedError<CommandFailedError, { read
      * import { CommandFailedError, CommandOutput } from "@beep/commands/Run"
      *
      * const output = CommandOutput.make({ stdout: "", stderr: "boom", exitCode: 2 })
-     * CommandFailedError.nonZero(ChildProcess.make("tool", ["run"]), output).exitCode
+     * CommandFailedError.nonZero(ChildProcess.make("tool", ["run"]), output, []).exitCode
      * // => 2
      * ```
      */
@@ -542,7 +546,7 @@ export class CommandFailedError extends S.TaggedError<CommandFailedError, { read
      * import { CommandFailedError, CommandOutput } from "@beep/commands/Run"
      *
      * const output = CommandOutput.make({ stdout: "", stderr: "boom", exitCode: 2 })
-     * pipe(ChildProcess.make("tool", ["run"]), CommandFailedError.nonZero(output)).kind
+     * pipe(ChildProcess.make("tool", ["run"]), CommandFailedError.nonZero(output, [])).kind
      * // => "NonZero"
      * ```
      */
@@ -557,11 +561,11 @@ export class CommandFailedError extends S.TaggedError<CommandFailedError, { read
       output: CommandOutput,
       secrets?: ReadonlyArray<Redacted.Redacted<string>> | undefined
     ): CommandFailedError => {
-      const described = describeCommand(command)
+      const described = describeSafely({ command, secrets })
       return CommandFailedError.make({
         kind: CommandFailureKind.Enum.NonZero,
         command: described.command,
-        args: safeArgs(described.args, declaredSecrets(secrets)),
+        args: described.args,
         exitCode: output.exitCode,
         stderr: output.stderr,
         stdout: output.stdout
@@ -586,7 +590,7 @@ export class CommandFailedError extends S.TaggedError<CommandFailedError, { read
      * import { CommandFailedError } from "@beep/commands/Run"
      * import { ScriptedSpawner } from "@beep/commands/ScriptedSpawner"
      *
-     * CommandFailedError.spawn(ChildProcess.make("missing", []), ScriptedSpawner.notFound("missing")).notFound
+     * CommandFailedError.spawn(ChildProcess.make("missing", []), ScriptedSpawner.notFound("missing"), []).notFound
      * // => true
      * ```
      */
@@ -607,7 +611,7 @@ export class CommandFailedError extends S.TaggedError<CommandFailedError, { read
      * import { CommandFailedError } from "@beep/commands/Run"
      * import { ScriptedSpawner } from "@beep/commands/ScriptedSpawner"
      *
-     * pipe(ChildProcess.make("missing", []), CommandFailedError.spawn(ScriptedSpawner.notFound("missing"))).kind
+     * pipe(ChildProcess.make("missing", []), CommandFailedError.spawn(ScriptedSpawner.notFound("missing"), [])).kind
      * // => "Spawn"
      * ```
      */
@@ -622,11 +626,11 @@ export class CommandFailedError extends S.TaggedError<CommandFailedError, { read
       cause: PlatformError.PlatformError,
       secrets?: ReadonlyArray<Redacted.Redacted<string>> | undefined
     ): CommandFailedError => {
-      const described = describeCommand(command)
+      const described = describeSafely({ command, secrets })
       return CommandFailedError.make({
         kind: CommandFailureKind.Enum.Spawn,
         command: described.command,
-        args: safeArgs(described.args, declaredSecrets(secrets)),
+        args: described.args,
         cause
       })
     }
@@ -648,7 +652,7 @@ export class CommandFailedError extends S.TaggedError<CommandFailedError, { read
      *
      * import { CommandFailedError } from "@beep/commands/Run"
      *
-     * CommandFailedError.timedOut(ChildProcess.make("slow", [])).message
+     * CommandFailedError.timedOut(ChildProcess.make("slow", []), []).message
      * // => 'Command "slow" failed (timed out)'
      * ```
      */
@@ -664,7 +668,7 @@ export class CommandFailedError extends S.TaggedError<CommandFailedError, { read
      *
      * import { CommandFailedError } from "@beep/commands/Run"
      *
-     * pipe(ChildProcess.make("slow", []), CommandFailedError.timedOut()).kind
+     * pipe(ChildProcess.make("slow", []), CommandFailedError.timedOut([])).kind
      * // => "Timeout"
      * ```
      */
@@ -677,11 +681,11 @@ export class CommandFailedError extends S.TaggedError<CommandFailedError, { read
       command: ChildProcess.Command,
       secrets?: ReadonlyArray<Redacted.Redacted<string>> | undefined
     ): CommandFailedError => {
-      const described = describeCommand(command)
+      const described = describeSafely({ command, secrets })
       return CommandFailedError.make({
         kind: CommandFailureKind.Enum.Timeout,
         command: described.command,
-        args: safeArgs(described.args, declaredSecrets(secrets))
+        args: described.args
       })
     }
   )
@@ -739,7 +743,7 @@ export class CommandFailedError extends S.TaggedError<CommandFailedError, { read
         O.some(`Command "${rendered}" failed`),
         CommandFailureKind.is.Timeout(this.kind) ? O.some("(timed out)") : O.none(),
         O.map(O.fromUndefinedOr(this.exitCode), (code) => `(exit ${code})`),
-        O.map(quotedStream(this), (text) => `:\n${tail(text)}`)
+        quotedStream(this).pipe(O.map((text) => `:\n${tail(text)}`))
       ]),
       " "
     )
@@ -801,12 +805,7 @@ export class CommandOutputError extends S.TaggedError<CommandOutputError, { read
     exitCode: S.optionalKey(ExitCode).pipe(
       S.annotateKey({ description: "The exit code, when the combinator parses independently of it." })
     ),
-    stderr: S.optionalKey(S.String).pipe(
-      S.annotateKey({ description: "Captured standard error, redacted, when the process ran." })
-    ),
-    stdout: S.optionalKey(S.String).pipe(
-      S.annotateKey({ description: "Captured standard output, redacted, when the process ran." })
-    )
+    ...capturedStreams
   },
   { description: "A command ran, but its output could not be used." }
 ) {
@@ -831,7 +830,10 @@ export class CommandOutputError extends S.TaggedError<CommandOutputError, { read
       A.getSomes([
         O.some(`Command "${this.command}" ${outputFailureWords(this.kind)}`),
         O.map(O.fromUndefinedOr(this.exitCode), (code) => `(exit ${code})`),
-        O.map(O.filter(O.fromUndefinedOr(this.stderr), hasText), (text) => `:\n${tail(text)}`)
+        O.fromUndefinedOr(this.stderr).pipe(
+          O.filter(hasText),
+          O.map((text) => `:\n${tail(text)}`)
+        )
       ]),
       " "
     )
@@ -897,24 +899,21 @@ const collectClassified = (
   capture: Capture
 ): Effect.Effect<CommandOutput, CommandFailedError | CommandOutputError, ChildProcessSpawner.ChildProcessSpawner> => {
   const { command, policy } = capture
-  const classified = Effect.scoped(collectScoped(capture)).pipe(
-    Effect.catchTag("OutputTooLarge", (error) =>
-      Effect.fail(
-        CommandOutputError.make({
-          kind: CommandOutputKind.Enum.TooLarge,
-          command: describeCommand(command).command,
-          cause: error
-        })
-      )
-    ),
-    Effect.catchTag("PlatformError", (error) => Effect.fail(CommandFailedError.spawn(command, error, policy.redact)))
+  const named = describeCommand(command).command
+  const classified = collectScoped(capture).pipe(
+    Effect.scoped,
+    Effect.catchTags({
+      OutputTooLarge: (error) =>
+        Effect.fail(CommandOutputError.make({ kind: CommandOutputKind.Enum.TooLarge, command: named, cause: error })),
+      PlatformError: (error) => command.pipe(CommandFailedError.spawn(error, policy.redact), Effect.fail)
+    })
   )
   return O.match(policy.timeout, {
     onNone: () => classified,
     onSome: (duration) =>
       Effect.timeoutOrElse(classified, {
         duration,
-        orElse: () => Effect.fail(CommandFailedError.timedOut(command, policy.redact))
+        orElse: () => command.pipe(CommandFailedError.timedOut(policy.redact), Effect.fail)
       })
   })
 }
@@ -1023,7 +1022,7 @@ const collectTee: {
    *
    * import { Run } from "@beep/commands/Run"
    *
-   * Effect.isEffect(Run.collectTee(ChildProcess.make("bun", ["test"])))
+   * Effect.isEffect(Run.collectTee(ChildProcess.make("bun", ["test"]), { maxOutputBytes: 1024 }))
    * // => true
    * ```
    */
@@ -1047,7 +1046,7 @@ const collectTee: {
    *
    * import { Run } from "@beep/commands/Run"
    *
-   * Effect.isEffect(pipe(ChildProcess.make("bun", ["test"]), Run.collectTee()))
+   * Effect.isEffect(pipe(ChildProcess.make("bun", ["test"]), Run.collectTee({ maxOutputBytes: 1024 })))
    * // => true
    * ```
    */
@@ -1091,7 +1090,7 @@ const text: {
    *
    * import { Run } from "@beep/commands/Run"
    *
-   * Effect.isEffect(Run.text(ChildProcess.make("node", ["--version"])))
+   * Effect.isEffect(Run.text(ChildProcess.make("node", ["--version"]), { timeout: "5 seconds" }))
    * // => true
    * ```
    */
@@ -1151,7 +1150,7 @@ const lines: {
    *
    * import { Run } from "@beep/commands/Run"
    *
-   * Effect.isEffect(Run.lines(ChildProcess.make("git", ["ls-files"])))
+   * Effect.isEffect(Run.lines(ChildProcess.make("git", ["ls-files"]), { timeout: "5 seconds" }))
    * // => true
    * ```
    */
@@ -1171,7 +1170,7 @@ const lines: {
    *
    * import { Run } from "@beep/commands/Run"
    *
-   * Effect.isEffect(pipe(ChildProcess.make("git", ["ls-files"]), Run.lines()))
+   * Effect.isEffect(pipe(ChildProcess.make("git", ["ls-files"]), Run.lines({ timeout: "5 seconds" })))
    * // => true
    * ```
    */
@@ -1209,11 +1208,15 @@ const jsonFrom = Effect.fn("Run.json")(function* <A, I>(
   )
 })
 
-const json: {
+/** What a run that reads its output with a schema gives: the value, or why the run or its output failed. */
+type SchemaRead<A> = Effect.Effect<A, CommandFailedError | CommandOutputError, ChildProcessSpawner.ChildProcessSpawner>
+
+/** The two calling forms of a run that reads its output with a schema: `Run.json` and `Run.jsonLine`. */
+interface SchemaReading {
   /**
    * Data-first: the command, the schema, then the options.
    *
-   * **Example** (Read JSON output)
+   * **Example** (Read JSON output, whole or its last line)
    *
    * ```ts
    * import * as Effect from "effect/Effect"
@@ -1222,19 +1225,18 @@ const json: {
    *
    * import { Run } from "@beep/commands/Run"
    *
-   * Effect.isEffect(Run.json(ChildProcess.make("tool", ["--json"]), S.Struct({ version: S.String })))
+   * const command = ChildProcess.make("tool", ["--json"])
+   * const schema = S.Struct({ version: S.String })
+   * Effect.isEffect(Run.json(command, schema, { timeout: "5 seconds" })) &&
+   *   Effect.isEffect(Run.jsonLine(command, schema, { timeout: "5 seconds" }))
    * // => true
    * ```
    */
-  <A, I>(
-    command: ChildProcess.Command,
-    schema: S.Codec<A, I>,
-    options?: RunOptions.Encoded
-  ): Effect.Effect<A, CommandFailedError | CommandOutputError, ChildProcessSpawner.ChildProcessSpawner>
+  <A, I>(command: ChildProcess.Command, schema: S.Codec<A, I>, options?: RunOptions.Encoded): SchemaRead<A>
   /**
    * Data-last: the schema and the options first, the command after.
    *
-   * **Example** (Read JSON output in a pipe)
+   * **Example** (Read JSON output, whole or its last line, in a pipe)
    *
    * ```ts
    * import * as Effect from "effect/Effect"
@@ -1244,25 +1246,25 @@ const json: {
    *
    * import { Run } from "@beep/commands/Run"
    *
-   * Effect.isEffect(pipe(ChildProcess.make("tool", ["--json"]), Run.json(S.Struct({ version: S.String }))))
+   * const command = ChildProcess.make("tool", ["--json"])
+   * const schema = S.Struct({ ok: S.Boolean })
+   * Effect.isEffect(pipe(command, Run.json(schema, { timeout: "5 seconds" }))) &&
+   *   Effect.isEffect(pipe(command, Run.jsonLine(schema, { timeout: "5 seconds" })))
    * // => true
    * ```
    */
-  <A, I>(
-    schema: S.Codec<A, I>,
-    options?: RunOptions.Encoded
-  ): (
-    command: ChildProcess.Command
-  ) => Effect.Effect<A, CommandFailedError | CommandOutputError, ChildProcessSpawner.ChildProcessSpawner>
-} = dual(
-  (args) => ChildProcess.isCommand(args[0]),
-  <A, I>(
-    command: ChildProcess.Command,
-    schema: S.Codec<A, I>,
-    options?: RunOptions.Encoded
-  ): Effect.Effect<A, CommandFailedError | CommandOutputError, ChildProcessSpawner.ChildProcessSpawner> =>
-    jsonFrom({ command, schema, options })
-)
+  <A, I>(schema: S.Codec<A, I>, options?: RunOptions.Encoded): (command: ChildProcess.Command) => SchemaRead<A>
+}
+
+/** Both calling forms of a run whose output one generator reads with a schema. */
+const schemaReading = (read: <A, I>(call: JsonCall<A, I>) => SchemaRead<A>): SchemaReading =>
+  dual(
+    (args) => ChildProcess.isCommand(args[0]),
+    <A, I>(command: ChildProcess.Command, schema: S.Codec<A, I>, options?: RunOptions.Encoded): SchemaRead<A> =>
+      read({ command, schema, options })
+  )
+
+const json: SchemaReading = schemaReading(jsonFrom)
 
 /** Why one line was not the value: its kind of miss and the failure that says so. */
 interface LineMiss {
@@ -1310,60 +1312,7 @@ const jsonLineFrom = Effect.fn("Run.jsonLine")(function* <A, I>(
   })
 })
 
-const jsonLine: {
-  /**
-   * Data-first: the command, the schema, then the options.
-   *
-   * **Example** (Read the last JSON line)
-   *
-   * ```ts
-   * import * as Effect from "effect/Effect"
-   * import * as ChildProcess from "effect/process/ChildProcess"
-   * import * as S from "effect/Schema"
-   *
-   * import { Run } from "@beep/commands/Run"
-   *
-   * Effect.isEffect(Run.jsonLine(ChildProcess.make("tool", ["--report"]), S.Struct({ ok: S.Boolean })))
-   * // => true
-   * ```
-   */
-  <A, I>(
-    command: ChildProcess.Command,
-    schema: S.Codec<A, I>,
-    options?: RunOptions.Encoded
-  ): Effect.Effect<A, CommandFailedError | CommandOutputError, ChildProcessSpawner.ChildProcessSpawner>
-  /**
-   * Data-last: the schema and the options first, the command after.
-   *
-   * **Example** (Read the last JSON line in a pipe)
-   *
-   * ```ts
-   * import * as Effect from "effect/Effect"
-   * import { pipe } from "effect/Function"
-   * import * as ChildProcess from "effect/process/ChildProcess"
-   * import * as S from "effect/Schema"
-   *
-   * import { Run } from "@beep/commands/Run"
-   *
-   * Effect.isEffect(pipe(ChildProcess.make("tool", ["--report"]), Run.jsonLine(S.Struct({ ok: S.Boolean }))))
-   * // => true
-   * ```
-   */
-  <A, I>(
-    schema: S.Codec<A, I>,
-    options?: RunOptions.Encoded
-  ): (
-    command: ChildProcess.Command
-  ) => Effect.Effect<A, CommandFailedError | CommandOutputError, ChildProcessSpawner.ChildProcessSpawner>
-} = dual(
-  (args) => ChildProcess.isCommand(args[0]),
-  <A, I>(
-    command: ChildProcess.Command,
-    schema: S.Codec<A, I>,
-    options?: RunOptions.Encoded
-  ): Effect.Effect<A, CommandFailedError | CommandOutputError, ChildProcessSpawner.ChildProcessSpawner> =>
-    jsonLineFrom({ command, schema, options })
-)
+const jsonLine: SchemaReading = schemaReading(jsonLineFrom)
 
 const exitCodeFrom = Effect.fn("Run.exitCode")(function* (
   call: RunCall
@@ -1384,7 +1333,7 @@ const exitCode: {
    *
    * import { Run } from "@beep/commands/Run"
    *
-   * Effect.isEffect(Run.exitCode(ChildProcess.make("git", ["diff", "--quiet"])))
+   * Effect.isEffect(Run.exitCode(ChildProcess.make("git", ["diff", "--quiet"]), { timeout: "5 seconds" }))
    * // => true
    * ```
    */
@@ -1404,7 +1353,7 @@ const exitCode: {
    *
    * import { Run } from "@beep/commands/Run"
    *
-   * Effect.isEffect(pipe(ChildProcess.make("git", ["diff", "--quiet"]), Run.exitCode()))
+   * Effect.isEffect(pipe(ChildProcess.make("git", ["diff", "--quiet"]), Run.exitCode({ timeout: "5 seconds" })))
    * // => true
    * ```
    */
@@ -1443,7 +1392,7 @@ const succeeds: {
    *
    * import { Run } from "@beep/commands/Run"
    *
-   * Effect.isEffect(Run.succeeds(ChildProcess.make("git", ["rev-parse"])))
+   * Effect.isEffect(Run.succeeds(ChildProcess.make("git", ["rev-parse"]), { timeout: "5 seconds" }))
    * // => true
    * ```
    */
@@ -1463,7 +1412,7 @@ const succeeds: {
    *
    * import { Run } from "@beep/commands/Run"
    *
-   * Effect.isEffect(pipe(ChildProcess.make("git", ["rev-parse"]), Run.succeeds()))
+   * Effect.isEffect(pipe(ChildProcess.make("git", ["rev-parse"]), Run.succeeds({ timeout: "5 seconds" })))
    * // => true
    * ```
    */
@@ -1495,7 +1444,8 @@ const detachScoped = Effect.fnUntraced(function* (
 const detach = Effect.fn("Run.detach")(function* (
   command: ChildProcess.Command
 ): Effect.fn.Return<ChildProcessSpawner.ProcessId, CommandFailedError, ChildProcessSpawner.ChildProcessSpawner> {
-  return yield* Effect.scoped(detachScoped(command)).pipe(
+  return yield* detachScoped(command).pipe(
+    Effect.scoped,
     Effect.mapError((error) => CommandFailedError.spawn(command, error))
   )
 })
@@ -1537,7 +1487,7 @@ const stream: {
    *
    * import { Run } from "@beep/commands/Run"
    *
-   * Stream.isStream(pipe(ChildProcess.make("tail", ["-f", "log"]), Run.stream()))
+   * Stream.isStream(pipe(ChildProcess.make("tail", ["-f", "log"]), Run.stream({ includeStderr: true })))
    * // => true
    * ```
    */
@@ -1552,11 +1502,11 @@ const stream: {
     command: ChildProcess.Command,
     options?: StreamOptions
   ): Stream.Stream<string, CommandFailedError, ChildProcessSpawner.ChildProcessSpawner> =>
-    Stream.unwrap(
-      Effect.map(ChildProcessSpawner.ChildProcessSpawner, (spawner) =>
-        spawner.streamLines(command, { includeStderr: options?.includeStderr === true })
-      )
-    ).pipe(Stream.mapError((error) => CommandFailedError.spawn(command, error)))
+    ChildProcessSpawner.ChildProcessSpawner.pipe(
+      Effect.map((spawner) => spawner.streamLines(command, { includeStderr: options?.includeStderr === true })),
+      Stream.unwrap,
+      Stream.mapError((error) => CommandFailedError.spawn(command, error))
+    )
 )
 
 const extendEnv: {
@@ -1601,7 +1551,9 @@ const extendEnv: {
       extendEnv: true
     })
   }
-  return ChildProcess.pipeTo(extendEnv(self.left, env), extendEnv(self.right, env), self.options)
+  const left = extendEnv(self.left, env)
+  const right = extendEnv(self.right, env)
+  return ChildProcess.pipeTo(left, right, self.options)
 })
 
 /**

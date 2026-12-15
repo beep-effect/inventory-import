@@ -2,12 +2,14 @@
   "name": "@beep/schema-tests",
   "version": "0.0.0",
   "private": true,
-  "description": "the schema-tests library (testing): what it holds is said here once it holds something",
+  "description": "The schema round-trip property and a deliberately ill-typed value, shared by the property and coverage tests of every package",
   "license": "MIT",
   "type": "module",
   "sideEffects": [],
   "exports": {
-    "./package.json": "./package.json"
+    "./DeliberatelyInvalid": "./src/DeliberatelyInvalid.ts",
+    "./package.json": "./package.json",
+    "./RoundTrips": "./src/RoundTrips.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -21,10 +23,10 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@effect/vitest": "catalog:",
     "effect": "catalog:"
   },
   "devDependencies": {
-    "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "vitest": "catalog:"
   },

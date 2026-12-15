@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ed01133f5827c386dd11233fbf9db41885db8f3594c867761f5a30eb98dc649f",
+  "review_key": "similar-code:review:v1:cf6f2bc74ba50e310525bcef7a97a5a161491ab38959e1e03250fb75f3375797",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "encodeValue encodes as an Effect for the integration test's generators; encodeResultOf encodes into a Result for the synchronous property tests. Same codec call in two carriers."
+}

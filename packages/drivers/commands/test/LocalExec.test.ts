@@ -8,12 +8,14 @@ import {
   assertUndefined
 } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
+import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as ChildProcess from "effect/process/ChildProcess"
 
 import { ExecContext, Launcher, LauncherPrefixes, LocalExec, LocalExecError } from "@beep/commands/LocalExec"
 
 import { argv } from "./support/argv.ts"
+import { providedBy } from "./support/providedBy.ts"
 
 describe("LocalExec.prefixes", () => {
   it("knows each package manager's exec, dlx and script-runner argv", () => {
@@ -130,7 +132,7 @@ describe("LocalExec layers", () => {
       const local = yield* LocalExec
       const context = yield* local.context
       assertNone(context)
-    }, Effect.provide(LocalExec.layerNone))
+    }, providedBy(LocalExec.layerNone))
   )
 
   it.effect(
@@ -149,7 +151,7 @@ describe("LocalExec layers", () => {
           "ci:build"
         ])
       },
-      Effect.provide(LocalExec.layerFor("pnpm", { directory: "/repo" }))
+      providedBy(LocalExec.layerFor("pnpm", { directory: "/repo" }))
     )
   )
 
@@ -162,7 +164,7 @@ describe("LocalExec layers", () => {
         assertSome(context, custom)
         assert.strictEqual(context.value.label, "custom")
       },
-      Effect.provide(LocalExec.layerContext(custom))
+      providedBy(LocalExec.layerContext(custom))
     )
   )
 
@@ -172,18 +174,18 @@ describe("LocalExec layers", () => {
       const local = yield* LocalExec
       const context1 = yield* local.context
       assertNone(context1)
-    }, Effect.provide(LocalExec.layerTest()))
+    }, providedBy(LocalExec.layerTest()))
   )
 
   it.effect(
     "layerTest can answer a failure, so consumers can exercise the error path",
     Effect.fnUntraced(
-      function* (): Effect.fn.Return<void, never, LocalExec> {
+      function* (): Effect.fn.Return<void, O.Option<ExecContext>, LocalExec> {
         const local = yield* LocalExec
         const error = yield* Effect.flip(local.context)
         assertInstanceOf(error, LocalExecError)
       },
-      Effect.provide(LocalExec.layerTest({ context: Effect.fail(LocalExecError.make({})) }))
+      providedBy(LocalExec.layerTest({ context: Effect.fail(LocalExecError.make({})) }))
     )
   )
 })

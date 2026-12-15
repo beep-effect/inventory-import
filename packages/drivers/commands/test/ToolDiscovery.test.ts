@@ -23,6 +23,8 @@ import {
   ToolVersionMismatchError
 } from "@beep/commands/ToolDiscovery"
 
+import { providedBy } from "./support/providedBy.ts"
+
 const pnpmLocal = LocalExec.layerContext(
   ExecContext.make({
     label: "pnpm",
@@ -65,7 +67,7 @@ interface Harness<A, E> {
 const runWith = <A, E>(harness: Harness<A, E>) => {
   const spawner = ScriptedSpawner.make(harness.script)
   const layer = ToolDiscovery.layer.pipe(Layer.provide(Layer.mergeAll(spawner.layer, harness.local)))
-  return { effect: harness.program.pipe(Effect.provide(layer)), spawner }
+  return { effect: harness.program.pipe(providedBy(layer)), spawner }
 }
 
 /** Runs the program in a pnpm project. */
@@ -525,7 +527,7 @@ describe("ToolDiscovery test double", () => {
         const resolved = yield* discovery.resolve(Tool.named("biome"))
         assert.strictEqual(resolved.name, "stubbed")
       },
-      Effect.provide(
+      providedBy(
         ToolDiscovery.layerTest({
           resolve: () =>
             Effect.succeed(
@@ -545,11 +547,11 @@ describe("ToolDiscovery test double", () => {
 
   it.effect(
     "an unstubbed member dies loudly rather than lying",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ToolDiscovery> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ResolvedTool, ToolDiscovery> {
       const discovery = yield* ToolDiscovery
-      const cause = yield* Effect.flip(Effect.sandbox(discovery.resolve(Tool.named("biome"))))
+      const cause = yield* discovery.resolve(Tool.named("biome")).pipe(Effect.sandbox, Effect.flip)
       assertTrue(Cause.hasDies(cause), "expected a defect from an unstubbed member")
-    }, Effect.provide(ToolDiscovery.layerTest()))
+    }, providedBy(ToolDiscovery.layerTest()))
   )
 })
 
@@ -587,5 +589,6 @@ it("ToolResolutionFailure owns exactly the four existing error variants", () => 
     LocalExecError.make({})
   ])
     assertTrue(S.is(ToolResolutionFailure)(error))
-  assertFalse(S.is(ToolResolutionFailure)(ScriptedSpawner.notFound("tool")))
+  const platformFailure = ScriptedSpawner.notFound("tool")
+  assertFalse(S.is(ToolResolutionFailure)(platformFailure))
 })

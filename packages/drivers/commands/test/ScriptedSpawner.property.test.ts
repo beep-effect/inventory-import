@@ -6,13 +6,14 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import type * as ChildProcess from "effect/process/ChildProcess"
 
-import { ScriptedSpawner, ScriptResult, SpawnRecord } from "@beep/commands/ScriptedSpawner"
+import { ScriptResult, ScriptedSpawner, SpawnRecord } from "@beep/commands/ScriptedSpawner"
 
 import { $I } from "../src/internal/identity.ts"
 import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 
+// literal-case: Node's child_process reads these stdio words as written
 const StdioSample = S.Literals(["pipe", "ignore", "inherit", "overlapped"])
 
 /** The plain-data command options a generated spawn record carries. */

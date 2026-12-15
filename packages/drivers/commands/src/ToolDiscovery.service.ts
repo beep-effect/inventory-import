@@ -590,6 +590,29 @@ const keyOf = (tool: Tool): EvidenceKey => EvidenceKey.make({ name: tool.name, p
 /** Whether a probe found the tool in either place, so its evidence is worth remembering. */
 const foundAnywhere = (evidence: Evidence): boolean => evidence.global.found || evidence.local.found
 
+/** Whether a tool name is refused before any probe: an empty name, or one that would read as a flag. */
+const isRefusedName = (name: string): boolean => Str.isEmpty(name) || Str.startsWith("-")(name)
+
+/** The resolution of a tool its evidence satisfies: the selected copy, its version, and its context when local. */
+const resolvedFrom = (choice: {
+  readonly tool: Tool
+  readonly evidence: Evidence
+  readonly mismatch: boolean
+}): ResolvedTool => {
+  const { tool, evidence, mismatch } = choice
+  const selected = selectSource({ tool, evidence, mismatch })
+  const isLocal = ResolvedSource.is.Local(selected)
+  return ResolvedTool.make({
+    name: tool.name,
+    source: selected,
+    version: isLocal ? evidence.local.version : evidence.global.version,
+    globalVersion: evidence.global.version,
+    localVersion: evidence.local.version,
+    mismatch,
+    ...getSomesStruct({ context: O.filter(evidence.context, () => isLocal) })
+  })
+}
+
 /** The service, over the local execution context and the spawner. */
 const make = Effect.fnUntraced(function* (): Effect.fn.Return<
   ToolDiscoveryShape,
@@ -622,7 +645,7 @@ const make = Effect.fnUntraced(function* (): Effect.fn.Return<
   const resolve: ToolDiscoveryShape["resolve"] = Effect.fn("ToolDiscovery.resolve")(function* (
     tool: Tool
   ): Effect.fn.Return<ResolvedTool, ToolResolutionFailure> {
-    if (Str.isEmpty(tool.name) || Str.startsWith("-")(tool.name)) {
+    if (isRefusedName(tool.name)) {
       return yield* ToolRefusedError.make({ tool: tool.name })
     }
     const evidence = yield* Cache.get(cache, keyOf(tool))
@@ -634,18 +657,7 @@ const make = Effect.fnUntraced(function* (): Effect.fn.Return<
       const [globalVersion, localVersion] = versions.value
       return yield* ToolVersionMismatchError.make({ tool: tool.name, globalVersion, localVersion })
     }
-    const mismatch = O.isSome(versions)
-    const selected = selectSource({ tool, evidence, mismatch })
-    const isLocal = ResolvedSource.is.Local(selected)
-    return ResolvedTool.make({
-      name: tool.name,
-      source: selected,
-      version: isLocal ? evidence.local.version : evidence.global.version,
-      globalVersion: evidence.global.version,
-      localVersion: evidence.local.version,
-      mismatch,
-      ...getSomesStruct({ context: isLocal ? evidence.context : O.none() })
-    })
+    return resolvedFrom({ tool, evidence, mismatch: O.isSome(versions) })
   })
 
   const isAvailable: ToolDiscoveryShape["isAvailable"] = Effect.fn("ToolDiscovery.isAvailable")(function* (

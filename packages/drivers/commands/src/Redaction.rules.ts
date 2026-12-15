@@ -12,7 +12,7 @@ import * as Order from "effect/Order"
 import * as Redacted from "effect/Redacted"
 import * as Str from "effect/String"
 
-import { LowerCaseText } from "./internal/text.ts"
+import { LowerCaseText, lowerCased } from "./internal/text.ts"
 
 /**
  * The placeholder every redaction writes in place of a secret.
@@ -210,9 +210,7 @@ interface Scrub {
 const scrubAll = (scrub: Scrub): ReadonlyArray<string> => {
   const { args, options } = scrub
   const flags = O.fromUndefinedOr(options?.flags)
-  const extra = HashSet.fromIterable(
-    O.match(flags, { onNone: A.empty<string>, onSome: (given) => A.getSomes(A.map(given, LowerCaseText.decodeOption)) })
-  )
+  const extra = flags.pipe(O.match({ onNone: A.empty<string>, onSome: lowerCased }), HashSet.fromIterable)
   return A.flatten(A.unfold(0, (index) => O.map(A.get(args, index), (arg) => scrubbedAt({ args, extra, index, arg }))))
 }
 
@@ -225,7 +223,7 @@ const scrubArgs: {
    * ```ts
    * import { Redaction } from "@beep/commands/Redaction"
    *
-   * Redaction.scrubArgs(["--token", "abc", "--password=xyz"])
+   * Redaction.scrubArgs(["--token", "abc", "--password=xyz"], { flags: [] })
    * // => ["--token", "***", "--password=***"]
    * ```
    */
