@@ -1,5 +1,5 @@
 {
-  "base": "95a426317b5429dd7fa13dd19a29d415db047694",
+  "base": "e7f4fd637f7fb84fb2e2fdc4e641cb646656ad4c",
   "exports": {
     "NamespaceDeclaration:Type:@beep/glob/GlobGuard.GuardMeasurement.Encoded": "4a7552f7e64d8b0d75c0a2f275d0462f898b485268b38415ead64ef2a5541818:ac104fa80370abab99e9c8d4f963066a4f6924627c1f4c66943589ad37317961",
     "NamespaceDeclaration:Type:@beep/glob/GlobGuard.GuardReason.Encoded": "3029c26b376cb89aea899d0abff2cabc1675d2524465e6f0d716b5eee93dcfc7:ff352d6c6d96381f5af432d774c5af7637c37ce1cf89d8ebed386c493a8ae24d",
@@ -42,8 +42,8 @@
     "RootDeclaration:Value:@beep/glob/internal/ast.AstError": "054cca52fb814e8547a470c12ddd14b24e20660c5e5a67799d07bda937de999a:ac21d7d98272da7c4f71e88fee8fc847888b0853ed4eaf614cb7be19898c2a52",
     "RootDeclaration:Value:@beep/glob/internal/ast.ExtglobType": "13d6c9a518da9e64ed001f1ee91b536272a15535116e1d00f0a08741827d0b70:3af5ec3085a97d495790f4f5b349b3477c519119ac509b6f1e2356a2e32490c8",
     "RootDeclaration:Value:@beep/glob/internal/balancedMatch.BalancedResult": "df0b9966ba246f4d7cad184c4287d795d5ed8f823827d67ed61662ea30851607:dcc58519134051640ba93ec61d54033b638daacd47a93f488ae24fd515bd1010",
-    "RootDeclaration:Value:@beep/glob/internal/balancedMatch.balanced": "6434c0da3f20ff879e08e869e1216efe84a0a9322344f68af6586c1415ba5134:263571a8eb2d796ce555157bf7a0d9385318b9ceacee2bac7822287a9f097d67",
-    "RootDeclaration:Value:@beep/glob/internal/balancedMatch.range": "43e2e35df00585cd14eb9b841d18cea823495b54bccb284cf7e461644471ea96:c2e9b980dcfbcc8cbe7eeb5b9a9985e3f2bca115dbf82938dd4f6a9141a3530e",
+    "RootDeclaration:Value:@beep/glob/internal/balancedMatch.balanced": "6434c0da3f20ff879e08e869e1216efe84a0a9322344f68af6586c1415ba5134:77b0b540d99b26a800efbd9f3af8357f18addc0a78515ee3a66f576b70fa4367",
+    "RootDeclaration:Value:@beep/glob/internal/balancedMatch.range": "43e2e35df00585cd14eb9b841d18cea823495b54bccb284cf7e461644471ea96:3f5e54eaf503d3d45c352fe1964417505909a896175710023fe2c4c485bf8129",
     "RootDeclaration:Value:@beep/glob/internal/braceExpansion.BraceExpansionOptions": "dd1f399a63349c534a57d647931ae0b60ba652f0b2443980375e9f1379810460:d557f7b5db0ebb7df1ccbb4066d2180390f147426afa09feb09baf2f9dc59ed7",
     "RootDeclaration:Value:@beep/glob/internal/braceExpansion.expand": "ef7a471cac0dd8af9e77966523193d497eb3c32d0ccf016a895bb341e33262ab:91f311eb204566351f6e2aeacb663f10c4d9911de3e1c62d7d82d34af942d9c6",
     "RootDeclaration:Value:@beep/glob/internal/braceExpressions.BraceExpressionError": "fc9ee7e3ad3146f026a1c472939527387494bbd19af4344571f70deeb3a3b9ec:1e7e3314860bec18931e2c5e73ae08a9f1ac503dc24ada662947ab390164e284",
