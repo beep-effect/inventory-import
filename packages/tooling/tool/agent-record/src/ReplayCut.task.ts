@@ -8,6 +8,8 @@
  */
 
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
@@ -22,7 +24,9 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import type { CandidateStoreFailed } from "@beep/agent-record-model/AgentRecord"
 import { CandidateStore, PutResult } from "@beep/agent-record-model/CandidateStore"
 import type { Sha256 } from "@beep/agent-record-model/Common"
+import type { ObjectKey } from "@beep/agent-record-model/Evidence"
 import { EvidenceKind, LinkTarget } from "@beep/agent-record-model/Link"
+import { loopBar } from "@beep/agent-record-model/LoopProposal"
 import { CommitId, Rework } from "@beep/agent-record-model/Outcome"
 import {
   Failure,
@@ -30,12 +34,14 @@ import {
   Reverted,
   Reworked,
   Uncut,
-  UncutReason
+  UncutReason,
+  candidateKey
 } from "@beep/agent-record-model/ReplayCandidate"
 import { ParserVersion, WitnessSession } from "@beep/agent-record-model/Witness"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { TransferStopped, ViewStopped } from "./AgentRecordTool.errors.ts"
+import { loopSpanDays } from "./LoopProposal.task.ts"
 import { mergeLinkEvidence } from "./MergeLinks.task.ts"
 import { runOutcomeReader } from "./Outcomes.task.ts"
 import { decodeEvidenceText } from "./WitnessText.task.ts"
@@ -300,21 +306,18 @@ const revertsOn = Effect.fn("replay.revertsOn")(function* (input: {
   return R.fromEntries(A.getSomes(entries))
 })
 
-/**
- * Read the record, judge each linked merge, and cut a candidate from each failed one.
- *
- * @category programs
- */
-export const replayCandidates = Effect.fn("agents.replayCandidates")(function* (
-  input: Parameters<typeof mergeLinkEvidence>[0]
-): Effect.fn.Return<
-  CutSummary,
-  TransferStopped | ViewStopped | PlatformError.PlatformError | S.SchemaError | CandidateStoreFailed,
-  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | CandidateStore | Digest.Digest
-> {
-  const path = yield* Path.Path
-  const { enrolled, tables, tip, sessions, report } = yield* mergeLinkEvidence(input)
-  const byKey = A.groupBy(sessions, (row) => `${row.session.harness}:${row.session.sessionId}`)
+type ReplayInput = Parameters<typeof mergeLinkEvidence>[0]
+type ReplayFailure = TransferStopped | ViewStopped | PlatformError.PlatformError | S.SchemaError | CandidateStoreFailed
+type ReplayServices =
+  | FileSystem.FileSystem
+  | Path.Path
+  | ChildProcessSpawner.ChildProcessSpawner
+  | CandidateStore
+  | Digest.Digest
+
+const sessionKey = (row: WitnessSession) => `${row.session.harness}:${row.session.sessionId}`
+const linkedMerges = ({ sessions, report }: Effect.Success<ReturnType<typeof mergeLinkEvidence>>) => {
+  const byKey = A.groupBy(sessions, sessionKey)
   const linked = A.flatMap(report.links, (link) => {
     const target = link.target
     if (!LinkTarget.guards.Merge(target) || !A.some(link.evidence, (item) => EvidenceKind.is.GitFact(item.kind)))
@@ -322,20 +325,49 @@ export const replayCandidates = Effect.fn("agents.replayCandidates")(function* (
     const rows = R.get(byKey, `${link.session.harness}:${link.session.sessionId}`).pipe(O.getOrElse(() => []))
     return A.map(rows, (session) => ({ merge: target.merge, session }))
   })
-  const merges = A.groupBy(linked, (row) => row.merge)
+  return A.map(R.values(A.groupBy(linked, (row) => row.merge)), (rows) => ({
+    merge: A.headNonEmpty(rows).merge,
+    sessions: A.dedupeWith(
+      A.map(rows, (row) => row.session),
+      (a, b) => sessionKey(a) === sessionKey(b)
+    )
+  }))
+}
+
+type LinkedMerges = ReturnType<typeof linkedMerges>
+
+// The assessment can take thirty of the service's forty-five minutes. Leave time for the record and publication.
+const readRework = Effect.fn("replay.readRework")(function* (input: {
+  readonly deadline: number | undefined
+  readonly sessions: ReadonlyArray<WitnessSession>
+  readonly read: Effect.Effect<O.Option<ReworkResult>, never, ChildProcessSpawner.ChildProcessSpawner>
+}): Effect.fn.Return<O.Option<ReworkResult>, never, ChildProcessSpawner.ChildProcessSpawner> {
+  if (input.deadline === undefined) return yield* input.read
+  const left = input.deadline - (yield* Clock.currentTimeMillis)
+  if (left <= 0 || input.sessions.length !== 1) return O.none()
+  return yield* input.read.pipe(Effect.timeoutOption(Duration.millis(Math.min(left, 30_000))), Effect.map(O.flatten))
+})
+
+const cutLinked = Effect.fn("replay.cutLinked")(function* (
+  input: ReplayInput & {
+    readonly evidence: Effect.Success<ReturnType<typeof mergeLinkEvidence>>
+    readonly merges: LinkedMerges
+    readonly deadline?: number
+  }
+): Effect.fn.Return<CutSummary, ReplayFailure, ReplayServices> {
+  const path = yield* Path.Path
+  const { enrolled, tables, tip, sessions } = input.evidence
   const reverts = yield* revertsOn({ clone: enrolled.clones[0], tip })
   const judgments = yield* Effect.forEach(
-    R.values(merges),
-    Effect.fnUntraced(function* (rows): Effect.fn.Return<
+    input.merges,
+    Effect.fnUntraced(function* ({
+      merge,
+      sessions: linkedSessions
+    }): Effect.fn.Return<
       { readonly judged: boolean; readonly failure: O.Option<FailedMerge> },
       never,
       ChildProcessSpawner.ChildProcessSpawner
     > {
-      const merge = A.headNonEmpty(rows).merge
-      const linkedSessions = A.dedupeWith(
-        A.map(rows, (row) => row.session),
-        (a, b) => a.session.harness === b.session.harness && a.session.sessionId === b.session.sessionId
-      )
       const revert = R.get(reverts, merge)
       if (O.isSome(revert)) {
         return {
@@ -349,11 +381,12 @@ export const replayCandidates = Effect.fn("agents.replayCandidates")(function* (
           )
         }
       }
-      const reading = yield* runOutcomeReader({
+      const read = runOutcomeReader({
         program: "beep-cli",
         cwd: path.resolve("."),
         args: ["docs", "rework", input.repository, "--enrollment", input.file, "--merge", merge]
       }).pipe(Effect.flatMap(ReworkResult.FromJson.decodeEffect), Effect.option)
+      const reading = yield* readRework({ deadline: input.deadline, sessions: linkedSessions, read })
       if (O.isNone(reading) || reading.value.merge !== merge || reading.value.mark === "Unknown") {
         return { judged: false, failure: O.none<FailedMerge>() }
       }
@@ -389,4 +422,48 @@ export const replayCandidates = Effect.fn("agents.replayCandidates")(function* (
     failed: failed.length,
     ...cut
   })
+})
+
+/**
+ * Judge every linked merge for an explicit replay cut, without the weekly time limit.
+ *
+ * @category programs
+ */
+export const replayCandidates = Effect.fn("agents.replayCandidates")(function* (
+  input: ReplayInput
+): Effect.fn.Return<CutSummary, ReplayFailure, ReplayServices> {
+  const evidence = yield* mergeLinkEvidence(input)
+  return yield* cutLinked({ ...input, evidence, merges: linkedMerges(evidence) })
+})
+
+/**
+ * Skip rework when even all attributable sessions together fall short of the weekly evidence bar.
+ *
+ * **Details**
+ *
+ * An older stored candidate may still qualify after its link disappears. Only use the upper bound when
+ * every stored key is covered by the current links. The final review still verifies actual failures.
+ *
+ * @category programs
+ */
+export const weeklyReplayCandidates = Effect.fn("agents.weeklyReplayCandidates")(function* (
+  input: ReplayInput & { readonly stored: ReadonlyArray<ObjectKey> }
+): Effect.fn.Return<CutSummary | string, ReplayFailure, ReplayServices> {
+  const deadline = (yield* Clock.currentTimeMillis) + Duration.toMillis(Duration.minutes(8))
+  const evidence = yield* mergeLinkEvidence(input)
+  const merges = linkedMerges(evidence)
+  const possible = A.flatMap(merges, ({ merge, sessions }) =>
+    sessions.length === 1
+      ? A.map(sessions, (row) => ({
+          key: candidateKey({ repository: evidence.enrolled.repository, session: row.session, merge }),
+          row
+        }))
+      : []
+  )
+  const covered = A.every(input.stored, (key) => A.some(possible, (entry) => entry.key === key))
+  const count = R.keys(A.groupBy(possible, ({ row }) => sessionKey(row))).length
+  const days = loopSpanDays(A.map(possible, ({ row }) => row.startedAt))
+  if (covered && (count < loopBar.cases || days < loopBar.spanDays))
+    return `At most ${count} distinct sessions over ${days} days before rework. Need ${loopBar.cases} over ${loopBar.spanDays} days. Skipped rework for ${merges.length} linked merges. This run opens none.`
+  return yield* cutLinked({ ...input, evidence, merges, deadline })
 })
