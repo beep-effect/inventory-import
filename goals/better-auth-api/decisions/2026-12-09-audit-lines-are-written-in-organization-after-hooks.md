@@ -12,6 +12,8 @@ options:
 recommended: "Written in Better Auth's organization after-hooks"
 answer: "Written in Better Auth's organization after-hooks"
 decides: goals/better-auth-api#4
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-15-member-rows-writes-the-member-its-line-and-the-anchor#the lines of a person added, a role changed and a person removed"
 ---
 
 # Audit lines are written in the organization after-hooks

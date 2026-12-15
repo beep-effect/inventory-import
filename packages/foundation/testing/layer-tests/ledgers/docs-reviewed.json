@@ -1,0 +1,7 @@
+{
+  "base": "9f15ce410e9534df277addddbd988486cef1a40d",
+  "exports": {
+    "RootDeclaration:Value:@beep/layer-tests/ProvidedBy.providedBy": "6bf36882b6fc30e13c70caa1d2135a0c22352475630ae1f3ccb435927852f5f2:f6dc30c8482d71bda753aac21be4e9feee1aca39ece1aba24f027b3893687caf",
+    "RootDeclaration:Value:@beep/layer-tests/internal/identity.$I": "b99f8499072f8d1b9176683c03e79e21ab4b8d2b1813ea5e7ce28c8cac9820c5:183e346847985ec79224c21a7e9f0d8da7c4a85f0e18c85ead588fc8ae764c7d"
+  }
+}

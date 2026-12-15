@@ -112,7 +112,10 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   `vitest.shared.ts`, `.fallowrc.jsonc`, `alchemy.run.ts`, `tsconfig.json`, and the remaining root config files) are
   mapped in `rootSettings` (`CheckProfile.schema.ts`) to the task kinds (`TaskKind`) and explicit workspace tasks
   (`TaskRead`) they reach, so a change to `.oxlintrc.json` runs only lint and the root laws without tests, builds,
-  proofs, or deploys; an unmapped root file still runs everything and is named by `bun run beep ci relevance`. On
+  proofs, or deploys; an unmapped root file still runs everything and is named by `bun run beep ci relevance`. Weekly CI
+  waste tracking (`bun run beep ci relevance-weekly`) warms its cache each `03:17 UTC` night under `--budget 800` and
+  opens or comments on an advisory `ci-relevance` issue on Mondays UTC if irrelevant minutes exceed 10% or
+  documents-only median exceeds 5 billed minutes. On
   documents only no package task runs and no preview is deployed; the root laws run on every change, in the `laws`
   job. A change to the install (`package.json`, `tsconfig.base.json`, `turbo.json`), any workspace's `turbo.json`, a
   workflow or the rule files themselves (`ruleFiles` in `CheckProfile.schema.ts`, held true by a test of their

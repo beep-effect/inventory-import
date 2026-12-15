@@ -375,7 +375,11 @@ const moduleData = (target: PackageTarget): ReadonlyArray<PackageFile> =>
           " * @packageDocumentation",
           " */",
           "",
-          "/** The module's name, as the package's `beep.modules` lists it and its folder is named. */",
+          "/**",
+          " * The module name shared by its folder and the package's `beep.modules` list.",
+          " *",
+          " * @category constants",
+          " */",
           `export const moduleName = ${literal(module)}`
         ])
       }

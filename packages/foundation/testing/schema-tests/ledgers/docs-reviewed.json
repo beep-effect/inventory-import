@@ -1,0 +1,9 @@
+{
+  "base": "9f15ce410e9534df277addddbd988486cef1a40d",
+  "exports": {
+    "RootDeclaration:Type:@beep/schema-tests/RoundTrips.RoundTrip": "66e84a4fdee0ba863ae214a7a429e0360d75921e6a055099bdf686b18bbb9ed7:239d3f2391c4b90532135e253a24227c57f08c1f019518d54aaab323fd055995",
+    "RootDeclaration:Value:@beep/schema-tests/DeliberatelyInvalid.deliberatelyInvalid": "b3c3e92ec9dae20736035f7438126f8c7f95b86223807d00c9d9b2a413526478:fce3036d34be4343bbbd4afb3c27f19ad528436d7bb83a703a8c25405154957c",
+    "RootDeclaration:Value:@beep/schema-tests/RoundTrips.roundTrips": "e5405ba05674c8fc444f60addb7782719f274f6d293ecb75e3abb798d5f4f9d2:03b119ac3c344a484fff701f63543086fd6ea3b88e9dc54f29a9add84b4cef05",
+    "RootDeclaration:Value:@beep/schema-tests/internal/identity.$I": "bfaf0ba0df512be3552baaefa483ffb5ed173109aaa0f1c69b045ec743c53785:fe709bdcfcf1a0b1694a66696e62b5c0e3128772f860c42e18db93b93f7c40e1"
+  }
+}

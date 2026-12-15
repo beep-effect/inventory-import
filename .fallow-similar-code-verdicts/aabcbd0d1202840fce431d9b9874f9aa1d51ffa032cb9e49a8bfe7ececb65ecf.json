@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:aabcbd0d1202840fce431d9b9874f9aa1d51ffa032cb9e49a8bfe7ececb65ecf",
+  "review_key": "similar-code:review:v1:56e27f191318db22e4da2c8b316daccd092c4768a0e0840f480dcc8dc246dc3f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "heldByMe checks for an existing unreleased record held by the caller and returns it unchanged. claim can acquire an empty or expired lease and renews the record for a returning holder."
+}

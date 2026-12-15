@@ -1,0 +1,9 @@
+{
+  "base": "9f15ce410e9534df277addddbd988486cef1a40d",
+  "exports": {
+    "RootDeclaration:Type:@beep/span-tests/RecordingTracer.RecordedAttribute": "abcee7f02acd8c44dbd8ef75cc275909442d979546a2b8a8e8aa5250a115709c:1b41cb0ef4363413ec56d3cb561bcb49d937a83dbd35a63814f927a5050cc315",
+    "RootDeclaration:Type:@beep/span-tests/RecordingTracer.RecordingTracer": "e851c63f822c6ee3515740507e60746fcf3d891d72c3e94b28434ec613cb0604:5035c42c6d2ffb5a4337c1938cf32d7ab2eae0e7009defef16fafbc4b2588d00",
+    "RootDeclaration:Value:@beep/span-tests/RecordingTracer.makeRecordingTracer": "cce1a96e3ee3b1c3952c5fed0f27338a56ac59dae7e2f5df754a46de4102e66d:a175f00c3c6793a04b65c4fa97623980ffa8a692cb6c0e76cd8d38afced01787",
+    "RootDeclaration:Value:@beep/span-tests/internal/identity.$I": "6e85a4f2752eafcf0a96156466d6c09f2a925df9e60e18b283ffbcaae73be731:dadb313140907f9f5ff7e53342f1b64d154dc3fe45d678ee7b38a18fd144e378"
+  }
+}
