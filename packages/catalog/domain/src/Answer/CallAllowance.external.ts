@@ -24,7 +24,7 @@ import { CatalogModelPurpose } from "./values/CatalogModelPurpose.value.ts"
  * take: the adapter sends the usage model's `TakeCall` under it, so a step tried again takes no second call. A day
  * that is used up, and calls that could not be counted, are answers, not failures: the rules answer then.
  *
- * @category services
+ * @category models
  */
 export class CallAllowance extends Domain.ExternalSystem(
   "CallAllowance",

@@ -54,15 +54,21 @@ const passSchedule: Schedule.Schedule<unknown, NotReady> = Schedule.max([
 ])
 
 /** What a pass worked out, before it is stored: the suggestions with their ids, and the line's id and time. */
-const Worked = S.Struct({
-  fileName: S.String,
-  suggestions: S.Array(Suggestion),
-  answeredBy: SuggestionAnswer,
-  lines: S.NonEmptyArray(SuggestionLine),
-  audit: ActivityId,
-  at: S.DateTimeUtcFromString
-})
-type Worked = typeof Worked.Type
+class Worked extends S.Opaque<Worked, { readonly brand: unique symbol }>()(
+  S.Struct({
+    fileName: S.String,
+    suggestions: S.Array(Suggestion),
+    answeredBy: SuggestionAnswer,
+    lines: S.NonEmptyArray(SuggestionLine),
+    audit: ActivityId,
+    at: S.DateTimeUtcFromString
+  }).pipe(
+    $I.annotate("Worked", {
+      description:
+        "What a suggestion pass worked out, before it is stored: the suggestions with their ids, and the line's id and time"
+    })
+  )
+) {}
 
 const result = {
   outcome: PassOutcome.pipe(S.annotateKey({ description: "What the pass did" }))
@@ -178,7 +184,7 @@ export const SuggestionPassLive = SuggestionPass.toLayer(
           (made) => Effect.map(random.uuidV4(), (id) => storedSuggestion({ id: SuggestionId.make(id), made })),
           { concurrency: 1 }
         )
-        return { fileName, suggestions, answeredBy: proposed.answeredBy, lines: proposed.lines, audit, at }
+        return Worked.make({ fileName, suggestions, answeredBy: proposed.answeredBy, lines: proposed.lines, audit, at })
       })
       // The write, and how many of this pass's suggestions are stored after it: counted from what is stored, so a
       // write tried again after it landed still says what the pass made.

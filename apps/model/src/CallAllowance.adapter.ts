@@ -7,6 +7,8 @@
 
 import * as Effect from "effect/Effect"
 
+import * as Span from "@beep/observability/Span"
+
 import type { AllowanceAnswerKind } from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
 import type { CallTake } from "@inventory/catalog-host/CallAllowance"
 import { callAllowanceVia } from "@inventory/catalog-host/CallAllowance"
@@ -44,7 +46,7 @@ export const CallAllowanceOverUsage = callAllowanceVia(
           Effect.catch((failure) =>
             Effect.as(
               Effect.logWarning("The day's AI calls could not be counted").pipe(
-                Effect.annotateLogs({ "app.ai.purpose": call.purpose, "error.type": failure._tag })
+                Effect.annotateLogs({ "app.ai.purpose": call.purpose, "error.type": Span.errorType(failure) })
               ),
               "Uncounted" as const
             )

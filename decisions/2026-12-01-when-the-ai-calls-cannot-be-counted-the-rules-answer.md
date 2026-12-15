@@ -6,6 +6,7 @@ state: answered
 governs:
   - apps/inventory/test/server/WorkerFaults.slow.test.ts
   - apps/inventory/src/server/Models.service.ts#ModelAllowanceOverUsage
+  - apps/model/src/CallAllowance.adapter.ts#CallAllowanceOverUsage
   - packages/usage/contract/src/Allowance/ModelAllowance.port.ts#uncountedSentence
   - packages/usage/contract/src/Allowance/values/AllowanceAnswer.value.ts#AllowanceAnswer
 ---

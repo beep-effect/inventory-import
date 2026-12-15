@@ -28,7 +28,7 @@ import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
  * answer the declared schema rejects would otherwise be a defect. Every answer still passes the guard of
  * `Suggest.rules.ts` before anything is stored.
  *
- * @category services
+ * @category models
  */
 export class Suggester extends Domain.ExternalSystem(
   "Suggester",
