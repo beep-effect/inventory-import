@@ -1,7 +1,9 @@
 /**
  * The Items page's three queries through `CatalogMemberApi` in process, on the memory host: a member of each
- * organization is answered only that organization's items, whichever query they ask, and a caller with no session is
- * refused `NotSignedIn` by each. Said plainly: tests of who is answered what, not a proof; a query has no rule the
+ * organization is answered only that organization's items, whichever query they ask (a member of an organization that
+ * holds none is answered no row and a total of zero), and a caller with no session is refused `NotSignedIn` by each.
+ * A page and the facets asked with an edit's receipt, on a host that holds `ItemRows` back, answer only once it has
+ * written the edit. Said plainly: tests of who is answered what, not a proof; a query has no rule the
  * prover reads.
  *
  * @packageDocumentation
@@ -11,14 +13,17 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
 import type { Identifier } from "@alchemy.run/domain/Aggregate"
 import type { CommandIdReused } from "@alchemy.run/domain/Command"
+import * as InMemory from "@alchemy.run/domain/InMemory"
 import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
@@ -55,6 +60,15 @@ const elena: Actor = Actor.make({
   memberId: "elena",
   name: "Elena",
   role: "admin",
+  agent: O.none()
+})
+
+// A member of an organization with no items at all: whatever the others hold, she is answered nothing and counts none.
+const odile: Actor = Actor.make({
+  organizationId: "org_coastal",
+  memberId: "odile",
+  name: "Odile",
+  role: "editor",
   agent: O.none()
 })
 
@@ -142,14 +156,16 @@ const answersOf = Effect.fn("test.answersOf")(function* (client: Member): Effect
 
 describe("The Items page's queries through the member Api", () => {
   it.effect(
-    "each member is answered their own organization's items only, and nobody signed in is refused by each query",
+    "each member is answered their own organization's items only, none and a total of zero where it holds none, and nobody signed in is refused by each query",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ConsistencyTimeout, Scope.Scope> {
       const model = yield* hosted()
       const asAna = yield* clientAs({ model, session: sessionAs(ana) })
       const asElena = yield* clientAs({ model, session: sessionAs(elena) })
+      const asOdile = yield* clientAs({ model, session: sessionAs(odile) })
       const asNobody = yield* clientAs({ model, session: noSession })
       const prairie = yield* answersOf(asAna)
       const northline = yield* answersOf(asElena)
+      const coastal = yield* answersOf(asOdile)
       const nobody = yield* answersOf(asNobody)
       expect(prairie).toEqual({
         page: { skus: ["BLT-0042", "NUT-0007"], total: 2 },
@@ -160,6 +176,11 @@ describe("The Items page's queries through the member Api", () => {
         page: { skus: ["PIN-0004"], total: 1 },
         facets: { total: 1 },
         bySku: { skus: ["PIN-0004"] }
+      })
+      expect(coastal).toEqual({
+        page: { skus: [], total: 0 },
+        facets: { total: 0 },
+        bySku: { skus: [] }
       })
       expect(nobody).toEqual({
         page: { refused: "NotSignedIn" },
@@ -204,6 +225,85 @@ describe("The Items page's queries through the member Api", () => {
       expect(O.map(bolt, (item) => [item.name, item.aisleLabel, item.revision])).toEqual(
         O.some(["Steel Bolt, zinc plated", O.some("A-12"), 2])
       )
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a page and the facets asked with an edit's receipt answer only once ItemRows has written the edit",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | ConsistencyTimeout
+      | NotSignedIn
+      | NotPermitted
+      | ItemNotFound
+      | ItemChanged
+      | StorageUnavailable
+      | CommandIdReused
+      | RpcClientError.RpcClientError,
+      Scope.Scope
+    > {
+      // A manual host: `ItemRows` writes nothing until the test drains it.
+      const memory = yield* Effect.clockWith((clock) =>
+        Effect.succeed(InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() }))
+      )
+      const model = yield* Layer.build(Catalog.layer(CatalogHandlersAnyone).pipe(Layer.provide(memory.layer)))
+      const create = Effect.fn("test.createHeld")(function* (): Effect.fn.Return<void, never, Identifier<typeof Item>> {
+        const items = yield* Item
+        yield* items
+          .send(
+            CreateItem.Command.make({
+              organizationId: "org_prairie",
+              sku: "BLT-0042",
+              fields: recordOf({ sku: "BLT-0042", name: "Steel Bolt", unitCost: "2.50", quantityOnHand: 4 }),
+              version: "confirm-m/2/0",
+              importId,
+              confirm: "confirm-m",
+              row: 2,
+              part: 0
+            }),
+            { commandId: "confirm-m/2/0" }
+          )
+          .pipe(Effect.orDie, Effect.provideService(CurrentActor, ana))
+      }, Effect.provideContext(model))
+      yield* create()
+      yield* memory.control.drain
+      const over = Layer.merge(sessionAs(ana), Layer.succeedContext(model))
+      const built = yield* Layer.build(CatalogServerApi.layerClientInProcess.pipe(Layer.provide(over)))
+      const server = Context.get(built, CatalogServerApi.Client)
+      const member = yield* clientAs({ model, session: sessionAs(ana) })
+      const receipt = yield* server.EditItem(
+        {
+          organizationId: "org_prairie",
+          sku: "BLT-0042",
+          expect: "confirm-m/2/0",
+          fields: recordOf({ sku: "BLT-0042", name: "Steel Bolt, zinc plated", unitCost: "9.75", quantityOnHand: 4 }),
+          aisle: "A-12",
+          version: "e1"
+        },
+        { commandId: "e1" }
+      )
+      const answers = yield* Ref.make(0)
+      const answered = answers.pipe(Ref.update((n) => n + 1))
+      const page = yield* member.ItemsPage(firstPage, { atLeast: receipt }).pipe(
+        Effect.tap(() => answered),
+        Effect.forkScoped
+      )
+      const facets = yield* member.ItemFacets({}, { atLeast: receipt }).pipe(
+        Effect.tap(() => answered),
+        Effect.forkScoped
+      )
+      // Every other fiber has its turns; with ItemRows held, neither read has answered.
+      yield* Effect.forEach(A.range(1, 20), () => Effect.yieldNow, { concurrency: 1, discard: true })
+      const whileHeld = yield* Ref.get(answers)
+      expect(whileHeld).toBe(0)
+      yield* memory.control.drain
+      const read = yield* Fiber.join(page)
+      const counted = yield* Fiber.join(facets)
+      const bolt = A.findFirst(read.data, (item) => item.sku === "BLT-0042")
+      expect(O.map(bolt, (item) => [item.name, item.aisleLabel, item.revision])).toEqual(
+        O.some(["Steel Bolt, zinc plated", O.some("A-12"), 2])
+      )
+      expect([counted.total, counted.unitCost.max]).toEqual([1, O.some(9.75)])
     }, Effect.scoped)
   )
 })
