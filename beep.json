@@ -1,0 +1,10 @@
+{
+  "tool": "create-beep-app",
+  "version": "0.1.0",
+  "target": "vite",
+  "modules": ["base", "docs", "agent-kit"],
+  "options": {
+    "name": "outside-grade",
+    "packageManager": "npm"
+  }
+}
