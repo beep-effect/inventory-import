@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3683be69784ca2a6003c57b0ae65275f30e7be736b373969091fbe32e6e2b4b9",
+  "review_key": "similar-code:review:v1:49850b940d68b994794d8947603b361435b3f58e23d7c3b48ab45421ec4f2e23",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Crypto copies decoded bytes into a Uint8Array and reports CryptoFailure. The SAML test decodes a string and reports CommandFailed."
+}

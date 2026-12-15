@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:79d4d9c300b7cc5cc6a22ed1ecc02fed7cad568756ebfa9245da97a6361256ac",
+  "review_key": "similar-code:review:v1:e7638bc4aed3d9790681d394de259179bd6a7725018c1bee4f87bd9e9f332c65",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "finished reports a configurable exit code and drains stdin. fakeSpawner forwards chunks and leaves exitStatus pending."
+}

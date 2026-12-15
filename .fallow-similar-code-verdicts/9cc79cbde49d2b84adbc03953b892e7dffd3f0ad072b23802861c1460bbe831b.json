@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9cc79cbde49d2b84adbc03953b892e7dffd3f0ad072b23802861c1460bbe831b",
+  "review_key": "similar-code:review:v1:f179f98f46303ade034d024e680a03fc35db47b18138ef454b870eef640b8d76",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "posixBasename keeps the last segment. The JSONL memory filesystem returns the parent and defaults to root."
+}

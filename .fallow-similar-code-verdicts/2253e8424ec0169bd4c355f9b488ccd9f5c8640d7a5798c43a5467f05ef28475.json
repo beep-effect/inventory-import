@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2253e8424ec0169bd4c355f9b488ccd9f5c8640d7a5798c43a5467f05ef28475",
+  "review_key": "similar-code:review:v1:c24c3e206e529967f5466e452e791313964b36c8f9b0dbba63e464fd155e9e85",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "posixBasename returns the leaf after the last slash. The store needs the directory before it and preserves root."
+}

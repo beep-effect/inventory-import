@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e18422ce3f5369b7f3d8cff2e8c08608203ed73c3c6369f0b3845ff04c8643a0",
+  "review_key": "similar-code:review:v1:5e7ac133b4249504dfe35591a052fec09e65baa314e7321d0b9ed5d0f26fb649",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "matchesPattern reports whether a match exists. groupOf extracts the optional first capture, which can be absent even on a match."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b0062e7bf0420b8ddaf1f7de92a89b919ba7f252024937cc4b1eca2f1f095027",
+  "review_key": "similar-code:review:v1:95858dd5378630a0f56e911d084ff6b5dd637e1b21b7017193c7627132b244d4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both build a layer and scope its use. Inventory supplies the context directly while NLP uses Effect.provide. Keep the scoped fixtures independent across test suites."
+}

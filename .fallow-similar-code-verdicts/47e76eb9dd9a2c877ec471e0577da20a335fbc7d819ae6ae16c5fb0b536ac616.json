@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:47e76eb9dd9a2c877ec471e0577da20a335fbc7d819ae6ae16c5fb0b536ac616",
+  "review_key": "similar-code:review:v1:a1c33bfe96d13014e443a4e73a08da0e9dd3726f8c46be92d5ee2603394a8229",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Exiftool accepts a potentially failing byte stream. CloudflareMint encodes a fixed string into a successful handle."
+}

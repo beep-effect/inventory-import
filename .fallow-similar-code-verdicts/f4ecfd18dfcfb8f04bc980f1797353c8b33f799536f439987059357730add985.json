@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f4ecfd18dfcfb8f04bc980f1797353c8b33f799536f439987059357730add985",
+  "review_key": "similar-code:review:v1:9921386e95513dc6f045b949da2191448e4225d0e51f4162d4b3086c5b7a095c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "jsonLineCodec exposes unknown decoding and unknown encoding for manifest lines. jsonText exposes typed decoding and encoding."
+}

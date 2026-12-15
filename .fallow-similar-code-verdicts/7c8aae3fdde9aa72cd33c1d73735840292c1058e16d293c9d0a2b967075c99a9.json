@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7c8aae3fdde9aa72cd33c1d73735840292c1058e16d293c9d0a2b967075c99a9",
+  "review_key": "similar-code:review:v1:fcc94fb5a4afac0fee724508065ade509f15a3b627fbf147ff861f69a78f0d2b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "withJsonText nests FromJson and exposes encodeResult. The manifest returns the line codec directly with encodeUnknownEffect."
+}
