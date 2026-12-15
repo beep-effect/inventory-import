@@ -35,8 +35,6 @@ const parse = Effect.fnUntraced(function* (text: string): Effect.fn.Return<XdgSh
   )
 })
 
-const Parts = S.Struct({ absolute: S.Boolean, body: S.String }).pipe(S.Array, Arbitrary.schema)
-
 describe("Xdg schema laws", () => {
   roundTrips({ name: "XdgPlatform", schema: XdgPlatform })
   roundTrips({ name: "XdgPaths", schema: XdgPaths })
@@ -44,7 +42,7 @@ describe("Xdg schema laws", () => {
 
   it.effect.prop(
     "search-path normalization is idempotent and keeps every absolute entry in order",
-    [Parts],
+    [S.Struct({ absolute: S.Boolean, body: S.String }).pipe(S.Array, Arbitrary.schema)],
     Effect.fnUntraced(function* ([parts]): Effect.fn.Return<void, XdgEnvError> {
       const mixedEntries = A.join(
         A.map(parts, ({ absolute, body }) => (absolute ? `/${body}` : body)),

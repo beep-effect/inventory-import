@@ -239,7 +239,7 @@ describe("LangExtractService", () => {
         Layer.mergeAll(
           allowRemoteExtractionPolicyLayer,
           stalledLanguageModel,
-          Layer.succeed(LangExtractGenerationTimeout, Duration.minutes(10))
+          Layer.sync(LangExtractGenerationTimeout, () => Duration.minutes(10))
         )
       )
     ),
