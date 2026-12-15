@@ -155,7 +155,8 @@ layer(here)("the repository's UI packages", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const found = yield* folders
       const repo = yield* Repo
-      const paths = A.map(yield* repo.workspaces, (workspace) => repo.relative(workspace.dir, repo.root))
+      const workspaces = yield* repo.workspaces
+      const paths = A.map(workspaces, (workspace) => repo.relative(workspace.dir, repo.root))
       const contextWeb = A.filter(paths, (path) => /^packages\/[^/]+\/web$/.test(path))
       expect(contextWeb).toContain("packages/access/web")
       expect(contextWeb).toContain("packages/catalog/web")
