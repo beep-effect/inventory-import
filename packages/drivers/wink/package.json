@@ -2,11 +2,26 @@
   "name": "@beep/wink",
   "version": "0.0.0",
   "private": true,
-  "description": "the wink driver: what it holds is said here once it holds something",
+  "description": "Driver-level wink-nlp capability wrapper for product-neutral NLP processing.",
   "license": "MIT",
   "type": "module",
   "sideEffects": [],
   "exports": {
+    "./Wink": "./src/Wink.service.ts",
+    "./WinkBackend": "./src/WinkBackend.service.ts",
+    "./WinkCorpus": "./src/WinkCorpus.service.ts",
+    "./WinkEngineRef": "./src/WinkEngineRef.service.ts",
+    "./WinkError": "./src/Wink.errors.ts",
+    "./WinkIntrinsicNoun": "./src/WinkIntrinsicNoun.errors.ts",
+    "./WinkIntrinsicNounModels": "./src/WinkIntrinsicNounModels.rules.ts",
+    "./WinkLayer": "./src/WinkLayer.schema.ts",
+    "./WinkModels": "./src/WinkModels.schema.ts",
+    "./WinkObservability": "./src/WinkObservability.rules.ts",
+    "./WinkSimilarity": "./src/WinkSimilarity.service.ts",
+    "./WinkTokenization": "./src/WinkTokenization.service.ts",
+    "./WinkTools": "./src/WinkTools.service.ts",
+    "./WinkUtils": "./src/WinkUtils.service.ts",
+    "./WinkVectorizer": "./src/WinkVectorizer.service.ts",
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -21,9 +36,17 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
-    "effect": "catalog:"
+    "@beep/nlp-processing": "workspace:*",
+    "@beep/observability": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/text": "workspace:*",
+    "effect": "catalog:",
+    "wink-eng-lite-web-model": "catalog:",
+    "wink-nlp": "catalog:",
+    "wink-nlp-utils": "catalog:"
   },
   "devDependencies": {
+    "@beep/test-throw": "workspace:*",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "vitest": "catalog:"
