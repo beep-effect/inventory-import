@@ -21,7 +21,7 @@ const adminName = "AGENT_RECORD_ADMIN"
 const loopName = "AGENT_LOOP"
 
 /**
- * The ingest Worker and its private bucket.
+ * The ingest Worker with its daily cron, its private bucket, and the quiet notice's email sender.
  *
  * @category programs
  */
