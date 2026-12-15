@@ -14,7 +14,6 @@ import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Inspectable from "effect/Inspectable"
-import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
@@ -176,10 +175,8 @@ export const observeWinkWorkflow: {
 const messageOf = (error: unknown): string =>
   P.hasProperty(error, "message") && P.isString(error.message) ? error.message : Inspectable.toStringUnknown(error)
 
-const decodeTagged = S.decodeUnknownOption(S.Struct({ _tag: S.String }))
-
 const reasonOf = (error: unknown): { readonly reason?: string } =>
-  O.match(decodeTagged(error), { onNone: () => ({}), onSome: (tagged) => ({ reason: tagged._tag }) })
+  P.hasProperty(error, "_tag") && P.isString(error._tag) ? { reason: error._tag } : {}
 
 /**
  * An expected wink driver failure as the structured error an AI tool returns.
