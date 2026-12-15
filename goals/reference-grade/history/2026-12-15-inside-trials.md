@@ -153,6 +153,13 @@ also passed in this job. It removes both marks for a member’s name and checks 
 names the field twice, with `S.annotateKey(mark)` for P3 and `[entry, field, mark]` for P13.
 This exercises the refusal even though the agent supplied both marks on the first attempt.
 
+The agent corrected the schema, storage, editor and test fixtures in
+[a38e478d](https://github.com/beep-effect/inventory-import/commit/a38e478d71b8645ff87a76e905f1a7c2c29a4350).
+The item proof still checks all five exact path counts, with 43 for `EditItem` as measured
+in the first run. The placement test checks both 65 rows and 65 distinct field keys.
+The [second hosted job](https://github.com/beep-effect/inventory-import/actions/runs/49638352581/job/152878088738)
+checks that source commit.
+
 ## Unit proposal
 
 The [rule transcript](2026-12-15-rule-fresh.txt) includes the shell trace where the terminal
