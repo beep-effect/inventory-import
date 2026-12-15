@@ -8,6 +8,8 @@ import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
+import { kitChoices } from "@inventory/ui/KitChoices.data"
+
 // ui-sdk's Hover Card: a preview that opens when the pointer rests on its trigger or keyboard focus stays on it
 // (`delay`, 600 ms by default; `closeDelay`, 300 ms). The trigger is a link (an `a`, so give it an `href`); anything
 // else is given through `render`, and it must be focusable to open for keyboard users. The content opens in the
@@ -21,13 +23,13 @@ function HoverCard({ ...props }: React.ComponentProps<typeof HoverCardPart>) {
 // made focusable (a `tabIndex` on the element `render` gives).
 const hoverCardTriggerVariants = cva("", {
   variants: {
-    variant: {
+    variant: kitChoices.hoverCardTriggerVariant.bind({
       default: "",
       text: "truncate rounded-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-    }
+    })
   },
   defaultVariants: {
-    variant: "default"
+    variant: kitChoices.hoverCardTriggerVariant.initial
   }
 })
 

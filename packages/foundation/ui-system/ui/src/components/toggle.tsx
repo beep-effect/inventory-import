@@ -17,6 +17,8 @@ import { cva } from "class-variance-authority"
 import { cn } from "cn"
 import * as React from "react"
 
+import { kitChoices } from "@inventory/ui/KitChoices.data"
+
 // ui-sdk's Toggle: a button that writes `aria-pressed` and `data-pressed`. Inside a `ToggleGroup` the group's value
 // (always a list) decides which toggles are pressed, and a disabled toggle stays focusable with `aria-disabled`, so
 // the disabled look reads `data-disabled`. Each part writes its own `data-slot` (`toggle`, `toggle-group`,
@@ -26,19 +28,19 @@ const toggleVariants = cva(
   "inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-[color,box-shadow] outline-none hover:bg-muted hover:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-disabled:pointer-events-none data-disabled:opacity-50 data-pressed:bg-accent data-pressed:text-accent-foreground dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
-      variant: {
+      variant: kitChoices.toggleVariant.bind({
         default: "bg-transparent",
         outline: "border border-input bg-transparent shadow-xs hover:bg-accent hover:text-accent-foreground"
-      },
-      size: {
+      }),
+      size: kitChoices.toggleSize.bind({
         default: "h-9 min-w-9 px-2",
         sm: "h-8 min-w-8 px-1.5",
         lg: "h-10 min-w-10 px-2.5"
-      }
+      })
     },
     defaultVariants: {
-      variant: "default",
-      size: "default"
+      variant: kitChoices.toggleVariant.initial,
+      size: kitChoices.toggleSize.initial
     }
   }
 )

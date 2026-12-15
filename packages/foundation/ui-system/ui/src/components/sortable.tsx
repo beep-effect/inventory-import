@@ -27,6 +27,8 @@ import { cva } from "class-variance-authority"
 import { cn } from "cn"
 import * as React from "react"
 
+import { kitChoices } from "@inventory/ui/KitChoices.data"
+
 type SortableChangeDetails = ChangeDetails<ReorderReason>
 
 type SortableOptions = {
@@ -193,14 +195,14 @@ function Sortable<T>(props: SortableProps<T>) {
 
 const sortableContentVariants = cva("", {
   variants: {
-    layout: {
+    layout: kitChoices.sortableContentLayout.bind({
       default: "",
       list: "flex max-h-75 flex-col gap-2 overflow-y-auto p-1",
       filterGrid:
         "grid max-h-75 grid-cols-filter-row gap-x-2 gap-y-2 overflow-y-auto p-1 max-md:max-h-filter-list max-md:grid-cols-filter-row-narrow max-md:gap-y-4"
-    }
+    })
   },
-  defaultVariants: { layout: "default" }
+  defaultVariants: { layout: kitChoices.sortableContentLayout.initial }
 })
 
 function SortableContent({
@@ -214,13 +216,13 @@ function SortableContent({
 
 const sortableItemVariants = cva("", {
   variants: {
-    layout: {
+    layout: kitChoices.sortableItemLayout.bind({
       default: "",
       row: "flex items-center gap-2",
       filterRow: "col-span-full grid grid-cols-subgrid items-center gap-y-2"
-    }
+    })
   },
-  defaultVariants: { layout: "default" }
+  defaultVariants: { layout: kitChoices.sortableItemLayout.initial }
 })
 
 function SortableItem({

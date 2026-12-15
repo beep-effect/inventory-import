@@ -8,6 +8,8 @@ import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
+import { kitChoices } from "@inventory/ui/KitChoices.data"
+
 // ui-sdk's Tabs: the value is `string | null` (`null` selects nothing), `activation` replaces `activationMode`, and
 // every part writes its own `data-slot` and `data-orientation`; the selected tab and its panel carry `data-selected`.
 
@@ -29,13 +31,13 @@ const tabsListVariants = cva(
   "group/tabs-list inline-flex w-fit items-center justify-center rounded-lg p-[3px] text-muted-foreground group-data-[orientation=horizontal]/tabs:h-9 group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col data-[variant=line]:rounded-none",
   {
     variants: {
-      variant: {
+      variant: kitChoices.tabsListVariant.bind({
         default: "bg-muted",
         line: "gap-1 bg-transparent"
-      }
+      })
     },
     defaultVariants: {
-      variant: "default"
+      variant: kitChoices.tabsListVariant.initial
     }
   }
 )

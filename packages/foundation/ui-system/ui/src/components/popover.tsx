@@ -11,6 +11,8 @@ import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
+import { kitChoices } from "@inventory/ui/KitChoices.data"
+
 // ui-sdk's Popover: the content opens in the browser's top layer, in place in the tree (no portal), placed against
 // its trigger or against `anchor` (an element, a selector, a point). The layer strips the browser's popover box, so
 // the border, padding and background come from these classes. The content grows from `--transform-origin`.
@@ -31,22 +33,22 @@ const popoverContentVariants = cva(
   "w-72 origin-(--transform-origin) rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden transition-[opacity,scale] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
   {
     variants: {
-      variant: {
+      variant: kitChoices.popoverContentVariant.bind({
         default: "",
         cell: "rounded-none",
         note: "text-sm",
         alert: "text-sm text-destructive"
-      },
-      size: {
+      }),
+      size: kitChoices.popoverContentSize.bind({
         default: "",
         flush: "p-0",
         tight: "p-2",
         "tight-stack": "gap-2 p-2",
         stack: "gap-4",
         menu: "gap-3.5"
-      }
+      })
     },
-    defaultVariants: { variant: "default", size: "default" }
+    defaultVariants: { variant: kitChoices.popoverContentVariant.initial, size: kitChoices.popoverContentSize.initial }
   }
 )
 

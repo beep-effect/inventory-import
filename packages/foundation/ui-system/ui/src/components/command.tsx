@@ -19,6 +19,7 @@ import { cva } from "class-variance-authority"
 import { cn } from "cn"
 import { SearchIcon } from "lucide-react"
 
+import { kitChoices } from "@inventory/ui/KitChoices.data"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@inventory/ui/components/dialog"
 
 // ui-sdk's Command: a search field over an always-open list. Focus stays in the field while the arrow keys move the
@@ -33,8 +34,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 const commandVariants = cva(
   "flex h-full w-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground",
   {
-    variants: { variant: { default: "", bare: "bg-transparent p-px outline-none" } },
-    defaultVariants: { variant: "default" }
+    variants: { variant: kitChoices.commandVariant.bind({ default: "", bare: "bg-transparent p-px outline-none" }) },
+    defaultVariants: { variant: kitChoices.commandVariant.initial }
   }
 )
 
@@ -137,8 +138,8 @@ function CommandGroupLabel({
 
 // Local addition: `size="roomy"` gives the group's choices a little more room from the list's edge.
 const commandGroupVariants = cva("overflow-hidden p-1 text-foreground", {
-  variants: { size: { default: "", roomy: "p-1.5" } },
-  defaultVariants: { size: "default" }
+  variants: { size: kitChoices.commandGroupSize.bind({ default: "", roomy: "p-1.5" }) },
+  defaultVariants: { size: kitChoices.commandGroupSize.initial }
 })
 
 // The old `heading` prop is kept as a convenience: it renders a `CommandGroupLabel` first, which names the group.

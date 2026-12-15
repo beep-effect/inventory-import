@@ -24,6 +24,8 @@ import { cva } from "class-variance-authority"
 import { cn } from "cn"
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
 
+import { kitChoices } from "@inventory/ui/KitChoices.data"
+
 // ui-sdk's Menu: one component for the dropdown (a `MenuTrigger`) and the context menu (a `MenuContextTrigger`). The
 // content opens in the browser's top layer, in place in the tree (no portal), and keeps the browser's popover box, so
 // our `border`, `bg-popover` and `p-1` override it. Each part writes its own `data-slot` (`menu-content`, `menu-item`,
@@ -51,15 +53,15 @@ function Menu({ ...props }: React.ComponentProps<typeof MenuPart>) {
 // focus ring inside the cell. With no variant the trigger draws nothing of its own, as before.
 const menuTriggerVariants = cva("", {
   variants: {
-    variant: {
+    variant: kitChoices.menuTriggerVariant.bind({
       default: "",
       heading:
         "gap-1.5 px-2 hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset data-open:bg-accent [&_svg]:text-muted-foreground",
       total:
         "px-2 py-2 tabular-nums hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset data-open:bg-accent"
-    }
+    })
   },
-  defaultVariants: { variant: "default" }
+  defaultVariants: { variant: kitChoices.menuTriggerVariant.initial }
 })
 
 function MenuTrigger({
@@ -141,8 +143,13 @@ function MenuItem({
 
 // Local addition: `icons="muted"` draws the item's icons quiet, as a sub-menu's trigger draws its own.
 const menuCheckboxItemVariants = cva("", {
-  variants: { icons: { default: "", muted: "[&_svg:not([class*='text-'])]:text-muted-foreground" } },
-  defaultVariants: { icons: "default" }
+  variants: {
+    icons: kitChoices.menuCheckboxItemIcons.bind({
+      default: "",
+      muted: "[&_svg:not([class*='text-'])]:text-muted-foreground"
+    })
+  },
+  defaultVariants: { icons: kitChoices.menuCheckboxItemIcons.initial }
 })
 
 function MenuCheckboxItem({

@@ -33,6 +33,8 @@ import { cn } from "cn"
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon, XIcon } from "lucide-react"
 import type * as React from "react"
 
+import { kitChoices } from "@inventory/ui/KitChoices.data"
+
 // ui-sdk's Select: the root renders no element and holds the value (`null` while nothing is chosen, a list with
 // `multiple`); pass the choices as `items` too, so the trigger shows the chosen label before the list ever opens. The
 // content opens in the browser's top layer, in place (no portal), and keeps the browser's popover box, which our
@@ -60,8 +62,8 @@ function SelectLabel({
 // Local addition: `casing="lower"` sets a trigger, its list or one choice in lower case, words that read inside a
 // sentence ("and", "is not").
 const selectCasing = cva("", {
-  variants: { casing: { default: "", lower: "lowercase" } },
-  defaultVariants: { casing: "default" }
+  variants: { casing: kitChoices.selectCasingCasing.bind({ default: "", lower: "lowercase" }) },
+  defaultVariants: { casing: kitChoices.selectCasingCasing.initial }
 })
 
 function SelectTrigger({

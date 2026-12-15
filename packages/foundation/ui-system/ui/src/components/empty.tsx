@@ -2,6 +2,8 @@ import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
+import { kitChoices } from "@inventory/ui/KitChoices.data"
+
 function Empty({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -29,13 +31,13 @@ const emptyMediaVariants = cva(
   "mb-2 flex shrink-0 items-center justify-center [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
-      variant: {
+      variant: kitChoices.emptyMediaVariant.bind({
         default: "bg-transparent",
         icon: "flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground [&_svg:not([class*='size-'])]:size-6"
-      }
+      })
     },
     defaultVariants: {
-      variant: "default"
+      variant: kitChoices.emptyMediaVariant.initial
     }
   }
 )

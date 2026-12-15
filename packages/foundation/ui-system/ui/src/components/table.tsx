@@ -4,6 +4,8 @@ import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
+import { kitChoices } from "@inventory/ui/KitChoices.data"
+
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <div data-slot="table-container" className="relative w-full overflow-x-auto">
@@ -16,12 +18,12 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
 // background, its hairline drawn inside each heading so it stays as the rows scroll under it.
 const tableHeaderVariants = cva("[&_tr]:border-b", {
   variants: {
-    variant: {
+    variant: kitChoices.tableHeaderVariant.bind({
       default: "",
       held: "bg-background [&_th]:shadow-[inset_0_-1px_0_var(--border)] [&_tr]:border-b-0"
-    }
+    })
   },
-  defaultVariants: { variant: "default" }
+  defaultVariants: { variant: kitChoices.tableHeaderVariant.initial }
 })
 
 function TableHeader({
@@ -40,12 +42,12 @@ function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
 // its own, its hairline drawn inside each cell so it stays as the rows scroll over it.
 const tableFooterVariants = cva("border-t bg-muted/50 font-medium [&>tr]:last:border-b-0", {
   variants: {
-    variant: {
+    variant: kitChoices.tableFooterVariant.bind({
       default: "",
       held: "border-t-0 bg-background font-normal [&_td]:shadow-[inset_0_1px_0_var(--border)] [&>tr]:border-b-0"
-    }
+    })
   },
-  defaultVariants: { variant: "default" }
+  defaultVariants: { variant: kitChoices.tableFooterVariant.initial }
 })
 
 function TableFooter({
@@ -62,13 +64,13 @@ const tableRowVariants = cva(
   "border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-selected:bg-muted",
   {
     variants: {
-      variant: {
+      variant: kitChoices.tableRowVariant.bind({
         default: "",
         still: "hover:bg-transparent",
         spacer: "border-0 hover:bg-transparent"
-      }
+      })
     },
-    defaultVariants: { variant: "default" }
+    defaultVariants: { variant: kitChoices.tableRowVariant.initial }
   }
 )
 
@@ -100,15 +102,19 @@ const tableHeadVariants = cva(
   "h-9 border-l px-2 text-left align-middle font-normal whitespace-nowrap text-muted-foreground first:border-l-0 [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] data-[sticky=end]:sticky data-[sticky=end]:right-0 data-[sticky=end]:bg-background data-[sticky=end]:shadow-[inset_1px_0_var(--color-border)]",
   {
     variants: {
-      place: tableCellPlaces,
-      focus: tableCellFocus,
-      size: {
+      place: kitChoices.tableHeadPlace.bind(tableCellPlaces),
+      focus: kitChoices.tableHeadFocus.bind(tableCellFocus),
+      size: kitChoices.tableHeadSize.bind({
         default: "",
         menu: "has-[>[data-slot=menu-trigger]]:p-0",
         sub: "h-6 py-0 text-xs tabular-nums"
-      }
+      })
     },
-    defaultVariants: { place: "default", focus: "default", size: "default" }
+    defaultVariants: {
+      place: kitChoices.tableHeadPlace.initial,
+      focus: kitChoices.tableHeadFocus.initial,
+      size: kitChoices.tableHeadSize.initial
+    }
   }
 )
 
@@ -129,21 +135,26 @@ const tableCellVariants = cva(
   "border-l p-2 align-middle whitespace-nowrap first:border-l-0 [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] data-[sticky=end]:sticky data-[sticky=end]:right-0 data-[sticky=end]:bg-background data-[sticky=end]:shadow-[inset_1px_0_var(--color-border)]",
   {
     variants: {
-      place: tableCellPlaces,
-      focus: tableCellFocus,
-      tone: {
+      place: kitChoices.tableCellPlace.bind(tableCellPlaces),
+      focus: kitChoices.tableCellFocus.bind(tableCellFocus),
+      tone: kitChoices.tableCellTone.bind({
         default: "",
         refused: "bg-danger text-danger-foreground",
         group: "bg-muted-solid tabular-nums"
-      },
-      size: {
+      }),
+      size: kitChoices.tableCellSize.bind({
         default: "",
         menu: "has-[>[data-slot=menu-trigger]]:p-0",
         spacer: "border-0 p-0",
         group: "py-1"
-      }
+      })
     },
-    defaultVariants: { place: "default", focus: "default", tone: "default", size: "default" }
+    defaultVariants: {
+      place: kitChoices.tableCellPlace.initial,
+      focus: kitChoices.tableCellFocus.initial,
+      tone: kitChoices.tableCellTone.initial,
+      size: kitChoices.tableCellSize.initial
+    }
   }
 )
 

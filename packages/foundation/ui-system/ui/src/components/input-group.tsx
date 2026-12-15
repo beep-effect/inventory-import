@@ -5,14 +5,15 @@ import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
+import { kitChoices } from "@inventory/ui/KitChoices.data"
 import { Button } from "@inventory/ui/components/button"
 import { Input } from "@inventory/ui/components/input"
 import { Textarea } from "@inventory/ui/components/textarea"
 
 // Local addition: `variant="cell"` is an input group laid over a table cell it edits: square, over the background.
 const inputGroupVariants = cva("", {
-  variants: { variant: { default: "", cell: "rounded-none bg-background" } },
-  defaultVariants: { variant: "default" }
+  variants: { variant: kitChoices.inputGroupVariant.bind({ default: "", cell: "rounded-none bg-background" }) },
+  defaultVariants: { variant: kitChoices.inputGroupVariant.initial }
 })
 
 // ui-sdk's InputGroup: presses on its text, icons and addons focus the field inside, so the addon needs no click
@@ -54,16 +55,16 @@ const inputGroupAddonVariants = cva(
   "flex h-auto cursor-text items-center justify-center gap-2 py-1.5 text-sm font-medium text-muted-foreground select-none group-data-disabled/input-group:opacity-50 [&>kbd]:rounded-[calc(var(--radius)-5px)] [&>svg:not([class*='size-'])]:size-4",
   {
     variants: {
-      align: {
+      align: kitChoices.inputGroupAddonAlign.bind({
         "inline-start": "order-first pl-3 has-[>button]:ml-[-0.45rem] has-[>kbd]:ml-[-0.35rem]",
         "inline-end": "order-last pr-3 has-[>button]:mr-[-0.45rem] has-[>kbd]:mr-[-0.35rem]",
         "block-start":
           "order-first w-full justify-start px-3 pt-3 group-has-[>input]/input-group:pt-2.5 [.border-b]:pb-3",
         "block-end": "order-last w-full justify-start px-3 pb-3 group-has-[>input]/input-group:pb-2.5 [.border-t]:pt-3"
-      }
+      })
     },
     defaultVariants: {
-      align: "inline-start"
+      align: kitChoices.inputGroupAddonAlign.initial
     }
   }
 )
@@ -86,15 +87,15 @@ function InputGroupAddon({
 
 const inputGroupButtonVariants = cva("flex items-center gap-2 text-sm shadow-none", {
   variants: {
-    size: {
+    size: kitChoices.inputGroupButtonSize.bind({
       xs: "h-6 gap-1 rounded-[calc(var(--radius)-5px)] px-2 has-[>svg]:px-2 [&>svg:not([class*='size-'])]:size-3.5",
       sm: "h-8 gap-1.5 rounded-md px-2.5 has-[>svg]:px-2.5",
       "icon-xs": "size-6 rounded-[calc(var(--radius)-5px)] p-0 has-[>svg]:p-0",
       "icon-sm": "size-8 p-0 has-[>svg]:p-0"
-    }
+    })
   },
   defaultVariants: {
-    size: "xs"
+    size: kitChoices.inputGroupButtonSize.initial
   }
 })
 
@@ -132,8 +133,8 @@ function InputGroupText({ className, ...props }: React.ComponentProps<"span">) {
 const inputGroupInputVariants = cva(
   "flex-1 rounded-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent",
   {
-    variants: { variant: { default: "", figures: "text-end tabular-nums" } },
-    defaultVariants: { variant: "default" }
+    variants: { variant: kitChoices.inputGroupInputVariant.bind({ default: "", figures: "text-end tabular-nums" }) },
+    defaultVariants: { variant: kitChoices.inputGroupInputVariant.initial }
   }
 )
 
