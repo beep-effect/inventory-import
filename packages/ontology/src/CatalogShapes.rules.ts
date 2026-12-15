@@ -15,6 +15,8 @@ import * as Str from "effect/String"
 
 import { Parser } from "n3"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { skuPattern } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
@@ -26,13 +28,22 @@ import { w3 } from "./Project.rules.ts"
 
 const properties = (schema: S.Top) =>
   S.toJsonSchemaDocument(S.toEncoded(schema), { referencePolicy: () => undefined }).schema["properties"]
-const object = S.Record(S.String, S.Unknown)
-const asObject = S.decodeUnknownEffect(object)
-const itemFields = S.decodeUnknownEffect(S.Record(S.Literals(R.keys(StoredItem.fields)), object))
-const vendorFields = S.decodeUnknownEffect(S.Record(S.Literals(R.keys(Vendor.fields)), object))
+const SchemaObject = S.Record(S.String, S.Unknown).pipe(
+  withStatics((schema) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(schema),
+    Collection: S.Array(schema).pipe(
+      withStatics((collection) => ({
+        decodeUnknownOption: S.decodeUnknownOption(collection),
+        decodeUnknownEffect: S.decodeUnknownEffect(collection)
+      }))
+    )
+  }))
+)
+type FieldSchemas = Readonly<Record<string, Readonly<Record<string, unknown>>>>
+const itemFields = S.decodeUnknownEffect(S.Record(S.Literals(R.keys(StoredItem.fields)), SchemaObject))
+const vendorFields = S.decodeUnknownEffect(S.Record(S.Literals(R.keys(Vendor.fields)), SchemaObject))
 const codes = S.decodeUnknownEffect(S.NonEmptyArray(S.String))
 const requiredNumber = S.decodeUnknownEffect(S.Finite)
-const alternatives = S.decodeUnknownOption(S.Array(object))
 const choices: {
   (scheme: string): (values: ReadonlyArray<string>) => string
   (values: ReadonlyArray<string>, scheme: string): string
@@ -122,33 +133,33 @@ export const catalogShapes = Effect.gen(function* () {
   const item = yield* stored.pipe(properties, itemFields)
   const vendor = yield* offer.pipe(properties, vendorFields)
   const one: {
-    (rule: string, source: Readonly<Record<string, unknown>>, property: string): (key: string) => string
-    (key: string, rule: string, source: Readonly<Record<string, unknown>>, property: string): string
-  } = dual(4, (key: string, rule: string, source: Readonly<Record<string, unknown>>, property: string) => {
-    const nullable = S.decodeUnknownOption(object)(source[key]).pipe(
-      O.flatMap((schema) => alternatives(schema["anyOf"])),
+    (rule: string, source: FieldSchemas, property: string): (key: string) => string
+    (key: string, rule: string, source: FieldSchemas, property: string): string
+  } = dual(4, (key: string, rule: string, source: FieldSchemas, property: string) => {
+    const nullable = R.get(source, key).pipe(
+      O.flatMap((schema) => SchemaObject.Collection.decodeUnknownOption(schema["anyOf"])),
       O.exists((variants) => A.some(variants, (variant) => variant["type"] === "null"))
     )
     return field(property, rule, nullable ? 0 : 1, 1)
   })
-  const name = yield* asObject(item["name"])
-  const count = yield* asObject(item["quantityOnHand"])
-  const dimensions = yield* asObject(item["dimensions"])
-  const variants = yield* S.decodeUnknownEffect(S.Array(object))(dimensions["anyOf"])
+  const name = item.name
+  const count = item.quantityOnHand
+  const dimensions = item.dimensions
+  const variants = yield* SchemaObject.Collection.decodeUnknownEffect(dimensions["anyOf"])
   const dimension = yield* Effect.fromOption(A.findFirst(variants, (x) => x["type"] === "object"))
-  const axes = yield* asObject(dimension["properties"])
+  const axes = yield* SchemaObject.decodeUnknownEffect(dimension["properties"])
   const sizes = A.filter(R.keys(axes), (key) => key !== "unit")
   const bounds = yield* Effect.forEach(
     sizes,
     (key) =>
-      asObject(axes[key]).pipe(
+      SchemaObject.decodeUnknownEffect(axes[key]).pipe(
         Effect.flatMap((axis) => requiredNumber(axis["exclusiveMinimum"])),
         Effect.map((bound) => ({ key, bound }))
       ),
     { concurrency: 1 }
   )
-  const uom = yield* asObject(item["uom"])
-  const unit = yield* asObject(axes["unit"])
+  const uom = item.uom
+  const unit = yield* SchemaObject.decodeUnknownEffect(axes["unit"])
   const baseCodes = yield* codes(uom["enum"])
   const axisCodes = yield* codes(unit["enum"])
   const units = choices(baseCodes, "UnitOfMeasureCode")
@@ -157,9 +168,9 @@ export const catalogShapes = Effect.gen(function* () {
   const maxCount = yield* requiredNumber(count["maximum"])
   const minName = yield* requiredNumber(name["minLength"])
   const maxName = yield* requiredNumber(name["maxLength"])
-  const vendors = yield* asObject(item["vendors"])
+  const vendors = item.vendors
   const maxOffers = yield* requiredNumber(vendors["maxItems"])
-  const vendorName = yield* asObject(vendor["vendorName"])
+  const vendorName = vendor.vendorName
   const minVendorName = yield* requiredNumber(vendorName["minLength"])
   const quantity = ref("QuantityValue")
   const counts =
