@@ -68,7 +68,7 @@ const normalizeComparatorSet = (set: ReadonlyArray<ComparatorShape>): ReadonlyAr
  * }
  * ```
  *
- * @category converting
+ * @category combinators
  */
 export const normalizeSets = (
   sets: ReadonlyArray<ReadonlyArray<ComparatorShape>>
