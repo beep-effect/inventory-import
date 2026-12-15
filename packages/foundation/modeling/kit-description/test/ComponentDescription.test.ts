@@ -9,7 +9,7 @@ import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
 
-import { ComponentDescription } from "../src/ComponentDescription.schema.ts"
+import { ComponentDescription } from "@beep/kit-description/ComponentDescription"
 
 const { Content, Decorative, Named, Native } = ComponentDescription.accessibility
 const label = Named.make({ slot: "Open" })
