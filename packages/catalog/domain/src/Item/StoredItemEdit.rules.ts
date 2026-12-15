@@ -80,3 +80,75 @@ export const sameAsEdit: {
    */
   (edit: ItemEdit): (item: StoredItem) => boolean
 } = dual(2, sameEditableFields)
+
+/**
+ * Whether two stored items say the same in every field an edit can change.
+ *
+ * @category predicates
+ */
+export const sameEditable: {
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Two revisions of an item that an edit left as they were)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import * as S from "effect/Schema"
+   * import * as Struct from "effect/Struct"
+   * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+   * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+   * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+   * import { sameEditable } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
+   *
+   * const edit = await Effect.runPromise(S.decodeEffect(ItemEdit)({
+   *   revision: 1, sku: "BLT-0008", name: "Steel bolt", description: null, category: "Components", uom: "EA",
+   *   unitCost: "1.25", quantityOnHand: 8, reorderPoint: null,
+   *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null, aisleLabel: null
+   * }))
+   * const item = StoredItem.make({
+   *   ...edit, id: ItemId.make("10000000-0000-4000-8000-000000000010"), sku: "BLT-0008",
+   *   createdAt: DateTime.makeUnsafe(0), createdBy: "ana", tags: [], dimensions: O.none(), vendors: []
+   * })
+   * const later = StoredItem.make(Struct.assign(item, { revision: 2 }))
+   * const after = sameEditable(item, later)
+   *
+   * after // => true
+   * ```
+   */
+  (self: StoredItem, that: StoredItem): boolean
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Tell a renamed item from the item it was)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import * as S from "effect/Schema"
+   * import * as Struct from "effect/Struct"
+   * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+   * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+   * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+   * import { sameEditable } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
+   *
+   * const edit = await Effect.runPromise(S.decodeEffect(ItemEdit)({
+   *   revision: 1, sku: "BLT-0008", name: "Steel bolt", description: null, category: "Components", uom: "EA",
+   *   unitCost: "1.25", quantityOnHand: 8, reorderPoint: null,
+   *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null, aisleLabel: null
+   * }))
+   * const item = StoredItem.make({
+   *   ...edit, id: ItemId.make("10000000-0000-4000-8000-000000000010"), sku: "BLT-0008",
+   *   createdAt: DateTime.makeUnsafe(0), createdBy: "ana", tags: [], dimensions: O.none(), vendors: []
+   * })
+   * const renamed = StoredItem.make(Struct.assign(item, { name: "Steel bolt, long" }))
+   * const after = sameEditable(item)(renamed)
+   *
+   * after // => false
+   * ```
+   */
+  (that: StoredItem): (self: StoredItem) => boolean
+} = dual(2, sameEditableFields)
