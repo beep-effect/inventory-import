@@ -2,9 +2,9 @@
 type: Exploration
 title: JSDoc interconnections
 description: How to make schema companions easy to find and review every first-party module for useful links.
-status: active
-stage: shape
-next: Test detection across aliases and re-exports after the successful two-way resolution trial.
+status: graduated
+stage: graduated
+next: Prove companion detection in doc-link-inventory before enabling enforcement.
 ---
 
 # JSDoc interconnections
@@ -16,14 +16,24 @@ shape should be able to find the validation and transformations the schema appli
 [The brief](BRIEF.md) describes the law, the local lint and the review sweep. This packet extends
 [documentation](../documentation/README.md). It leaves the live standard and source blocks unchanged.
 
-## Next question
+## Goals
 
-Can the checker infer the expected owner and member without any links, even with two `Encoded` declarations in the
-same file, merged declarations, package aliases and re-exports? Prove this on the account module
-and counterexamples before using the result to block changes.
+Benjamin [approved graduation](decisions/2026-12-15-graduate-jsdoc-interconnections.md) on 2026-12-15.
+Start with [the inventory](../../goals/doc-link-inventory/SPEC.md), then
+[the law](../../goals/doc-link-law/SPEC.md), then [the sweep](../../goals/doc-link-sweep/SPEC.md).
+
+Run `bun run beep docs links explorations/jsdoc-interconnections` for current status or
+`rg -l '^from: explorations/jsdoc-interconnections$' goals -g SPEC.md` for the specifications.
+
+## Deferred questions
+
+Which additional families merit mandatory links depends on the inventory's counterexamples and
+the pilot readers' evidence. How large a review batch should be depends on pilot timings and
+disagreements. Neither question blocks identifying schema companions.
 
 ## Trail
 
 - 2026-12-15 — Compared Effect's Schema module with DOC-9, the extractor and the stale queue.
 - 2026-12-15 — Benjamin settled the first required pair, link form, scope, rollout, shared diagnostics and independent review.
 - 2026-12-15 — Both directions resolved in the access domain. A deliberately wrong destination resolved too.
+- 2026-12-15 — Graduated into three goals and began the inventory in a dedicated worktree.
