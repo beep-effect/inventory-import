@@ -14,6 +14,7 @@ import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Inspectable from "effect/Inspectable"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
@@ -121,6 +122,25 @@ export type WinkWorkflowObservationInput = (typeof WinkWorkflowObservationOption
 export type WinkToolObservationInput = (typeof WinkToolObservationOptions)["~type.make.in"]
 
 /**
+ * Names the kind of a failure a tool raised, for the reason of its tool error; none for a failure it does not know.
+ *
+ * @category models
+ */
+export type WinkFailureKind = (error: unknown) => O.Option<string>
+
+/**
+ * The fields a tool's failures are observed with: a tool observation's, and the function that names a failure's kind.
+ *
+ * **Details**
+ *
+ * Without `kindOf` a tool error carries no reason. The toolkit hands in its failure union's own reading
+ * (`WinkToolFailure.kindOf` of `@beep/wink/WinkTools`), so a reason is only ever a kind that union holds.
+ *
+ * @category models
+ */
+export type WinkToolErrorInput = WinkToolObservationInput & { readonly kindOf?: WinkFailureKind }
+
+/**
  * Runs an effect as one wink workflow: a `Wink.workflow` span named by the workflow, and how it ended.
  *
  * **Details**
@@ -175,16 +195,22 @@ export const observeWinkWorkflow: {
 const messageOf = (error: unknown): string =>
   P.hasProperty(error, "message") && P.isString(error.message) ? error.message : Inspectable.toStringUnknown(error)
 
-const reasonOf = (error: unknown): { readonly reason?: string } =>
-  P.hasProperty(error, "_tag") && P.isString(error._tag) ? { reason: error._tag } : {}
+const noKind: WinkFailureKind = () => O.none()
+
+const reasonOf: {
+  (kindOf: WinkFailureKind): (error: unknown) => { readonly reason?: string }
+  (error: unknown, kindOf: WinkFailureKind): { readonly reason?: string }
+} = dual(2, (error: unknown, kindOf: WinkFailureKind): { readonly reason?: string } =>
+  O.match(kindOf(error), { onNone: () => ({}), onSome: (reason) => ({ reason }) })
+)
 
 /**
  * An expected wink driver failure as the structured error an AI tool returns.
  *
  * **Details**
  *
- * The message is the failure's own `message` when it has one, else the failure rendered; the reason is the failure's
- * tag when it has one.
+ * The message is the failure's own `message` when it has one, else the failure rendered; the reason is the kind
+ * `kindOf` names for the failure, and is left out when it names none or no `kindOf` is given.
  *
  * @category constructors
  */
@@ -201,7 +227,7 @@ export const makeWinkToolError: {
    * // => "Corpus not found"
    * ```
    */
-  (options: WinkToolObservationInput): (error: unknown) => AiToolError
+  (options: WinkToolErrorInput): (error: unknown) => AiToolError
   /**
    * Data-first: the failure and the options.
    *
@@ -213,15 +239,30 @@ export const makeWinkToolError: {
    * makeWinkToolError("Corpus not found", { operation: "corpus.query", toolName: "QueryCorpus" }).toolName
    * // => "QueryCorpus"
    * ```
+   *
+   * **Example** (Naming the failure's kind)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { makeWinkToolError } from "@beep/wink/WinkObservability"
+   *
+   * makeWinkToolError("Corpus not found", {
+   *   kindOf: () => O.some("CorpusManagerError"),
+   *   operation: "corpus.query",
+   *   toolName: "QueryCorpus"
+   * }).reason
+   * // => "CorpusManagerError"
+   * ```
    */
-  (error: unknown, options: WinkToolObservationInput): AiToolError
-} = dual(2, (error: unknown, options: WinkToolObservationInput): AiToolError => {
-  const { operation, retryable, toolName } = WinkToolObservationOptions.make(options)
-  return AiToolError.make({ message: messageOf(error), operation, ...reasonOf(error), retryable, toolName })
+  (error: unknown, options: WinkToolErrorInput): AiToolError
+} = dual(2, (error: unknown, options: WinkToolErrorInput): AiToolError => {
+  const { kindOf = noKind, ...fields } = options
+  const { operation, retryable, toolName } = WinkToolObservationOptions.make(fields)
+  return AiToolError.make({ message: messageOf(error), operation, ...reasonOf(error, kindOf), retryable, toolName })
 })
 
 const logToolFailure =
-  (options: WinkToolObservationOptions) =>
+  (options: WinkToolErrorInput) =>
   <E>(cause: Cause.Cause<E>): Effect.Effect<void> =>
     Effect.logWarning("wink tool failed").pipe(
       Span.logAnnotations({
@@ -253,7 +294,7 @@ export const mapWinkToolError: {
    * mapped.pipe(Effect.runSyncExit, Exit.isFailure) // => true
    * ```
    */
-  (options: WinkToolObservationInput): <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, AiToolError, R>
+  (options: WinkToolErrorInput): <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, AiToolError, R>
   /**
    * Data-first: the effect and the options.
    *
@@ -268,14 +309,9 @@ export const mapWinkToolError: {
    * Effect.runSync(observed) // => 3
    * ```
    */
-  <A, E, R>(effect: Effect.Effect<A, E, R>, options: WinkToolObservationInput): Effect.Effect<A, AiToolError, R>
-} = dual(
-  2,
-  <A, E, R>(effect: Effect.Effect<A, E, R>, options: WinkToolObservationInput): Effect.Effect<A, AiToolError, R> =>
-    effect.pipe(
-      Effect.tapCause(logToolFailure(WinkToolObservationOptions.make(options))),
-      Effect.mapError(makeWinkToolError(options))
-    )
+  <A, E, R>(effect: Effect.Effect<A, E, R>, options: WinkToolErrorInput): Effect.Effect<A, AiToolError, R>
+} = dual(2, <A, E, R>(effect: Effect.Effect<A, E, R>, options: WinkToolErrorInput): Effect.Effect<A, AiToolError, R> =>
+  effect.pipe(Effect.tapCause(logToolFailure(options)), Effect.mapError(makeWinkToolError(options)))
 )
 
 /**
@@ -298,7 +334,7 @@ export const observeWinkTool: {
    * // => "ok"
    * ```
    */
-  (options: WinkToolObservationInput): <A, E, R>(handler: Effect.Effect<A, E, R>) => Effect.Effect<A, AiToolError, R>
+  (options: WinkToolErrorInput): <A, E, R>(handler: Effect.Effect<A, E, R>) => Effect.Effect<A, AiToolError, R>
   /**
    * Data-first: the tool's handler and the options.
    *
@@ -313,13 +349,11 @@ export const observeWinkTool: {
    * Effect.runSync(observed) // => 2
    * ```
    */
-  <A, E, R>(handler: Effect.Effect<A, E, R>, options: WinkToolObservationInput): Effect.Effect<A, AiToolError, R>
-} = dual(
-  2,
-  <A, E, R>(handler: Effect.Effect<A, E, R>, options: WinkToolObservationInput): Effect.Effect<A, AiToolError, R> =>
-    handler.pipe(
-      Span.before({ "app.nlp.operation": options.operation, "gen_ai.tool.name": options.toolName }),
-      observeWinkWorkflow({ name: `tool.${options.toolName}` }),
-      mapWinkToolError(options)
-    )
+  <A, E, R>(handler: Effect.Effect<A, E, R>, options: WinkToolErrorInput): Effect.Effect<A, AiToolError, R>
+} = dual(2, <A, E, R>(handler: Effect.Effect<A, E, R>, options: WinkToolErrorInput): Effect.Effect<A, AiToolError, R> =>
+  handler.pipe(
+    Span.before({ "app.nlp.operation": options.operation, "gen_ai.tool.name": options.toolName }),
+    observeWinkWorkflow({ name: `tool.${options.toolName}` }),
+    mapWinkToolError(options)
+  )
 )

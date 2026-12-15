@@ -26,29 +26,26 @@ import { Document, DocumentId } from "@beep/nlp-processing/Core/Document"
 import { BracketStringToPatternElement } from "@beep/nlp-processing/Core/PatternParsers"
 import { DocumentTermSet, TverskyParams } from "@beep/nlp-processing/Core/Similarity"
 import type { Token } from "@beep/nlp-processing/Core/Token"
-import type { TokenizationError } from "@beep/nlp-processing/Core/Tokenization"
-import { Tokenization } from "@beep/nlp-processing/Core/Tokenization"
+import { Tokenization, TokenizationError } from "@beep/nlp-processing/Core/Tokenization"
 import { BagOfWords } from "@beep/nlp-processing/Core/Vectorization"
 import { NlpToolkit } from "@beep/nlp-processing/Tools/NlpToolkit"
+import type { AiToolError } from "@beep/nlp-processing/Tools/_schemas"
 import { AiPhoneticAlgorithm } from "@beep/nlp-processing/Tools/_schemas"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import { Position } from "@beep/text/OffsetUnit"
 
-import type { WinkEngineError } from "./Wink.errors.ts"
+import { WinkEngineError, WinkEntityError, WinkTokenizationError } from "./Wink.errors.ts"
 import { WinkEngine } from "./Wink.service.ts"
-import type { CorpusManagerError } from "./WinkCorpus.service.ts"
-import { WinkCorpusManager } from "./WinkCorpus.service.ts"
+import { CorpusManagerError, WinkCorpusManager } from "./WinkCorpus.service.ts"
 import type { WinkIntrinsicNounActivationError } from "./WinkIntrinsicNoun.errors.ts"
 import { WinkLayerAllLive } from "./WinkLayer.schema.ts"
 import { CustomEntityExample, EntityGroupName, WinkEngineCustomEntities } from "./WinkModels.schema.ts"
+import type { WinkToolObservationInput } from "./WinkObservability.rules.ts"
 import { observeWinkTool } from "./WinkObservability.rules.ts"
-import type { SimilarityError } from "./WinkSimilarity.service.ts"
-import { WinkSimilarity } from "./WinkSimilarity.service.ts"
-import type { WinkUtilsError } from "./WinkUtils.service.ts"
-import { WinkUtils } from "./WinkUtils.service.ts"
-import type { VectorizerError } from "./WinkVectorizer.service.ts"
-import { WinkVectorizer } from "./WinkVectorizer.service.ts"
+import { SimilarityError, WinkSimilarity } from "./WinkSimilarity.service.ts"
+import { WinkUtils, WinkUtilsError } from "./WinkUtils.service.ts"
+import { VectorizerError, WinkVectorizer } from "./WinkVectorizer.service.ts"
 import { normalizeTokenText } from "./internal/bm25.ts"
 import { $I } from "./internal/identity.ts"
 import { ascendingNumber, ascendingString, descendingNumber } from "./internal/order.ts"
@@ -60,6 +57,85 @@ type SuccessOf<Name extends keyof NlpTools> = Tool.Success<NlpTools[Name]>
 type ParametersOf<Name extends keyof NlpTools> = Tool.Parameters<NlpTools[Name]>
 
 type WinkNlpToolkitLiveError = CorpusManagerError | VectorizerError | WinkEngineError | WinkIntrinsicNounActivationError
+
+/**
+ * The failures a toolkit handler can raise, each known by its kind.
+ *
+ * **Details**
+ *
+ * `kindOf` names the kind of a failure this union holds and none for any other value: the toolkit hands it to
+ * `observeWinkTool`, so a tool error's reason names the failure's kind.
+ *
+ * **Example** (Naming a failure's kind)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { CorpusManagerError } from "@beep/wink/WinkCorpus"
+ * import { WinkToolFailure } from "@beep/wink/WinkTools"
+ *
+ * WinkToolFailure.kindOf(CorpusManagerError.fromMessage("Corpus not found", "missing")).pipe(O.getOrElse(() => ""))
+ * // => "CorpusManagerError"
+ * WinkToolFailure.kindOf("Corpus not found").pipe(O.isNone)
+ * // => true
+ * ```
+ *
+ * @category models
+ */
+export const WinkToolFailure = S.Union([
+  CorpusManagerError,
+  SimilarityError,
+  TokenizationError,
+  VectorizerError,
+  WinkEngineError,
+  WinkEntityError,
+  WinkTokenizationError,
+  WinkUtilsError
+]).pipe(
+  $I.annotate("WinkToolFailure", { description: "The failures a toolkit handler can raise, each known by its kind." }),
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => {
+    const is = S.is(schema)
+    const kindOfFailure = schema.match({
+      CorpusManagerError: () => "CorpusManagerError",
+      SimilarityError: () => "SimilarityError",
+      TokenizationError: () => "TokenizationError",
+      VectorizerError: () => "VectorizerError",
+      WinkEngineError: () => "WinkEngineError",
+      WinkEntityError: () => "WinkEntityError",
+      WinkTokenizationError: () => "WinkTokenizationError",
+      WinkUtilsError: () => "WinkUtilsError"
+    })
+    return {
+      is,
+      kindOf: (error: unknown): O.Option<string> => O.map(O.liftPredicate(error, is), kindOfFailure)
+    }
+  })
+)
+
+export type WinkToolFailure = typeof WinkToolFailure.Type
+
+export declare namespace WinkToolFailure {
+  /**
+   * Encoded representation of {@link WinkToolFailure}.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | CorpusManagerError.Encoded
+    | SimilarityError.Encoded
+    | TokenizationError.Encoded
+    | VectorizerError.Encoded
+    | WinkEngineError.Encoded
+    | WinkEntityError.Encoded
+    | WinkTokenizationError.Encoded
+    | WinkUtilsError.Encoded
+}
+
+/** Observes one toolkit handler, its failures' reason named by {@link WinkToolFailure}. */
+const observeTool = (
+  options: WinkToolObservationInput
+): (<A, E, R>(handler: Effect.Effect<A, E, R>) => Effect.Effect<A, AiToolError, R>) =>
+  observeWinkTool({ ...options, kindOf: WinkToolFailure.kindOf })
 
 const TransformOperation = LiteralKit([
   "Lowercase",
@@ -356,7 +432,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
         wordCount: A.length(A.filter(tokens, isWordLikeToken))
       }
     },
-    observeWinkTool({ operation: "analyze", toolName: "Analyze" })
+    observeTool({ operation: "analyze", toolName: "Analyze" })
   )
 
   const BagOfWordsHandler = Effect.fn("WinkNlpToolkit.BagOfWords")(
@@ -369,7 +445,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
         uniqueTerms: A.length(terms)
       }
     },
-    observeWinkTool({ operation: "bag_of_words", toolName: "BagOfWords" })
+    observeTool({ operation: "bag_of_words", toolName: "BagOfWords" })
   )
 
   const BowCosineSimilarity = Effect.fn("WinkNlpToolkit.BowCosineSimilarity")(
@@ -385,7 +461,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
       )
       return { method: "BowCosine", score: score.score }
     },
-    observeWinkTool({ operation: "similarity.bow_cosine", toolName: "BowCosineSimilarity" })
+    observeTool({ operation: "similarity.bow_cosine", toolName: "BowCosineSimilarity" })
   )
 
   const ChunkBySentences = Effect.fn("WinkNlpToolkit.ChunkBySentences")(
@@ -404,21 +480,21 @@ const makeToolkitHandlers = Effect.gen(function* () {
       const chunks = chunkSentences({ maxChunkChars, sentences })
       return { chunkCount: A.length(chunks), chunks, originalSentenceCount: A.length(sentences) }
     },
-    observeWinkTool({ operation: "chunk.by_sentences", toolName: "ChunkBySentences" })
+    observeTool({ operation: "chunk.by_sentences", toolName: "ChunkBySentences" })
   )
 
   const CorpusStats = Effect.fn("WinkNlpToolkit.CorpusStats")(
     function* (params: ParametersOf<"CorpusStats">): Effect.fn.Return<SuccessOf<"CorpusStats">, unknown> {
       return yield* corpusManager.getStats(params)
     },
-    observeWinkTool({ operation: "corpus.stats", toolName: "CorpusStats" })
+    observeTool({ operation: "corpus.stats", toolName: "CorpusStats" })
   )
 
   const CreateCorpus = Effect.fn("WinkNlpToolkit.CreateCorpus")(
     function* (params: ParametersOf<"CreateCorpus">): Effect.fn.Return<SuccessOf<"CreateCorpus">, unknown> {
       return yield* corpusManager.createCorpus(params)
     },
-    observeWinkTool({ operation: "corpus.create", toolName: "CreateCorpus" })
+    observeTool({ operation: "corpus.create", toolName: "CreateCorpus" })
   )
 
   const DeleteCorpus = Effect.fn("WinkNlpToolkit.DeleteCorpus")(
@@ -426,7 +502,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
       const deleted = yield* corpusManager.deleteCorpus(corpusId)
       return { corpusId, deleted }
     },
-    observeWinkTool({ operation: "corpus.delete", toolName: "DeleteCorpus" })
+    observeTool({ operation: "corpus.delete", toolName: "DeleteCorpus" })
   )
 
   const DocumentStats = Effect.fn("WinkNlpToolkit.DocumentStats")(
@@ -440,7 +516,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
         wordCount
       }
     },
-    observeWinkTool({ operation: "document.stats", toolName: "DocumentStats" })
+    observeTool({ operation: "document.stats", toolName: "DocumentStats" })
   )
 
   const ExtractEntities = Effect.fn("WinkNlpToolkit.ExtractEntities")(
@@ -488,7 +564,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
         entityTypes: sortStrings(A.map(builtinEntities, (entity) => entity.type))
       }
     },
-    observeWinkTool({ operation: "entities.extract", toolName: "ExtractEntities" })
+    observeTool({ operation: "entities.extract", toolName: "ExtractEntities" })
   )
 
   const ExtractKeywords = Effect.fn("WinkNlpToolkit.ExtractKeywords")(
@@ -518,7 +594,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
         })
       )
     },
-    observeWinkTool({ operation: "keywords.extract", toolName: "ExtractKeywords" })
+    observeTool({ operation: "keywords.extract", toolName: "ExtractKeywords" })
   )
 
   const LearnCorpus = Effect.fn("WinkNlpToolkit.LearnCorpus")(
@@ -537,7 +613,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
       )
       return yield* corpusManager.learnDocuments(Struct.assign(params, { documents }))
     },
-    observeWinkTool({ operation: "corpus.learn", toolName: "LearnCorpus" })
+    observeTool({ operation: "corpus.learn", toolName: "LearnCorpus" })
   )
 
   const LearnCustomEntities = Effect.fn("WinkNlpToolkit.LearnCustomEntities")(
@@ -578,7 +654,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
         totalEntityCount: nextEntities.size()
       }
     },
-    observeWinkTool({ operation: "entities.learn_custom", toolName: "LearnCustomEntities" })
+    observeTool({ operation: "entities.learn_custom", toolName: "LearnCustomEntities" })
   )
 
   const NGrams = Effect.fn("WinkNlpToolkit.NGrams")(
@@ -602,7 +678,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
         uniqueNGrams: result.uniqueNGrams
       }
     },
-    observeWinkTool({ operation: "ngrams.extract", toolName: "NGrams" })
+    observeTool({ operation: "ngrams.extract", toolName: "NGrams" })
   )
 
   const Paragraphize = Effect.fn("WinkNlpToolkit.Paragraphize")(
@@ -610,7 +686,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
       const paragraphs = cleanTerms(Str.split(/\n\s*\n/)(text))
       return { count: A.length(paragraphs), paragraphs }
     },
-    observeWinkTool({ operation: "paragraphize", toolName: "Paragraphize" })
+    observeTool({ operation: "paragraphize", toolName: "Paragraphize" })
   )
 
   const PhoneticMatch = Effect.fn("WinkNlpToolkit.PhoneticMatch")(
@@ -648,14 +724,14 @@ const makeToolkitHandlers = Effect.gen(function* () {
         sharedCodes: pipe(sortedLeft, A.intersection(sortedRight))
       }
     },
-    observeWinkTool({ operation: "phonetic.match", toolName: "PhoneticMatch" })
+    observeTool({ operation: "phonetic.match", toolName: "PhoneticMatch" })
   )
 
   const QueryCorpus = Effect.fn("WinkNlpToolkit.QueryCorpus")(
     function* (params: ParametersOf<"QueryCorpus">): Effect.fn.Return<SuccessOf<"QueryCorpus">, unknown> {
       return yield* corpusManager.query(params)
     },
-    observeWinkTool({ operation: "corpus.query", toolName: "QueryCorpus" })
+    observeTool({ operation: "corpus.query", toolName: "QueryCorpus" })
   )
 
   const RankByRelevance = Effect.fn("WinkNlpToolkit.RankByRelevance")(
@@ -699,7 +775,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
         })
       )
     },
-    observeWinkTool({ operation: "relevance.rank", toolName: "RankByRelevance" })
+    observeTool({ operation: "relevance.rank", toolName: "RankByRelevance" })
   )
 
   const RemoveStopWords = Effect.fn("WinkNlpToolkit.RemoveStopWords")(
@@ -713,7 +789,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
       )
       return { count: A.length(tokens), removedCount: A.length(wordLike) - A.length(tokens), tokens }
     },
-    observeWinkTool({ operation: "remove_stop_words", toolName: "RemoveStopWords" })
+    observeTool({ operation: "remove_stop_words", toolName: "RemoveStopWords" })
   )
 
   const Sentences = Effect.fn("WinkNlpToolkit.Sentences")(
@@ -734,7 +810,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
       )
       return { sentenceCount: A.length(sentences), sentences }
     },
-    observeWinkTool({ operation: "sentences.extract", toolName: "Sentences" })
+    observeTool({ operation: "sentences.extract", toolName: "Sentences" })
   )
 
   const Stem = Effect.fn("WinkNlpToolkit.Stem")(
@@ -748,7 +824,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
       )
       return { count: A.length(stems), stems }
     },
-    observeWinkTool({ operation: "stem", toolName: "Stem" })
+    observeTool({ operation: "stem", toolName: "Stem" })
   )
 
   const TextSimilarity = Effect.fn("WinkNlpToolkit.TextSimilarity")(
@@ -772,7 +848,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
         })
       )
     },
-    observeWinkTool({ operation: "similarity.vector_cosine", toolName: "TextSimilarity" })
+    observeTool({ operation: "similarity.vector_cosine", toolName: "TextSimilarity" })
   )
 
   const Tokenize = Effect.fn("WinkNlpToolkit.Tokenize")(
@@ -780,7 +856,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
       const tokens = yield* tokenization.tokenize(text)
       return { tokenCount: A.length(tokens), tokens: A.map(tokens, tokenToAi) }
     },
-    observeWinkTool({ operation: "tokenize", toolName: "Tokenize" })
+    observeTool({ operation: "tokenize", toolName: "Tokenize" })
   )
 
   const TransformText = Effect.fn("WinkNlpToolkit.TransformText")(
@@ -798,7 +874,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
       )
       return { operationsApplied: transformed.operationsApplied, result: transformed.result }
     },
-    observeWinkTool({ operation: "text.transform", toolName: "TransformText" })
+    observeTool({ operation: "text.transform", toolName: "TransformText" })
   )
 
   const TverskySimilarity = Effect.fn("WinkNlpToolkit.TverskySimilarity")(
@@ -821,7 +897,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
       )
       return { alpha: params.alpha, beta: params.beta, method: "SetTversky", score: score.score }
     },
-    observeWinkTool({ operation: "similarity.tversky", toolName: "TverskySimilarity" })
+    observeTool({ operation: "similarity.tversky", toolName: "TverskySimilarity" })
   )
 
   const WordCount = Effect.fn("WinkNlpToolkit.WordCount")(
@@ -832,7 +908,7 @@ const makeToolkitHandlers = Effect.gen(function* () {
         wordCount: document.tokens.pipe(Chunk.toReadonlyArray, A.filter(isWordLikeToken), A.length)
       }
     },
-    observeWinkTool({ operation: "word_count", toolName: "WordCount" })
+    observeTool({ operation: "word_count", toolName: "WordCount" })
   )
 
   return {
@@ -869,8 +945,8 @@ const makeToolkitHandlers = Effect.gen(function* () {
  *
  * **Details**
  *
- * A handler's failure is returned to the caller as an `AiToolError` naming the tool, the driver operation and the
- * error's tag as its reason.
+ * A handler's failure is returned to the caller as an `AiToolError` naming the tool, the driver operation and, for a
+ * failure {@link WinkToolFailure} holds, the failure's kind as its reason.
  *
  * **Example** (Counting words through the toolkit)
  *
