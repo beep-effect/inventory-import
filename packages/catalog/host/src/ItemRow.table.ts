@@ -29,9 +29,9 @@ export const itemRow = sqliteTable(
     fields: text("fields").notNull(),
     version: text("version").notNull(),
     aisle: text("aisle").notNull().default(""),
-    shelfCode: text("shelfCode").notNull().default(""),
     createdAt: text("createdAt").notNull(),
-    revision: integer("revision").notNull().default(1)
+    revision: integer("revision").notNull().default(1),
+    shelfCode: text("shelfCode").notNull().default("")
   },
   (t) => [
     ...catalogChecks({ table: "itemRow", columns: t }),

@@ -177,9 +177,9 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
                 fields: sql`${row.fields}`.as("fields"),
                 version: sql`${row.version}`.as("version"),
                 aisle: sql`${row.aisle}`.as("aisle"),
-                shelfCode: sql`${row.shelfCode}`.as("shelfCode"),
                 createdAt: sql`${createdAt}`.as("createdAt"),
-                revision: sql`1`.as("revision")
+                revision: sql`1`.as("revision"),
+                shelfCode: sql`${row.shelfCode}`.as("shelfCode")
               })
               .from(sql`(SELECT 1)`)
               .where(fresh({ db, at }))
