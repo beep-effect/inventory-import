@@ -1,14 +1,15 @@
 ---
 type: History
 title: "orchestrate, step 10: the rehearsal"
-description: The live rehearsal of the orchestrator role between 2026-12-10 and 2026-12-13 - who on four machines under two providers, the timer's deliveries, a handover, a lease left to lapse, the successor the timer started, the old holder's refusals and two claims in the same second - with what each run printed, the five findings and the half that waits for Benjamin.
+description: The live rehearsal of the orchestrator role between 2026-12-10 and 2026-12-15 - who on four machines under two providers, the timer's deliveries, a handover, a lease left to lapse, the successor the timer started, the old holder's refusals, two claims in the same second, a handover from a Claude holder to a Codex holder and back, route and the merge fence on a live pull request - with what each run printed and the seven findings.
 ---
 
 # Step 10: the rehearsal
 
 Run by the goal's builder session with the holder's leave. Benjamin was away from 2026-12-10, so the holder decided
 what he had delegated ([the Claude rehearsal runs now](../decisions/2026-12-13-the-claude-holder-rehearsal-runs-now.md));
-the Codex half waits for him ([his answer](../decisions/2026-12-13-a-codex-holder-rehearses-when-benjamin-returns.md)).
+the Codex half waited for him ([his answer](../decisions/2026-12-13-a-codex-holder-rehearses-when-benjamin-returns.md))
+and ran on 2026-12-15 once he approved it ([approved](../decisions/2026-12-14-the-claude-to-codex-handover-rehearsal-is-approved.md)).
 Times are UTC.
 
 ## `who` on four machines
@@ -115,6 +116,62 @@ units no pull request names are in `bun run beep orchestrator register list`, an
 bullets stay as Benjamin's record of the nights he was away. The memory index's line that named a lane's thread now
 points to `route` instead.
 
+## Claude to Codex and back
+
+On 2026-12-10 a top-level Codex thread and a delegated Codex child each declined to claim or hand over the role on
+another agent's word, and asked for Benjamin. He answered "Approve when I'm back", and on 2026-12-14 "Approve it",
+which was quoted to the Codex thread. On 2026-12-15 generation 6 was held by the orchestrator, thread ea9ba651-…; two
+top-level T3 threads stood in as holders, a Claude one (`claude-opus-5-5`, thread mcp:193d732c-…) and a Codex one
+(`gpt-6.2-sol` medium, thread mcp:e87d3afc-…). They routed nothing; the orchestrator's work waited for it.
+
+First attempt, to a delegated child. At 02:59:49 the orchestrator ran `handover --to` a delegated Claude child of the
+builder session (`Generation 7 is handed over to "untitled" thread thread:delegated-task:…f70bd01e… (model unknown)
+on unknown; it claims to take it, before 2026-12-15T03:59:47.703Z.`). The child's `claim` and its `renew` were refused
+(`Refused: generation 7 is held by "untitled" thread thread:delegated-task:…f70bd01e… until 2026-12-15T03:59:47.703Z.`):
+the provenance detection names a sub-agent by the session that owns it, so the child counted as its parent, and no
+session could renew or hand over generation 7. The 03:00:00.936 and 03:30:00.966 sweeps still went to the child's
+thread as generation 7's holder. The lease lapsed at 03:59:47 (finding 6).
+
+Then, with top-level holders:
+
+| Time | Who | Printed |
+| --- | --- | --- |
+| 03:59:59 | Claude holder, `claim` | `Generation 8 is now held by "Rehearsal: Claude holder (top-level)" thread mcp:193d732c-… Claude session 03690970-… (claude-opus-5-5) on DankStation; renew before 2026-12-15T05:00:04.536Z.` |
+| 04:00:13 | the timer | `Sent the sweep to thread mcp:193d732c-… on DankStation, the holder of generation 8. Nothing was renewed.` (sweep `2026-12-15T04:00:01.936Z`) |
+| 04:00:22 | Claude holder, `renew` | `Generation 8 renewed; its lease lapses at 2026-12-15T05:00:24.773Z.` |
+| 04:00:38 | Claude holder, `handover --to` the Codex thread | `Generation 9 is handed over to "untitled" thread mcp:e87d3afc-… (model unknown) on unknown; it claims to take it, before 2026-12-15T05:00:40.422Z.` |
+| 04:00:53 | Codex holder, `claim` | `Generation 9 is now held by "Rehearsal: Codex holder (top-level)" thread mcp:e87d3afc-… Codex thread 01a277a6-… (gpt-6.2-sol) on DankStation; renew before 2026-12-15T05:00:55.389Z.` |
+| 04:30:15 | the timer | `Sent the sweep to thread mcp:e87d3afc-… on DankStation, the holder of generation 9. Nothing was renewed.` (sweep `2026-12-15T04:30:01.137Z`) |
+| 04:30:21 | Codex holder, `renew` | `Generation 9 renewed; its lease lapses at 2026-12-15T05:30:21.731Z.` |
+| 04:30:37 | Codex holder, `handover --to` the Claude thread | `Generation 10 is handed over to "untitled" thread mcp:193d732c-… (model unknown) on unknown; it claims to take it, before 2026-12-15T05:30:37.404Z.` |
+| 04:31:01 | Claude holder, `claim` | `Generation 10 is now held by "Rehearsal: Claude holder (top-level)" thread mcp:193d732c-… Claude session 03690970-… (claude-opus-5-5) on DankStation; renew before 2026-12-15T05:31:03.859Z.` |
+| 05:00:17 | the timer | failed before sending: `Reading the jobs of attempt 1 of run 49464661074 failed (gh exited 1): HTTP 502: Server Error` (finding 7) |
+| 05:01:10 | the same unit, started by hand | `Sent the sweep to thread mcp:193d732c-… on DankStation, the holder of generation 10. Nothing was renewed.` (sweep `2026-12-15T05:00:50.777Z`) |
+| 05:01:26 | Claude holder, `renew` | `Generation 10 renewed; its lease lapses at 2026-12-15T06:01:28.397Z.` |
+| 05:01:42 | Claude holder, `handover --to` the orchestrator | `Generation 11 is handed over to "untitled" thread ea9ba651-… (model unknown) on unknown; it claims to take it, before 2026-12-15T06:01:44.764Z.` |
+| 05:05:58 | the orchestrator, `claim` | `Generation 11 is now held by "ORCHESTRATOR" thread ea9ba651-… (gemini-pro-orchestrator-neon) on DankStation; renew before 2026-12-15T06:05:58.905Z.` |
+
+Each handover was one write on the ref, and the next timer firing reached the new holder with nothing rebound. Near
+04:28 the Codex thread also received a one-line message reading only `Orchestrator sweep`, with no timestamp; the
+timer's journal shows no firing then, so it was not the timer's, and its sender is not known.
+
+## Route and the merge fence, live
+
+At 04:01:33 on 2026-12-15, `bun run beep orchestrator route 1768` printed:
+
+```
+#1768: the owner is read from its provenance footer.
+pushed it: "better-auth-plugins", unknown (gemini-pro-orchestrator-neon); T3 thread 2c5faf6d-4615-4daa-98b3-863a595c20e4; on DankStation.
+Reach it: t3_thread_send({ threadId: "2c5faf6d-4615-4daa-98b3-863a595c20e4", message: "..." }), or from a shell: t3 thread send 2c5faf6d-4615-4daa-98b3-863a595c20e4 "..."
+```
+
+At 04:01:35 the builder session, which neither owned #1768 nor held the role, ran `bun run beep pr merge 1768`. Exit
+1, nothing merged:
+
+```
+Refused: this session, "goal packet: orchestrate skill and tools" thread mcp:launch:c58b94bb… Claude session a063334e-… (claude-opus-5-5), neither owns #1768 nor holds the orchestrator role: its footer names "better-auth-plugins" thread 2c5faf6d-4615-4daa-98b3-863a595c20e4 (gemini-pro-orchestrator-neon), and generation 9 of the orchestrator role is held by "Rehearsal: Codex holder (top-level)" thread mcp:e87d3afc-… Codex thread 01a277a6-… (gpt-6.2-sol) on DankStation. The owner or the holder merges it; […]
+```
+
 ## Findings
 
 1. **The T3 CLI and a newer AppImage.** A sweep sent through a CLI newer than the running app is refused; fixed by
@@ -128,10 +185,11 @@ points to `route` instead.
 4. **An account's weekly limit.** The successor's first run failed on the first account's weekly limit and T3 ran it
    on the next. The role was filled 26 seconds after the start, without Benjamin.
 5. **A beaten claim did not name the winner.** Fixed in the step 10 pull request, above.
-
-## Waits for Benjamin
-
-A handover from a Claude holder to a Codex holder and back. On 2026-12-10 a top-level Codex thread and a delegated
-Codex child each declined to claim or hand over the role on another agent's word, and asked for Benjamin; nothing
-changed. He answered "Approve when I'm back", so that half runs on his return, with his answer quoted to the Codex
-thread.
+6. **A delegated child cannot hold the role.** `claim` names a sub-agent by the session that owns it, so a handover
+   to a delegated child's thread can never be completed, and the role stays unheld until that lease lapses. On
+   2026-12-13 a delegated child did claim generation 2 under its own thread id; why the two runs differ was not found.
+   Hand over only to a top-level thread.
+7. **One failed read stops the sweep.** At 05:00 a single HTTP 502 from GitHub, on one run's jobs, ended the sweep
+   with exit 1 and nothing was sent; the holder heard nothing until the unit was started again by hand at 05:00:50.
+   Had nobody been watching, the next firing would have come 30 minutes later, inside the 60-minute lease. Not fixed
+   here: the sweep could leave out what it cannot read and say so, as `detectSession` does.

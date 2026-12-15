@@ -25,7 +25,7 @@ is schema, then the `Context.Service` contract, then the implementation and its 
 | 7 | The skill: `.agents/skills/orchestrate/SKILL.md`, linked from `.claude/skills/`, with three procedures. Take over: `who`; check that this session can send (`t3_thread_send` to itself), else stop and say so; `claim`; broadcast "the orchestrator is <thread>; `bun run beep orchestrator who`" to each live unit. Run: the events and where each is recorded (MAPPING), renewing at each sweep. Hand off: `handover --to`, then the broadcast. `CLAUDE.md`, `AGENTS.md`'s pointer, `docs/agents.md` and the generated `docs/commands.md` say where sessions report | one way to hold the role, for Claude and Codex alike | step 6 | done [the skill](history/2026-12-10-the-skill.md) |
 | 8 | A lapsed lease filled: when `sweep --deliver` finds the lease lapsed it starts one T3 thread on DankStation (`t3 thread start`) with `/orchestrate` and the lapsed record, on the account account-pool's order gives next, and records the start in the register; it starts no second one while that start is younger than one sweep; the new thread claims through step 7's take-over | the night of 2026-12-09 settled without Benjamin | step 7; [decided](decisions/2026-12-09-a-lapsed-lease-starts-a-successor-thread.md) | done [the successor](history/2026-12-10-the-successor.md) |
 | 9 | The merge fence: `bun run beep pr merge <n>` reads the pull request's footer and the role record and refuses, naming both, unless this session owns the pull request or holds the current generation; owners and goal runs merge their own as before | a fenced holder that cannot merge another session's work | step 2; [decided](decisions/2026-12-09-only-the-owner-or-the-holder-merges-a-pull-request.md) | done [the merge fence](history/2026-12-10-the-merge-fence.md) |
-| 10 | The rehearsal and the close: a live handover from a Claude holder to a Codex holder and back, the timer following each; a holder stopped on purpose and its lease lapsing; `who` on the four machines; the memory note's routing table replaced by a pointer to `who`; the closing note | the acceptance boxes | the rest | doing [the rehearsal](history/2026-12-13-the-rehearsal.md) |
+| 10 | The rehearsal and the close: a live handover from a Claude holder to a Codex holder and back, the timer following each; a holder stopped on purpose and its lease lapsing; `who` on the four machines; the memory note's routing table replaced by a pointer to `who`; the closing note | the acceptance boxes | the rest | done [the rehearsal](history/2026-12-13-the-rehearsal.md) |
 
 ## What each step reuses
 
@@ -38,6 +38,15 @@ is schema, then the `Context.Service` contract, then the implementation and its 
 | 6 | The T3 CLI lookups | `Pr/SessionSources.service.ts` |
 | 7 | The ask rule and the decision files | `bun run beep hook ask`, `bun run beep decisions list` |
 
-## Blocker
+## Closing note
 
-None. Step 1 starts from `main` once this packet is merged.
+Closed on 2026-12-15. Steps 1 to 9 built the role record on `refs/beep/orchestrator`, its rules, the register,
+`route`, the sweep, the timer, the skill, the successor and the merge fence, each in its own history. Step 10 ran them
+live ([the rehearsal](history/2026-12-13-the-rehearsal.md)): `who` on four machines under Claude and Codex, a lease
+left to lapse and the successor the timer started, the old holder's refusals, two claims in the same second, a
+handover from a Claude holder to a Codex holder and back with the timer reaching each, and `route` and the merge
+fence on a live pull request. The history lists its seven findings and what each changed; the sixth (a delegated child
+cannot complete a handover) is written into the skill's hand-off.
+
+Left open: a sweep stopped by one failed GitHub read (finding 7), and why a delegated child claimed under its own
+thread id on 2026-12-13 but was counted as its parent on 2026-12-15.
