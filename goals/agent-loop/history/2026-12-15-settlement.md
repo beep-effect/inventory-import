@@ -32,8 +32,14 @@ On December 15 the live command found zero labelled proposals. Zero could be jud
 [weekly read](2026-12-15-weekly-rework-budget.md) stopped before assessment. Step 4 still needs
 the first qualifying proposal and its actual follow-up.
 
-Three focused tests passed with
+Five focused tests passed with
 `bun run --cwd packages/tooling/tool/agent-record test LoopSettlement.test.ts`.
 They use an invented forge, history and clock. Cases include waiting for each boundary, missing and
 unrelated rows, a mismatched main tip, conflicting predictions, main failing after a passing pull
 request, an explicit revert and unmerged requests. The report omitted a planted marker in the body.
+
+At `e20e1551ee` the aggregate counted unjudged proposals but individual lines could omit
+“not yet judged”. Three tests failed when they required this wording for incomplete observations.
+Each line now gives the verdict and the reason. One case checks every field in the encoded
+observation. A missing rework reading leaves the mark absent while a known red main and a known
+absence of a revert survive. Proposal text stays out of the encoding as well as the printed report.

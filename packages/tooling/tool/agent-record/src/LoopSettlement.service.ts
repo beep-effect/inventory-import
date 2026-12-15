@@ -58,39 +58,36 @@ interface History {
   readonly reverts: O.Option<Readonly<Record<string, CommitId>>>
 }
 
-const unknown = (pull: LoopSettlement.Pull) => (status: LoopSettlement["status"]) =>
-  LoopSettlement.make({
-    number: pull.number,
-    state: pull.state,
-    status,
-    prediction: LoopSettlement.forecast(pull.body),
-    due: LoopSettlement.due(pull),
-    rework: O.none(),
-    red: O.none(),
-    reverted: O.none()
-  })
+const mainMerge = (history: History, pull: LoopSettlement.Pull) => {
+  if (pull.baseRefName !== "main") return O.none()
+  return O.all({ commit: pull.mergeCommit, at: pull.mergedAt }).pipe(
+    O.filter(({ commit }) => A.contains(history.history, commit.oid)),
+    O.map(({ commit, at }) => ({ merge: commit.oid, mergedAt: DateTime.formatIso(at) }))
+  )
+}
 
 const observe = (history: History) =>
   Effect.fn("loop.observe")(function* (pull: LoopSettlement.Pull): Effect.fn.Return<LoopSettlement, never, Services> {
-    const pending = unknown(pull)
+    const { enrolled, file, tip } = history
+    const { prediction, due } = LoopSettlement.schedule(pull)
+    const pending = (status: LoopSettlement["status"]) =>
+      LoopSettlement.make({
+        number: pull.number,
+        state: pull.state,
+        status,
+        prediction,
+        due,
+        rework: O.none(),
+        red: O.none(),
+        reverted: O.none()
+      })
     if (!LoopSettlement.state.MERGED(pull.state)) return pending("Unmerged")
-    const due = LoopSettlement.due(pull)
     if (O.isNone(due)) return pending("Invalid")
     if (DateTime.isLessThan(history.now, due.value)) return pending("Waiting")
-    return yield* readMarks(history)(pull)
-  })
-
-const readMarks = (history: History) =>
-  Effect.fn("loop.readMarks")(function* (pull: LoopSettlement.Pull): Effect.fn.Return<LoopSettlement, never, Services> {
-    const { enrolled, file, tip } = history
-    const pending = unknown(pull)
-    if (pull.baseRefName !== "main" || O.isNone(pull.mergeCommit) || O.isNone(pull.mergedAt))
-      return pending("Unavailable")
-    const merge = pull.mergeCommit.value.oid
-    if (!A.contains(history.history, merge)) return pending("Unavailable")
-    const row = yield* forgeFor(enrolled)
-      .observe({ merge, mergedAt: DateTime.formatIso(pull.mergedAt.value) })
-      .pipe(Effect.option)
+    const commit = mainMerge(history, pull)
+    if (O.isNone(commit)) return pending("Unavailable")
+    const { merge } = commit.value
+    const row = yield* forgeFor(enrolled).observe(commit.value).pipe(Effect.option)
     if (!O.exists(row, (item) => O.contains(item.pullRequest, pull.number))) return pending("Unavailable")
     const path = yield* Path.Path
     const rework = yield* pinnedRework({
@@ -169,25 +166,26 @@ const mark = (value: O.Option<boolean>) =>
 const predicted = (row: LoopSettlement) =>
   O.flatMap(row.prediction, (prediction) => (Measure.is.ReworkRate(prediction.expects) ? row.rework : row.red))
 
-const result = (row: LoopSettlement): string => {
-  if (LoopSettlement.hasStatus.Waiting(row.status)) return "observation window open"
-  if (LoopSettlement.hasStatus.Invalid(row.status)) return "prediction or merge date unavailable"
-  if (LoopSettlement.hasStatus.Unmerged(row.status)) return "no merge to judge"
-  return O.match(predicted(row), {
-    onNone: () => "not yet judged",
-    onSome: (failed) =>
-      failed ? "targeted failure occurred on this merge" : "targeted failure not observed on this merge"
-  })
-}
-
 const line = (row: LoopSettlement): string => {
+  const result = LoopSettlement.matchStatus(row.status, {
+    Waiting: () => "not yet judged (observation window open)",
+    Invalid: () => "not yet judged (prediction or merge date unavailable)",
+    Unmerged: () => "not yet judged (no merge to judge)",
+    Unavailable: () => "not yet judged (merge outcome unavailable)",
+    Observed: () =>
+      O.match(predicted(row), {
+        onNone: () => "not yet judged",
+        onSome: (failed) =>
+          failed ? "targeted failure occurred on this merge" : "targeted failure not observed on this merge"
+      })
+  })
   const expected = O.match(row.prediction, {
     onNone: () => "prediction unknown",
     onSome: (prediction) =>
       `expected lower ${Measure.measureWords(prediction.expects)} by ${DateTime.formatIsoDateUtc(prediction.day)}`
   })
   const due = O.match(row.due, { onNone: () => "", onSome: (at) => `, eligible ${DateTime.formatIso(at)}` })
-  return `#${row.number} ${row.state} · ${expected}${due} · reworked ${mark(row.rework)}, reverted ${mark(row.reverted)}, red main ${mark(row.red)} · ${result(row)}`
+  return `#${row.number} ${row.state} · ${expected}${due} · reworked ${mark(row.rework)}, reverted ${mark(row.reverted)}, red main ${mark(row.red)} · ${result}`
 }
 
 /**

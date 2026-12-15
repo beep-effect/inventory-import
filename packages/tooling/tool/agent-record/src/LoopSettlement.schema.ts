@@ -90,15 +90,18 @@ export class LoopSettlement extends S.Opaque<LoopSettlement, { readonly brand: u
     })
   )
 ) {
-  static readonly Pulls = S.fromJsonString(S.Array(LoopPull)).pipe(
+  static readonly Pulls = S.Array(LoopPull).pipe(
+    S.fromJsonString,
     withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
   )
-  static readonly forecast = forecast
-  static readonly due = (pull: LoopPull) =>
-    O.flatMap(forecast(pull.body), ({ day }) =>
+  static readonly schedule = (pull: LoopPull) => {
+    const prediction = forecast(pull.body)
+    const due = O.flatMap(prediction, ({ day }) =>
       O.map(pull.mergedAt, (merged) => DateTime.max(day, DateTime.addDuration(merged, Duration.days(30))))
     )
-  static readonly hasStatus = status.is
+    return { prediction, due }
+  }
+  static readonly matchStatus = status.match
   static readonly state = state.is
 }
 
