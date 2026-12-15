@@ -504,6 +504,7 @@ export const heldStores = () => {
       const undoLevel: DraftStoreShape["undoLevel"] = real.undoLevel
       const facts: DraftStoreShape["facts"] = real.facts
       const compared: DraftStoreShape["compared"] = real.compared
+      const stored: DraftStoreShape["stored"] = real.stored
       const read: DraftStoreShape["read"] = real.read
       // A batch that holds an act on a group's rows (a write whose place is in the group's stream) waits for
       // `groupRows`, whole: the projection worked out each write's place from the batch as it was handed.
@@ -526,7 +527,7 @@ export const heldStores = () => {
             )
           )
         )
-      return DraftStore.of({ organizationOf, mySteps, undoLevel, facts, compared, read, write })
+      return DraftStore.of({ organizationOf, mySteps, undoLevel, facts, compared, stored, read, write })
     })
   )
   const gatedBatches = Layer.effect(

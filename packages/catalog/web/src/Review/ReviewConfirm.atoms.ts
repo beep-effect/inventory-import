@@ -1,7 +1,9 @@
 /**
  * The Review step's confirm, on its own: the press, the one request it sends, and what the screen says when the server
  * does not make it. The decisions are the catalog's model's (the live review); the confirm names the picture the
- * screen holds and carries nothing else.
+ * screen holds and carries nothing else. What it names of the import (its last change, and the digest of what every
+ * row becomes) is the press of the model's read of the review (`ImportReview`), the read the rows on screen are drawn
+ * from, never the import's view.
  *
  * @packageDocumentation
  */
@@ -208,13 +210,14 @@ const send = Effect.fnUntraced(function* (input: {
     )
     return failed()
   }
-  // The press's own id, made once here and sent again with any retry of this request, and what the view the screen
-  // holds names of the import (its last change, and what a confirm would do): the catalog's model refuses a confirm
-  // of anything else than the screen was shown.
-  const named = importViewOf(id)
+  // The press's own id, made once here and sent again with any retry of this request, and what the model's read of
+  // the review, as the screen holds it, names of the import (its last change, and what a confirm would do): the
+  // catalog's model refuses a confirm of anything else than the screen was shown. Looked at without asking: with no
+  // read held the press names none, and the model refuses it as moved on.
+  const named = importReviewOf(id)
     .peek(registry)
     .pipe(
-      O.flatMap((view) => view.press),
+      O.map((read) => read.press),
       pressOf
     )
   yield* ConfirmRequest.makeEffect({

@@ -24,6 +24,7 @@ import * as TestClock from "effect/testing/TestClock"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import type { RuntimeContext } from "alchemy/RuntimeContext"
 
+import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
@@ -106,9 +107,10 @@ const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Retur
     const undoLevel: DraftStoreShape["undoLevel"] = drafts.undoLevel
     const facts: DraftStoreShape["facts"] = drafts.facts
     const compared: DraftStoreShape["compared"] = drafts.compared
+    const stored: DraftStoreShape["stored"] = drafts.stored
     const read: DraftStoreShape["read"] = drafts.read
     const write: DraftStoreShape["write"] = drafts.write
-    return DraftStore.of({ organizationOf, mySteps, undoLevel, facts, compared, read, write })
+    return DraftStore.of({ organizationOf, mySteps, undoLevel, facts, compared, stored, read, write })
   })
   const held = yield* Ref.make<ReadonlyArray<Effect.Effect<void>>>([])
   const projection = DraftRows.toLayer(
@@ -138,7 +140,12 @@ const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Retur
         storedItems: A.map(confirmStock, fieldsOf),
         createdIds: [],
         suggestions: []
-      })
+      }),
+      // The same items whole, with their ids and revisions: what the review's read makes its press's digest from.
+      stored: A.appendAll(
+        state.stored,
+        A.map(confirmStock, (item) => ({ importId, item }))
+      )
     })
   )
   const model = yield* Layer.build(
@@ -237,6 +244,7 @@ type PrepareFailure = S.SchemaError | Effect.Error<Prepared>
 type ConfirmEffect = ReturnType<Hosted["server"]["ConfirmImport"]>
 type HistoryFailure = Effect.Error<ReturnType<Hosted["member"]["ImportStatus"]["list"]>>
 type GroupFailure = Effect.Error<ReturnType<Hosted["member"]["DecideGroup"]>>
+type ReviewFailure = Effect.Error<ReturnType<Hosted["member"]["ImportReview"]>>
 type NoPlan = Cause.NoSuchElementError
 type ItemCreate = ReturnType<Hosted["items"]["CreateItem"]>
 type ItemReplace = ReturnType<Hosted["items"]["ReplaceItem"]>
@@ -292,6 +300,72 @@ describe("preparing a confirm press on the memory host", () => {
           (entry) => entry.event
         )
       ).toEqual([ImportConfirmed.Event.make(confirmed)])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "the review's read names the press a confirm is accepted with: its last change and the plan's own digest",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PrepareFailure | ReviewFailure | Effect.Error<ConfirmEffect>,
+      Scope.Scope
+    > {
+      const host = yield* hosted(false)
+      const read = yield* host.member.ImportReview({ importId })
+      // The digest a screen would have made of the same rows, by the plan's own functions.
+      const current = reviewForConfirm({ storedItems: confirmStock, out: false })
+      const shown = yield* digestOf(confirmPicture({ rows: current.rows, storedItems: confirmStock }))
+      expect(read.press).toEqual(PressPicture.make({ seen: 1, shown }))
+      expect(read.press.seen).toBe(read.place.change)
+      // Sent back as read, with nothing worked out by the sender: the plan's digest is the one the read named.
+      const command = yield* prepare({ ...press(host), seen: read.press.seen, shown: read.press.shown }, host)
+      expect(command.plan).toBe(read.press.shown)
+      const before = host.commits()
+      yield* host.server.ConfirmImport(command, { commandId })
+      expect(host.commits()).toBe(before + 1)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a press read before a later act is refused as moved on, and the press read after it is accepted",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PrepareFailure | ReviewFailure | GroupFailure | Effect.Error<ConfirmEffect> | Effect.Success<ConfirmEffect>,
+      Scope.Scope
+    > {
+      const host = yield* hosted(false)
+      const behind = yield* host.member.ImportReview({ importId })
+      yield* host.member.DecideGroup({
+        importId,
+        step: "leave-out-two",
+        opening: 0,
+        seen: 1,
+        madeOn: 0,
+        patch: '[{"kind":"leaveOut"}]',
+        rows: '[["row-2","row-3"]]',
+        count: 2,
+        label: "2 rows",
+        redoes: O.none(),
+        notice: ""
+      })
+      yield* host.drain
+      const now = yield* host.member.ImportReview({ importId })
+      expect([behind.press.seen, now.press.seen]).toEqual([1, 2])
+      // Two rows left out since: what a confirm would do changed, and so did the digest that names it.
+      expect(now.press.shown).not.toBe(behind.press.shown)
+      const before = host.commits()
+      const stale = yield* prepare({ ...press(host), seen: behind.press.seen, shown: behind.press.shown }, host)
+      const refused = yield* Effect.flip(host.server.ConfirmImport(stale, { commandId }))
+      expect(refused).toEqual(ReviewMovedOn.make({ last: 2 }))
+      expect(host.commits()).toBe(before)
+      const otherId = ConfirmId.make("00000000-0000-4000-8000-000000000018")
+      const current = yield* prepare(
+        { ...press(host), commandId: otherId, seen: now.press.seen, shown: now.press.shown },
+        host
+      )
+      expect(current.plan).toBe(now.press.shown)
+      yield* host.server.ConfirmImport(current, { commandId: otherId })
+      expect(host.commits()).toBe(before + 1)
     }, Effect.scoped)
   )
 

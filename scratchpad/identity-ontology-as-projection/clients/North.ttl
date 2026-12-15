@@ -1,0 +1,16 @@
+@prefix owl:   <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix stock: <https://example.org/stock#> .
+@prefix north: <https://north.example/warehouse#> .
+
+# North uses "Location" exclusively for shelves.
+north:Location a owl:Class ; owl:equivalentClass stock:Shelf .
+
+# North confirmed that its location 17 is our shelf A1.
+<https://north.example/location/17> a owl:NamedIndividual, north:Location ;
+    rdfs:label "Location 17" ;
+    owl:sameAs <https://example.org/shelf/A1> .
+
+# Same type, no confirmed identity. The count stays unknown.
+<https://north.example/location/18> a owl:NamedIndividual, north:Location ;
+    rdfs:label "Location 18" .
