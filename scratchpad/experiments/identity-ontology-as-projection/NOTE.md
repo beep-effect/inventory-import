@@ -18,3 +18,6 @@ This directory holds the test so the scratchpad runner discovers it.
 
 The field supplies the range and comment. Its event supplies the value. Functional updates replace the
 previous count in memory. Both OWL serializations describe the vocabulary independently of those writes.
+
+Renaming the in-memory aggregate to `StorageBin` left the three snapshots and both clients unchanged.
+Typed pointers on the ID schema and units field bind the implementation to the public vocabulary.

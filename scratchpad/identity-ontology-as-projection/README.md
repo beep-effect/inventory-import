@@ -7,15 +7,34 @@ Count six units on shelf A1, then count zero. The same declaration answers two q
 
 [Client mappings](clients/README.md) show how two clients can both call a place “Location 17” and get different counts from the same [observations](Counts.ttl). Only the selected Turtle mapping changes.
 
-## Follow the value
+## Rename the implementation, keep the vocabulary
 
-1. [Shelf.ts](Shelf.ts) names `S.Natural` with `$I.annotate("Units", …)`. The command and event share the same fields. The aggregate starts with no observation and records each accepted count.
-2. [Stock.ts](Stock.ts) passes `Shelf` and `ShelfCounted.fields.units` to the [ontology library](../experiments/ontology/index.ts). The aggregate supplies the domain, the schema supplies the range, and the key description becomes an OWL comment. The mapping explicitly chooses the property name and its functional characteristic.
-3. `Ontology.on` selects the units from the event. `Facts.Projection` subscribes to the aggregate, and `Facts.toLayer` writes to the graph's memory store. The [test](../experiments/identity-ontology-as-projection/test/IdentityOntologyAsProjection.test.ts) waits for each command receipt with `ShelfFacts.caughtUp` before querying the store.
+The aggregate used to be called `Shelf`. It is now `StorageBin`. North and South still query the same shelves. The [vocabulary](StockVocabulary.ts) owns the public namespace, classes, property and individual IRI builder. The [identity composer](internal/identity.ts) names the code that implements them.
 
-[The identity composer](internal/identity.ts) names TypeScript declarations and services. For example, `$I.named` gives the event the identifier `@inventory/scratchpad/ShelfCounted` while its event tag stays `ShelfCounted`. The public vocabulary has its own namespace, `https://example.org/stock#`. Shelf key `A1` identifies one individual.
+| What changes independently | Example | Where it comes from |
+| --- | --- | --- |
+| Implementation identifier | `@inventory/scratchpad/StorageBin` | `$I.named("StorageBin", …)` |
+| ID schema identifier | `@inventory/scratchpad/StorageBinId` | `$I.annotate("StorageBinId", …)` |
+| Public class | `https://example.org/stock#Shelf` | `aboutClass("stock:Shelf")` |
+| Public property | `https://example.org/stock#unitsOnHand` | `aboutProperty("stock:unitsOnHand")` |
+| Physical shelf | `https://example.org/shelf/A1` | `shelfIri("A1")` |
+
+[StorageBin.ts](StorageBin.ts) puts both identities on the ID schema. The identifier names the schema. Its vocabulary pointer says what the key identifies.
+
+```ts
+const StorageBinId = S.NonEmptyString.pipe(
+  $I.annotate("StorageBinId", { description: "The key of a storage bin", ...aboutClass("stock:Shelf") })
+)
+```
+
+[Stock.ts](Stock.ts) reads that pointer with `readSchemaMark` and the units field's property pointer with `readKeyMark`. Each reader checks its own registry. A missing or misplaced pointer stops the projection. The ontology uses the resolved class for the declaration, property domain, subclass axiom and exported facts. The field's schema supplies the XSD range and its description supplies the comment.
+
+`Facts.Projection` still subscribes to the actual `StorageBin` aggregate. The [test](../experiments/identity-ontology-as-projection/test/IdentityOntologyAsProjection.test.ts) waits for each receipt before reading the store. The original Turtle, Functional Syntax and counts snapshots guard the published identifiers. A code rename should pass all three without regenerating them.
+
+This example starts with fresh in-memory streams. Alchemy uses the aggregate name in stream keys. For an existing event store, preserve the persisted aggregate name or migrate its streams separately. A change in the meaning of a public term also needs a vocabulary decision.
 
 ## Read the axiom
+
 
 ```text
 SubClassOf(:EmptyShelf DataHasValue(:unitsOnHand "0"^^xsd:integer))

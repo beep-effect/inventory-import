@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import { expect, it, layer } from "@effect/vitest"
+import { expect, expectTypeOf, it, layer } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -13,9 +13,13 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { ShelfCounted, Units } from "../../../identity-ontology-as-projection/Shelf.ts"
+import { readKeyMark, readSchemaMark } from "@beep/vocabulary/Pointer"
+
+import { Invariant } from "@inventory/kernel/Invariant"
+
 import {
   Host,
+  Shelf,
   ShelfFacts,
   Stock,
   StockApi,
@@ -24,8 +28,35 @@ import {
   turtle,
   zeroCount
 } from "../../../identity-ontology-as-projection/Stock.ts"
+import {
+  aboutClass,
+  aboutProperty,
+  className,
+  propertyName,
+  shelfIri
+} from "../../../identity-ontology-as-projection/StockVocabulary.ts"
+import { ShelfCounted, StorageBin, Units } from "../../../identity-ontology-as-projection/StorageBin.ts"
 import * as Facts from "../../ontology/Facts.ts"
 import * as Ontology from "../../ontology/index.ts"
+
+it("keeps the public shelf contract when the implementation is called StorageBin", () => {
+  expectTypeOf<Parameters<typeof aboutClass>[0]>().toEqualTypeOf<"stock:Shelf" | "stock:EmptyShelf">()
+  expectTypeOf<Parameters<typeof aboutProperty>[0]>().toEqualTypeOf<"stock:unitsOnHand">()
+  expect(StorageBin.aggregateName).toBe("StorageBin")
+  expect(StorageBin.annotations).toMatchObject({ identifier: "@inventory/scratchpad/StorageBin" })
+  expect(S.resolveAnnotations(StorageBin.definition.id)?.identifier).toBe("@inventory/scratchpad/StorageBinId")
+  expect(ShelfFacts.definition.from).toEqual([StorageBin])
+  expect(Shelf.name).toBe("Shelf")
+  expect(Stock.classes).not.toHaveProperty(StorageBin.aggregateName)
+  expect(shelfIri("A1")).toBe("https://example.org/shelf/A1")
+  expect(shelfIri("A/1")).toBe("https://example.org/shelf/A%2F1")
+})
+
+it("refuses missing or misplaced semantic pointers instead of guessing a public name", () => {
+  expect(() => className(readSchemaMark(Units.ast))).toThrow(Invariant)
+  expect(() => className(readKeyMark(ShelfCounted.fields.units.ast))).toThrow(Invariant)
+  expect(() => propertyName(readSchemaMark(StorageBin.definition.id.ast))).toThrow(Invariant)
+})
 
 it("projects the event field's range without dropping a check", () => {
   expect(Stock.name).toBe("@inventory/scratchpad/Stock")
@@ -106,7 +137,7 @@ layer(Host)("exporting current observations", (it) => {
           yield* ShelfFacts.caughtUp(receipt)
           const values = yield* store.values(UnitsOnHand, shelf)
           const [observed] = yield* S.decodeUnknownEffect(S.Tuple([Units]))(values)
-          return `<https://example.org/shelf/${encodeURIComponent(shelf)}> a owl:NamedIndividual, stock:Shelf ; stock:${UnitsOnHand.name} ${observed} .`
+          return `<${shelfIri(shelf)}> a owl:NamedIndividual, stock:${Shelf.name} ; stock:${UnitsOnHand.name} ${observed} .`
         }),
         { concurrency: 1 }
       )
