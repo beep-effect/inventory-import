@@ -49,10 +49,14 @@ export const entries: ReadonlyArray<string> = [
   "@beep/schema/CanonicalHashSet",
   "@beep/schema/Conformance",
   "@beep/schema/ContentHash",
+  "@beep/schema/CredentialPatternBank",
   "@beep/schema/Email",
+  "@beep/schema/FileExtension",
+  "@beep/schema/FileName",
   "@beep/schema/IeeeNumber",
   "@beep/schema/LiteralKit",
   "@beep/schema/LocalDate",
+  "@beep/schema/MimeType",
   "@beep/schema/PatternOntology",
   "@beep/schema/PosixPath",
   "@beep/schema/SchemaUtils/index",
@@ -79,9 +83,13 @@ export const entries: ReadonlyArray<string> = [
 export const tests: Readonly<Record<string, ReadonlyArray<string>>> = {
   "@beep/types": ["TString.test.ts"],
   "@beep/schema": [
+    "CredentialPatternBank.test.ts",
     "Email.test.ts",
+    "FileName.test.ts",
+    "FilePath.test.ts",
     "LiteralKit.test.ts",
     "LocalDate.calendarDay.test.ts",
+    "MimeType.test.ts",
     "collectAnnotationsAt.test.ts",
     "withKeyDefaults.test.ts",
     "SchemaUtils/defectDiagnostics.test.ts",
@@ -144,6 +152,35 @@ const keyword = "try"
 // The reason every patch that brands the calendar day gives.
 const calendarDayBrandReason =
   "CalendarDay carries a brand, so a plain string is refused where a day is asked and the repository has one branded day (Benjamin, 2026-12-05: explorations/data-table/decisions/2026-12-05-the-day-brand-moves-into-beep-schema). Unnecessary once beep-effect's CalendarDay is branded itself."
+
+// The reason every patch gives that reads the MIME tables from mime-db.
+const mimeDbReason =
+  "beep-effect's MIME tables live in @beep/data, which is not vendored: here they are read from the npm mime-db package the root catalog pins, by @beep/schema's own src/internal/mimeTypes.ts, grouped as upstream groups them and merged with a local supplement (src/internal/mimeTypes.supplement.ts) of what upstream accepted that mime-db lacks, so nothing upstream accepted is refused (Benjamin, 2026-12-14: explorations/ideal-architecture/decisions/2026-12-14-file-processing-mime-sets-come-from-mime-db). Unnecessary once beep-effect builds these schemas from mime-db itself."
+
+// The reason every patch gives that imports a module of @beep/utils by its subpath.
+const utilsSubpathReason = (file: string): string =>
+  `As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check, and the closure would reach the root's every module. The subpath holds the same module. Unnecessary once beep-effect's ${file} imports the subpath itself.`
+
+// The reason the patch gives that moves CredentialPatternBank.test.ts off the package's root.
+const credentialBankImportReason =
+  "The test imports the bank from @beep/schema's root, which is not vendored here; the CredentialPatternBank subpath holds the same module, the namespace the root re-exports. Unnecessary once beep-effect's test imports the subpath itself."
+
+// The reason every patch gives that takes MimeType.test.ts off @beep/data.
+const mimeTestReason =
+  "The test compares the kinds with @beep/data's generated IANA tables, which are not vendored. Here the kinds are mime-db's IANA entries merged with the local supplement of what upstream accepted (Benjamin, 2026-12-14: explorations/ideal-architecture/decisions/2026-12-14-file-processing-mime-sets-come-from-mime-db), so the test checks that each of those is accepted, and in its kind, instead of an equality with tables that are not here. Its other imports move off the package roots, which are not vendored. Unnecessary once beep-effect builds these schemas from mime-db itself."
+
+// The reason every patch gives that renames a Windows profile folder in FilePath.test.ts.
+const profileFolderReason =
+  "The private-paths law refuses a Windows profile folder in any file, a test's too. A folder of no one's profile shows the same decode. Unnecessary once beep-effect's test names no profile folder."
+
+// A patch that renames the profile folder of one path FilePath.test.ts names.
+const profileFolderPatch: SourcePatch.Encoded = {
+  pkg: "@beep/schema",
+  file: "test/FilePath.test.ts",
+  from: 'Users/test/file.txt"',
+  to: 'Data/test/file.txt"',
+  reason: profileFolderReason
+}
 
 /** The patches as written, each file's in the order they apply. */
 const listed: ReadonlyArray<SourcePatch.Encoded> = [
@@ -664,6 +701,155 @@ ${statement} * as GlobalValue from "./GlobalValue.ts";`,
     from: '(value === undefined ? "anonymous" : String(value))',
     to: '(value === undefined ? "anonymous" : P.isString(value) ? value : Formatter.format(value))',
     reason: "As the patch above."
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/FileExtension.ts",
+    from: `${statement} { application, audio, image, misc, text, video } from "@beep/data/MimeTypes";`,
+    to: `${statement} { application, audio, image, misc, text, video } from "./internal/mimeTypes.ts";`,
+    reason: mimeDbReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/FileExtension.ts",
+    from: `${statement} { A, Struct } from "@beep/utils";`,
+    to: `${statement} * as A from "@beep/utils/Array";\n${statement} * as Struct from "@beep/utils/Struct";`,
+    reason: utilsSubpathReason("FileExtension.ts")
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/MimeType.ts",
+    from: '} from "@beep/data/MimeTypes";',
+    to: '} from "./internal/mimeTypes.ts";',
+    reason: mimeDbReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/MimeType.ts",
+    from: `${statement} { A, Struct } from "@beep/utils";`,
+    to: `${statement} * as A from "@beep/utils/Array";\n${statement} * as Struct from "@beep/utils/Struct";`,
+    reason: utilsSubpathReason("MimeType.ts")
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/FilePath/FilePath.guards.ts",
+    from: `${statement} { Str } from "@beep/utils";`,
+    to: `${statement} * as Str from "@beep/utils/Str";`,
+    reason: utilsSubpathReason("FilePath.guards.ts")
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/FilePath/FilePath.schema.ts",
+    from: `${statement} { Str, thunkTrue } from "@beep/utils";`,
+    to: `${statement} * as Str from "@beep/utils/Str";\n${statement} { thunkTrue } from "@beep/utils/thunk";`,
+    reason: utilsSubpathReason("FilePath.schema.ts")
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/FilePath/FilePath.shared.ts",
+    from: `${statement} { A, Str, thunkFalse, thunkTrue } from "@beep/utils";`,
+    to: `${statement} * as A from "@beep/utils/Array";\n${statement} * as Str from "@beep/utils/Str";\n${statement} { thunkFalse, thunkTrue } from "@beep/utils/thunk";`,
+    reason: utilsSubpathReason("FilePath.shared.ts")
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/FilePath/FilePath.windows.ts",
+    from: `${statement} { Str } from "@beep/utils";`,
+    to: `${statement} * as Str from "@beep/utils/Str";`,
+    reason: utilsSubpathReason("FilePath.windows.ts")
+  },
+  // The test names this path four times; each patch renames the first one left.
+  profileFolderPatch,
+  profileFolderPatch,
+  profileFolderPatch,
+  profileFolderPatch,
+  {
+    pkg: "@beep/schema",
+    file: "test/FilePath.test.ts",
+    from: 'Users/Test/Mixed-Case.txt"',
+    to: 'Data/Test/Mixed-Case.txt"',
+    reason: profileFolderReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "test/CredentialPatternBank.test.ts",
+    from: `${statement} { CredentialPatternBank as Bank } from "@beep/schema";`,
+    to: `${statement} * as Bank from "@beep/schema/CredentialPatternBank";`,
+    reason: credentialBankImportReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "test/MimeType.test.ts",
+    from: `${statement} { MimeTypesData } from "@beep/data";
+${statement} {
+  AudioMimeType,
+  extractMimeExtensions,
+  extractMimeTypes,
+  ImageMimeType,
+  MimeType,
+  TextMimeType,
+} from "@beep/schema";`,
+    to: `${statement} { extractMimeExtensions } from "@beep/schema/FileExtension";
+${statement} {
+  AudioMimeType,
+  extractMimeTypes,
+  ImageMimeType,
+  MimeType,
+  TextMimeType,
+} from "@beep/schema/MimeType";`,
+    reason: mimeTestReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "test/MimeType.test.ts",
+    from: `${statement} { Struct } from "@beep/utils";`,
+    to: `${statement} catalog from "mime-db/db.json" with { type: "json" };
+${statement} * as A from "effect/Array";
+${statement} * as HashSet from "effect/HashSet";
+${statement} * as R from "effect/Record";
+${statement} * as Str from "effect/String";
+${statement} { registeredSupplement } from "../src/internal/mimeTypes.supplement.ts";`,
+    reason: mimeTestReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "test/MimeType.test.ts",
+    from: `  it("keeps the category kits aligned with the generated IANA media type data", () => {
+    expect(MimeType.literals).toEqual(MimeTypesData.OfficialMimeTypeDataTypeValues);
+    expect(MimeType.kinds.Application.literals).toEqual(
+      Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.application)
+    );
+    expect(MimeType.kinds.Video.literals).toEqual(Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.video));
+    expect(MimeType.kinds.Text.literals).toEqual(Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.text));
+    expect(MimeType.kinds.Image.literals).toEqual(Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.image));
+    expect(MimeType.kinds.Audio.literals).toEqual(Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.audio));
+    expect(MimeType.kinds.Misc.literals).toEqual(Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.misc));
+  });`,
+    to: `  it("accepts every media type upstream registered, each in its kind: mime-db's IANA entries and the supplement", () => {
+    const entries: Readonly<Record<string, { readonly source?: string }>> = catalog;
+    const registered = R.filter(entries, ({ source }) => source === "iana");
+    const fromCatalog = R.keys(registered);
+    const supplemented = R.values(registeredSupplement);
+    const fromSupplement = A.flatten(supplemented);
+    const upstream = A.appendAll(fromCatalog, fromSupplement);
+    const accepted = HashSet.fromIterable<string>(MimeType.literals);
+    const refused = A.filter(upstream, (type) => !HashSet.has(accepted, type));
+    expect(refused).toEqual([]);
+    expect(MimeType.literals).toContain("application/ecmascript (obsoleted in favor of text/javascript)");
+    const kinds = [
+      ["application/", MimeType.kinds.Application.literals],
+      ["audio/", MimeType.kinds.Audio.literals],
+      ["image/", MimeType.kinds.Image.literals],
+      ["text/", MimeType.kinds.Text.literals],
+      ["video/", MimeType.kinds.Video.literals],
+    ] as const;
+    const misplaced = A.flatMap(kinds, ([prefix, literals]) => {
+      const held = HashSet.fromIterable<string>(literals);
+      return A.filter(upstream, (type) => Str.startsWith(prefix)(type) && !HashSet.has(held, type));
+    });
+    expect(misplaced).toEqual([]);
+  });`,
+    reason: mimeTestReason
   }
 ]
 
@@ -671,12 +857,20 @@ ${statement} * as GlobalValue from "./GlobalValue.ts";`,
  * Deliberate, minimal patches to vendored source and test files (a test's after its import rewrites), each with the
  * reason it exists and what would make it unnecessary upstream. A patch replaces exact text; a refresh fails when the text is gone, so a patch that upstream
  * has made unnecessary is noticed and removed. The import closure (which files are vendored) is computed from the
- * upstream files, omitting relative imports replaced by package-local modules. Additional imports are checked before copying.
+ * upstream files, omitting relative imports replaced by package-local modules. A file's imports are checked against the subset after its patches, before copying.
  * A file's patches apply in the order listed, each to the text the one before it left (`SourcePatch.applyAll`).
  *
  * @category constants
  */
 export const sourcePatches: ReadonlyArray<SourcePatch> = A.map(listed, (patch) => SourcePatch.make(patch))
+
+/**
+ * npm packages a vendored package may depend on, beside Effect and the kit's own: `type-fest`, which the copied types
+ * import, and `mime-db`, which `@beep/schema`'s own `src/internal/mimeTypes.ts` reads.
+ *
+ * @category constants
+ */
+export const npmDependencies: ReadonlyArray<string> = ["mime-db", "type-fest"]
 
 /**
  * Exact specifiers supplied outside the upstream kit copy.
