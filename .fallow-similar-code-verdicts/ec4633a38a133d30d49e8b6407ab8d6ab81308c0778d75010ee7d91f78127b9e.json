@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ec4633a38a133d30d49e8b6407ab8d6ab81308c0778d75010ee7d91f78127b9e",
+  "review_key": "similar-code:review:v1:3d76ecc036344c3a298303bfd4b379002931798ffa554cbe71b403363269ca26",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeClaimReview binds evidence signals, dependence and review state; makeClaimEvidenceReviewStatus builds verification, status and explanation schemas. Different review records."
+}

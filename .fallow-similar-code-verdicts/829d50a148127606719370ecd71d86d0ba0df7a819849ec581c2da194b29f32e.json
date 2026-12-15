@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:829d50a148127606719370ecd71d86d0ba0df7a819849ec581c2da194b29f32e",
+  "review_key": "similar-code:review:v1:4143b9e27b23c434b6a5a220ef148d3348b0d283ff7b9819309c4f809fafb7e3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "withJsonText (schema package) adds a FromJson codec with its decode and encode statics to a schema; roundTripJson (test) encodes and decodes a value through JSON text. A static-adding combinator versus a test round-trip."
+}

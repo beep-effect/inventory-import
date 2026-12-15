@@ -44,8 +44,46 @@ const utf16Width = (codePoint: number): number => (codePoint > 0xffff ? 2 : 1)
 const utf8Width = (codePoint: number): number =>
   codePoint < 0x80 ? 1 : codePoint < 0x800 ? 2 : codePoint < 0x10000 ? 3 : 4
 
-const between: {
+/**
+ * Integers from `minimum` to `maximum`, both included.
+ *
+ * **Example** (Draw an index into a three-item list)
+ *
+ * ```ts
+ * import { between } from "@beep/text/Arbitrary"
+ *
+ * const index = between(0, 2)
+ * index !== undefined // => true
+ * ```
+ *
+ * @category constructors
+ */
+export const between: {
+  /**
+   * Data-last: the maximum first, giving a function of the minimum.
+   *
+   * **Example** (Bind the maximum before the minimum)
+   *
+   * ```ts
+   * import { between } from "@beep/text/Arbitrary"
+   *
+   * const upToNine = between(9)
+   * upToNine(0) !== undefined // => true
+   * ```
+   */
   (maximum: number): (minimum: number) => Arbitrary.Arbitrary<number>
+  /**
+   * Data-first: both bounds at once.
+   *
+   * **Example** (Draw a digit)
+   *
+   * ```ts
+   * import { between } from "@beep/text/Arbitrary"
+   *
+   * const digit = between(0, 9)
+   * digit !== undefined // => true
+   * ```
+   */
   (minimum: number, maximum: number): Arbitrary.Arbitrary<number>
 } = dual(2, (minimum: number, maximum: number) => Arbitrary.schema(S.Int.check(S.isBetween({ minimum, maximum }))))
 

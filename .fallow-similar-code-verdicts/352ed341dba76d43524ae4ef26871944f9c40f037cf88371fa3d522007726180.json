@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:352ed341dba76d43524ae4ef26871944f9c40f037cf88371fa3d522007726180",
+  "review_key": "similar-code:review:v1:241ca857ec1c07b093ebccd89611c9ef8945ef0b0c2c38162605acbd4d20c713",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parentSubjects (ProvRdf) returns the subjects of quads matching a predicate and an object; objectsOf (NanopubCodec) returns the objects of quads matching a predicate. Different filter and projected position, in two codecs."
+}

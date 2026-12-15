@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a0a520d7a92735a594a5f5c836490753586d205b9b6b3ea6c6294676b346bdc6",
+  "review_key": "similar-code:review:v1:e717236859161f47bcb098601b43dd6c0ac42dcc73ce7b4f212f7a40b2d0e4e1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "locateIris reads and checks the publication, head graph and the three head edges from input quads; headQuads writes the head quads from known IRIs. Decode versus encode."
+}

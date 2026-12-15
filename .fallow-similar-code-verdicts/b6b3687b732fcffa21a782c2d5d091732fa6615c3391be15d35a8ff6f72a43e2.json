@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b6b3687b732fcffa21a782c2d5d091732fa6615c3391be15d35a8ff6f72a43e2",
+  "review_key": "similar-code:review:v1:dde36c21cfa938ece8f90d084dc5c467685b50dcd958ddac57077a901c3ff3f8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionBeliefPairs builds the belief-pair schemas; makeContradictionArbitraries builds generators for all contradiction schemas, belief pairs among them. Schemas versus generators."
+}

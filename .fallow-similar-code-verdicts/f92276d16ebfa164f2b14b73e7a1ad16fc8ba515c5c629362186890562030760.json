@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f92276d16ebfa164f2b14b73e7a1ad16fc8ba515c5c629362186890562030760",
+  "review_key": "similar-code:review:v1:9c68aad035822eb5a8f6244bf645a4d8c31d0c28934aa63047f4115fce8cc422",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeEdgeEndpoint builds edge endpoint schemas; makeClaimEvidenceReviewStatus builds verification, status and explanation schemas. Different records."
+}

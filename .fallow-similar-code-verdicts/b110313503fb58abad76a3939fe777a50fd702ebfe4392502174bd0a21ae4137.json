@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b110313503fb58abad76a3939fe777a50fd702ebfe4392502174bd0a21ae4137",
+  "review_key": "similar-code:review:v1:949289bd0e06352b7f7e8cc27ea6b61578249268a24196668c468a250a3f10d2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionBehavior builds canonicalisation, digests and seals; makeContradictionAssessment builds the assessment schema. Behaviour versus schema."
+}

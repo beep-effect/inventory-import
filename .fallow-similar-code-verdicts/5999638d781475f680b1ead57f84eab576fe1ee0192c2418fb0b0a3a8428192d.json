@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5999638d781475f680b1ead57f84eab576fe1ee0192c2418fb0b0a3a8428192d",
+  "review_key": "similar-code:review:v1:a008ba8e93f68c64d2b938de94f630267baa5761e7d30cc2562ee51bf73ad403",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionMatchBasis builds the match-basis schema with unique evidence ids; makeContradictionAssessment builds the assessment schema with unique proposal ids. Same uniqueness-check shape over different records and keys."
+}

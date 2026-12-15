@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8e467ce359b0bc7f433babb89d357e3f65c05116d1dfe882a336885d8ca1f95d",
+  "review_key": "similar-code:review:v1:0b22ba51be7b41bb03638158efa4578cb213ec8180c6e4a3a60d3cb8f6cedebc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeClaimProjectionView builds the projection view (total, counts, admitted keys); makeClaimStateCounts builds the per-state counts it holds. The view versus its counts field."
+}

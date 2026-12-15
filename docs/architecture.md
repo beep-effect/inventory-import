@@ -443,7 +443,8 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         @beep/glob, @beep/rdf, @beep/github-commands, @beep/github-references and
                         @beep/github-reporting, and the files they reach of @beep/spdx, @beep/text, @beep/package-json,
                         @beep/managed-section and @beep/markdown, with @beep/iri, the RFC 3987 IRI schemas jsonc, text
-                        and rdf share. Also this repository's own
+                        and rdf share, and the knowledge substrate's standoff annotations and claims, @beep/annotation
+                        and @beep/epistemics. Also this repository's own
                         @beep/vocabulary (modeling/vocabulary): the model a vocabulary is written in, its coherence
                         rules and the makers of the typed helpers; it knows no term of the ERP. And
                         @beep/agent-record-model (modeling/agent-record-model): the coding-agent record's five layers
@@ -458,7 +459,8 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         full tag builds, typed MessageFormat 2 catalogs, the ReaderLocale, FileLocale and Words
                         services and the en-XA pseudo-locale. `@beep/unsafe-assert` (typing/) holds
                         the sole explicit compiler claim for approved library typing gaps; `@beep/test-throw`
-                        (testing/) the sole `throw`, for a test double that fails as the platform does. And
+                        (testing/) the sole `throw`, for a test double that fails as the platform does, and
+                        `@beep/import-graph` (testing/) the import graph a package's boundary test reads. And
                         @beep/identity (modeling/identity) supplies each package’s composer (docs/standards/identity.md). And
                         `@beep/browser` (browser/browser): the browser's APIs as calls that answer an Option or an
                         Effect, the page's one runtime and `perKey` (goals/ui-grammar, step 7); every family may

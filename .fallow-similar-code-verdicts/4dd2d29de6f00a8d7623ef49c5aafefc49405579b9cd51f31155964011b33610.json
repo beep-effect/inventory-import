@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4dd2d29de6f00a8d7623ef49c5aafefc49405579b9cd51f31155964011b33610",
+  "review_key": "similar-code:review:v1:987e91f5366a628e5d92a39efad24d15b81e12d96964eabdca3601806440daf2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionCandidate builds the candidate content schemas; makeContradictionArbitraries builds the generators for all contradiction schemas. Schemas versus generators."
+}

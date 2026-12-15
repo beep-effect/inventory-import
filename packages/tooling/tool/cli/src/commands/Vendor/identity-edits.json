@@ -1010,5 +1010,90 @@
         "to": "  $I.annotate(\"WellFormedText\", {\n"
       }
     ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/SemanticVersion.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"SemanticVersion\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"SemanticVersion\", {\n",
+        "to": "  $I.annotate(\"SemanticVersion\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/Signal.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"Signal\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"AbsenceReason\", { description: \"The stated reason an observation has no value.\" })\n",
+        "to": "  $I.annotate(\"AbsenceReason\", { description: \"The stated reason an observation has no value.\" })\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"Signal\", { description: \"An observed value or an explicit reason it is absent.\" })\n",
+        "to": "    $I.annotate(\"Signal\", { description: \"An observed value or an explicit reason it is absent.\" })\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"OrdinalLevel\", { description: \"The ordered labels reported by an ordinal judgment.\" })\n",
+        "to": "  $I.annotate(\"OrdinalLevel\", { description: \"The ordered labels reported by an ordinal judgment.\" })\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"Similarity\", { description: \"A model's similarity reading under a named metric.\" })\n",
+        "to": "    $I.annotate(\"Similarity\", { description: \"A model's similarity reading under a named metric.\" })\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"ClassifierProbability\", {\n",
+        "to": "    $I.annotate(\"ClassifierProbability\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"OrdinalJudgment\", { description: \"A reported ordinal level without a numeric coercion.\" })\n",
+        "to": "    $I.annotate(\"OrdinalJudgment\", { description: \"A reported ordinal level without a numeric coercion.\" })\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"MeasurementKind\", { description: \"The distinct contracts for a typed measurement.\" })\n",
+        "to": "  $I.annotate(\"MeasurementKind\", { description: \"The distinct contracts for a typed measurement.\" })\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"Measurement\", { description: \"A typed measurement whose cases never imply a blended score.\" }),\n",
+        "to": "  $I.annotate(\"Measurement\", { description: \"A typed measurement whose cases never imply a blended score.\" }),\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/UnitInterval.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"UnitInterval\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"UnitInterval\", {\n",
+        "to": "  $I.annotate(\"UnitInterval\", {\n"
+      }
+    ]
   }
 ]

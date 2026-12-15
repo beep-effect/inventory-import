@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:46bdf09e1eb3bef39472ff2c776a9bf77b826e5e0771b84a677eb0d2b6b5e383",
+  "review_key": "similar-code:review:v1:2886e19840b2423b9d6251fa3ed4d54f4a65248e2fd7bf922db92ba183d2dbf1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionProposals builds the proposal schema and encoder; makeContradictionBeliefPairs builds the belief pairs and their distinctness check. Different records of one model."
+}

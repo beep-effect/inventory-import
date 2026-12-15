@@ -1,12 +1,12 @@
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { JsoncDigest } from "@beep/jsonc/JsoncFingerprint"
 import {
   anchoredOn,
+  between,
   rangeIn,
   scalarRangeIn,
   sourceFor,
@@ -15,11 +15,6 @@ import {
 } from "@beep/text/Arbitrary"
 import { AlignedSegment } from "@beep/text/LocatorMap"
 import { Position } from "@beep/text/OffsetUnit"
-
-const between: {
-  (maximum: number): (minimum: number) => Arbitrary.Arbitrary<number>
-  (minimum: number, maximum: number): Arbitrary.Arbitrary<number>
-} = dual(2, (minimum: number, maximum: number) => Arbitrary.schema(S.Int.check(S.isBetween({ minimum, maximum }))))
 
 const at: {
   (index: number): (values: A.NonEmptyReadonlyArray<number>) => number

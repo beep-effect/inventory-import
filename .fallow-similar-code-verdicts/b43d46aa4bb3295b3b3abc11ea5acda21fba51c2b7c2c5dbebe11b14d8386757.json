@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b43d46aa4bb3295b3b3abc11ea5acda21fba51c2b7c2c5dbebe11b14d8386757",
+  "review_key": "similar-code:review:v1:99f5f566627977c260fb6b5709b5c0d7c736cc42897334302f9e932d11ef4366",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeClaimArrows binds the claim core's mint and identity arrows; makeNanopubCodec builds the nanopublication RDF codec over those arrows. A core factory versus an adapter that uses it."
+}
