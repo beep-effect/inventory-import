@@ -60,7 +60,7 @@
     "traits": "catalog:",
     "ts-morph": "28.0.0",
     "tsrs": "catalog:",
-    "turbo": "^2.11.14",
+    "turbo": "^2.11.15",
     "typescript": "catalog:"
   },
   "overrides": {
@@ -110,7 +110,7 @@
     "@better-auth/scim": "1.7.30",
     "@better-auth/sso": "1.7.30",
     "@better-auth/stripe": "1.7.30",
-    "@cloudflare/workers-types": "^5.20261211.1",
+    "@cloudflare/workers-types": "^5.20261214.1",
     "@effect/ai-openrouter": "4.2.1",
     "@effect/atom-react": "4.2.1",
     "@effect/platform-bun": "4.2.1",
@@ -138,7 +138,7 @@
     "better-auth": "1.7.30",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
-    "dub": "0.75.0",
+    "dub": "0.75.1",
     "drizzle-kit": "1.0.0-rc.6",
     "drizzle-orm": "1.0.0-rc.6",
     "effect": "4.2.1",
@@ -148,7 +148,7 @@
     "fallow-type-aware": "3.58.0",
     "jsdom": "31.3.0",
     "jsonc-parser": "3.3.1",
-    "lucide-react": "^1.91.0",
+    "lucide-react": "^1.92.0",
     "mime-db": "1.54.0",
     "n3": "^2.13.12",
     "oxfmt": "0.83.0",
@@ -166,7 +166,7 @@
     "tsrs": "7.1.0-beta.tsrs9",
     "tweetnacl": "1.0.3",
     "type-fest": "^6.0.3",
-    "traits": "0.5.17",
+    "traits": "0.6.0",
     "typescript": "~7.0.2",
     "universal-github-app-jwt": "^2.2.2",
     "vitest": "^5.1.2",
@@ -183,7 +183,7 @@
     "alchemy@vendor/alchemy/alchemy-f01970b.tgz": "packages/patches/alchemy.patch",
     "cloudflare@5.2.0": "packages/patches/cloudflare.patch",
     "@types/compression@1.8.1": "packages/patches/types-compression.patch",
-    "miniflare@5.20261208.1": "packages/patches/miniflare.patch"
+    "miniflare@5.20261210.0": "packages/patches/miniflare.patch"
   },
   "trustedDependencies": [
     "esbuild",

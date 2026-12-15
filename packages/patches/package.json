@@ -23,7 +23,7 @@
     "alchemy": "2.0.0-beta.88-f01970b",
     "cloudflare": "5.2.0",
     "effect": "catalog:",
-    "miniflare": "5.20261208.1"
+    "miniflare": "5.20261210.0"
   },
   "devDependencies": {
     "@beep/schema": "workspace:*",
