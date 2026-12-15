@@ -47,6 +47,8 @@ repository's HTTPS Git URL to check export. Each live run retains two synthetic 
   Draft review served version 2 while main served 1. Fast-forwarding published the draft commit. Restoring
   the earlier definition in a new commit served version 1 again. Both workflow run snapshots compared equal
   before and after. Publishing the stale draft failed.
+- The `d4735d1b-http` run repeated the preview walk with Effect HttpClient and the shared test layers.
+  Both tests passed. This run omitted the optional GitHub export.
 - The second app in each run passed the same missing, refused, duplicate and pinned version checks as the
   memory store. The first app had no version 2 until its own draft was published.
 - The walk used the preview account's REST and Git endpoints and the Git host's response handler.

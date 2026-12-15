@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 import * as NodeServices from "@effect/platform-node/NodeServices"
-import { expect, it } from "@effect/vitest"
+import { expect, layer } from "@effect/vitest"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -14,6 +14,10 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -40,18 +44,23 @@ const first = definition(1)
 const second = definition(2)
 const contract = Effect.gen(function* () {
   const store = yield* WorkflowDefinitions
-  expect((yield* Effect.flip(store.read(first.id, 1)))._tag).toBe("DefinitionNotFound")
-  expect((yield* Effect.flip(store.save(definition(1, "Unknown"))))._tag).toBe("DefinitionRefused")
+  const missing = yield* Effect.flip(store.read(first.id, 1))
+  expect(missing._tag).toBe("DefinitionNotFound")
+  const rejected = yield* Effect.flip(store.save(definition(1, "Unknown")))
+  expect(rejected._tag).toBe("DefinitionRefused")
   yield* store.save(first)
-  expect((yield* Effect.flip(store.save(first)))._tag).toBe("VersionTaken")
+  const duplicate = yield* Effect.flip(store.save(first))
+  expect(duplicate._tag).toBe("VersionTaken")
   yield* store.save(second)
-  expect(yield* store.read(1)(first.id)).toEqual(first)
-  expect(yield* store.read(second.id, 2)).toEqual(second)
+  const pinned = yield* store.read(1)(first.id)
+  const latest = yield* store.read(second.id, 2)
+  expect(pinned).toEqual(first)
+  expect(latest).toEqual(second)
 })
 
-it.effect("keeps workflow versions in memory", () =>
-  contract.pipe(Effect.provide(WorkflowDefinitions.layerMemory.pipe(Layer.provide(catalog))))
-)
+layer(WorkflowDefinitions.layerMemory.pipe(Layer.provide(catalog)))((it) => {
+  it.effect("keeps workflow versions in memory", () => contract)
+})
 
 const localAccess = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
@@ -73,6 +82,7 @@ const localAccess = Effect.gen(function* () {
 })
 
 const previewAccess = Effect.gen(function* () {
+  const client = yield* HttpClient.HttpClient
   const account = yield* Config.String("HISTORY_PREVIEW_ACCOUNT")
   const credential = yield* Config.Redacted("HISTORY_PREVIEW_TOKEN")
   const tokens = MutableHashMap.empty<AppId, Redacted.Redacted<string>>()
@@ -80,19 +90,20 @@ const previewAccess = Effect.gen(function* () {
   return {
     create: Effect.fn("Preview.create")(function* (app: AppId) {
       const failed = () => HistoryUnavailable.make({ app })
-      const response = yield* Effect.tryPromise({
-        try: () =>
-          fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/artifacts/namespaces/${namespace}/repos`, {
-            method: "POST",
-            headers: { Authorization: `Bearer ${Redacted.value(credential)}`, "Content-Type": "application/json" },
-            body: JSON.stringify({ name: app })
-          }),
-        catch: failed
-      })
-      const body: unknown = yield* Effect.tryPromise({ try: () => response.json(), catch: failed })
-      const created = yield* S.decodeUnknownEffect(
-        S.Struct({ result: S.Struct({ token: S.RedactedFromValue(S.String) }) })
-      )(body).pipe(Effect.mapError(failed))
+      const created = yield* HttpClientRequest.post(
+        `https://api.cloudflare.com/client/v4/accounts/${account}/artifacts/namespaces/${namespace}/repos`
+      ).pipe(
+        HttpClientRequest.bearerToken(credential),
+        HttpClientRequest.bodyJson({ name: app }),
+        Effect.flatMap(client.execute),
+        Effect.flatMap(HttpClientResponse.filterStatusOk),
+        Effect.flatMap(
+          HttpClientResponse.schemaBodyJson(
+            S.Struct({ result: S.Struct({ token: S.RedactedFromValue(S.NonEmptyString) }) })
+          )
+        ),
+        Effect.mapError(failed)
+      )
       MutableHashMap.set(tokens, app, Redacted.make(`Authorization: Bearer ${Redacted.value(created.result.token)}`))
     }),
     remote: (app: AppId) =>
@@ -116,62 +127,78 @@ const checkPreview = Effect.fn("Test.preview")(function* (
   expect(actual).toEqual(expected)
 })
 
-const walk = Effect.gen(function* () {
+const fixture = Effect.gen(function* () {
   const run = yield* Config.option(Config.String("HISTORY_PREVIEW_RUN"))
   const name = O.getOrElse(run, () => "local")
   const app = AppId.make(`history-${name}-one`)
   const other = AppId.make(`history-${name}-two`)
-  const access = yield* O.isSome(run) ? previewAccess : localAccess
-  const layer = repositoryLayer(access).pipe(Layer.provide(catalog))
-  yield* Effect.gen(function* () {
-    const repo = yield* AppRepository
-    yield* repo.create(app)
-    yield* repo.create(other)
-    yield* contract.pipe(Effect.provide(definitionsLayer(other)))
-    const original = yield* repo.commit(app, main, first)
-    expect(yield* repo.read(app, original)).toEqual(first)
-    expect((yield* Effect.flip(repo.lookup(app, first.id, 2)))._tag).toBe("DefinitionNotFound")
-    yield* repo.draft(app, draft)
-    const next = yield* repo.commit(app, draft, second)
-    yield* checkPreview(app, draft, next, second)
-    expect(yield* repo.read(app, next)).toEqual(second)
-    yield* checkPreview(app, main, original, first)
-    expect(yield* repo.publish(app, draft)).toBe(next)
-    yield* checkPreview(app, main, next, second)
-    const restored = yield* Effect.gen(function* () {
-      const runner = yield* WorkflowRunner
-      const older = yield* runner.start(first.id, 1)
-      const newer = yield* runner.start(second.id, 2)
-      const records = Effect.all([runner.read(older), runner.read(newer)])
-      const before = yield* records
-      expect(before).toHaveLength(2)
-      const revision = yield* repo.revert(app, original)
-      expect(yield* records).toEqual(before)
-      return revision
-    }).pipe(
-      Effect.provide(WorkflowRunner.layerMemory.pipe(Layer.provide(definitionsLayer(app)), Layer.provide(catalog)))
-    )
-    yield* checkPreview(app, main, restored, first)
-    expect(yield* repo.lookup(app, first.id, 2)).toEqual(second)
-    expect((yield* Effect.flip(repo.publish(app, draft)))._tag).toBe("HistoryUnavailable")
-    const target = yield* Config.option(Config.String("HISTORY_TEST_MIRROR"))
-    if (O.isSome(run) && O.isSome(target)) {
-      const mirror = new URL(target.value)
-      yield* repo.exportHistory(app, mirror)
-      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-      const refs = yield* spawner.string(ChildProcess.make("git", ["ls-remote", mirror.href]))
-      expect(Str.includes("refs/heads/HEAD")(refs)).toBe(false)
-      expect(Str.includes(`${restored}\trefs/heads/main`)(refs)).toBe(true)
-      expect(Str.includes(`${next}\trefs/heads/${draft}`)(refs)).toBe(true)
-      const after = yield* repo.commit(app, main, definition(3))
-      expect(yield* repo.read(app, after)).toEqual(definition(3))
-      expect(yield* spawner.string(ChildProcess.make("git", ["ls-remote", mirror.href]))).toBe(refs)
-    }
-  }).pipe(Effect.provide(layer))
+  return { app, other, run }
 })
 
-it.live(
-  "isolates apps, previews, publishes, reverts and retains pinned versions",
-  () => walk.pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-  180000
-)
+const history = Layer.unwrap(
+  Effect.gen(function* () {
+    const { app, other, run } = yield* fixture
+    const access = yield* O.isSome(run) ? previewAccess : localAccess
+    const runner = WorkflowRunner.layerMemory.pipe(Layer.provide(definitionsLayer(app)))
+    return Layer.merge(runner, definitionsLayer(other)).pipe(
+      Layer.provideMerge(repositoryLayer(access)),
+      Layer.provide(catalog)
+    )
+  })
+).pipe(Layer.provideMerge(NodeServices.layer), Layer.provide(FetchHttpClient.layer))
+
+const walk = Effect.gen(function* () {
+  const { app, other, run } = yield* fixture
+  const repo = yield* AppRepository
+  yield* repo.create(app)
+  yield* repo.create(other)
+  yield* contract
+  const original = yield* repo.commit(app, main, first)
+  const saved = yield* repo.read(app, original)
+  expect(saved).toEqual(first)
+  const missing = yield* Effect.flip(repo.lookup(app, first.id, 2))
+  expect(missing._tag).toBe("DefinitionNotFound")
+  yield* repo.draft(app, draft)
+  const next = yield* repo.commit(app, draft, second)
+  yield* checkPreview(app, draft, next, second)
+  const draftDefinition = yield* repo.read(app, next)
+  expect(draftDefinition).toEqual(second)
+  yield* checkPreview(app, main, original, first)
+  const published = yield* repo.publish(app, draft)
+  expect(published).toBe(next)
+  yield* checkPreview(app, main, next, second)
+
+  const runner = yield* WorkflowRunner
+  const older = yield* runner.start(first.id, 1)
+  const newer = yield* runner.start(second.id, 2)
+  const records = Effect.all([runner.read(older), runner.read(newer)], { concurrency: 1 })
+  const before = yield* records
+  expect(before).toHaveLength(2)
+  const restored = yield* repo.revert(app, original)
+  const afterRevert = yield* records
+  expect(afterRevert).toEqual(before)
+  yield* checkPreview(app, main, restored, first)
+  const pinned = yield* repo.lookup(app, first.id, 2)
+  expect(pinned).toEqual(second)
+  const stale = yield* Effect.flip(repo.publish(app, draft))
+  expect(stale._tag).toBe("HistoryUnavailable")
+  const target = yield* Config.option(Config.String("HISTORY_TEST_MIRROR"))
+  if (O.isSome(run) && O.isSome(target)) {
+    const mirror = new URL(target.value)
+    yield* repo.exportHistory(app, mirror)
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    const refs = yield* spawner.string(ChildProcess.make("git", ["ls-remote", mirror.href]))
+    expect(Str.includes("refs/heads/HEAD")(refs)).toBe(false)
+    expect(Str.includes(`${restored}\trefs/heads/main`)(refs)).toBe(true)
+    expect(Str.includes(`${next}\trefs/heads/${draft}`)(refs)).toBe(true)
+    const after = yield* repo.commit(app, main, definition(3))
+    const latest = yield* repo.read(app, after)
+    expect(latest).toEqual(definition(3))
+    const unchanged = yield* spawner.string(ChildProcess.make("git", ["ls-remote", mirror.href]))
+    expect(unchanged).toBe(refs)
+  }
+})
+
+layer(history, { excludeTestServices: true })((it) => {
+  it.effect("isolates apps, previews, publishes, reverts and retains pinned versions", () => walk, 180000)
+})
