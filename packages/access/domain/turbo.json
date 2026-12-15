@@ -2,15 +2,15 @@
   "$schema": "../../../node_modules/turbo/schema.json",
   "extends": ["//"],
   "tasks": {
-    // The proofs of the three people decisions (`Founding`, `ChangingRole`, `RemovingMember`). A proof reads the
-    // model's own blocks named by their endings: every file ending `.aggregate.ts`, `.decision.ts`, `.command.ts`,
-    // `.event.ts`, `.state.ts`, `.transition.ts`, `.union.ts`, `.rejection.ts`, `.context.ts`, `.middleware.ts` or
-    // `.value.ts`, with the names and the evolve helper in `src/internal`. `bun run beep laws model-inputs` walks the
-    // relative imports of each aggregate and decision, and of every code file of the package these inputs read (the
-    // proofs, their support, `vitest.config.ts`), and fails on a file no input here reads. A proof also reads the
-    // kernel and the access contract the blocks import from, how the code is compiled, and the pinned library. It is
-    // replayed until one of them changes: an edit to a handler, a rule (`.rules.ts`) or a test that is not a proof
-    // does not run it again.
+    // The proofs of the four people decisions (`Founding`, `AddingMember`, `ChangingRole`, `RemovingMember`). A proof
+    // reads the model's own blocks named by their endings: every file ending `.aggregate.ts`, `.decision.ts`,
+    // `.command.ts`, `.event.ts`, `.state.ts`, `.transition.ts`, `.union.ts`, `.rejection.ts`, `.context.ts`,
+    // `.middleware.ts` or `.value.ts`, with the names and the evolve helper in `src/internal`.
+    // `bun run beep laws model-inputs` walks the relative imports of each aggregate and decision, and of every code
+    // file of the package these inputs read (the proofs, their support, `vitest.config.ts`), and fails on a file no
+    // input here reads. A proof also reads the kernel and the access contract the blocks import from, how the code is
+    // compiled, and the pinned library. It is replayed until one of them changes: an edit to a handler, a rule
+    // (`.rules.ts`) or a test that is not a proof does not run it again.
     "prove": {
       "dependsOn": [
         "@inventory/patches#patches:installed",
@@ -34,6 +34,47 @@
         "src/**/*.value.ts",
         "test/**/*.prove.test.ts",
         "test/proving.ts",
+        "$TURBO_ROOT$/packages/kernel/package.json",
+        "$TURBO_ROOT$/packages/kernel/src/**",
+        "$TURBO_ROOT$/packages/access/contract/package.json",
+        "$TURBO_ROOT$/packages/access/contract/src/**",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/vendor/alchemy/*.tgz",
+        "$TURBO_ROOT$/vitest.shared.ts"
+      ],
+      "outputs": []
+    },
+    // The search of the whole access model under Verify (`test/Access.verify.test.ts`): each decision's proof again,
+    // the relation's, then every sequence of up to three commands through the three Apis, held against the lock file
+    // that keeps the rules as written. It reads what the proofs read, and the model, its rules, its Apis and the lock.
+    // `bun run beep laws model-inputs` walks the relative imports of the model and its Apis, and of every code file of
+    // the package these inputs read (its own test), and fails on a file no input here reads, so this list cannot fall
+    // behind the model.
+    "verify": {
+      // Verify reads these two: under CI it writes no lock and refuses a rule the lock does not list, and with
+      // UPDATE_VERIFY_LOCK=1 it locks every rule as written and passes. Both are in the hash, so a run under one is
+      // never replayed as a run under another.
+      "env": ["CI", "UPDATE_VERIFY_LOCK"],
+      "dependsOn": [
+        "@inventory/patches#patches:installed",
+        "@inventory/kernel#transit",
+        "@inventory/access-contract#transit",
+        "@beep/schema#transit",
+        "@beep/identity#transit"
+      ],
+      "inputs": [
+        "package.json",
+        "turbo.json",
+        "tsconfig.json",
+        "vitest.config.ts",
+        "src/internal/identity.ts",
+        "src/internal/evolveBy.ts",
+        "src/**/*.aggregate.ts",
+        "src/**/*.decision.ts",
+        "src/**/*.{command,event,state,transition,union,rejection}.ts",
+        "src/**/*.{model,rules,api,middleware,context,value}.ts",
+        "test/**/*.verify.test.ts",
+        "test/**/*.lock.json",
         "$TURBO_ROOT$/packages/kernel/package.json",
         "$TURBO_ROOT$/packages/kernel/src/**",
         "$TURBO_ROOT$/packages/access/contract/package.json",
