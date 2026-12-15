@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1d29af07e3fbb575ea237a8c76503f83ccc639c70c086c4d277abf2d25d1f41d",
+  "review_key": "similar-code:review:v1:a90bb329e7493eddaaf09b83cbaf631b6ae2434aaf9bd1ddae756dfd9d6151ce",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "provenanceQuads writes the two provenance-graph quads (wasGeneratedBy, wasAttributedTo) about the assertion graph; headQuads writes the four head-graph quads about the publication. Different graphs, subjects and predicates of one nanopublication."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3e8e5d0546416208ef369d0aa9eccf5f78403629e4e66c54a6803d695acc25af",
+  "review_key": "similar-code:review:v1:11d19cf659f12128cf8c39dd237b1245eb5f30033e8c4b9bb9848ec538b444de",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "presentAt builds a whole EvidencePosition with a present extractor confidence; reported builds only the ExtractorConfidence case. Two fixtures of different shapes for two tests."
+}

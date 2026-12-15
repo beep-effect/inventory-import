@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d16a331a866667565c705c81bfb33dfe0aa16e20eccf1b449ba8561fcbcfd8db",
+  "review_key": "similar-code:review:v1:2e8a1ffd2f15ff09c39c4cb2eed8d5da29edfa4a17d32877f0bfccfb5ababb58",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionBehavior builds canonicalisation, digests and seals; makeDetectionBelief builds the detection belief schema. Behaviour versus schema."
+}

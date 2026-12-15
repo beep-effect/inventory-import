@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:59bf2c9d5ce1ca00f095eff3455238439d24a164c048b317b6423482db2c2ffb",
+  "review_key": "similar-code:review:v1:f154e9859c75a01f19b9e6ffbdac80fa38696ddfeaf14b5d169ba1201349feb7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeClaimEvidenceBasis builds the basis schema (claim, assertion, subject, evidence, source); makeClaimEvidenceReview builds the approval over a basis (reviewer, time). Different records."
+}

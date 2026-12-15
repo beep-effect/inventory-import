@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8878695fdde4f7b96d877d9ba092136505bde3f8eddb083eef8358ebda4d2200",
+  "review_key": "similar-code:review:v1:4827179b515ef94162ef02181b7d8deae17ee55c94bcb61e7466e17550b183e3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ANewDayStartsAtOne compares the states before and after a call; AClosingRecordsTheDaysCount reads the events and says each DayClosed carries the organization, day and count of the state it closed. A rule on the state and a rule on the events."
+}

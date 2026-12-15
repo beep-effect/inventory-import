@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:db7fcb5ed71efe188240b4f3413f25c04a5131b51a01a832b52373bd7c0c5b36",
+  "review_key": "similar-code:review:v1:af0194469a8245c23efdbd517d2c664777f4f7da261279cde3ab3216e30420f8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionBehavior builds canonicalisation, digests and seals; makeContradictionArbitraries builds the generators for the schemas. Behaviour versus generators."
+}

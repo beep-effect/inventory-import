@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c55662706d2a6c61681ac2445a35db53043c9560735caa51c987f22980acfe22",
+  "review_key": "similar-code:review:v1:5624084d60fc49137d0a7e2311df18e94dec231cccf8d10c228a26a4f87c2468",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "StepsSkeleton holds the place of the import's step band on a narrow screen and renders nothing on a desk; ModelCallsSkeleton holds the place of the Model calls page, its header and two counts. Both lay out Skeleton blocks, for different screens."
+}

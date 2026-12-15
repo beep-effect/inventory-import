@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cc27a505831aebb11a29b5ebc4b357eb5439caf4d6c37f40ff7e7f007cd65dcc",
+  "review_key": "similar-code:review:v1:5b95e13f1ef5f9ba684b9cc85fa89025155e1d044354dbedae6a28b41d08728e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionAssessment builds the assessment schema; makeDetectionBelief builds the detection belief schema. Different records in two modules."
+}

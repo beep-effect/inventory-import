@@ -17,6 +17,8 @@
     "./*.middleware": "./src/*.middleware.ts",
     "./*.model": "./src/*.model.ts",
     "./*.rejection": "./src/*.rejection.ts",
+    "./*.rules": "./src/*.rules.ts",
+    "./*.state": "./src/*.state.ts",
     "./*.view": "./src/*.view.ts"
   },
   "scripts": {

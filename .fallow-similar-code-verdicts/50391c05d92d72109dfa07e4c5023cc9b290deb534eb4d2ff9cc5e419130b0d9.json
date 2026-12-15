@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:50391c05d92d72109dfa07e4c5023cc9b290deb534eb4d2ff9cc5e419130b0d9",
+  "review_key": "similar-code:review:v1:36111b4d872aefaf6309bb6ede5139cd4c5700a1b401e780ba6a7d72f88592b3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "accepted returns the admission of an admitted result and dies on a refusal; tagOf returns the result's tag or the refusal's tag. Two different readings of one result."
+}

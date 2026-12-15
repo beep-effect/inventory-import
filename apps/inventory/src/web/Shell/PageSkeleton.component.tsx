@@ -19,6 +19,8 @@ import { StepsSkeleton } from "@inventory/ui/StepsSkeleton.component"
 import { TablePageSkeleton } from "@inventory/ui/TablePageSkeleton.component"
 import { someColumns } from "@inventory/ui/TableSkeleton.rules"
 
+import { ModelCallsSkeleton } from "@/Usage/ModelCallsSkeleton.component"
+
 import { AppPath } from "./values/AppPath.value.ts"
 
 /**
@@ -54,7 +56,8 @@ export function PageSkeleton(props: PageSkeletonProps) {
         caption="People in the organization"
         columns={someColumns(4)}
       />
-    )
+    ),
+    "/model-calls": () => <ModelCallsSkeleton />
   })
 }
 

@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -382,6 +383,12 @@ export const bindingsOf = (program: Node) => {
   }
   type Location = { readonly node: Node; readonly frame: Frame }
   type Pick = { readonly object: Node; readonly property: string }
+  /** What the index reads at a node: the scope an identifier is seen in, or a property picked by destructuring. */
+  type Indexed = Data.TaggedEnum<{
+    readonly Scope: { readonly node: Node; readonly frame: Frame }
+    readonly Picked: { readonly node: Node; readonly pick: Pick }
+  }>
+  const Indexed = Data.taggedEnum<Indexed>()
   function* destructuredBindings({ pattern, object }: { readonly pattern: Node; readonly object: Node }) {
     for (const prop of list(pattern, "properties")) {
       const target = field(prop, "value")
@@ -394,10 +401,7 @@ export const bindingsOf = (program: Node) => {
         yield { name: name.value, node: target.value, pick: { object, property: property.value } }
     }
   }
-  function* variableBindings({
-    node,
-    frame
-  }: Location): Generator<{ readonly kind: "pick"; readonly node: Node; readonly pick: Pick }> {
+  function* variableBindings({ node, frame }: Location): Generator<Indexed> {
     for (const decl of list(node, "declarations")) {
       const pattern = field(decl, "id")
       const init = bareAt(decl, "init")
@@ -405,7 +409,7 @@ export const bindingsOf = (program: Node) => {
       if (constant && O.isSome(init) && O.isSome(pattern) && pattern.value.type === "ObjectPattern") {
         for (const entry of destructuredBindings({ pattern: pattern.value, object: init.value })) {
           MutableHashMap.set(frame.values, entry.name, entry.node)
-          yield { kind: "pick", node: entry.node, pick: entry.pick }
+          yield Indexed.Picked({ node: entry.node, pick: entry.pick })
         }
       }
       pattern.pipe(
@@ -430,10 +434,7 @@ export const bindingsOf = (program: Node) => {
       )
     return { node, frame: local }
   }
-  function* index(): Generator<
-    | { readonly kind: "scope"; readonly node: Node; readonly frame: Frame }
-    | { readonly kind: "pick"; readonly node: Node; readonly pick: Pick }
-  > {
+  function* index(): Generator<Indexed> {
     const root = register({ node: program, frame: { outer: O.none(), values: MutableHashMap.empty() } })
     const locations = preorder([root], ({ node, frame }) =>
       Iterable.map(children(node), (child) => register({ node: child, frame }))
@@ -444,16 +445,17 @@ export const bindingsOf = (program: Node) => {
       A.forEach(list(node, "params"), (param) =>
         O.map(identifierName(param), (name) => MutableHashMap.set(frame.values, name, param))
       )
-      if (node.type === syntaxNodeTypes.Identifier) yield { kind: "scope", node, frame }
+      if (node.type === syntaxNodeTypes.Identifier) yield Indexed.Scope({ node, frame })
     }
   }
   const { scopes, picked } = Iterable.reduce(
     index(),
     { scopes: HashMap.empty<Node, Frame>(), picked: HashMap.empty<Node, Pick>() },
     (indexed, entry) =>
-      entry.kind === "scope"
-        ? { ...indexed, scopes: HashMap.set(indexed.scopes, entry.node, entry.frame) }
-        : { ...indexed, picked: HashMap.set(indexed.picked, entry.node, entry.pick) }
+      Indexed.$match(entry, {
+        Scope: ({ node, frame }) => ({ ...indexed, scopes: HashMap.set(indexed.scopes, node, frame) }),
+        Picked: ({ node, pick }) => ({ ...indexed, picked: HashMap.set(indexed.picked, node, pick) })
+      })
   )
   const binding = (node: Node): O.Option<Node> => {
     const name = identifierName(node)

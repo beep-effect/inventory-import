@@ -12,7 +12,7 @@
       },
       "Allowance.ANewDayStartsAtOne": {
         "kind": "transition",
-        "source": "({ before, after }) =>\n  !AllowanceState.guards.Counting(after)\n  || (AllowanceState.guards.Counting(before) && DateTime.Equivalence(before.day, after.day))\n  || after.taken === 1"
+        "source": "({ before, after }) =>\n  !AllowanceState.guards.Counting(after)\n  || (!AllowanceState.guards.Fresh(before) && DateTime.Equivalence(before.day, after.day))\n  || after.taken === 1"
       },
       "Allowance.ADayChangesOnlyForward": {
         "kind": "transition",
@@ -24,15 +24,23 @@
       },
       "Allowance.OnlyItsOwnOrganizationTakesACall": {
         "kind": "transition",
-        "source": "Effect.fn(\"Allowance.OnlyItsOwnOrganizationTakesACall\")(function* ({\n        command\n      }) {\n        return (yield* CurrentActor).organizationId === command.organizationId\n      })"
+        "source": "Effect.fn(\"Allowance.OnlyItsOwnOrganizationTakesACall\")(\n  function* ({ command }) {\n    return !AllowanceCommand.guards.TakeCall(command) || (yield* CurrentActor).organizationId === command.organizationId\n  }\n)"
       },
       "Allowance.AViewerTakesOnlyTheAssistantsCall": {
         "kind": "transition",
-        "source": "Effect.fn(\"Allowance.AViewerTakesOnlyTheAssistantsCall\")(\n  function* ({ command }) {\n    return (yield* CurrentActor).role !== \"viewer\" || command.purpose === \"View\"\n  }\n)"
+        "source": "Effect.fn(\"Allowance.AViewerTakesOnlyTheAssistantsCall\")(\n  function* ({ command }) {\n    return (\n      !AllowanceCommand.guards.TakeCall(command)\n      || (yield* CurrentActor).role !== \"viewer\"\n      || command.purpose === \"View\"\n    )\n  }\n)"
       },
       "Allowance.EveryCallSaysWhoAndWhatFor": {
         "kind": "transition",
-        "source": "Effect.fn(\"Allowance.EveryCallSaysWhoAndWhatFor\")(function* ({ command, events }) {\n        const actor = yield* CurrentActor\n        return A.every(events, (e) => e.by === actor.memberId && e.purpose === command.purpose)\n      })"
+        "source": "Effect.fn(\"Allowance.EveryCallSaysWhoAndWhatFor\")(function* ({\n  command,\n  events\n}) {\n  const actor = yield* CurrentActor\n  return A.every(\n    events,\n    (e) =>\n      !AllowanceEvent.guards.CallTaken(e)\n      || (AllowanceCommand.guards.TakeCall(command) && e.by === actor.memberId && e.purpose === command.purpose)\n  )\n})"
+      },
+      "Allowance.AClosingRecordsTheDaysCount": {
+        "kind": "transition",
+        "source": "({ before, events }) =>\n  A.every(\n    events,\n    (e) =>\n      !AllowanceEvent.guards.DayClosed(e)\n      || (AllowanceState.guards.Counting(before)\n        && e.organizationId === before.organizationId\n        && DateTime.Equivalence(e.day, before.day)\n        && e.calls === before.taken)\n  )"
+      },
+      "Allowance.ClosingADayTakesNoCall": {
+        "kind": "transition",
+        "source": "({ command, events }) =>\n  !AllowanceCommand.guards.CloseDay(command) || A.every(events, (e) => AllowanceEvent.guards.DayClosed(e))"
       },
       "Usage.ACallCanBeTaken": {
         "kind": "sometimes",

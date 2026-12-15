@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:137a3dcf249d97d26be9e79b75c5723fdd72f43b105eebb44d73ace7d0d95063",
+  "review_key": "similar-code:review:v1:63b7a8175afa7fa7f8833a1b9bb62b799fa86777b325ead198fb6fd77d9784e0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionDetectionSnapshot builds the detector snapshot over the detection belief class; makeContradictionBeliefPairs builds the submission and canonical belief pairs with the distinctness check. Different schemas of the contradiction model."
+}

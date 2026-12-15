@@ -89,7 +89,7 @@ const triggers = [
   "itemRow_search_delete",
   "confirmPlanGeneration"
 ]
-const accounted = [...searchTables, "modelCall", "d1_migrations", "__alchemy_migrations", "__drizzle_migrations"]
+const accounted = [...searchTables, "d1_migrations", "__alchemy_migrations", "__drizzle_migrations"]
 
 type TableConfig = ReturnType<typeof getTableConfig>
 

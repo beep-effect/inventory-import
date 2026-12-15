@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2a5e0ddcbc9226efec69df76f721fb0e0ebb4ec1a53e58e4c2d1fd4adcabc229",
+  "review_key": "similar-code:review:v1:40df717c23a2636e0b0abddfdd022feded533e99f7564ffa3bb4b27380c876b6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "scannedFold is the test oracle: it re-derives the log's violations by scanning appendProjection row by row, while checkClaimLog folds an incremental prefix index. The law compares the indexed implementation against the scan, so the scan must stay independent."
+}

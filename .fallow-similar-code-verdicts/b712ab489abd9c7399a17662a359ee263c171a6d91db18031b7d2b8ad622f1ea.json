@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b712ab489abd9c7399a17662a359ee263c171a6d91db18031b7d2b8ad622f1ea",
+  "review_key": "similar-code:review:v1:36b81f4cf7c09edfd476d86243b1225d8dde63e15cd6cdefd1b9d06899172f43",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "literalValue reads a quad object's literal text; naturalOf reads that text as a natural number by lexical check and decode, calling literalValue. One builds on the other."
+}
