@@ -10,17 +10,20 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Str from "effect/String"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { goalDoneSentence } from "../src/commands/Goals/GoalDone.rules.ts"
 import { goalsDone } from "../src/commands/Goals/GoalDone.task.ts"
+import type { GoalCriteria, GoalReceipts } from "../src/commands/Goals/GoalEvidence.schema.ts"
 import { evidenceReport } from "../src/commands/Goals/GoalEvidence.task.ts"
 import { githubFixtureLayer } from "./support/pr.ts"
 import { committed, inGitTree, json, printed, repoRunLayer } from "./support/tree.ts"
 import { evidence, pricing, registry, spec } from "./support/verification.ts"
 
 const checked = "---\ntype: Goal\nstatus: done\n---\n## Acceptance\n\n- [x] Apply a price\n      change once.\n"
-const claim = {
+const claim: GoalCriteria.Encoded[number] = {
   slug: "price",
   id: "price-once",
   acceptance: "Apply a price change once.",
@@ -109,20 +112,26 @@ it.effect(
         const source = yield* head
         const run = hosted(source)
         const report = yield* Effect.provideContext(evidenceReport("price"), yield* main(run))
-        for (const field of [
+        const expected: Partial<GoalReceipts.Encoded[number]> = {
+          criterion: claim,
+          current: source,
           source,
-          "price-once",
-          "test operator",
-          "one retry",
-          "attempt 2",
-          "Price.test.ts",
-          "blob",
-          "closure",
-          "tree",
-          "bun run beep check verification"
-        ]) {
-          expect(report).toContain(field)
+          result: "success",
+          runner: "GitHub Actions CI run 7 attempt 2",
+          command: "bun run beep check verification",
+          reference: "https://github.com/example/repo/actions/runs/7/job/8",
+          problems: []
         }
+        expect(yield* UnknownValue.FromJson.decodeEffect(report)).toMatchObject([
+          {
+            ...expected,
+            tree: expect.stringMatching(/^[a-f0-9]{40}$/),
+            closure: expect.stringMatching(/^[a-f0-9]{64}$/),
+            inputs: expect.arrayContaining([
+              { path: spec.recovery.test, blob: expect.stringMatching(/^[a-f0-9]{40}$/) }
+            ])
+          }
+        ])
         expect(yield* price(run)).toBe(complete)
         expect(yield* price({ ...run, jobs: [] })).toContain("no unique Domain verification job")
         expect(yield* price({ ...run, jobs: A.map(run.jobs, (job) => ({ ...job, conclusion: "failure" })) })).toContain(
