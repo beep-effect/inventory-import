@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7f0502c225a1b04f4207e228c690192f0decbdd803dab0b2f88350c993ea05ff",
+  "review_key": "similar-code:review:v1:dcf948b6cb1549fbe91018e37c7ac34410f47832d2d7bb29894c80562ca82189",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both functions already share linkResolver. modelOf deduplicates module names and API IDs for publication and diagnoses unresolved public @see targets. reportOf preserves each file and block for review and compares expected companion directions with resolved @see targets. Applying publication deduplication to the inventory would hide distinct review sites."
+}
