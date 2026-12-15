@@ -26,7 +26,7 @@ import type { ImportKey } from "../values/ImportKey.id.ts"
 /**
  * Refuse a row already owned by a different import or organization.
  *
- * @category predicates
+ * @category programs
  */
 export const requireRowOfImport = Effect.fn("Review.requireRowOfImport")(function* ({
   row,
@@ -189,7 +189,7 @@ type Opened = {
 /**
  * Open a decide of the review: read the sender and require the import open for them, as `openImport` does.
  *
- * @category predicates
+ * @category programs
  */
 export const openReview = Effect.fn("Review.openReview")(function* (
   read: Domain.Decision.Read<typeof Import>
@@ -221,7 +221,7 @@ type RowOpeningRefusal = OpenImportRefusal | ConfirmedSince | GroupedSince
  * the two refusals, where a copy is answered as the first time, with nothing new: `O.none()`. Asked once before them,
  * its comparisons would multiply every way through the decide for the prover.
  *
- * @category predicates
+ * @category programs
  */
 export const openRowReview: {
   /**

@@ -23,7 +23,7 @@ import { isOfOrganization, itemOfWrite } from "./values/ItemRowWrite.value.ts"
  * A write of another organization's item in a batch is a routing defect, not a refusal a person can act on, so none
  * of the batch is made: the D1 store and its in-memory twin both check it first.
  *
- * @category predicates
+ * @category programs
  */
 export const onlyOfOrganization: {
   /**

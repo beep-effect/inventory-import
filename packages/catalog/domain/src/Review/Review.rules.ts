@@ -384,7 +384,7 @@ const shownSide = (input: { readonly field: Field; readonly text: string; readon
  * "$9.50" (not the "9.5" the review compares), a quantity "300 BX" in its own side's unit, true and false as Yes and
  * No. Dates, names and the rest read as they are. The review still compares the plain text (`differences`).
  *
- * @category combinators
+ * @category converting
  */
 export const shownDifferences: {
   /**
@@ -1105,7 +1105,7 @@ const Standing = Data.taggedEnum<Standing>()
  * reason._tag === "KeptCopy" && reason.kept.rowNumber // => 4
  * ```
  *
- * @category formatting
+ * @category constructors
  */
 export const leftOutForKept = (input: {
   readonly sku: string
@@ -1526,7 +1526,7 @@ export const recheckRow = (input: {
 }
 
 /**
- * The draft a new import starts with. With `ruleFixes` "propose" every lossless rule fix is held back, so nothing
+ * The draft a new import starts with. With `mode` "Propose" every lossless rule fix is held back, so nothing
  * from the file is changed until the person takes it; with "apply" the draft is empty and the fixes are in force.
  *
  * **Details**

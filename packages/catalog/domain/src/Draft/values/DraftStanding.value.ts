@@ -14,7 +14,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * Where an import stands, as its place says: open, imported, taken back, or removed.
+ *
  *
  * @category models
  */

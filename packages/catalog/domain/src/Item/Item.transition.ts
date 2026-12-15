@@ -45,7 +45,7 @@ export const ASecondCreateChangesNothing: Rule = ({ before, after, command }) =>
  * A replace changes only a stored item, only on the version it names, and to exactly the record and version it
  * brings.
  *
- * @category properties
+ * @category predicates
  */
 export const AReplaceIsOnlyOfAStoredItemOnTheVersionItNames: Rule = ({ before, after, command }) =>
   !ItemCommand.guards.ReplaceItem(command)
@@ -59,7 +59,7 @@ export const AReplaceIsOnlyOfAStoredItemOnTheVersionItNames: Rule = ({ before, a
  * A replace keeps what it put aside: its event carries the record and the version the item held before it, which
  * is what a take-back of the replace puts back.
  *
- * @category properties
+ * @category predicates
  */
 export const AReplaceKeepsWhatItPutAside: Rule = ({ before, events }) =>
   A.every(
@@ -72,7 +72,7 @@ export const AReplaceKeepsWhatItPutAside: Rule = ({ before, events }) =>
 /**
  * A take-back restores only an item unchanged since its replace, and puts back exactly the record and version named.
  *
- * @category properties
+ * @category predicates
  */
 export const ARestoreIsOnlyOfAnUnchangedItemAndExact: Rule = ({ before, after, command }) =>
   !ItemCommand.guards.RestoreItem(command)
@@ -86,7 +86,7 @@ export const ARestoreIsOnlyOfAnUnchangedItemAndExact: Rule = ({ before, after, c
  * An edit changes only a stored item and leaves it stored, and gives it a new version only on the version it names,
  * and then the version it brings: an edit never writes over a change the person did not see.
  *
- * @category properties
+ * @category predicates
  */
 export const AnEditIsOnlyOfAStoredItemOnTheVersionItNames: Rule = ({ before, after, command }) =>
   !ItemCommand.guards.EditItem(command)
@@ -99,7 +99,7 @@ export const AnEditIsOnlyOfAStoredItemOnTheVersionItNames: Rule = ({ before, aft
  * After an edit of a stored item, the item holds exactly the record and the aisle label the edit brings when the edit
  * was made on the version it names, and the record and the aisle label it had on any other version.
  *
- * @category properties
+ * @category predicates
  */
 export const AnEditHoldsWhatItSaysOnlyOnTheVersionItNames: Rule = ({ before, after, command }) =>
   !ItemCommand.guards.EditItem(command)
@@ -112,7 +112,7 @@ export const AnEditHoldsWhatItSaysOnlyOnTheVersionItNames: Rule = ({ before, aft
 /**
  * The same edit sent again writes nothing: an edit that says what the item already says records no event.
  *
- * @category properties
+ * @category predicates
  */
 export const AnEditThatChangesNothingRecordsNothing: Rule = ({ before, command, events }) =>
   !ItemCommand.guards.EditItem(command)
@@ -125,7 +125,7 @@ export const AnEditThatChangesNothingRecordsNothing: Rule = ({ before, command, 
  * Only an edit changes where an item is kept: an import's replace and a take-back's restore leave the aisle label as
  * it was.
  *
- * @category properties
+ * @category predicates
  */
 export const OnlyAnEditChangesTheAisleLabel: Rule = ({ before, after, command }) =>
   !ItemState.guards.Stored(before)
@@ -136,7 +136,7 @@ export const OnlyAnEditChangesTheAisleLabel: Rule = ({ before, after, command })
 /**
  * A take-back removes only an item unchanged since the create.
  *
- * @category properties
+ * @category predicates
  */
 export const ARemovalIsOnlyOfAnUnchangedItem: Rule = ({ before, after, command }) =>
   !ItemState.guards.Removed(after)
@@ -147,7 +147,7 @@ export const ARemovalIsOnlyOfAnUnchangedItem: Rule = ({ before, after, command }
  * A take-back of an item that is not stored records nothing: only a create records on an item that is absent or
  * removed.
  *
- * @category properties
+ * @category predicates
  */
 export const OnlyACreateRecordsOnAnItemNotStored: Rule = ({ before, command, events }) =>
   ItemState.guards.Stored(before) || ItemCommand.guards.CreateItem(command) || A.isReadonlyArrayEmpty(events)
@@ -155,7 +155,7 @@ export const OnlyACreateRecordsOnAnItemNotStored: Rule = ({ before, command, eve
 /**
  * A removed item comes back only by a new create: the same file imported again after its take-back.
  *
- * @category properties
+ * @category predicates
  */
 export const OnlyACreateBringsBackARemovedItem: Rule = ({ before, after, command }) =>
   !ItemState.guards.Removed(before) || ItemState.guards.Removed(after) || ItemCommand.guards.CreateItem(command)
@@ -163,7 +163,7 @@ export const OnlyACreateBringsBackARemovedItem: Rule = ({ before, after, command
 /**
  * Who created a stored item never changes while it is stored.
  *
- * @category properties
+ * @category predicates
  */
 export const AnItemKeepsWhoCreatedIt: Rule = ({ before, after }) =>
   !ItemState.guards.Stored(before) || !ItemState.guards.Stored(after) || after.createdBy === before.createdBy
@@ -171,7 +171,7 @@ export const AnItemKeepsWhoCreatedIt: Rule = ({ before, after }) =>
 /**
  * An item never changes organization.
  *
- * @category properties
+ * @category predicates
  */
 export const AnItemNeverChangesOrganization: Rule = ({ before, after }) =>
   ItemState.guards.Absent(before) || ItemState.guards.Absent(after) || before.organizationId === after.organizationId
@@ -180,7 +180,7 @@ export const AnItemNeverChangesOrganization: Rule = ({ before, after }) =>
  * An item is of the organization its key names: whatever a command leaves is of the organization the command was
  * sent for.
  *
- * @category properties
+ * @category predicates
  */
 export const AnItemIsOfTheOrganizationItsKeyNames: Rule = ({ after, command }) =>
   ItemState.guards.Absent(after) || after.organizationId === command.organizationId
@@ -188,7 +188,7 @@ export const AnItemIsOfTheOrganizationItsKeyNames: Rule = ({ after, command }) =
 /**
  * Only its own organization changes an item.
  *
- * @category properties
+ * @category predicates
  */
 export const OnlyItsOwnOrganizationChangesIt: Asked = Effect.fn("Item.OnlyItsOwnOrganizationChangesIt")(function* ({
   before
@@ -199,7 +199,7 @@ export const OnlyItsOwnOrganizationChangesIt: Asked = Effect.fn("Item.OnlyItsOwn
 /**
  * A viewer changes nothing.
  *
- * @category properties
+ * @category predicates
  */
 export const AViewerChangesNothing: Asked = Effect.fn("Item.AViewerChangesNothing")(function* (): Effect.fn.Return<
   boolean,

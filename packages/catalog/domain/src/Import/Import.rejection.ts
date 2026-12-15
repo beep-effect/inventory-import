@@ -180,7 +180,7 @@ type OwnedImportRefusal = ImportNotFound | NotPermitted
 /**
  * Require an editor before checking that the import belongs to their organization.
  *
- * @category predicates
+ * @category programs
  */
 export const requireOwnedImport = Effect.fn("Import.requireOwnedImport")(function* ({
   state,
@@ -196,7 +196,7 @@ export const requireOwnedImport = Effect.fn("Import.requireOwnedImport")(functio
 /**
  * Require an owned import that is still open for review.
  *
- * @category predicates
+ * @category programs
  */
 export const requireOpenImport = Effect.fn("Import.requireOpenImport")(function* (
   access: ImportAccess
@@ -212,7 +212,7 @@ type OpenedImport = { readonly actor: Actor; readonly state: ImportState.Open }
 /**
  * The sender, read from `CurrentActor`, and the open import a command of the import requires of them.
  *
- * @category predicates
+ * @category programs
  */
 export const openImport = Effect.fn("Import.openImport")(function* (
   state: ImportState.State
@@ -224,7 +224,7 @@ export const openImport = Effect.fn("Import.openImport")(function* (
 /**
  * `openImport`, then `ReviewMovedOn` unless the sender's screen has received the import's last change, `seen`.
  *
- * @category predicates
+ * @category programs
  */
 export const openSeenImport: {
   /**

@@ -57,7 +57,7 @@ import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
 /**
  * The suggestion agent's run, with access capped at editor.
  *
- * @category constructors
+ * @category constants
  */
 export const suggester = AgentRun.make({ agent: "Suggestions", maxRole: "editor" })
 

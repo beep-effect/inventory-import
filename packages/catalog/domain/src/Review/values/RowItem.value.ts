@@ -13,7 +13,7 @@ import { $I } from "../../internal/identity.ts"
 import { RowPart } from "./RowPart.value.ts"
 
 /**
- * The review's RowItem record.
+ * One item held by a row of the file.
  *
  * **Details**
  *

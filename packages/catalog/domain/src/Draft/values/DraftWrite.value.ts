@@ -33,7 +33,7 @@ import { InputPlace } from "./InputPlace.value.ts"
  *
  * **Details**
  *
- * Which kind of input a write is.
+ *
  *
  * @category models
  */

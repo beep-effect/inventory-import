@@ -35,7 +35,7 @@ import {
 /**
  * The English projection used by outstanding plans and digests.
  *
- * @category models
+ * @category constants
  */
 export const fitted = fitReasonText(englishWords)
 /** The sentence-length limit used when fitting reasons into a Confirm plan. */
@@ -43,7 +43,7 @@ export {
   /**
    * The sentence-length limit used when fitting reasons into a Confirm plan.
    *
-   * @category models
+   * @category constants
    */
   maxSentence
 } from "@inventory/catalog-contract/Import/RowReason.catalog"

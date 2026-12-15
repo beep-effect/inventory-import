@@ -15,7 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * One item of a row that contains several items.
+ * `number` counts the row's items from 1 up to `maxPart`. `label` is the file's own word for the item.
  *
  * @category models
  */

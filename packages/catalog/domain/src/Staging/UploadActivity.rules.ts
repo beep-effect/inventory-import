@@ -11,7 +11,7 @@ import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 /**
  * The words recorded in Activity when the upload becomes a draft.
  *
- * @category formatting
+ * @category constructors
  */
 export const uploadedLine = (input: { readonly fileName: string; readonly rowCount: number }) => ({
   fact: O.some(ActivityFact.cases.Uploaded.make({ fileName: input.fileName, rows: input.rowCount })),

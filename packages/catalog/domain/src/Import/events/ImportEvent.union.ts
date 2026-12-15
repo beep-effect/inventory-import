@@ -40,7 +40,9 @@ import * as SuggestionRecorded from "./SuggestionRecorded.event.ts"
  * import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
  * import * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/SuggestionRecorded.event"
  *
- * type Recorded = S.Schema.Type<(typeof Import.definition.events)[number]>
+ * import { ImportEvent } from "@inventory/catalog-domain/Import/events/ImportEvent.union"
+ *
+ * type Recorded = S.Schema.Type<typeof ImportEvent>
  * const whoActed = (event: Recorded): string =>
  *   S.is(ActCounted.Event)(event) ? event.actor : "by" in event ? event.by : "server"
  *

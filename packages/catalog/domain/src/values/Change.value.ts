@@ -19,7 +19,7 @@ import { $I } from "../internal/identity.ts"
  *
  * **Details**
  *
- * A change named by its number, or 0 for none.
+ * A `Level`'s `change` also uses -1 for a level let go.
  *
  * @category models
  */

@@ -15,7 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * An upload that has not finished: who started it, what file, and how many rows in how many pieces will follow.
+ * An upload that has not finished: its id, what file, and how many rows in how many pieces will follow.
  *
  * @category models
  */
