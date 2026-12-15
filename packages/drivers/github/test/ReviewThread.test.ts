@@ -27,11 +27,12 @@ import {
   isOutstanding,
   outstanding
 } from "@beep/github/ReviewThread"
+import { providedBy } from "@beep/layer-tests/ProvidedBy"
 
 import type { ScriptedFetch } from "./support/fixtures.ts"
 import { defectMessage } from "./support/fixtures.ts"
 import { REPO } from "./support/harness.ts"
-import { appendTo, callAt, overLayer, requestedAt, resourceCase, sentBody } from "./support/services.ts"
+import { appendTo, callAt, requestedAt, resourceCase, sentBody } from "./support/services.ts"
 
 const wireComment = (overrides?: Record<string, unknown>): Record<string, unknown> => ({
   id: "PRRC_1",
@@ -122,7 +123,7 @@ const collectorOf = (warn: (warning: Warning) => void): Layer.Layer<never> =>
   ])
 
 const withFixtures = <A, E>(run: ThreadRun<A, E>): Effect.Effect<A, E> =>
-  overLayer(
+  providedBy(
     ReviewThread.pipe(Effect.flatMap(run.use)),
     ReviewThread.layer.pipe(
       Layer.provideMerge(Layer.mergeAll(GitHubClient.layerFixture(run.fixtures), Repo.layer(REPO))),
@@ -398,7 +399,7 @@ describe("ReviewThread.listByNodeId", () => {
         },
         record: appendTo(requested)
       }
-      const read = yield* overLayer(
+      const read = yield* providedBy(
         ReviewThread.pipe(Effect.flatMap((threads) => threads.listByNodeId("PR_kwDO"))),
         ReviewThread.layer.pipe(Layer.provide(GitHubClient.layerFixture(fixtures)))
       )

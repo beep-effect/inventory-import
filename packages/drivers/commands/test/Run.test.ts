@@ -28,10 +28,10 @@ import {
 } from "@beep/commands/Run"
 import type { ScriptCompletion, SpawnScript } from "@beep/commands/ScriptedSpawner"
 import { ScriptedSpawner } from "@beep/commands/ScriptedSpawner"
+import { providedBy } from "@beep/layer-tests/ProvidedBy"
 
 import { OutputTooLarge } from "../src/internal/capture.ts"
 import { $I } from "../src/internal/identity.ts"
-import { providedBy } from "./support/providedBy.ts"
 
 const tool = ChildProcess.make("tool", [])
 

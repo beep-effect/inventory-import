@@ -13,9 +13,9 @@ import * as S from "effect/Schema"
 import * as ChildProcess from "effect/process/ChildProcess"
 
 import { ExecContext, Launcher, LauncherPrefixes, LocalExec, LocalExecError } from "@beep/commands/LocalExec"
+import { providedBy } from "@beep/layer-tests/ProvidedBy"
 
 import { argv } from "./support/argv.ts"
-import { providedBy } from "./support/providedBy.ts"
 
 describe("LocalExec.prefixes", () => {
   it("knows each package manager's exec, dlx and script-runner argv", () => {

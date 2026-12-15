@@ -14,12 +14,12 @@ import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { providedBy } from "@beep/layer-tests/ProvidedBy"
 import { roundTrips } from "@beep/schema-tests/RoundTrips"
 import type { XdgShape } from "@beep/xdg/Xdg"
 import { Xdg, XdgEnvError, XdgPaths, XdgPlatform } from "@beep/xdg/Xdg"
 
 import { fcRuns } from "./support/fcRuns.ts"
-import { providedBy } from "./support/layers.ts"
 
 const parse = Effect.fnUntraced(function* (text: string): Effect.fn.Return<XdgShape, XdgEnvError> {
   return yield* Xdg.useSync(identity).pipe(

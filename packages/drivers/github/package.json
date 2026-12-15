@@ -63,6 +63,7 @@
   },
   "devDependencies": {
     "@beep/import-graph": "workspace:*",
+    "@beep/layer-tests": "workspace:*",
     "@beep/schema-tests": "workspace:*",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",

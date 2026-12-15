@@ -10,8 +10,7 @@ import * as ChildProcess from "effect/process/ChildProcess"
 
 import { CommandFailedError, CommandFailureKind, CommandOutputError, CommandOutputKind, Run } from "@beep/commands/Run"
 import { ScriptedSpawner } from "@beep/commands/ScriptedSpawner"
-
-import { providedBy } from "./support/providedBy.ts"
+import { providedBy } from "@beep/layer-tests/ProvidedBy"
 
 it("failure rendering handles missing causes, empty streams, stdout fallback and truncation", () => {
   const error = CommandFailedError.make({ kind: CommandFailureKind.Enum.Spawn, command: "tool", args: [] })

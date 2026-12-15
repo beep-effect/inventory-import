@@ -15,9 +15,9 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { CommandFailedError, CommandFailureKind, Run } from "@beep/commands/Run"
+import { providedBy } from "@beep/layer-tests/ProvidedBy"
 
 import { $I } from "../../src/internal/identity.ts"
-import { providedBy } from "../support/providedBy.ts"
 
 const noopFileSystemWithoutCwd = FileSystem.layerNoop({})
 const Platform = NodeChildProcessSpawner.layer.pipe(

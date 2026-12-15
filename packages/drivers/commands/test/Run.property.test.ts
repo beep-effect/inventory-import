@@ -9,12 +9,12 @@ import * as ChildProcess from "effect/process/ChildProcess"
 
 import { CommandFailedError, CommandOutput, CommandOutputError, Run, RunOptions } from "@beep/commands/Run"
 import { ScriptedSpawner } from "@beep/commands/ScriptedSpawner"
+import { providedBy } from "@beep/layer-tests/ProvidedBy"
 import { roundTrips } from "@beep/schema-tests/RoundTrips"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../src/internal/identity.ts"
 import { fcRuns } from "./support/fcRuns.ts"
-import { providedBy } from "./support/providedBy.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 

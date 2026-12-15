@@ -7,8 +7,7 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { ScriptedSpawner } from "@beep/commands/ScriptedSpawner"
-
-import { providedBy } from "./support/providedBy.ts"
+import { providedBy } from "@beep/layer-tests/ProvidedBy"
 
 it.effect("scripted handles accept kill, drain additional input fds and expose empty output fds", () => {
   const spawner = ScriptedSpawner.make(() => ({ stdout: "out", stderr: "err" }))

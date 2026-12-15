@@ -19,8 +19,7 @@ import {
   ToolResolutionFailure,
   ToolVersionMismatchError
 } from "@beep/commands/ToolDiscovery"
-
-import { providedBy } from "./support/providedBy.ts"
+import { providedBy } from "@beep/layer-tests/ProvidedBy"
 
 it.effect(
   "test double members defect by name and layerTest applies overrides",

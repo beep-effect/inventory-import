@@ -21,11 +21,12 @@ import {
   transformSecurityAndAnalysis
 } from "@beep/github/GitHubRepository"
 import { Repo } from "@beep/github/Repo"
+import { providedBy } from "@beep/layer-tests/ProvidedBy"
 import { deliberatelyInvalid } from "@beep/schema-tests/DeliberatelyInvalid"
 
 import { repositoryFixture, userFixture } from "./support/fixtures.ts"
 import { REPO } from "./support/harness.ts"
-import { appendTo, overLayer, requestedAt, resourceCase } from "./support/services.ts"
+import { appendTo, requestedAt, resourceCase } from "./support/services.ts"
 
 /** The recorded responses a run answers from: single requests and GraphQL documents. */
 type RunFixtures = Pick<GitHubFixtures.Encoded, "graphql" | "request">
@@ -53,7 +54,7 @@ const run: {
         Layer.mergeAll(GitHubClient.layerFixture({ ...fixtures, record: appendTo(requested) }), Repo.layer(REPO))
       )
     )
-    const value = yield* self.pipe(overLayer(layer))
+    const value = yield* self.pipe(providedBy(layer))
     const rest = A.filter(requested, (call) => call.kind !== "graphql")
     return { value, requested, routes: A.map(rest, (call) => call.route) }
   })

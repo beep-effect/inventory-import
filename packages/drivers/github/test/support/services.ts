@@ -232,27 +232,6 @@ export const encodedAll = <A, I>(schema: S.ConstraintCodec<A, I>) => {
 }
 
 /**
- * Run `effect` over `layer`, built for this run alone and released when the run ends.
- *
- * **Details**
- *
- * The layer is built in a scope of its own, so a test that needs a layer of its making (a fixture client, a logger
- * that collects warnings) provides it without `Effect.provide`, which would leave the layer's lifetime to the
- * caller's scope.
- *
- * @category combinators
- */
-export const overLayer: {
-  <I, LE>(layer: Layer.Layer<I, LE>): <A, E>(effect: Effect.Effect<A, E, I>) => Effect.Effect<A, E | LE>
-  <A, E, I, LE>(effect: Effect.Effect<A, E, I>, layer: Layer.Layer<I, LE>): Effect.Effect<A, E | LE>
-} = dual(2, <A, E, I, LE>(effect: Effect.Effect<A, E, I>, layer: Layer.Layer<I, LE>): Effect.Effect<A, E | LE> =>
-  Layer.build(layer).pipe(
-    Effect.flatMap((context) => effect.pipe(Effect.provideContext(context))),
-    Effect.scoped
-  )
-)
-
-/**
  * An effect that needs a `Repo` given {@link REPO}, for a double's member checked outside a layer.
  *
  * @category combinators

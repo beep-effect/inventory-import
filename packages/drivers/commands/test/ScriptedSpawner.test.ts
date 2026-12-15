@@ -17,9 +17,9 @@ import * as TestClock from "effect/testing/TestClock"
 
 import { CommandFailedError, CommandFailureKind, CommandOutput, CommandOutputError, Run } from "@beep/commands/Run"
 import { ScriptCompletion, ScriptResult, ScriptedSpawner, SpawnRecord } from "@beep/commands/ScriptedSpawner"
+import { providedBy } from "@beep/layer-tests/ProvidedBy"
 
 import { fcRuns } from "./support/fcRuns.ts"
-import { providedBy } from "./support/providedBy.ts"
 
 const tool = ChildProcess.make("tool", [])
 

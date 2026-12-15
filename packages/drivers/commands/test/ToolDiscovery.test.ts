@@ -22,8 +22,7 @@ import {
   ToolResolutionFailure,
   ToolVersionMismatchError
 } from "@beep/commands/ToolDiscovery"
-
-import { providedBy } from "./support/providedBy.ts"
+import { providedBy } from "@beep/layer-tests/ProvidedBy"
 
 const pnpmLocal = LocalExec.layerContext(
   ExecContext.make({

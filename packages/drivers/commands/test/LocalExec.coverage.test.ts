@@ -4,8 +4,7 @@ import * as Effect from "effect/Effect"
 import * as ChildProcess from "effect/process/ChildProcess"
 
 import { ExecContext, LocalExec, LocalExecError } from "@beep/commands/LocalExec"
-
-import { providedBy } from "./support/providedBy.ts"
+import { providedBy } from "@beep/layer-tests/ProvidedBy"
 
 it.effect(
   "empty launcher prefixes preserve argv and optionally set cwd",

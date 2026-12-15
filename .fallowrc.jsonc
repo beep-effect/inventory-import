@@ -249,6 +249,8 @@
       "packages/foundation/primitive/types/tsconfig.test.json",
       "packages/foundation/testing/import-graph/tsconfig.json",
       "packages/foundation/testing/import-graph/tsconfig.test.json",
+      "packages/foundation/testing/layer-tests/tsconfig.json",
+      "packages/foundation/testing/layer-tests/tsconfig.test.json",
       "packages/foundation/testing/memory-file-system/tsconfig.json",
       "packages/foundation/testing/memory-file-system/tsconfig.test.json",
       "packages/foundation/testing/schema-tests/tsconfig.json",
