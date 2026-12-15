@@ -86,7 +86,7 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
       yield* client.items
         .edit({
           params: { id: pageIdOf({ organizationId: "org_prairie", sku: insert.sku }) },
-          payload: ItemEdit.make(Struct.assign(insert, { name: "Oak Foam Insert, edited" }))
+          payload: ItemEdit.make(Struct.assign(Struct.omit(insert, ["shelfCode"]), { name: "Oak Foam Insert, edited" }))
         })
         .pipe(marcus)
       // Confirm, pressed on the preview read before the edit.

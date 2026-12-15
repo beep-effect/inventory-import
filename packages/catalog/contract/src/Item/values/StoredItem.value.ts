@@ -40,9 +40,9 @@ export class StoredItem extends S.Opaque<StoredItem, { readonly brand: unique sy
     ),
     shelfCode: ShelfCode.pipe(
       S.annotateKey({ description: "The shelf code, omitted when no code is set" }),
-      S.annotateKey(noTerm("Deferred", "warehouse")),
       S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey(noTerm("Deferred", "warehouse"))
     ),
     createdAt: Instant.pipe(
       S.annotateKey({ description: "When the import created the item" }),

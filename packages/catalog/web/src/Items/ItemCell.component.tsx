@@ -236,10 +236,16 @@ export const ItemCellAisleLabel = ({ row }: ItemCellAisleLabelProps) =>
     onSome: (label) => <span className="truncate">{label}</span>
   })
 /**
+ * The inventory row supplying the shelf code cell.
+ * @category models
+ */
+export type ItemCellShelfCodeProps = ItemCellRow
+
+/**
  * Show the item's shelf code or mark it as unset.
  * @category constructors
  */
-export const ItemCellShelfCode = ({ row }: ItemCellRow) =>
+export const ItemCellShelfCode = ({ row }: ItemCellShelfCodeProps) =>
   O.match(row.original.shelfCode, {
     onNone: () => <NotSet />,
     onSome: (code) => <span className="truncate">{code}</span>

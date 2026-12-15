@@ -453,7 +453,9 @@ describe("an import, over the twins", () => {
         yield* items
           .edit({
             params: { id: replaced.value.id },
-            payload: ItemEdit.make(Struct.assign(replaced.value, { name: "Oak Crate XL, edited" }))
+            payload: ItemEdit.make(
+              Struct.assign(Struct.omit(replaced.value, ["shelfCode"]), { name: "Oak Crate XL, edited" })
+            )
           })
           .pipe(as(dana))
         const replacementOnly = yield* store.takeBackCounts(second.id, marcus.organizationId)
@@ -461,7 +463,9 @@ describe("an import, over the twins", () => {
         yield* items
           .edit({
             params: { id: created.value.id },
-            payload: ItemEdit.make(Struct.assign(created.value, { name: "Pine Crate, edited" }))
+            payload: ItemEdit.make(
+              Struct.assign(Struct.omit(created.value, ["shelfCode"]), { name: "Pine Crate, edited" })
+            )
           })
           .pipe(as(dana))
         const bothEdited = yield* pipe(second.id, store.takeBackCounts(marcus.organizationId))
@@ -874,13 +878,22 @@ layer(App)("stock-only edits", (it) => {
       const read = Effect.map(stored, (all) => O.getOrThrow(A.findFirst(all, (item) => item.id === crate.id)))
       const params = { id: crate.id }
       const sameCost = BigDecimal.fromStringUnsafe("12.5000")
-      yield* items.edit({ params, payload: ItemEdit.make(Struct.assign(crate, { unitCost: sameCost })) }).pipe(as(dana))
+      yield* items
+        .edit({
+          params,
+          payload: ItemEdit.make(Struct.assign(Struct.omit(crate, ["shelfCode"]), { unitCost: sameCost }))
+        })
+        .pipe(as(dana))
       expect((yield* read).revision).toBe(crate.revision)
       const unitCost = BigDecimal.fromStringUnsafe("12.75")
-      yield* items.edit({ params, payload: ItemEdit.make(Struct.assign(crate, { unitCost })) }).pipe(as(dana))
+      yield* items
+        .edit({ params, payload: ItemEdit.make(Struct.assign(Struct.omit(crate, ["shelfCode"]), { unitCost })) })
+        .pipe(as(dana))
       const cost = yield* read
       expect([BigDecimal.format(cost.unitCost), cost.revision]).toEqual(["12.75", crate.revision + 1])
-      const payload = ItemEdit.make(Struct.assign(cost, { quantityOnHand: cost.quantityOnHand + 1 }))
+      const payload = ItemEdit.make(
+        Struct.assign(Struct.omit(cost, ["shelfCode"]), { quantityOnHand: cost.quantityOnHand + 1 })
+      )
       yield* items.edit({ params, payload }).pipe(as(dana))
       const quantity = yield* read
       expect([quantity.quantityOnHand, quantity.revision]).toEqual([cost.quantityOnHand + 1, cost.revision + 1])
@@ -940,7 +953,7 @@ layer(App)("an item's edit, sent to the catalog's model", (it) => {
       })
       const items = yield* itemsEndpoints.pipe(Effect.provideService(ItemCommands, model))
       const params = { id: crate.id }
-      const payload = ItemEdit.make(Struct.assign(crate, { name: "Oak Crate, told" }))
+      const payload = ItemEdit.make(Struct.assign(Struct.omit(crate, ["shelfCode"]), { name: "Oak Crate, told" }))
       const d1Row = Effect.flatMap(storedOfActor().pipe(as(marcus)), (all) =>
         Effect.fromOption(A.findFirst(all, (item) => item.id === crate.id))
       )
@@ -1194,7 +1207,7 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
       yield* items
         .edit({
           params: { id: kept.id },
-          payload: ItemEdit.make(Struct.assign(kept, { name: "Oak Crate, edited" }))
+          payload: ItemEdit.make(Struct.assign(Struct.omit(kept, ["shelfCode"]), { name: "Oak Crate, edited" }))
         })
         .pipe(as(marcus))
       yield* imports.takeBack({ params, payload: takeBackPress() }).pipe(as(marcus))

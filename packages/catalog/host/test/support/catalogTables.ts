@@ -177,6 +177,7 @@ export const catalogFixtures = {
     dimensions: null,
     vendors: "[]",
     aisleLabel: null,
+    shelfCode: null,
     importId: id,
     batchId: id,
     sourceRow: 1,
@@ -259,6 +260,7 @@ export const catalogFixtures = {
     fields: "{}",
     version: "v1",
     aisle: "",
+    shelfCode: "",
     createdAt: at,
     revision: 1
   },

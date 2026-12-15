@@ -185,11 +185,11 @@ export const heldAisle = () => ({
 })
 
 /**
- * The shelf code held by an item, with empty text for a shelf code that has never been set or was cleared.
+ * The shelf code, with empty text when unset
  * @category models
  */
 export const ShelfCodeText = S.String.check(S.isMaxLength(64)).pipe(
-  $I.annotate("ShelfCodeText", { description: "The shelf code; empty when unset" })
+  $I.annotate("ShelfCodeText", { description: "The shelf code, with empty text when unset" })
 )
 export type ShelfCodeText = typeof ShelfCodeText.Type
 export declare namespace ShelfCodeText {
@@ -206,7 +206,7 @@ export declare namespace ShelfCodeText {
  */
 export const heldShelfCode = () => ({
   shelfCode: ShelfCodeText.pipe(
-    S.annotateKey({ description: "The shelf code; empty when unset" }),
+    S.annotateKey({ description: "The shelf code, with empty text when unset" }),
     S.withConstructorDefault(Effect.succeed("")),
     S.withDecodingDefaultTypeKey(Effect.succeed(""))
   )

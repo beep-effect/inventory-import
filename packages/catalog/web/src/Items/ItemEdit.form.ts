@@ -312,12 +312,16 @@ export declare namespace EditedItem {
  * @category models
  */
 const editValues = {
-  decode: ({ isActive, discontinuedOn, ...read }: Pick<ItemBoxes, keyof ItemBoxes.Encoded>) =>
-    EditedItem.makeEffect({ ...read, stocking: stockingOf({ isActive, discontinuedOn }) }),
-  encode: ({ stocking, ...edited }: EditedItem) =>
+  decode: ({ isActive, discontinuedOn, shelfCode, ...read }: Pick<ItemBoxes, keyof ItemBoxes.Encoded>) =>
+    EditedItem.makeEffect({
+      ...read,
+      shelfCode: O.some(shelfCode),
+      stocking: stockingOf({ isActive, discontinuedOn })
+    }),
+  encode: ({ stocking, shelfCode, ...edited }: EditedItem) =>
     ItemBoxes.makeEffect({
       ...edited,
-      shelfCode: edited.shelfCode ?? O.none(),
+      shelfCode: O.flatten(shelfCode),
       isActive: isActive(stocking),
       discontinuedOn: discontinuedOn(stocking)
     })

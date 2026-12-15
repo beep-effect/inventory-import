@@ -24,6 +24,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 import { ItemEdit, maxDescriptionLength } from "@inventory/catalog-contract/Item/Item.read"
 import { maxAisleLabelLength } from "@inventory/catalog-contract/Item/values/AisleLabel.value"
 import { Count } from "@inventory/catalog-contract/Item/values/Count.value"
+import { maxShelfCodeLength } from "@inventory/catalog-contract/Item/values/ShelfCode.value"
 import { active, discontinued, inactive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
@@ -162,11 +163,10 @@ describe("the item form against the recorded reader verdicts", () => {
               return Effect.succeed(["problems", A.sort(R.toEntries(problems.fields), byField)])
             },
             onSuccess: (edited) =>
-              // The aisle label and the SKU came after the fingerprint: they are left out of it and asserted on their
-              // own (the SKU here, as given; the aisle label below).
+              // The aisle label, shelf code and SKU have their own assertions outside this recorded fingerprint.
               ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(edited, { revision, sku }))).pipe(
                 Effect.tap((wire) => Effect.sync(() => expect(wire.sku).toBe(sku))),
-                Effect.map((wire) => ["edit", Struct.omit(wire, ["aisleLabel", "sku"])])
+                Effect.map((wire) => ["edit", Struct.omit(wire, ["aisleLabel", "shelfCode", "sku"])])
               )
           })
         }),
@@ -244,8 +244,8 @@ describe("a stored item's boxes against formOf", () => {
         items,
         Effect.fnUntraced(function* (item): Effect.fn.Return<unknown, S.SchemaError> {
           const boxes = yield* boxesOf(item)
-          // The aisle label box came after the fingerprint: it is left out of it and asserted on its own below.
-          return A.sort(R.toEntries(Struct.omit(boxes, ["aisleLabel"])), byField)
+          // The aisle label and shelf code have their own assertions below.
+          return A.sort(R.toEntries(Struct.omit(boxes, ["aisleLabel", "shelfCode"])), byField)
         }),
         { concurrency: 1 }
       )
@@ -261,7 +261,9 @@ describe("a stored item's boxes against formOf", () => {
           const boxes = yield* boxesOf(item)
           const edited = yield* Effect.fromResult(itemEditForm.read(boxes))
           const back = yield* ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(edited, { revision, sku: item.sku })))
-          const asStored = yield* ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(item, { revision })))
+          const asStored = yield* ItemEdit.encodeEffect(
+            ItemEdit.make(Struct.assign(item, { revision, shelfCode: O.some(item.shelfCode) }))
+          )
           expect(back).toEqual(asStored)
         }),
         { concurrency: 1, discard: true }
@@ -322,6 +324,31 @@ describe("the item form's sentences", () => {
       const edited = yield* Effect.fromResult(itemEditForm.read(boxes))
       expect(edited.aisleLabel).toEqual(O.some("Aisle 12, bay 4"))
       expect((yield* boxesOf(stored)).aisleLabel).toBe("")
+    })
+  )
+
+  it("reports an overlong shelf code at its box", () => {
+    expect(fields({ shelfCode: Str.repeat(maxShelfCodeLength + 1)("x") })).toEqual({
+      shelfCode: "Shelf code can hold up to 64 characters. Shorten it."
+    })
+    expect(fields({ shelfCode: Str.repeat(maxShelfCodeLength)("x") })).toEqual({})
+  })
+
+  it.effect(
+    "opens the stored shelf code, sends it trimmed, and sends null when cleared",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Problems> {
+      const coded = StoredItem.make(Struct.assign(stored, { shelfCode: O.some("B-04") }))
+      const boxes = yield* boxesOf(coded)
+      expect(boxes.shelfCode).toBe("B-04")
+      expect((yield* boxesOf(stored)).shelfCode).toBe("")
+
+      const edited = yield* Effect.fromResult(itemEditForm.read({ ...boxes, shelfCode: "  B-04  " }))
+      const saved = yield* ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(edited, { revision, sku })))
+      expect(saved.shelfCode).toBe("B-04")
+
+      const cleared = yield* Effect.fromResult(itemEditForm.read({ ...boxes, shelfCode: "" }))
+      const clearedWire = yield* ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(cleared, { revision, sku })))
+      expect(clearedWire.shelfCode).toBeNull()
     })
   )
 

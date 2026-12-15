@@ -458,7 +458,9 @@ layer(fixture)("the D1 Items store and edit endpoint", (it) => {
       assertTrue(O.isSome(target), "the edit target must exist")
       const original = target.value
       const params = { id: original.id }
-      const payload = ItemEdit.make(Struct.assign(original, { name: "Steel Bracket, checked" }))
+      const payload = ItemEdit.make(
+        Struct.assign(Struct.omit(original, ["shelfCode"]), { name: "Steel Bracket, checked" })
+      )
       const edited = yield* items.edit({ params, payload })
       const retry = yield* items.edit({ params, payload })
       const stale = yield* items
@@ -509,7 +511,9 @@ layer(fixture)("the D1 Items store and edit endpoint", (it) => {
       const listed = yield* storedItems()
       const target = A.findFirst(listed, (item) => item.id === id)
       assertTrue(O.isSome(target), "the edit target must exist before take-back")
-      const payload = ItemEdit.make(Struct.assign(target.value, { name: "Edit from an open tab" }))
+      const payload = ItemEdit.make(
+        Struct.assign(Struct.omit(target.value, ["shelfCode"]), { name: "Edit from an open tab" })
+      )
       const line = yield* audit("Took back an import")
       const taken = yield* imports.takeBack(
         TakeBackWrite.make({
@@ -548,7 +552,9 @@ layer(fixture)("the D1 Items store and edit endpoint", (it) => {
       assertNone(target.aisleLabel)
       const labelled = yield* items.edit({
         params: { id: target.id },
-        payload: ItemEdit.make(Struct.assign(target, { aisleLabel: O.some("Aisle 12, bay 4") }))
+        payload: ItemEdit.make(
+          Struct.assign(Struct.omit(target, ["shelfCode"]), { aisleLabel: O.some("Aisle 12, bay 4") })
+        )
       })
       assertSome(labelled.aisleLabel, "Aisle 12, bay 4")
       // Read again from D1, as a reload does.
@@ -557,7 +563,7 @@ layer(fixture)("the D1 Items store and edit endpoint", (it) => {
       assertSome(reread.aisleLabel, "Aisle 12, bay 4")
       const cleared = yield* items.edit({
         params: { id: target.id },
-        payload: ItemEdit.make(Struct.assign(labelled, { aisleLabel: O.none() }))
+        payload: ItemEdit.make(Struct.assign(Struct.omit(labelled, ["shelfCode"]), { aisleLabel: O.none() }))
       })
       assertNone(cleared.aisleLabel)
       const stored =

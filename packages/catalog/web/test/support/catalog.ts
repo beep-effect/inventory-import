@@ -283,9 +283,9 @@ export const itemOnTheModel = Effect.fn("test.itemOnTheModel")(function* (
     if (held.id !== params.id) return yield* missing
     const edited = withEdit(held, payload)
     const text = yield* fieldsText(edited)
-    const { aisle } = yield* S.decodeEffect(S.Struct({ aisle: ItemRow.fields.aisle }))(
-      R.getSomes({ aisle: edited.aisleLabel })
-    ).pipe(Effect.orDie)
+    const { aisle, shelfCode } = yield* S.decodeEffect(
+      S.Struct({ aisle: ItemRow.fields.aisle, shelfCode: ItemRow.fields.shelfCode })
+    )(R.getSomes({ aisle: edited.aisleLabel, shelfCode: edited.shelfCode })).pipe(Effect.orDie)
     // Each send is its own command: a refused edit made on a revision is never answered as another one's receipt.
     const sent = yield* sends.pipe(Ref.getAndUpdate(Num.increment))
     yield* world.server
@@ -296,6 +296,7 @@ export const itemOnTheModel = Effect.fn("test.itemOnTheModel")(function* (
           expect: versionAt(payload.revision),
           fields: text,
           aisle,
+          shelfCode,
           version: versionAt(payload.revision + 1)
         },
         { commandId: `send/${sent}` }

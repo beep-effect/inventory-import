@@ -96,7 +96,7 @@ export declare namespace ItemRow {
    */
   export interface Encoded extends Omit<
     StoredItem.Encoded,
-    "stocking" | "lotTracked" | "tags" | "dimensions" | "vendors"
+    "stocking" | "lotTracked" | "tags" | "dimensions" | "vendors" | "shelfCode"
   > {
     readonly shelfCode?: string | null
     readonly isActive: 0 | 1

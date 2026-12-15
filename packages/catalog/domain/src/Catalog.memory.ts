@@ -384,7 +384,7 @@ export const ItemStoreMemory: Layer.Layer<ItemStore, never, CatalogMemoryRef> = 
             lotTracked: change.lotTracked,
             firstReceivedOn: change.firstReceivedOn,
             aisleLabel: change.aisleLabel,
-            shelfCode: change.shelfCode ?? stored.shelfCode,
+            shelfCode: O.isSome(change.shelfCode) ? change.shelfCode.value : stored.shelfCode,
             revision: stored.revision + 1
           })
           return [

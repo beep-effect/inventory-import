@@ -12,6 +12,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
@@ -103,13 +104,15 @@ export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol
         messageMissingKey: "Give the aisle label, or null for none."
       })
     ),
+    // Omitting the key preserves the code. Present null clears it, and present text sets it.
     shelfCode: S.String.pipe(
       S.decodeTo(
         S.String.check(S.isMinLength(1), S.isMaxLength(maxShelfCodeLength), S.isTrimmed()),
         SchemaTransformation.trim()
       ),
-      nullAsNone({ description: "The shelf code; omit to keep the current code, or send null to clear it" }),
-      S.optionalKey
+      nullAsNone({ description: "Omit the shelf code to keep it, or send null to clear it" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe(
     $I.annotate("ItemEdit", {

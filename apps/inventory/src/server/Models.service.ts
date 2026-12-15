@@ -1231,7 +1231,12 @@ const pageOfSku = (sku: string): ItemQuery =>
 
 /** The item with the values an edit gives it: every value of the edit but the revision it was made on and the SKU. */
 const editedOf = (input: { readonly item: StoredItem; readonly edit: ItemEdit }): StoredItem =>
-  StoredItem.make(Struct.assign(input.item, Struct.omit(input.edit, ["revision", "sku"])))
+  StoredItem.make(
+    Struct.assign(input.item, {
+      ...Struct.omit(input.edit, ["revision", "sku", "shelfCode"]),
+      shelfCode: O.isSome(input.edit.shelfCode) ? input.edit.shelfCode.value : input.item.shelfCode
+    })
+  )
 
 /**
  * Sends a person's edit of one item to the catalog's model as `EditItem`, as the person making the request, and answers

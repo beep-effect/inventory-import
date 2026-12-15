@@ -153,7 +153,7 @@ const typed = itemEditForm.blank({
   firstReceivedOn: "",
   discontinuedOn: ""
 })
-const edit = ItemEdit.make(Struct.assign(item, { name: "Hex bolt M6 × 16", revision: 3 }))
+const edit = ItemEdit.make(Struct.assign(Struct.omit(item, ["shelfCode"]), { name: "Hex bolt M6 × 16", revision: 3 }))
 const opened = { ...typed, name: item.name, unitCost: "0.19" }
 const save = ItemSave.make({ base: item, edit, opened, typed })
 
@@ -545,7 +545,9 @@ describe("an item edited again after its save has answered, before the table is 
         editItemOf(id),
         ItemSave.make({
           base: first,
-          edit: ItemEdit.make(Struct.assign(first, { name: "Hex bolt M6 × 16", revision: first.revision })),
+          edit: ItemEdit.make(
+            Struct.assign(Struct.omit(first, ["shelfCode"]), { name: "Hex bolt M6 × 16", revision: first.revision })
+          ),
           opened,
           typed
         })
@@ -577,7 +579,9 @@ describe("an item edited again after its save has answered, before the table is 
         Closed: () => Effect.die(Invariant.make({ message: "the test opened the editor" })),
         Open: (editor) => Effect.succeed(editor.base)
       })
-      const again = ItemEdit.make(Struct.assign(base, { name: "Hex bolt M6 × 20", revision: base.revision }))
+      const again = ItemEdit.make(
+        Struct.assign(Struct.omit(base, ["shelfCode"]), { name: "Hex bolt M6 × 20", revision: base.revision })
+      )
       registry.set(editItemOf(id), ItemSave.make({ base: StoredItem.make(base), edit: again, opened, typed }))
       yield* saveOut(true)
       yield* TestClock.adjust("1 millis")

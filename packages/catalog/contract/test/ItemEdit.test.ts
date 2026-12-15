@@ -63,11 +63,11 @@ describe("the item edit request", () => {
     "keeps omission distinct from clearing a shelf code and trims a supplied code",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SchemaIssue.Issue> {
       const omitted = yield* decoding.decodeUnknownEffect(wire)
-      expect(omitted.shelfCode).toBeUndefined()
+      assertNone(omitted.shelfCode)
       const cleared = yield* decoding.decodeUnknownEffect({ ...wire, shelfCode: null })
-      expect(cleared.shelfCode).toEqual(O.none())
+      assertSome(cleared.shelfCode, O.none())
       const coded = yield* decoding.decodeUnknownEffect({ ...wire, shelfCode: " B-04 " })
-      expect(coded.shelfCode).toEqual(O.some("B-04"))
+      assertSome(coded.shelfCode, O.some("B-04"))
     })
   )
 

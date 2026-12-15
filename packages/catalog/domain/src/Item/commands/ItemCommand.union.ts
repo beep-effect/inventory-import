@@ -9,10 +9,10 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 import type {
   Aisle,
-  ShelfCodeText,
   ConfirmKey,
   Fields,
   OrganizationKey,
+  ShelfCodeText,
   SkuKey,
   SourcePart,
   SourceRow,

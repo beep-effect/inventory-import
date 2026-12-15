@@ -15,7 +15,7 @@ import { $I } from "../../internal/identity.ts"
 export const maxShelfCodeLength = 64
 
 /**
- * The text of a shelf code, with space around it removed.
+ * The shelf code, from 1 to 64 characters
  * @category models
  */
 export const ShelfCode = S.String.check(S.isMinLength(1), S.isMaxLength(maxShelfCodeLength), S.isTrimmed()).pipe(

@@ -42,7 +42,7 @@ export const withEdit: {
    *   stocking: active, lotTracked: false, tags: [], firstReceivedOn: O.none(), dimensions: O.none(),
    *   vendors: [], createdAt: DateTime.makeUnsafe(0), createdBy: "Dana", revision: 3
    * })
-   * const edit = ItemEdit.make({ ...item, name: "Box of bolts", revision: 2 })
+   * const edit = ItemEdit.make({ ...item, shelfCode: O.none(), name: "Box of bolts", revision: 2 })
    *
    * withEdit(edit)(item).revision // => 3
    * ```
@@ -70,15 +70,16 @@ export const withEdit: {
    *   stocking: active, lotTracked: false, tags: [], firstReceivedOn: O.none(), dimensions: O.none(),
    *   vendors: [], createdAt: DateTime.makeUnsafe(0), createdBy: "Dana", revision: 3
    * })
-   * const edit = ItemEdit.make({ ...item, name: "Box of bolts", revision: 2 })
+   * const edit = ItemEdit.make({ ...item, shelfCode: O.none(), name: "Box of bolts", revision: 2 })
    *
    * withEdit(item, edit).name // => "Box of bolts"
    * ```
    */
   (item: StoredItem, edit: ItemEdit): StoredItem
 } = dual(2, (item: StoredItem, edit: ItemEdit): StoredItem => {
-  const { revision: _revision, sku: _sku, ...values } = edit
-  return StoredItem.make(Struct.assign(item, values))
+  const { revision: _revision, sku: _sku, shelfCode: shelfCodeChange, ...values } = edit
+  const shelfCode = O.isSome(shelfCodeChange) ? shelfCodeChange.value : item.shelfCode
+  return StoredItem.make(Struct.assign(item, { ...values, shelfCode }))
 })
 
 /**

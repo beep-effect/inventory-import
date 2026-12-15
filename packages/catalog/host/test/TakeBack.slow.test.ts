@@ -227,7 +227,7 @@ layer(stores)("D1 take-back", (it) => {
         const result = yield* items.edit(
           found.value.id,
           editor,
-          ItemEdit.make(Struct.assign(found.value, { name: "Edited shelf" }))
+          ItemEdit.make(Struct.assign(Struct.omit(found.value, ["shelfCode"]), { name: "Edited shelf" }))
         )
         assertTrue(EditOutcome.guards.Edited(result), "the edit must change the imported item")
       })
