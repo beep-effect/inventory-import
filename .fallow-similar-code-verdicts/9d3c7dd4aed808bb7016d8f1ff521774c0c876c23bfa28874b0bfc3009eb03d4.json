@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9d3c7dd4aed808bb7016d8f1ff521774c0c876c23bfa28874b0bfc3009eb03d4",
+  "review_key": "similar-code:review:v1:05e149efd1709b191c1dc28da9caea261325abb991d35a583ee4e5483c57eb6f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "getIsEditableTarget in @inventory/data-table (MenuKeys.rules.ts) delegates to isEditableElement, which also checks closest('[data-cell-editor]') to suppress menu shortcuts inside open cell editors, whereas getIsEditableTarget in @inventory/ui (data-table-utils.ts) only checks contentEditable and native input/textarea/select elements in the lower-layer design-system kit."
+}
