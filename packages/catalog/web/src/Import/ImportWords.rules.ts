@@ -53,7 +53,7 @@ export const wholeNumber = new Intl.NumberFormat()
  * leftToDecide({ decision: 24, cannot: 21, rows: 200 }) // => "24 of 200 rows need a decision, 21 cannot be imported"
  * ```
  *
- * @category getters
+ * @category formatting
  */
 export const leftToDecide = (progress: {
   readonly decision: number

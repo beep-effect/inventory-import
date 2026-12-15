@@ -48,7 +48,7 @@ const kindLabel =
 export type WhyFlaggedProps = { readonly rows: ReadonlyArray<ReviewRow>; readonly current: Review }
 
 /**
- * Every reason of each flagged row on screen, the rows named, counted by kind first.
+ * The still-open reasons of the flagged rows on screen, listed for a capped number of rows, the rows named, counted by kind first.
  *
  * @category constructors
  */

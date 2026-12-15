@@ -119,7 +119,7 @@ export const describe: {
 
 /**
  * Applies one change and returns the view after it, with the patch that takes it back. `opened` is the view as the
- * table opens, which "clear" returns to.
+ * table opens, whose column visibility "clear" returns to.
  *
  * @category combinators
  */

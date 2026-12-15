@@ -268,7 +268,7 @@ export const coveredAfter: {
 /**
  * Capture what the Review snapshot showed when the member pressed.
  *
- * @category getters
+ * @category constructors
  */
 export const queuePressOnReview = (input: {
   readonly importId: ImportId

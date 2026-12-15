@@ -56,6 +56,6 @@ export declare namespace Conversation {
 /**
  * A conversation before anything was asked.
  *
- * @category constructors
+ * @category constants
  */
 export const emptyConversation: Conversation = Conversation.empty

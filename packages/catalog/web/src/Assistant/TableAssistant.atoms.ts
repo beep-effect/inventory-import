@@ -38,7 +38,7 @@ export const conversationOf = perKey((key: string) =>
 /**
  * The conversation while nobody is known yet: nothing to keep.
  *
- * @category constructors
+ * @category constants
  */
 export const noConversation = Atom.make<Conversation>(Conversation.empty)
 
@@ -154,7 +154,7 @@ export const noLine: Atom.Atom<LastLine> = Atom.make<LastLine>({
  * One request to the table assistant, sent once: a model's answer is not asked for twice. The request comes built, as
  * the person typed it (`TableAssistant.component.tsx`).
  *
- * @category constants
+ * @category programs
  */
 export const askAssistant = apiRuntime.fn<ViewRequest>()((payload: ViewRequest) =>
   catalogApi.ask((api) => api.assistant.view({ payload }))
