@@ -242,6 +242,11 @@ export class Manifest extends S.Class<Manifest, { readonly brand: unique symbol 
       S.withConstructorDefault(Effect.succeed({})),
       S.withDecodingDefaultTypeKey(Effect.succeed({}))
     ),
+    bin: S.Record(S.String, S.String).pipe(
+      S.annotateKey({ description: "Executable names and their entry files" }),
+      S.withConstructorDefault(Effect.succeed({})),
+      S.withDecodingDefaultTypeKey(Effect.succeed({}))
+    ),
     exports: names.pipe(
       S.annotateKey({ description: "The export map, entry to target" }),
       S.withConstructorDefault(Effect.succeed({})),
@@ -290,6 +295,7 @@ export declare namespace Manifest {
     readonly workspaces?: ReadonlyArray<string>
     readonly scripts?: { readonly [x: string]: string }
     readonly imports?: { readonly [x: string]: unknown }
+    readonly bin?: { readonly [x: string]: string }
     readonly exports?: { readonly [x: string]: unknown }
     readonly dependencies?: { readonly [x: string]: unknown }
     readonly devDependencies?: { readonly [x: string]: unknown }

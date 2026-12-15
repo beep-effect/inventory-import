@@ -154,6 +154,15 @@ export declare namespace PackageName {
 }
 
 /**
+ * A single, nonblank opening paragraph for the package guide.
+ *
+ * @category schemas
+ */
+export const PackageDescription = S.Trim.check(S.isPattern(/^[^\r\n]+$/)).pipe(
+  $I.annotate("PackageDescription", { description: "When to use the package, on one line" })
+)
+
+/**
  * The flags for a package scaffolding request
  *
  * **Details**
@@ -181,11 +190,7 @@ export class PackageRequest extends S.Opaque<PackageRequest, { readonly brand: u
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
-    description: S.String.pipe(
-      S.annotateKey({ description: "The manifest's description, when one is given" }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    ),
+    description: PackageDescription.pipe(S.annotateKey({ description: "When to use this package" })),
     dryRun: S.Boolean.pipe(
       S.annotateKey({ description: "Print what would be written, and write nothing" }),
       S.withConstructorDefault(Effect.succeed(false)),
@@ -205,7 +210,7 @@ export declare namespace PackageRequest {
     readonly layer?: LayerName.Encoded
     readonly kind?: FoundationKind.Encoded
     readonly module?: string
-    readonly description?: string
+    readonly description: string
     readonly dryRun?: boolean
   }
 }

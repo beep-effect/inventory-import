@@ -204,17 +204,12 @@ const rootEdits = Effect.fn("CreatePackage.rootEdits")(function* (
 })
 
 /** What is left to a person, said and not edited: who depends on it, the app's wiring, CI and the layout docs. */
-const nextSteps = (input: {
-  readonly target: PackageTarget
-  readonly description: O.Option<string>
-}): ReadonlyArray<CreatePackageFinding> => {
+const nextSteps = (input: { readonly target: PackageTarget }): ReadonlyArray<CreatePackageFinding> => {
   const name = PackageTarget.packageNameOf(input.target)
   const folder = PackageTarget.folderOf(input.target)
   return A.map(
     A.flatten<ReadonlyArray<ReadonlyArray<string>>>([
-      O.isNone(input.description)
-        ? [`say what it holds in the description of ${folder}/package.json, once it holds something`]
-        : [],
+      [`replace the smoke test in ${folder}/README.md with a usage example when the first public entry appears`],
       O.match(moduleOf(input.target), {
         onNone: () => [],
         onSome: (module) => [
@@ -261,7 +256,7 @@ export const createPackage: {
    * import { PackageRequest } from "./CreatePackage.schema.ts"
    * import { inTree } from "../../../test/support/tree.ts"
    *
-   * const request = PackageRequest.make({ name: "stripe", family: "drivers" })
+   * const request = PackageRequest.make({ name: "stripe", family: "drivers", description: "Charge a card." })
    * const unused = Effect.die("A refused package should not invoke the install or formatter")
    * const tools = { install: unused, format: () => unused }
    * const tree = { "packages/drivers/stripe/notes.md": "keep this file" }
@@ -282,7 +277,7 @@ export const createPackage: {
    * import { PackageRequest } from "./CreatePackage.schema.ts"
    * import { inTree, json } from "../../../test/support/tree.ts"
    *
-   * const request = PackageRequest.make({ name: "stripe", family: "drivers" })
+   * const request = PackageRequest.make({ name: "stripe", family: "drivers", description: "Charge a card." })
    * const unused = Effect.die("A refused package should not invoke the install or formatter")
    * const tools = { install: unused, format: () => unused }
    * const tree = { "packages/old/package.json": json({ name: "@beep/stripe" }) }
@@ -311,7 +306,10 @@ export const createPackage: {
       (cause) => refuse(`${folder}/package.json`)(`the package.json could not be written: ${cause.message}`)
     )
     const files = A.prepend(
-      A.map(filesOf(target), (file) => ({ path: `${folder}/${file.path}`, text: file.text })),
+      A.map(filesOf({ target, description: request.description }), (file) => ({
+        path: `${folder}/${file.path}`,
+        text: file.text
+      })),
       { path: `${folder}/package.json`, text: `${manifest}\n` }
     )
     const dryRun = request.dryRun
@@ -320,7 +318,7 @@ export const createPackage: {
       A.map(files, (file) => CreatePackageFinding.cases.File.make({ path: file.path, dryRun })),
       A.map(edits, (edit) => CreatePackageFinding.cases.Edit.make({ file: edit.file, what: edit.what, dryRun }))
     ])
-    const next = nextSteps({ target, description: request.description })
+    const next = nextSteps({ target })
     if (dryRun) {
       return A.flatten<ReadonlyArray<ReadonlyArray<CreatePackageFinding>>>([
         planned,

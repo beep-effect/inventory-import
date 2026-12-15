@@ -50,7 +50,7 @@ the line to write; `bun run beep laws imports --write` repairs code, and so do `
   helper first: the upload's atoms (`startUpload`, `uploadState`, `cancelUpload`: a file read in a worker and sent up
   in pieces, with progress and Cancel), `useSavedProgress` (a refresh loses nothing), the review region's undo,
   `sayError` (words for any failure). A new package of an offered family is made with `bun run beep create-package
-  <name> --family <family>`, never by copying a sibling (`docs/standards/new-packages.md`).
+  <name> --family <family> --description "<when to use it>"`, never by copying a sibling (`docs/standards/new-packages.md`).
   Building a second one is a decision for Benjamin, with the reason the first does not fit.
 - **Commands only, never a script** (Benjamin, 2026-11-29; `docs/standards/commands-only.md`). Anything run is an
   `effect/cli` command in a `*.command.ts` on the `bin.main.ts` of the CLI that owns it: the app's

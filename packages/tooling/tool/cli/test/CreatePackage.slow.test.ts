@@ -31,33 +31,15 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import type { ToolAnswer } from "../src/Repo.service.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { targetOf } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
-import { PackageRequest, PackageTarget } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
+import { PackageTarget } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
 import type { Tools } from "../src/commands/CreatePackage/CreatePackage.task.ts"
 import { createPackage, rootFormat } from "../src/commands/CreatePackage/CreatePackage.task.ts"
-import { requestOf } from "./support/createPackage.ts"
+import { requestOf, requests } from "./support/createPackage.ts"
 import { lines } from "./support/sync.ts"
 import { inTree, json, onMain } from "./support/tree.ts"
 
 const here = new URL("../../../../../", import.meta.url).pathname
 const cli = `${here}packages/tooling/tool/cli/src/bin.main.ts`
-
-/** One package of every family and layer or kind, each named apart so all fourteen sit in one repository. */
-const requests: ReadonlyArray<PackageRequest.Encoded> = [
-  { name: "pricing", family: "context", layer: "contract" },
-  { name: "pricing", family: "context", layer: "domain" },
-  { name: "pricing", family: "context", layer: "host" },
-  { name: "pricing", family: "context", layer: "web", module: "Prices" },
-  { name: "stripe", family: "drivers" },
-  { name: "clipboard", family: "foundation", kind: "browser" },
-  { name: "walker", family: "foundation", kind: "capability" },
-  { name: "shapes", family: "foundation", kind: "modeling" },
-  { name: "money", family: "foundation", kind: "primitive" },
-  { name: "fakes", family: "foundation", kind: "testing" },
-  { name: "brands", family: "foundation", kind: "typing" },
-  { name: "release-notes", family: "tooling" },
-  { name: "charts", family: "ui-system", layer: "review", module: "Charts" },
-  { name: "gauges", family: "ui-system", layer: "library" }
-]
 
 /** The laws a package's files can break; the ones about other things (ledgers, decisions, hooks) read none of them. */
 const laws = [
