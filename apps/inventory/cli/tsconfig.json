@@ -4,6 +4,9 @@
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
     "tsBuildInfoFile": "../node_modules/.tmp/tsconfig.cli.tsbuildinfo",
+    // DOM: the CLI drives Chromium, and code it hands `page.evaluate` runs there (PublicKeyCredential, Request).
+    // samlify 2.13's types brought it in through @xmldom/xmldom 0.8; 2.15's do not.
+    "lib": ["ESNext", "DOM"],
     "types": ["node"]
   },
   "include": ["src", "test", "../src/internal/identity.ts"]
