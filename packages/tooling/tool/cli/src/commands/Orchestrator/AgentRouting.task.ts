@@ -82,13 +82,14 @@ class LocalHeadroom extends S.Opaque<LocalHeadroom, { readonly brand: unique sym
   }).pipe($I.annotate("LocalHeadroom", { description: "Local account headroom without credentials" }))
 ) {}
 
-const providerOf = (label: string) => {
-  if (Str.endsWith("@gmail.com")(label)) return "claude_gmail"
-  if (Str.endsWith("@pm.me")(label)) return "claude_pm"
-  if (Str.endsWith("@oip.law")(label)) return "claude_oip"
-  if (Str.endsWith("@krieg.cloud")(label)) return "claude_krieg"
-  return ""
-}
+const claudePlans = [
+  { suffix: "@gmail.com", provider: "claude_gmail" },
+  { suffix: "@pm.me", provider: "claude_pm" },
+  { suffix: "@oip.law", provider: "claude_oip" },
+  { suffix: "@krieg.cloud", provider: "claude_krieg" }
+]
+const providerOf = (row: PlanReading) =>
+  A.findFirst(claudePlans, (plan) => Str.endsWith(plan.suffix)(row.usage.account.label))
 
 class SupportedEffort extends S.Opaque<SupportedEffort, { readonly brand: unique symbol }>()(
   S.Struct({ effort: S.String.pipe(S.annotateKey({ description: "Supported reasoning level" })) }).pipe(
@@ -118,19 +119,61 @@ const proPlan = (row: PlanReading) => {
   return P.hasProperty(outcome, "plan") && typeof outcome.plan === "string" && Str.startsWith("pro")(outcome.plan)
 }
 
+const acceptsAstra = (catalog: CodexCatalog) =>
+  A.some(
+    catalog.models,
+    (model) =>
+      model.slug === astra.model && A.some(model.supported_reasoning_levels, (level) => level.effort === "medium")
+  )
+
+const codexPlans = (input: {
+  readonly claude: ReadonlyArray<PlanReading>
+  readonly codex: ReadonlyArray<PlanReading>
+}) => {
+  const primary = A.findFirst(input.claude, (row) =>
+    O.exists(providerOf(row), (plan) => plan.provider === "claude_gmail")
+  )
+  const plans = A.filter(input.codex, (row) => proPlan(row) && Str.endsWith("@gmail.com")(row.usage.account.label))
+  if (O.isNone(primary) || plans.length > 2) return []
+  return A.map(plans, (row) => ({
+    row,
+    provider: primary.value.usage.account.label === row.usage.account.label ? "codex_gmail" : "codex_gmail_2"
+  }))
+}
+
+const planCapacity = (row: PlanReading) =>
+  row.availability === "ready" && O.isSome(row.weeklyRemainingPercent) ? row.weeklyRemainingPercent.value : 0
+
+const readingAt = (time: { readonly now: number; readonly collected: number }) => (row: PlanReading) => {
+  const reset = O.map(row.hoursUntilWeeklyReset, (hours) => time.collected + hours * 3600000)
+  const stale =
+    O.exists(reset, (instant) => instant <= time.now) ||
+    O.exists(row.dataAgeHours, (age) => age >= 1) ||
+    time.now - time.collected >= 3600000
+  return { remaining: planCapacity(row), reset, stale }
+}
+
 const refusal = (message: string) => RepoError.make({ path: "agent routing", message })
 
-/**
- * Resolve pins before a successor row is written. Print only an instance name and its mapped model and option.
- *
- * @category programs
- */
-export const localLaunch = Effect.fn("AgentRouting.localLaunch")(function* (flags: {
-  readonly provider: O.Option<string>
-  readonly model: O.Option<string>
-  readonly efficiency?: boolean
-  readonly binding?: O.Option<string>
-}): Effect.fn.Return<SuccessorAccount, RepoError, Repo> {
+const availableCodexPlans = Effect.fn("AgentRouting.availableCodexPlans")(function* (input: {
+  readonly home: string
+  readonly plans: ReturnType<typeof codexPlans>
+}): Effect.fn.Return<ReadonlyArray<{ readonly provider: string; readonly row: PlanReading }>, never, Repo> {
+  const repo = yield* Repo
+  const available = A.empty<{ readonly provider: string; readonly row: PlanReading }>()
+  for (const plan of input.plans) {
+    const file = repo.join(input.home, ".t3/userdata/providers/codex", plan.provider, "shadow/models_cache.json")
+    const catalog = yield* Effect.result(repo.json(CodexCatalog)(file))
+    if (Result.isSuccess(catalog) && acceptsAstra(catalog.success)) available.push(plan)
+  }
+  return available
+})
+
+const localCapabilities = Effect.fn("AgentRouting.localCapabilities")(function* (): Effect.fn.Return<
+  ReadonlyArray<LaunchCapability>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const home = yield* Config.String("HOME").pipe(Effect.mapError(() => refusal("Missing home directory.")))
   const settings = yield* repo
@@ -143,7 +186,7 @@ export const localLaunch = Effect.fn("AgentRouting.localLaunch")(function* (flag
   const collected = DateTime.toEpochMillis(report.generatedAt)
   const rows = (section: string) => A.flatMap(report.groups, (group) => (group.section === section ? group.rows : []))
   const claude = rows("claude")
-  const primary = A.findFirst(claude, (row) => providerOf(row.usage.account.label) === "claude_gmail")
+  const reading = readingAt({ now, collected })
   const capabilities = A.empty<LaunchCapability>()
   const enabled = (provider: string, driver: string) => {
     const instance = O.fromUndefinedOr(settings.providerInstances[provider])
@@ -152,45 +195,20 @@ export const localLaunch = Effect.fn("AgentRouting.localLaunch")(function* (flag
   const add = (provider: string, row: PlanReading, tier: typeof astra) => {
     if (!enabled(provider, tier.driver) || (row.availability !== "ready" && row.availability !== "weekly-exhausted"))
       return
-    const reset = O.map(row.hoursUntilWeeklyReset, (hours) => collected + hours * 3600000)
-    capabilities.push({
-      ...tier,
-      provider,
-      plan: provider,
-      credit: false,
-      remaining:
-        row.availability === "ready" && O.isSome(row.weeklyRemainingPercent) ? row.weeklyRemainingPercent.value : 0,
-      reset,
-      stale:
-        O.exists(reset, (instant) => instant <= now) ||
-        O.exists(row.dataAgeHours, (age) => age >= 1) ||
-        now - collected >= 3600000
-    })
+    capabilities.push({ ...tier, provider, plan: provider, credit: false, ...reading(row) })
   }
   for (const row of claude) {
-    const provider = providerOf(row.usage.account.label)
-    add(provider, row, fable)
-    add(provider, row, opus)
+    const plan = providerOf(row)
+    if (O.isNone(plan)) continue
+    add(plan.value.provider, row, fable)
+    add(plan.value.provider, row, opus)
   }
-  const plans = A.filter(rows("codex"), (row) => proPlan(row) && Str.endsWith("@gmail.com")(row.usage.account.label))
-  if (O.isSome(primary) && plans.length <= 2) {
-    for (const row of plans) {
-      const provider = primary.value.usage.account.label === row.usage.account.label ? "codex_gmail" : "codex_gmail_2"
-      if (!enabled(provider, astra.driver)) continue
-      const catalog = yield* Effect.result(
-        repo.json(CodexCatalog)(repo.join(home, ".t3/userdata/providers/codex", provider, "shadow/models_cache.json"))
-      )
-      if (
-        Result.isSuccess(catalog) &&
-        A.some(
-          catalog.success.models,
-          (model) =>
-            model.slug === astra.model && A.some(model.supported_reasoning_levels, (level) => level.effort === "medium")
-        )
-      )
-        add(provider, row, astra)
-    }
-  }
+  const plans = codexPlans({ claude, codex: rows("codex") })
+  const available = yield* availableCodexPlans({
+    home,
+    plans: A.filter(plans, (plan) => enabled(plan.provider, astra.driver))
+  })
+  A.forEach(available, ({ provider, row }) => add(provider, row, astra))
   if (enabled("antigravity", neon.driver))
     capabilities.push({
       ...neon,
@@ -201,6 +219,21 @@ export const localLaunch = Effect.fn("AgentRouting.localLaunch")(function* (flag
       stale: false,
       reset: O.none()
     })
+  return capabilities
+})
+
+/**
+ * Resolve pins before a successor row is written. Return only the instance and its mapped model and option.
+ *
+ * @category programs
+ */
+export const localLaunch = Effect.fn("AgentRouting.localLaunch")(function* (flags: {
+  readonly provider: O.Option<string>
+  readonly model: O.Option<string>
+  readonly efficiency?: boolean
+  readonly binding?: O.Option<string>
+}): Effect.fn.Return<SuccessorAccount, RepoError, Repo> {
+  const capabilities = yield* localCapabilities()
   const binding = O.flatten(O.fromUndefinedOr(flags.binding))
   const selected = domainDispatch({
     ...(O.isSome(binding) ? { binding: binding.value } : {}),
@@ -209,7 +242,7 @@ export const localLaunch = Effect.fn("AgentRouting.localLaunch")(function* (flag
     ...(O.isSome(flags.model) ? { model: flags.model.value } : {}),
     ...(O.isSome(flags.provider) ? { provider: flags.provider.value } : {})
   })
-  if (Result.isFailure(selected)) return yield* refusal(selected.failure)
-  const { provider, model, option } = selected.success.route
+  const { route } = yield* Effect.fromResult(selected).pipe(Effect.mapError(refusal))
+  const { provider, model, option } = route
   return SuccessorAccount.make({ provider, model, option })
 })

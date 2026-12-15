@@ -67,6 +67,22 @@ describe("new launches", () => {
     ).toEqual(Result.fail("No compatible launch route."))
     expect(isolatedLaunch([credit, first, efficient])).toEqual(Result.fail("No compatible launch route."))
   })
+  it("keeps pins on their plan, skips duplicate aliases, and repeats only mapped tiers on credits", () => {
+    const alias = { ...first, provider: "codex", remaining: 10 }
+    const paid = { ...other, provider: "openai_credits_gmail_2", driver: "grokx", credit: true }
+    const unsupported = { ...efficient, credit: true, driver: "grokx" }
+    expect(selectLaunch({ ...general, capabilities: [alias, first, paid] })).toEqual(Result.succeed(first))
+    expect(selectLaunch({ ...general, capabilities: [alias, first], provider: alias.provider })).toEqual(
+      Result.succeed(alias)
+    )
+    expect(selectLaunch({ efficiency: true, capabilities: [unsupported, credit, paid] })).toEqual(Result.succeed(paid))
+    expect(selectLaunch({ ...general, capabilities: [paid, credit], subscriptionOnly: true })).toEqual(
+      Result.fail("No compatible launch route.")
+    )
+    expect(selectLaunch({ ...general, binding: astra.model, capabilities: [limited(first), native] })).toEqual(
+      Result.fail("Wait until 400.")
+    )
+  })
   it("requests verification of stale exhaustion and waits only for the earliest confirmed reset", () => {
     expect(selectLaunch({ efficiency: false, capabilities: [{ ...limited(first), stale: true }, native] })).toEqual(
       Result.fail("Verify stale limit on codex_gmail before continuing.")

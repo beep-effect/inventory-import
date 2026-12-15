@@ -82,49 +82,78 @@ export const launchOrder = (efficiency: boolean) =>
 
 const byCapacity = Order.mapInput(Order.Number, (route: LaunchCapability) => -route.remaining)
 
+/** Build the credit pass from the same model order. Antigravity has no credit adapter. */
+const launchPasses = (request: LaunchRequest) => {
+  const plans = A.map(launchOrder(request.efficiency), (tier) => ({ ...tier, credit: false }))
+  if (request.subscriptionOnly === true) return plans
+  const credits = A.map(
+    A.filter(plans, (tier) => tier.driver !== neon.driver),
+    (tier) => ({
+      ...tier,
+      credit: true,
+      driver: tier.driver === fable.driver ? "grokc" : "grokx"
+    })
+  )
+  return A.appendAll(plans, credits)
+}
+
+const acceptsPin = (pin: O.Option<string>) => (value: string) => O.isNone(pin) || pin.value === value
+
+/** Compare the complete adapter mapping before ranking accounts within a tier. */
+const supportsTier =
+  (tier: Pick<LaunchCapability, "credit" | "driver" | "model" | "option">) => (route: LaunchCapability) =>
+    route.credit === tier.credit &&
+    route.driver === tier.driver &&
+    route.model === tier.model &&
+    route.option === tier.option
+
+const orderedAccounts = (request: LaunchRequest) => {
+  const provider = acceptsPin(O.fromUndefinedOr(request.provider))
+  const model = acceptsPin(O.fromUndefinedOr(request.model))
+  const binding = acceptsPin(O.fromUndefinedOr(request.binding))
+  const allowed = A.filter(
+    request.capabilities,
+    (route) => provider(route.provider) && model(route.model) && binding(route.model)
+  )
+  const ranked = A.sort(allowed, byCapacity)
+  return A.flatMap(launchPasses(request), (tier) =>
+    A.dedupeWith(
+      A.filter(ranked, supportsTier(tier)),
+      (left: LaunchCapability, right: LaunchCapability) => left.plan === right.plan
+    )
+  )
+}
+
+const bindingConflict = (request: LaunchRequest) => {
+  const model = O.fromUndefinedOr(request.model)
+  const requested = O.isSome(model) ? model.value : (request.efficiency ? neon : astra).model
+  return O.filter(O.fromUndefinedOr(request.binding), (bound) => bound !== requested)
+}
+
+const exhausted = (accounts: ReadonlyArray<LaunchCapability>) => {
+  const resets = A.getSomes(A.map(accounts, (account) => account.reset))
+  return A.isArrayNonEmpty(resets) ? `Wait until ${A.min(resets, Order.Number)}.` : "No compatible launch route."
+}
+
 /**
- * Pick once. Exhaustion is the only reason to wait. A probe or a refusal never carries the work payload.
+ * Pick once. A stale limit needs verification before moving past that tier.
  *
  * @category combinators
  */
 export const selectLaunch = (request: LaunchRequest): Result.Result<LaunchCapability, string> => {
   const failure = O.fromUndefinedOr(request.ordinaryFailure)
-  const binding = O.fromUndefinedOr(request.binding)
-  const model = O.fromUndefinedOr(request.model)
-  const provider = O.fromUndefinedOr(request.provider)
   if (O.isSome(failure)) return Result.fail(failure.value)
-  const requested = O.isSome(model) ? model.value : (request.efficiency ? neon : astra).model
-  if (O.isSome(binding) && binding.value !== requested)
-    return Result.fail(`Binding model ${binding.value} conflicts with the requested launch.`)
-  const resets = A.empty<number>()
-  for (const credit of request.subscriptionOnly === true ? [false] : [false, true]) {
-    for (const tier of launchOrder(request.efficiency)) {
-      if (O.isSome(model) && model.value !== tier.model) continue
-      if (credit && tier.driver === neon.driver) continue
-      const matching = A.filter(
-        request.capabilities,
-        (route) =>
-          route.credit === credit &&
-          route.model === tier.model &&
-          route.option === tier.option &&
-          (O.isNone(provider) || route.provider === provider.value) &&
-          (O.isNone(binding) || route.model === binding.value) &&
-          route.driver === (credit ? (tier.driver === "claudeAgent" ? "grokc" : "grokx") : tier.driver)
-      )
-      const accounts = A.dedupeWith(
-        A.sort(matching, byCapacity),
-        (left: LaunchCapability, right: LaunchCapability) => left.plan === right.plan
-      )
-      for (const account of accounts) {
-        if (account.remaining > 0) return Result.succeed(account)
-        if (account.stale) return Result.fail(`Verify stale limit on ${account.provider} before continuing.`)
-        if (O.isSome(account.reset)) resets.push(account.reset.value)
-      }
-    }
-  }
-  return Result.fail(
-    A.isArrayNonEmpty(resets) ? `Wait until ${A.min(resets, Order.Number)}.` : "No compatible launch route."
-  )
+  const conflict = bindingConflict(request)
+  if (O.isSome(conflict)) return Result.fail(`Binding model ${conflict.value} conflicts with the requested launch.`)
+  const accounts = orderedAccounts(request)
+  const next = A.findFirst(accounts, (account) => account.remaining > 0 || account.stale)
+  return O.match(next, {
+    onNone: () => Result.fail(exhausted(accounts)),
+    onSome: (account) =>
+      account.remaining > 0
+        ? Result.succeed(account)
+        : Result.fail(`Verify stale limit on ${account.provider} before continuing.`)
+  })
 }
 
 /**
