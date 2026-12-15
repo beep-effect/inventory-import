@@ -43,14 +43,18 @@ const row: {
 } = dual(4, (job: ProfileJob, pull: number, skips: boolean, conclusion: O.Option<string>): ReplayRow =>
   ReplayRow.make({ pull, commit: `${pull}abcdef0123456789`, job, skips, conclusion })
 )
-const resolvedRow = (job: ProfileJob, pull: number, resolvedBy: string): ReplayRow =>
+const resolvedRow = (input: {
+  readonly job: ProfileJob
+  readonly pull: number
+  readonly resolvedBy: string
+}): ReplayRow =>
   ReplayRow.make({
-    pull,
-    commit: `${pull}abcdef0123456789`,
-    job,
+    pull: input.pull,
+    commit: `${input.pull}abcdef0123456789`,
+    job: input.job,
     skips: true,
     conclusion: O.some("failure"),
-    resolvedBy: O.some(resolvedBy)
+    resolvedBy: O.some(input.resolvedBy)
   })
 
 describe("a job's check on a commit", () => {
@@ -118,7 +122,11 @@ describe("the replay's lines", () => {
   it("clears skipped reds resolved by a later passing commit into skippedFlake while leaving unresolved ones in skippedRed", () => {
     const withFlake = [
       ...rows,
-      resolvedRow("two-reviewers", 1341, "769ae892f217fdf73a7f749709f364af02b6d781"),
+      resolvedRow({
+        job: "two-reviewers",
+        pull: 1341,
+        resolvedBy: "769ae892f217fdf73a7f749709f364af02b6d781"
+      }),
       row("two-reviewers", 1341, true, O.some("success")),
       row("two-reviewers", 1342, true, O.some("failure"))
     ]
