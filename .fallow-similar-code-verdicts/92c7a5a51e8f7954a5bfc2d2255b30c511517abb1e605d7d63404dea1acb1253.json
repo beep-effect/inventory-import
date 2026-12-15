@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:92c7a5a51e8f7954a5bfc2d2255b30c511517abb1e605d7d63404dea1acb1253",
+  "review_key": "similar-code:review:v1:0727d68d8cb7ab4f7dfcbe293dfb6d2a7824ae4768b4b7ec5219aa51513a4562",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "objectsOf filters pre-grouped Nanopub graph-role quads by predicate value alone, whereas @beep/rdf ProvRdf.objects filters quads by both subject (sameTerm) and predicate (samePredicate)."
+}
