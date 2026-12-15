@@ -157,7 +157,7 @@ const dialects = HashMap.fromIterable<InlineDialectName, InlineDialect>([
  * void (inlineDialect("gfm").postprocess.length)
  * ```
  *
- * @category converting
+ * @category getters
  */
 export const inlineDialect = (dialect: InlineDialectName): InlineDialect => {
   const found = dialects.pipe(HashMap.get(dialect), O.getOrUndefined)

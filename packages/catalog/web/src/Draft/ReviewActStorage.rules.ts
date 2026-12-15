@@ -69,7 +69,7 @@ const QueueText = S.String.pipe(
 )
 
 /**
- * Review acts still awaiting settlement under a stored queue key.
+ * Review acts still awaiting settlement in saved queue text.
  *
  * @category converting
  */
@@ -128,7 +128,7 @@ export const legacyReviewQueueKeys = (keys: ReadonlyArray<string>): ReadonlyArra
 /**
  * The queue of one import, for one member of one organization and the tab that made the presses.
  *
- * @category getters
+ * @category constructors
  */
 export const reviewQueueKey = (
   scope: Omit<ProgressScope, "screen"> & {

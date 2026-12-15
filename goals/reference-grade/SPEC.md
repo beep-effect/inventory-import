@@ -118,7 +118,7 @@ most of it is research.
       leaves it in place. The ruleset refuses deletion and rewrites, with no bypass
       ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-reference-point-moves-forward-only.md)).
       The plan records the command's test, the runs and the ruleset evidence.
-- [ ] **A typed value is valid.** `docs/standards/schema-first.md` has the rule Benjamin chose (decode or prove),
+- [x] **A typed value is valid.** `docs/standards/schema-first.md` has the rule Benjamin chose (decode or prove),
       `bun run check` runs a law that refuses an unchecked constructor anywhere but on a value just decoded or read
       from storage through a schema, and its ledger is empty. Each place where a refusal now comes earlier than the
       check it reached before is listed in the plan.

@@ -6,9 +6,7 @@
  * @packageDocumentation
  */
 
-import * as Duration from "effect/Duration"
 import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
@@ -16,19 +14,14 @@ import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import * as OpenApi from "effect/http-api/OpenApi"
 
 import { RequestValidation } from "@beep/locale/RequestValidation"
-import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { ActivityApi, IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
 import { ReaderMiddleware } from "@inventory/access-contract/Session/Reader.contract"
-import { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { AiProvider } from "@inventory/catalog-contract/Answer/values/AiProvider.value"
 import { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/Catalog.contract"
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { Forbidden } from "@inventory/kernel/AccessError"
 import { Identity } from "@inventory/kernel/Identity"
 import { SameOrigin } from "@inventory/kernel/SameOrigin"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
-import { ModelCallsUncounted, ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 
 import { $I } from "../../internal/identity.ts"
 import { describeDocument } from "./Document.rules.ts"
@@ -169,69 +162,8 @@ export declare namespace SystemStatus {
   }
 }
 
-const ElapsedMilliseconds = S.Natural.annotateKey({
-  description: "How long the whole call took, retries and fallbacks included.",
-  examples: [840]
-}).pipe(
-  S.decodeTo(
-    S.Duration.check(
-      S.makeFilter((elapsed) => Duration.isFinite(elapsed) && !Duration.isNegative(elapsed), {
-        description: "A finite nonnegative elapsed time"
-      })
-    ),
-    SchemaTransformation.transform({
-      decode: Duration.millis,
-      encode: (elapsed) => Number(Duration.toNanosUnsafe(elapsed) / 1_000_000n)
-    })
-  ),
-  withStatics((schema) => ({
-    encodeEffect: S.encodeEffect(schema),
-    encodeOption: S.encodeOption(schema),
-    decodeOption: S.decodeOption(schema)
-  }))
-)
-
 /**
- * The model's answer to a short test prompt, and how long it took.
- *
- * **Details**
- *
- * One round trip to the model, timed, so a person can see the key works before relying on it.
- *
- * @category models
- */
-export class AiCheck extends S.Opaque<AiCheck, { readonly brand: unique symbol }>()(
-  S.Struct({
-    model: S.String.annotateKey({ description: "The model that answered." }),
-    reply: S.String.annotateKey({ description: "What the model said back to the test prompt" }),
-    millis: ElapsedMilliseconds,
-    answeredBy: AnsweredBy
-  }).pipe(
-    $I.annotate("AiCheck", {
-      description: "The model's answer to a short test prompt, and how long it took."
-    })
-  )
-) {
-  /** The conversion from a measured duration to whole milliseconds on the wire. */
-  static readonly Millis = ElapsedMilliseconds
-}
-
-export declare namespace AiCheck {
-  /**
-   * The encoded form of `AiCheck`.
-   *
-   * @category models
-   */
-  export interface Encoded {
-    readonly model: string
-    readonly reply: string
-    readonly millis: number
-    readonly answeredBy: AnsweredBy.Encoded
-  }
-}
-
-/**
- * Liveness and configuration. Both endpoints name the actor: the count is tenant data and the check spends the key.
+ * Liveness and configuration. The endpoint names the actor: the count is tenant data.
  *
  * @category models
  */
@@ -242,15 +174,6 @@ export class SystemApi extends HttpApiGroup.make("system")
       .annotate(
         OpenApi.Description,
         "Whether the database answers, how many audit-trail rows the caller's organization has, and which model, if any, will answer a model call. Any member may read it."
-      ),
-    HttpApiEndpoint.post("checkAi", "/ai-check", {
-      success: AiCheck,
-      error: [AiUnavailable, Forbidden, ModelCallsUsedUp, ModelCallsUncounted]
-    })
-      .annotate(OpenApi.Summary, "Ask the model for a short reply, to see the key works")
-      .annotate(
-        OpenApi.Description,
-        "Sends one short prompt to the model and times the answer. It spends one of the organization's daily model calls, so it counts as a write: needs the editor role. Answers 503 when no model could answer and 429 when the day's calls are used up."
       )
   )
   .middleware(Identity)

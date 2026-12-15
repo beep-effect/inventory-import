@@ -43,7 +43,7 @@ const reSetextHeadingLine = /(?:=+|-+)[ \t]*$/y
  * void (setextHeadingStart.name)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const setextHeadingStart = new BlockStart(
   "setextHeading",

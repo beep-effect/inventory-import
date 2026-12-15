@@ -80,7 +80,7 @@ const rawRules: ReadonlyArray<{ readonly kind: RawKind; readonly matches: (file:
  * `session.json`, `cookies.txt`) or a `.session`; and a browser profile any of Chrome's profile files (`Local State`,
  * `DevToolsActivePort`, `Login Data`, `Cookies`, `Web Data`) or anything in a `Default` folder.
  *
- * @category predicates
+ * @category getters
  */
 export const rawKindOf = (path: string): O.Option<RawKind> => {
   const name = baseName(path)
@@ -112,7 +112,7 @@ export const trackedRawKinds = HashSet.make<ReadonlyArray<RawKind>>(
 /**
  * Every tracked file outside a fixture folder that names a HAR, trace, video, session file or browser profile
  *
- * @category programs
+ * @category constructors
  */
 export const trackedFindings = (tracked: ReadonlyArray<string>): ReadonlyArray<StoreFinding> =>
   A.flatMap(tracked, (file) =>
@@ -157,7 +157,7 @@ const partRules: ReadonlyArray<{ readonly part: StorePart; readonly matches: (fi
  * `components-<run>.json` and `tokens-<run>.json`, `shapes.json`, each `<Name>.schema.json` and `<Name>.ts`,
  * `openapi.json` and `manifest.json`. The tables are the five files of `tables/`.
  *
- * @category predicates
+ * @category getters
  */
 export const storePartOf = (file: string): O.Option<StorePart> =>
   HashSet.has(tableFiles, file)
@@ -201,7 +201,7 @@ export const isRebuilt = (part: StorePart): boolean => part === "Table" || part 
 /**
  * The rows a state graph gives the `states` and `transitions` tables
  *
- * @category programs
+ * @category converting
  */
 export const graphRows = (input: {
   readonly file: string
@@ -244,7 +244,7 @@ const variantText = (variant: { readonly [attribute: string]: string }): string 
 /**
  * The rows a components report gives the `components` table, one an entry
  *
- * @category programs
+ * @category converting
  */
 export const componentRows = (input: {
   readonly file: string
@@ -277,7 +277,7 @@ const methods = HashSet.make<ReadonlyArray<string>>("get", "put", "post", "delet
 /**
  * The rows an OpenAPI document gives the `operations` table, one a path and method
  *
- * @category programs
+ * @category converting
  */
 export const operationRows = (input: {
   readonly file: string
@@ -305,7 +305,7 @@ export const operationRows = (input: {
  * The rows a shapes report gives the `shapes` table, each with its JSON Schema's text, or none for a shape whose
  * files the store does not hold
  *
- * @category programs
+ * @category converting
  */
 export const shapeRows = (input: {
   readonly report: ShapesReport
@@ -332,7 +332,7 @@ export const shapeRows = (input: {
 /**
  * The raw files a store's parts name: each state's snapshot and each component's screenshot, once each, by path
  *
- * @category programs
+ * @category getters
  */
 export const rawReferences = (input: {
   readonly graphs: ReadonlyArray<{ readonly file: string; readonly graph: StateGraph }>

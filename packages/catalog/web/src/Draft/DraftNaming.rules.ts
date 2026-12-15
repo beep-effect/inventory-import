@@ -41,7 +41,7 @@ interface NamedRow {
 /**
  * Decisions as they are named: one of each row, what else there was of it beside, each once; and theirs.
  *
- * @category combinators
+ * @category constructors
  */
 export const naming: {
   /**
@@ -165,7 +165,7 @@ export const againstImport: {
 /**
  * The decisions of a naming the import already holds: the rest of `againstImport`.
  *
- * @category converting
+ * @category combinators
  */
 export const saidByImport: {
   /**
@@ -215,7 +215,7 @@ export const saidByImport: {
 /**
  * Several namings of which there may be none, as one.
  *
- * @category converting
+ * @category combinators
  */
 export const joined = (several: ReadonlyArray<O.Option<Named>>): O.Option<Named> => {
   const some = A.getSomes(several)
@@ -293,7 +293,7 @@ export const leaving: {
  * // => []
  * ```
  *
- * @category converting
+ * @category combinators
  */
 export const eachOnce = (several: ReadonlyArray<Named>): Named =>
   naming(A.flatMap(several, eachNamed), R.fromEntries(Iterable.flatMap(several, (one) => R.toEntries(one.theirs))))

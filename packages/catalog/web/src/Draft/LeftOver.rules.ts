@@ -213,7 +213,7 @@ const offeredActions = ({
  *
  * **Details**
  *
- * When the person cannot decide, a disputed row offers only “Keep theirs”.
+ * When the person cannot decide, a disputed row offers no closed tab's answer, and this tab's only where it is not a good one to send. What the server holds is still offered: as theirs to keep where it was decided since, and otherwise as what is saved.
  *
  * @category formatting
  */
@@ -549,7 +549,7 @@ export const takeBackSentence = takeBackSentenceFor(englishWords)
 /**
  * True when a row's stored decision has that part again: it was decided again since the match took it back.
  *
- * @category combinators
+ * @category predicates
  */
 export const decidedAgain: {
   /**
@@ -600,7 +600,7 @@ export const decidedAgain: {
  *
  * If every affected row has already been decided again, the take-back has no line to show.
  *
- * @category getters
+ * @category formatting
  */
 export const takeBackLine = (input: {
   readonly taken: MatchTakeBack
@@ -634,7 +634,7 @@ const rowNumber = (id: string): number => Number(Str.replace(/^row-(\d+).*$/, "$
  * inFileOrder({ "row-10": "b", "row-9": "a" }) // => [["row-9", "a"], ["row-10", "b"]]
  * ```
  *
- * @category combinators
+ * @category converting
  */
 export const inFileOrder = <Kept>(byRow: Readonly<Record<string, Kept>>): ReadonlyArray<readonly [string, Kept]> =>
   A.sort(
@@ -697,7 +697,7 @@ const leftOverLinesFor =
 /**
  * Describe the remaining decisions in English, one line per saved or pending answer.
  *
- * @category getters
+ * @category formatting
  */
 export const leftOverLines = leftOverLinesFor(englishWords)
 

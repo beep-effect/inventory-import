@@ -37,7 +37,7 @@ const reInitialSpace = stickyOf(/^ */)
  * void (lineBreakConstruct.triggers)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const lineBreakConstruct: InlineConstruct = {
   name: "lineBreak",

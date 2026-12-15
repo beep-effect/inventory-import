@@ -453,8 +453,9 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         @beep/github-reporting, and the files they reach of @beep/spdx, @beep/text, @beep/package-json,
                         @beep/managed-section and @beep/markdown, with @beep/iri, the RFC 3987 IRI schemas jsonc, text
                         and rdf share, and the knowledge substrate's standoff annotations and claims, @beep/annotation
-                        and @beep/epistemics. Also this repository's own
-                        @beep/vocabulary (modeling/vocabulary): the model a vocabulary is written in, its coherence
+                        and @beep/epistemics.
+                        @beep/kit-description (modeling/kit-description) holds the shared kit contract for renderers.
+                        @beep/vocabulary (modeling/vocabulary) holds the model a vocabulary is written in, its coherence
                         rules and the makers of the typed helpers; it knows no term of the ERP. And
                         @beep/agent-record-model (modeling/agent-record-model): the coding-agent record's five layers
                         (Evidence, Witness, Claim, Outcome, Link) as schemas and its four ports, with no Node code, so
@@ -555,7 +556,7 @@ A technique that reads the same in another product fails the test. It goes to a 
 | Where | What it holds | Example |
 | --- | --- | --- |
 | `packages/kernel/` | Language that the contexts share. | `MemberId`, `Role`, `CurrentActor`, the ERP terms |
-| `packages/foundation/modeling/` | Schemas and helpers that have no behavior at run time. | `@beep/schema`, `@beep/csv`, `@beep/identity` |
+| `packages/foundation/modeling/` | Schemas and helpers that have no behavior at run time. | `@beep/schema`, `@beep/csv`, `@beep/identity`, `@beep/kit-description` |
 | `packages/foundation/browser/` | The browser's APIs, read once and answered as an Option or an Effect, and what every package that runs in the browser shares. | `@beep/browser` |
 | `packages/foundation/capability/` | A technical capability that has behavior at run time. It has no product semantics, it wraps no external engine, and two or more named packages import it. It may run in any runtime; one that uses Node is never imported by Worker or browser code ([decision](../explorations/ideal-architecture/decisions/2026-12-09-a-capability-package-may-run-anywhere-node-ones-stay-out-of-the-worker.md)). | `@beep/same-origin` |
 | `packages/foundation/testing/` | What the tests and test doubles of several packages share. | `@beep/import-graph`, `@beep/layer-tests`, `@beep/memory-file-system`, `@beep/schema-tests`, `@beep/span-tests` |

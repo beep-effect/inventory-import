@@ -34,7 +34,7 @@ import { CODE_INDENT } from "../preprocess.ts"
  * void (indentedCodeStart.name)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const indentedCodeStart = new BlockStart(
   "indentedCode",

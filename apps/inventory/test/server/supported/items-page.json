@@ -1,0 +1,795 @@
+{
+  "input": {
+    "dialect": "draft-2020-12",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "input": {
+          "type": "object",
+          "properties": {
+            "page": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "allOf": [{}]
+            },
+            "perPage": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "sorting": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/@inventory~1catalog-contract~1ItemSort"
+              },
+              "maxItems": 5
+            },
+            "filters": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/@inventory~1catalog-contract~1ItemFilter"
+              },
+              "maxItems": 20
+            },
+            "joinOperator": {
+              "type": "string",
+              "enum": ["and", "or"],
+              "allOf": [{}]
+            },
+            "search": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/@inventory~1catalog-contract~1ItemSearchText"
+                },
+                {}
+              ]
+            }
+          },
+          "required": ["page", "perPage", "sorting", "filters", "joinOperator", "search"],
+          "additionalProperties": true
+        },
+        "atLeast": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "stream": {
+                  "type": "string"
+                },
+                "version": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string",
+                      "enum": ["Infinity", "-Infinity", "NaN"]
+                    }
+                  ]
+                },
+                "sig": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": ["stream", "version"],
+              "additionalProperties": true
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "stream": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "enum": ["Infinity", "-Infinity", "NaN"]
+                      }
+                    ]
+                  },
+                  "sig": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": ["stream", "version"],
+                "additionalProperties": true
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": ["input"],
+      "additionalProperties": true
+    },
+    "definitions": {
+      "@inventory/catalog-contract/ItemSortColumn": {
+        "type": "string",
+        "enum": [
+          "name",
+          "sku",
+          "category",
+          "uom",
+          "unitCost",
+          "quantityOnHand",
+          "reorderPoint",
+          "firstReceivedOn",
+          "createdAt"
+        ]
+      },
+      "@inventory/catalog-contract/ItemSort": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/@inventory~1catalog-contract~1ItemSortColumn"
+          },
+          "desc": {
+            "type": "boolean",
+            "allOf": [{}]
+          }
+        },
+        "required": ["id", "desc"],
+        "additionalProperties": true
+      },
+      "@inventory/catalog-contract/ItemFilterColumn": {
+        "type": "string",
+        "enum": [
+          "name",
+          "sku",
+          "description",
+          "category",
+          "uom",
+          "isActive",
+          "lotTracked",
+          "quantityOnHand",
+          "unitCost"
+        ]
+      },
+      "@inventory/catalog-contract/FilterVariant": {
+        "type": "string",
+        "enum": ["text", "number", "date", "boolean", "select"]
+      },
+      "@inventory/catalog-contract/FilterOperator": {
+        "type": "string",
+        "enum": [
+          "iLike",
+          "notILike",
+          "eq",
+          "ne",
+          "inArray",
+          "notInArray",
+          "isEmpty",
+          "isNotEmpty",
+          "lt",
+          "lte",
+          "gt",
+          "gte",
+          "isBetween"
+        ]
+      },
+      "@inventory/catalog-contract/ItemFilter": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/@inventory~1catalog-contract~1ItemFilterColumn"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "maxItems": 50
+              }
+            ],
+            "allOf": [{}]
+          },
+          "variant": {
+            "$ref": "#/$defs/@inventory~1catalog-contract~1FilterVariant"
+          },
+          "operator": {
+            "$ref": "#/$defs/@inventory~1catalog-contract~1FilterOperator"
+          },
+          "filterId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "allOf": [{}]
+          }
+        },
+        "required": ["id", "value", "variant", "operator"],
+        "additionalProperties": true
+      },
+      "@inventory/catalog-contract/ItemSearchText": {
+        "type": "string",
+        "maxLength": 200
+      }
+    }
+  },
+  "output": {
+    "dialect": "draft-2020-12",
+    "schema": {
+      "$ref": "#/$defs/@inventory~1catalog-contract~1ItemPage"
+    },
+    "definitions": {
+      "@inventory/catalog-contract/ItemId": {
+        "type": "string",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+        "format": "uuid"
+      },
+      "@inventory/catalog-contract/Category": {
+        "type": "string",
+        "enum": ["RawMaterials", "Components", "FinishedGoods", "Packaging", "Supplies"]
+      },
+      "@inventory/catalog-contract/Uom": {
+        "type": "string",
+        "enum": ["EA", "BX", "KG", "M", "L"]
+      },
+      "@inventory/catalog-contract/UnitCost": {
+        "type": "string"
+      },
+      "@inventory/catalog-contract/Count": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 999999999999
+      },
+      "@inventory/catalog-contract/ReorderAtCount": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 999999999999
+      },
+      "@inventory/catalog-contract/Active": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["Active"]
+          }
+        },
+        "required": ["kind"],
+        "additionalProperties": true
+      },
+      "@inventory/catalog-contract/Inactive": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["Inactive"]
+          }
+        },
+        "required": ["kind"],
+        "additionalProperties": true
+      },
+      "@beep/schema/CalendarDay": {
+        "type": "string"
+      },
+      "@inventory/catalog-contract/Discontinued": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["Discontinued"]
+          },
+          "on": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/@beep~1schema~1CalendarDay"
+              },
+              {}
+            ]
+          }
+        },
+        "required": ["kind", "on"],
+        "additionalProperties": true
+      },
+      "@inventory/catalog-contract/Stocking": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/@inventory~1catalog-contract~1Active"
+          },
+          {
+            "$ref": "#/$defs/@inventory~1catalog-contract~1Inactive"
+          },
+          {
+            "$ref": "#/$defs/@inventory~1catalog-contract~1Discontinued"
+          }
+        ]
+      },
+      "@inventory/catalog-contract/Dimensions": {
+        "type": "object",
+        "properties": {
+          "length": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "allOf": [{}]
+          },
+          "width": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "allOf": [{}]
+          },
+          "height": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "allOf": [{}]
+          },
+          "unit": {
+            "type": "string",
+            "enum": ["cm", "in"],
+            "allOf": [{}]
+          }
+        },
+        "required": ["length", "width", "height", "unit"],
+        "additionalProperties": true
+      },
+      "@inventory/catalog-contract/LeadDaysCount": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 999999999999
+      },
+      "@inventory/catalog-contract/Vendor": {
+        "type": "object",
+        "properties": {
+          "vendorName": {
+            "type": "string",
+            "minLength": 1,
+            "allOf": [{}]
+          },
+          "vendorSku": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "allOf": [{}]
+          },
+          "unitCost": {
+            "$ref": "#/$defs/@inventory~1catalog-contract~1UnitCost"
+          },
+          "leadTimeDays": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/@inventory~1catalog-contract~1LeadDaysCount"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "allOf": [{}]
+          },
+          "isPreferred": {
+            "type": "boolean",
+            "allOf": [{}]
+          }
+        },
+        "required": ["vendorName", "vendorSku", "unitCost", "leadTimeDays", "isPreferred"],
+        "additionalProperties": true
+      },
+      "@inventory/catalog-contract/AisleLabel": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^\\S[\\s\\S]*\\S$|^\\S$|^$"
+      },
+      "@inventory/kernel/Instant": {
+        "type": "string"
+      },
+      "@inventory/catalog-contract/StoredItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/@inventory~1catalog-contract~1ItemId"
+              },
+              {}
+            ]
+          },
+          "sku": {
+            "type": "string",
+            "allOf": [{}]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "allOf": [{}]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "allOf": [{}]
+          },
+          "category": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/@inventory~1catalog-contract~1Category"
+              },
+              {}
+            ]
+          },
+          "uom": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/@inventory~1catalog-contract~1Uom"
+              },
+              {}
+            ]
+          },
+          "unitCost": {
+            "$ref": "#/$defs/@inventory~1catalog-contract~1UnitCost"
+          },
+          "quantityOnHand": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/@inventory~1catalog-contract~1Count"
+              },
+              {}
+            ]
+          },
+          "reorderPoint": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/@inventory~1catalog-contract~1ReorderAtCount"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "allOf": [{}]
+          },
+          "stocking": {
+            "$ref": "#/$defs/@inventory~1catalog-contract~1Stocking"
+          },
+          "lotTracked": {
+            "type": "boolean",
+            "allOf": [{}]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "firstReceivedOn": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/@beep~1schema~1CalendarDay"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "allOf": [{}]
+          },
+          "dimensions": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/@inventory~1catalog-contract~1Dimensions"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "allOf": [{}]
+          },
+          "vendors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/@inventory~1catalog-contract~1Vendor"
+            },
+            "maxItems": 3,
+            "allOf": [{}]
+          },
+          "aisleLabel": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/@inventory~1catalog-contract~1AisleLabel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "allOf": [{}]
+          },
+          "createdAt": {
+            "$ref": "#/$defs/@inventory~1kernel~1Instant"
+          },
+          "createdBy": {
+            "type": "string",
+            "allOf": [{}]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "allOf": [{}]
+          }
+        },
+        "required": [
+          "id",
+          "sku",
+          "name",
+          "description",
+          "category",
+          "uom",
+          "unitCost",
+          "quantityOnHand",
+          "reorderPoint",
+          "stocking",
+          "lotTracked",
+          "tags",
+          "firstReceivedOn",
+          "dimensions",
+          "vendors",
+          "aisleLabel",
+          "createdAt",
+          "createdBy",
+          "revision"
+        ],
+        "additionalProperties": true
+      },
+      "@inventory/catalog-contract/ItemPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/@inventory~1catalog-contract~1StoredItem"
+            },
+            "allOf": [{}]
+          },
+          "pageCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "allOf": [{}]
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "allOf": [{}]
+          }
+        },
+        "required": ["data", "pageCount", "total"],
+        "additionalProperties": true
+      }
+    }
+  },
+  "errors": {
+    "dialect": "draft-2020-12",
+    "schema": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/@inventory~1kernel~1StorageUnavailableEncoded"
+        },
+        {
+          "$ref": "#/$defs/ConsistencyTimeoutEncoded"
+        }
+      ]
+    },
+    "definitions": {
+      "@inventory/kernel/StorageStep": {
+        "type": "string",
+        "enum": ["Read", "Write"]
+      },
+      "@inventory/kernel/StorageUnavailableEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": {
+            "type": "string",
+            "enum": ["StorageUnavailable"]
+          },
+          "during": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/@inventory~1kernel~1StorageStep"
+              },
+              {}
+            ]
+          }
+        },
+        "required": ["_tag", "during"],
+        "additionalProperties": true
+      },
+      "ConsistencyTimeoutEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": {
+            "type": "string",
+            "enum": ["ConsistencyTimeout"]
+          },
+          "view": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "stream": {
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "enum": ["Infinity", "-Infinity", "NaN"]
+              }
+            ]
+          }
+        },
+        "required": ["_tag", "view", "key", "stream", "version"],
+        "additionalProperties": true
+      }
+    }
+  },
+  "middleware": [
+    {
+      "dialect": "draft-2020-12",
+      "schema": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/@inventory~1kernel~1NotSignedInEncoded"
+          },
+          {
+            "$ref": "#/$defs/@inventory~1kernel~1StorageUnavailableEncoded"
+          }
+        ]
+      },
+      "definitions": {
+        "@inventory/kernel/NotSignedInCause": {
+          "type": "string",
+          "enum": ["NoSession", "AnotherMember"]
+        },
+        "@inventory/kernel/NotSignedInEncoded": {
+          "type": "object",
+          "properties": {
+            "_tag": {
+              "type": "string",
+              "enum": ["NotSignedIn"]
+            },
+            "detail": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "_tag": {
+                      "type": "string",
+                      "enum": ["SignIn"]
+                    }
+                  },
+                  "required": ["_tag"],
+                  "additionalProperties": true
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "_tag": {
+                      "type": "string",
+                      "enum": ["NoOrganization"]
+                    }
+                  },
+                  "required": ["_tag"],
+                  "additionalProperties": true
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "_tag": {
+                      "type": "string",
+                      "enum": ["MembershipEnded"]
+                    }
+                  },
+                  "required": ["_tag"],
+                  "additionalProperties": true
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "_tag": {
+                      "type": "string",
+                      "enum": ["MembershipChanged"]
+                    }
+                  },
+                  "required": ["_tag"],
+                  "additionalProperties": true
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "_tag": {
+                      "type": "string",
+                      "enum": ["AnotherMember"]
+                    }
+                  },
+                  "required": ["_tag"],
+                  "additionalProperties": true
+                }
+              ]
+            },
+            "cause": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/@inventory~1kernel~1NotSignedInCause"
+                },
+                {}
+              ]
+            }
+          },
+          "required": ["_tag", "detail", "cause"],
+          "additionalProperties": true
+        },
+        "@inventory/kernel/StorageStep": {
+          "type": "string",
+          "enum": ["Read", "Write"]
+        },
+        "@inventory/kernel/StorageUnavailableEncoded": {
+          "type": "object",
+          "properties": {
+            "_tag": {
+              "type": "string",
+              "enum": ["StorageUnavailable"]
+            },
+            "during": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/@inventory~1kernel~1StorageStep"
+                },
+                {}
+              ]
+            }
+          },
+          "required": ["_tag", "during"],
+          "additionalProperties": true
+        }
+      }
+    }
+  ]
+}

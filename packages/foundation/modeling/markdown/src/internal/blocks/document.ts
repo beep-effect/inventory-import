@@ -30,7 +30,7 @@ import { trustedNode } from "../nodes.ts"
  * void (documentConstruct.canContain("listItem"))
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const documentConstruct = new BlockConstruct("document", false, {
   canContain: containsFlow,

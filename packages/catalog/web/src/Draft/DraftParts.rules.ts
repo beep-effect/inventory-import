@@ -44,7 +44,7 @@ export const partsOf = (change: O.Option<RowDecision>): ReadonlyArray<string> =>
   })
 
 /**
- * A decision with only those of its parts that rest on a column; what rests on none (left out, typed) stays.
+ * A decision with only those of its parts for which `stays` holds; what rests on none (left out, typed) stays.
  *
  * @category combinators
  */
@@ -190,7 +190,7 @@ export const oldestOf = (side: Side): number =>
 /**
  * The first match that came between the parts of a decision: none where all were made before it, or all after.
  *
- * @category predicates
+ * @category getters
  */
 export const matchWithin: {
   /**

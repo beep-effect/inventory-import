@@ -171,7 +171,7 @@ export const importSummary = importSummaryFor(English.words)
 /**
  * The caller's kinds by id.
  *
- * @category getters
+ * @category converting
  */
 export const kindsOf = (kinds: ReadonlyArray<ProblemKind>): HashMap.HashMap<string, ProblemKind> =>
   HashMap.fromIterable(A.map(kinds, (kind) => [kind.id, kind] as const))
@@ -179,7 +179,7 @@ export const kindsOf = (kinds: ReadonlyArray<ProblemKind>): HashMap.HashMap<stri
 /**
  * Why a row is where it is, in one sentence for the person: the caller's reason for a row with a problem (whatever
  * its kind, with a fix or none), else its fix's evidence, else the kind's `help`, else its label; the status word for
- * a row left out or already there; nothing for a ready row.
+ * a row already there, and for a row left out unless it carries its own non-blank sentence, which is given instead; nothing for a ready row.
  *
  * @category getters
  */
@@ -446,7 +446,7 @@ const PlainNumber = S.String.check(
  * A cell's text as its column draws it: through `display`, then with the row's unit after a plain number when the
  * column takes its unit from another (`unitFrom`). Empty stays empty.
  *
- * @category getters
+ * @category formatting
  */
 export const shownWith: {
   /**
@@ -581,7 +581,7 @@ export const rowsWord = (n: number): string => `${n} ${n === 1 ? "row" : "rows"}
 export const choiceText = Choice.buttonText
 
 /**
- * The choice the person picked on a row with `problem.choices`, while the row's value is one of them.
+ * The choice the person picked on a row whose `problem.answer` is a `Pick` of choices and whose answer column holds a value the person typed, while the row's value is one of them.
  *
  * @category getters
  */

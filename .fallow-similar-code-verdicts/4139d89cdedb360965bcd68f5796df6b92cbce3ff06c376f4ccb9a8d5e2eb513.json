@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4139d89cdedb360965bcd68f5796df6b92cbce3ff06c376f4ccb9a8d5e2eb513",
+  "review_key": "similar-code:review:v1:ed80df132a0504a05da05afb45746be1abd628e2c7ff00de8aa089fa1b278a7e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableSliderFilter renders a popover quick-filter button with a range slider, KeptBounds span snapshot, locale/unit formatting, and numeric Option tuples, whereas DataTableRangeFilter renders two inline numeric inputs in the filter menu operating on open-ended [Option<string>, Option<string>] values."
+}

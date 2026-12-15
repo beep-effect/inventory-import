@@ -27,7 +27,7 @@ import { ViewState } from "./values/ViewState.value.ts"
  * Who answered and the line under it, as the conversation keeps them: who answered as its case, with the reason no
  * model answered, or with what the model said it could not do.
  *
- * @category getters
+ * @category converting
  */
 export const whoAnswered = (answer: {
   readonly answeredBy: AnsweredBy

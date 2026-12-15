@@ -99,7 +99,7 @@ export const globalOf = (pattern: RegExp): RegExp => clone(pattern, "g", false)
  * The `""` guard is load-bearing: a regex tested against the unguarded read
  * would test the string `"undefined"`.
  *
- * @category combinators
+ * @category getters
  */
 export const unitAt: {
   /**
@@ -149,7 +149,7 @@ interface MatchCursor {
  * callers that hoist their sticky twin to a module constant pay no
  * per-attempt `RegExp` construction.
  *
- * @category combinators
+ * @category programs
  */
 export const matchFrom: {
   /**

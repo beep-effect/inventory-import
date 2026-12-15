@@ -100,7 +100,7 @@ export type EditFormPanelProps = EditFormProps & {
 /**
  * The editor for a row, in a popover on a wide screen and a sheet on a phone.
  *
- * @category formatting
+ * @category constructors
  */
 export function EditFormPanel(props: EditFormPanelProps) {
   const { name, label: field, own, ask, guess, size, value, onSave, onAccept } = props

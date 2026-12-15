@@ -103,7 +103,7 @@ const lineAt: {
  * `@tanstack/react-virtual`, so no table state lives in React hooks and the grid's keys and the tests read the rule
  * directly.
  *
- * @category getters
+ * @category constructors
  */
 export const rowWindow: {
   /**
