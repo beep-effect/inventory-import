@@ -72,7 +72,9 @@ into `a3762a17d7`. The queue later tested a different tree when main advanced.
   The D1 run used the test database.
 
 The queue and the subsequent push to main both checked `ea273f8cbe6148f5539cdf04e65b7ad56508b180`,
-tree `726a6c1dd202f3640efa6147d3d04e6d4a0b6a76`. The logs show the same case counts on that tree.
+tree `726a6c1dd202f3640efa6147d3d04e6d4a0b6a76`. The queue ran the workflow and app tests with the cache
+disabled. The push to main reported cache hits for the same task hashes, `51e8f8b74430318c`
+and `76fe1a123cc07112`, respectively. Count each comparison once.
 
 | Cases | Merge queue | Push to main |
 | --- | --- | --- |
