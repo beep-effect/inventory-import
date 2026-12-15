@@ -1,7 +1,7 @@
 ---
 type: History
 title: 1Password write route closing inventory
-description: The closing op-human search of the three repositories and harness configuration, the delivery checks, and the model check still failing on 2026-12-15.
+description: The closing op-human search of the three repositories and harness configuration, the delivery checks, and the model check scoped to this goal on 2026-12-15.
 ---
 
 ## Closing search
@@ -56,4 +56,5 @@ In beep-effect at `9300c780c9f`, `bun run beep models check --offline` exits 1 w
 on 2026-12-03; `~/.grok/config.toml` effort `xhigh` against `medium`; `~/.claude/settings.json` model `fable` against
 `claude-fable-5-1` and effort `xhigh` against `medium`; and four `~/.zshrc` assignments on lines 158 and 159 the
 checker cannot parse. The six Asking Benjamin surfaces are current. Whether those findings are fixed or set aside
-for this goal is Benjamin's choice, so the goal stays active.
+for this goal was Benjamin's choice: he scoped the box to this goal's part
+([decision](../../../explorations/agent-autonomy/decisions/2026-12-15-the-model-check-box-covers-this-goal-only.md)), and the goal is done.
