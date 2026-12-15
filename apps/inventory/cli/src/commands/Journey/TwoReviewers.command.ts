@@ -23,7 +23,7 @@ import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
-import type { Browser, Page, Route } from "playwright-core"
+import type { Browser, Page } from "playwright-core"
 
 import { App } from "../../App.service.ts"
 import type { ToolUnstarted } from "../../Cli.errors.ts"
@@ -319,6 +319,15 @@ const play = Effect.fn("journey.twoReviewers.play")(function* (input: {
   yield* Console.log(who)
   yield* Console.log(yield* danaAccepts({ dana, file: input.file }))
   const screen = <T>(read: () => Promise<T>) => Effect.tryPromise({ try: read, catch: StepThrew.fromCause })
+  const paused = MutableRef.make(false)
+  const delayed = MutableRef.make<ReadonlyArray<() => void>>([])
+  yield* screen(() => marcus.routeWebSocket("**/api/model/catalog/**", (socket) => {
+    const server = socket.connectToServer()
+    server.onMessage((message) => {
+      if (MutableRef.get(paused)) MutableRef.update(delayed, A.append(() => socket.send(message)))
+      else socket.send(message)
+    })
+  }))
   yield* screen(() => marcus.goto(dana.url()))
   yield* reviewShown(marcus)
   for (const page of [dana, marcus]) {
@@ -326,21 +335,15 @@ const play = Effect.fn("journey.twoReviewers.play")(function* (input: {
       .getByRole("button", { name: /^Date:/ }).click())
     yield* Console.log(yield* screen(() => page.getByRole("button", { name: /first.*Rubber Storage Bin/ }).allTextContents()))
   }
-  const delayed = MutableRef.make<ReadonlyArray<Route>>([])
-  const resume = Promise.withResolvers<void>()
-  const hold = (route: Route) => {
-    MutableRef.update(delayed, A.append(route))
-    return resume.promise.then(() => route.continue())
-  }
-  const path = "**/api/model/catalog/**"
-  yield* screen(() => marcus.route(path, hold))
-  yield* screen(() => marcus.getByRole("button", { name: "Use 2024-06-04 (day first) for Rubber Storage Bin" }).click())
+  MutableRef.set(paused, true)
   yield* screen(() => dana.getByRole("button", { name: "Use 2024-04-06 (month first) for Rubber Storage Bin" }).click())
   yield* screen(() => dana.getByRole("button", { name: /^Undo: / }).filter({ visible: true })
     .and(dana.locator(':not([aria-label="Undo: 2 fixes accepted"])')).waitFor({ timeout: 60_000 }))
   yield* Console.log("Dana saved the month-first reading", A.length(MutableRef.get(delayed)))
-  resume.resolve()
-  yield* screen(() => marcus.unroute(path, hold))
+  yield* screen(() => marcus.getByRole("button", { name: "Use 2024-06-04 (day first) for Rubber Storage Bin" }).click())
+  MutableRef.set(paused, false)
+  for (const send of MutableRef.get(delayed)) send()
+  yield* Console.log("Released live updates", A.length(MutableRef.get(delayed)))
   const waiting = marcus.locator("[data-review-waiting]")
   yield* screen(() => waiting.waitFor({ timeout: 60_000 }))
   yield* Console.log("Waiting", yield* screen(() => waiting.innerText()))
