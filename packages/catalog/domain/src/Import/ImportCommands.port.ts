@@ -33,7 +33,8 @@ import type { TakeBackCounts } from "./values/TakeBackCounts.value.ts"
 import type { TakeBackHeld } from "./values/TakeBackHeld.value.ts"
 
 /**
- * What the model may refuse a confirm with, or the handler's wait for `DraftRows` answer, before anything is written.
+ * What the model may refuse a confirm with, or the handler's wait for `DraftRows` answer, before anything is written:
+ * `ItemsStillBeingWritten` when an item it would replace is one an earlier import is still writing.
  *
  * @category errors
  */
@@ -41,6 +42,7 @@ export type ConfirmRefused =
   | ConfirmPlanExpired
   | ConfirmStillSaving
   | ImportNotFound
+  | ItemsStillBeingWritten
   | NotOpen
   | NotPermitted
   | NotWhatWasShown

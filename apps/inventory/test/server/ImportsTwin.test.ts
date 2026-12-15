@@ -442,6 +442,8 @@ it.effect(
         shown,
         readLastChange: changesOf(input.importId),
         readStoredItems: Effect.succeed(input.storedItems),
+        // The twin's items are all of imports the model does not hold.
+        readWriting: () => Effect.succeed(false),
         readAuthor: () => Effect.succeedSome(marcus.name)
       }).pipe(Effect.provideContext(services), Effect.orDie)
       const receipt = yield* server.ConfirmImport(prepared, { commandId: input.commandId }).pipe(Effect.orDie)

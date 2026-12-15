@@ -1488,6 +1488,10 @@ export const importsEndpoints = Effect.gen(function* () {
             // (`ImportCommands.confirm`).
             NotOpen: () => Effect.fail(closed(draft)),
             ConfirmStillSaving: () => Effect.fail(busy(Overtaken.Draft())),
+            // An item this confirm would replace is still being written by an earlier import: said as a reopen pressed
+            // then is, and the person presses again once it is written.
+            // decision: 2026-12-15-a-confirm-waits-for-the-items-still-being-written
+            ItemsStillBeingWritten: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) })),
             StillBeingTakenBack: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) })),
             ConfirmPlanExpired: () => Effect.fail(moved(draft.revision)),
             // The import is at the revision the screen showed (checked before this is sent), so what changed is a

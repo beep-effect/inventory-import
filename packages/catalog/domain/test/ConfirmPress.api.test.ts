@@ -56,6 +56,7 @@ import { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { notThere } from "@inventory/catalog-domain/Import/ImportReader.rules"
 import { NotWhatWasShown } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import { ItemsStillBeingWritten } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
@@ -222,6 +223,8 @@ const press = (host: Hosted) => ({
   shown: "screen digest",
   readLastChange: host.readLastChange,
   readStoredItems: Effect.succeed(confirmStock),
+  // The bolt this press replaces, when `ItemRows` holds no row of it, is one stored before the model.
+  readWriting: () => Effect.succeed(false),
   readAuthor: (memberId: string) => Effect.succeedSome(`Member ${memberId}`),
   timeout: "50 millis" as const
 })
@@ -430,6 +433,57 @@ describe("preparing a confirm press on the memory host", () => {
         Effect.fromOption
       )
       expect(after.replacements).toEqual([staged])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a replacement of an item an earlier import is still writing is refused, and staged on its version once written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PrepareFailure | NoPlan | Effect.Error<ConfirmEffect> | Effect.Error<ItemCreate>,
+      Scope.Scope
+    > {
+      const host = yield* hosted(false)
+      const bolt = yield* Effect.fromOption(A.findFirst(confirmStock, (item) => item.id === boltId))
+      const sku = skuKey(bolt)
+      const instance = itemKeyOf({ organizationId: ana.organizationId, sku })
+      const current = reviewForConfirm({ storedItems: confirmStock, out: false })
+      const shown = yield* digestOf(confirmPicture({ rows: current.rows, storedItems: confirmStock }))
+      // The earlier import that stored the bolt is still writing it: `ItemRows` holds no row of it yet.
+      const asked = yield* Ref.make<ReadonlyArray<ReadonlyArray<string>>>([])
+      const writing = (items: ReadonlyArray<string>) => Effect.as(Ref.update(asked, A.append(items)), true)
+      const refused = yield* prepare({ ...press(host), shown, readWriting: writing }, host).pipe(Effect.flip)
+      expect(refused).toEqual(ItemsStillBeingWritten.make({}))
+      const askedAbout = yield* Ref.get(asked)
+      expect(askedAbout).toEqual([[instance]])
+      const unstaged = yield* host.plans.get({ organizationId: ana.organizationId, commandId })
+      expect(unstaged).toEqual(O.none())
+      // The earlier import's create lands: the press is staged on the version it gave, and the model takes it.
+      yield* host.itemSent(
+        host.items.CreateItem({
+          organizationId: ana.organizationId,
+          sku,
+          fields: "{}",
+          version: "v1",
+          importId: earlierImport,
+          confirm: "confirm-0",
+          row: 3,
+          part: 0,
+          createdOn: CreatedOn.cases.AtCommit.make({})
+        })
+      )
+      const command = yield* prepare({ ...press(host), shown, readWriting: writing }, host)
+      const askedAgain = yield* Ref.get(asked)
+      expect(askedAgain).toEqual([[instance]])
+      const saved = yield* Effect.flatMap(
+        host.plans.get({ organizationId: ana.organizationId, commandId }),
+        Effect.fromOption
+      )
+      expect(saved.replacements).toEqual([
+        StagedReplacement.make({ row: RowId.make("row-3"), itemId: boltId, revision: 1, version: O.some("v1") })
+      ])
+      // Refused, it would fail this test.
+      yield* host.server.ConfirmImport(command, { commandId })
     }, Effect.scoped)
   )
 

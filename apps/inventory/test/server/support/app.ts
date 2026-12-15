@@ -80,6 +80,7 @@ import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResul
 import type { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
+import { ItemOriginsNone } from "@inventory/catalog-domain/Item/ItemOrigins.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemsBeforeTheModel } from "@inventory/catalog-domain/Item/ItemsBeforeTheModel.port"
 import { seedItems } from "@inventory/catalog-domain/Item/SeedItems.handler"
@@ -342,7 +343,7 @@ const InMemoryStores = Layer.mergeAll(
 const InMemoryStorage = Layer.mergeAll(
   InMemoryStores,
   McpItemsFromImports.pipe(Layer.provide(InMemoryStores)),
-  ImportCommandsOverCatalog.pipe(Layer.provide(Layer.merge(InMemoryStores, CatalogTwins))),
+  ImportCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(InMemoryStores, CatalogTwins, ItemOriginsNone))),
   AnswererOpenRouter,
   ModelAllowanceViaUsage
 )

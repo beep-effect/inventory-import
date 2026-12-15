@@ -255,8 +255,8 @@ const importWithReplacement = Effect.fn("test.importWithReplacement")(function* 
     })
     .pipe(marcus)
   // The second confirm replaces SHH-9574 on the version `ItemRows` holds when its plan is staged. The first confirm's
-  // items reach the model a moment after its press (on the fixture's clock, only as a test moves it), and a plan
-  // staged before then names no version, so the model keeps the first import's item while D1 replaces it.
+  // items reach the model a moment after its press (on the fixture's clock, only as a test moves it), and a confirm
+  // pressed before then is refused as still writing.
   yield* itemsWritten({ importId: first.id, memberId: "mem_marcus" })
   const source = createAlso ? Str.replace("GZN-1338,", "AAA-0002,")(clean) : clean
   const copy = Str.replace(

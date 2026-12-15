@@ -28,9 +28,11 @@ import type { DraftRead } from "../Draft/values/DraftRead.value.ts"
 import type { ImportNotFound } from "../Import/Import.rejection.ts"
 import { notThere } from "../Import/ImportReader.rules.ts"
 import * as ConfirmImport from "../Import/commands/ConfirmImport.command.ts"
+import { ItemsStillBeingWritten } from "../Import/commands/TakeBackImport.command.ts"
 import type { Digest } from "../Import/values/Digest.value.ts"
 import { ItemRowStore } from "../Item/ItemRowStore.port.ts"
 import { itemKeyOf } from "../Item/ItemText.schema.ts"
+import type { ItemInstance } from "../Item/values/ItemInstance.value.ts"
 import type { Review } from "../Review/Review.rules.ts"
 import type { Change } from "../values/Change.value.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
@@ -124,6 +126,16 @@ export const pressPicture = Effect.fn("Confirm.pressPicture")(function* (input: 
  * Send the returned input using the same command id. Replays use the first staged input, including its place and
  * digest, even if the first send already advanced the import.
  *
+ * **Details**
+ *
+ * A replacement whose item `ItemRowStore` holds no row of is staged with no version, and the batch then leaves the
+ * item as the model holds it. `readWriting` is asked about those items: when one of them is an item an earlier import
+ * the model holds is still writing, the confirm is refused with `ItemsStillBeingWritten` and nothing is staged, so the
+ * person presses again once that import's items are written. An item stored before the model, which the seed has not
+ * reached, goes on as before.
+ *
+ * decision: 2026-12-15-a-confirm-waits-for-the-items-still-being-written
+ *
  * @category programs
  */
 export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(input: {
@@ -135,10 +147,12 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
   readonly readLastChange: Effect.Effect<Change, E, R>
   readonly readStoredItems: Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
   readonly readAuthor: (memberId: string) => Effect.Effect<O.Option<string>, StorageUnavailable>
+  /** Whether any of these items, which `ItemRowStore` holds no row of, is one a held import still writes. */
+  readonly readWriting: (items: A.NonEmptyReadonlyArray<ItemInstance>) => Effect.Effect<boolean, StorageUnavailable>
   readonly timeout?: Duration.Input
 }): Effect.fn.Return<
   ConfirmImport.Command,
-  E | ConfirmStillSaving | ImportNotFound | StorageUnavailable,
+  E | ConfirmStillSaving | ImportNotFound | ItemsStillBeingWritten | StorageUnavailable,
   R | DraftStore | ConfirmPlanStore | ItemRowStore
 > {
   const drafts = yield* DraftStore
@@ -149,7 +163,7 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
     onSome: Effect.succeed,
     onNone: Effect.fn("Confirm.buildPlan")(function* (): Effect.fn.Return<
       StagedConfirmPlan,
-      E | ConfirmStillSaving | StorageUnavailable,
+      E | ConfirmStillSaving | ItemsStillBeingWritten | StorageUnavailable,
       R
     > {
       yield* waitForDraftRows({
@@ -180,7 +194,13 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
             : O.none()
         )
       )
-      const versions = yield* itemRows.versions(A.dedupe(A.map(replaced, ([, item]) => item)), input.organizationId)
+      const replacedItems = A.dedupe(A.map(replaced, ([, item]) => item))
+      const versions = yield* itemRows.versions(replacedItems, input.organizationId)
+      // An item the model has no row of yet, of an import still writing its items: refused, and nothing staged.
+      const unheld = A.filter(replacedItems, (item) => !HashMap.has(versions, item))
+      if (A.isReadonlyArrayNonEmpty(unheld) && (yield* input.readWriting(unheld))) {
+        return yield* ItemsStillBeingWritten.make({})
+      }
       return yield* plans.stage({
         organizationId: input.organizationId,
         plan: StagedConfirmPlan.make({

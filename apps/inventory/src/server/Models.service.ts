@@ -107,6 +107,7 @@ import { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import type { ItemCommandsShape } from "@inventory/catalog-domain/Item/ItemCommands.port"
 import { ItemCommands } from "@inventory/catalog-domain/Item/ItemCommands.port"
+import { ItemOrigins } from "@inventory/catalog-domain/Item/ItemOrigins.port"
 import { itemIdOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
 import type { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
@@ -114,6 +115,7 @@ import { sameAsEdit } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
 import { takeBackSeeded as removeSeeded } from "@inventory/catalog-domain/Item/TakeBackSeeded.handler"
 import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import * as RemoveItem from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
+import type { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import { itemInstanceOf } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import type { SeededTakeBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
@@ -687,6 +689,7 @@ const ConfirmRefusal = S.Union([
   ConfirmPlanExpired,
   ConfirmStillSaving,
   ImportNotFound,
+  ItemsStillBeingWritten,
   NotOpen,
   NotPermitted,
   NotWhatWasShown,
@@ -753,6 +756,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
     const plans = yield* ConfirmPlanStore
     const itemRows = yield* ItemRowStore
     const heldItems = yield* HeldItems
+    const itemOrigins = yield* ItemOrigins
     const sessions = yield* SessionLookup
 
     // The items the review compares the rows against, as stored now, with their ids and revisions.
@@ -811,6 +815,41 @@ export const ImportCommandsOverCatalog = Layer.effect(
       if (O.isNone(held)) return yield* ImportNotFound.make({ reason: NoImportThere })
       return held.value.changes
     })
+
+    // Whether an import the model holds is still writing one of `items`, which `ItemRows` holds no row of: a confirm
+    // that would replace one is refused until it is written. An item stored before the model is of no import it holds.
+    // decision: 2026-12-15-a-confirm-waits-for-the-items-still-being-written
+    const stillWriting = Effect.fnUntraced(
+      function* ({
+        organizationId,
+        items,
+        headers
+      }: {
+        readonly organizationId: Member["organizationId"]
+        readonly items: ReadonlyArray<ItemInstance>
+        readonly headers: Headers.Headers
+      }): Effect.fn.Return<boolean, StorageUnavailable, Scope.Scope> {
+        const origins = yield* itemOrigins.heldImports({ organizationId, items })
+        if (A.isReadonlyArrayEmpty(origins)) return false
+        const member = yield* models.catalogMember
+        const states = yield* Effect.forEach(
+          A.dedupe(A.map(origins, (origin) => origin.importId)),
+          (importId) =>
+            member.ImportStatus.get(importId, { headers, atLeast: [] }).pipe(
+              Effect.map(O.fromNullOr),
+              // An import the person cannot read is not one this confirm waits for.
+              Effect.catchIf(
+                NotFoundOrNotPermitted.is,
+                () => Effect.succeedNone,
+                workerFailed({ step: "ImportCommands.stillWriting", during: "Read" })
+              )
+            ),
+          { concurrency: 1 }
+        )
+        return A.some(A.getSomes(states), ImportState.itemsBeingWritten)
+      },
+      Effect.scoped
+    )
 
     // The import as the model holds it now, for a bridge that compares it with D1; none if the model has no record or the read fails.
     const heldNow = Effect.fnUntraced(function* ({
@@ -892,6 +931,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
         shown,
         readLastChange: lastChange({ importId, headers }),
         readStoredItems: storedFor(importId, actor.organizationId),
+        readWriting: (items) => stillWriting({ organizationId: actor.organizationId, items, headers }),
         readAuthor: (memberId) =>
           Effect.map(
             sessions.memberNow({ id: MemberId.make(memberId), organizationId: actor.organizationId }),
