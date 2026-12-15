@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Bool from "effect/Boolean"
 import * as Clock from "effect/Clock"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
@@ -143,7 +144,7 @@ const resendCreated = Effect.fn("TrialStripe.resendCreated")(function* (input: {
   })
 })
 
-const prove = Effect.gen(function* () {
+const verifiedCatalog = Effect.gen(function* () {
   const ids = yield* ownedTrial
   const origin = yield* trialOrigin
   const { product, price, endpoint, customers } = yield* Effect.all({
@@ -160,30 +161,44 @@ const prove = Effect.gen(function* () {
   }).pipe(Effect.mapError(() => failed("Could not read the run's Stripe catalog, endpoint and customer.")))
   const customer = customers.data[0]
   yield* holds({
-    ok:
-      !product.livemode &&
-      product.active &&
-      product.metadata.inventory_auth_trial_run === ids.run &&
-      !price.livemode &&
-      price.active &&
-      price.product === ids.product &&
-      price.unit_amount === 0 &&
-      price.currency === "usd" &&
-      price.recurring?.interval === "month" &&
-      price.metadata.inventory_auth_trial_run === ids.run &&
-      !endpoint.livemode &&
-      endpoint.status === "enabled" &&
-      endpoint.api_version === API_VERSION &&
-      endpoint.url === `${origin}/api/auth/stripe/webhook` &&
-      endpoint.metadata.inventory_auth_trial_run === ids.run &&
-      customer?.livemode === false &&
-      customer.metadata.inventory_auth_trial_run === ids.run,
-    message: "The Stripe provider readback did not match this run's test-mode catalog, customer and webhook."
+    ok: !product.livemode && product.active && product.metadata.inventory_auth_trial_run === ids.run,
+    message: "The active test product must belong to this trial."
+  })
+  yield* holds({
+    ok: Bool.every([
+      !price.livemode,
+      price.active,
+      price.product === ids.product,
+      price.unit_amount === 0,
+      price.currency === "usd",
+      price.recurring?.interval === "month",
+      price.metadata.inventory_auth_trial_run === ids.run
+    ]),
+    message: "This run needs its own active monthly USD 0 test price for the trial product."
+  })
+  yield* holds({
+    ok: Bool.every([
+      !endpoint.livemode,
+      endpoint.status === "enabled",
+      endpoint.api_version === API_VERSION,
+      endpoint.url === `${origin}/api/auth/stripe/webhook`,
+      endpoint.metadata.inventory_auth_trial_run === ids.run
+    ]),
+    message: "The trial webhook must be enabled in test mode at this site's endpoint with the pinned API version."
+  })
+  yield* holds({
+    ok: customer?.livemode === false && customer.metadata.inventory_auth_trial_run === ids.run,
+    message: "The Prairie test customer must belong to this trial."
   })
   yield* Console.log(
     `Stripe test-mode readback: ${ids.product}, ${ids.price} (USD 0), ${ids.customer}, ${ids.endpoint}.`
   )
 
+  return { ids, origin }
+})
+
+const signedCheckout = Effect.gen(function* () {
+  const { ids, origin } = yield* verifiedCatalog
   const password = yield* Config.Redacted("AUTH_INTEGRATION_REVIEWER_PASSWORD")
   const otherPassword = yield* Config.Redacted("AUTH_INTEGRATION_NORTHLINE_PASSWORD")
   const cookies = yield* signIn({ origin, email: reviewer, password, what: "Sign in as the Prairie admin" })
@@ -225,13 +240,14 @@ const prove = Effect.gen(function* () {
     Effect.mapError(() => failed("Stripe could not read back the opened Checkout session."))
   )
   yield* holds({
-    ok:
-      !opened.livemode &&
-      opened.mode === "subscription" &&
-      opened.customer === ids.customer &&
-      opened.status === "open" &&
-      opened.amount_total === 0 &&
-      opened.payment_method_collection === "if_required",
+    ok: Bool.every([
+      !opened.livemode,
+      opened.mode === "subscription",
+      opened.customer === ids.customer,
+      opened.status === "open",
+      opened.amount_total === 0,
+      opened.payment_method_collection === "if_required"
+    ]),
     message: "Stripe Checkout does not match the owned customer and card-free zero-dollar session."
   })
   yield* send({
@@ -252,13 +268,15 @@ const prove = Effect.gen(function* () {
     Effect.retry(retry)
   )
   const subscriptionId = completed.subscription
-  if (
-    completed.livemode ||
-    completed.amount_total !== 0 ||
-    completed.payment_status !== "no_payment_required" ||
-    typeof subscriptionId !== "string"
-  )
-    return yield* failed("Checkout did not complete as a zero-dollar test subscription.")
+  if (typeof subscriptionId !== "string") return yield* failed("Checkout returned no subscription ID.")
+  yield* holds({
+    ok: Bool.every([
+      !completed.livemode,
+      completed.amount_total === 0,
+      completed.payment_status === "no_payment_required"
+    ]),
+    message: "Checkout did not complete as a zero-dollar test subscription."
+  })
 
   const { subscription, methods, invoices } = yield* Effect.all({
     subscription: Stripe.GetSubscription({ subscription_exposed_id: subscriptionId }),
@@ -266,16 +284,17 @@ const prove = Effect.gen(function* () {
     invoices: Stripe.GetInvoices({ customer: ids.customer, limit: 25 })
   }).pipe(Effect.mapError(() => failed("Could not read the Stripe subscription, payment methods and invoices.")))
   yield* holds({
-    ok:
-      !subscription.livemode &&
-      subscription.status === "trialing" &&
-      subscription.customer === ids.customer &&
-      subscription.items.data.length === 1 &&
-      subscription.items.data[0]?.price.id === ids.price &&
-      subscription.default_payment_method == null &&
-      A.isReadonlyArrayEmpty(methods.data) &&
-      !invoices.has_more &&
-      A.every(invoices.data, (invoice) => invoice.amount_paid === 0 && invoice.amount_due === 0),
+    ok: Bool.every([
+      !subscription.livemode,
+      subscription.status === "trialing",
+      subscription.customer === ids.customer,
+      subscription.items.data.length === 1,
+      subscription.items.data[0]?.price.id === ids.price,
+      subscription.default_payment_method == null,
+      A.isReadonlyArrayEmpty(methods.data),
+      !invoices.has_more,
+      A.every(invoices.data, (invoice) => invoice.amount_paid === 0 && invoice.amount_due === 0)
+    ]),
     message: "Stripe's subscription readback did not confirm a card-free trial with zero due and zero paid."
   })
 
@@ -291,55 +310,53 @@ const prove = Effect.gen(function* () {
     Effect.retry(retry)
   )
   const row = listed[0]
-  if (
-    row === undefined ||
-    row.plan !== plan ||
-    row.status !== "trialing" ||
-    row.referenceId !== prairieId ||
-    row.priceId !== ids.price
-  )
-    return yield* failed("The webhook's subscription did not match Prairie's trial.")
+  if (row === undefined) return yield* failed("Prairie has no stored subscription.")
+  yield* holds({
+    ok: Bool.every([
+      row.plan === plan,
+      row.status === "trialing",
+      row.referenceId === prairieId,
+      row.priceId === ids.price
+    ]),
+    message: "The webhook's subscription did not match Prairie's trial."
+  })
   yield* Console.log(
     `Hosted test Checkout completed (${checkout.id}, ${subscriptionId}). Stripe read back trialing, no payment method and USD 0 paid. Inventory refused an unsigned webhook and read back Prairie's signed-webhook subscription.`
   )
 
-  const { data } = yield* Stripe.GetEvents({
+  return { origin, cookies, row, subscriptionId, startedAt, endpoint: ids.endpoint }
+})
+
+const prove = Effect.gen(function* () {
+  const { origin, cookies, row, subscriptionId, startedAt, endpoint } = yield* signedCheckout
+  const matchesSubscription = S.is(S.Struct({ id: S.Literal(subscriptionId) }))
+  const event = yield* Stripe.GetEvents({
     type: "customer.subscription.created",
     created: { gte: startedAt },
     delivery_success: true,
     limit: 100
   }).pipe(
     Effect.mapError(() => failed("Could not read delivered Stripe subscription-created events.")),
-    Effect.filterOrFail(
-      (events) =>
-        A.some(
-          events.data,
-          (event) => !event.livemode && S.is(S.Struct({ id: S.Literal(subscriptionId) }))(event.data.object)
-        ),
-      () => failed("Stripe has not recorded delivery of the subscription-created event.")
-    ),
+    Effect.map(({ data }) => A.findFirst(data, (item) => !item.livemode && matchesSubscription(item.data.object))),
+    Effect.filterOrFail(O.isSome, () => failed("Stripe has not recorded delivery of the subscription-created event.")),
     Effect.retry(retry)
   )
-  const event = A.findFirst(
-    data,
-    (item) => !item.livemode && S.is(S.Struct({ id: S.Literal(subscriptionId) }))(item.data.object)
-  )
-  if (O.isNone(event)) return yield* failed("The delivered event for this run was missing.")
-  yield* resendCreated({ event: event.value.id, endpoint: ids.endpoint })
+  yield* resendCreated({ event: event.value.id, endpoint })
   yield* Effect.sleep("5 seconds")
   const after = yield* subscriptions({ origin, cookies, what: "Read Prairie after the signed event resend" })
   yield* holds({
-    ok:
-      after.length === 1 &&
-      after[0]?.id === row.id &&
-      after[0]?.status === row.status &&
-      after[0]?.stripeSubscriptionId === row.stripeSubscriptionId &&
-      after[0]?.trialStart === row.trialStart &&
-      after[0]?.trialEnd === row.trialEnd,
+    ok: Bool.every([
+      after.length === 1,
+      after[0]?.id === row.id,
+      after[0]?.status === row.status,
+      after[0]?.stripeSubscriptionId === row.stripeSubscriptionId,
+      after[0]?.trialStart === row.trialStart,
+      after[0]?.trialEnd === row.trialEnd
+    ]),
     message: "The duplicate event changed Prairie's stored subscription."
   })
   yield* Console.log(
-    `Stripe accepted resend of ${event.value.id} to ${ids.endpoint}. The existing Prairie subscription stayed at one row with the same ID, status and trial dates.`
+    `Stripe accepted resend of ${event.value.id} to ${endpoint}. The existing Prairie subscription stayed at one row with the same ID, status and trial dates.`
   )
 })
 
@@ -409,18 +426,15 @@ const removed = Effect.gen(function* () {
     )
   }).pipe(Effect.mapError(() => failed("Could not verify Stripe resources after Alchemy destroy.")))
   yield* holds({
-    ok:
-      !product.livemode &&
-      !product.active &&
-      product.metadata.inventory_auth_trial_run === ids.run &&
-      !price.livemode &&
-      !price.active &&
-      price.metadata.inventory_auth_trial_run === ids.run &&
-      "deleted" in customer &&
-      customer.deleted &&
-      endpoint,
-    message: "The trial product and price must be archived, the customer deleted and the endpoint absent."
+    ok: !product.livemode && !product.active && product.metadata.inventory_auth_trial_run === ids.run,
+    message: "The trial product must be archived."
   })
+  yield* holds({
+    ok: !price.livemode && !price.active && price.metadata.inventory_auth_trial_run === ids.run,
+    message: "The trial price must be archived."
+  })
+  yield* holds({ ok: "deleted" in customer && customer.deleted, message: "The test customer must be deleted." })
+  yield* holds({ ok: endpoint, message: "The test webhook endpoint must be absent." })
   yield* Console.log(
     `Verified Stripe product ${ids.product} and price ${ids.price} archived, customer ${ids.customer} deleted and webhook ${ids.endpoint} absent.`
   )

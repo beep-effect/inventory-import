@@ -195,7 +195,7 @@ export const LinkedWorktree = Context.Reference<O.Option<string>>($I.id("LinkedW
   defaultValue: () => O.none()
 })
 
-/** The providers needed by the access and email trials for this stage. */
+/** The providers needed by the access, email and billing trials for this stage. */
 const trialResources = Effect.gen(function* () {
   const plan = yield* InfraStage
   const inbox = StagePlan.guards.AuthIntegration(plan)
@@ -205,7 +205,8 @@ const trialResources = Effect.gen(function* () {
   const trial = accessOnly || inbox ? yield* Effect.asSome(authIntegration) : O.none()
   // The integration stage on workers.dev turns on its own two switches: the Turnstile test keys and the plugin routes.
   const switches = O.isSome(resend)
-  return { resend, switches, email, accessOnly, trial }
+  const stripe = switches ? yield* trialStripe : O.none()
+  return { resend, switches, email, accessOnly, trial, stripe }
 })
 
 /**
@@ -351,9 +352,8 @@ export const inventory = Effect.gen(function* () {
   const path = yield* Path.Path
   const app = path.resolve(import.meta.dirname, "../../../apps/inventory")
 
-  const { resend, switches, email, accessOnly, trial } = yield* trialResources
+  const { resend, switches, email, accessOnly, trial, stripe } = yield* trialResources
   const integration = integrationSite(switches)
-  const stripe = switches ? yield* trialStripe : O.none()
   const standing = yield* standingAuthStore
 
   const database = yield* Cloudflare.D1.Database("Database", {
