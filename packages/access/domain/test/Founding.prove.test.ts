@@ -17,7 +17,7 @@ import type * as Path from "effect/Path"
 import * as Prove from "@alchemy.run/domain/Prove"
 
 import { Founding } from "../src/People/Founding.decision.ts"
-import { decisionFailures, notProved, ruleNames, standings } from "./proving.ts"
+import { decisionFailures, notProved, ruleNames } from "./proving.ts"
 
 layer(NodeServices.layer)("Founding", (it) => {
   it.effect(
@@ -28,7 +28,7 @@ layer(NodeServices.layer)("Founding", (it) => {
       })
       const said = Prove.renderDecision(report)
       // Ours, because `Prove` takes no lock: what is not proved, by name, with what the solver found.
-      expect(notProved(standings(report)), said).toEqual([])
+      expect(notProved(report), said).toEqual([])
       // The rules it keeps: the aggregates' under their names, then its own.
       expect(ruleNames(report), said).toEqual([
         "AnOrganizationIsFoundedOnce",
