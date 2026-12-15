@@ -615,6 +615,8 @@ export const inventory = Effect.gen(function* () {
       })
     : Cloudflare.Website.Vite("Website", {
         ...websiteProps,
+        // Keep the optimized build. Only the two preview plans include the React Grab feedback tool.
+        ...(StagePlan.guards.Preview(plan) || StagePlan.guards.AuthIntegration(plan) ? { mode: "qa-preview" } : {}),
         ...O.getSomesStruct({ dev: O.map(site.port, (port) => ({ port, strictPort: true })) }),
         rootDir: app,
         main: "src/server/worker.main.ts",
