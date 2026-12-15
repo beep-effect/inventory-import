@@ -1,0 +1,7 @@
+{
+  "base": "1337dfb977768cd79c97316bbb1cdb2d3632fd8e",
+  "exports": {
+    "RootDeclaration:Value:@beep/system-chrome/SystemChrome.findSystemChrome": "7557f98891493fea092fd5d789ff59b75a4987ac6f1e94ad4fbb9b6ecd43ecea:8fb2752b9bcd1eec7b01bb027d9ea8a010a559abd37b0396dda782b3e471df6e",
+    "RootDeclaration:Value:@beep/system-chrome/internal/identity.$I": "4f668998e9f757661dee37bb1dcf157da5356331534df6eb9d24f2643e3eb979:782d0a7c5f0d30059cee2b7c0c51be8f803976f524ae94f03ba2de686f21fc93"
+  }
+}
