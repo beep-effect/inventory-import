@@ -335,7 +335,10 @@ const vendorClosure = Effect.fnUntraced(function* ({
     const bytes = yield* show(`${byName[next.pkg]?.dir ?? ""}/${next.file}`)
     const source = decoder.decode(bytes)
     const patches = A.filter(sourcePatches, (patch) => patch.pkg === next.pkg && patch.file === next.file)
-    const patched = A.reduce(patches, source, (text, patch) => Str.replace(patch.from, patch.to)(text))
+    // A `$` in a patch's text is literal, as `SourcePatch.applyAll` reads it.
+    const patched = A.reduce(patches, source, (text, patch) =>
+      Str.replace(patch.from, Str.replaceAll("$", "$$$$")(patch.to))(text)
+    )
     const patchImports = () => {
       if (patched === source) return state.introduced
       const before = readImports({ file: next.file, source })
