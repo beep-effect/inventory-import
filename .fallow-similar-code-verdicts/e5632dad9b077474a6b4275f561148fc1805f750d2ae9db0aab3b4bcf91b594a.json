@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e5632dad9b077474a6b4275f561148fc1805f750d2ae9db0aab3b4bcf91b594a",
+  "review_key": "similar-code:review:v1:f5707983bfc68b7f105e303e917159040a948344e4af027cbbe1b772e53df2fd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "doneOf keeps the fixes and repair details for the in-memory notice only if the write succeeded. recordOf consumes that optional result after delivery and must also represent skipped or failed writes. It deliberately omits repair details from the persistent log, retaining law counts and timing. Sharing construction would cross this privacy boundary."
+}
