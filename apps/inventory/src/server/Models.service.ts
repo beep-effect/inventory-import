@@ -487,7 +487,7 @@ const settleTick = Duration.millis(5)
  * times out, and a group's accept never settles. The entry hands `settled` to `waitUntil` after every answer, so the
  * request that started a delivery lives until it is done.
  *
- * @category programs
+ * @category constructors
  */
 export const inMemoryHost = () => {
   const made = InMemoryPlatform.make()

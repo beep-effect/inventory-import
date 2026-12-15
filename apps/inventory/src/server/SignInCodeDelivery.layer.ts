@@ -111,7 +111,7 @@ const resendSend = ({
 }
 
 /**
- * The access-only trial requires both mail bindings to be absent. The inbox trial can send a code only
+ * The access-only trial requires both mail bindings to be absent. The inbox trial given a Resend key or recipient, can send a code through Resend only when the binding is absent and it has a nonempty sender address, recipient and key and an HTTP client; otherwise it can send a code only
  * when it has both the restricted binding and a nonempty sender address.
  *
  * @category constructors

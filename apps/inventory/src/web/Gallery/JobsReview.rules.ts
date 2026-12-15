@@ -17,7 +17,7 @@ export const JobStatus = JobReview.fields.status
 /**
  * The status label used by the table and phone cards.
  *
- * @category getters
+ * @category formatting
  */
 export const statusLabel = JobStatus.match({
   Ready: () => pageWords.ready,
