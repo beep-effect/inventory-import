@@ -2,7 +2,7 @@
 type: Decision
 title: "Which slice comes second stays parked for now"
 date: 2026-12-05
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -11,6 +11,8 @@ options:
   - "Tenant's lists and values"
 recommended: "Leave it parked"
 answer: "Leave it parked"
+superseded_by:
+  - "explorations/erp-ontology/decisions/2026-12-14-catalog-terms-with-shacl-is-the-second-slice"
 ---
 
 Question: is decision 124's open question, which slice comes second, settled now?

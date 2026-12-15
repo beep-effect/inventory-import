@@ -12,6 +12,8 @@ options:
   - "Drop them, close step 2"
 recommended: "Each when it's able"
 answer: "Each when it's able"
+superseded_by:
+  - "explorations/agent-autonomy/decisions/2026-12-14-junie-is-dropped-from-standing-authority-step-2#Junie in T3"
 ---
 
 # The remaining harness retests run as each becomes able
