@@ -66,10 +66,12 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, BillingSecretsIncomplete> {
     const client = () =>
       Effect.die(Invariant.make({ message: "The Stripe client is built only when both secrets are present." }))
-    const off = yield* organizationBilling({ ...absent, client })
+    const off = yield* organizationBilling({ ...absent, trialPrice: O.none(), client })
     assertNone(off)
     const testKey = O.some(Redacted.make("sk_test_configured"))
-    const partial = yield* Effect.result(organizationBilling({ secretKey: testKey, webhookSecret: O.none(), client }))
+    const partial = yield* Effect.result(
+      organizationBilling({ secretKey: testKey, webhookSecret: O.none(), trialPrice: O.none(), client })
+    )
     assertFailure(
       partial,
       BillingSecretsIncomplete.make({ message: "Stripe billing needs both a test secret key and a webhook secret." })
@@ -77,6 +79,7 @@ it.effect(
     const billing = yield* organizationBilling({
       secretKey: testKey,
       webhookSecret: O.some(Redacted.make("whsec_configured")),
+      trialPrice: O.none(),
       client: stripeClient
     })
     assertSome(

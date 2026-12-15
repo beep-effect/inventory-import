@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4c00ad40f9540979fa69924fc2052898db97ffb2a33bbee3dacfd506fec8db18",
+  "review_key": "similar-code:review:v1:f5b511340e992d652bb820b002b8f13a5bd8eb7eeb754cb7a5dcd10e34f5efbf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableFilterItem edits one condition or displays a quick-filter notice. DataTableFilterMenuContent owns a popover and discovers filterable table columns."
+}

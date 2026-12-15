@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f88ef76a47f02e75e40172cf59d02e437cc891a4a7415c3bc5e7897ddbd53f19",
+  "review_key": "similar-code:review:v1:27bdff8757f31a3ec672a95a2b72cf8fdac185b8718086cfbc9ac36cd7b241d8",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "theAdminCountFollowsTheMember (access-domain) requires an organization's count of admins to move with a member's adminship; AnAllowanceNeverChangesOrganization (usage-domain) compares an allowance's organization across two Counting states. Only the shape of a transition rule is shared, across two aggregates in two packages."
+}

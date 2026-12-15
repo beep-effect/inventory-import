@@ -2,7 +2,7 @@
 type: Goal
 title: "better-auth-api"
 description: "The site's BetterAuth service is built on Alchemy's Better Auth and exposes its api, and every access-host adapter that wrote Better Auth's tables by hand calls that api, so one store holds Better Auth's records on every stage."
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
@@ -137,17 +137,17 @@ raised by dialog.
 
 ## Acceptance
 
-- [ ] The site's `BetterAuth.layer` builds Alchemy's `BetterAuth` on the same Database as today and exposes `api`:
+- [x] The site's `BetterAuth.layer` builds Alchemy's `BetterAuth` on the same Database as today and exposes `api`:
   the driver's tests and `bun run beep app auth schema --check` pass in hosted CI.
-- [ ] No file of `packages/access/host/src` writes `user`, `member`, `organization`, `team`, `teamMember`,
+- [x] No file of `packages/access/host/src` writes `user`, `member`, `organization`, `team`, `teamMember`,
   `organizationRole` or `apikey` with Drizzle or raw SQL, except the writes this SPEC names as ours, each with its
   reason in a comment: a check of `bun run check` (a law or a lint) says so in hosted CI.
-- [ ] The access host's tests, and better-auth-plugins' hosted plugin suite, pass in hosted CI with the ports.
-- [ ] The integration trial serves `/organization/update` again, and `/organization/delete` stays off site-wide
+- [x] The access host's tests, and better-auth-plugins' hosted plugin suite, pass in hosted CI with the ports.
+- [x] The integration trial serves `/organization/update` again, and `/organization/delete` stays off site-wide
   ([decision](decisions/2026-12-09-the-trial-reopens-organization-update-only.md)), proved by the hosted integration workflow with a receipt in `history/`.
-- [ ] Staging moves to PostgreSQL with one store (better-auth-plugins step 20), its route list no longer limited,
+- [x] Staging moves to PostgreSQL with one store (better-auth-plugins step 20), its route list no longer limited,
   with stable identifiers read before and after, in a receipt in `history/`.
-- [ ] Every Better Auth hook and callback runs on the hook runtime: the driver's tests show a hook reading a service
+- [x] Every Better Auth hook and callback runs on the hook runtime: the driver's tests show a hook reading a service
   and the request's database, and a hosted trace shows a hook's span, in hosted CI.
 
 ## Decisions

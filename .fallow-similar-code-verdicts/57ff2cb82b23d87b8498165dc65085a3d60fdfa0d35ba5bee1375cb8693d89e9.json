@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:57ff2cb82b23d87b8498165dc65085a3d60fdfa0d35ba5bee1375cb8693d89e9",
+  "review_key": "similar-code:review:v1:c9931422f82b4cca772cd7a1db1523ab5886cd733f589d57577f5a0ae0e4c393",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The UI slider reads declared limits from TanStack column metadata. The controlled slider distinguishes missing bounds and remembers the bounds supplied when opened."
+}

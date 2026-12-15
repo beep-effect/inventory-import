@@ -215,7 +215,8 @@ export const trialSignIn = (input: {
     BetterAuth,
     Effect.gen(function* () {
       const { settings, operators, providers, usernames, oneTap, billing, dub, keys } = yield* authStartup({
-        production: input.production
+        production: input.production,
+        stripeTrial: input.pluginRoutes
       })
       // As on D1: a stage with its own test-account password refuses the repository's, which the seeded accounts'
       // hashes hold. Staging keeps that rule when its accounts move to PostgreSQL; a stage without one (the

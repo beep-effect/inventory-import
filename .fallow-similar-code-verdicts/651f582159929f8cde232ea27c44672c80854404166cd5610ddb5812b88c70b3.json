@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:651f582159929f8cde232ea27c44672c80854404166cd5610ddb5812b88c70b3",
+  "review_key": "similar-code:review:v1:c6ec8ccfc691abee39f16593955b95f54d98345596ec898c298ea31ccf3f094e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "useDataGrid reconciles pending edits and prepares the table and handlers. DataGridViewport virtualizes its rows and columns and renders the grid."
+}

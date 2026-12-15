@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c8c6df6d7aadb34c630ffd5393676ae967a8e952cafc7c77a120bdd766a10df8",
+  "review_key": "similar-code:review:v1:585b87584c852ee8fe12c2ac0e7b77e3ef678f02363e9e4580064ec1233f5d30",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Upload.AnUploadNeverChangesOrganization (catalog-domain) compares a begun upload's organization; Member.AMemberKeepsItsOrganizationAndAccount (access-domain) requires a joined member to keep their organization, id and account. Two aggregates in two packages, each over its own state's cases, locked by their own names."
+}

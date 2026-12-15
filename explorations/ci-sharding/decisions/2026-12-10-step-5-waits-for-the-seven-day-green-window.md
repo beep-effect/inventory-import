@@ -13,6 +13,8 @@ options:
 recommended: "Keep the seven-day green window"
 answer: "Keep the seven-day green window"
 decides: goals/ci-plan#5
+superseded_by:
+  - "explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict#the 2026-12-17 end date for step 5's seven-day green window"
 ---
 
 Benjamin chose "Keep the seven-day green window"; the agent recommended the same.

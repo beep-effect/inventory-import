@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4c88a75d05b665fd43a5990fb5ed97e0f390417f68c724f5dfa69da4b9b1b3d2",
+  "review_key": "similar-code:review:v1:470fb37040edad826067bf773c5dba8eb7e7b59ef25de0cf2e9cccae76df50ff",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "agentFor (access-domain test/people.ts) builds the access model's Actor for an admin with an agent's run; actorOf (catalog-web test/support/modelWorld.ts) builds the catalog model's Actor for a member with their name. Two models' own actor schemas in two packages' test support, which neither exports to the other."
+}
