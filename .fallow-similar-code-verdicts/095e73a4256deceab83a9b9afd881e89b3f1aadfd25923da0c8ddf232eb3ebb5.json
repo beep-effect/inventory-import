@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:095e73a4256deceab83a9b9afd881e89b3f1aadfd25923da0c8ddf232eb3ebb5",
+  "review_key": "similar-code:review:v1:817f9b598b22a07ee73daa1a9cd0288893c08af2fc1c4822c4575d2325b50fa9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "textTag finds a tag under its bare name or any group prefix in a -j -G1 record; rawTextAt reads one exact XMP-beepQA key. Both read text through the shared textOf; the lookups differ."
+}

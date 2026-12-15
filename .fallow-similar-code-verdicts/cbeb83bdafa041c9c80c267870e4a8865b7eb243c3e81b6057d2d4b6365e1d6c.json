@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cbeb83bdafa041c9c80c267870e4a8865b7eb243c3e81b6057d2d4b6365e1d6c",
+  "review_key": "similar-code:review:v1:29f0e719e180033167c720f1e8d73554ac39af85b6a2fc69cc7347d6baa13827",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "thrownSaid (SafeFixes) also refuses a blank message and words its own fixed sentence for the fix runner; causeMessage (N3) takes the fallback as an argument and keeps a blank message. Two drivers' wording of a foreign cause, with different rules for an empty one."
+}

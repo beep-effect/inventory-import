@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:68c7738f17217fc905340c7f4ebf1a239c4f446786c0c6f9f1df31830a2e15ff",
+  "review_key": "similar-code:review:v1:1bbb51f48f49e657022c04fd76b9c8dfca36c74526005172475d7e0db4c3a95f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "commentOf projects a wire comment into a ReviewThreadComment; threadOf projects a wire thread, with its comments, truncation flag and newest comment, into a ReviewThreadNode. Projections of two different records."
+}

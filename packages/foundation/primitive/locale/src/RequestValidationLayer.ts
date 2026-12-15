@@ -21,13 +21,14 @@ import { RequestRejected, RequestValidation } from "./RequestValidation.ts"
  * @category layers
  */
 export const RequestValidationLive = HttpApiMiddleware.layerSchemaErrorTransform(RequestValidation, (error) =>
-  error.kind === "Body" || error.kind === "ResponseHeaders"
-    ? Effect.fail(error)
-    : Effect.fail(
+  Match.value(error.kind).pipe(
+    Match.whenOr("Body", "ResponseHeaders", () => Effect.fail(error)),
+    Match.orElse((kind) =>
+      Effect.fail(
         RequestRejected.make(
           locatedIssues({
             root: error.cause.issue,
-            slot: Match.value(error.kind).pipe(
+            slot: Match.value(kind).pipe(
               Match.when("Payload", () => "payload"),
               Match.when("Params", () => "params"),
               Match.when("Headers", () => "headers"),
@@ -36,4 +37,6 @@ export const RequestValidationLive = HttpApiMiddleware.layerSchemaErrorTransform
           })
         )
       )
+    )
+  )
 )

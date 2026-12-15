@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3dd372f7b87f17eda84fee1728dad974df23b9414cfd747e1de25c83215380c5",
+  "review_key": "similar-code:review:v1:9126ce74b80286515f5a056bd71b5d3e8e879d6d78cfc7d9e4225989b399ff8d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "jsonText (github tests) builds a JSON-string codec with decode and encode statics; roundTrip (app-map tests) decodes an encoded value and encodes it again. A codec constructor and a round-trip check."
+}

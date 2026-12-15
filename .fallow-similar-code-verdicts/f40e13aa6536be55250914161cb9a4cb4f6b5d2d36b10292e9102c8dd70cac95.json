@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f40e13aa6536be55250914161cb9a4cb4f6b5d2d36b10292e9102c8dd70cac95",
+  "review_key": "similar-code:review:v1:a1903b2c27cd1c1047e1bcc765991a6796e355ecc2c8baedb47ac3d8a04a0858",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "capWithDefault is a positive cap that takes a default when absent; optionalCap is a positive cap that stays None when absent. Two field shapes the tool parameters need."
+}

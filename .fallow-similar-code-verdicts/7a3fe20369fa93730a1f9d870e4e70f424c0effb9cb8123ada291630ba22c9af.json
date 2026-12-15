@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7a3fe20369fa93730a1f9d870e4e70f424c0effb9cb8123ada291630ba22c9af",
+  "review_key": "similar-code:review:v1:fda44b8dc6dae72f9cc3bb9794eabfe06aebd944d1ed3bbcdbdc601205a66db7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Vendored kit: validateErrorCauseEffect walks every reason of a Cause and rebuilds it; validateFailReasonEffect validates one reason and is what the first calls for each."
+}

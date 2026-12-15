@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:df9d7a6b7c26b0a283e790fc3845dd1c1a9180e7de74df2e10074b4c98fb2a6a",
+  "review_key": "similar-code:review:v1:cd3dccbed71bf8e51a6838b54fafa14cddec51cd660811d2a1d40df25d7adba0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both are typed wire fixtures with overrides, each filling the required fields of a different GitHub route's response type; an environment item and an Actions variable item share no fields beyond timestamps."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:79fe0081685f178e40f079a17cbb568ca4433258b04c6e025513541b173a4e1d",
+  "review_key": "similar-code:review:v1:e1d9ce037e44f8966bc4c95c9225b5be1c168310920a7f46a367c6d9ad8dc93f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "rulesetFixture fills the POST /rulesets response type and listedRulesetFixture the list item type of GET /rulesets. Same defaults today, but two route types that GitHub's schema lets drift apart."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b22ab3041d5e63bce8e3de9a547caeb1d242c397f43495e96b6b4d590dbc87ca",
+  "review_key": "similar-code:review:v1:2000be23ef6c0d2e723e053f1aa66b80333c57ede089fa4afbc56eb06fea73ac",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "noTally is the empty tally a line fold starts from; statsOf turns a finished tally into the published TextStreamStats, averaging and zeroing the minimum of an empty file. Start and end of one fold."
+}

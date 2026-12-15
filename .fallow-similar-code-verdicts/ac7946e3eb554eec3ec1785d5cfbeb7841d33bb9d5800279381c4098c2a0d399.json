@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ac7946e3eb554eec3ec1785d5cfbeb7841d33bb9d5800279381c4098c2a0d399",
+  "review_key": "similar-code:review:v1:b65b3981040e8125d4751782298ce895f80635ac2068d25de93563439d799705",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "decodeResultOf decodes synchronously into a Result for the schema-law properties; decodeOutput decodes as an Effect inside the integration test's generators. Same codec call in two carriers, each file's own."
+}

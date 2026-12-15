@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d55f21a2be4e734fd3d08fa6d3f0a2efa8527a1bc30f2d59bdc73a372d769908",
+  "review_key": "similar-code:review:v1:94eba5caa6d3ae90c1a816835eeeb93d9016c5c64f101b888e39559036637eb9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Vendored kit: one validates a handler's output against the output schema's type side, the other decodes the caller's unknown input against the input schema; opposite ends of the contract."
+}

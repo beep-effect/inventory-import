@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9709c795ddcd24ca47e483088ebfc7cfb00d7e4004a4b170e9bbe5bd2a106adc",
+  "review_key": "similar-code:review:v1:5589fa6800f6fe537f9fb27796ef4e39fb8a5c4839ce812fd96efb9bcf6f2dea",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Vendored kit, kept as beep-effect publishes it but for its identity and the reasoned unsafeAssert patch: the no-argument and the unary statics build the same three wrappers over two input arities, one with no input to decode and one decoding its argument first. Sharing them would change the vendored file; that belongs in beep-effect."
+}

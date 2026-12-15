@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fb3621256d5f54099e4a8546e52cabf6019bfe2b3452efbdf0f8bb2b1e2f7381",
+  "review_key": "similar-code:review:v1:7fdb5ef4e2bbc68b7df3951216b6188504cd205c880351efc1c1206dcd928de2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "decodeOutput is a test helper decoding a tool result; validateOutputEffect is the vendored Fn schema's check of a function's output against its type side. Different packages, different purposes."
+}

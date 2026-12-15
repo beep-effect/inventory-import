@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c606d0b555d912ffc8092b40a9efb22d1aaf223120d9e1ac383befe2e75c4c9f",
+  "review_key": "similar-code:review:v1:1788aacdf6416bd5a64f5fa94a6ec3580105ec8881b53d8d0e0fdcd7dfe9fb6a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "notStubbed (ToolDiscovery) returns a thunk that dies with ToolDiscoveryUnstubbedError, to fill the members of a test double; dies (CheckDocument) is the effect itself, dying with UnstubbedCheckDocumentMemberError. Each test double names its own service and its own error."
+}

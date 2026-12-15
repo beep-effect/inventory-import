@@ -6,9 +6,8 @@
 
 import { describe } from "@effect/vitest"
 
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 import { NativeDirs } from "@beep/xdg/NativeDirs"
-
-import { roundTrips } from "./support/roundTrips.ts"
 
 describe("NativeDirs schema laws", () => {
   roundTrips({ name: "NativeDirs", schema: NativeDirs })
