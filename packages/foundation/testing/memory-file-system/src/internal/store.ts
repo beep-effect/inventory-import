@@ -19,19 +19,15 @@ import type * as PlatformError from "effect/PlatformError"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
-/**
- * One thing on the volume: a file with its bytes, a folder, or a symbolic link with its stored target.
- *
- * @category models
- */
 export type Node = Data.TaggedEnum<{
-  File: { readonly ino: bigint; readonly bytes: Uint8Array }
-  Directory: { readonly ino: bigint }
-  Link: { readonly ino: bigint; readonly target: string }
+  readonly File: { readonly ino: bigint; readonly bytes: Uint8Array }
+  readonly Directory: { readonly ino: bigint }
+  readonly Link: { readonly ino: bigint; readonly target: string }
 }>
 
 /**
- * The constructors and matchers of a {@link Node}.
+ * One thing on the volume, a file with its bytes, a folder, or a symbolic link with its stored target: the
+ * constructors and matchers of a {@link Node}.
  *
  * @category constructors
  */
@@ -137,12 +133,11 @@ export const normalPath = (path: string): string => `/${A.join(segmentsOf(path),
  *
  * @category getters
  */
-export const parentOf = (path: string): string => {
-  return O.match(Str.lastIndexOf("/")(path), {
+export const parentOf = (path: string): string =>
+  O.match(Str.lastIndexOf("/")(path), {
     onNone: () => "/",
     onSome: (cut) => (cut === 0 ? "/" : Str.slice(0, cut)(path))
   })
-}
 
 /**
  * The real path of a name inside a real folder.
@@ -159,13 +154,16 @@ export const childOf =
  *
  * @category getters
  */
-export const pathsOf = (store: Store): ReadonlyArray<string> => A.fromIterable(MutableHashMap.keys(store.nodes))
+export const pathsOf = (store: Store): ReadonlyArray<string> => store.nodes.pipe(MutableHashMap.keys, A.fromIterable)
 
 /** The resolution that has walked every segment: the folder it stands in. */
 const standing = (state: Walk): Resolved => ({ path: state.at, node: MutableHashMap.get(state.store.nodes, state.at) })
 
+/** Where a resolution ends: the path and node it reached, or the reason it could not. */
+type Resolution = Result.Result<Resolved, PlatformError.SystemErrorTag>
+
 /** One more segment walked: `..` climbs, a name is entered. */
-const walk = (state: Walk): Result.Result<Resolved, PlatformError.SystemErrorTag> =>
+const walk = (state: Walk): Resolution =>
   A.matchLeft(state.left, {
     onEmpty: () => Result.succeed(standing(state)),
     onNonEmpty: (segment, rest) =>
@@ -175,23 +173,26 @@ const walk = (state: Walk): Result.Result<Resolved, PlatformError.SystemErrorTag
   })
 
 /** A name entered from the folder reached: what it holds decides whether the walk goes on. */
-const enter = ({ segment, walk: state }: Entry): Result.Result<Resolved, PlatformError.SystemErrorTag> => {
+const enter = ({ segment, walk: state }: Entry): Resolution => {
   const path = childOf(state.at)(segment)
   const last = A.isReadonlyArrayEmpty(state.left)
-  return O.match(MutableHashMap.get(state.store.nodes, path), {
-    onNone: () => (last ? Result.succeed({ path, node: O.none() }) : Result.fail("NotFound")),
-    onSome: (node) =>
-      Node.$match(node, {
-        File: () => (last ? Result.succeed({ path, node: O.some(node) }) : Result.fail("BadResource")),
-        Directory: () => walk({ ...state, at: path }),
-        Link: ({ target }) =>
-          last && !state.follow ? Result.succeed({ path, node: O.some(node) }) : through({ walk: state, target })
-      })
-  })
+  return state.store.nodes.pipe(
+    MutableHashMap.get(path),
+    O.match({
+      onNone: (): Resolution => (last ? Result.succeed({ path, node: O.none() }) : Result.fail("NotFound")),
+      onSome: (node): Resolution =>
+        Node.$match(node, {
+          File: (): Resolution => (last ? Result.succeed({ path, node: O.some(node) }) : Result.fail("BadResource")),
+          Directory: (): Resolution => walk({ ...state, at: path }),
+          Link: ({ target }): Resolution =>
+            last && !state.follow ? Result.succeed({ path, node: O.some(node) }) : through({ walk: state, target })
+        })
+    })
+  )
 }
 
 /** A link followed: its target's segments walked before the ones left, from the root when the target is absolute. */
-const through = ({ target, walk: state }: Hop): Result.Result<Resolved, PlatformError.SystemErrorTag> =>
+const through = ({ target, walk: state }: Hop): Resolution =>
   state.hops >= maxHops
     ? Result.fail("BadResource")
     : walk({

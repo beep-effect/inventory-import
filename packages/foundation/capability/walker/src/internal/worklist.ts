@@ -56,10 +56,26 @@ export function* walkFrames<T>(frames: ReadonlyArray<T | undefined>): Generator<
 export const parentRealPath: {
   /**
    * Data-last: the frame's absolute path first, the ancestors after.
+   *
+   * **Example** (Resolve an empty chain in a pipe)
+   *
+   * ```ts
+   * import { parentRealPath } from "./worklist.ts"
+   *
+   * parentRealPath("/repo")([]) // => "/repo"
+   * ```
    */
   (absolute: string): (ancestors: ReadonlyArray<string>) => string
   /**
    * Data-first: the ancestors, then the frame's absolute path.
+   *
+   * **Example** (Resolve the last ancestor)
+   *
+   * ```ts
+   * import { parentRealPath } from "./worklist.ts"
+   *
+   * parentRealPath(["/repo", "/repo/src"], "/link") // => "/repo/src"
+   * ```
    */
   (ancestors: ReadonlyArray<string>, absolute: string): string
 } = dual(2, (ancestors: ReadonlyArray<string>, absolute: string): string =>

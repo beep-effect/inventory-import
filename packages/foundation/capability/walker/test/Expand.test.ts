@@ -20,7 +20,7 @@ import * as Str from "effect/String"
 import { GlobPatternError, GlobPatternOptions } from "@beep/glob/GlobPattern"
 import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 import { DescendError } from "@beep/walker/Descend"
-import { CompileAndExpandOptions, compileAndExpand, GlobExpansionError } from "@beep/walker/Expand"
+import { CompileAndExpandOptions, GlobExpansionError, compileAndExpand } from "@beep/walker/Expand"
 
 import { platform, platformWith } from "./support/fixtures.ts"
 
@@ -140,7 +140,7 @@ layer(platform(tree), { timeout: "10 seconds" })("compileAndExpand, expansion", 
       const error = yield* Effect.flip(compileAndExpand("**/*.ts", { cwd: "/proj", glob: defaults, maxDepth: 1 }))
       assert.strictEqual(error.stage, "Descend")
       assert.instanceOf(error.cause, DescendError)
-      if (!(error.cause instanceof DescendError)) return
+      if (!DescendError.is(error.cause)) return
       assert.strictEqual(error.cause.reason, "DepthExceeded")
       assert.strictEqual(error.cause.limit, 1, "src/lib sits two levels below cwd, so maxDepth reached descend")
     })
@@ -162,7 +162,7 @@ layer(platform(tree), { timeout: "10 seconds" })("compileAndExpand, compile fail
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, FileSystem.FileSystem | Path.Path> {
       const error = yield* Effect.flip(compileAndExpand(Str.repeat(17)("{a,b}"), { cwd: "/proj", glob: defaults }))
       assert.instanceOf(error.cause, GlobPatternError)
-      if (!(error.cause instanceof GlobPatternError)) return
+      if (DescendError.is(error.cause)) return
       assert.strictEqual(error.cause.reason, "ExpansionBudgetExceeded")
       assert.isAbove(error.cause.actual, 0)
       assert.isAbove(error.cause.limit, 0)
@@ -214,7 +214,7 @@ layer(platformWith(unreadableTree, { unreadable: HashSet.make("/proj/src/locked"
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, FileSystem.FileSystem | Path.Path> {
         const error = yield* Effect.flip(compileAndExpand("src/**/*.ts", { cwd: "/proj", glob: defaults }))
         assert.instanceOf(error.cause, DescendError)
-        if (!(error.cause instanceof DescendError)) return
+        if (!DescendError.is(error.cause)) return
         assert.strictEqual(error.cause.reason, "UnreadableDirectory")
         assert.strictEqual(error.cause.path, "src/locked")
       })
@@ -224,9 +224,7 @@ layer(platformWith(unreadableTree, { unreadable: HashSet.make("/proj/src/locked"
       "one catch discriminates both causes",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, FileSystem.FileSystem | Path.Path> {
         const describe = (error: GlobExpansionError): string =>
-          error.cause instanceof GlobPatternError
-            ? `bad pattern: ${error.cause.reason}`
-            : `unreadable: ${error.cause.path}`
+          DescendError.is(error.cause) ? `unreadable: ${error.cause.path}` : `bad pattern: ${error.cause.reason}`
 
         const compileFailure = yield* Effect.flip(
           compileAndExpand(Str.repeat(65_537)("a"), { cwd: "/proj", glob: defaults })
@@ -280,7 +278,7 @@ layer(
       const error = yield* Effect.flip(compileAndExpand("a.ts", options))
       assert.strictEqual(error.stage, "Descend")
       assert.instanceOf(error.cause, DescendError)
-      if (S.is(DescendError)(error.cause)) {
+      if (DescendError.is(error.cause)) {
         assert.strictEqual(error.cause.reason, "StatFailed")
         assert.strictEqual(error.cause.path, "a.ts")
         assert.strictEqual(error.cause.cause, statCause)

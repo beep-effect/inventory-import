@@ -34,7 +34,7 @@ const descendErrorFields = DescendError.mapFields((fields) => ({
 }))
 
 /** Generates actual DescendError instances, including optional filesystem causes, in nested unions. */
-export const descendErrorSample = S.declare(S.is(DescendError), {
+export const descendErrorSample = S.declare(DescendError.is, {
   toCodecArbitrary: () =>
     S.link<DescendError>()(descendErrorFields, {
       decode: SchemaGetter.transform((fields) => DescendError.make(fields)),

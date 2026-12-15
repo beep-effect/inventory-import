@@ -16,6 +16,7 @@ import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 
 import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /**
  * A virtual tree: absolute path to file contents. Directories are implied by their files.
@@ -29,7 +30,9 @@ export type Tree = Readonly<Record<string, string>>
  *
  * @category models
  */
-export type FaultReason = "NotFound" | "PermissionDenied"
+export const FaultReason = LiteralKit(["NotFound", "PermissionDenied"])
+
+export type FaultReason = typeof FaultReason.Type
 
 /**
  * Knobs for making a fixture tree misbehave in specific, realistic ways.
@@ -73,7 +76,10 @@ const fileSystem =
   (options: FileSystemOptions): Layer.Layer<FileSystem.FileSystem> => {
     const { symlinks, unreadable, unresolvable, vanished } = knobsOf(options)
     const seed: MemoryFileSystem.Seed = {
-      ...R.fromIterableWith(HashSet.union(unreadable, vanished), (dir) => [dir, MemoryFileSystem.directory()]),
+      ...unreadable.pipe(
+        HashSet.union(vanished),
+        R.fromIterableWith((dir) => [dir, MemoryFileSystem.directory()])
+      ),
       ...tree,
       ...R.map(symlinks, (target) => MemoryFileSystem.symlink(target))
     }

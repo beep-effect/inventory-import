@@ -16,7 +16,7 @@ import type * as Path from "effect/Path"
 import * as S from "effect/Schema"
 
 import { GlobPattern, GlobPatternError, GlobPatternOptions } from "@beep/glob/GlobPattern"
-import { CompileAndExpandOptions, compileAndExpand, GlobExpansionError } from "@beep/walker/Expand"
+import { CompileAndExpandOptions, GlobExpansionError, compileAndExpand } from "@beep/walker/Expand"
 
 import { descendErrorSample } from "./support/arbitraries.ts"
 import { fcRuns } from "./support/fcRuns.ts"
@@ -46,12 +46,12 @@ it.effect.prop(
   [Arbitrary.schema(expansionErrorSample)],
   Effect.fnUntraced(function* ([sample]): Effect.fn.Return<void, S.SchemaError> {
     const value = GlobExpansionError.make(sample)
-    const encoded = yield* S.encodeEffect(GlobExpansionError)(value)
-    const decoded = yield* S.decodeEffect(GlobExpansionError)(encoded)
-    assertTrue(S.toEquivalence(GlobExpansionError)(decoded, value))
+    const encoded = yield* GlobExpansionError.encodeEffect(value)
+    const decoded = yield* GlobExpansionError.decodeEffect(encoded)
+    assertTrue(GlobExpansionError.equivalence(decoded, value))
     assert.strictEqual(decoded.stage, value.stage)
     assert.strictEqual(decoded.message, value.message)
-    const value2 = yield* S.encodeEffect(GlobExpansionError)(decoded)
+    const value2 = yield* GlobExpansionError.encodeEffect(decoded)
     assert.deepStrictEqual(value2, encoded)
   }),
   runs
@@ -71,6 +71,7 @@ it.layer(
   it.effect.prop(
     "expansion returns exactly the compiled pattern's file membership in sorted cwd-relative order",
     [
+      // literal-case: glob pattern sources, read as the glob syntax spells them
       Arbitrary.schema(S.Literals(["**/*.ts", "*.ts", "src/*.ts", "!**/*.ts", "src/**", "missing/*.ts"])),
       Arbitrary.schema(S.Boolean)
     ],

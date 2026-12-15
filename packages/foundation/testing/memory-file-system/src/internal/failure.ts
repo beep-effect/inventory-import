@@ -11,10 +11,11 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import type { FailureRequest } from "../MemoryFileSystem.ts"
 import { $I } from "./identity.ts"
 
 /** Every reason Effect's platform layer gives a system failure. */
-const Reason = LiteralKit([
+const FailureReason = LiteralKit([
   "AlreadyExists",
   "BadResource",
   "Busy",
@@ -55,19 +56,6 @@ const SystemFailure = S.TaggedUnion({
 }).pipe($I.annotate("SystemFailure", { description: "A file-system failure with its reason, method and path" }))
 
 /**
- * The call a failure is about: the method that failed, the path it was given, and, where a test needs them, the
- * system's own words and the system call.
- *
- * @category models
- */
-export interface FailureRequest {
-  readonly method: string
-  readonly path: string
-  readonly description?: string | undefined
-  readonly syscall?: string | undefined
-}
-
-/**
  * The `PlatformError` a file-system call fails with, for one reason, method and path.
  *
  * @category constructors
@@ -75,10 +63,28 @@ export interface FailureRequest {
 export const fail: {
   /**
    * Data-last: the call first, the reason after.
+   *
+   * **Example** (Fail a read in a pipe)
+   *
+   * ```ts
+   * import { fail } from "./failure.ts"
+   *
+   * fail({ method: "readFile", path: "/a.txt" })("NotFound").message
+   * // => "NotFound: FileSystem.readFile (/a.txt)"
+   * ```
    */
   (request: FailureRequest): (reason: PlatformError.SystemErrorTag) => PlatformError.PlatformError
   /**
    * Data-first: the reason and the call.
+   *
+   * **Example** (Fail a listing)
+   *
+   * ```ts
+   * import { fail } from "./failure.ts"
+   *
+   * fail("PermissionDenied", { method: "readDirectory", path: "/locked" }).message
+   * // => "PermissionDenied: FileSystem.readDirectory (/locked)"
+   * ```
    */
   (reason: PlatformError.SystemErrorTag, request: FailureRequest): PlatformError.PlatformError
 } = dual(2, (reason: PlatformError.SystemErrorTag, request: FailureRequest): PlatformError.PlatformError => {
@@ -90,7 +96,7 @@ export const fail: {
     syscall: request.syscall
   }
   return PlatformError.systemError(
-    Reason.match(reason, {
+    FailureReason.match(reason, {
       AlreadyExists: () => SystemFailure.cases.AlreadyExists.make(fields),
       BadResource: () => SystemFailure.cases.BadResource.make(fields),
       Busy: () => SystemFailure.cases.Busy.make(fields),

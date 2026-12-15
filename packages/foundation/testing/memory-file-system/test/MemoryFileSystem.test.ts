@@ -7,6 +7,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
@@ -38,11 +39,16 @@ describe("@beep/memory-file-system seed", () => {
         "/app/bytes.bin": Uint8Array.of(1, 2, 3),
         "/app/empty": directory()
       })
-      expect(yield* fileSystem.readFileString("/app/config/.apprc")).toBe("port = 8080")
-      expect(yield* fileSystem.readFile("/app/bytes.bin")).toEqual(Uint8Array.of(1, 2, 3))
-      expect(yield* fileSystem.readDirectory("/app")).toEqual(["bytes.bin", "config", "empty"])
-      expect(yield* fileSystem.readDirectory("/app/empty")).toEqual([])
-      expect((yield* fileSystem.stat("/app/config")).type).toBe("Directory")
+      const text = yield* fileSystem.readFileString("/app/config/.apprc")
+      const bytes = yield* fileSystem.readFile("/app/bytes.bin")
+      const app = yield* fileSystem.readDirectory("/app")
+      const empty = yield* fileSystem.readDirectory("/app/empty")
+      const config = yield* fileSystem.stat("/app/config")
+      expect(text).toBe("port = 8080")
+      expect(bytes).toEqual(Uint8Array.of(1, 2, 3))
+      expect(app).toEqual(["bytes.bin", "config", "empty"])
+      expect(empty).toEqual([])
+      expect(config.type).toBe("Directory")
     })
   )
 
@@ -50,9 +56,12 @@ describe("@beep/memory-file-system seed", () => {
     "fails a missing path NotFound and a file read as a folder BadResource",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError> {
       const { fileSystem } = makeSync({ "/a.txt": "a" })
-      expect(yield* messageOf(fileSystem.stat("/missing"))).toEqual(O.some("NotFound: FileSystem.stat (/missing)"))
-      expect(O.isSome(yield* messageOf(fileSystem.readDirectory("/a.txt")))).toBe(true)
-      expect(yield* fileSystem.exists("/missing")).toBe(false)
+      const missing = yield* messageOf(fileSystem.stat("/missing"))
+      const notFolder = yield* messageOf(fileSystem.readDirectory("/a.txt"))
+      const exists = yield* fileSystem.exists("/missing")
+      assertSome(missing, "NotFound: FileSystem.stat (/missing)")
+      assertSome(notFolder, "BadResource: FileSystem.readDirectory (/a.txt)")
+      expect(exists).toBe(false)
     })
   )
 })
@@ -66,11 +75,16 @@ describe("@beep/memory-file-system symlink", () => {
         "/link.txt": symlink("/real/file.txt"),
         "/real/sibling.txt": symlink("file.txt")
       })
-      expect(yield* fileSystem.readFileString("/link.txt")).toBe("hello")
-      expect(yield* fileSystem.readFileString("/real/sibling.txt")).toBe("hello")
-      expect((yield* fileSystem.stat("/link.txt")).type).toBe("File")
-      expect(yield* fileSystem.readLink("/link.txt")).toBe("/real/file.txt")
-      expect(yield* fileSystem.realPath("/real/sibling.txt")).toBe("/real/file.txt")
+      const throughLink = yield* fileSystem.readFileString("/link.txt")
+      const throughSibling = yield* fileSystem.readFileString("/real/sibling.txt")
+      const info = yield* fileSystem.stat("/link.txt")
+      const target = yield* fileSystem.readLink("/link.txt")
+      const real = yield* fileSystem.realPath("/real/sibling.txt")
+      expect(throughLink).toBe("hello")
+      expect(throughSibling).toBe("hello")
+      expect(info.type).toBe("File")
+      expect(target).toBe("/real/file.txt")
+      expect(real).toBe("/real/file.txt")
     })
   )
 
@@ -78,9 +92,12 @@ describe("@beep/memory-file-system symlink", () => {
     "resolves a path through a linked folder",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError> {
       const { fileSystem } = makeSync({ "/real/a.txt": "a", "/alias": symlink("/real") })
-      expect(yield* fileSystem.readFileString("/alias/a.txt")).toBe("a")
-      expect(yield* fileSystem.readDirectory("/alias")).toEqual(["a.txt"])
-      expect(yield* fileSystem.realPath("/alias/a.txt")).toBe("/real/a.txt")
+      const text = yield* fileSystem.readFileString("/alias/a.txt")
+      const names = yield* fileSystem.readDirectory("/alias")
+      const real = yield* fileSystem.realPath("/alias/a.txt")
+      expect(text).toBe("a")
+      expect(names).toEqual(["a.txt"])
+      expect(real).toBe("/real/a.txt")
     })
   )
 
@@ -93,10 +110,14 @@ describe("@beep/memory-file-system symlink", () => {
         "/b": symlink("/a"),
         "/f": ""
       })
-      expect(yield* messageOf(fileSystem.stat("/dangling"))).toEqual(O.some("NotFound: FileSystem.stat (/dangling)"))
-      expect(yield* fileSystem.exists("/dangling")).toBe(false)
-      expect(O.isSome(yield* messageOf(fileSystem.realPath("/a")))).toBe(true)
-      expect(O.isSome(yield* messageOf(fileSystem.readLink("/f")))).toBe(true)
+      const dangling = yield* messageOf(fileSystem.stat("/dangling"))
+      const exists = yield* fileSystem.exists("/dangling")
+      const cycle = yield* messageOf(fileSystem.realPath("/a"))
+      const notLink = yield* messageOf(fileSystem.readLink("/f"))
+      assertSome(dangling, "NotFound: FileSystem.stat (/dangling)")
+      expect(exists).toBe(false)
+      assertSome(cycle, "BadResource: FileSystem.realPath (/a)")
+      assertSome(notLink, "InvalidData: FileSystem.readLink (/f)")
     })
   )
 })
@@ -116,10 +137,10 @@ describe("@beep/memory-file-system faults", () => {
           }
         }
       )
-      expect(yield* messageOf(fileSystem.readDirectory("/locked"))).toEqual(
-        O.some("PermissionDenied: FileSystem.readDirectory (/locked)")
-      )
-      expect(yield* fileSystem.readDirectory("/open")).toEqual(["b.txt"])
+      const locked = yield* messageOf(fileSystem.readDirectory("/locked"))
+      const open = yield* fileSystem.readDirectory("/open")
+      assertSome(locked, "PermissionDenied: FileSystem.readDirectory (/locked)")
+      expect(open).toEqual(["b.txt"])
     })
   )
 
@@ -130,7 +151,8 @@ describe("@beep/memory-file-system faults", () => {
         { "/a.txt": "a" },
         { faults: { readFile: (path) => Effect.fail(failure("Unknown", { method: "readFile", path })) } }
       )
-      expect(O.isSome(yield* messageOf(fileSystem.readFileString("/a.txt")))).toBe(true)
+      const derived = yield* messageOf(fileSystem.readFileString("/a.txt"))
+      assertSome(derived, "Unknown: FileSystem.readFile (/a.txt)")
     })
   )
 
@@ -138,8 +160,10 @@ describe("@beep/memory-file-system faults", () => {
     "replaces a derived method with its own fault",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError> {
       const { fileSystem } = makeSync({ "/a.txt": "a" }, { faults: { exists: () => Effect.succeed(false) } })
-      expect(yield* fileSystem.exists("/a.txt")).toBe(false)
-      expect(yield* fileSystem.readFileString("/a.txt")).toBe("a")
+      const exists = yield* fileSystem.exists("/a.txt")
+      const text = yield* fileSystem.readFileString("/a.txt")
+      expect(exists).toBe(false)
+      expect(text).toBe("a")
     })
   )
 
@@ -154,7 +178,8 @@ describe("@beep/memory-file-system faults", () => {
           })
         }
       )
-      expect(yield* fileSystem.readFileString("/a.txt")).toBe("a!")
+      const text = yield* fileSystem.readFileString("/a.txt")
+      expect(text).toBe("a!")
     })
   )
 
@@ -198,10 +223,20 @@ describe("@beep/memory-file-system Volume", () => {
       expect(volume.paths()).toEqual(["/x/z.txt"])
       yield* fileSystem.remove("/x", { recursive: true })
       expect(volume.has("/x")).toBe(false)
-      expect(O.isSome(yield* messageOf(fileSystem.writeFileString("/no/parent.txt", "")))).toBe(true)
+      const orphan = yield* messageOf(fileSystem.writeFileString("/no/parent.txt", ""))
+      assertSome(orphan, "NotFound: FileSystem.writeFile (/no/parent.txt)")
     })
   )
 })
+
+/** A program run once against a fresh build of a layer, the layer's scope closed after it. */
+const inBuildOf =
+  <ROut>(built: Layer.Layer<ROut>) =>
+  <A, E>(program: Effect.Effect<A, E, ROut>): Effect.Effect<A, E> =>
+    Layer.build(built).pipe(
+      Effect.flatMap((context) => Effect.provideContext(program, context)),
+      Effect.scoped
+    )
 
 describe("@beep/memory-file-system layer", () => {
   it.effect(
@@ -214,8 +249,8 @@ describe("@beep/memory-file-system layer", () => {
         const volume = yield* Volume
         return { before, after: volume.text("/note.txt") }
       })
-      const first = yield* Effect.provide(write, layer)
-      const second = yield* Effect.provide(write, layer)
+      const first = yield* inBuildOf(layer)(write)
+      const second = yield* inBuildOf(layer)(write)
       expect(first).toEqual({ before: false, after: O.some("kept") })
       expect(second).toEqual({ before: false, after: O.some("kept") })
     })
@@ -232,8 +267,10 @@ describe("@beep/memory-file-system layer", () => {
         yield* fs.remove("/a.txt")
         return count
       })
-      expect(yield* Effect.provide(removeAndCount, seeded)).toBe(1)
-      expect(yield* Effect.provide(removeAndCount, seeded)).toBe(1)
+      const first = yield* inBuildOf(seeded)(removeAndCount)
+      const second = yield* inBuildOf(seeded)(removeAndCount)
+      expect(first).toBe(1)
+      expect(second).toBe(1)
     })
   )
 
@@ -241,9 +278,12 @@ describe("@beep/memory-file-system layer", () => {
     "keeps one volume in a handle's layer however often it is built",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError> {
       const handle = makeSync()
-      const write = Effect.flatMap(FileSystem.FileSystem.asEffect(), (fs) => fs.writeFileString("/n.txt", "n"))
-      yield* Effect.provide(write, handle.layer)
-      yield* Effect.provide(Effect.void, Layer.fresh(handle.layer))
+      const write = Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        yield* fs.writeFileString("/n.txt", "n")
+      })
+      yield* inBuildOf(handle.layer)(write)
+      yield* inBuildOf(Layer.fresh(handle.layer))(Effect.void)
       expect(handle.volume.paths()).toEqual(["/n.txt"])
     })
   )

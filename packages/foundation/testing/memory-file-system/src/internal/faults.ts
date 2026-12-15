@@ -135,6 +135,29 @@ export const faultPrimitives = (request: { readonly primitives: Primitives; read
   }
 }
 
+/** The methods `FileSystem.make` derives from the primitives. */
+type Derived = Pick<FileSystem.FileSystem, "exists" | "glob" | "readFileString" | "sink" | "stream" | "writeFileString">
+
+/** The derived methods of a made file system with the faults that name them laid over them. */
+const faultedDerived = (made: FileSystem.FileSystem, faults: Faults): Derived => ({
+  exists: (...args) =>
+    Effect.suspend(() => intercepting({ replaced: faults.exists?.(...args), otherwise: () => made.exists(...args) })),
+  glob: (...args) =>
+    Effect.suspend(() => intercepting({ replaced: faults.glob?.(...args), otherwise: () => made.glob(...args) })),
+  readFileString: (...args) =>
+    Effect.suspend(() =>
+      intercepting({ replaced: faults.readFileString?.(...args), otherwise: () => made.readFileString(...args) })
+    ),
+  sink: (...args) =>
+    Sink.suspend(() => intercepting({ replaced: faults.sink?.(...args), otherwise: () => made.sink(...args) })),
+  stream: (...args) =>
+    Stream.suspend(() => intercepting({ replaced: faults.stream?.(...args), otherwise: () => made.stream(...args) })),
+  writeFileString: (...args) =>
+    Effect.suspend(() =>
+      intercepting({ replaced: faults.writeFileString?.(...args), otherwise: () => made.writeFileString(...args) })
+    )
+})
+
 /**
  * A made file system with the faults on its derived methods laid over them.
  *
@@ -145,23 +168,5 @@ export const faultDerived = (request: {
   readonly faults: Faults
 }): FileSystem.FileSystem => {
   const { faults, made } = request
-  return FileSystem.FileSystem.of({
-    ...made,
-    exists: (...args) =>
-      Effect.suspend(() => intercepting({ replaced: faults.exists?.(...args), otherwise: () => made.exists(...args) })),
-    glob: (...args) =>
-      Effect.suspend(() => intercepting({ replaced: faults.glob?.(...args), otherwise: () => made.glob(...args) })),
-    readFileString: (...args) =>
-      Effect.suspend(() =>
-        intercepting({ replaced: faults.readFileString?.(...args), otherwise: () => made.readFileString(...args) })
-      ),
-    sink: (...args) =>
-      Sink.suspend(() => intercepting({ replaced: faults.sink?.(...args), otherwise: () => made.sink(...args) })),
-    stream: (...args) =>
-      Stream.suspend(() => intercepting({ replaced: faults.stream?.(...args), otherwise: () => made.stream(...args) })),
-    writeFileString: (...args) =>
-      Effect.suspend(() =>
-        intercepting({ replaced: faults.writeFileString?.(...args), otherwise: () => made.writeFileString(...args) })
-      )
-  })
+  return FileSystem.FileSystem.of({ ...made, ...faultedDerived(made, faults) })
 }

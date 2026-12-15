@@ -485,12 +485,9 @@ layer(linkedRepo, { timeout: "10 seconds" })("Walker.ascendWithin", (it) => {
   it.effect(
     "ascend's lexical stopAt misses the physical ceiling behind a symlink",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, FileSystem.FileSystem | Path.Path> {
+      // The control: a chain through the link never spells the physical ceiling, so ascend fails open.
       const dirs = yield* Walker.ascend("/link/repo/packages/foo", { stopAt: "/real/repo" })
-      assertSome(
-        A.last(dirs),
-        "/",
-        "the control: a chain through /link never spells the physical /real/repo, so ascend fails open"
-      )
+      assertSome(A.last(dirs), "/")
     })
   )
 

@@ -54,10 +54,13 @@ class WalkerDefect extends S.TaggedError<WalkerDefect, { readonly brand: unique 
 export const DepthCap = S.Finite.check(
   S.isGreaterThanOrEqualTo(1),
   S.makeFilter(Number.isInteger, {
-    description: "A traversal depth must be an integer, including integers above the safe-integer range.",
-    message: "Integer traversal depth"
+    description: "A traversal depth must be an integer, including integers above the safe-integer range."
   })
-).pipe($I.annotate("DepthCap", { description: "A positive finite integer traversal cap." }))
+).pipe(
+  $I.annotate("DepthCap", {
+    description: "A positive finite integer traversal cap, shared by upward and downward traversal."
+  })
+)
 
 export type DepthCap = typeof DepthCap.Type
 
@@ -94,14 +97,12 @@ export declare namespace DepthCap {
  * The ceiling is **lexical, never physical**: a ceiling spelled with symlinks resolved does not match a chain reached
  * through a symlink. Use {@link Walker.ascendWithin} for a physical ceiling.
  *
- * **Example** (Decode an ascent ceiling)
+ * **Example** (Construct an ascent ceiling)
  *
  * ```ts
- * import * as S from "effect/Schema"
- *
  * import { AscendOptions } from "@beep/walker/Walker"
  *
- * S.decodeUnknownSync(AscendOptions)({ stopAt: "/repo", maxDepth: 3 }).stopAt // => "/repo"
+ * AscendOptions.make({ stopAt: "/repo", maxDepth: 3 }).stopAt // => "/repo"
  * ```
  *
  * @category models
@@ -132,12 +133,14 @@ export declare namespace AscendOptions {
 /** The cap the ascent runs under, 256 when the caller gave none. */
 class AscendCap extends S.Opaque<AscendCap, { readonly brand: unique symbol }>()(
   S.Struct({
-    maxDepth: S.Number.pipe(
+    maxDepth: S.Finite.pipe(
       S.withDecodingDefaultKey(Effect.succeed(256)),
       S.annotateKey({ description: "The chain-length cap, 256 when none was given." })
     )
   }).pipe($I.annotate("AscendCap", { description: "The chain-length cap an ascent runs under, 256 by default." }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 
 declare namespace AscendCap {
   export interface Encoded {
@@ -169,8 +172,8 @@ interface Step {
 }
 
 /**
- * True for a relative path made only of `..` segments (`..`, `../..`). Its lexical parent is `.` or a shorter `..`
- * chain, which is a descendant of the path, not an ancestor, so a lexical walk must stop there.
+ * True for a relative path made only of parent-directory segments. Its lexical parent is the current directory or a
+ * shorter chain of them, which is a descendant of the path, not an ancestor, so a lexical walk must stop there.
  */
 const isParentSegmentsOnly = (step: Step): boolean =>
   !step.path.isAbsolute(step.current) &&
@@ -214,59 +217,131 @@ const lexicalChain = (chain: Chain): ReadonlyArray<string> =>
         )
   )
 
+/** `ascend` with its arguments in place: the start and the options, if any. */
+const ascendFrom = Effect.fn("Walker.ascend")(function* (
+  start: string,
+  options?: AscendOptions.Encoded
+): Effect.fn.Return<ReadonlyArray<string>, never, Path.Path> {
+  const path = yield* Path.Path
+  const { maxDepth } = yield* AscendCap.decodeEffect({ ...options }).pipe(
+    Effect.catchTag("SchemaError", (error) =>
+      Effect.die(WalkerDefect.make({ message: `Walker.ascend: invalid options, ${error.message}` }))
+    )
+  )
+  if (!S.is(DepthCap)(maxDepth)) {
+    return yield* Effect.die(
+      WalkerDefect.make({ message: `Walker.ascend: maxDepth must be a positive integer, received ${maxDepth}` })
+    )
+  }
+  const stopAt = O.fromUndefinedOr(options?.stopAt)
+  const relativeCeiling = O.filter(stopAt, (stopAt) => !path.isAbsolute(stopAt))
+  if (O.isSome(relativeCeiling)) {
+    return yield* dieRelativeCeiling({
+      operation: "Walker.ascend",
+      option: "stopAt",
+      ceiling: relativeCeiling.value,
+      start
+    })
+  }
+  return lexicalChain({ path, start, ceiling: O.map(stopAt, path.resolve), maxDepth })
+})
+
 const ascend: {
+  /**
+   * Data-first: the start, then the options.
+   *
+   * **Example** (Ascend from a start to a ceiling)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   *
+   * import { Walker } from "@beep/walker/Walker"
+   *
+   * Effect.isEffect(Walker.ascend("/repo/app", { stopAt: "/repo" })) // => true
+   * ```
+   */
   (start: string, options?: AscendOptions.Encoded): Effect.Effect<ReadonlyArray<string>, never, Path.Path>
+  /**
+   * Data-last: the options first, the start after.
+   *
+   * **Example** (Ascend in a pipe)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   *
+   * import { Walker } from "@beep/walker/Walker"
+   *
+   * const toRepo = Walker.ascend({ stopAt: "/repo" })
+   * Effect.isEffect(toRepo("/repo/app")) // => true
+   * ```
+   */
   (options?: AscendOptions.Encoded): (start: string) => Effect.Effect<ReadonlyArray<string>, never, Path.Path>
 } = dual(
   (args) => P.isString(args[0]),
-  Effect.fn("Walker.ascend")(function* (
-    start: string,
-    options?: AscendOptions.Encoded
-  ): Effect.fn.Return<ReadonlyArray<string>, never, Path.Path> {
-    const path = yield* Path.Path
-    const { maxDepth } = yield* S.decodeUnknownEffect(AscendCap)({ ...options }).pipe(Effect.orDie)
-    if (!S.is(DepthCap)(maxDepth)) {
-      return yield* Effect.die(
-        WalkerDefect.make({ message: `Walker.ascend: maxDepth must be a positive integer, received ${maxDepth}` })
-      )
-    }
-    const stopAt = O.fromUndefinedOr(options?.stopAt)
-    const relativeCeiling = O.filter(stopAt, (stopAt) => !path.isAbsolute(stopAt))
-    if (O.isSome(relativeCeiling)) {
-      return yield* dieRelativeCeiling({
-        operation: "Walker.ascend",
-        option: "stopAt",
-        ceiling: relativeCeiling.value,
-        start
-      })
-    }
-    return lexicalChain({ path, start, ceiling: O.map(stopAt, path.resolve), maxDepth })
-  })
+  (start: string, options?: AscendOptions.Encoded): Effect.Effect<ReadonlyArray<string>, never, Path.Path> =>
+    ascendFrom(start, options)
 )
 
 /** The options `ascendWithin` takes: the cap only, since the ceiling is its own argument. */
 type WithinOptions = Pick<AscendOptions.Encoded, "maxDepth">
 
+/** `ascendWithin` with its arguments in place: the start, the ceiling and the options, if any. */
+const ascendWithinFrom = Effect.fn("Walker.ascendWithin")(function* (
+  start: string,
+  ceiling: O.Option<string>,
+  options?: WithinOptions
+): Effect.fn.Return<ReadonlyArray<string>, never, FileSystem.FileSystem | Path.Path> {
+  if (O.isNone(ceiling)) return yield* ascend(start, options)
+  return yield* ascendToPhysical({ start, ceiling: ceiling.value, options })
+})
+
 const ascendWithin: {
+  /**
+   * Data-first: the start, the ceiling, then the options.
+   *
+   * **Example** (Ascend to a physical ceiling)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   *
+   * import { Walker } from "@beep/walker/Walker"
+   *
+   * Effect.isEffect(Walker.ascendWithin("/repo/app", O.some("/repo"), { maxDepth: 8 })) // => true
+   * ```
+   */
   (
     start: string,
     ceiling: O.Option<string>,
     options?: WithinOptions
   ): Effect.Effect<ReadonlyArray<string>, never, FileSystem.FileSystem | Path.Path>
+  /**
+   * Data-last: the ceiling and the options first, the start after.
+   *
+   * **Example** (Ascend to a physical ceiling in a pipe)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   *
+   * import { Walker } from "@beep/walker/Walker"
+   *
+   * const toRepo = Walker.ascendWithin(O.some("/repo"), { maxDepth: 8 })
+   * Effect.isEffect(toRepo("/repo/app")) // => true
+   * ```
+   */
   (
     ceiling: O.Option<string>,
     options?: WithinOptions
   ): (start: string) => Effect.Effect<ReadonlyArray<string>, never, FileSystem.FileSystem | Path.Path>
 } = dual(
   (args) => P.isString(args[0]),
-  Effect.fn("Walker.ascendWithin")(function* (
+  (
     start: string,
     ceiling: O.Option<string>,
     options?: WithinOptions
-  ): Effect.fn.Return<ReadonlyArray<string>, never, FileSystem.FileSystem | Path.Path> {
-    if (O.isNone(ceiling)) return yield* ascend(start, options)
-    return yield* ascendToPhysical({ start, ceiling: ceiling.value, options })
-  })
+  ): Effect.Effect<ReadonlyArray<string>, never, FileSystem.FileSystem | Path.Path> =>
+    ascendWithinFrom(start, ceiling, options)
 )
 
 /** An ascent with a present ceiling: the start, the ceiling and the cap. */
@@ -291,17 +366,48 @@ const ascendToPhysical = Effect.fnUntraced(function* (
   const real = yield* Effect.option(fs.realPath(ceiling))
   if (O.isNone(real)) return dirs
   const hit = yield* findRoot(dirs, (dir) => Effect.map(fs.realPath(dir), (resolved) => resolved === real.value))
-  return O.match(
-    O.flatMap(hit, (hit) => A.findFirstIndex(dirs, (dir) => dir === hit)),
-    { onNone: () => dirs, onSome: (index) => A.take(dirs, index + 1) }
+  return hit.pipe(
+    O.flatMap((hit) => A.findFirstIndex(dirs, (dir) => dir === hit)),
+    O.match({ onNone: () => dirs, onSome: (index) => A.take(dirs, index + 1) })
   )
 })
 
 const firstMatch: {
+  /**
+   * Data-first: the candidates, then the predicate.
+   *
+   * **Example** (Find the first accepted candidate)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   *
+   * import { Walker } from "@beep/walker/Walker"
+   *
+   * Walker.firstMatch(["a", "b"], (candidate) => Effect.succeed(candidate === "b")).pipe(Effect.runSync, O.getOrNull)
+   * // => "b"
+   * ```
+   */
   <E, R>(
     candidates: ReadonlyArray<string>,
     predicate: (candidate: string) => Effect.Effect<boolean, E, R>
   ): Effect.Effect<O.Option<string>, never, R>
+  /**
+   * Data-last: the predicate first, the candidates after.
+   *
+   * **Example** (Find the first accepted candidate in a pipe)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   *
+   * import { Walker } from "@beep/walker/Walker"
+   *
+   * pipe(["a", "b"], Walker.firstMatch((candidate) => Effect.succeed(candidate === "b")), Effect.runSync, O.getOrNull)
+   * // => "b"
+   * ```
+   */
   <E, R>(
     predicate: (candidate: string) => Effect.Effect<boolean, E, R>
   ): (candidates: ReadonlyArray<string>) => Effect.Effect<O.Option<string>, never, R>
@@ -320,10 +426,37 @@ const firstMatch: {
 )
 
 const findUpward: {
+  /**
+   * Data-first: the directories, then the candidates each gives.
+   *
+   * **Example** (Search for the nearest config file)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   *
+   * import { Walker } from "@beep/walker/Walker"
+   *
+   * Effect.isEffect(Walker.findUpward(["/repo/app", "/repo"], (dir) => [`${dir}/.apprc`])) // => true
+   * ```
+   */
   (
     dirs: ReadonlyArray<string>,
     candidatesFor: (dir: string) => ReadonlyArray<string>
   ): Effect.Effect<O.Option<string>, never, FileSystem.FileSystem>
+  /**
+   * Data-last: the candidates each directory gives first, the directories after.
+   *
+   * **Example** (Search for the nearest config file in a pipe)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   *
+   * import { Walker } from "@beep/walker/Walker"
+   *
+   * const nearestRc = Walker.findUpward((dir) => [`${dir}/.apprc`])
+   * Effect.isEffect(nearestRc(["/repo/app", "/repo"])) // => true
+   * ```
+   */
   (
     candidatesFor: (dir: string) => ReadonlyArray<string>
   ): (dirs: ReadonlyArray<string>) => Effect.Effect<O.Option<string>, never, FileSystem.FileSystem>
@@ -340,10 +473,41 @@ const findUpward: {
 )
 
 const findRoot: {
+  /**
+   * Data-first: the directories, then the root test.
+   *
+   * **Example** (Select the nearest root)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   *
+   * import { Walker } from "@beep/walker/Walker"
+   *
+   * Walker.findRoot(["/repo/app", "/repo"], (dir) => Effect.succeed(dir === "/repo")).pipe(Effect.runSync, O.getOrNull)
+   * // => "/repo"
+   * ```
+   */
   <E, R>(
     dirs: ReadonlyArray<string>,
     isRoot: (dir: string) => Effect.Effect<boolean, E, R>
   ): Effect.Effect<O.Option<string>, never, R>
+  /**
+   * Data-last: the root test first, the directories after.
+   *
+   * **Example** (Select the nearest root in a pipe)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   *
+   * import { Walker } from "@beep/walker/Walker"
+   *
+   * pipe(["/repo/app", "/repo"], Walker.findRoot((dir) => Effect.succeed(dir === "/repo")), Effect.runSync, O.getOrNull)
+   * // => "/repo"
+   * ```
+   */
   <E, R>(
     isRoot: (dir: string) => Effect.Effect<boolean, E, R>
   ): (dirs: ReadonlyArray<string>) => Effect.Effect<O.Option<string>, never, R>
@@ -455,7 +619,7 @@ export abstract class Walker {
    * const program = Walker.firstMatch(["unreadable", "root"], (candidate) =>
    *   candidate === "unreadable" ? Effect.fail("permission denied") : Effect.succeed(true)
    * )
-   * O.getOrNull(Effect.runSync(program)) // => "root"
+   * program.pipe(Effect.runSync, O.getOrNull) // => "root"
    * ```
    *
    * @category programs
@@ -501,7 +665,7 @@ export abstract class Walker {
    * import { Walker } from "@beep/walker/Walker"
    *
    * const program = Walker.findRoot(["/repo/app", "/repo"], (dir) => Effect.succeed(dir === "/repo"))
-   * O.getOrNull(Effect.runSync(program)) // => "/repo"
+   * program.pipe(Effect.runSync, O.getOrNull) // => "/repo"
    * ```
    *
    * @category programs

@@ -81,7 +81,11 @@ const unknownStat = {
 
 /** The `File.Type` of a node, as `stat` and a directory entry give it. */
 const typeOf = (node: Node): FileSystem.File.Type =>
-  Node.$match(node, { File: () => "File", Directory: () => "Directory", Link: () => "SymbolicLink" })
+  Node.$match(node, {
+    File: (): FileSystem.File.Type => "File",
+    Directory: (): FileSystem.File.Type => "Directory",
+    Link: (): FileSystem.File.Type => "SymbolicLink"
+  })
 
 /** The size of a node: a file's bytes, a link's target in UTF-8, nothing for a folder. */
 const sizeOf = (node: Node): number =>
@@ -108,7 +112,12 @@ const infoOf = (node: Node): FileSystem.File.Info => ({
  * The volume is read when the effect runs, never when it is built, so a call made before a write sees the write.
  */
 const located = (call: Call): Effect.Effect<Resolved, PlatformError.PlatformError> =>
-  Effect.suspend(() => Effect.fromResult(Result.mapError(resolve(call), (reason) => fail(reason, call))))
+  Effect.suspend(() =>
+    resolve(call).pipe(
+      Result.mapError((reason) => fail(reason, call)),
+      Effect.fromResult
+    )
+  )
 
 /** The node a call names, or `NotFound` when nothing is there. */
 const found = (call: Call): Effect.Effect<Located, PlatformError.PlatformError> =>
@@ -154,7 +163,7 @@ const recursiveAsked = asks("recursive")
 const forceAsked = asks("force")
 
 /** The names directly in a real folder, or every path under it relative to it when `recursive` is asked. */
-const listing = ({ folder, recursive, store }: Listing): ReadonlyArray<string> =>
+const listing = ({ folder, recursive, store }: Listing): Array<string> =>
   pipe(
     pathsOf(store),
     A.filter((path) => (recursive ? under(folder)(path) : path !== folder && parentOf(path) === folder)),
@@ -176,8 +185,11 @@ export const primitives = (store: Store): Primitives => {
     (path: string): Call => ({ store, method, path, follow: false })
 
   const folderOf = (request: Call): Effect.Effect<Located, PlatformError.PlatformError> =>
-    Effect.flatMap(found(request), (target) =>
-      Node.$is("Directory")(target.node) ? Effect.succeed(target) : Effect.fail(fail("BadResource", request))
+    found(request).pipe(
+      Effect.filterOrFail(
+        (target) => Node.$is("Directory")(target.node),
+        () => fail("BadResource", request)
+      )
     )
 
   const makeDirectory: Primitives["makeDirectory"] = (path, options) =>
@@ -243,40 +255,36 @@ export const primitives = (store: Store): Primitives => {
     )
 
   const rename: Primitives["rename"] = (oldPath, newPath) =>
-    Effect.flatMap(Effect.all([found(literal("rename")(oldPath)), located(literal("rename")(newPath))]), ([from, to]) =>
-      Effect.sync(() => {
-        const moved = A.map(subtreeOf({ store, path: from.path, node: from.node }), (path) => ({
-          path: `${to.path}${Str.slice(from.path.length)(path)}`,
-          node: MutableHashMap.get(store.nodes, path)
-        }))
-        for (const gone of subtreeOf({ store, path: from.path, node: from.node }))
-          MutableHashMap.remove(store.nodes, gone)
-        for (const gone of subtreeOf({ store, path: to.path, node: from.node }))
-          MutableHashMap.remove(store.nodes, gone)
-        for (const entry of moved) O.map(entry.node, (node) => place({ store, path: entry.path, node }))
-      })
+    Effect.flatMap(
+      Effect.all([found(literal("rename")(oldPath)), located(literal("rename")(newPath))], { concurrency: 1 }),
+      ([from, to]) =>
+        Effect.sync(() => {
+          const moved = A.map(subtreeOf({ store, path: from.path, node: from.node }), (path) => ({
+            path: `${to.path}${Str.slice(from.path.length)(path)}`,
+            node: MutableHashMap.get(store.nodes, path)
+          }))
+          for (const gone of subtreeOf({ store, path: from.path, node: from.node }))
+            MutableHashMap.remove(store.nodes, gone)
+          for (const gone of subtreeOf({ store, path: to.path, node: from.node }))
+            MutableHashMap.remove(store.nodes, gone)
+          for (const entry of moved) O.map(entry.node, (node) => place({ store, path: entry.path, node }))
+        })
     )
 
   const makeTempDirectory: Primitives["makeTempDirectory"] = (options) =>
     Effect.suspend(() => {
       const given = O.fromUndefinedOr(options)
-      const folder = O.match(
-        O.flatMap(given, (made) => O.fromUndefinedOr(made.directory)),
-        {
-          onNone: () => "/tmp",
-          onSome: normalPath
-        }
+      const folder = given.pipe(
+        O.flatMap((made) => O.fromUndefinedOr(made.directory)),
+        O.match({ onNone: () => "/tmp", onSome: normalPath })
       )
       const ino = nextIno(store)
-      const name = O.match(
-        O.flatMap(given, (made) => O.fromUndefinedOr(made.prefix)),
-        {
-          onNone: () => `memory-${ino}`,
-          onSome: (prefix) => `${prefix}${ino}`
-        }
+      const name = given.pipe(
+        O.flatMap((made) => O.fromUndefinedOr(made.prefix)),
+        O.match({ onNone: () => `memory-${ino}`, onSome: (prefix) => `${prefix}${ino}` })
       )
       const path = childOf(folder)(name)
-      return Effect.as(Effect.andThen(makeDirectory(folder, { recursive: true }), makeDirectory(path)), path)
+      return makeDirectory(folder, { recursive: true }).pipe(Effect.andThen(makeDirectory(path)), Effect.as(path))
     })
 
   return {
@@ -308,7 +316,10 @@ export const primitives = (store: Store): Primitives => {
       Effect.map(folderOf(followed("readDirectoryEntries")(path)), (folder) =>
         A.getSomes(
           A.map(listing({ store, folder: folder.path, recursive: false }), (name) =>
-            O.map(MutableHashMap.get(store.nodes, childOf(folder.path)(name)), (node) => ({ name, type: typeOf(node) }))
+            store.nodes.pipe(
+              MutableHashMap.get(childOf(folder.path)(name)),
+              O.map((node) => ({ name, type: typeOf(node) }))
+            )
           )
         )
       ),

@@ -30,11 +30,11 @@ describe("descent schemas", () => {
     [Arbitrary.schema(descendErrorSample)],
     Effect.fnUntraced(function* ([sample]): Effect.fn.Return<void, S.SchemaError> {
       const value = DescendError.make(sample)
-      const encoded = yield* S.encodeEffect(DescendError)(value)
-      const decoded = yield* S.decodeEffect(DescendError)(encoded)
-      assertTrue(S.toEquivalence(DescendError)(decoded, value))
+      const encoded = yield* DescendError.encodeEffect(value)
+      const decoded = yield* DescendError.decodeEffect(encoded)
+      assertTrue(DescendError.equivalence(decoded, value))
       assert.strictEqual(decoded.message, value.message)
-      const value1 = yield* S.encodeEffect(DescendError)(decoded)
+      const value1 = yield* DescendError.encodeEffect(decoded)
       assert.deepStrictEqual(value1, encoded)
     }),
     runs

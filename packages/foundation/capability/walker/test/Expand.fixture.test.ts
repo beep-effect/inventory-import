@@ -11,12 +11,11 @@ import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import * as HashSet from "effect/HashSet"
 import type * as Path from "effect/Path"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { GlobPatternOptions } from "@beep/glob/GlobPattern"
 import { DescendError } from "@beep/walker/Descend"
-import { compileAndExpand, GlobExpansionError } from "@beep/walker/Expand"
+import { GlobExpansionError, compileAndExpand } from "@beep/walker/Expand"
 
 import { platformWith } from "./support/fixtures.ts"
 
@@ -44,7 +43,7 @@ const srcFiles = ["src/errors/problem.ts", "src/index.ts", "src/nested/deep.ts"]
 
 describe("GlobExpansionError — declared equivalence", () => {
   it("compares by pattern and cause", () => {
-    const same = S.toEquivalence(GlobExpansionError)
+    const same = GlobExpansionError.equivalence
     const cause = DescendError.make({ pattern: "src/*.ts", reason: "UnreadableDirectory", path: "src" })
     const first = GlobExpansionError.make({ pattern: "src/*.ts", cause })
     const second = GlobExpansionError.make({

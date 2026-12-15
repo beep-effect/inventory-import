@@ -16,6 +16,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
@@ -26,6 +27,7 @@ import * as Str from "effect/String"
 
 import type { GlobPattern } from "@beep/glob/GlobPattern"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { DepthCap } from "./Walker.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -46,7 +48,9 @@ import { parentRealPath, walkFrames } from "./internal/worklist.ts"
  * @category models
  */
 export const OnUnreadable = LiteralKit(["Fail", "Skip", "Record"]).pipe(
-  $I.annotate("OnUnreadable", { description: "How unreadable traversal directories are handled." })
+  $I.annotate("OnUnreadable", {
+    description: "What an unreadable directory mid-walk does: fail the walk, skip it, or record it beside the matches."
+  })
 )
 
 export type OnUnreadable = typeof OnUnreadable.Type
@@ -77,7 +81,9 @@ export declare namespace OnUnreadable {
  * @category models
  */
 export const OnUnreadableArray = OnUnreadable.pick(["Fail", "Skip"]).pipe(
-  $I.annotate("OnUnreadableArray", { description: "The unreadable-directory modes that return a plain match array." })
+  $I.annotate("OnUnreadableArray", {
+    description: "The unreadable-directory modes whose descent returns a plain array of matches."
+  })
 )
 
 export type OnUnreadableArray = typeof OnUnreadableArray.Type
@@ -110,7 +116,9 @@ const OnUnreadableRecord = OnUnreadable.pick(["Record"]).pipe(
  * @category models
  */
 export const OnStatError = LiteralKit(["Skip", "Fail"]).pipe(
-  $I.annotate("OnStatError", { description: "Whether non-NotFound stat failures are skipped or fail descent." })
+  $I.annotate("OnStatError", {
+    description: "Whether a stat failure other than `NotFound` is skipped or fails the walk."
+  })
 )
 
 export type OnStatError = typeof OnStatError.Type
@@ -138,7 +146,10 @@ export declare namespace OnStatError {
  * @category models
  */
 export const DescendErrorReason = LiteralKit(["UnreadableDirectory", "DepthExceeded", "StatFailed"]).pipe(
-  $I.annotate("DescendErrorReason", { description: "Why downward traversal failed." })
+  $I.annotate("DescendErrorReason", {
+    description:
+      "Why a downward walk failed: a directory it could not read, a walk past its depth cap, or a strict stat failure."
+  })
 )
 
 export type DescendErrorReason = typeof DescendErrorReason.Type
@@ -170,7 +181,7 @@ const descendOptionFields = {
   maxDepth: S.optionalKey(DepthCap).pipe(
     S.annotateKey({ description: "Hard cap on directory depth below the literal prefix." })
   ),
-  prune: S.optionalKey(S.Array(S.String)).pipe(S.annotateKey({ description: "Directory names never descended into." }))
+  prune: S.String.pipe(S.Array, S.optionalKey, S.annotateKey({ description: "Directory names never descended into." }))
 }
 
 /**
@@ -205,7 +216,11 @@ export class DescendOptions extends S.Opaque<DescendOptions, { readonly brand: u
     onUnreadable: S.optionalKey(OnUnreadableArray).pipe(
       S.annotateKey({ description: "Whether unreadable directories fail or are skipped; record mode is excluded." })
     )
-  }).pipe($I.annotate("DescendOptions", { description: "Downward traversal options for array-returning descent." }))
+  }).pipe(
+    $I.annotate("DescendOptions", {
+      description: "Downward traversal options for a descent that returns a plain match array."
+    })
+  )
 ) {}
 
 export declare namespace DescendOptions {
@@ -409,6 +424,14 @@ export class DescendError extends S.TaggedError<DescendError, { readonly brand: 
       "Typed failure raised by `descend`: a directory mid-walk was unreadable, a strict stat failed, or the walk descended past `maxDepth`."
   }
 ) {
+  static readonly is = S.is(this)
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly equivalence = S.toEquivalence(this)
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+  )
+
   /**
    * The pattern and the offending directory, in words.
    *
@@ -459,7 +482,7 @@ export declare namespace DescendError {
 class DescendDefaults extends S.Opaque<DescendDefaults, { readonly brand: unique symbol }>()(
   S.Struct({
     cwd: S.String.pipe(S.annotateKey({ description: "Absolute directory the pattern is resolved against." })),
-    maxDepth: S.Number.pipe(
+    maxDepth: S.Finite.pipe(
       S.withDecodingDefaultKey(Effect.succeed(256)),
       S.annotateKey({ description: "The depth cap, 256 when none was given." })
     ),
@@ -482,7 +505,9 @@ class DescendDefaults extends S.Opaque<DescendDefaults, { readonly brand: unique
       S.annotateKey({ description: "Whether symlinked directories are followed, false when not given." })
     )
   }).pipe($I.annotate("DescendDefaults", { description: "The settings a descent runs under, defaults applied." }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 
 declare namespace DescendDefaults {
   export interface Encoded {
@@ -507,7 +532,7 @@ interface DescendSettings {
   readonly onUnreadable: OnUnreadable
   readonly onStatError: OnStatError
   readonly followSymlinks: boolean
-  readonly unreadable: Array<UnreadableDirectory>
+  readonly unreadable: MutableRef.MutableRef<ReadonlyArray<UnreadableDirectory>>
 }
 
 /** A queued directory: its `cwd`-relative and absolute paths, its depth, and the real paths of its branch. */
@@ -516,12 +541,6 @@ interface DescendFrame {
   readonly absolute: string
   readonly depth: number
   readonly ancestors: ReadonlyArray<string>
-}
-
-/** What the walk has found so far: the matching files, and the frames still to read. */
-interface DescendSinks {
-  readonly results: Array<string>
-  readonly frames: Array<DescendFrame>
 }
 
 /** One path the walk looks at: the settings, its absolute path and its `cwd`-relative path. */
@@ -565,7 +584,11 @@ interface Request {
 
 /** The settings one walk runs under. */
 const settingsOf = Effect.fnUntraced(function* ({ pattern, options }: Request): Effect.fn.Return<DescendSettings> {
-  const decoded = yield* S.decodeUnknownEffect(DescendDefaults)(options).pipe(Effect.orDie)
+  const decoded = yield* DescendDefaults.decodeEffect(options).pipe(
+    Effect.catchTag("SchemaError", (error) =>
+      Effect.die(DescendDefect.make({ message: `Walker.descend: invalid options, ${error.message}` }))
+    )
+  )
   return {
     pattern,
     cwd: decoded.cwd,
@@ -574,7 +597,7 @@ const settingsOf = Effect.fnUntraced(function* ({ pattern, options }: Request): 
     onUnreadable: decoded.onUnreadable,
     onStatError: decoded.onStatError,
     followSymlinks: decoded.followSymlinks,
-    unreadable: []
+    unreadable: MutableRef.make<ReadonlyArray<UnreadableDirectory>>([])
   }
 })
 
@@ -618,42 +641,49 @@ const isSymbolicLink = Effect.fnUntraced(function* (
   )
 })
 
-/** Where an unreadable directory is absorbed: the settings, its relative path, and what reads as nothing there. */
-interface Absorb<A> {
+/** Where an unreadable directory is absorbed: the settings and its relative path. */
+interface Absorb {
   readonly settings: DescendSettings
   readonly relative: string
-  readonly empty: A
 }
 
-/**
- * A directory read that failed, settled by the walk's mode: `NotFound` reads as nothing, `Fail` fails typed, `Skip`
- * reads as nothing, and `Record` keeps the failure and reads as nothing.
- */
-const absorbUnreadable =
-  <A>(absorb: Absorb<A>) =>
-  <R>(self: Effect.Effect<A, PlatformError.PlatformError, R>): Effect.Effect<A, DescendError, R> =>
-    Effect.catchReason(
-      self,
-      "PlatformError",
-      "NotFound",
-      () => Effect.succeed(absorb.empty),
-      (_reason, cause) =>
-        OnUnreadable.match(absorb.settings.onUnreadable, {
-          Fail: () =>
-            Effect.fail(
-              DescendError.make({
-                pattern: absorb.settings.pattern.source,
-                reason: "UnreadableDirectory",
-                path: absorb.relative
-              })
-            ),
-          Skip: () => Effect.succeed(absorb.empty),
-          Record: () =>
-            Effect.sync(() => {
-              absorb.settings.unreadable.push(UnreadableDirectory.make({ path: absorb.relative, cause }))
-              return absorb.empty
-            })
+/** An unreadable directory settled by the walk's mode: `Fail` fails typed, `Skip` reads as nothing, `Record` keeps it. */
+const settleUnreadable = (
+  absorb: Absorb,
+  cause: PlatformError.PlatformError
+): Effect.Effect<O.Option<never>, DescendError> =>
+  OnUnreadable.match(absorb.settings.onUnreadable, {
+    Fail: () =>
+      Effect.fail(
+        DescendError.make({
+          pattern: absorb.settings.pattern.source,
+          reason: "UnreadableDirectory",
+          path: absorb.relative
         })
+      ),
+    Skip: () => Effect.succeedNone,
+    Record: () =>
+      Effect.sync(() => {
+        MutableRef.update(
+          absorb.settings.unreadable,
+          A.append(UnreadableDirectory.make({ path: absorb.relative, cause }))
+        )
+        return O.none()
+      })
+  })
+
+/** A directory read that failed, settled by the walk's mode: `NotFound` reads as nothing, the rest as the mode says. */
+const absorbUnreadable =
+  (absorb: Absorb) =>
+  <A, R>(self: Effect.Effect<A, PlatformError.PlatformError, R>): Effect.Effect<O.Option<A>, DescendError, R> =>
+    self.pipe(
+      Effect.asSome,
+      Effect.catchReason(
+        "PlatformError",
+        "NotFound",
+        () => Effect.succeedNone,
+        (_reason, cause) => settleUnreadable(absorb, cause)
+      )
     )
 
 /** A directory's real path, or none when it vanished or its unreadable failure was absorbed. */
@@ -663,10 +693,7 @@ const realPathOf = Effect.fnUntraced(function* (
   const fs = yield* FileSystem.FileSystem
   return yield* fs
     .realPath(probe.absolute)
-    .pipe(
-      Effect.map(O.some),
-      absorbUnreadable({ settings: probe.settings, relative: probe.relative, empty: O.none<string>() })
-    )
+    .pipe(absorbUnreadable({ settings: probe.settings, relative: probe.relative }))
 })
 
 /** The names a frame's directory lists, or none when its unreadable failure was absorbed. */
@@ -674,9 +701,10 @@ const readEntries = Effect.fnUntraced(function* (
   listing: Pick<Listed, "settings" | "frame">
 ): Effect.fn.Return<ReadonlyArray<string>, DescendError, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
-  return yield* fs
+  const entries = yield* fs
     .readDirectory(listing.frame.absolute)
-    .pipe(absorbUnreadable({ settings: listing.settings, relative: listing.frame.relative, empty: A.empty<string>() }))
+    .pipe(absorbUnreadable({ settings: listing.settings, relative: listing.frame.relative }))
+  return O.getOrElse(entries, A.empty<string>)
 })
 
 /** The walk's answer in its mode: the bare matches, or the matches with the unreadable directories recorded. */
@@ -684,7 +712,7 @@ const finish =
   (settings: DescendSettings) =>
   (matches: ReadonlyArray<string>): ReadonlyArray<string> | DescendResult =>
     OnUnreadable.is.Record(settings.onUnreadable)
-      ? DescendResult.make({ matches, unreadable: settings.unreadable })
+      ? DescendResult.make({ matches, unreadable: MutableRef.get(settings.unreadable) })
       : matches
 
 /** A literal pattern's one match: the path itself when it is a file. */
@@ -757,30 +785,42 @@ const enqueueChild = Effect.fnUntraced(function* (
 const isDescendable = (child: Pick<Child, "settings" | "entry" | "relative">): boolean =>
   !HashSet.has(child.settings.prune, child.entry) && child.settings.pattern.mayMatchBelow(child.relative)
 
+/** The `cwd`-relative path of an entry listed in a frame. */
+const entryPath = (listed: Pick<Listed, "frame" | "entry">): string =>
+  Str.isEmpty(listed.frame.relative) ? listed.entry : `${listed.frame.relative}/${listed.entry}`
+
+/** True when an entry costs no `stat`: it can neither match nor be entered, and stat failures are skipped anyway. */
+const needsNoStat = (given: {
+  readonly settings: DescendSettings
+  readonly file: boolean
+  readonly directory: boolean
+}): boolean => !given.file && !given.directory && OnStatError.is.Skip(given.settings.onStatError)
+
 /** What one listed entry is to the walk: a matching file, a frame to read, or nothing. */
 const classifyEntry = Effect.fnUntraced(function* (
   listed: Listed
 ): Effect.fn.Return<O.Option<string | DescendFrame>, DescendError, FileSystem.FileSystem | Path.Path> {
   const { settings, frame, entry } = listed
-  const relative = Str.isEmpty(frame.relative) ? entry : `${frame.relative}/${entry}`
+  const relative = entryPath(listed)
   const file = settings.pattern.matches(relative)
   const directory = isDescendable({ settings, entry, relative })
-  if (!file && !directory && OnStatError.is.Skip(settings.onStatError)) return O.none<string | DescendFrame>()
+  if (needsNoStat({ settings, file, directory })) return O.none<string | DescendFrame>()
   const path = yield* Path.Path
   const absolute = path.join(frame.absolute, entry)
   const kind = yield* typeOf({ settings, absolute, relative })
   if (file && O.exists(kind, isFileKind)) return O.some<string | DescendFrame>(relative)
-  if (!directory || !O.exists(kind, isDirectoryKind)) return O.none<string | DescendFrame>()
-  return yield* enqueueChild({ settings, frame, entry, relative, absolute })
+  if (directory && O.exists(kind, isDirectoryKind))
+    return yield* enqueueChild({ settings, frame, entry, relative, absolute })
+  return O.none<string | DescendFrame>()
 })
 
 /** The outcomes of one listing put where they belong: files into the results, frames onto the worklist. */
 const collectOutcomes =
-  (sinks: DescendSinks) =>
+  (results: Array<string>, frames: Array<DescendFrame>) =>
   (outcomes: ReadonlyArray<O.Option<string | DescendFrame>>): void => {
     for (const outcome of A.getSomes(outcomes)) {
-      if (P.isString(outcome)) sinks.results.push(outcome)
-      else sinks.frames.push(outcome)
+      if (P.isString(outcome)) results.push(outcome)
+      else frames.push(outcome)
     }
   }
 
@@ -922,18 +962,20 @@ export const descend: {
     }
     const literal = pattern.literalPath
     if (O.isSome(literal)) {
-      return finish(settings)(yield* literalMatches({ settings, relative: literal.value }))
+      const matches = yield* literalMatches({ settings, relative: literal.value })
+      return finish(settings)(matches)
     }
     const root = yield* resolveBase(settings)
     if (O.isNone(root)) return finish(settings)(A.empty())
-    const sinks: DescendSinks = { results: [], frames: [root.value] }
-    for (const frame of walkFrames(sinks.frames)) {
+    const results: Array<string> = []
+    const frames: Array<DescendFrame> = [root.value]
+    for (const frame of walkFrames(frames)) {
       const entries = yield* readEntries({ settings, frame })
       const outcomes = yield* Effect.forEach(entries, (entry) => classifyEntry({ settings, frame, entry }), {
         concurrency: ENTRY_CONCURRENCY
       })
-      collectOutcomes(sinks)(outcomes)
+      collectOutcomes(results, frames)(outcomes)
     }
-    return finish(settings)(A.sort(sinks.results, Order.String))
+    return finish(settings)(A.sort(results, Order.String))
   })
 )

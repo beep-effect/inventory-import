@@ -40,7 +40,9 @@ import { quoteJson } from "./internal/quote.ts"
  * @category models
  */
 export const ExpansionStage = LiteralKit(["Compile", "Descend"]).pipe(
-  $I.annotate("ExpansionStage", { description: "The phase in which glob expansion failed." })
+  $I.annotate("ExpansionStage", {
+    description: "The phase in which glob expansion failed: compiling the pattern, or walking the filesystem."
+  })
 )
 
 export type ExpansionStage = typeof ExpansionStage.Type
@@ -105,7 +107,8 @@ export declare namespace CompileAndExpandOptions {
 }
 
 /**
- * Typed failure raised by compileAndExpand: the single error the compile and expand recipe fails with.
+ * Typed failure raised by compileAndExpand: the single error the compile and expand recipe fails with, so a caller
+ * catches one tag rather than folding two error channels by hand.
  *
  * **Details**
  *
@@ -143,6 +146,10 @@ export class GlobExpansionError extends S.TaggedError<GlobExpansionError, { read
       "Typed failure raised by compileAndExpand: the single error the compile and expand recipe fails with, so a caller catches one tag rather than folding two error channels by hand."
   }
 ) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly equivalence = S.toEquivalence(this)
+
   /**
    * Which phase failed: `"Compile"` when the pattern itself was rejected, `"Descend"` when the filesystem walk failed.
    *

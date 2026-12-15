@@ -60,7 +60,7 @@ describe("DescendError — compatible payloads and exact messages", () => {
   it.effect(
     "decodes depth exhaustion without a cap and keeps the base-directory fallback",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
-      const error = yield* S.decodeUnknownEffect(S.fromJsonString(DescendError))(
+      const error = yield* DescendError.FromJson.decodeEffect(
         '{"_tag":"DescendError","pattern":"**/*.ts","reason":"DepthExceeded","path":""}'
       )
       assert.strictEqual(error.reason, "DepthExceeded")
@@ -75,7 +75,7 @@ describe("DescendError — compatible payloads and exact messages", () => {
   it.effect(
     "decodes an unreadable case with a legacy cap without using or discarding it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
-      const error = yield* S.decodeUnknownEffect(S.fromJsonString(DescendError))(
+      const error = yield* DescendError.FromJson.decodeEffect(
         '{"_tag":"DescendError","pattern":"**/*.ts","reason":"UnreadableDirectory","path":"src/locked","limit":7}'
       )
       assert.strictEqual(error.reason, "UnreadableDirectory")
