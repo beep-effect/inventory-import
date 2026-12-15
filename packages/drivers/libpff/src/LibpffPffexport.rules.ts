@@ -38,7 +38,7 @@ import { FileProcessingOperationError } from "@beep/file-processing/Operation/Op
 import type { ExportArchiveOperation } from "@beep/file-processing/Operation/OperationSchema"
 import { PosInt } from "@beep/file-processing/PosInt/PosInt"
 import type { FileProcessingEngineShape } from "@beep/file-processing/Service/FileProcessingService"
-import { FileFormatFamily, FileProcessingEngineDescriptor } from "@beep/file-processing/Strategy/Strategy"
+import { FileProcessingEngineDescriptor } from "@beep/file-processing/Strategy/Strategy"
 import { FileType } from "@beep/schema/FileType"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { PosixPath } from "@beep/schema/PosixPath"
@@ -47,17 +47,18 @@ import type { LibpffError, LibpffErrorReason, LibpffProcessClassification } from
 import { LibpffErrorOptions, makeLibpffError } from "./Libpff.errors.ts"
 import { LibpffFileProcessingEngine, LibpffFileProcessingEngineDescriptor } from "./Libpff.service.ts"
 import {
-  assembleEml,
   EmlAssemblyInput,
   EmlAttachmentPart,
   EmlBodyPart,
   PFFEXPORT_EML_FILE_NAME,
+  assembleEml,
   parseOutlookHeaders,
   stripMimeStructuralHeaders,
   synthesizeEmlHeaderBlock
 } from "./LibpffEml.rules.ts"
 import { LibpffOperationErrorWording, libpffOperationError } from "./LibpffErrorTranslation.rules.ts"
 import { PFFEXPORT_MESSAGES_SUFFIX, PffexportMessageRecord } from "./LibpffMessages.schema.ts"
+import { requirePstArchive } from "./internal/archiveFormat.ts"
 import { $I } from "./internal/identity.ts"
 
 const decodePosixPath = S.decodeEffect(PosixPath)
@@ -449,7 +450,7 @@ const byReferencePath = Order.mapInput(Str.Order, (reference: ArtifactReference)
 const byEntryPath = Order.mapInput(Str.Order, (entry: ExportedEntry) => entry.ref.relativePath)
 
 const knownSizeBytes = (reference: ArtifactReference): number =>
-  A.reduce(O.toArray(O.fromUndefinedOr(reference.sizeBytes)), 0, (total, size) => total + size)
+  O.fromUndefinedOr(reference.sizeBytes).pipe(O.toArray, Num.sumAll)
 
 const itemFolderPath = (item: {
   readonly directoryPath: string
@@ -601,7 +602,7 @@ const processExitFailure = (result: PffexportProcessResult): O.Option<LibpffErro
           )
 
 const splitShebangWords = (value: string): ReadonlyArray<string> =>
-  A.flatten(O.toArray(Str.match(/(?:[^\s'"]+|'[^']*'|"[^"]*")+/gu)(value)))
+  Str.match(/(?:[^\s'"]+|'[^']*'|"[^"]*")+/gu)(value).pipe(O.toArray, A.flatten)
 
 const envShebangInvocation = (
   shebangArgument: string
@@ -711,7 +712,7 @@ export const makePffexportFileProcessingEngine = Effect.fn("Libpff.makePffexport
         return exitCode === 0 && Str.isNonEmpty(found) && !Str.includes("\n")(found) ? O.some(found) : O.none()
       })
     ).pipe(Effect.mapError(() => lookup.failure))
-    return yield* O.match(resolved, { onNone: () => Effect.fail(lookup.failure), onSome: Effect.succeed })
+    return yield* Effect.fromOption(resolved).pipe(Effect.mapError(() => lookup.failure))
   })
 
   const requireRegularFile = Effect.fn("Libpff.pffexport.requireRegularFile")(function* (check: {
@@ -721,7 +722,7 @@ export const makePffexportFileProcessingEngine = Effect.fn("Libpff.makePffexport
   }): Effect.fn.Return<string, LibpffError> {
     const canonical = yield* fs.realPath(check.candidate).pipe(Effect.mapError(() => check.failure))
     const info = yield* fs.stat(canonical).pipe(Effect.mapError(() => check.failure))
-    return FileType.is.File(info.type) ? canonical : yield* Effect.fail(check.notFile)
+    return FileType.is.File(info.type) ? canonical : yield* check.notFile
   })
 
   const resolvePffexportExecutable = Effect.fn("Libpff.pffexport.resolveExecutable")(function* (): Effect.fn.Return<
@@ -776,7 +777,7 @@ export const makePffexportFileProcessingEngine = Effect.fn("Libpff.makePffexport
         runtimePrefixFor
       )
     )
-    return A.some(prefixes, isHostRoot) ? yield* Effect.fail(binding.rootFailure) : prefixes
+    return A.some(prefixes, isHostRoot) ? yield* binding.rootFailure : prefixes
   })
 
   const roBindArguments = (prefixes: ReadonlyArray<string>): ReadonlyArray<string> =>
@@ -793,12 +794,10 @@ export const makePffexportFileProcessingEngine = Effect.fn("Libpff.makePffexport
     LibpffError
   > {
     const { commandParts, envArguments } = envShebangInvocation(shebangArgument)
-    const envCommand = yield* O.match(
-      O.filter(envShebangCommand(commandParts), (command) => supportedEnvCommandPattern.test(command)),
-      {
-        onNone: () => Effect.fail(configFailure("sandbox env shebang command is unsupported")),
-        onSome: Effect.succeed
-      }
+    const envCommand = yield* envShebangCommand(commandParts).pipe(
+      O.filter((command) => supportedEnvCommandPattern.test(command)),
+      Effect.fromOption,
+      Effect.mapError(() => configFailure("sandbox env shebang command is unsupported"))
     )
     const failure = unavailableFailure("env shebang interpreter resolution failed")
     const resolvedEnvInterpreter = yield* commandOnPath({
@@ -1226,7 +1225,7 @@ export const makePffexportFileProcessingEngine = Effect.fn("Libpff.makePffexport
       )
       .pipe(Effect.mapError(() => unavailableFailure("tar extraction spawn failed")))
     const stdoutPipedUntilTarExits = Effect.raceFirst(
-      Stream.run(quota.handle.stdout, extractor.stdin),
+      quota.handle.stdout.pipe(Stream.run(extractor.stdin)),
       extractor.exitCode.pipe(Effect.asVoid)
     )
     const [, stderr, exitCode, , tarStderr, tarExitCode] = yield* Effect.all(
@@ -1460,8 +1459,11 @@ export const makePffexportFileProcessingEngine = Effect.fn("Libpff.makePffexport
         const childId = yield* deriveChildId([build.run.operation.source.id, decoded.value])
         return O.some({
           absolutePath: file.absolutePath,
-          originalName: A.headNonEmpty(
-            A.append(O.toArray(HashMap.get(build.originalNames, file.relativePath)), path.basename(file.absolutePath))
+          originalName: build.originalNames.pipe(
+            HashMap.get(file.relativePath),
+            O.toArray,
+            A.append(path.basename(file.absolutePath)),
+            A.headNonEmpty
           ),
           ref: ArtifactReference.make({
             id: childId,
@@ -1484,8 +1486,9 @@ export const makePffexportFileProcessingEngine = Effect.fn("Libpff.makePffexport
       onNone: () => Effect.succeed(synthesizeEmlHeaderBlock(assembly.outlookHeaders)),
       onSome: (entry) => readItemText(entry.absolutePath).pipe(Effect.map(stripMimeStructuralHeaders))
     })
+    const bodyEntries = assembly.item.body.pipe(O.toArray)
     const body = yield* Effect.forEach(
-      O.toArray(assembly.item.body),
+      bodyEntries,
       (entry) =>
         readItemText(entry.absolutePath).pipe(
           Effect.map((content) =>
@@ -1542,8 +1545,10 @@ export const makePffexportFileProcessingEngine = Effect.fn("Libpff.makePffexport
     readonly materializedBytes: number
   }): O.Option<string> => {
     const lowerBoundBytes =
-      A.reduce(O.toArray(check.item.body), 0, (total, entry) => total + knownSizeBytes(entry.ref)) +
-      A.reduce(check.item.attachments, 0, (total, entry) => total + knownSizeBytes(entry.ref))
+      check.item.body.pipe(
+        O.toArray,
+        A.reduce(0, (total, entry) => total + knownSizeBytes(entry.ref))
+      ) + A.reduce(check.item.attachments, 0, (total, entry) => total + knownSizeBytes(entry.ref))
     return HashSet.has(check.entryPaths, `${check.item.directoryPath}/${PFFEXPORT_EML_FILE_NAME}`)
       ? O.some(emlNameCollisionWarning)
       : O.exists(check.budget, (limit) => check.materializedBytes + lowerBoundBytes > limit)
@@ -1672,15 +1677,18 @@ export const makePffexportFileProcessingEngine = Effect.fn("Libpff.makePffexport
     readonly run: ExportRun
     readonly treeRootNames: ReadonlyArray<string>
   }): Effect.fn.Return<ReadonlyArray<ArtifactReference>, LibpffError, Digest.Digest> {
-    const operationBudget = A.headNonEmpty(
-      A.append(O.toArray(O.fromUndefinedOr(derive.run.operation.maxMaterializedBytes)), defaultMaxMaterializedBytes)
+    const operationBudget = O.fromUndefinedOr(derive.run.operation.maxMaterializedBytes).pipe(
+      O.toArray,
+      A.append(defaultMaxMaterializedBytes),
+      A.headNonEmpty
     )
     const totalDerivedBudget = O.map(config.maxOutputBytes, (limit) => limit - derive.rawOutputBytes)
-    const emlBudget = O.some(
-      O.match(totalDerivedBudget, {
+    const emlBudget = totalDerivedBudget.pipe(
+      O.match({
         onNone: () => operationBudget,
         onSome: (remaining) => Math.min(operationBudget, remaining)
-      })
+      }),
+      O.some
     )
     const entryPaths = HashSet.fromIterable(A.map(derive.entries, (entry) => entry.ref.relativePath))
     const resolvedMessages = yield* Effect.forEach(
@@ -1803,15 +1811,7 @@ export const makePffexportFileProcessingEngine = Effect.fn("Libpff.makePffexport
 
   const exportArchive: FileProcessingEngineShape["exportArchive"] = Effect.fn("LibpffPffexportEngine.exportArchive")(
     function* (operation): Effect.fn.Return<ArchiveExportResult, FileProcessingOperationError, Digest.Digest> {
-      if (!FileFormatFamily.is.Pst(operation.format)) {
-        return yield* FileProcessingOperationError.fromReason("UnsupportedFileFormat", {
-          artifactId: operation.source.id,
-          engine: LibpffFileProcessingEngineDescriptor.name,
-          format: operation.format,
-          message: `pffexport only exports PST archives, not ${operation.format}.`,
-          operationId: operation.operationId
-        })
-      }
+      yield* requirePstArchive({ engine: LibpffFileProcessingEngineDescriptor.name, operation, tool: "pffexport" })
       const sourceBytes = O.fromUndefinedOr(operation.source.bytes)
       if (O.isNone(sourceBytes) && !ArtifactLocatorKind.is.File(operation.source.locator.kind)) {
         return yield* FileProcessingOperationError.fromReason("ArchiveExportFailed", {

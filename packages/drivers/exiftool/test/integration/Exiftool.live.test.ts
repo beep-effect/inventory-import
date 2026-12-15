@@ -24,7 +24,7 @@ import type { TestContext } from "vitest"
 import { Exiftool } from "@beep/exiftool/Exiftool"
 import { provenanceFromRawTags } from "@beep/exiftool/ExiftoolConfig"
 import { ExiftoolError } from "@beep/exiftool/ExiftoolError"
-import type { ReadTagsResult } from "@beep/exiftool/ExiftoolModels"
+import type { ReadTagsResult, WriteTagsResult } from "@beep/exiftool/ExiftoolModels"
 import { BeepQaProvenance, ReadTagsRequest, WriteXmpPacketRequest } from "@beep/exiftool/ExiftoolModels"
 
 const SKIP_MESSAGE = "The exiftool executable was not found."
@@ -39,7 +39,7 @@ const LiveLayer = Exiftool.makeLayer().pipe(Layer.provideMerge(NodeServices.laye
 
 type LiveRequirements = Exiftool | FileSystem.FileSystem | Path.Path | Scope.Scope
 
-type LiveFailure = ExiftoolError | PlatformError.PlatformError | S.SchemaError
+type LiveFailure = ExiftoolError | PlatformError.PlatformError | S.SchemaError | WriteTagsResult
 
 /** Whether a cause is the platform's report that the executable does not exist. */
 const isNotFound = (cause: unknown): boolean =>
@@ -104,8 +104,9 @@ const roundTrip = Effect.fn("ExiftoolLive.roundTrip")(function* (image: {
   strictEqual(read.metadata.raw["XMP-beepQA:SessionId"], image.sessionId)
 
   const decoded = provenanceFromRawTags(read.metadata.raw)
-  const decodedEncoded = yield* Effect.transposeOption(O.map(decoded, BeepQaProvenance.encodeEffect))
-  assertSome(decodedEncoded, yield* BeepQaProvenance.encodeEffect(provenance))
+  const decodedEncoded = yield* Effect.transposeOption(decoded.pipe(O.map(BeepQaProvenance.encodeEffect)))
+  const provenanceEncoded = yield* BeepQaProvenance.encodeEffect(provenance)
+  assertSome(decodedEncoded, provenanceEncoded)
 
   return read
 })

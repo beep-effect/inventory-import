@@ -427,6 +427,18 @@ export const readTextFile: {
   })
 )
 
+/** The processed lines of a text file, read with the file services. */
+type LinesRead = Effect.Effect<ReadonlyArray<string>, PlatformError.PlatformError, FileServices>
+
+/** A dual read of a window of lines: `read` gets the file, the window's size and the other read options apart. */
+const windowReader = (
+  read: (window: { readonly self: string; readonly n: number; readonly rest: TextReadInput }) => LinesRead
+) =>
+  dual(2, (self: string, options: TextWindowInput): LinesRead => {
+    const { n, ...rest } = options
+    return read({ self, n, rest })
+  })
+
 /**
  * Read the first `n` processed lines of a text file.
  *
@@ -448,9 +460,7 @@ export const head: {
    * // => true
    * ```
    */
-  (
-    options: TextWindowInput
-  ): (self: string) => Effect.Effect<ReadonlyArray<string>, PlatformError.PlatformError, FileServices>
+  (options: TextWindowInput): (self: string) => LinesRead
   /**
    * Data-first: the file and the window.
    *
@@ -465,20 +475,8 @@ export const head: {
    * // => true
    * ```
    */
-  (
-    self: string,
-    options: TextWindowInput
-  ): Effect.Effect<ReadonlyArray<string>, PlatformError.PlatformError, FileServices>
-} = dual(
-  2,
-  (
-    self: string,
-    options: TextWindowInput
-  ): Effect.Effect<ReadonlyArray<string>, PlatformError.PlatformError, FileServices> => {
-    const { n, ...rest } = options
-    return readLines(self, { ...rest, maxLines: n })
-  }
-)
+  (self: string, options: TextWindowInput): LinesRead
+} = windowReader((window) => readLines(window.self, { ...window.rest, maxLines: window.n }))
 
 /**
  * Read the last `n` processed lines of a text file.
@@ -501,9 +499,7 @@ export const tail: {
    * // => true
    * ```
    */
-  (
-    options: TextWindowInput
-  ): (self: string) => Effect.Effect<ReadonlyArray<string>, PlatformError.PlatformError, FileServices>
+  (options: TextWindowInput): (self: string) => LinesRead
   /**
    * Data-first: the file and the window.
    *
@@ -518,20 +514,8 @@ export const tail: {
    * // => true
    * ```
    */
-  (
-    self: string,
-    options: TextWindowInput
-  ): Effect.Effect<ReadonlyArray<string>, PlatformError.PlatformError, FileServices>
-} = dual(
-  2,
-  (
-    self: string,
-    options: TextWindowInput
-  ): Effect.Effect<ReadonlyArray<string>, PlatformError.PlatformError, FileServices> => {
-    const { n, ...rest } = options
-    return readLines(self, rest).pipe(Effect.map(A.takeRight(n)))
-  }
-)
+  (self: string, options: TextWindowInput): LinesRead
+} = windowReader((window) => readLines(window.self, window.rest).pipe(Effect.map(A.takeRight(window.n))))
 
 /**
  * Up to `sampleSize` processed lines chosen at random, in the order the file has them.

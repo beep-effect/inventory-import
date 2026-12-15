@@ -62,7 +62,8 @@ const roundTrips = <T, E>(subject: { readonly name: string; readonly schema: S.C
     `round-trips ${subject.name} through encoded form`,
     [Arbitrary.schema(subject.schema)],
     Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
-      const decoded = yield* decode(yield* encode(value))
+      const encoded = yield* encode(value)
+      const decoded = yield* decode(encoded)
       assertTrue(equivalent(decoded, value))
     }),
     { arbitrary: { runs: 25 } }
@@ -116,14 +117,16 @@ describe("@beep/exiftool models", () => {
   it.effect(
     "keeps Option-modeled optional metadata encoded as omitted keys",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      deepStrictEqual(yield* BeepQaProvenance.encodeEffect(requiredProvenance), {
+      const requiredEncoded = yield* BeepQaProvenance.encodeEffect(requiredProvenance)
+      deepStrictEqual(requiredEncoded, {
         actionId: "act-9",
         capturedAtEpochMs: 1753900000000,
         scenarioName: "sash-drag",
         sessionId: "sess-1"
       })
 
-      deepStrictEqual(yield* BeepQaProvenance.encodeEffect(fullProvenance), {
+      const fullEncoded = yield* BeepQaProvenance.encodeEffect(fullProvenance)
+      deepStrictEqual(fullEncoded, {
         actionId: "act-9",
         capturedAtEpochMs: 1753900000000,
         clockOffsetMs: 12.5,
@@ -139,7 +142,8 @@ describe("@beep/exiftool models", () => {
         imageWidth: O.some(8),
         raw: { "File:FileType": "PNG" }
       })
-      deepStrictEqual(yield* ExifMetadata.encodeEffect(metadata), {
+      const metadataEncoded = yield* ExifMetadata.encodeEffect(metadata)
+      deepStrictEqual(metadataEncoded, {
         fileType: "PNG",
         imageWidth: 8,
         raw: { "File:FileType": "PNG" }
@@ -249,8 +253,9 @@ describe("@beep/exiftool models", () => {
         "XMP-beepQA:ToolVersions": '{"exiftool":"13.55"}'
       })
 
-      const encoded = yield* Effect.transposeOption(O.map(decoded, BeepQaProvenance.encodeEffect))
-      assertSome(encoded, yield* BeepQaProvenance.encodeEffect(fullProvenance))
+      const encoded = yield* Effect.transposeOption(decoded.pipe(O.map(BeepQaProvenance.encodeEffect)))
+      const expectedEncoded = yield* BeepQaProvenance.encodeEffect(fullProvenance)
+      assertSome(encoded, expectedEncoded)
 
       assertNone(
         provenanceFromRawTags({

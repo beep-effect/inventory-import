@@ -33,7 +33,7 @@ import { ExportArchiveOperation } from "@beep/file-processing/Operation/Operatio
 import { StrategyPreference } from "@beep/file-processing/Strategy/Strategy"
 import { decodeTestOperationIdentifiers } from "@beep/file-processing/test"
 import { PFFEXPORT_MESSAGES_SUFFIX, PffexportMessageRecord } from "@beep/libpff/LibpffMessages"
-import { makePffexportFileProcessingEngine, PffexportEngineConfig } from "@beep/libpff/LibpffPffexport"
+import { PffexportEngineConfig, makePffexportFileProcessingEngine } from "@beep/libpff/LibpffPffexport"
 import { PosixPath } from "@beep/schema/PosixPath"
 
 import { fcRuns } from "../support/fcRuns.ts"
@@ -178,7 +178,7 @@ const keepsMissingSourceInContract = Effect.fnUntraced(function* (
     .exportArchive(ExportArchiveOperation.make(Struct.assign(operation, { source: missingSource })))
     .pipe(Effect.flip)
 
-  assertTrue(error instanceof FileProcessingOperationError)
+  assertTrue(S.is(FileProcessingOperationError)(error))
   strictEqual(error.reason, "ArchiveExportFailed")
 })
 

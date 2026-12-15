@@ -22,8 +22,8 @@ import { BoolKeyDefaultFalse } from "@beep/schema/SchemaUtils/withKeyDefaults"
 
 import type { DatasetFormat, DatasetSourceType } from "./Streaming/DatasetLoader.rules.ts"
 import {
-  DatasetLoadJsonlOptions,
   DatasetLoadJsonOptions,
+  DatasetLoadJsonlOptions,
   DatasetLoadLinesOptions,
   DatasetLoadTextOptions,
   DatasetMeta
@@ -164,7 +164,7 @@ export class JsonlOutput extends S.Opaque<JsonlOutput, { readonly brand: unique 
     count: NonNegativeInteger.annotateKey({
       description: "Number of parsed records returned."
     }),
-    errors: S.optionalKey(S.Array(JsonlLineError)).annotateKey({
+    errors: JsonlLineError.pipe(S.Array, S.optionalKey).annotateKey({
       description: "Collected JSONL parse errors when requested by the caller."
     }),
     records: S.Array(S.Unknown).annotateKey({
@@ -1254,9 +1254,4 @@ export const StreamingToolkit = Toolkit.make(
   CountJsonl
 )
 
-/**
- * The type of {@link StreamingToolkit}.
- *
- * @category models
- */
 export type StreamingToolkit = typeof StreamingToolkit

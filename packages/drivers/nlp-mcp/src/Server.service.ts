@@ -65,7 +65,7 @@ export declare namespace NlpMcpServerConfig {
  * **Details**
  *
  * Both toolkits are mounted through `sanitizedToolkit`, so a call's arguments never reach a span. The server speaks
- * MCP protocol 2025-06-18. A failure to build the wink handlers or the server is a defect: the process cannot serve
+ * the MCP protocol version of effect's `McpServer`. A failure to build the wink handlers or the server is a defect: the process cannot serve
  * without them.
  *
  * **Example** (A server layer for a named server)

@@ -60,7 +60,7 @@ class ExiftoolConfigDefect extends S.TaggedError<ExiftoolConfigDefect, { readonl
 ) {}
 
 /** The records of exiftool's `-j` output, read from its JSON text. */
-const RawRecords = S.fromJsonString(S.Array(S.Record(S.String, S.Unknown))).pipe(
+const RawRecords = S.fromJsonString(S.Record(S.String, S.Unknown).pipe(S.Array)).pipe(
   $I.annotate("RawRecords", { description: "The records of exiftool's -j output, read from its JSON text." }),
   withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
 )
@@ -589,7 +589,9 @@ const makeService = Effect.fn("Exiftool.make")(function* (
   const writeXmpPacket: ExiftoolShape["writeXmpPacket"] = Effect.fn("Exiftool.writeXmpPacket")(function* (
     rawRequest: WriteXmpPacketRequest
   ): Effect.fn.Return<WriteTagsResult, ExiftoolError> {
+    // The check refuses a request built without checks; one that passes is used as given, its provenance a class.
     const request = yield* CheckedWriteXmpPacketRequest.decodeUnknownEffect(rawRequest).pipe(
+      Effect.as(rawRequest),
       Effect.mapError((cause) =>
         ExiftoolError.fromUnknown("writeXmpPacket", "Invalid write-XMP-packet request.", { cause })
       )

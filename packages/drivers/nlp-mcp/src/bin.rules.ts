@@ -17,7 +17,7 @@ import type * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
-import { makeServerLayer, NlpMcpServerConfig } from "./Server.service.ts"
+import { NlpMcpServerConfig, makeServerLayer } from "./Server.service.ts"
 
 /**
  * The name and version the stdio server advertises to MCP clients.
@@ -49,6 +49,6 @@ export const NlpMcpStdioLive: Layer.Layer<never> = makeServerLayer(serverConfig)
  * // => true
  * ```
  *
- * @category programs
+ * @category layers
  */
 export const program: Effect.Effect<never> = Layer.launch(NlpMcpStdioLive)

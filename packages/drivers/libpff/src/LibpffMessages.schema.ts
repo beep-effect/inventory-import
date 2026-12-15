@@ -90,7 +90,8 @@ export class PffexportMessageRecord extends S.Opaque<PffexportMessageRecord, { r
      *     messagePath: "mailbox.export/Top of Personal Folders/Inbox/Message00001"
      *   })
      * )
-     * const json = Effect.runSync(Effect.succeed(record).pipe(Effect.flatMap(PffexportMessageRecord.encodeJson())))
+     * const encode = PffexportMessageRecord.encodeJson({ errors: "all" })
+     * const json = Effect.runSync(Effect.succeed(record).pipe(Effect.flatMap(encode)))
      * Str.includes("Message00001")(json) // => true
      * ```
      */
@@ -114,7 +115,8 @@ export class PffexportMessageRecord extends S.Opaque<PffexportMessageRecord, { r
      *     messagePath: "mailbox.export/Top of Personal Folders/Inbox/Message00001"
      *   })
      * )
-     * Str.includes("Quarterly report")(Effect.runSync(PffexportMessageRecord.encodeJson(record))) // => true
+     * const json = Effect.runSync(PffexportMessageRecord.encodeJson(record, { errors: "all" }))
+     * Str.includes("Quarterly report")(json) // => true
      * ```
      */
     (input: PffexportMessageRecord, options?: SchemaAST.ParseOptions): Effect.Effect<string, S.SchemaError>

@@ -1,9 +1,11 @@
 import { describe, it } from "@effect/vitest"
 import { assertFalse, assertTrue, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import * as Stream from "effect/Stream"
+import type * as AiError from "effect/ai/AiError"
 import type * as Tool from "effect/ai/Tool"
 
 import { StreamingToolkit } from "@beep/nlp-mcp/StreamingTools"
@@ -12,12 +14,18 @@ import { WinkNlpToolkitLive } from "@beep/wink/WinkTools"
 
 type NlpToolkitTools = typeof NlpToolkit.tools
 
+/** What a call of the NLP toolkit here can fail with: the call itself, or a stream that gave no result. */
+type CallFailure =
+  | AiError.AiError
+  | Cause.NoSuchElementError
+  | Tool.HandlerError<NlpToolkitTools[keyof NlpToolkitTools]>
+
 const firstResultOf = Effect.fnUntraced(function* (call: {
   readonly name: keyof NlpToolkitTools
   readonly text: string
 }): Effect.fn.Return<
   Tool.HandlerResult<NlpToolkitTools[keyof NlpToolkitTools]>,
-  unknown,
+  CallFailure,
   Tool.HandlersFor<NlpToolkitTools>
 > {
   const toolkit = yield* NlpToolkit
@@ -52,7 +60,7 @@ describe("nlp-mcp wink-backed handlers", () => {
   it.layer(WinkNlpToolkitLive, { timeout: "30 seconds" })("via the mounted toolkit", (it) => {
     it.effect(
       "Tokenize resolves through the wink handler layer",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Tool.HandlersFor<NlpToolkitTools>> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, Tool.HandlersFor<NlpToolkitTools>> {
         const first = yield* firstResultOf({ name: "Tokenize", text: "Hello world." })
         assertFalse(first.isFailure)
       })
@@ -60,7 +68,7 @@ describe("nlp-mcp wink-backed handlers", () => {
 
     it.effect(
       "WordCount resolves through the wink handler layer",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Tool.HandlersFor<NlpToolkitTools>> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, Tool.HandlersFor<NlpToolkitTools>> {
         const first = yield* firstResultOf({ name: "WordCount", text: "Hello brave new world." })
         assertFalse(first.isFailure)
       })
@@ -68,7 +76,7 @@ describe("nlp-mcp wink-backed handlers", () => {
 
     it.effect(
       "Stem resolves through the wink handler layer",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Tool.HandlersFor<NlpToolkitTools>> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, Tool.HandlersFor<NlpToolkitTools>> {
         const first = yield* firstResultOf({ name: "Stem", text: "running runners ran" })
         assertFalse(first.isFailure)
       })
@@ -76,7 +84,7 @@ describe("nlp-mcp wink-backed handlers", () => {
 
     it.effect(
       "BagOfWords encodes its nested AiNGram array through the wink handler layer",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Tool.HandlersFor<NlpToolkitTools>> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, Tool.HandlersFor<NlpToolkitTools>> {
         const first = yield* firstResultOf({ name: "BagOfWords", text: "the cat sat on the mat" })
         assertFalse(first.isFailure)
       })
@@ -84,7 +92,7 @@ describe("nlp-mcp wink-backed handlers", () => {
 
     it.effect(
       "Analyze encodes its nested AiAnalysis token array through the wink handler layer",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Tool.HandlersFor<NlpToolkitTools>> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, Tool.HandlersFor<NlpToolkitTools>> {
         const first = yield* firstResultOf({ name: "Analyze", text: "The quick brown fox. It was fast." })
         assertFalse(first.isFailure)
       })

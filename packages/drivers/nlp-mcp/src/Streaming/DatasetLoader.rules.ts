@@ -33,7 +33,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 import { $I } from "../internal/identity.ts"
 import { trimEnds, utf8ByteLength } from "../internal/lines.ts"
-import { readLines, readTextFile, TextEncoding } from "./TextStream.service.ts"
+import { TextEncoding, readLines, readTextFile } from "./TextStream.service.ts"
 
 const defaultTimeoutMs = 30_000
 const NonNegativeInteger = S.Int.check(S.isGreaterThanOrEqualTo(0))
@@ -160,20 +160,9 @@ export const DatasetResult = <Data extends S.Top>(data: Data) =>
     data: data.annotateKey({
       description: "The loaded dataset value."
     }),
-    meta: DatasetMeta.annotateKey({
-      description: "Provenance metadata for the load."
-    })
-  }).pipe(
-    $I.annotate("DatasetResult", {
-      description: "A loaded dataset payload paired with its provenance metadata."
-    })
-  )
+    meta: DatasetMeta
+  })
 
-/**
- * A loaded dataset of `A` with its provenance metadata.
- *
- * @category models
- */
 export type DatasetResult<A> = ReturnType<typeof DatasetResult<S.Schema<A>>>["Type"]
 
 const remoteLoadTimeoutFields = {
@@ -347,10 +336,24 @@ export declare namespace DatasetLoadError {
   }
 }
 
-const TextDatasetResult = DatasetResult(S.String)
-const LinesDatasetResult = DatasetResult(S.Array(S.String))
-const JsonDatasetResult = DatasetResult(S.Unknown)
-const JsonlDatasetResult = DatasetResult(S.Array(S.Unknown))
+const TextDatasetResult = DatasetResult(S.String).pipe(
+  $I.annotate("TextDatasetResult", { description: "A loaded text dataset paired with its provenance metadata." })
+)
+const LinesDatasetResult = S.String.pipe(
+  S.Array,
+  DatasetResult,
+  $I.annotate("LinesDatasetResult", { description: "A loaded dataset of lines paired with its provenance metadata." })
+)
+const JsonDatasetResult = DatasetResult(S.Unknown).pipe(
+  $I.annotate("JsonDatasetResult", { description: "A loaded JSON dataset paired with its provenance metadata." })
+)
+const JsonlDatasetResult = S.Unknown.pipe(
+  S.Array,
+  DatasetResult,
+  $I.annotate("JsonlDatasetResult", {
+    description: "A loaded dataset of JSON Lines records paired with its provenance metadata."
+  })
+)
 
 const remotePrefixes: ReadonlyArray<string> = ["http://", "https://"]
 

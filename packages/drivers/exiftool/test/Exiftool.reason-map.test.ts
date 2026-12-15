@@ -11,7 +11,6 @@ import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Sink from "effect/Sink"
 import * as Stream from "effect/Stream"
@@ -22,6 +21,8 @@ import { ScriptedSpawner } from "@beep/commands/ScriptedSpawner"
 import { Exiftool } from "@beep/exiftool/Exiftool"
 import type { ExiftoolError } from "@beep/exiftool/ExiftoolError"
 import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
+
+import { MemoryFiles } from "./support/memoryFiles.ts"
 
 const RUN_FAILURE_MESSAGE = "Failed to run exiftool. Install exiftool or configure exiftoolPath."
 
@@ -65,10 +66,10 @@ const spawnerOf = (
 
 /** The service over a spawner and an in-memory file system. */
 const exiftoolOver = (spawner: Layer.Layer<ChildProcessSpawner.ChildProcessSpawner>): Layer.Layer<Exiftool> =>
-  Exiftool.makeLayer().pipe(Layer.provide(spawner), Layer.provide(Layer.merge(MemoryFileSystem.layer, Path.layer)))
+  Exiftool.makeLayer().pipe(Layer.provide(spawner), Layer.provide(MemoryFiles))
 
 /** The failure of a version probe. */
-const versionFailure = Effect.fnUntraced(function* (): Effect.fn.Return<ExiftoolError, never, Exiftool> {
+const versionFailure = Effect.fnUntraced(function* (): Effect.fn.Return<ExiftoolError, string, Exiftool> {
   const exiftool = yield* Exiftool
   return yield* Effect.flip(exiftool.version)
 })
@@ -80,7 +81,7 @@ describe("@beep/exiftool process reason map", () => {
     (it) => {
       it.effect(
         "reports the run failure with the platform failure as its cause",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Exiftool> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, string, Exiftool> {
           const error = yield* versionFailure()
           strictEqual(error.operation, "version")
           strictEqual(error.message, RUN_FAILURE_MESSAGE)
@@ -91,12 +92,12 @@ describe("@beep/exiftool process reason map", () => {
     }
   )
 
-  it.layer(exiftoolOver(spawnerOf(() => Effect.succeed(handleWith(Stream.fail(readFailure))))), {
+  it.layer(exiftoolOver(spawnerOf(() => readFailure.pipe(Stream.fail, handleWith, Effect.succeed))), {
     timeout: "30 seconds"
   })("when reading the output fails", (it) => {
     it.effect(
       "reports the run failure with the read failure as its cause",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Exiftool> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, string, Exiftool> {
         const error = yield* versionFailure()
         strictEqual(error.operation, "version")
         strictEqual(error.message, RUN_FAILURE_MESSAGE)
@@ -111,7 +112,7 @@ describe("@beep/exiftool process reason map", () => {
   )("when the process exits non-zero", (it) => {
     it.effect(
       "reports the exit with trimmed captured streams",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Exiftool> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, string, Exiftool> {
         const error = yield* versionFailure()
         strictEqual(error.operation, "version")
         strictEqual(error.message, "exiftool could not report its version.")
@@ -125,12 +126,12 @@ describe("@beep/exiftool process reason map", () => {
   })
 
   const oversizedStdout = Stream.make(new Uint8Array(EXIFTOOL_MAX_OUTPUT_BYTES + 1))
-  it.layer(exiftoolOver(spawnerOf(() => Effect.succeed(handleWith(oversizedStdout)))), { timeout: "30 seconds" })(
+  it.layer(exiftoolOver(spawnerOf(() => oversizedStdout.pipe(handleWith, Effect.succeed))), { timeout: "30 seconds" })(
     "when the output exceeds the capture bound",
     (it) => {
       it.effect(
         "reports the run failure with the kit's TooLarge error as its cause",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Exiftool> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, string, Exiftool> {
           const error = yield* versionFailure()
           strictEqual(error.message, RUN_FAILURE_MESSAGE)
           O.match(error.cause, {

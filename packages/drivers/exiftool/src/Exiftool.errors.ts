@@ -36,8 +36,7 @@ const ExiftoolDefect = S.Defect({ includeStack: true }).pipe(S.overrideToEquival
 export const ProcessExitCode = S.Int.check(
   S.isGreaterThanOrEqualTo(0, {
     title: "Process Exit Code Minimum",
-    description: "Native process exit statuses are non-negative integers.",
-    message: "Expected a non-negative process exit code"
+    description: "Native process exit statuses are non-negative integers."
   })
 ).pipe(
   $I.annotate("ProcessExitCode", { description: "Non-negative integer process exit status." }),
@@ -53,6 +52,37 @@ export declare namespace ProcessExitCode {
    * @category models
    */
   export type Encoded = number
+}
+
+/** The originating defect a failure keeps, when it can be inspected safely. */
+const causeField = ExiftoolDefect.pipe(
+  S.annotateKey({ description: "Inspectable originating defect, when available." }),
+  S.OptionFromOptionalKey,
+  S.withConstructorDefault(Effect.succeedNone)
+)
+
+/** The process context every ExifTool failure shape carries, each part present when the process got that far. */
+const processContextFields = {
+  command: S.String.pipe(
+    S.annotateKey({ description: "Native executable path or command name involved in the failure, when available." }),
+    S.OptionFromOptionalKey,
+    S.withConstructorDefault(Effect.succeedNone)
+  ),
+  exitCode: ProcessExitCode.pipe(
+    S.annotateKey({ description: "Native process exit status, when the process returned one." }),
+    S.OptionFromOptionalKey,
+    S.withConstructorDefault(Effect.succeedNone)
+  ),
+  stderr: S.String.pipe(
+    S.annotateKey({ description: "Captured standard error text, when available." }),
+    S.OptionFromOptionalKey,
+    S.withConstructorDefault(Effect.succeedNone)
+  ),
+  stdout: S.String.pipe(
+    S.annotateKey({ description: "Captured standard output text, when available." }),
+    S.OptionFromOptionalKey,
+    S.withConstructorDefault(Effect.succeedNone)
+  )
 }
 
 /** The loose context a caller hands to {@link ExiftoolError.fromUnknown}, each part when it has one. */
@@ -80,28 +110,7 @@ interface ExiftoolErrorContextInput {
  * @category models
  */
 export class ExiftoolErrorContext extends S.Opaque<ExiftoolErrorContext, { readonly brand: unique symbol }>()(
-  S.Struct({
-    command: S.String.pipe(
-      S.annotateKey({ description: "Native executable path or command name involved in the failure, when available." }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    ),
-    exitCode: ProcessExitCode.pipe(
-      S.annotateKey({ description: "Native process exit status, when the process returned one." }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    ),
-    stderr: S.String.pipe(
-      S.annotateKey({ description: "Captured standard error text, when available." }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    ),
-    stdout: S.String.pipe(
-      S.annotateKey({ description: "Captured standard output text, when available." }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    )
-  }).pipe(
+  S.Struct(processContextFields).pipe(
     $I.annotate("ExiftoolErrorContext", { description: "Additional process context captured for an ExifTool failure." })
   )
 ) {}
@@ -139,33 +148,7 @@ export class ExiftoolErrorFromUnknownOptions extends S.Opaque<
   ExiftoolErrorFromUnknownOptions,
   { readonly brand: unique symbol }
 >()(
-  S.Struct({
-    cause: ExiftoolDefect.pipe(
-      S.annotateKey({ description: "Inspectable originating defect, when available." }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    ),
-    command: S.String.pipe(
-      S.annotateKey({ description: "Native executable path or command name involved in the failure, when available." }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    ),
-    exitCode: ProcessExitCode.pipe(
-      S.annotateKey({ description: "Native process exit status, when the process returned one." }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    ),
-    stderr: S.String.pipe(
-      S.annotateKey({ description: "Captured standard error text, when available." }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    ),
-    stdout: S.String.pipe(
-      S.annotateKey({ description: "Captured standard output text, when available." }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    )
-  }).pipe(
+  S.Struct({ cause: causeField, ...processContextFields }).pipe(
     $I.annotate("ExiftoolErrorFromUnknownOptions", {
       description: "Options used when normalizing unknown ExifTool boundary failures."
     })
@@ -238,33 +221,10 @@ export class ExiftoolError extends S.TaggedError<ExiftoolError, { readonly brand
 )(
   "ExiftoolError",
   {
-    command: S.String.pipe(
-      S.annotateKey({ description: "Native executable path or command name involved in the failure, when available." }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    ),
-    cause: ExiftoolDefect.pipe(
-      S.annotateKey({ description: "Inspectable originating defect, when available." }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    ),
-    exitCode: ProcessExitCode.pipe(
-      S.annotateKey({ description: "Native process exit status, when the process returned one." }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    ),
+    ...processContextFields,
+    cause: causeField,
     message: S.String.pipe(S.annotateKey({ description: "Human-readable ExifTool driver failure summary." })),
-    operation: S.String.pipe(S.annotateKey({ description: "Driver operation that emitted the failure." })),
-    stderr: S.String.pipe(
-      S.annotateKey({ description: "Captured standard error text, when available." }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    ),
-    stdout: S.String.pipe(
-      S.annotateKey({ description: "Captured standard output text, when available." }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    )
+    operation: S.String.pipe(S.annotateKey({ description: "Driver operation that emitted the failure." }))
   },
   { description: "Technical ExifTool driver failure scoped to a driver operation." }
 ) {

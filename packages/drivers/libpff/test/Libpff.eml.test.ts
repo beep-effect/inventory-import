@@ -24,10 +24,10 @@ import * as Str from "effect/String"
 import * as Base64 from "effect/encoding/Base64"
 
 import {
-  assembleEml,
   EmlAssemblyInput,
   EmlAttachmentPart,
   EmlBodyPart,
+  assembleEml,
   foldHeaderLine,
   parseInternetHeaders,
   rfc5322DateFromOutlookTimestamp,
@@ -70,7 +70,7 @@ describe("foldHeaderLine", () => {
       A.every(A.drop(folded, 1), (line) => pipe(line, Str.startsWith(" "))),
       "continuations carry the single-space indent that marks them as folded"
     )
-    assertFalse(O.exists(A.head(folded), Str.startsWith(" ")))
+    assertFalse(A.head(folded).pipe(O.exists(Str.startsWith(" "))))
     strictEqual(A.join(folded, ""), original, "unfolding per RFC 5322 restores the original byte for byte")
   })
 

@@ -19,7 +19,7 @@ import { FileProcessingOperationError } from "@beep/file-processing/Operation/Op
 import { deriveArchiveChildArtifact } from "@beep/file-processing/Operation/OperationConstructors"
 import { DetectionResult } from "@beep/file-processing/Operation/OperationSchema"
 import type { FileProcessingEngineShape } from "@beep/file-processing/Service/FileProcessingService"
-import { FileFormatFamily, FileProcessingEngineDescriptor } from "@beep/file-processing/Strategy/Strategy"
+import { FileProcessingEngineDescriptor } from "@beep/file-processing/Strategy/Strategy"
 import { BoolKeyDefaultFalse } from "@beep/schema/SchemaUtils/withKeyDefaults"
 
 import { LibpffErrorOptions, makeLibpffError } from "./Libpff.errors.ts"
@@ -30,6 +30,7 @@ import {
   LibpffOperationErrorWording,
   libpffOperationError
 } from "./LibpffErrorTranslation.rules.ts"
+import { requirePstArchive } from "./internal/archiveFormat.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -139,15 +140,7 @@ export const makeLibpffFileProcessingEngine = (
   const exportArchive: FileProcessingEngineShape["exportArchive"] = Effect.fn(
     "LibpffFileProcessingEngine.exportArchive"
   )(function* (operation): Effect.fn.Return<ArchiveExportResult, FileProcessingOperationError, Digest.Digest> {
-    if (!FileFormatFamily.is.Pst(operation.format)) {
-      return yield* FileProcessingOperationError.fromReason("UnsupportedFileFormat", {
-        artifactId: operation.source.id,
-        engine: LibpffFileProcessingEngineDescriptor.name,
-        format: operation.format,
-        message: `libpff only exports PST archives, not ${operation.format}.`,
-        operationId: operation.operationId
-      })
-    }
+    yield* requirePstArchive({ engine: LibpffFileProcessingEngineDescriptor.name, operation, tool: "libpff" })
 
     if (!options.syntheticExport) {
       return yield* libpffOperationError(operation, {

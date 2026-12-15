@@ -7,8 +7,8 @@ import * as S from "effect/Schema"
 
 import {
   DatasetLoadError,
-  DatasetLoadJsonlOptions,
   DatasetLoadJsonOptions,
+  DatasetLoadJsonlOptions,
   DatasetLoadLinesOptions,
   DatasetLoadTextOptions,
   DatasetMeta,
@@ -28,8 +28,8 @@ import {
   JsonlOutput,
   JsonlStatsOutput,
   LinesOutput,
-  LoadJsonlOptions,
   LoadJsonOptions,
+  LoadJsonlOptions,
   LoadLinesOptions,
   LoadTextOptions,
   PipelineOutput,
@@ -63,10 +63,13 @@ const assertRoundTrip = <Sch extends RoundTripSchema>(input: {
   readonly schema: Sch
   readonly value: Sch["Type"]
 }): void => {
-  const decoded = encodeResultOf(input).pipe(
-    Result.flatMap((encoded) => decodeResultOf({ encoded, schema: input.schema }))
+  // Generated values may be objects without a prototype, so the round trip is compared with the schema's equivalence.
+  const equivalent = S.toEquivalence(input.schema)
+  const sameAfterRoundTrip = encodeResultOf(input).pipe(
+    Result.flatMap((encoded) => decodeResultOf({ encoded, schema: input.schema })),
+    Result.map((decoded) => equivalent(decoded, input.value))
   )
-  assertSuccess(decoded, input.value)
+  assertSuccess(sameAfterRoundTrip, true)
 }
 
 const jsonSchemaDefinitionsOf = (schema: S.Top): unknown => S.toJsonSchemaDocument(schema).definitions
@@ -171,11 +174,11 @@ describe("streaming schema laws", () => {
       message: "failed"
     })
 
-    assertSuccess(encodeResultOf({ schema: DatasetLoadError, value: error }), {
-      _tag: "DatasetLoadError",
-      location: "https://example.com/data.json",
-      message: "failed"
-    })
+    const wire = encodeResultOf({ schema: DatasetLoadError, value: error }).pipe(
+      Result.map((encoded) => JSON.stringify(encoded))
+    )
+
+    assertSuccess(wire, '{"_tag":"DatasetLoadError","location":"https://example.com/data.json","message":"failed"}')
   })
 
   it.prop(

@@ -17,7 +17,7 @@ import * as Inspectable from "effect/Inspectable"
 import type * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as Path from "effect/Path"
-import type * as PlatformError from "effect/PlatformError"
+import * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -90,12 +90,23 @@ type StreamFailure =
 const messageOf = (error: unknown): string =>
   P.hasProperty(error, "message") && P.isString(error.message) ? error.message : Inspectable.toStringUnknown(error)
 
-const reasonOf = (error: unknown): string =>
-  P.hasProperty(error, "_tag") && P.isString(error._tag) ? error._tag : "StreamingError"
+const isDatasetLoadError = S.is(DatasetLoader.DatasetLoadError)
+
+const isInvalidPatternError = S.is(InvalidPatternError)
+
+/** The name of the failure's kind, or `StreamingError` for a failure of no named kind (a bad JSONL line). */
+const reasonOf = (error: StreamFailure): string =>
+  PlatformError.isPlatformError(error)
+    ? "PlatformError"
+    : isDatasetLoadError(error)
+      ? "DatasetLoadError"
+      : isInvalidPatternError(error)
+        ? "InvalidPatternError"
+        : "StreamingError"
 
 const toStreamToolError =
   (input: { readonly operation: string; readonly toolName: string }) =>
-  (error: unknown): AiToolError =>
+  (error: StreamFailure): AiToolError =>
     AiToolError.make({
       message: messageOf(error),
       operation: input.operation,
@@ -183,7 +194,7 @@ export const StreamingToolkitHandlersLive: Layer.Layer<
     const context = yield* Effect.context<HandlerServices>()
     const finalize =
       (input: { readonly operation: string; readonly toolName: string }) =>
-      <Success, Failure, Services>(
+      <Success, Failure extends StreamFailure, Services>(
         effect: Effect.Effect<Success, Failure, Services>
       ): Effect.Effect<Success, AiToolError, Exclude<Services, HandlerServices>> =>
         effect.pipe(Effect.mapError(toStreamToolError(input)), Effect.provideContext(context))

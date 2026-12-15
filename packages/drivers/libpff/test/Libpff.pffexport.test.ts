@@ -11,6 +11,7 @@ import { assertFalse, assertSome, assertSuccess, assertTrue, deepStrictEqual, st
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -26,6 +27,7 @@ import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 import * as Base64 from "effect/encoding/Base64"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import * as TestClock from "effect/testing/TestClock"
 
 import type { TestContext } from "vitest"
 
@@ -36,16 +38,20 @@ import {
   OperationId,
   SourceArtifact
 } from "@beep/file-processing/Artifact/Artifact"
+import type { ArchiveExportResult } from "@beep/file-processing/Extraction/Extraction"
 import { ExportArchiveOperation, ExtractFileOperation } from "@beep/file-processing/Operation/OperationSchema"
 import { PosInt } from "@beep/file-processing/PosInt/PosInt"
 import { StrategyPreference } from "@beep/file-processing/Strategy/Strategy"
 import { PFFEXPORT_MESSAGES_SUFFIX, PffexportMessageRecord } from "@beep/libpff/LibpffMessages"
-import { makePffexportFileProcessingEngine, PffexportEngineConfig } from "@beep/libpff/LibpffPffexport"
+import { PffexportEngineConfig, makePffexportFileProcessingEngine } from "@beep/libpff/LibpffPffexport"
 import { PosixPath } from "@beep/schema/PosixPath"
 
 import { fcRuns } from "./support/fcRuns.ts"
 
 const TestServices = Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto)
+
+/** What one case of a table-driven test can fail with: the fixture's writes and decodes, or an export that succeeded. */
+type CaseFailure = PlatformError.PlatformError | S.SchemaError | ArchiveExportResult
 
 type TestRequirements =
   | ChildProcessSpawner.ChildProcessSpawner
@@ -171,6 +177,18 @@ const segfaultAfterVersionProbeStub = `#!/usr/bin/env bash
 ${stubVersionBanner}
 kill -SEGV $$
 `
+
+/** Waits, without a clock, until the stub has written a file: the fiber yields between two looks. */
+const awaitFile = Effect.fnUntraced(function* (
+  file: string
+): Effect.fn.Return<void, PlatformError.PlatformError, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  let written = yield* fs.exists(file)
+  while (!written) {
+    yield* Effect.yieldNow
+    written = yield* fs.exists(file)
+  }
+})
 
 const sleepingStub = `#!/usr/bin/env bash
 ${stubVersionBanner}
@@ -621,6 +639,8 @@ describe("makePffexportFileProcessingEngine", { concurrent: false }, () => {
           const { exportRoot, operation, stubPath } = yield* fixture(stubPffexport)
           const bwrapPath = path.join(path.dirname(stubPath), "standard-env-bwrap")
           const bwrapArgumentsPath = path.join(path.dirname(stubPath), "standard-env-bwrap-arguments")
+          // The engine runs env by its canonical path, which is another file where /usr/bin/env is a link.
+          const envPath = yield* fs.realPath("/usr/bin/env")
           yield* Effect.acquireRelease(
             Effect.sync(() => vi.stubEnv("PATH", "/usr/bin:/bin")),
             () => Effect.sync(() => vi.unstubAllEnvs())
@@ -638,7 +658,7 @@ describe("makePffexportFileProcessingEngine", { concurrent: false }, () => {
               Str.replace("set -eu", `set -eu\nprintf '%s\\n' "$@" > ${bwrapArgumentsPath}`),
               Str.replace(
                 'exec "$mapped_command" "${mapped[@]}"',
-                `if [ "$mapped_command" = "/usr/bin/env" ] && [ "\${mapped[0]}" = "-S" ]; then
+                `if [ "$mapped_command" = "${envPath}" ] && [ "\${mapped[0]}" = "-S" ]; then
   exec /bin/bash "\${mapped[2]}" "\${mapped[@]:3}"
 fi
 exec "$mapped_command" "\${mapped[@]}"`
@@ -658,7 +678,7 @@ exec "$mapped_command" "\${mapped[@]}"`
           expect(
             bwrapArguments,
             "the env interpreter comes from the standard roots, never a non-standard bash such as a nix-store one first on the host PATH"
-          ).toContain(`--\n/usr/bin/env\n-S\n-a pffexport -u BEEP_UNUSED bash\n${stubPath}\n`)
+          ).toContain(`--\n${envPath}\n-S\n-a pffexport -u BEEP_UNUSED bash\n${stubPath}\n`)
           expect(bwrapArguments).not.toContain("--ro-bind\n/\n/\n")
         }),
         { concurrent: false }
@@ -743,6 +763,7 @@ exec "$mapped_command" "\${mapped[@]}"`
           const launcherPath = path.join(fixtureRoot, "launcher", "bin", "pffexport")
           const bwrapPath = path.join(fixtureRoot, "bwrap-stub")
           const bwrapArgumentsPath = path.join(fixtureRoot, "bwrap-arguments")
+          const envPath = yield* fs.realPath("/usr/bin/env")
           yield* fs.makeDirectory(path.dirname(interpreterPath), { recursive: true })
           yield* fs.makeDirectory(path.dirname(launcherPath), { recursive: true })
           yield* fs.copy("/bin/bash", interpreterPath)
@@ -772,7 +793,7 @@ exec "$mapped_command" "\${mapped[@]}"`
           expect(bwrapArguments).toContain(`--ro-bind\n${interpreterPrefix}\n${interpreterPrefix}\n`)
           expect(bwrapArguments).toContain("--setenv\nPATH\n")
           expect(bwrapArguments).toContain(":/usr/bin:/bin\n")
-          expect(bwrapArguments).toContain(`--\n/usr/bin/env\n-S\n${splitString}\n${launcherPath}\n`)
+          expect(bwrapArguments).toContain(`--\n${envPath}\n-S\n${splitString}\n${launcherPath}\n`)
           expect(bwrapArguments).not.toContain(`--\n${interpreterPath}\n`)
           expect(bwrapArguments).not.toContain(`/usr/bin/${commandName}`)
         })
@@ -783,14 +804,14 @@ exec "$mapped_command" "\${mapped[@]}"`
   it.layer(TestServices)("rejects malformed or unavailable sandbox shebang interpreters", (it) => {
     it.effect(
       "rejects malformed or unavailable sandbox shebang interpreters",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, TestRequirements> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CaseFailure, TestRequirements> {
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
         yield* Effect.forEach(
           ShebangCases,
           Effect.fnUntraced(function* ([name, shebang, expectedReason]): Effect.fn.Return<
             void,
-            unknown,
+            CaseFailure,
             TestRequirements
           > {
             const { exportRoot, operation, stubPath } = yield* fixture(stubPffexport)
@@ -891,10 +912,10 @@ exec "$mapped_command" "\${mapped[@]}"`
   it.layer(TestServices)("maps filesystem failures at each export traversal boundary", (it) => {
     it.effect(
       "maps filesystem failures at each export traversal boundary",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, TestRequirements> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CaseFailure, TestRequirements> {
         yield* Effect.forEach(
           FailurePoints,
-          Effect.fnUntraced(function* (failurePoint): Effect.fn.Return<void, unknown, TestRequirements> {
+          Effect.fnUntraced(function* (failurePoint): Effect.fn.Return<void, CaseFailure, TestRequirements> {
             const { exportRoot, operation, stubPath } = yield* fixture(stubPffexport)
             const failingFileSystem = yield* failingFileSystemAt({ exportRoot, failurePoint })
             const engine = yield* makePffexportFileProcessingEngine(
@@ -1131,11 +1152,11 @@ exec "$mapped_command" "\${mapped[@]}"`
     )
   })
 
-  it.layer(TestServices, { excludeTestServices: true })(
-    "maps a hung pffexport process to operation-timed-out on the live clock",
+  it.layer(TestServices)(
+    "maps a hung pffexport process to operation-timed-out once the clock passes its timeout",
     (it) => {
       it.effect(
-        "maps a hung pffexport process to operation-timed-out on the live clock, which a frozen TestClock never fires",
+        "maps a hung pffexport process to operation-timed-out once the clock passes its timeout",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, TestRequirements> {
           const fs = yield* FileSystem.FileSystem
           const path = yield* Path.Path
@@ -1147,14 +1168,16 @@ exec "$mapped_command" "\${mapped[@]}"`
           })
           const engine = yield* makePffexportFileProcessingEngine(config)
 
-          const error = yield* engine.exportArchive(operation).pipe(Effect.flip)
+          const exporting = yield* engine.exportArchive(operation).pipe(Effect.flip, Effect.forkChild)
+          yield* awaitFile(path.join(exportRoot, `${operation.source.id}.ready`))
+          yield* TestClock.adjust("250 millis")
+          const error = yield* Fiber.join(exporting)
 
           strictEqual(error.reason, "OperationTimedOut")
           const ready = yield* fs.readFileString(path.join(exportRoot, `${operation.source.id}.ready`))
           strictEqual(ready, "ready", "the child observed the export start")
           const cancelled = yield* fs.readFileString(path.join(exportRoot, `${operation.source.id}.cancelled`))
           strictEqual(cancelled, "terminated", "the child observed the cancellation")
-          yield* Effect.sleep("1250 millis")
           const late = yield* fs.exists(path.join(exportRoot, `${operation.source.id}.late`))
           assertFalse(late)
         })
@@ -1533,12 +1556,12 @@ exec /usr/bin/tar -C "${handoffSource}" -cf - .
   it.layer(TestServices)("classifies password and codepage process diagnostics", (it) => {
     it.effect(
       "classifies password and codepage process diagnostics",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, TestRequirements> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CaseFailure, TestRequirements> {
         yield* Effect.forEach(
           DiagnosticCases,
           Effect.fnUntraced(function* ([diagnostic, expectedClassification]): Effect.fn.Return<
             void,
-            unknown,
+            CaseFailure,
             TestRequirements
           > {
             const { exportRoot, operation, stubPath } = yield* fixture(

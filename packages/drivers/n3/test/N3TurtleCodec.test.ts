@@ -68,15 +68,17 @@ it.layer(N3TurtleCodecLive)("N3TurtleCodec", (it) => {
   it.effect(
     "serializes one quad set byte-identically whatever its insertion order",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, N3TurtleCodecError | S.SchemaError, N3TurtleCodec> {
-      const alice = makeNamedNode("https://example.test/alice")
-      const bob = makeNamedNode("https://example.test/bob")
-      const name = makeNamedNode("https://example.test/name")
-      const quads = [
-        makeQuad(alice, name, makeLiteral("Alice")),
-        makeQuad(bob, name, Literal.langTagged("Bob", "EN")),
-        makeQuad(alice, makeNamedNode("https://example.test/knows"), bob)
-      ]
       const codec = yield* N3TurtleCodec
+      const parsed = yield* codec.parse(
+        N3ParseTurtleRequest.make({
+          source: `
+            <https://example.test/alice> <https://example.test/name> "Alice" .
+            <https://example.test/bob> <https://example.test/name> "Bob"@EN .
+            <https://example.test/alice> <https://example.test/knows> <https://example.test/bob> .
+          `
+        })
+      )
+      const quads = A.fromIterable(parsed.dataset.quads)
       const prefixes = yield* Prefixes.decodeEffect({ ex: "https://example.test/" })
       const forward = yield* codec.serialize(N3SerializeTurtleRequest.make({ dataset: makeDataset(quads), prefixes }))
       const backward = yield* codec.serialize(
@@ -99,15 +101,11 @@ it.layer(N3TurtleCodecLive)("N3TurtleCodec", (it) => {
       const directed = yield* codec
         .parse(N3ParseTurtleRequest.make({ source: '<https://example.test/a> <https://example.test/p> "x"@en--ltr .' }))
         .pipe(Effect.flip)
-      const expected = makeDataset([
-        makeQuad(
-          makeNamedNode("https://example.test/a"),
-          makeNamedNode("https://example.test/p"),
-          Literal.langTagged("x", "en")
-        )
-      ])
+      const lowerCased = yield* codec.parse(
+        N3ParseTurtleRequest.make({ source: '<https://example.test/a> <https://example.test/p> "x"@en .' })
+      )
 
-      assertTrue(Eq.equals(tagged.dataset, expected))
+      assertTrue(Eq.equals(tagged.dataset, lowerCased.dataset))
       assertTrue(N3TurtleCodecErrorReason.is.ParseFailed(directed.reason))
     })
   )

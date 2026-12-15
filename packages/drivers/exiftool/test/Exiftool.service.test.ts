@@ -26,6 +26,7 @@ import type { SpawnRecord, SpawnScript } from "@beep/commands/ScriptedSpawner"
 import { ScriptedSpawner } from "@beep/commands/ScriptedSpawner"
 import { Exiftool } from "@beep/exiftool/Exiftool"
 import { ExiftoolError } from "@beep/exiftool/ExiftoolError"
+import type { WriteTagsResult } from "@beep/exiftool/ExiftoolModels"
 import {
   BeepQaProvenance,
   ReadTagsRequest,
@@ -35,20 +36,11 @@ import {
 } from "@beep/exiftool/ExiftoolModels"
 import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 
+import { MemoryFiles } from "./support/memoryFiles.ts"
+
 /** One `-j -G1` record as exiftool prints it for a small PNG carrying two beep QA tags. */
-const exiftoolJson = JSON.stringify([
-  {
-    SourceFile: "frame.png",
-    "System:FileName": "frame.png",
-    "System:FileSize": "2.9 kB",
-    "File:FileType": "PNG",
-    "File:MIMEType": "image/png",
-    "PNG:ImageWidth": 8,
-    "PNG:ImageHeight": 8,
-    "XMP-beepQA:SessionId": "sess-1",
-    "XMP-beepQA:CapturedAtEpochMs": 1753900000000
-  }
-])
+const exiftoolJson =
+  '[{"SourceFile":"frame.png","System:FileName":"frame.png","System:FileSize":"2.9 kB","File:FileType":"PNG","File:MIMEType":"image/png","PNG:ImageWidth":8,"PNG:ImageHeight":8,"XMP-beepQA:SessionId":"sess-1","XMP-beepQA:CapturedAtEpochMs":1753900000000}]'
 
 /** What the scripted exiftool answers: its version, its JSON, or the line a write prints, each with the exit code. */
 const scriptFor =
@@ -77,10 +69,13 @@ const makeStagingSpawner = Effect.fnUntraced(function* (): Effect.fn.Return<
   const fs = yield* FileSystem.FileSystem
   const scripted = yield* ChildProcessSpawner.ChildProcessSpawner
   return ChildProcessSpawner.make((command) =>
-    O.match(stagedOutputOf(command), {
-      onNone: () => Effect.void,
-      onSome: (outputPath) => fs.writeFileString(outputPath, "staged bytes")
-    }).pipe(Effect.andThen(scripted.spawn(command)))
+    stagedOutputOf(command).pipe(
+      O.match({
+        onNone: () => Effect.void,
+        onSome: (outputPath) => fs.writeFileString(outputPath, "staged bytes")
+      }),
+      Effect.andThen(scripted.spawn(command))
+    )
   )
 })
 
@@ -95,10 +90,7 @@ const fixtureOf = (
   const spawner = Layer.effect(ChildProcessSpawner.ChildProcessSpawner, makeStagingSpawner()).pipe(
     Layer.provide(scripted.layer)
   )
-  const layer = Exiftool.makeLayer().pipe(
-    Layer.provide(spawner),
-    Layer.provideMerge(Layer.merge(MemoryFileSystem.layer, Path.layer))
-  )
+  const layer = Exiftool.makeLayer().pipe(Layer.provide(spawner), Layer.provideMerge(MemoryFiles))
   return { layer, spawns: scripted.spawns }
 }
 
@@ -135,7 +127,8 @@ describe("@beep/exiftool service", () => {
       "reports the exiftool version through the scripted child-process layer",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, ExiftoolError, Exiftool> {
         const exiftool = yield* Exiftool
-        strictEqual(yield* exiftool.version, "13.55")
+        const version = yield* exiftool.version
+        strictEqual(version, "13.55")
         assertSome(
           O.map(A.head(versionFixture.spawns), (spawn) => spawn.command),
           "exiftool"
@@ -193,8 +186,10 @@ describe("@beep/exiftool service", () => {
         const result = yield* exiftool.writeTags(WriteTagsRequest.make({ assignments: [sessionAssignment], filePath }))
 
         strictEqual(result.tagsWritten, 1)
-        strictEqual(yield* fs.readFileString(filePath), "staged bytes")
-        deepStrictEqual(yield* fs.readDirectory(tmpDir), ["frame.png"])
+        const written = yield* fs.readFileString(filePath)
+        strictEqual(written, "staged bytes")
+        const left = yield* fs.readDirectory(tmpDir)
+        deepStrictEqual(left, ["frame.png"])
 
         const args = argsAt({ spawns: writeFixture.spawns, index: 0 })
         assertSome(A.head(args), "-config")
@@ -230,7 +225,8 @@ describe("@beep/exiftool service", () => {
         )
 
         strictEqual(result.tagsWritten, 4)
-        strictEqual(yield* fs.readFileString(filePath), "staged bytes")
+        const written = yield* fs.readFileString(filePath)
+        strictEqual(written, "staged bytes")
 
         const args = argsAt({ spawns: packetFixture.spawns, index: 0 })
         assertTrue(A.contains(args, "-XMP-beepQA:sessionId=sess-1"))
@@ -245,7 +241,7 @@ describe("@beep/exiftool service", () => {
       "refuses unwritable extensions before spawning and points at FFmpeg",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        ExiftoolError | PlatformError.PlatformError,
+        ExiftoolError | PlatformError.PlatformError | WriteTagsResult,
         Exiftool | FileSystem.FileSystem | Path.Path | Scope.Scope
       > {
         const fs = yield* FileSystem.FileSystem
@@ -259,7 +255,8 @@ describe("@beep/exiftool service", () => {
         assertTrue(ExiftoolError.is(error))
         strictEqual(error.operation, "writeTags")
         assertInclude(error.message, "FFmpeg.writeContainerMetadata")
-        strictEqual(yield* fs.readFileString(filePath), "webm bytes")
+        const untouched = yield* fs.readFileString(filePath)
+        strictEqual(untouched, "webm bytes")
         strictEqual(A.length(refusalFixture.spawns), 0)
 
         const emptyError = yield* Effect.flip(
@@ -277,7 +274,7 @@ describe("@beep/exiftool service", () => {
       "normalizes failed exiftool exits into ExiftoolError",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        ExiftoolError | PlatformError.PlatformError,
+        ExiftoolError | PlatformError.PlatformError | WriteTagsResult,
         Exiftool | FileSystem.FileSystem | Path.Path | Scope.Scope
       > {
         const fs = yield* FileSystem.FileSystem
@@ -290,8 +287,10 @@ describe("@beep/exiftool service", () => {
         assertTrue(ExiftoolError.is(error))
         assertInclude(error.message, "could not write tags")
         assertSome(error.exitCode, 7)
-        strictEqual(yield* fs.readFileString(filePath), "original bytes")
-        deepStrictEqual(yield* fs.readDirectory(tmpDir), ["frame.png"])
+        const untouched = yield* fs.readFileString(filePath)
+        strictEqual(untouched, "original bytes")
+        const left = yield* fs.readDirectory(tmpDir)
+        deepStrictEqual(left, ["frame.png"])
       })
     )
   })

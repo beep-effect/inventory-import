@@ -64,7 +64,7 @@ const textEncoder = new TextEncoder()
 
 const trimSurroundingWhitespace = Str.replace(surroundingWhitespacePattern, "")
 
-const lowerCaseHeaderName = Str.toLocaleLowerCase("en-US")
+const lowerCaseHeaderName = Str.toLowerCase
 
 const isLeapYear = (year: number): boolean => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
 

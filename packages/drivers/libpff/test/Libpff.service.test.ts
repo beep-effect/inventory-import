@@ -54,7 +54,7 @@ const fixtureOperation = Effect.fnUntraced(function* (): Effect.fn.Return<Export
   const artifactId = yield* S.decodeEffect(ArtifactId)(`artifact:${fixtureHex}`)
   const digest = yield* S.decodeEffect(ContentDigest)(`sha256:${fixtureHex}`)
   const operationId = yield* S.decodeEffect(OperationId)(`operation:${fixtureHex}`)
-  const relativePath = yield* S.decodeUnknownEffect(PosixPath)("mailbox.pst")
+  const relativePath = yield* S.decodeEffect(PosixPath)("mailbox.pst")
 
   return ExportArchiveOperation.make({
     format: "Pst",
@@ -143,14 +143,12 @@ describe("@beep/libpff", () => {
         systemdRunPath: "systemd-run"
       })
       const encodedWithoutContext = yield* LibpffError.encodeEffect(errorWithoutContext)
-      deepStrictEqual(encodedWithoutContext, { _tag: "LibpffError", reason: "Timeout" })
+      strictEqual(JSON.stringify(encodedWithoutContext), '{"_tag":"LibpffError","reason":"Timeout"}')
       const encodedWithContext = yield* LibpffError.encodeEffect(errorWithContext)
-      deepStrictEqual(encodedWithContext, {
-        _tag: "LibpffError",
-        cause: "pffexport failed",
-        exitCode: 2,
-        reason: "Process"
-      })
+      strictEqual(
+        JSON.stringify(encodedWithContext),
+        '{"_tag":"LibpffError","cause":"pffexport failed","exitCode":2,"reason":"Process"}'
+      )
     })
   )
 

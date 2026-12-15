@@ -32,13 +32,11 @@ export const PositiveMilliseconds = S.Finite.check(
     [
       S.isFinite({
         title: "Positive Milliseconds Finite",
-        description: "Timeout milliseconds must be finite numbers.",
-        message: "Expected finite milliseconds"
+        description: "Timeout milliseconds must be finite numbers."
       }),
       S.isGreaterThan(0, {
         title: "Positive Milliseconds Greater Than Zero",
-        description: "Timeout milliseconds must be greater than zero.",
-        message: "Expected milliseconds greater than zero"
+        description: "Timeout milliseconds must be greater than zero."
       })
     ],
     {
@@ -81,8 +79,7 @@ export declare namespace PositiveMilliseconds {
 export const EpochMilliseconds = S.Finite.check(
   S.isGreaterThanOrEqualTo(0, {
     title: "Epoch Milliseconds Minimum",
-    description: "Epoch millisecond timestamps must be zero or greater.",
-    message: "Expected non-negative epoch milliseconds"
+    description: "Epoch millisecond timestamps must be zero or greater."
   })
 ).pipe(
   $I.annotate("EpochMilliseconds", { description: "Non-negative epoch timestamp measured in milliseconds." }),
@@ -116,8 +113,7 @@ export declare namespace EpochMilliseconds {
 export const TagCount = S.Int.check(
   S.isGreaterThanOrEqualTo(0, {
     title: "Tag Count Minimum",
-    description: "Tag counts are non-negative integers.",
-    message: "Expected a non-negative tag count"
+    description: "Tag counts are non-negative integers."
   })
 ).pipe($I.annotate("TagCount", { description: "Non-negative integer count of tag assignments." }))
 
@@ -156,13 +152,11 @@ export const SafeTagName = S.String.check(
     [
       S.isMinLength(1, {
         title: "Safe Tag Name Non Empty",
-        description: "ExifTool tag names must not be empty.",
-        message: "Expected a non-empty tag name"
+        description: "ExifTool tag names must not be empty."
       }),
       S.isPattern(/^[A-Za-z0-9:_-]+$/, {
         title: "Safe Tag Name Characters",
-        description: "ExifTool tag names may only use group-qualified identifier characters.",
-        message: "Expected a tag name matching ^[A-Za-z0-9:_-]+$"
+        description: "ExifTool tag names may only use group-qualified identifier characters."
       })
     ],
     {

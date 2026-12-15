@@ -139,8 +139,7 @@ export declare namespace BeepQaTagName {
 export const XmpNamespacePrefix = S.String.check(
   S.isPattern(/^[A-Za-z][A-Za-z0-9]*$/, {
     title: "XMP Namespace Prefix Pattern",
-    description: "Namespace prefixes must be alphanumeric Perl bareword identifiers.",
-    message: "Expected an alphanumeric namespace prefix starting with a letter"
+    description: "Namespace prefixes must be alphanumeric Perl bareword identifiers."
   })
 ).pipe(
   $I.annotate("XmpNamespacePrefix", { description: "XMP namespace prefix usable as a bare Perl identifier." }),
@@ -175,8 +174,7 @@ export declare namespace XmpNamespacePrefix {
 export const XmpPropertyName = S.String.check(
   S.isPattern(/^[A-Za-z_][A-Za-z0-9_]*$/, {
     title: "XMP Property Name Pattern",
-    description: "Property names must be Perl bareword identifiers.",
-    message: "Expected a property name matching ^[A-Za-z_][A-Za-z0-9_]*$"
+    description: "Property names must be Perl bareword identifiers."
   })
 ).pipe(
   $I.annotate("XmpPropertyName", { description: "XMP property name usable as a bare Perl hash key." }),
@@ -211,8 +209,7 @@ export declare namespace XmpPropertyName {
 export const XmpNamespaceUri = S.String.check(
   S.isPattern(/^[^'\\]+$/, {
     title: "XMP Namespace URI Pattern",
-    description: "Namespace URIs must not contain single quotes or backslashes.",
-    message: "Expected a namespace URI without single quotes or backslashes"
+    description: "Namespace URIs must not contain single quotes or backslashes."
   })
 ).pipe(
   $I.annotate("XmpNamespaceUri", {

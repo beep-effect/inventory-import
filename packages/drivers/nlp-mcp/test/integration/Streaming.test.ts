@@ -3,16 +3,19 @@ import * as NodePath from "@effect/platform-node/NodePath"
 import { describe, it } from "@effect/vitest"
 import { assertDefined, assertFalse, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import type * as AiError from "effect/ai/AiError"
 import type * as Tool from "effect/ai/Tool"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
@@ -39,6 +42,17 @@ import { $I } from "../../src/internal/identity.ts"
 
 type StreamingTools = typeof StreamingToolkit.tools
 
+type AnyStreamingTool = StreamingTools[keyof StreamingTools]
+
+/** What a test here can fail with: a toolkit call, a missing result, a codec, the file system, or a load that loaded. */
+type CallFailure =
+  | AiError.AiError
+  | Cause.NoSuchElementError
+  | DatasetLoader.DatasetResult<string>
+  | PlatformError.PlatformError
+  | S.SchemaError
+  | Tool.HandlerError<AnyStreamingTool>
+
 interface HttpRequestCountShape {
   readonly requests: Ref.Ref<number>
 }
@@ -49,7 +63,7 @@ const RecordingHttpClientLive = Layer.effect(HttpClient.HttpClient)(
   Effect.gen(function* () {
     const { requests } = yield* HttpRequestCount
     return HttpClient.make((request) =>
-      Ref.update(requests, (count) => count + 1).pipe(
+      Ref.update(requests, Num.increment).pipe(
         Effect.andThen(
           Effect.fail(
             new HttpClientError.HttpClientError({
@@ -79,10 +93,10 @@ const TestLayer = StreamingToolkitHandlersLive.pipe(
 
 type FixtureServices = FileSystem.FileSystem | Path.Path | Scope.Scope
 
-const firstResultOf = Effect.fnUntraced(function* <Name extends keyof StreamingTools>(call: {
-  readonly name: Name
+const firstResultOf = Effect.fnUntraced(function* (call: {
+  readonly name: keyof StreamingTools
   readonly params: S.Json
-}): Effect.fn.Return<Tool.HandlerResult<StreamingTools[Name]>, unknown, Tool.HandlersFor<StreamingTools>> {
+}): Effect.fn.Return<Tool.HandlerResult<AnyStreamingTool>, CallFailure, Tool.HandlersFor<StreamingTools>> {
   const toolkit = yield* StreamingToolkit
   const stream = yield* toolkit.handle(call.name, call.params)
   const results = yield* Stream.runCollect(stream)
@@ -106,7 +120,7 @@ const successOf = Effect.fnUntraced(function* <
   readonly name: Name
   readonly output: Sch
   readonly params: S.Json
-}): Effect.fn.Return<Sch["Type"], unknown, Tool.HandlersFor<StreamingTools>> {
+}): Effect.fn.Return<Sch["Type"], CallFailure, Tool.HandlersFor<StreamingTools>> {
   const first = yield* firstResultOf({ name: call.name, params: call.params })
   assertFalse(first.isFailure)
   return yield* decodeOutput({ encoded: first.encodedResult, schema: call.output })
@@ -132,7 +146,7 @@ describe("StreamingToolkit integration", () => {
   it.layer(TestLayer)("file-backed streaming handlers", (it) => {
     it.effect(
       "stream_read_lines returns lines from a temp file",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, CaseServices> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, CaseServices> {
         const output = yield* withTempFixture({
           content: "alpha\nbeta\ngamma\n",
           name: "read.txt",
@@ -145,7 +159,7 @@ describe("StreamingToolkit integration", () => {
 
     it.effect(
       "stream_count_lines counts lines in a temp file",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, CaseServices> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, CaseServices> {
         const output = yield* withTempFixture({
           content: "one\ntwo\nthree\nfour\n",
           name: "count.txt",
@@ -157,7 +171,7 @@ describe("StreamingToolkit integration", () => {
 
     it.effect(
       "stream_text_stats reports aggregate statistics",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, CaseServices> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, CaseServices> {
         const output = yield* withTempFixture({
           content: "ab\ncdef\n\n",
           name: "stats.txt",
@@ -171,7 +185,7 @@ describe("StreamingToolkit integration", () => {
 
     it.effect(
       "stream_read_jsonl skips an invalid line when skipInvalid is set",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, CaseServices> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, CaseServices> {
         const output = yield* withTempFixture({
           content: '{"id":1}\nnot json\n{"id":2}\n',
           name: "data.jsonl",
@@ -189,7 +203,7 @@ describe("StreamingToolkit integration", () => {
 
     it.effect(
       "stream_jsonl_stats counts success and error lines",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, CaseServices> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, CaseServices> {
         const output = yield* withTempFixture({
           content: '{"id":1}\nbroken\n{"id":2}\n',
           name: "stats.jsonl",
@@ -203,7 +217,7 @@ describe("StreamingToolkit integration", () => {
 
     it.effect(
       "stream_process_file lowercases each line",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, CaseServices> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, CaseServices> {
         const output = yield* withTempFixture({
           content: "Hello\nWORLD\n",
           name: "process.txt",
@@ -221,7 +235,7 @@ describe("StreamingToolkit integration", () => {
 
     it.effect(
       "stream_filter_lines keeps only matching lines",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, CaseServices> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, CaseServices> {
         const output = yield* withTempFixture({
           content: "apple\nbanana\napricot\n",
           name: "filter.txt",
@@ -235,7 +249,7 @@ describe("StreamingToolkit integration", () => {
 
     it.effect(
       "stream_load_text loads a local file",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, CaseServices> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, CaseServices> {
         const output = yield* withTempFixture({
           content: "loaded content",
           name: "load.txt",
@@ -248,7 +262,7 @@ describe("StreamingToolkit integration", () => {
 
     it.effect(
       "stream_file_info reports existence and line count",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, CaseServices> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, CaseServices> {
         const output = yield* withTempFixture({
           content: "a\nbb\nccc\n",
           name: "info.txt",
@@ -261,7 +275,7 @@ describe("StreamingToolkit integration", () => {
 
     it.effect(
       "stream_sample_lines samples up to the requested size, in file order",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, CaseServices> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, CaseServices> {
         const output = yield* withTempFixture({
           content: "l1\nl2\nl3\nl4\nl5\n",
           name: "sample.txt",
@@ -282,7 +296,7 @@ describe("StreamingToolkit integration", () => {
 
     it.effect(
       "stream_validate_jsonl returns records and collected errors",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, CaseServices> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, CaseServices> {
         const output = yield* withTempFixture({
           content: '{"id":1}\nbroken\n{"id":2}\n',
           name: "validate.jsonl",
@@ -298,7 +312,7 @@ describe("StreamingToolkit integration", () => {
 
     it.effect(
       "stream_validate_jsonl caps returned records and errors",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, CaseServices> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, CaseServices> {
         const output = yield* withTempFixture({
           content: '{"id":1}\nbroken\n{"id":2}\nstill broken\n{"id":3}\n',
           name: "validate-capped.jsonl",
@@ -320,7 +334,7 @@ describe("StreamingToolkit integration", () => {
 
     it.effect(
       "stream_sample_jsonl samples up to the requested size",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, CaseServices> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, CaseServices> {
         const output = yield* withTempFixture({
           content: '{"n":1}\n{"n":2}\n{"n":3}\n{"n":4}\n',
           name: "sample.jsonl",
@@ -338,7 +352,7 @@ describe("StreamingToolkit integration", () => {
 
     it.effect(
       "stream_load_lines loads lines from a local file",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, CaseServices> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, CaseServices> {
         const output = yield* withTempFixture({
           content: "x\ny\nz\n",
           name: "load-lines.txt",
@@ -356,7 +370,7 @@ describe("StreamingToolkit integration", () => {
 
     it.effect(
       "stream_load_jsonl loads JSONL records from a local file",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, CaseServices> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, CaseServices> {
         const output = yield* withTempFixture({
           content: '{"a":1}\n{"a":2}\n',
           name: "load.jsonl",
@@ -369,7 +383,7 @@ describe("StreamingToolkit integration", () => {
 
     it.effect(
       "stream_load_json loads and parses a local JSON document",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, CaseServices> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, CaseServices> {
         const output = yield* withTempFixture({
           content: '{"hello":"world"}',
           name: "load.json",
@@ -382,7 +396,7 @@ describe("StreamingToolkit integration", () => {
 
     it.effect(
       "stream_extract_matches extracts regex matches",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, CaseServices> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, CaseServices> {
         const output = yield* withTempFixture({
           content: "cat\ndog\ncar\n",
           name: "matches.txt",
@@ -396,7 +410,7 @@ describe("StreamingToolkit integration", () => {
 
     it.effect(
       "stream_count_jsonl counts valid records and reports errors",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, CaseServices> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, CaseServices> {
         const output = yield* withTempFixture({
           content: '{"a":1}\nbad\n{"a":2}\n',
           name: "count-records.jsonl",
@@ -414,7 +428,7 @@ describe("StreamingToolkit integration", () => {
 
     it.effect(
       "stream_filter_lines returns a structured failure for an invalid pattern",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, CaseServices> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, CaseServices> {
         const first = yield* withTempFixture({
           content: "x\ny\n",
           name: "invalid.txt",
@@ -434,7 +448,7 @@ it.layer(RecordingTestLayer)("SSRF refusal before HTTP execution", (it) => {
     "stream_load_text rejects IPv4-mapped and trailing-dot internal URLs",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      unknown,
+      CallFailure,
       Tool.HandlersFor<StreamingTools> | HttpRequestCount | FileSystem.FileSystem | HttpClient.HttpClient | Path.Path
     > {
       const { requests } = yield* HttpRequestCount
@@ -443,11 +457,8 @@ it.layer(RecordingTestLayer)("SSRF refusal before HTTP execution", (it) => {
         params: { location: "https://example.test/recording-probe" }
       })
       assertTrue(probe.isFailure)
-      strictEqual(
-        yield* Ref.get(requests),
-        1,
-        "the probe goes through the injected client in the captured handler context"
-      )
+      const probeRequests = yield* Ref.get(requests)
+      strictEqual(probeRequests, 1, "the probe goes through the injected client in the captured handler context")
       yield* Ref.set(requests, 0)
 
       const assertBlocked = Effect.fnUntraced(function* (target: {
@@ -455,7 +466,7 @@ it.layer(RecordingTestLayer)("SSRF refusal before HTTP execution", (it) => {
         readonly location: string
       }): Effect.fn.Return<
         void,
-        unknown,
+        CallFailure,
         Tool.HandlersFor<StreamingTools> | FileSystem.FileSystem | HttpClient.HttpClient | Path.Path
       > {
         const message = blockedMessage(target.hostname)
@@ -470,12 +481,12 @@ it.layer(RecordingTestLayer)("SSRF refusal before HTTP execution", (it) => {
 
         const failure = yield* Effect.flip(DatasetLoader.loadText(target.location, {}))
         const encodedFailure = yield* encodeValue({ schema: DatasetLoader.DatasetLoadError, value: failure })
-        deepStrictEqual(encodedFailure, {
-          _tag: "DatasetLoadError",
-          location: target.location,
-          message
-        })
-        strictEqual(yield* Ref.get(requests), 0)
+        strictEqual(
+          JSON.stringify(encodedFailure),
+          `{"_tag":"DatasetLoadError","location":${JSON.stringify(target.location)},"message":${JSON.stringify(message)}}`
+        )
+        const blockedRequests = yield* Ref.get(requests)
+        strictEqual(blockedRequests, 0)
       })
 
       yield* assertBlocked({ hostname: "[::ffff:7f00:1]", location: "http://[::ffff:127.0.0.1]/data.txt" })

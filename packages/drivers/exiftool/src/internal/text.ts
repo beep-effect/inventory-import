@@ -28,7 +28,7 @@ import { $I } from "./identity.ts"
  * O.isNone(WritableExtensionText.decodeOption("mp4")) // => true
  * ```
  *
- * @category converting
+ * @category models
  */
 export const WritableExtensionText = S.String.pipe(
   S.decode(SchemaTransformation.toLowerCase()),
