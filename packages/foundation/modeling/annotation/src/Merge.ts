@@ -75,7 +75,9 @@ export class GenerationTimeConflict extends S.TaggedError<GenerationTimeConflict
     description:
       "Two generations of one (content, activity) pair that state different times, None against Some included, the earlier time on the left and None first."
   }
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 export declare namespace GenerationTimeConflict {
   /**

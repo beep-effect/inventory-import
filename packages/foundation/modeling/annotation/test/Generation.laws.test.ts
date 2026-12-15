@@ -26,8 +26,6 @@ import { fcRuns } from "./support/fcRuns.ts"
 import { codec } from "./support/fixtures.ts"
 import { activityIdOf, documentCase, generationOf, kindSetCase, mergeTripleCase } from "./support/generators.ts"
 
-const isGenerationTimeConflict = S.is(GenerationTimeConflict)
-
 const runs = { arbitrary: fcRuns(60) }
 
 const encodeGeneration = flow(S.encodeResult(Generation), Result.getOrThrow)
@@ -150,7 +148,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("@beep/annotation gen
         Result.match(merge(left, right), {
           onSuccess: () => undefined,
           onFailure: (refusal) => {
-            if (isGenerationTimeConflict(refusal)) {
+            if (GenerationTimeConflict.is(refusal)) {
               const times = A.map(
                 A.filter(
                   A.appendAll(generationsOf(left), generationsOf(right)),

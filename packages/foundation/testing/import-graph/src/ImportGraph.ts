@@ -62,7 +62,7 @@ export const runtimeImportsOf = (source: string): ReadonlyArray<string> =>
  * **When to use**
  *
  * In a boundary test, over an eager `import.meta.glob` of the raw texts of the source folder's modules, with the
- * prefix `"../src/"`.
+ * glob's own folder as the prefix, so each module id is its path below the source folder.
  *
  * @category constructors
  */

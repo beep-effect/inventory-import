@@ -173,7 +173,17 @@ export const NanopubPreimage = definePreimage({
   }
 })
 
-const GoldenAgent = S.TaggedStruct("Person", { principal: S.String })
+class NanopubGoldenAgent extends S.Opaque<NanopubGoldenAgent, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("Person", { principal: S.String }).pipe(
+    $I.annotate("NanopubGoldenAgent", { description: "The fixture agent of the golden preimage." })
+  )
+) {}
+declare namespace NanopubGoldenAgent {
+  export interface Encoded {
+    readonly _tag: "Person"
+    readonly principal: string
+  }
+}
 
 /**
  * The `nanopub-agent/v1` preimage over one encoded asserting agent: the provenance graph names the agent by the
@@ -193,7 +203,7 @@ export const NanopubAgentPreimage = definePreimage({
   domainTag: DomainTag.make("nanopub-agent/v1"),
   schema: S.Tuple([S.Json]),
   golden: {
-    preimage: [GoldenAgent.make({ principal: "fixture" })],
+    preimage: [NanopubGoldenAgent.make({ principal: "fixture" })],
     hash: ContentHash.make("sha256:1b83e19ee6c45de593bd100226e92600e4b95eb14e1d652d36df79758ae81afe")
   }
 })
@@ -1014,7 +1024,7 @@ export const makeNanopubCodec = <
   class NanopubPublication extends S.Opaque<NanopubPublication, { readonly brand: unique symbol }>()(
     S.Struct({
       record: ClaimRecord.pipe(S.annotateKey({ description: "The checked claim record." })),
-      metadata: PublicationMetadata.annotateKey({ description: "The explicit publication metadata." })
+      metadata: PublicationMetadata
     }).pipe(
       $I.annotate("NanopubPublication", {
         description: "A checked claim record and the explicit metadata of its publication."

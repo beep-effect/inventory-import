@@ -782,8 +782,11 @@ export const makeAdmissionArrows = <
   type ClaimRecord = Parameters<typeof core.encodeClaimRecord>[0]
   type Admission = AdmissionCodec["Type"]
   type Retraction = RetractionCodec["Type"]
-  const admission: FieldSchema<Admission, AdmissionCodec["Encoded"], AdmissionCodec["~type.make.in"]> =
-    binding.Admission
+  // A declared schema keeps the decoded admission as its own make input, so the Admitted case is made from a decoded
+  // admission. The result union is an in-memory data union, so its admission field is never encoded.
+  const admission: FieldSchema<Admission, Admission, Admission> = S.declare<Admission>(
+    binding.Admission.pipe(S.toType, S.is)
+  )
   const AdmissionResult = S.TaggedUnion({ Admitted: { admission }, Refused: { refusal: AdmissionRefused } }).pipe(
     binding.identity.annotate("AdmissionResult", {
       description:
@@ -977,7 +980,7 @@ export const makeAdmissionArrows = <
       Effect.catchIf(isAdmissionRefused, (refusal) => Effect.succeed(CheckResult.cases.Refused.make({ refusal })))
     )
   })
-  const admitted = (value: Admission): AdmissionResult => ({ _tag: "Admitted", admission: value })
+  const admitted = (value: Admission): AdmissionResult => AdmissionResult.cases.Admitted.make({ admission: value })
   const refused = (refusal: AdmissionRefused): AdmissionResult => AdmissionResult.cases.Refused.make({ refusal })
   const admit = Effect.fn("ClaimAdmission.admit")(function* <E, R>(
     options: Request<E, R>

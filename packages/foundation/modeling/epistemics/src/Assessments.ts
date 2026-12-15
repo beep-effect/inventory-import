@@ -35,9 +35,19 @@ interface AssessmentLambda extends Struct.Lambda {
 
 const assessmentLambda = Struct.lambda<AssessmentLambda>(assessment)
 
-const AnyAssessed = S.TaggedStruct("Assessed", { value: S.Unknown })
-
-const isAssessed = S.is(AnyAssessed)
+class AnyAssessed extends S.Opaque<AnyAssessed, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("Assessed", { value: S.Unknown }).pipe(
+    $I.annotate("AnyAssessed", { description: "An assessed coordinate whose value is not yet read." })
+  )
+) {
+  static readonly is = S.is(AnyAssessed)
+}
+declare namespace AnyAssessed {
+  export interface Encoded {
+    readonly _tag: "Assessed"
+    readonly value: unknown
+  }
+}
 
 class AssessedRecordUnreadable extends S.TaggedError<AssessedRecordUnreadable, { readonly brand: unique symbol }>(
   $I.id("AssessedRecordUnreadable")
@@ -181,7 +191,7 @@ export const makeAssessmentArrows = <const Coords extends R.ReadonlyRecord<strin
   const Assessments = makeAssessments(options)
   type Record = (typeof Assessments)["Type"]
   // A declared schema keeps the decoded record as its own make input, so a case is made from a decoded record.
-  const State: FieldSchema<Record, Record, Record> = S.declare<Record>(S.is(S.toType(Assessments)))
+  const State: FieldSchema<Record, Record, Record> = S.declare<Record>(Assessments.pipe(S.toType, S.is))
   const UpdateResult = S.TaggedUnion({
     Updated: { record: State },
     Invalid: { record: State, refusal: InvalidAssessment },
@@ -216,7 +226,7 @@ export const makeAssessmentArrows = <const Coords extends R.ReadonlyRecord<strin
     )
     if (
       !HashSet.every(gate.requiredCoordinates, (required) => R.has(options.coordinates, required)) ||
-      !A.every(R.values(next), isAssessed) ||
+      !A.every(R.values(next), AnyAssessed.is) ||
       !gate.passes(next)
     ) {
       return UpdateResult.cases.Refused.make({ record })

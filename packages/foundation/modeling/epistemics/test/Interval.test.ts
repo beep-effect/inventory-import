@@ -153,9 +153,9 @@ describe("interval schema laws", () => {
 
 describe("interval ordering", () => {
   it("rejects empty and inverted intervals", () => {
-    assertNone(S.decodeUnknownOption(ValidInterval)({ validFrom: 200, validTo: 100 }))
-    assertNone(S.decodeUnknownOption(ValidInterval)({ validFrom: 100, validTo: 100 }))
-    assertNone(S.decodeUnknownOption(KnowledgeInterval)({ recordedAt: 200, expiredAt: 100 }))
+    assertNone(S.decodeOption(ValidInterval)({ validFrom: 200, validTo: 100 }))
+    assertNone(S.decodeOption(ValidInterval)({ validFrom: 100, validTo: 100 }))
+    assertNone(S.decodeOption(KnowledgeInterval)({ recordedAt: 200, expiredAt: 100 }))
   })
 
   it.effect.prop(

@@ -178,7 +178,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("immutable claim iden
           ])
         )
         A.forEach(chain.records, (record) =>
-          A.forEach(A.fromIterable(record.core.derivedFrom), (parent) =>
+          A.forEach(A.filter(A.fromIterable(record.core.derivedFrom), S.is(ClaimId)), (parent) =>
             Graph.addEdge(
               mutable,
               nodes.pipe(HashMap.get(parent), O.getOrThrow),

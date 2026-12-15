@@ -1,4 +1,4 @@
-import { expect, it } from "@effect/vitest"
+import { it } from "@effect/vitest"
 import { assertTrue, deepStrictEqual } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
@@ -13,8 +13,7 @@ import { $T } from "./support/identity.ts"
 
 const coordinates: R.ReadonlyRecord<string, typeof S.Int> = { score: S.Int }
 const arrows = makeAssessmentArrows({ identity: $T, coordinates })
-const Assessed = S.TaggedStruct("Assessed", { value: S.Int })
-const initial = arrows.Assessments.make({ score: Assessed.make({ value: 0 }) })
+const initial = arrows.Assessments.make({ score: S.TaggedStruct("Assessed", { value: S.Int }).make({ value: 0 }) })
 const gateRequiring = (required: ReadonlyArray<string>): Gate<typeof coordinates> => ({
   name: "score-gate",
   version: "1",

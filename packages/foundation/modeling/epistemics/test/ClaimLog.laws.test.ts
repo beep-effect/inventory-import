@@ -39,12 +39,17 @@ const entry = (input: { readonly hex: string; readonly at: number; readonly subj
 
 type ViolationCase = keyof typeof ClaimLogViolation.cases
 
-const holds = (violations: ReadonlyArray<ClaimLogViolation>, key: ViolationCase): boolean =>
-  A.some(violations, ClaimLogViolation.guards[key])
+const holds = (check: {
+  readonly violations: ReadonlyArray<ClaimLogViolation>
+  readonly key: ViolationCase
+}): boolean => A.some(check.violations, ClaimLogViolation.guards[check.key])
 
-const casesAre = (violations: ReadonlyArray<ClaimLogViolation>, keys: ReadonlyArray<ViolationCase>): boolean =>
-  violations.length === keys.length &&
-  A.every(A.zip(violations, keys), ([violation, key]) => ClaimLogViolation.guards[key](violation))
+const casesAre = (check: {
+  readonly violations: ReadonlyArray<ClaimLogViolation>
+  readonly keys: ReadonlyArray<ViolationCase>
+}): boolean =>
+  check.violations.length === check.keys.length &&
+  A.every(A.zip(check.violations, check.keys), ([violation, key]) => ClaimLogViolation.guards[key](violation))
 
 const intervals = ValidTime.cases.Interval.make({ validFrom: at(0), validTo: O.none() })
 
@@ -83,36 +88,43 @@ it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("claim append prefixe
   it("L4-1 detects missing, self, cross-partition and duplicate predecessors before overwriting", () => {
     const first = entry({ hex: "1", at: 10, subject: 1 })
     const missing = ClaimLogEntry.make(Struct.assign(first, { supersedes: O.some(id("f")) }))
-    assertTrue(holds(checkClaimLog([missing]), "SupersededMissing"))
+    assertTrue(holds({ violations: checkClaimLog([missing]), key: "SupersededMissing" }))
     const future = ClaimLogEntry.make(Struct.assign(first, { supersedes: O.some(id("2")) }))
-    assertTrue(holds(checkClaimLog([future, entry({ hex: "2", at: 20, subject: 1 })]), "PredecessorNotEarlier"))
+    assertTrue(
+      holds({
+        violations: checkClaimLog([future, entry({ hex: "2", at: 20, subject: 1 })]),
+        key: "PredecessorNotEarlier"
+      })
+    )
     const invalid = ClaimLogEntry.make(Struct.assign(first, { generatedAt: at(30) }))
     const child = ClaimLogEntry.make(
       Struct.assign(entry({ hex: "2", at: 20, subject: 1 }), { supersedes: O.some(first.claim) })
     )
-    assertTrue(holds(checkClaimLog([invalid, child]), "SupersededMissing"))
+    assertTrue(holds({ violations: checkClaimLog([invalid, child]), key: "SupersededMissing" }))
     const unchanged = [first]
     const replay = appendProjection(unchanged, first)
     expect(replay.log).toStrictEqual(unchanged)
     expect(checkClaimLog([first, first])).toHaveLength(1)
-    assertTrue(casesAre(violationsOf(appendProjection([first], first)), ["DuplicateId"]))
+    assertTrue(casesAre({ violations: violationsOf(appendProjection([first], first)), keys: ["DuplicateId"] }))
     assertTrue(
-      holds(
-        violationsOf(appendProjection([], ClaimLogEntry.make(Struct.assign(first, { supersedes: O.some(id("2")) })))),
-        "SupersededMissing"
-      )
+      holds({
+        violations: violationsOf(
+          appendProjection([], ClaimLogEntry.make(Struct.assign(first, { supersedes: O.some(id("2")) })))
+        ),
+        key: "SupersededMissing"
+      })
     )
     assertTrue(
-      holds(
-        violationsOf(
+      holds({
+        violations: violationsOf(
           appendProjection([], ClaimLogEntry.make(Struct.assign(first, { supersedes: O.some(first.claim) })))
         ),
-        "PredecessorNotEarlier"
-      )
+        key: "PredecessorNotEarlier"
+      })
     )
     assertTrue(
-      holds(
-        violationsOf(
+      holds({
+        violations: violationsOf(
           appendProjection(
             [first],
             ClaimLogEntry.make(
@@ -120,12 +132,12 @@ it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("claim append prefixe
             )
           )
         ),
-        "SupersededAcrossPartitions"
-      )
+        key: "SupersededAcrossPartitions"
+      })
     )
     assertTrue(
-      holds(
-        violationsOf(
+      holds({
+        violations: violationsOf(
           appendProjection(
             [first],
             ClaimLogEntry.make(
@@ -136,16 +148,16 @@ it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("claim append prefixe
             )
           )
         ),
-        "SupersededAcrossPartitions"
-      )
+        key: "SupersededAcrossPartitions"
+      })
     )
   })
 
   it("L4-1 refuses regression, generation-after-start, a fork and a late or missing derivation parent", () => {
     const first = entry({ hex: "1", at: 20, subject: 1 })
     assertTrue(
-      casesAre(
-        violationsOf(
+      casesAre({
+        violations: violationsOf(
           appendProjection(
             [first],
             ClaimLogEntry.make(
@@ -153,19 +165,19 @@ it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("claim append prefixe
             )
           )
         ),
-        ["KnowledgeStartRegression", "StartsBeforeSuperseded"]
-      )
+        keys: ["KnowledgeStartRegression", "StartsBeforeSuperseded"]
+      })
     )
     assertTrue(
-      casesAre(
-        violationsOf(
+      casesAre({
+        violations: violationsOf(
           appendProjection(
             [],
             ClaimLogEntry.make(Struct.assign(entry({ hex: "2", at: 10, subject: 1 }), { generatedAt: at(11) }))
           )
         ),
-        ["StartsBeforeGeneration"]
-      )
+        keys: ["StartsBeforeGeneration"]
+      })
     )
     expect(
       violationsOf(
@@ -181,8 +193,8 @@ it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("claim append prefixe
       Struct.assign(entry({ hex: "2", at: 30, subject: 1 }), { supersedes: O.some(first.claim) })
     )
     assertTrue(
-      casesAre(
-        violationsOf(
+      casesAre({
+        violations: violationsOf(
           appendProjection(
             [first, second],
             ClaimLogEntry.make(
@@ -190,12 +202,12 @@ it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("claim append prefixe
             )
           )
         ),
-        ["SupersessionFork"]
-      )
+        keys: ["SupersessionFork"]
+      })
     )
     assertTrue(
-      holds(
-        violationsOf(
+      holds({
+        violations: violationsOf(
           appendProjection(
             [first],
             ClaimLogEntry.make(
@@ -205,12 +217,12 @@ it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("claim append prefixe
             )
           )
         ),
-        "ParentStartsLater"
-      )
+        key: "ParentStartsLater"
+      })
     )
     assertTrue(
-      casesAre(
-        violationsOf(
+      casesAre({
+        violations: violationsOf(
           appendProjection(
             [],
             ClaimLogEntry.make(
@@ -218,8 +230,8 @@ it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("claim append prefixe
             )
           )
         ),
-        ["ParentMissing"]
-      )
+        keys: ["ParentMissing"]
+      })
     )
   })
 
@@ -229,7 +241,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "20 seconds" })("claim append prefixe
     const future = ClaimLogEntry.make(
       Struct.assign(entry({ hex: "3", at: 30, subject: 1 }), { supersedes: O.some(first.claim) })
     )
-    assertTrue(holds(checkClaimLog([first, overlap, future]), "ValidTimeOverlap"))
+    assertTrue(holds({ violations: checkClaimLog([first, overlap, future]), key: "ValidTimeOverlap" }))
     expect(checkClaimLog([first, ClaimLogEntry.make(Struct.assign(overlap, { scope: "other" }))])).toEqual([])
     expect(
       checkClaimLog([

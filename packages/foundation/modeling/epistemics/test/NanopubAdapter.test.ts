@@ -749,7 +749,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("nanopublication adap
       })
       const refusal = yield* codec.encode(codec.NanopubPublication.make({ record, metadata: metadataAt(1000) })).pipe(
         Effect.as(O.none<string>()),
-        Effect.catchTag("ClaimCoreInvalid", (error) => Effect.succeed(O.some(error.reason)))
+        Effect.catchTag("ClaimCoreInvalid", (error) => Effect.succeedSome(error.reason))
       )
       assertSome(refusal, "KeyMismatch")
     })

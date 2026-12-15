@@ -507,7 +507,9 @@ export const orphanedDerivations: {
    * import * as HashMap from "effect/HashMap"
    * import * as HashSet from "effect/HashSet"
    *
-   * HashMap.empty().pipe(orphanedDerivations(HashSet.empty()), HashSet.size) // => 0
+   * const graph = HashMap.empty()
+   * const orphans = graph.pipe(orphanedDerivations(HashSet.empty()))
+   * orphans.pipe(HashSet.size) // => 0
    * ```
    */
   (

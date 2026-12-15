@@ -57,7 +57,10 @@ const timed = (document: TextDocument) =>
   document.attribution.pipe(
     A.fromIterable,
     A.flatMap(([annotation, generations]) =>
-      A.map(A.fromIterable(generations), ({ activity, at }) => ({ annotation, activity, at }))
+      generations.pipe(
+        A.fromIterable,
+        A.map(({ activity, at }) => ({ annotation, activity, at }))
+      )
     )
   )
 

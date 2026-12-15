@@ -31,6 +31,8 @@ const bind = (identity: SchemaIdentity) =>
   })
 
 const review = bind($T)
+const refuses = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<boolean, never, R> =>
+  Effect.match(effect, { onFailure: () => true, onSuccess: () => false })
 const basis = Str.repeat(64)("b")
 const disposition = (value: string) => ({
   disposition: value,
@@ -60,9 +62,9 @@ describe("Claim review vocabulary", () => {
       const reviewed = yield* S.decodeUnknownEffect(Accepted.fields.disposition)(disposition("Accepted"))
       const encoded = yield* S.encodeEffect(review.ReviewState)(Accepted.make({ disposition: reviewed }))
       const accepted = yield* decode(encoded)
-      const mismatched = yield* Effect.flip(decode(Struct.assign(encoded, { disposition: disposition("Rejected") })))
+      const mismatched = yield* refuses(decode(Struct.assign(encoded, { disposition: disposition("Rejected") })))
       assertTrue(review.ReviewState.guards.Accepted(accepted))
-      expect(mismatched).toBeInstanceOf(S.SchemaError)
+      assertTrue(mismatched)
     })
   )
 
@@ -86,13 +88,13 @@ describe("Claim review vocabulary", () => {
           reviewer: signals.reviewer.cases.Present.make({ value: reviewer })
         })
       )
-      const decoded = yield* S.decodeUnknownEffect(review.EvidenceSignals)(reported)
+      const decoded = yield* S.decodeEffect(review.EvidenceSignals)(reported)
       const reencoded = yield* S.encodeEffect(review.EvidenceSignals)(decoded)
       expect(reencoded).toEqual(reported)
-      const missing = yield* Effect.flip(
+      const missing = yield* refuses(
         S.decodeUnknownEffect(review.EvidenceSignals)({ ...reported, validator: undefined })
       )
-      expect(missing).toBeInstanceOf(S.SchemaError)
+      assertTrue(missing)
     })
   )
 
@@ -119,8 +121,8 @@ describe("ValidTime", () => {
       const inverted = yield* S.encodeEffect(ValidTime.cases.Interval)(
         ValidTime.cases.Interval.make({ validFrom: DateTime.makeUnsafe(10), validTo: O.some(DateTime.makeUnsafe(5)) })
       )
-      const refused = yield* Effect.flip(S.decodeEffect(ValidTime)(inverted))
-      expect(refused).toBeInstanceOf(S.SchemaError)
+      const refused = yield* refuses(S.decodeEffect(ValidTime)(inverted))
+      assertTrue(refused)
     })
   )
 
