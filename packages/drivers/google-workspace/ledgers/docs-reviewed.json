@@ -1,0 +1,31 @@
+{
+  "base": "6ca181a23b0825ad23ce48d5a1cd833aad415d74",
+  "exports": {
+    "NamespaceDeclaration:Type:@beep/google-workspace/Errors.ReadFailed.Encoded": "4460e420dc57db8fb00a3be8b031fc3c557b842f5b4d389fffdbebf6424e6bae:1eac7c8facb49fa524b498fdc8ff9ccd1abecb8766509568463519786c89dca4",
+    "NamespaceDeclaration:Type:@beep/google-workspace/Model.Page.Encoded": "16dba1c2232a07ad32739f11bb86faff1983ce199db18b3781d80cef06ecb0a9:d69e7693214dec7ef03f19463e4925947d7cf05ef1ac7e4d91e637fe645e7fa8",
+    "NamespaceDeclaration:Type:@beep/google-workspace/Model.Permission.Encoded": "84f3a23fee970583c138fbac0fe2e7e0b114bb6e554686762df354a356b1fccf:1cc11df4226c4908052da2fb1d00f25e759b55ecf2dd1f68116bbc6d92b4f166",
+    "NamespaceDeclaration:Type:@beep/google-workspace/Model.Progress.Encoded": "3b10f7808cd01153dd2906978f5658ef16386a6ea179f502ea3ca5ac81ce194f:19367bdb6acf945ec98fd64d10f567595413ae6f929aa9962ac4ed8b5feac413",
+    "NamespaceDeclaration:Type:@beep/google-workspace/Model.Revision.Encoded": "4941f04512631f823d5ce650b4cdb8ecc25e2d89cce5a44d7de11ce0ffb021cb:510adb3b44c16503486dd18d93a763e131a1f7bfc41e263b1fa14e297de494c1",
+    "NamespaceDeclaration:Type:@beep/google-workspace/Model.Scan.Encoded": "ef5864d54cfa39d79124d305cd628fb45f0a276e179b702415b219b8e9016913:1024ff1f7c204e5bd202515397b6926683a5ddb0dcedbd9be73aece98ccac168",
+    "NamespaceDeclaration:Type:@beep/google-workspace/Model.Scope.Encoded": "3c38c5b543e6f9802ba492023e9ff4fdb4ba6ddf99684ee92ab22a8508b42189:8507b2e7a7a9aa19c4bf2f7427fde1cfaeabc937c5b7bbf32204ac47be102df7",
+    "NamespaceDeclaration:Type:@beep/google-workspace/Model.Tab.Encoded": "367988e389a5fd76a0c67dbc32b960931c934d672c1bd63d60268490cd107139:edd9f985caf290fd93a039f73ab563eba209540fcf99e435484874fcb2ed6b6f",
+    "RootDeclaration:Type:@beep/google-workspace/Workspace.WorkspaceShape": "cd7132989951b497f7d4d950e3311cc0e00666383c737a708b4f12098defb20c:b1ab08aa6bb4f56f4901f5bd664f1044acb084e0a8074dfc6ab5830e58ee20ae",
+    "RootDeclaration:Value:@beep/google-workspace/Errors.ReadFailed": "6ca49ff4c9818a6382ecc724ec3766d29f4b73aa986640878c27a87ca69c9f4d:673c9375e2f12bb24a53128929db84c1969b1dc4d19ac12a6e4a20b574dca475",
+    "RootDeclaration:Value:@beep/google-workspace/Model.Page": "067743c8e1cead01209496f5357adb7522ca411940039d3e31ba2a05f4653845:47e68a1050b62f881406bd59566febdb6973bb7ae4be8899737675b08bc0c0ab",
+    "RootDeclaration:Value:@beep/google-workspace/Model.Permission": "e79e7b652bcbd24b8cf819acb71ac7ce59b4472986024a5d4279ee17a70b887f:5e5417985b504400ad99b03d0a8f56d63553acba95ac17fb7eee8f8ade41a106",
+    "RootDeclaration:Value:@beep/google-workspace/Model.Progress": "6485ace0b11e5e27bf78adacda708dd1145da89bb0c5a1f6be1c487f8f437626:41944d7f0b6bc18107d23c0e8a9615c6c3ce1fb7a21ac9fad9f0cd55d1ec1feb",
+    "RootDeclaration:Value:@beep/google-workspace/Model.Revision": "5a56f1a5bf5b82d35fc4dade3ca9ff5a0b5e6fcd01578a1ee7156575e334ad09:f33cb79939feeea327a8e36b000531ddf69f802d2b960d6f5824bea0f2e3de29",
+    "RootDeclaration:Value:@beep/google-workspace/Model.Scan": "ee0675654e967c9fbe6c20a5bb1037c6d15172a6b58011bb52c5fdb59cde0a75:2b455d55293d1fd6e677d29c4335f8d87e4d6cb89f7bf2565ef41554eb986a9c",
+    "RootDeclaration:Value:@beep/google-workspace/Model.Scope": "7ba659d847ea9913e06161cc4310239da2637ea014cc4bc056f2a3a0d5204969:63d9569feb962b422975af3752d2c7300f10608f30f7104da524b8f904b887d1",
+    "RootDeclaration:Value:@beep/google-workspace/Model.Tab": "00533612ea12d7e3abf27be478c0f0ce91554bdb9ea6b5ee3de65177050f06c7:7091eb95d1f13b4f99268950af1cb554098965510584000957a3fd76e9d16987",
+    "RootDeclaration:Value:@beep/google-workspace/Workspace.Workspace": "8c9035daf79345b39b6003c15523bb3e5abe5d103dd836f72ba9355e8a5a63b1:a08e2fda2249f5460f10da918caad4ebba218d7331dd875ddfaed86a0525e94c",
+    "RootDeclaration:Value:@beep/google-workspace/internal/identity.$I": "586fcaf64a7f2c322e7bd2230a16761d5e29cd944e24d944706c74afdbdac8ba:92b5bb8746acb00ab04d6f72679ade5d91db8b8a8f8e16f33ddff1f27a755c2d",
+    "RootDeclaration:Value:@beep/google-workspace/internal/reader.reader": "906ab32688a7ed076498c1b0f82f25e70420a495db6e59f5d32c3c7a33547d6c:a2bb041152a830bb0ce109a59625869532613b512dfb434b57b39cc386c1d1c7",
+    "RootDeclaration:Value:@beep/google-workspace/internal/transport.docType": "0155991cfad1e0fc93a4030253da2b0f8fc25e7e878c75d41a3e667f448082c6:8450baaf93acf1141698071d0b22cf0d934c25ae5be1e76d63e1410494440483",
+    "RootDeclaration:Value:@beep/google-workspace/internal/transport.expired": "4a953cbcdfba4182c51e9a7469194b4d2fa65374a1e73765b86d80b01cacb0b8:10dd360edb5bf02326d33b0a1a10bd4d7fc169e16e037a0b07351a6015e5426b",
+    "RootDeclaration:Value:@beep/google-workspace/internal/transport.inaccessible": "083c00c383333416b4cb07b91c0e70015ca2b93bc6dc0f339417d4fec3aded41:34f9e92b7e4e82b1d4b3b58051a4ac113d310917bcfc198eed4cf16e015f7f32",
+    "RootDeclaration:Value:@beep/google-workspace/internal/transport.malformed": "e076d4e249ffbc78815ee60806a83074c18f33fc8105208e2d6730fb0b4a5c11:08657048afa40b9f4a076028d5ff33c3ceb62fb84d47fc63c09494c999d52e68",
+    "RootDeclaration:Value:@beep/google-workspace/internal/transport.transport": "6881430ecb2dd2758d5497cda840dad236c1304ebbcf773aecbf0b794d660233:cb8d775ddc50a352f6aeb2730e462b6fce66cae169182dbd78ca20afd95db5c7",
+    "RootDeclaration:Value:@beep/google-workspace/internal/transport.uncertain": "6c607ae5fcbcbae1a81177818848b4523d377c0c753e6dae4c12255c9d6c2cab:094c876c4698c85db976f23c8f4f0b55bd7371f56115df83730b57f85bab3c8f"
+  }
+}
