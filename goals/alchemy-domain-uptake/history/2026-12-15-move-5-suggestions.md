@@ -82,3 +82,22 @@ stories and Api tests hold that each valid press is taken.
 - His refusal sentence is stored with a full stop, as every other sentence of the screen is.
 - The scripted twins say a bad answer may be tried again and the OpenRouter driver says it may not; the suite of
   tests-31 holds only what both agree on.
+
+## After his answers of 2026-12-15
+
+He answered the first four lines above, each as recommended; the last two were not asked. Three need no code. The
+fourth is built:
+
+- **A pass that never reports back ends ten minutes after the press.** The policy `SuggestionDeadline` schedules
+  `ExpireSuggestionPass` on each press, under one fixed command id, as the member who pressed. The command is new
+  because only a command with no rejection can be scheduled, and `EndSuggestionPass` has rejections. Where the pass
+  has ended, or the import is no longer open, it records nothing. The pass it ends reads "No suggestions were made."
+- **Two rules of the import changed their text in the lock**, so that a command that refuses nothing can still be
+  judged: `AViewerChangesNothing` and `OnlyItsOwnOrganizationChangesAnImport` leave the deadline's command out, and
+  the new rule `ADeadlineEndsOnlyThePassItWasSetFor` says what it may change. A lock change is his to overrule.
+- **Stories**: a press whose pass never reports is ended at ten minutes and the next press is taken; a pass that
+  reports first leaves the deadline nothing to do.
+- **Removed**: the server Api's session that read an acting agent from a header (the answer of 2026-12-03), which
+  no caller sent once the pass moved into the model, and the `imports.suggest` path of the app-map's fixture.
+
+None of this was run: the lock's texts and the prove test's path counts were written by hand.
