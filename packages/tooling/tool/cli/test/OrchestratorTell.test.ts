@@ -25,6 +25,7 @@ import type { RoleStoreShape } from "../src/commands/Orchestrator/RoleStore.serv
 import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
 import {
   TELL_CORE_FLOOR,
+  TELL_KEEP_HOURS,
   TELL_LINES,
   TELL_LOG_READS,
   namesNoPlace,
@@ -274,8 +275,8 @@ describe("orchestrator tell's rules", () => {
       jobId: 5,
       pull: 9,
       job: "Fallow audit",
-      endedAt: DateTime.subtract(now, { hours: 50 }),
-      toldAt: DateTime.subtract(now, { hours: 49 }),
+      endedAt: DateTime.subtract(now, { hours: TELL_KEEP_HOURS + 2 }),
+      toldAt: DateTime.subtract(now, { hours: TELL_KEEP_HOURS + 1 }),
       outcome: "Sent"
     })
     const kept = recordAfter({
