@@ -67,7 +67,10 @@ const cases: ReadonlyArray<Case> = [
     label: "context domain",
     request: { name: "pricing", family: "context", layer: "domain" },
     sibling: "packages/catalog/domain",
-    siblingFiles: { "mutants/": "the mutation run's settings and notes come with its first rules worth mutating" },
+    siblingFiles: {
+      ".oxlintrc.json": "generated catalog-domain boundary override piloted by goals/catalog-boundary-diagnostics",
+      "mutants/": "the mutation run's settings and notes come with its first rules worth mutating"
+    },
     shellFiles: {},
     siblingKeys: {
       "scripts.prove":

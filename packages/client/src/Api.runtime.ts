@@ -69,7 +69,7 @@ export const apiRuntime: Atom.AtomRuntime<unknown> = Effect.die(
  * The app passes the layer that provides the client tag of every web package it mounts; that is its promise, as with
  * the tag each package declares, and it is not checked here.
  *
- * @category getters
+ * @category constructors
  */
 export const provideApi = <R>(layer: Layer.Layer<R>): readonly [Atom.Atom<unknown>, unknown] =>
   // The runtime holds the layer as one that provides anything: what it provides is the app's promise (above).

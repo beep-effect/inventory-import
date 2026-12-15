@@ -441,6 +441,33 @@ describe("a pull request's relevance and the window's totals", () => {
     expect(report.documents.p50).toStrictEqual(O.some(28))
     const lines = relevanceLines(report)
     expect(A.some(lines, (line) => Str.includes("16.1% against the 10% line (over the line)")(line))).toBe(true)
+    expect(report.unmappedRootFiles).toEqual([])
+  })
+
+  it("records unmapped root files from pull requests and the repository root", () => {
+    const unmapped = mergedPullOf({ number: 12, paths: [".new-root-tool.json", "docs/ci.md", "tools/extra.ts"] })
+    const item = pullRelevanceOf({
+      pull: unmapped,
+      allocated: ["laws-root"],
+      table: partitions,
+      runs: []
+    })
+    expect(item.unmappedRootFiles).toEqual([".new-root-tool.json"])
+    const local = localRelevanceOf({ file: "/h/test.ndjson", runs: [], finished: 0, pushes: 0, notEnded: 0 })
+    const report = relevanceReportOf({
+      span,
+      pulls: [item],
+      local,
+      repoUnmappedRootFiles: [".other-root.yml", ".new-root-tool.json"]
+    })
+    expect(report.unmappedRootFiles).toEqual([".new-root-tool.json", ".other-root.yml"])
+    const lines = relevanceLines(report)
+    expect(A.some(lines, (line) => Str.includes("unmapped root files: .new-root-tool.json")(line))).toBe(true)
+    expect(
+      A.some(lines, (line) =>
+        Str.includes("Unmapped root files (still running everything): .new-root-tool.json, .other-root.yml.")(line)
+      )
+    ).toBe(true)
   })
 
   it("reads a percentile by nearest rank", () => {

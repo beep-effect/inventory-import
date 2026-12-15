@@ -92,7 +92,7 @@ export type Frame =
 /**
  * Projects the library's event into the fields used by the prediction fold.
  *
- * @category getters
+ * @category converting
  */
 export const readFrameOf = (frame: Frame): ReadFrame =>
   "envelope" in frame ? ReadFrame.cases.Entry.make(frame.envelope) : ReadFrame.cases.CaughtUp.make({})

@@ -114,7 +114,7 @@ most of it is research.
       the pair's run.
 - [ ] **Each failing job has its cause written down**, as a flake, a limit under load or two branches that met, and
       each flake is fixed or its test rewritten: the plan's table, one line a job.
-- [ ] **The reference point moves forward after CI passes.** A passing push run advances it and a failing run
+- [x] **The reference point moves forward after CI passes.** A passing push run advances it and a failing run
       leaves it in place. The ruleset refuses deletion and rewrites, with no bypass
       ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-reference-point-moves-forward-only.md)).
       The plan records the command's test, the runs and the ruleset evidence.

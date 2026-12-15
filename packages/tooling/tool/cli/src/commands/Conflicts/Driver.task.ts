@@ -151,6 +151,13 @@ const regenerate =
 const orphanFolders =
   "test ! -d node_modules || test ! -f packages/tooling/tool/cli/src/commands/Purge/PurgeOutputs.data.ts || bun run --silent beep leftovers folders --hook --remove || true"
 
+/**
+ * Refreshes package-local Oxlint boundary overrides after git switches commits or branches, guarded for checkouts
+ * without dependencies installed or before the override generator landed.
+ */
+const syncBoundaryOverrides =
+  "test ! -d node_modules || test ! -f packages/tooling/tool/cli/src/commands/Lint/BoundaryOverrides.task.ts || bun run --silent beep lint boundaries sync || true"
+
 /** The values the driver's registration writes under its name. */
 const registration: ReadonlyArray<readonly [string, string]> = [
   [`merge.${driverName}.name`, driverWords],
@@ -162,7 +169,11 @@ const registration: ReadonlyArray<readonly [string, string]> = [
   ["hook.beep-orphan-folders-checkout.command", orphanFolders],
   ["hook.beep-orphan-folders-checkout.event", "post-checkout"],
   ["hook.beep-orphan-folders-merge.command", orphanFolders],
-  ["hook.beep-orphan-folders-merge.event", "post-merge"]
+  ["hook.beep-orphan-folders-merge.event", "post-merge"],
+  ["hook.beep-boundary-overrides-checkout.command", syncBoundaryOverrides],
+  ["hook.beep-boundary-overrides-checkout.event", "post-checkout"],
+  ["hook.beep-boundary-overrides-merge.command", syncBoundaryOverrides],
+  ["hook.beep-boundary-overrides-merge.event", "post-merge"]
 ]
 
 /**

@@ -108,13 +108,18 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   (the preview, the Fallow audit, the Fallow similar code review) are jobs of `ci.yml` the plan lists in `started`,
   and one it leaves out takes no runner: Markdown under `docs/`, `goals/`, `explorations/`, the root's
   `decisions/`, `.agents/` or at the root is a document, unless a package's task names it as an input; any file the
-  command does not know is code. On documents only no package task runs and no preview is deployed; the root laws
-  run on every change, in the `laws` job. A change to the install, a workflow or the rule files themselves
-  (`ruleFiles` in `CheckProfile.schema.ts`, held true by a test of their imports) runs everything, and so does every
-  push to main. A workspace's `package.json` is a change to that workspace, read on the base's graph and the
-  branch's together; the root's runs everything. `bun.lock` reaches the workspaces whose resolved packages changed,
-  and runs everything when it reaches the root's own tools or a section the root manifest writes changed
-  (`goals/check-selection`, step 4). A job added to a workflow is added to the `jobs` table in
+  command does not know is code. Tracked root files outside workspaces (`.oxlintrc*`, `.oxfmtrc.json`,
+  `vitest.shared.ts`, `.fallowrc.jsonc`, `alchemy.run.ts`, `tsconfig.json`, and the remaining root config files) are
+  mapped in `rootSettings` (`CheckProfile.schema.ts`) to the task kinds (`TaskKind`) and explicit workspace tasks
+  (`TaskRead`) they reach, so a change to `.oxlintrc.json` runs only lint and the root laws without tests, builds,
+  proofs, or deploys; an unmapped root file still runs everything and is named by `bun run beep ci relevance`. On
+  documents only no package task runs and no preview is deployed; the root laws run on every change, in the `laws`
+  job. A change to the install (`package.json`, `tsconfig.base.json`, `turbo.json`), any workspace's `turbo.json`, a
+  workflow or the rule files themselves (`ruleFiles` in `CheckProfile.schema.ts`, held true by a test of their
+  imports) runs everything, and so does every push to main. A workspace's `package.json` is a change to that workspace,
+  read on the base's graph and the branch's together; the root's runs everything. `bun.lock` reaches the workspaces
+  whose resolved packages changed, and runs everything when it reaches the root's own tools or a section the root
+  manifest writes changed (`goals/check-selection`, step 4). A job added to a workflow is added to the `jobs` table in
   `CheckProfile.schema.ts`, and a rule that skips more is replayed over merged history first
   (`bun run beep check replay --last 100`, from the branch that holds it).
 - **The check on CI runs two tasks at a time, with one test worker each** (`--concurrency=2`,
@@ -159,11 +164,12 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   `CiPartition.schema.ts`): for each partition its name, the required name it answers to, what it runs and on which
   settings, the profile rule that says which change reaches it, its weight in seconds and, where it keeps a runner
   alone, the reason. The first job of `ci.yml`, "The plan of this run" (`timeout-minutes: 15`), runs
-  `bun run beep ci plan --github [--pr <n>] HEAD^1`: a pull request allocates each partition its change reaches (by
-  declared inputs and the workspace graph, with workspace manifests, `bun.lock`, non-rule CLI files, and `decisions/`/`.agents/` markdown
-  narrowed off the run-everything list), a merge group plans against `origin/main` and allocates every partition (except
-  PR-only jobs and documents-only `similar-code-review`), and a push or nightly run allocates every non-PR-only
-  partition. On scoped non-CLI pull requests (`runsLawsInPlan`), `plan` connects to the shared cache read-only and runs
+  `bun run beep ci plan --github [--pr <n>] HEAD^1`: a pull request allocates each partition its change reaches (and
+  on root-settings-only changes, only the matching task kinds and extras of each allocated partition, passed via
+  `PLAN` to `beep check packages --part`), with workspace manifests, workspace `turbo.json` exceptions, `bun.lock`,
+  non-rule CLI files, root settings, and `decisions/`/`.agents/` markdown separated cleanly from run-everything; a
+  merge group plans against `origin/main` and allocates every partition (except PR-only jobs and documents-only
+  `similar-code-review`), and a push or nightly run allocates every non-PR-only partition. On scoped non-CLI pull requests (`runsLawsInPlan`), `plan` connects to the shared cache read-only and runs
   the first-stage laws inline before any heavy job (`parts`, `model`, `reason`, `preview`, `audit`,
   `similar-code-review`) takes a runner, leaving the 5-runner `laws` matrix out of `jobs`; full plans, CLI edits, merge
   groups, pushes, and nights keep the 5-runner `laws` matrix. `ci plan --github` writes the plan's computed marks

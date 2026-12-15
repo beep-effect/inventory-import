@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:837c0759e028baf7c0766fbf04a51402b1c8de84bde5b5da2ed0c29e3b1a2329",
+  "review_key": "similar-code:review:v1:34226bd6997318fa21be9fca21d92bb4b6de3313702ceaa1dbb580d4b4bd0e08",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "touchReachesJob tests a single SettingTouch against a job's reached workspaces and task list; settingReaches delegates to touchReachesJob over all touches of a Placed.Setting and also checks task kinds."
+}

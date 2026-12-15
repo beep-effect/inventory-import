@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c58879482b92e5d7bc40c48d00c9238d0be3c3cbb1d6eb5dc1bf0f7b914186a0",
+  "review_key": "similar-code:review:v1:76eca112e17c9b0802dfe30cf5712fddd71adb049ffce1b3211b6072f6f03592",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "planLines formats plain CLI output lines for terminal and hook logs; planSummaryMarkdown renders a GitHub Actions job summary with headings, mark badges, and Markdown tables."
+}

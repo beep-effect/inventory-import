@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9bd959b2533124410f151c5e848cd4e158005bf0ef5a9b7a2896698259609766",
+  "review_key": "similar-code:review:v1:12d04613cc0c80abe10a144a753263c081dea656c3f8b5aaa4b5a6292f04453c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "headQuads emits the four Nanopublication structural graph-link quads in iris.head, whereas pubinfoQuads emits publisher, created, and optional sourceDigest metadata quads in iris.pubinfo."
+}
