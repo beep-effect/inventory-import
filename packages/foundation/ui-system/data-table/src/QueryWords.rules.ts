@@ -100,7 +100,7 @@ export const itemsNoun: CountNoun = { one: queryWords.item, many: queryWords.ite
  * The label and kind of value a selector names in a table, for a refusal's sentence: a property by its column's label
  * (its name when no column shows it), the title and the primary key by theirs.
  *
- * @category formatting
+ * @category getters
  */
 export const selectorLabel =
   (table: { readonly metadata: Pick<Metadata<never>, "objectType">; readonly columns: ReadonlyArray<NamedColumn> }) =>

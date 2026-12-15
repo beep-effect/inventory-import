@@ -40,7 +40,7 @@ const number = (value: O.Option<BigDecimal.BigDecimal>): O.Option<FormatInput> =
  * float by the fewest digits that read back as it, as its cell writes it), a day, an instant, a yes or no, a text.
  * A list or a group of fields has none: no rule of the port prints one.
  *
- * @category formatting
+ * @category converting
  */
 export const formatInputOf: {
   /**
@@ -362,7 +362,7 @@ const widened: {
  * decimals as the value has where the rule caps none, so a sum of unit costs reads $20,580.0011, never $20,580.00. A
  * rule that sets its own decimals, scales the number (thousands, a percentage) or is not a number rule is kept.
  *
- * @category formatting
+ * @category combinators
  */
 export const everyDigit: {
   /**
