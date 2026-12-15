@@ -374,6 +374,6 @@ export declare namespace HandoffRefused {
  * typeof extractionDocumentCodec.decode // => "function"
  * ```
  *
- * @category constructors
+ * @category constants
  */
 export const extractionDocumentCodec = makeDocumentCodec({ schema: ExtractionDocument, kinds: ExtractionKinds })
