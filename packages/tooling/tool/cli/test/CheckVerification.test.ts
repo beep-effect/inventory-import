@@ -65,6 +65,19 @@ it.effect("rejects a skipped case on a green run and refuses a mutant that survi
   )
 )
 
+it.effect("a passing test with the same title cannot stand in for a skipped refusal", () =>
+  inTree(
+    tree,
+    Effect.gen(function* () {
+      const duplicate = { ...scenario, duplicateTitle: true }
+      for (const skipRefusal of [true, false]) {
+        const result = yield* Effect.result(verify({ ...duplicate, skipRefusal }))
+        expect(message(result)).toContain(`${pricing} refusal: give "${spec.refusal.title}" a unique title`)
+      }
+    })
+  )
+)
+
 it.effect("CI skips unrelated work and selects a transitive input, a test and the checker itself", () =>
   inGitTree(
     tree,

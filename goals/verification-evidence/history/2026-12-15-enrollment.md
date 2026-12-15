@@ -53,3 +53,13 @@ obligations and caught `history-origin` at 17:57:51 UTC. Catalog passed all thre
 [The ledger checks](https://github.com/beep-effect/inventory-import/actions/runs/49608389883/job/152772060538)
 separately refused two comments naming paths and a test narrowing a failure by hand. The generated-package
 test now requires the error to identify `drop-price`. The focused enrollment case passed again after the fix.
+
+## Duplicate case names
+
+At `063cd7b515` a skipped refusal could borrow a pass from a different suite in the same file with
+the same test title. The new fixture failed against that revision. The runner now requires exactly
+one matching case and reports the package, obligation, title and file on a collision. Both a skipped
+case paired with a pass and two passing cases with the same name are ambiguous.
+
+`bun run --cwd packages/tooling/tool/cli test CheckVerification.test.ts -t 'same title|skipped case'`
+passed both focused tests with the fixture runner. Hosted verification runs the real pilot suites.

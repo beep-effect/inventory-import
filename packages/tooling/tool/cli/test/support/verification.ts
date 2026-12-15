@@ -67,11 +67,18 @@ export const evidence = {
 interface Scenario {
   readonly detects: boolean
   readonly skipRefusal: boolean
+  readonly duplicateTitle: boolean
   readonly enroll: O.Option<string>
   readonly base: O.Option<string>
 }
 
-export const scenario: Scenario = { detects: true, skipRefusal: false, enroll: O.none(), base: O.none() }
+export const scenario: Scenario = {
+  detects: true,
+  skipRefusal: false,
+  duplicateTitle: false,
+  enroll: O.none(),
+  base: O.none()
+}
 
 export const verify = Effect.fnUntraced(function* (
   input: Scenario
@@ -90,6 +97,7 @@ export const verify = Effect.fnUntraced(function* (
           assertionResults: [
             { title: spec.invariant.title, status: "passed" },
             { title: spec.refusal.title, status: input.skipRefusal ? "skipped" : "passed" },
+            ...(input.duplicateTitle ? [{ title: spec.refusal.title, status: "passed" }] : []),
             { title: spec.recovery.title, status: "passed" }
           ]
         }
