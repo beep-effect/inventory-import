@@ -35,6 +35,9 @@ const jsonListOf = <Item extends S.Constraint>(item: Item) =>
 export const PartitionId = LiteralKit([
   "rest-longest",
   "cli-tests-second",
+  "rest-drivers",
+  "rest-modeling-heavy",
+  "rest-modeling",
   "rest-others",
   "rest-docs",
   "rest-app",
@@ -77,6 +80,9 @@ export declare namespace PartitionId {
   export type Encoded =
     | "rest-longest"
     | "cli-tests-second"
+    | "rest-drivers"
+    | "rest-modeling-heavy"
+    | "rest-modeling"
     | "rest-others"
     | "rest-docs"
     | "rest-app"
@@ -127,21 +133,30 @@ export declare namespace RequiredName {
 }
 
 const packageNames = (description: string) => S.Array(S.NonEmptyString).pipe(S.annotateKey({ description }))
+const folderPrefixes = (description: string) => S.Array(S.NonEmptyString).pipe(S.annotateKey({ description }))
 
 /**
  * Which workspaces a partition's turbo run takes
  *
  * **Details**
  *
- * `All` is a run with no filter; `Named` is one `--filter=<name>` for each name; `AllBut` is one `--filter='!<name>'`
- * for each name, every other workspace taken.
+ * `All` is a run with no filter; `Named` is one `--filter=<name>` for each name; `Under` is every workspace beneath
+ * `folders` except `except`; `AllBut` is every other workspace, leaving out `packages` and any workspace beneath
+ * `folders`.
  *
  * @category models
  */
 export const PackageSelection = S.TaggedUnion({
   All: {},
   Named: { packages: packageNames("The workspaces taken, by package name") },
-  AllBut: { packages: packageNames("The workspaces left out, by package name") }
+  Under: {
+    folders: folderPrefixes("The workspace directories whose packages are taken"),
+    except: packageNames("Workspaces under those folders left out, by package name")
+  },
+  AllBut: {
+    packages: packageNames("The workspaces left out, by package name"),
+    folders: folderPrefixes("The workspace directories left out")
+  }
 }).pipe($I.annotate("PackageSelection", { description: "Which workspaces a partition's turbo run takes" }))
 
 export type PackageSelection = typeof PackageSelection.Type
@@ -191,7 +206,32 @@ export declare namespace PackageSelection {
     }
   }
   /**
-   * Narrows `PackageSelection` to records whose `_tag` is `"AllBut"`. Read the decoded payload from `packages`.
+   * Narrows `PackageSelection` to records whose `_tag` is `"Under"`. Read the decoded payload from `folders` and
+   * `except`.
+   *
+   * @category models
+   */
+  export type Under = Extract<PackageSelection, { readonly _tag: "Under" }>
+  /**
+   * The wire representation of the `Under` case of `PackageSelection` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Under {
+    /**
+     * The `Under` case of `PackageSelection` in its serialized form, with `folders` and `except`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Under"
+      readonly folders: ReadonlyArray<string>
+      readonly except: ReadonlyArray<string>
+    }
+  }
+  /**
+   * Narrows `PackageSelection` to records whose `_tag` is `"AllBut"`. Read the decoded payload from `packages` and
+   * `folders`.
    *
    * @category models
    */
@@ -203,13 +243,14 @@ export declare namespace PackageSelection {
    */
   export namespace AllBut {
     /**
-     * The `AllBut` case of `PackageSelection` in its serialized form, with `packages`.
+     * The `AllBut` case of `PackageSelection` in its serialized form, with `packages` and `folders`.
      *
      * @category models
      */
     export interface Encoded {
       readonly _tag: "AllBut"
       readonly packages: ReadonlyArray<string>
+      readonly folders: ReadonlyArray<string>
     }
   }
   /**
@@ -217,7 +258,7 @@ export declare namespace PackageSelection {
    *
    * @category models
    */
-  export type Encoded = All.Encoded | Named.Encoded | AllBut.Encoded
+  export type Encoded = All.Encoded | Named.Encoded | Under.Encoded | AllBut.Encoded
 }
 
 /**
