@@ -13,9 +13,10 @@ import { $I } from "../internal/identity.ts"
  *
  * @category models
  */
-export const Digest = S.String.check(S.isPattern(/^[a-f0-9]{64}$/))
-  .pipe(S.brand("Digest"))
-  .pipe($I.annotate("Digest", { description: "Lowercase hexadecimal SHA-256 digest." }))
+export const Digest = S.String.check(S.isPattern(/^[a-f0-9]{64}$/)).pipe(
+  S.brand("Digest"),
+  $I.annotate("Digest", { description: "Lowercase hexadecimal SHA-256 digest." })
+)
 export type Digest = typeof Digest.Type
 export declare namespace Digest {
   /**

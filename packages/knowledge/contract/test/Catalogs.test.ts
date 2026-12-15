@@ -6,14 +6,14 @@
 
 import { expect, it } from "@effect/vitest"
 
-import { englishAuthorship } from "../src/Authorship.catalog.ts"
-import { englishCorrection } from "../src/Correction.catalog.ts"
-import { englishProbeAnswer } from "../src/ProbeAnswer.catalog.ts"
-import { englishProposalStatus } from "../src/ProposalStatus.catalog.ts"
-import { englishReason } from "../src/Reason.catalog.ts"
-import { englishReturnReason } from "../src/ReturnReason.catalog.ts"
-import { englishWorkItemAnswer } from "../src/WorkItemAnswer.catalog.ts"
-import { Reason } from "../src/values/Reason.value.ts"
+import { englishAuthorship } from "@inventory/knowledge-contract/Authorship.catalog"
+import { englishCorrection } from "@inventory/knowledge-contract/Correction.catalog"
+import { englishProbeAnswer } from "@inventory/knowledge-contract/ProbeAnswer.catalog"
+import { englishProposalStatus } from "@inventory/knowledge-contract/ProposalStatus.catalog"
+import { englishReason } from "@inventory/knowledge-contract/Reason.catalog"
+import { englishReturnReason } from "@inventory/knowledge-contract/ReturnReason.catalog"
+import { englishWorkItemAnswer } from "@inventory/knowledge-contract/WorkItemAnswer.catalog"
+import { Reason } from "@inventory/knowledge-contract/values/Reason.value"
 
 it("8. gives each case its own words and distinguishes an unavailable probe", () => {
   const words = [

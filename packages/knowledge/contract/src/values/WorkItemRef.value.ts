@@ -13,9 +13,10 @@ import { $I } from "../internal/identity.ts"
  *
  * @category models
  */
-export const WorkItemRef = S.String.check(S.isPattern(/^goals\/[a-z0-9]+(?:-[a-z0-9]+)*#[1-9][0-9]*$/))
-  .pipe(S.brand("WorkItemRef"))
-  .pipe($I.annotate("WorkItemRef", { description: "A numbered step in a goal plan." }))
+export const WorkItemRef = S.String.check(S.isPattern(/^goals\/[a-z0-9]+(?:-[a-z0-9]+)*#[1-9][0-9]*$/)).pipe(
+  S.brand("WorkItemRef"),
+  $I.annotate("WorkItemRef", { description: "A numbered step in a goal plan." })
+)
 export type WorkItemRef = typeof WorkItemRef.Type
 export declare namespace WorkItemRef {
   /**

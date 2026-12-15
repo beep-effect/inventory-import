@@ -29,7 +29,17 @@ export class Span extends S.Opaque<Span, { readonly brand: unique symbol }>()(
    * @category utilities
    */
   static readonly lengthOf: {
+    /**
+     * Count the lines or Unicode code points in the supplied text.
+     *
+     * @category utilities
+     */
     (text: string, unit: Span["unit"]): number
+    /**
+     * Choose the unit once for a series of evidence excerpts.
+     *
+     * @category utilities
+     */
     (unit: Span["unit"]): (text: string) => number
   } = dual(2, (text: string, unit: Span["unit"]): number =>
     unit === "CodePoint" ? Iterable.size(text) : Iterable.size(Str.linesIterator(text))

@@ -7,7 +7,6 @@
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
@@ -35,7 +34,7 @@ const shared = {
     .pipe(S.withConstructorDefault(Effect.succeed(HashSet.empty<ProposalId>()))),
   lastRecordedAt: S.DateTimeUtcFromString.annotateKey({ description: "Last recorded time for this instance." }).pipe(
     S.OptionFromOptionalKey,
-    S.withConstructorDefault(Effect.succeed(O.none()))
+    S.withConstructorDefault(Effect.succeedNone)
   )
 }
 const recorded = {
@@ -68,11 +67,8 @@ export class Unpublished extends S.Opaque<Unpublished, { readonly brand: unique 
   S.Struct({
     status: S.tag("Unpublished"),
     ...shared,
-    organizationId: recorded.organizationId.pipe(
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeed(O.none()))
-    ),
-    item: recorded.item.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeed(O.none())))
+    organizationId: recorded.organizationId.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
+    item: recorded.item.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone))
   }).pipe($I.annotate("Unpublished", { description: "No version accepted yet." }))
 ) {}
 export declare namespace Unpublished {

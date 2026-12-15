@@ -34,24 +34,24 @@ import { Revision } from "@inventory/knowledge-contract/values/Revision.value"
 import { Span } from "@inventory/knowledge-contract/values/Span.value"
 import { WorkItemAnswer } from "@inventory/knowledge-contract/values/WorkItemAnswer.value"
 import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.value"
-
-import { Unpublished, WorkItemState } from "../src/WorkItem/WorkItem.state.ts"
-import { Proposal } from "../src/WorkItem/values/Proposal.value.ts"
-import { Proposer } from "../src/WorkItem/values/Proposer.value.ts"
-import { Ruler } from "../src/WorkItem/values/Ruler.value.ts"
-import { SessionLabel } from "../src/WorkItem/values/SessionLabel.value.ts"
-import { Signed } from "../src/WorkItem/values/Signed.value.ts"
-import { Version } from "../src/WorkItem/values/Version.value.ts"
-import { Withdrawal } from "../src/WorkItem/values/Withdrawal.value.ts"
+import { Unpublished, WorkItemState } from "@inventory/knowledge-domain/WorkItem/WorkItem.state"
+import { Proposal } from "@inventory/knowledge-domain/WorkItem/values/Proposal.value"
+import { Proposer } from "@inventory/knowledge-domain/WorkItem/values/Proposer.value"
+import { Ruler } from "@inventory/knowledge-domain/WorkItem/values/Ruler.value"
+import { SessionLabel } from "@inventory/knowledge-domain/WorkItem/values/SessionLabel.value"
+import { Signed } from "@inventory/knowledge-domain/WorkItem/values/Signed.value"
+import { Version } from "@inventory/knowledge-domain/WorkItem/values/Version.value"
+import { Withdrawal } from "@inventory/knowledge-domain/WorkItem/values/Withdrawal.value"
 
 const item = "goals/ui-grammar#12"
 const instant = "2026-12-02T12:00:00.000Z"
 
 it.effect(
   "2. identifies a numbered step of a goal",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | WorkItemRef> {
     const decode = S.decodeUnknownEffect(WorkItemRef)
-    expect(yield* decode(item)).toBe(item)
+    const decoded = yield* decode(item)
+    expect(decoded).toBe(item)
     for (const invalid of ["T-17", "goals/ui-grammar", "goals/ui-grammar#0"]) {
       yield* Effect.flip(decode(invalid))
     }
@@ -60,7 +60,7 @@ it.effect(
 
 it.effect(
   "3. requires support and keeps claims open ended with only two claimable states",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Proposal> {
     const decode = Proposal.decodeUnknownEffect
     const claim = {
       proposalId: "p1",
@@ -91,7 +91,7 @@ it.effect(
 
 it.effect(
   "4. admits at most 2,000 characters in a review note",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Note> {
     const decode = S.decodeUnknownEffect(Note)
     yield* decode(Str.repeat("a", 2000))
     yield* decode(Str.repeat("😀", 2000))
@@ -101,7 +101,7 @@ it.effect(
 
 it.effect(
   "5. counts Unicode code points and requires a forward span",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Span> {
     const end = Span.lengthOf("A😀B", "CodePoint")
     expect(end).toBe(3)
     expect(Span.lengthOf("Line")("one\ntwo")).toBe(2)
@@ -115,8 +115,8 @@ it.effect(
 
 it.effect(
   "6. generates and round-trips the public values and refuses unknown reasons",
-  Effect.fnUntraced(function* () {
-    yield* Effect.flip(S.decodeUnknownEffect(S.fromJsonString(Reason))('{"_tag":"SomethingElse"}'))
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, Reason> {
+    yield* Effect.flip(S.decodeEffect(S.fromJsonString(Reason))('{"_tag":"SomethingElse"}'))
     expect(Unpublished.make({}).head).toBe(0)
     const schemas = [
       WorkItemRef,
@@ -161,7 +161,10 @@ it.effect(
 
 it.effect(
   "7. requires both valid time and knowledge time on each historical read",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    S.SchemaError | GetWorkItemInput | ListOpenBlockersInput | GetPulseInput
+  > {
     for (const schema of [GetWorkItemInput, ListOpenBlockersInput, GetPulseInput]) {
       const fields = schema === GetWorkItemInput ? { item } : {}
       const decode = S.decodeUnknownEffect(schema)

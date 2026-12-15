@@ -13,7 +13,8 @@ import { $I } from "../internal/identity.ts"
  *
  * @category models
  */
-export const ProposalId = S.NonEmptyString.pipe(S.brand("ProposalId")).pipe(
+export const ProposalId = S.NonEmptyString.pipe(
+  S.brand("ProposalId"),
   $I.annotate("ProposalId", { description: "Stable identifier retained across proposal retries." })
 )
 export type ProposalId = typeof ProposalId.Type

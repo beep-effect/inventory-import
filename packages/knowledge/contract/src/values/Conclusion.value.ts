@@ -4,8 +4,6 @@
  * @packageDocumentation
  */
 
-import * as S from "effect/Schema"
-
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../internal/identity.ts"

@@ -13,7 +13,8 @@ import { $I } from "../internal/identity.ts"
  *
  * @category models
  */
-export const KeyId = S.NonEmptyString.pipe(S.brand("KeyId")).pipe(
+export const KeyId = S.NonEmptyString.pipe(
+  S.brand("KeyId"),
   $I.annotate("KeyId", { description: "Credential that signed a ruling." })
 )
 export type KeyId = typeof KeyId.Type
