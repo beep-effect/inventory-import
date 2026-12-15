@@ -24,8 +24,10 @@ import { $I } from "../../internal/identity.ts"
  */
 export class EditTaken extends S.Opaque<EditTaken, { readonly brand: unique symbol }>()(
   S.Struct({
-    before: StoredItem.annotateKey({ description: "The item as the model held it when the edit was decided" }),
-    item: StoredItem.annotateKey({ description: "The item as the Items page reads it after the edit" })
+    // The item as the model held it when the edit was decided.
+    before: StoredItem,
+    // The item as the Items page reads it after the edit.
+    item: StoredItem
   }).pipe(
     $I.annotate("EditTaken", {
       description: "An item's edit the model took: the item it was made on and the item it gives"

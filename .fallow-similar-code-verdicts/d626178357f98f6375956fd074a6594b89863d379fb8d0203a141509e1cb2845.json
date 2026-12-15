@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d626178357f98f6375956fd074a6594b89863d379fb8d0203a141509e1cb2845",
+  "review_key": "similar-code:review:v1:92dc53ed5888ce81d85bc9f3c1300050c7cc79e84b1e38b6277c5af20b34202e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "attributesNamed (nlp-processing test support) reads the spans one run returned; attributesOf (the app's RichSpans slow test) reads the module-wide recording tracer. Test helpers of two packages, neither of which may import the other's test support."
+}

@@ -941,13 +941,12 @@ layer(App)("an item's edit, sent to the catalog's model", (it) => {
       // An edit the model took on the item before the one D1 now holds, whose follow reaches D1 after the later
       // edit's: D1 keeps the later edit and does not write this one over it.
       const stale = ItemCommands.of({
-        edit: ({ edit }) =>
-          Effect.succeed(
-            EditTaken.make({
-              before: crate,
-              item: StoredItem.make(Struct.assign(crate, { name: edit.name, revision: crate.revision + 1 }))
-            })
-          )
+        edit: Effect.fn("ItemCommands.edit")(function* ({ edit }): Effect.fn.Return<EditTaken> {
+          return EditTaken.make({
+            before: crate,
+            item: StoredItem.make(Struct.assign(crate, { name: edit.name, revision: crate.revision + 1 }))
+          })
+        })
       })
       const lateItems = yield* itemsEndpoints.pipe(Effect.provideService(ItemCommands, stale))
       const answered = yield* lateItems
