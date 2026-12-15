@@ -31,6 +31,7 @@ import { SQLiteTable, getTableConfig } from "drizzle-orm/sqlite-core"
 
 import { declaredShape } from "@beep/d1/DrizzleShape"
 import type { StoredTable } from "@beep/d1/StoredTable"
+import { FileType } from "@beep/schema/FileType"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { tableSources } from "../../../../drizzle.config.ts"
@@ -397,7 +398,8 @@ const make = Effect.gen(function* () {
         )
       const files = A.filter(
         entries,
-        (entry) => entry.type === "File" && entry.name !== "metadata.sqlite" && Str.endsWith(".sqlite")(entry.name)
+        (entry) =>
+          FileType.is.File(entry.type) && entry.name !== "metadata.sqlite" && Str.endsWith(".sqlite")(entry.name)
       )
       const file = A.head(files)
       if (O.isNone(file) || files.length !== 1)

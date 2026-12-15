@@ -32,6 +32,7 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
+import { FileType } from "@beep/schema/FileType"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import { mapToError } from "@beep/utils/Errors"
 
@@ -235,7 +236,7 @@ const make = Effect.gen(function* () {
   const firstFile = (paths: ReadonlyArray<string>): Effect.Effect<O.Option<string>> =>
     Effect.findFirst(paths, (candidate) =>
       fs.stat(candidate).pipe(
-        Effect.map((info) => info.type === "File"),
+        Effect.map((info) => FileType.is.File(info.type)),
         Effect.orElseSucceed(() => false)
       )
     )

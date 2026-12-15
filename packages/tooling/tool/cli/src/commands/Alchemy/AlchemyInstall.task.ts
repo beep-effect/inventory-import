@@ -29,6 +29,8 @@ import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { FileType } from "@beep/schema/FileType"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Pin } from "./Alchemy.schema.ts"
@@ -91,11 +93,11 @@ const copied = Effect.fn("AlchemyInstall.copied")(function* (
       const source = repo.join(repo.root, path)
       const target = repo.join(tree, path)
       const info = yield* fs.lstat(source).pipe(Effect.option)
-      if (O.isNone(info) || (info.value.type !== "File" && info.value.type !== "SymbolicLink")) return
+      if (O.isNone(info) || !FileType.anyOf(["File", "SymbolicLink"])(info.value.type)) return
       yield* fs
         .makeDirectory(repo.dirname(target), { recursive: true })
         .pipe(Effect.mapError(RepoError.fromProofCopyError(path)))
-      if (info.value.type === "SymbolicLink") {
+      if (FileType.is.SymbolicLink(info.value.type)) {
         const link = yield* fs.readLink(source).pipe(Effect.mapError(RepoError.fromProofCopyError(path)))
         return yield* fs.symlink(link, target).pipe(Effect.mapError(RepoError.fromProofCopyError(path)))
       }

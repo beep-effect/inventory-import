@@ -55,6 +55,7 @@ import * as Test from "@alchemy.run/test/Vitest"
 import * as State from "alchemy/State"
 
 import InventoryDev, { localStackState } from "@beep/infra/InventoryDev"
+import { FileType } from "@beep/schema/FileType"
 
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -125,8 +126,8 @@ const filesUnder = Effect.fnUntraced(function* (
   const there = yield* fs.exists(dir)
   if (!there) return A.empty<string>()
   const info = yield* fs.stat(dir)
-  if (info.type === "File") return A.of(dir)
-  if (info.type !== "Directory") return A.empty<string>()
+  if (FileType.is.File(info.type)) return A.of(dir)
+  if (!FileType.is.Directory(info.type)) return A.empty<string>()
   const names = yield* fs.readDirectory(dir)
   const nested = yield* Effect.forEach(names, (name) => filesUnder(`${dir}/${name}`), { concurrency: 1 })
   return A.flatten(nested)

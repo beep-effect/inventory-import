@@ -14,6 +14,8 @@ import * as Path from "effect/Path"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 
+import { FileType } from "@beep/schema/FileType"
+
 import { CommandFailed } from "../../Cli.errors.ts"
 import { catalogFailure } from "./Catalog.task.ts"
 
@@ -46,7 +48,7 @@ const checkSource = Effect.fn("I18n.checkPublicationSource")(function* ({
   const fs = yield* FileSystem.FileSystem
   const changed = sourceChanged(source.path)
   const info = yield* fs.lstat(at).pipe(Effect.mapError(() => changed))
-  if (info.type !== "File") return yield* changed
+  if (!FileType.is.File(info.type)) return yield* changed
   const bytes = yield* fs.readFile(at).pipe(Effect.mapError(() => changed))
   if (!Eq.equals(bytes, encoder.encode(source.original))) return yield* changed
   return info

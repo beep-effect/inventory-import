@@ -38,6 +38,8 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { FileType } from "@beep/schema/FileType"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
@@ -247,7 +249,7 @@ const make = Effect.fnUntraced(function* (input: {
         ),
         Effect.andThen(
           fs.lstat(file).pipe(
-            Effect.map((info) => info.type === "File"),
+            Effect.map((info) => FileType.is.File(info.type)),
             Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(true)),
             Effect.mapError(failure),
             Effect.filterOrFail(
@@ -325,14 +327,14 @@ const make = Effect.fnUntraced(function* (input: {
   /** Whether `at` is a folder itself, not a link to one nor a file. */
   const isFolder = (at: string) =>
     fs.lstat(at).pipe(
-      Effect.map((info) => info.type === "Directory"),
+      Effect.map((info) => FileType.is.Directory(info.type)),
       Effect.orElseSucceed(() => false)
     )
 
   /** What is at `at`, its last name never followed: nothing, a folder itself, or something else or unread. */
   const seenAt = (at: string) =>
     fs.lstat(at).pipe(
-      Effect.map((info): Seen => ({ there: true, folder: info.type === "Directory", unread: false })),
+      Effect.map((info): Seen => ({ there: true, folder: FileType.is.Directory(info.type), unread: false })),
       Effect.catchReason("PlatformError", "NotFound", () =>
         Effect.succeed<Seen>({ there: false, folder: false, unread: false })
       ),
@@ -343,7 +345,7 @@ const make = Effect.fnUntraced(function* (input: {
   const leaseFileIn = Effect.fnUntraced(function* (folder: string): Effect.fn.Return<O.Option<string>> {
     const file = path.join(folder, leaseFile)
     const plain = yield* fs.lstat(file).pipe(
-      Effect.map((info) => info.type === "File" && ByteSize.isLessThanOrEqualTo(info.size, leaseFileMost)),
+      Effect.map((info) => FileType.is.File(info.type) && ByteSize.isLessThanOrEqualTo(info.size, leaseFileMost)),
       Effect.orElseSucceed(() => false)
     )
     if (!plain) return O.none()
