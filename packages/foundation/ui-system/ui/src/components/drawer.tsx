@@ -13,6 +13,13 @@ import {
 import { cn } from "cn"
 import { XIcon } from "lucide-react"
 
+import { nativeParts } from "@inventory/ui/NativeParts.data"
+import { popupParts } from "@inventory/ui/PopupParts.data"
+
+const DrawerHost = nativeParts.Drawer.bind({ Drawer: DrawerPart })
+const DrawerTriggerHost = nativeParts.DrawerTrigger.bind({ DrawerTrigger: DrawerTriggerPart })
+const DrawerCloseHost = nativeParts.DrawerClose.bind({ DrawerClose: DrawerClosePart })
+
 // ui-sdk's Drawer, which also holds what was the sheet: a panel along one edge of the screen that can be swiped back
 // to that edge. The edge is `side` on the root (ours defaults to the right, where the sheets were; ui-sdk's to the
 // bottom), and the content writes it back as `data-side`, so the edge look keys on the `side-*` variants. The drawer
@@ -20,15 +27,15 @@ import { XIcon } from "lucide-react"
 // here give it a size, a surface and borders only.
 
 function Drawer({ side = "right", ...props }: React.ComponentProps<typeof DrawerPart>) {
-  return <DrawerPart side={side} {...props} />
+  return <DrawerHost side={side} {...props} />
 }
 
 function DrawerTrigger({ ...props }: React.ComponentProps<typeof DrawerTriggerPart>) {
-  return <DrawerTriggerPart {...props} />
+  return <DrawerTriggerHost {...props} />
 }
 
 function DrawerClose({ ...props }: React.ComponentProps<typeof DrawerClosePart>) {
-  return <DrawerClosePart {...props} />
+  return <DrawerCloseHost {...props} />
 }
 
 // A colour only: the drawer sets the backdrop's opacity from `--drawer-dim` as the sheet moves.
@@ -36,7 +43,7 @@ function DrawerBackdrop({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof DrawerBackdropPart>, "className"> & { readonly className?: string }) {
-  return <DrawerBackdropPart className={cn("fixed inset-0 bg-black/50", className)} {...props} />
+  return <DrawerBackdropPart className={cn(popupParts.DrawerBackdrop.className, className)} {...props} />
 }
 
 function DrawerContent({
@@ -56,7 +63,7 @@ function DrawerContent({
       <DrawerBackdrop />
       <DrawerContentPart
         className={cn(
-          "group/drawer-content relative flex flex-col gap-4 bg-background text-foreground shadow-lg outline-none",
+          popupParts.DrawerContent.className,
           "side-top:max-h-[80vh] side-top:w-full side-top:rounded-b-lg side-top:border-b",
           "side-bottom:max-h-[80vh] side-bottom:w-full side-bottom:rounded-t-lg side-bottom:border-t",
           "side-right:h-full side-right:w-3/4 side-right:border-l side-right:sm:max-w-sm",
@@ -90,47 +97,29 @@ function DrawerHandle({
   "aria-label": label = "Resize",
   ...props
 }: Omit<React.ComponentProps<typeof DrawerHandlePart>, "className"> & { readonly className?: string }) {
-  return (
-    <DrawerHandlePart
-      aria-label={label}
-      className={cn(
-        "mx-auto mt-4 h-2 w-[100px] shrink-0 rounded-full bg-muted outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-        className
-      )}
-      {...props}
-    />
-  )
+  return <DrawerHandlePart aria-label={label} className={cn(popupParts.DrawerHandle.className, className)} {...props} />
 }
 
 function DrawerHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="drawer-header"
-      className={cn(
-        "flex flex-col gap-1.5 p-4 group-[[data-side=bottom]]/drawer-content:gap-0.5 group-[[data-side=bottom]]/drawer-content:text-center group-[[data-side=top]]/drawer-content:gap-0.5 group-[[data-side=top]]/drawer-content:text-center md:text-left",
-        className
-      )}
-      {...props}
-    />
-  )
+  return <div data-slot="drawer-header" className={cn(popupParts.DrawerHeader.className, className)} {...props} />
 }
 
 function DrawerFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="drawer-footer" className={cn("mt-auto flex flex-col gap-2 p-4", className)} {...props} />
+  return <div data-slot="drawer-footer" className={cn(popupParts.DrawerFooter.className, className)} {...props} />
 }
 
 function DrawerTitle({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof DrawerTitlePart>, "className"> & { readonly className?: string }) {
-  return <DrawerTitlePart className={cn("font-semibold text-foreground", className)} {...props} />
+  return <DrawerTitlePart className={cn(popupParts.DrawerTitle.className, className)} {...props} />
 }
 
 function DrawerDescription({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof DrawerDescriptionPart>, "className"> & { readonly className?: string }) {
-  return <DrawerDescriptionPart className={cn("text-sm text-muted-foreground", className)} {...props} />
+  return <DrawerDescriptionPart className={cn(popupParts.DrawerDescription.className, className)} {...props} />
 }
 
 export {

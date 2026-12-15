@@ -18,6 +18,8 @@ import * as React from "react"
 import type { TooltipValueType } from "recharts"
 import * as RechartsPrimitive from "recharts"
 
+import { layoutParts } from "@inventory/ui/LayoutParts.data"
+
 // Format: { THEME_NAME: CSS_SELECTOR }
 const THEMES = { light: "", dark: ".dark" } as const
 
@@ -79,10 +81,7 @@ function ChartContainer({
       <div
         data-slot="chart"
         data-chart={chartId}
-        className={cn(
-          "flex aspect-video justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden",
-          className
-        )}
+        className={cn(layoutParts.ChartContainer.className, className)}
         {...props}
       >
         <ChartStyle id={chartId} config={config} />
@@ -173,7 +172,11 @@ function ChartTooltipContent({
         : itemConfig?.label
 
     if (labelFormatter !== undefined) {
-      return <div className={cn("font-medium", labelClassName)}>{labelFormatter(value, payload)}</div>
+      return (
+        <div className={cn(layoutParts.ChartTooltipContent.className, labelClassName)}>
+          {labelFormatter(value, payload)}
+        </div>
+      )
     }
 
     if (!P.isTruthy(value)) {
@@ -289,7 +292,7 @@ function ChartLegendContent({
   }
 
   return (
-    <div className={cn("flex items-center justify-center gap-4", position === "top" ? "pb-3" : "pt-3", className)}>
+    <div className={cn(layoutParts.ChartLegendContent.className, position === "top" ? "pb-3" : "pt-3", className)}>
       {A.map(
         A.filter(payload, (item) => item.type !== "none"),
         (item, index) => {

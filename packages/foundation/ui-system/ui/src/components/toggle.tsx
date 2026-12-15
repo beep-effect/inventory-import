@@ -17,33 +17,34 @@ import { cva } from "class-variance-authority"
 import { cn } from "cn"
 import * as React from "react"
 
+import { controlParts } from "@inventory/ui/ControlParts.data"
 import { kitChoices } from "@inventory/ui/KitChoices.data"
+import { nativeParts } from "@inventory/ui/NativeParts.data"
+
+const ToggleIconHost = nativeParts.ToggleIcon.bind({ ToggleIcon: ToggleIconPart })
 
 // ui-sdk's Toggle: a button that writes `aria-pressed` and `data-pressed`. Inside a `ToggleGroup` the group's value
 // (always a list) decides which toggles are pressed, and a disabled toggle stays focusable with `aria-disabled`, so
 // the disabled look reads `data-disabled`. Each part writes its own `data-slot` (`toggle`, `toggle-group`,
 // `toggle-icon`); `data-variant`, `data-size` and `data-spacing` are ours.
 
-const toggleVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-[color,box-shadow] outline-none hover:bg-muted hover:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-disabled:pointer-events-none data-disabled:opacity-50 data-pressed:bg-accent data-pressed:text-accent-foreground dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-  {
-    variants: {
-      variant: kitChoices.toggleVariant.bind({
-        default: "bg-transparent",
-        outline: "border border-input bg-transparent shadow-xs hover:bg-accent hover:text-accent-foreground"
-      }),
-      size: kitChoices.toggleSize.bind({
-        default: "h-9 min-w-9 px-2",
-        sm: "h-8 min-w-8 px-1.5",
-        lg: "h-10 min-w-10 px-2.5"
-      })
-    },
-    defaultVariants: {
-      variant: kitChoices.toggleVariant.initial,
-      size: kitChoices.toggleSize.initial
-    }
+const toggleVariants = cva(controlParts.ToggleSurface.className, {
+  variants: {
+    variant: kitChoices.toggleVariant.bind({
+      default: "bg-transparent",
+      outline: "border border-input bg-transparent shadow-xs hover:bg-accent hover:text-accent-foreground"
+    }),
+    size: kitChoices.toggleSize.bind({
+      default: "h-9 min-w-9 px-2",
+      sm: "h-8 min-w-8 px-1.5",
+      lg: "h-10 min-w-10 px-2.5"
+    })
+  },
+  defaultVariants: {
+    variant: kitChoices.toggleVariant.initial,
+    size: kitChoices.toggleSize.initial
   }
-)
+})
 
 type ToggleLook = VariantProps<typeof toggleVariants>
 
@@ -76,7 +77,7 @@ function Toggle({
       data-spacing={group.spacing}
       className={cn(
         toggleVariants(look),
-        "w-auto min-w-0 shrink-0 px-3 focus:z-10 focus-visible:z-10",
+        controlParts.Toggle.className,
         "data-[spacing=0]:rounded-none data-[spacing=0]:shadow-none data-[spacing=0]:first:rounded-l-md data-[spacing=0]:last:rounded-r-md data-[spacing=0]:data-[variant=outline]:border-l-0 data-[spacing=0]:data-[variant=outline]:first:border-l",
         className
       )}
@@ -86,7 +87,7 @@ function Toggle({
 }
 
 function ToggleIcon({ ...props }: React.ComponentProps<typeof ToggleIconPart>) {
-  return <ToggleIconPart {...props} />
+  return <ToggleIconHost {...props} />
 }
 
 function ToggleGroup<T extends string = string>({
@@ -110,10 +111,7 @@ function ToggleGroup<T extends string = string>({
       data-size={size}
       data-spacing={spacing}
       style={gap}
-      className={cn(
-        "group/toggle-group flex w-fit items-center gap-[--spacing(var(--gap))] rounded-md data-[spacing=default]:data-[variant=outline]:shadow-xs",
-        className
-      )}
+      className={cn(controlParts.ToggleGroup.className, className)}
       {...props}
     >
       <ToggleGroupContext.Provider value={{ variant, size, spacing }}>{children}</ToggleGroupContext.Provider>

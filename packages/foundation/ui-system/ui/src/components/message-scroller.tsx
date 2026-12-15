@@ -6,6 +6,7 @@ import { createParts } from "@ui-sdk/react/primitive"
 import { cn } from "cn"
 import { ArrowDownIcon } from "lucide-react"
 
+import { feedbackParts } from "@inventory/ui/FeedbackParts.data"
 import { Button } from "@inventory/ui/components/button"
 
 // A conversation that follows new messages at its end and lets go when the reader scrolls up, on ui-sdk's
@@ -90,46 +91,28 @@ function MessageScroller({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof parts.Root>, "className"> & { readonly className?: string }) {
-  return (
-    <parts.Root
-      className={cn("group/message-scroller relative flex size-full min-h-0 flex-col overflow-hidden", className)}
-      {...props}
-    />
-  )
+  return <parts.Root className={cn(feedbackParts.MessageScroller.className, className)} {...props} />
 }
 
 function MessageScrollerViewport({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof parts.Viewport>, "className"> & { readonly className?: string }) {
-  return (
-    <parts.Viewport
-      className={cn(
-        "size-full min-h-0 min-w-0 scroll-fade-b scrollbar-thin scrollbar-gutter-stable overflow-y-auto overscroll-contain contain-content",
-        className
-      )}
-      {...props}
-    />
-  )
+  return <parts.Viewport className={cn(feedbackParts.MessageScrollerViewport.className, className)} {...props} />
 }
 
 function MessageScrollerContent({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof parts.Content>, "className"> & { readonly className?: string }) {
-  return <parts.Content className={cn("flex h-max min-h-full flex-col gap-8", className)} {...props} />
+  return <parts.Content className={cn(feedbackParts.MessageScrollerContent.className, className)} {...props} />
 }
 
 function MessageScrollerItem({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof parts.Item>, "className"> & { readonly className?: string }) {
-  return (
-    <parts.Item
-      className={cn("min-w-0 shrink-0 [contain-intrinsic-size:auto_10rem] [content-visibility:auto]", className)}
-      {...props}
-    />
-  )
+  return <parts.Item className={cn(feedbackParts.MessageScrollerItem.className, className)} {...props} />
 }
 
 // Drawn with our `Button`; only the end is a destination now.
@@ -147,10 +130,7 @@ function MessageScrollerButton({
 }) {
   return (
     <parts.Button
-      className={cn(
-        "absolute inset-s-1/2 bottom-4 -translate-x-1/2 border-border bg-background text-foreground transition-[translate,scale,opacity] duration-200 not-data-active:pointer-events-none not-data-active:translate-y-full not-data-active:scale-95 not-data-active:opacity-0 not-data-active:duration-400 not-data-active:ease-[cubic-bezier(0.7,0,0.84,0)] hover:bg-muted hover:text-foreground data-active:translate-y-0 data-active:scale-100 data-active:opacity-100 data-active:ease-[cubic-bezier(0.23,1,0.32,1)] rtl:translate-x-1/2",
-        className
-      )}
+      className={cn(feedbackParts.MessageScrollerButton.className, className)}
       render={render ?? <Button variant={variant} size={size} />}
       {...props}
     >

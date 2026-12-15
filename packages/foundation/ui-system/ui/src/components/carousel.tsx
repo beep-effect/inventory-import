@@ -19,6 +19,7 @@ import {
 import { cn } from "cn"
 import { ArrowLeft, ArrowRight } from "lucide-react"
 
+import { navigationParts } from "@inventory/ui/NavigationParts.data"
 import { Button } from "@inventory/ui/components/button"
 
 // The root writes `data-orientation`; the buttons read it through the `carousel` group to sit beside or above the
@@ -28,7 +29,7 @@ function Carousel({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof CarouselPart>, "className"> & { readonly className?: string }) {
-  return <CarouselPart className={cn("group/carousel relative", className)} {...props} />
+  return <CarouselPart className={cn(navigationParts.Carousel.className, className)} {...props} />
 }
 
 // The scrolling window and the row (or column) of slides in it: our props go to the row. The gap is on the row, so a
@@ -38,7 +39,7 @@ function CarouselContent({
   ...props
 }: Omit<React.ComponentProps<typeof CarouselContentPart>, "className"> & { readonly className?: string }) {
   return (
-    <CarouselViewportPart className="overflow-hidden">
+    <CarouselViewportPart className={navigationParts.CarouselContent.className}>
       <CarouselContentPart className={cn("flex gap-4 data-[orientation=vertical]:flex-col", className)} {...props} />
     </CarouselViewportPart>
   )
@@ -50,7 +51,7 @@ function CarouselItem({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof CarouselItemPart>, "className"> & { readonly className?: string }) {
-  return <CarouselItemPart className={cn("min-w-0 shrink-0 grow-0 basis-full", className)} {...props} />
+  return <CarouselItemPart className={cn(navigationParts.CarouselItem.className, className)} {...props} />
 }
 
 type CarouselStepProps<Part extends typeof CarouselPreviousPart | typeof CarouselNextPart> = Omit<
@@ -72,7 +73,7 @@ function CarouselPrevious({
     <CarouselPreviousPart
       render={<Button variant={variant} size={size} />}
       className={cn(
-        "absolute top-1/2 -left-12 size-8 -translate-y-1/2 rounded-full",
+        navigationParts.CarouselPrevious.className,
         "group-data-[orientation=vertical]/carousel:-top-12 group-data-[orientation=vertical]/carousel:left-1/2 group-data-[orientation=vertical]/carousel:-translate-x-1/2 group-data-[orientation=vertical]/carousel:translate-y-0 group-data-[orientation=vertical]/carousel:rotate-90",
         className
       )}
@@ -94,7 +95,7 @@ function CarouselNext({
     <CarouselNextPart
       render={<Button variant={variant} size={size} />}
       className={cn(
-        "absolute top-1/2 -right-12 size-8 -translate-y-1/2 rounded-full",
+        navigationParts.CarouselNext.className,
         "group-data-[orientation=vertical]/carousel:top-auto group-data-[orientation=vertical]/carousel:right-auto group-data-[orientation=vertical]/carousel:-bottom-12 group-data-[orientation=vertical]/carousel:left-1/2 group-data-[orientation=vertical]/carousel:-translate-x-1/2 group-data-[orientation=vertical]/carousel:translate-y-0 group-data-[orientation=vertical]/carousel:rotate-90",
         className
       )}

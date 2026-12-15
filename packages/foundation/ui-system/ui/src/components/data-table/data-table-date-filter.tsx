@@ -20,6 +20,7 @@ import { CalendarIcon, XCircle } from "lucide-react"
 import type * as React from "react"
 
 import { dateOfIsoDay, isoDayOf } from "@inventory/ui/Dates.rules"
+import { tableParts } from "@inventory/ui/TableParts.data"
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
@@ -107,7 +108,7 @@ function DataTableDateFilterContent<TData extends RowData>({
   const dateText = getIsDateRange(selectedDates) ? formatDateRange(selectedDates) : formatDate(selectedDates[0], {})
 
   const label = (
-    <span className="flex min-w-0 items-center gap-2">
+    <span className={tableParts.DataTableDateFilterContent.className}>
       <bdi className="truncate">{title}</bdi>
       {hasValue && (
         <>

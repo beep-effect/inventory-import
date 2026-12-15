@@ -1,6 +1,8 @@
 import { Separator as SeparatorPart } from "@ui-sdk/react/separator"
 import { cn } from "cn"
 
+import { layoutParts } from "@inventory/ui/LayoutParts.data"
+
 // ui-sdk's Separator writes `data-slot="separator"` and `data-orientation` itself; decorative renders `role="none"`.
 function Separator({
   className,
@@ -12,10 +14,7 @@ function Separator({
     <SeparatorPart
       decorative={decorative}
       orientation={orientation}
-      className={cn(
-        "shrink-0 bg-border data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px",
-        className
-      )}
+      className={cn(layoutParts.Separator.className, className)}
       {...props}
     />
   )

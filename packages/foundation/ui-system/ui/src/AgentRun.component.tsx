@@ -12,6 +12,7 @@ import { CheckIcon, ChevronRightIcon, CircleAlertIcon, LoaderIcon } from "lucide
 import type * as React from "react"
 
 import { statusWords } from "./AgentRun.data.ts"
+import { screenParts } from "./ScreenParts.data.ts"
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "./components/collapsible.tsx"
 import { RunStatus } from "./values/RunStatus.value.ts"
 
@@ -59,7 +60,7 @@ export type AgentRunProps = {
 export function AgentRun(props: AgentRunProps) {
   const running = A.some(props.steps, (step) => RunStatus.is.Running(step.status))
   return (
-    <section aria-label={props.title} className="flex flex-col gap-2">
+    <section aria-label={props.title} className={screenParts.AgentRun.className}>
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="text-sm font-semibold">{props.title}</h2>
         <span className="text-xs text-muted-foreground">{props.producer}</span>

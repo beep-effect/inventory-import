@@ -62,10 +62,17 @@ import * as React from "react"
 import { pageRuntime } from "@beep/browser/PageRuntime"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { controlParts } from "@inventory/ui/ControlParts.data"
+import { nativeParts } from "@inventory/ui/NativeParts.data"
 import { Button } from "@inventory/ui/components/button"
 import { useDirection } from "@inventory/ui/components/direction"
 
 import { $I } from "../internal/identity.ts"
+
+const FileUploadTriggerHost = nativeParts.FileUploadTrigger.bind({ FileUploadTrigger: FileInputTriggerPart })
+const FileUploadItemDeleteHost = nativeParts.FileUploadItemDelete.bind({
+  FileUploadItemDelete: FileInputItemRemovePart
+})
 
 type Direction = "ltr" | "rtl"
 
@@ -544,7 +551,7 @@ function FileUpload(props: FileUploadProps) {
         onReject={(rejected, details) => instance.reject({ rejected, details })}
         controller={instance.controller}
         disabled={disabled}
-        className={cn("relative flex flex-col gap-2", className)}
+        className={cn(controlParts.FileUpload.className, className)}
       >
         {children}
         <div id={labelId} ref={instance.onScreen} className="sr-only">
@@ -565,10 +572,7 @@ function FileUploadDropzone({
     <FileInputDropzonePart
       data-invalid={O.exists(root, (scope) => scope.invalid) ? "" : undefined}
       {...props}
-      className={cn(
-        "relative flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-6 transition-colors outline-none select-none hover:bg-accent/30 data-dragging:border-primary/30 data-dragging:bg-accent/30 data-drag-reject:border-destructive data-invalid:border-destructive data-invalid:ring-destructive/20 data-disabled:pointer-events-none",
-        className
-      )}
+      className={cn(controlParts.FileUploadDropzone.className, className)}
       onClick={(event) => {
         onClickProp?.(event)
         if (event.defaultPrevented) return
@@ -582,7 +586,7 @@ function FileUploadDropzone({
 }
 
 function FileUploadTrigger(props: React.ComponentProps<typeof FileInputTriggerPart>) {
-  return <FileInputTriggerPart {...props} />
+  return <FileUploadTriggerHost {...props} />
 }
 
 function FileUploadList({
@@ -598,7 +602,7 @@ function FileUploadList({
       data-orientation={orientation}
       {...props}
       className={cn(
-        "flex flex-col gap-2 transition-opacity empty:hidden data-ending-style:opacity-0 data-starting-style:opacity-0",
+        controlParts.FileUploadList.className,
         orientation === "horizontal" && "flex-row overflow-x-auto p-1.5",
         className
       )}
@@ -636,7 +640,7 @@ function FileUploadItem(props: FileUploadItemProps) {
       aria-describedby={`${sizeId} ${statusId}`}
       {...itemProps}
       {...(value === undefined ? {} : { file: value })}
-      className={cn("relative flex items-center gap-2.5 rounded-md border p-3", className)}
+      className={cn(controlParts.FileUploadItem.className, className)}
     >
       {(state) => {
         const fileState = stateOrIdle(uploads, state.file)
@@ -672,7 +676,11 @@ function FileUploadItemPreview(props: FileUploadItemPreviewProps) {
       const file = scope.item.fileState.file
       const fallback = (): React.ReactNode =>
         pipe(file.type, Str.startsWith("image/")) ? (
-          <img src={scope.root.instance.previewUrlOf(file)} alt={file.name} className="size-full object-cover" />
+          <img
+            src={scope.root.instance.previewUrlOf(file)}
+            alt={file.name}
+            className={controlParts.FileUploadItemPreview.className}
+          />
         ) : (
           getFileIcon(file)
         )
@@ -712,7 +720,7 @@ function FileUploadItemMetadata(props: FileUploadItemMetadataProps) {
           data-slot="file-upload-item-metadata"
           dir={scope.root.dir}
           {...metadataProps}
-          className={cn("flex min-w-0 flex-1 flex-col", className)}
+          className={cn(controlParts.FileUploadItemMetadata.className, className)}
         >
           {children ?? (
             <>
@@ -772,7 +780,7 @@ function FileUploadItemProgress(props: FileUploadItemProgressProps) {
             <div
               {...shared}
               {...progressProps}
-              className={cn("absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2", className)}
+              className={cn(controlParts.FileUploadItemProgress.className, className)}
             >
               <svg
                 className="-rotate-90 transform"
@@ -825,7 +833,7 @@ function FileUploadItemProgress(props: FileUploadItemProgressProps) {
 }
 
 function FileUploadItemDelete(props: React.ComponentProps<typeof FileInputItemRemovePart>) {
-  return <FileInputItemRemovePart {...props} />
+  return <FileUploadItemDeleteHost {...props} />
 }
 
 function FileUploadClear(props: React.ComponentProps<typeof Button>) {

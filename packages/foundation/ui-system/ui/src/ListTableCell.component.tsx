@@ -13,6 +13,7 @@ import type * as React from "react"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { kitChoices } from "./KitChoices.data.ts"
 import { DataTableColumnHeader } from "./components/data-table/data-table-column-header.tsx"
 import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
 
@@ -38,12 +39,12 @@ export type ListTableCellProps = {
 }
 
 // The record's name, first, in semibold; numbers at the right in tabular figures.
-const faces: Readonly<Record<ListTableCellLook, string>> = {
+const faces: Readonly<Record<ListTableCellLook, string>> = kitChoices.listTableCell.bind({
   Number: "block truncate text-right tabular-nums",
   Name: "block truncate font-semibold",
   Sentence: "block py-1 leading-snug whitespace-normal",
   Plain: "block truncate"
-}
+})
 
 /**
  * One cell of a held list's column that has a value.

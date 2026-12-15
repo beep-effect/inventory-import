@@ -1,21 +1,15 @@
 import { Label as LabelPart } from "@ui-sdk/react/label"
 import { cn } from "cn"
 
+import { controlParts } from "@inventory/ui/ControlParts.data"
+
 // ui-sdk's Label: a native `label` that also names and reaches controls a native label cannot (a radio group, a
 // slider). It writes `data-slot="label"` itself and keeps a double click from selecting its text.
 function Label({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof LabelPart>, "className"> & { readonly className?: string }) {
-  return (
-    <LabelPart
-      className={cn(
-        "flex items-center gap-2 text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50",
-        className
-      )}
-      {...props}
-    />
-  )
+  return <LabelPart className={cn(controlParts.Label.className, className)} {...props} />
 }
 
 export {

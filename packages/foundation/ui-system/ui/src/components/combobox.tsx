@@ -29,8 +29,14 @@ import {
 import { cn } from "cn"
 import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react"
 
+import { controlParts } from "@inventory/ui/ControlParts.data"
+import { kitActions } from "@inventory/ui/KitActions.data"
+import { nativeParts } from "@inventory/ui/NativeParts.data"
 import { buttonVariants } from "@inventory/ui/components/button"
 import { InputGroup, InputGroupAddon } from "@inventory/ui/components/input-group"
+
+const ComboboxValueHost = nativeParts.ComboboxValue.bind({ ComboboxValue: ComboboxValuePart })
+const ComboboxItemsHost = nativeParts.ComboboxItems.bind({ ComboboxItems: ComboboxItemsPart })
 
 // ui-sdk's Combobox: a text input that filters a list in a top-layer popup, in place in the tree (no portal). Focus
 // stays in the input while the arrow keys move the highlight (`data-highlighted`); a chosen item carries
@@ -49,26 +55,18 @@ function ComboboxLabel({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof ComboboxLabelPart>, "className"> & { readonly className?: string }) {
-  return (
-    <ComboboxLabelPart
-      className={cn(
-        "flex items-center gap-2 text-sm leading-none font-medium select-none data-disabled:pointer-events-none data-disabled:opacity-50",
-        className
-      )}
-      {...props}
-    />
-  )
+  return <ComboboxLabelPart className={cn(controlParts.ComboboxLabel.className, className)} {...props} />
 }
 
 function ComboboxValue({ ...props }: React.ComponentProps<typeof ComboboxValuePart>) {
-  return <ComboboxValuePart {...props} />
+  return <ComboboxValueHost {...props} />
 }
 
 function ComboboxValueIcon({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof ComboboxValueIconPart>, "className"> & { readonly className?: string }) {
-  return <ComboboxValueIconPart className={cn("flex shrink-0 items-center", className)} {...props} />
+  return <ComboboxValueIconPart className={cn(controlParts.ComboboxValueIcon.className, className)} {...props} />
 }
 
 // Opens and closes the list, out of the tab order beside the input. It draws a chevron after its children.
@@ -81,7 +79,7 @@ function ComboboxTrigger({
   readonly children?: React.ReactNode
 }) {
   return (
-    <ComboboxTriggerPart className={cn("[&_svg:not([class*='size-'])]:size-4", className)} {...props}>
+    <ComboboxTriggerPart className={cn(controlParts.ComboboxTrigger.className, className)} {...props}>
       {children}
       <ChevronDownIcon className="pointer-events-none size-4 text-muted-foreground" aria-hidden="true" />
     </ComboboxTriggerPart>
@@ -94,8 +92,12 @@ function ComboboxClear({
   ...props
 }: Omit<React.ComponentProps<typeof ComboboxClearPart>, "className" | "children"> & { readonly className?: string }) {
   return (
-    <ComboboxClearPart aria-label="Clear" className={cn(iconButtonClasses, className)} {...props}>
-      <XIcon className="pointer-events-none" aria-hidden="true" />
+    <ComboboxClearPart
+      aria-label={kitActions.ClearCombobox.label}
+      className={cn(iconButtonClasses, className)}
+      {...props}
+    >
+      <XIcon className={controlParts.ComboboxClearIcon.className} aria-hidden={controlParts.ComboboxClearIcon.hidden} />
     </ComboboxClearPart>
   )
 }
@@ -116,7 +118,7 @@ function ComboboxInput({
   readonly showClear?: boolean
 }) {
   return (
-    <InputGroup className={cn("w-auto in-data-[slot=combobox-chips]:contents", className)}>
+    <InputGroup className={cn(controlParts.ComboboxInput.className, className)}>
       <ComboboxInputPart
         className="h-9 w-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-3 py-1 text-base shadow-none outline-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 in-data-[slot=combobox-chips]:h-auto in-data-[slot=combobox-chips]:min-w-16 in-data-[slot=combobox-chips]:px-0 in-data-[slot=combobox-chips]:py-0 md:text-sm"
         {...props}
@@ -153,10 +155,7 @@ function ComboboxContent({
       side={side}
       sideOffset={sideOffset}
       align={align}
-      className={cn(
-        "group/combobox-content relative max-h-96 w-(--anchor-width) max-w-(--available-width) min-w-[calc(var(--anchor-width)+--spacing(7))] origin-(--transform-origin) overflow-hidden rounded-md border-0 bg-popover p-0 text-popover-foreground shadow-md ring-1 ring-foreground/10 transition-[opacity,scale] duration-100 [--list-height:var(--available-height)] *:data-[slot=input-group]:m-1 *:data-[slot=input-group]:mb-0 *:data-[slot=input-group]:h-8 *:data-[slot=input-group]:border-input/30 *:data-[slot=input-group]:bg-input/30 *:data-[slot=input-group]:shadow-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
-        className
-      )}
+      className={cn(controlParts.ComboboxContent.className, className)}
       {...props}
     />
   )
@@ -167,30 +166,14 @@ function ComboboxArrow({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof ComboboxArrowPart>, "className"> & { readonly className?: string }) {
-  return (
-    <ComboboxArrowPart
-      className={cn(
-        "absolute size-2.5 rotate-45 bg-popover side-bottom:-top-1.25 side-bottom:left-(--arrow-offset) side-bottom:-translate-x-1/2 side-left:-right-1.25 side-left:top-(--arrow-offset) side-left:-translate-y-1/2 side-right:-left-1.25 side-right:top-(--arrow-offset) side-right:-translate-y-1/2 side-top:-bottom-1.25 side-top:left-(--arrow-offset) side-top:-translate-x-1/2",
-        className
-      )}
-      {...props}
-    />
-  )
+  return <ComboboxArrowPart className={cn(controlParts.ComboboxArrow.className, className)} {...props} />
 }
 
 function ComboboxList({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof ComboboxListPart>, "className"> & { readonly className?: string }) {
-  return (
-    <ComboboxListPart
-      className={cn(
-        "max-h-[min(calc(--spacing(96)---spacing(9)),calc(var(--list-height)---spacing(9)))] scroll-py-1 overflow-y-auto p-1 data-empty:p-0",
-        className
-      )}
-      {...props}
-    />
-  )
+  return <ComboboxListPart className={cn(controlParts.ComboboxList.className, className)} {...props} />
 }
 
 // Generic over the item's value, as ui-sdk's part is, with the check on the right while the item is selected.
@@ -203,13 +186,7 @@ function ComboboxItem<T = string>({
   readonly children?: React.ReactNode
 }) {
   return (
-    <ComboboxItemPart<T>
-      className={cn(
-        "relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        className
-      )}
-      {...props}
-    >
+    <ComboboxItemPart<T> className={cn(controlParts.ComboboxItem.className, className)} {...props}>
       {children}
       <ComboboxItemIndicatorPart className="pointer-events-none absolute right-2 flex size-4 items-center justify-center">
         <CheckIcon className="pointer-events-none size-4 pointer-coarse:size-5" aria-hidden="true" />
@@ -222,30 +199,27 @@ function ComboboxItemText({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof ComboboxItemTextPart>, "className"> & { readonly className?: string }) {
-  return (
-    <ComboboxItemTextPart
-      className={cn("truncate [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-current", className)}
-      {...props}
-    />
-  )
+  return <ComboboxItemTextPart className={cn(controlParts.ComboboxItemText.className, className)} {...props} />
 }
 
 function ComboboxItemIcon({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof ComboboxItemIconPart>, "className"> & { readonly className?: string }) {
-  return <ComboboxItemIconPart className={cn("flex shrink-0 items-center justify-center", className)} {...props} />
+  return <ComboboxItemIconPart className={cn(controlParts.ComboboxItemIcon.className, className)} {...props} />
 }
 
 function ComboboxItemIndicator({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof ComboboxItemIndicatorPart>, "className"> & { readonly className?: string }) {
-  return <ComboboxItemIndicatorPart className={cn("flex items-center justify-center", className)} {...props} />
+  return (
+    <ComboboxItemIndicatorPart className={cn(controlParts.ComboboxItemIndicator.className, className)} {...props} />
+  )
 }
 
 function ComboboxItems({ ...props }: React.ComponentProps<typeof ComboboxItemsPart>) {
-  return <ComboboxItemsPart {...props} />
+  return <ComboboxItemsHost {...props} />
 }
 
 function ComboboxGroup({
@@ -259,49 +233,28 @@ function ComboboxGroupLabel({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof ComboboxGroupLabelPart>, "className"> & { readonly className?: string }) {
-  return (
-    <ComboboxGroupLabelPart
-      className={cn(
-        "px-2 py-1.5 text-xs text-muted-foreground pointer-coarse:px-3 pointer-coarse:py-2 pointer-coarse:text-sm",
-        className
-      )}
-      {...props}
-    />
-  )
+  return <ComboboxGroupLabelPart className={cn(controlParts.ComboboxGroupLabel.className, className)} {...props} />
 }
 
 function ComboboxEmpty({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof ComboboxEmptyPart>, "className"> & { readonly className?: string }) {
-  return (
-    <ComboboxEmptyPart
-      className={cn(
-        "hidden w-full justify-center py-2 text-center text-sm text-muted-foreground data-empty:flex",
-        className
-      )}
-      {...props}
-    />
-  )
+  return <ComboboxEmptyPart className={cn(controlParts.ComboboxEmpty.className, className)} {...props} />
 }
 
 function ComboboxStatus({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof ComboboxStatusPart>, "className"> & { readonly className?: string }) {
-  return (
-    <ComboboxStatusPart
-      className={cn("w-full py-2 text-center text-sm text-muted-foreground empty:hidden", className)}
-      {...props}
-    />
-  )
+  return <ComboboxStatusPart className={cn(controlParts.ComboboxStatus.className, className)} {...props} />
 }
 
 function ComboboxSeparator({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof ComboboxSeparatorPart>, "className"> & { readonly className?: string }) {
-  return <ComboboxSeparatorPart className={cn("-mx-1 my-1 h-px bg-border", className)} {...props} />
+  return <ComboboxSeparatorPart className={cn(controlParts.ComboboxSeparator.className, className)} {...props} />
 }
 
 // Holds the chosen values as chips and the `ComboboxInput`, for `multiple`; the popup lines up with this box.
@@ -309,15 +262,7 @@ function ComboboxChips({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof ComboboxChipsPart>, "className"> & { readonly className?: string }) {
-  return (
-    <ComboboxChipsPart
-      className={cn(
-        "flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border border-input bg-transparent bg-clip-padding px-2.5 py-1.5 text-sm shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 has-aria-invalid:border-destructive has-aria-invalid:ring-[3px] has-aria-invalid:ring-destructive/20 has-data-[slot=combobox-chip]:px-1.5 data-disabled:opacity-50 dark:bg-input/30 dark:has-aria-invalid:border-destructive/50 dark:has-aria-invalid:ring-destructive/40",
-        className
-      )}
-      {...props}
-    />
-  )
+  return <ComboboxChipsPart className={cn(controlParts.ComboboxChips.className, className)} {...props} />
 }
 
 // One chosen value. With `showRemove` (the default) it ends in a remove button named by `removeLabel`.
@@ -334,13 +279,7 @@ function ComboboxChip<T = string>({
   readonly removeLabel?: string
 }) {
   return (
-    <ComboboxChipPart<T>
-      className={cn(
-        "flex h-[calc(--spacing(5.5))] w-fit items-center justify-center gap-1 rounded-sm bg-muted px-1.5 text-xs font-medium whitespace-nowrap text-foreground has-data-[slot=combobox-chip-remove]:pr-0 data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:opacity-50",
-        className
-      )}
-      {...props}
-    >
+    <ComboboxChipPart<T> className={cn(controlParts.ComboboxChip.className, className)} {...props}>
       {children}
       {showRemove && <ComboboxChipRemove aria-label={removeLabel} />}
     </ComboboxChipPart>
@@ -357,7 +296,7 @@ function ComboboxChipRemove({
 }) {
   return (
     <ComboboxChipRemovePart
-      className={cn(iconButtonClasses, "-ml-1 opacity-50 hover:opacity-100", className)}
+      className={cn(iconButtonClasses, controlParts.ComboboxChipRemove.className, className)}
       {...props}
     >
       {children ?? <XIcon className="pointer-events-none" aria-hidden="true" />}
@@ -370,10 +309,7 @@ function ComboboxChipsOverflow({
   ...props
 }: Omit<React.ComponentProps<typeof ComboboxChipsOverflowPart>, "className"> & { readonly className?: string }) {
   return (
-    <ComboboxChipsOverflowPart
-      className={cn("text-xs font-medium whitespace-nowrap text-muted-foreground", className)}
-      {...props}
-    />
+    <ComboboxChipsOverflowPart className={cn(controlParts.ComboboxChipsOverflow.className, className)} {...props} />
   )
 }
 

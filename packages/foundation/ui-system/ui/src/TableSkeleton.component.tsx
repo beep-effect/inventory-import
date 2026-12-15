@@ -13,6 +13,7 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 
 import { isNarrow } from "./ContentWidth.atoms.ts"
+import { screenParts } from "./ScreenParts.data.ts"
 import { frameColumnOf } from "./TableSkeleton.rules.ts"
 import { DataTableFrameSkeleton } from "./components/data-table/data-table-frame-skeleton.tsx"
 import { Skeleton } from "./components/skeleton.tsx"
@@ -42,7 +43,7 @@ function Bar(props: { readonly seed: number; readonly right?: boolean | undefine
 /** Phone cards while their rows are on their way, the shape a data table's cards (`DataTableCards`) draw on a phone. */
 function CardsSkeleton(props: { readonly lines: number }) {
   return (
-    <div aria-hidden className="relative min-h-0 flex-1 overflow-hidden border-y">
+    <div aria-hidden className={screenParts.CardsSkeleton.className}>
       {A.makeBy(6, (card) => (
         <div key={card} className="flex flex-col gap-1 border-b px-4 py-3">
           <div className="flex h-6 items-center">

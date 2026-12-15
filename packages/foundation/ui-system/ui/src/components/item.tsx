@@ -4,45 +4,50 @@ import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
+import { feedbackParts } from "@inventory/ui/FeedbackParts.data"
 import { kitChoices } from "@inventory/ui/KitChoices.data"
 import { Separator } from "@inventory/ui/components/separator"
 
 function ItemGroup({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div role="list" data-slot="item-group" className={cn("group/item-group flex flex-col", className)} {...props} />
+    <div role="list" data-slot="item-group" className={cn(feedbackParts.ItemGroup.className, className)} {...props} />
   )
 }
 
 // The part's own `data-slot="separator"` wins over any we pass, so the old slot is kept as `data-name`.
 function ItemSeparator({ className, ...props }: React.ComponentProps<typeof Separator>) {
-  return <Separator data-name="item-separator" orientation="horizontal" className={cn("my-0", className)} {...props} />
+  return (
+    <Separator
+      data-name="item-separator"
+      orientation="horizontal"
+      className={cn(feedbackParts.ItemSeparator.className, className)}
+      {...props}
+    />
+  )
 }
 
-const itemVariants = cva(
-  "group/item flex flex-wrap items-center rounded-md border border-transparent text-sm transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [a]:transition-colors [a]:hover:bg-accent/50",
-  {
-    variants: {
-      variant: kitChoices.itemVariant.bind({
-        default: "bg-transparent",
-        outline: "border-border",
-        muted: "bg-muted/50"
-      }),
-      size: kitChoices.itemSize.bind({
-        default: "gap-4 p-4",
-        sm: "gap-2.5 px-4 py-3"
-      })
-    },
-    defaultVariants: {
-      variant: kitChoices.itemVariant.initial,
-      size: kitChoices.itemSize.initial
-    }
+const itemVariants = cva(feedbackParts.ItemSurface.className, {
+  variants: {
+    variant: kitChoices.itemVariant.bind({
+      default: "bg-transparent",
+      outline: "border-border",
+      muted: "bg-muted/50"
+    }),
+    size: kitChoices.itemSize.bind({
+      default: "gap-4 p-4",
+      sm: "gap-2.5 px-4 py-3"
+    })
+  },
+  defaultVariants: {
+    variant: kitChoices.itemVariant.initial,
+    size: kitChoices.itemSize.initial
   }
-)
+})
 
 function Item({
   className,
-  variant = "default",
-  size = "default",
+  variant = kitChoices.itemVariant.initial,
+  size = kitChoices.itemSize.initial,
   render,
   ...props
 }: React.ComponentProps<"div"> & VariantProps<typeof itemVariants> & { readonly render?: RenderProp }) {
@@ -59,25 +64,22 @@ function Item({
   )
 }
 
-const itemMediaVariants = cva(
-  "flex shrink-0 items-center justify-center gap-2 group-has-[[data-slot=item-description]]/item:translate-y-0.5 group-has-[[data-slot=item-description]]/item:self-start [&_svg]:pointer-events-none",
-  {
-    variants: {
-      variant: kitChoices.itemMediaVariant.bind({
-        default: "bg-transparent",
-        icon: "size-8 rounded-sm border bg-muted [&_svg:not([class*='size-'])]:size-4",
-        image: "size-10 overflow-hidden rounded-sm [&_img]:size-full [&_img]:object-cover"
-      })
-    },
-    defaultVariants: {
-      variant: kitChoices.itemMediaVariant.initial
-    }
+const itemMediaVariants = cva(feedbackParts.ItemMediaSurface.className, {
+  variants: {
+    variant: kitChoices.itemMediaVariant.bind({
+      default: "bg-transparent",
+      icon: "size-8 rounded-sm border bg-muted [&_svg:not([class*='size-'])]:size-4",
+      image: "size-10 overflow-hidden rounded-sm [&_img]:size-full [&_img]:object-cover"
+    })
+  },
+  defaultVariants: {
+    variant: kitChoices.itemMediaVariant.initial
   }
-)
+})
 
 function ItemMedia({
   className,
-  variant = "default",
+  variant = kitChoices.itemMediaVariant.initial,
   ...props
 }: React.ComponentProps<"div"> & VariantProps<typeof itemMediaVariants>) {
   return (
@@ -91,23 +93,11 @@ function ItemMedia({
 }
 
 function ItemContent({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="item-content"
-      className={cn("flex flex-1 flex-col gap-1 [&+[data-slot=item-content]]:flex-none", className)}
-      {...props}
-    />
-  )
+  return <div data-slot="item-content" className={cn(feedbackParts.ItemContent.className, className)} {...props} />
 }
 
 function ItemTitle({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="item-title"
-      className={cn("flex w-fit items-center gap-2 text-sm leading-snug font-medium", className)}
-      {...props}
-    />
-  )
+  return <div data-slot="item-title" className={cn(feedbackParts.ItemTitle.className, className)} {...props} />
 }
 
 function ItemDescription({ className, ...props }: React.ComponentProps<"p">) {
@@ -115,7 +105,7 @@ function ItemDescription({ className, ...props }: React.ComponentProps<"p">) {
     <p
       data-slot="item-description"
       className={cn(
-        "line-clamp-2 text-sm leading-normal font-normal text-balance text-muted-foreground",
+        feedbackParts.ItemDescription.className,
         "[&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
         className
       )}
@@ -125,27 +115,15 @@ function ItemDescription({ className, ...props }: React.ComponentProps<"p">) {
 }
 
 function ItemActions({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="item-actions" className={cn("flex items-center gap-2", className)} {...props} />
+  return <div data-slot="item-actions" className={cn(feedbackParts.ItemActions.className, className)} {...props} />
 }
 
 function ItemHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="item-header"
-      className={cn("flex basis-full items-center justify-between gap-2", className)}
-      {...props}
-    />
-  )
+  return <div data-slot="item-header" className={cn(feedbackParts.ItemHeader.className, className)} {...props} />
 }
 
 function ItemFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="item-footer"
-      className={cn("flex basis-full items-center justify-between gap-2", className)}
-      {...props}
-    />
-  )
+  return <div data-slot="item-footer" className={cn(feedbackParts.ItemFooter.className, className)} {...props} />
 }
 
 export {

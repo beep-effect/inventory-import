@@ -35,6 +35,8 @@ import {
 import { cn } from "cn"
 import { Check, ChevronDown, SearchIcon } from "lucide-react"
 
+import { controlParts } from "@inventory/ui/ControlParts.data"
+
 // The root renders no element and takes the select's options (`value`, `defaultValue`, `onValueChange`, `multiple`,
 // `open`, `onOpenChange`, `items`, `query`, `onQueryChange`, `filter`, `loop`, ...). It is ui-sdk's own, so its types
 // still infer the value type and `multiple`. Pass the choices as `items` so the trigger shows their labels before the
@@ -45,15 +47,7 @@ function FacetedTrigger({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof SelectTriggerPart>, "className"> & { readonly className?: string }) {
-  return (
-    <SelectTriggerPart
-      className={cn(
-        "justify-between text-left has-[>[data-slot=select-value]]:transition-[color,background-color,border-color,box-shadow] has-[>[data-slot=select-value]>[data-slot=faceted-badge-list]]:pl-1",
-        className
-      )}
-      {...props}
-    />
-  )
+  return <SelectTriggerPart className={cn(controlParts.FacetedTrigger.className, className)} {...props} />
 }
 
 // What the trigger shows by default: up to two chosen labels as badges, "3 selected" past two, the one label of a
@@ -71,7 +65,7 @@ function FacetedValue({
   return (
     <SelectValuePart
       placeholder={placeholder}
-      className={cn("flex w-full min-w-0 items-center gap-1 data-placeholder:text-muted-foreground", className)}
+      className={cn(controlParts.FacetedValue.className, className)}
       {...props}
     >
       {children ??
@@ -103,11 +97,7 @@ function FacetedValue({
 
 function FacetedBadgeList({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div
-      data-slot="faceted-badge-list"
-      className={cn("flex w-max max-w-full flex-wrap items-center gap-1", className)}
-      {...props}
-    />
+    <div data-slot="faceted-badge-list" className={cn(controlParts.FacetedBadgeList.className, className)} {...props} />
   )
 }
 
@@ -145,10 +135,7 @@ function FacetedContent({
       align={align}
       sideOffset={sideOffset}
       alignItemWithTrigger={alignItemWithTrigger}
-      className={cn(
-        "flex max-h-(--available-height) w-50 origin-(--transform-origin) flex-col overflow-hidden rounded-md border bg-popover p-0.5 text-popover-foreground shadow-md outline-hidden transition-[opacity,scale] duration-150 [--list-height:var(--available-height)] data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
-        className
-      )}
+      className={cn(controlParts.FacetedContent.className, className)}
       {...props}
     />
   )
@@ -170,10 +157,7 @@ function FacetedInput({
     <div
       data-slot="faceted-input-wrapper"
       data-variant={variant}
-      className={cn(
-        "flex h-9 shrink-0 items-center gap-2 border-b",
-        variant === "line" ? "-mx-0.5 -mt-0.5 mb-0.5 px-3.5" : "px-3"
-      )}
+      className={cn(controlParts.FacetedInput.className, variant === "line" ? "-mx-0.5 -mt-0.5 mb-0.5 px-3.5" : "px-3")}
     >
       <SearchIcon
         className={cn("size-4 shrink-0", variant === "line" ? "text-muted-foreground" : "opacity-50")}
@@ -196,12 +180,7 @@ function FacetedList({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof SelectListPart>, "className"> & { readonly className?: string }) {
-  return (
-    <SelectListPart
-      className={cn("max-h-[min(300px,var(--list-height))] scroll-py-1 overflow-x-hidden overflow-y-auto", className)}
-      {...props}
-    />
-  )
+  return <SelectListPart className={cn(controlParts.FacetedList.className, className)} {...props} />
 }
 
 // Shown while no item matches the search, and announced when it appears.
@@ -209,7 +188,7 @@ function FacetedEmpty({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof SelectEmptyPart>, "className"> & { readonly className?: string }) {
-  return <SelectEmptyPart className={cn("py-6 text-center text-sm", className)} {...props} />
+  return <SelectEmptyPart className={cn(controlParts.FacetedEmpty.className, className)} {...props} />
 }
 
 // A polite live region: pass `status="loading"` on `Faceted` and put the loading words here.
@@ -217,7 +196,7 @@ function FacetedLoading({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof SelectStatusPart>, "className"> & { readonly className?: string }) {
-  return <SelectStatusPart className={cn("py-6 text-center text-sm text-muted-foreground", className)} {...props} />
+  return <SelectStatusPart className={cn(controlParts.FacetedLoading.className, className)} {...props} />
 }
 
 // A group of items, hidden while none of them matches. `heading` renders the `SelectGroupLabel` that names it.
@@ -232,7 +211,7 @@ function FacetedGroup({
   readonly children?: React.ReactNode
 }) {
   return (
-    <SelectGroupPart className={cn("overflow-hidden p-1 text-foreground", className)} {...props}>
+    <SelectGroupPart className={cn(controlParts.FacetedGroup.className, className)} {...props}>
       {heading !== undefined && (
         <SelectGroupLabelPart className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
           {heading}
@@ -249,15 +228,7 @@ function FacetedItem<T = string>({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof SelectItemPart<T>>, "className"> & { readonly className?: string }) {
-  return (
-    <SelectItemPart<T>
-      className={cn(
-        "group/faceted-item relative flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-muted data-highlighted:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-highlighted:*:[svg]:text-foreground",
-        className
-      )}
-      {...props}
-    />
-  )
+  return <SelectItemPart<T> className={cn(controlParts.FacetedItem.className, className)} {...props} />
 }
 
 // The check of a chosen item, at the item's end. Children (a count) show in its place while the item is not chosen.
@@ -272,10 +243,7 @@ function FacetedItemIndicator({
   return (
     <>
       {children != null && (
-        <span
-          data-slot="faceted-item-count"
-          className="ml-auto font-mono text-xs group-data-selected/faceted-item:hidden"
-        >
+        <span data-slot="faceted-item-count" className={controlParts.FacetedItemIndicator.className}>
           {children}
         </span>
       )}
@@ -296,13 +264,7 @@ function FacetedClear({
   readonly children?: React.ReactNode
 }) {
   return (
-    <SelectClearPart
-      className={cn(
-        "relative mt-1 flex w-full cursor-default items-center justify-center rounded-md px-1.5 py-1 text-center text-sm outline-hidden select-none before:absolute before:inset-x-0 before:-top-0.5 before:h-px before:bg-border hover:bg-muted focus-visible:bg-muted data-disabled:pointer-events-none data-disabled:opacity-50",
-        className
-      )}
-      {...props}
-    >
+    <SelectClearPart className={cn(controlParts.FacetedClear.className, className)} {...props}>
       {children}
     </SelectClearPart>
   )
@@ -312,7 +274,7 @@ function FacetedSeparator({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof SelectSeparatorPart>, "className"> & { readonly className?: string }) {
-  return <SelectSeparatorPart className={cn("mx-0 my-0.5 h-px w-full bg-border", className)} {...props} />
+  return <SelectSeparatorPart className={cn(controlParts.FacetedSeparator.className, className)} {...props} />
 }
 
 export {

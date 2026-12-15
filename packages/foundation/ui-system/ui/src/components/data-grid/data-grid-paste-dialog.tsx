@@ -15,6 +15,7 @@ import * as React from "react"
 // Local change: run the paste Effect when the person confirms the dialog.
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
+import { gridParts } from "@inventory/ui/GridParts.data"
 import { Button } from "@inventory/ui/components/button"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type { PasteDialogState } from "@inventory/ui/components/data-grid/data-grid-types"
@@ -84,7 +85,7 @@ function PasteDialogImpl<TData extends RowData>({ table, pasteDialog }: PasteDia
             {pasteDialog.rowsNeeded !== 1 ? "s" : ""} to paste everything from your clipboard.
           </DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-3 py-1">
+        <div className={gridParts.PasteDialog.className}>
           <label className="flex cursor-pointer items-start gap-3">
             <RadioItem ref={expandRadioRef} name="expand-option" value="expand" defaultChecked />
             <div className="flex flex-col gap-1">
@@ -119,7 +120,7 @@ function RadioItem({ className, ...props }: React.ComponentProps<"input">) {
     <input
       type="radio"
       className={cn(
-        "relative size-4 shrink-0 appearance-none rounded-full border border-input bg-background shadow-xs transition-[color,box-shadow] outline-none",
+        gridParts.RadioItem.className,
         "text-primary focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
         "disabled:cursor-not-allowed disabled:opacity-50",
         "checked:before:absolute checked:before:inset-s-1/2 checked:before:top-1/2 checked:before:size-2 checked:before:-translate-x-1/2 checked:before:-translate-y-1/2 checked:before:rounded-full checked:before:bg-primary checked:before:content-['']",

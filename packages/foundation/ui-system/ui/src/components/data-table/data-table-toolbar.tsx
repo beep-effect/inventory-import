@@ -17,6 +17,8 @@ import { cn } from "cn"
 import { CalendarIcon, PlusCircle, X } from "lucide-react"
 import * as React from "react"
 
+import { kitActions } from "@inventory/ui/KitActions.data"
+import { tableParts } from "@inventory/ui/TableParts.data"
 import { Button } from "@inventory/ui/components/button"
 import type { DataTableDateFilter as DateFilter } from "@inventory/ui/components/data-table/data-table-date-filter"
 import { DataTableFacetedFilter } from "@inventory/ui/components/data-table/data-table-faceted-filter"
@@ -47,7 +49,7 @@ const DataTableSliderFilter = React.lazy(
 /** The filter's button as it looks with nothing chosen, until its code arrives. */
 function FilterStandIn(props: { title: string; icon: React.ReactNode }) {
   return (
-    <Button variant="outline" className="max-w-full shrink" disabled>
+    <Button variant="outline" className={tableParts.FilterStandIn.className} disabled>
       {props.icon}
       <bdi className="truncate">{props.title}</bdi>
     </Button>
@@ -103,11 +105,7 @@ export function DataTableToolbar<TData extends RowData>({
   }
 
   return (
-    <div
-      data-slot="data-table-toolbar"
-      className={cn("flex w-full flex-wrap items-start justify-between gap-2 p-1", className)}
-      {...props}
-    >
+    <div data-slot="data-table-toolbar" className={cn(tableParts.DataTableToolbar.className, className)} {...props}>
       <div className="flex min-w-[min(100%,24rem)] flex-1 flex-wrap items-center gap-2">
         {search}
         {globalFilterPlaceholder !== undefined &&
@@ -133,7 +131,7 @@ export function DataTableToolbar<TData extends RowData>({
         >
           {(isFiltered) =>
             isFiltered && (
-              <Button aria-label="Reset filters" variant="outline" onClick={onReset}>
+              <Button aria-label={kitActions.ResetFilters.label} variant="outline" onClick={onReset}>
                 <X />
                 Reset
               </Button>
@@ -171,7 +169,7 @@ function DataTableToolbarFilter<TData extends RowData>({ column }: DataTableTool
       <DataTableFilterInput
         column={column}
         placeholder={placeholder}
-        className="w-40 grow text-ellipsis sm:grow-0 lg:w-56"
+        className={tableParts.DataTableToolbarFilter.className}
       />
     ),
 

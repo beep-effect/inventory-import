@@ -9,10 +9,11 @@ import * as A from "effect/Array"
 
 import type * as React from "react"
 
+import { screenParts } from "./ScreenParts.data.ts"
 import { Skeleton } from "./components/skeleton.tsx"
 
 /** The row's box, the views' and their skeleton's. */
-const row = "flex flex-wrap gap-1 px-4 pb-2 sm:px-8"
+const row = screenParts.Views.className
 
 /**
  * What the group is called for a screen reader, and its views.
@@ -49,7 +50,9 @@ export type ViewsSkeletonProps = { readonly count: number }
 export function ViewsSkeleton(props: ViewsSkeletonProps) {
   return (
     <div data-slot="views-skeleton" className={row}>
-      {props.count >= 1 ? A.makeBy(props.count, (index) => <Skeleton key={index} className="h-8 w-24" />) : null}
+      {props.count >= 1
+        ? A.makeBy(props.count, (index) => <Skeleton key={index} className={screenParts.ViewsSkeleton.className} />)
+        : null}
     </div>
   )
 }

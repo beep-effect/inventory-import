@@ -20,6 +20,7 @@ import { createColumnHelper } from "@tanstack/react-table"
 import type * as React from "react"
 
 import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth.atoms"
+import { tableParts } from "@inventory/ui/TableParts.data"
 import { DataTable } from "@inventory/ui/components/data-table/data-table"
 import { DataTableCards } from "@inventory/ui/components/data-table/data-table-cards"
 import { DataTableColumnHeader } from "@inventory/ui/components/data-table/data-table-column-header"
@@ -197,7 +198,7 @@ export function RecordsTable<Row extends RowData>(props: {
   if (narrow) {
     const blanks = MutableHashMap.fromIterable(A.map(columns, (column) => Tuple.make(column.id, column.blank)))
     return (
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className={tableParts.RecordsTable.className}>
         <DataTableCards
           table={table}
           label={props.caption}

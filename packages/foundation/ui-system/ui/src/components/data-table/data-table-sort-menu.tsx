@@ -23,6 +23,7 @@ import { cn } from "cn"
 import { ArrowDownUp, ChevronsUpDown, GripVertical, Trash2 } from "lucide-react"
 import * as React from "react"
 
+import { tableParts } from "@inventory/ui/TableParts.data"
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
@@ -189,7 +190,7 @@ function DataTableSortMenuContent<TData extends RowData>({
         <PopoverTrigger
           render={<Button variant="outline" ref={setTrigger} onKeyDown={onTriggerKeyDown} disabled={disabled} />}
         >
-          <ArrowDownUp className="text-muted-foreground" />
+          <ArrowDownUp className={tableParts.DataTableSortMenuContent.className} />
           Sort
           {A.isReadonlyArrayNonEmpty(sorting) && (
             <Badge variant="secondary" className="h-[18.24px] px-[5.12px] font-mono text-[10.4px]">
@@ -300,7 +301,7 @@ function DataTableSortItem({
           id={sortItemId}
           role="listitem"
           tabIndex={-1}
-          className="flex items-center gap-2"
+          className={tableParts.DataTableSortItem.className}
           onKeyDown={onItemKeyDown}
         />
       }

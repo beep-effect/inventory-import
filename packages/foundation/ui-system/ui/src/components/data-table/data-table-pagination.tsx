@@ -9,6 +9,8 @@ import { cn } from "cn"
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react"
 import * as React from "react"
 
+import { kitActions } from "@inventory/ui/KitActions.data"
+import { tableParts } from "@inventory/ui/TableParts.data"
 import { Button } from "@inventory/ui/components/button"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { DEFAULT_PAGE_SIZE_OPTIONS, getVisibleSelectedRows } from "@inventory/ui/components/data-table/data-table-utils"
@@ -90,10 +92,7 @@ function DataTablePaginationContent<TData extends RowData>({
   return (
     <div
       data-slot="data-table-pagination"
-      className={cn(
-        "flex w-full flex-col-reverse items-center justify-between gap-4 overflow-auto p-1 sm:flex-row sm:gap-8",
-        className
-      )}
+      className={cn(tableParts.DataTablePaginationContent.className, className)}
       {...props}
     >
       {/* Local change: a table whose rows cannot be selected does not say "0 rows selected". */}
@@ -143,7 +142,7 @@ function DataTablePaginationContent<TData extends RowData>({
         </div>
         <div className="flex items-center gap-2">
           <Button
-            aria-label="Go to first page"
+            aria-label={kitActions.GoToFirstPage.label}
             variant="outline"
             size="icon"
             className="hidden lg:flex"
@@ -153,7 +152,7 @@ function DataTablePaginationContent<TData extends RowData>({
             <ChevronsLeft className="rtl:rotate-180" />
           </Button>
           <Button
-            aria-label="Go to previous page"
+            aria-label={kitActions.GoToPreviousPage.label}
             variant="outline"
             size="icon"
             onClick={() => table.previousPage()}
@@ -162,7 +161,7 @@ function DataTablePaginationContent<TData extends RowData>({
             <ChevronLeft className="rtl:rotate-180" />
           </Button>
           <Button
-            aria-label="Go to next page"
+            aria-label={kitActions.GoToNextPage.label}
             variant="outline"
             size="icon"
             onClick={() => table.nextPage()}
@@ -171,7 +170,7 @@ function DataTablePaginationContent<TData extends RowData>({
             <ChevronRight className="rtl:rotate-180" />
           </Button>
           <Button
-            aria-label="Go to last page"
+            aria-label={kitActions.GoToLastPage.label}
             variant="outline"
             size="icon"
             className="hidden lg:flex"

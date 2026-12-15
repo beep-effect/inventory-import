@@ -14,6 +14,7 @@ import { cn } from "cn"
 import { Check } from "lucide-react"
 import type * as React from "react"
 
+import { gridParts } from "@inventory/ui/GridParts.data"
 import { badgeVariants } from "@inventory/ui/components/badge"
 import { useCellValue } from "@inventory/ui/components/data-grid/data-grid-cell"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
@@ -107,7 +108,7 @@ export function DataGridCellPreview<TData extends RowData>({
       data-preview=""
       data-row-id={cell.row.id}
       data-column-id={columnId}
-      className={cn("h-full cursor-default px-2 pt-1.75 pb-2 text-start text-sm", className, {
+      className={cn(gridParts.DataGridCellPreview.className, className, {
         grow,
         "border-s": showStartBorder,
         "border-e": showEndBorder,

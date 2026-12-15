@@ -12,6 +12,21 @@ import { kitChoice } from "./KitPart.rules.ts"
  * @category constants
  */
 export const kitChoices = {
+  collapsible: kitChoice("Collapsible")(["Closed", "Open"]),
+  dataGridDataCell: kitChoice("DataGridDataCell")([
+    "text",
+    "long-text",
+    "url",
+    "date",
+    "number",
+    "boolean",
+    "select",
+    "multi-select",
+    "file"
+  ]),
+  listTableCell: kitChoice("ListTableCell")(["Plain", "Number", "Name", "Sentence"]),
+  pageTheme: kitChoice("PageTheme")(["Light", "Dark"]),
+  switchSize: kitChoice("SwitchSize")(["default", "sm"]),
   alertVariant: kitChoice("AlertVariant")(["default", "destructive"]),
   attachmentMediaVariant: kitChoice("AttachmentMediaVariant")(["icon", "image"]),
   attachmentOrientation: kitChoice("AttachmentOrientation")(["horizontal", "vertical"]),
@@ -72,7 +87,7 @@ export const kitChoices = {
   menuTriggerVariant: kitChoice("MenuTriggerVariant")(["default", "heading", "total"]),
   popoverContentSize: kitChoice("PopoverContentSize")(["default", "flush", "tight", "tight-stack", "stack", "menu"]),
   popoverContentVariant: kitChoice("PopoverContentVariant")(["default", "cell", "note", "alert"]),
-  selectCasingCasing: kitChoice("SelectCasingCasing")(["default", "lower"]),
+  selectCasing: kitChoice("SelectCasing")(["default", "lower"]),
   sidebarMenuButtonSize: kitChoice("SidebarMenuButtonSize")(["default", "sm", "lg"]),
   sidebarMenuButtonVariant: kitChoice("SidebarMenuButtonVariant")(["default", "outline"]),
   sortableContentLayout: kitChoice("SortableContentLayout")(["default", "list", "filterGrid"]),

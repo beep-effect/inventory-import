@@ -20,6 +20,7 @@ import { cn } from "cn"
 import { SearchIcon } from "lucide-react"
 
 import { kitChoices } from "@inventory/ui/KitChoices.data"
+import { popupParts } from "@inventory/ui/PopupParts.data"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@inventory/ui/components/dialog"
 
 // ui-sdk's Command: a search field over an always-open list. Focus stays in the field while the arrow keys move the
@@ -31,17 +32,14 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 
 // Local addition: `variant="bare"` is a list inside a panel that already draws the popover (a cell's choices): no
 // background or outline of its own, a pixel inside the panel's edge.
-const commandVariants = cva(
-  "flex h-full w-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground",
-  {
-    variants: { variant: kitChoices.commandVariant.bind({ default: "", bare: "bg-transparent p-px outline-none" }) },
-    defaultVariants: { variant: kitChoices.commandVariant.initial }
-  }
-)
+const commandVariants = cva(popupParts.CommandSurface.className, {
+  variants: { variant: kitChoices.commandVariant.bind({ default: "", bare: "bg-transparent p-px outline-none" }) },
+  defaultVariants: { variant: kitChoices.commandVariant.initial }
+})
 
 function Command({
   className,
-  variant = "default",
+  variant = kitChoices.commandVariant.initial,
   ...props
 }: Omit<React.ComponentProps<typeof CommandPart>, "className"> &
   VariantProps<typeof commandVariants> & { readonly className?: string }) {
@@ -64,7 +62,7 @@ function CommandDialog({
 }) {
   return (
     <Dialog {...props}>
-      <DialogContent className={cn("overflow-hidden p-0", className)} showCloseButton={showCloseButton}>
+      <DialogContent className={cn(popupParts.CommandDialog.className, className)} showCloseButton={showCloseButton}>
         <DialogHeader className="sr-only">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -83,7 +81,7 @@ function CommandInput({
   ...props
 }: Omit<React.ComponentProps<typeof CommandInputPart>, "className"> & { readonly className?: string }) {
   return (
-    <div data-slot="command-input-wrapper" className="flex h-9 items-center gap-2 border-b px-3">
+    <div data-slot="command-input-wrapper" className={popupParts.CommandInput.className}>
       <SearchIcon className="size-4 shrink-0 opacity-50" aria-hidden="true" />
       <CommandInputPart
         className={cn(
@@ -100,12 +98,7 @@ function CommandList({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof CommandListPart>, "className"> & { readonly className?: string }) {
-  return (
-    <CommandListPart
-      className={cn("max-h-[300px] scroll-py-1 overflow-x-hidden overflow-y-auto", className)}
-      {...props}
-    />
-  )
+  return <CommandListPart className={cn(popupParts.CommandList.className, className)} {...props} />
 }
 
 // Shown while no command matches, and announced when it appears. ui-sdk places it outside the list.
@@ -113,7 +106,7 @@ function CommandEmpty({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof CommandEmptyPart>, "className"> & { readonly className?: string }) {
-  return <CommandEmptyPart className={cn("py-6 text-center text-sm", className)} {...props} />
+  return <CommandEmptyPart className={cn(popupParts.CommandEmpty.className, className)} {...props} />
 }
 
 // A polite live region for loading and result counts; its content is usually a function of its state.
@@ -121,23 +114,18 @@ function CommandStatus({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof CommandStatusPart>, "className"> & { readonly className?: string }) {
-  return <CommandStatusPart className={cn("py-6 text-center text-sm text-muted-foreground", className)} {...props} />
+  return <CommandStatusPart className={cn(popupParts.CommandStatus.className, className)} {...props} />
 }
 
 function CommandGroupLabel({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof CommandGroupLabelPart>, "className"> & { readonly className?: string }) {
-  return (
-    <CommandGroupLabelPart
-      className={cn("px-2 py-1.5 text-xs font-medium text-muted-foreground", className)}
-      {...props}
-    />
-  )
+  return <CommandGroupLabelPart className={cn(popupParts.CommandGroupLabel.className, className)} {...props} />
 }
 
 // Local addition: `size="roomy"` gives the group's choices a little more room from the list's edge.
-const commandGroupVariants = cva("overflow-hidden p-1 text-foreground", {
+const commandGroupVariants = cva(popupParts.CommandGroupSurface.className, {
   variants: { size: kitChoices.commandGroupSize.bind({ default: "", roomy: "p-1.5" }) },
   defaultVariants: { size: kitChoices.commandGroupSize.initial }
 })
@@ -145,7 +133,7 @@ const commandGroupVariants = cva("overflow-hidden p-1 text-foreground", {
 // The old `heading` prop is kept as a convenience: it renders a `CommandGroupLabel` first, which names the group.
 function CommandGroup({
   className,
-  size = "default",
+  size = kitChoices.commandGroupSize.initial,
   heading,
   children,
   ...props
@@ -167,29 +155,21 @@ function CommandSeparator({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof CommandSeparatorPart>, "className"> & { readonly className?: string }) {
-  return <CommandSeparatorPart className={cn("-mx-1 h-px bg-border", className)} {...props} />
+  return <CommandSeparatorPart className={cn(popupParts.CommandSeparator.className, className)} {...props} />
 }
 
 function CommandItem({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof CommandItemPart>, "className"> & { readonly className?: string }) {
-  return (
-    <CommandItemPart
-      className={cn(
-        "relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground data-pending:opacity-70 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
-        className
-      )}
-      {...props}
-    />
-  )
+  return <CommandItemPart className={cn(popupParts.CommandItem.className, className)} {...props} />
 }
 
 function CommandItemIcon({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof CommandItemIconPart>, "className"> & { readonly className?: string }) {
-  return <CommandItemIconPart className={cn("flex shrink-0 items-center justify-center", className)} {...props} />
+  return <CommandItemIconPart className={cn(popupParts.CommandItemIcon.className, className)} {...props} />
 }
 
 // The command's text, with the part the search matched in a `<mark>`, drawn bold rather than highlighted.
@@ -197,12 +177,7 @@ function CommandItemText({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof CommandItemTextPart>, "className"> & { readonly className?: string }) {
-  return (
-    <CommandItemTextPart
-      className={cn("truncate [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-current", className)}
-      {...props}
-    />
-  )
+  return <CommandItemTextPart className={cn(popupParts.CommandItemText.className, className)} {...props} />
 }
 
 // Inside an item it shows that item's `shortcut`, formatted for the platform; it also takes its own `shortcut`, or
@@ -211,12 +186,7 @@ function CommandShortcut({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof CommandShortcutPart>, "className"> & { readonly className?: string }) {
-  return (
-    <CommandShortcutPart
-      className={cn("ml-auto text-xs tracking-widest text-muted-foreground", className)}
-      {...props}
-    />
-  )
+  return <CommandShortcutPart className={cn(popupParts.CommandShortcut.className, className)} {...props} />
 }
 
 export {

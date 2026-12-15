@@ -28,6 +28,7 @@ import { cn } from "cn"
 import * as React from "react"
 
 import { kitChoices } from "@inventory/ui/KitChoices.data"
+import { layoutParts } from "@inventory/ui/LayoutParts.data"
 
 type SortableChangeDetails = ChangeDetails<ReorderReason>
 
@@ -207,7 +208,7 @@ const sortableContentVariants = cva("", {
 
 function SortableContent({
   className,
-  layout = "default",
+  layout = kitChoices.sortableContentLayout.initial,
   ...props
 }: Omit<React.ComponentProps<typeof ContentPart>, "className"> &
   VariantProps<typeof sortableContentVariants> & { readonly className?: string }) {
@@ -227,7 +228,7 @@ const sortableItemVariants = cva("", {
 
 function SortableItem({
   className,
-  layout = "default",
+  layout = kitChoices.sortableItemLayout.initial,
   asHandle = false,
   ...props
 }: Omit<React.ComponentProps<typeof ItemPart>, "className"> &
@@ -236,7 +237,7 @@ function SortableItem({
     <ItemPart
       asHandle={asHandle}
       className={cn(
-        "focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-hidden data-dragging:opacity-50 data-disabled:pointer-events-none data-disabled:opacity-50",
+        layoutParts.SortableItem.className,
         asHandle && "cursor-grab touch-none select-none data-dragging:cursor-grabbing",
         sortableItemVariants({ layout }),
         className
@@ -250,15 +251,7 @@ function SortableItemHandle({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof ItemHandlePart>, "className"> & { readonly className?: string }) {
-  return (
-    <ItemHandlePart
-      className={cn(
-        "cursor-grab select-none disabled:pointer-events-none disabled:opacity-50 data-dragging:cursor-grabbing",
-        className
-      )}
-      {...props}
-    />
-  )
+  return <ItemHandlePart className={cn(layoutParts.SortableItemHandle.className, className)} {...props} />
 }
 
 export {

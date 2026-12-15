@@ -18,8 +18,13 @@ import {
   MoreHorizontalIcon
 } from "lucide-react"
 
+import { kitActions } from "@inventory/ui/KitActions.data"
+import { nativeParts } from "@inventory/ui/NativeParts.data"
+import { navigationParts } from "@inventory/ui/NavigationParts.data"
 import type { Button } from "@inventory/ui/components/button"
 import { buttonVariants } from "@inventory/ui/components/button"
+
+const PaginationItemHost = nativeParts.PaginationItem.bind({ PaginationItem: PaginationItemPart })
 
 // ui-sdk's Pagination: the root holds the page (`page`, `defaultPage`, `onPageChange`, `pageCount` or `total` with
 // `pageSize`), the list's children may be a function of `{ items }`, and the current link carries `data-current` and
@@ -40,8 +45,8 @@ function Pagination({
 }: Omit<React.ComponentProps<typeof PaginationPart>, "className"> & { readonly className?: string | undefined }) {
   return (
     <PaginationPart
-      aria-label="Pagination"
-      className={cn("mx-auto flex w-full justify-center", className)}
+      aria-label={navigationParts.Pagination.label}
+      className={cn(navigationParts.Pagination.className, className)}
       {...props}
     />
   )
@@ -51,11 +56,11 @@ function PaginationList({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof PaginationListPart>, "className"> & { readonly className?: string | undefined }) {
-  return <PaginationListPart className={cn("flex flex-row items-center gap-1", className)} {...props} />
+  return <PaginationListPart className={cn(navigationParts.PaginationList.className, className)} {...props} />
 }
 
 function PaginationItem({ ...props }: React.ComponentProps<typeof PaginationItemPart>) {
-  return <PaginationItemPart {...props} />
+  return <PaginationItemHost {...props} />
 }
 
 function PaginationLink({
@@ -78,8 +83,13 @@ type StepProps = Omit<React.ComponentProps<typeof PaginationPreviousPart>, "clas
 function PaginationPrevious({ className, size = "default", children, ...props }: StepProps) {
   return (
     <PaginationPreviousPart
-      aria-label="Go to previous page"
-      className={cn(buttonVariants({ variant: "ghost", size }), "gap-1 px-2.5 sm:pl-2.5", stepClassName, className)}
+      aria-label={navigationParts.PaginationPrevious.label}
+      className={cn(
+        buttonVariants({ variant: "ghost", size }),
+        navigationParts.PaginationPrevious.className,
+        stepClassName,
+        className
+      )}
       {...props}
     >
       {children ?? (
@@ -95,8 +105,13 @@ function PaginationPrevious({ className, size = "default", children, ...props }:
 function PaginationNext({ className, size = "default", children, ...props }: StepProps) {
   return (
     <PaginationNextPart
-      aria-label="Go to next page"
-      className={cn(buttonVariants({ variant: "ghost", size }), "gap-1 px-2.5 sm:pr-2.5", stepClassName, className)}
+      aria-label={navigationParts.PaginationNext.label}
+      className={cn(
+        buttonVariants({ variant: "ghost", size }),
+        navigationParts.PaginationNext.className,
+        stepClassName,
+        className
+      )}
       {...props}
     >
       {children ?? (
@@ -112,7 +127,7 @@ function PaginationNext({ className, size = "default", children, ...props }: Ste
 function PaginationFirst({ className, size = "icon", children, ...props }: StepProps) {
   return (
     <PaginationFirstPart
-      aria-label="Go to first page"
+      aria-label={kitActions.GoToFirstPage.label}
       className={cn(buttonVariants({ variant: "ghost", size }), stepClassName, className)}
       {...props}
     >
@@ -124,7 +139,7 @@ function PaginationFirst({ className, size = "icon", children, ...props }: StepP
 function PaginationLast({ className, size = "icon", children, ...props }: StepProps) {
   return (
     <PaginationLastPart
-      aria-label="Go to last page"
+      aria-label={kitActions.GoToLastPage.label}
       className={cn(buttonVariants({ variant: "ghost", size }), stepClassName, className)}
       {...props}
     >
@@ -142,7 +157,7 @@ function PaginationEllipsis({
   readonly className?: string | undefined
 }) {
   return (
-    <PaginationEllipsisPart className={cn("flex size-9 items-center justify-center", className)} {...props}>
+    <PaginationEllipsisPart className={cn(navigationParts.PaginationEllipsis.className, className)} {...props}>
       {children ?? <MoreHorizontalIcon className="size-4" />}
     </PaginationEllipsisPart>
   )

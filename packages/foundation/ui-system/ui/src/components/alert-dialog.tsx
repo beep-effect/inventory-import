@@ -11,7 +11,12 @@ import {
 } from "@ui-sdk/react/alert-dialog"
 import { cn } from "cn"
 
+import { nativeParts } from "@inventory/ui/NativeParts.data"
+import { popupParts } from "@inventory/ui/PopupParts.data"
 import { Button } from "@inventory/ui/components/button"
+
+const AlertDialogHost = nativeParts.AlertDialog.bind({ AlertDialog: AlertDialogPart })
+const AlertDialogTriggerHost = nativeParts.AlertDialogTrigger.bind({ AlertDialogTrigger: AlertDialogTriggerPart })
 
 // ui-sdk's Alert Dialog: always modal, never closed by an outside press, shown in the browser's top layer in place in
 // the tree (no portal) and centred by the popover box itself. Each answer is an `AlertDialogClose` whose `value` is
@@ -19,26 +24,18 @@ import { Button } from "@inventory/ui/components/button"
 // button pending until it settles. Focus moves to the first Close part on open, so the safe answer (Cancel) goes first.
 
 function AlertDialog({ ...props }: React.ComponentProps<typeof AlertDialogPart>) {
-  return <AlertDialogPart {...props} />
+  return <AlertDialogHost {...props} />
 }
 
 function AlertDialogTrigger({ ...props }: React.ComponentProps<typeof AlertDialogTriggerPart>) {
-  return <AlertDialogTriggerPart {...props} />
+  return <AlertDialogTriggerHost {...props} />
 }
 
 function AlertDialogBackdrop({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof AlertDialogBackdropPart>, "className"> & { readonly className?: string }) {
-  return (
-    <AlertDialogBackdropPart
-      className={cn(
-        "fixed inset-0 bg-black/50 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none",
-        className
-      )}
-      {...props}
-    />
-  )
+  return <AlertDialogBackdropPart className={cn(popupParts.AlertDialogBackdrop.className, className)} {...props} />
 }
 
 function AlertDialogContent({
@@ -54,10 +51,7 @@ function AlertDialogContent({
       <AlertDialogBackdrop />
       <AlertDialogContentPart
         data-size={size}
-        className={cn(
-          "group/alert-dialog-content grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-lg border bg-background p-6 text-foreground shadow-lg outline-none transition-[opacity,scale] duration-200 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 data-[size=sm]:max-w-xs motion-reduce:transition-none data-[size=default]:sm:max-w-lg",
-          className
-        )}
+        className={cn(popupParts.AlertDialogContent.className, className)}
         {...props}
       />
     </>
@@ -66,27 +60,13 @@ function AlertDialogContent({
 
 function AlertDialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div
-      data-slot="alert-dialog-header"
-      className={cn(
-        "grid grid-rows-[auto_1fr] place-items-center gap-1.5 text-center has-data-[slot=alert-dialog-media]:grid-rows-[auto_auto_1fr] has-data-[slot=alert-dialog-media]:gap-x-6 sm:group-data-[size=default]/alert-dialog-content:place-items-start sm:group-data-[size=default]/alert-dialog-content:text-left sm:group-data-[size=default]/alert-dialog-content:has-data-[slot=alert-dialog-media]:grid-rows-[auto_1fr]",
-        className
-      )}
-      {...props}
-    />
+    <div data-slot="alert-dialog-header" className={cn(popupParts.AlertDialogHeader.className, className)} {...props} />
   )
 }
 
 function AlertDialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div
-      data-slot="alert-dialog-footer"
-      className={cn(
-        "flex flex-col-reverse gap-2 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end",
-        className
-      )}
-      {...props}
-    />
+    <div data-slot="alert-dialog-footer" className={cn(popupParts.AlertDialogFooter.className, className)} {...props} />
   )
 }
 
@@ -94,34 +74,21 @@ function AlertDialogTitle({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof AlertDialogTitlePart>, "className"> & { readonly className?: string }) {
-  return (
-    <AlertDialogTitlePart
-      className={cn(
-        "text-lg font-semibold sm:group-data-[size=default]/alert-dialog-content:group-has-data-[slot=alert-dialog-media]/alert-dialog-content:col-start-2",
-        className
-      )}
-      {...props}
-    />
-  )
+  return <AlertDialogTitlePart className={cn(popupParts.AlertDialogTitle.className, className)} {...props} />
 }
 
 function AlertDialogDescription({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof AlertDialogDescriptionPart>, "className"> & { readonly className?: string }) {
-  return <AlertDialogDescriptionPart className={cn("text-sm text-muted-foreground", className)} {...props} />
+  return (
+    <AlertDialogDescriptionPart className={cn(popupParts.AlertDialogDescription.className, className)} {...props} />
+  )
 }
 
 function AlertDialogMedia({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div
-      data-slot="alert-dialog-media"
-      className={cn(
-        "mb-2 inline-flex size-16 items-center justify-center rounded-md bg-muted sm:group-data-[size=default]/alert-dialog-content:row-span-2 *:[svg:not([class*='size-'])]:size-8",
-        className
-      )}
-      {...props}
-    />
+    <div data-slot="alert-dialog-media" className={cn(popupParts.AlertDialogMedia.className, className)} {...props} />
   )
 }
 

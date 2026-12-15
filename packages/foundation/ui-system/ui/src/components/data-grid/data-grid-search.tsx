@@ -16,6 +16,8 @@ import type { ReactTable, RowData } from "@tanstack/react-table"
 import { ChevronDown, ChevronUp, X } from "lucide-react"
 import * as React from "react"
 
+import { gridParts } from "@inventory/ui/GridParts.data"
+import { kitActions } from "@inventory/ui/KitActions.data"
 import { Button } from "@inventory/ui/components/button"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
@@ -202,11 +204,11 @@ function DataGridSearchContentImpl<TData extends RowData>({
       ref={escape.ref}
       role="search"
       data-slot="data-grid-search"
-      className="absolute inset-e-4 top-4 z-50 flex flex-col gap-2 rounded-lg border bg-background p-2 shadow-lg transition-[opacity,translate] duration-150 starting:-translate-y-2 starting:opacity-0"
+      className={gridParts.DataGridSearchContent.className}
     >
       <div className="flex items-center gap-2">
         <Input
-          aria-label="Find in table"
+          aria-label={kitActions.FindInTable.label}
           autoComplete="off"
           autoCorrect="off"
           autoCapitalize="off"
@@ -222,7 +224,7 @@ function DataGridSearchContentImpl<TData extends RowData>({
         />
         <div className="flex items-center gap-1">
           <Button
-            aria-label="Previous match"
+            aria-label={kitActions.PreviousMatch.label}
             variant="ghost"
             size="icon"
             className="size-7"
@@ -233,7 +235,7 @@ function DataGridSearchContentImpl<TData extends RowData>({
             <ChevronUp />
           </Button>
           <Button
-            aria-label="Next match"
+            aria-label={kitActions.NextMatch.label}
             variant="ghost"
             size="icon"
             className="size-7"
@@ -243,7 +245,13 @@ function DataGridSearchContentImpl<TData extends RowData>({
           >
             <ChevronDown />
           </Button>
-          <Button aria-label="Close search" variant="ghost" size="icon" className="size-7" onClick={onClose}>
+          <Button
+            aria-label={kitActions.CloseSearch.label}
+            variant="ghost"
+            size="icon"
+            className="size-7"
+            onClick={onClose}
+          >
             <X />
           </Button>
         </div>

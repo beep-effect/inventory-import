@@ -8,6 +8,8 @@ import {
 } from "@ui-sdk/react/scroll-area"
 import { cn } from "cn"
 
+import { layoutParts } from "@inventory/ui/LayoutParts.data"
+
 // ui-sdk's Scroll Area: the browser scrolls the viewport, and each scrollbar shows under `data-visible` (by `type`,
 // "hover" by default). Children go inside the content part, never beside the scrollbars. A mounted horizontal
 // scrollbar lets the content grow as wide as it needs instead of wrapping, so `scrollbars` chooses which are mounted.
@@ -23,7 +25,7 @@ function ScrollAreaScrollbar({
     <ScrollAreaScrollbarPart
       orientation={orientation}
       className={cn(
-        "flex touch-none p-px opacity-0 transition-[opacity,color] select-none data-visible:opacity-100 motion-reduce:transition-none",
+        layoutParts.ScrollAreaScrollbar.className,
         orientation === "vertical" && "h-full w-2.5 border-l border-l-transparent",
         orientation === "horizontal" && "h-2.5 flex-col border-t border-t-transparent",
         className
@@ -48,7 +50,7 @@ function ScrollArea({
   readonly scrollbarClassName?: string
 }) {
   return (
-    <ScrollAreaPart className={cn("relative", className)} {...props}>
+    <ScrollAreaPart className={cn(layoutParts.ScrollArea.className, className)} {...props}>
       <ScrollAreaViewportPart className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1">
         <ScrollAreaContentPart>{children}</ScrollAreaContentPart>
       </ScrollAreaViewportPart>

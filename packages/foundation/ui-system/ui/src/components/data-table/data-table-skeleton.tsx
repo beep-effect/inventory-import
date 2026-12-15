@@ -2,6 +2,7 @@ import * as A from "effect/Array"
 
 import { cn } from "cn"
 
+import { tableParts } from "@inventory/ui/TableParts.data"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@inventory/ui/components/table"
 
@@ -40,7 +41,7 @@ export function DataTableSkeleton({
     <div
       data-slot="data-table-skeleton"
       role="status"
-      className={cn("flex w-full flex-col gap-2.5 overflow-auto", className)}
+      className={cn(tableParts.DataTableSkeleton.className, className)}
       {...props}
     >
       <span className="sr-only">Loading table…</span>

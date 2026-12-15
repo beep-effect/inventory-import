@@ -9,6 +9,10 @@ import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
 import { kitChoices } from "@inventory/ui/KitChoices.data"
+import { nativeParts } from "@inventory/ui/NativeParts.data"
+import { popupParts } from "@inventory/ui/PopupParts.data"
+
+const HoverCardHost = nativeParts.HoverCard.bind({ HoverCard: HoverCardPart })
 
 // ui-sdk's Hover Card: a preview that opens when the pointer rests on its trigger or keyboard focus stays on it
 // (`delay`, 600 ms by default; `closeDelay`, 300 ms). The trigger is a link (an `a`, so give it an `href`); anything
@@ -16,7 +20,7 @@ import { kitChoices } from "@inventory/ui/KitChoices.data"
 // browser's top layer in place (no portal), and the layer strips the browser's popover box, so these classes draw it.
 
 function HoverCard({ ...props }: React.ComponentProps<typeof HoverCardPart>) {
-  return <HoverCardPart {...props} />
+  return <HoverCardHost {...props} />
 }
 
 // A trigger drawn as text (`variant="text"`) is cut to one line, with the ring a keyboard user sees once the text is
@@ -52,10 +56,7 @@ function HoverCardContent({
     <HoverCardContentPart
       align={align}
       sideOffset={sideOffset}
-      className={cn(
-        "w-64 origin-(--transform-origin) rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden transition-[opacity,scale] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
-        className
-      )}
+      className={cn(popupParts.HoverCardContent.className, className)}
       {...props}
     />
   )
@@ -67,15 +68,7 @@ function HoverCardArrow({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof HoverCardArrowPart>, "className"> & { readonly className?: string }) {
-  return (
-    <HoverCardArrowPart
-      className={cn(
-        "size-2.5 rotate-45 border-border bg-popover side-bottom:border-t side-bottom:border-l side-left:border-t side-left:border-r side-right:border-b side-right:border-l side-top:border-r side-top:border-b",
-        className
-      )}
-      {...props}
-    />
-  )
+  return <HoverCardArrowPart className={cn(popupParts.HoverCardArrow.className, className)} {...props} />
 }
 
 export {

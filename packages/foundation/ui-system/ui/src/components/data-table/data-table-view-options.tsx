@@ -15,6 +15,7 @@ import { cn } from "cn"
 import { Settings2 } from "lucide-react"
 import type * as React from "react"
 
+import { tableParts } from "@inventory/ui/TableParts.data"
 import { Button } from "@inventory/ui/components/button"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { useDirection } from "@inventory/ui/components/direction"
@@ -90,7 +91,9 @@ export function DataTableViewOptions<TData extends RowData>({
         >
           <FacetedTrigger
             aria-label={labels.trigger}
-            render={<Button variant="outline" className="ms-auto" disabled={disabled} />}
+            render={
+              <Button variant="outline" className={tableParts.DataTableViewOptions.className} disabled={disabled} />
+            }
           >
             <Settings2 className="text-muted-foreground" />
             {labels.view}

@@ -4,6 +4,7 @@ import * as A from "effect/Array"
 
 import { cn } from "cn"
 
+import { tableParts } from "@inventory/ui/TableParts.data"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@inventory/ui/components/table"
 
@@ -26,7 +27,7 @@ export type FrameColumn = { readonly label?: string; readonly width?: number; re
 function Bar(props: { seed: number; right?: boolean | undefined }) {
   const n = props.seed % 3
   const width = n === 0 ? "w-2/3" : n === 1 ? "w-1/2" : "w-4/5"
-  return <Skeleton className={cn("h-3.5", width, props.right === true && "ml-auto")} />
+  return <Skeleton className={cn(tableParts.Bar.className, width, props.right === true && "ml-auto")} />
 }
 
 /**
@@ -47,7 +48,7 @@ export function DataTableFrameSkeleton(props: {
       role="status"
       aria-label={`${props.caption}, loading`}
       aria-busy="true"
-      className={cn("flex min-h-0 flex-1 flex-col px-4 pb-3 sm:px-9", props.className)}
+      className={cn(tableParts.DataTableFrameSkeleton.className, props.className)}
     >
       <div className="min-h-0 flex-1 overflow-hidden rounded-md border">
         <Table className="table-fixed" style={{ minWidth }}>

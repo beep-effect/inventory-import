@@ -29,7 +29,7 @@ describe("the kit's independent choices", () => {
     const side = kitChoices.bubbleReactionsSide
     expect(side.initial).toBe("bottom")
     expect(side.description.states[0][0]).toBe("Bottom")
-    expect(side.bind({ top: "above", bottom: "below" })).toEqual({ top: ["above"], bottom: ["below"] })
+    expect(side.bind({ top: "above", bottom: "below" })).toEqual({ top: "above", bottom: "below" })
   })
 
   it("composes the button's emphasis, target size and interaction treatment", () => {

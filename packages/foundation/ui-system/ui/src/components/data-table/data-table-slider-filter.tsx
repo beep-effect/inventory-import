@@ -25,6 +25,7 @@ import * as React from "react"
 
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
+import { tableParts } from "@inventory/ui/TableParts.data"
 import { Button } from "@inventory/ui/components/button"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { boundsDraft, oneTimer } from "@inventory/ui/components/data-table/data-table-state"
@@ -196,7 +197,7 @@ function DataTableSliderFilterContent<TData extends RowData>({
         render={
           <Button
             variant="outline"
-            className="max-w-full shrink"
+            className={tableParts.DataTableSliderFilterContent.className}
             disabled={hasNoValues && columnFilterValue === undefined}
           />
         }
