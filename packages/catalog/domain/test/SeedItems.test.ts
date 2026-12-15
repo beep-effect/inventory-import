@@ -2,7 +2,9 @@
  * The one-time seed of the items stored before the model, on the memory host: each item the store lists is created in
  * the model as the member who confirmed its import, under the version that confirm's create would have given it, an
  * item with an aisle label is then given it, an item the model held already is answered `AlreadyThere`, and a second
- * run changes nothing the first wrote. Said plainly: tests of what the seed sends, not a proof.
+ * run changes nothing the first wrote. And a take-back of the import the seeded items came from: each one the stored
+ * records no longer hold is removed from the model, on the version its row holds, and one they still hold (a changed
+ * record the take-back kept) stays. Said plainly: tests of what the seed and the take-back send, not a proof.
  *
  * @packageDocumentation
  */
@@ -15,6 +17,7 @@ import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 
@@ -30,15 +33,19 @@ import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/Confir
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
+import { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
 import { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemsBeforeTheModel } from "@inventory/catalog-domain/Item/ItemsBeforeTheModel.port"
 import { seedItems } from "@inventory/catalog-domain/Item/SeedItems.handler"
+import { takeBackSeeded } from "@inventory/catalog-domain/Item/TakeBackSeeded.handler"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+import * as RemoveItem from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
 import { CreatedOn } from "@inventory/catalog-domain/Item/values/CreatedOn.value"
 import { ItemBeforeTheModel, SeedTotals } from "@inventory/catalog-domain/Item/values/ItemBeforeTheModel.value"
+import { SeededRemoval, SeededTakeBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -88,10 +95,21 @@ const before = Effect.fn("test.before")(function* (input: {
 
 type Model = Layer.Success<ReturnType<typeof Catalog.layer>>
 
-/** The model on a memory host of its own, with the store of items before it answering `listed` for each organization. */
+/**
+ * The model on a memory host of its own, with the store of items before it answering `listed` for each organization,
+ * and the twins of its rows. `quiet` waits until every delivery the host queued has run, so `ItemRows` has written
+ * what was sent before it.
+ */
 const hosted = Effect.fn("test.hosted")(function* (
   listed: ReadonlyArray<readonly [string, ReadonlyArray<ItemBeforeTheModel>]>
-): Effect.fn.Return<Context.Context<Model | ItemsBeforeTheModel | ItemPages>, never, Scope.Scope> {
+): Effect.fn.Return<
+  {
+    readonly context: Context.Context<Model | ItemsBeforeTheModel | ItemPages | HeldItems>
+    readonly quiet: Effect.Effect<boolean>
+  },
+  never,
+  Scope.Scope
+> {
   const rows = yield* HeldItemsMemory.pipe(Layer.provideMerge(itemRowsMemory), Layer.build)
   const memory = yield* memoryOnTestClock
   const model = yield* Layer.build(
@@ -111,7 +129,16 @@ const hosted = Effect.fn("test.hosted")(function* (
     )
   })
   // The pages the twin answers from the rows `ItemRows` writes, to read what the seed stored as the Items page does.
-  return model.pipe(Context.add(ItemsBeforeTheModel, store), Context.add(ItemPages, Context.get(rows, ItemPages)))
+  const context = model.pipe(
+    Context.add(ItemsBeforeTheModel, store),
+    Context.add(ItemPages, Context.get(rows, ItemPages)),
+    Context.add(HeldItems, Context.get(rows, HeldItems))
+  )
+  const quiet = Effect.yieldNow.pipe(
+    Effect.andThen(memory.control.idle),
+    Effect.repeat({ until: (idle) => idle })
+  )
+  return { context, quiet }
 })
 
 describe("The seed of the items stored before the model", () => {
@@ -146,7 +173,7 @@ describe("The seed of the items stored before the model", () => {
         aisleLabel: null,
         row: 2
       })
-      const context = yield* hosted([
+      const { context } = yield* hosted([
         ["org_prairie", [bolt, nut, held]],
         ["org_northline", [north]]
       ])
@@ -260,6 +287,81 @@ describe("The seed of the items stored before the model", () => {
       const heldAgain = yield* stateOf("org_prairie/WSH-0003")
       expect(boltAgain).toEqual(seededBolt)
       expect(heldAgain).toEqual(keptHeld)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a take-back of their import removes each seeded item the stored records no longer hold, and keeps one they hold",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | StorageUnavailable, Scope.Scope> {
+      const bolt = yield* before({
+        id: "00000000-0000-4000-8000-000000000011",
+        sku: "BLT-0011",
+        aisleLabel: "A-3",
+        row: 2
+      })
+      const nut = yield* before({
+        id: "00000000-0000-4000-8000-000000000012",
+        sku: "NUT-0012",
+        aisleLabel: null,
+        row: 3
+      })
+      const { context, quiet } = yield* hosted([["org_prairie", [bolt, nut]]])
+      const seeded = yield* seedItems().pipe(Effect.provideContext(context))
+      expect(seeded).toEqual(SeedTotals.make({ created: 2, alreadyThere: 0, placed: 1 }))
+      yield* quiet
+
+      // The person taking the import back sends each removal; its send ids are kept to be read.
+      const dana = Actor.make({
+        organizationId: "org_prairie",
+        memberId: "mem_dana",
+        name: "Dana Whitfield",
+        role: "editor",
+        agent: O.none()
+      })
+      const sent = yield* Ref.make<ReadonlyArray<string>>([])
+      const remove = ({
+        command,
+        commandId
+      }: {
+        readonly command: RemoveItem.Command
+        readonly commandId: string
+      }): Effect.Effect<SeededRemoval> =>
+        Effect.gen(function* () {
+          yield* Ref.update(sent, (all) => A.append(all, commandId))
+          const items = yield* Item
+          const receipt = yield* items.send(command, { commandId })
+          return RemoveItem.Outcome.is.Removed(receipt.reply.outcome)
+            ? SeededRemoval.Enum.Removed
+            : SeededRemoval.Enum.Kept
+        }).pipe(
+          Effect.catch(() => Effect.succeed(SeededRemoval.Enum.Refused)),
+          Effect.provideService(CurrentActor, dana),
+          Effect.provideContext(context)
+        )
+      // The stored records hold the nut still: a changed record the take-back kept.
+      const takenBack = takeBackSeeded({
+        organizationId: OrganizationId.make("org_prairie"),
+        importId,
+        takeBack: "take-back-1",
+        stored: (keys) => Effect.succeed(A.filter(keys, (key) => key === "NUT-0012")),
+        remove
+      }).pipe(Effect.provideContext(context))
+
+      const first = yield* takenBack
+      expect(first).toEqual(SeededTakeBack.make({ removed: 1, kept: 0, refused: 0, stillStored: 1 }))
+      // The bolt is removed on the version its row holds, the edit that gave it its aisle label.
+      expect(yield* Ref.get(sent)).toEqual(["takeback-seeded/take-back-1/org_prairie/BLT-0011"])
+      const states = yield* Effect.gen(function* () {
+        const items = yield* Item
+        return [yield* items.get("org_prairie/BLT-0011"), yield* items.get("org_prairie/NUT-0012")] as const
+      }).pipe(Effect.provideContext(context))
+      expect(A.map(states, (state) => state.status)).toEqual(["Removed", "Stored"])
+
+      // Run again once `ItemRows` has written the removal: the bolt is held no more, and nothing is sent.
+      yield* quiet
+      const second = yield* takenBack
+      expect(second).toEqual(SeededTakeBack.make({ removed: 0, kept: 0, refused: 0, stillStored: 1 }))
+      expect(yield* Ref.get(sent)).toHaveLength(1)
     }, Effect.scoped)
   )
 })
