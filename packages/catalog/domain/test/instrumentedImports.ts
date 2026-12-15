@@ -9,7 +9,6 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
-import * as Struct from "effect/Struct"
 
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -44,13 +43,70 @@ export const instrumentedImports = Layer.effect(
     const readRow: ItemsOfRowShape = (input) => MutableRef.get(itemsOfRow)(input)
     const doubles = Layer.mergeAll(
       Layer.sync(ImportStore, () => {
+        const startedUpload: ImportStoreShape["startedUpload"] = imports.startedUpload
+        const beginUpload: ImportStoreShape["beginUpload"] = imports.beginUpload
+        const findUpload: ImportStoreShape["findUpload"] = imports.findUpload
+        const putChunk: ImportStoreShape["putChunk"] = imports.putChunk
+        const uploadChunks: ImportStoreShape["uploadChunks"] = imports.uploadChunks
+        const finishUpload: ImportStoreShape["finishUpload"] = imports.finishUpload
+        const discardUpload: ImportStoreShape["discardUpload"] = imports.discardUpload
+        const find: ImportStoreShape["find"] = imports.find
+        const listOpen: ImportStoreShape["listOpen"] = imports.listOpen
+        const listPast: ImportStoreShape["listPast"] = imports.listPast
+        const remove: ImportStoreShape["remove"] = imports.remove
         const decisions: ImportStoreShape["decisions"] = dual(2, (...args: Parameters<ImportStoreShape["decisions"]>) =>
           MutableRef.get(importStore).decisions(...args)
         )
+        const choices: ImportStoreShape["choices"] = imports.choices
+        const createdRows: ImportStoreShape["createdRows"] = imports.createdRows
+        const reopen: ImportStoreShape["reopen"] = imports.reopen
+        const changes: ImportStoreShape["changes"] = imports.changes
+        const table: ImportStoreShape["table"] = imports.table
+        const storedAmong: ImportStoreShape["storedAmong"] = imports.storedAmong
+        const fixed: ImportStoreShape["fixed"] = imports.fixed
         const commit: ImportStoreShape["commit"] = Effect.fn("ImportStore.commit")(
           (write: Parameters<ImportStoreShape["commit"]>[0]) => MutableRef.get(importStore).commit(write)
         )
-        return ImportStore.of(Struct.assign(imports, { decisions, commit }))
+        const takeBack: ImportStoreShape["takeBack"] = imports.takeBack
+        const failed: ImportStoreShape["failed"] = imports.failed
+        const confirmFailed: ImportStoreShape["confirmFailed"] = imports.confirmFailed
+        const history: ImportStoreShape["history"] = imports.history
+        const takeBackState: ImportStoreShape["takeBackState"] = imports.takeBackState
+        const takeBackCounts: ImportStoreShape["takeBackCounts"] = imports.takeBackCounts
+        const outcomes: ImportStoreShape["outcomes"] = imports.outcomes
+        const items: ImportStoreShape["items"] = imports.items
+        const recordDownload: ImportStoreShape["recordDownload"] = imports.recordDownload
+        return ImportStore.of({
+          recordDownload,
+          startedUpload,
+          beginUpload,
+          findUpload,
+          putChunk,
+          uploadChunks,
+          finishUpload,
+          discardUpload,
+          find,
+          listOpen,
+          listPast,
+          remove,
+          decisions,
+          choices,
+          createdRows,
+          reopen,
+          changes,
+          table,
+          storedAmong,
+          fixed,
+          commit,
+          takeBack,
+          failed,
+          confirmFailed,
+          history,
+          takeBackState,
+          takeBackCounts,
+          outcomes,
+          items
+        })
       }),
       Layer.sync(SuggestionStore, () => {
         const list: SuggestionStoreShape["list"] = dual(2, (...args: Parameters<SuggestionStoreShape["list"]>) =>

@@ -376,8 +376,8 @@
       "dup:9fc4136c:2", // the reference kinds: owned by, optionally owned by, cleared with
       // ImportStore's members, named one by one in the memory layer (Catalog.memory.ts) and in the test layer that
       // swaps two of them (catalog-domain test/instrumentedImports.ts). `laws service-shape` requires every layer to
-      // give each member as a shorthand const, never a spread of another store, so each whole layer lists all 28.
-      "dup:f2ed8fe1:2",
+      // give each member as a shorthand const, never a spread of another store, so each whole layer lists all 29.
+      "dup:c2f7957a:2",
       // The data table's search box (data-table DataTableSearch) and the kit's TableSearch, which Items still draws.
       // The decision "the new table's search box has its own narrow contract" keeps them apart: the new box takes only
       // the search's text and its change, the kit's takes a TanStack table, and TableSearch is left as it is until
