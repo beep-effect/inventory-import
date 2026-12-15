@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:14c678846e7cfea7b0fb904f4e4846641459f9a5b5947911d264dc3824e6bdb4",
+  "review_key": "similar-code:review:v1:d36d27b67c5ad8728c262fae342365a7672098367f4ff320166f8c0d9c0c47a1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnActThatChangesNothingLeavesTheImport and AnEditHoldsWhatItSaysOnlyOnTheVersionItNames are separate rules of the catalog's model: each says one thing of one command (or of one kind of act), the prover proves each on its own and the lock names each, so a failing one names what broke. They share the guard shape every rule of the model has (the command's guard, then the state's), not a behaviour."
+}

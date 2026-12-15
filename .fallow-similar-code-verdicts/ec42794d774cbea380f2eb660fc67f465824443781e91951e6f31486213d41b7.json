@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ec42794d774cbea380f2eb660fc67f465824443781e91951e6f31486213d41b7",
+  "review_key": "similar-code:review:v1:f593b9a1acd942439fc4c423644201c6d3648ea5a8be7661828425e29ce012c0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnEditHoldsWhatItSaysOnlyOnTheVersionItNames and ASecondCreateChangesNothing are separate rules of the catalog's model: each says one thing of one command (or of one kind of act), the prover proves each on its own and the lock names each, so a failing one names what broke. They share the guard shape every rule of the model has (the command's guard, then the state's), not a behaviour."
+}

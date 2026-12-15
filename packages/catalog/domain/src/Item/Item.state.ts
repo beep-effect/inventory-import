@@ -7,7 +7,6 @@
  * @packageDocumentation
  */
 
-import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 

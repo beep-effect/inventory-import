@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:98179fa3723ea67cffa9c4b7579f3d49ed8071336ae820dacbba5ddbcdc02b2a",
+  "review_key": "similar-code:review:v1:bf7cc5c1daf91389116000952b274fe70a0ded856c59f525173a654fce1db71d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnTheRowToo and AnEditHoldsWhatItSaysOnlyOnTheVersionItNames are separate rules of the catalog's model: each says one thing of one command (or of one kind of act), the prover proves each on its own and the lock names each, so a failing one names what broke. They share the guard shape every rule of the model has (the command's guard, then the state's), not a behaviour."
+}
