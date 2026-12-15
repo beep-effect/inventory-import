@@ -22,15 +22,6 @@ import { Skeleton } from "./components/skeleton.tsx"
  */
 export type PageHeaderProps = { readonly children: React.ReactNode }
 
-const headerPart = (Host: "div" | "h1") => (slot: string) => (className: string) =>
-  function HeaderPart({ children }: PageHeaderProps) {
-    return (
-      <Host data-slot={slot} className={className}>
-        {children}
-      </Host>
-    )
-  }
-
 /**
  * The top of a screen: its content (the job as the `h1`, one grey line of facts under it) and the actions at the
  * right. The content asks for 15rem before the actions may sit beside it: on a phone the actions go under it instead
@@ -38,9 +29,13 @@ const headerPart = (Host: "div" | "h1") => (slot: string) => (className: string)
  *
  * @category constructors
  */
-export const PageHeader: (props: PageHeaderProps) => React.ReactElement = headerPart("div")("page-header")(
-  screenParts.PageHeader.className
-)
+export function PageHeader(props: PageHeaderProps) {
+  return (
+    <div data-slot="page-header" className={screenParts.PageHeader.className}>
+      {props.children}
+    </div>
+  )
+}
 
 /**
  * The title and the line under it.
@@ -54,9 +49,13 @@ export type PageHeaderContentProps = { readonly children: React.ReactNode }
  *
  * @category constructors
  */
-export const PageHeaderContent: (props: PageHeaderContentProps) => React.ReactElement = headerPart("div")(
-  "page-header-content"
-)(screenParts.PageHeaderContent.className)
+export function PageHeaderContent(props: PageHeaderContentProps) {
+  return (
+    <div data-slot="page-header-content" className={screenParts.PageHeaderContent.className}>
+      {props.children}
+    </div>
+  )
+}
 
 /**
  * The job the page does, in words.
@@ -70,9 +69,13 @@ export type PageHeaderTitleProps = { readonly children: React.ReactNode }
  *
  * @category constructors
  */
-export const PageHeaderTitle: (props: PageHeaderTitleProps) => React.ReactElement = headerPart("h1")(
-  "page-header-title"
-)(screenParts.PageHeaderTitle.className)
+export function PageHeaderTitle(props: PageHeaderTitleProps) {
+  return (
+    <h1 data-slot="page-header-title" className={screenParts.PageHeaderTitle.className}>
+      {props.children}
+    </h1>
+  )
+}
 
 /**
  * The facts the line states, or `loading` while they are on their way.
@@ -121,9 +124,13 @@ export type PageHeaderActionsProps = { readonly children: React.ReactNode }
  *
  * @category constructors
  */
-export const PageHeaderActions: (props: PageHeaderActionsProps) => React.ReactElement = headerPart("div")(
-  "page-header-actions"
-)(screenParts.PageHeaderActions.className)
+export function PageHeaderActions(props: PageHeaderActionsProps) {
+  return (
+    <div data-slot="page-header-actions" className={screenParts.PageHeaderActions.className}>
+      {props.children}
+    </div>
+  )
+}
 
 /**
  * What the page already knows while its code is on its way: the title, whether it has a line, whether an action.
