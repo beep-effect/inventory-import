@@ -951,6 +951,19 @@
         "vitest": "catalog:",
       },
     },
+    "packages/foundation/modeling/kit-description": {
+      "name": "@beep/kit-description",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/foundation/modeling/lockfiles": {
       "name": "@beep/lockfiles",
       "version": "0.0.0",
@@ -1953,6 +1966,8 @@
     "@beep/jsonc": ["@beep/jsonc@workspace:packages/foundation/modeling/jsonc"],
 
     "@beep/jsonl": ["@beep/jsonl@workspace:packages/foundation/modeling/jsonl"],
+
+    "@beep/kit-description": ["@beep/kit-description@workspace:packages/foundation/modeling/kit-description"],
 
     "@beep/langextract": ["@beep/langextract@workspace:packages/foundation/capability/langextract"],
 
