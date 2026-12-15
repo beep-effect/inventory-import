@@ -60,7 +60,7 @@ export const contentWidth: Atom.Atom<number> = Atom.readable((get) => get(window
 /**
  * Whether the page's own area is narrower than `pixels`.
  *
- * @category getters
+ * @category constructors
  */
 export const contentBelowOf = perKey((pixels: number) => Atom.map(contentWidth, (width) => width < pixels))
 

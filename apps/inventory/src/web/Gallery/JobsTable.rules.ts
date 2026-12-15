@@ -20,7 +20,7 @@ import {
 /**
  * The jobs' columns: what each becomes and why on one line, and the one answer that fits it.
  *
- * @category getters
+ * @category constructors
  */
 export function jobColumns(actions: JobsTableCellActions): ReadonlyArray<RecordColumn<JobReview>> {
   return [

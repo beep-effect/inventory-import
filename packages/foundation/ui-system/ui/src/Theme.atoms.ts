@@ -101,7 +101,7 @@ export const resolvedTheme: Atom.Atom<Resolved> = Atom.readable((get) => {
  * Puts the theme on the page (the class on <html>, the bar colour) whenever it changes, while mounted. Mounted only by
  * `ThemeProvider`.
  *
- * @category constants
+ * @category programs
  */
 export const themeOnPage: Atom.Atom<void> = Atom.readable((get) => {
   get.subscribe(

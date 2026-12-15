@@ -112,7 +112,7 @@ interface ReadingFields {
 /**
  * The established flags and pick lists derived from the proposal's reading.
  *
- * @category getters
+ * @category converting
  */
 export const proposalTraits: (reading: ProposalReading) => ReadingFields = ProposalReading.match({
   Form: () => ({ ...emptyPicks, ...noSuggestion, confidence: Confidence.Enum.High, lossless: true }),

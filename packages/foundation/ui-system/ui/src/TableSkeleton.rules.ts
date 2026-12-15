@@ -16,7 +16,7 @@ import { SkeletonColumn } from "./values/SkeletonColumn.value.ts"
 /**
  * A column as a page writes it, as the data table's frame skeleton takes it: only what is given.
  *
- * @category getters
+ * @category converting
  */
 export const frameColumnOf = (input: SkeletonColumn.Encoded) => {
   const { label, width, align } = Result.getOrThrowWith(SkeletonColumn.decodeResult(input), identity)
@@ -42,7 +42,7 @@ export const loadingColumns = (count: number): ReadonlyArray<SkeletonColumn> =>
 /**
  * Columns for a table whose page has not loaded yet: widths only, as many as such a table usually has.
  *
- * @category converting
+ * @category constructors
  */
 export const someColumns = (count: number): ReadonlyArray<SkeletonColumn.Encoded> =>
   A.map(loadingColumns(count), (column) => Result.getOrThrowWith(SkeletonColumn.encodeResult(column), identity))

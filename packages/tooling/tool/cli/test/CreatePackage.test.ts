@@ -38,6 +38,9 @@ import { PackageTarget } from "../src/commands/CreatePackage/CreatePackage.schem
 import type { Tools } from "../src/commands/CreatePackage/CreatePackage.task.ts"
 import { createPackage } from "../src/commands/CreatePackage/CreatePackage.task.ts"
 import { inspectReadme } from "../src/commands/Docs/Readme.check.ts"
+import { commentPathsSpec } from "../src/commands/Laws/Comments.check.ts"
+import { LawRead } from "../src/commands/Laws/internal/budget.ts"
+import { readListed } from "../src/commands/Laws/internal/listed.ts"
 import { ModuleName } from "../src/commands/Laws/internal/moduleFoldersCode.ts"
 import type { FixtureRequest } from "./support/createPackage.ts"
 import { requestOf, requests } from "./support/createPackage.ts"
@@ -150,6 +153,20 @@ describe("create-package's first module", () => {
   ]
   const made = (encoded: FixtureRequest) => Result.getOrThrow(targetOf(requestOf(encoded)))
 
+  it("keeps repository paths out of comments in generated TypeScript", () => {
+    for (const encoded of every) {
+      const target = made(encoded)
+      for (const file of filesOf(target)) {
+        if (Str.endsWith(".ts")(file.path)) {
+          const path = `${PackageTarget.folderOf(target)}/${file.path}`
+          expect(readListed({ file: path, source: file.text }, commentPathsSpec.offsets), path).toEqual(
+            LawRead.Read({ found: [] })
+          )
+        }
+      }
+    }
+  })
+
   it("is asked of a context's web layer and a ui-system review package, as laws module-folders reads them", () => {
     expect(A.map(every, (encoded) => [encoded.family, encoded.layer, takesModules(made(encoded))])).toStrictEqual([
       ["context", "contract", false],
@@ -239,8 +256,7 @@ describe("create-package's first module", () => {
           "/**",
           " * The Prices module of the pricing context's web.",
           " *",
-          " * What the person sees there is built in this folder: its first screen or component beside this file, and its",
-          " * tests in `test/Prices/`.",
+          " * Keep the module's screens and components together, with their tests grouped by module.",
           " *",
           " * @packageDocumentation",
           " */",
@@ -258,8 +274,7 @@ describe("create-package's first module", () => {
           "/**",
           " * The Charts module of the charts package of the design system (review).",
           " *",
-          " * What the person sees there is built in this folder: its first screen or component beside this file, and its",
-          " * tests in `test/Charts/`.",
+          " * Keep the module's screens and components together, with their tests grouped by module.",
           " *",
           " * @packageDocumentation",
           " */",

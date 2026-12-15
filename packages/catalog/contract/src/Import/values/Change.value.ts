@@ -100,7 +100,7 @@ class TypedValue extends S.Opaque<TypedValue, { readonly brand: unique symbol }>
  * **Details**
  *
  * One value that differs from the file, by how it came to stand: a rule applied it, the person accepted a proposal,
- * or the person typed it. Only a value that came from a proposal has a basis and a confidence; `changeSource` and
+ * or the person typed it. Only a value the person typed has no basis and no confidence; `changeSource` and
  * `changeDecidedBy` answer who was behind it in each case.
  *
  * One value that differs from the file, and how it came to stand.

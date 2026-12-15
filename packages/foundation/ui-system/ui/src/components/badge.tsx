@@ -59,7 +59,7 @@ export {
    */
   Badge,
   /**
-   * Choose the CSS classes for a badge’s visual variant.
+   * Choose the CSS classes for a badge’s visual variant and size.
    *
    * @category converting
    */

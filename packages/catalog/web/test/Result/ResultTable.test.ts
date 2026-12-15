@@ -23,6 +23,7 @@ import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.v
 import type { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { importWords } from "@inventory/catalog-web/Import/ImportWords.data"
 import { resultBindingOf, resultRowOf } from "@inventory/catalog-web/Result/ResultTable.atoms"
 import { ResultTableOutcome, ResultTableText } from "@inventory/catalog-web/Result/ResultTable.component"
 import {
@@ -91,6 +92,22 @@ describe("where a row stands in the result's table", () => {
     ["NotImported", "Danger", "Not imported"],
     ["TakenBack", "Outline", "Taken back"]
   ]
+
+  it("keeps the import words visible with the original theme tokens", () => {
+    const tokens = {
+      Created: "bg-success text-success-foreground",
+      Updated: "bg-success text-success-foreground",
+      Already: "bg-secondary text-secondary-foreground",
+      NotImported: "bg-danger text-danger-foreground",
+      TakenBack: "border border-input bg-transparent text-foreground"
+    } satisfies Readonly<Record<OutcomeKind, string>>
+    A.forEach(pills, ([outcome]) => {
+      const html = markup(React.createElement(ResultTableOutcome, { outcome }))
+      expect(html).toContain(tokens[outcome])
+      expect(html).toContain(`>${importWords[outcome]}</span>`)
+      expect(html).not.toContain("aria-hidden")
+    })
+  })
 
   it("is the outcome's word in the outcome's tone", () => {
     A.forEach(pills, ([outcome, tone, words]) => {

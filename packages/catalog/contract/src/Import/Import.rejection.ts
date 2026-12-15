@@ -108,7 +108,8 @@ export declare namespace AlreadyImported {
  *
  * **Details**
  *
- * The confirm was made on an older draft than the one stored: somebody else decided a row or matched a column since
+ * A confirm, a download, a take-back or a remove named an older draft than the one stored, or a stored item, a
+ * comparison or a replacement its screen had seen has changed: somebody else decided a row or matched a column since
  * the screen that confirmed last read the import (storing a suggestion does not move the draft). Nothing was written, not an item and not
  * a decision: a confirm writes only what its screen showed. `revision` is where the draft is now, so the screen reads
  * the import again, shows what changed with its new totals, and the person confirms again.
@@ -274,7 +275,9 @@ export declare namespace DecisionsInConfirm {
  *
  * **Details**
  *
- * What a save, a confirm or a match was worked out against kept changing, under every try: nothing was written. It is the
+ * Nothing was written. Either a confirm's items are still being written, a take-back is still finishing, or the
+ * request is simply to be tried again; or what a save, a confirm or a match was worked out against kept changing
+ * under every try. It is the
  * import (a column matched, or, for a save of rows that waited, any save), or what the judgement of a Replace
  * or Keep-stored across a re-match read beside it (a stored item edited, replaced, created or taken back, a row an
  * earlier confirm created, a suggestion stored), or both: `reason` says which. The same limit holds in every store; the

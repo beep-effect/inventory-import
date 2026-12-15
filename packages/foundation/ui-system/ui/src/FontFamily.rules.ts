@@ -11,7 +11,7 @@ import * as Str from "effect/String"
 /**
  * A computed CSS font stack, with the browser fallback for an empty property.
  *
- * @category converting
+ * @category constructors
  */
 export const fontFamilyWithDefault = (fallback: string) =>
   S.String.pipe(

@@ -7,7 +7,6 @@
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
-import { OlderHeld } from "./OlderHeld.value.ts"
 import { StoredDecision } from "./StoredDecision.value.ts"
 import { StoredLine } from "./StoredLine.value.ts"
 import { StoredSeveral } from "./StoredSeveral.value.ts"
@@ -35,7 +34,6 @@ export class WaitingEntry extends S.Opaque<WaitingEntry, { readonly brand: uniqu
     theirs: S.Record(S.String, StoredDecision).pipe(S.OptionFromOptionalKey),
     madeOn: S.Union([S.Int, S.Record(S.String, S.Int)]),
     seen: S.Record(S.String, StoredSeveral).pipe(S.OptionFromOptionalKey),
-    held: S.Record(S.String, OlderHeld).pipe(S.OptionFromOptionalKey),
     fileName: S.OptionFromOptionalKey(S.String)
   }).pipe(
     $I.annotate("WaitingEntry", {
@@ -59,7 +57,6 @@ export declare namespace WaitingEntry {
     readonly theirs?: Readonly<Record<string, StoredDecision.Encoded>>
     readonly madeOn: number | Readonly<Record<string, number>>
     readonly seen?: Readonly<Record<string, StoredSeveral.Encoded>>
-    readonly held?: Readonly<Record<string, OlderHeld.Encoded>>
     readonly fileName?: string
   }
 }

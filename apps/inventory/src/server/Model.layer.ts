@@ -62,7 +62,7 @@ export const ModelLive = (options: { readonly production: boolean }) =>
 /**
  * What will answer a model call, in the contract's words, for `/api/v1/system/status`.
  *
- * @category getters
+ * @category converting
  */
 export const aiStatusOf = (status: ModelStatus): AiStatus =>
   ModelStatus.match(status, {
