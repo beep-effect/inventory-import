@@ -13,6 +13,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Config from "effect/Config"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -26,7 +27,17 @@ import type { SessionSources } from "../Pr/SessionSources.service.ts"
 import type { UnitChange, UnitDraft } from "./Register.rules.ts"
 import { addUnit, convertUnit, listUnits, retireUnit } from "./Register.rules.ts"
 import { StaleTip } from "./Role.errors.ts"
-import { afterStale, claim, handover, lapsesAt, release, renew, successor, whoHolds } from "./Role.rules.ts"
+import {
+  afterStale,
+  claim,
+  handover,
+  isDelegatedThread,
+  lapsesAt,
+  release,
+  renew,
+  successor,
+  whoHolds
+} from "./Role.rules.ts"
 import type { RegisterUnitId, RoleRecord } from "./Role.schema.ts"
 import { MachineName, RoleFinding, RoleHolder } from "./Role.schema.ts"
 import { RoleStore } from "./RoleStore.service.ts"
@@ -94,6 +105,11 @@ type Act = {
 const act = Effect.fn("Orchestrator.act")(function* (
   how: Act
 ): Effect.fn.Return<ReadonlyArray<RoleFinding>, never, RoleStore | Repo | SessionSources> {
+  // Provenance can resolve to the parent or fall back to the child. Check the caller before either outcome.
+  const caller = yield* Config.option(Config.schema(S.String, "T3CODE_THREAD_ID")).pipe(
+    Effect.orElseSucceed(() => O.none<string>())
+  )
+  if (O.exists(caller, isDelegatedThread)) return A.of(RoleFinding.cases.DelegatedThread.make({}))
   const store = yield* RoleStore
   const tip = yield* Effect.result(store.read)
   if (Result.isFailure(tip)) return A.of(RoleFinding.cases.StoreFailed.make({ said: tip.failure.said }))
