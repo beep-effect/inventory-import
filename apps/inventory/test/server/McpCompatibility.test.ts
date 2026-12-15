@@ -5,47 +5,52 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
 import { assertMcpListOk, assertMcpRefused } from "../../cli/src/commands/Auth/TrialOauth.task.ts"
 import { answering, sentRequests } from "../../cli/test/support/trialSite.ts"
-import { McpListResult, call, inventory, refusals, trials, oldReply, diagnostic, checkTool } from "./supported/mcp.ts"
+import { McpListResult, call, checkTool, diagnostic, inventory, oldReply, refusals, trials } from "./supported/mcp.ts"
 
 for (const trial of trials) {
   for (const fixture of ["empty", "prairie", "northline", "revoked", "removed"] as const) {
     const label = `MCP list_items newer caller -> older server ${trial.revision} ${fixture}`
     it.effect(
       label,
-      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
         const input = { origin: "https://trial.example.test", token: "synthetic", id: fixture, what: label }
         const fetch = answering({ answers: [() => oldReply(fixture)] })
         const run =
           fixture === "revoked" || fixture === "removed"
             ? assertMcpRefused({ ...input, expectedMessage: refusals[fixture].message })
             : assertMcpListOk(input)
-        yield* run.pipe(
-          Effect.provide(FetchHttpClient.layer),
-          Effect.provideService(FetchHttpClient.Fetch, fetch),
-          Effect.orDie
+        const http = yield* Layer.build(
+          FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetch)))
         )
+        yield* run.pipe(Effect.provideContext(http), Effect.orDie)
         const request = yield* A.head(sentRequests(fetch)).pipe(Effect.fromOption, Effect.orDie)
         expect(request.method, label).toBe(inventory.method)
         expect(request.url, label).toBe(input.origin + inventory.path)
-        expect(yield* Effect.promise(() => request.json()), label).toEqual(call(fixture))
+        const body = yield* Effect.promise(() => request.json())
+        expect(body, label).toEqual(call(fixture))
       })
     )
   }
 
-  it(diagnostic(trial.revision, "decoder controls"), () => {
+  it(diagnostic({ revision: trial.revision, fixture: "decoder controls" }), () => {
     const extended = { result: { content: [{ type: "text", text: "[]" }] }, optional: true }
-    expect(O.isSome(McpListResult.decode(extended))).toBe(true)
-    expect(O.isNone(McpListResult.decode(extended, { onExcessProperty: "error" }))).toBe(true)
-    const raw = diagnostic(trial.revision, "raw array")
-    expect(() => expect(O.isSome(McpListResult.decode({ result: [] })), raw).toBe(true)).toThrow(raw)
-    const renamed = diagnostic(trial.revision, "renamed tool")
-    expect(() => checkTool({ result: { tools: [{ ...inventory.listed, name: "items" }] } }, renamed)).toThrow(renamed)
+    expect(O.getOrUndefined(McpListResult.decode(extended))).toBeDefined()
+    assertNone(McpListResult.decode(extended, { onExcessProperty: "error" }))
+    const raw = diagnostic({ revision: trial.revision, fixture: "raw array" })
+    expect(() => expect(O.getOrUndefined(McpListResult.decode({ result: [] })), raw).toBeDefined()).toThrow(raw)
+    const renamed = diagnostic({ revision: trial.revision, fixture: "renamed tool" })
+    expect(() =>
+      checkTool({ body: { result: { tools: [{ ...inventory.listed, name: "items" }] } }, label: renamed })
+    ).toThrow(renamed)
   })
 }

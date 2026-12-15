@@ -106,7 +106,8 @@ import { marcus } from "./support/members.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
-import { failures, requests, previews } from "./supported/page.ts"
+import { previews, requests } from "./supported/page.ts"
+import failures from "./supported/refusals.json"
 
 layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId.make("test/model")) }))(
   "the messy sample, over the twins",
@@ -381,7 +382,7 @@ it.effect(
           )
         )
       )
-      const answer = yield* refused.ItemsPage(ItemQuery.make(requests.initial.input)).pipe(Effect.flip)
+      const answer = yield* refused.ItemsPage(ItemQuery.make(requests.initial.input)).pipe(Effect.flip, Effect.orDie)
       for (const preview of previews) {
         const label = `CatalogMemberApi ItemsPage old caller -> candidate server ${preview.revision} ${refusal._tag}`
         expect(answer, label).toMatchObject(NotSignedIn.is(refusal) ? failures.signedOut : failures.unavailable)

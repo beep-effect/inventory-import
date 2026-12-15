@@ -61,17 +61,6 @@ export const requests = {
 } as const
 
 /**
- * The model's refusal channels include a timeout waiting for ItemRows.
- *
- * @category constants
- */
-export const failures = {
-  signedOut: { _tag: "NotSignedIn", detail: { _tag: "SignIn" }, cause: "NoSession" },
-  unavailable: { _tag: "StorageUnavailable", during: "Read" },
-  waiting: { _tag: "ConsistencyTimeout", view: "ItemRows", key: "test", stream: "item", version: 1 }
-} as const
-
-/**
  * Historical replies include the empty page and exact decimal digits beyond floating point precision.
  *
  * @category constants
@@ -94,6 +83,18 @@ export class BrowserPage extends S.Opaque<BrowserPage, { readonly brand: unique 
   static readonly accepts = S.is(
     SchemaRepresentation.fromJsonSchemaDocument({ ...wire.output, dialect: "draft-2020-12" }, { patterns: "apply" })
   )
+}
+export declare namespace BrowserPage {
+  /**
+   * The page on the wire before the browser reads its items.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly data: ReadonlyArray<StoredItem.Encoded>
+    readonly pageCount: number
+    readonly total: number
+  }
 }
 
 /**

@@ -36,11 +36,13 @@ export const inventory = {
   listed: { name: "list_items", inputSchema: { type: "object", properties: {} } }
 } as const
 
-const TextBlock = S.Struct({
-  // literal-case: MCP content blocks use the lowercase wire spelling.
-  type: S.Literal("text"),
-  text: S.String
-})
+class TextBlock extends S.Opaque<TextBlock, { readonly brand: unique symbol }>()(
+  S.Struct({
+    // literal-case: MCP content blocks use the lowercase wire spelling.
+    type: S.Literal("text"),
+    text: S.String
+  })
+) {}
 
 /**
  * The list result read by the hosted caller.
@@ -51,6 +53,15 @@ export class McpListResult extends S.Opaque<McpListResult, { readonly brand: uni
   S.Struct({ result: S.Struct({ content: S.Array(TextBlock) }) })
 ) {
   static readonly decode = S.decodeUnknownOption(this)
+}
+export declare namespace McpListResult {
+  /** The JSON received by the trial client.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly result: { readonly content: ReadonlyArray<{ readonly type: "text"; readonly text: string }> }
+  }
 }
 
 /**
@@ -63,13 +74,24 @@ export class McpErrorResponse extends S.Opaque<McpErrorResponse, { readonly bran
 ) {
   static readonly decode = S.decodeUnknownOption(this)
 }
+export declare namespace McpErrorResponse {
+  /** The JSON received by the trial client.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly error: { readonly code: number; readonly message: string }
+  }
+}
 
 /**
  * The caller reads the first text block as an array before the test checks individual fields.
  *
  * @category models
  */
-export const JsonArray = S.fromJsonString(S.Array(S.Unknown)).pipe(
+export const JsonArray = S.Unknown.pipe(
+  S.Array,
+  S.fromJsonString,
   withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
 )
 
@@ -149,7 +171,7 @@ export const oldReply = (id: "empty" | keyof typeof rows | keyof typeof refusals
  *
  * @category formatting
  */
-export const diagnostic = (revision: string, fixture: string) =>
+export const diagnostic = ({ revision, fixture }: { readonly revision: string; readonly fixture: string }) =>
   `MCP list_items old caller -> candidate server ${revision} ${fixture}`
 
 /**
@@ -157,7 +179,7 @@ export const diagnostic = (revision: string, fixture: string) =>
  *
  * @category predicates
  */
-export const checkTool = (body: unknown, label: string) =>
+export const checkTool = ({ body, label }: { readonly body: unknown; readonly label: string }) =>
   expect(body, label).toMatchObject({
     result: { tools: expect.arrayContaining([expect.objectContaining(inventory.listed)]) }
   })

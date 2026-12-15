@@ -5,7 +5,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -19,15 +19,16 @@ import { NotSignedIn } from "@inventory/kernel/AccessError"
 
 import { digits } from "../support/cost.ts"
 import wire from "./supported/items-page.json"
-import { BrowserPage, acceptedRequest, failures, previews, replies, requests } from "./supported/page.ts"
+import { BrowserPage, acceptedRequest, previews, replies, requests } from "./supported/page.ts"
+import failures from "./supported/refusals.json"
 
 const generate = (label: string) => {
   const found = A.findFirst(
     CatalogMemberApi.serves,
     (member) => member.kind === "Query" && member.queryName === "ItemsPage"
   )
-  assertTrue(O.isSome(found), label)
-  const entry = found.value
+  const entry = O.getOrUndefined(found)
+  assertTrue(entry !== undefined, label)
   assertTrue(entry.kind === "Query" && entry.queryName === "ItemsPage", label)
   const rpc = entry.rpc
   expect(CatalogMemberApi.group.requests.has("ItemsPage"), label).toBe(true)
@@ -42,9 +43,9 @@ const generate = (label: string) => {
   }
 }
 
-const checkPage = (body: unknown, label: string) => {
+const checkPage = ({ body, label }: { readonly body: unknown; readonly label: string }) => {
   expect(BrowserPage.accepts(body), label).toBe(true)
-  expect(O.isSome(BrowserPage.decode(body)), label).toBe(true)
+  expect(O.getOrUndefined(BrowserPage.decode(body)), label).toBeDefined()
 }
 
 for (const preview of previews) {
@@ -54,43 +55,46 @@ for (const preview of previews) {
     const { inventory, rpc } = generate(forward + " inventory")
     expect(inventory, forward + " inventory").toMatchObject(wire)
     for (const [name, request] of R.toEntries(requests)) {
-      expect(O.isSome(S.decodeUnknownOption(rpc.payloadSchema)(request)), forward + " " + name).toBe(true)
+      expect(O.getOrUndefined(S.decodeOption(rpc.payloadSchema)(request)), forward + " " + name).toBeDefined()
     }
-    for (const [name, reply] of R.toEntries(replies)) checkPage(reply, forward + " " + name)
+    for (const [name, reply] of R.toEntries(replies)) checkPage({ body: reply, label: forward + " " + name })
   })
   it.effect(
     reverse,
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const { rpc } = generate(reverse + " inventory")
       for (const [name, request] of R.toEntries(requests)) {
-        const input = yield* ItemQuery.decodeUnknownEffect(request.input).pipe(Effect.orDie)
-        const payload = yield* S.encodeEffect(rpc.payloadSchema)({ ...request, input }).pipe(Effect.orDie)
+        const input = yield* ItemQuery.decodeUnknownEffect(request.input)
+        const payload = yield* S.encodeEffect(rpc.payloadSchema)({ ...request, input })
         expect(acceptedRequest(payload), reverse + " " + name).toBe(true)
       }
       for (const [name, reply] of R.toEntries(replies)) {
-        const page = yield* S.decodeUnknownEffect(rpc.successSchema)(reply).pipe(Effect.orDie)
-        expect(yield* S.encodeEffect(ItemPage)(page).pipe(Effect.orDie), reverse + " " + name).toEqual(reply)
+        const page = yield* S.decodeUnknownEffect(rpc.successSchema)(reply)
+        const encoded = yield* S.encodeEffect(ItemPage)(page)
+        expect(encoded, reverse + " " + name).toEqual(reply)
         expect(A.map(page.data, (item) => digits(item.unitCost))).toEqual(A.map(reply.data, (item) => item.unitCost))
       }
-      expect(O.isSome(S.decodeUnknownOption(NotSignedIn)(failures.signedOut)), reverse + " signed out").toBe(true)
-      for (const failure of [failures.unavailable, failures.waiting]) {
-        expect(O.isSome(S.decodeUnknownOption(rpc.errorSchema)(failure)), reverse + " " + failure._tag).toBe(true)
+      const refusal = yield* NotSignedIn.decodeUnknownEffect(failures.signedOut)
+      expect(refusal, reverse + " signed out").toMatchObject(failures.signedOut)
+      for (const name of ["unavailable", "waiting"] as const) {
+        const failure: unknown = failures[name]
+        expect(O.getOrUndefined(S.decodeUnknownOption(rpc.errorSchema)(failure)), reverse + " " + name).toBeDefined()
       }
     })
   )
   it(forward + " controls", () => {
     const extra = { ...replies.populated, optional: true }
-    checkPage(extra, forward + " tolerant")
-    expect(O.isNone(BrowserPage.decode(extra, { onExcessProperty: "error" }))).toBe(true)
+    checkPage({ body: extra, label: forward + " tolerant" })
+    assertNone(BrowserPage.decode(extra, { onExcessProperty: "error" }))
     for (const [name, broken] of R.toEntries({
       wrapped: { page: replies.populated },
       renamed: { items: [], total: 0, pageCount: 0 }
     })) {
       const label = forward + " " + name
-      expect(() => checkPage(broken, label)).toThrow(label)
+      expect(() => checkPage({ body: broken, label })).toThrow(label)
     }
     const label = forward + " required receipt"
-    const required = S.Struct({ input: ItemQuery, atLeast: S.Array(S.Unknown) })
-    expect(() => expect(S.is(required)(requests.initial), label).toBe(true)).toThrow(label)
+    const requiresReceipt = S.is(S.Struct({ input: ItemQuery, atLeast: S.Array(S.Unknown) }))
+    expect(() => expect(requiresReceipt(requests.initial), label).toBe(true)).toThrow(label)
   })
 }

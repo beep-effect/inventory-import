@@ -34,8 +34,8 @@ import {
   McpErrorResponse,
   McpListResult,
   call,
-  diagnostic,
   checkTool,
+  diagnostic,
   discovery,
   inventory,
   refusals,
@@ -153,7 +153,15 @@ const listItemsCall = ({
     jsonBody: call(id)
   })
 
-const checkList = (body: unknown, fixture: "empty" | keyof typeof rows, label: string) => {
+const checkList = ({
+  body,
+  fixture,
+  label
+}: {
+  readonly body: unknown
+  readonly fixture: "empty" | keyof typeof rows
+  readonly label: string
+}) => {
   const expected = fixture === "empty" ? [] : rows[fixture]
   const items = McpListResult.decode(body).pipe(
     O.flatMap((reply) => A.head(reply.result.content)),
@@ -163,21 +171,25 @@ const checkList = (body: unknown, fixture: "empty" | keyof typeof rows, label: s
   expect(O.map(items, A.length), label).toEqual(O.some(expected.length))
 }
 
-const checkReply = Effect.fnUntraced(function* (
-  response: Response,
-  id: string,
-  fixture: "empty" | keyof typeof rows | keyof typeof refusals
-): Effect.fn.Return<void, S.SchemaError> {
+const checkReply = Effect.fnUntraced(function* ({
+  response,
+  id,
+  fixture
+}: {
+  readonly response: Response
+  readonly id: string
+  readonly fixture: "empty" | keyof typeof rows | keyof typeof refusals
+}): Effect.fn.Return<void, S.SchemaError> {
   const denied = fixture === "revoked" || fixture === "removed"
   for (const trial of trials) {
-    expect(response.status, diagnostic(trial.revision, fixture)).toBe(denied ? 403 : 200)
+    expect(response.status, diagnostic({ revision: trial.revision, fixture })).toBe(denied ? 403 : 200)
   }
   const body = yield* readJson({ schema: S.Unknown, response })
   for (const trial of trials) {
-    const label = diagnostic(trial.revision, fixture)
+    const label = diagnostic({ revision: trial.revision, fixture })
     expect(body, label).toMatchObject({ jsonrpc: "2.0", id })
     if (denied) expect(McpErrorResponse.decode(body), label).toEqual(O.some({ error: refusals[fixture] }))
-    else checkList(body, fixture, label)
+    else checkList({ body, fixture, label })
   }
 })
 
@@ -252,7 +264,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           state: "dana-prairie"
         })
         const danaList = yield* listItemsCall({ site, bearer: danaToken, id: "dana-1" })
-        yield* checkReply(danaList, "dana-1", "empty")
+        yield* checkReply({ response: danaList, id: "dana-1", fixture: "empty" })
         for (const request of discovery) {
           const response = yield* callSite({
             site,
@@ -261,14 +273,14 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
             bearer: danaToken,
             jsonBody: request
           })
-          expect(response.status, diagnostic(trials[0].revision, request.method)).toBe(200)
+          expect(response.status, diagnostic({ revision: trials[0].revision, fixture: request.method })).toBe(200)
           const body = yield* readJson({ schema: S.Unknown, response })
           for (const trial of trials) {
-            const label = diagnostic(trial.revision, request.method)
+            const label = diagnostic({ revision: trial.revision, fixture: request.method })
             expect(response.status, label).toBe(200)
             expect(body, label).toMatchObject({ jsonrpc: "2.0", id: request.id })
             if (request.method === "initialize") expect(body, label).toMatchObject({ result: inventory.initialize })
-            else checkTool(body, label)
+            else checkTool({ body, label })
           }
         }
         const db = yield* D1Binding
@@ -328,7 +340,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         })
         expect(deletedConsent.status).toBe(200)
         const revoked = yield* listItemsCall({ site, bearer: danaToken, id: "dana-revoked" })
-        yield* checkReply(revoked, "dana-revoked", "revoked")
+        yield* checkReply({ response: revoked, id: "dana-revoked", fixture: "revoked" })
         const memberPrairie = yield* loginWithOrg({
           site,
           email: "mcp-member@example-works.test",
@@ -342,7 +354,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           state: "member-prairie"
         })
         const prairieOk = yield* listItemsCall({ site, bearer: prairieToken, id: "m-p-1" })
-        yield* checkReply(prairieOk, "m-p-1", "prairie")
+        yield* checkReply({ response: prairieOk, id: "m-p-1", fixture: "prairie" })
 
         const switchedNorthline = yield* callSite({
           site,
@@ -361,7 +373,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           state: "member-northline"
         })
         const northlineOk = yield* listItemsCall({ site, bearer: northlineToken, id: "m-n-1" })
-        yield* checkReply(northlineOk, "m-n-1", "northline")
+        yield* checkReply({ response: northlineOk, id: "m-n-1", fixture: "northline" })
 
         const removed = yield* callSite({
           site,
@@ -371,9 +383,9 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         })
         expect(removed.status).toBe(204)
         const removedMcp = yield* listItemsCall({ site, bearer: prairieToken, id: "m-p-2" })
-        yield* checkReply(removedMcp, "m-p-2", "removed")
+        yield* checkReply({ response: removedMcp, id: "m-p-2", fixture: "removed" })
         const northlineKept = yield* listItemsCall({ site, bearer: northlineToken, id: "m-n-2" })
-        yield* checkReply(northlineKept, "m-n-2", "northline")
+        yield* checkReply({ response: northlineKept, id: "m-n-2", fixture: "northline" })
 
         const deviceCodeRes = yield* callSite({
           site,
