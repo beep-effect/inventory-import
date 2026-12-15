@@ -9,7 +9,7 @@ import { $I } from "./internal/identity.ts"
 import { LiteralKit } from "./LiteralKit/index.ts"
 
 /**
- * The kind of a file-system entry, the words of `FileSystem.File.Type`.
+ * The kind of a file-system entry, as effect/FileSystem reports it.
  *
  * **When to use**
  *
@@ -30,7 +30,7 @@ import { LiteralKit } from "./LiteralKit/index.ts"
  * FileType.is.File("Directory") // => false
  * ```
  *
- * @category schemas
+ * @category models
  */
 // literal-case: effect/FileSystem's File.Type, which this kit must equal word for word
 export const FileType = LiteralKit([
@@ -46,21 +46,6 @@ export const FileType = LiteralKit([
   $I.annotate("FileType", { description: "The kind of a file-system entry, as effect/FileSystem reports it" })
 )
 
-/**
- * The decoded kind of a file-system entry, the same words as `FileSystem.File.Type`.
- *
- * **Example** (Take an entry's kind from effect's file info)
- *
- * ```ts
- * import type { FileType } from "@beep/schema/FileType"
- * import type * as FileSystem from "effect/FileSystem"
- *
- * const kindOf = (info: FileSystem.File.Info): FileType => info.type
- * console.log(kindOf)
- * ```
- *
- * @category models
- */
 export type FileType = typeof FileType.Type
 
 export declare namespace FileType {
