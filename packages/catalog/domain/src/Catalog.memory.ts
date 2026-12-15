@@ -41,6 +41,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Activity } from "@inventory/kernel/Activity"
 import { DownloadFact } from "@inventory/kernel/ActivityCatalog"
 import type { OrganizationId } from "@inventory/kernel/Ids"
+import { ownValue } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 
 import { Answerer } from "./Answer/Answerer.port.ts"
@@ -177,7 +178,9 @@ export const decisionLanded = Effect.fn("decisionLanded")(function* (input: {
   readonly decision: RowDecision
   readonly author: Pick<Member, "id" | "name">
 }): Effect.fn.Return<void> {
-  const json = yield* FlagsText.encodeEffect(input.decision).pipe(Effect.orDie)
+  const json = yield* FlagsText.encodeEffect(input.decision).pipe(
+    ownValue("decisionLanded: the decision could not be encoded")
+  )
   yield* Ref.update(input.memory, (state) =>
     Struct.assign(state, {
       drafts: A.map(state.drafts, (entry) => {
