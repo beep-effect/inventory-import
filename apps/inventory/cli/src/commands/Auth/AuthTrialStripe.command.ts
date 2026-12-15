@@ -456,7 +456,11 @@ const removed = Effect.gen(function* () {
  */
 export const authTrialStripeCommand = Command.make(
   "trial-stripe",
-  { phase: Flag.Literals("phase", ["available", "proof", "expire", "removed"]) },
+  {
+    phase: Flag.Literals("phase", ["available", "proof", "expire", "removed"]).pipe(
+      Flag.withDescription("Check availability, run Checkout, expire the trial, or verify removal.")
+    )
+  },
   ({ phase }) => ({ available: checkAvailable, proof: Effect.scoped(prove), expire, removed })[phase]
 ).pipe(
   Command.provide(

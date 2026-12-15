@@ -93,7 +93,7 @@ export declare namespace WebhookSecretSetting {
 }
 
 /**
- * The zero-dollar recurring price provisioned for the hosted billing trial.
+ * A Stripe price identifier for the hosted trial.
  *
  * @category models
  */

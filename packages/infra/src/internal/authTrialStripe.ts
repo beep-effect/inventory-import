@@ -31,10 +31,18 @@ const stripeKey = Effect.gen(function* () {
   return key
 })
 
-/** The checkout is optional on the auth-integration stage. */
+/**
+ * The checkout is optional on the auth-integration stage.
+ *
+ * @category constants
+ */
 export const stripeTrialRun = Config.schema(StripeRun, "AUTH_INTEGRATION_STRIPE_RUN").pipe(Config.option)
 
-/** Use the pinned Stripe resource implementations with the explicitly validated test-mode credentials. */
+/**
+ * Use the pinned Stripe resource implementations with the explicitly validated test-mode credentials.
+ *
+ * @category layers
+ */
 export const stripeTrialProviders = Layer.effect(
   Stripe.Providers,
   Provider.collection([Stripe.Product, Stripe.Price, Stripe.Customer, Stripe.WebhookEndpoint])
@@ -52,7 +60,11 @@ export const stripeTrialProviders = Layer.effect(
   Layer.orDie
 )
 
-/** Allocate Stripe's disposable test objects and bind their secrets to the site. */
+/**
+ * Allocate Stripe's disposable test objects and bind their secrets to the site.
+ *
+ * @category programs
+ */
 export const trialStripe = Effect.gen(function* () {
   const run = yield* stripeTrialRun
   if (O.isNone(run)) return O.none()
