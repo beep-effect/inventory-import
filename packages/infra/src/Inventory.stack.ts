@@ -24,8 +24,6 @@ import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare"
@@ -34,7 +32,6 @@ import * as Alchemy from "alchemy"
 import * as Output from "alchemy/Output"
 import * as Secrets from "alchemy/Secrets"
 
-import { withStatics } from "@beep/schema/SchemaUtils"
 import * as O from "@beep/utils/Option"
 
 import ModelWorker, {
@@ -52,7 +49,6 @@ import { opEnvReferences } from "./OpReferences.stack.ts"
 import {
   AuthAccessPlan,
   AuthIntegrationStageName,
-  Hostname,
   PlanSource,
   StagePlan,
   StagingAuthStore,
@@ -92,14 +88,7 @@ import {
 } from "./internal/staging.ts"
 import { stagingAuthNeonOrgVariable, stagingAuthStore, stagingAuthStorePhase } from "./internal/stagingAuthStore.ts"
 
-const DocumentationHostname = Hostname.pipe(
-  S.check(
-    S.makeFilter((name) => Str.endsWith(".beep-effect.com")(name) && name !== "inventory.beep-effect.com", {
-      expected: "DOCS_PUBLIC_HOSTNAME to be an available subdomain of beep-effect.com"
-    })
-  ),
-  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
-)
+const stagingDocsWorker = "inventory-docs-staging"
 
 /**
  * The primary and fallback models for deployed stages. The local Worker configuration uses the same pair.
@@ -638,26 +627,20 @@ export const inventory = Effect.gen(function* () {
 
   yield* httpsRedirect
 
-  const docsHost = StagePlan.guards.Staging(plan) ? yield* textOf("DOCS_PUBLIC_HOSTNAME") : O.none()
-  const docs = yield* docsHost.pipe(
-    O.map((hostname) =>
-      DocumentationHostname.decodeEffect(hostname).pipe(
-        Effect.flatMap((domain) =>
-          Cloudflare.Website.StaticSite("Documentation", {
-            cwd: path.resolve(import.meta.dirname, "../../.."),
-            command: "bun run --cwd apps/docs build",
-            outdir: "apps/docs/dist",
-            compatibility: { date: "2026-11-01" },
-            assets: { htmlHandling: "auto-trailing-slash", notFoundHandling: "none" },
-            workersDev: false,
-            domain: { name: domain, zoneName: "beep-effect.com" },
-            env: { DOCS_PUBLIC_HOSTNAME: domain }
-          })
-        )
+  const docs = staging
+    ? yield* Effect.asSome(
+        Cloudflare.Website.StaticSite("Documentation", {
+          name: stagingDocsWorker,
+          cwd: path.resolve(import.meta.dirname, "../../.."),
+          command: "bun run --cwd apps/docs build",
+          outdir: "apps/docs/dist",
+          compatibility: { date: "2026-11-01" },
+          assets: { htmlHandling: "auto-trailing-slash", notFoundHandling: "none" },
+          workersDev: true,
+          env: { DOCS_WORKERS_DEV_HOSTNAME: `${stagingDocsWorker}.inventory-import-staging.workers.dev` }
+        })
       )
-    ),
-    Effect.transposeOption
-  )
+    : O.none()
 
   return {
     stage: plan.stage,

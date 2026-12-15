@@ -7,7 +7,7 @@ description: The steps of the doc-site goal and their status.
 # Plan
 
 [SPEC](SPEC.md) holds the objective and acceptance; the [brief](../../explorations/documentation/BRIEF.md) holds the sketch and its rabbit holes.
-Status is `todo`, `doing`, `done` or `dropped`. Nothing is built yet.
+Status is `todo`, `doing`, `done` or `dropped`.
 
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
@@ -19,6 +19,9 @@ Status is `todo`, `doing`, `done` or `dropped`. Nothing is built yet.
 | 7 | Apply the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md) to step 6. The step owner deploys outside production and verifies staging. A production release still requires Benjamin. | Step 6 keeps dependencies 3, 4 and 5 | done |
 | 6 | The site in the stack | 3, 4, 5 | doing |
 
-## Blockers
+## Verification pending
 
-Step 6 awaits the security audit’s isolated staging cutover. The [deployment history](history/2026-12-04-verification.md#deployment) records the configured hostname and the outstanding verification.
+Step 2 needs the hosted workspace checks. For step 6, [Benjamin chose workers.dev only](https://github.com/beep-effect/inventory-import/pull/1940).
+After a merge to `main`, verify the automatic staging deploy and fetch the index, a module, its Markdown
+twin and the agent indexes on the isolated account. The [earlier deployment history](history/2026-12-04-verification.md#deployment)
+predates the cutover. Leave the custom hostname unset and DNS unchanged.
