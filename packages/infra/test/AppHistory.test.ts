@@ -16,6 +16,7 @@ import type * as PlatformError from "effect/PlatformError"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -50,7 +51,8 @@ const contract = Effect.gen(function* () {
   const store = yield* WorkflowDefinitions
   const missing = yield* Effect.flip(store.read(first.id, 1))
   expect(DefinitionNotFound.is(missing)).toBe(true)
-  const rejected = yield* Effect.flip(store.save(WorkflowDefinition.make({ ...first, initial: "Unknown" })))
+  const invalid = WorkflowDefinition.make(Struct.assign(first, { initial: "Unknown" }))
+  const rejected = yield* Effect.flip(store.save(invalid))
   expect(DefinitionRefused.is(rejected)).toBe(true)
   yield* store.save(first)
   const duplicate = yield* Effect.flip(store.save(first))
