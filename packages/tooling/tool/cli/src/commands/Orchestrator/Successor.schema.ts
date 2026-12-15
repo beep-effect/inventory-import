@@ -59,20 +59,9 @@ export declare namespace ModelSlug {
   export type Encoded = string
 }
 
-/**
- * The account a successor starts on when none is named: the first Claude plan, which the account pool prefers first.
- * A spent account is not a reason to name another: T3 Code moves a thread off a spent account by itself.
- *
- * @category constants
- */
-export const defaultSuccessorProvider: ProviderInstance = "claude_gmail"
-
-/**
- * The model a successor runs when none is named: the one the account pool names for Claude plans.
- *
- * @category constants
- */
-export const defaultSuccessorModel: ModelSlug = "claude-opus-5-5"
+const optionKey = S.String.check(S.isPattern(/^(?:reasoningEffort=medium|effort=medium|effort=high)?$/)).pipe(
+  S.annotateKey({ description: "The adapter option, empty for a model without effort" })
+)
 
 /**
  * One T3 thread to start in this clone: its title, its first message, and the account and model it runs on
@@ -84,6 +73,7 @@ export class ThreadOpening extends S.Opaque<ThreadOpening, { readonly brand: uni
     title: S.NonEmptyString.pipe(S.annotateKey({ description: "The thread's title" })),
     message: S.NonEmptyString.pipe(S.annotateKey({ description: "The thread's first message" })),
     provider: ProviderInstance.pipe(S.annotateKey({ description: "The provider instance the thread runs on" })),
+    option: optionKey,
     model: ModelSlug.pipe(S.annotateKey({ description: "The model the thread runs" }))
   }).pipe(
     $I.annotate("ThreadOpening", {
@@ -103,6 +93,7 @@ export declare namespace ThreadOpening {
     readonly title: string
     readonly message: string
     readonly provider: string
+    readonly option: string
     readonly model: string
   }
 }
@@ -115,6 +106,7 @@ export declare namespace ThreadOpening {
 export class SuccessorAccount extends S.Opaque<SuccessorAccount, { readonly brand: unique symbol }>()(
   S.Struct({
     provider: ProviderInstance.pipe(S.annotateKey({ description: "The provider instance the successor runs on" })),
+    option: optionKey,
     model: ModelSlug.pipe(S.annotateKey({ description: "The model the successor runs" }))
   }).pipe($I.annotate("SuccessorAccount", { description: "The account and model a successor thread is started on" }))
 ) {}
@@ -127,6 +119,7 @@ export declare namespace SuccessorAccount {
    */
   export interface Encoded {
     readonly provider: string
+    readonly option: string
     readonly model: string
   }
 }

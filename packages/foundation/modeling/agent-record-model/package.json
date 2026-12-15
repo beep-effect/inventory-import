@@ -8,6 +8,7 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
+    "./AgentRouting": "./src/AgentRouting.ts",
     "./AgentRecord": "./src/AgentRecord.errors.ts",
     "./Briefing": "./src/Briefing.schema.ts",
     "./Claim": "./src/Claim.schema.ts",

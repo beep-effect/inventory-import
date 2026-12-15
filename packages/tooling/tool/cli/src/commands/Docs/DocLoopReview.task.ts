@@ -1,5 +1,5 @@
 /**
- * The documentation lens and independent Opus verifier. Each sees only the review inputs and has no tools.
+ * The documentation lens and independent verifier. Each sees only the review inputs and has no tools.
  *
  * @packageDocumentation
  */
@@ -10,6 +10,7 @@ import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -17,6 +18,7 @@ import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { sessionEnvironment, subscriptionSession } from "@beep/agent-record-model/AgentRouting"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { UnknownValue } from "@beep/schema/Wire"
 
@@ -26,23 +28,8 @@ import { isDocReviewTarget, reviewEvidence, validateDocFindings, validateDocVerd
 import type { DocFinding, DocReviewTarget, DocVerdict } from "./DocLoopReview.schema.ts"
 import { DocFindingKind, DocLensReport, DocVerdictReport } from "./DocLoopReview.schema.ts"
 
-/**
- * The subscription model that judges each documentation finding.
- *
- * @category constants
- */
-export const docVerifierModel = "claude-opus-5-5"
 const modelPath = "docs loop"
 const unavailable = (message: string): RepoError => RepoError.make({ path: modelPath, message })
-
-const hostEnvironment = Config.all({
-  PATH: Config.option(Config.String("PATH")),
-  HOME: Config.option(Config.String("HOME")),
-  USER: Config.option(Config.String("USER")),
-  XDG_RUNTIME_DIR: Config.option(Config.String("XDG_RUNTIME_DIR")),
-  DBUS_SESSION_BUS_ADDRESS: Config.option(Config.String("DBUS_SESSION_BUS_ADDRESS")),
-  LANG: Config.option(Config.String("LANG"))
-})
 
 const automation = Config.all({
   ci: Config.option(Config.String("CI")),
@@ -74,23 +61,14 @@ const claudeProcess = Effect.fn("DocLoop.claudeProcess")(function* (call: {
   ModelRequirements
 > {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-  const environment = yield* hostEnvironment
+  const environment = yield* sessionEnvironment
   return yield* Effect.scoped(
     Effect.gen(function* () {
       const child = yield* spawner.spawn(
         ChildProcess.make("claude", call.args, {
           cwd: call.cwd,
           extendEnv: false,
-          env: {
-            PATH: O.getOrUndefined(environment.PATH),
-            HOME: O.getOrUndefined(environment.HOME),
-            USER: O.getOrUndefined(environment.USER),
-            XDG_RUNTIME_DIR: O.getOrUndefined(environment.XDG_RUNTIME_DIR),
-            DBUS_SESSION_BUS_ADDRESS: O.getOrUndefined(environment.DBUS_SESSION_BUS_ADDRESS),
-            LANG: O.getOrUndefined(environment.LANG),
-            NO_COLOR: "1",
-            CLAUDE_CODE_SAFE_MODE: "1"
-          },
+          env: environment,
           stdin: call.prompt === undefined ? "ignore" : Stream.make(call.prompt).pipe(Stream.encodeText),
           stdout: "pipe",
           stderr: "pipe"
@@ -109,22 +87,9 @@ const claudeProcess = Effect.fn("DocLoop.claudeProcess")(function* (call: {
   ).pipe(Effect.mapError((error) => unavailable(`Claude Code could not run. ${Formatter.format(error)}`)))
 })
 
-class ClaudeSubscription extends S.Opaque<ClaudeSubscription, { readonly brand: unique symbol }>()(
-  S.Struct({
-    loggedIn: S.Boolean.pipe(S.annotateKey({ description: "Whether Claude Code has an active sign-in" })),
-    authMethod: S.String.pipe(S.annotateKey({ description: "The active authentication route" })),
-    apiProvider: S.String.pipe(S.annotateKey({ description: "The service that will receive the request" }))
-  }).pipe($I.annotate("ClaudeSubscription", { description: "Claude Code's authentication status" }))
-) {
-  static readonly FromJson = S.fromJsonString(ClaudeSubscription).pipe(
-    withStatics((codec) => ({
-      decodeEffect: S.decodeEffect(codec)
-    }))
-  )
-}
-
 class ClaudeEnvelope extends S.Opaque<ClaudeEnvelope, { readonly brand: unique symbol }>()(
   S.Struct({
+    modelUsage: S.Record(S.String, S.Unknown).pipe(S.annotateKey({ description: "Models billed for this session" })),
     is_error: S.Boolean.pipe(S.annotateKey({ description: "Whether the model run failed" })),
     subtype: S.String.pipe(S.annotateKey({ description: "How the model run ended" })),
     result: S.String.pipe(
@@ -147,7 +112,7 @@ class ClaudeEnvelope extends S.Opaque<ClaudeEnvelope, { readonly brand: unique s
 // Refuses unless Claude Code is signed in with the subscription: claude.ai on the first-party service.
 const subscriptionSignIn = Effect.fn("DocLoop.subscriptionSignIn")(function* (
   cwd: string
-): Effect.fn.Return<void, ModelError, ModelRequirements> {
+): Effect.fn.Return<{ readonly args: ReadonlyArray<string>; readonly model: string }, ModelError, ModelRequirements> {
   const auth = yield* claudeProcess({ cwd, args: ["auth", "status", "--json"] }).pipe(
     Effect.timeout("30 seconds"),
     Effect.mapError((error) =>
@@ -155,17 +120,20 @@ const subscriptionSignIn = Effect.fn("DocLoop.subscriptionSignIn")(function* (
     )
   )
   if (auth.code !== 0) return yield* unavailable(`Claude Code authentication status exited ${auth.code}.`)
-  const status = yield* ClaudeSubscription.FromJson.decodeEffect(auth.stdout).pipe(
-    Effect.mapError(() => unavailable("Claude Code authentication status returned an invalid response."))
+  const help = yield* claudeProcess({ cwd, args: ["--help"] }).pipe(
+    Effect.timeout("30 seconds"),
+    Effect.mapError(() => unavailable("Unable to verify the installed isolation controls."))
   )
-  if (!status.loggedIn || status.authMethod !== "claude.ai" || status.apiProvider !== "firstParty") {
-    return yield* unavailable("The documentation loop requires the Claude Code subscription sign-in.")
-  }
+  if (help.code !== 0) return yield* unavailable("Claude Code did not report its isolation controls.")
+  const session = subscriptionSession({ auth: auth.stdout, help: help.stdout, files: false })
+  if (Result.isFailure(session)) return yield* unavailable(session.failure)
+  return session.success
 })
 
 // The structured output of a finished Claude Code run, or the refusal that names why the run gave none.
 const structuredAnswer = Effect.fn("DocLoop.structuredAnswer")(function* (run: {
   readonly purpose: string
+  readonly model: string
   readonly answer: { readonly code: number; readonly stdout: string; readonly stderr: string }
 }): Effect.fn.Return<unknown, RepoError> {
   const { purpose, answer } = run
@@ -181,6 +149,8 @@ const structuredAnswer = Effect.fn("DocLoop.structuredAnswer")(function* (run: {
   }
   if (O.isNone(envelope)) return yield* unavailable(`The ${purpose} returned invalid Claude Code JSON.`)
   const received = envelope.value
+  if (!R.has(received.modelUsage, run.model))
+    return yield* unavailable("The response did not attribute usage to the selected model.")
   if (O.isNone(received.structured_output)) {
     return yield* unavailable(`The ${purpose} returned no structured output (${received.subtype}).`)
   }
@@ -188,7 +158,7 @@ const structuredAnswer = Effect.fn("DocLoop.structuredAnswer")(function* (run: {
 })
 
 /**
- * Runs one tool-free Opus session on the Claude Code subscription and returns its structured answer, not yet decoded.
+ * Runs one tool-free session on the Claude Code subscription and returns its structured answer, not yet decoded.
  *
  * **Details**
  *
@@ -204,9 +174,9 @@ export const structuredReview = Effect.fn("DocLoop.structuredReview")(function* 
   readonly instruction: string
   readonly input: unknown
   readonly output: S.Constraint
-}): Effect.fn.Return<unknown, ModelError, ModelRequirements> {
+}): Effect.fn.Return<{ readonly payload: unknown; readonly model: string }, ModelError, ModelRequirements> {
   yield* docLoopWorkstation
-  yield* subscriptionSignIn(call.cwd)
+  const session = yield* subscriptionSignIn(call.cwd)
   const output = S.toJsonSchemaDocument(call.output)
   const outputSchema = yield* UnknownValue.FromJson.encodeEffect({ ...output.schema, $defs: output.definitions }).pipe(
     Effect.mapError(() => unavailable(`The ${call.purpose} response schema could not be encoded.`))
@@ -218,21 +188,7 @@ export const structuredReview = Effect.fn("DocLoop.structuredReview")(function* 
     cwd: call.cwd,
     prompt,
     args: [
-      "--print",
-      "--model",
-      docVerifierModel,
-      "--effort",
-      "medium",
-      "--safe-mode",
-      "--setting-sources",
-      "",
-      "--no-session-persistence",
-      "--no-chrome",
-      "--tools",
-      "",
-      "--strict-mcp-config",
-      "--mcp-config",
-      '{"mcpServers":{}}',
+      ...session.args,
       "--output-format",
       "json",
       "--json-schema",
@@ -246,7 +202,8 @@ export const structuredReview = Effect.fn("DocLoop.structuredReview")(function* 
       Cause.isTimeoutError(error) ? unavailable(`The ${call.purpose} timed out after five minutes.`) : error
     )
   )
-  return yield* structuredAnswer({ purpose: call.purpose, answer })
+  const payload = yield* structuredAnswer({ purpose: call.purpose, answer, model: session.model })
+  return { payload, model: session.model }
 })
 
 const categoryGuidance = `The documentation standard uses constructors for creation, getters for looking up without changing,
@@ -329,16 +286,16 @@ export const reviewDocTargets = Effect.fn("DocLoop.reviewTargets")(function* (in
       },
       output: S.Struct(DocLensReport.fields)
     })
-  const payload = yield* review(O.none())
+  const { payload } = yield* review(O.none())
   const first = yield* Effect.result(checkLensFindings({ targets, payload }))
   if (Result.isSuccess(first)) return first.success
   const diagnostic = O.some(first.failure)
   const corrected = yield* review(diagnostic)
-  return yield* checkLensFindings({ targets, payload: corrected })
+  return yield* checkLensFindings({ targets, payload: corrected.payload })
 })
 
 /**
- * Verifies valid findings in a new Opus session and refuses incomplete or ambiguous coverage.
+ * Verifies valid findings in a new session and refuses incomplete or ambiguous coverage.
  *
  * @category programs
  */
@@ -346,16 +303,21 @@ export const verifyDocFindings = Effect.fn("DocLoop.verifyFindings")(function* (
   readonly cwd: string
   readonly targets: ReadonlyArray<DocReviewTarget>
   readonly findings: ReadonlyArray<DocFinding>
-}): Effect.fn.Return<ReadonlyArray<DocVerdict>, ModelError, ModelRequirements> {
+}): Effect.fn.Return<
+  ReadonlyArray<{ readonly verdict: DocVerdict; readonly model: string }>,
+  ModelError,
+  ModelRequirements
+> {
   const findings = yield* validateDocFindings({ targets: input.targets, payload: { findings: input.findings } })
   if (A.isReadonlyArrayEmpty(findings)) return []
   const targets = A.filter(input.targets, (target) => A.some(findings, (finding) => finding.targetId === target.id))
-  const payload = yield* structuredReview({
+  const { payload, model } = yield* structuredReview({
     cwd: input.cwd,
     purpose: "documentation verifier",
     instruction: verifierInstruction,
     input: { targets: A.map(targets, reviewEvidence), findings },
     output: S.Struct(DocVerdictReport.fields)
   })
-  return yield* validateDocVerdicts({ findings, payload })
+  const verdicts = yield* validateDocVerdicts({ findings, payload })
+  return A.map(verdicts, (verdict) => ({ verdict, model }))
 })

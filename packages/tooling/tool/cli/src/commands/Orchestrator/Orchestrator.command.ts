@@ -16,8 +16,9 @@ import * as Flag from "effect/cli/Flag"
 
 import { example, examples } from "../../Door.data.ts"
 import type { Line } from "../../Report.schema.ts"
-import { emit } from "../../Report.schema.ts"
+import { emit, out } from "../../Report.schema.ts"
 import { PrNumber, SessionKey } from "../Pr/Provenance.schema.ts"
+import { localLaunch } from "./AgentRouting.task.ts"
 import {
   orchestratorClaim,
   orchestratorHandover,
@@ -40,13 +41,7 @@ import {
 } from "./Role.schema.ts"
 import { routeSentence } from "./Route.rules.ts"
 import { orchestratorRoute } from "./Route.task.ts"
-import {
-  ModelSlug,
-  ProviderInstance,
-  SuccessorAccount,
-  defaultSuccessorModel,
-  defaultSuccessorProvider
-} from "./Successor.schema.ts"
+import { ModelSlug, ProviderInstance } from "./Successor.schema.ts"
 import { sweepLines } from "./Sweep.rules.ts"
 import { orchestratorSweep } from "./Sweep.task.ts"
 import { tellLines } from "./Tell.rules.ts"
@@ -330,6 +325,53 @@ export const orchestratorRouteCommand = Command.make(
   example({ words: "812", does: "Prints who owns pull request 812 and the call that reaches its thread" })
 )
 
+const bindingFlag = Flag.String("binding").pipe(
+  Flag.withDescription("Report a conflict before launch if a binding harness model prevents the selected order"),
+  Flag.withSchema(ModelSlug),
+  Flag.optional
+)
+
+/**
+ * Show the route before dispatching a domain brief or starting a successor.
+ *
+ * @category programs
+ */
+export const launchPlanCommand = Command.make(
+  "launch-plan",
+  {
+    binding: bindingFlag,
+    efficiency: Flag.Boolean("efficiency").pipe(
+      Flag.withDescription("Include performance or efficiency among the requested outcomes"),
+      Flag.withDefault(false)
+    ),
+    provider: Flag.String("provider").pipe(
+      Flag.withDescription("Constrain selection to this provider instance"),
+      Flag.withSchema(ProviderInstance),
+      Flag.optional
+    ),
+    model: Flag.String("model").pipe(
+      Flag.withDescription("Constrain selection to this model"),
+      Flag.withSchema(ModelSlug),
+      Flag.optional
+    )
+  },
+  (flags) =>
+    localLaunch(flags).pipe(
+      Effect.flatMap((account) =>
+        emit<Line>(identity)([
+          out(
+            `${account.provider} ${account.model} ${account.option} · ${account.model === "claude-fable-5-2" ? "native domain" : "direct brief"}`
+          )
+        ])
+      )
+    )
+).pipe(
+  Command.withDescription(
+    "Show a new launch without sending the brief. For domain work choose the provider here before invoking the native agent. Include --efficiency for mixed performance requests."
+  ),
+  example({ words: "--efficiency", does: "Shows the route for reducing CI back-pressure" })
+)
+
 /**
  * `orchestrator sweep`.
  *
@@ -338,6 +380,7 @@ export const orchestratorRouteCommand = Command.make(
 export const orchestratorSweepCommand = Command.make(
   "sweep",
   {
+    binding: bindingFlag,
     deliver: Flag.Boolean("deliver").pipe(
       Flag.withDescription(
         "Also send the report to the T3 thread of the role's holder with `t3 thread send`, read from the record now; renews nothing. When the `t3` on disk is a newer build than the running T3 server and refuses its database, the send goes through the running server's own CLI"
@@ -349,18 +392,18 @@ export const orchestratorSweepCommand = Command.make(
         "With --deliver, the T3 Code provider instance a successor thread is started on when the lease has lapsed"
       ),
       Flag.withSchema(ProviderInstance),
-      Flag.withDefault(defaultSuccessorProvider)
+      Flag.optional
     ),
     model: Flag.String("model").pipe(
       Flag.withDescription("With --deliver, the model a successor thread runs when the lease has lapsed"),
       Flag.withSchema(ModelSlug),
-      Flag.withDefault(defaultSuccessorModel)
+      Flag.optional
     )
   },
   (flags) =>
     flags.deliver
       ? orchestratorDeliver({
-          account: SuccessorAccount.make({ provider: flags.provider, model: flags.model })
+          account: localLaunch(flags)
         }).pipe(Effect.flatMap((done) => emit<Line>(identity)(deliveryLines(done))))
       : Effect.flatMap(orchestratorSweep(), (report) => emit<Line>(identity)(sweepLines(report)))
 ).pipe(
@@ -368,13 +411,13 @@ export const orchestratorSweepCommand = Command.make(
     "Every open pull request as green, red introduced, red inherited, cancelled, conflicting, waiting on threads or running"
   ),
   Command.withDescription(
-    "Read every open pull request once (one REST list: head, body, labels), their mergeability and unresolved review threads (one GraphQL query), the workflow runs on each head (one call a head, the newest run of each workflow speaking for it), main's last push run and last night run, and the role's record, and print one line per pull request: where it stands (conflicting, red introduced, red inherited when every red job is also red on main's last push run, still running, cancelled and superseded, no run on its head, waiting on threads, or green), its owner as `orchestrator route` finds it, and the facts under that. Then the register's units not heard from for longer than the role's lease, the open pull requests per goal (a title or body naming goals/<slug>), and main's two runs. A red run's jobs are read only while main is red, at most ten a sweep; the others count as red introduced. With --deliver it then reads the role's record again and sends the report, its first line `Orchestrator sweep <instant>`, to the holder's T3 thread through the T3 CLI that T3CODE_CLI_PATH names (`t3 thread send <thread> -`, the text on standard input); an empty or released record or a lapsed lease is said and nothing is sent; a record that cannot be read, a holder with no thread, or a send the CLI refuses is said on standard error and the command fails. A lapsed lease is then filled: unless the register holds a successor row for the next generation written less than one sweep's interval ago, it writes that row (address pending) on the tip it read, without force, then starts one T3 thread in this clone with `t3 thread start --title 'Orchestrator successor (generation N)' --provider <--provider> --model <--model> . -`, whose message is `/orchestrate`, the lapsed record and its register, and the take-over procedure, then names the new thread in the row. A row write another session beat starts nothing; a start the CLI refuses is said on standard error and leaves the row pending for the next sweep after one interval. The sweep itself renews nothing, and the successor row is the only write"
+    "Read every open pull request once (one REST list: head, body, labels), their mergeability and unresolved review threads (one GraphQL query), the workflow runs on each head (one call a head, the newest run of each workflow speaking for it), main's last push run and last night run, and the role's record, and print one line per pull request: where it stands (conflicting, red introduced, red inherited when every red job is also red on main's last push run, still running, cancelled and superseded, no run on its head, waiting on threads, or green), its owner as `orchestrator route` finds it, and the facts under that. Then the register's units not heard from for longer than the role's lease, the open pull requests per goal (a title or body naming goals/<slug>), and main's two runs. A red run's jobs are read only while main is red, at most ten a sweep; the others count as red introduced. With --deliver it then reads the role's record again and sends the report, its first line `Orchestrator sweep <instant>`, to the holder's T3 thread through the T3 CLI that T3CODE_CLI_PATH names (`t3 thread send <thread> -`, the text on standard input); an empty or released record or a lapsed lease is said and nothing is sent; a record that cannot be read, a holder with no thread, or a send the CLI refuses is said on standard error and the command fails. For a lapse, select the available plan with most headroom in the first compatible tier (Astra medium, Neon, Fable medium, Opus high). Provider and model flags constrain selection together. A lapsed lease is then filled: unless the register holds a successor row for the next generation written less than one sweep's interval ago, it writes that row (address pending) on the tip it read, without force, then starts one T3 thread in this clone with `t3 thread start --title 'Orchestrator successor (generation N)' --provider <--provider> --model <--model> [--option <key=value>] . -`, whose message is `/orchestrate`, the lapsed record and its register, and the take-over procedure, then names the new thread in the row. A row write another session beat starts nothing; a start the CLI refuses is said on standard error and leaves the row pending for the next sweep after one interval. The sweep itself renews nothing, and the successor row is the only write"
   ),
   examples([
     { does: "Prints the picture of every open pull request" },
     { words: "--deliver", does: "Prints the picture and sends it to the role's holder, or starts a successor" },
     {
-      words: "--deliver --provider codex_gmail --model gpt-6.2-sol",
+      words: "--deliver --provider codex_gmail --model gpt-6.3-astra",
       does: "As --deliver, a successor on a ChatGPT plan"
     }
   ])
@@ -483,6 +526,7 @@ export const orchestratorCommand = Command.make("orchestrator").pipe(
       orchestratorHandoverCommand,
       orchestratorRegisterCommand,
       orchestratorRouteCommand,
+      launchPlanCommand,
       orchestratorSweepCommand,
       orchestratorTellCommand,
       orchestratorTimerCommand

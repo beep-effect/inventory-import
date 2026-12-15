@@ -19,22 +19,26 @@ form.
 3. Outside T3 Code, use the account's command: `claude-gmail`, `claude-pm`, `claude-oip`, `claude-krieg` (plain
    `claude`, on that plan), or `grokc <gmail|pm|oip|krieg>` (Grok Build on that Console credit pool).
 
-Order of preference: a Claude plan with usage left, then a ChatGPT plan, then the Console credits. The credits are
-for when the plans are spent or the work must be on a Claude model and no plan has usage.
+For a new launch run `bun run beep orchestrator launch-plan`. General work, including a CI assertion repair,
+starts on `gpt-6.3-astra` with `reasoningEffort=medium`, then `gemini-pro-orchestrator-neon` on
+`antigravity`. Add `--efficiency` to swap those two when an outcome includes efficiency, even in mixed work.
+CI speed, back-pressure, check selection or relevance, profiling, benchmarks, throughput, memory, bundle,
+query and cost optimization qualify. Then try `claude-fable-5-2` with `effort=medium` and
+`claude-opus-5-5` with `effort=high`.
+
+Honor pins and binding rules. Report conflicts before launch. Prefer most remaining headroom within a tier,
+count aliases once, verify stale limits and skip exhausted or incompatible routes. After plans and Antigravity,
+repeat on permitted credits only where both model and effort are verified. Console uses grokc. Wait for the
+earliest reset only if all compatible routes are spent. Report no compatible route otherwise. Never reroute
+for a bad answer or ordinary error. The isolated scheduled loops accept subscriptions only.
 
 ## When an account is spent
 
-Do nothing. T3 Code's server continues the thread on the next account: the other accounts of the same vendor, then
-the Console credits, then the other vendor. A notice on the thread says which account it left and which it is on.
-A move onto the credits or across vendors hands the thread a summary of its history, not its session: read the
-notice and re-read what you need. When every account is spent the thread resumes by itself at the earliest reset.
+T3 Code continues a running thread on a peer, then cycles through Claude plans, Console, ChatGPT plans
+and OpenAI credits from the current pool. Read the notice and recover any missing context after a summary
+handoff. The server waits for the earliest reset when all are spent. Neon is outside that recovery list.
 
 Never sign an account in or out, copy a sign-in file between machines, or route a subscription through a proxy.
-
-## Which model
-
-Claude plans and Console credits: `claude-opus-5-5`. ChatGPT plans: `gpt-6.2-sol`, effort `medium`. Another model
-is Benjamin's choice.
 
 ## A machine lacks an instance
 
