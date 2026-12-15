@@ -100,7 +100,7 @@ import type { ItemCommandsShape } from "@inventory/catalog-domain/Item/ItemComma
 import { ItemCommands } from "@inventory/catalog-domain/Item/ItemCommands.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { itemInstanceOf } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
-import type { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
@@ -1087,7 +1087,10 @@ export const ItemCommandsOverCatalog = Layer.effect(
         const headers = yield* carriedNow
         const server = yield* models.catalogServer
         const fields = yield* ItemFields.WriteFromJson.encodeEffect(fieldsOf(item))
-        const aisle = O.getOrElse(item.aisleLabel, () => "")
+        // The aisle as the item's row holds it: its schema reads a label never given as empty.
+        const { aisle } = yield* S.decodeUnknownEffect(S.Struct({ aisle: ItemRow.fields.aisle }))(
+          R.getSomes({ aisle: item.aisleLabel })
+        )
         const on = (expect: ItemRow["version"]) =>
           server.EditItem(
             { organizationId: actor.organizationId, sku, expect, fields, aisle, version: commandId },

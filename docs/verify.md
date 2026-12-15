@@ -34,7 +34,7 @@ the lock (`test/Proving.test.ts`).
 | The import's own (`Import`) | 34 | Proved for every state and every input, for each of its ten commands and for all four decisions |
 | The row's own (`Row`) | 7 | Proved, for both decisions that record on a row |
 | An act on a group's own (`Group`) | 9 | Proved, for both decisions that record on a group |
-| The item's own (`Item`) | 17 | Proved for every state and every input, for each of its five commands |
+| The item's own (`Item`) | 16 | Proved for every state and every input, for each of its five commands |
 | An act on a row (`DecideRow`) | 26 | Proved |
 | Its undo (`UndoRowStep`) | 29 | Proved |
 | An act on a group (`DecideGroup`) | 20 | Proved |
