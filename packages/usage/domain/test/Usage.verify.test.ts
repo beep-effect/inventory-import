@@ -143,9 +143,9 @@ layer(NodeServices.layer)("Usage", (it) => {
     "every rule the lock keeps of a kind a proof covers is proved, the others hold in every sequence of up to three commands, and every command can be taken",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Verify.VerifyError, FileSystem.FileSystem | Path.Path> {
       const proved = yield* lockedProved()
-      // The allowance's eight rules: one invariant and seven transitions. A rule added or taken out on purpose changes
+      // The allowance's ten rules: one invariant and nine transitions. A rule added or taken out on purpose changes
       // this number, with the lock.
-      expect(proved.length).toBe(8)
+      expect(proved.length).toBe(10)
       const report = yield* Verify.report(Usage, {
         apis: [UsageServerApi, UsageMemberApi],
         story,

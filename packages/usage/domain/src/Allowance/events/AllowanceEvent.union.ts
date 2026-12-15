@@ -1,0 +1,71 @@
+/**
+ * Every event an allowance folds, as one union told by its `_tag`: what the transition rules read to tell a call
+ * taken from a day closed. The one thing not to break: an event added to the aggregate is added here, or no rule can
+ * tell it apart.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import type { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
+
+import { $I } from "../../internal/identity.ts"
+import type { UtcDay } from "../Allowance.state.ts"
+import * as CallTaken from "./CallTaken.event.ts"
+import * as DayClosed from "./DayClosed.event.ts"
+
+/**
+ * An event an allowance folds: a call taken, or a day closed with its total
+ *
+ * **Details**
+ *
+ * The cases are told by `_tag`, read with the union's `guards`.
+ *
+ * **Example** (Tell a closing from a call)
+ *
+ * ```ts
+ * import * as DateTime from "effect/DateTime"
+ *
+ * import { OrganizationId } from "@inventory/kernel/Ids"
+ * import { AllowanceEvent } from "@inventory/usage-domain/Allowance/events/AllowanceEvent.union"
+ * import * as DayClosed from "@inventory/usage-domain/Allowance/events/DayClosed.event"
+ *
+ * const organizationId = OrganizationId.make("org_prairie")
+ * const event = DayClosed.Event.make({ organizationId, day: DateTime.makeUnsafe("2026-12-01T00:00:00Z"), calls: 3 })
+ *
+ * AllowanceEvent.guards.DayClosed(event)
+ * // => true
+ * ```
+ *
+ * @category models
+ */
+export const AllowanceEvent = S.Union([CallTaken.Event, DayClosed.Event]).pipe(
+  $I.annotate("AllowanceEvent", {
+    description: "An event an allowance folds: a call taken, or a day closed with its total"
+  }),
+  S.toTaggedUnion("_tag")
+)
+export type AllowanceEvent = typeof AllowanceEvent.Type
+export declare namespace AllowanceEvent {
+  /**
+   * The `AllowanceEvent` shape as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | {
+        readonly _tag: "CallTaken"
+        readonly organizationId: OrganizationId.Encoded
+        readonly day: UtcDay.Encoded
+        readonly by: MemberId.Encoded
+        readonly purpose: ModelCallPurpose.Encoded | "view" | "check" | "suggest"
+      }
+    | {
+        readonly _tag: "DayClosed"
+        readonly organizationId: OrganizationId.Encoded
+        readonly day: UtcDay.Encoded
+        readonly calls: number
+      }
+}

@@ -26,9 +26,10 @@ import type { ServedApis } from "./Model.route.ts"
  * - `legacyData: false` (host-12): nothing was hosted before Domain version 0 in this Worker, so the model takes over
  *   no earlier Durable Object class; its classes are its own (`Usage.AllowanceAggregate`) and claim no former name,
  *   as decision 37 ("Start empty") says of the data.
- * - `lazy` (host-11): `AllowanceToday` reads one aggregate, the allowance, and is keyed by it, so each key reads its
- *   own allowance's history the first time it is read, and a deploy that adds it, or bumps its `version`, waits on no
- *   backfill for it. A view over several sources or keyed otherwise could not be named here: the model's Layer dies
+ * - `lazy` (host-11): `AllowanceToday` and `AllowanceDays` each read one aggregate, the allowance, and are keyed by
+ *   it, so each key reads its own allowance's history the first time it is read, and a deploy that adds one, or bumps
+ *   its `version`, waits on no backfill for it. `DaysToClose`, the cron's list keyed by one value, is filled by the
+ *   deploy. A view over several sources or keyed otherwise could not be named here: the model's Layer dies
  *   with `LazyViewNeedsOneSource` (`@alchemy.run/domain/src/Model.ts`), and the deploy fills such a view.
  * - `telemetry` (host-05, host-13): a span for every event a view applies, on purpose: the allowance's view applies
  *   one event a model call. The catalog's views, which apply one event a row of a group act, are the ones to turn off
@@ -38,7 +39,7 @@ import type { ServedApis } from "./Model.route.ts"
  */
 export const usageLayerOptions = {
   legacyData: false,
-  lazy: ["AllowanceToday"],
+  lazy: ["AllowanceToday", "AllowanceDays"],
   telemetry: { views: true }
 } as const
 
