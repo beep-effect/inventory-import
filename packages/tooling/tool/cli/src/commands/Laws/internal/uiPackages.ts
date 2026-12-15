@@ -258,7 +258,7 @@ export declare namespace UiPackage {
  * O.map(ui, (entry) => entry.folder) // => O.some("packages/catalog/web/")
  * ```
  *
- * @category getters
+ * @category constructors
  */
 export const uiPackageOf = (workspace: {
   readonly dir: string

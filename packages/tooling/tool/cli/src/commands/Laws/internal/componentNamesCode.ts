@@ -233,7 +233,7 @@ export type ComponentNamesRead = LawRead<ComponentNamesAt>
 /**
  * The kind and stem of a file the law reads, from its path: none for any other file.
  *
- * **Example** (The kind and stem of a file the law reads, from its path: none for any other file)
+ * **Example** (Reading the kind and stem of a component file)
  *
  * ```ts
  * import * as O from "effect/Option"
@@ -467,7 +467,7 @@ export const namesFaultsOf = (input: {
  * Every component of a `.screen.tsx` or `.component.tsx` whose name breaks the rule, or where and why the file was not
  * read; a file of any other ending holds none.
  *
- * **Example** (Locating a component declaration in source)
+ * **Example** (Reporting a `Prefix` fault for a component in a `.component.tsx` file)
  *
  * ```ts
  * import { LawRead } from "./budget.ts"

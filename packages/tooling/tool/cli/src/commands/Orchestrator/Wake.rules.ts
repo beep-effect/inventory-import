@@ -38,7 +38,7 @@ import { SweepDelivery, SweepTarget, TimerFileState, TimerUnitFile, timerService
  * An empty record is `NoHolder`, a released one `Released`, a lease past its lapse `Lapsed`, and a held generation
  * whose holder has no T3 thread `NoThread`.
  *
- * @category combinators
+ * @category getters
  */
 export const deliveryOf = (ask: {
   readonly current: O.Option<RoleRecord>
@@ -230,7 +230,7 @@ export const timerFiles = (setting: TimerSetting): ReadonlyArray<TimerUnitFile> 
 /**
  * How a unit file on disk compares with the one install would write.
  *
- * @category combinators
+ * @category getters
  */
 export const fileStateOf = (ask: {
   readonly wanted: TimerUnitFile
