@@ -31,9 +31,9 @@ import { Collapsible, CollapsibleTrigger } from "@inventory/ui/components/collap
 import {
   Pagination,
   PaginationFirst,
-  PaginationPrevious,
+  PaginationLast,
   PaginationNext,
-  PaginationLast
+  PaginationPrevious
 } from "@inventory/ui/components/pagination"
 import { Spinner } from "@inventory/ui/components/spinner"
 
