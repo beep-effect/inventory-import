@@ -12,10 +12,8 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -103,30 +101,29 @@ layer(testAppOn(ModelsSeeding))("a take-back of an import staged before the mode
       )
 
       // One is edited on the Items page, so the take-back keeps it and names it.
-      const edited = A.head(stored)
-      assertTrue(O.isSome(edited), "expected a stored item")
+      const edited = yield* Effect.fromOption(A.head(stored))
       yield* client.items
         .edit({
-          params: { id: pageIdOf({ organizationId: "org_prairie", sku: edited.value.sku }) },
-          payload: ItemEdit.make(Struct.assign(edited.value, { name: `${edited.value.name}, edited` }))
+          params: { id: pageIdOf({ organizationId: "org_prairie", sku: edited.sku }) },
+          payload: ItemEdit.make(Struct.assign(edited.value, { name: `${edited.name}, edited` }))
         })
         .pipe(marcus)
 
       yield* client.imports.takeBack({ params: { id }, payload: takeBackOf(confirmed) }).pipe(marcus)
       const left = yield* storedItems("org_prairie")
-      expect(A.map(left, (item) => item.sku)).toEqual([edited.value.sku])
+      expect(A.map(left, (item) => item.sku)).toEqual([edited.sku])
       // The Items page shows what is stored: the edited item, and none of those the take-back removed.
       const after = yield* itemsPage()
-      expect(after).toEqual([edited.value.sku])
+      expect(after).toEqual([edited.sku])
 
       // The kept item then leaves D1 with no removal sent to the model, as a removal that failed leaves it: the Items
       // page still lists it, until the next seed run removes it from the model.
       const sql = yield* SqlClient.SqlClient
-      yield* sql`DELETE FROM item WHERE organizationId = 'org_prairie' AND sku = ${edited.value.sku}`
+      yield* sql`DELETE FROM item WHERE organizationId = 'org_prairie' AND sku = ${edited.sku}`
       const storedAfter = yield* storedItems("org_prairie")
       expect(storedAfter).toEqual([])
       const listedBeforeRepair = yield* itemsPage()
-      expect(listedBeforeRepair).toEqual([edited.value.sku])
+      expect(listedBeforeRepair).toEqual([edited.sku])
       const repaired = yield* seedNow
       expect([repaired.removed, repaired.created]).toEqual([1, 0])
       const listedAfterRepair = yield* itemsPage()

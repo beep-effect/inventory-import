@@ -258,10 +258,10 @@ export const ModelsSeeding = Layer.unwrap(
 export const seedNow: Effect.Effect<SeedTotals, StorageUnavailable> = Effect.suspend(() =>
   seeding.pipe(
     MutableRef.get,
-    O.match({
-      onNone: () => Effect.die(Invariant.make({ message: "seedNow runs only in an app built with ModelsSeeding" })),
-      onSome: identity
-    })
+    Effect.fromOption,
+    Effect.mapError(() => Invariant.make({ message: "seedNow runs only in an app built with ModelsSeeding" })),
+    Effect.orDie,
+    Effect.flatten
   )
 )
 

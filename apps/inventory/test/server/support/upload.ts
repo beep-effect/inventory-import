@@ -116,8 +116,9 @@ export const stagedBeforeTheModel = Effect.fn("stagedBeforeTheModel")(function* 
     discard: true
   })
   const store = yield* ImportStore
-  const pending = yield* store.findUpload(begun.id, member)
-  assertTrue(O.isSome(pending), "expected the upload's pieces stored in D1")
-  yield* store.finishUpload(pending.value, member, needsAtStart({ table, itemsOf: itemsOfRow }))
+  const found = yield* store.findUpload(begun.id, member)
+  // The upload's pieces are stored in D1: a test that finds none has a broken upload, not a refusal to check.
+  const pending = yield* Effect.fromOption(found).pipe(Effect.orDie)
+  yield* store.finishUpload(pending, member, needsAtStart({ table, itemsOf: itemsOfRow }))
   return begun.id
 })

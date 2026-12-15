@@ -128,8 +128,13 @@ const hosted = Effect.fn("test.hosted")(function* (
     )
   )
   const byOrganization = HashMap.fromIterable(listed)
-  const instanceOf = (organizationId: string, source: ItemBeforeTheModel): string =>
-    `${organizationId}/${skuKey(source.item)}`
+  const instanceOf = ({
+    organizationId,
+    source
+  }: {
+    readonly organizationId: string
+    readonly source: ItemBeforeTheModel
+  }): string => `${organizationId}/${skuKey(source.item)}`
   // The instances the stored records no longer hold.
   const lost = yield* Ref.make(HashSet.empty<string>())
   const heldItems = Context.get(rows, HeldItems)
@@ -141,7 +146,7 @@ const hosted = Effect.fn("test.hosted")(function* (
       const gone = yield* Ref.get(lost)
       return A.filter(
         byOrganization.pipe(HashMap.get(organizationId), O.toArray, A.flatten),
-        (source) => !HashSet.has(gone, instanceOf(organizationId, source))
+        (source) => !HashSet.has(gone, instanceOf({ organizationId, source }))
       )
     }),
     // The seed's copies, as `ItemRows` wrote them, of the items the records lost.

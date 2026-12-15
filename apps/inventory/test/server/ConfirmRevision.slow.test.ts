@@ -114,7 +114,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([messy], "items_messy.csv")) }).pipe(marcus)
       const params = { id: staged.id }
-      const confirmOf = (view: ImportView, set: ConfirmRequest["set"]) =>
+      const confirmOf = ({ view, set }: { readonly view: ImportView; readonly set: ConfirmRequest["set"] }) =>
         client.imports
           .commit({
             params,
@@ -148,19 +148,19 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       expect(theirs).toBe(1)
 
       // Marcus confirms the picture he has: it is refused as moved on.
-      const refused = yield* Effect.flip(confirmOf(staged, {}))
+      const refused = yield* Effect.flip(confirmOf({ view: staged, set: {} }))
       expect(DraftMoved.is(refused) ? refused.revision : refused).toBe(staged.revision)
       const still = yield* nothingWritten(["row-55"])
 
       // On the newer picture he confirms with a decision of his own he had not sent: refused, it is saved first.
-      const carried = yield* Effect.flip(confirmOf(still, undoUnit))
+      const carried = yield* Effect.flip(confirmOf({ view: still, set: undoUnit }))
       expect(DecisionsInConfirm.is(carried)).toBe(true)
       yield* nothingWritten(["row-55"])
 
       // He sends his decision as the screen sends an act, reads the picture with it and confirms that: both rows go in.
       yield* savedBy({ who: Members.marcus, id: staged.id, set: undoUnit })
       const newest = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
-      const confirmed = yield* confirmOf(newest, {})
+      const confirmed = yield* confirmOf({ view: newest, set: {} })
       const resultOption = confirmed.result
       assertTrue(O.isSome(resultOption), "expected result to be present")
       const result = resultOption.value

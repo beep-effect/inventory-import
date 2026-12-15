@@ -9,7 +9,6 @@
   "apps/inventory/test/server/Imports.slow.test.ts": 8,
   "apps/inventory/test/server/ImportsTwin.test.ts": 4,
   "apps/inventory/test/server/LongReasons.slow.test.ts": 4,
-  "apps/inventory/test/server/ModelFallback.slow.test.ts": 1,
   "apps/inventory/test/server/Observability.test.ts": 1,
   "apps/inventory/test/server/People.slow.test.ts": 1,
   "apps/inventory/test/server/Reference.test.ts": 1,
