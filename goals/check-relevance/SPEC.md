@@ -71,7 +71,7 @@ billed minutes, and most of that waste is already held by [check-selection](../c
       a reached job, the whole-tree column, and the week's share against the line.
 - [x] The "before" week is written in PLAN from that command.
 - [x] The report of the 20 pull requests of report 05 agrees with its tables on #1436 and #1438, or says why not.
-- [ ] `bun run beep check history` shows the changed paths of a `check:changed` run made after step 1, and the
+- [x] `bun run beep check history` shows the changed paths of a `check:changed` run made after step 1, and the
       report prints a week of local runs.
 - [ ] A pull request that changes only `.oxlintrc.json` runs the lint tasks and no test, build or proof, after
       `bun run beep check replay` printed 0 for the rule: read from its run.
@@ -79,7 +79,7 @@ billed minutes, and most of that waste is already held by [check-selection](../c
       run-everything list by name. One in neither still runs everything, and the report names it.
 - [ ] A pull request that changes one file under `goals/` starts one runner besides the hold check, and neither the
       preview nor the Fallow audit takes one: read from its checks.
-- [ ] A pull request that changes the app starts the preview, and one that changes code starts the Fallow audit, as
+- [x] A pull request that changes the app starts the preview, and one that changes code starts the Fallow audit, as
       before: read from their checks.
 - [ ] The weekly step ran once on a week made to exceed the line on purpose and opened the issue naming the jobs.
 - [ ] The "after" week is at most 10% irrelevant, and its documents-only changes cost at most 5 billed minutes
