@@ -18,7 +18,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * The staged rows copied between the worker and the page.
+ *
  *
  * @category models
  */

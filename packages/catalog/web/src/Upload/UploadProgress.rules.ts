@@ -15,7 +15,7 @@ import { RowEstimate } from "./values/RowEstimate.value.ts"
 /**
  * A number with its noun: "1 row", "1,200 rows".
  *
- * @category getters
+ * @category formatting
  */
 export const count: {
   /**

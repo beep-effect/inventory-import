@@ -18,7 +18,7 @@ import { harnessWords } from "./EditWords.data.ts"
  * or no turned over, the next of a list of values (round to the first), a text with "(theirs)" after it. None for a
  * value it has no rule for (a blank, a decimal, a day, a value not of the column's own).
  *
- * @category getters
+ * @category constructors
  */
 export const theirValue: {
   /**

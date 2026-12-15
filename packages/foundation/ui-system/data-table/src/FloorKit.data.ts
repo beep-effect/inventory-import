@@ -53,7 +53,7 @@ const numeric = {
  * compiler, and the filters are widened to every input of today's comparisons the row allows ("is" and "is not" by
  * `Exact`, the strict bounds by `Range` and `DateRange`, a quick facet where values repeat).
  *
- * @category constructors
+ * @category constants
  */
 export const floorKit = Kit.byDataType({
   Boolean: {

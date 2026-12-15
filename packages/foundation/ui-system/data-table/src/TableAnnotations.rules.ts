@@ -90,7 +90,7 @@ const fromTableAnnotation: {
  *
  * The row declares any values it already supplies as fields. This path adds no named derivations.
  *
- * @category getters
+ * @category converting
  */
 export const definitionFromAnnotations: {
   /**

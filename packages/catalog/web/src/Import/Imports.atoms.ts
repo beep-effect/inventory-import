@@ -143,7 +143,7 @@ export const removeImportOf = perKey((id: ImportId) =>
  * revision the tab already holds, like every other answer put in place: the list the card comes from can be behind
  * what the import's own screens have since been told.
  *
- * @category constants
+ * @category programs
  */
 export const giveView = Atom.fnSync((view: ImportView, get) => {
   putView({ registry: get.registry, view })
@@ -286,7 +286,7 @@ export const sendColumnMatchOf = perKey((id: ImportId) =>
  * Opens a confirmed import's review again (to fix what was not imported): its new view is put in place at once, and
  * the lists of open and past imports and the audit trail are asked again.
  *
- * @category constants
+ * @category programs
  */
 export const reopenImport = apiRuntime.fn<ImportId>()(
   Effect.fnUntraced(function* (
@@ -305,7 +305,7 @@ export const reopenImport = apiRuntime.fn<ImportId>()(
  * Takes a confirmed import back: its new view is put in place at once, and the Items page is asked again when the
  * take-back's items have left.
  *
- * @category constants
+ * @category programs
  */
 export const takeBackImport = apiRuntime.fn<ImportView>()(
   Effect.fnUntraced(function* (
@@ -332,7 +332,7 @@ export const takeBackImport = apiRuntime.fn<ImportView>()(
  * pass on that import still runs. Nothing the pass makes changes a row: each suggestion waits for the person. The
  * press names no read: what a pass made arrives when the pass ends, which the import's status says.
  *
- * @category constructors
+ * @category programs
  */
 export const sendSuggestionAskOf = perKey((_id: ImportId) =>
   catalogModel.command<RecordSuggestion.Command>()(

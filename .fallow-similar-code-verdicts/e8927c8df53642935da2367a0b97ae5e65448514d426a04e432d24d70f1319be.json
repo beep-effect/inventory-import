@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e8927c8df53642935da2367a0b97ae5e65448514d426a04e432d24d70f1319be",
+  "review_key": "similar-code:review:v1:02efc859cda5a26eaa3137060cf24bdc8571d3fd47097ca8be6638b6fe1734cf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableSliderFilter in @inventory/data-table is a controlled filter taking Option bounds/value/unit, locale, KeptBounds, and a readable validator, whereas DataTableSliderFilterContent in @inventory/ui reads and mutates a TanStack Column directly with getFacetedRange, columnDef.meta, and DEV manualFiltering warnings."
+}

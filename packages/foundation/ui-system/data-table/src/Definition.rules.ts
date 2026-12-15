@@ -309,7 +309,7 @@ const editProblems: {
 /**
  * Holds a definition against its row and kit and collects every incompatibility.
  *
- * @category predicates
+ * @category constructors
  */
 export const checkDefinition: {
   /**

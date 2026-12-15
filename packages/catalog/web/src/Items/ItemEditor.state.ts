@@ -151,7 +151,7 @@ export declare namespace Intent {
 /**
  * The editor starts closed.
  *
- * @category constructors
+ * @category constants
  */
 export const initial = State.cases.Closed.make({})
 
