@@ -11,7 +11,6 @@ import * as ErrorReporter from "effect/ErrorReporter"
 import type * as LogLevel from "effect/LogLevel"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
-import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
@@ -42,7 +41,6 @@ import { DownloadRequest, RemoveRequest, ReviewDownloadRequest, TakeBackRequest 
 import { ChangeRecord } from "./Import/values/ChangeRecord.value.ts"
 import { PastImport } from "./Import/values/PastImport.value.ts"
 import { ItemEdit } from "./Item/Item.read.ts"
-import { ItemFacets, ItemPage } from "./Item/ItemQuery.payload.ts"
 import { ItemQuery } from "./Item/values/ItemQuery.value.ts"
 import { StoredItem } from "./Item/values/StoredItem.value.ts"
 import { StagingOutcome } from "./Staging/FileProblem.read.ts"
@@ -471,8 +469,9 @@ export declare namespace EditRejection {
 
 /**
  * The items an organization has. Items are created by confirming an import; an editor can change one afterwards,
- * which also means the import that created it can no longer take it back. Every item by SKU is the catalog's model's
- * question `ItemsBySku`, not an endpoint here.
+ * which also means the import that created it can no longer take it back. The Items page's table, its filters' values
+ * and every item by SKU are the catalog's model's questions (`ItemsPage`, `ItemFacets`, `ItemsBySku`), not endpoints
+ * here: only the edit is.
  *
  * @category models
  */
@@ -480,25 +479,10 @@ export declare namespace EditRejection {
 export class ItemsApi extends HttpApiGroup.make("items")
   .add(
     // literal-case: HttpApi accessor name
-    HttpApiEndpoint.get("page", "/page", { query: ItemQueryParams, success: ItemPage })
-      .annotate(HttpApi.RedactedNames, { query: typedItemQueryParams })
-      .annotate(OpenApi.Summary, "One page of items, sorted and filtered")
-      .annotate(
-        OpenApi.Description,
-        "One page of the items, sorted and filtered in SQL: what the Items table shows. `sort` and `filters` travel as JSON text in the address; `search` finds every word in any order. Any member may read it."
-      ),
-    // literal-case: HttpApi accessor name
-    HttpApiEndpoint.get("facets", "/facets", { success: ItemFacets })
-      .annotate(OpenApi.Summary, "What the item filters can offer")
-      .annotate(
-        OpenApi.Description,
-        "What the table's filters can offer: the units in use, and the range of quantities and prices. Any member may read it."
-      ),
-    // literal-case: HttpApi accessor name
     HttpApiEndpoint.put("edit", "/:id", {
       params: {
         id: ItemId.annotateKey({
-          description: "The item's id, as `items.page` gives it (`id`)"
+          description: "The item's id, as the catalog model's query `ItemsPage` gives it (`id`)"
         })
       },
       payload: ItemEdit,
