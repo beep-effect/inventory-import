@@ -65,7 +65,7 @@ export class ComponentDescription extends S.Opaque<ComponentDescription, { reado
     .check(
       S.makeFilter(
         ({ accessibility, words }) =>
-          accessibility._tag !== "Named" ||
+          !Accessibility.guards.Named(accessibility) ||
           A.some(words, ([slot]) => slot === accessibility.slot) ||
           "The accessible name must refer to a localized word"
       )
@@ -76,6 +76,7 @@ export class ComponentDescription extends S.Opaque<ComponentDescription, { reado
       })
     )
 ) {
+  static readonly accessibility = Accessibility.cases
   static readonly decodeUnknownOption = S.decodeUnknownOption(this, { onExcessProperty: "error" })
   static readonly encodeOption = S.encodeOption(this)
 
@@ -86,7 +87,7 @@ export class ComponentDescription extends S.Opaque<ComponentDescription, { reado
     )
 
   static readonly accessibleName = ({ accessibility, words }: ComponentDescription) =>
-    accessibility._tag === "Named"
+    Accessibility.guards.Named(accessibility)
       ? O.map(
           A.findFirst(words, ([slot]) => slot === accessibility.slot),
           ([, phrase]) => phrase

@@ -6,8 +6,12 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import { ComponentDescription } from "../src/ComponentDescription.schema.ts"
+
+const { Content, Decorative, Named, Native } = ComponentDescription.accessibility
+const label = Named.make({ slot: "Open" })
 
 const control: ComponentDescription.Encoded = {
   name: "Disclosure",
@@ -17,7 +21,7 @@ const control: ComponentDescription.Encoded = {
     ["Closed", []],
     ["Expanded", ["accent", "accent-foreground"]]
   ],
-  accessibility: { _tag: "Named", slot: "Open" }
+  accessibility: label
 }
 
 describe("ComponentDescription", () => {
@@ -36,8 +40,8 @@ describe("ComponentDescription", () => {
     expect(ComponentDescription.accessibleName(entry)).toEqual(O.some("Ouvrir le menu"))
   })
 
-  it.each(["Content", "Native", "Decorative"])("allows %s without a word set", (_tag) => {
-    const entry = { ...control, accessibility: { _tag }, words: [] }
+  it.each([Content.make({}), Native.make({}), Decorative.make({})])("allows %j without a word set", (accessibility) => {
+    const entry = { ...control, accessibility, words: [] }
     const decoded = ComponentDescription.decodeUnknownOption(entry)
     expect(O.isSome(decoded)).toBe(true)
     expect(O.flatMap(decoded, ComponentDescription.accessibleName)).toEqual(O.none())
@@ -64,9 +68,9 @@ describe("ComponentDescription", () => {
       ]
     },
     { words: [["Other", "Open"]] },
-    { accessibility: { _tag: "Named" } },
-    { accessibility: { _tag: "Decorative", slot: "Open" } },
-    { accessibility: { _tag: "Unknown" } },
+    { accessibility: Struct.omit(label, ["slot"]) },
+    { accessibility: { ...Decorative.make({}), slot: "Open" } },
+    { accessibility: O.none() },
     { children: { type: "span" } },
     { words: [["Open", () => "Open"]] }
   ])("refuses an inconsistent description %j", (change) => {
