@@ -2,17 +2,20 @@ import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as Str from "effect/String"
-import * as HttpApiClient from "effect/http-api/HttpApiClient"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
+import * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 
-import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
+import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
+import { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 
-import { Api } from "../../../src/api/v1/Api.contract.ts"
 import { sendTraceContext, traceContextGate } from "../../../src/web/Telemetry/TraceContext.layer.ts"
 import { recordingTracer } from "../../server/support/spans.ts"
 
@@ -64,43 +67,49 @@ it.effect(
   })
 )
 
+// The Items page's search is the catalog's model's query `ItemsPage`, sent by the model's client in a request's body:
+// no span of that client, nor of the HTTP request under it, may hold the words or a filter's value.
 it.effect(
-  "keeps Items search and filters off all browser HTTP span attributes",
+  "keeps Items search and filters off every span of the model's client",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const recording = recordingTracer()
-    const requests = A.empty<string>()
+    const paths = A.empty<string>()
     const httpClient = HttpClient.make((request, url) =>
       Effect.sync(() => {
-        requests.push(url.search)
-        return HttpClientResponse.fromWeb(
-          request,
-          new Response('{"data":[],"total":0,"pageCount":0}', { headers: { "content-type": "application/json" } })
-        )
+        paths.push(url.pathname)
+        // An empty answer: the call fails once it has been sent, which is all this test asks of it.
+        return HttpClientResponse.fromWeb(request, new Response("", { status: 200 }))
       })
     )
+    // The page's session middleware adds the page member's header; here the request goes on as it is.
+    const session = RpcMiddleware.layerClient(Session, ({ next, request }) => next(request))
     const search = "synthetic-search-example"
     const filter = "synthetic-filter-example"
-    const page = yield* Effect.gen(function* () {
-      const client = yield* HttpApiClient.makeWith(Api, { httpClient, baseUrl: "https://app.example.test" })
-      return yield* client.items.page({
-        query: ItemQueryParams.make({
+    const answered = yield* Effect.gen(function* () {
+      const client = yield* CatalogMemberApi.clientHttp("https://app.example.test/api/model/catalog/member")
+      return yield* client.ItemsPage(
+        ItemQuery.make({
           page: 1,
           perPage: 20,
-          sort: [],
-          filters: [{ id: "name", value: filter, variant: "text", operator: "iLike" }],
+          sorting: [],
+          filters: [ItemFilter.make({ id: "name", value: filter, variant: "text", operator: "iLike" })],
           joinOperator: "and",
           search
         })
-      })
-    }).pipe(Effect.withTracer(recording.tracer), Effect.orDie)
-    expect(page.data).toEqual([])
-    expect(requests).toEqual([expect.stringContaining(search)])
-    expect(requests).toEqual([expect.stringContaining(filter)])
+      )
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(session),
+      Effect.provideService(HttpClient.HttpClient, httpClient),
+      Effect.withTracer(recording.tracer),
+      Effect.exit
+    )
+    expect(Exit.isFailure(answered)).toBe(true)
+    expect(paths).toEqual(["/api/model/catalog/member"])
     const lines = A.flatMap(recording.spans(), (span) =>
       A.map(A.fromIterable(span.attributes), ([key, value]) => `${key}=${String(value)}`)
     )
+    expect(A.isReadonlyArrayNonEmpty(lines)).toBe(true)
     expect(A.filter(lines, (line) => Str.includes(search)(line) || Str.includes(filter)(line))).toEqual([])
-    expect(lines).toContainEqual(expect.stringContaining("search=REDACTED"))
-    expect(lines).toContainEqual(expect.stringContaining("filters=REDACTED"))
   })
 )

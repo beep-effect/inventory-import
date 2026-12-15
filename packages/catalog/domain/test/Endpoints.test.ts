@@ -49,7 +49,8 @@ import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewF
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { SuggestionAnswer } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
-import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
@@ -74,7 +75,7 @@ import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
 import type { ItemCommandsShape } from "@inventory/catalog-domain/Item/ItemCommands.port"
 import { ItemCommands } from "@inventory/catalog-domain/Item/ItemCommands.port"
-import type { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
+import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
@@ -82,7 +83,6 @@ import { Forbidden } from "@inventory/kernel/AccessError"
 import { activityActionWord } from "@inventory/kernel/Activity"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { InstrumentedImports, instrumentedImports } from "./instrumentedImports.ts"
@@ -100,6 +100,16 @@ import {
   takeBackPress
 } from "./support.ts"
 
+/** The store's query for the parameters the Items page's address carried. */
+const queryOf = (params: ItemQueryParams): ItemQuery =>
+  ItemQuery.make({
+    page: params.page,
+    perPage: params.perPage,
+    sorting: params.sort,
+    filters: params.filters,
+    joinOperator: params.joinOperator,
+    search: params.search
+  })
 const withCrypto = <A, E>(memory: Layer.Layer<A, E>) => Layer.mergeAll(memory, SecureRandom.layerWebCrypto)
 const App = withCrypto(catalogMemory)
 /** Runs `effect`, which must be refused, and expects the refusal to be of `kind`. */
@@ -319,6 +329,7 @@ describe("an import, over the twins", () => {
         const crate = O.getOrThrow(A.findFirst(stored, (item) => item.sku === "AAA-0001"))
         const edit = ItemEdit.make({
           revision: crate.revision,
+          sku: crate.sku,
           name: "Oak Crate, large",
           description: crate.description,
           category: crate.category,
@@ -853,14 +864,15 @@ layer(App)("stock-only edits", (it) => {
   )
 })
 
-layer(App)("an item's edit, told to the catalog's model", (it) => {
+layer(App)("an item's edit, sent to the catalog's model", (it) => {
   it.effect(
-    "tells the model of an edit the store wrote, once, as the item is after it, and of nothing the store did not write",
+    "the model decides an edit and answers the item, D1's row follows what it took, and nothing it refused",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | Effect.Error<ReturnType<typeof stage>>
       | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
       | Effect.Error<ReturnType<Effect.Success<typeof itemsEndpoints>["edit"]>>
+      | Cause.NoSuchElementError
       | StoredItem
       | StorageUnavailable,
       | Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor>
@@ -878,43 +890,58 @@ layer(App)("an item's edit, told to the catalog's model", (it) => {
           )
         })
         .pipe(as(marcus))
-      // Every edit the endpoint tells the model of: the item's name and revision, and who it was told as.
-      const told = yield* Ref.make<ReadonlyArray<readonly [string, number, string]>>([])
-      const recording = ItemCommands.of({
-        edited: Effect.fn("ItemCommands.edited")(function* ({
-          item,
+      const stored = yield* storedOfActor().pipe(as(marcus))
+      const crate = yield* Effect.fromOption(A.findFirst(stored, (item) => item.sku === "AAA-0001"))
+      // The model's item as it holds it, and every edit it was sent: the item's id, the edit's name and revision,
+      // and who sent it.
+      const held = yield* Ref.make(crate)
+      const sent = yield* Ref.make<ReadonlyArray<readonly [string, string, number, string]>>([])
+      const model = ItemCommands.of({
+        edit: Effect.fn("ItemCommands.edit")(function* ({
+          id,
+          edit,
           actor
-        }: Parameters<ItemCommandsShape["edited"]>[0]): Effect.fn.Return<void> {
-          yield* Ref.update(told, A.append([item.name, item.revision, actor.name] as const))
+        }: Parameters<ItemCommandsShape["edit"]>[0]): Effect.fn.Return<StoredItem, ItemChanged> {
+          yield* Ref.update(sent, A.append([id, edit.name, edit.revision, actor.name] as const))
+          const current = yield* Ref.get(held)
+          if (edit.revision !== current.revision) {
+            return yield* Effect.fail(ItemChanged.make({ reason: `Someone changed ${current.sku}.`, item: current }))
+          }
+          const next = StoredItem.make(Struct.assign(current, { name: edit.name, revision: current.revision + 1 }))
+          yield* Ref.set(held, next)
+          return next
         })
       })
-      const items = yield* itemsEndpoints.pipe(Effect.provideService(ItemCommands, recording))
-      const stored = yield* storedOfActor().pipe(as(marcus))
-      const crate = O.getOrThrow(A.findFirst(stored, (item) => item.sku === "AAA-0001"))
+      const items = yield* itemsEndpoints.pipe(Effect.provideService(ItemCommands, model))
       const params = { id: crate.id }
       const payload = ItemEdit.make(Struct.assign(crate, { name: "Oak Crate, told" }))
-      // A viewer's edit is refused before the store, and the model hears nothing.
-      yield* refusedAs(items.edit({ params, payload }).pipe(as(priya)), Forbidden)
-      const afterViewer = yield* Ref.get(told)
-      expect(afterViewer).toEqual([])
-      const edited = yield* items.edit({ params, payload }).pipe(as(dana))
-      const afterEdit = yield* Ref.get(told)
-      expect(afterEdit).toEqual([["Oak Crate, told", edited.revision, dana.name]])
-      // The same edit again writes nothing, and one made on the revision before it is refused: neither is told.
-      yield* items.edit({ params, payload }).pipe(as(dana))
-      yield* refusedAs(
-        items
-          .edit({ params, payload: ItemEdit.make(Struct.assign(payload, { name: "Oak Crate, late" })) })
-          .pipe(as(dana)),
-        ItemChanged
+      const d1Row = Effect.flatMap(storedOfActor().pipe(as(marcus)), (all) =>
+        Effect.fromOption(A.findFirst(all, (item) => item.id === crate.id))
       )
-      const afterRepeats = yield* Ref.get(told)
-      expect(afterRepeats).toEqual([["Oak Crate, told", edited.revision, dana.name]])
+      // A viewer's edit is refused before the model, which is sent nothing.
+      yield* refusedAs(items.edit({ params, payload }).pipe(as(priya)), Forbidden)
+      const afterViewer = yield* Ref.get(sent)
+      expect(afterViewer).toEqual([])
+      // An editor's edit is the model's: the person is answered the item it gives, and D1's row follows it.
+      const edited = yield* items.edit({ params, payload }).pipe(as(dana))
+      expect([edited.name, edited.revision]).toEqual(["Oak Crate, told", crate.revision + 1])
+      const afterEdit = yield* Ref.get(sent)
+      expect(afterEdit).toEqual([[crate.id, "Oak Crate, told", crate.revision, dana.name]])
+      const followed = yield* d1Row
+      expect([followed.name, followed.revision]).toEqual(["Oak Crate, told", crate.revision + 1])
+      // An edit on the revision before it is refused by the model with the item as it is, and D1 writes nothing.
+      const late = yield* items
+        .edit({ params, payload: ItemEdit.make(Struct.assign(payload, { name: "Oak Crate, late" })) })
+        .pipe(as(dana), Effect.flip)
+      expect(late).toBeInstanceOf(ItemChanged)
+      expect(late).toMatchObject({ item: { name: "Oak Crate, told", revision: crate.revision + 1 } })
+      const kept = yield* d1Row
+      expect([kept.name, kept.revision]).toEqual(["Oak Crate, told", crate.revision + 1])
     })
   )
 })
 
-layer(withCrypto(catalogMemory))("items pages", (it) => {
+layer(withCrypto(catalogMemory))("items pages, as the store pages them", (it) => {
   it.effect(
     "filters and sorts before paging and counts only the actor's organization",
     Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -922,10 +949,10 @@ layer(withCrypto(catalogMemory))("items pages", (it) => {
       | Effect.Error<ReturnType<typeof stage>>
       | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
       | S.SchemaError,
-      Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor> | Effect.Services<typeof itemsEndpoints>
+      Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor> | ItemStore
     > {
       const imports = yield* importsEndpoints
-      const items = yield* itemsEndpoints
+      const items = yield* ItemStore
       const local = A.take(fiveLines, 3)
       for (const actor of [marcus, elena]) {
         const rows =
@@ -954,7 +981,7 @@ layer(withCrypto(catalogMemory))("items pages", (it) => {
           filters: '[{"id":"name","value":"t","variant":"text","operator":"iLike"}]',
           joinOperator: "and"
         })
-        const result = yield* items.page({ query }).pipe(as(marcus))
+        const result = yield* items.page(queryOf(query), marcus.organizationId)
         expect(A.map(result.data, (item) => item.sku)).toEqual([sku])
         expect([result.total, result.pageCount]).toEqual([2, 2])
       }
@@ -973,7 +1000,7 @@ layer(withCrypto(catalogMemory))("items pages", (it) => {
           joinOperator,
           search
         })
-        const result = yield* items.page({ query }).pipe(as(marcus))
+        const result = yield* items.page(queryOf(query), marcus.organizationId)
         expect(A.map(result.data, (item) => item.sku)).toEqual(skus)
         expect(result.total).toBe(skus.length)
       }
@@ -981,17 +1008,17 @@ layer(withCrypto(catalogMemory))("items pages", (it) => {
   )
 })
 
-layer(Layer.fresh(App))("item facets", (it) => {
+layer(Layer.fresh(App))("item facets, as the store counts them", (it) => {
   it.effect(
     "facets count values and ranges only in the actor's organization",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | Effect.Error<ReturnType<typeof stage>>
       | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>,
-      Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor> | Effect.Services<typeof itemsEndpoints>
+      Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor> | ItemStore
     > {
       const imports = yield* importsEndpoints
-      const items = yield* itemsEndpoints
+      const items = yield* ItemStore
       const local = [
         {
           sku: "AAA-0001",
@@ -1042,7 +1069,7 @@ layer(Layer.fresh(App))("item facets", (it) => {
           })
           .pipe(as(actor))
       }
-      const facets = yield* items.facets().pipe(as(marcus))
+      const facets = yield* items.facets(marcus.organizationId)
       expect(facets.total).toBe(3)
       expect(facets.category).toEqual([
         { value: "Components", count: 1 },
@@ -1050,8 +1077,7 @@ layer(Layer.fresh(App))("item facets", (it) => {
       ])
       expect(facets.quantityOnHand).toEqual({ min: O.some(10), max: O.some(200) })
       expect(facets.unitCost).toEqual({ min: O.some(3), max: O.some(12.5) })
-      const empty = Member.make(Struct.assign(marcus, { organizationId: OrganizationId.make("org_empty") }))
-      const emptyFacets = yield* items.facets().pipe(as(empty))
+      const emptyFacets = yield* items.facets(OrganizationId.make("org_empty"))
       expect(emptyFacets).toEqual({
         total: 0,
         category: [],

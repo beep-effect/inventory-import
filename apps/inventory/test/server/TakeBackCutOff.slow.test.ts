@@ -1,9 +1,10 @@
 /**
  * A take-back cut off between the catalog's model and D1: the model took the import back and walked its items, and
  * D1's one atomic batch never ran. The next read of the import, or a reopen, finishes D1's take-back with the same
- * write a second press runs, says so in Activity and on the Result step, and keeps and names an item someone changed
- * in between. The cut-off is the model's own command sent with no D1 write after it, as a request that dies between
- * the two writes leaves it (decision "a cut-off take-back is finished and said").
+ * write a second press runs, says so in Activity and on the Result step, and keeps and names an item whose D1 row
+ * changed in between (the Items page refuses an edit of an item the model's walk removed). The cut-off is the model's
+ * own command sent with no D1 write after it, as a request that dies between the two writes leaves it (decision "a
+ * cut-off take-back is finished and said").
  *
  * @packageDocumentation
  */
@@ -27,9 +28,13 @@ import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payl
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
+import { ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
+import { EditOutcome } from "@inventory/catalog-domain/Item/values/EditOutcome.value"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
@@ -38,9 +43,10 @@ import { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { TypedApp, as, logMark, loggedSince } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import { marcus as marcusMember } from "./support/members.ts"
 import { itemsTakenBack, itemsWritten } from "./support/model.ts"
 import { pressed } from "./support/press.ts"
-import { storedItems } from "./support/stored.ts"
+import { pageIdOf, storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 /** What D1 holds of the one import a test made, counted from its tables. */
@@ -218,20 +224,26 @@ layer(TypedApp)("a take-back cut off between the model and D1, then an item edit
       | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
       | Effect.Error<ReturnType<TestClient["items"]["edit"]>>
       | Cause.NoSuchElementError
+      | StoredItem
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient | ImportStore
+      TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient | ImportStore | ItemStore
     > {
       const { client, marcus, confirmed } = yield* importedAndCutOff()
       const written = yield* storedItems("org_prairie")
       const first = yield* Effect.fromOption(A.head(written))
-      // An edit on the Items page reaches only D1: the model's walk had already removed the item.
-      yield* client.items
-        .edit({
-          params: { id: first.id },
-          payload: ItemEdit.make(Struct.assign(first, { name: `${first.name}, edited` }))
-        })
-        .pipe(marcus)
+      const payload = ItemEdit.make(Struct.assign(first, { name: `${first.name}, edited` }))
+      // On the Items page the item is gone: the model's walk removed its row, so its edit is refused and D1 keeps
+      // the item as the import wrote it.
+      const refused = yield* client.items
+        .edit({ params: { id: pageIdOf({ organizationId: "org_prairie", sku: first.sku }) }, payload })
+        .pipe(marcus, Effect.flip)
+      assertTrue(ItemNotFound.is(refused), "expected the edit on the Items page refused as ItemNotFound")
+      // A change to D1's row the model never saw, as an edit made before edits were the model's left one: D1's own
+      // edit, the one the endpoint makes where the server runs no model.
+      const items = yield* ItemStore
+      const changed = yield* items.edit(first.id, marcusMember, payload)
+      assertTrue(EditOutcome.guards.Edited(changed), "expected D1 to take the edit")
       const mark = yield* logMark
       const view = yield* client.imports.get({ query: { row: [] }, params: { id: confirmed.id } }).pipe(marcus)
       const logged = yield* loggedSince(mark)

@@ -17,20 +17,23 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 
 import * as Meter from "@beep/observability/Meter"
 
-import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
+import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { importRows } from "@inventory/catalog-domain/Import/Import.metrics"
 import { uploadPieceChars, uploadPieceDuration } from "@inventory/catalog-host/UploadMetrics"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
-import type { Models } from "../../src/server/Models.service.ts"
+import { Models } from "../../src/server/Models.service.ts"
 import { RedactedParams } from "../../src/server/Observability.layer.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
@@ -220,22 +223,22 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
 
     it.effect(
       "say a search of Items in counts, with no word of it on any span",
-      // literal-case: HttpApi group names.
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, TestApiNeeds<"imports" | "items">> {
-        const client = yield* HttpApiTest.groups(Api, ["items"])
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Models | Scope.Scope> {
+        const models = yield* Models
+        const member = yield* models.catalogMember
         const before = recording.spans().length
-        const page = yield* client.items
-          .page({
-            query: ItemQueryParams.make({
-              page: 1,
-              perPage: 20,
-              sort: [],
-              filters: [{ id: "name", value: "flangewort", variant: "text", operator: "iLike" }],
-              joinOperator: "and",
-              search: "steel bracket"
-            })
-          })
-          .pipe(as("mem_marcus"))
+        // The Items page's search is the catalog's model's query `ItemsPage`, asked as Marcus.
+        const page = yield* member.ItemsPage(
+          ItemQuery.make({
+            page: 1,
+            perPage: 20,
+            sorting: [],
+            filters: [ItemFilter.make({ id: "name", value: "flangewort", variant: "text", operator: "iLike" })],
+            joinOperator: "and",
+            search: "steel bracket"
+          }),
+          { headers: { [actingAsHeader]: "mem_marcus" }, atLeast: [] }
+        )
         expect(lastOf("Items.page")).toMatchObject({
           "items.filters": 1,
           "items.sorts": 0,
@@ -246,8 +249,8 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
           "app.outcome": "Ok"
         })
         expect(lastOf("Items.searchPlan")).toMatchObject({ "items.search.words": 2 })
-        // Every attribute of every span the search made, as text: the request's own span, whose query string the
-        // server's redacted names cover, and the driver's SQL, which holds placeholders and never a value.
+        // Every attribute of every span the search made, as text: the model's query and its read of the item rows,
+        // and the driver's SQL, which holds placeholders and never a value.
         // A log line is an event on its span, so the lines the search logged are read here too.
         const said = A.flatMap(A.drop(recording.spans(), before), (span) => [
           ...A.map(A.fromIterable(span.attributes), ([key, value]) => `${span.name} ${key}=${String(value)}`),
