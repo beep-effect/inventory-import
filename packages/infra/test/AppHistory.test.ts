@@ -192,25 +192,28 @@ const walk = Effect.gen(function* () {
   const stale = yield* Effect.flip(repo.publish({ app, branch: draft }))
   expect(S.is(HistoryUnavailable)(stale)).toBe(true)
   const target = yield* Config.option(Config.URL("HISTORY_TEST_MIRROR"))
-  yield* O.match(
-    O.flatMap(run, () => target),
-    {
-      onNone: () => Effect.void,
-      onSome: (mirror) =>
-        Effect.gen(function* () {
-          yield* repo.exportHistory({ app, mirror })
-          const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-          const refs = yield* spawner.string(ChildProcess.make("git", ["ls-remote", mirror.href]))
-          expect(Str.includes("refs/heads/HEAD")(refs)).toBe(false)
-          expect(Str.includes(`${restored}\trefs/heads/main`)(refs)).toBe(true)
-          expect(Str.includes(`${next}\trefs/heads/${draft}`)(refs)).toBe(true)
-          const after = yield* repo.commit({ app, branch: main, definition: definition(3) })
-          const latest = yield* repo.read({ app, version: after })
-          expect(latest).toEqual(definition(3))
-          const unchanged = yield* spawner.string(ChildProcess.make("git", ["ls-remote", mirror.href]))
-          expect(unchanged).toBe(refs)
-        })
-    }
+  const checkMirror = Effect.fn("Test.checkMirror")(function* (
+    mirror: URL
+  ): Effect.fn.Return<
+    void,
+    HistoryUnavailable | DefinitionRefused | VersionTaken | PlatformError.PlatformError,
+    ChildProcessSpawner.ChildProcessSpawner
+  > {
+    yield* repo.exportHistory({ app, mirror })
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    const refs = yield* spawner.string(ChildProcess.make("git", ["ls-remote", mirror.href]))
+    expect(Str.includes("refs/heads/HEAD")(refs)).toBe(false)
+    expect(Str.includes(`${restored}\trefs/heads/main`)(refs)).toBe(true)
+    expect(Str.includes(`${next}\trefs/heads/${draft}`)(refs)).toBe(true)
+    const after = yield* repo.commit({ app, branch: main, definition: definition(3) })
+    const latest = yield* repo.read({ app, version: after })
+    expect(latest).toEqual(definition(3))
+    const unchanged = yield* spawner.string(ChildProcess.make("git", ["ls-remote", mirror.href]))
+    expect(unchanged).toBe(refs)
+  })
+  yield* run.pipe(
+    O.flatMap(() => target),
+    O.match({ onNone: () => Effect.void, onSome: checkMirror })
   )
 })
 

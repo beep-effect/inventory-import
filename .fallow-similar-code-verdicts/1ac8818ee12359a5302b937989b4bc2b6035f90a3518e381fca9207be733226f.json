@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:1ac8818ee12359a5302b937989b4bc2b6035f90a3518e381fca9207be733226f",
-  "review_key": "similar-code:review:v1:9ab29da238c65d9c1c714e5711462c7bdcaada3a0082750f12cad41cf45d23ff",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "AppHistory's definition has one terminal Ready state and varies the initial state to test refusal of an unknown start. Step's order always starts in Draft and varies the destination of submit to test that a running workflow keeps its original transition. Substituting either fixture would remove the behavior the other test exercises."
-}
