@@ -191,7 +191,7 @@ export type ActivityStartView = S.Struct.Type<typeof ActivityStartFields>
  * ActivityPreimage.domainTag // => "activity/v1"
  * ```
  *
- * @category constructors
+ * @category constants
  */
 export const ActivityPreimage = definePreimage({
   domainTag: DomainTag.make("activity/v1"),
