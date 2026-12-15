@@ -33,6 +33,13 @@ Approve both. mcp-kit's `ledgers/unsafe-asserts.json` cites this decision for ea
 - the context captured when the layer is built, typed as holding the toolkit's handler services (its type there is
   `Context<never>`).
 
+The two approvals, as the type-assertion ban's lists record them for
+packages/foundation/capability/mcp-kit/src/SanitizedSpan.ts:
+
+- Tool.Any types a failure schema's encoding services as unknown; a registered toolkit's handler services
+  provide them.
+- The context captured at layer build holds the toolkit's handler services; its type there is Context<never>.
+
 ## Rationale
 
 Both restore types that `Tool.Any` erases, and both only touch MCP tool calls. A rework would re-type Effect's
