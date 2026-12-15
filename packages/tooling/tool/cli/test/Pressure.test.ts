@@ -14,7 +14,9 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import type * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
+import type { PressureHarness } from "../src/commands/Check/Pressure.schema.ts"
 import { PressureTake } from "../src/commands/Check/Pressure.schema.ts"
 import { lateNamesOf, nearestRank, pressureLines, reportOf } from "../src/commands/Check/Pressure.task.ts"
 import { WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
@@ -119,10 +121,11 @@ describe("a window's refusals", () => {
       peak: O.none()
     })
     const observed = (ms: number) => (first: O.Option<string>) =>
-      EditRecord.make({
-        ...record,
-        diagnostic: O.some({ written, delivered: DateTime.addDuration(written, Duration.millis(ms)), first })
-      })
+      EditRecord.make(
+        Struct.assign(record, {
+          diagnostic: O.some({ written, delivered: DateTime.addDuration(written, Duration.millis(ms)), first })
+        })
+      )
     const late = lateNamesOf({ workflow, listed: ["The root laws"], partitions: [] })
     const report = reportOf({
       records: [
@@ -133,7 +136,7 @@ describe("a window's refusals", () => {
         record,
         observed(300)(O.some("unreported")),
         observed(-100)(O.some("comment-paths")),
-        EditRecord.make({ ...observed(450)(O.some("unions")), harness: O.some("cursor") })
+        EditRecord.make(Struct.assign(observed(450)(O.some("unions")), { harness: O.some<PressureHarness>("cursor") }))
       ],
       jobs: [],
       told: [],

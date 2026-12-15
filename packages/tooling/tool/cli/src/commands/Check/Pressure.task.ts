@@ -24,6 +24,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { WorkflowJob } from "../Ci/Census.schema.ts"
 import { Conclusion } from "../Ci/Census.schema.ts"
@@ -88,7 +89,7 @@ const ranked = (input: {
   )
 
 /** The time from the write to the read, when both are known. */
-const spanOf = (refusal: Refusal): O.Option<Duration.Duration> =>
+const spanOf = (refusal: Pick<Refusal, "written" | "read">): O.Option<Duration.Duration> =>
   O.flatMap(refusal.written, (written) => O.map(refusal.read, (read) => DateTime.distance(written, read)))
 
 const highest = (peaks: ReadonlyArray<ByteSize.ByteSize>): O.Option<ByteSize.ByteSize> =>
@@ -173,7 +174,7 @@ const refusalOfJob =
 
 const byRefused: Order.Order<Refusal> = Order.mapInput(DateTime.Order, (refusal) => refusal.refused)
 
-const harnessWord = (refusal: Refusal): string =>
+const harnessWord = (refusal: Pick<Refusal, "stage" | "harness">): string =>
   PressureStage.is.ci(refusal.stage) ? "ci" : O.getOrElse(refusal.harness, () => "unknown")
 
 const unknownReply = (refusal: Refusal) => FirstDiagnostic.make({ refusal, useful: O.none() })
@@ -198,7 +199,7 @@ const firstOf = (input: {
   if (O.isNone(selected)) return O.some(unknownReply(first.value))
   return O.some(
     FirstDiagnostic.make({
-      refusal: Refusal.make({ ...selected.value, written: O.some(written), read: O.some(delivered) }),
+      refusal: Refusal.make(Struct.assign(selected.value, { written: O.some(written), read: O.some(delivered) })),
       useful: O.some(O.isSome(law))
     })
   )
@@ -283,7 +284,7 @@ const unknownWhy = (refusal: Refusal): string => {
 const timeWord = (refusal: Refusal): string =>
   O.match(spanOf(refusal), { onNone: () => unknownWhy(refusal), onSome: Duration.format })
 
-const timingLine = (timing: DiagnosticTiming): string =>
+const timingLine = (timing: PressureReport["useful"]): string =>
   `useful ${timing.samples}  generic ${timing.generic}  unknown ${timing.unknown}  median ${shown(timing.median)}  p90 ${shown(timing.p90)}`
 
 /**

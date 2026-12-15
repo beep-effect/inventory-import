@@ -344,7 +344,7 @@ export class EditRecord extends S.Opaque<EditRecord, { readonly brand: unique sy
     }).pipe(
       S.annotateKey({ description: "Delivery measured for a local refusal, absent on old or forwarded records" }),
       S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeed(O.none()))
+      S.withConstructorDefault(Effect.succeedNone)
     ),
     ms: EditTimes.pipe(S.annotateKey({ description: "How long the call took" })),
     harness: PressureHarness.pipe(
