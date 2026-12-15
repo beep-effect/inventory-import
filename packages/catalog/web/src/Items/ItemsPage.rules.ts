@@ -105,7 +105,7 @@ export type TooLong = { readonly sentence: string; readonly clear: "search" | "f
 /**
  * A question the server would refuse is not asked: the page names the limit and the way back.
  *
- * @category getters
+ * @category constructors
  */
 export const tooLongOf = (input: {
   readonly searched: string

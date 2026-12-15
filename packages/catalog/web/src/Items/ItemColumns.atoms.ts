@@ -79,7 +79,7 @@ export const firstFits = Atom.readable((get) => (get.once(isNarrow) ? {} : fitti
 /**
  * Columns the assistant hid or showed, kept for the person in this organization: read once per visit.
  *
- * @category constructors
+ * @category constants
  */
 export const keptColumns = Atom.readable((get) =>
   keptVisibility(

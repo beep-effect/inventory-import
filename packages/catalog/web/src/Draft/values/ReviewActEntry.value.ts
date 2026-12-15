@@ -52,7 +52,7 @@ const refusalKey = QueuedActRefused.pipe(
  *
  * **Details**
  *
- * An act waiting its turn to be sent.
+ * `follows`, when present, names the queued row press whose receipt supplies this press's next row change.
  *
  * @category models
  */
@@ -73,7 +73,7 @@ export class ActWaiting extends S.Opaque<ActWaiting, { readonly brand: unique sy
 ) {}
 export declare namespace ActWaiting {
   /**
-   * The encoded form accepted by the `ActWaiting` schema, with `act`, `state`.
+   * The encoded form accepted by the `ActWaiting` schema.
    *
    * @category models
    */
