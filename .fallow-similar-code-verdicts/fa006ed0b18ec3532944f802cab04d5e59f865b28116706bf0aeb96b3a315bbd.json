@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fa006ed0b18ec3532944f802cab04d5e59f865b28116706bf0aeb96b3a315bbd",
+  "review_key": "similar-code:review:v1:5242f24cb14e71f4c4df9de0b38f4c6e4bc122597f89f8863c91690ab835713d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "applyScript and apply are two methods of ExecContext that hand withPrefix a different prefix (scriptPrefix against prefix): running a package.json script and running a local binary. The shared work already lives in withPrefix; folding the two methods would hide which prefix a caller gets."
+}

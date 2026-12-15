@@ -1,7 +1,9 @@
 /**
- * The catalog's model, as far as it is built: the review of one import, with an act on a group of rows decided as one
- * unit. The import's lifecycle, one instance per decided row, one per act on a group, the four decisions that record
- * an act on the import and on a row or a group, and the rules that hold across them; and one instance per item, which
+ * The catalog's model, as far as it is built: an upload on its way, and the review of the import it becomes, with an
+ * act on a group of rows decided as one unit. One instance per upload, which a deadline ends when nobody finishes or
+ * cancels it, and the decision that makes an upload an import in one write. The import's lifecycle, one instance per
+ * decided row, one per act on a group, the four decisions that record an act on the import and on a row or a group,
+ * and the rules that hold across them; and one instance per item, which
  * no command of the review reaches yet (a saga sends its commands, at its own item), with `ItemRows`, which writes each
  * item's events into a store. Nothing is hosted and nothing is stored: the screens and the server run on D1 as before,
  * and this model runs in memory under its stories and under Verify, `ItemRows` on its in-memory twin. The one thing
@@ -42,12 +44,17 @@ import {
   AnImportCanBeReopened,
   AnImportCanBeStaged,
   AnImportCanBeTakenBack,
+  AnImportIsOfItsUploadsOrganization,
   AnImportsItemsCanBeWritten,
   AnItemCanBeCreated,
   AnItemCanBeEdited,
   AnItemCanBeRemoved,
   AnItemCanBeReplaced,
   AnItemCanBeRestored,
+  AnUploadCanBeBegun,
+  AnUploadCanBeDiscarded,
+  AnUploadCanExpire,
+  EveryUploadEnds,
   NoGroupActIsLaterThanTheImportsLast,
   NoGroupInForceIsLaterThanTheLastInForce,
   NoRowAndGroupHoldTheSameChange,
@@ -70,6 +77,8 @@ import { MySteps, MyStepsLive } from "./Draft/MySteps.query.ts"
 import { Group } from "./Group/Group.aggregate.ts"
 import { Import } from "./Import/Import.aggregate.ts"
 import { ImportChanges, ImportChangesLive } from "./Import/ImportChanges.query.ts"
+import { ImportHistory, ImportHistoryLive } from "./Import/ImportHistory.stream.ts"
+import { ImportHistoryWriter, ImportHistoryWriterLive } from "./Import/ImportHistoryWriter.projection.ts"
 import type { ImportListStore } from "./Import/ImportListStore.port.ts"
 import { ImportStatus, ImportStatusLive } from "./Import/ImportStatus.view.ts"
 import { PastImports, PastImportsLive } from "./Import/PastImports.query.ts"
@@ -92,6 +101,10 @@ import { DecidingGroup } from "./Review/DecidingGroup.decision.ts"
 import { Undoing } from "./Review/Undoing.decision.ts"
 import { UndoingGroup } from "./Review/UndoingGroup.decision.ts"
 import { Row } from "./Row/Row.aggregate.ts"
+import { Staging } from "./Staging/Staging.decision.ts"
+import { Upload } from "./Upload/Upload.aggregate.ts"
+import { UploadDeadline, UploadDeadlineLive } from "./Upload/UploadDeadline.policy.ts"
+import { UploadPieces, UploadPiecesLive } from "./Upload/UploadPieces.projection.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -99,24 +112,26 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * Today the model is the review of an import: three aggregates (`Import`, `Row`, `Group`) and the four decisions that
- * record an act on the import and on a row or a group. `Item` is beside them: each item decides its own create,
- * replace, restore, removal and edit, and no rule of the model ties an item to an import yet. Its two relations are
- * proved. Its invariants are searched over short sequences and never proved, and each `sometimes` rule says only that
- * one sequence records that command's event.
+ * Today the model is an upload and the review of the import it becomes: four aggregates (`Upload`, `Import`, `Row`,
+ * `Group`), the decision that finishes an upload and stages its import together (`Staging`), and the four decisions
+ * that record an act on the import and on a row or a group. `Item` is beside them: each item decides its own create,
+ * replace, restore, removal and edit, and no rule of the model ties an item to an import yet. Its three relations are
+ * proved. Its invariants are searched over short sequences and never proved, `EveryUploadEnds` is searched where
+ * every sequence ends up and never proved, and each `sometimes` rule says only that one sequence records that
+ * command's event.
  *
  * @category models
  */
 export class Catalog extends Domain.Model(
   "Catalog",
   {
-    aggregates: [Import, Row, Group, Item],
-    decisions: [Deciding, Undoing, DecidingGroup, UndoingGroup],
+    aggregates: [Import, Row, Group, Item, Upload],
+    decisions: [Staging, Deciding, Undoing, DecidingGroup, UndoingGroup],
     views: [ImportStatus],
-    streams: [ImportActs],
-    projections: [ItemRows, DraftRows, ImportBatches],
+    streams: [ImportActs, ImportHistory],
+    projections: [ItemRows, DraftRows, ImportBatches, UploadPieces, ImportHistoryWriter],
     sagas: [CreateItems, TakeBackItems],
-    policies: [WriteOnConfirm, TakeBackItemsOnTakenBack],
+    policies: [WriteOnConfirm, TakeBackItemsOnTakenBack, UploadDeadline],
     queries: [
       ImportReview,
       MySteps,
@@ -138,6 +153,10 @@ export class Catalog extends Domain.Model(
       AGroupBelongsToItsImportsOrganization: Domain.Relation({
         over: { life: Import, group: Group },
         holds: AGroupBelongsToItsImportsOrganization
+      }),
+      AnImportIsOfItsUploadsOrganization: Domain.Relation({
+        over: { upload: Upload, life: Import },
+        holds: AnImportIsOfItsUploadsOrganization
       })
     },
     invariants: {
@@ -151,7 +170,13 @@ export class Catalog extends Domain.Model(
       NoGroupInForceIsLaterThanTheLastInForce,
       NoGroupActIsLaterThanTheImportsLast
     },
+    eventually: {
+      EveryUploadEnds
+    },
     sometimes: {
+      AnUploadCanBeBegun,
+      AnUploadCanBeDiscarded,
+      AnUploadCanExpire,
       AnImportCanBeStaged,
       AColumnCanBeMatched,
       ASuggestionCanBeRecorded,
@@ -223,7 +248,7 @@ export type CatalogHosted =
   typeof Catalog extends Model.ModelClass<string, infer Provided, infer _Handled, infer _Parts> ? Provided : never
 
 /**
- * What the model's blocks need to be hosted, merged: the validators of `ImportStatus` and `ImportActs`, the handlers
+ * What the model's blocks need to be hosted, merged: the validators of `ImportStatus`, `ImportActs` and `ImportHistory`, the handlers
  * of its projections and queries, the confirm's policy and writer, and the take-back's policy and walk. A host gives
  * the plan store, the held items and the batch and result stores beside the draft and item stores, plus its workflow
  * engine. Its type is
@@ -236,9 +261,11 @@ export const CatalogHandlers: Layer.Layer<CatalogHandled, never, CatalogModelPor
   Layer.mergeAll(
     ImportStatusLive,
     ImportActsLive,
+    ImportHistoryLive,
     ItemRowsLive,
     DraftRowsLive,
     ImportBatchesLive,
+    ImportHistoryWriterLive,
     ImportReviewLive,
     MyStepsLive,
     MyStepUnderLive,
@@ -253,5 +280,7 @@ export const CatalogHandlers: Layer.Layer<CatalogHandled, never, CatalogModelPor
     CreateItemsLive,
     WriteOnConfirmLive,
     TakeBackItemsLive,
-    TakeBackItemsOnTakenBackLive
+    TakeBackItemsOnTakenBackLive,
+    UploadDeadlineLive,
+    UploadPiecesLive
   )

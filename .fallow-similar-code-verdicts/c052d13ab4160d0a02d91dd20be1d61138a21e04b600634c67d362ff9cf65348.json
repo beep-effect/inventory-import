@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c052d13ab4160d0a02d91dd20be1d61138a21e04b600634c67d362ff9cf65348",
+  "review_key": "similar-code:review:v1:d88019ba23e25df17cf4c3c928f6efecc912b662015414b9f3d7e157fc1fb382",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Vendored kit, kept as beep-effect publishes it: the same shape typed for two arities, one giving a FnSchemaNoArg with the no-argument statics and the other a FnSchemaUnary with the unary statics. Sharing them would change the vendored file; that belongs in beep-effect."
+}

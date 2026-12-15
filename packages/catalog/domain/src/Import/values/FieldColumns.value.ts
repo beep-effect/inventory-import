@@ -235,7 +235,7 @@ const ofMatch: (match: ColumnMatch) => FieldColumn = ColumnMatch.match({
  * columns.name.kind // => "NotMatched"
  * ```
  *
- * @category getters
+ * @category constructors
  */
 export const fieldColumnsOf = (matches: ReadonlyArray<ColumnMatch>): FieldColumns => {
   const of = (field: Field): FieldColumn =>

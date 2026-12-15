@@ -10,7 +10,9 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -22,10 +24,12 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import * as TestClock from "effect/testing/TestClock"
 
 import type { CandidateStoreFailed } from "@beep/agent-record-model/AgentRecord"
 import { CandidateStore, layerMemory } from "@beep/agent-record-model/CandidateStore"
 import { RepositoryName } from "@beep/agent-record-model/Common"
+import { ObjectKey } from "@beep/agent-record-model/Evidence"
 import { WitnessSession } from "@beep/agent-record-model/Witness"
 import type { RebuildStopped, TransferStopped, ViewStopped } from "@beep/agent-record/AgentRecordTool"
 import { LocalEnrollment } from "@beep/agent-record/LocalEnrollment"
@@ -38,9 +42,10 @@ import {
   cutFailedMerges,
   cutLines,
   localSegments,
-  replayCandidates
+  replayCandidates,
+  weeklyReplayCandidates
 } from "../src/ReplayCut.task.ts"
-import { answerOf, scriptedSpawner } from "./support/Processes.fixture.ts"
+import { answerOf, effectfulSpawner, scriptedSpawner } from "./support/Processes.fixture.ts"
 
 const marker = "PLANTED-MARKER-c41e"
 const unknown = { kind: "Unknown" } as const
@@ -197,7 +202,7 @@ layer(services)("the replay cut", (it) => {
             worktree: unknown,
             branch: { kind: "Known", value: `topic-${digit}` },
             settings,
-            startedAt: "2031-01-01T00:00:00.000Z",
+            startedAt: digit === "7" ? "2031-01-14T00:00:00.000Z" : "2031-01-01T00:00:00.000Z",
             parsedBy: "claude-code@1",
             evidence: [sha256]
           }),
@@ -260,7 +265,7 @@ layer(services)("the replay cut", (it) => {
           [
             "git log ",
             A.join(
-              A.map(digits, (digit) => `${commit(digit)} 2031-01-05T00:00:00Z`),
+              A.map(digits, (digit) => `${commit(digit)} 2031-01-15T00:00:00Z`),
               "\n"
             )
           ]
@@ -271,7 +276,18 @@ layer(services)("the replay cut", (it) => {
         machine: "invented",
         repositories: [{ repository, clones: [path.join(root, "clone")] }]
       })
-      const summary = yield* replayCandidates({ repository, enrollment, file, data }).pipe(
+      const input = { repository, enrollment, file, data }
+      const short = yield* weeklyReplayCandidates({ ...input, stored: [] }).pipe(
+        Effect.provideService(
+          ChildProcessSpawner.ChildProcessSpawner,
+          scriptedSpawner((command) => {
+            expect(command.args).not.toContain("rework")
+            return answer(command)
+          })
+        )
+      )
+      expect(short).toContain("At most 7 distinct sessions over 13 days")
+      const summary = yield* replayCandidates(input).pipe(
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, scriptedSpawner(answer))
       )
       expect([
@@ -292,6 +308,33 @@ layer(services)("the replay cut", (it) => {
       expect(failureOf(commit("1"))).toEqual(O.some({ kind: "Reverted", by: reverter }))
       expect(failureOf(commit("2"))).toEqual(O.some({ kind: "Reworked", by: [rewriter], lines: 5 }))
       expect(kept.length).toBe(2)
+
+      // A previously stored key outside the current links prevents a premature refusal.
+      const started = yield* Deferred.make<void>()
+      const slow = effectfulSpawner((command) =>
+        A.contains(command.args, commit("2"))
+          ? Deferred.succeed(started, undefined).pipe(Effect.andThen(Effect.never))
+          : Effect.succeed(answer(command))
+      )
+      const prior = { ...input, stored: [ObjectKey.make("loop/older.json")] }
+      const bounded = yield* weeklyReplayCandidates(prior).pipe(
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, slow),
+        Effect.forkChild({ startImmediately: true })
+      )
+      yield* Deferred.await(started)
+      yield* TestClock.adjust("30 seconds")
+      const timed = yield* Fiber.join(bounded)
+      expect(timed).toMatchObject({ mergesJudged: 3, mergesUnjudged: 4, failed: 1, alreadyStored: 1 })
+
+      const expired = effectfulSpawner((command) => {
+        expect(command.args).not.toContain("rework")
+        const elapsed = A.contains(command.args, "-z") ? TestClock.adjust("8 minutes") : Effect.void
+        return elapsed.pipe(Effect.as(answer(command)))
+      })
+      const exhausted = yield* weeklyReplayCandidates(prior).pipe(
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, expired)
+      )
+      expect(exhausted).toMatchObject({ mergesJudged: 1, mergesUnjudged: 6, failed: 1, alreadyStored: 1 })
     })
   )
 })

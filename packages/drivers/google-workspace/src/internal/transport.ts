@@ -19,11 +19,11 @@ import * as Drive from "@distilled.cloud/gcp/drive_v3"
 import { ReadFailed } from "../Workspace.errors.ts"
 
 /** Retry the page from its last acknowledged position.
- * @category constructors
+ * @category constants
  */
 export const uncertain = ReadFailed.make({ scopeMismatch: false, retryable: true })
 /** A required response field was invalid.
- * @category constructors
+ * @category constants
  */
 export const malformed = ReadFailed.make({ scopeMismatch: false, retryable: false })
 

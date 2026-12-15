@@ -56,7 +56,7 @@ import { WritePlace } from "./values/WritePlace.value.ts"
  *
  * **Details**
  *
- * What D1 keeps beside a row in its `createdAt` and `revision` columns: the create's commit time, and 1 as the create
+ * What D1 keeps beside a row in its `createdAt` and `revision` columns: the date the create carries, or else its commit time, and 1 as the create
  * made it, one more for each replace, restore and edit.
  *
  * @category models

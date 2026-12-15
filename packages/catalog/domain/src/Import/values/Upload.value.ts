@@ -15,7 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * An upload that has not finished: who started it, what file, and how many rows in how many pieces will follow.
+ * An upload that has not finished: its id, what file, and how many rows in how many pieces will follow.
  *
  * @category models
  */
@@ -26,7 +26,7 @@ export class Upload extends S.Opaque<Upload, { readonly brand: unique symbol }>(
     headJson: S.String,
     rowCount: S.Int,
     chunkCount: S.Int
-  }).pipe($I.annotate("Upload", { description: "An unfinished upload, without its pieces" }))
+  }).pipe($I.annotate("UnfinishedUpload", { description: "An unfinished upload, without its pieces" }))
 ) {}
 export declare namespace Upload {
   /**

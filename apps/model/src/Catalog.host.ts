@@ -35,7 +35,9 @@ import { TakeBackPreviewStoreD1 } from "@inventory/catalog-host/TakeBackPreviewS
  * - `legacyData: false`: the catalog starts without an earlier Durable Object class to adopt.
  * - `lazy`: `ImportStatus` reads one aggregate, the import, and is keyed by it, so each import's status is folded from
  *   its own history the first time it is read, and a deploy that bumps its `version` waits on no backfill for it.
- *   `ImportActs` is a stream, which a deploy does not fill.
+ *   `ImportActs` is a stream, which a deploy does not fill. `ImportHistory` is a stream too, and its writer
+ *   `ImportHistoryWriter` is a projection: the deploy that first carries it waits on the backfill that hands it every
+ *   import's earlier events (`backfillWait`), and nothing is listed here for it.
  * - `telemetry`: no span for each event a view applies. A group act records one event a row, so a span each would be
  *   the busiest span of the Worker for large groups. Commands, decisions and reads are traced
  *   all the same.

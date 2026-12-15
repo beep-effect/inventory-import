@@ -148,7 +148,7 @@ most of it is research.
       (a field on an item end to end, a new rule of the review with its proposal, a new context made with
       `create-package`). Each reaches `bun run check` passing without help, and every refusal it met named what to
       write; a refusal that did not is fixed and the trial run again.
-- [ ] **One trial outside.** In a repository made with `create-beep-app`, a fresh agent told only to follow this
+- [x] **One trial outside.** In a repository made with `create-beep-app`, a fresh agent told only to follow this
       repository's reference builds one context there, and the laws the kit carries pass on it.
 - [ ] **The re-rating.** Reviewers in sessions of their own, who did not write this goal, rate the reference
       point's commit on these measures. The goal closes when each is a 10 and dependency risk is at its ceiling,

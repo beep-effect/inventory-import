@@ -17,7 +17,7 @@ import { Uuid } from "./Uuid.value.ts"
  *
  * **Details**
  *
- * One confirm of an import: what a take-back names. Stored as `batchId`.
+ * Stored as `batchId`.
  *
  * @category models
  */

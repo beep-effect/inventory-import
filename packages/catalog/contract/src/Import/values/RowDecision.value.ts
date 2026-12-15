@@ -162,7 +162,7 @@ export declare namespace RowDecisionFlags {
  * editsInFieldOrder({ unitCost: "4.58", name: "Steel Tube" }) // => [["name", "Steel Tube"], ["unitCost", "4.58"]]
  * ```
  *
- * @category getters
+ * @category converting
  */
 export const editsInFieldOrder = (edits: {
   readonly [field: string]: string
@@ -289,7 +289,7 @@ const DecisionParts = S.declareConstructor<RowDecisionParts, (typeof RowDecision
  *
  * The codec reads and writes the flags a draft has always held (`RowDecisionFlags`), so an older saved decision still reads.
  *
- * What the person decided about one row.
+ *
  *
  * @category models
  */
@@ -332,6 +332,6 @@ export declare namespace RowDecision {
 /**
  * The decision of a row the person has said nothing about.
  *
- * @category constructors
+ * @category constants
  */
 export const nothingDecided: RowDecision = RowDecision.empty

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:522dceddd525a96b8e6f97b58c4c515bac45c11e7e386ee6c9164b995094e14b",
+  "review_key": "similar-code:review:v1:2f8528de6070547d2681196a41f90a6006d12d6e4e54d2e794bfaa5790ea6112",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "decodeOutput decodes a tool result as an Effect; encodeResultOf encodes a value into a Result. Different direction and different carrier."
+}

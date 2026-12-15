@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bd240a6f1b7296e6283ebf472bb3300607fdfbd816dd022fb28039d363454aaa",
+  "review_key": "similar-code:review:v1:1d009fc406ff8a2248197dd1c0ae6793c8f252b46aacddd9934fc4dd75dcb4fe",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "InstallationToken.botIdentity falls back to the GitHub Actions bot when the token carries no app slug; AppIdentity.botIdentity always has a slug and names the app's own bot. Each model reads its own optional fields."
+}

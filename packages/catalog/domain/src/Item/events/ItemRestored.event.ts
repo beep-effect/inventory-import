@@ -19,7 +19,7 @@ import { Fields, Version } from "../ItemText.schema.ts"
  *
  * **Details**
  *
- * A take-back put back what the import's replace had put aside: the record and the version from before it.
+ *
  *
  * @category models
  */

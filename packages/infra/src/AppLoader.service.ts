@@ -45,7 +45,7 @@ export interface SandboxExecutor {
 const refused = () => SandboxRefused.make({})
 
 /**
- * Loads only the authorized app's published code. The caller owns authorization.
+ * Runs an authorized app's published code, or source an agent supplies, in the sandbox within its limits. The caller owns authorization.
  *
  * @category services
  */

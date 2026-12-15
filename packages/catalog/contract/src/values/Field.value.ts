@@ -17,7 +17,7 @@ import { $I } from "../internal/identity.ts"
  *
  * **Details**
  *
- * One field of an item that a file column can be matched to.
+ * `decodeUnknownOption` gives `None` for any value that is not one of the listed fields.
  *
  * @category models
  */

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a3aaf86ef43e6282cac2516f9528244c291ccf9b2b08b7af0797896e4cf181dd",
+  "review_key": "similar-code:review:v1:00b8732b90a2c8aad4808b4593ea66f6d015461ff38587f40e8d773ca54f86f0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Test projections of the two kinds of history entry to plain data: confirmLine reads a confirm's plan and four counts, takeBackLine a take-back's change and three counts. The shared who-and-when fields are a small part; one helper would need a case split and hide which fields each assertion compares."
+}

@@ -15,7 +15,8 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * A sheet of a workbook, for the sheet chooser.
+ * `position` is 1-based and counts hidden sheets. `rowCount` counts rows with at least one non-empty cell, title rows
+ * included.
  *
  * @category models
  */

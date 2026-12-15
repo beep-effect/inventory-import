@@ -52,7 +52,7 @@ import { uploadsOf } from "./internal/importUploads.ts"
 import { storageRefused } from "./internal/storage.ts"
 
 /**
- * `ImportStore` on D1: every statement as it was, each write one atomic batch.
+ * `ImportStore` on D1: its operations assembled from the per-concern statement groups plus the download activity line, each write one atomic batch.
  *
  * @category layers
  */
@@ -71,6 +71,7 @@ export const ImportStoreD1 = Layer.effect(
     const takeBacks = yield* takeBackOf({ ...kit, ...reads })
     const failings = yield* failedOf(kit)
 
+    const startedUpload: ImportStoreShape["startedUpload"] = uploads.startedUpload
     const beginUpload: ImportStoreShape["beginUpload"] = uploads.beginUpload
     const findUpload: ImportStoreShape["findUpload"] = dual(
       2,
@@ -203,13 +204,14 @@ export const ImportStoreD1 = Layer.effect(
         )
     )
     return ImportStore.of({
-      recordDownload,
+      startedUpload,
       beginUpload,
       findUpload,
       putChunk,
       uploadChunks,
       finishUpload,
       discardUpload,
+      recordDownload,
       table,
       storedAmong,
       fixed,

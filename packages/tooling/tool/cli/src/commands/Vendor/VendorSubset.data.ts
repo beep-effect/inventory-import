@@ -70,12 +70,14 @@ export const entries: ReadonlyArray<string> = [
   "@beep/schema/Email",
   "@beep/schema/FileExtension",
   "@beep/schema/FileName",
+  "@beep/schema/Fn",
   "@beep/schema/IeeeNumber",
   "@beep/schema/LiteralKit",
   "@beep/schema/LocalDate",
   "@beep/schema/MimeType",
   "@beep/schema/PatternOntology",
   "@beep/schema/PosixPath",
+  "@beep/schema/SafeRemoteHost",
   "@beep/schema/SchemaUtils/index",
   "@beep/schema/SchemaUtils/defectDiagnostics",
   "@beep/schema/SchemaUtils/optionalDefect",
@@ -106,9 +108,11 @@ export const tests: Readonly<Record<string, ReadonlyArray<string>>> = {
     "Email.test.ts",
     "FileName.test.ts",
     "FilePath.test.ts",
+    "Fn.test.ts",
     "LiteralKit.test.ts",
     "LocalDate.calendarDay.test.ts",
     "MimeType.test.ts",
+    "SafeRemoteHost.test.ts",
     "collectAnnotationsAt.test.ts",
     "withKeyDefaults.test.ts",
     "SchemaUtils/defectDiagnostics.test.ts",
@@ -185,6 +189,10 @@ const utilsSubpathReason = (file: string): string =>
 const credentialBankImportReason =
   "The test imports the bank from @beep/schema's root, which is not vendored here; the CredentialPatternBank subpath holds the same module, the namespace the root re-exports. Unnecessary once beep-effect's test imports the subpath itself."
 
+// The reason the patch gives that moves SafeRemoteHost.test.ts off the package's root.
+const safeRemoteHostImportReason =
+  "The test imports the host guards from @beep/schema's root, which is not vendored here; the SafeRemoteHost subpath holds the same module, the one the root re-exports. Unnecessary once beep-effect's test imports the subpath itself."
+
 // The reason the patches give that type FileName without a cast.
 const fileNameCodecReason =
   "FileName was its String schema cast through unknown to a codec of file-name template strings, which the assertions law refuses. A guard that the name holds a dot types the schema, and toType gives its encoded side the same type, so no cast is needed. Every name the checks accept holds a dot, so the names accepted are unchanged. Unnecessary once beep-effect types FileName without the cast."
@@ -206,12 +214,81 @@ const profileFolderPatch: SourcePatch.Encoded = {
   reason: profileFolderReason
 }
 
+// The reasons Fn.schema.ts's three casts give as unsafeAssert calls, and the reason the patches give for spelling them
+// so. Each claim is upstream's own; the assertions law admits one only as an unsafeAssert whose reason an answered
+// decision quotes.
+const fnNeverEquivalenceReason =
+  "S.overrideToEquivalence gives back a schema of a wider type; it is the same schema, whose values of Never are all equal."
+const fnNoArgEffectReason =
+  "implementEffect is one of two no-argument handler signatures, picked by whether the error schema is Never; FnSchemaNoArg names the two as one member."
+const fnUnaryEffectReason =
+  "implementEffect is one of two unary handler signatures, picked by whether the error schema is Never; FnSchemaUnary names the two as one member."
+const fnCastReason =
+  "Fn.schema.ts writes three casts, which the assertions law refuses; each is spelled as an unsafeAssert call with its reason (Benjamin, 2026-12-15: explorations/ideal-architecture/decisions/2026-12-15-fn-keeps-three-unsafe-asserts). Unnecessary once beep-effect's Fn.schema.ts types these without a cast."
+
 /** The patches as written, each file's in the order they apply. */
 // The reason the patches give that name renderAssignmentUnion's mask call once.
 const maskedReason =
   "renderAssignmentUnion masked a selected match in two places with the same call; one local function masks it, so the clones law finds no copy. Unnecessary once beep-effect names the call itself."
 
+// The reason the patches give that write Fn.test.ts's increment with effect/Number.
+const fnIncrementReason =
+  "The Effect language service refuses a callback that adds 1 where effect/Number's increment says the same (preferEffectNumber), in tests too. Unnecessary once beep-effect's Fn.test.ts calls increment itself."
+
+// The reason the patch gives that names Fn's schema by the identity it has here.
+const fnIdentityReason =
+  "Here every vendored module annotates with @beep/schema's one identity composer, so Fn's schema is named @beep/schema/Fn where beep-effect's per-module composer names it @beep/schema/Fn/Fn. The test reads the name this package gives. Unnecessary once beep-effect names its schemas without the module folder."
+
 const listed: ReadonlyArray<SourcePatch.Encoded> = [
+  {
+    pkg: "@beep/schema",
+    file: "test/Fn.test.ts",
+    from: 'toContain("Expected @beep/schema/Fn/Fn")',
+    to: 'toContain("Expected @beep/schema/Fn")',
+    reason: fnIdentityReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "test/Fn.test.ts",
+    from: `${statement} * as Exit from "effect/Exit";\n`,
+    to: `${statement} * as Exit from "effect/Exit";\n${statement} * as N from "effect/Number";\n`,
+    reason: fnIncrementReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "test/Fn.test.ts",
+    from: "schema.implementSync((count) => count + 1)",
+    to: "schema.implementSync(N.increment)",
+    reason: fnIncrementReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/Fn/Fn.schema.ts",
+    from: `${statement} * as SchemaParser from "effect/SchemaParser";\n`,
+    to: `${statement} * as SchemaParser from "effect/SchemaParser";\n${statement} { unsafeAssert } from "@beep/unsafe-assert";\n`,
+    reason: fnCastReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/Fn/Fn.schema.ts",
+    from: "(schema.pipe(S.overrideToEquivalence(alwaysEquivalent)) as Schema)",
+    to: `unsafeAssert<Schema>(\n        schema.pipe(S.overrideToEquivalence(alwaysEquivalent)),\n        "${fnNeverEquivalenceReason}"\n      )`,
+    reason: fnCastReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/Fn/Fn.schema.ts",
+    from: 'implementEffect: implementEffect as FnSchemaNoArg<Input, Output, Error>["implementEffect"],',
+    to: `implementEffect: unsafeAssert<FnSchemaNoArg<Input, Output, Error>["implementEffect"]>(\n      implementEffect,\n      "${fnNoArgEffectReason}"\n    ),`,
+    reason: fnCastReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/Fn/Fn.schema.ts",
+    from: 'implementEffect: implementEffect as FnSchemaUnary<Input, Output, Error>["implementEffect"],',
+    to: `implementEffect: unsafeAssert<FnSchemaUnary<Input, Output, Error>["implementEffect"]>(\n      implementEffect,\n      "${fnUnaryEffectReason}"\n    ),`,
+    reason: fnCastReason
+  },
   {
     pkg: "@beep/schema",
     file: "src/CredentialPatternBank/CredentialPatternBank.policy.ts",
@@ -842,6 +919,13 @@ ${statement} * as GlobalValue from "./GlobalValue.ts";`,
   },
   {
     pkg: "@beep/schema",
+    file: "test/SafeRemoteHost.test.ts",
+    from: `${statement} { assertAllowedRemoteHost, assertAllowedRemoteUrl, isBlockedRemoteHost } from "@beep/schema";`,
+    to: `${statement} { assertAllowedRemoteHost, assertAllowedRemoteUrl, isBlockedRemoteHost } from "@beep/schema/SafeRemoteHost";`,
+    reason: safeRemoteHostImportReason
+  },
+  {
+    pkg: "@beep/schema",
     file: "test/MimeType.test.ts",
     from: `${statement} { MimeTypesData } from "@beep/data";
 ${statement} {
@@ -953,6 +1037,7 @@ export const npmDependencies: ReadonlyArray<string> = ["mime-db", "type-fest"]
 export const allowedOutside: Readonly<Record<string, "External" | "Workspace">> = {
   "type-fest": "External",
   "@beep/identity/Identity": "Workspace",
+  "@beep/unsafe-assert": "Workspace",
   "@beep/utils/Defect": "Workspace"
 }
 

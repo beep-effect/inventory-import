@@ -788,7 +788,7 @@ export function formatFilterDate(date: Date) {
 /**
  * Read the parseable dates from a filter value in their original order.
  *
- * @category getters
+ * @category converting
  */
 export function getFilterDates(value: ColumnFilterItem["value"]) {
   return A.flatMap(A.isArray(value) ? value : [value], (item) => {
@@ -828,7 +828,7 @@ type RangeFilterOptions = { readonly bounds?: readonly [number, number] | undefi
 /**
  * Read the lower and upper numeric limits from their input fields.
  *
- * @category getters
+ * @category converting
  */
 export const getRangeFilterBounds: {
   /**
@@ -879,7 +879,7 @@ export const getRangeFilterBounds: {
 /**
  * Read the numeric range when its endpoints satisfy the configured constraints.
  *
- * @category getters
+ * @category converting
  */
 export const getValidRangeFilterBounds: {
   /**

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eb25fd8ceab28609b866a16396dbef04ff4eab4d64630115ade684ee2e7f7ef7",
+  "review_key": "similar-code:review:v1:7f5b00ed54067c0f1714dde817d62045fcf79640aa6914b1d3502db4564bdfdc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Vendored kit: the same output check, one returning the value or throwing a SchemaError for a synchronous handler, the other an Effect failing with the issue for an effectful handler."
+}

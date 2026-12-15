@@ -354,6 +354,11 @@ export const secretFieldsSpec: ListedSpec = {
       reason: "the public local-only test password is offered on the sign-in page"
     },
     {
+      file: "packages/drivers/github/src/GitHubApp.service.ts",
+      places: 1,
+      reason: "GitHub's public bot no-reply address is published commit metadata, not a credential"
+    },
+    {
       file: "packages/foundation/modeling/package-json/src/Person.schema.ts",
       places: 2,
       reason: "public package.json author and contributor email metadata is published text, not a credential"

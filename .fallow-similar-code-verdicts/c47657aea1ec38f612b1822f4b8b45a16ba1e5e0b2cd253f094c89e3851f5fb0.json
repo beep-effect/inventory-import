@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c47657aea1ec38f612b1822f4b8b45a16ba1e5e0b2cd253f094c89e3851f5fb0",
+  "review_key": "similar-code:review:v1:bb114f1249b70c73210acd23b0de61790e2d50ec810cd1d094d121b03629b907",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fromN3Subject accepts a named or blank node; fromN3Predicate accepts only a named node. Each term position allows its own term kinds, as RDF defines."
+}

@@ -166,7 +166,7 @@ const countsOf = (
 /**
  * The column and decision counts as the write saw them.
  *
- * @category models
+ * @category constructors
  */
 export const matchActivityFact = (input: {
   readonly fileName: string

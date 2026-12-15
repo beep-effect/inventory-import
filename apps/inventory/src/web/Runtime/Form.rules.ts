@@ -31,7 +31,7 @@ export type FieldProblem<F extends string> = { readonly field: F; readonly sente
  * // => [{ field: "action", sentence: "Say what was done." }]
  * ```
  *
- * @category getters
+ * @category constructors
  */
 export const formProblems = <F extends string>(checks: {
   readonly [K in F]: O.Option<string>

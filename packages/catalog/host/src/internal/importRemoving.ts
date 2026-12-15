@@ -90,7 +90,7 @@ const children = [
 /**
  * The member that removes an import, its statements resolved once.
  *
- * @category programs
+ * @category constructors
  */
 export const removingOf = Effect.fnUntraced(function* (
   deps: ImportStoreKit

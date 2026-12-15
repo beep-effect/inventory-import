@@ -151,7 +151,7 @@ const checkedColumn: {
  * // => "The answer named a column this table does not have (“vendor”), so nothing was changed."
  * ```
  *
- * @category getters
+ * @category converting
  */
 export const checkCommand = (input: {
   readonly changes: ReadonlyArray<ViewChange>
@@ -360,7 +360,7 @@ const readClause: {
 )
 
 /**
- * Reads a request with the fixed rules: each part joined by "and", a comma or "then" must be one they read, or the
+ * Reads a request with the fixed rules: each part joined by "and", a comma, a semicolon or "then" must be one they read, or the
  * whole request is refused with the part they could not read. The answer goes through `checkCommand` like a model's.
  *
  * **Example** (Filter the preferred vendors)

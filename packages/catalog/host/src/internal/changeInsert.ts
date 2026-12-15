@@ -63,7 +63,7 @@ export const storedChange = {
 /**
  * Columns for a change whose basis records a case.
  *
- * @category converting
+ * @category constants
  */
 export const currentChange = {
   ...storedChange,
@@ -78,7 +78,7 @@ export const currentChange = {
 /**
  * Columns for a historical change whose basis preserves the original wording.
  *
- * @category converting
+ * @category constants
  */
 export const previousChange = { ...storedChange, basisFormat: storedFormat.earlier }
 

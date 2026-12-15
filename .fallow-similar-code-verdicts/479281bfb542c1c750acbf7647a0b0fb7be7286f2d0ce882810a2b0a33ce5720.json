@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:479281bfb542c1c750acbf7647a0b0fb7be7286f2d0ce882810a2b0a33ce5720",
+  "review_key": "similar-code:review:v1:ce282c4ba2867bb7927fc4d56fc8e60f672599fb4a3e741a0e6aa31130b8c41c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "blockingFetch serves a script and holds only a later call of one method until it is aborted, handing its signal to a Deferred; pendingFetch holds every call and counts aborts. Different stalls for different tests."
+}

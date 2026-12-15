@@ -169,7 +169,7 @@ export class CatalogMemoryRef extends Context.Service<CatalogMemoryRef, CatalogM
  * This is the write a saved decision leaves, landed without a handler: a test reaches a draft that holds decisions in
  * an app whose uploads the catalog's model never records, so no act of the model can save them.
  *
- * @category combinators
+ * @category programs
  */
 export const decisionLanded = Effect.fn("decisionLanded")(function* (input: {
   readonly memory: CatalogMemoryRefShape
@@ -222,6 +222,7 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
     const uploads = memoryUploads({ ref, random })
     const drafts = memoryDrafts({ ref, random })
     const confirms = memoryConfirms({ ref, random })
+    const startedUpload: ImportStoreShape["startedUpload"] = uploads.startedUpload
     const beginUpload: ImportStoreShape["beginUpload"] = uploads.beginUpload
     const findUpload: ImportStoreShape["findUpload"] = uploads.findUpload
     const putChunk: ImportStoreShape["putChunk"] = uploads.putChunk
@@ -291,6 +292,7 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
     )
     return ImportStore.of({
       recordDownload,
+      startedUpload,
       beginUpload,
       findUpload,
       putChunk,

@@ -537,7 +537,7 @@ const madeLines = (made: {
 /**
  * What the request made, what the guard refused, and which categories the fixed rules left for the person.
  *
- * @category combinators
+ * @category getters
  */
 export const suggestLines = (input: {
   readonly made: ReadonlyArray<NewSuggestion>

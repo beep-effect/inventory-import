@@ -14,7 +14,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * Which write died on our side: a confirm or a take-back.
+ * The `kind` tag of `FailedWrite`, whose members are mapped from these literals.
  *
  * @category models
  */

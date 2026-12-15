@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:589fd4c7594b1d27c7fde95dcc3190a62de95e87a456488cb657d25f736e4427",
+  "review_key": "similar-code:review:v1:4550581744503d0d12a0b5a7827d36d75ac58c5427f88bc869817e03d5d7ff86",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TheImportIsStagedInItsUploadsOrganization and AndTheGroupSaysWhen are two named rules of the models' verify lock, each over its own record or pair of records, and each searched, proved and reported by its own name. They share a shape (a predicate over a before and after state, or over two records) but assert different invariants, so one implementation would drop a rule from the lock."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3507122ec9697412a944dd9c346c1d4f816f75bdf02341493d6c53e03cd75796",
+  "review_key": "similar-code:review:v1:acdfc60e84dc337fde9df763757ffea4890d5b5041b77ad964e7516c7c3b6129",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "moduleData emits one starter constant for a named module or no files when the package has no module. filesOf calls moduleData once while assembling the license, guide, configuration, identity and smoke test for every package. The caller already delegates that part of generation to the helper."
+}

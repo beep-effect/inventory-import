@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f968762428bc605a19bed6bd8ff6bb128a5f078f3b1c77d2134172343939e0be",
+  "review_key": "similar-code:review:v1:346cc26d895b4a814f1e957d7230dbe7723e032573b3623810f1b1cb43e0acca",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both are typed wire fixtures with overrides, each filling the required fields of a different GitHub route's response type; an environment item and a pull request item."
+}

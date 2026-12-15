@@ -13,7 +13,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * propose: each lossless rule fix waits for the person. apply: each is in force until the person undoes it.
+ * `Propose`: each lossless rule fix waits for the person. `Apply`: each is in force until the person undoes it.
  *
  * @category models
  */

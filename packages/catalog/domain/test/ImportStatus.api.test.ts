@@ -187,10 +187,10 @@ const hosted = Effect.gen(function* () {
 const stagedAndMatched = Effect.gen(function* () {
   const host = yield* hosted
   const asAna = yield* host.clientsAs(sessionAs(ana))
-  const staged = yield* asAna.server.StageImport(
-    { importId, fileName: "items.csv", rows: 3, columns: columnsByHeading },
-    { consistency: "strong" }
-  )
+  yield* asAna.server.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
+  const staged = yield* asAna.server
+    .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading }, { consistency: "strong" })
+    .pipe(Effect.catchTag("NotUploading", Effect.die))
   const matched = yield* asAna.member.MatchColumn(
     { importId, columns: skuInA, saw: 0, opening: 0 },
     { consistency: "strong" }
@@ -249,9 +249,10 @@ describe("ImportActs, read in process through Session", () => {
         expect(replies).toEqual(A.makeBy(4, () => refusal))
       })
 
+      yield* server.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
       yield* server
         .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
-        .pipe(Effect.flatMap(draftsApplied))
+        .pipe(Effect.catchTag("NotUploading", Effect.die), Effect.flatMap(draftsApplied))
       const emptyPeek = yield* viewer.ImportActs.peek(importId)
       const emptyList = yield* viewer.ImportActs.list(importId)
       const emptyWatch = yield* viewer.ImportActs.watch(importId).pipe(Stream.runHead)

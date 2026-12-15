@@ -17,7 +17,7 @@ import { $I } from "../../internal/identity.ts"
  * The decoder trims before the non-empty check. The prover models the length check and treats the
  * resulting name as an opaque string.
  *
- * The staged file's name, trimmed when decoded and required to contain a value.
+ *
  *
  * @category models
  */

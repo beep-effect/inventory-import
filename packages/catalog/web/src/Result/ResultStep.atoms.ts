@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -44,6 +45,25 @@ export const chosenFilterOf = perKey((_id: ImportId) => Atom.make<O.Option<Resul
 export const noTakeBack = Atom.make("Checking" as const)
 
 const importStatus = catalogModel.watched((client, id: ImportId) => client.ImportStatus.watch(id))
+
+/**
+ * One import's history as the model holds it, oldest first, read again each time an entry is appended.
+ *
+ * **Details**
+ *
+ * The stream's watch pushes its latest entry when one is appended; every push lists the import's entries again, so a
+ * take-back's line arrives on an open Result step without asking. The entries are the stream's own: a line for each
+ * confirm and take-back, and the two presses between them, which `historyLines` passes over.
+ *
+ * @category constructors
+ */
+export const importHistoryOf = catalogModel.watched((client, id: ImportId) =>
+  client.ImportHistory.watch(id).pipe(
+    Stream.mapEffect(() => client.ImportHistory.list(id)),
+    Stream.map((page) => A.map(page.entries, (entry) => entry.event))
+  )
+)
+
 const statusOnFocus = perKey((id: ImportId) => Atom.refreshOnWindowFocus(importStatus(id)))
 
 const takeBackReadOf = perKey((id: ImportId) =>

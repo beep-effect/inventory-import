@@ -132,7 +132,7 @@ export declare namespace DraftRowsState {
 /**
  * Nothing written, nothing compared against.
  *
- * @category constructors
+ * @category constants
  */
 export const emptyDrafts: DraftRowsState = DraftRowsState.empty
 
@@ -487,7 +487,20 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
         return O.flatMap(found, (step) => step.under)
       })
     )
-    return DraftStore.of({ organizationOf, mySteps, undoLevel, facts, compared, stored, read, write })
+    // The twin holds no pieces: an upload's rows are the import store's, and the model already refuses a finish of
+    // an upload that expired. So the twin has nothing to delete.
+    const dropExpiredUpload: DraftStoreShape["dropExpiredUpload"] = () => Effect.void
+    return DraftStore.of({
+      organizationOf,
+      mySteps,
+      undoLevel,
+      facts,
+      compared,
+      stored,
+      read,
+      write,
+      dropExpiredUpload
+    })
   })
 )
 

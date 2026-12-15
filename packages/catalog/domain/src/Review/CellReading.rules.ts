@@ -96,6 +96,16 @@ export const readDecimal = (text: string): O.Option<string> => O.map(readUnitCos
 /**
  * The cost a cell of digits says, or none, keeping whole amounts at scale zero.
  *
+ * **Example** (Keep a whole cost at scale zero)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { readUnitCost } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * const cost = readUnitCost("1200")
+ * O.map(cost, (amount) => amount.scale) // => O.some(0)
+ * ```
+ *
  * **Example** (Read decimal cost from its digits)
  *
  * ```ts
@@ -303,7 +313,7 @@ const protectCostTokens = (text: string): string =>
 /**
  * Restore the intermediate numeric tuples in an encoded vendors cell to their original JSON number tokens.
  *
- * @category models
+ * @category converting
  */
 export const restoreCostTokens = (text: string): string =>
   rewriteCostTokens({
@@ -381,14 +391,14 @@ const VendorsCell = VendorJson.pipe(
 /**
  * Recover a vendor JSON cell for editing, retaining the spelling of each numeric cost.
  *
- * @category models
+ * @category converting
  */
 export const parseVendorJson = (text: string): O.Option<unknown> => VendorJson.decodeUnknownOption(text)
 
 /**
  * Recover a vendor cost from a parsed cell for the editor, using the digits the file supplied.
  *
- * @category models
+ * @category converting
  */
 export const vendorCostText = (value: unknown): string =>
   NumericVendorCost.is(value) ? value[0] : typeof value === "string" ? value : emptyText
@@ -396,7 +406,7 @@ export const vendorCostText = (value: unknown): string =>
 /**
  * Read a nonempty numeric cost token as an exact amount, including plain decimal and exponent spellings.
  *
- * @category models
+ * @category converting
  */
 export const readNumericVendorCost = (token: string): O.Option<UnitCost> => {
   const decimal = O.map(BigDecimal.fromString(token), BigDecimal.normalize)

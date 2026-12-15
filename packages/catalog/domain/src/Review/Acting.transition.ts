@@ -52,7 +52,7 @@ export const isTheLastGroupAct = ({ after }: Pick<OnTheImport, "after">): boolea
  * `says` reads each `ActCounted` event the step recorded beside the decision the row holds afterwards. A step that
  * leaves the row with no decision, or records no such event, keeps the rule.
  *
- * @category constructors
+ * @category combinators
  */
 export const theImportsEventSays =
   (says: (event: ActCounted.Event, holds: RowState.Decided) => boolean) =>

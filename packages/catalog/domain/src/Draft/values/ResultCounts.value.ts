@@ -23,7 +23,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * The three answers: no confirm is recorded, its items are being written, or they are written and counted.
+ *
  *
  * @category models
  */

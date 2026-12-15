@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0daadfbdd64406f602666241ce260c29ed637d7faca4867813b05c0387183212",
+  "review_key": "similar-code:review:v1:2f12b0d350dff24edc236295cccbb507b76db4464c8e4cc71ee3e1758dc35d7e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "decodeOutput decodes a tool's encoded result into its schema's type; encodeValue encodes a value to its wire form. Inverse directions of one codec."
+}

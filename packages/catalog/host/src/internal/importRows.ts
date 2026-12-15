@@ -127,38 +127,6 @@ export declare namespace UploadInsert {
 }
 
 /**
- * The moment before which an organization's unfinished uploads are deleted
- *
- * **Details**
- *
- * The cut-off of an organization's abandoned uploads: every upload begun before it, and its pieces, is deleted.
- * A moment, never text: `before: "9"` would sort after every stored moment and delete them all.
- *
- * @category models
- */
-export class AbandonedBefore extends S.Opaque<AbandonedBefore, { readonly brand: unique symbol }>()(
-  S.Struct({ org: OrganizationId, before: D1Instant }).pipe(
-    $I.annotate("AbandonedBefore", {
-      description: "The moment before which an organization's unfinished uploads are deleted"
-    })
-  )
-) {
-  static readonly encodeEffect = S.encodeEffect(this)
-}
-
-export declare namespace AbandonedBefore {
-  /**
-   * The organization and cutoff instant used to find abandoned imports.
-   *
-   * @category models
-   */
-  export interface Encoded {
-    readonly org: OrganizationId.Encoded
-    readonly before: D1Instant.Encoded
-  }
-}
-
-/**
  * The number of a row of the file, from 1
  *
  * **Details**
@@ -487,7 +455,7 @@ const eachLabelOnce = (parts: ReadonlyArray<string>): boolean => {
  * // => true
  * ```
  *
- * @category constants
+ * @category converting
  */
 export const pastReasonShortened = (reason: string): string => {
   const paired = readWith(reason, quotedValue)

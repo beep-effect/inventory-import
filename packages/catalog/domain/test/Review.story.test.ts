@@ -83,12 +83,16 @@ import { HistoryEnds, NotWhatWasUnder } from "@inventory/catalog-domain/Review/c
 import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
 import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
 import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
+import { Upload } from "@inventory/catalog-domain/Upload/Upload.aggregate"
+import * as UploadBegun from "@inventory/catalog-domain/Upload/events/UploadBegun.event"
+import * as UploadFinished from "@inventory/catalog-domain/Upload/events/UploadFinished.event"
 import { Level, letGo, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 
 import { ImportOutcomes } from "../src/Draft/ImportOutcomes.query.ts"
 import { ImportResultCounts } from "../src/Draft/ImportResultCounts.query.ts"
 import { ImportChanges } from "../src/Import/ImportChanges.query.ts"
+import { ConfirmPressed, ImportHistory } from "../src/Import/ImportHistory.stream.ts"
 import { PastImports } from "../src/Import/PastImports.query.ts"
 import { TakeBackPreview } from "../src/Import/TakeBackPreview.query.ts"
 import { columnsByHand, columnsByHeading, skuInA, skuInB, tagsNone, unitCostListPrice, uomUnit } from "./columnTexts.ts"
@@ -136,6 +140,9 @@ const oli: Actor = Actor.make({
   role: "admin",
   agent: O.none()
 })
+// The upload the import is staged from, begun by `ana`: it has the import's id.
+const upload = Upload.ref(id)
+const uploadBegun = UploadBegun.Event.make({ organizationId: "org_prairie", by: "ana", rows: 200, pieces: 1 })
 const staged = ImportStaged.Event.make({
   organizationId: "org_prairie",
   fileName: "items.csv",
@@ -427,7 +434,9 @@ it.effect("a viewer may not stage a file; an editor stages it, once", () =>
     Story.when(StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 200, columns: columnsByHeading })),
     Story.rejected(NotPermitted.make({ required: "editor" })),
     Story.provide(CurrentActor, ana),
+    Story.given(upload, uploadBegun),
     Story.when(StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 200, columns: columnsByHeading })),
+    Story.then(upload, UploadFinished.Event.make({ by: "ana" })),
     Story.then(life, staged),
     Story.provide(CurrentActor, dana),
     Story.when(StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 12, columns: skuInA })),
@@ -757,6 +766,14 @@ it.effect("an import with items in force is not removed: a take-back that keeps 
 )
 
 // ---- the confirm
+/** Ana's confirm press as the import's history keeps it, before its line. */
+const anaPressed = ConfirmPressed.make({
+  organizationId: "org_prairie",
+  by: "ana",
+  byName: "Member ana",
+  plan: "confirm-3",
+  ...counts
+})
 it.effect("a plan built before the last act may not be confirmed after it", () =>
   story(
     Story.given(
@@ -769,7 +786,10 @@ it.effect("a plan built before the last act may not be confirmed after it", () =
     Story.when(confirm({ seen: 2, planAt: 1 })),
     Story.rejected(PlanBehind.make({ last: 2 })),
     Story.when(confirm({ seen: 2, planAt: 2 })),
-    Story.then(life, confirmed(3))
+    Story.then(life, confirmed(3)),
+    // The press is kept on the import's history at once, under the name the member record holds; its line follows the
+    // write of its items.
+    Story.streamed(ImportHistory, life, anaPressed)
   )
 )
 it.effect("a plan that would do something else than the button said is refused: the stored items changed", () =>

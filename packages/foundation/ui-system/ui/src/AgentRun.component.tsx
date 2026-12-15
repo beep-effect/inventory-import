@@ -51,7 +51,7 @@ export type AgentRunProps = {
 }
 
 /**
- * The visible record of a run: who ran it, then one line per step, each opening to show its input and output.
+ * The visible record of a run: who ran it, then one line per step, each with input or output opening to show it.
  * It is a log the person can audit, not a chat. `producer` says which path made the result ("AI" or "Rules").
  *
  * @category constructors

@@ -22,8 +22,7 @@ import {
   withSanitizedToolSpan,
   withTopLevelObjectInputSchemaForTesting
 } from "@beep/mcp-kit/SanitizedSpan"
-
-import { makeRecordingTracer } from "./support/RecordingTracer.ts"
+import { makeRecordingTracer } from "@beep/span-tests/RecordingTracer"
 
 const FixtureTool = Tool.make("fixture_tool", {
   parameters: S.Struct({ secret: S.String }),

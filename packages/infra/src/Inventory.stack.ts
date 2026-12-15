@@ -701,7 +701,8 @@ export const inventory = Effect.gen(function* () {
 }).pipe(Effect.withSpan("Inventory.stack"))
 
 /**
- * The providers of every stack that deploys the app: Cloudflare's, and the library's for a model hosted on Durable
+ * The providers of every stack that deploys the app, plus Neon's on the auth trial stages and on staging once it
+ * names a PostgreSQL phase: Cloudflare's, and the library's for a model hosted on Durable
  * Objects (the backfill a deploy waits on while a new view or projection receives its history). Without the second,
  * a deploy of the model's Worker fails: no provider handles `Cloudflare.Domain.Backfill`.
  *

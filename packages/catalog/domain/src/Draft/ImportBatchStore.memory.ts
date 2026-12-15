@@ -63,7 +63,7 @@ export type ImportBatchesState = {
 /**
  * Nothing written.
  *
- * @category constructors
+ * @category constants
  */
 export const emptyBatches: ImportBatchesState = {
   files: HashMap.empty(),

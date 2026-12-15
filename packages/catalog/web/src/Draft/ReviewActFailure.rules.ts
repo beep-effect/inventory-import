@@ -15,11 +15,13 @@ import type { WordsShape } from "@beep/locale/Words"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { reviewFailures } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
+import { NotUploading } from "@inventory/catalog-domain/Upload/Upload.rejection"
 import type { Said } from "@inventory/client/SayError.rules"
 import { sayError } from "@inventory/client/SayError.rules"
 import type { RefusalSentences } from "@inventory/client/SayError.runtime"
@@ -258,7 +260,9 @@ const Rejection = S.Union([
   ...DecideRow.Command.rejects,
   ...UndoRowStep.Command.rejects,
   ...DecideGroup.Command.rejects,
-  ...UndoGroup.Command.rejects
+  ...UndoGroup.Command.rejects,
+  // A staging or a cancel with no upload on its way for its sender: read in the words of an upload that is not there.
+  NotUploading
 ]).pipe(
   withStatics((schema) => ({
     is: S.is(schema),
@@ -274,6 +278,7 @@ const sentences = (reader: WordsShape): RefusalSentences<Rejection> => {
   return {
     NotPermitted: ({ required }) => words(say(text.NotPermitted.make({ role: required }))),
     ImportNotFound: ({ reason }) => words(reader.say(reason, reviewFailures)),
+    NotUploading: () => words(reader.say(ReviewFailure.cases.MissingUpload.make({}), reviewFailures)),
     NotOpen: () => words(say(text.NotOpen.make({}))),
     ConfirmedSince: () => words(say(text.ConfirmedSince.make({}))),
     GroupedSince: () => words(say(text.GroupedSince.make({}))),

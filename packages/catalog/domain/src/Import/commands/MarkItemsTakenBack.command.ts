@@ -73,7 +73,7 @@ type Decision = Effect.Effect<ReadonlyArray<ItemsTakenBack.Event>, ImportNotFoun
  * repeat, once the last take-back's walk is recorded; and for a walk that says it kept more items than the file has
  * rows, which no walk of this import can.
  *
- * @category combinators
+ * @category programs
  */
 export const decide: {
   /**

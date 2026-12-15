@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ea4a24433fbaf05dc832153b69af97a4bf3c3a2a5761d825ae94418aec3587ce",
+  "review_key": "similar-code:review:v1:07ddbfd8f6ecdb7c629fe7c51e2dd493a720ab4d3c954a68322a3f76176f41ee",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pullRepositoryFixture fills the repository nested in a pull request's head and base; pullFixture fills the pull request itself and uses it. A part and its whole."
+}

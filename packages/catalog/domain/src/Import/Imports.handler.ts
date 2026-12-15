@@ -108,6 +108,7 @@ import { stagingProblem } from "../Staging/Staging.rules.ts"
 import { chunkProblem } from "../Staging/Upload.rules.ts"
 import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
 import { suggest as suggestFor } from "../Suggestion/Suggestions.handler.ts"
+import { UploadCommands } from "../Upload/UploadCommands.port.ts"
 import { $I } from "../internal/identity.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { importRows } from "./Import.metrics.ts"
@@ -321,8 +322,8 @@ const withUnsaved: {
 )
 
 /**
- * What each endpoint of the imports group does: staging, reading and confirming an import. The ports are resolved once,
- * when the group is built; an endpoint then needs only the actor.
+ * What each endpoint of the imports group does: staging, reading, suggesting for, confirming, taking back, reopening and removing an import, and its downloads. The ports are resolved once,
+ * when the group is built; an endpoint then needs only the actor, and the download, review-download and confirm endpoints also the reader's locale.
  *
  * @category programs
  */
@@ -340,6 +341,8 @@ export const importsEndpoints = Effect.gen(function* () {
   // Confirm, Take back, Remove and the reopen record their command in the catalog's model where the server runs one;
   // without one they write only what they write today.
   const commands = yield* Effect.serviceOption(ImportCommands)
+  // An upload's beginning and its cancelling are recorded in the catalog's model first where the server runs one.
+  const uploads = yield* Effect.serviceOption(UploadCommands)
 
   // The audit line of something the actor did to an import, stamped now. Its detail is the store's to fill in, from
   // what the write counted.
@@ -1062,8 +1065,20 @@ export const importsEndpoints = Effect.gen(function* () {
     const problem = stagingProblem({ fileName: head.fileName, rowCount, columnCount: head.columns.length })
     if (O.isSome(problem)) return Result.fail(problem.value)
     // Pieces that cannot carry the rows never reach here: `UploadStart` refuses that start when it is decoded.
-    const begun = yield* imports.beginUpload(StagedHead.make(head), actor, key, { rowCount, chunkCount })
-    return Result.map(begun, (id) => ({ id }))
+    if (O.isNone(uploads)) {
+      const begun = yield* imports.beginUpload(StagedHead.make(head), actor, key, { rowCount, chunkCount })
+      return Result.map(begun, (id) => ({ id }))
+    }
+    // The fact first, the row after. A begin sent again with its key names the upload its row already has, so the
+    // model answers it as the first time; a new one takes a fresh id, which the row is then stored under.
+    const started = yield* imports.startedUpload({ key, actor })
+    const id = yield* O.match(started, {
+      onNone: () => Effect.map(random.uuidV4(), (made) => ImportId.make(made)),
+      onSome: Effect.succeed
+    })
+    yield* uploads.value.begun({ uploadId: id, key, rows: rowCount, pieces: chunkCount, actor })
+    const begun = yield* imports.beginUpload(StagedHead.make(head), actor, key, { rowCount, chunkCount, id })
+    return Result.map(begun, (stored) => ({ id: stored }))
   })
 
   const putChunk = Effect.fn("imports.putChunk")(function* ({
@@ -1158,6 +1173,8 @@ export const importsEndpoints = Effect.gen(function* () {
     readonly params: { readonly id: ImportId }
   }): Effect.fn.Return<UploadDiscard, Forbidden | StorageUnavailable, CurrentActor> {
     const actor = yield* requireRole("editor")
+    // The fact first, the two deletes after.
+    if (O.isSome(uploads)) yield* uploads.value.discarded({ uploadId: params.id, actor })
     const deleted = yield* imports.discardUpload(params.id, actor)
     return uploadDiscard(deleted)
   })
