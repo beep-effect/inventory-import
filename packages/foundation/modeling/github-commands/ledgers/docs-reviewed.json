@@ -1,8 +1,8 @@
 {
-  "base": "1370ae4245942d43a446d0847c76fd8389f61b04",
+  "base": "a2d4c2261a898dfff66cbe96030020e4626bba63",
   "exports": {
     "NamespaceDeclaration:Type:@beep/github-commands/WorkflowCommand.AnnotationProperties.Encoded": "b5226bd2ccde0c3b9679d989e569f18174b97f60df1b728b6611dfdd390457bb:6f680896bb69eeb3c8f7c5eabdee04ec91573e52ea1aecf9ab71e8861a8ceddf",
-    "RootDeclaration:Value:@beep/github-commands/CommandNeutralizer.CommandNeutralizer": "e2cdbc7af2b13dab71ff2c79a2bff0b7eaaac94d2224dd6287e8169991810f48:33b874fb21b4ba632739ace48a8db6ad9666550f511b49bcd0650dc243e3a972",
+    "RootDeclaration:Value:@beep/github-commands/CommandNeutralizer.CommandNeutralizer": "e2cdbc7af2b13dab71ff2c79a2bff0b7eaaac94d2224dd6287e8169991810f48:ee00138473194f8a6f9aea04c1d287cc7a69cea1df05c2102042cd745b2490a0",
     "RootDeclaration:Value:@beep/github-commands/WorkflowCommand.AnnotationProperties": "11a1a3cae087fbf1856725d91b09d65e32767475122aa90bd124625da0a65250:be07549e3fb3e17a04efbd9fc40d31229da918fa8cf86029bb623e45f83c36e0",
     "RootDeclaration:Value:@beep/github-commands/WorkflowCommand.WorkflowCommand": "2a5009eae082c6b0f462d87a20d1a032e171fc93b11f0b958e6943b2c0d32ceb:5963f620a72ae2874d92f84f61de2cfb9ee0b70b6f783dc6adb69cf681f233d1",
     "RootDeclaration:Value:@beep/github-commands/internal/identity.$I": "74afcd494e858acbb8a40643e4cfb81beada7f87a8b3dca0320c5327786b23c8:8b5f0d865c962191dad0ea6822f901990cec450ae5e80f976962f704743a4aec"
