@@ -51,7 +51,7 @@ const acceptanceOf = (text: string) => {
         ]
       : []
   )
-  return { sections, lines }
+  return A.map(sections, ({ from, to }) => ({ from, lines: A.take(A.drop(lines, from), to - from - 1) }))
 }
 
 /**
@@ -59,13 +59,11 @@ const acceptanceOf = (text: string) => {
  *
  * @category getters
  */
-export const acceptanceItems = (text: string): ReadonlyArray<string> => {
-  const { sections, lines } = acceptanceOf(text)
-  return A.flatMap(sections, ({ from, to }) => {
-    const body = A.join(A.take(A.drop(lines, from), to - from - 1), "\n")
+export const acceptanceItems = (text: string): ReadonlyArray<string> =>
+  A.flatMap(acceptanceOf(text), ({ lines }) => {
+    const body = A.join(lines, "\n")
     return A.map(A.drop(Str.split(/^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\][ \t]+/m)(body), 1), collapsedLine)
   })
-}
 
 /**
  * What a goal's SPEC leaves: a status other than `done` (`dropped` said as dropped), and each unchecked box of its
@@ -88,9 +86,8 @@ export const specLeft = (text: string): ReadonlyArray<GoalDoneFinding> => {
       : said === "dropped"
         ? [GoalDoneFinding.cases.Dropped.make({})]
         : [GoalDoneFinding.cases.NotDone.make({ status: said })]
-  const { sections, lines } = acceptanceOf(text)
-  const unchecked = A.flatMap(sections, ({ from, to }) =>
-    A.flatMap(A.take(A.drop(lines, from), to - from - 1), (written, index) =>
+  const unchecked = A.flatMap(acceptanceOf(text), ({ from, lines }) =>
+    A.flatMap(lines, (written, index) =>
       isUnchecked(written)
         ? [GoalDoneFinding.cases.Unchecked.make({ line: from + index + 1, text: Str.trim(written) })]
         : []
