@@ -94,3 +94,10 @@ was cancelled when that diagnostic became available. The agent switched to
 `ProposalReading.cases.Likely.make({})` in [40fbe1ee](https://github.com/beep-effect/inventory-import/commit/40fbe1ee3ad287bf45a9d19058f42806700f21dd).
 The [fourth run](https://github.com/beep-effect/inventory-import/actions/runs/49591439745)
 installs ripgrep and runs one Turbo task at a time with one Vitest worker.
+
+**Passed.** The [hosted job](https://github.com/beep-effect/inventory-import/actions/runs/49591439745/job/152709637819)
+checked out `40fbe1ee3ad287bf45a9d19058f42806700f21dd`. All 673 tasks of `bun run check`
+passed in 1 hour 32 minutes, with zero cached. The tag law passed and Vitest ran
+[the regression](https://github.com/beep-effect/inventory-import/blob/40fbe1ee3ad287bf45a9d19058f42806700f21dd/packages/catalog/domain/test/UnitProposal.test.ts).
+It checks the original cell and empty changes while the proposal is pending. After acceptance,
+the row is ready, the effective value is EA and the file value still reads “ecah”.
