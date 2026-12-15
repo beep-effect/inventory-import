@@ -165,7 +165,7 @@ class ReversedAsked extends S.Opaque<ReversedAsked, { readonly brand: unique sym
 ) {}
 
 /**
- * The recorded outcome and the original English on earlier rows
+ * A stored import outcome, discriminated on `reasonFormat`
  *
  * **Details**
  *
@@ -175,7 +175,7 @@ class ReversedAsked extends S.Opaque<ReversedAsked, { readonly brand: unique sym
  */
 export const StoredOutcome = S.Union([S.Struct(currentStoredOutcome()), S.Struct(earlierStoredOutcome())]).pipe(
   S.toTaggedUnion("reasonFormat"),
-  $I.annotate("StoredOutcome", { description: "The recorded outcome and the original English on earlier rows" })
+  $I.annotate("StoredOutcome", { description: "A stored import outcome, discriminated on `reasonFormat`" })
 )
 export type StoredOutcome = typeof StoredOutcome.Type
 export declare namespace StoredOutcome {

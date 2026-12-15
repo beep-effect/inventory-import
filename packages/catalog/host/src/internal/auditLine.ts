@@ -230,7 +230,7 @@ export const activityColumns: {
 /**
  * The two original columns of a historical line, or the code of the fact recorded today.
  *
- * @category constants
+ * @category converting
  */
 export const auditColumns = (entry: {
   readonly action: string
@@ -245,7 +245,7 @@ export const auditColumns = (entry: {
 /**
  * The insert of one audit line.
  *
- * @category converting
+ * @category constructors
  */
 export const auditLine = Effect.gen(function* () {
   const insert = yield* Drizzle.statement({
