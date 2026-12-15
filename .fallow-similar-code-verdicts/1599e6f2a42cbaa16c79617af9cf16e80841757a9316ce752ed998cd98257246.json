@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1599e6f2a42cbaa16c79617af9cf16e80841757a9316ce752ed998cd98257246",
+  "review_key": "similar-code:review:v1:2c14cb74a2a780108dfb3a2eb6f3976a5d075d5cc347cf818ade6ec853266387",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Grid menu items include ordering and pinning actions. The table menu owns its trigger, unit label, sort direction and visibility controls."
+}

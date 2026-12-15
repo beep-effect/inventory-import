@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:09b2316e241a73f482c193cdf81d8c14290117d52da4ef528fdfa9bb51e8886a",
+  "review_key": "similar-code:review:v1:37636508d4a67d7dd207d340651863dcdabfce641f8b170d66bae34252159127",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ComboboxChipRemove removes one selected value within its chip. ComboboxClear clears the selection at the combobox level."
+}

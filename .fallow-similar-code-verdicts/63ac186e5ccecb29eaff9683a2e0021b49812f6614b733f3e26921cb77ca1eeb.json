@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:63ac186e5ccecb29eaff9683a2e0021b49812f6614b733f3e26921cb77ca1eeb",
+  "review_key": "similar-code:review:v1:7bbc9e229f225c3ee348c39b277f52dfc817dc0613336e071565b97d7d7d7a8c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ReorderedRun moves a run of column visibility options within a listbox and omits the grip on held columns. DataTableSortItem renders one sort criterion with field, direction and removal controls."
+}

@@ -10,6 +10,7 @@ import { Subscribe } from "@tanstack/react-table"
 import { cn } from "cn"
 import { ChevronDown, ChevronUp, ChevronsUpDown, EyeOff } from "lucide-react"
 
+import { tableParts } from "@inventory/ui/components/TableParts.data"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { Menu, MenuCheckboxItem, MenuContent, MenuTrigger } from "@inventory/ui/components/menu"
 
@@ -48,7 +49,7 @@ export function DataTableColumnHeader<TData extends RowData, TValue>({
   if (!column.getCanSort() && !column.getCanHide()) {
     return (
       // Local change: no native `title` (see below).
-      <div className={cn("truncate", className)}>{label}</div>
+      <div className={cn(tableParts.DataTableColumnHeader.className, className)}>{label}</div>
     )
   }
 
@@ -115,7 +116,7 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
         className={cn(
           // Local change: the trigger fills its header cell edge to edge (it was an inset pill, which left a strip of
           // the cell showing around it), and the focus ring is drawn inside the cell so the next cell does not cut it.
-          "flex h-full min-h-9 w-full min-w-0 items-center justify-between gap-1.5 px-2 hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset data-open:bg-accent rtl:flex-row-reverse [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
+          tableParts.DataTableColumnHeaderMenu.className,
           className
         )}
         // Local change: no native `title`; a column that cuts its label shows it in the app's own tooltip instead.

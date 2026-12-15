@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3cb6ab1277f366abb3569651a825cd4c358aa618d56bcefa3e962de918de3aad",
+  "review_key": "similar-code:review:v1:0ca7f3610860af2a92a9f53ace6858ee94c2c9de258661b62001da8c7614b328",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PageHeader owns the wrapping row and spacing for the entire heading. PageHeaderContent reserves a flexible column for the title and facts. Each slot has a distinct props contract read by the component index."
+}

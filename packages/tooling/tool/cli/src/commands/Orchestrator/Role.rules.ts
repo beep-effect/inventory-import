@@ -18,6 +18,7 @@ import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import type { Line } from "../../Report.schema.ts"
@@ -175,12 +176,21 @@ const renewed: {
 )
 
 /**
+ * T3 assigns this prefix before the parent lookup that provenance uses.
+ *
+ * @category predicates
+ */
+export const isDelegatedThread = Str.startsWith("thread:delegated-task:")
+
+/**
  * What a claim writes, or why it is refused. The holder's own claim renews its generation and refreshes what the
  * record says of it, which is how a successor named by a handover fills in its title, harness, model and machine.
  *
  * @category combinators
  */
 export const claim = (ask: Ask): Result.Result<RoleRecord, RoleFinding> => {
+  if (O.exists(ask.me.session.threadId, isDelegatedThread))
+    return Result.fail(RoleFinding.cases.DelegatedThread.make({}))
   if (!isIdentified(ask.me)) return Result.fail(RoleFinding.cases.Unidentified.make({}))
   return O.match(ask.current, {
     onNone: () => Result.succeed(nextGeneration(ask, "Claimed")),
@@ -280,20 +290,22 @@ export const handover = (ask: {
   readonly now: DateTime.Utc
   readonly to: RoleHolder
 }): Result.Result<RoleRecord, RoleFinding> =>
-  Result.map(heldByMe(ask), (record) =>
-    RoleRecord.make({
-      version: 1,
-      generation: record.generation + 1,
-      holder: ask.to,
-      taken: "HandedOver",
-      takenAt: ask.now,
-      renewedAt: ask.now,
-      released: false,
-      sweepMinutes: record.sweepMinutes,
-      predecessor: O.some(record.holder),
-      register: record.register
-    })
-  )
+  O.exists(ask.to.session.threadId, isDelegatedThread)
+    ? Result.fail(RoleFinding.cases.DelegatedThread.make({}))
+    : Result.map(heldByMe(ask), (record) =>
+        RoleRecord.make({
+          version: 1,
+          generation: record.generation + 1,
+          holder: ask.to,
+          taken: "HandedOver",
+          takenAt: ask.now,
+          renewedAt: ask.now,
+          released: false,
+          sweepMinutes: record.sweepMinutes,
+          predecessor: O.some(record.holder),
+          register: record.register
+        })
+      )
 
 /** A holder in one line: its title, its ids, its harness and model, and its machine. */
 const holderWords = (holder: RoleHolder): string => `${sessionWords(holder.session)} on ${holder.machine}`
@@ -429,6 +441,8 @@ export const roleSentence = (finding: RoleFinding): Line =>
       err(
         `Refused: this session does not hold the role. Generation ${held.generation} is held by ${holderWords(held.holder)}.`
       ),
+    DelegatedThread: () =>
+      err("Refused: a delegated T3 thread cannot hold or change the role. Use a top-level thread."),
     Unidentified: () =>
       err("Refused: this session has neither a T3 thread id nor a harness session id, so it cannot hold the role."),
     StaleTip: () =>

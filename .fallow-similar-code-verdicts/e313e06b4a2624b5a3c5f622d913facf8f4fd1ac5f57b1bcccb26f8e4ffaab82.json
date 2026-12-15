@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e313e06b4a2624b5a3c5f622d913facf8f4fd1ac5f57b1bcccb26f8e4ffaab82",
+  "review_key": "similar-code:review:v1:05551d8801043e1196558c7599b375409ef159f72ed62784fb5c6e78882f402a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableSkeleton draws filter controls, optional view controls and pagination from counts. The frame skeleton uses a caption and known column labels and widths for the table alone."
+}

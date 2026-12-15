@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:257efbd3f4b5d651141ee84c9f4d8f341f2a8441b0081b37cffd3657e2d03fb5",
+  "review_key": "similar-code:review:v1:c5f91f1ce78c058073cf92c78a5b69f714188945efc769ecfdddea9f9250eadf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The action bar provider carries bar orientation and dismissal. The upload provider owns files and upload progress. Context identity determines which parent is read."
+}

@@ -3,26 +3,23 @@ import { renderElement } from "@ui-sdk/react/primitive"
 import { cn } from "cn"
 import { ChevronRight, MoreHorizontal } from "lucide-react"
 
+import { kitActions } from "@inventory/ui/KitActions.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { navigationParts } from "@inventory/ui/components/NavigationParts.data"
+
 function Breadcrumb({ ...props }: React.ComponentProps<"nav">) {
-  return <nav aria-label="breadcrumb" data-slot="breadcrumb" {...props} />
+  return <nav aria-label={kitActions.Breadcrumb.label} data-slot="breadcrumb" {...props} />
 }
 
-function BreadcrumbList({ className, ...props }: React.ComponentProps<"ol">) {
-  return (
-    <ol
-      data-slot="breadcrumb-list"
-      className={cn(
-        "flex flex-wrap items-center gap-1.5 text-sm break-words text-muted-foreground sm:gap-2.5",
-        className
-      )}
-      {...props}
-    />
-  )
-}
+const BreadcrumbList = styledPart("ol")({
+  ...navigationParts.BreadcrumbList,
+  attributes: { "data-slot": "breadcrumb-list" }
+})
 
-function BreadcrumbItem({ className, ...props }: React.ComponentProps<"li">) {
-  return <li data-slot="breadcrumb-item" className={cn("inline-flex items-center gap-1.5", className)} {...props} />
-}
+const BreadcrumbItem = styledPart("li")({
+  ...navigationParts.BreadcrumbItem,
+  attributes: { "data-slot": "breadcrumb-item" }
+})
 
 // An `a`, or the router link `render` gives (`render={<Link to="…" />}`).
 function BreadcrumbLink({
@@ -46,7 +43,7 @@ function BreadcrumbPage({ className, ...props }: React.ComponentProps<"span">) {
       role="link"
       aria-disabled="true"
       aria-current="page"
-      className={cn("font-normal text-foreground", className)}
+      className={cn(navigationParts.BreadcrumbPage.className, className)}
       {...props}
     />
   )
@@ -57,8 +54,8 @@ function BreadcrumbSeparator({ children, className, ...props }: React.ComponentP
     <li
       data-slot="breadcrumb-separator"
       role="presentation"
-      aria-hidden="true"
-      className={cn("[&>svg]:size-3.5", className)}
+      aria-hidden={navigationParts.BreadcrumbSeparator.hidden}
+      className={cn(navigationParts.BreadcrumbSeparator.className, className)}
       {...props}
     >
       {children ?? <ChevronRight />}
@@ -71,8 +68,8 @@ function BreadcrumbEllipsis({ className, ...props }: React.ComponentProps<"span"
     <span
       data-slot="breadcrumb-ellipsis"
       role="presentation"
-      aria-hidden="true"
-      className={cn("flex size-9 items-center justify-center", className)}
+      aria-hidden={navigationParts.BreadcrumbEllipsis.hidden}
+      className={cn(navigationParts.BreadcrumbEllipsis.className, className)}
       {...props}
     >
       <MoreHorizontal className="size-4" />

@@ -33,7 +33,7 @@ import { titleOf } from "./Role.rules.ts"
 import type { RoleRecord } from "./Role.schema.ts"
 import { routeOf } from "./Route.rules.ts"
 import { RouteFinding } from "./Route.schema.ts"
-import type { SweepHead, SweepRun, SweepThreads } from "./Sweep.schema.ts"
+import type { SweepHead, SweepRun, SweepSource, SweepThreads } from "./Sweep.schema.ts"
 import {
   OrchestratorSweep,
   SweepGoal,
@@ -190,6 +190,7 @@ export const goalsNamed = (text: string): ReadonlyArray<string> =>
  * @category constructors
  */
 export const sweepRowOf = (ask: {
+  readonly incomplete: boolean
   readonly head: SweepHead
   readonly threads: O.Option<SweepThreads>
   readonly jobs: HashMap.HashMap<number, ReadonlyArray<WorkflowJob>>
@@ -230,15 +231,17 @@ export const sweepRowOf = (ask: {
     title: pull.title,
     draft: pull.draft,
     labels: A.map(pull.labels, (label) => label.name),
-    standing: standingOf({
-      mergeable,
-      introduced,
-      inherited,
-      running,
-      cancelled,
-      unresolved,
-      runs: A.length(latest)
-    }),
+    standing: ask.incomplete
+      ? "Incomplete"
+      : standingOf({
+          mergeable,
+          introduced,
+          inherited,
+          running,
+          cancelled,
+          unresolved,
+          runs: A.length(latest)
+        }),
     owner: routeOf({ number: pull.number, place: pull.body.pipe(O.flatMap(findFooter)), record: ask.record }),
     introduced,
     inherited,
@@ -300,12 +303,16 @@ export const sweepOf = (ask: {
   readonly mainPush: MainRun
   readonly night: MainRun
   readonly record: Result.Result<O.Option<RoleRecord>, string>
+  readonly unavailable: ReadonlyArray<SweepSource>
+  readonly failedHeads: ReadonlyArray<number>
+  readonly failedJobs: ReadonlyArray<number>
   readonly unreadRuns: number
 }): OrchestratorSweep => {
   const threads = HashMap.fromIterable(A.map(ask.threads, (found) => [found.number, found] as const))
   const mainRed = mainRedJobs(ask.mainPush)
   const rows = A.map(ask.heads, (head) =>
     sweepRowOf({
+      incomplete: A.contains(ask.failedHeads, head.pull.number) || A.contains(ask.unavailable, "Threads"),
       head,
       threads: HashMap.get(threads, head.pull.number),
       jobs: ask.jobs,
@@ -322,6 +329,9 @@ export const sweepOf = (ask: {
     mainPush: ask.mainPush,
     night: ask.night,
     registerSaid: Result.match(ask.record, { onFailure: O.some, onSuccess: () => O.none() }),
+    unavailable: ask.unavailable,
+    failedHeads: ask.failedHeads,
+    failedJobs: ask.failedJobs,
     unreadRuns: ask.unreadRuns
   })
 }
@@ -332,6 +342,7 @@ export const sweepOf = (ask: {
  * @category formatting
  */
 export const standingWords = SweepStanding.match({
+  Incomplete: () => "incomplete",
   Conflicting: () => "conflicting",
   RedIntroduced: () => "red introduced",
   RedInherited: () => "red inherited",
@@ -479,18 +490,33 @@ export const mainRunWords = (run: MainRun): string =>
  */
 export const sweepLines = (report: OrchestratorSweep): ReadonlyArray<Line> =>
   A.flatten([
-    A.of(headLine(report)),
+    A.of(
+      A.contains(report.unavailable, "Pulls")
+        ? out(`Partial sweep at ${DateTime.formatIso(report.at)}: open pull requests unavailable.`)
+        : headLine(report)
+    ),
+    A.contains(report.unavailable, "Threads")
+      ? A.of(out("Partial sweep: review threads and mergeability unavailable."))
+      : A.empty(),
+    A.map(report.failedHeads, (number) => out(`Partial sweep: could not read runs for #${number}.`)),
+    A.map(report.failedJobs, (id) =>
+      out(`Partial sweep: could not read jobs for run ${id}. Its failure counts as introduced until verified.`)
+    ),
     A.map(report.rows, rowLine),
     registerLines(report),
-    goalLines(report.goals),
+    A.contains(report.unavailable, "Pulls") ? A.empty() : goalLines(report.goals),
     [
-      out(`main's last push run: ${mainRunWords(report.mainPush)}.`),
-      out(`main's last night run: ${mainRunWords(report.night)}.`)
+      A.contains(report.unavailable, "Push")
+        ? out("Partial sweep: main push unavailable. Red runs count as introduced until verified.")
+        : out(`main's last push run: ${mainRunWords(report.mainPush)}.`),
+      A.contains(report.unavailable, "Night")
+        ? out("Partial sweep: night run unavailable.")
+        : out(`main's last night run: ${mainRunWords(report.night)}.`)
     ],
-    report.unreadRuns > 0
+    report.unreadRuns > A.length(report.failedJobs)
       ? A.of(
           out(
-            `${report.unreadRuns} red runs' jobs were not read (a sweep reads at most ${SWEEP_JOB_READS}); their pull requests count as red introduced.`
+            `${report.unreadRuns - A.length(report.failedJobs)} red runs' jobs were not read (a sweep reads at most ${SWEEP_JOB_READS}); their pull requests count as red introduced.`
           )
         )
       : A.empty()

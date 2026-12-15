@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b70dbf523fb0f360ba0678a426c64e325a698044bf047419ad8116e8fdfb0314",
+  "review_key": "similar-code:review:v1:3be718cb8c393b01b10a6d5154948d64bfd6db65afc28fd119a7184862d1b3eb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The table page combines a header, optional views and a table placeholder. The header skeleton draws only its title, line and actions."
+}

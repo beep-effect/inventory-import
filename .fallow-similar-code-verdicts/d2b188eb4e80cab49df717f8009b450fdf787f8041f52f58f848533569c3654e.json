@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d2b188eb4e80cab49df717f8009b450fdf787f8041f52f58f848533569c3654e",
+  "review_key": "similar-code:review:v1:121a53fb7da6e8a16f7bd28b4721e12f6ff60d5030b71c48c0fad1d302e73386",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Pagination is the labelled navigation root. PaginationLink represents one page and carries current-page styling."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1e239a2714fef305b247a566743580de96b7ce74544c4c08360c9277b0f78f87",
+  "review_key": "similar-code:review:v1:e7824ea772fb69f9dd7a754e39d7878a52967a2cbf4c27d764ec0e82e70d3c29",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CheckboxGroup manages multiple form selections. ComboboxGroup is a container for options within a combobox."
+}

@@ -18,6 +18,7 @@ import type { Column, RowData } from "@tanstack/react-table"
 import { cn } from "cn"
 import * as React from "react"
 
+import { tableParts } from "@inventory/ui/components/TableParts.data"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { boundsDraft, oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 import type { ColumnFilterItem } from "@inventory/ui/components/data-table/data-table-types"
@@ -120,7 +121,7 @@ export function DataTableRangeFilter<TData extends RowData>({
   return (
     <div
       data-slot="data-table-range-filter"
-      className={cn("flex w-full items-center gap-2", className)}
+      className={cn(tableParts.DataTableRangeFilter.className, className)}
       {...props}
       onBlur={onContainerBlur}
     >

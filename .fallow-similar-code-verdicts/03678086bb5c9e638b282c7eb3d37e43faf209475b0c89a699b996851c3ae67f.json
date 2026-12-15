@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:03678086bb5c9e638b282c7eb3d37e43faf209475b0c89a699b996851c3ae67f",
+  "review_key": "similar-code:review:v1:f1631a9a2a79250b6c0e02449d9dcae44f71ba9dab5dd1c91e069eb2b91552f6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "FieldGroup arranges form controls with field spacing. ComboboxGroup organizes options in the combobox and accepts only the caller's classes."
+}
