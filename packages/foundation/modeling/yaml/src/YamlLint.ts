@@ -1162,7 +1162,7 @@ const runRules: {
  * Result.getOrThrow(fixed) // => "a: 1\nb: 2\n"
  * ```
  *
- * @category getters
+ * @category programs
  */
 export class YamlLint {
   private constructor() {}
