@@ -176,14 +176,14 @@ const AisleLabelField = fieldCodec(S.Option(S.String))({
 })
 
 /** A shelf code as typed, trimmed, with a blank box read as none. */
-const ShelfCodeField = fieldCodec(S.Option(S.Option(S.String)))({
+const ShelfCodeField = fieldCodec(S.String.pipe(S.Option, S.Option))({
   read: (text) => {
     const code = cellValue(text)
     return code.length > maxShelfCodeLength
       ? Result.fail(`Shelf code is longer than ${count.format(maxShelfCodeLength)} characters. Shorten it.`)
-      : Result.succeed(O.some(O.liftPredicate(code, Str.isNonEmpty)))
+      : O.liftPredicate(code, Str.isNonEmpty).pipe(O.some, Result.succeed)
   },
-  show: (shelfCode) => shownOrBlank(O.flatten(shelfCode))
+  show: (shelfCode) => shelfCode.pipe(O.flatten, shownOrBlank)
 })
 
 /** A cost typed as digits, read as the import reads a cell: the digits it holds. */

@@ -27,7 +27,11 @@ export const shelfCodeAfter = ({
 }: {
   readonly edit: ItemEdit
   readonly item: StoredItem
-}): StoredItem["shelfCode"] => O.flatten(O.orElse(edit.shelfCode, () => O.some(item.shelfCode)))
+}): StoredItem["shelfCode"] =>
+  edit.shelfCode.pipe(
+    O.orElse(() => O.some(item.shelfCode)),
+    O.flatten
+  )
 
 /**
  * Whether the stored item already says what the edit says.
@@ -42,8 +46,7 @@ export const sameAsEdit: {
    *
    * ```ts
    * import * as O from "effect/Option"
-   * import * as O from "effect/Option"
-import * as S from "effect/Schema"
+   * import * as S from "effect/Schema"
    * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
    * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
    * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
@@ -73,8 +76,7 @@ import * as S from "effect/Schema"
    *
    * ```ts
    * import * as O from "effect/Option"
-   * import * as O from "effect/Option"
-import * as S from "effect/Schema"
+   * import * as S from "effect/Schema"
    * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
    * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
    * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
@@ -116,8 +118,7 @@ export const sameEditable: {
    * import * as DateTime from "effect/DateTime"
    * import * as Effect from "effect/Effect"
    * import * as O from "effect/Option"
-   * import * as O from "effect/Option"
-import * as S from "effect/Schema"
+   * import * as S from "effect/Schema"
    * import * as Struct from "effect/Struct"
    * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
    * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -149,8 +150,7 @@ import * as S from "effect/Schema"
    * import * as DateTime from "effect/DateTime"
    * import * as Effect from "effect/Effect"
    * import * as O from "effect/Option"
-   * import * as O from "effect/Option"
-import * as S from "effect/Schema"
+   * import * as S from "effect/Schema"
    * import * as Struct from "effect/Struct"
    * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
    * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
