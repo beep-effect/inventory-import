@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:40427fa6b01780af3309e45eb294453320a9915bc6d5a3a6b1327df390218da1",
+  "review_key": "similar-code:review:v1:05c8f476e28fb7d85f44135910217834518392f527eb506fb016e45bf1f47fb4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ASuggestionWritesNothing and OnlyOnePassRunsAtATime are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

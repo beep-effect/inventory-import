@@ -197,12 +197,12 @@ export class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
       S.withConstructorDefault(zero),
       S.withDecodingDefaultTypeKey(zero)
     ),
-    suggestions: S.Int.pipe(
+    suggestions: S.Natural.pipe(
       S.annotateKey({ description: "How many suggestions were recorded in this opening" }),
       S.withConstructorDefault(zero)
     ),
     // A pass is numbered by the suggestion that asked for it, from 1, and 0 is none running: no state holds an Option.
-    passAt: S.Int.pipe(
+    passAt: S.Natural.pipe(
       S.annotateKey({ description: "The number of the suggestion whose pass is running; 0 when none runs" }),
       S.withConstructorDefault(zero),
       S.withDecodingDefaultTypeKey(zero)

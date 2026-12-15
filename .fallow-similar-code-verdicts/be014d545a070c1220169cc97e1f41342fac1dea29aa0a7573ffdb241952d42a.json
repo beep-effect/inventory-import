@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:be014d545a070c1220169cc97e1f41342fac1dea29aa0a7573ffdb241952d42a",
+  "review_key": "similar-code:review:v1:16d34d7874e394613f736e51895cf94f4ab8ac96df3d0e0c26959cd0e56ec47d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "EveryChangeHasItsOwnNumber and TheRestNameEveryChangeToo are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

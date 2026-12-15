@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6c69920302439c719d80cfc7c734d83aad7c01852ca4fe773addf059af3073f6",
+  "review_key": "similar-code:review:v1:e782a678d124ffe6031417ee9078676263bfd39d590d75d86d272c468b939741",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyOnePassRunsAtATime and OnlyAConfirmWithItemsWrittenIsTakenBack are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}
