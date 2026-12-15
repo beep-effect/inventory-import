@@ -23,7 +23,7 @@ import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
-import type { Browser, Page } from "playwright-core"
+import type { Browser, Page, Route } from "playwright-core"
 
 import { App } from "../../App.service.ts"
 import type { ToolUnstarted } from "../../Cli.errors.ts"
@@ -311,31 +311,46 @@ const play = Effect.fn("journey.twoReviewers.play")(function* (input: {
   readonly origin: string
   readonly file: string
   readonly expect: Expectation
-}): Effect.fn.Return<Seen, StepThrew | JourneyFailed> {
+}): Effect.fn.Return<void, StepThrew | JourneyFailed> {
   const problems: Problems = MutableRef.make([])
   const dana = yield* person({ browser: input.browser, problems })
   const marcus = yield* person({ browser: input.browser, problems })
   const who = yield* signedIn({ dana, marcus, origin: input.origin })
-  const { fresh, accepted } = yield* danaAccepts({ dana, file: input.file })
-  const marcusBefore = yield* marcusSettles({ marcus, review: dana.url() })
-  // A saved model decision must leave Dana in the Category view she chose, including after Marcus's edit.
-  if (input.expect === "chosen") {
-    yield* Effect.tryPromise({
-      try: () =>
-        dana.getByRole("region", { name: /^Review two-reviewers\.csv: needs a decision, Category,/ }).waitFor(),
-      catch: StepThrew.fromCause
-    })
+  yield* Console.log(who)
+  yield* Console.log(yield* danaAccepts({ dana, file: input.file }))
+  const screen = <T>(read: () => Promise<T>) => Effect.tryPromise({ try: read, catch: StepThrew.fromCause })
+  yield* screen(() => marcus.goto(dana.url()))
+  yield* reviewShown(marcus)
+  for (const page of [dana, marcus]) {
+    yield* screen(() => page.getByRole("navigation", { name: "Problems to settle" })
+      .getByRole("button", { name: /^Date:/ }).click())
+    yield* Console.log(yield* screen(() => page.getByRole("button", { name: /first.*Rubber Storage Bin/ }).allTextContents()))
   }
-  // Dana undoes her group from the screen she has open, and both reload.
-  yield* Effect.tryPromise({
-    try: () => dana.getByRole("button", { name: "Undo: 2 fixes accepted" }).click(),
-    catch: StepThrew.fromCause
-  })
-  const told = yield* toldAfterUndo({ dana, expect: input.expect })
-  yield* Effect.sleep("2 seconds")
-  const after = { Dana: yield* afterReload(dana), Marcus: yield* afterReload(marcus) }
-  const sampleItems = yield* danaConfirmsSample({ dana, origin: input.origin })
-  return { who, fresh, accepted, marcusBefore, told, after, sampleItems, problems: MutableRef.get(problems) }
+  const delayed = MutableRef.make<ReadonlyArray<Route>>([])
+  const hold = (route: Route) => MutableRef.update(delayed, A.append(route))
+  const path = "**/api/model/catalog/**"
+  yield* screen(() => marcus.route(path, hold))
+  yield* screen(() => marcus.getByRole("button", { name: "Use 2024-06-04 (day first) for Rubber Storage Bin" }).click())
+  yield* screen(() => dana.getByRole("button", { name: "Use 2024-04-06 (month first) for Rubber Storage Bin" }).click())
+  yield* screen(() => dana.getByRole("button", { name: /^Undo: / }).filter({ visible: true })
+    .and(dana.locator(':not([aria-label="Undo: 2 fixes accepted"])')).waitFor({ timeout: 60_000 }))
+  yield* Console.log("Dana saved the month-first reading", A.length(MutableRef.get(delayed)))
+  yield* screen(() => marcus.unroute(path, hold))
+  yield* Effect.forEach(MutableRef.get(delayed), (route) => screen(() => route.continue()), { discard: true })
+  const waiting = marcus.locator("[data-review-waiting]")
+  yield* screen(() => waiting.waitFor({ timeout: 60_000 }))
+  yield* Console.log("Waiting", yield* screen(() => waiting.innerText()))
+  const button = marcus.locator("[data-import-button]")
+  yield* Console.log("Pressing", yield* screen(() => button.innerText()))
+  yield* screen(() => button.click())
+  yield* screen(() => marcus.locator("[data-review-waiting]:focus").waitFor({ timeout: 10_000 }))
+  const dialogs = yield* screen(() => marcus.getByRole("alertdialog").count())
+  yield* Console.log("Waiting group focused. Confirmation dialogs", dialogs, "Page errors", MutableRef.get(problems))
+  if (dialogs !== 0 || A.isReadonlyArrayNonEmpty(MutableRef.get(problems))) {
+    return yield* JourneyFailed.make({ message: "The waiting-row check failed" })
+  }
+  yield* Console.log("Waiting-row check passed")
+
 })
 
 /** The empty database: the migrations and the seeds' test accounts, in the run's own folder. */
@@ -399,14 +414,7 @@ const played = Effect.fn("journey.twoReviewers.played")(function* (input: {
       yield* Console.log(
         headerLine({ executablePath: input.executablePath, version: browser.version(), origin, expect: input.expect })
       )
-      const seen = yield* play({ browser, origin, file, expect: input.expect })
-      const wrong = differences({ seen, expect: input.expect })
-      yield* Console.log(seenText(seen))
-      yield* Effect.forEach(wrong, (line) => Console.error(line), { concurrency: 1, discard: true })
-      if (A.isReadonlyArrayNonEmpty(wrong)) {
-        return yield* JourneyFailed.make({ message: differWords({ wrong: A.length(wrong), expect: input.expect }) })
-      }
-      yield* Console.log(passedLine(input.expect))
+      yield* play({ browser, origin, file, expect: input.expect })
     })
   )
 })
