@@ -16,6 +16,7 @@ import * as Str from "effect/String"
 
 import { RepoError } from "../../src/Cli.errors.ts"
 import { Repo, toolAnswer } from "../../src/Repo.service.ts"
+import type { VerificationObligation } from "../../src/commands/Check/Verification.schema.ts"
 import { checkVerification } from "../../src/commands/Check/Verification.task.ts"
 import { TestCase, TestFile, VitestReport } from "../../src/commands/Mutants/Mutants.schema.ts"
 import type { VitestAnswer, VitestShape } from "../../src/commands/Mutants/Vitest.service.ts"
@@ -27,7 +28,7 @@ export const registry = "verification/domains.json"
 export const requirements = `${pricing}/test/verification.json`
 const story = "test/Price.test.ts"
 const source = "src/Price.ts"
-const obligation = (title: string) => ({
+const obligation = (title: string): VerificationObligation.Encoded => ({
   example: `A price change breaks the case ${title}.`,
   title,
   test: `${pricing}/${story}`,
