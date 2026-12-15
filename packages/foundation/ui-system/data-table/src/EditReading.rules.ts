@@ -458,7 +458,7 @@ export const readingOf: {
  * A value as a column's box writes it through the column's reading, or `Unwritten` where that reading cannot write it
  * (a value of another type than the column reads).
  *
- * @category getters
+ * @category converting
  */
 export const boxTextOf: {
   /**

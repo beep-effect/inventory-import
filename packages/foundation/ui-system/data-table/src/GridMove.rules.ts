@@ -56,7 +56,7 @@ export const groupLine = (path: ReadonlyArray<string>): string => `group:${A.joi
 /**
  * A line's key.
  *
- * @category converting
+ * @category getters
  */
 export const lineKey = (line: GridLine): string =>
   Line.match(line, {

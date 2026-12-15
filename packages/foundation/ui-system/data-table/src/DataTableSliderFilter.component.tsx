@@ -181,7 +181,7 @@ export const DataTableSliderFilter = ({
     (text: string): (index: 0 | 1) => void
     (index: 0 | 1, text: string): void
   } = dual(2, (index: 0 | 1, text: string): void => {
-    // An addition to today's: a number that is not one of the column's values is unreadable too.
+    // A further rule: a number that is not one of the column's values is unreadable too.
     const nextBounds = O.filter(
       getValidRangeFilterBounds(inputValuesOf(typeInto({ index, text })), { bounds: [min, max] }),
       readableEnds(readable)

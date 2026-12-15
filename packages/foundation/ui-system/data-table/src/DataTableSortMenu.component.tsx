@@ -99,7 +99,7 @@ export const DataTableSortMenu = ({
   const setTrigger = useAtomSet(sortMenuTriggerOf(id))
   useAtomMount(sortMenuShortcutOf(id))
 
-  // Worked out in each draw: the columns not sorting the rows yet, as today's list offers them.
+  // Worked out in each draw: the columns not sorting the rows yet, as the list offers them.
   const columns = A.filter(sortable, (column) => !A.some(sorting, (sort) => sort.id === column.id))
   // A column's label, else its key as written.
   const labelOf = (sortId: string) =>

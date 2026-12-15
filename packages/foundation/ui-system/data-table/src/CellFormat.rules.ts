@@ -211,7 +211,7 @@ export const formatCount: {
  * The fewest digits that read back as the same single-precision number: 1.100000023841858 held in a float is the 1.1
  * that was typed. A number that is not a float's own keeps its digits.
  *
- * @category formatting
+ * @category converting
  */
 export const shortestFloat = (value: number): number =>
   // From 17 digits down to 1, each that reads back as the float replaces the longer one found before it.
