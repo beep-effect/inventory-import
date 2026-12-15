@@ -14,12 +14,11 @@ import { ValidTime } from "@beep/epistemics/Claim/ClaimModel"
 import type { ClaimCoreInvalid } from "@beep/epistemics/ClaimCore"
 import { ClaimId } from "@beep/epistemics/ClaimCoreSchema"
 import { appendProjection, checkClaimLog, claimsAt, knowledgeInterval } from "@beep/epistemics/ClaimLog"
-import type { ClaimLogViolation } from "@beep/epistemics/ClaimLogSchema"
 import { AppendResult, ClaimLogEntry } from "@beep/epistemics/ClaimLogSchema"
 import type { PreimageMintError } from "@beep/jsonc/Mint"
 
 import { logOf } from "./support/Admissions.ts"
-import { activity, arrows, Claims, coreAt } from "./support/Claims.ts"
+import { activity, arrows, Claims, coreAt, violationsOf } from "./support/Claims.ts"
 
 const id = (hex: string) => ClaimId.make(`sha256:${Str.repeat(64)(hex)}`)
 const at = DateTime.makeUnsafe
@@ -37,12 +36,6 @@ const entry = (input: { readonly hex: string; readonly at: number; readonly subj
     valid: core.valid
   })
 }
-
-const violationsOf = (result: AppendResult): ReadonlyArray<ClaimLogViolation> =>
-  AppendResult.match(result, {
-    Appended: () => [],
-    Refused: (refused) => refused.violations
-  })
 
 const tags = (result: AppendResult) => A.map(violationsOf(result), (violation) => violation._tag)
 

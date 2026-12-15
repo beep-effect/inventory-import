@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:80f9b7add5f339f265b8e4cb4b670d307ba802b73c228d9a4578954938bbd875",
+  "review_key": "similar-code:review:v1:e23118aa7250cf51790b407f0265bd465dd6dd7d5c33892efb93d5e7ea31ad06",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeDetectionBelief builds the detection belief schema; makeContradictionArbitraries builds generators for the contradiction schemas. Schema versus generators, in two modules."
+}

@@ -18,7 +18,7 @@ import { AnnotationId } from "@beep/annotation/AnnotationId"
 import { DocumentKinds, Sentence, TextDocument } from "@beep/annotation/Kinds"
 import { ClaimCoreInvalid, ClaimPreimage } from "@beep/epistemics/ClaimCore"
 import { ClaimId } from "@beep/epistemics/ClaimCoreSchema"
-import type { ClaimLogEntry, ClaimLogViolation } from "@beep/epistemics/ClaimLogSchema"
+import type { ClaimLogEntry } from "@beep/epistemics/ClaimLogSchema"
 import { AppendResult } from "@beep/epistemics/ClaimLogSchema"
 import { ActivityId } from "@beep/schema/ContentHash"
 import { Anchored, mintOccurrenceId } from "@beep/text/Occurrence"
@@ -32,7 +32,7 @@ import { TextAnchor } from "@beep/text/TextAnchor"
 import { toTextAnchorVerificationReceipt, VerifyTextAnchorInput, verifyTextAnchor } from "@beep/text/VerifiedTextAnchor"
 
 import golden from "./fixtures/claim-core-v1.json" with { type: "json" }
-import { activity, arrows, Claims, Core, coreAt } from "./support/Claims.ts"
+import { activity, arrows, Claims, Core, coreAt, violationsOf } from "./support/Claims.ts"
 
 type ClaimRecord = InstanceType<typeof Claims.ClaimRecord>
 
@@ -58,11 +58,6 @@ const reason = <A, E>(result: Result.Result<A, E>) =>
     onFailure: (failure) => (isCoreInvalid(failure) ? failure.reason : "success")
   })
 const outcome = <A, E, R>(effect: Effect.Effect<A, E, R>) => effect.pipe(Effect.result, Effect.map(reason))
-const violationsOf = (result: AppendResult): ReadonlyArray<ClaimLogViolation> =>
-  AppendResult.match(result, {
-    Appended: () => [],
-    Refused: (refused) => refused.violations
-  })
 const generationAt = (millis: number) => ({ activity, at: DateTime.makeUnsafe(millis) })
 
 interface Chain {

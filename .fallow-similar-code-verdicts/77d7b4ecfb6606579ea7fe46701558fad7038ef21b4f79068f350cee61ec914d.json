@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:77d7b4ecfb6606579ea7fe46701558fad7038ef21b4f79068f350cee61ec914d",
+  "review_key": "similar-code:review:v1:c0ef77df9309855a9f15545369679ff92b22c9e1d9b6e27bebe2c07d8ba1fc17",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeClaimReview binds evidence signals and review state; makeEdgeEndpoint builds edge endpoint schemas over claim and evidence ids. Different records."
+}

@@ -13,6 +13,8 @@ import * as Str from "effect/String"
 
 import { makeClaimArrows } from "@beep/epistemics/ClaimCore"
 import { ClaimId, makeClaimCore } from "@beep/epistemics/ClaimCoreSchema"
+import type { ClaimLogViolation } from "@beep/epistemics/ClaimLogSchema"
+import { AppendResult } from "@beep/epistemics/ClaimLogSchema"
 import { ActivityId } from "@beep/schema/ContentHash"
 
 import { $T } from "./identity.ts"
@@ -133,3 +135,14 @@ export const coreAt = (input: Parameters<typeof CoreFacts.make>[0]): Core => {
     scope: facts.scope
   })
 }
+
+/**
+ * The violations an append refused for, or none when it appended.
+ *
+ * @category getters
+ */
+export const violationsOf = (result: AppendResult): ReadonlyArray<ClaimLogViolation> =>
+  AppendResult.match(result, {
+    Appended: () => [],
+    Refused: (refused) => refused.violations
+  })

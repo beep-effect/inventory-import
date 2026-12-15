@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:178874aae3498161f4f775e8d9a5caf4a08d02195597773ba6116a4d56205e9c",
+  "review_key": "similar-code:review:v1:f784eddea66b0d98fd9f93accd9457f3ef687e045ec916780e4031f780917ac9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionProposals builds the resolution proposal schema and its digest-covered content encoder; makeContradictionArbitraries builds the law generators for every contradiction schema. Schemas versus their arbitraries."
+}

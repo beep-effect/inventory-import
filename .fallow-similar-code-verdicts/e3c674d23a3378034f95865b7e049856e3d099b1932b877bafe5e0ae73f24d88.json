@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e3c674d23a3378034f95865b7e049856e3d099b1932b877bafe5e0ae73f24d88",
+  "review_key": "similar-code:review:v1:8b0d057f1e6ae19c482a0046af3fe0ac8f6f4c4af63af3f79e409f1175aa0cb1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unresolvedEligibility decides eligibility when no reason refuses (uncertain retraction, fresh, unknown); eligibilityOf collects the refusing reasons first and calls unresolvedEligibility when none. One calls the other."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1f5ece6887c7b4ee729517f498e879e818b3af6ea35dc0f6d90ec12d8bdfa5ec",
+  "review_key": "similar-code:review:v1:47d79e046a71e9da687c93082f311fdf09892da581fefedfd18e6c7ac0211cea",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeEdgeEndpoint builds the edge entity, observation and endpoint-kind schemas over claim and evidence ids; makeEvidenceVerification builds the manifestation key and manifestation schema over an evidence id. Different records."
+}

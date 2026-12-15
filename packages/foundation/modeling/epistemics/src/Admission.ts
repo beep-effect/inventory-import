@@ -630,6 +630,25 @@ const retractedClaims = (input: {
     HashSet.fromIterable
   )
 
+// A claim is viewed only when the caller's selection holds it and the log holds it at the view's instant.
+const isSelectedAt = (view: {
+  readonly claim: ClaimId
+  readonly log: ReadonlyArray<ClaimLogEntry>
+  readonly validSelection: HashSet.HashSet<ClaimId>
+  readonly asOf: DateTime.Utc
+}): boolean =>
+  HashSet.has(view.validSelection, view.claim) &&
+  A.some(claimsAt(view.log, view.asOf), (entry) => Eq.equals(entry.claim, view.claim))
+
+// A claim is retracted, directly or through a derivation, when the retracted claims hold it or orphan it.
+const isRetractedThrough = (lineage: {
+  readonly claim: ClaimId
+  readonly parents: HashMap.HashMap<ClaimId, HashSet.HashSet<ClaimId>>
+  readonly retracted: HashSet.HashSet<ClaimId>
+}): boolean =>
+  HashSet.has(lineage.retracted, lineage.claim) ||
+  HashSet.has(orphanedDerivations(lineage.parents, lineage.retracted), lineage.claim)
+
 const stanceReasons = (facts: {
   readonly stance: O.Option<Stance>
   readonly unknown: O.Option<UnknownReason>
@@ -1173,10 +1192,7 @@ export const makeAdmissionArrows = <
   }): Effect.fn.Return<ClaimViewResult, E, R | Digest.Digest> {
     const { claim, log, asOf, ports } = options
     if (A.isReadonlyArrayNonEmpty(checkClaimLog(log))) return ClaimViewResult.cases.InvalidLog.make({ claim })
-    const selected =
-      HashSet.has(options.validSelection, claim) &&
-      A.some(claimsAt(log, asOf), (entry) => Eq.equals(entry.claim, claim))
-    if (!selected)
+    if (!isSelectedAt(options))
       return ClaimViewResult.cases.Viewed.make({
         claim,
         asOf,
@@ -1238,8 +1254,7 @@ export const makeAdmissionArrows = <
       unknown: A.reduce(facts, O.none<UnknownReason>(), (unknown, fact) => O.orElse(fact.own.unknown, () => unknown)),
       directRetraction,
       orphan,
-      maybeDead:
-        HashSet.has(possiblyRetracted, claim) || HashSet.has(orphanedDerivations(parents, possiblyRetracted), claim),
+      maybeDead: isRetractedThrough({ claim, parents, retracted: possiblyRetracted }),
       fresh: A.some(facts, (fact) => fact.own.fresh)
     })
     return ClaimViewResult.cases.Viewed.make({ claim, asOf, stance, eligibility, directRetraction, orphan })

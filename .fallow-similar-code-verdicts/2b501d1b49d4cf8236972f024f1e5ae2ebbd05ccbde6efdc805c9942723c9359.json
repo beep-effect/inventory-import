@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2b501d1b49d4cf8236972f024f1e5ae2ebbd05ccbde6efdc805c9942723c9359",
+  "review_key": "similar-code:review:v1:6d551b978c1e8810f2700911e18cf1480481a804f03c85d77f4b94aeaca025be",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readProfile reads third-party OA input into an annotation profile (targets, selectors, import activity); normalizedQuads writes a candidate annotation back out as OA quads. Decode versus encode of the OA adapter."
+}

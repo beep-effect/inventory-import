@@ -48,7 +48,7 @@ import * as Rdf from "@beep/rdf/Rdf"
 import { iri } from "@beep/rdf/Registry"
 import { TermIri } from "@beep/rdf/Term"
 import { ActivityId, ContentHash } from "@beep/schema/ContentHash"
-import { anchoredOn, rangeIn, scalarRangeIn, sourceFor, wellFormedTextWith } from "@beep/text/Arbitrary"
+import { anchoredOn, between, rangeIn, scalarRangeIn, sourceFor, wellFormedTextWith } from "@beep/text/Arbitrary"
 import type { Anchored } from "@beep/text/Occurrence"
 import { OccurrenceId, OccurrencePreimage } from "@beep/text/Occurrence"
 import type { SourceTextIdentity } from "@beep/text/SourceTextIdentity"
@@ -68,11 +68,6 @@ export const sha256: JsoncDigest = (bytes) => new Uint8Array(createHash("sha256"
  * @category models
  */
 export type AnyAnnotation = Annotation<typeof DocumentKinds>
-
-const between: {
-  (maximum: number): (minimum: number) => Arbitrary.Arbitrary<number>
-  (minimum: number, maximum: number): Arbitrary.Arbitrary<number>
-} = dual(2, (minimum: number, maximum: number) => Arbitrary.schema(S.Int.check(S.isBetween({ minimum, maximum }))))
 
 const at: {
   (pick: number): <Value>(values: A.NonEmptyReadonlyArray<Value>) => Value

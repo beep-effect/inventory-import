@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7f46c987647d8db0234fa2291b4ecd71c492e1bddcaa1dee89fa4f444c6b44c3",
+  "review_key": "similar-code:review:v1:586bc9308d84321bc0310475b4fc286c3cb9c52ae8f69a8b7978388e7fcfce36",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "expectPair asserts the containment pair's agreement and antisymmetry and then calls expectTransitive; expectTransitive asserts only transitivity over all ids. One assertion calls the other."
+}

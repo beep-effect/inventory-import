@@ -108,35 +108,17 @@ const rename = (edit: { readonly dataset: Rdf.Dataset; readonly from: string; re
 const renameAll = (edit: { readonly dataset: Rdf.Dataset; readonly pairs: ReadonlyArray<readonly [string, string]> }) =>
   A.reduce(edit.pairs, edit.dataset, (current, [from, to]) => rename({ dataset: current, from, to }))
 
-const replaceObject = (edit: {
+const replaceWhere = (edit: {
   readonly dataset: Rdf.Dataset
   readonly predicate: string
-  readonly object: Rdf.ObjectTerm
-}) =>
-  mapQuads({
-    dataset: edit.dataset,
-    f: (q) => (q.predicate.value === edit.predicate ? Rdf.Quad.make(Struct.assign(q, { object: edit.object })) : q)
-  })
+  readonly replace: (quad: Rdf.Quad) => Rdf.Quad
+}) => mapQuads({ dataset: edit.dataset, f: (q) => (q.predicate.value === edit.predicate ? edit.replace(q) : q) })
 
-const replaceGraph = (edit: {
-  readonly dataset: Rdf.Dataset
-  readonly predicate: string
-  readonly graph: Rdf.GraphTerm
-}) =>
-  mapQuads({
-    dataset: edit.dataset,
-    f: (q) => (q.predicate.value === edit.predicate ? Rdf.Quad.make(Struct.assign(q, { graph: edit.graph })) : q)
-  })
+const withSubject = (subject: Rdf.Subject) => (q: Rdf.Quad) => Rdf.Quad.make(Struct.assign(q, { subject }))
 
-const replaceSubject = (edit: {
-  readonly dataset: Rdf.Dataset
-  readonly predicate: string
-  readonly subject: Rdf.Subject
-}) =>
-  mapQuads({
-    dataset: edit.dataset,
-    f: (q) => (q.predicate.value === edit.predicate ? Rdf.Quad.make(Struct.assign(q, { subject: edit.subject })) : q)
-  })
+const withObject = (object: Rdf.ObjectTerm) => (q: Rdf.Quad) => Rdf.Quad.make(Struct.assign(q, { object }))
+
+const withGraph = (graph: Rdf.GraphTerm) => (q: Rdf.Quad) => Rdf.Quad.make(Struct.assign(q, { graph }))
 
 const quadOf = (read: { readonly dataset: Rdf.Dataset; readonly predicate: string }): Rdf.Quad =>
   O.getOrThrow(A.findFirst(listOf(read.dataset), (q) => q.predicate.value === read.predicate))
@@ -470,15 +452,15 @@ it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("nanopublication adap
     "refuses a stale publication id after publisher and time edits, in decode and normalize",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Digest.Digest> {
       const { dataset } = yield* publish({ core: baseCore(), metadata: metadataAt(1000) })
-      const publisherEdit = replaceObject({
+      const publisherEdit = replaceWhere({
         dataset,
         predicate: P.publisherTerm,
-        object: node("https://example.org/other-publisher")
+        replace: withObject(node("https://example.org/other-publisher"))
       })
-      const timeEdit = replaceObject({
+      const timeEdit = replaceWhere({
         dataset,
         predicate: P.created,
-        object: Rdf.Literal.typed(DateTime.formatIso(DateTime.makeUnsafe(2000)), iri("xsd:dateTime"))
+        replace: withObject(Rdf.Literal.typed(DateTime.formatIso(DateTime.makeUnsafe(2000)), iri("xsd:dateTime")))
       })
       for (const input of [publisherEdit, timeEdit]) {
         const got = yield* outcomes(input)
@@ -506,20 +488,22 @@ it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("nanopublication adap
       const { dataset, iris } = yield* publish({ core: baseCore(), metadata: metadataAt(1000) })
       const literal = quadOf({ dataset, predicate: P.coreJson }).object
       const coreText = Rdf.Literal.is(literal) ? literal.value : ""
-      const wrongCore = replaceObject({
+      const wrongCore = replaceWhere({
         dataset,
         predicate: P.coreJson,
-        object: Rdf.Literal.typed(Str.replace('"text":"subject 1"', '"text":"subject 1 edited"')(coreText), json)
+        replace: withObject(
+          Rdf.Literal.typed(Str.replace('"text":"subject 1"', '"text":"subject 1 edited"')(coreText), json)
+        )
       })
-      const agent = replaceObject({
+      const agent = replaceWhere({
         dataset,
         predicate: P.wasAttributedTo,
-        object: node("https://example.org/agent/2")
+        replace: withObject(node("https://example.org/agent/2"))
       })
-      const generation = replaceObject({
+      const generation = replaceWhere({
         dataset,
         predicate: P.wasGeneratedBy,
-        object: node("https://example.org/activity/2")
+        replace: withObject(node("https://example.org/activity/2"))
       })
       const collision = rename({ dataset, from: iris.provenance, to: iris.assertion })
       const missing = without({ dataset, predicate: P.hasProvenance })
@@ -548,8 +532,11 @@ it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("nanopublication adap
       const cases = [
         [datasetOf([]), "PublicationCount"],
         [withQuads({ dataset, extra: other.dataset.quads }), "PublicationCount"],
-        [replaceSubject({ dataset, predicate: P.type, subject: Rdf.makeBlankNode("publication") }), "BlankPublication"],
-        [replaceGraph({ dataset, predicate: P.type, graph: defaultGraph }), "DefaultGraph"],
+        [
+          replaceWhere({ dataset, predicate: P.type, replace: withSubject(Rdf.makeBlankNode("publication")) }),
+          "BlankPublication"
+        ],
+        [replaceWhere({ dataset, predicate: P.type, replace: withGraph(defaultGraph) }), "DefaultGraph"],
         [
           withQuads({ dataset, extra: [Rdf.Quad.make(Struct.assign(typeQuad, { graph: node(iris.assertion) }))] }),
           "GraphMixing"
@@ -576,15 +563,22 @@ it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("nanopublication adap
           "HeadCardinality"
         ],
         [
-          replaceObject({ dataset, predicate: P.hasAssertion, object: Rdf.makeBlankNode("assertion") }),
+          replaceWhere({ dataset, predicate: P.hasAssertion, replace: withObject(Rdf.makeBlankNode("assertion")) }),
           "BlankGraphName"
         ],
         [
-          replaceObject({ dataset, predicate: P.hasAssertion, object: Rdf.Literal.typed("assertion", xsdString) }),
+          replaceWhere({
+            dataset,
+            predicate: P.hasAssertion,
+            replace: withObject(Rdf.Literal.typed("assertion", xsdString))
+          }),
           "MissingHeadEdge"
         ],
-        [replaceGraph({ dataset, predicate: P.wasGeneratedBy, graph: Rdf.makeBlankNode("graph") }), "BlankGraphName"],
-        [replaceGraph({ dataset, predicate: P.coreJson, graph: node(iris.provenance) }), "GraphMixing"],
+        [
+          replaceWhere({ dataset, predicate: P.wasGeneratedBy, replace: withGraph(Rdf.makeBlankNode("graph")) }),
+          "BlankGraphName"
+        ],
+        [replaceWhere({ dataset, predicate: P.coreJson, replace: withGraph(node(iris.provenance)) }), "GraphMixing"],
         [
           withQuads({
             dataset,
@@ -624,43 +618,60 @@ it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("nanopublication adap
           }),
           "InvalidCore"
         ],
-        [replaceSubject({ dataset, predicate: P.coreJson, subject: Rdf.makeBlankNode("claim") }), "InvalidCore"],
-        [replaceObject({ dataset, predicate: P.coreJson, object: node("https://example.org/core") }), "InvalidCore"],
-        [replaceObject({ dataset, predicate: P.coreJson, object: Rdf.Literal.typed("{", json) }), "InvalidCore"],
         [
-          replaceObject({ dataset, predicate: P.coreJson, object: Rdf.Literal.typed(`${coreText} `, json) }),
+          replaceWhere({ dataset, predicate: P.coreJson, replace: withSubject(Rdf.makeBlankNode("claim")) }),
           "InvalidCore"
         ],
         [
-          replaceObject({ dataset, predicate: P.coreJson, object: Rdf.Literal.typed(coreText, xsdString) }),
+          replaceWhere({ dataset, predicate: P.coreJson, replace: withObject(node("https://example.org/core")) }),
           "InvalidCore"
         ],
         [
-          replaceSubject({ dataset, predicate: P.coreJson, subject: node("https://example.org/claim/1") }),
+          replaceWhere({ dataset, predicate: P.coreJson, replace: withObject(Rdf.Literal.typed("{", json)) }),
+          "InvalidCore"
+        ],
+        [
+          replaceWhere({
+            dataset,
+            predicate: P.coreJson,
+            replace: withObject(Rdf.Literal.typed(`${coreText} `, json))
+          }),
+          "InvalidCore"
+        ],
+        [
+          replaceWhere({ dataset, predicate: P.coreJson, replace: withObject(Rdf.Literal.typed(coreText, xsdString)) }),
+          "InvalidCore"
+        ],
+        [
+          replaceWhere({ dataset, predicate: P.coreJson, replace: withSubject(node("https://example.org/claim/1")) }),
           "CoreHashMismatch"
         ],
         [without({ dataset, predicate: P.publisherTerm }), "InvalidPublicationMetadata"],
         [
-          replaceObject({ dataset, predicate: P.publisherTerm, object: Rdf.Literal.typed("publisher", xsdString) }),
-          "InvalidPublicationMetadata"
-        ],
-        [
-          replaceObject({ dataset, predicate: P.created, object: node("https://example.org/time") }),
-          "InvalidPublicationMetadata"
-        ],
-        [
-          replaceObject({
+          replaceWhere({
             dataset,
-            predicate: P.created,
-            object: Rdf.Literal.typed("not a time", iri("xsd:dateTime"))
+            predicate: P.publisherTerm,
+            replace: withObject(Rdf.Literal.typed("publisher", xsdString))
           }),
           "InvalidPublicationMetadata"
         ],
         [
-          replaceObject({
+          replaceWhere({ dataset, predicate: P.created, replace: withObject(node("https://example.org/time")) }),
+          "InvalidPublicationMetadata"
+        ],
+        [
+          replaceWhere({
             dataset,
             predicate: P.created,
-            object: Rdf.Literal.typed("1970-01-01T00:00:01Z", iri("xsd:dateTime"))
+            replace: withObject(Rdf.Literal.typed("not a time", iri("xsd:dateTime")))
+          }),
+          "InvalidPublicationMetadata"
+        ],
+        [
+          replaceWhere({
+            dataset,
+            predicate: P.created,
+            replace: withObject(Rdf.Literal.typed("1970-01-01T00:00:01Z", iri("xsd:dateTime")))
           }),
           "InvalidPublicationMetadata"
         ],
@@ -702,10 +713,10 @@ it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("nanopublication adap
       const dropped = yield* outcomes(without({ dataset: twoDigests.dataset, predicate: P.sourceDigest }))
       expect(dropped).toStrictEqual(["StalePublicationId", "StalePublicationId"])
       const otherDigest = Sha256PrefixedDigest.make(`sha256:${Str.repeat(64)("0")}`)
-      const swapped = replaceObject({
+      const swapped = replaceWhere({
         dataset: twoDigests.dataset,
         predicate: P.sourceDigest,
-        object: Rdf.Literal.typed(otherDigest, xsdString)
+        replace: withObject(Rdf.Literal.typed(otherDigest, xsdString))
       })
       const swappedOutcome = yield* outcomes(swapped)
       expect(swappedOutcome).toStrictEqual(["StalePublicationId", "StalePublicationId"])

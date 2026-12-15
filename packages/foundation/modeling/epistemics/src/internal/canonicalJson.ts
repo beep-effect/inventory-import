@@ -10,9 +10,8 @@
  * @packageDocumentation
  */
 
-import * as Result from "effect/Result"
-import * as S from "effect/Schema"
-import * as SchemaIssue from "effect/SchemaIssue"
+import type * as Result from "effect/Result"
+import type * as S from "effect/Schema"
 
 import { JsoncFingerprint } from "@beep/jsonc/JsoncFingerprint"
 
@@ -33,7 +32,4 @@ import { JsoncFingerprint } from "@beep/jsonc/JsoncFingerprint"
  * @category converting
  */
 export const canonicalJsonResult = (value: unknown): Result.Result<string, S.SchemaError> =>
-  Result.mapError(
-    JsoncFingerprint.canonicalizeResult(value),
-    (error) => new S.SchemaError(new SchemaIssue.InvalidValue({ message: error.message }))
-  )
+  JsoncFingerprint.canonicalizeSchemaResult(value)

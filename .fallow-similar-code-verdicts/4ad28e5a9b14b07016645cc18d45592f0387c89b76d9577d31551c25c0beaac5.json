@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4ad28e5a9b14b07016645cc18d45592f0387c89b76d9577d31551c25c0beaac5",
+  "review_key": "similar-code:review:v1:0ee29b511480e7835e4fe1a29cc34ad86caaaa57636d9cf8fd967c26b17e06c0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeClaimReview binds evidence signals, dependence assessment and review state to an owner's ids; makeClaimEvidenceReview builds the human approval record of one evidence basis. Different review concepts."
+}

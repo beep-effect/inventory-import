@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8b8fbd7c3efc0c14f0328370b00b91517f181ddbed90996552c387e47860ecc3",
+  "review_key": "similar-code:review:v1:d406050be846ae6265e6277320d571fa897a4a5159d5784f921cff1cf0423891",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeClaimArrows binds the claim core's mint and identity arrows; makeAdmissionArrows builds admission, revalidation and viewAt over ports. Different responsibilities."
+}

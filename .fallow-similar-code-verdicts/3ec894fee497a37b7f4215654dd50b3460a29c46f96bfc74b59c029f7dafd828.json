@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3ec894fee497a37b7f4215654dd50b3460a29c46f96bfc74b59c029f7dafd828",
+  "review_key": "similar-code:review:v1:197d72e89c54716ea4e9fb4701dc56463beedac6896443d4e56996755a191139",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionProposals builds the proposal schema and content encoder; makeContradictionCandidate builds the canonical pair and candidate content over the assessment and match basis. Different stages of the model."
+}

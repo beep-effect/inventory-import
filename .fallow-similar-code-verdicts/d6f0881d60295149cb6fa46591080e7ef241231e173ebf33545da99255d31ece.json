@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d6f0881d60295149cb6fa46591080e7ef241231e173ebf33545da99255d31ece",
+  "review_key": "similar-code:review:v1:3d0723efa2e581c83fca49677c4551cb6823e741d53bb1895c5692e50d25d609",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "portsFor builds admission ports from explicit bindings, tokens and resolution; basePorts calls portsFor with the fixture's one token, one binding and a resolved source. A builder and its default call."
+}

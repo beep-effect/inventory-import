@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f9798eda586b5517443d1f9c7f3720116a0f8ce7d1b56b5f71e146194d4ec2f7",
+  "review_key": "similar-code:review:v1:a93a2a3809267b73a55735b252cdeed15a1845780211a0ae65b28686d37c5c57",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeClaimEvidenceBasis builds the evidence basis schema; makeClaimProjectionView builds the claim projection view (total, counts, admitted keys). Different records."
+}

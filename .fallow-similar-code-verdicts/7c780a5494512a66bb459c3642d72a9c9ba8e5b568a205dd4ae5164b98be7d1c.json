@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7c780a5494512a66bb459c3642d72a9c9ba8e5b568a205dd4ae5164b98be7d1c",
+  "review_key": "similar-code:review:v1:f88d979677f240d91dea0b31931ae7f980d636c508c484ef4b50774050b4d161",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeClaimEvidenceBasis builds the basis schema; makeClaimEvidenceReviewStatus builds the verification, status and explanation schemas over a basis and review. Different records."
+}
