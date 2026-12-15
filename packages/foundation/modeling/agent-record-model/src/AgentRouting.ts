@@ -100,6 +100,7 @@ export const selectLaunch = (request: LaunchRequest): Result.Result<LaunchCapabi
   for (const credit of request.subscriptionOnly === true ? [false] : [false, true]) {
     for (const tier of launchOrder(request.efficiency)) {
       if (O.isSome(model) && model.value !== tier.model) continue
+      if (credit && tier.driver === neon.driver) continue
       const matching = A.filter(
         request.capabilities,
         (route) =>
@@ -215,7 +216,8 @@ export const subscriptionSession = (input: {
   const required = input.files
     ? ["--add-dir", "--permission-mode"]
     : ["--json-schema", "--output-format", "--system-prompt"]
-  if (!A.every(A.appendAll(controls, required), (flag) => Str.includes(flag)(input.help)))
+  const words = Str.split(/\s+|,/)(input.help)
+  if (!A.every(A.appendAll(controls, required), (flag) => A.contains(words, flag)))
     return Result.fail("The installed adapter lacks required isolation controls.")
   const routes = A.map([fable, opus], (tier) => ({
     ...tier,

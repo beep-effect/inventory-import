@@ -45,7 +45,7 @@ A task combining both uses the efficiency order.
 | 3 | 3 | Claude plan, `claude-fable-5-2` | `effort=medium` |
 | 4 | 4 | Claude plan, `claude-opus-5-5` | `effort=high` |
 
-Honor provider and model pins together. Report a conflict with a binding harness rule, including a Sol pin,
+Honor provider and model pins together. Supply a binding model with `--binding`, including a Sol pin, and report conflicts
 before launching. Use the most remaining headroom in each tier and count aliases of a plan once. Skip
 absent, incompatible or exhausted routes. Verify a stale limit with a short check on that route before excluding
 it. Ordinary errors and bad answers stay with their original route.

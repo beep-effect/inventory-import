@@ -129,11 +129,16 @@ export const localLaunch = Effect.fn("AgentRouting.localLaunch")(function* (flag
   readonly provider: O.Option<string>
   readonly model: O.Option<string>
   readonly efficiency?: boolean
+  readonly binding?: O.Option<string>
 }): Effect.fn.Return<SuccessorAccount, RepoError, Repo> {
   const repo = yield* Repo
   const home = yield* Config.String("HOME").pipe(Effect.mapError(() => refusal("Missing home directory.")))
-  const settings = yield* repo.json(LocalSettings)(repo.join(home, ".t3/userdata/settings.json"))
-  const report = yield* repo.json(LocalHeadroom)(repo.join(home, ".local/state/beep/palantiri/account-headroom.json"))
+  const settings = yield* repo
+    .json(LocalSettings)(repo.join(home, ".t3/userdata/settings.json"))
+    .pipe(Effect.mapError(() => refusal("Cannot verify local T3 providers.")))
+  const report = yield* repo
+    .json(LocalHeadroom)(repo.join(home, ".local/state/beep/palantiri/account-headroom.json"))
+    .pipe(Effect.mapError(() => refusal("Cannot verify local account headroom.")))
   const now = DateTime.toEpochMillis(yield* DateTime.now)
   const collected = DateTime.toEpochMillis(report.generatedAt)
   const rows = (section: string) => A.flatMap(report.groups, (group) => (group.section === section ? group.rows : []))
@@ -196,7 +201,9 @@ export const localLaunch = Effect.fn("AgentRouting.localLaunch")(function* (flag
       stale: false,
       reset: O.none()
     })
+  const binding = O.flatten(O.fromUndefinedOr(flags.binding))
   const selected = domainDispatch({
+    ...(O.isSome(binding) ? { binding: binding.value } : {}),
     capabilities,
     efficiency: flags.efficiency === true,
     ...(O.isSome(flags.model) ? { model: flags.model.value } : {}),

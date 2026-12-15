@@ -58,6 +58,25 @@ const startedId = Effect.fn("ThreadStart.startedId")(function* (
 })
 
 /**
+ * The exact CLI arguments for an already selected route. The message travels on standard input.
+ *
+ * @category formatting
+ */
+export const startArguments = (opening: ThreadOpening): ReadonlyArray<string> => [
+  "thread",
+  "start",
+  "--title",
+  opening.title,
+  "--provider",
+  opening.provider,
+  "--model",
+  opening.model,
+  ...(Str.isEmpty(opening.option) ? [] : ["--option", opening.option]),
+  ".",
+  "-"
+]
+
+/**
  * Starts a T3 thread on this machine.
  *
  * @category services
@@ -73,19 +92,7 @@ export class ThreadStart extends Context.Service<ThreadStart, ThreadStartShape>(
     const repo = yield* Repo
     const start: ThreadStartShape["start"] = (opening) =>
       runT3({
-        args: [
-          "thread",
-          "start",
-          "--title",
-          opening.title,
-          "--provider",
-          opening.provider,
-          "--model",
-          opening.model,
-          ...(Str.isEmpty(opening.option) ? [] : ["--option", opening.option]),
-          ".",
-          "-"
-        ],
+        args: startArguments(opening),
         stdin: opening.message,
         failed: (said) => ThreadStartFailed.make({ said })
       }).pipe(Effect.flatMap(startedId), Effect.provideService(Repo, repo))

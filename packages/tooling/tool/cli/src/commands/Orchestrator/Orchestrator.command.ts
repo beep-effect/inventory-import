@@ -325,6 +325,12 @@ export const orchestratorRouteCommand = Command.make(
   example({ words: "812", does: "Prints who owns pull request 812 and the call that reaches its thread" })
 )
 
+const bindingFlag = Flag.String("binding").pipe(
+  Flag.withDescription("Report a conflict before launch if a binding harness model prevents the selected order"),
+  Flag.withSchema(ModelSlug),
+  Flag.optional
+)
+
 /**
  * Show the route before dispatching a domain brief or starting a successor.
  *
@@ -333,6 +339,7 @@ export const orchestratorRouteCommand = Command.make(
 export const launchPlanCommand = Command.make(
   "launch-plan",
   {
+    binding: bindingFlag,
     efficiency: Flag.Boolean("efficiency").pipe(
       Flag.withDescription("Include performance or efficiency among the requested outcomes"),
       Flag.withDefault(false)
@@ -373,6 +380,7 @@ export const launchPlanCommand = Command.make(
 export const orchestratorSweepCommand = Command.make(
   "sweep",
   {
+    binding: bindingFlag,
     deliver: Flag.Boolean("deliver").pipe(
       Flag.withDescription(
         "Also send the report to the T3 thread of the role's holder with `t3 thread send`, read from the record now; renews nothing. When the `t3` on disk is a newer build than the running T3 server and refuses its database, the send goes through the running server's own CLI"
