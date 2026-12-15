@@ -13,11 +13,11 @@ import { deliberatelyInvalid } from "@beep/schema-tests/DeliberatelyInvalid"
 
 describe("@beep/schema-tests/DeliberatelyInvalid", () => {
   it("returns the value it was given", () => {
-    assertTrue(S.is(S.Literal("three"))(deliberatelyInvalid<number>("three")))
+    assertTrue(S.is(S.Literal("Three"))(deliberatelyInvalid<number>("Three")))
   })
 
   it("lets a test send a guard a value its type forbids", () => {
-    assertFalse(S.is(S.Number)(deliberatelyInvalid<number>("42")))
+    assertFalse(S.is(S.Finite)(deliberatelyInvalid<number>("42")))
   })
 
   it("passes undefined through", () => {

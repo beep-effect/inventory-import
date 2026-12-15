@@ -514,8 +514,8 @@ export declare namespace ReadTagsRequest {
 export class ReadTagsResult extends S.Opaque<ReadTagsResult, { readonly brand: unique symbol }>()(
   S.Struct({
     filePath: S.String.pipe(S.annotateKey({ description: "Resolved file path that was inspected." })),
-    metadata: ExifMetadata.pipe(
-      S.annotateKey({ description: "Cleaned metadata extracted from the exiftool JSON output." })
+    metadata: S.Opaque<ExifMetadata>()(
+      ExifMetadata.annotateKey({ description: "Cleaned metadata extracted from the exiftool JSON output." })
     )
   }).pipe($I.annotate("ReadTagsResult", { description: "Result of reading tags from a file with exiftool." }))
 ) {}
@@ -765,8 +765,8 @@ export class WriteXmpPacketRequest extends S.Opaque<WriteXmpPacketRequest, { rea
     filePath: S.String.pipe(
       S.annotateKey({ description: "Image artifact receiving the XMP-beepQA provenance packet." })
     ),
-    provenance: BeepQaProvenance.pipe(
-      S.annotateKey({ description: "Provenance payload encoded into XMP-beepQA tag assignments." })
+    provenance: S.Opaque<BeepQaProvenance>()(
+      BeepQaProvenance.annotateKey({ description: "Provenance payload encoded into XMP-beepQA tag assignments." })
     )
   }).pipe(
     $I.annotate("WriteXmpPacketRequest", {

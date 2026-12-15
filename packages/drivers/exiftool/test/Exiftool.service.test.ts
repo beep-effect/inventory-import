@@ -79,19 +79,22 @@ const makeStagingSpawner = Effect.fnUntraced(function* (): Effect.fn.Return<
   )
 })
 
-/** The service over a scripted exiftool that exits with the given code, and the spawns it records. */
+/**
+ * The service over a scripted exiftool that exits with the given code, and the scripted spawner, whose `spawns` is
+ * read when a test asserts: it lists the spawns made so far, not those made before the fixture was built.
+ */
 const fixtureOf = (
   exit: number
 ): {
   readonly layer: Layer.Layer<Exiftool | FileSystem.FileSystem | MemoryFileSystem.Volume | Path.Path>
-  readonly spawns: ReadonlyArray<SpawnRecord>
+  readonly scripted: ScriptedSpawner
 } => {
   const scripted = ScriptedSpawner.make(scriptFor(exit))
   const spawner = Layer.effect(ChildProcessSpawner.ChildProcessSpawner, makeStagingSpawner()).pipe(
     Layer.provide(scripted.layer)
   )
   const layer = Exiftool.makeLayer().pipe(Layer.provide(spawner), Layer.provideMerge(MemoryFiles))
-  return { layer, spawns: scripted.spawns }
+  return { layer, scripted }
 }
 
 /** The arguments of the spawn at an index, none when there was no such spawn. */
@@ -130,10 +133,10 @@ describe("@beep/exiftool service", () => {
         const version = yield* exiftool.version
         strictEqual(version, "13.55")
         assertSome(
-          O.map(A.head(versionFixture.spawns), (spawn) => spawn.command),
+          O.map(A.head(versionFixture.scripted.spawns), (spawn) => spawn.command),
           "exiftool"
         )
-        deepStrictEqual(argsAt({ spawns: versionFixture.spawns, index: 0 }), ["-ver"])
+        deepStrictEqual(argsAt({ spawns: versionFixture.scripted.spawns, index: 0 }), ["-ver"])
       })
     )
   })
@@ -157,7 +160,7 @@ describe("@beep/exiftool service", () => {
         assertSome(result.metadata.imageHeight, 8)
         strictEqual(result.metadata.raw["XMP-beepQA:SessionId"], "sess-1")
 
-        const args = argsAt({ spawns: readFixture.spawns, index: 0 })
+        const args = argsAt({ spawns: readFixture.scripted.spawns, index: 0 })
         assertSome(A.head(args), "-config")
         assertTrue(A.contains(args, "-j"))
         assertTrue(A.contains(args, "-G1"))
@@ -166,7 +169,7 @@ describe("@beep/exiftool service", () => {
 
         const numericResult = yield* exiftool.readTags(ReadTagsRequest.make({ filePath, numeric: true }))
         strictEqual(numericResult.filePath, filePath)
-        assertTrue(A.contains(argsAt({ spawns: readFixture.spawns, index: 1 }), "-n"))
+        assertTrue(A.contains(argsAt({ spawns: readFixture.scripted.spawns, index: 1 }), "-n"))
       })
     )
   })
@@ -191,7 +194,7 @@ describe("@beep/exiftool service", () => {
         const left = yield* fs.readDirectory(tmpDir)
         deepStrictEqual(left, ["frame.png"])
 
-        const args = argsAt({ spawns: writeFixture.spawns, index: 0 })
+        const args = argsAt({ spawns: writeFixture.scripted.spawns, index: 0 })
         assertSome(A.head(args), "-config")
         assertTrue(A.contains(args, "-XMP-beepQA:sessionId=sess-1"))
         assertTrue(A.contains(args, "-o"))
@@ -228,7 +231,7 @@ describe("@beep/exiftool service", () => {
         const written = yield* fs.readFileString(filePath)
         strictEqual(written, "staged bytes")
 
-        const args = argsAt({ spawns: packetFixture.spawns, index: 0 })
+        const args = argsAt({ spawns: packetFixture.scripted.spawns, index: 0 })
         assertTrue(A.contains(args, "-XMP-beepQA:sessionId=sess-1"))
         assertTrue(A.contains(args, "-XMP-beepQA:capturedAtEpochMs=1753900000000"))
       })
@@ -257,13 +260,13 @@ describe("@beep/exiftool service", () => {
         assertInclude(error.message, "FFmpeg.writeContainerMetadata")
         const untouched = yield* fs.readFileString(filePath)
         strictEqual(untouched, "webm bytes")
-        strictEqual(A.length(refusalFixture.spawns), 0)
+        strictEqual(A.length(refusalFixture.scripted.spawns), 0)
 
         const emptyError = yield* Effect.flip(
           exiftool.writeTags(WriteTagsRequest.make({ assignments: [], filePath: path.join(tmpDir, "frame.png") }))
         )
         assertInclude(emptyError.message, "at least one tag assignment")
-        strictEqual(A.length(refusalFixture.spawns), 0)
+        strictEqual(A.length(refusalFixture.scripted.spawns), 0)
       })
     )
   })

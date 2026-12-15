@@ -589,9 +589,7 @@ const makeService = Effect.fn("Exiftool.make")(function* (
   const writeXmpPacket: ExiftoolShape["writeXmpPacket"] = Effect.fn("Exiftool.writeXmpPacket")(function* (
     rawRequest: WriteXmpPacketRequest
   ): Effect.fn.Return<WriteTagsResult, ExiftoolError> {
-    // The check refuses a request built without checks; one that passes is used as given, its provenance a class.
     const request = yield* CheckedWriteXmpPacketRequest.decodeUnknownEffect(rawRequest).pipe(
-      Effect.as(rawRequest),
       Effect.mapError((cause) =>
         ExiftoolError.fromUnknown("writeXmpPacket", "Invalid write-XMP-packet request.", { cause })
       )
