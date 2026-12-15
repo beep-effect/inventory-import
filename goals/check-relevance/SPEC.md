@@ -28,7 +28,8 @@ billed minutes, and most of that waste is already held by [check-selection](../c
    declares the files it reads, and the plan allocates a task only when the change touches one, directly or through
    the workspace graph. A root settings file reaches the task kinds that read it, not every job.
 4. **One plan for every workflow a pull request starts.** The preview and the Fallow audit start only when the plan
-   allocates them. A documents-only pull request starts one runner in all, the hold check aside.
+   allocates them. A documents-only pull request starts one work runner in all (`The plan of this run`), the hold
+   check and the two required aggregate gate checks aside.
 5. **The numbers.** Over a week of merged pull requests, at most 10% of billed minutes are irrelevant, and a
    documents-only change costs at most 5 billed minutes from its push to `main`, the merge queue included, at
    the week's median.
@@ -38,7 +39,7 @@ billed minutes, and most of that waste is already held by [check-selection](../c
 ## Non-goals
 
 - Nothing of check-selection's steps or ci-plan's built again: no second plan, partition table, census or nightly
-  full run; not the merge group's selection, the laws by input, or what the local commands run.
+  full run; not the laws by input, or what the local commands run.
 - No tests selected by file inside a package.
 - No check, law, test or proof removed or loosened. What changes is when each runs.
 - No gate that reads the report's number, and no merge blocked by it.
@@ -77,8 +78,9 @@ billed minutes, and most of that waste is already held by [check-selection](../c
       `bun run beep check replay` printed 0 for the rule: read from its run.
 - [x] Every tracked root file outside a workspace is in the settings table with the task kinds it reaches or on the
       run-everything list by name. One in neither still runs everything, and the report names it.
-- [ ] A pull request that changes one file under `goals/` starts one runner besides the hold check, and neither the
-      preview nor the Fallow audit takes one: read from its checks.
+- [x] A pull request that changes one file under `goals/` starts one work runner (`The plan of this run`) besides the
+      hold check and the two required 2–3 s aggregate gate checks, and neither the preview nor the Fallow audit takes
+      one: read from `#1671`, `#1786`, and `#1821`.
 - [x] A pull request that changes the app starts the preview, and one that changes code starts the Fallow audit, as
       before: read from their checks.
 - [ ] The weekly step ran once on a week made to exceed the line on purpose and opened the issue naming the jobs.
@@ -112,3 +114,6 @@ Answered by Benjamin by dialog on 2026-12-09, in
 18. [A documents-only change skips the similar code review with no runner](../../explorations/check-selection/decisions/2026-12-09-a-documents-only-change-skips-the-similar-code-review-with-no-runner.md).
 19. [A newer push may cancel a preview deploy in flight](../../explorations/check-selection/decisions/2026-12-09-a-newer-push-may-cancel-a-preview-deploy-in-flight.md).
 20. [The "before" reading is three whole days](../../explorations/check-selection/decisions/2026-12-09-the-before-reading-is-three-whole-days.md).
+21. [Merge groups and merge-queue pushes select partitions and tasks by the plan](../../explorations/check-selection/decisions/2026-12-15-merge-group-and-queue-pushes-select-by-plan.md).
+22. [The weekly relevance report warms its cache nightly before Monday's report](../../explorations/check-selection/decisions/2026-12-15-weekly-relevance-warms-cache-nightly.md).
+23. [SPEC Box 7 counts The plan of this run as the one work runner beside the two gate checks](../../explorations/check-selection/decisions/2026-12-15-spec-box-7-counts-one-work-runner.md).

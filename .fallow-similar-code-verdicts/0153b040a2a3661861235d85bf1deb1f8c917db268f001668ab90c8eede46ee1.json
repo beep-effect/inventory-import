@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0153b040a2a3661861235d85bf1deb1f8c917db268f001668ab90c8eede46ee1",
+  "review_key": "similar-code:review:v1:e8bb360fb6f6776410cd6652e5ed3e6ac6ebdc069955864d46c73642fb336ff8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "resolveOwnSpec merges one workspace-level TaskSpec against computed root defaults; resolveTaskSpecs locates root and workspace specs for (workspace, task), applies default fallback, and maps resolveOwnSpec."
+}

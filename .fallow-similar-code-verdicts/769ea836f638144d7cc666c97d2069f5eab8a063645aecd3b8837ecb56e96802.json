@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:769ea836f638144d7cc666c97d2069f5eab8a063645aecd3b8837ecb56e96802",
+  "review_key": "similar-code:review:v1:b2dd5e84c3adacf548536e2688e626903a7f4ca19c03b00efbd471c86f6b59ba",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "selectionHitsTouchForTask checks only whether root-setting TaskRead touches match a workspace selection and task; partitionTaskReached calls it as one clause alongside TaskKind, workspace TaskSpec closures, and partition extra targets."
+}
