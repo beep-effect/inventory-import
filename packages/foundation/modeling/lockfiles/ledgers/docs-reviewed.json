@@ -1,5 +1,5 @@
 {
-  "base": "32ac3e2f3efe06c89967808f4f2ad4c7d55412e9",
+  "base": "e08b0f6f9caf9f4fa5b94e89742ab7fa0b654579",
   "exports": {
     "NamespaceDeclaration:Type:@beep/lockfiles/BunExtension.BunExtension.Encoded": "8ea98baf8db2cc5c3d6625bff5e840c58bc387c6dd28a9fdc1b85259d5f51c7c:47a24da11436557adf862fb756b6c4eb09683e9fdc7139a8c0b1b34c37e5032d",
     "NamespaceDeclaration:Type:@beep/lockfiles/ConfigDependencyLock.ConfigDependencyLock.Encoded": "274646eea34873d7fde751b85db1c2fe54f0da00d6e61b2209cfe5684b95d240:06195fea1c650867f3016005aaa1acb06858da8d9eb182f48b301233fa07cc00",
@@ -96,9 +96,9 @@
     "RootDeclaration:Value:@beep/lockfiles/internal/shared.isWorkspaceSpecifier": "1e696302bef5e442184f7b1601163899becca4e1359f019a3b5514f2909ffd0e:111265bd04598286b0ebec1fc8e7014da206e2fb4d3bcb1fc4341ab320a6d012",
     "RootDeclaration:Value:@beep/lockfiles/internal/shared.partitionEdges": "5c62a52026cd4a6428305c54a9bbaa5e1eae23dadf261a1c1e99e14e8e919694:bc82faabf764f1fbeb580c7bc9c6d8d630454d76b80c356faca5220fd58c6742",
     "RootDeclaration:Value:@beep/lockfiles/internal/shared.peerDeclarations": "db6921559b0d81e7568629a63ff7a48a6804f5e5bb95747b1e374625f725e8d8:2efc9864b5415a4f2cb6f2870d3b32a531f76e461099f48e0962c2f2d020dd88",
-    "RootDeclaration:Value:@beep/lockfiles/internal/shared.requireLockfileVersion": "b6c5d3eba4abba5ce3ca516c9641bd84937b7c51715a15f137656986c276b030:9ccad48772324032f4a586ac710cba4f0411bff5e46bc97a5247fc6c3f2651c4",
+    "RootDeclaration:Value:@beep/lockfiles/internal/shared.requireLockfileVersion": "b6c5d3eba4abba5ce3ca516c9641bd84937b7c51715a15f137656986c276b030:d9920b3a2f04e1f400e62a367fa230644d734f0fbdb56604cd96097a602b6070",
     "RootDeclaration:Value:@beep/lockfiles/internal/shared.resolveByCandidates": "91578e181f27eec25e0081aea35733fd5d05a48e01359a14433f59df94e46fee:75f77478c7b2b4e1f59e7e675b55f0614dc110811c418308228a36fe1777ef96",
-    "RootDeclaration:Value:@beep/lockfiles/internal/shared.sectionNames": "eadff368b6adf7b6da795765fdf0439fccc6518eee28e3a4c2d0346458f48c38:bd1fa39a1b38fd2a97f937ba96d761ddbbb8e637b0063eee7b2bc8ea02653201",
+    "RootDeclaration:Value:@beep/lockfiles/internal/shared.sectionNames": "eadff368b6adf7b6da795765fdf0439fccc6518eee28e3a4c2d0346458f48c38:c968e5d5f1fff4a299d85e57713668a3949483cf7a4a798479aec31ed27ec572",
     "RootDeclaration:Value:@beep/lockfiles/internal/shared.slashPrefixes": "1276a5d1c6663d72f4dae9cd017a294b1fe511dd17535df74143d5b1c7fa7617:f681706f25256261343e074f928ea72fe68bd2ab11b89aade57695b26d2d84c6",
     "RootDeclaration:Value:@beep/lockfiles/internal/shared.splitNameVersion": "943b5cf9fcac88137d593208379e0d5a462f13c2c6dc1c0136fcc3ef3a89ad5d:1c68cfe1384bb50466992c5a868fc4c2df5087974d9a0431da9285c331fd759a",
     "RootDeclaration:Value:@beep/lockfiles/internal/shared.splitPeerSuffix": "36b7fd3441e9cae7040763d7d0bce848ee65b493cfac4e74ab8f6fac77e02c25:5aee7b78f439f3c3ba054acd546f9f77d7bf10b0fc59edd9a0fa47209bc19561",
