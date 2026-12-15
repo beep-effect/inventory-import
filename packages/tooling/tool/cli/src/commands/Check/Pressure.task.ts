@@ -32,6 +32,7 @@ import { EditOutcome } from "../Hook/EditOnce.schema.ts"
 import { staticLateJobs } from "../Laws/LateChecks.check.ts"
 import type { ToldEntry } from "../Orchestrator/Tell.schema.ts"
 import { ToldOutcome } from "../Orchestrator/Tell.schema.ts"
+import { ByFileLaw } from "./LawsByFile.schema.ts"
 import {
   DiagnosticTiming,
   FirstDiagnostic,
@@ -44,7 +45,8 @@ import {
 
 /**
  * The names a refusal is late under: the committed late checks, the partition names GitHub shows for matrix jobs, and
- * the workflow jobs whose names are written beside a refusing step.
+ * the workflow jobs whose names are written beside a refusing step. At the December 10 baseline the ledger laws
+ * ran only in CI. Keep counting them when the edit stage reports a law by its own name.
  *
  * @category converting
  */
@@ -53,7 +55,7 @@ export const lateNamesOf = (input: {
   readonly listed: ReadonlyArray<string>
   readonly partitions: ReadonlyArray<string>
 }): HashSet.HashSet<string> =>
-  HashSet.fromIterable(A.flatten([input.listed, input.partitions, staticLateJobs(input.workflow)]))
+  HashSet.fromIterable(A.flatten([input.listed, input.partitions, ByFileLaw.literals, staticLateJobs(input.workflow)]))
 
 /**
  * The value at a percentile of a sorted list, by nearest rank: `ceil(p / 100 * n) - 1`.

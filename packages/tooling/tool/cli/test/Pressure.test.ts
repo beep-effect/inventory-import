@@ -16,7 +16,7 @@ import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { PressureTake } from "../src/commands/Check/Pressure.schema.ts"
-import { nearestRank, pressureLines, reportOf } from "../src/commands/Check/Pressure.task.ts"
+import { lateNamesOf, nearestRank, pressureLines, reportOf } from "../src/commands/Check/Pressure.task.ts"
 import { WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
 import { EditRecord, EditTimes, LawCount } from "../src/commands/Hook/EditOnce.schema.ts"
 import { LateChecksFinding, lateCheckFindings } from "../src/commands/Laws/LateChecks.check.ts"
@@ -113,7 +113,7 @@ describe("a window's refusals", () => {
       passes: 1,
       deferred: 0,
       failed: [],
-      laws: A.map(["defaults", "shapes", "unions"], (law) => LawCount.make({ law, fixed: 0, refusedLines: 2 })),
+      laws: A.map(["defaults", "comment-paths", "unions"], (law) => LawCount.make({ law, fixed: 0, refusedLines: 2 })),
       ms: EditTimes.make({ fix: 12, total: 20 }),
       harness: O.some("codex"),
       peak: O.none()
@@ -123,20 +123,21 @@ describe("a window's refusals", () => {
         ...record,
         diagnostic: O.some({ written, delivered: DateTime.addDuration(written, Duration.millis(ms)), first })
       })
+    const late = lateNamesOf({ workflow, listed: ["The root laws"], partitions: [] })
     const report = reportOf({
       records: [
-        observed(500)(O.some("shapes")),
-        observed(8000)(O.some("shapes")),
-        observed(650)(O.some("shapes")),
+        observed(500)(O.some("comment-paths")),
+        observed(8000)(O.some("comment-paths")),
+        observed(650)(O.some("comment-paths")),
         observed(9)(O.none()),
         record,
         observed(300)(O.some("unreported")),
-        observed(-100)(O.some("shapes")),
+        observed(-100)(O.some("comment-paths")),
         EditRecord.make({ ...observed(450)(O.some("unions")), harness: O.some("cursor") })
       ],
       jobs: [],
       told: [],
-      late: (check) => check === "shapes"
+      late: (check) => HashSet.has(late, check)
     })
     expect(report.refusals).toHaveLength(24)
     expect(report.diagnostics).toHaveLength(8)
@@ -145,7 +146,7 @@ describe("a window's refusals", () => {
     expect(O.map(report.lateUseful.median, Duration.toMillis)).toEqual(O.some(650))
     expect(O.map(report.lateUseful.p90, Duration.toMillis)).toEqual(O.some(8000))
     expect(report.byCheck).toContainEqual(
-      expect.objectContaining({ check: "shapes", harness: "codex", timing: report.lateUseful })
+      expect.objectContaining({ check: "comment-paths", harness: "codex", timing: report.lateUseful })
     )
     expect(report.byCheck).toContainEqual(expect.objectContaining({ check: "unions", harness: "cursor" }))
     const partial = pressureLines(PressureTake.make({ report, complete: false, note: O.none() }))

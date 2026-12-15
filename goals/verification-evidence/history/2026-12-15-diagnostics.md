@@ -33,6 +33,12 @@ Three focused cases passed with
 Fixtures cover several refusing laws, generic failures, old records, invalid times, an unreported law,
 two harnesses and a partial census. Hosted CI exercises the actual hook.
 
+At `20cee43cbf` the same focused test with `comment-paths` in place of the simulated late check
+counted zero of three useful late replies. CI groups those laws under a job name. The report now
+also recognizes [the laws checked by file](../../../packages/tooling/tool/cli/src/commands/Check/LawsByFile.schema.ts)
+by name. The rerun counted all three and excluded the earlier edit law `unions`. This fixture exercises
+classification only. It leaves the edit stage unchanged.
+
 On December 15 the 16:00 to 17:00 UTC window used budgets of 22 and then 25. The first pass left 18 runs.
 The second read 20 cached runs and finished the census. It found two local edit calls with p95 of 6,470 ms
 and peak of 906,752,000 bytes. All 43 refusals were unclassified, including 17 late ones. There were zero
