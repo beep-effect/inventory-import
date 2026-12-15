@@ -6,14 +6,14 @@ description: Pilot reusable checks on workflows and catalog recovery, verify cla
 
 # Plan
 
-[The specification](SPEC.md) defines the five outcomes. This packet is seeded by request. Its implementation
-steps remain open. The workflow regression tests are starting examples for the pilot.
+[The specification](SPEC.md) defines the five outcomes. The workflow and catalog pilots
+compare service implementations. Each remaining step records its evidence as it lands.
 
 | # | Step | Returns | Waits on | Status |
 | --- | --- | --- | --- | --- |
 | 1 | Inventory the workflow and catalog rules, existing proofs, stories, recovery tests and mutants. Run the defects against the original tests first. | A matrix of risks, commands, counterexamples, gaps and applicable proof techniques. Identify a second service pair with shared observable behavior. | Nothing | done [Inventory](history/2026-12-15-service-agreement.md) |
 | 2 | Define the obligation schema, enrollment command and package template. Exercise the checker against a fresh fixture, both pilots and a removed check. | An agent guide and a CI check that names the affected package, requirement and repair. | 1 | todo |
-| 3 | Build a shared suite that runs identical inputs through independent layers and compares each observable result. Include failed decoding, guard refusal, corrected input, repeated delivery, interruption and recovery where applicable. | Workflow and second-service comparisons with replayable failing traces and controls that fail when an action repeats or history changes. | 1 | doing [Comparisons](history/2026-12-15-service-agreement.md) |
+| 3 | Build a shared suite that runs identical inputs through independent layers and compares each observable result. Include failed decoding, guard refusal, corrected input, repeated delivery, interruption and recovery where applicable. | Workflow and second-service comparisons with replayable failing traces and controls that fail when an action repeats or history changes. | 1 | done [Comparisons](history/2026-12-15-service-agreement.md) |
 | 4 | Define stable criterion IDs and evidence records. Resolve the tested revision, dependencies and run result. Report missing and stale evidence before enforcing it. | A read-only report for both pilots, including tests of changed inputs, stale results, manual observations and unavailable runs. | 2, 3 | todo |
 | 5 | Apply evidence validation to enrolled goals in the existing completion command. Check the authoritative main revision and preserve the open pull request checks. | A failing fixture for each invalid claim and a passing rerun. Document enrollment and rollback. | 4 | todo |
 | 6 | Follow the existing weekly run from a complete local generation through candidate counting, proposal and settlement. Repair missing links in the owning goal. | Counts, prediction, observation window, rework, red main and unknowns, with no session content. | [Agent loop](../agent-loop/PLAN.md) steps 3 and 4 for the final observation | todo |

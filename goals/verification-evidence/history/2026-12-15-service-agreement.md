@@ -54,7 +54,23 @@ runs with fresh layers. Neither pair permits an observable difference on the sha
   first plan, a duplicate, a conflicting plan, another tenant's plan and a late retry. A planted
   response that returns the conflicting plan first differs at operation 3 even though both reads
   are still correct. This control changes the observation only. The clean comparison uses the
-  actual memory store and migrated local D1. Its execution awaits hosted CI.
+  actual memory store and migrated local D1.
+
+## Hosted results
+
+[PR 1907](https://github.com/beep-effect/inventory-import/pull/1907) merged at
+[`ea273f8cbe`](https://github.com/beep-effect/inventory-import/commit/ea273f8cbe6148f5539cdf04e65b7ad56508b180)
+after [the merge queue run](https://github.com/beep-effect/inventory-import/actions/runs/49610542438)
+passed. On the PR head `9fd1be5eab` the two jobs reported these results.
+
+- [The workflow and comparison tests](https://github.com/beep-effect/inventory-import/actions/runs/49603890666/job/152755890378)
+  passed all five agreement cases, three engine cases, seven definition cases and two tests of
+  the first divergent operation. The comparison's executable example passed too.
+- [The first group of app tests](https://github.com/beep-effect/inventory-import/actions/runs/49603890666/job/152755890392)
+  passed all 15 confirm-plan cases, including the comparison against D1 and the conflicting retry.
+  The D1 run used the test database.
+
+## Operational evidence still outstanding
 
 The [weekly service](../../agent-loop/history/2026-12-15-weekly-rework-budget.md) reported at most
 69 distinct sessions over 13 days before rework. The fourteen-day span could not qualify and the
