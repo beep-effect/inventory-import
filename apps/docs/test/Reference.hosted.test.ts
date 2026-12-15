@@ -56,7 +56,9 @@ const expectAccountLinks = ({
 }): void => {
   const sections = Str.split(/\n## /)(markdown)
   for (const { from, to, purpose } of directions) {
-    const section = A.findFirst(sections, Str.startsWith(`${from.name}\n`)).pipe(O.getOrUndefined)
+    const matches = A.filter(sections, Str.startsWith(`${from.name}\n`))
+    expect(matches).toHaveLength(1)
+    const [section] = matches
     expect(section).toContain(`### See also\n\n- [${to.name}](<${accountPath}#${to.anchor}>) for ${purpose}`)
     const source = namedNode(`${url}#${from.anchor}`)
     const target = namedNode(`${url}#${to.anchor}`)
@@ -97,9 +99,9 @@ layer(NodeFileSystem.layer)("Built reference", (it) => {
       const type = namedNode("http://www.w3.org/1999/02/22-rdf-syntax-ns#type")
       const canonicalPages = graph.match(null, type, namedNode("https://schema.org/APIReference"))
       expect(canonicalPages).toHaveLength(publicModules.length)
-      const account = A.findFirst(canonicalPages, ({ subject }) => Str.endsWith(accountPath)(subject.value)).pipe(
-        O.getOrUndefined
-      )
+      const accounts = A.filter(canonicalPages, ({ subject }) => Str.endsWith(accountPath)(subject.value))
+      expect(accounts).toHaveLength(1)
+      const [account] = accounts
       assertDefined(account)
       const markdown = yield* fs.readFileString(`${dist}${accountPath}index.md`)
       expectAccountLinks({ graph, markdown, url: account.subject.value })
