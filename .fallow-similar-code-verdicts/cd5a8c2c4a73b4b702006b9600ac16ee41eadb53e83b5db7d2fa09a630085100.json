@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cd5a8c2c4a73b4b702006b9600ac16ee41eadb53e83b5db7d2fa09a630085100",
+  "review_key": "similar-code:review:v1:814aa752d90188390b5f2c45345efb389e53b530e16314980aa79e1ef4a1bc46",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "holdingsOfTasks expands one package list and task list into Holding entries; holdingsOf dispatches all five PartitionWork variants (Packages, Turbo, Laws, Journeys, Started) and delegates Packages and Turbo to holdingsOfTasks."
+}
