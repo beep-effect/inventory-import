@@ -32,9 +32,9 @@
     "@effect/vitest": "catalog:",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "catalog:",
-    "oxigraph": "^0.5.13",
+    "oxigraph": "^0.5.14",
     "playwright-core": "catalog:",
-    "vite": "^8.4.2",
+    "vite": "^8.4.3",
     "vitest": "catalog:"
   }
 }

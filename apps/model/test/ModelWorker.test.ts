@@ -44,7 +44,7 @@ import { UserId } from "@inventory/kernel/Ids"
 import type { ApiSegment } from "@inventory/model-app/HostedModel"
 import { HostedModel, addressedMemberHeader } from "@inventory/model-app/HostedModel"
 import type { HostedModels } from "@inventory/model-app/Models"
-import { modelsOn, modelsWorker } from "@inventory/model-app/Models"
+import { modelsOn, modelsWorker, processReceiptKey } from "@inventory/model-app/Models"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 import type { AllowanceToday } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
@@ -206,7 +206,12 @@ describe("the model's Worker", () => {
   layer(
     Layer.merge(
       SessionSaidPerCall,
-      modelsOn({ platform: Domain.InMemory, sessions: PeopleStillIn, catalogStores: CatalogTwins })
+      modelsOn({
+        platform: Domain.InMemory,
+        sessions: PeopleStillIn,
+        catalogStores: CatalogTwins,
+        receipts: processReceiptKey
+      })
     )
   )("behind a session", (it) => {
     it.effect(

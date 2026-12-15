@@ -42,7 +42,7 @@ describe("the model Worker's deployment", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const database = "test-database"
         const secret = Redacted.make("test-signing-secret")
-        const env = modelWorkerEnv({ database, secret, secureCookies: flag === "true" })
+        const env = modelWorkerEnv({ database, secret, receiptKey: secret, secureCookies: flag === "true" })
         const stack = StackContext.of({
           name: "ModelWorkerTest",
           stage: "test",

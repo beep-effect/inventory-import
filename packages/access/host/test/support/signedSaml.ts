@@ -174,7 +174,7 @@ export const samlFixture = Effect.fnUntraced(function* (): Effect.fn.Return<Saml
           { email: input.email },
           (template) => ({
             id: `_${SecureRandom.uuidV4Unsafe()}`,
-            context: SamlLib.replaceTagsByValue(template, {
+            context: SamlLib.renderTemplate(template, {
               ID: `_${SecureRandom.uuidV4Unsafe()}`,
               AssertionID: assertionId,
               Destination: recipient,

@@ -1222,7 +1222,8 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
         draftTwin.draftRowsMemory,
         Layer.provideMerge(heldTwin.HeldItemsMemory, itemTwin.itemRowsMemory),
         Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
-      )
+      ),
+      receipts: modelApp.processReceiptKey
     })
   )
   const hosted = yield* modelApp.HostedModels.pipe(Effect.service, Effect.provideContext(built))

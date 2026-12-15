@@ -79,6 +79,11 @@
       "isIgnored": true
     },
     {
+      "label": "@peculiar/x509 3 resolves its services through tsyringe, which throws on import unless a global Reflect metadata polyfill (`import \"reflect-metadata\"`) was loaded first; 1.x loaded one itself. Every entry point that reaches it (the beep CLI's app commands, the SAML trial IdP, the access host's tests) died with \"tsyringe requires a reflect polyfill\" on CI (pull request 1764). @simplewebauthn/server still asks for 1.x. To move: add the polyfill import ahead of every entry point that reaches @peculiar/x509, write the new version in the root's catalog, `bun install`, and move only if CI's journeys and the access host's tests pass",
+      "dependencies": ["@peculiar/x509"],
+      "isIgnored": true
+    },
+    {
       "label": "SheetJS publishes at its own address, and the registry's xlsx stopped at 0.18.5. Written as an address and moved by hand. To move: change the address in packages/foundation/modeling/xlsx/package.json to the new file on cdn.sheetjs.com, then `bun install`",
       "dependencies": ["xlsx"],
       "isIgnored": true

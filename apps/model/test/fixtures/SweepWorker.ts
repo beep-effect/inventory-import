@@ -21,13 +21,18 @@ import type { ExpiringConfirmPlan } from "@inventory/catalog-domain/Confirm/valu
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
-import { HostedModels, modelsOn } from "@inventory/model-app/Models"
+import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 
 import { makeConfirmPlanSweep } from "../../src/ConfirmPlanSweep.host.ts"
 import { CatalogTwins, PeopleStillIn } from "../support/binding.ts"
 import { importId, missing, organizationId, second } from "../support/sweepPlans.ts"
 
-const Hosted = modelsOn({ platform: Domain.InMemory, sessions: PeopleStillIn, catalogStores: CatalogTwins })
+const Hosted = modelsOn({
+  platform: Domain.InMemory,
+  sessions: PeopleStillIn,
+  catalogStores: CatalogTwins,
+  receipts: processReceiptKey
+})
 
 /** What one sweep run returns: how many authorizations and removals it asked for, and the plans left. */
 interface SweepOutput {

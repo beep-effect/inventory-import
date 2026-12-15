@@ -7,38 +7,39 @@
 `packages/infra` uses `alchemy`, `@alchemy.run/cloudflare`, `@alchemy.run/github` and `@alchemy.run/1password`. The model of the review in
 `packages/catalog/domain`, and the test in `packages/catalog/web` that holds it against the review region, use
 `@alchemy.run/domain`, which is the reason for the pin. `@alchemy.run/ontology` (classes and properties over a Domain
-model) exists only on the library's open pull request #3873, so the pin is that pull request's head until it merges
-([the decision](../../explorations/ideal-architecture/decisions/2026-12-09-the-alchemy-pin-moves-to-pull-request-3873.md)).
+model) came from the library's pull request #3873, whose head was the pin until it merged into `main` on 2026-12-13
+([the decision](../../explorations/ideal-architecture/decisions/2026-12-09-the-alchemy-pin-moves-to-pull-request-3873.md));
+the pin is back on `main` since.
 All of them come from the same commit because one `node_modules` holds one `alchemy`.
 
 ## What is here
 
 <!-- pin:start (written by `beep vendor alchemy repin` from sources.json; do not edit by hand) -->
-The commit is `62821d8` of the library's pull request [#3873](https://github.com/alchemy-run/alchemy/pull/3873), pinned on 2026-12-09: 23 packages, 42.6 MB as files.
+The commit is `f01970b` of the library's `main`, pinned on 2026-12-14: 23 packages, 42.8 MB as files.
 
 | Package | Version | Licence | Size | Sibling addresses replaced |
 | --- | --- | --- | ---: | ---: |
 | `@alchemy.run/1password` | 2.0.0-beta.88 | Apache-2.0 | 22.9 kB | 1 |
 | `@alchemy.run/acme` | 2.0.0-beta.88 | Apache-2.0 | 61.8 kB | 2 |
 | `@alchemy.run/better-auth` | 2.0.0-beta.88 | Apache-2.0 | 67.7 kB | 8 |
-| `@alchemy.run/cloudflare` | 2.0.0-beta.88 | Apache-2.0 | 3.9 MB | 11 |
+| `@alchemy.run/cloudflare` | 2.0.0-beta.88 | Apache-2.0 | 4.0 MB | 11 |
 | `@alchemy.run/cloudflare-runtime` | 2.0.0-beta.88 | Apache-2.0 | 1.7 MB | 2 |
-| `@alchemy.run/docker` | 2.0.0-beta.88 | Apache-2.0 | 310.0 kB | 1 |
+| `@alchemy.run/docker` | 2.0.0-beta.88 | Apache-2.0 | 340.2 kB | 1 |
 | `@alchemy.run/domain` | 2.0.0-beta.88 | Apache-2.0 | 2.2 MB | 8 |
-| `@alchemy.run/github` | 2.0.0-beta.88 | Apache-2.0 | 216.9 kB | 3 |
+| `@alchemy.run/github` | 2.0.0-beta.88 | Apache-2.0 | 285.1 kB | 3 |
 | `@alchemy.run/neon` | 2.0.0-beta.88 | Apache-2.0 | 344.0 kB | 6 |
 | `@alchemy.run/node-utils` | 2.0.0-beta.88 | Apache-2.0 | 83.1 kB | 0 |
-| `@alchemy.run/ontology` | 2.0.0-beta.88 | Apache-2.0 | 210.6 kB | 5 |
-| `@alchemy.run/sql` | 2.0.0-beta.88 | Apache-2.0 | 135.1 kB | 1 |
-| `@distilled.cloud/acme` | 1.0.0-rc.23 | Apache-2.0 | 54.7 kB | 1 |
+| `@alchemy.run/ontology` | 2.0.0-beta.88 | Apache-2.0 | 215.6 kB | 5 |
+| `@alchemy.run/sql` | 2.0.0-beta.88 | Apache-2.0 | 136.8 kB | 1 |
+| `@distilled.cloud/acme` | 1.0.0-rc.23 | Apache-2.0 | 55.2 kB | 1 |
 | `@distilled.cloud/aws` | 1.0.0-rc.23 | Apache-2.0 | 20.8 MB | 2 |
-| `@distilled.cloud/aws4signer` | 1.0.0-rc.23 | Apache-2.0 | 43.6 kB | 1 |
+| `@distilled.cloud/aws4signer` | 1.0.0-rc.23 | Apache-2.0 | 44.0 kB | 1 |
 | `@distilled.cloud/cloudflare` | 1.0.0-rc.23 | Apache-2.0 | 6.7 MB | 2 |
-| `@distilled.cloud/core` | 1.0.0-rc.23 | Apache-2.0 | 427.4 kB | 0 |
+| `@distilled.cloud/core` | 1.0.0-rc.23 | Apache-2.0 | 436.4 kB | 0 |
 | `@distilled.cloud/github` | 1.0.0-rc.23 | Apache-2.0 | 2.4 MB | 1 |
-| `@distilled.cloud/iceberg` | 1.0.0-rc.23 | Apache-2.0 | 100.1 kB | 1 |
+| `@distilled.cloud/iceberg` | 1.0.0-rc.23 | Apache-2.0 | 100.2 kB | 1 |
 | `@distilled.cloud/neon` | 1.0.0-rc.23 | Apache-2.0 | 270.0 kB | 1 |
-| `@distilled.cloud/s3` | 1.0.0-rc.23 | Apache-2.0 | 485.5 kB | 3 |
+| `@distilled.cloud/s3` | 1.0.0-rc.23 | Apache-2.0 | 487.2 kB | 3 |
 | `@distilled.cloud/upload` | 1.0.0-rc.23 | Apache-2.0 | 8.4 kB | 0 |
 | `alchemy` | 2.0.0-beta.88 | Apache-2.0 | 2.1 MB | 2 |
 <!-- pin:end -->

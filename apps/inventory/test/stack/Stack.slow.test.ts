@@ -82,7 +82,7 @@ import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import { HostedModel } from "@inventory/model-app/HostedModel"
-import { HostedModels, modelsOn } from "@inventory/model-app/Models"
+import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 import { saidPerCall } from "@inventory/model-app/TestBinding"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
 import { DayUsedUp, NotPermitted } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
@@ -622,7 +622,8 @@ test(
           draftRowsMemory,
           Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
           Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
-        )
+        ),
+        receipts: processReceiptKey
       })
     )
     const hosted = Context.get(built, HostedModels)

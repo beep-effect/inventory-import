@@ -193,7 +193,7 @@ export const makeTrialSamlIdp = Effect.fn("TrialSamlIdp.makeTrialSamlIdp")(funct
           { email: target.email },
           (template) => ({
             id: responseId,
-            context: SamlLib.replaceTagsByValue(template, {
+            context: SamlLib.renderTemplate(template, {
               ID: responseId,
               AssertionID: assertionId,
               Destination: recipient,

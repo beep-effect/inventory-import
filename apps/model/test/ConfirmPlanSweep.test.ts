@@ -35,7 +35,7 @@ import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
-import { HostedModels, modelsOn } from "@inventory/model-app/Models"
+import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 
 import type { ConfirmPlanSweepLauncherShape } from "../src/ConfirmPlanSweep.host.ts"
 import {
@@ -62,7 +62,12 @@ const cutoff = DateTime.addDuration(epoch, Duration.millis(10))
 const afterFirstDay = DateTime.addDuration(cutoff, day)
 const withinFirstDay = epoch.pipe(DateTime.addDuration(day), DateTime.subtractDuration(Duration.millis(1)))
 
-const Hosted = modelsOn({ platform: Domain.InMemory, sessions: PeopleStillIn, catalogStores: CatalogTwins })
+const Hosted = modelsOn({
+  platform: Domain.InMemory,
+  sessions: PeopleStillIn,
+  catalogStores: CatalogTwins,
+  receipts: processReceiptKey
+})
 
 /** One store call: what was asked, and of which generation (empty for a page). */
 interface Asked {

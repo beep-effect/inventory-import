@@ -106,7 +106,7 @@ import type { StorageStep } from "@inventory/kernel/Storage"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 import { HostedModel, addressedMemberHeader } from "@inventory/model-app/HostedModel"
-import { HostedModels, modelsOn, serveMemberRequest } from "@inventory/model-app/Models"
+import { HostedModels, modelsOn, processReceiptKey, serveMemberRequest } from "@inventory/model-app/Models"
 import type { ModelAllowanceGatewayShape } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import {
   ModelAllowanceGateway,
@@ -349,7 +349,9 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
               const memberNow: SessionLookupShape["memberNow"] = lookup.memberNow
               return SessionLookup.of({ verdictOf, memberNow })
             }),
-            catalogStores: host.catalogStores
+            catalogStores: host.catalogStores,
+            // Every Api here runs in this one process, so a key of its own signs and checks every receipt.
+            receipts: processReceiptKey
           })
         )
         const hosted = Context.get(built, HostedModels)
