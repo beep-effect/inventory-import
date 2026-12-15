@@ -107,23 +107,29 @@ const browserPaths = HashSet.fromIterable([
   "/api/auth/list-sessions",
   "/api/auth/revoke-session",
   "/api/auth/revoke-sessions",
+  "/api/auth/change-password",
   "/api/auth/sign-out"
 ])
 
 /**
+ * Non-creating browser prefixes served on every PostgreSQL stage (such as staging), keeping D1's `organization` and
+ * `user` foreign keys intact: organization reads/updates/teams/roles and API key management stay available while
+ * organization creation and deletion stay closed.
+ */
+const browserPrefixes = ["/api/auth/organization/", "/api/auth/api-key/"]
+
+/**
  * The plugin routes the integration stage serves when its own config turns them on (`AUTH_TRIAL_PLUGIN_ROUTES`):
- * OpenAPI, teams and defined roles, admin, OAuth, MCP and device authorization with the JWT key set, API keys, and
- * the password routes HIBP guards. Sign-up and the reset by link stay closed.
+ * OpenAPI, admin, OAuth, MCP and device authorization with the JWT key set, and Agent Auth. Sign-up and organization
+ * creation and deletion stay closed.
  */
 const pluginPrefixes = [
   "/api/auth/open-api/",
-  "/api/auth/organization/",
   "/api/auth/admin/",
   "/api/auth/mcp/",
   "/api/auth/oauth2/",
   "/api/auth/device/",
   "/.well-known/",
-  "/api/auth/api-key/",
   "/api/auth/agent/",
   "/api/auth/capability/",
   "/api/auth/host/"
@@ -132,25 +138,27 @@ const pluginPaths = HashSet.fromIterable([
   "/api/auth/jwks",
   "/api/auth/token",
   "/api/auth/device",
-  "/api/auth/change-password",
   "/api/auth/agent-configuration"
 ])
 
 /**
  * Organization deletion stays off site-wide until every organization-scoped inventory table is audited and protected.
- * `/api/auth/organization/update` is reopened because `trialBrowserDatabase` reads and writes `organization` rows on
- * PostgreSQL together.
+ * Organization creation stays closed on PostgreSQL stages because inventory's D1 foreign keys anchor organizations in
+ * D1, while `/api/auth/organization/update` is reopened because `trialBrowserDatabase` reads and writes `organization`
+ * rows on PostgreSQL together and `member` reads and writes both stay on D1.
  *
  * decision: the-trial-reopens-organization-update-only
+ * decision: 2026-12-14-staging-postgres-keeps-d1-member-roster-and-reopens-non-creating-routes
  */
-const closedPaths = HashSet.fromIterable(["/api/auth/organization/delete"])
+const closedPaths = HashSet.fromIterable(["/api/auth/organization/delete", "/api/auth/organization/create"])
 
-/** The browser list always; the plugin routes too while the stage's switch is on, but the closed writes. */
+/** The browser routes and non-creating prefixes always; the integration-only plugin routes when `pluginRoutes` is on. */
 const servedPaths = (pluginRoutes: boolean) => (path: string) =>
-  HashSet.has(browserPaths, path) ||
-  (pluginRoutes &&
-    !HashSet.has(closedPaths, path) &&
-    (HashSet.has(pluginPaths, path) || A.some(pluginPrefixes, (prefix) => Str.startsWith(prefix)(path))))
+  !HashSet.has(closedPaths, path) &&
+  (HashSet.has(browserPaths, path) ||
+    A.some(browserPrefixes, (prefix) => Str.startsWith(prefix)(path)) ||
+    (pluginRoutes &&
+      (HashSet.has(pluginPaths, path) || A.some(pluginPrefixes, (prefix) => Str.startsWith(prefix)(path)))))
 
 /** The SCIM directory routes, which the directory driver answers. */
 const isDirectoryPath = Str.startsWith("/api/auth/scim/v2/")
@@ -276,7 +284,7 @@ export const trialSignIn = (input: {
           baseURL: args.resolved.baseURL,
           secureCookies: args.resolved.secureCookies,
           rateLimit: true,
-          pwnedPasswordCheck: input.pluginRoutes,
+          pwnedPasswordCheck: input.pluginRoutes || settings.pwnedPasswordCheck,
           mayCreateAccount: O.some(() => false),
           passwordToVerify: verifiedPassword,
           backgroundTasks: O.none(),

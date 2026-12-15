@@ -18,6 +18,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 import { trialDirectory } from "@inventory/access-host/DirectoryHandoff"
 import { AccessAdaptersD1, accessServices } from "@inventory/access-host/Host"
+import { organizationKeyConfigId } from "@inventory/access-host/OrganizationKeys"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
@@ -37,6 +38,8 @@ import {
 } from "./support/app.ts"
 import { applyTrialMigrations } from "./support/scim/migrations.ts"
 import { upgradeTrialAccounts } from "./support/scim/upgrade.ts"
+import type { TrialApp } from "./support/trialApp.ts"
+import { callSite, loginWithOrg, openTrialApp, readJson } from "./support/trialApp.ts"
 
 class OrgSummary extends S.Opaque<OrgSummary, { readonly brand: unique symbol }>()(
   S.Struct({ id: S.String, name: S.String })
@@ -255,6 +258,239 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         expect(restoredSessionResponse.status).toBe(200)
         const restoredSession = yield* decodeBody({ schema: ReadySession, response: restoredSessionResponse })
         expect(restoredSession.actor.organizationName).toBe("Example Works (test)")
+      })
+    )
+  }
+)
+
+class PersonSummary extends S.Opaque<PersonSummary, { readonly brand: unique symbol }>()(
+  S.Struct({ memberId: S.String, role: S.String })
+) {}
+class PersonAddedOutcome extends S.Opaque<PersonAddedOutcome, { readonly brand: unique symbol }>()(
+  S.Struct({ _tag: S.Literal("Success"), success: PersonSummary })
+) {}
+const PersonList = S.Array(PersonSummary)
+class CreatedTeam extends S.Opaque<CreatedTeam, { readonly brand: unique symbol }>()(
+  S.Struct({ id: S.String, name: S.String })
+) {}
+class IssuedKey extends S.Opaque<IssuedKey, { readonly brand: unique symbol }>()(S.Struct({ id: S.String })) {}
+
+const assertPeopleRoundtrip = Effect.fn("TrialOrganizationTest.assertPeopleRoundtrip")(function* (input: {
+  readonly site: TrialApp
+  readonly cookie: string
+  readonly source: D1Binding["Service"]
+}): Effect.fn.Return<void, S.SchemaError> {
+  const addedRes = yield* callSite({
+    site: input.site,
+    method: "POST",
+    path: "/api/v1/people",
+    cookie: input.cookie,
+    jsonBody: { email: "elena@sample-supply.test", role: "viewer" }
+  })
+  expect(addedRes.status).toBe(200)
+  const { success: added } = yield* readJson({ schema: PersonAddedOutcome, response: addedRes })
+  expect(added.role).toBe("viewer")
+
+  const d1Added = yield* Effect.promise(() =>
+    input.source.prepare("SELECT id, userId, role, removedAt FROM member WHERE id = ?").bind(added.memberId).first()
+  )
+  expect(d1Added).toEqual({ id: added.memberId, userId: "usr_elena", role: "viewer", removedAt: null })
+
+  const promotedRes = yield* callSite({
+    site: input.site,
+    method: "POST",
+    path: `/api/v1/people/${added.memberId}/role`,
+    cookie: input.cookie,
+    jsonBody: { role: "editor" }
+  })
+  expect(promotedRes.status).toBe(200)
+  const promoted = yield* readJson({ schema: PersonSummary, response: promotedRes })
+  expect(promoted.role).toBe("editor")
+
+  const peopleRes = yield* callSite({
+    site: input.site,
+    method: "GET",
+    path: "/api/v1/people",
+    cookie: input.cookie
+  })
+  expect(peopleRes.status).toBe(200)
+  const people = yield* readJson({ schema: PersonList, response: peopleRes })
+  expect(people).toContainEqual({ memberId: added.memberId, role: "editor" })
+
+  const removedRes = yield* callSite({
+    site: input.site,
+    method: "DELETE",
+    path: `/api/v1/people/${added.memberId}`,
+    cookie: input.cookie
+  })
+  expect(removedRes.status).toBe(204)
+
+  const d1Removed = yield* Effect.promise(() =>
+    input.source.prepare("SELECT id, userId, removedAt FROM member WHERE id = ?").bind(added.memberId).first()
+  )
+  expect(d1Removed).toMatchObject({ id: added.memberId, userId: null, removedAt: expect.any(String) })
+
+  const auditRows = yield* Effect.promise(() =>
+    input.source
+      .prepare("SELECT action FROM activity WHERE organizationId = 'org_prairie' ORDER BY rowid ASC")
+      .all<{ readonly action: string }>()
+  )
+  expect(A.map(auditRows.results, (row) => row.action)).toEqual(["PersonAdded", "RoleChanged", "PersonRemoved"])
+})
+
+const assertNonCreatingStagingRoutes = Effect.fn("TrialOrganizationTest.assertNonCreatingStagingRoutes")(
+  function* (input: { readonly site: TrialApp; readonly cookie: string }): Effect.fn.Return<void, S.SchemaError> {
+    const renamed = yield* callSite({
+      site: input.site,
+      method: "POST",
+      path: "/api/auth/organization/update",
+      cookie: input.cookie,
+      jsonBody: { organizationId: "org_prairie", data: { name: "Staging Org Check" } }
+    })
+    expect(renamed.status).toBe(200)
+    expect((yield* readJson({ schema: OrgSummary, response: renamed })).name).toBe("Staging Org Check")
+
+    const listed = yield* callSite({
+      site: input.site,
+      method: "GET",
+      path: "/api/auth/organization/list",
+      cookie: input.cookie
+    })
+    expect(listed.status).toBe(200)
+    expect(yield* readJson({ schema: OrgList, response: listed })).toContainEqual({
+      id: "org_prairie",
+      name: "Staging Org Check"
+    })
+
+    const full = yield* callSite({
+      site: input.site,
+      method: "GET",
+      path: "/api/auth/organization/get-full-organization?organizationId=org_prairie",
+      cookie: input.cookie
+    })
+    expect(full.status).toBe(200)
+    expect((yield* readJson({ schema: FullOrg, response: full })).name).toBe("Staging Org Check")
+
+    const restored = yield* callSite({
+      site: input.site,
+      method: "POST",
+      path: "/api/auth/organization/update",
+      cookie: input.cookie,
+      jsonBody: { organizationId: "org_prairie", data: { name: "Example Works (test)" } }
+    })
+    expect(restored.status).toBe(200)
+
+    const teamCreated = yield* callSite({
+      site: input.site,
+      method: "POST",
+      path: "/api/auth/organization/create-team",
+      cookie: input.cookie,
+      jsonBody: { organizationId: "org_prairie", name: "Staging check team" }
+    })
+    expect(teamCreated.status).toBe(200)
+    const team = yield* readJson({ schema: CreatedTeam, response: teamCreated })
+    expect(team.name).toBe("Staging check team")
+
+    const teamRemoved = yield* callSite({
+      site: input.site,
+      method: "POST",
+      path: "/api/auth/organization/remove-team",
+      cookie: input.cookie,
+      jsonBody: { organizationId: "org_prairie", teamId: team.id }
+    })
+    expect(teamRemoved.status).toBe(200)
+
+    const keyCreated = yield* callSite({
+      site: input.site,
+      method: "POST",
+      path: "/api/auth/api-key/create",
+      cookie: input.cookie,
+      jsonBody: {
+        configId: organizationKeyConfigId,
+        organizationId: "org_prairie",
+        name: "Staging check key",
+        metadata: { ceiling: "viewer" }
+      }
+    })
+    expect(keyCreated.status).toBe(200)
+    const issued = yield* readJson({ schema: IssuedKey, response: keyCreated })
+
+    const keyDeleted = yield* callSite({
+      site: input.site,
+      method: "POST",
+      path: "/api/auth/api-key/delete",
+      cookie: input.cookie,
+      jsonBody: { configId: organizationKeyConfigId, keyId: issued.id }
+    })
+    expect(keyDeleted.status).toBe(200)
+
+    const passwordChange = yield* callSite({
+      site: input.site,
+      method: "POST",
+      path: "/api/auth/change-password",
+      cookie: input.cookie,
+      jsonBody: {
+        currentPassword: "not-the-current-password",
+        newPassword: "StagingChangedPassw0rd!",
+        revokeOtherSessions: false
+      }
+    })
+    expect(passwordChange.status).toBe(400)
+  }
+)
+
+const closedStagingRequests: ReadonlyArray<{
+  readonly method: "GET" | "POST"
+  readonly path: string
+  readonly jsonBody?: unknown
+}> = [
+  { method: "POST", path: "/api/auth/organization/create", jsonBody: { name: "Blocked org", slug: "blocked-org" } },
+  { method: "POST", path: "/api/auth/organization/delete", jsonBody: { organizationId: "org_prairie" } },
+  {
+    method: "POST",
+    path: "/api/auth/sign-up/email",
+    jsonBody: { name: "Blocked", email: "blocked@example.test", password: "ValidPassword123!" }
+  },
+  { method: "GET", path: "/api/auth/open-api/generate-schema" }
+]
+
+const assertClosedStagingRoutes = Effect.fn("TrialOrganizationTest.assertClosedStagingRoutes")(function* (input: {
+  readonly site: TrialApp
+  readonly cookie: string
+}): Effect.fn.Return<void> {
+  yield* Effect.forEach(
+    closedStagingRequests,
+    (request) =>
+      callSite({ site: input.site, cookie: input.cookie, ...request }).pipe(
+        Effect.map((response) => {
+          expect(response.status, `${request.method} ${request.path}`).toBe(404)
+        })
+      ),
+    { concurrency: 1, discard: true }
+  )
+})
+
+layer(Layer.fresh(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer)))(
+  "staging pluginRoutes:false member authority and non-creating routes",
+  (it) => {
+    it.effect(
+      "keeps member writes and reads on D1, serves non-creating routes, and keeps creating/delete/open-api closed",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        PlatformError.PlatformError | S.SchemaError | Effect.Error<typeof temporaryPostgres>,
+        D1Binding | FileSystem.FileSystem | Scope.Scope
+      > {
+        const site = yield* openTrialApp({ pluginRoutes: false })
+        const source = yield* D1Binding
+        const jar = yield* loginWithOrg({
+          site,
+          email: "dana@example-works.test",
+          organizationId: "org_prairie"
+        })
+        const cookie = Cookies.toCookieHeader(jar)
+        yield* assertPeopleRoundtrip({ site, cookie, source })
+        yield* assertNonCreatingStagingRoutes({ site, cookie })
+        yield* assertClosedStagingRoutes({ site, cookie })
       })
     )
   }

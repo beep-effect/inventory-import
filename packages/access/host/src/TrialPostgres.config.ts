@@ -133,51 +133,109 @@ const hydrateOrganizationMembers = <T>(input: {
     })
   )
 
-const hydrateMemberOrganizations = <T>(input: {
+const stripCrossStoreJoins = (join: JoinOption | undefined): O.Option<JoinOption> =>
+  O.fromUndefinedOr(join).pipe(
+    O.map(R.filter((_, key) => key !== "organization" && key !== "user")),
+    O.filter((entries) => !R.isEmptyRecord(entries))
+  )
+
+const withStrippedJoins = <Q extends { readonly join?: JoinOption | undefined }>(
+  query: Q
+): Omit<Q, "join"> & { readonly join?: JoinOption | undefined } => {
+  const { join, ...rest } = query
+  return { ...rest, ...R.getSomes({ join: stripCrossStoreJoins(join) }) }
+}
+
+const hydrateRowsByKey = <T>(input: {
+  readonly writer: DBTransactionAdapter
+  readonly rows: ReadonlyArray<T>
+  readonly foreignKey: string
+  readonly targetModel: string
+  readonly targetField: string
+}): Effect.Effect<void> => {
+  const ids = A.dedupe(
+    A.filterMap(input.rows, (row) => {
+      if (!P.isObject(row)) return Result.failVoid
+      const key: unknown = row[input.foreignKey]
+      return typeof key === "string" ? Result.succeed(key) : Result.failVoid
+    })
+  )
+  if (A.isReadonlyArrayEmpty(ids)) return Effect.void
+  return Effect.promise(() =>
+    input.writer.findMany<Record<string, unknown>>({
+      model: input.targetModel,
+      where: [{ field: "id", operator: "in", value: ids }]
+    })
+  ).pipe(
+    Effect.map((targets) => {
+      const byId = R.fromEntries(
+        A.filterMap(targets, (target) => {
+          const id: unknown = target["id"]
+          return typeof id === "string" ? Result.succeed([id, target] as const) : Result.failVoid
+        })
+      )
+      A.forEach(input.rows, (row) => {
+        if (!P.isObject(row)) return
+        const key: unknown = row[input.foreignKey]
+        if (typeof key !== "string") return
+        const found = R.get(byId, key)
+        if (O.isSome(found)) Object.assign(row, { [input.targetField]: found.value })
+      })
+    })
+  )
+}
+
+const memberJoinTargets = [
+  { model: "organization", foreignKey: "organizationId" },
+  { model: "user", foreignKey: "userId" }
+] as const
+
+const hydrateMemberJoins = <T>(input: {
+  readonly writer: DBTransactionAdapter
+  readonly rows: ReadonlyArray<T>
+  readonly join: JoinOption | undefined
+}): Effect.Effect<void> =>
+  Effect.forEach(
+    memberJoinTargets,
+    ({ model, foreignKey }) =>
+      hasJoin({ join: input.join, model })
+        ? hydrateRowsByKey({
+            writer: input.writer,
+            rows: input.rows,
+            foreignKey,
+            targetModel: model,
+            targetField: model
+          })
+        : Effect.void,
+    { concurrency: 1, discard: true }
+  )
+
+const findMemberOne = <T>(input: {
+  readonly writer: DBTransactionAdapter
+  readonly roster: DBTransactionAdapter
+  readonly query: Parameters<DBTransactionAdapter["findOne"]>[0]
+}): Effect.Effect<T | null> =>
+  Effect.promise(() => input.roster.findOne<T>(withStrippedJoins(input.query))).pipe(
+    Effect.tap((row) =>
+      P.isObject(row) ? hydrateMemberJoins({ writer: input.writer, rows: [row], join: input.query.join }) : Effect.void
+    )
+  )
+
+const findMemberMany = <T>(input: {
   readonly writer: DBTransactionAdapter
   readonly roster: DBTransactionAdapter
   readonly query: Parameters<DBTransactionAdapter["findMany"]>[0]
 }): Effect.Effect<Array<T>> =>
-  Effect.promise(() => input.roster.findMany<T>(input.query)).pipe(
-    Effect.tap((rows) => {
-      const ids = A.dedupe(
-        A.filterMap(rows, (row) => {
-          if (!P.isObject(row)) return Result.failVoid
-          const organizationId: unknown = row["organizationId"]
-          return typeof organizationId === "string" ? Result.succeed(organizationId) : Result.failVoid
-        })
-      )
-      if (A.isReadonlyArrayEmpty(ids)) return Effect.void
-      return Effect.promise(() =>
-        input.writer.findMany<Record<string, unknown>>({
-          model: "organization",
-          where: [{ field: "id", operator: "in", value: ids }]
-        })
-      ).pipe(
-        Effect.map((organizations) => {
-          const byId = R.fromEntries(
-            A.filterMap(organizations, (org) => {
-              const id: unknown = org["id"]
-              return typeof id === "string" ? Result.succeed([id, org] as const) : Result.failVoid
-            })
-          )
-          A.forEach(rows, (row) => {
-            if (!P.isObject(row)) return
-            const organizationId: unknown = row["organizationId"]
-            if (typeof organizationId !== "string") return
-            const found = R.get(byId, organizationId)
-            if (O.isSome(found)) Object.assign(row, { organization: found.value })
-          })
-        })
-      )
-    })
+  Effect.promise(() => input.roster.findMany<T>(withStrippedJoins(input.query))).pipe(
+    Effect.tap((rows) => hydrateMemberJoins({ writer: input.writer, rows, join: input.query.join }))
   )
 
 /**
- * Browser sign-in consults the existing D1 member roster so SCIM tombstones and foreign keys stay anchored in D1.
- * Organization reads and writes, authentication writes, and native transactions run together on PostgreSQL so
- * `/organization/update` reads back immediately, and cross-store joins hydrate members or organizations across both.
- * The directory uses its own PostgreSQL adapter.
+ * Browser sign-in keeps both reads and writes of `member` on the D1 member roster so SCIM tombstones, People additions
+ * and role updates, and D1 composite foreign keys share one authority. Organization reads and writes, user and session
+ * writes, teams, API keys, and native transactions run on PostgreSQL, and cross-store joins hydrate `member` onto
+ * organizations as well as `organization` and `user` onto members across both stores. The directory uses its own
+ * PostgreSQL adapter.
  *
  * @category constructors
  */
@@ -186,28 +244,33 @@ export const trialBrowserDatabase =
   (options) => {
     const primary = drizzleAdapter(trialDatabase(pool), trialAdapterOptions)(options)
     const roster = drizzleAdapter(authDatabase(binding), authAdapterOptions)(options)
-    const readRoster = (model: string) => model === "member"
-    const reads = (writer: DBTransactionAdapter): DBTransactionAdapter => ({
+    const isRoster = (model: string) => model === "member"
+    const storeFor = (input: { readonly writer: DBTransactionAdapter; readonly model: string }): DBTransactionAdapter =>
+      isRoster(input.model) ? roster : input.writer
+    const routed = (writer: DBTransactionAdapter): DBTransactionAdapter => ({
       ...writer,
       findOne: (query) => {
-        if (readRoster(query.model)) return roster.findOne(query)
+        if (isRoster(query.model)) return hook(findMemberOne({ writer, roster, query }))
         if (query.model === "organization" && hasJoin({ join: query.join, model: "member" })) {
           return hook(hydrateOrganizationMembers({ writer, roster, query }))
         }
         return writer.findOne(query)
       },
-      findMany: (query) => {
-        if (query.model === "member" && hasJoin({ join: query.join, model: "organization" })) {
-          return hook(hydrateMemberOrganizations({ writer, roster, query }))
-        }
-        return (readRoster(query.model) ? roster : writer).findMany(query)
-      },
-      count: (query) => (readRoster(query.model) ? roster : writer).count(query)
+      findMany: (query) =>
+        isRoster(query.model) ? hook(findMemberMany({ writer, roster, query })) : writer.findMany(query),
+      count: (query) => storeFor({ writer, model: query.model }).count(query),
+      create: (query) => storeFor({ writer, model: query.model }).create(query),
+      update: (query) => storeFor({ writer, model: query.model }).update(query),
+      updateMany: (query) => storeFor({ writer, model: query.model }).updateMany(query),
+      delete: (query) => storeFor({ writer, model: query.model }).delete(query),
+      deleteMany: (query) => storeFor({ writer, model: query.model }).deleteMany(query),
+      consumeOne: (query) => storeFor({ writer, model: query.model }).consumeOne(query),
+      incrementOne: (query) => storeFor({ writer, model: query.model }).incrementOne(query)
     })
     return {
       ...primary,
-      ...reads(primary),
-      transaction: (run) => primary.transaction((transaction) => run(reads(transaction)))
+      ...routed(primary),
+      transaction: (run) => primary.transaction((transaction) => run(routed(transaction)))
     }
   }
 
