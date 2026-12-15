@@ -8,7 +8,6 @@
 import { useAtomMount, useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
@@ -139,11 +138,7 @@ export default function Workspace() {
   // The browser asks before the page is left while an import has rows still to be sent, whatever page is shown.
   useAtomMount(askBeforeLeaving)
   // An address that names no page, or a page not offered to the member's role, shows the first one.
-  const offered = pipe(
-    actor,
-    O.map((member) => member.role),
-    offeredPages
-  )
+  const offered = O.map(actor, (member) => member.role).pipe(offeredPages)
   const current = O.orElse(
     A.findFirst(offered, (page) => page.path === path),
     () => A.head(offered)

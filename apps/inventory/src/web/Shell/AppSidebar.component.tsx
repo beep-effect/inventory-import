@@ -7,7 +7,6 @@
 
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 
@@ -405,11 +404,7 @@ export function AppSidebar(props: AppSidebarProps) {
   const { isMobile, setOpenMobile } = useSidebar()
   const { actor } = useAtomValue(sessionView)
   // Only the pages offered to the member's role: an admin's page is not listed for a viewer or an editor.
-  const pages = pipe(
-    actor,
-    O.map((member) => member.role),
-    offeredPages
-  )
+  const pages = O.map(actor, (member) => member.role).pipe(offeredPages)
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
