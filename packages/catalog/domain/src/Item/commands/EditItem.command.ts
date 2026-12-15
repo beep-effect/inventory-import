@@ -45,10 +45,10 @@ export class ItemChanged extends Domain.Rejection(
   })
 ) {
   /**
-   * A refusal: one Info line naming who was refused what, with no stack (the error standard). A field, not a getter:
+   * A refusal: one Warn line naming who was refused what, with no stack (the error standard). A field, not a getter:
    * the model's Api decodes a rejection to its schema's type, where the key is optional.
    */
-  override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
+  override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Warn"
 }
 
 /**

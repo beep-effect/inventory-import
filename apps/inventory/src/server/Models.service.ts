@@ -1064,8 +1064,6 @@ export const ImportCommandsOverCatalog = Layer.effect(
  * It never fails: D1's `item` row is what the Items page reads, so a refusal of the model, or a model that cannot be
  * reached, is logged and the person's edit stands.
  *
- * decision: 2026-11-30-when-the-model-and-d1-disagree-d1-wins-and-it-is-logged
- *
  * @category layers
  */
 export const ItemCommandsOverCatalog = Layer.effect(
@@ -1104,7 +1102,6 @@ export const ItemCommandsOverCatalog = Layer.effect(
           Effect.logWarning("The catalog's model did not take an item's edit: D1's edit stands").pipe(
             Effect.annotateLogs({
               "app.step": "ItemCommands.edited",
-              "item.id": item.id,
               "domain.correlation_id": commandId,
               "error.type": Span.errorType(failure)
             })
