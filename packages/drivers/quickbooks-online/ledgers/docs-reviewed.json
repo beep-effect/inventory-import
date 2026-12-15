@@ -1,5 +1,5 @@
 {
-  "base": "d03d7535d589a1bb0fdb7f24be77a715fff6f2ae",
+  "base": "d671633a48e7ac44580b5e083551529e5ed8fea3",
   "exports": {
     "Namespace:none:@beep/quickbooks-online/Credentials.CompareAndSwapResult.Conflict": "a612f934e6773352ebfef9099d60a89e510ccc68679076220014e22467136e91:5fa5cc7c54567070c4f3c602b83a0958c3126bd6427a0b061153ceeceba05abe",
     "Namespace:none:@beep/quickbooks-online/Credentials.CompareAndSwapResult.Updated": "faa28b03408e961575cafb9bdabb65861695f01d8183b2a0cfcf3a19546f7590:20adad96ff2f9f49677d26ea682349af5eac5985306f85a02d9862581f19c58a",
@@ -504,6 +504,6 @@
     "RootDeclaration:Value:@beep/quickbooks-online/internal/faults.readIntuitTid": "7ebf78cae8931af40f4a160251eb4058a0b98cfccbd833b11fb632d58345b3b5:939d45e75fc848d4bde04cbd5aaf99fe337ef7de152c7236a7c30ce8031a7b4a",
     "RootDeclaration:Value:@beep/quickbooks-online/internal/faults.trimText": "8fc9c932d940781de1ac601e050d25bf781186268eb3b8f869dfb0346a4cd694:65c1751fd697d4cd2dfe47c0b64b70be89c2c192becef9dae1e92fae5d165ead",
     "RootDeclaration:Value:@beep/quickbooks-online/internal/identity.$I": "7be5b951ee584feb90b31728e2cd468fccc9ea6b7321c0ba8e3a803a3b48b86d:6bf86d2425e8cf00fa92300804d1f4135b48d5cd8edddb2f8c6ca372d152f75b",
-    "RootDeclaration:Value:@beep/quickbooks-online/internal/multipart.encodeAttachableMultipart": "d3e357eceaa5a6970abdda2c8fc973a8dfda3ed205b5d8b5492242fe907db72a:4a0b026f2177f058af6557f313d5ee3e9df51082a843c9bf7cc765015b582a6b"
+    "RootDeclaration:Value:@beep/quickbooks-online/internal/multipart.encodeAttachableMultipart": "d3e357eceaa5a6970abdda2c8fc973a8dfda3ed205b5d8b5492242fe907db72a:f04a9499e4f9dd02bebd4ba56a988ab6a0e78cd6270937a811bd66f4a88cbbb1"
   }
 }
