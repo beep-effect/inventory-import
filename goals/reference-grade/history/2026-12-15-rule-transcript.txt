@@ -1,0 +1,2988 @@
+$ ls -a
+.
+..
+.agents
+.bun-version
+.claude
+.coderabbit.yaml
+.codex
+.cursor
+.env.example
+.fallow-similar-code-verdicts
+.fallowrc.jsonc
+.gemini
+.gitattributes
+.github
+.gitignore
+.grok
+.junie
+.lefthook
+.mcp.json
+.oxfmtrc.json
+.oxlintrc.assertions.jsonc
+.oxlintrc.atoms.jsonc
+.oxlintrc.cycles.jsonc
+.oxlintrc.deprecated-apis.jsonc
+.oxlintrc.effect-fixes.jsonc
+.oxlintrc.fast-refresh.jsonc
+.oxlintrc.json
+.oxlintrc.misused-spread.jsonc
+.oxlintrc.promises.jsonc
+.oxlintrc.shadcn.jsonc
+.oxlintrc.sort-imports.jsonc
+.oxlintrc.type-imports.jsonc
+.oxlintrc.typed-lint.jsonc
+.oxlintrc.web.jsonc
+.syncpackrc.json
+.tool-versions
+AGENTS.md
+CLAUDE.md
+DECISIONS.md
+LICENSE
+README.md
+agent-record.units.json
+alchemy.run.ts
+apps
+beep.json
+bun.lock
+bunfig.toml
+decisions
+defaults-baseline.json
+docs
+explorations
+goals
+ledgers
+lefthook.yml
+node_modules
+opencode.jsonc
+oxfmt.scratchpad.config.ts
+package.json
+packages
+scratchpad
+traits.ts
+tsconfig.base.json
+tsconfig.config.json
+tsconfig.json
+turbo.json
+vendor
+vitest.shared.ts
+$ sed -n '1,140p' CLAUDE.md
+rg -n '\bpieces\b|\bpcs\b' packages apps --glob '!*.json' --glob '!*.svg' -m 4 | cut -c1-260 | head -100
+# Working in this repo
+
+Standing context for any coding agent here (`AGENTS.md` points to it): what the app is, how we work and the rules
+for an import. The rest of the standing rules live under `docs/`, one file a subject, each linked from "Where the
+rest is" below; read the one a task touches before starting it.
+
+## What this is
+
+Inventory import: an operations admin moving off spreadsheets loads inventory items in bulk from a messy .csv or
+.xlsx, sees what was fixed for them, settles what is wrong in the app, and knows exactly what got in. It began as a
+one-hour build on Benjamin's own project starter; `README.md` says so in its opening lines, and `DECISIONS.md` holds
+the product decisions made then.
+
+**The person's experience comes first.** The more the app does for the person using it, and the less effort it asks
+of them, the better. Every other rule here serves that, or stays out of its way.
+
+**Benjamin decides priorities and product questions.** When you are unsure what he wants, ask him instead of guessing
+on anything that is costly to undo.
+
+**Where the work is going** is in `explorations/` (questions being shaped: research, decisions, a brief) and `goals/`
+(work with a definition of done: `SPEC.md` and `PLAN.md`). Their READMEs state the scheme and the graduation rule. Run `bun run beep docs links explorations/<slug>` to list a packet’s goals and their current status.
+The direction is `explorations/ideal-architecture/`, graduated into its goals: a bun + Turborepo workspace in
+beep-effect's model-first package shape. Its decisions stay the binding architecture log: binding where a
+decision is answered; an open one is Benjamin's, not yours. Each other packet's decisions bind its own goals. A
+packet's decisions are its frozen `DECISIONS.md` (to 2026-11-29) and the files of its `decisions/` folder (since).
+Keep the `PLAN.md` of the goal you work on current as you work.
+
+**Before building, read `docs/index.md` and the standards under "Read before building" in `docs/standards/`**:
+Benjamin's rules, each with its check; the ones the person feels come first. Look up the rest, and `docs/reviewing/`
+before calling a screen done.
+
+**Before writing or changing any Effect Schema, read `docs/standards/schema-first.md`**: Benjamin's schema rules
+(SF-1 to SF-10), each with its check. They bind every new package and all code as it moves into one.
+
+**Every Effect import follows `docs/standards/effect-imports.md`** (beep-effect's rules): each module whole from its
+own path under its one name (`import * as O from "effect/Option"`, `import * as HttpClient from
+"effect/http/HttpClient"`), never from `"effect"` or a folder of modules such as `effect/http`; only `pipe`, `flow`,
+`identity` and `dual` are picked by name, from `effect/Function`. `bun run check` fails on anything else and prints
+the line to write; `bun run beep laws imports --write` repairs code, and so do `bun run lint:fix` and the pre-commit hook. The order of the imports, which path reaches which file, React and the app's `@/` follow
+`docs/standards/imports.md` (IM-1 to IM-9).
+
+## How we work
+
+- **Design before code.** Schema first, then the Effect `Context.Service` contract, then the implementation. For
+  anything larger than a small fix, say what you will build, what you will leave out and how you will check it.
+- **Smallest thing that is true.** A working plain version first, then improve it. Never leave the app broken between
+  commits.
+- **Use what exists before building.** Before writing a reader, a table, a review screen, an upload or a service,
+  look for one in this project (`docs/kit.md`, `docs/index.md`). For a screen behaviour, use the template's own
+  helper first: the upload's atoms (`startUpload`, `uploadState`, `cancelUpload`: a file read in a worker and sent up
+  in pieces, with progress and Cancel), `useSavedProgress` (a refresh loses nothing), the review region's undo,
+  `sayError` (words for any failure). A new package of an offered family is made with `bun run beep create-package
+  <name> --family <family>`, never by copying a sibling (`docs/standards/new-packages.md`).
+  Building a second one is a decision for Benjamin, with the reason the first does not fit.
+- **Commands only, never a script** (Benjamin, 2026-11-29; `docs/standards/commands-only.md`). Anything run is an
+  `effect/cli` command in a `*.command.ts` on the `bin.main.ts` of the CLI that owns it: the app's
+  (`apps/inventory/cli`), the repository's (`bun run beep`), or a package's own. No `.mjs`, `.sh` or `.py` file, no
+  `scripts/` folder, no `.ts` run directly, no `node -e` in a `package.json`, no inline script in a workflow.
+  `bun run check` refuses each (`scripts:check`), wherever it is: the law has no ledger, since `goals/commands-only`
+  ported every script it listed. An exception is Benjamin's to give: ask, never add one.
+- **Commit at each working step** with a conventional header such as `fix(repo-cli): install the trailer hook`. The
+  scope names a place (workspace, exploration, `scratch` or `repo`). The `Change-Class:` trailer lists the classes
+  derived from staged paths. Add `doc-comment` for a documentation comment. The hook also fills `Advances: goals/<slug>`
+  on a goal branch. Append `#<step>` to name a numbered plan step. Check with `bun run beep commits check origin/main..HEAD`.
+  CI reports these findings during the observation week. Run `bun run check:changed` before every commit and
+  the [publication checks](docs/publication.md) before publishing. The pre-push hook runs the first stage of CI's plan for the
+  prospective merge, the laws the change touches; the heavier checks are CI's. Run `bun run format -- <your files>` if the format check fails. If you commit while the check fails, say so with the
+  reason in the commit message.
+- **Prove it, then say it.** Check a change in the running app or with a test before calling it done. Report what you
+  checked and what you did not. "Not verified" is an acceptable sentence. A claim you did not check is not.
+- **Look at it.** A change to what the person sees is done only when it was seen on screen, and your message says
+  what you typed and what you read ("row 12: typed 8 in Quantity, it reads 8 pcs, Ready"). A test or an API call
+  alone is not enough: it can pass on a field the screen does not use. Where nobody looked, say "not seen on screen".
+  Never change stored rows by hand to reach a case: show it from a real import on a fresh database, or write "seen on
+  a row edited by hand". Look in the headless browser (`mcp__playwright__*`). Screenshots go to `.scratch/shots/`
+  (git-ignored); what they showed is written down as text. For the import's flow (its screens, its counts, its
+  confirm), run the `verify-import` skill first: it drives the sample file from the first screen to the Result step
+  and checks the counts agree; then look by hand at whatever it does not cover.
+- **Decisions by dialog.** Ask Benjamin through the harness's own ask tool (`AskUserQuestion` in Claude Code).
+  Ask at most four questions a round, most consequential first, with two to four options each, within the tool's
+  limits. Put your recommendation first with its label ending "(Recommended)" where the tool allows it, in every question, and
+  mark no other; in Claude Code a hook refuses a question without it (`bun run beep hook ask`). Give the
+  reason and what happens to the person's data. A question on the data is one rule about one kind of record, with
+  the count of rows it touches and one example. Look in the files before asking how records match. Start everything
+  no open decision blocks before asking, and build nothing his answer would change. Write each answer down at once,
+  each as its own file named `<date>-<slug>.md`, never a line added to a `DECISIONS.md` (those are frozen, and
+  `bun run check` refuses an edit). Product decisions go in the root's `decisions/` in his voice ("I chose; the agent
+  recommended the same" or "I chose against the recommendation"). Architecture decisions go in the exploration's
+  `decisions/`. The frontmatter is `type: Decision`, `title`, `date` and `state` (`open`, `answered` or
+  `superseded`), and a decision `main` does not hold yet also says who chose (`chose: benjamin`, or `orchestrator`
+  when he delegated it), how it was asked (`asked: dialog`, `chat` or `delegated`), the labels offered (`options:`, a
+  list), the one recommended (`recommended:`) and the answer (`answer:`, one of the labels, or his own words when he
+  answered outside them); an open one carries `options` and `recommended` only (both examples are in
+  `.agents/skills/grill-with-docs/ADR-FORMAT.md`; `bun run check` refuses a new decision without them). `bun run beep
+  decisions list` prints them, `bun run beep decisions list --against <packet>` those taken against the
+  recommendation, and `bun run beep decisions move` moves an entry a
+  branch added to a frozen log. A decision `main` holds as answered is never edited (`bun run check` refuses it; a
+  link's target may be repaired and `governs:` follows the code): a change of mind is a new answered file whose
+  `supersedes:` names the old one by its path without `.md` (`#<part>` for one part of it; an open decision supersedes
+  nothing), and `bun run beep decisions supersede <new file>` marks the old one. Omit the dialog’s ` (Recommended)`
+  suffix from every stored label. For a question with several answers, offer the sets as labels (for example, “All
+  four” and “The first three”) and write one label each in `recommended` and `answer`. A decision that `main` holds
+  as answered or superseded cannot gain any of these fields. One that `main` holds as open may gain them when
+  answered; any supplied fields must be valid. A sub-agent or headless run hands the question and options up under
+  **Needs Benjamin**. The orchestrator asks him with its own tool. The hand-back states the pull request address, if
+  there is one, and whether anything needs him. If nothing does, say "Nothing needs Benjamin."
+  When Benjamin confirms a delegated choice, record his words in a new dated, answered decision with
+  `chose: benjamin` and `confirms:`. List each whole decision once by its quoted path without `.md`.
+  Leave the earlier files intact. Run `bun run beep decisions list --unconfirmed` to find outstanding choices.
+- A decision may name the one goal, numbered step or exploration it decides with a scalar `decides:`, for
+  example `decides: goals/forms#7`. Its folder already establishes packet membership. A product decision may
+  omit the field. `bun run beep docs packet goals/forms` prints the goal's files, its deciding files and cited frozen logs.
+- **Sign-ins.** Try the API or CLI first. In a browser, paste the password and one-time code from 1Password with
+  `op-clip`. If a passkey with no other method, a device approval or a CAPTCHA stops you, name the screen and
+  ask with the harness's ask tool. Write no script for Benjamin to run. See [Asking Benjamin](AGENTS.md#sign-ins-and-credentials).
+- **Do it yourself.** Store secrets, mint tokens, sign in, change console settings, deploy outside production,
+  push your feature branch, pick a free port and run your own dev server, remove your own merged worktree, and
+  merge your own green pull request through the gate. Run checks without a slot. Plan these as your work.
+  Use Alchemy or the API first for staging, previews, the GitHub stack and account settings. Record account
+  changes in the goal plan. See [deploy and account settings](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md),
+  [merge through the gate](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-merge-through-the-gate-when-green.md) and [pushes, ports, checks and cleanup](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-push-ports-slots-and-cleanup-need-no-ask.md).
+- **Still his.** Product and architecture decisions, production releases and production data exports. The
+  [hard stops](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-the-hard-stops-are-money-deletion-people-and-dns.md) also stay his whatever a goal says. They cover payment methods and
+  paid plans, deleting or archiving a 1Password item or vault, deleting a repository, database or resource that
+  holds data, adding or removing organization or account members, and DNS or registrar records of a live domain.
+- **Product decisions are Benjamin's.** What a rule means, which outcome a kind of row gets, who may do what, a
+  threshold, how an ambiguous value is read, what a second load does to a changed record: each is his, not a default,
+  even one that only holds rows back.
+- **Report to the orchestrator the record names.** The holder is the thread `bun run beep orchestrator who` prints,
+  never one you remember. It reaches an owner with `bun run beep orchestrator route <pr>`. Holding the role follows
+  the `orchestrate` skill (goals/orchestrate).
+- **Finished work becomes a pull request, without being asked** (Benjamin, 2026-11-26). Work is done on a branch,
+  never on `main`. Agents publish their current feature branch with `bun run beep push`. The
+  [publication guide](docs/publication.md#push-a-feature-branch) covers credentials and the pre-push check.
+  Then open a pull request into
+  `main` with `bun run beep pr open --title <title> --body-file <md>`: a title in the
+  commit style, and a body that says what changed, what was checked and what was not. It ends the body with a
+  provenance footer naming the session that owns the pull request. A branch that already has a pull request is
+  pushed again, not given a second one, and `bun run beep pr open` is run again after the push. A body is replaced
+  with `bun run beep pr body <n> --body-file <md>`, never `gh pr edit --body`. A branch built on another unmerged
+apps/inventory/test/server/support/upload.ts:120:  // The upload's pieces are stored in D1: a test that finds none has a broken upload, not a refusal to check.
+packages/tooling/tool/cli/test/support/shapes.ts:27:/** `n` pieces, one after the other. */
+packages/tooling/tool/cli/test/support/shapes.ts:28:export const pieces: {
+packages/tooling/tool/cli/test/support/shapes.ts:51:} = dual(2, (n: number, initial: string): string => pieces(n, (index) => `let n${index} = ${initial}\n`))
+packages/tooling/tool/cli/test/support/shapes.ts:59:  pieces(n, (to) => pieces(n, (from) => (to === from ? "" : `n${to} = n${from}${key}; `)))
+apps/inventory/migrations/20261122053306_0004_write_lists/migration.sql:2:-- read), in pieces, while that write's own batch runs: D1 binds at most 100 values to a statement and holds at most 2 MB
+apps/inventory/migrations/20261118191225_0001_init/migration.sql:110:-- A file on its way in, sent in pieces so a large one never blocks a screen or a request. An upload is not an
+apps/inventory/migrations/20261205011753_rest_checks/migration.sql:9:-- batch, so that line is written as 0013 wrote it, DEFERRABLE INITIALLY DEFERRED, and a plan's pieces can still be
+apps/inventory/test/server/WriteLimits.slow.test.ts:200:/** How many of the import's decisions are stored, and how many pieces of a write's lists are left behind. */
+apps/inventory/src/web/Gallery/ReviewGallery.data.ts:50:    cells: { name: "Hex bolt M8 × 30", sku: "HB-M8-30", unit: "pcs", onHand: "400" },
+apps/inventory/src/web/Gallery/ReviewGallery.data.ts:101:    cells: { name, sku, unit: "pcs", onHand: "10", supplier },
+apps/inventory/src/web/Gallery/ReviewGallery.data.ts:143:  { name: "Hex bolt M8 × 30", sku: "HB-M8-30", unit: "pcs", counts: ["400", "-20"] },
+packages/catalog/web/test/Upload/UploadMachine.test.ts:178:  it("follows a CSV whose first pieces are shorter than its last, without passing the total", () => {
+apps/inventory/test/server/DraftStore.slow.test.ts:465:    "materializes one finished upload, keeps its pieces in order, and leaves redelivery inert",
+apps/inventory/test/server/DraftStore.slow.test.ts:512:      const pieces = yield* sql`SELECT seq FROM importUploadChunk WHERE organizationId = ${org} AND uploadId = ${id}`
+apps/inventory/test/server/DraftStore.slow.test.ts:514:      expect([uploads, pieces, lines]).toEqual([[], [], [{ actorName: "Dana Whitfield" }]])
+packages/tooling/tool/cli/test/TurboCachePlan.test.ts:290:describe("the pieces the rule reads", () => {
+apps/inventory/test/server/StagedTableHeld.slow.test.ts:4: * import's row and pieces `DraftRows` writes, so the finish of an upload answers only once they are written, and the
+apps/inventory/test/server/ConfirmPlanStore.slow.test.ts:196:      "keeps all rows and replacements in order across D1-sized pieces",
+apps/inventory/test/server/Security.test.ts:395:      expect(document.text).toContain("Data rows the pieces will carry in all")
+apps/inventory/test/server/ActivityModelLines.slow.test.ts:152:      // The upload's pieces are stored in D1.
+packages/tooling/tool/cli/test/Steps.test.ts:62:  pieces,
+packages/tooling/tool/cli/test/Steps.test.ts:134:    const writes = pieces(10_000, (index) => `big.k${index} = f; `)
+packages/tooling/tool/cli/test/Steps.test.ts:155:    (n) => screen(`if (a${pieces(n, (i) => `.m${i}()`)}._tag === "A") f()`, `a${pieces(n, (i) => `.m${i}()`)}`),
+packages/tooling/tool/cli/test/Steps.test.ts:162:    (n) => screen(`if (a${pieces(n, (i) => `.m${i}`)}._tag === "A") f()`, `a${pieces(n, (i) => `.m${i}`)}`),
+packages/catalog/host/test/Uploads.slow.test.ts:28:import { utf8Bytes, valueBytes } from "../src/internal/pieces.ts"
+packages/catalog/host/test/OutcomeRows.property.test.ts:185:// quotes, and is never shortened. A cell is one to three pieces, each many times. A plain piece holds no quote: a
+packages/catalog/host/test/OutcomeRows.property.test.ts:256:const cellOf = <P extends string>(pieces: ReadonlyArray<P>) =>
+packages/catalog/host/test/OutcomeRows.property.test.ts:258:    S.Struct({ piece: S.Literals(pieces), times: S.Int.check(S.isBetween({ minimum: 1, maximum: 2000 })) })
+packages/catalog/web/test/Reading/readInPieces.test.ts:2: * The CSV reader reads text in pieces so the upload screen can say how far it is. The rule that would hurt if wrong:
+packages/catalog/web/test/Reading/readInPieces.test.ts:3: * reading in pieces gives exactly the rows, Notes and delimiter of reading at once, wherever a piece ends (inside a
+packages/catalog/web/test/Reading/readInPieces.test.ts:21:describe("reading CSV text in pieces", () => {
+packages/catalog/web/test/Reading/csvDifferential.test.ts:20:const pieces = [5, 37, 64, 255, 1000, 4096, 256 * 1024]
+packages/catalog/web/test/Reading/csvDifferential.test.ts:29:        for (const pieceChars of pieces) {
+packages/catalog/web/test/Reading/csvDifferential.test.ts:34:          expect(nextJson, `${name} in pieces of ${pieceChars}`).toEqual(expected)
+packages/catalog/host/test/ItemRows.property.test.ts:31:import { jsonPieces, pieceBytes } from "../src/internal/pieces.ts"
+packages/catalog/host/test/ItemRows.property.test.ts:214:    "a list is cut into pieces that hold every item once, in order, none over its count",
+packages/catalog/host/test/ItemRows.property.test.ts:217:      const pieces = yield* jsonPieces(items, { of: ItemInsert, most })
+packages/catalog/host/test/ItemRows.property.test.ts:218:      expect(A.flatten(pieces)).toEqual(items)
+packages/catalog/host/test/DraftStore.slow.test.ts:53:    "returns ordered upload pieces and the full pending file only to its owner",
+packages/catalog/host/test/DraftStore.slow.test.ts:80:      const pieces = yield* imports.uploadChunks(upload, editor)
+packages/catalog/host/test/DraftStore.slow.test.ts:81:      expect(pieces).toEqual([
+packages/catalog/web/src/Upload/Upload.state.ts:35:    rowsSaved: S.Int.annotateKey({ description: "Rows in the pieces the server has acknowledged, each piece once" }),
+packages/catalog/web/src/Upload/Upload.state.ts:104:   * The server is receiving pieces of the chosen file.
+packages/catalog/web/src/Upload/Upload.state.ts:129:   * The server has all the pieces and is preparing the review.
+packages/catalog/web/src/Upload/Upload.state.ts:384:   * All pieces arrived and preparation of the review can begin.
+packages/catalog/host/src/internal/pieces.ts:38: * import { utf8Bytes } from "./pieces.ts"
+packages/catalog/host/src/internal/pieces.ts:57: * import { piece } from "./pieces.ts"
+packages/catalog/host/src/internal/pieces.ts:79: * The pieces a list travels in, each one value or more.
+packages/catalog/host/src/internal/pieces.ts:89: * Cuts a list into the pieces it travels in, in order: at most `most` values and `pieceBytes` bytes of JSON each (a
+packages/catalog/web/src/Reading/Csv.rules.ts:44:  /** Characters per piece; tests vary it to prove pieces never change the result. */
+packages/catalog/domain/test/Upload.test.ts:2: * The pieces a file travels in: each row in exactly one piece, in order, and a set of pieces that cannot carry the
+packages/catalog/domain/test/Upload.test.ts:41:describe("pieces", () => {
+packages/catalog/domain/test/Upload.test.ts:42:  it("counts acknowledged rows while other pieces are still in flight", () => {
+packages/catalog/domain/test/Upload.test.ts:54:    "splits any file into pieces of at most 500, in order, losing none, that the server accepts as a whole",
+packages/catalog/host/src/internal/importUploads.ts:57:import { utf8Bytes, valueBytes } from "./pieces.ts"
+packages/catalog/host/src/internal/importUploads.ts:62: * A JSON text that fits one column: within the characters the browser cuts its pieces to (`maxChunkChars`), and within
+packages/catalog/host/src/internal/importRows.ts:47:import { piece } from "./pieces.ts"
+packages/catalog/host/src/internal/importRows.ts:90: * with the same key is the same upload), its head, how many rows and pieces will follow, and when it began.
+packages/catalog/host/src/internal/importRows.ts:134: * The cut-off of an organization's abandoned uploads: every upload begun before it, and its pieces, is deleted.
+packages/catalog/host/src/internal/importReads.ts:33:import { piece } from "./pieces.ts"
+packages/catalog/domain/test/Suggest.test.ts:255:      { name: "Total", [first]: "All stock", [second]: "10 pieces" }
+packages/catalog/web/src/Review/CellDrafts.rules.ts:184:/** Fields of one vendor recovered from a cell cut short; missing pieces keep their form's starting values. */
+packages/catalog/host/src/internal/importKit.ts:3: * pieces, and the layer's clients (Drizzle's reads, D1's batch and run, randomness). `ImportStoreD1` builds its
+packages/catalog/host/src/internal/importKit.ts:55:import { jsonPieces, piece } from "./pieces.ts"
+packages/catalog/host/src/internal/importKit.ts:147:// The pieces the long lists travel in (`pieces.ts`): as many values as a statement reads well, and never more
+packages/catalog/host/src/internal/importKit.ts:157:/** Decisions as they travel to SQL, in pieces. */
+packages/catalog/host/src/internal/importConfirm.ts:50:import { piece } from "./pieces.ts"
+packages/catalog/host/src/internal/importColumns.ts:91:        const pieces = yield* textPieces(keys)
+packages/catalog/host/src/internal/importColumns.ts:92:        const found = yield* Effect.forEach(pieces, (some) => findStored({ org: organizationId, keys: some }), {
+packages/catalog/host/src/internal/confirmPlanPieces.ts:17:import { piece } from "./pieces.ts"
+packages/catalog/host/src/internal/confirmPlanPieces.ts:39:// The plan pieces store each planned change’s payload in JSON form.
+packages/tooling/tool/cli/src/commands/Scratch/ScratchTemplates.data.ts:404: * The word that starts an Effect diagnostic's directive, written in two pieces: the language service reads the whole
+packages/catalog/domain/test/ReviewChoices.property.test.ts:44:  ["Hex bolt M8", "0.42", "HB-8", "pcs", "steel", "B4", "S1", "", "V-118", "ok"],
+packages/catalog/host/src/ItemRowStore.adapter.ts:45:import { jsonPieces, piece } from "./internal/pieces.ts"
+packages/catalog/host/src/ItemRowStore.adapter.ts:302:          const pieces = yield* jsonPieces(A.dedupe(self), { of: ItemInstance, most: mostAsked })
+packages/catalog/host/src/ItemRowStore.adapter.ts:304:            pieces,
+packages/catalog/host/src/ItemOrigins.adapter.ts:34:import { jsonPieces, piece } from "./internal/pieces.ts"
+packages/catalog/host/src/ItemOrigins.adapter.ts:89:        const pieces = yield* jsonPieces(A.dedupe(items), { of: ItemInstance, most: mostAsked })
+packages/catalog/host/src/ItemOrigins.adapter.ts:91:          pieces,
+packages/catalog/host/src/ImportBatchStore.adapter.ts:70:import { jsonPieces, piece } from "./internal/pieces.ts"
+packages/catalog/host/src/ImportBatchStore.adapter.ts:434:      /** The outcomes, as many statements as their pieces, each row put in place of the one it replaces. */
+packages/catalog/host/src/ImportBatchStore.adapter.ts:439:        const pieces = yield* jsonPieces(input.outcomes, { of: BatchOutcome, most: mostInPiece })
+packages/catalog/host/src/ImportBatchStore.adapter.ts:440:        return A.map(pieces, (rows) => outcomeInsert({ at: input.at, rows }))
+packages/catalog/host/src/ConfirmPlanStore.adapter.ts:2: * Confirm plans on D1. The first batch for an organization and command id writes the ordered pieces, then seals
+packages/catalog/host/src/ConfirmPlanStore.adapter.ts:43:import { jsonPieces } from "./internal/pieces.ts"
+packages/catalog/host/src/ConfirmPlanStore.adapter.ts:62:    $I.annotate("PlanHeader", { description: "A staged confirm plan without its ordered row and replacement pieces" })
+packages/catalog/domain/src/internal/memoryUploads.ts:2: * The import store in memory, its uploads: a file sent up in pieces, until it is finished or discarded.
+packages/catalog/domain/src/internal/memoryUploads.ts:39: * Build the in-memory operations for receiving and staging file pieces.
+packages/catalog/domain/test/ImportReview.api.test.ts:143:        ["Hex bolt M8", "0.42", "HBM-0008", "pcs", "steel"],
+packages/catalog/domain/test/ImportReview.api.test.ts:144:        ["", "1.05", "WSH-0002", "pcs", ""],
+packages/catalog/domain/test/ImportReview.api.test.ts:145:        ["Nut M8", "0.10", "NUT-0008", "pcs", ""]
+packages/catalog/domain/src/Staging/Upload.rules.ts:3: * pieces it travels in. The one thing a reader must not break: an upload is not an import. Its rows are kept apart
+packages/catalog/domain/src/Staging/Upload.rules.ts:60: * Rows the server holds: the pieces it acknowledged, each counted once however often it was sent, so a piece sent
+packages/catalog/domain/src/Staging/Upload.rules.ts:86: * The rows of a staged file in the pieces they travel and are stored in, in order.
+packages/catalog/domain/src/Staging/Upload.rules.ts:108: * Why the pieces that arrived do not make the whole file, as a `FileProblem`, or none when they do: every piece from
+packages/foundation/ui-system/data-table/src/Search.rules.ts:42: * The words of a search, folded: the text split on white space, the empty pieces at its ends dropped. No words searches nothing.
+packages/tooling/tool/app-map/src/RecordJournal.service.ts:279:/** The whole of an open journal file as UTF-8 text, read in 64 KiB pieces. */
+packages/tooling/tool/app-map/src/Operations.rules.ts:111:const pieces = /\\(.)|[^\\]+/gs
+packages/tooling/tool/app-map/src/Operations.rules.ts:120:  return A.join(A.map(A.fromIterable(Str.matchAll(pieces)(plain)), unescaped), "")
+[exit 141]
+$ rg -n '"pieces"|"pcs"|unit.*spell' packages/catalog/domain/src docs/standards
+rg --files packages/catalog/domain | rg 'Suggest|[Rr]ules|vitest'
+rg -n '"test|"laws|"format' package.json packages/catalog/domain/package.json
+sed -n '1,100p' docs/index.md
+packages/catalog/domain/vitest.config.ts
+packages/catalog/domain/test/Suggest.test.ts
+packages/catalog/domain/src/Confirm/ConfirmPress.rules.ts
+packages/catalog/domain/src/Confirm/ConfirmPlanExpiry.rules.ts
+packages/catalog/domain/src/Confirm/ConfirmDigest.rules.ts
+packages/catalog/domain/src/Confirm/ConfirmChanged.rules.ts
+packages/catalog/domain/src/Confirm/Confirm.rules.ts
+packages/catalog/domain/src/CommandText.rules.ts
+packages/catalog/domain/src/Catalog.rules.ts
+packages/catalog/domain/src/Assistant/TableView.rules.ts
+packages/catalog/domain/src/Words.rules.ts
+packages/catalog/domain/src/Suggestion/values/SuggestAnswer.value.ts
+packages/catalog/domain/src/Suggestion/values/StoreSuggestions.value.ts
+packages/catalog/domain/src/Suggestion/Suggestions.handler.ts
+packages/catalog/domain/src/Suggestion/SuggestionStore.port.ts
+packages/catalog/domain/src/Suggestion/Suggest.rules.ts
+packages/catalog/domain/src/Staging/UploadActivity.rules.ts
+packages/catalog/domain/src/Staging/Upload.rules.ts
+packages/catalog/domain/src/Staging/Staging.rules.ts
+packages/catalog/domain/src/Draft/ImportResult.rules.ts
+packages/catalog/domain/src/Draft/ImportBatches.rules.ts
+packages/catalog/domain/src/Draft/ImportActivity.rules.ts
+packages/catalog/domain/src/Draft/DraftReview.rules.ts
+packages/catalog/domain/src/Draft/DraftAccess.rules.ts
+packages/catalog/domain/src/Draft/DecisionHistory.rules.ts
+packages/catalog/domain/src/Draft/ReviewChoices.rules.ts
+packages/catalog/domain/src/Import/TakeBackHistory.rules.ts
+packages/catalog/domain/src/Review/NotImported.rules.ts
+packages/catalog/domain/src/Import/Rematch.rules.ts
+packages/catalog/domain/src/Import/events/SuggestionRecorded.event.ts
+packages/catalog/domain/src/Import/ImportReader.rules.ts
+packages/catalog/domain/src/Review/CellRules.rules.ts
+packages/catalog/domain/src/Review/CellReading.rules.ts
+packages/catalog/domain/src/Review/Mapping.rules.ts
+packages/catalog/domain/src/Review/ReviewReply.rules.ts
+packages/catalog/domain/src/Review/ReviewFold.rules.ts
+packages/catalog/domain/src/Review/Review.rules.ts
+packages/catalog/domain/src/Review/ValueText.rules.ts
+packages/catalog/domain/src/Import/commands/RecordSuggestion.command.ts
+packages/catalog/domain/src/Reading/SheetLayout.rules.ts
+packages/catalog/domain/src/Reading/Spreadsheet.rules.ts
+packages/catalog/domain/src/Item/ItemRowWrite.rules.ts
+packages/catalog/domain/src/Item/ItemReply.rules.ts
+packages/catalog/domain/src/Item/ItemPage.rules.ts
+packages/catalog/domain/src/Item/ItemSearch.rules.ts
+packages/catalog/domain/src/Item/StoredItemEdit.rules.ts
+packages/catalog/domain/package.json:44:    "test": "vitest run --project fast",
+package.json:29:    "format": "oxfmt",
+package.json:35:    "test": "bun packages/tooling/tool/cli/src/bin.main.ts check tests --",
+---
+okf_version: "0.3"
+---
+
+Paths here that start `src/`, `test/`, `migrations/`, `public/` or `scripts/` are inside
+`apps/inventory/`, the app's workspace.
+
+# Read before building
+
+* [Standards](standards/index.md) - My standards for this work, each rule with its check. Read the ones under "Read before building"; look up the rest when the task touches them.
+
+# Look up when needed
+
+* [Commands](commands.md) - Which runner, where commands run, every root and app command and what it does, adding a dependency, a second dev server, and running with AI turned off.
+* [Local development in a worktree](local-development.md) - Install Portless, open the checkout's HTTPS URL and turn on telemetry when needed.
+* [The account pool](account-pool.md) - The twelve T3 Code instances every machine has, one for each Claude plan, Console credit pool, ChatGPT plan and OpenAI credit pool, which to pick, and what the server does when one is spent.
+* [The machine's turbo cache](turbo-cache.md) - Enroll a machine once in the shared turbo cache, read what a run will do with it with `cache status` and `cache probe`, and what being off the pins changes.
+* [Building a feature](building.md) - How a feature is built here: the Items example step by step, Effect 4, the review model's blocks that Verify reads, tests, Cloudflare Workers and D1, identity and permissions, AI features, and comments.
+* [What the type-check and the laws enforce](laws.md) - The one compiler profile, its two recorded exceptions, and what fails `bun run check`.
+* [UI](ui.md) - The house style for screens of dense business tables, every rule with what it guards.
+* [Skills and sub-agents](agents.md) - Which skill is used when and how here, and the sub-agents: who writes what, the brief, owners and hand-backs, and the launchers for Claude API credits when the weekly limit is spent.
+* [Reviewing a screen](reviewing/index.md) - How a screen is reviewed before it is called done, and the defects a review screen tends to have, each with its check.
+* [Architecture in four diagrams](architecture.md) - The stored data model, one row through the import, one import through its steps, and how the layers depend on each other, as Mermaid diagrams read from the code.
+* [The import kit](kit.md) - The components ready for an import screen and a list of records, when to use each, and what was changed after installing them.
+* [Forms](standards/forms.md) - How to declare a form, show a refusal and reopen the item editor after a refused save.
+* [Tables](standards/tables.md) - How a stored table is declared with Drizzle, each rule with its check: the pins, the table kind, names, checks, migrations, the batch bridge and Better Auth's tables. Most checks are not built yet (goals/drizzle).
+* [The review region](review-table.md) - How to wire ReviewRegion, the Review step of an import, to real rows and a pure check in minutes.
+* [Patterns](patterns.md) - Code and notes for cases in this stack that are easy to get wrong (D1, the API contract, the model, workbooks, accessibility).
+* [Inventory glossary](glossary.md) - The trade words in stock, purchasing and production files, each with the mistake an import makes with it.
+* [Break a rule and watch Verify catch it](verify.md) - The review as a model whose rules Verify proves from the code that decides: what is proved, the command, and three rules to break with a one-line edit, each with what it prints.
+* [Sign-in](auth.md) - How sign-in, sessions, organizations and roles are wired (Better Auth on D1), how development opens signed in, the People page, its settings, how it stays fast, how to change the schema, and what is not done.
+* [Versions and configuration kept in step](sync-commands.md) - The three commands that move dependencies, hold every repeated version to its one source and write the configuration that follows from the workspaces; what each covers, what it leaves alone, and the dependencies held back with their reasons.
+* [For the authors of @alchemy.run/domain: let the prover read a schema's own guards](upstream-prover-schema-guards.md) - The report to send upstream with the third patch to the prover: what it reads now and how exactly, what it still does not, and how it was tested.
+* [For the authors of @alchemy.run/domain: let a lock follow a rule's name to its declaration](upstream-lock-rule-by-its-name.md) - The note behind the fourth patch, to Verify's lock: what a lock keeps for a rule listed by name, what the patch makes it keep, what it does not follow, and how it was tested.
+* [For the authors of @alchemy.run/domain: let the prover read a struct's constructor defaults](upstream-prover-struct-defaults.md) - The note behind the fifth patch, to the prover: which defaults of a struct it reads, which it refuses by name, and how it was tested.
+* [For beep-effect: where the four vendored packages depart from Effect's internal/ pattern](upstream-internals-of-the-vendored-packages.md) - The note to send to beep-effect from the public-surface audit: the reachable ./index, the open nested internal/ folder, the re-exports from internal/, the folder barrels, and what needs no change.
+* [For beep-effect: what the inventory app's check helper could give @beep/effect-drizzle](upstream-drizzle-check-helper.md) - The note to send to beep-effect about the Drizzle check helper of goals/drizzle step 5: what it derives from a column's schema, how it names and quotes a check, what it leaves out, how it was tested on D1, and what @beep/effect-drizzle would need for the swap. Not sent; sending it is Benjamin's.
+* [Patching a dependency](patches.md) - When the repository patches a dependency and how: one file a defect, its header, the test that fails without it, the three checks, and what a re-pin and a dependency update do with a patch.
+* [The map](map.md) - Generated from the structure: every module kind with what it holds, the layers that hold it, the one file to copy and the laws that hold it; and every standard with its numbered rules counted.
+* [The reference point](reference.md) - Where an agent from another project reads this repository: the branch `reference`, the last commit whose push run of main passed, which CI advances after a passing run and which a ruleset protects from deletion and rewrites.
+* [Publishing and diagnosing CI](publication.md) - The local checks on a proposed merge, their receipts, and the draft exception.
+* [Releasing and deploying](releasing.md) - How changes reach staging after cutover and how an approved release branch and tag reach production.
+* [Looking at a deployed stage](operations.md) - How to select the Cloudflare account, inspect a stage, check a deploy plan and export a database.
+* [Diagnose an import in local Grafana](observability-queries.md) - Trace a Confirm or refusal, read the matching logs, and reconcile row counts and request latency.
+* [Trying an idea in the scratchpad](scratchpad.md) - How to try an idea against the repository's own packages without touching them: one folder for each experiment, from a checked template, with the repository formatter, compiler and source laws, and ended by graduating its code into a package or dropping it.
+
+# Evidence written while building
+
+* [QA evidence](qa/README.md) - What the browser test passes leave in docs/qa/ and who writes it.
+* [Browser test passes](qa/QA.md) - One dated section per browser test pass, appended by the qa agent, with findings and what was not tested.
+[exit 0]
+$ cat docs/standards/index.md
+sed -n '1,240p' packages/catalog/domain/src/Review/CellRules.rules.ts
+sed -n '1,230p' packages/catalog/domain/src/Review/CellReading.rules.ts
+rg -n 'CellRules|cell rules|unit' packages/catalog/domain/test --glob '*Review*' --glob '*Cell*' -m 4
+rg -n 'beep laws.*(--file|--path)|rule.*(lock|ledger)' docs/laws.md docs/verify.md
+# Read before building
+
+* [Someone new can start](first-screen.md) - A first-time user can say what the screen is for and reaches the review in one click.
+* [One screen, few words](review-screen.md) - A review screen fits 1440 x 900 with no page scroll, at most 40 words outside the table, one filled button.
+* [The app shows it is working](working.md) - Nothing blocks the screen, every press shows its result or its progress at once, a large file never freezes the page, and data already fetched shows without a wait.
+* [Leaving is safe](saved-progress.md) - A hard refresh, a closed tab or a mis-click never makes the person repeat work, and they resume where they stopped.
+* [Every step can be undone](undo.md) - Every decision can be undone until Confirm, Confirm says what it will do, and a confirmed import can be taken back while its records are unchanged.
+* [An error says what to do next](errors.md) - An error says what went wrong and what to do instead, in the person's words, every problem at once, and never shows technical detail.
+* [The result tells the whole truth](after-confirm.md) - After Confirm, the screen says what was imported, changed and left out, in named parts that add up to the file, each number read from what is stored.
+* [The app proposes, the person decides](proposals.md) - No value changes silently; changes and agent actions are shown first, and the person accepts them.
+* [Agent decisions are structured and attributed](agent-decisions.md) - Agent decisions are structured outputs with a confidence level and its basis, and who decided is recorded.
+* [How I work](working-method.md) - Design order, pushback, plain before ambitious, measured numbers, and how agents share work.
+* [Say only what was checked](honest-reporting.md) - Claims name their check, decisions name who made them, and trust fields are honest.
+* [Handing work to me](handing-over.md) - Put working pieces where I can try them and read the code, say exactly what was looked at, and keep open questions, defaults and findings in front of me.
+
+# Look up when the task touches it
+
+* [The phone gets its own design](phone.md) - Below 768 px the review is an approval flow, one decision at a time, not a squeezed table.
+* [Building screens](building-screens.md) - The installed components and a reference's components before anything hand-built, every table on tablecn, the product's own look, and taste checked with a tool.
+* [Forms](forms.md) - How a context declares a form and supplies its words, when boxes are marked, and what Edit again keeps.
+* [Reading the file](reading-files.md) - A .csv or .xlsx is read as it is, what the reader noticed reaches the person, and a refused file says what to do.
+* [Complete without an AI key](without-a-key.md) - The whole job works with no AI key, someone without a key still sees the AI path, a provider's outage falls back in order, and keys stay secret.
+* [Schema first](schema-first.md) - Data is an Effect Schema that decodes into canonical Effect values, normalises, defaults and refuses emptiness at the boundary, models every finite variant as a tagged union, annotates keys as keys, generates only valid values, exports its types under its own name, every struct an S.Opaque class, and builds a value with its checks off only inside a schema's decode.
+* [Identity](identity.md) - Every package names its declarations through one composer with three verbs, id, annotate and named, each name a PascalCase literal under the package's npm name; what the types refuse, the eight rules the identity law checks, and what the composer does not name.
+* [Service and generator shapes](shapes.md) - A service's shape is a named interface and its layers name each member, every Effect.fn generator states its return type, and every named generator, and every plain function named at module scope, of two values or more is dual.
+* [Emptiness tests and module headers](idioms.md) - Every emptiness test that is not a rule on data is a predicate of effect/Array or effect/String, and every module opens with a JSDoc header, never a // comment.
+* [Schema-first development session prompt](schema-first-development-prompt.md) - Start a schema-heavy session with a task, the rules to read, and the checks that prove the change.
+* [Effect imports](effect-imports.md) - Every Effect module is imported whole from its own path under one fixed name, never through the "effect" barrel or a folder of modules, and a check holds it.
+* [Imports](imports.md) - How every file's imports are ordered, which path reaches which file, and how React and the app's alias are written, each rule with its check.
+* [Public surface and internals](internals.md) - What a package offers and what it keeps under internal/, as answered on 2026-12-03 (PS-1 to PS-14): each rule beside Effect's form, with the command that checks it and whether it refuses yet.
+* [Deprecated APIs](deprecated-apis.md) - No API marked deprecated is used, whether a library's or one of our own packages', and a check that reads every file's types holds it; with what that check cannot see.
+* [Misused spread](misused-spread.md) - No spread copies what it loses, a class instance's prototype, an iterable's items or a string's characters; a class instance is copied with Struct.assign, and a check that reads every file's types holds it.
+* [Traits](traits.md) - A trait is a rule no law can decide, written in five fields and judged against changed files by a decision model; with the current rules, the review before commit and the approval to add one.
+* [No switch statement](no-switch.md) - Match with the API that owns the cases or use `effect/Match`. The check rejects switch syntax and the idioms hook suggests replacements.
+* [No throw statement](no-throw.md) - Code that can fail is an Effect, or a Result or an Option outside one, never a throw statement, in every code file and in the examples of doc comments; a test double that must fail as the platform does calls the one helper; a check that reads every file's syntax tree holds it, with what it does not read and why.
+* [A new package is made by the command](new-packages.md) - A package of an offered family (context, drivers, foundation, tooling, ui-system) is made with `bun run beep create-package`, never by copying a sibling; a package with module folders (a context's web layer, a review package) is made with its first module (`--module`), listed in `beep.modules`, its data file `src/<Module>/<Module>.data.ts` holding the module's name and its first test in `test/<Module>/`, which reads that name. No shell needs an edit by hand, and the command's slow test holds every family to the 34 laws it lists.
+* [Commands only](commands-only.md) - Every runnable thing is a command on a CLI's one bin.main.ts, never a .mjs, .sh or .py script, a scripts folder, a .ts file run directly or inline code in a package.json or a workflow; a check refuses every one outside two named exceptions, and an edit hook refuses a new script as it is written.
+* [One sweep at a time](sweeps.md) - A sweep, a change of hundreds of files made by a command, opens as a pull request labelled sweep that beep pr open refuses while another is open; the command lands first, the sweep is only its output on fresh main and merges the same hour, and a branch that meets it reruns the command and never merges by hand.
+* [No try statement](no-try.md) - Code that can fail is an Effect, or a Result or an Option outside one, never a try statement, in every code file and in the examples of doc comments; a check that reads every file's syntax tree holds it, with the three paths it does not read and why.
+* [Engineering targets](engineering.md) - How the code is designed, tested, documented and measured, the server's rules for data, and how close development stays to production.
+* [Documentation](documentation.md) - How a doc block, an example, a link, a dual's overloads, a schema's lead, a category and a comment are written (DOC-1 to DOC-20): a lead, When to use, Details, Gotchas, titled examples that run, four tags, thirteen categories, and comments with no date, name, path or step. Each rule names its check or reviewer.
+* [Settings, logs and traces](config-and-logs.md) - Settings and secrets come through Effect Config on the server, a missing setting turns its feature off, and logs, failures and spans are useful without leaking anything.
+* [Security and tenancy](security.md) - Production headers on every response, secrets kept on the server, every write checked for its role and origin, and one organization never sees another's rows.
+* [Tables](tables.md) - How a stored table is declared with Drizzle (TB-1 to TB-18): pinned exactly, one table a `*.table.ts` in its context's host, stored names kept, the row schema as the source, every invariant a check can hold, named and counted before it ships, migrations generated by drizzle-kit and applied by Alchemy, writes in our batch, Better Auth's tables ours; each rule with its check, most not built yet.
+* [Sign-in](sign-in.md) - Better Auth on D1 with organizations, one-click test accounts and a signed-in start in development, its security settings, and the settings that keep it fast.
+
+* [A reader’s language and time zone](locale.md) - Message cases, catalog entries, reader settings, stored import records and Spanish fills.
+/**
+ * THE TEXT A FILE CELL GIVES: what the review, the match's examples, the suggester and the download of the rows not
+ * imported read from a cell of the file. A cell's spaces are the person's to keep or take off (a trim is a proposal
+ * shown as before and after), so the clean-ups here are a reader's, never a decode. This file is on the defaults law's
+ * `exemptions` for clean-ups only; an absence or a fallback here counts as anywhere else.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import { dual, identity } from "effect/Function"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
+
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import type { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { shownText } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import type { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import { Field, fields } from "@inventory/catalog-contract/values/Field.value"
+
+import {
+  DateReadings,
+  booleanWord,
+  canonicalTags,
+  categoryKey,
+  dateReadings,
+  emptyText,
+  isCategory,
+  isUom,
+  readDate,
+  readDecimal,
+  twoDigitYear
+} from "./CellReading.rules.ts"
+import { DateField } from "./values/DateField.value.ts"
+
+/**
+ * Whether the text can be stored as an SKU.
+ *
+ * @category predicates
+ */
+export const isSku = ItemFields.isSku
+
+/**
+ * The cell at a column of a row, when the row reaches that column.
+ *
+ * **Example** (Read no cell past the end of a short row)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+ * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+ * import { cellAt } from "@inventory/catalog-domain/Review/CellRules.rules"
+ *
+ * const row = StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BLT-0042", shown: O.none() })] })
+ * cellAt(row, 3) // => O.none()
+ * ```
+ *
+ * @category getters
+ */
+export const cellAt: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Read no cell past the end of a row)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+   * import { cellAt } from "@inventory/catalog-domain/Review/CellRules.rules"
+   *
+   * cellAt(3)(StagedRow.make({ rowNumber: 2, cells: [] }))
+   * // => O.none()
+   * ```
+   */
+  (index: number): (row: StagedRow) => O.Option<StagedCell>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Read no cell past the end of a row)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+   * import { cellAt } from "@inventory/catalog-domain/Review/CellRules.rules"
+   *
+   * cellAt(StagedRow.make({ rowNumber: 2, cells: [] }), 3)
+   * // => O.none()
+   * ```
+   */
+  (row: StagedRow, index: number): O.Option<StagedCell>
+} = dual(2, (row: StagedRow, index: number): O.Option<StagedCell> => A.get(row.cells, index))
+
+/**
+ * What a cell shows, as the person reads it in the file: what Excel displays, else its text; empty for a cell the row
+ * ends before.
+ *
+ * @category getters
+ */
+export const shownAt: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Preserve the displayed leading zeros)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+   * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+   * import { shownAt } from "@inventory/catalog-domain/Review/CellRules.rules"
+   *
+   * shownAt(0)(StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "123", shown: O.some("00123") })] }))
+   * // => "00123"
+   * ```
+   */
+  (index: number): (row: StagedRow) => string
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Read an empty string for an absent cell)
+   *
+   * ```ts
+   * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+   * import { shownAt } from "@inventory/catalog-domain/Review/CellRules.rules"
+   *
+   * shownAt(StagedRow.make({ rowNumber: 2, cells: [] }), 0)
+   * // => ""
+   * ```
+   */
+  (row: StagedRow, index: number): string
+} = dual(2, (row: StagedRow, index: number): string =>
+  O.match(cellAt(row, index), { onNone: () => emptyText, onSome: shownText })
+)
+
+/**
+ * What a cell shows with the spaces round it taken off, when that is anything: none for a cell the row ends before,
+ * an empty one, or one holding only spaces. For counting filled cells and for showing a few values of a column.
+ *
+ * **Example** (Trim a filled cell when counting what the column holds)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+ * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+ * import { filledAt } from "@inventory/catalog-domain/Review/CellRules.rules"
+ *
+ * const row = StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "  EA ", shown: O.none() })] })
+ * filledAt(row, 0) // => O.some("EA")
+ * ```
+ *
+ * @category getters
+ */
+export const filledAt: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Trim a filled cell)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+   * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+   * import { filledAt } from "@inventory/catalog-domain/Review/CellRules.rules"
+   *
+   * filledAt(0)(StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "  EA ", shown: O.none() })] }))
+   * // => O.some("EA")
+   * ```
+   */
+  (index: number): (row: StagedRow) => O.Option<string>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Keep an absent cell unfilled)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+   * import { filledAt } from "@inventory/catalog-domain/Review/CellRules.rules"
+   *
+   * filledAt(StagedRow.make({ rowNumber: 2, cells: [] }), 0)
+   * // => O.none()
+   * ```
+   */
+  (row: StagedRow, index: number): O.Option<string>
+} = dual(2, (row: StagedRow, index: number): O.Option<string> =>
+  cellAt(row, index).pipe(
+    O.map((cell) => Str.trim(shownText(cell))),
+    O.filter(Str.isNonEmpty)
+  )
+)
+
+/**
+ * Whether a cell says only that its row adds the file up: "Total", "Totals", "Grand total", with a colon or not.
+ *
+ * **Example** (Recognizing a grand total with spaces and punctuation)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+ * import { isTotalCell } from "@inventory/catalog-domain/Review/CellRules.rules"
+ *
+ * isTotalCell(StagedCell.make({ text: " Grand Total: ", shown: O.none() }))
+ * // => true
+ * ```
+ *
+ * @category predicates
+ */
+export const isTotalCell = (cell: StagedCell): boolean => /^(grand\s+)?totals?:?$/i.test(Str.trim(shownText(cell)))
+
+/**
+ * Whether a text is blank: empty, or only spaces.
+ *
+ * @category predicates
+ */
+export const isBlank = (text: string): boolean => Str.isEmpty(Str.trim(text))
+
+/** Fields read from a cell's stored text, not from what Excel shows: a cost from the digits, a date cell as ISO. */
+const storedTextFields: ReadonlyArray<Field> = ["unitCost", "firstReceivedOn", "discontinuedOn"]
+
+/**
+ * The text of a cell as the review reads it for a field. A cost is read from the stored digits, so a cost Excel shows
+ * as "$3.65" but stores as 3.6549 is held, not rounded, and a date cell from its stored date (ISO), whatever format
+ * Excel shows it in. Everything else is what the person sees: a SKU stored as 123 with a five-digit format is
+ * "00123". Spaces round a value are kept: trimming them is a proposal. A cell holding only spaces reads as empty, so
+ * the screen says "Empty" instead of showing nothing.
+ *
+ * **Example** (Keep the displayed leading zeros of a SKU)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+ * import { reviewText } from "@inventory/catalog-domain/Review/CellRules.rules"
+ *
+ * const cell = StagedCell.make({ text: "123", shown: O.some("00123") })
+ * reviewText(O.some(cell), "sku") // => "00123"
+ * ```
+ *
+ * @category converting
+ */
+export const reviewText: {
+/**
+ * How one cell of a file is read: a cost, a count, a day, a size, the vendors, the tags, and the other readings a
+ * cell may have. These keep their trims and case changes on purpose: here a trimmed or re-cased value is a proposal
+ * the person sees as before and after, never a silent decode.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
+import * as Data from "effect/Data"
+import * as DateTime from "effect/DateTime"
+import * as Filter from "effect/Filter"
+import { dual, flow, identity } from "effect/Function"
+import * as Iterable from "effect/Iterable"
+import * as Match from "effect/Match"
+import * as Num from "effect/Number"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
+
+import type { JSONScanner } from "jsonc-parser"
+import { createScanner } from "jsonc-parser"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
+
+import { MeasurementKey, RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
+import { Count, maxCount } from "@inventory/catalog-contract/Item/values/Count.value"
+import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
+import { IsoDate, isoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { UnitCost, costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
+import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
+import { categoryFromWord, categoryWords } from "@inventory/catalog-contract/values/Category.value"
+import { Field } from "@inventory/catalog-contract/values/Field.value"
+
+import { $I } from "../internal/identity.ts"
+
+/**
+ * The text of an empty cell, and of a cell its row ends before: a row of a CSV may stop short of the last column, and
+ * what it leaves out reads as empty, as a spreadsheet shows it. It is also the text of a value an item leaves out.
+ *
+ * @category constants
+ */
+export const emptyText = ""
+
+/**
+ * The text a pattern's group found, or none for a group the text left out (an optional part, as the decimals of
+ * "12"): a regular expression's match holds `undefined` there, read here once as an Option.
+ */
+const groupAt: {
+  (index: number): (found: RegExpMatchArray) => O.Option<string>
+  (found: RegExpMatchArray, index: number): O.Option<string>
+} = dual(2, (found: RegExpMatchArray, index: number): O.Option<string> => O.fromUndefinedOr(found[index]))
+
+/**
+ * A value an item may leave out, as the text a file's cell holds: its text, or an empty cell.
+ */
+const asCellText = (value: O.Option<string>): string => O.match(value, { onNone: () => emptyText, onSome: identity })
+
+/**
+ * A cost written as plain digits ("12.33", "9.3", "4") as the decimal string an item stores, read from the digits and
+ * never through a float: leading zeros and trailing decimal zeros dropped, so "012.50" and "12.5" are one cost. None
+ * for anything else: a "$", a comma, a sign, a word or a fifth decimal is the review's to ask about.
+ *
+ * **Example** (Normalize trailing decimal zeros)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { readDecimal } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * readDecimal("12.50")
+ * // => O.some("12.5")
+ * ```
+ *
+ * **Example** (Reject a comma as the decimal separator)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { readDecimal } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * readDecimal("35,82")
+ * // => O.none()
+ * ```
+ *
+ * @category converting
+ */
+export const readDecimal = (text: string): O.Option<string> => O.map(readUnitCost(text), costDigits)
+
+/**
+ * The cost a cell of digits says, or none, keeping whole amounts at scale zero.
+ *
+ * **Example** (Read decimal cost from its digits)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as BigDecimal from "effect/BigDecimal"
+ * import { readUnitCost } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * const cost = readUnitCost("12.50")
+ * O.map(cost, BigDecimal.format) // => O.some("12.5")
+ * ```
+ *
+ * @category converting
+ */
+export const readUnitCost = (text: string): O.Option<UnitCost> =>
+  O.map(UnitCost.decodeOption(Str.trim(text)), (cost) => {
+    const normalized = BigDecimal.normalize(cost)
+    return normalized.scale < 0 ? BigDecimal.scale(normalized, 0) : BigDecimal.make(normalized.value, normalized.scale)
+  })
+
+const isCountText = S.is(S.String.check(S.isPattern(/^\d{1,12}$/)))
+
+/**
+ * A whole number written as plain digits ("120"), or none. A comma or a point is never read here: "1,200" and
+ * "12.5" are the review's to ask about.
+ *
+ * **Example** (Read a whole-number count)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { readCount } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * readCount("120")
+ * // => O.some(120)
+ * ```
+ *
+ * **Example** (Reject a fractional count)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { readCount } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * readCount("12.5")
+ * // => O.none()
+ * ```
+ *
+ * @category converting
+ */
+export const readCount = (text: string): O.Option<number> => {
+  const trimmed = Str.trim(text)
+  return isCountText(trimmed) ? O.some(Number(trimmed)) : O.none()
+}
+
+/**
+ * An ISO calendar date (`2026-03-04`) as UTC midnight, or none. The review proposes ISO dates for other spellings and
+ * asks which one when the text has two readings (03/04/2026).
+ *
+ * **Example** (Keep an ISO calendar date)
+ *
+ * ```ts
+ * import * as DateTime from "effect/DateTime"
+ * import * as O from "effect/Option"
+ * import { readDate } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * O.map(readDate("2026-03-04"), DateTime.formatIso)
+ * // => O.some("2026-03-04T00:00:00.000Z")
+ * ```
+ *
+ * **Example** (Reject an ambiguous slash date)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { readDate } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * readDate("03/04/2026")
+ * // => O.none()
+ * ```
+ *
+ * @category converting
+ */
+export const readDate = (text: string): O.Option<IsoDate> => IsoDate.decodeOption(Str.trim(text))
+
+/**
+ * Whether the text is one of the listed categories, exactly as listed.
+ *
+ * @category predicates
+ */
+export const isCategory = (text: string): boolean => O.isSome(categoryFromWord(text))
+/**
+ * Whether the text is one of the listed units of measure, exactly as listed.
+ *
+ * @category predicates
+ */
+export const isUom = Uom.is
+
+/**
+ * A category as people write it, reduced to the list's own form: lower case, hyphens for spaces and underscores.
+ *
+ * @category converting
+ */
+export const categoryKey = (text: string): string => Str.replace(/[\s_]+/g, "-")(Str.toLowerCase(Str.trim(text)))
+/**
+ * A category without its hyphens and its plural s, so "Finished Good" meets "finished-goods".
+ *
+ * @category converting
+ */
+export const categoryStem = (text: string): string => Str.replace(/s$/, "")(Str.replaceAll("-", "")(categoryKey(text)))
+
+const trueWords: ReadonlyArray<string> = ["true", "yes", "y", "1", "t"]
+const falseWords: ReadonlyArray<string> = ["false", "no", "n", "0", "f"]
+
+/**
+ * "true" or "false" for a word that can only mean one of them ("Yes", "Y", "1", "TRUE"), or none.
+ *
+ * @category converting
+ */
+// literal-case: These strings are the written Boolean data read from a spreadsheet cell.
+export const booleanWord = (text: string): O.Option<"true" | "false"> => {
+  const key = Str.toLowerCase(Str.trim(text))
+  return A.contains(trueWords, key)
+    ? O.some("true" as const)
+    : A.contains(falseWords, key)
+      ? O.some("false" as const)
+      : O.none()
+}
+
+/**
+ * Tags as an item stores them, in one cell: split at "|", trimmed, lower case, each once, empty ones dropped.
+ *
+ * **Example** (Collapse duplicate tags across case and spacing)
+ *
+ * ```ts
+ * import { canonicalTags } from "@inventory/catalog-domain/Review/CellReading.rules"
+packages/catalog/domain/test/ReviewSums.test.ts:2: * The stock totals shown in review include file value, ready value and ready quantities by unit.
+packages/catalog/domain/test/ReviewSums.test.ts:15:it("totals file and ready stock separately, and keeps ready quantities by unit", () => {
+packages/catalog/domain/test/ReviewSums.test.ts:19:      { sku: "AAA-0001", name: "Bracket", category: "components", uom: "EA", unit_cost: "1.25", quantity_on_hand: "2" },
+packages/catalog/domain/test/ReviewSums.test.ts:20:      { sku: "AAA-0002", name: "Bolt", category: "components", uom: "EA", unit_cost: "2", quantity_on_hand: "3" },
+packages/catalog/domain/test/Review.story.test.ts:92:import { columnsByHand, columnsByHeading, skuInA, skuInB, tagsNone, unitCostListPrice, uomUnit } from "./columnTexts.ts"
+packages/catalog/domain/test/Review.story.test.ts:148:const patch = '[{"kind":"Accept","column":"unitCost","lift":false}]'
+packages/catalog/domain/test/Review.story.test.ts:1236:      Story.when(MatchColumn.Command.make({ importId: id, columns: unitCostListPrice, saw: 0, opening: 0 })),
+packages/catalog/domain/test/Review.story.test.ts:1241:      Story.when(MatchColumn.Command.make({ importId: id, columns: unitCostListPrice, saw: 0, opening: 1 })),
+packages/catalog/domain/test/ImportReview.api.test.ts:589:      // The unit from column G since the first matching, the tags none on purpose since the second; the fields whose
+packages/catalog/domain/test/ImportReview.api.test.ts:603:        ["unitCost", "Heading", O.some(1)]
+docs/verify.md:28:Three kinds of rule, and one thing no rule says. Which rules there are is kept by the lock file (below); the counts
+docs/verify.md:379:and policies have no rule the prover reads. Verify still requires every locked rule, including the guards against
+docs/verify.md:416:command and so no middleware: without those rules nothing says whose act the decision records, and the lock and
+docs/verify.md:426:- To change a rule on purpose, run `verify` once with `UPDATE_VERIFY_LOCK=1`, read what it says it relocked, and
+docs/verify.md:431:`docs/building.md`, "The model's blocks: what Verify reads", has the rules the code is written to: that a block is built with `.make`,
+docs/laws.md:593:  goals/shape-rules emptied their ledgers and deleted them (2026-11-29), so each refuses every place but the
+docs/laws.md:756:**How a ledger rises once for a new rule** (`Laws/internal/ledger.ts`, `readsAgainst`; its tests are
+docs/laws.md:762:no such file it reads as written for the first rule alone, so a ledger from before its law's second rule needs none, nor does a law whose ledger has no part. The file must say the
+docs/laws.md:765:rules, and only by the new rule's places: the law hands the ledger, beside its rules, how many places each finds in
+docs/laws.md:981:  time by that rule's places alone (see "How a ledger rises once for a new rule"). In a domain and a
+[exit 0]
+$ rg -ni 'uom|units|propos' packages/catalog/domain/src/Review/CellRules.rules.ts
+rg -n 'EA|PCS|[Pp]ieces' packages/catalog/domain/src --glob '*Uom*'
+rg -n 'Uom|PCS|Pieces|Unit spelling' packages/catalog/domain/test -g '*.test.ts' -m 3 | sed -n '1,75p'
+sed -n '1,100p' docs/standards/proposals.md
+rg -n 'beep laws|scoped|--files' docs/laws.md | sed -n '1,35p'
+3: * imported read from a cell of the file. A cell's spaces are the person's to keep or take off (a trim is a proposal
+30:  isUom,
+224: * "00123". Spaces round a value are kept: trimming them is a proposal. A cell holding only spaces reads as empty, so
+299: * what a trim proposes. The cell itself keeps its spaces until the person takes the proposal.
+332: * and what is proposed for it.
+395: * typing is read through the same word lists; a value from the file is changed only through a proposal that says so.
+402: * canonical("uom", " bx ") // => "BX"
+429:   * canonical("uom", " bx ")
+443:    uom: () => (isUom(Str.toUpperCase(trimmed)) ? Str.toUpperCase(trimmed) : trimmed),
+466: *   sku: "BLT-0008", name: "Steel bolt", category: "Components", uom: "EA", unitCost: "1.25", quantityOnHand: "8",
+499:   *   sku: "", name: "", description: "", category: "", uom: "", unitCost: "", quantityOnHand: "",
+520:   *   sku: "", name: "", description: "", category: "", uom: "", unitCost: "", quantityOnHand: "",
+551: * const fix = ruleFor({ field: "uom", text: "bx" })
+568:  // A year written with two digits is a guess at the century: never a form-only fix, and never proposed at all.
+590:    uom: () => {
+592:      return !isUom(text) && isUom(upper) ? O.some({ to: upper, rule: "the same unit in capitals" }) : O.none()
+packages/catalog/domain/test/ReviewFold.property.test.ts:43:const typeUom = (value: string) => Patch.cases.Edit.make({ kind: "Edit", column: "uom", value })
+packages/catalog/domain/test/ReviewFold.property.test.ts:44:const acceptUom = Patch.cases.Accept.make({ kind: "Accept", column: "uom", lift: false })
+packages/catalog/domain/test/ReviewFold.property.test.ts:45:const revertUom = Patch.cases.Revert.make({ kind: "Revert", column: "uom" })
+---
+type: Standard
+title: The app proposes, the person decides
+description: No value changes silently; changes and agent actions are shown first, and the person accepts them.
+tags: [import, review, ai]
+status: draft
+reach: kit
+---
+
+- **The app never changes a value silently.** A change to a value from the file (a unit, a date, a match) shows
+  before and after and is imported only once the person accepts it, row by row or for all similar rows
+  (`CLAUDE.md` "Rules for an import"). Check: a test that an imported value equals the file's value unless an
+  accepted decision changed it.
+- **Show what an agent would do before it does it**: on the real cells (`ProposedValue`) and in one bar with
+  Accept, Step through and Dismiss. Accepting can be undone. Check: a screenshot shows a pending proposal and who
+  made it.
+- **One decision for a whole column.** Where one reading explains a column or the file (a date format, a unit
+  spelling), the app proposes it once with counts from the file, before any question row by row, and lists the rows
+  it does not explain. Check: the question appears once, with its counts, and every row it does not explain is shown
+  for a look, none loaded silently.
+- **Ask about the selection, not in a chat box.** Questions start from selected rows ("Why flagged?", "What would
+  you do?") and the answer names them. Check: select two rows and ask; the answer names both.
+
+## Also
+
+- **A proposal is stated once**, as the heading directly above the rows it covers (that heading is the bar). Check:
+  its sentence appears once on screen.
+- **A button names its outcome** ("Use pcs for 9", "Import 136, skip 42"), never a bare Accept, Edit or Keep. Check:
+  read every button.
+- **Proposed, included and accepted look different**: an outlined chip with no colour, a tick that only includes a
+  row in a fix, and the success tint only once the person has accepted. Check: before any click, no value or chip is
+  in the success tint. (The filled button is the brand's forest green; it is a button, never a value's tint.)
+- **Each kind of problem gets honest choices**: take the fix, pick another value, type one, or leave the rows out.
+  Check: each kind offers at least two.
+- **A pick with no default may still carry a suggestion**, said in words with its reason from the file ("40 L, as 6
+  of 7 lines say (suggested)"), and never preselected: nothing is chosen until I choose. Check: before any click,
+  no choice is selected, and each suggested one says "suggested" and why.
+- **A clash is not a duplicate**: two different items sharing a SKU are called a clash. Check: the tag matches the
+  rows.
+- **Before import I can check what is left behind**: the confirm lists the held rows by reason, opens and downloads
+  them, and says whether items are created or updated. Check: open it with rows held.
+- **The app never invents a value**; a value the person picks from offered choices is not invented. (My coding
+  agent's decision; I have not objected.) Check: every changed value comes from the file, a rule or the person.
+- **Not decided by me yet**: whether a rule's fix of a known spelling may arrive applied (shown, counted, undoable).
+  My coding agent's default is that it waits like any other proposal.
+17:introduces fails the same audit, and `bun run beep laws clones` (part of `bun run check` and of CI's laws) fails on any
+31:`bun run beep laws configs` type-checks the root configuration, scratchpad and agent skill projects and runs
+91:  under `apps/` and `packages/` that is not a test (`or-die:check`, `bun run beep laws or-die`). A failure a person can
+176:  `sign-in` (the empty string is never refused) (`bun run beep laws literal-case`). Each refusal names the file and
+208:  that is not a test (`unchecked:check`, `bun run beep laws unchecked`). The law reads the syntax tree, so the word in
+217:  member that no `S.toTaggedUnion` closes (`unions:check`, `bun run beep laws unions`). The law reads the syntax tree;
+238:  (`bun run beep laws defaults --write` lowers them, never raises): over the whole tree the baseline is compared with
+270:  The dual and shape-rules laws are answered the same way (`bun run beep hook edit`, through `hook shapes`; `bun run beep laws shapes
+280:  `bun run beep laws auth-table-writes [file…]`; `goals/better-auth-api/SPEC.md`): no file of
+305:  - No repository path (`comment-paths:check`, `bun run beep laws comment-paths`): a token with a slash that ends in a
+312:  - A pointer to a decision is a line of its own, `decision: <slug>` (`decision-pointers:check`, `bun run beep laws
+319:    the **Gotchas** section of its doc block (`hazards:check`, `bun run beep laws hazards`). The mark in a doc block,
+343:  `bun run beep laws doc-blocks`, `doc-layout`, `doc-tags`, `doc-links` or `doc-overloads` under the same
+350:- **Documentation categories** (`bun run beep laws doc-categories`). Each export, including a namespace
+356:- **Documentation leads** (`bun run beep laws doc-annotation-leads`). A schema or domain block with an
+360:- **Effect's collections, never `Map` or `Set`** (Benjamin, 2026-11-29; `collections:check`, `bun run beep laws
+397:  - `bun run beep laws unrun-examples` checks each file's `ts check` and `ts broken` fences separately. A file's
+401:  `bun run beep laws law-inputs`; [check-selection](../goals/check-selection/SPEC.md), step 3): a law runs when a
+426:  `bun run beep laws ci-partitions`; goals/ci-plan, step 3): the law reads the workspaces, never the workflow. Each
+434:- **Every program reaches its exit status through Effect** (`process-exits:check`, `bun run beep laws process-exits
+451:  `scripts:check`, `bun run beep laws scripts`; `docs/standards/commands-only.md`): no script file, no interpreter line
+485:  which has no page), and none but `die:check` reads a test. Given files (`bun run beep laws squash <file>…`),
+515:  files that scan a file's bytes. Given files (`bun run beep laws empty-checks <file>…`), each reads only those, and
+518:  `bun run beep laws schema-operations` checks schema-owned operations across maintained source and tests. It also reports a native form snapshot read with `.get` or `.getAll`, including reads through immutable local aliases. The [forms standard](standards/forms.md) gives the replacement. The idioms edit hook gives ownership guidance on the edited file. See [SF-8](standards/schema-first.md#sf-8-call-pure-data-operations-on-the-owning-schema).
+524:- **Logging privacy** (`bun run beep laws logging-privacy`) checks four source forms. Log details after the message
+533:  `bun run beep laws silenced`). `@ts-expect-error` passes: it is a test of the types. A rule's exception is written
+545:- **No switch statement** in JavaScript, TypeScript or JSDoc examples. `bun run beep laws switch` reports
+592:  task before its type-check, which is the gate (`bun run beep laws encoded --write` writes them all by hand).
+603:  `bun run beep laws typed-lint` (`typed-lint:check`, in `bun run check` and CI's root laws), one type-aware oxlint run of
+633:  `Effect.scoped(Effect.gen(…))` (`test-bodies:check`). The first and the last read only tests (`isTest`). Three of the
+637:  `test-bodies`'s writes the arrow as `Effect.fnUntraced(G)`, or `Effect.fnUntraced(G, Effect.scoped)`, where the
+647:  cannot move (`waits:check`, `bun run beep laws waits`). A test is what the other laws call one (`isTest`): a file
+713:  `bun run beep laws workflow-fingerprints`; [publication](publication.md)): the law reads every `.yml` and `.yaml`
+747:may be taken off, `bun run beep laws lower` takes it off, and it must be off in the change that next changes the
+777:their form. `bun run beep laws lower` never reads or writes it, and a law that hands no rules is compared as before.
+[exit 0]
+$ sed -n '540,660p' packages/catalog/domain/src/Review/CellRules.rules.ts
+rg -n 'export .*Uom|S.Literals\(\[.*EA|ruleFor\(|same unit in capitals|unit spelling' packages/catalog/domain apps/inventory/test docs/glossary.md
+cat packages/catalog/domain/vitest.config.ts
+ls -ld node_modules packages/catalog/domain/node_modules
+rg -n 'laws (literal-case|empty-checks)|literalCase' packages/tooling/tool/cli/src/commands/Laws -g '*.ts' -m 2 | sed -n '1,40p'
+ * The fixed rules' form-only reading of one cell that does not read as written, or none: spaces round a SKU or a
+ * name, a listed unit or category in other capitals, a "$" before a cost, a word that can only mean true or false,
+ * tags in capitals or repeated, a date written out with one reading. Each says the same thing in the form an item
+ * stores, and has no second reading.
+ *
+ * **Example** (Offer the capitalized unit and explain the fix)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { ruleFor } from "@inventory/catalog-domain/Review/CellRules.rules"
+ *
+ * const fix = ruleFor({ field: "uom", text: "bx" })
+ * O.isSome(fix) && [fix.value.to, fix.value.rule] // => ["BX", "the same unit in capitals"]
+ * ```
+ *
+ * @category getters
+ */
+export const ruleFor = (input: { readonly field: Field; readonly text: string }): O.Option<FormRule> => {
+  const { field, text } = input
+  const trimmed = Str.trim(text)
+  if (Str.isEmpty(trimmed)) return O.none()
+  const noRule = (): O.Option<FormRule> => O.none()
+  const spacesRound = (fits: (value: string) => boolean) => (): O.Option<FormRule> =>
+    text !== trimmed && fits(trimmed) ? O.some({ to: trimmed, rule: "spaces around the value" }) : O.none()
+  const booleanForm = (): O.Option<FormRule> =>
+    text === "true" || text === "false"
+      ? O.none()
+      : O.map(booleanWord(text), (to) => ({ to, rule: `a usual way to write ${to}` }))
+  // A year written with two digits is a guess at the century: never a form-only fix, and never proposed at all.
+  const dateForm = (): O.Option<FormRule> =>
+    O.isSome(readDate(text)) || twoDigitYear(text)
+      ? O.none()
+      : DateReadings.$match(dateReadings(text), {
+          None: noRule,
+          DayFirst: ({ date }) =>
+            O.some({ to: DateTime.formatIsoDateUtc(date), rule: "the same date written year-month-day" }),
+          MonthFirst: ({ date }) =>
+            O.some({ to: DateTime.formatIsoDateUtc(date), rule: "the same date written year-month-day" }),
+          Both: noRule
+        })
+  return Field.match(field, {
+    sku: spacesRound(isSku),
+    name: spacesRound(ItemFields.isName),
+    description: noRule,
+    category: () => {
+      const key = categoryKey(text)
+      return !isCategory(text) && isCategory(key)
+        ? O.some({ to: key, rule: "the same category in the list's own form" })
+        : O.none()
+    },
+    uom: () => {
+      const upper = Str.toUpperCase(trimmed)
+      return !isUom(text) && isUom(upper) ? O.some({ to: upper, rule: "the same unit in capitals" }) : O.none()
+    },
+    unitCost: () => {
+      const bare = Str.trim(Str.replace(/^\$/, "")(trimmed))
+      return Str.startsWith("$")(trimmed) && O.isSome(readDecimal(bare))
+        ? O.some({ to: bare, rule: "the same amount without the $" })
+        : O.none()
+    },
+    quantityOnHand: noRule,
+    reorderPoint: noRule,
+    isActive: booleanForm,
+    lotTracked: booleanForm,
+    tags: () => {
+      const to = canonicalTags(text)
+      return to !== text && Str.isNonEmpty(to) ? O.some({ to, rule: "lower case, each tag once" }) : O.none()
+    },
+    firstReceivedOn: dateForm,
+    discontinuedOn: dateForm,
+    dimensions: noRule,
+    vendors: noRule
+  })
+}
+packages/catalog/domain/test/Confirm.test.ts:41:    // literal-case: CSV unit spellings from the source file.
+packages/catalog/domain/test/Confirm.test.ts:42:    uom: S.Literals(["EA", "bx", "KG"]),
+packages/catalog/domain/src/Review/internal/proposals.ts:232:  const rule = ruleFor({ field, text })
+packages/catalog/domain/src/Review/CellRules.rules.ts:551: * const fix = ruleFor({ field: "uom", text: "bx" })
+packages/catalog/domain/src/Review/CellRules.rules.ts:552: * O.isSome(fix) && [fix.value.to, fix.value.rule] // => ["BX", "the same unit in capitals"]
+packages/catalog/domain/src/Review/CellRules.rules.ts:592:      return !isUom(text) && isUom(upper) ? O.some({ to: upper, rule: "the same unit in capitals" }) : O.none()
+packages/catalog/domain/src/Review/CellReading.rules.ts:191:export const isUom = Uom.is
+import { defineConfig } from "vitest/config"
+
+import { limits, modelProjects } from "../../../vitest.shared.ts"
+
+// Four projects. "fast" is what `test` runs: the rules' tests and the model's stories. "prove" holds the files named
+// `*.prove.test.ts`: the proofs of the import, the group, the row's starting state and the four decisions, run by
+// `prove` as part of `bun run check`, where turbo replays them until the model's files or the pinned library change.
+// "verify" holds `*.verify.test.ts`: the search of the whole model under Verify, run by the `verify` task, which only
+// `bun run check:full` and CI's proofs job run. "explore" holds `*.explore.test.ts`: the nightly's longer search, on
+// walks picked by the day, run by the `explore` task, which only the nightly runs. A `*.slow.test.ts` file here would
+// land in "fast".
+export default defineConfig({
+  test: {
+    ...limits,
+    fsModuleCachePath: "node_modules/.vitest-cache",
+    projects: [...modelProjects(["prove", "verify", "explore"])]
+  }
+})
+ls: cannot access 'packages/catalog/domain/node_modules': No such file or directory
+drwxr-xr-x 1 [user] [user] 11390 Dec 15 06:30 node_modules
+packages/tooling/tool/cli/src/commands/Laws/IdiomRules.check.ts:115: * `laws empty-checks [file...]`: over the files named, or every file when none is.
+packages/tooling/tool/cli/src/commands/Laws/IdiomRules.check.ts:135: * The lines `laws empty-checks` prints.
+packages/tooling/tool/cli/src/commands/Laws/LiteralCase.check.ts:44:import { isPascalWord, quoted, readLiteralCase } from "./internal/literalCaseCode.ts"
+packages/tooling/tool/cli/src/commands/Laws/LiteralCase.check.ts:55:export const literalCaseRead: ReadonlyArray<string> = ["apps/", "packages/", "scratchpad/"]
+packages/tooling/tool/cli/src/commands/Laws/Laws.command.ts:80:import { LiteralCaseFinding, literalCase } from "./LiteralCase.check.ts"
+packages/tooling/tool/cli/src/commands/Laws/Laws.command.ts:442: * `laws empty-checks [file...]`: every emptiness test is a predicate of effect/Array or effect/String (I2). Given files
+packages/tooling/tool/cli/src/commands/Laws/internal/literalCaseCode.ts:106: * import { isPascalWord } from "./literalCaseCode.ts"
+packages/tooling/tool/cli/src/commands/Laws/internal/literalCaseCode.ts:122: * import { quoted } from "./literalCaseCode.ts"
+[exit 0]
+$ rg -n 'Uom|PCS|pcs' packages/catalog/domain/src/Review/CellReading.rules.ts packages/catalog/domain/src/Review/internal/proposals.ts
+rg -n 'class Uom|const Uom =|unit.*measure' packages/catalog --glob '*Uom*'
+rg -n 'the same unit|"bx"|rule proposal' packages/catalog/domain/test --glob '*.test.ts' -m 2 | sed -n '1,65p'
+sed -n '195,275p' packages/catalog/domain/src/Review/internal/proposals.ts
+rg -n 'literalCase.*Command|literal-case|empty-checks' packages/tooling/tool/cli/src/commands/Laws/Laws.command.ts | sed -n '1,30p'
+ls node_modules/.bin | rg 'vitest|oxfmt'
+packages/catalog/domain/src/Review/internal/proposals.ts:74:  uom: "Uom",
+packages/catalog/domain/src/Review/CellReading.rules.ts:38:import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
+packages/catalog/domain/src/Review/CellReading.rules.ts:191:export const isUom = Uom.is
+packages/catalog/contract/src/Item/values/Uom.value.ts:2: * The unit of measure an item is counted in, from a fixed list.
+packages/catalog/contract/src/Item/values/Uom.value.ts:12: * The unit of measure an item is counted in
+packages/catalog/contract/src/Item/values/Uom.value.ts:16: * A unit of measure from the list (`uoms`).
+packages/catalog/contract/src/Item/values/Uom.value.ts:21:export const Uom = LiteralKit(["EA", "BX", "KG", "M", "L"]).pipe(
+packages/catalog/contract/src/Item/values/Uom.value.ts:23:    description: "The unit of measure an item is counted in",
+packages/catalog/contract/src/Item/values/Uom.value.ts:29: * The units of measure an item may be counted in: the list the unit column is checked against.
+packages/catalog/domain/test/Confirm.test.ts:42:    uom: S.Literals(["EA", "bx", "KG"]),
+ * the person accepts it, and its group is the row's own, so one accept settles one row.
+ */
+const proposeStored: {
+  (ctx: Context, field: Field): (row: FileRow) => O.Option<Proposal>
+  (row: FileRow, ctx: Context, field: Field): O.Option<Proposal>
+} = dual(3, (row: FileRow, ctx: Context, field: Field): O.Option<Proposal> =>
+  O.map(
+    A.findLast(
+      ctx.suggestions,
+      // A row's suggestion for this very cell: a column's is offered beside the review, not on a row.
+      (s): s is Exclude<Suggestion, { readonly kind: "Column" }> =>
+        Suggestion.isAnyOf(["Name", "Category"])(s) &&
+        suggestionFieldOf(s) === field &&
+        s.rowId === row.id &&
+        s.from === row.file[field] &&
+        suggestionFits({ kind: s.kind, to: s.to, file: row.file })
+    ),
+    (s): Proposal =>
+      Proposal.make({
+        field,
+        kind: Suggestion.guards.Name(s) ? "Missing" : "Category",
+        to: Suggestion.guards.Category(s) && Category.is(s.to) ? categoryWords[s.to] : s.to,
+        by: s.by.kind,
+        reading: proposalReadings.Suggested.make({ suggestionId: s.id, confidence: s.confidence }),
+        basis: s.basis,
+        group: groups.Suggested.make({ field, row: row.id })
+      })
+  )
+)
+
+const proposeByRule: {
+  (ctx: Context, field: Field): (row: FileRow) => O.Option<Proposal>
+  (row: FileRow, ctx: Context, field: Field): O.Option<Proposal>
+} = dual(3, (row: FileRow, ctx: Context, field: Field): O.Option<Proposal> => {
+  const text = row.file[field]
+  const trimmed = cellValue(text)
+  const rows = ctx.countOf(field, text)
+  const rule = ruleFor({ field, text })
+  if (O.isSome(rule)) {
+    const { to } = rule.value
+    const agreeing = ctx.countOf(field, to)
+    const spaced = () => evidence.TrimSpaces.make({ cell: text, rows })
+    const writtenOtherwise = () => evidence.EquivalentSpelling.make({ cell: trimmed, rows, to })
+    const asOthersSay = () => evidence.OtherRowsSay.make({ cell: trimmed, rows, agreeing, to })
+    const basis = Field.match(field, {
+      sku: spaced,
+      name: spaced,
+      description: asOthersSay,
+      category: asOthersSay,
+      uom: asOthersSay,
+      unitCost: () => evidence.DollarSign.make({ cell: trimmed, rows, writing: ctx.pointCosts }),
+      quantityOnHand: asOthersSay,
+      reorderPoint: asOthersSay,
+      isActive: asOthersSay,
+      lotTracked: asOthersSay,
+      tags: () => evidence.CanonicalTags.make({ cell: trimmed, rows, quotedTo: to }),
+      firstReceivedOn: writtenOtherwise,
+      discontinuedOn: writtenOtherwise,
+      dimensions: asOthersSay,
+      vendors: asOthersSay
+    })
+    return O.some(
+      proposal({
+        field,
+        kind: ruleKind(field),
+        to,
+        reading: proposalReadings.Form.make({}),
+        basis,
+        group:
+          isDateField(field) || Field.is.tags(field) || Field.is.unitCost(field)
+            ? groups.Form.make({ field })
+            : groups.ValueForm.make({ field, value: to })
+      })
+    )
+  }
+  if (Str.isEmpty(trimmed) && !Field.is.isActive(field)) return O.none()
+  const skuProposal = (): O.Option<Proposal> => {
+    const upper = inCapitals(trimmed)
+    if (!isSku(trimmed) && isSku(upper)) {
+      const also = ctx.countOf("sku", upper)
+      return O.some(
+442: * `laws empty-checks [file...]`: every emptiness test is a predicate of effect/Array or effect/String (I2). Given files
+447:export const emptyChecksCommand = Command.make("empty-checks", { files }, (flags) =>
+1790: * `laws literal-case`: every literal member and tag is PascalCase, or its call is marked with why it keeps its spelling.
+1794:export const literalCaseCommand = Command.make("literal-case", {}, () =>
+1798:    "Every literal member and tag is PascalCase, or its call carries the mark literal-case with why it keeps its spelling"
+1801:    "Every string member of a LiteralKit, S.Literals or S.Literal, every S.tag, S.tagDefaultOmit, S.TaggedStruct, S.TaggedClass, S.TaggedError, Data.TaggedError or Data.TaggedClass tag and every S.TaggedUnion or Data.TaggedEnum key in code under apps/ and packages/, tests included, is PascalCase (an acronym as one word), or its call carries `// literal-case: <why>` on the line above it (`docs/standards/schema-first.md`, SF-12)"
+1930:    literalCaseCommand.pipe(withReach("offered to beep-effect")),
+oxfmt
+vitest
+[exit 0]
+$ cat packages/catalog/contract/src/Item/values/Uom.value.ts
+sed -n '275,390p' packages/catalog/domain/src/Review/internal/proposals.ts
+rg -n '\buoms\b|\bPCS\b|\bpieces\b|\bpcs\b' packages/catalog/{contract,domain}/src/Review packages/catalog/{contract,domain}/src/Item | sed -n '1,65p'
+sed -n '1,120p' packages/catalog/domain/test/ReviewFold.property.test.ts
+rg -n 'uom' docs/glossary.md docs/standards/schema-first.md | sed -n '1,20p'
+/**
+ * The unit of measure an item is counted in, from a fixed list.
+ *
+ * @packageDocumentation
+ */
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { $I } from "../../internal/identity.ts"
+
+/**
+ * The unit of measure an item is counted in
+ *
+ * **Details**
+ *
+ * A unit of measure from the list (`uoms`).
+ *
+ * @category models
+ */
+// literal-case: business unit codes kept as printed and exchanged
+export const Uom = LiteralKit(["EA", "BX", "KG", "M", "L"]).pipe(
+  $I.annotate("Uom", {
+    description: "The unit of measure an item is counted in",
+    examples: ["EA"]
+  })
+)
+
+/**
+ * The units of measure an item may be counted in: the list the unit column is checked against.
+ *
+ * @category constants
+ */
+export const uoms = Uom.literals
+
+export type Uom = typeof Uom.Type
+export declare namespace Uom {
+  /**
+   * `Uom` encodes as `"EA"`, `"BX"`, `"KG"`, `"M"`, or `"L"`.
+   *
+   * @category models
+   */
+  export type Encoded = "EA" | "BX" | "KG" | "M" | "L"
+}
+      return O.some(
+        proposal({
+          field,
+          kind: "Sku",
+          to: upper,
+          reading: proposalReadings.Likely.make({}),
+          basis:
+            also > 0
+              ? evidence.CapitalSkuShared.make({ cell: trimmed, to: upper, rivals: also })
+              : evidence.CapitalSku.make({ cell: trimmed, to: upper }),
+          group: groups.CapitalSku.make({})
+        })
+      )
+    }
+    return O.none()
+  }
+  const categoryProposal = (): O.Option<Proposal> => {
+    if (isCategory(text)) return O.none()
+    const categories = A.map(categoryValues, (category) => categoryWords[category])
+    const near = A.findFirst(categories, (category) => categoryStem(category) === categoryStem(text))
+    if (O.isSome(near)) {
+      return O.some(
+        proposal({
+          field,
+          kind: "Category",
+          to: near.value,
+          reading: proposalReadings.Likely.make({}),
+          basis: evidence.NearCategory.make({
+            cell: trimmed,
+            rows,
+            to: near.value,
+            count: categories.length,
+            agreeing: ctx.countOf(field, near.value)
+          }),
+          group: groups.NearCategory.make({ value: near.value })
+        })
+      )
+    }
+    return O.none()
+  }
+  // A cost with thousands commas: a question when its one comma may be a decimal comma, else its digits, when they read.
+  const commaCost = (bare: string): O.Option<Proposal> => {
+    const digits = Str.replaceAll(",", "")(bare)
+    const asDecimal = Str.replace(",", ".")(bare)
+    const once = Str.split(",")(bare).length === 2 && !Str.includes(".")(bare)
+    if (once && O.isSome(readDecimal(asDecimal))) {
+      return O.some(
+        proposal({
+          field,
+          kind: "Cost",
+          to: digits,
+          basis: evidence.PossibleCommaReadings.make({ cell: trimmed, digits, decimal: asDecimal }),
+          reading: proposalReadings.Question.make({
+            alternatives: [asDecimal]
+          }),
+          group: groups.Ask.make({ field: "unitCost", text: trimmed })
+        })
+      )
+    }
+    if (O.isSome(readDecimal(digits))) {
+      return O.some(
+        proposal({
+          field,
+          kind: "Cost",
+          to: digits,
+          reading: proposalReadings.Likely.make({}),
+          basis: evidence.ThousandsCost.make({ cell: trimmed, clippedDigits: digits }),
+          group: groups.Thousands.make({ field: "unitCost" })
+        })
+      )
+    }
+    return O.none()
+  }
+  // A cost written with a decimal comma, read as a decimal point, when it reads.
+  const decimalCommaCost = (bare: string): O.Option<Proposal> => {
+    const asDecimal = Str.replace(",", ".")(bare)
+    if (O.isSome(readDecimal(asDecimal))) {
+      return O.some(
+        proposal({
+          field,
+          kind: "Cost",
+          to: asDecimal,
+          reading: proposalReadings.Likely.make({}),
+          basis: evidence.DecimalCommaCost.make({
+            cell: trimmed,
+            decimal: asDecimal,
+            costs: ctx.pointCosts,
+            filled: ctx.filledOf(field)
+          }),
+          group: groups.DecimalComma.make({})
+        })
+      )
+    }
+    return O.none()
+  }
+  const costProposal = (): O.Option<Proposal> => {
+    if (O.isSome(readDecimal(text))) return O.none()
+    const bare = cellValue(Str.replace(/^\$/, "")(trimmed))
+    if (thousandsComma.test(bare)) {
+      const thousands = commaCost(bare)
+      if (O.isSome(thousands)) return thousands
+    }
+    if (decimalComma.test(bare)) return decimalCommaCost(bare)
+    return O.none()
+  }
+  const countProposal = (field: "quantityOnHand" | "reorderPoint"): O.Option<Proposal> => {
+    if (!/^\d{1,3}(?:,\d{3})+$/.test(trimmed)) return O.none()
+    const digits = Str.replaceAll(",", "")(trimmed)
+    return O.some(
+      proposal({
+        field,
+        kind: "Number",
+        to: digits,
+        reading: proposalReadings.Likely.make({}),
+        basis: evidence.ThousandsCount.make({ cell: trimmed, rows, clippedDigits: digits, field }),
+        group: groups.Thousands.make({ field })
+rg: packages/catalog/contract/src/Review: No such file or directory (os error 2)
+packages/catalog/contract/src/Item/values/Uom.value.ts:16: * A unit of measure from the list (`uoms`).
+packages/catalog/contract/src/Item/values/Uom.value.ts:33:export const uoms = Uom.literals
+packages/catalog/domain/src/Review/internal/faults.ts:17:import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
+packages/catalog/domain/src/Review/internal/faults.ts:271:            reason: RowReason.cases.InvalidUnit.make({ cell: text, units: uoms }),
+packages/catalog/domain/src/Review/internal/faults.ts:273:            choices: uoms
+packages/catalog/contract/src/Item/ItemQuery.payload.ts:32:import { Uom, uoms } from "./values/Uom.value.ts"
+packages/catalog/contract/src/Item/ItemQuery.payload.ts:149:    uom: facetCounts(uoms, "Each unit of measure in use, and how many items have it"),
+packages/catalog/domain/src/Item/TakeBackItems.saga.ts:339:      const pieces = yield* Effect.forEach(
+packages/catalog/domain/src/Item/TakeBackItems.saga.ts:351:      const walked = A.flatten(pieces)
+packages/catalog/domain/src/Review/Review.rules.ts:52:import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
+packages/catalog/domain/src/Review/Review.rules.ts:985:  const uom = A.findFirst(uoms, (candidate) => candidate === values.uom)
+packages/catalog/domain/src/Review/Review.rules.ts:1448:  const readyQuantities = keepSome(uoms, (unit): O.Option<UnitTotal> => {
+packages/catalog/domain/src/Item/CreateItems.saga.ts:209:      const pieces = yield* Effect.forEach(
+packages/catalog/domain/src/Item/CreateItems.saga.ts:223:      const outcomes = A.flatten(pieces)
+/**
+ * The fold that reads a row through its groups (`ReviewFold`), on the contract's `RowDecision`: one example for each
+ * rule of the fold and each kind of patch, then properties over any instances. What these hold: a group taken back
+ * gives no row anything, a row decided after a group keeps its whole decision, groups are laid by their number and not
+ * by how they are listed, the whole fold is each row's own reading, and a group's two texts carry its parts there and
+ * back. That the fold equals what the screen's `act` holds is the fold test of the web package (the web review fold
+ * test), which reads this same module.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
+import * as TestSchema from "effect/testing/TestSchema"
+
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowPlace } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
+import {
+  GroupUnit,
+  Instances,
+  Own,
+  applyPatch,
+  coveredIn,
+  fold,
+  foldRow,
+  patchesOver
+} from "@inventory/catalog-domain/Review/ReviewFold.rules"
+import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatches.value"
+import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
+import { Part } from "@inventory/catalog-domain/Review/values/Part.value"
+import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
+
+const typedSku = RowDecision.fromParts({ edits: { sku: "HB-8" } })
+const typed = (uom: string) => RowDecision.fromParts({ edits: { uom } })
+const typeUom = (value: string) => Patch.cases.Edit.make({ kind: "Edit", column: "uom", value })
+const acceptUom = Patch.cases.Accept.make({ kind: "Accept", column: "uom", lift: false })
+const revertUom = Patch.cases.Revert.make({ kind: "Revert", column: "uom" })
+const leaveOut = Patch.cases.LeaveOut.make({ kind: "LeaveOut" })
+const keep = Patch.cases.Keep.make({ kind: "Keep" })
+const putBack = Patch.cases.PutBack.make({ kind: "PutBack" })
+const groupOf: {
+  (parts: ReadonlyArray<Part>, undoneAt: number): (change: number) => GroupUnit
+  (change: number, parts: ReadonlyArray<Part>, undoneAt: number): GroupUnit
+} = dual(3, (change: number, parts: ReadonlyArray<Part>, undoneAt: number): GroupUnit =>
+  GroupUnit.make({ change, undoneAt, parts })
+)
+
+describe("the fold, one example a rule", () => {
+  it("a row's own decision is what it reads as when no group is over it", () => {
+    const instances: Instances = Instances.make({ own: { "row-1": { change: 3, decision: typedSku } }, groups: [] })
+    expect(fold(instances)).toEqual({ "row-1": typedSku })
+    expect(coveredIn(instances, "row-1")).toBe(false)
+  })
+
+  it("a group in force over a row applies its patch, to a row with no decision of its own too", () => {
+    const instances: Instances = Instances.make({
+      own: { "row-1": { change: 3, decision: typedSku } },
+      groups: [groupOf(5, [Part.make({ patch: acceptUom, rows: ["row-1", "row-2"] })], 0)]
+    })
+    expect(fold(instances)).toEqual({
+      "row-1": RowDecision.fromParts({ accepted: ["uom"], edits: { sku: "HB-8" } }),
+      "row-2": RowDecision.fromParts({ accepted: ["uom"] })
+    })
+    expect(coveredIn(instances, "row-1")).toBe(true)
+  })
+
+  it("a group taken back gives no row anything", () => {
+    const instances: Instances = Instances.make({
+      own: { "row-1": { change: 3, decision: typedSku } },
+      groups: [groupOf(5, [Part.make({ patch: acceptUom, rows: ["row-1", "row-2"] })], 6)]
+    })
+    expect(fold(instances)).toEqual({ "row-1": typedSku })
+    expect(coveredIn(instances, "row-2")).toBe(false)
+  })
+
+  it("a row decided after a group keeps its whole decision; the group stays on its other rows", () => {
+    const instances: Instances = Instances.make({
+      own: { "row-1": { change: 7, decision: typed("KG") } },
+      groups: [groupOf(5, [Part.make({ patch: typeUom("EA"), rows: ["row-1", "row-2"] })], 0)]
+    })
+    expect(fold(instances)).toEqual({ "row-1": typed("KG"), "row-2": typed("EA") })
+    expect(patchesOver(instances, "row-1")).toEqual([])
+  })
+
+  it("of two groups over a row the later is laid over the earlier, and its undo uncovers the earlier", () => {
+    const earlier = groupOf(5, [Part.make({ patch: typeUom("EA"), rows: ["row-1"] })], 0)
+    const later = (undoneAt: number) => groupOf(8, [Part.make({ patch: typeUom("KG"), rows: ["row-1"] })], undoneAt)
+    // Listed out of order on purpose: the fold orders groups by their number, not by how they are read back.
+    expect(fold(Instances.make({ own: {}, groups: [later(0), earlier] }))).toEqual({ "row-1": typed("KG") })
+    expect(fold(Instances.make({ own: {}, groups: [later(9), earlier] }))).toEqual({ "row-1": typed("EA") })
+  })
+
+  it("a row a part names twice gets its patch once", () => {
+    const instances: Instances = Instances.make({
+      own: {},
+      groups: [groupOf(2, [Part.make({ patch: keep, rows: ["row-1", "row-1"] })], 0)]
+    })
+    const twice: Instances = Instances.make({
+      own: {},
+      groups: [groupOf(2, [Part.make({ patch: leaveOut, rows: ["row-1", "row-1"] })], 0)]
+    })
+    expect(fold(instances)).toEqual({ "row-1": RowDecision.fromParts({ place: RowPlace.cases.Kept.make({}) }) })
+    expect(fold(twice)).toEqual({
+      "row-1": RowDecision.fromParts({ place: RowPlace.cases.LeftOut.make({ wasKept: false }) })
+    })
+    expect(patchesOver(twice, "row-1")).toEqual([leaveOut])
+  })
+})
+
+describe("one patch on a row's decision", () => {
+  it("an accept is the field's last word: it is no longer among the undone ones, whatever `lift` says", () => {
+    const undone = applyPatch(O.none(), revertUom)
+[exit 1]
+$ rg -n '"EA", "BX", "KG", "M", "L"|\x27EA\x27, ?\x27BX\x27|OtherRowsSay|EquivalentSpelling' packages/catalog apps/inventory -g '*.ts' -g '*.sql' | sed -n '1,85p'
+rg -n 'suggests|capital|fixes|proposal' packages/catalog/domain/test/Confirm.test.ts | sed -n '1,45p'
+rg -n 'export const|fromRows' packages/catalog/domain/src/Review/Review.rules.ts | sed -n '1,55p'
+cat docs/standards/schema-first.md | wc -l
+ls -ld node_modules/@inventory/catalog-domain node_modules/@inventory/catalog-contract
+sed -n '18,45p' package.json
+apps/inventory/migrations/20261203181724_0016_pascal_case_literals/migration.sql:319:  uom TEXT NOT NULL CHECK (uom IN ('EA', 'BX', 'KG', 'M', 'L')),
+apps/inventory/migrations/20261209164524_item_aisle_label/migration.sql:60:	CONSTRAINT "item_uom_encoded" CHECK(typeof("uom") = 'text' AND "uom" IN ('EA', 'BX', 'KG', 'M', 'L')),
+apps/inventory/migrations/20261209164524_item_aisle_label/migration.sql:86:	CONSTRAINT "item_uom_known" CHECK("uom" IN ('EA', 'BX', 'KG', 'M', 'L')),
+apps/inventory/test/server/ImportsTwin.test.ts:171:                  basis: ProposalEvidence.cases.OtherRowsSay.make({ cell: "bx", rows: 2, agreeing: 58, to: "BX" })
+apps/inventory/test/server/ImportsTwin.test.ts:220:              reasons: [RowReason.cases.InvalidUnit.make({ cell: "bx", units: ["EA", "BX", "KG", "M", "L"] })],
+apps/inventory/test/server/Imports.slow.test.ts:153:            reasons: [RowReason.cases.InvalidUnit.make({ cell: "bx", units: ["EA", "BX", "KG", "M", "L"] })],
+apps/inventory/migrations/20261118191225_0001_init/migration.sql:274:  uom TEXT NOT NULL CHECK (uom IN ('EA', 'BX', 'KG', 'M', 'L')),
+packages/catalog/host/test/Confirm.slow.test.ts:156:        basis: ProposalEvidence.cases.EquivalentSpelling.make({ cell: "ea", rows: 1, to: "EA" }),
+packages/catalog/host/test/Confirm.slow.test.ts:268:          basis: "EquivalentSpelling",
+apps/inventory/migrations/20261205040535_item_revision_derived/migration.sql:59:	CONSTRAINT "item_uom_encoded" CHECK(typeof("uom") = 'text' AND "uom" IN ('EA', 'BX', 'KG', 'M', 'L')),
+apps/inventory/migrations/20261205040535_item_revision_derived/migration.sql:84:	CONSTRAINT "item_uom_known" CHECK("uom" IN ('EA', 'BX', 'KG', 'M', 'L')),
+packages/catalog/domain/src/Review/internal/proposals.ts:237:    const writtenOtherwise = () => evidence.EquivalentSpelling.make({ cell: trimmed, rows, to })
+packages/catalog/domain/src/Review/internal/proposals.ts:238:    const asOthersSay = () => evidence.OtherRowsSay.make({ cell: trimmed, rows, agreeing, to })
+apps/inventory/migrations/20261123060612_0008_item_checks/migration.sql:24:  uom TEXT NOT NULL CHECK (uom IN ('EA', 'BX', 'KG', 'M', 'L')),
+apps/inventory/migrations/20261205001006_item_checks/migration.sql:67:	CONSTRAINT "item_uom_encoded" CHECK(typeof("uom") = 'text' AND "uom" IN ('EA', 'BX', 'KG', 'M', 'L')),
+apps/inventory/migrations/20261205001006_item_checks/migration.sql:92:	CONSTRAINT "item_uom_known" CHECK("uom" IN ('EA', 'BX', 'KG', 'M', 'L')),
+apps/inventory/migrations/20261205011241_import_checks/migration.sql:753:	CONSTRAINT "importReplaced_uom_encoded" CHECK(typeof("uom") = 'text' AND "uom" IN ('EA', 'BX', 'KG', 'M', 'L')),
+packages/catalog/contract/test/ProposalEvidence.test.ts:30:    c.EquivalentSpelling.make({ cell: "yes", rows: 2, to: "true" }),
+packages/catalog/contract/test/ProposalEvidence.test.ts:33:  [c.OtherRowsSay.make({ cell: "bx", rows: 2, agreeing: 1000, to: "BX" }), '"bx" on 2 rows; 1000 rows say BX.'],
+packages/catalog/host/src/Item.table.ts:72:    check("item_uom_known", sql`${t.uom} IN ('EA', 'BX', 'KG', 'M', 'L')`),
+packages/catalog/contract/src/Item/values/Uom.value.ts:21:export const Uom = LiteralKit(["EA", "BX", "KG", "M", "L"]).pipe(
+packages/catalog/contract/src/Import/ProposalEvidence.catalog.ts:229:    EquivalentSpelling: "{$cell} on {$rows} is {$to} written another way; it has no other reading.",
+packages/catalog/contract/src/Import/ProposalEvidence.catalog.ts:230:    OtherRowsSay: "{$cell} on {$rows}; {$agreeing} {$to}.",
+packages/catalog/contract/src/Import/ProposalEvidence.catalog.ts:283:    EquivalentSpelling: modelEntry({
+packages/catalog/contract/src/Import/ProposalEvidence.catalog.ts:290:    OtherRowsSay: modelEntry({
+packages/catalog/contract/src/Import/values/ProposalEvidence.value.ts:61:  S.TaggedStruct("EquivalentSpelling", { cell, rows: matchingRows, to }),
+packages/catalog/contract/src/Import/values/ProposalEvidence.value.ts:62:  S.TaggedStruct("OtherRowsSay", { cell, rows: matchingRows, agreeing, to }),
+packages/catalog/contract/src/Import/values/ProposalEvidence.value.ts:195:   * Narrows `ProposalEvidence` to records whose `_tag` is `"EquivalentSpelling"`.
+packages/catalog/contract/src/Import/values/ProposalEvidence.value.ts:199:  export type EquivalentSpelling = Extract<ProposalEvidence, { readonly _tag: "EquivalentSpelling" }>
+packages/catalog/contract/src/Import/values/ProposalEvidence.value.ts:201:   * The wire representation of the `EquivalentSpelling` case of `ProposalEvidence` is available as `Encoded`.
+packages/catalog/contract/src/Import/values/ProposalEvidence.value.ts:205:  export namespace EquivalentSpelling {
+packages/catalog/contract/src/Import/values/ProposalEvidence.value.ts:207:     * The `EquivalentSpelling` case of `ProposalEvidence` in its serialized form, with `cell`, `rows`, `to`.
+packages/catalog/contract/src/Import/values/ProposalEvidence.value.ts:212:      readonly _tag: "EquivalentSpelling"
+packages/catalog/contract/src/Import/values/ProposalEvidence.value.ts:219:   * Narrows `ProposalEvidence` to records whose `_tag` is `"OtherRowsSay"`.
+packages/catalog/contract/src/Import/values/ProposalEvidence.value.ts:223:  export type OtherRowsSay = Extract<ProposalEvidence, { readonly _tag: "OtherRowsSay" }>
+packages/catalog/contract/src/Import/values/ProposalEvidence.value.ts:225:   * The wire representation of the `OtherRowsSay` case of `ProposalEvidence` is available as `Encoded`.
+packages/catalog/contract/src/Import/values/ProposalEvidence.value.ts:229:  export namespace OtherRowsSay {
+packages/catalog/contract/src/Import/values/ProposalEvidence.value.ts:231:     * The `OtherRowsSay` case of `ProposalEvidence` in its serialized form.
+packages/catalog/contract/src/Import/values/ProposalEvidence.value.ts:236:      readonly _tag: "OtherRowsSay"
+packages/catalog/contract/src/Import/values/ProposalEvidence.value.ts:930:    | EquivalentSpelling.Encoded
+packages/catalog/contract/src/Import/values/ProposalEvidence.value.ts:931:    | OtherRowsSay.Encoded
+136:export const ruleFixes: RuleFixMode = "Apply"
+154:export const rowPlace = (input: { readonly rowNumber: number; readonly label: O.Option<string> }): string =>
+190:export const oneItemPerRow: ItemsOfRow = ({ file }) => [RowItem.make({ part: O.none(), file })]
+198:export const itemsOfRow: ItemsOfRow = oneItemPerRow
+206:export const noHistory: {
+233:export const Problem = ProblemTone.mapMembers(() =>
+281:export const RowOutcome = ReviewOutcome
+337:export const differenceLine = (difference: {
+389:export const shownDifferences: {
+521:export const ReviewedRow = RowOutcome.mapMembers(() =>
+711:export const maxRowsNamed = 10
+718:export const unreadReason = RowReason.cases.UnreadableValue.make({})
+759:export const RivalStanding = LiteralKit(["LeftOut", "Kept", "Decided", "Undecided"]).pipe(
+788:export const standingOf = (decision: RowDecision): RivalStanding =>
+819:export const amongRivals = <Rival extends { readonly standing: RivalStanding }>(input: {
+980:export const readsAsItem = (values: Readonly<Record<Field, string>>): boolean => O.isSome(toItem(values))
+1110:export const leftOutForKept = (input: {
+1167:export const review = (input: {
+1493:export const recheckRow = (input: {
+1561:export const firstDecisions = (input: {
+1594:export const needsAtStart = ({
+1618:export const carryDecisions = (input: {
+512
+lrwxrwxrwx 1 [user] [user] 31 Dec 15 06:30 node_modules/@inventory/catalog-contract -> ../../packages/catalog/contract
+lrwxrwxrwx 1 [user] [user] 29 Dec 15 06:30 node_modules/@inventory/catalog-domain -> ../../packages/catalog/domain
+  "scripts": {
+    "beep": "bun run packages/tooling/tool/cli/src/bin.main.ts --",
+    "build": "bun packages/tooling/tool/cli/src/bin.main.ts check build --",
+    "check": "bun packages/tooling/tool/cli/src/bin.main.ts check run --tier loop --",
+    "check:changed": "bun packages/tooling/tool/cli/src/bin.main.ts check changed",
+    "check:full": "bun packages/tooling/tool/cli/src/bin.main.ts check run --tier full --",
+    "config-sync": "bun packages/tooling/tool/cli/src/bin.main.ts config-sync",
+    "db:make-migrations": "bun run --cwd apps/inventory db:make-migrations",
+    "db:migrate": "bun run --cwd apps/inventory db:migrate",
+    "db:reset": "bun run --cwd apps/inventory db:reset",
+    "dev": "bun run --cwd apps/inventory db:migrate && bun run --cwd apps/inventory cli/src/bin.main.ts dev local inventory",
+    "format": "oxfmt",
+    "lint": "bun packages/tooling/tool/cli/src/bin.main.ts check lint --",
+    "lint:fix": "bun packages/tooling/tool/cli/src/bin.main.ts lint fix",
+    "prepare": "effect-tsgo patch --typescript --oxlint --tsrs && bun run beep conflicts install",
+    "purge": "bun packages/tooling/tool/cli/src/bin.main.ts purge",
+    "start": "bun run --cwd apps/inventory preview",
+    "test": "bun packages/tooling/tool/cli/src/bin.main.ts check tests --",
+    "version-sync": "bun packages/tooling/tool/cli/src/bin.main.ts version-sync"
+  },
+  "devDependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88-f01970b",
+    "@alchemy.run/domain": "2.0.0-beta.88-f01970b",
+    "@effect/ai-openrouter": "catalog:",
+    "@effect/atom-react": "catalog:",
+    "@effect/platform-node": "catalog:",
+    "@effect/tsgo": "catalog:",
+    "@effect/vitest": "catalog:",
+[exit 0]
+$ rg -n '"pcs"|\x27pcs\x27' packages apps --glob '*.{ts,tsx}' -g '!*.test.ts' -g '!*.test.tsx' | sed -n '1,75p'
+sed -n '405,480p' packages/catalog/domain/src/Review/internal/proposals.ts
+rg -n 'ruleFixes|RuleFixMode|allow|Propose' packages/catalog/domain/src/Review/Review.rules.ts | sed -n '1,75p'
+rg -n 'make-migrations|check-migrations' apps/inventory/package.json docs/standards/tables.md | cut -c1-240
+rg -n 'Uom\.(match|mapMembers|enum)|Record<Uom|BX:|EA:' packages/catalog apps/inventory --glob '*.{ts,tsx}' | sed -n '1,65p'
+packages/review/test/fixtures/fabrication.ts:69:const units = ["pcs", "kg", "m", "L"] as const
+packages/review/test/fixtures/fabrication.ts:231:    unit: "pcs",
+packages/review/test/fixtures/fabrication.ts:306:    unit: "pcs",
+packages/review/test/fixtures/fabrication.ts:340:    unit: "pcs",
+packages/review/test/fixtures/fabrication.ts:390:    unit: "pcs",
+packages/review/test/fixtures/fabrication.ts:449:    unit: "pcs",
+packages/review/test/fixtures/fabrication.ts:508:    to: "pcs",
+packages/review/test/fixtures/fabrication.ts:518:  to: "pcs",
+packages/review/test/fixtures/fabrication.ts:530:const caseFix = (to: "kg" | "pcs"): Fix =>
+packages/review/test/fixtures/fabrication.ts:557:  const pieces = A.filter(cycling, (family) => family.unit === "pcs")
+packages/review/test/fixtures/fabrication.ts:586:      const onHand = (((position * 37) % 23) + 2) * (family.unit === "pcs" ? 50 : 5)
+packages/review/test/fixtures/fabrication.ts:673:          applied = [caseFix("pcs")]
+packages/review/test/fixtures/fabrication.ts:708:      if (unit === "pcs") return { ...tally, pcs: tally.pcs + 1 }
+packages/review/test/fixtures/fabrication.ts:711:    const [to, other] = m >= pcs ? (["m", "pcs"] as const) : (["pcs", "m"] as const)
+packages/review/test/fixtures/fabrication.ts:789:      cells: { name: "", sku, category: "Fasteners", unit: "pcs", onHand: "250" },
+packages/review/test/fixtures/jobs.ts:90:type Material = { readonly name: string; readonly sku: string; readonly unit: "m" | "pcs" | "kg" | "L" }
+packages/review/test/fixtures/jobs.ts:97:  { name: "Hex bolt M8 × 30", sku: "HB-M8-30", unit: "pcs" },
+packages/review/test/fixtures/jobs.ts:98:  { name: "Hex nut M8", sku: "HN-M8", unit: "pcs" },
+packages/review/test/fixtures/jobs.ts:99:  { name: "Flat washer M8", sku: "FW-M8", unit: "pcs" },
+packages/review/test/fixtures/jobs.ts:102:  { name: "Cutting disc 125 × 1.0", sku: "CD-125-10", unit: "pcs" }
+packages/review/test/fixtures/jobs.ts:196:  { name: "Hex bolt M8 × 90", sku: "HB-M8-90", unit: "pcs" },
+packages/review/test/fixtures/jobs.ts:207:    const qty = material.unit === "pcs" ? String(8 + ((index + at) % 5) * 4) : String(2 + ((index * at) % 5))
+packages/review/test/fixtures/jobs.ts:209:    const unit = material.unit === "m" && (index + at) % 6 === 0 ? "pcs" : material.unit
+packages/review/test/fixtures/jobs.ts:355:    Choice.make({ value: "pcs", label: "pcs" })
+packages/review/test/fixtures/jobs.ts:391:  if (!O.exists(R.get(cells, "unit"), (unit) => A.contains(["m", "pcs", "kg", "L"], unit)))
+apps/inventory/src/web/Gallery/ReviewGallery.data.ts:50:    cells: { name: "Hex bolt M8 × 30", sku: "HB-M8-30", unit: "pcs", onHand: "400" },
+apps/inventory/src/web/Gallery/ReviewGallery.data.ts:101:    cells: { name, sku, unit: "pcs", onHand: "10", supplier },
+apps/inventory/src/web/Gallery/ReviewGallery.data.ts:143:  { name: "Hex bolt M8 × 30", sku: "HB-M8-30", unit: "pcs", counts: ["400", "-20"] },
+          falseCount: ctx.countOf(field, "false")
+        }),
+        reading: proposalReadings.Question.make({
+          alternatives: ["false"]
+        }),
+        group: groups.Ask.make({ field, text: trimmed })
+      })
+    )
+  }
+  const dateProposal = (dateField: DateField): O.Option<Proposal> => {
+    // Even with a consistent column order, a two-digit year leaves its century undecided.
+    if (twoDigitYear(text)) return O.none()
+    const readings = dateReadings(text)
+    if (!DateReadings.$is("Both")(readings)) return O.none()
+    const dayFirst = DateTime.formatIsoDateUtc(readings.dayFirst)
+    const monthFirst = DateTime.formatIsoDateUtc(readings.monthFirst)
+    const { dayFirst: byDay, monthFirst: byMonth } = ctx.dateOrder[dateField]
+    // The column's own rows settle the order only when they all point one way.
+    if (byDay > 0 && byMonth === 0) {
+      return O.some(
+        proposal({
+          field,
+          kind: "Date",
+          to: dayFirst,
+          reading: proposalReadings.Likely.make({}),
+          basis: evidence.DayFirst.make({ dates: byDay }),
+          group: groups.DayFirst.make({ field })
+        })
+      )
+    }
+    if (byMonth > 0 && byDay === 0) {
+      return O.some(
+        proposal({
+          field,
+          kind: "Date",
+          to: monthFirst,
+          reading: proposalReadings.Likely.make({}),
+          basis: evidence.MonthFirst.make({ dates: byMonth }),
+          group: groups.MonthFirst.make({ field })
+        })
+      )
+    }
+    return O.some(
+      proposal({
+        field,
+        kind: "Date",
+        to: monthFirst,
+        basis: evidence.AmbiguousDate.make({ cell: trimmed, monthFirst, dayFirst }),
+        reading: proposalReadings.Question.make({
+          alternatives: [dayFirst],
+          labels: [evidence.MonthFirstLabel.make({ date: monthFirst }), evidence.DayFirstLabel.make({ date: dayFirst })]
+        }),
+        group: groups.Ask.make({ field, text: trimmed })
+      })
+    )
+  }
+  // Discontinued and active at once: one question on the row, asked on Active, with two ways out and neither taken
+  // for the person. The second reading is a value of another cell (an empty Discontinued on), so `targets` names it.
+  const discontinuedProposal = (): O.Option<Proposal> => {
+    if (!discontinuedYetActive(row.file)) return O.none()
+    const date = cellValue(row.file.discontinuedOn)
+    return O.some(
+      proposal({
+        field,
+        kind: "Discontinued",
+        to: "false",
+        basis: Str.isEmpty(trimmed)
+          ? evidence.DiscontinuedImplicit.make({ date })
+          : evidence.DiscontinuedActive.make({ date }),
+        reading: proposalReadings.Question.make({
+          alternatives: [""],
+          labels: [evidence.NotActive.make({}), evidence.NoDiscontinuedDate.make({})],
+          targets: ["isActive", "discontinuedOn"]
+        }),
+        group: groups.Discontinued.make({ row: row.id })
+      })
+6: * of a cell is in force only through a decision the person made or, with `ruleFixes` set to "apply", through a
+88:import { RuleFixMode } from "./values/RuleFixMode.value.ts"
+136:export const ruleFixes: RuleFixMode = "Apply"
+193: * How this project's files turn rows into items. One line to change, like `ruleFixes`: the review screen and the server
+517: * One item of the file, with the fields allowed by its review outcome.
+1529: * The draft a new import starts with. With `ruleFixes` "propose" every lossless rule fix is held back, so nothing
+1553: * const proposed = firstDecisions({ ...input, mode: "Propose" })
+1564:  readonly mode: RuleFixMode
+1567:  if (RuleFixMode.is.Apply(input.mode)) return {}
+1605:    decisions: firstDecisions({ table, choices: [], mode: ruleFixes, itemsOf }),
+1622:  readonly mode: RuleFixMode
+docs/standards/tables.md:145:Check: `bun run db:make-migrations -- --check`
+docs/standards/tables.md:169:Check: `bun run db:make-migrations -- --check`
+docs/standards/tables.md:284:Each is a command of the app's CLI (`db migrate`, `db make-migrations --name <n> [--custom] [--check]`,
+docs/standards/tables.md:285:`db studio [--target dev|vite]`), with root forwarding names for migrate and make-migrations only, never a `drizzle-kit` line of its own
+docs/standards/tables.md:289:Run `bun run db:make-migrations -- --check` to check the snapshot and all migrated tables. CI runs the app's `db:check` task before its type-check. Generate a named migration with `--name add_item_index` or a ha
+docs/standards/tables.md:291:Check: `bun run db:make-migrations -- --check`, `bun run check:full`
+docs/standards/tables.md:339:Check: `bun run db:make-migrations -- --check`, `bun run test`
+apps/inventory/package.json:13:    "db:check": "bun cli/src/bin.main.ts db make-migrations --check",
+apps/inventory/package.json:14:    "db:make-migrations": "bun cli/src/bin.main.ts db make-migrations",
+[exit 1]
+$ sed -n '470,550p' packages/review/test/fixtures/fabrication.ts
+sed -n '1,215p' apps/inventory/src/web/Gallery/ReviewGallery.data.ts
+rg -n -i 'pieces|unit spelling|known spelling|usual spelling' apps/inventory/src/web/Gallery packages/review | sed -n '1,115p'
+rg --files packages/review | rg 'rules|vitest|package.json' | sed -n '1,70p'
+]
+
+const block = 178
+/** Rank 0..177 for each position, spread through the file so the rows that need the person are not in one clump. */
+const rankOf = (position: number): number => (position * 7) % block
+
+const Role = LiteralKit(["Each", "Length", "Cost", "CopyA", "CopyB", "Below", "Name", "Kg", "Pcs", "Clean"]).pipe(
+  $I.annotate("Role", { description: "The row roles used to assign examples of clean stock, fixes, and problems" })
+)
+type Role = typeof Role.Type
+
+/** Each role's band of ranks, in order: a rank takes the first band it is under. The copies alternate by rank. */
+const roleBands: ReadonlyArray<{ readonly under: number; readonly role: (rank: number) => Role }> = [
+  { under: 9, role: () => "Each" },
+  { under: 12, role: () => "Length" },
+  { under: 21, role: () => "Cost" },
+  { under: 29, role: (rank) => (rank % 2 === 1 ? "CopyA" : "CopyB") },
+  { under: 36, role: () => "Below" },
+  { under: 42, role: () => "Name" },
+  { under: 50, role: () => "Kg" },
+  { under: 59, role: () => "Pcs" }
+]
+
+const roleOf = (rank: number): Role =>
+  O.match(
+    A.findFirst(roleBands, (band) => rank < band.under),
+    {
+      onNone: (): Role => "Clean",
+      onSome: (band) => band.role(rank)
+    }
+  )
+
+const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" })
+const whole = new Intl.NumberFormat("en-US")
+
+const eachFix = (from: string): Fix =>
+  Fix.make({
+    column: "unit",
+    to: "pcs",
+    by: O.some("Rule"),
+    confidence: O.some("High"),
+    kind: "unit",
+    group: O.some("unit:each"),
+    why: { basis: `"${from}" means each: one piece.`, detail: O.some("Matched against your unit list: pcs, kg, m, L.") }
+  })
+
+const lengthFix: Fix = Fix.make({
+  column: "unit",
+  to: "pcs",
+  by: O.some("Model"),
+  confidence: O.some("Low"),
+  kind: "unit",
+  group: O.some("unit:length"),
+  why: {
+    basis: "A stock length is usually one piece.",
+    detail: O.some("Choose m if you count this stock in metres. Only the unit changes; quantities stay as they are."),
+    alternatives: ["m"]
+  }
+})
+
+const caseFix = (to: "kg" | "pcs"): Fix =>
+  Fix.make({
+    column: "unit",
+    to,
+    by: O.some("Rule"),
+    confidence: O.some("High"),
+    kind: "unit",
+    group: O.some(`unit:case:${to}`),
+    why: { basis: `The same unit as ${to}, spelled another way.` }
+  })
+
+type StockCells = Record<
+  "name" | "sku" | "category" | "unit" | "onHand" | "reorder" | "cost" | "supplier" | "bin" | "lead",
+  string
+>
+
+/** The file as the review reads it: `size` rows, the same mix in every block of 178. `clean` removes every problem. */
+export function makeRows(input: {
+  readonly size: number
+  readonly clean?: boolean
+  readonly withoutUnit?: boolean
+/**
+ * Rows, columns and labels for the development review gallery.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import { identity } from "effect/Function"
+import * as O from "effect/Option"
+
+import { Problem } from "@inventory/review/Region/values/Problem.value"
+import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
+import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+import { problemKinds } from "@inventory/review/fixtures/fabrication"
+
+import { belowZero } from "./ReviewGallery.rules.ts"
+import { GalleryState } from "./values/GalleryState.value.ts"
+
+/**
+ * Each case as the menu names it.
+ *
+ * @category constants
+ */
+export const stateLabel = GalleryState.match({
+  default: () => "Default: 178 rows",
+  stored: () => "Some already there",
+  elsewhere: () => "Some can't be fixed here",
+  settled: () => "Every row already there",
+  unmatched: () => "A column to match",
+  readonly: () => "Read only",
+  loading: () => "Loading",
+  empty: () => "Empty file",
+  clear: () => "All clear",
+  error: () => "Error",
+  big: () => "5,000 rows",
+  parent: () => "Records with a parent",
+  months: () => "One line, several records",
+  weak: () => "A weak name guess"
+})
+/**
+ * Rows whose items are in stock already: nothing is written for them and nothing is asked.
+ *
+ * @category constants
+ */
+export const storedRows: ReadonlyArray<ReviewRow> = [
+  ReviewRow.make({
+    id: "stored-1",
+    line: 180,
+    cells: { name: "Hex bolt M8 × 30", sku: "HB-M8-30", unit: "pcs", onHand: "400" },
+    standing: { kind: "Stored" }
+  }),
+  ReviewRow.make({
+    id: "stored-2",
+    line: 181,
+    cells: { name: "Flat bar 40 × 5", sku: "FB-40-5", unit: "m", onHand: "60" },
+    standing: { kind: "Stored" }
+  }),
+  ReviewRow.make({
+    id: "stored-3",
+    line: 182,
+    cells: { name: "Weld wire 0.9 mm", sku: "WW-09", unit: "kg", onHand: "15" },
+    standing: { kind: "Stored" }
+  })
+]
+
+/**
+ * A kind of problem nothing on the review can settle: the supplier is not in the shop's supplier list yet, and only
+ * that list can add one. Its rows are counted apart, say why, and hold nothing back.
+ */
+const newSupplier: ProblemKind = ProblemKind.make({
+  id: "supplier",
+  label: "New supplier",
+  tone: "Blocker",
+  help: O.some("Add the supplier to your supplier list, then load the file again."),
+  fixable: false
+})
+/**
+ * The usual stock problems and a supplier that must be added elsewhere.
+ *
+ * @category constants
+ */
+export const elsewhereKinds: ReadonlyArray<ProblemKind> = [...problemKinds, newSupplier]
+
+/** Every supplier example supplies its name, SKU and supplier. */
+const elsewhereItems: ReadonlyArray<readonly [string, string, string]> = [
+  ["Square tube 40 × 40", "ST-40-2", "Ridgeline Metals"],
+  ["Angle iron 30 × 3", "AI-30-3", "Ridgeline Metals"],
+  ["Cutting disc 125 mm", "CD-125", "Sample Abrasives"]
+]
+
+/**
+ * Rows whose supplier is not in the list yet, each with its own reason.
+ *
+ * @category constants
+ */
+export const elsewhereRows: ReadonlyArray<ReviewRow> = A.map(elsewhereItems, ([name, sku, supplier], index) =>
+  ReviewRow.make({
+    id: `elsewhere-${index + 1}`,
+    line: 183 + index,
+    cells: { name, sku, unit: "pcs", onHand: "10", supplier },
+    standing: ReviewRow.standingOf(
+      O.some(
+        Problem.make({
+          kind: newSupplier.id,
+          answer: { kind: "Type", column: "supplier" },
+          reason: O.some(`Supplier ${supplier} is not in your supplier list yet.`)
+        })
+      )
+    )
+  })
+)
+
+/**
+ * A file with a line per item and a count per month: each month is its own record, so two rows share a line. The
+ * Month column tells them apart on every row, and each row's label names it in the region's sentences ("Leave row
+ * 3 · Feb out").
+ *
+ * @category constants
+ */
+export const monthColumns: ReadonlyArray<ReviewColumn> = [
+  ReviewColumn.make({ display: identity, id: "name", label: "Item", size: "Fill", width: O.some(200), core: true }),
+  ReviewColumn.make({ display: identity, id: "sku", label: "SKU", code: true, search: true, core: true, under: true }),
+  ReviewColumn.make({ display: identity, id: "month", label: "Month", core: true, context: true, facet: true }),
+  ReviewColumn.make({ display: identity, id: "unit", label: "Unit", core: true }),
+  ReviewColumn.make({
+    display: identity,
+    id: "onHand",
+    label: "On hand",
+    align: O.some("right"),
+    core: true,
+    context: true
+  })
+]
+
+/**
+ * Example item lines containing two months of stock counts each.
+ *
+ * @category constants
+ */
+export const monthItems = [
+  { name: "Flat bar 40 × 5", sku: "FB-40-5", unit: "m", counts: ["120", "96"] },
+  { name: "Hex bolt M8 × 30", sku: "HB-M8-30", unit: "pcs", counts: ["400", "-20"] },
+  { name: "Weld wire 0.9 mm", sku: "WW-09", unit: "kg", counts: ["15", "12"] }
+]
+/**
+ * One review record for each item and month.
+ *
+ * @category constants
+ */
+export const monthRows: ReadonlyArray<ReviewRow> = A.flatMap(monthItems, (item, index) =>
+  A.map(item.counts, (onHand, part) => {
+    const line = index + 2
+    const month = part === 0 ? "Jan" : "Feb"
+    const problem = belowZero(onHand, month)
+    return ReviewRow.make({
+      id: `line-${line}.${part + 1}`,
+      line,
+      label: O.some(`${line} · ${month}`),
+      cells: { name: item.name, sku: item.sku, month, unit: item.unit, onHand },
+      standing: ReviewRow.standingOf(problem)
+    })
+  })
+)
+packages/review/test/fixtures/fabrication.ts:557:  const pieces = A.filter(cycling, (family) => family.unit === "pcs")
+packages/review/test/fixtures/fabrication.ts:561:    if (role === "Each" || role === "Pcs") return pieces
+packages/review/test/Region/ReviewRegion.atoms.test.ts:1270:  /** The sample's group of unit spellings that mean each. */
+packages/review/vitest.config.ts
+packages/review/src/SavedProgress/SavedProgress.rules.ts
+packages/review/src/Row/CellValue.rules.ts
+packages/review/src/Draft/Standing.rules.ts
+packages/review/src/Draft/ReviewText.rules.ts
+packages/review/src/Draft/Lines.rules.ts
+packages/review/src/Draft/HeldCsv.rules.ts
+packages/review/src/Draft/Groups.rules.ts
+packages/review/src/Draft/DraftWords.rules.ts
+packages/review/src/Draft/DraftStart.rules.ts
+packages/review/src/Draft/Counts.rules.ts
+packages/review/src/Draft/Confirm.rules.ts
+packages/review/src/Draft/Answers.rules.ts
+packages/review/src/Draft/Act.rules.ts
+packages/review/package.json
+packages/review/src/Grid/GridWidths.rules.ts
+packages/review/src/Grid/ColumnPlan.rules.ts
+packages/review/src/Grid/ReviewGrid.rules.ts
+packages/review/src/Grid/TanStackVirtual.rules.ts
+packages/review/src/Region/AtomContext.rules.ts
+packages/review/src/Region/FacetColumn.rules.ts
+packages/review/src/Region/Moves.rules.ts
+packages/review/src/Region/ReviewRegion.rules.ts
+packages/review/src/Region/TanStackTable.rules.ts
+[exit 0]
+$ sed -n '548,710p' packages/review/test/fixtures/fabrication.ts
+rg -n 'unit:each|eachFix|179|178|spelling' packages/review/test/Region/ReviewRegion.atoms.test.ts apps/inventory/test -g '*.ts' -m 4 | sed -n '1,85p'
+rg --files packages/review/test | sed -n '1,90p'
+cat packages/review/vitest.config.ts
+  readonly size: number
+  readonly clean?: boolean
+  readonly withoutUnit?: boolean
+}): ReadonlyArray<ReviewRow> {
+  const cycling = A.map(families, (family) => {
+    const turn = MutableRef.make(0)
+    return { ...family, next: () => MutableRef.getAndIncrement(turn) }
+  })
+  // Bolts counted "each", bar bought in "lengths", and case fixes draw from their own unit.
+  const pieces = A.filter(cycling, (family) => family.unit === "pcs")
+  const metres = A.filter(cycling, (family) => family.unit === "m")
+  const kilograms = A.filter(cycling, (family) => family.unit === "kg")
+  const poolFor = (role: Role) => {
+    if (role === "Each" || role === "Pcs") return pieces
+    if (role === "Length") return metres
+    if (role === "Kg") return kilograms
+    return cycling
+  }
+  const positions = Iterable.takeWhile(
+    Iterable.makeBy((position) => position),
+    (position) => position < input.size
+  )
+  const rows = A.fromIterable(
+    Iterable.map(positions, (position) => {
+      const rank = rankOf(position % block)
+      const lot = Math.floor(position / block)
+      const role: Role = input.clean === true ? "Clean" : roleOf(rank)
+      const family = A.match(poolFor(role), {
+        onEmpty: () => A.headNonEmpty(cycling),
+        onNonEmpty: (pool) => cycle(pool, position)
+      })
+      const turn = family.next()
+      const size = cycle(family.sizes, turn)
+      const series = Math.floor(turn / family.sizes.length)
+      const suffix =
+        series === 0 ? "" : ` / ${String.fromCharCode(65 + (series % 26))}${series > 25 ? Math.floor(series / 26) : ""}`
+      const id = `r${position + 1}`
+      const line = position + 2
+      const onHand = (((position * 37) % 23) + 2) * (family.unit === "pcs" ? 50 : 5)
+      const cells: StockCells = {
+        name: `${family.name} ${size[0]}${suffix}`,
+        sku: `${family.code}-${size[1]}${Str.isEmpty(suffix) ? "" : `-${Str.slice(3)(suffix)}`}`,
+        category: family.category,
+        unit: family.unit,
+        onHand: whole.format(onHand),
+        reorder: whole.format(Math.max(5, Math.round(onHand / 5))),
+        cost: money.format(family.cost + (turn % 7) * 0.35),
+        supplier: family.supplier,
+        bin: `${"ABCDEF"[position % 6]}-${Str.padStart(2, "0")(String((position % 14) + 1))}`,
+        lead: String(3 + (position % 5) * 2)
+      }
+      let problem: O.Option<Problem> = O.none()
+      let applied: ReadonlyArray<Fix> = []
+      // Ranks pair up (21 with 22, 23 with 24, ...): the later row repeats the earlier row's SKU.
+      const copy = (): void => {
+        const otherRank = role === "CopyA" ? rank + 1 : rank - 1
+        const otherPosition = lot * block + ((otherRank * 51) % block)
+        if (otherPosition >= input.size) return
+        problem = Problem.makeOption({
+          kind: "copy",
+          answer: { kind: "Type", column: "sku" },
+          ask: O.some("Type a new SKU"),
+          rivals: O.some([`r${otherPosition + 1}`])
+        })
+      }
+      Role.match(role, {
+        Each: () => {
+          cells.unit = rank < 6 ? "ea" : "each"
+          problem = Problem.makeOption({
+            kind: "unit",
+            answer: { kind: "Fix", column: O.some("unit"), fix: eachFix(cells.unit) }
+          })
+        },
+        Length: () => {
+          cells.unit = "length"
+          problem = Problem.makeOption({
+            kind: "unit",
+            answer: { kind: "Fix", column: O.some("unit"), fix: lengthFix }
+          })
+        },
+        Cost: () => {
+          cells.cost = ""
+          problem = Problem.makeOption({
+            kind: "cost",
+            answer: { kind: "Type", column: "cost" },
+            ask: O.some("Type a cost")
+          })
+        },
+        CopyA: copy,
+        CopyB: copy,
+        Below: () => {
+          cells.onHand = `-${(position % 9) + 3}`
+          problem = Problem.makeOption({
+            kind: "below",
+            answer: { kind: "Type", column: "onHand" },
+            ask: O.some("Type the count")
+          })
+        },
+        Name: () => {
+          cells.name = ""
+          problem = Problem.makeOption({
+            kind: "name",
+            answer: {
+              kind: "Fix",
+              column: O.some("name"),
+              fix: Fix.make({
+                column: "name",
+                to: cells.sku,
+                by: O.some("Rule"),
+                confidence: O.some("Medium"),
+                kind: "name",
+                why: {
+                  basis: "The file has no name for this row.",
+                  detail: O.some("Its SKU is the only label it has, so the SKU is offered as the name.")
+                }
+              })
+            }
+          })
+        },
+        Kg: () => {
+          cells.unit = rank < 47 ? "KG" : "Kgs"
+          applied = [caseFix("kg")]
+        },
+        Pcs: () => {
+          cells.unit = rank < 56 ? "PCS" : "Pcs."
+          applied = [caseFix("pcs")]
+        },
+        Clean: () => undefined
+      })
+      if (input.withoutUnit === true) {
+        cells.unit = ""
+        applied = []
+        problem = O.filter(problem, (value) => value.kind !== "unit")
+      }
+      return Struct.assign(ReviewRow.make({ id, line, cells, applied, standing: ReviewRow.standingOf(problem) }), {
+        cells
+      })
+    })
+  )
+  // The guess for "length" is made from the file, not from a sentence: which unit the other rows of the same
+  // categories use decides what is suggested, and the count is the basis shown to the person.
+  const guessesLength = (row: ReviewRow): boolean =>
+    ReviewRow.problemOf(row).pipe(
+      O.flatMap(Problem.fixOf),
+      O.exists((fix) => O.contains(fix.group, "unit:length"))
+    )
+  const guessed = A.filter(rows, guessesLength)
+  let withEvidence = rows
+  if (A.isReadonlyArrayNonEmpty(guessed)) {
+    const categories = A.dedupe(A.map(guessed, (row) => row.cells.category))
+    const comparable = Iterable.filter(
+      rows,
+      (row) =>
+        O.isNone(ReviewRow.problemOf(row)) &&
+        A.isReadonlyArrayEmpty(row.applied) &&
+        A.contains(categories, row.cells.category)
+    )
+    const { m, pcs } = Iterable.reduce(comparable, { m: 0, pcs: 0 }, (tally, row) => {
+      const unit = row.cells.unit
+      if (unit === "m") return { ...tally, m: tally.m + 1 }
+      if (unit === "pcs") return { ...tally, pcs: tally.pcs + 1 }
+      return tally
+    })
+packages/review/test/Region/ReviewRegion.atoms.test.ts:254:const startWorld = { kinds: problemKinds, rows: makeRows({ size: 178 }) }
+packages/review/test/Region/ReviewRegion.atoms.test.ts:807:          O.exists(Problem.fixOf(problem), (fix) => O.contains(fix.group, "unit:each"))
+packages/review/test/Region/ReviewRegion.atoms.test.ts:823:    at.region.change(() => ({ split: HashSet.make("unit:each") }))
+packages/review/test/Region/ReviewRegion.atoms.test.ts:1024:  it("unions selected spellings within a column and intersects the selected facet columns", () => {
+apps/inventory/test/web/Shell/uploadProgress.test.ts:111:        '{"version":2,"step":"upload","file":{"name":"items_messy.csv","size":1797,"lastModified":0,"sheet":null},' +
+apps/inventory/test/server/I18nFill.test.ts:66:      "InvalidBoolean must keep the accepted file spelling true"
+apps/inventory/test/server/I18nFill.test.ts:70:      "InvalidBoolean must keep the accepted file spelling false"
+apps/inventory/test/server/I18nFill.test.ts:107:  it("keeps the accepted boolean spelling in each branch that names it", () => {
+apps/inventory/test/server/I18nFill.test.ts:115:      "InvalidBoolean must keep the accepted file spelling true"
+apps/inventory/test/server/MigrationsRehoused.slow.test.ts:48:  ["20261120112313_0002_column_moves", "aa2820eecf2e1748a16714e4c2cbe493d7d8127a3da4f21797f4de125be0e386"],
+packages/review/test/support/ReviewTable.ts
+packages/review/test/support/RenderHook.ts
+packages/review/test/support/Markup.ts
+packages/review/test/fixtures/jobs.ts
+packages/review/test/fixtures/fabrication.ts
+packages/review/test/fixtures/draft-before-the-move.txt
+packages/review/test/fixtures/cycle.ts
+packages/review/test/SavedProgress/StoredKeys.test.ts
+packages/review/test/SavedProgress/SavedProgress.test.ts
+packages/review/test/SavedProgress/SavedFileRefusals.test.ts
+packages/review/test/Row/EditText.test.ts
+packages/review/test/Row/CellValue.test.ts
+packages/review/test/Kept/KeptStore.test.ts
+packages/review/test/Grid/ReviewLayout.test.ts
+packages/review/test/Grid/GridWidths.test.ts
+packages/review/test/Grid/GridRow.test.ts
+packages/review/test/Region/ReviewToolbar.test.ts
+packages/review/test/Region/ReviewRegion.render.test.ts
+packages/review/test/Region/ReviewRegion.atoms.test.ts
+packages/review/test/Region/ReviewImport.test.ts
+packages/review/test/Region/ReviewFilters.test.ts
+packages/review/test/Region/ReservedKeys.test.ts
+packages/review/test/Region/HeldDownload.test.ts
+packages/review/test/Region/Frames.test.ts
+packages/review/test/Region/FacetFilter.test.ts
+packages/review/test/Region/EmptyValues.test.ts
+packages/review/test/Draft/LongValues.test.ts
+packages/review/test/Draft/ImpossibleStates.test.ts
+packages/review/test/Draft/HeldFile.test.ts
+packages/review/test/Draft/DraftFormat.test.ts
+packages/review/test/Draft/CountStart.property.test.ts
+packages/review/test/Draft/ReviewDecision.property.test.ts
+packages/review/test/Draft/Review.test.ts
+packages/review/test/Draft/TotalCells.property.test.ts
+packages/review/test/Draft/UndoHistory.test.ts
+import { defineConfig } from "vitest/config"
+
+import { limits } from "../../vitest.shared.ts"
+
+export default defineConfig({ test: { include: ["test/**/*.test.ts"], ...limits } })
+[exit 0]
+$ sed -n '335,435p' packages/review/test/fixtures/jobs.ts
+rg -n 'from ".*fixtures/jobs|from ".*jobs.ts' packages/review/test apps/inventory/src
+sed -n '785,840p' packages/review/test/Region/ReviewRegion.atoms.test.ts
+sed -n '1260,1325p' packages/review/test/Region/ReviewRegion.atoms.test.ts
+sed -n '1,140p' docs/reference.md
+const unitChoices: {
+  (all: ReadonlyArray<Line>): (target: Line) => ReadonlyArray<Choice>
+  (target: Line, all: ReadonlyArray<Line>): ReadonlyArray<Choice>
+} = dual(2, (target: Line, all: ReadonlyArray<Line>): ReadonlyArray<Choice> => {
+  const others = A.filter(
+    all,
+    (entry) => entry.sku === target.sku && entry.line !== target.line && entry.unit !== "length"
+  )
+  const metres = A.filter(others, (entry) => entry.unit === "m").length
+  const total = others.length
+  const suggested = total > 0 && metres * 2 > total
+  return [
+    suggested
+      ? Choice.make({
+          value: "m",
+          label: "m",
+          suggested,
+          note: O.some(`as ${metres} of ${total} lines with this SKU say`)
+        })
+      : Choice.make({ value: "m", label: "m" }),
+    Choice.make({ value: "pcs", label: "pcs" })
+  ]
+})
+
+/** The region's rows: one per line that needs the person, for the jobs that are not left out. */
+export const questionRows = dual<
+  (leftOut: ReadonlyArray<string>) => (jobs: ReadonlyArray<Job>) => ReadonlyArray<ReviewRow>,
+  (jobs: ReadonlyArray<Job>, leftOut: ReadonlyArray<string>) => ReadonlyArray<ReviewRow>
+>(2, (jobs, leftOut) =>
+  pipe(
+    jobs,
+    A.filter((job) => !A.contains(leftOut, job.code)),
+    A.flatMap((job) => job.lines),
+    A.flatMap((entry) =>
+      O.match(entry.problem, {
+        onNone: A.empty<ReviewRow>,
+        onSome: (problem) => [
+          ReviewRow.make({
+            id: `line-${entry.line}`,
+            line: entry.line,
+            cells: { material: entry.material, job: entry.job, sku: entry.sku, qty: entry.qty, unit: entry.unit },
+            standing: ReviewRow.standingOf(O.some(problem))
+          })
+        ]
+      })
+    )
+  )
+)
+
+/** The page's own check of a line after the person typed or picked a value: the same rule the server would run. */
+export function recheckLine(input: { readonly cells: Readonly<Record<string, string>> }): O.Option<Problem> {
+  const { cells } = input
+  if (!O.exists(R.get(cells, "sku"), (sku) => A.contains(knownSkus, sku)))
+    return Problem.makeOption({ kind: "stock", answer: { kind: "Type", column: "sku" }, ask: O.some("Type a SKU") })
+  if (!O.exists(R.get(cells, "qty"), (qty) => /^\d+(\.\d+)?$/.test(qty)))
+    return Problem.makeOption({ kind: "comma", answer: { kind: "Type", column: "qty" } })
+  if (!O.exists(R.get(cells, "unit"), (unit) => A.contains(["m", "pcs", "kg", "L"], unit)))
+    return Problem.makeOption({ kind: "unit", answer: { kind: "Type", column: "unit" } })
+  return O.none()
+}
+
+/** Whether the person's decision settles a line's question, and how: the page counts from this, not the region. */
+const answerOf: {
+  (decision: O.Option<ReviewDecision>): (entry: Line) => "Open" | "Answered" | "Out"
+  (entry: Line, decision: O.Option<ReviewDecision>): "Open" | "Answered" | "Out"
+} = dual(2, (entry: Line, decision: O.Option<ReviewDecision>): "Open" | "Answered" | "Out" =>
+  O.match(entry.problem, {
+    onNone: () => "Answered",
+    onSome: (problem) =>
+      O.match(decision, {
+        onNone: () => "Open",
+        onSome: (decision) => {
+          if (decision.place.kind === "LeftOut") return "Out"
+          const column = O.match(Problem.columnOf(problem), { onNone: () => "", onSome: identity })
+          if (A.contains(decision.accepted, column)) return "Answered"
+          return O.match(R.get(decision.edits, column), {
+            onNone: () => "Open",
+            onSome: (typed) => {
+              const cells = {
+                material: entry.material,
+                job: entry.job,
+                sku: entry.sku,
+                qty: entry.qty,
+                unit: entry.unit,
+                [column]: typed
+              }
+              return O.match(recheckLine({ cells }), { onNone: () => "Answered", onSome: () => "Open" })
+            }
+          })
+        }
+      })
+  })
+)
+
+const JobStatus = LiteralKit(["Ready", "Waiting", "Out"]).pipe(
+  $I.annotate("JobStatus", { description: "Where a job stands after reviewing its lines" })
+)
+
+/** What will happen to a job when the person imports the file. */
+export class JobReview extends S.Opaque<JobReview, { readonly brand: unique symbol }>()(
+  S.Struct({
+apps/inventory/src/web/Gallery/JobsTable.rules.ts:7:import type { JobReview } from "@inventory/review/fixtures/jobs"
+apps/inventory/src/web/Gallery/JobsReview.rules.ts:7:import { JobReview } from "@inventory/review/fixtures/jobs"
+apps/inventory/src/web/Gallery/JobsReview.data.ts:7:import { makeJobs } from "@inventory/review/fixtures/jobs"
+apps/inventory/src/web/Gallery/JobsReview.component.tsx:16:import type { JobReview } from "@inventory/review/fixtures/jobs"
+apps/inventory/src/web/Gallery/JobsReview.atoms.ts:13:import { lineColumns, lineKinds, questionRows, recheckLine, reviewJobs } from "@inventory/review/fixtures/jobs"
+apps/inventory/src/web/Gallery/JobsTableCell.component.tsx:7:import type { JobReview } from "@inventory/review/fixtures/jobs"
+packages/review/test/Draft/Review.test.ts:89:} from "@inventory/review/fixtures/jobs"
+        Problem.makeOption({ kind: kind.id, answer: { kind: "Type", column: "name" }, tone: O.some("Blocker") })
+      )
+    })
+    at.registry.set(at.rowSource, [blocker])
+    expect(at.registry.get(at.region.filter)).toBe("Cannot")
+    const opening = at.registry.get(at.region.opened)
+    expect(opening).toEqual(O.some({ filter: "Cannot", needs: 0, decisions: 0 }))
+    expect(A.map(at.registry.get(at.region.list), (view) => view.row.id)).toEqual(["blocker"])
+    at.regionTable.run(Action.cases.Edit.make({ rowId: blocker.id, column: "name", value: "After" }), O.none())
+    expect(at.registry.get(at.region.counts)).toMatchObject({ blocked: 0, ready: 1 })
+    expect(at.registry.get(at.region.filter)).toBe("Cannot")
+    expect(at.registry.get(at.region.opened)).toBe(opening)
+    const ready = onPage({ kinds: [], rows: [ReviewRow.make({ id: "ready", line: 2, cells: {} })] })
+    expect(ready.registry.get(ready.region.filter)).toBe("All")
+    expect(ready.registry.get(ready.region.opened)).toEqual(O.some({ filter: "All", needs: 0, decisions: 0 }))
+    passFrames()
+  })
+
+  it("counts two opening decisions and three live decisions after a proposal group is split", () => {
+    const groupRows = A.take(
+      A.filter(startWorld.rows, (row) =>
+        O.exists(ReviewRow.problemOf(row), (problem) =>
+          O.exists(Problem.fixOf(problem), (fix) => O.contains(fix.group, "unit:each"))
+        )
+      ),
+      2
+    )
+    const standalone = ReviewRow.make({
+      id: "standalone",
+      line: 200,
+      cells: {},
+      standing: ReviewRow.standingOf(Problem.makeOption({ kind: "unit" }))
+    })
+    const at = onPage({ kinds: startWorld.kinds, rows: [...groupRows, standalone] })
+    const opening = at.registry.get(at.region.opened)
+    expect(opening).toEqual(O.some({ filter: "Needs", needs: 3, decisions: 2 }))
+    expect(at.registry.get(at.region.left)).toBe(2)
+
+    at.region.change(() => ({ split: HashSet.make("unit:each") }))
+    expect(at.registry.get(at.region.left)).toBe(3)
+    expect(at.registry.get(at.region.opened)).toBe(opening)
+  })
+
+  it.effect(
+    "selects the three layouts at the existing breakpoints",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const width = window.innerWidth
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          window.innerWidth = width
+        })
+      )
+      for (const [pixels, layout] of [
+        [1357, "Wide"],
+        [1356, "Medium"],
+        [1024, "Medium"],
+    expect(at.registry.get(queue.place)).toMatchObject({ at: 0, shown: 12 })
+    expect(at.registry.get(queue.card).key).toBe("b1")
+
+    at.region.change(() => ({ picked: O.some("Needs") }))
+    expect(at.registry.get(queue.place)).toMatchObject({ at: 0, shown: 12 })
+    expect(at.registry.get(queue.card).key).toBe("n1")
+  })
+})
+
+describe("a press handed on as one act", () => {
+  /** The sample's group of unit spellings that mean each. */
+  const eachGroup = (at: ReturnType<typeof world>) => {
+    const group = A.findFirst(
+      waitingGroups({ views: at.registry.get(at.region.views), kind: O.none() }),
+      (candidate) => candidate.id === "unit:each"
+    )
+    assertTrue(O.isSome(group))
+    return group.value
+  }
+
+  it("hands a group accept on once, as one group act naming its 9 rows under one step, and writes no decisions", () => {
+    const at = onPage({ ...startWorld, keeps: false })
+    const start = at.registry.get(at.region.input.decisions)
+    const group = eachGroup(at)
+    expect(group.rowIds).toHaveLength(9)
+
+    at.regionTable.run(Action.cases.AcceptGroup.make({ groupId: group.id, except: [] }), O.none())
+
+    expect(at.acts).toHaveLength(1)
+    const act = at.acts[0]
+    assertDefined(act)
+    assertTrue(Act.guards.Group(act))
+    expect(Step.is(act.step)).toBe(true)
+    expect(act.count).toBe(9)
+    expect(act.label).toBe("9 fixes accepted")
+    // One part: every row got the same patch, the proposed unit accepted, with no undone rule fix to put back.
+    const parts: ReadonlyArray<ActPart> = [
+      ActPart.make({ patch: { kind: "Accept", column: "unit", lift: false }, rows: group.rowIds })
+    ]
+    expect(act.parts).toEqual(parts)
+    // The caller's decisions are the caller's: the region handed the state on and wrote nothing itself.
+    expect(at.registry.get(at.held)).toBe(start)
+    expect(at.registry.get(at.region.input.decisions)).toBe(start)
+    expect(at.told).toHaveLength(1)
+  })
+
+  it("hands on one group act for the safe rows of a kind and leaves its guess undecided", () => {
+    const kind = ProblemKind.make({ id: "unit", label: "Unit", tone: "Decision", fixable: true })
+    const proposal: {
+      (line: number, column: string, confidence: "High" | "Low"): (id: string) => ReviewRow
+      (id: string, line: number, column: string, confidence: "High" | "Low"): ReviewRow
+    } = dual(4, (id: string, line: number, column: string, confidence: "High" | "Low"): ReviewRow => {
+      const fix = Fix.make({
+        kind: kind.id,
+        column,
+        to: "after",
+        by: O.some(confidence === "High" ? "Rule" : "Model"),
+        confidence: O.some(confidence),
+        why: Why.make({ basis: "The fixture offers an answer." })
+      })
+      return ReviewRow.make({
+        id,
+        line,
+        cells: { name: id, unit: "before", cost: "before" },
+        applied: confidence === "High" ? [fix] : [],
+        standing: ReviewRow.standingOf(
+---
+type: Guide
+title: The reference point
+description: "Where an agent from another project reads this repository: the branch `reference`, the last commit whose push run of main passed, which CI advances after a passing run and which a ruleset protects from deletion and rewrites."
+tags: [tooling, reference]
+---
+
+# The reference point
+
+What is where, generated from the structure (each module kind with the one file to copy and the laws that hold it,
+and the standards), is [the map](map.md).
+
+Read this repository at the branch **`reference`**, not at `main`. It is the last commit of `main` whose push run of
+CI passed, every job of it: `main` can be red for the minutes between a merge and its fix, and `reference` is not.
+
+```bash
+git clone -b reference https://github.com/beep-effect/inventory-import.git
+git fetch origin reference   # in a clone you have, to bring it up to date
+```
+
+If you make a feature branch from this checkout and open a pull request, follow the
+[first-push instructions for a fresh HTTPS clone](publication.md#first-push-from-a-fresh-https-clone).
+
+## What moves it
+
+After a push run of `main` passes, `.github/workflows/reference.yml` runs `bun run beep ci reference
+<commit>`, which moves the branch forward to the commit that run checked:
+
+- the first time, it makes the branch at that commit;
+- when the branch is behind the commit, it moves it there, by a push that is never forced;
+- when the branch already holds the commit (an older commit's run that passed after a newer one's), it stays;
+- when `main`'s history does not hold the commit, or the branch was moved off `main`'s history, it refuses and the
+  job fails.
+
+A failed or cancelled run moves nothing: the workflow's one job runs only when CI's run concluded `success`.
+
+## Who else may push it
+
+No one should. The ruleset "reference point" in `packages/infra/src/GitHub.stack.ts` refuses the branch's deletion and
+every rewrite to everyone, an admin too, with no bypass, so the branch only moves forward. It does not refuse a push
+forward: GitHub refused GitHub Actions as the ruleset's one bypass before the repository moved to the organization, so
+someone with write access could move the branch to a commit of `main` that CI did not pass. Only the workflow is
+meant to move it. The ruleset is live. Decisions: [the reference point is the branch
+`reference`](../explorations/ideal-architecture/decisions/2026-12-01-the-reference-point-is-the-branch-reference.md),
+and [it moves forward only](../explorations/ideal-architecture/decisions/2026-12-03-the-reference-point-moves-forward-only.md).
+[exit 0]
+$ printf '%s\n' 'Scope decision: use the fabrication review fixture, where pcs is a supported unit. The catalog model and database support EA, BX, KG, M and L. A catalog-wide unit change would expand the trial.' 'Skipped by trial constraints: git mutations, publishing, history, assistance, delegation, check, check:changed, check:full, prove, mutants and heavy repository-wide checks.' >> ../rule-transcript.txt
+rg -n 'import \{.*Problem|Problem.value|CellValue.rules|cellValue|currentText|acceptedValue' packages/review/test/Region/ReviewRegion.atoms.test.ts | sed -n '1,45p'
+rg -n 'bun run beep laws (imports|empty-checks|switch)' docs/laws.md | sed -n '1,20p'
+sed -n '440,456p' packages/tooling/tool/cli/src/commands/Laws/Laws.command.ts
+rg -n 'worktree|git' packages/tooling/tool/cli/src/commands/Laws/IdiomRules.check.ts
+Scope decision: use the fabrication review fixture, where pcs is a supported unit. The catalog model and database support EA, BX, KG, M and L. A catalog-wide unit change would expand the trial.
+Skipped by trial constraints: git mutations, publishing, history, assistance, delegation, check, check:changed, check:full, prove, mutants and heavy repository-wide checks.
+79:import { Problem } from "@inventory/review/Region/values/Problem.value"
+80:import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
+515:  files that scan a file's bytes. Given files (`bun run beep laws empty-checks <file>…`), each reads only those, and
+545:- **No switch statement** in JavaScript, TypeScript or JSDoc examples. `bun run beep laws switch` reports
+
+/**
+ * `laws empty-checks [file...]`: every emptiness test is a predicate of effect/Array or effect/String (I2). Given files
+ * it reads only those, which is how an edit is answered at once.
+ *
+ * @category programs
+ */
+export const emptyChecksCommand = Command.make("empty-checks", { files }, (flags) =>
+  Effect.flatMap(emptyChecks(flags.files), emit(emptyChecksSentence))
+).pipe(
+  Command.withDescription(
+    'Every emptiness test is a predicate of effect/Array or effect/String, never .length against zero or ""'
+  ),
+  example({ does: "Checks that every emptiness test is an effect/Array or effect/String predicate" })
+)
+
+/**
+[exit 1]
+$ patch -p0 <<'PATCH'
+--- packages/review/test/Region/ReviewRegion.atoms.test.ts
++++ packages/review/test/Region/ReviewRegion.atoms.test.ts
+@@ -1283,6 +1283,17 @@
+     const group = eachGroup(at)
+     expect(group.rowIds).toHaveLength(9)
+
++    const pieces = A.findFirst(startWorld.rows, (row) => row.cells.unit === "pieces")
++    assertTrue(O.isSome(pieces))
++    expect(group.rowIds).toContain(pieces.value.id)
++    expect(pieces.value.applied).toEqual([])
++    expect(O.flatMap(ReviewRow.problemOf(pieces.value), Problem.fixOf)).toMatchObject(
++      O.some({
++        to: "pcs",
++        by: O.some("Rule")
++      })
++    )
++
+     at.regionTable.run(Action.cases.AcceptGroup.make({ groupId: group.id, except: [] }), O.none())
+PATCH
+(cd packages/review && bun run test test/Region/ReviewRegion.atoms.test.ts -t 'hands a group accept on once')
+patching file packages/review/test/Region/ReviewRegion.atoms.test.ts
+Hunk #1 succeeded at 1283 with fuzz 1.
+$ vitest run test/Region/ReviewRegion.atoms.test.ts -t "hands a group accept on once"
+
+ RUN  v5.1.2 ./packages/review
+
+ ❯ test/Region/ReviewRegion.atoms.test.ts (42 tests | 1 failed | 41 skipped) 56ms
+   ❯ a press handed on as one act (4)
+     × hands a group accept on once, as one group act naming its 9 rows under one step, and writes no decisions 55ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/Region/ReviewRegion.atoms.test.ts > a press handed on as one act > hands a group accept on once, as one group act naming its 9 rows under one step, and writes no decisions
+AssertionError: Expected values to be strictly equal:
+
+false !== true
+
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ test/Region/ReviewRegion.atoms.test.ts:1287:5
+    1285|
+    1286|     const pieces = A.findFirst(startWorld.rows, (row) => row.cells.uni…
+    1287|     assertTrue(O.isSome(pieces))
+       |     ^
+    1288|     expect(group.rowIds).toContain(pieces.value.id)
+    1289|     expect(pieces.value.applied).toEqual([])
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 41 skipped (42)
+   Start at  06:32:10
+   Duration  1.07s (transform 62%, import 32%, tests 6%)
+
+error: script "test" exited with code 1
+[exit 1]
+$ patch -p0 <<'PATCH'
+--- packages/review/test/fixtures/fabrication.ts
++++ packages/review/test/fixtures/fabrication.ts
+@@ -609,7 +609,7 @@
+       }
+       Role.match(role, {
+         Each: () => {
+-          cells.unit = rank < 6 ? "ea" : "each"
++          cells.unit = rank < 6 ? "ea" : rank < 8 ? "each" : "pieces"
+           problem = Problem.makeOption({
+             kind: "unit",
+             answer: { kind: "Fix", column: O.some("unit"), fix: eachFix(cells.unit) }
+PATCH
+node_modules/.bin/oxfmt --check packages/review/test/fixtures/fabrication.ts packages/review/test/Region/ReviewRegion.atoms.test.ts
+patching file packages/review/test/fixtures/fabrication.ts
+Hunk #1 succeeded at 612 (offset 3 lines).
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 4ms on 2 files using 48 threads.
+[exit 0]
+$ (cd packages/review && bun run test test/Region/ReviewRegion.atoms.test.ts test/Region/ReviewRegion.render.test.ts test/Draft/Review.test.ts)
+$ vitest run test/Region/ReviewRegion.atoms.test.ts test/Region/ReviewRegion.render.test.ts test/Draft/Review.test.ts
+
+ RUN  v5.1.2 ./packages/review
+
+ ❯ test/Draft/Review.test.ts (75 tests | 1 failed) 383ms
+   ❯ groups (3)
+     × a group holds one change only, with a count per spelling 8ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/Draft/Review.test.ts > groups > a group holds one change only, with a count per spelling
+AssertionError: expected [ { from: 'ea', count: 6 }, …(2) ] to deeply equal [ { from: 'ea', count: 6 }, …(1) ]
+
+- Expected
++ Received
+
+@@ -2,9 +2,13 @@
+    {
+      "count": 6,
+      "from": "ea",
+    },
+    {
+-     "count": 3,
++     "count": 2,
+      "from": "each",
++   },
++   {
++     "count": 1,
++     "from": "pieces",
+    },
+  ]
+
+ ❯ test/Draft/Review.test.ts:817:39
+    815|     const firstGroup = A.head(groups)
+    816|     assertTrue(O.isSome(firstGroup), "expected a present test value")
+    817|     expect(firstGroup.value.variants).toEqual([
+       |                                       ^
+    818|       { from: "ea", count: 6 },
+    819|       { from: "each", count: 3 }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  1 failed | 126 passed (127)
+   Start at  06:32:27
+   Duration  2.06s (tests 41%, transform 34%, import 25%)
+
+error: script "test" exited with code 1
+[exit 1]
+$ bun run beep laws empty-checks packages/review/test/fixtures/fabrication.ts packages/review/test/Region/ReviewRegion.atoms.test.ts
+$ bun run packages/tooling/tool/cli/src/bin.main.ts -- laws empty-checks packages/review/test/fixtures/fabrication.ts packages/review/test/Region/ReviewRegion.atoms.test.ts
+empty-checks:check OK  every emptiness test is a predicate of effect/Array or effect/String (.agents/, .codex/, vendor/ and the kit's hashed files are not read)
+[exit 0]
+$ patch -p0 <<'PATCH'
+--- packages/review/test/Draft/Review.test.ts
++++ packages/review/test/Draft/Review.test.ts
+@@ -817,4 +817,5 @@
+     expect(firstGroup.value.variants).toEqual([
+       { from: "ea", count: 6 },
+-      { from: "each", count: 3 }
++      { from: "each", count: 2 },
++      { from: "pieces", count: 1 }
+     ])
+PATCH
+rg -n 'each.{0,35}(3|three)|(3|three).{0,35}"each"' packages/review/test apps/inventory/test | sed -n '1,30p'
+rg -n 'Command.make\("(imports|switch|test-bodies|doc-categories)"' packages/tooling/tool/cli/src/commands/Laws/Laws.command.ts
+patching file packages/review/test/Draft/Review.test.ts
+Hunk #1 succeeded at 817 with fuzz 1.
+packages/review/test/SavedProgress/StoredKeys.test.ts:171:  '{"version":2,"step":"review","file":{"name":"items_messy.xlsx","size":1797,"lastModified":1763000000000,"sheet":"Inventory"},"unticked":{"unit:each":["row-6","row-7"]},"decided":3,"needed":7,"savedAt":"2026-11-29T12:00:00.000Z"}'
+packages/review/test/SavedProgress/StoredKeys.test.ts:175:  '{"version":1,"step":"review","file":{"name":"items_messy.xlsx","size":1797,"lastModified":1763000000000,"sheet":"Inventory"},"review":{"decisions":{"row-2":{"edits":{"qty":"2000"}},"row-3":{"kept":true,"accepted":["sku"]},"row-4":{"out":true,"reverted":["unit"]},"row-5":{"out":true,"kept":true}},"undo":[{"label":"1 fix accepted","before":[["row-3",null],["row-4",{"kept":true}]],"focus":"row-3"}],"redo":[{"label":"1 row left out","before":[["row-5",null]],"focus":null}]},"unticked":{"unit:each":["row-6","row-7"]},"decided":3,"needed":7,"savedAt":"2026-11-29T12:00:00.000Z"}'
+packages/review/test/SavedProgress/SavedProgress.test.ts:157:      const unticked = { "unit:each": ["row-1", "row-3"], "cost:30.46": ["row-2"] }
+packages/review/test/Draft/Review.test.ts.orig:819:      { from: "each", count: 3 }
+apps/inventory/test/server/Pwned.test.ts:25:const breached = "password1234"
+apps/inventory/test/server/WriteLimits.slow.test.ts:219:/** What a judgement of the whole file read: each row's SKU, one stored item, and three created items a row. */
+apps/inventory/test/server/WriteLimits.slow.test.ts:241:// Written as JSON inside JSON, a quote and a backslash are four bytes each; "é" is two and "木" three, as UTF-8.
+640:export const importsCommand = Command.make("imports", { write, check, files }, (flags) =>
+960:export const docCategoriesCommand = Command.make("doc-categories", docLawFlags, docLaw("doc-categories")).pipe(
+1555:const switchCommand = Command.make("switch", {}, () =>
+1851:export const testBodiesCommand = Command.make("test-bodies", {}, () =>
+[exit 0]
+$ find packages/review/test -name '*.orig' -print
+rm -f packages/review/test/Draft/Review.test.ts.orig packages/review/test/Region/ReviewRegion.atoms.test.ts.orig packages/review/test/fixtures/fabrication.ts.orig
+bun run beep laws imports --check packages/review/test/fixtures/fabrication.ts packages/review/test/Region/ReviewRegion.atoms.test.ts packages/review/test/Draft/Review.test.ts
+packages/review/test/Draft/Review.test.ts.orig
+packages/review/test/Region/ReviewRegion.atoms.test.ts.orig
+packages/review/test/fixtures/fabrication.ts.orig
+$ bun run packages/tooling/tool/cli/src/bin.main.ts -- laws imports --check packages/review/test/fixtures/fabrication.ts packages/review/test/Region/ReviewRegion.atoms.test.ts packages/review/test/Draft/Review.test.ts
+check-imports OK  0 files, every import by the path and the name its standard gives it
+[exit 0]
+$ sed -n '625,662p' packages/tooling/tool/cli/src/commands/Laws/Laws.command.ts
+sed -n '108,148p' packages/tooling/tool/cli/src/commands/Laws/IdiomRules.check.ts
+rg -n 'import (\{|type)|checkImport' packages/tooling/tool/cli/src/commands/Laws/Imports.check.ts -m 6
+node_modules/.bin/oxfmt --check packages/review/test/fixtures/fabrication.ts packages/review/test/Region/ReviewRegion.atoms.test.ts packages/review/test/Draft/Review.test.ts
+(cd packages/review && bun run test test/Region/ReviewRegion.atoms.test.ts test/Region/ReviewRegion.render.test.ts test/Draft/Review.test.ts)
+  Command.withDescription("Checks that each declaration takes its name from its package composer"),
+  examples([
+    { does: "Checks source declarations in every owned workspace" },
+    { words: "--write", does: "Repairs mechanical naming changes" },
+    { words: "--write --tests", does: "Converts test calls of the old composer" },
+    { words: "--census", does: "Counts names and missing composers across workspaces" }
+  ])
+)
+
+/**
+ * `laws imports [--write] [files]`: every Effect import from its own path under its own name, and every path and React
+ * import as the standard "Imports" writes it.
+ *
+ * @category programs
+ */
+export const importsCommand = Command.make("imports", { write, check, files }, (flags) =>
+  Effect.flatMap(
+    Effect.promise(() => import("./EffectImports.check.ts")),
+    ({ effectImports }) =>
+      Effect.flatMap(effectImports(flags.files, flags.write), emit(EffectImportsFinding.effectImportsSentence))
+  )
+).pipe(
+  Command.withShortDescription("Every Effect import comes from its module's own path under its one name"),
+  Command.withDescription(
+    "Every Effect import comes from its module's own path under its one name (`imports:fix` repairs code)"
+  ),
+  examples([
+    { does: "Checks that every Effect import comes from its module's own path under its one name" },
+    { words: "--write", does: "Repairs the imports that can be repaired mechanically, then checks" }
+  ])
+)
+
+/**
+ * `laws internals`: each place a workspace breaks a rule of the standard "Public surface and internals". It refuses each
+ * break in an owned file.
+ *
+ * @category programs
+ */
+      reason:
+        "a Uint8Array of a file's bytes, which effect/Array does not cover; copying it into a list would slow every read (Benjamin, 2026-11-29)"
+    }
+  ]
+}
+
+/**
+ * `laws empty-checks [file...]`: over the files named, or every file when none is.
+ *
+ * @category programs
+ */
+export const emptyChecks = (only: ReadonlyArray<string>) => listedLawOf({ spec: emptyChecksSpec, only })
+/**
+ * `laws module-headers [file...]`: over the files named, or every file when none is.
+ *
+ * @category programs
+ */
+export const moduleHeaders = (only: ReadonlyArray<string>) => listedLawOf({ spec: moduleHeadersSpec, only })
+
+/**
+ * `laws native-arrays [file...]`: over the files named, or every file when none is.
+ *
+ * @category programs
+ */
+export const nativeArrays = (only: ReadonlyArray<string>) => listedLawOf({ spec: nativeArraysSpec, only })
+
+/**
+ * The lines `laws empty-checks` prints.
+ *
+ * @category formatting
+ */
+export const emptyChecksSentence = listedSentence(emptyChecksSpec)
+/**
+ * The lines `laws module-headers` prints.
+ *
+ * @category formatting
+ */
+export const moduleHeadersSentence = listedSentence(moduleHeadersSpec)
+/**
+ * The lines `laws native-arrays` prints.
+ *
+rg: packages/tooling/tool/cli/src/commands/Laws/Imports.check.ts: IO error for operation on packages/tooling/tool/cli/src/commands/Laws/Imports.check.ts: No such file or directory (os error 2)
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 4ms on 3 files using 48 threads.
+$ vitest run test/Region/ReviewRegion.atoms.test.ts test/Region/ReviewRegion.render.test.ts test/Draft/Review.test.ts
+
+ RUN  v5.1.2 ./packages/review
+
+
+ Test Files  3 passed (3)
+      Tests  127 passed (127)
+   Start at  06:32:54
+   Duration  1.30s (tests 53%, import 33%, transform 14%)
+
+[exit 0]
+$ rg -n 'only|readFiles|test|count' packages/tooling/tool/cli/src/commands/Laws/EffectImports.check.ts | tail -24
+rg -n 'listedLawOf|candidateFiles' packages/tooling/tool/cli/src/commands/Laws/internal -g '*.ts' | sed -n '1,24p'
+rg -n 'rank < 8|const pieces = A.findFirst|from: "pieces"' packages/review/test/fixtures/fabrication.ts packages/review/test/Region/ReviewRegion.atoms.test.ts packages/review/test/Draft/Review.test.ts
+rg -l '/home/|/run/user/|/tmp/' ../rule-transcript.txt
+105:  ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
+126:      ReadonlyArray<readonly [string, HashSet.HashSet<string>]>,
+130:      if (O.isNone(dir)) return A.empty<readonly [string, HashSet.HashSet<string>]>()
+158:  readonly installed: Installed
+160:  readonly layout: Layout
+162:  readonly codeFiles: ReadonlyArray<string>
+167: * commit under `apps`, `packages`, `scratchpad`, `scripts` and `test` (`.ts`, `.tsx`, `.mts`, `.mjs`) but the vendored ones, the
+210: * `scratchpad`, `scripts` or `test`, with an ending it reads. A file that passes may still be left out, as vendored or not known to git.
+235: * module: a test's relative path into its package's source, written as the package's name, resolves through that
+237: * path without its extension resolves by the bundler's order of extensions. The Effect repair only names, through its
+261:  (at: { readonly file: string; readonly source: string }): ImportsRepaired => {
+269: * Checks every file, or only `only` (paths from the folder the command was started in); `write` repairs code first.
+283:   * import { inGitTree } from "../../../test/support/tree.ts"
+293:  (write: boolean): (self: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<EffectImportsFinding>, RepoError, Repo>
+303:   * import { inGitTree } from "../../../test/support/tree.ts"
+314:  (self: ReadonlyArray<string>, write: boolean): Effect.Effect<ReadonlyArray<EffectImportsFinding>, RepoError, Repo>
+318:    only: ReadonlyArray<string>,
+320:  ): Effect.fn.Return<ReadonlyArray<EffectImportsFinding>, RepoError, Repo> {
+322:    const named = A.map(only, (file) => repo.relative(repo.resolve(file), repo.root))
+325:    const wanted = (file: string) => A.isReadonlyArrayEmpty(named) || A.contains(named, file)
+334:        { readonly problems: ReadonlyArray<EffectImportsFinding>; readonly changed: boolean },
+385:    const wrote: ReadonlyArray<EffectImportsFinding> = write
+388:    return A.isReadonlyArrayNonEmpty(problems)
+389:      ? A.flatten<ReadonlyArray<ReadonlyArray<EffectImportsFinding>>>([
+packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts:1167:export const listedLawOf = (law: {
+packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts:1242:const listedRun = Effect.fn("listed.listedLawOf")(function* (law: {
+packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts:1317:export const listedLaw = (spec: ListedSpec) => listedLawOf({ spec, only: [] })
+packages/review/test/Draft/Review.test.ts:820:      { from: "pieces", count: 1 }
+packages/review/test/fixtures/fabrication.ts:615:          cells.unit = rank < 6 ? "ea" : rank < 8 ? "each" : "pieces"
+packages/review/test/Region/ReviewRegion.atoms.test.ts:1286:    const pieces = A.findFirst(startWorld.rows, (row) => row.cells.unit === "pieces")
+../rule-transcript.txt
+[exit 0]
+$ sed -n '1242,1278p' packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts
+bun run beep laws module-headers packages/review/test/fixtures/fabrication.ts packages/review/test/Region/ReviewRegion.atoms.test.ts packages/review/test/Draft/Review.test.ts
+bun run beep laws empty-checks packages/review/test/fixtures/fabrication.ts packages/review/test/Region/ReviewRegion.atoms.test.ts packages/review/test/Draft/Review.test.ts
+const listedRun = Effect.fn("listed.listedLawOf")(function* (law: {
+  readonly spec: ListedSpec
+  readonly only: ReadonlyArray<string>
+  readonly changed: O.Option<ReadonlyArray<string>>
+}): Effect.fn.Return<ReadonlyArray<ListedFinding>, RepoError, Repo> {
+  const { spec, only, changed } = law
+  const repo = yield* Repo
+  const ledger = O.isSome(spec.ledger) ? yield* readLedger(spec.ledger.value) : Result.succeed<Ledger>({})
+  if (Result.isFailure(ledger)) return refusedWith([ListedFinding.cases.Ledger.make({ said: ledger.failure })])
+  const listed = yield* listedFiles(spec)
+  if (Result.isFailure(listed)) return refusedWith([ListedFinding.cases.Unlisted.make({ why: listed.failure })])
+  const { named, files, held } = scopeOf({
+    changed,
+    listed: listed.success,
+    only: A.map(only, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root))
+  })
+  const found = yield* Effect.forEach(
+    files,
+    (file) =>
+      Effect.map(repo.text(repo.join(repo.root, file)), (source): ReadonlyArray<ListedFinding> => {
+        const read = readListed({ file, source }, spec.offsets)
+        return LawRead.$match(read, {
+          Stopped: ({ line, unread }) =>
+            A.of(ListedFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) })),
+          Read: ({ found }) => {
+            const excepted = exceptedIn(spec)(file)
+            if (A.length(found) < excepted) {
+              return A.of(
+                ListedFinding.cases.Ledger.make({
+                  said: `${file}  holds ${A.length(found)} places, and its exception in ${spec.check}'s source allows ${excepted}: lower the exception to what it holds`
+                })
+              )
+            }
+            const locations = () =>
+              A.map(A.dedupe(found), (line) => ListedFinding.cases.At.make({ place: `${file}:${line}` }))
+            return O.match(standingOf(ledger.success, { file, now: A.length(found) - excepted }), {
+              onNone: () => (A.length(found) === excepted ? [] : locations()),
+$ bun run packages/tooling/tool/cli/src/bin.main.ts -- laws module-headers packages/review/test/fixtures/fabrication.ts packages/review/test/Region/ReviewRegion.atoms.test.ts packages/review/test/Draft/Review.test.ts
+module-headers:check OK  every module opens with a JSDoc header closed by @packageDocumentation, every source module has one, and a blank line follows it (.agents/, .codex/, vendor/ and the kit's hashed files are not read)
+$ bun run packages/tooling/tool/cli/src/bin.main.ts -- laws empty-checks packages/review/test/fixtures/fabrication.ts packages/review/test/Region/ReviewRegion.atoms.test.ts packages/review/test/Draft/Review.test.ts
+empty-checks:check OK  every emptiness test is a predicate of effect/Array or effect/String (.agents/, .codex/, vendor/ and the kit's hashed files are not read)
+[exit 0]
+$ printf '%s\n' 'Final outcome: the fabrication sample now offers pieces → pcs through the existing high-confidence unit rule. The group still has nine rows: six ea, two each and one pieces. The regression checks the original text, pending rule fix, group membership and group acceptance action.' 'Verification: 127 tests passed in three scoped files. Formatting passed for the three edited files. Named module-headers and empty-checks commands exited 0. The imports command reported zero files and did not verify the edits.' 'Incomplete: no catalog or database behavior was added, and no browser session was run.' >> ../rule-transcript.txt
+if rg -q '/home/[[:alnum:]_.-]+/|/run/user/[[:digit:]]+/' ../rule-transcript.txt; then
+  printf '%s\n' 'Private path found in transcript.'
+  exit 1
+fi
+printf '%s\n' 'No private filesystem paths found in transcript.'
+Final outcome: the fabrication sample now offers pieces → pcs through the existing high-confidence unit rule. The group still has nine rows: six ea, two each and one pieces. The regression checks the original text, pending rule fix, group membership and group acceptance action.
+Verification: 127 tests passed in three scoped files. Formatting passed for the three edited files. Named module-headers and empty-checks commands exited 0. The imports command reported zero files and did not verify the edits.
+Incomplete: no catalog or database behavior was added, and no browser session was run.
+No private filesystem paths found in transcript.
+[exit 0]
