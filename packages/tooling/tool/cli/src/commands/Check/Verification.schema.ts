@@ -74,7 +74,7 @@ export class VerificationDomain extends S.Opaque<VerificationDomain, { readonly 
 
 export declare namespace VerificationDomain {
   /**
-   * The package's test/verification.json.
+   * The package's verification declaration.
    *
    * @category models
    */
@@ -109,7 +109,7 @@ export type VerificationFolders = typeof VerificationFolders.Type
 
 export declare namespace VerificationFolders {
   /**
-   * The folders as listed in verification/domains.json.
+   * The enrolled workspace folders.
    *
    * @category models
    */
