@@ -321,10 +321,9 @@ export const itemIdOf = (instance: ItemInstance): ItemId => {
     ""
   )
   // The variant's two top bits are 10: the digit is 8, 9, a or b, chosen by the hashed digit's two low bits.
-  const digits = (start: number, end: number): string => Str.slice(hex, start, end)
-  const variant = (8 + (Number.parseInt(digits(16, 17), 16) % 4)).toString(16)
+  const variant = (8 + (Number.parseInt(Str.slice(hex, 16, 17), 16) % 4)).toString(16)
   return ItemId.make(
-    `${digits(0, 8)}-${digits(8, 12)}-4${digits(13, 16)}-${variant}${digits(17, 20)}-${digits(20, 32)}`
+    `${Str.slice(hex, 0, 8)}-${Str.slice(hex, 8, 12)}-4${Str.slice(hex, 13, 16)}-${variant}${Str.slice(hex, 17, 20)}-${Str.slice(hex, 20, 32)}`
   )
 }
 
