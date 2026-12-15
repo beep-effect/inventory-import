@@ -1,6 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
 
 import { ConfigMigrationError, VersionAccess } from "@beep/config-file/ConfigMigration"
 
@@ -36,10 +35,9 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, never> {
     for (const version of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
       const error = ConfigMigrationError.make({ version, migration: "edge", phase: "Apply", cause: "failure" })
-      const encoded = yield* S.encodeEffect(ConfigMigrationError)(error)
-      const argument = S.toEquivalence(ConfigMigrationError)
-      const value = yield* S.decodeEffect(ConfigMigrationError)(encoded)
-      assert.isTrue(argument(value, error))
+      const encoded = yield* ConfigMigrationError.encodeEffect(error)
+      const value = yield* ConfigMigrationError.decodeEffect(encoded)
+      assert.isTrue(ConfigMigrationError.equivalence(value, error))
     }
   })
 )

@@ -41,19 +41,8 @@ export interface ConfigSource<A> {
  *
  * @category models
  */
-export type NonEmptySources<A> = readonly [ConfigSource<A>, ...Array<ConfigSource<A>>]
+export type NonEmptySources<A> = A.NonEmptyReadonlyArray<ConfigSource<A>>
 
-/**
- * Strategy for combining several {@link ConfigSource} entries into one value.
- *
- * **Details**
- *
- * Sources arrive in priority order, highest first. The list is non-empty by construction (the empty case is the
- * pipeline's concern and raises `ConfigFileNotFoundError` before a strategy is ever consulted), so a strategy cannot
- * fail.
- *
- * @category models
- */
 export interface MergeStrategy<A> {
   /** The strategy's name, reported on the `Resolved` event. */
   readonly name: string
@@ -84,6 +73,10 @@ const layeredMerge = <A>(): MergeStrategy<A> => ({
  * deep-merged, higher priority winning).
  *
  * **Details**
+ *
+ * A strategy combines several {@link ConfigSource} entries into one value. Sources arrive in priority order, highest
+ * first. The list is non-empty by construction (the empty case is the pipeline's concern and raises
+ * `ConfigFileNotFoundError` before a strategy is ever consulted), so a strategy cannot fail.
  *
  * Strategies only combine sources; the walk up the directory tree belongs to the `upwardWalk` resolver.
  *

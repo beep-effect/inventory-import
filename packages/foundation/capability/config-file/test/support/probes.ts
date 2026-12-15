@@ -5,7 +5,6 @@
  */
 
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 
 import type { ConfigResolver } from "@beep/config-file/ConfigResolver"
 
@@ -15,7 +14,7 @@ import type { ConfigResolver } from "@beep/config-file/ConfigResolver"
  * @category utilities
  */
 export const probeOf = <R>(resolver: ConfigResolver<R>) =>
-  Effect.flatten(Effect.fromOption(O.fromUndefinedOr(resolver.resolveProbe)))
+  Effect.fromNullishOr(resolver.resolveProbe).pipe(Effect.flatten)
 
 /**
  * The resolver's `resolveMatch`, run; a resolver without one fails with `NoSuchElementError`.
@@ -23,4 +22,4 @@ export const probeOf = <R>(resolver: ConfigResolver<R>) =>
  * @category utilities
  */
 export const matchOf = <R>(resolver: ConfigResolver<R>) =>
-  Effect.flatten(Effect.fromOption(O.fromUndefinedOr(resolver.resolveMatch)))
+  Effect.fromNullishOr(resolver.resolveMatch).pipe(Effect.flatten)

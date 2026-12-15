@@ -15,40 +15,43 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 import { fcRuns } from "./support/fcRuns.ts"
 
-class OwnFields extends S.Opaque<OwnFields>()(S.Struct({ constructor: S.String, prototype: S.String })) {}
-class OwnDocument extends S.Opaque<OwnDocument>()(
-  S.Struct({ constructor: S.String, prototype: S.String, port: S.Finite, section: OwnFields })
-) {}
+const OwnFields = S.Struct({ constructor: S.String, prototype: S.String })
+type OwnFields = typeof OwnFields.Type
+const OwnDocument = S.Struct({ constructor: S.String, prototype: S.String, port: S.Finite, section: OwnFields })
+type OwnDocument = typeof OwnDocument.Type
 
 const required: unique symbol = Symbol("required")
 const higherOnly: unique symbol = Symbol("higher only")
 const lowerOnly: unique symbol = Symbol("lower only")
 const nested: unique symbol = Symbol("nested")
 
-class NestedPriority extends S.Opaque<NestedPriority>()(
-  S.Struct({ priority: S.String, local: S.optionalKey(S.String), fallback: S.optionalKey(S.String) })
-) {}
-class SymbolSection extends S.Opaque<SymbolSection>()(S.Struct({ [nested]: NestedPriority })) {}
-class SymbolDocument extends S.Opaque<SymbolDocument>()(
-  S.Struct({
-    [required]: S.String,
-    [higherOnly]: S.optionalKey(S.String),
-    [lowerOnly]: S.optionalKey(S.String),
-    port: S.Int,
-    section: SymbolSection
-  })
-) {}
+const NestedPriority = S.Struct({
+  priority: S.String,
+  local: S.optionalKey(S.String),
+  fallback: S.optionalKey(S.String)
+})
+type NestedPriority = typeof NestedPriority.Type
+const SymbolSection = S.Struct({ [nested]: NestedPriority })
+type SymbolSection = typeof SymbolSection.Type
+const SymbolDocument = S.Struct({
+  [required]: S.String,
+  [higherOnly]: S.optionalKey(S.String),
+  [lowerOnly]: S.optionalKey(S.String),
+  port: S.Int,
+  section: SymbolSection
+})
+type SymbolDocument = typeof SymbolDocument.Type
 
-class LayeredSection extends S.Opaque<LayeredSection>()(S.Struct({ name: S.String, retries: S.Finite })) {}
-class LayeredDocument extends S.Opaque<LayeredDocument>()(
-  S.Struct({ host: S.String, port: S.Finite, section: LayeredSection })
-) {}
+const LayeredSection = S.Struct({ name: S.String, retries: S.Finite })
+type LayeredSection = typeof LayeredSection.Type
+const LayeredDocument = S.Struct({ host: S.String, port: S.Finite, section: LayeredSection })
+type LayeredDocument = typeof LayeredDocument.Type
 
 describe("MergeStrategy.firstMatch", () => {
   it.effect(
     "returns the value of the first (highest-priority) source",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, never> {
-      const strategy = MergeStrategy.firstMatch<{ port: number }>()
+      const strategy = MergeStrategy.firstMatch<{ readonly port: number }>()
       const value = yield* strategy.resolve([
         { path: "/a/.apprc", resolver: "walk", value: { port: 1 } },
         { path: "/etc/apprc", resolver: "system", value: { port: 2 } }
@@ -192,16 +195,7 @@ describe("MergeStrategy.layeredMerge", () => {
     "copies plain-record own data without reading or invoking inherited accessors",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, never> {
       const inherited = Symbol("inherited accessor")
-      Object.defineProperty(Object.prototype, inherited, {
-        get() {
-          return assert.fail("must not read an inherited getter")
-        },
-        set(_value: unknown) {
-          assert.fail("must not invoke an inherited setter")
-        },
-        configurable: true
-      })
-      try {
+      const check = Effect.gen(function* () {
         const higher: Record<string | symbol, unknown> = { port: 1 }
         const lower: Record<string | symbol, unknown> = { [inherited]: "own data", port: 2 }
         const value = yield* MergeStrategy.layeredMerge<Record<PropertyKey, unknown>>().resolve([
@@ -218,9 +212,22 @@ describe("MergeStrategy.layeredMerge", () => {
         })
         assert.isFalse(R.has(higher, inherited))
         assert.strictEqual(lower[inherited], "own data")
-      } finally {
-        Reflect.deleteProperty(Object.prototype, inherited)
-      }
+      })
+      yield* Effect.acquireUseRelease(
+        Effect.sync(() =>
+          Object.defineProperty(Object.prototype, inherited, {
+            get() {
+              return assert.fail("must not read an inherited getter")
+            },
+            set(_value: unknown) {
+              assert.fail("must not invoke an inherited setter")
+            },
+            configurable: true
+          })
+        ),
+        () => check,
+        () => Effect.sync(() => Reflect.deleteProperty(Object.prototype, inherited))
+      )
     })
   )
 
@@ -341,7 +348,8 @@ describe("MergeStrategy.layeredMerge", () => {
 
 describe("MergeStrategy.layeredMerge: value identity", () => {
   class Doc extends S.Class<Doc, { readonly brand: unique symbol }>("Doc")({ port: S.Finite, host: S.String }) {
-    #secret = "ready"
+    static readonly decodeEffect = S.decodeEffect(this)
+    readonly #secret = "ready"
     get secret(): string {
       return this.#secret
     }
@@ -354,8 +362,8 @@ describe("MergeStrategy.layeredMerge: value identity", () => {
     "preserves the document's class instance and its prototype getters",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, never> {
       const strategy = MergeStrategy.layeredMerge<Doc>()
-      const higher = yield* S.decodeEffect(Doc)({ port: 1, host: "a" })
-      const lower = yield* S.decodeEffect(Doc)({ port: 2, host: "b" })
+      const higher = yield* Doc.decodeEffect({ port: 1, host: "a" })
+      const lower = yield* Doc.decodeEffect({ port: 2, host: "b" })
       const value = yield* strategy.resolve([
         { path: "/a", resolver: "walk", value: higher },
         { path: "/etc", resolver: "system", value: lower }
@@ -371,12 +379,12 @@ describe("MergeStrategy.layeredMerge: value identity", () => {
   it.effect(
     "keeps decoded private-field brands and identity for a single source and nested instances",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, never> {
-      const higher = yield* S.decodeEffect(Doc)({ port: 1, host: "a" })
-      const lower = yield* S.decodeEffect(Doc)({ port: 2, host: "b" })
+      const higher = yield* Doc.decodeEffect({ port: 1, host: "a" })
+      const lower = yield* Doc.decodeEffect({ port: 2, host: "b" })
       const single = yield* MergeStrategy.layeredMerge<Doc>().resolve([{ path: "/a", resolver: "walk", value: higher }])
       assert.strictEqual(single, higher)
       assert.strictEqual(single.secret, "ready")
-      const nested = yield* MergeStrategy.layeredMerge<{ section: Doc }>().resolve([
+      const nested = yield* MergeStrategy.layeredMerge<{ readonly section: Doc }>().resolve([
         { path: "/a", resolver: "walk", value: { section: higher } },
         { path: "/etc", resolver: "system", value: { section: lower } }
       ])
@@ -388,7 +396,7 @@ describe("MergeStrategy.layeredMerge: value identity", () => {
   it.effect(
     "a nested Date is atomic: higher priority wins it whole, never spread",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, never> {
-      const strategy = MergeStrategy.layeredMerge<{ at: Date }>()
+      const strategy = MergeStrategy.layeredMerge<{ readonly at: Date }>()
       const hi = DateTime.toDateUtc(DateTime.makeUnsafe("2020-01-01T00:00:00.000Z"))
       const lo = DateTime.toDateUtc(DateTime.makeUnsafe("2021-01-01T00:00:00.000Z"))
       const value = yield* strategy.resolve([
@@ -407,7 +415,7 @@ describe("MergeStrategy.layeredMerge: value identity", () => {
         a: S.Finite,
         b: S.Finite
       }) {}
-      const strategy = MergeStrategy.layeredMerge<{ db: Section }>()
+      const strategy = MergeStrategy.layeredMerge<{ readonly db: Section }>()
       const value = yield* strategy.resolve([
         { path: "/a", resolver: "walk", value: { db: Section.make({ a: 1, b: 1 }) } },
         { path: "/etc", resolver: "system", value: { db: Section.make({ a: 9, b: 9 }) } }
@@ -420,14 +428,14 @@ describe("MergeStrategy.layeredMerge: value identity", () => {
   it.effect(
     "a nested HashMap is atomic",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, never> {
-      const strategy = MergeStrategy.layeredMerge<{ m: HashMap.HashMap<string, number> }>()
+      const strategy = MergeStrategy.layeredMerge<{ readonly m: HashMap.HashMap<string, number> }>()
       const value = yield* strategy.resolve([
         { path: "/a", resolver: "walk", value: { m: HashMap.make(["k", 1]) } },
         { path: "/etc", resolver: "system", value: { m: HashMap.make(["k", 2], ["extra", 3]) } }
       ])
       assert.isTrue(HashMap.isHashMap(value.m))
-      assertSome(HashMap.get(value.m, "k"), 1)
-      assertNone(HashMap.get(value.m, "extra"))
+      assertSome(value.m.pipe(HashMap.get("k")), 1)
+      assertNone(value.m.pipe(HashMap.get("extra")))
     })
   )
 })

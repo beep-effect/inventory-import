@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
@@ -9,6 +10,7 @@ import * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as PubSub from "effect/PubSub"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 
 import type { ConfigCodec } from "@beep/config-file/ConfigCodec"
 import { ConfigCodecError } from "@beep/config-file/ConfigCodec"
@@ -32,7 +34,7 @@ class AppConfig extends ConfigFile.Service<AppConfig, AppShape>()("test/AppConfi
 
 interface LayerRequest {
   readonly files: MemoryFileSystem.Seed
-  readonly resolvers: ReadonlyArray<ConfigResolver>
+  readonly resolvers: ReadonlyArray<ConfigResolver<FileSystem.FileSystem | Path.Path>>
   readonly validate: O.Option<(value: AppShape) => Effect.Effect<AppShape, ConfigValidationError>>
 }
 
@@ -74,7 +76,6 @@ describe("ConfigFile.load", () => {
         const cfg = yield* AppConfig
         const error = yield* Effect.flip(cfg.load)
         assert.instanceOf(error, ConfigFileNotFoundError)
-        assert.isTrue(S.is(ConfigFileNotFoundError)(error))
         assert.isTrue(ConfigFileNotFoundError.is(error))
         assert.include(error.searched, "explicit", "the error names each tier that was probed")
         assert.deepStrictEqual(error.candidates, ["/app/.apprc"], "one tier name can hide several candidate paths")
@@ -117,7 +118,7 @@ describe("ConfigFile.load", () => {
           "walk:project",
           "the message names the search; the candidates field carries the paths"
         )
-        assert.include(error.message, "5 candidate paths checked")
+        assert.include(error.message, "candidate paths checked: 5")
       })
     )
   })
@@ -144,7 +145,7 @@ describe("ConfigFile.load", () => {
         )
         assert.include(
           error.message,
-          "1 candidate path checked",
+          "candidate paths checked: 1",
           "the message counts only what the candidates field holds"
         )
       })
@@ -174,7 +175,7 @@ describe("ConfigFile.load", () => {
         const cfg = yield* AppConfig
         const error = yield* Effect.flip(cfg.load)
         assert.instanceOf(error, ConfigValidationError)
-        assert.isTrue(S.is(ConfigValidationError)(error))
+        assert.isTrue(ConfigValidationError.is(error))
         const { issue } = error
         assert.notStrictEqual(typeof issue, "string")
         assert.strictEqual(typeof issue, "object", "the schema issue tree survives, not String(ParseError)")
@@ -193,7 +194,7 @@ describe("ConfigFile.load", () => {
         const cfg = yield* AppConfig
         const error = yield* Effect.flip(cfg.load)
         assert.instanceOf(error, ConfigValidationError)
-        assert.isTrue(S.is(ConfigValidationError)(error))
+        assert.isTrue(ConfigValidationError.is(error))
         assertSome(error.path, "/app/.apprc")
       })
     )
@@ -206,7 +207,7 @@ describe("ConfigFile.load", () => {
         const cfg = yield* AppConfig
         const error = yield* Effect.flip(cfg.loadFrom("/nope/.apprc"))
         assert.instanceOf(error, ConfigFileReadError)
-        assert.isTrue(S.is(ConfigFileReadError)(error))
+        assert.isTrue(ConfigFileReadError.is(error))
         const cause = error.cause
         assert.instanceOf(cause, PlatformError.PlatformError, "the host's typed PlatformError survives, not String(e)")
         assert.isTrue(PlatformError.isPlatformError(cause))
@@ -238,21 +239,20 @@ describe("ConfigFile.load", () => {
   })
 })
 
-class ExclusiveFields extends S.Opaque<ExclusiveFields>()(
-  S.Struct({ a: S.optionalKey(S.Int), b: S.optionalKey(S.Int) }).check(
-    S.makeFilter((value) => !(P.hasProperty(value, "a") && P.hasProperty(value, "b")), {
-      identifier: "ExclusiveFields",
-      title: "Mutually exclusive fields",
-      description: "A document may contain a or b, but not both."
-    })
-  )
-) {}
+const ExclusiveFields = S.Struct({ a: S.optionalKey(S.Int), b: S.optionalKey(S.Int) }).check(
+  S.makeFilter((value) => !(P.hasProperty(value, "a") && P.hasProperty(value, "b")), {
+    identifier: "ExclusiveFields",
+    title: "Mutually exclusive fields",
+    description: "A document may contain a or b, but not both."
+  })
+)
+type ExclusiveFields = typeof ExclusiveFields.Type
 
-class Transformed extends S.Opaque<Transformed>()(
-  S.Struct({ port: S.FiniteFromString, host: S.optionalKey(S.String) })
-) {}
+const Transformed = S.Struct({ port: S.FiniteFromString, host: S.optionalKey(S.String) })
+type Transformed = typeof Transformed.Type
 
-class Cyclic extends S.Opaque<Cyclic>()(S.Struct({ self: S.Unknown })) {}
+const Cyclic = S.Struct({ self: S.Unknown })
+type Cyclic = typeof Cyclic.Type
 
 describe("ConfigFile merged schema validation", () => {
   class ExclusiveConfig extends ConfigFile.Service<ExclusiveConfig, ExclusiveFields>()("test/ExclusiveConfig") {}
@@ -272,7 +272,7 @@ describe("ConfigFile merged schema validation", () => {
     for (const method of ["load", "loadOrDefault"] as const) {
       it.effect(
         `${method} rejects a merged cross-field violation with no path and no Loaded event`,
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | ExclusiveConfig> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | ExclusiveConfig | Scope.Scope> {
           assert.isTrue(S.is(ExclusiveFields)({ a: 1 }))
           assert.isTrue(S.is(ExclusiveFields)({ b: 2 }))
           assert.isFalse(S.is(ExclusiveFields)({ a: 1, b: 2 }))
@@ -367,7 +367,7 @@ describe("ConfigFile cyclic codec documents", () => {
   )((it) => {
     it.effect(
       "load succeeds with compatible cyclic decoded sources and emits Loaded",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, CyclicConfig | ConfigEvents> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, CyclicConfig | ConfigEvents | Scope.Scope> {
         const cfg = yield* CyclicConfig
         const sources = yield* cfg.discover
         assert.lengthOf(sources, 2)
@@ -406,7 +406,7 @@ describe("ConfigFile bare non-object documents", () => {
             ConfigValidationError,
             "JsonCodec parses bare non-object documents; the schema rejects them"
           )
-          assert.isTrue(S.is(ConfigValidationError)(error))
+          assert.isTrue(ConfigValidationError.is(error))
         })
       )
     })
@@ -459,7 +459,7 @@ describe("ConfigFile.discover", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, AppConfig> {
         const cfg = yield* AppConfig
         const sources = yield* cfg.discover
-        const source = yield* A.head(sources)
+        const source = yield* A.head(sources).pipe(Effect.fromOption)
         assert.strictEqual(source.resolver, "explicit")
         assert.strictEqual(source.path, "/app/.apprc")
       })
@@ -475,7 +475,7 @@ describe("ConfigFile.loadFrom / validate", () => {
         const cfg = yield* AppConfig
         const error = yield* Effect.flip(cfg.loadFrom("/nope/.apprc"))
         assert.instanceOf(error, ConfigFileReadError)
-        assert.isTrue(S.is(ConfigFileReadError)(error))
+        assert.isTrue(ConfigFileReadError.is(error))
         assert.strictEqual(error.path, "/nope/.apprc")
       })
     )
@@ -499,7 +499,7 @@ describe("ConfigFile.loadFrom / validate", () => {
         const cfg = yield* AppConfig
         const error = yield* Effect.flip(cfg.validate({ port: "nope" }))
         assert.instanceOf(error, ConfigValidationError)
-        assert.isTrue(S.is(ConfigValidationError)(error))
+        assert.isTrue(ConfigValidationError.is(error))
         assertNone(error.path)
       })
     )
@@ -529,7 +529,7 @@ describe("ConfigFile options.validate", () => {
         const cfg = yield* AppConfig
         const error = yield* Effect.flip(cfg.load)
         assert.instanceOf(error, ConfigValidationError)
-        assert.isTrue(S.is(ConfigValidationError)(error))
+        assert.isTrue(ConfigValidationError.is(error))
       })
     )
   })
@@ -556,7 +556,7 @@ describe("ConfigFile options.validate", () => {
           const cfg = yield* AppConfig
           const error = yield* Effect.flip(cfg.validate({ port: 0 }))
           assert.instanceOf(error, ConfigValidationError)
-          assert.isTrue(S.is(ConfigValidationError)(error))
+          assert.isTrue(ConfigValidationError.is(error))
         })
       )
     }

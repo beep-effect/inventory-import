@@ -126,41 +126,61 @@ export declare namespace LayerConfigProviderOptions {
  * The load happens when the layer is built, and a `ConfigFileNotFoundError` surfaces in the layer's error channel
  * rather than degrading to an empty provider, the same honesty `asConfigProvider` keeps.
  *
- * Data-first: `layerConfigProvider(tag, options?)`. Data-last: `layerConfigProvider(options?)(tag)`.
- *
- * **Example** (Provide a config service to the fallback provider layer)
- *
- * ```ts
- * import * as Layer from "effect/Layer"
- * import * as S from "effect/Schema"
- *
- * import { ConfigFile } from "@beep/config-file/ConfigFile"
- * import { layerConfigProvider } from "@beep/config-file/ConfigProvider"
- * import { JsonCodec } from "@beep/config-file/JsonCodec"
- * import { MergeStrategy } from "@beep/config-file/MergeStrategy"
- *
- * const AppShape = S.Struct({ port: S.String })
- * class AppConfig extends ConfigFile.Service<AppConfig, typeof AppShape.Type>()("app/Config") {}
- * const AppConfigLive = ConfigFile.layer(AppConfig, {
- *   schema: AppShape,
- *   codec: JsonCodec,
- *   resolvers: [],
- *   strategy: MergeStrategy.firstMatch()
- * })
- * Layer.isLayer(layerConfigProvider(AppConfig).pipe(Layer.provide(AppConfigLive))) // => true
- * ```
- *
  * @category layers
  */
 export const layerConfigProvider: {
   /**
    * Data-last: the options first, the service key after.
+   *
+   * **Example** (Make the file the primary source)
+   *
+   * ```ts
+   * import * as Layer from "effect/Layer"
+   * import * as S from "effect/Schema"
+   *
+   * import { ConfigFile } from "@beep/config-file/ConfigFile"
+   * import { layerConfigProvider } from "@beep/config-file/ConfigProvider"
+   * import { JsonCodec } from "@beep/config-file/JsonCodec"
+   * import { MergeStrategy } from "@beep/config-file/MergeStrategy"
+   *
+   * const AppShape = S.Struct({ port: S.String })
+   * class AppConfig extends ConfigFile.Service<AppConfig, typeof AppShape.Type>()("app/Config") {}
+   * const AppConfigLive = ConfigFile.layer(AppConfig, {
+   *   schema: AppShape,
+   *   codec: JsonCodec,
+   *   resolvers: [],
+   *   strategy: MergeStrategy.firstMatch<typeof AppShape.Type>()
+   * })
+   * Layer.isLayer(layerConfigProvider({ asPrimary: true })(AppConfig).pipe(Layer.provide(AppConfigLive))) // => true
+   * ```
    */
   (
     options?: LayerConfigProviderOptions.Encoded
   ): <Self, A>(tag: Context.Key<Self, ConfigFileShape<A>>) => Layer.Layer<never, ConfigLoadError, Self>
   /**
    * Data-first: the service key and the options.
+   *
+   * **Example** (Provide a config service to the fallback provider layer)
+   *
+   * ```ts
+   * import * as Layer from "effect/Layer"
+   * import * as S from "effect/Schema"
+   *
+   * import { ConfigFile } from "@beep/config-file/ConfigFile"
+   * import { layerConfigProvider } from "@beep/config-file/ConfigProvider"
+   * import { JsonCodec } from "@beep/config-file/JsonCodec"
+   * import { MergeStrategy } from "@beep/config-file/MergeStrategy"
+   *
+   * const AppShape = S.Struct({ port: S.String })
+   * class AppConfig extends ConfigFile.Service<AppConfig, typeof AppShape.Type>()("app/Config") {}
+   * const AppConfigLive = ConfigFile.layer(AppConfig, {
+   *   schema: AppShape,
+   *   codec: JsonCodec,
+   *   resolvers: [],
+   *   strategy: MergeStrategy.firstMatch<typeof AppShape.Type>()
+   * })
+   * Layer.isLayer(layerConfigProvider(AppConfig).pipe(Layer.provide(AppConfigLive))) // => true
+   * ```
    */
   <Self, A>(
     tag: Context.Key<Self, ConfigFileShape<A>>,
@@ -173,9 +193,9 @@ export const layerConfigProvider: {
     options?: LayerConfigProviderOptions.Encoded
   ): Layer.Layer<never, ConfigLoadError, Self> => {
     const provider = Effect.flatMap(tag, asConfigProvider)
-    const precedence = O.match(
-      O.flatMapNullishOr(O.fromUndefinedOr(options), (given) => given.asPrimary),
-      { onNone: () => ({}), onSome: (asPrimary) => ({ asPrimary }) }
+    const precedence = O.fromUndefinedOr(options).pipe(
+      O.flatMapNullishOr((given) => given.asPrimary),
+      O.match({ onNone: () => ({}), onSome: (asPrimary) => ({ asPrimary }) })
     )
     return ConfigProvider.layerAdd(provider, precedence)
   }

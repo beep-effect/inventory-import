@@ -5,13 +5,14 @@ import * as S from "effect/Schema"
 
 import type { ConfigCodecError } from "@beep/config-file/ConfigCodec"
 import { JsoncCodec } from "@beep/config-file/JsoncCodec"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 
 const equivalent = S.toEquivalence(S.Json)
-const JsonText = S.fromJsonString(S.Json)
+const JsonText = S.fromJsonString(S.Json).pipe(withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) })))
 
 describe("JsoncCodec properties", () => {
   it.effect.prop(
@@ -30,7 +31,7 @@ describe("JsoncCodec properties", () => {
     "normalization is idempotent and parse/stringify preserves the parsed document",
     [Arbitrary.schema(S.Json)],
     Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, ConfigCodecError | S.SchemaError> {
-      const input = yield* S.encodeEffect(JsonText)(value)
+      const input = yield* JsonText.encodeEffect(value)
       const parsed = yield* JsoncCodec.parse(`/* leading comment */${input}/* trailing comment */`)
       const formatted = yield* JsoncCodec.stringify(parsed)
       const reparsed = yield* JsoncCodec.parse(formatted)

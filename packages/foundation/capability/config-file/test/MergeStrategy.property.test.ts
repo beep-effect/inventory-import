@@ -9,12 +9,12 @@ import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 const Scalar = S.Union([S.String, S.Boolean, S.Int, S.Null])
-class Sample extends S.Opaque<Sample>()(S.Struct({ local: Scalar, middle: Scalar, base: Scalar, fallback: S.Json })) {}
+const Sample = S.Struct({ local: Scalar, middle: Scalar, base: Scalar, fallback: S.Json })
 class Settings extends S.Class<Settings, { readonly brand: unique symbol }>("MergeStrategy.property/Settings")({
   port: S.Int,
   host: S.String
 }) {
-  #secret = "ready"
+  readonly #secret = "ready"
   get secret(): string {
     return this.#secret
   }

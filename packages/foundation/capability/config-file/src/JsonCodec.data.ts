@@ -7,10 +7,11 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import type { ConfigCodec } from "./ConfigCodec.errors.ts"
 import { ConfigCodecError } from "./ConfigCodec.errors.ts"
 
-const decodeJson = S.decodeEffect(S.fromJsonString(S.Unknown))
 const encodeJson = S.encodeEffect(S.fromJsonString(S.Unknown, { space: 2 }))
 
 /**
@@ -37,7 +38,7 @@ const encodeJson = S.encodeEffect(S.fromJsonString(S.Unknown, { space: 2 }))
 export const JsonCodec: ConfigCodec = {
   name: "json",
   parse: (raw) =>
-    decodeJson(raw).pipe(
+    UnknownValue.FromJson.decodeEffect(raw).pipe(
       Effect.mapError((cause) => ConfigCodecError.make({ codec: "json", operation: "Parse", cause }))
     ),
   stringify: (value) =>

@@ -14,7 +14,8 @@ import { ConfigEncryptionError, EncryptedCodec, EncryptedCodecKey } from "@beep/
 import { JsonCodec } from "@beep/config-file/JsonCodec"
 import { throwInTest } from "@beep/test-throw"
 
-import { deriveKey, PassphraseKeyDerivation } from "../src/internal/crypto.ts"
+import type { CryptoKey } from "../src/internal/crypto.ts"
+import { PassphraseKeyDerivation, deriveKey } from "../src/internal/crypto.ts"
 import { TestFailure } from "./support/TestFailure.ts"
 
 const salt = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])
@@ -97,7 +98,7 @@ describe("EncryptedCodec", () => {
 
   it.effect(
     "fails with ConfigEncryptionError when the ciphertext is too short for an IV",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
       const codec = EncryptedCodec(JsonCodec, key())
       const error = yield* codec.parse(btoa("short")).pipe(Effect.asVoid, Effect.flip)
       assert.isTrue(ConfigEncryptionError.is(error))
@@ -110,7 +111,7 @@ describe("EncryptedCodec", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const codec = EncryptedCodec(JsonCodec, key())
       const exit = yield* Effect.exit(codec.parse(btoa("short")))
-      const cause = O.getOrThrow(Exit.getCause(exit))
+      const cause = exit.pipe(Exit.getCause, O.getOrThrow)
       assertSome(Exit.getCause(exit), cause)
       assertExitFailure(exit, cause)
       assert.isTrue(Cause.hasFails(cause))
@@ -120,7 +121,7 @@ describe("EncryptedCodec", () => {
 
   it.effect(
     "fails with phase Encoding when the input is not valid base64",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
       const codec = EncryptedCodec(JsonCodec, key())
       const error = yield* codec.parse("!!! not base64 !!!").pipe(Effect.asVoid, Effect.flip)
       if (!ConfigEncryptionError.is(error)) return assert.fail("expected ConfigEncryptionError")
@@ -135,7 +136,7 @@ describe("EncryptedCodec", () => {
 
   it.effect(
     "fails with ConfigEncryptionError on a wrong passphrase",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, CodecFailure> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CodecFailure | void> {
       const ciphertext = yield* EncryptedCodec(JsonCodec, key()).stringify({ port: 1 })
       const wrong = EncryptedCodec(JsonCodec, EncryptedCodecKey.fromPassphrase("wrong", salt))
       const error = yield* wrong.parse(ciphertext).pipe(Effect.asVoid, Effect.flip)
@@ -150,7 +151,7 @@ describe("EncryptedCodec", () => {
       const ciphertext = yield* EncryptedCodec(JsonCodec, key()).stringify({ port: 1 })
       const wrong = EncryptedCodec(JsonCodec, EncryptedCodecKey.fromPassphrase("wrong", salt))
       const exit = yield* Effect.exit(wrong.parse(ciphertext))
-      const cause = O.getOrThrow(Exit.getCause(exit))
+      const cause = exit.pipe(Exit.getCause, O.getOrThrow)
       assertSome(Exit.getCause(exit), cause)
       assertExitFailure(exit, cause)
       assert.isTrue(Cause.hasFails(cause))
@@ -160,7 +161,7 @@ describe("EncryptedCodec", () => {
 
   it.effect(
     "surfaces the inner codec's error after successful decryption",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, ConfigEncryptionError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ConfigEncryptionError | void> {
       const ciphertext = yield* EncryptedCodec(passthrough, key()).stringify("{ not json")
       const error = yield* EncryptedCodec(JsonCodec, key()).parse(ciphertext).pipe(Effect.asVoid, Effect.flip)
       assert.isTrue(
@@ -254,7 +255,7 @@ describe("EncryptedCodec", () => {
 
   it.effect(
     "a failing key effect is retried after failure",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, string | void> {
       let attempts = 0
       const boom = ConfigEncryptionError.make({ phase: "KeyDerivation", cause: "kms down" })
       const failing = EncryptedCodecKey.fromCryptoKey(
@@ -288,7 +289,7 @@ describe("EncryptedCodec", () => {
       const exit = yield* Effect.exit(
         Effect.all([codec.stringify({ a: 1 }), Effect.fail("sibling")], { concurrency: 2 })
       )
-      assertExitFailure(exit, O.getOrThrow(Exit.getCause(exit)))
+      assertExitFailure(exit, exit.pipe(Exit.getCause, O.getOrThrow))
 
       const ciphertext = yield* codec.stringify({ port: 8080 })
       const parsed = yield* codec.parse(ciphertext)
@@ -307,7 +308,7 @@ describe("EncryptedCodec", () => {
 
   it.effect(
     "a transient key failure recovers on the next operation",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, CodecFailure> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CodecFailure | string> {
       let attempts = 0
       const flaky = EncryptedCodecKey.fromCryptoKey(
         Effect.suspend((): Effect.Effect<CryptoKey, ConfigEncryptionError> => {
@@ -337,7 +338,7 @@ describe("EncryptedCodec", () => {
         )
       )
       const exit = yield* Effect.exit(EncryptedCodec(JsonCodec, throwing).stringify({ a: 1 }))
-      const cause = O.getOrThrow(Exit.getCause(exit))
+      const cause = exit.pipe(Exit.getCause, O.getOrThrow)
       assertSome(Exit.getCause(exit), cause)
       assertExitFailure(exit, cause)
       assert.isTrue(

@@ -17,7 +17,8 @@ import { TestFailure } from "./support/TestFailure.ts"
 const platform = (files: MemoryFileSystem.Seed): Layer.Layer<FileSystem.FileSystem | Path.Path> =>
   Layer.mergeAll(MemoryFileSystem.layerWith(files), Path.layer)
 
-class Doc extends S.Opaque<Doc>()(S.Struct({ from: S.String })) {}
+const Doc = S.Struct({ from: S.String })
+type Doc = typeof Doc.Type
 
 class DocConfig extends ConfigFile.Service<DocConfig, Doc>()("test/CodecPathConfig") {}
 
@@ -65,7 +66,7 @@ describe("ConfigCodecError.path", () => {
           const config = yield* DocConfig
           const error = yield* Effect.flip(config.load)
           assert.instanceOf(error, ConfigCodecError)
-          assert.isTrue(S.is(ConfigCodecError)(error))
+          assert.isTrue(ConfigCodecError.is(error))
           assert.strictEqual(
             error.path,
             "/repo/pkg/app.json",
@@ -94,7 +95,7 @@ describe("ConfigCodecError.path", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, FileSystem.FileSystem | Path.Path> {
         const error = yield* Effect.flip(ConfigFile.read("/repo/app.json", { schema: Doc, codec: JsonCodec }))
         assert.instanceOf(error, ConfigCodecError)
-        assert.isTrue(S.is(ConfigCodecError)(error))
+        assert.isTrue(ConfigCodecError.is(error))
         assert.strictEqual(error.path, "/repo/app.json")
         assert.instanceOf(error.cause, S.SchemaError)
       })
@@ -110,7 +111,7 @@ describe("ConfigCodecError.path", () => {
         const config = yield* WriteConfig
         const error = yield* Effect.flip(config.write({ from: "ok" }, "/repo/written.json"))
         assert.instanceOf(error, ConfigCodecError)
-        assert.isTrue(S.is(ConfigCodecError)(error))
+        assert.isTrue(ConfigCodecError.is(error))
         assert.strictEqual(error.path, "/repo/written.json")
         assert.instanceOf(error.cause, TestFailure)
         assert.propertyVal(error.cause, "message", "nope")
@@ -123,7 +124,7 @@ describe("ConfigCodecError.path", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, never> {
       const error = yield* JsonCodec.parse("{ not json").pipe(Effect.asVoid, Effect.flip)
       assert.instanceOf(error, ConfigCodecError)
-      assert.isTrue(S.is(ConfigCodecError)(error))
+      assert.isTrue(ConfigCodecError.is(error))
       assert.isUndefined(error.path)
       assert.strictEqual(error.message, "json parse failed")
     })

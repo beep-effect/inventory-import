@@ -54,15 +54,15 @@ describe("asConfigProvider", () => {
         const cfg = yield* AppConfig
         const provider = yield* asConfigProvider(cfg)
 
-        const host = yield* Effect.provideService(
-          Config.nested(Config.String("host"), "db"),
-          ConfigProvider.ConfigProvider,
-          provider
+        const host = yield* Config.String("host").pipe(
+          Config.nested("db"),
+          Effect.provideService(ConfigProvider.ConfigProvider, provider)
         )
         assert.strictEqual(host, "db-from-file")
 
-        const dotted = yield* Effect.flip(
-          Effect.provideService(Config.String("db.host"), ConfigProvider.ConfigProvider, provider)
+        const dotted = yield* Config.String("db.host").pipe(
+          Effect.provideService(ConfigProvider.ConfigProvider, provider),
+          Effect.flip
         )
         assert.instanceOf(
           dotted,
@@ -144,10 +144,10 @@ describe("layerConfigProvider", () => {
     it.effect(
       "surfaces ConfigFileNotFoundError in the layer's error channel",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-        const error = yield* Effect.flip(Layer.build(stack))
+        const error = yield* stack.pipe(Layer.build, Effect.flip)
         assert.isTrue(ConfigFileNotFoundError.is(error))
       }, Effect.scoped),
-      { timeout: "30 seconds" }
+      { timeout: 30_000 }
     )
   }
 })

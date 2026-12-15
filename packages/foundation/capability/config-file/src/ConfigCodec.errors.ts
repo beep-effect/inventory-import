@@ -32,6 +32,26 @@ export declare namespace ConfigCodecOperation {
   export type Encoded = "Parse" | "Stringify"
 }
 
+/**
+ * Where a cryptographic step failed.
+ *
+ * @category models
+ */
+export const CryptoPhase = LiteralKit(["KeyDerivation", "Encrypt", "Decrypt", "Encoding"]).pipe(
+  $I.annotate("CryptoPhase", { description: "Where a cryptographic step failed." })
+)
+
+export type CryptoPhase = typeof CryptoPhase.Type
+
+export declare namespace CryptoPhase {
+  /**
+   * `CryptoPhase` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = "KeyDerivation" | "Encrypt" | "Decrypt" | "Encoding"
+}
+
 const operationWords = ConfigCodecOperation.match({
   Parse: () => "parse",
   Stringify: () => "stringify"

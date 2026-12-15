@@ -1,11 +1,11 @@
 import { assert, describe, it } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import type { ConfigCodec as ConfigCodecShape } from "@beep/config-file/ConfigCodec"
@@ -58,8 +58,9 @@ describe("ConfigFile.write", () => {
           const cfg = yield* AppConfig
           yield* cfg.write(AppShape.make({ port: 9090 }), "/explicit/.apprc")
 
-          const text = yield* host.volume.text("/explicit/.apprc")
-          assert.deepStrictEqual(Result.getOrThrow(UnknownValue.FromJson.decodeUnknownResult(text)), { port: 9090 })
+          assertSome(O.flatMap(host.volume.text("/explicit/.apprc"), UnknownValue.FromJson.decodeOption), {
+            port: 9090
+          })
           assert.deepStrictEqual(host.mkdirs, [], "write never mkdirs, unlike save, so /explicit pre-exists")
         })
       )
@@ -75,7 +76,7 @@ describe("ConfigFile.write", () => {
           const error = yield* Effect.flip(cfg.write(AppShape.make({ port: 1 }), "/ro/.apprc"))
 
           assert.instanceOf(error, ConfigFileWriteError)
-          assert.isTrue(S.is(ConfigFileWriteError)(error))
+          assert.isTrue(ConfigFileWriteError.is(error))
           assert.strictEqual(error.path, "/ro/.apprc")
           const cause = error.cause
           assert.instanceOf(
@@ -124,7 +125,7 @@ describe("ConfigFile.write", () => {
 describe("ConfigFile.save", () => {
   {
     const host = recordingFs({})
-    it.layer(layerFor({ host: host, defaultPath: O.some("/home/u/.config/app/.apprc"), codec: JsonCodec }), {
+    it.layer(layerFor({ host: host, defaultPath: O.some("/srv/app/config/.apprc"), codec: JsonCodec }), {
       timeout: "30 seconds"
     })((it) => {
       it.effect(
@@ -133,10 +134,11 @@ describe("ConfigFile.save", () => {
           const cfg = yield* AppConfig
           const written = yield* cfg.save(AppShape.make({ port: 7070 }))
 
-          assert.strictEqual(written, "/home/u/.config/app/.apprc")
-          assert.deepStrictEqual(host.mkdirs, ["/home/u/.config/app"])
-          const text = yield* host.volume.text("/home/u/.config/app/.apprc")
-          assert.deepStrictEqual(Result.getOrThrow(UnknownValue.FromJson.decodeUnknownResult(text)), { port: 7070 })
+          assert.strictEqual(written, "/srv/app/config/.apprc")
+          assert.deepStrictEqual(host.mkdirs, ["/srv/app/config"])
+          assertSome(O.flatMap(host.volume.text("/srv/app/config/.apprc"), UnknownValue.FromJson.decodeOption), {
+            port: 7070
+          })
         })
       )
     })
@@ -201,8 +203,7 @@ describe("ConfigFile.update", () => {
             const updated = yield* cfg.update((current) => AppShape.make({ port: current.port + 1 }))
 
             assert.strictEqual(updated.port, 2)
-            const text = yield* host.volume.text("/app/.apprc")
-            assert.deepStrictEqual(Result.getOrThrow(UnknownValue.FromJson.decodeUnknownResult(text)), { port: 2 })
+            assertSome(O.flatMap(host.volume.text("/app/.apprc"), UnknownValue.FromJson.decodeOption), { port: 2 })
           })
         )
       }
@@ -223,8 +224,7 @@ describe("ConfigFile.update", () => {
             )
 
             assert.strictEqual(updated.port, 11)
-            const text = yield* host.volume.text("/app/.apprc")
-            assert.deepStrictEqual(Result.getOrThrow(UnknownValue.FromJson.decodeUnknownResult(text)), { port: 11 })
+            assertSome(O.flatMap(host.volume.text("/app/.apprc"), UnknownValue.FromJson.decodeOption), { port: 11 })
           })
         )
       }
@@ -301,8 +301,9 @@ describe("ConfigFile.layer with an empty resolver chain", () => {
             "a write-only service, discovery off and save via defaultPath, is supported"
           )
           assert.deepStrictEqual(host.mkdirs, ["/write-only"])
-          const text = yield* host.volume.text("/write-only/.apprc")
-          assert.deepStrictEqual(Result.getOrThrow(UnknownValue.FromJson.decodeUnknownResult(text)), { port: 42 })
+          assertSome(O.flatMap(host.volume.text("/write-only/.apprc"), UnknownValue.FromJson.decodeOption), {
+            port: 42
+          })
         })
       )
     })
@@ -336,14 +337,8 @@ describe("ConfigFile.update: concurrency", () => {
           const bump = cfg.update((current) => AppShape.make({ port: current.port + 1 }))
           yield* Effect.all([bump, bump], { concurrency: 2 })
 
-          const text = yield* host.volume.text("/app/.apprc")
-          const final = Result.getOrThrow(UnknownValue.FromJson.decodeUnknownResult(text))
-          assert.propertyVal(
-            final,
-            "port",
-            2,
-            "both increments must survive: unserialized, both fibers read 0 across the yieldingFs read and write 1"
-          )
+          // Both increments must survive: unserialized, both fibers read 0 across the yieldingFs read and write 1.
+          assertSome(O.flatMap(host.volume.text("/app/.apprc"), UnknownValue.FromJson.decodeOption), { port: 2 })
         })
       )
     })

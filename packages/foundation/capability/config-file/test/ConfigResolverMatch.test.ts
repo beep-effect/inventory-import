@@ -19,7 +19,8 @@ import { matchOf, probeOf } from "./support/probes.ts"
 const platform = (files: MemoryFileSystem.Seed): Layer.Layer<FileSystem.FileSystem | Path.Path> =>
   Layer.mergeAll(MemoryFileSystem.layerWith(files), Path.layer)
 
-class Doc extends S.Opaque<Doc>()(S.Struct({ from: S.String })) {}
+const Doc = S.Struct({ from: S.String })
+type Doc = typeof Doc.Type
 
 class DocConfig extends ConfigFile.Service<DocConfig, Doc>()("test/DocConfig") {}
 
@@ -195,8 +196,8 @@ describe("ConfigResolver match reporting", () => {
         const config = yield* DocConfig
         const sources = yield* config.discover
         assert.lengthOf(sources, 1)
-        const source = yield* A.head(sources)
-        const match = yield* O.fromUndefinedOr(source.match)
+        const source = yield* A.head(sources).pipe(Effect.fromOption)
+        const match = yield* Effect.fromNullishOr(source.match)
         assert.strictEqual(match.dir, "/repo")
         assert.strictEqual(match.filename, "app.json")
         assert.strictEqual(source.resolver, "walk:project")
@@ -218,7 +219,7 @@ describe("ConfigResolver match reporting", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, DocConfig> {
         const config = yield* DocConfig
         const sources = yield* config.discover
-        const source = yield* A.head(sources)
+        const source = yield* A.head(sources).pipe(Effect.fromOption)
         assert.deepStrictEqual(
           source.match,
           ConfigMatch.make({ path: "/repo/app.json" }),

@@ -7,7 +7,6 @@
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import type * as Layer from "effect/Layer"
-import * as PlatformError from "effect/PlatformError"
 
 import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 
@@ -59,12 +58,10 @@ export const hostileFs = (): RecordingFs => {
       faults: {
         writeFile: (path) =>
           Effect.fail(
-            PlatformError.systemError({
-              _tag: "Unknown",
-              module: "FileSystem",
+            MemoryFileSystem.failure("Unknown", {
               method: "writeFile",
+              path,
               syscall: "open",
-              pathOrDescriptor: path,
               description: "EROFS: read-only file system"
             })
           ),

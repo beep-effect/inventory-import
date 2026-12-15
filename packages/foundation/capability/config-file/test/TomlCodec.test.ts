@@ -5,7 +5,6 @@ import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { ConfigCodecError } from "@beep/config-file/ConfigCodec"
@@ -23,7 +22,7 @@ describe("TomlCodec", () => {
 
   it.effect(
     "wraps a toml parse failure as ConfigCodecError with the cause preserved structurally",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
       const error = yield* TomlCodec.parse("port = [unclosed").pipe(Effect.asVoid, Effect.flip)
       assert.isTrue(ConfigCodecError.is(error))
       assert.strictEqual(error.codec, "toml")
@@ -49,23 +48,24 @@ describe("TomlCodec", () => {
 
   it.effect(
     "wraps a toml stringify failure as ConfigCodecError: TOML has no null",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, string> {
       const error = yield* Effect.flip(TomlCodec.stringify({ port: null }))
       assert.isTrue(ConfigCodecError.is(error))
       assert.strictEqual(error.codec, "toml")
       assert.strictEqual(error.operation, "Stringify")
       const cause = error.cause
-      assert.isTrue(
-        S.is(TomlStringifyError)(cause),
+      assert.instanceOf(
+        cause,
+        TomlStringifyError,
         "TOML cannot represent null, so the structured TomlStringifyError rides in cause"
       )
-      assert.strictEqual(S.is(TomlStringifyError)(cause) && cause.diagnostic.code, "UnsupportedValue")
+      assert.strictEqual(cause.diagnostic.code, "UnsupportedValue")
     })
   )
 
   it.effect(
     "never dies on hostile deeply-nested input: trips the parser's nesting-depth cap",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
       const depthBeyondNestingCap = 1000
       const hostile = `bomb = ${Str.repeat(depthBeyondNestingCap)("[")}1${Str.repeat(depthBeyondNestingCap)("]")}`
       const exit = yield* Effect.exit(TomlCodec.parse(hostile))
@@ -77,9 +77,9 @@ describe("TomlCodec", () => {
       assert.isFalse(Cause.hasDies(failureCause), "a Die reason would mean the guard threw")
       const error = yield* TomlCodec.parse(hostile).pipe(Effect.asVoid, Effect.flip)
       const cause = error.cause
-      assert.isTrue(S.is(TomlParseError)(cause))
+      assert.isTrue(TomlParseError.is(cause))
       assert.isTrue(
-        S.is(TomlParseError)(cause) && A.some(cause.diagnostics, (d) => d.code === "NestingDepthExceeded"),
+        TomlParseError.is(cause) && A.some(cause.diagnostics, (d) => d.code === "NestingDepthExceeded"),
         "valid TOML 1000 deep exceeds the 256 MAX_NESTING_DEPTH cap, so the depth guard fires, not a syntax error"
       )
     })

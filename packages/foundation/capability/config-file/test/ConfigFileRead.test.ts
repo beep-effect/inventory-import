@@ -16,7 +16,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 class AppShape extends S.Class<AppShape, { readonly brand: unique symbol }>("AppShape")({ port: S.Finite }) {}
 
-class PortFields extends S.Opaque<PortFields>()(S.Struct({ port: S.Finite })) {}
+const PortFields = S.Struct({ port: S.Finite })
 const Passthrough = S.StructWithRest(PortFields, [S.Record(S.String, S.Unknown)])
 
 class OpaqueApp extends S.Opaque<OpaqueApp, { readonly brand: unique symbol }>()(S.Struct({ port: S.Finite })) {}

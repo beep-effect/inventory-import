@@ -1,12 +1,15 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 
+import type { ConfigLoadError } from "@beep/config-file/ConfigFile"
 import { ConfigFile, ConfigValidationError } from "@beep/config-file/ConfigFile"
 import { JsonCodec } from "@beep/config-file/JsonCodec"
 import { MergeStrategy } from "@beep/config-file/MergeStrategy"
@@ -26,7 +29,7 @@ const seededLayer = ConfigFile.testLayer(AppConfig, {
 
 const loadSeeded = Effect.fnUntraced(function* (): Effect.fn.Return<
   string,
-  unknown,
+  ConfigLoadError | Cause.NoSuchElementError | PlatformError.PlatformError,
   AppConfig | FileSystem.FileSystem | Path.Path
 > {
   const fs = yield* FileSystem.FileSystem
@@ -34,7 +37,7 @@ const loadSeeded = Effect.fnUntraced(function* (): Effect.fn.Return<
   const cfg = yield* AppConfig
   const sources = yield* cfg.discover
   assert.lengthOf(sources, 1)
-  const source = yield* A.head(sources)
+  const source = yield* A.head(sources).pipe(Effect.fromOption)
   assert.strictEqual(path.basename(source.path), ".apprc")
   const exists = yield* fs.exists(source.path)
   assert.isTrue(exists)
@@ -46,9 +49,13 @@ const loadSeeded = Effect.fnUntraced(function* (): Effect.fn.Return<
 
 const inScope = Effect.fnUntraced(function* (
   scope: Scope.Closeable
-): Effect.fn.Return<string, unknown, FileSystem.FileSystem | Path.Path> {
+): Effect.fn.Return<
+  string,
+  ConfigLoadError | Cause.NoSuchElementError | PlatformError.PlatformError,
+  FileSystem.FileSystem | Path.Path
+> {
   const context = yield* Layer.buildWithScope(seededLayer, scope)
-  return yield* Effect.provideContext(loadSeeded(), context)
+  return yield* loadSeeded().pipe(Effect.provideContext(context))
 })
 
 describe("ConfigFile.testLayer over the in-memory filesystem's scoped temp directories", () => {

@@ -11,19 +11,18 @@ import { fcRuns } from "./support/fcRuns.ts"
 const runs = { arbitrary: fcRuns(100) }
 const Integer = S.Int.check(S.isBetween({ minimum: -1_000_000, maximum: 1_000_000 }))
 
-class Section extends S.Opaque<Section>()(S.Struct({ label: S.String, count: Integer, enabled: S.Boolean })) {}
+const Section = S.Struct({ label: S.String, count: Integer, enabled: S.Boolean })
+type Section = typeof Section.Type
 
-class NullFreeTomlDocument extends S.Opaque<NullFreeTomlDocument>()(
-  S.Struct({
-    title: S.String,
-    count: Integer,
-    enabled: S.Boolean,
-    tags: S.Array(S.String),
-    numbers: S.Array(Integer),
-    section: Section,
-    workers: S.Array(Section)
-  })
-) {}
+const NullFreeTomlDocument = S.Struct({
+  title: S.String,
+  count: Integer,
+  enabled: S.Boolean,
+  tags: S.Array(S.String),
+  numbers: S.Array(Integer),
+  section: Section,
+  workers: S.Array(Section)
+})
 
 const equivalent = S.toEquivalence(NullFreeTomlDocument)
 

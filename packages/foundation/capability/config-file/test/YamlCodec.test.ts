@@ -5,7 +5,6 @@ import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { ConfigCodecError } from "@beep/config-file/ConfigCodec"
@@ -23,7 +22,7 @@ describe("YamlCodec", () => {
 
   it.effect(
     "wraps a yaml parse failure as ConfigCodecError with the cause preserved structurally",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
       const error = yield* YamlCodec.parse("port: [unclosed").pipe(Effect.asVoid, Effect.flip)
       assert.isTrue(ConfigCodecError.is(error))
       assert.strictEqual(error.codec, "yaml")
@@ -49,7 +48,7 @@ describe("YamlCodec", () => {
 
   it.effect(
     "never dies on hostile deeply-nested input: trips the composer's nesting-depth cap",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
       const depthBeyondNestingCap = 1000
       const hostile = `${Str.repeat(depthBeyondNestingCap)("[")}1${Str.repeat(depthBeyondNestingCap)("]")}`
       const exit = yield* Effect.exit(YamlCodec.parse(hostile))
@@ -61,7 +60,7 @@ describe("YamlCodec", () => {
       assert.isFalse(Cause.hasDies(failureCause))
       const error = yield* YamlCodec.parse(hostile).pipe(Effect.asVoid, Effect.flip)
       const cause = error.cause
-      if (!S.is(YamlParseError)(cause)) return assert.fail("expected YamlParseError")
+      if (!YamlParseError.is(cause)) return assert.fail("expected YamlParseError")
       assert.isTrue(
         A.some(cause.diagnostics, (d) => d.code === "NestingDepthExceeded"),
         "valid YAML 1000 deep exceeds the 256 MAX_NESTING_DEPTH cap, so the depth guard fires, not a syntax error"
@@ -71,7 +70,7 @@ describe("YamlCodec", () => {
 
   it.effect(
     "an alias bomb fails as a typed ConfigCodecError, never a defect: trips the alias-expansion budget",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
       const sixTiersOfTenAliases = [
         "a0: &a0 [x, x]",
         "a1: &a1 [*a0,*a0,*a0,*a0,*a0,*a0,*a0,*a0,*a0,*a0]",
@@ -93,7 +92,7 @@ describe("YamlCodec", () => {
       assert.isTrue(ConfigCodecError.is(error))
       assert.strictEqual(error.codec, "yaml")
       const cause = error.cause
-      if (!S.is(YamlParseError)(cause)) return assert.fail("expected YamlParseError")
+      if (!YamlParseError.is(cause)) return assert.fail("expected YamlParseError")
       assert.isTrue(
         A.some(cause.diagnostics, (d) => d.code === "AliasCountExceeded"),
         "60 raw alias tokens stay under maxAliasCount 100; ~10^6 expanded nodes exceed the 1_010_000 budget"

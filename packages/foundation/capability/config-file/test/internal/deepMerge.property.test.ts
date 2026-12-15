@@ -9,12 +9,13 @@ import { canMerge, deepMerge, isPlainObject } from "../../src/internal/deepMerge
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
-class Fields extends S.Opaque<Fields>()(S.Struct({ constructor: S.String, prototype: S.String, payload: S.Json })) {}
+const Fields = S.Struct({ constructor: S.String, prototype: S.String, payload: S.Json })
 class Settings extends S.Class<Settings, { readonly brand: unique symbol }>("deepMerge.property/Settings")({
   port: S.Int,
   host: S.String
 }) {
-  #secret = "ready"
+  static readonly decodeEffect = S.decodeEffect(this)
+  readonly #secret = "ready"
   get secret(): string {
     return this.#secret
   }
@@ -22,10 +23,12 @@ class Settings extends S.Class<Settings, { readonly brand: unique symbol }>("dee
     return `${this.host}:${this.port}`
   }
 }
-class Payload extends S.Opaque<Payload>()(S.Struct({ text: S.String, values: S.Array(S.Json) })) {}
-class Section extends S.Opaque<Section>()(S.Struct({ constructor: S.String, prototype: S.String, payload: Payload })) {}
-class Document extends S.Opaque<Document>()(S.Struct({ section: Section, items: S.Array(S.Json) })) {}
-class SettingsFields extends S.Opaque<SettingsFields>()(S.Struct({ port: S.Int, host: S.String })) {}
+const Payload = S.Struct({ text: S.String, values: S.Array(S.Json) })
+type Payload = typeof Payload.Type
+const Section = S.Struct({ constructor: S.String, prototype: S.String, payload: Payload })
+type Section = typeof Section.Type
+const Document = S.Struct({ section: Section, items: S.Array(S.Json) })
+const SettingsFields = S.Struct({ port: S.Int, host: S.String })
 
 const required: unique symbol = Symbol("required")
 const higherOnly: unique symbol = Symbol("higher only")
@@ -33,21 +36,23 @@ const lowerOnly: unique symbol = Symbol("lower only")
 const nested: unique symbol = Symbol("nested")
 const protoLabel: unique symbol = Symbol("__proto__")
 
-class NestedPriority extends S.Opaque<NestedPriority>()(
-  S.Struct({ priority: S.String, local: S.optionalKey(S.String), fallback: S.optionalKey(S.String) })
-) {}
-class SymbolSection extends S.Opaque<SymbolSection>()(S.Struct({ [nested]: NestedPriority })) {}
-class Symbols extends S.Opaque<Symbols>()(
-  S.Struct({
-    [required]: S.String,
-    [higherOnly]: S.optionalKey(S.String),
-    [lowerOnly]: S.optionalKey(S.String),
-    [protoLabel]: S.String,
-    constructor: S.String,
-    prototype: S.String,
-    section: SymbolSection
-  })
-) {}
+const NestedPriority = S.Struct({
+  priority: S.String,
+  local: S.optionalKey(S.String),
+  fallback: S.optionalKey(S.String)
+})
+type NestedPriority = typeof NestedPriority.Type
+const SymbolSection = S.Struct({ [nested]: NestedPriority })
+type SymbolSection = typeof SymbolSection.Type
+const Symbols = S.Struct({
+  [required]: S.String,
+  [higherOnly]: S.optionalKey(S.String),
+  [lowerOnly]: S.optionalKey(S.String),
+  [protoLabel]: S.String,
+  constructor: S.String,
+  prototype: S.String,
+  section: SymbolSection
+})
 
 describe("deepMerge structural properties", () => {
   it.effect(
@@ -112,8 +117,8 @@ describe("deepMerge structural properties", () => {
     "decoded classes stay atomic by identity with their private-field brands intact",
     [Arbitrary.schema(SettingsFields), Arbitrary.schema(SettingsFields)],
     Effect.fnUntraced(function* ([higherFields, lowerFields]): Effect.fn.Return<void, unknown, never> {
-      const higher = yield* S.decodeEffect(Settings)(higherFields)
-      const lower = yield* S.decodeEffect(Settings)(lowerFields)
+      const higher = yield* Settings.decodeEffect(higherFields)
+      const lower = yield* Settings.decodeEffect(lowerFields)
       assert.isFalse(isPlainObject(higher))
       assert.isFalse(canMerge(higher, lower))
       assert.isFalse(canMerge(lower)(higher))

@@ -19,15 +19,15 @@ import * as S from "effect/Schema"
 import * as Semaphore from "effect/Semaphore"
 
 import type { ConfigCodec } from "./ConfigCodec.errors.ts"
-import type { CryptoFailure } from "./internal/crypto.ts"
+import { CryptoPhase } from "./ConfigCodec.errors.ts"
+import type { CryptoFailure, CryptoKey } from "./internal/crypto.ts"
 import {
-  CryptoPhase,
+  IV_LENGTH,
+  PassphraseKeyDerivation,
   cryptoPhaseWords,
   decrypt,
   encrypt,
   fromBase64,
-  IV_LENGTH,
-  PassphraseKeyDerivation,
   randomIv,
   toBase64
 } from "./internal/crypto.ts"
@@ -99,14 +99,9 @@ export declare namespace ConfigEncryptionError {
 const toPublic = (failure: CryptoFailure): ConfigEncryptionError =>
   ConfigEncryptionError.make({ phase: failure.phase, cause: failure.cause })
 
-/**
- * Where an {@link EncryptedCodec} gets its key: a `CryptoKey` effect, or a passphrase and salt derived with PBKDF2.
- *
- * @category models
- */
 export type EncryptedCodecKey = Data.TaggedEnum<{
-  CryptoKey: { readonly key: Effect.Effect<CryptoKey, ConfigEncryptionError> }
-  Passphrase: { readonly passphrase: string; readonly salt: Uint8Array }
+  readonly CryptoKey: { readonly key: Effect.Effect<CryptoKey, ConfigEncryptionError> }
+  readonly Passphrase: { readonly passphrase: string; readonly salt: Uint8Array }
 }>
 
 const KeySource = Data.taggedEnum<EncryptedCodecKey>()
@@ -123,6 +118,9 @@ const fromPassphrase: {
  * The constructors of an {@link EncryptedCodecKey}, and its guard and matcher.
  *
  * **Details**
+ *
+ * A key source says where an {@link EncryptedCodec} gets its key: a `CryptoKey` effect, or a passphrase and salt
+ * derived with PBKDF2.
  *
  * - `fromCryptoKey(key)` uses a ready `CryptoKey` effect. It is resolved once per codec instance and its success is
  *   reused for every encrypt and decrypt. A failure or an interruption is not cached: the next operation resolves it
@@ -171,8 +169,6 @@ const keyEffect = (keySource: EncryptedCodecKey): Effect.Effect<CryptoKey, Confi
  * The error channel widens to `E | ConfigEncryptionError` rather than flattening: the inner codec's failures stay
  * distinguishable from cryptographic ones.
  *
- * Data-first: `EncryptedCodec(inner, keySource)`. Data-last: `EncryptedCodec(keySource)(inner)`.
- *
  * **Gotchas**
  *
  * The key resolves lazily, once per codec instance, shared across forked fibers (one resolution at a time), and only a
@@ -183,25 +179,37 @@ const keyEffect = (keySource: EncryptedCodecKey): Effect.Effect<CryptoKey, Confi
  * `parse` rejects a malformed envelope before it resolves the key, so bad input can never force a key resolution such
  * as a KMS round trip.
  *
- * **Example** (Encrypt JSON configuration with a passphrase)
- *
- * ```ts
- * import { EncryptedCodec, EncryptedCodecKey } from "@beep/config-file/EncryptedCodec"
- * import { JsonCodec } from "@beep/config-file/JsonCodec"
- *
- * const salt = new Uint8Array(16) // use a stored, random per-deployment salt
- * EncryptedCodec(JsonCodec, EncryptedCodecKey.fromPassphrase("correct horse", salt)).name // => "encrypted(json)"
- * ```
- *
  * @category constructors
  */
 export const EncryptedCodec: {
   /**
    * Data-last: the key source first, the inner codec after.
+   *
+   * **Example** (Encrypt JSON configuration in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { EncryptedCodec, EncryptedCodecKey } from "@beep/config-file/EncryptedCodec"
+   * import { JsonCodec } from "@beep/config-file/JsonCodec"
+   *
+   * const salt = new Uint8Array(16) // use a stored, random per-deployment salt
+   * pipe(JsonCodec, EncryptedCodec(EncryptedCodecKey.fromPassphrase("correct horse", salt))).name // => "encrypted(json)"
+   * ```
    */
   (keySource: EncryptedCodecKey): <E>(inner: ConfigCodec<E>) => ConfigCodec<E | ConfigEncryptionError>
   /**
    * Data-first: the inner codec and the key source.
+   *
+   * **Example** (Encrypt JSON configuration with a passphrase)
+   *
+   * ```ts
+   * import { EncryptedCodec, EncryptedCodecKey } from "@beep/config-file/EncryptedCodec"
+   * import { JsonCodec } from "@beep/config-file/JsonCodec"
+   *
+   * const salt = new Uint8Array(16) // use a stored, random per-deployment salt
+   * EncryptedCodec(JsonCodec, EncryptedCodecKey.fromPassphrase("correct horse", salt)).name // => "encrypted(json)"
+   * ```
    */
   <E>(inner: ConfigCodec<E>, keySource: EncryptedCodecKey): ConfigCodec<E | ConfigEncryptionError>
 } = dual(2, <E>(inner: ConfigCodec<E>, keySource: EncryptedCodecKey): ConfigCodec<E | ConfigEncryptionError> => {
@@ -209,14 +217,14 @@ export const EncryptedCodec: {
 
   const cachedKey = Ref.makeUnsafe<O.Option<CryptoKey>>(O.none())
   const keyLock = Semaphore.makeUnsafe(1)
-  const keyMemoizedOnSuccess: Effect.Effect<CryptoKey, ConfigEncryptionError> = keyLock.withPermits(1)(
+  const keyMemoizedOnSuccess: Effect.Effect<CryptoKey, ConfigEncryptionError> = Ref.get(cachedKey).pipe(
     Effect.flatMap(
-      Ref.get(cachedKey),
       O.match({
         onNone: () => Effect.tap(keyEffect(keySource), (key) => Ref.set(cachedKey, O.some(key))),
         onSome: (key) => Effect.succeed(key)
       })
-    )
+    ),
+    keyLock.withPermits(1)
   )
 
   const parse = Effect.fn("EncryptedCodec.parse")(function* (

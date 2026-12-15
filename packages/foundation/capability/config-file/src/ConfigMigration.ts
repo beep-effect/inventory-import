@@ -22,8 +22,11 @@ import type { ConfigCodec, ConfigCodecError } from "./ConfigCodec.errors.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * Which stage of a migration step failed: reading the current version, applying a step, or writing the new version
- * back.
+ * Which stage of a migration step failed.
+ *
+ * **Details**
+ *
+ * Reading the current version, applying a step, or writing the new version back.
  *
  * @category models
  */
@@ -99,6 +102,9 @@ export class ConfigMigrationError extends S.TaggedError<ConfigMigrationError, { 
   { description: "Indicates that a versioned config migration failed." }
 ) {
   static readonly is = S.is(ConfigMigrationError)
+  static readonly decodeEffect = S.decodeEffect(ConfigMigrationError)
+  static readonly encodeEffect = S.encodeEffect(ConfigMigrationError)
+  static readonly equivalence = S.toEquivalence(ConfigMigrationError)
 
   /**
    * Describes a version-read failure or identifies the step and phase that failed.
@@ -152,17 +158,38 @@ export interface ConfigFileMigration<E = unknown> {
   readonly version: number
 }
 
-/**
- * How the version number is read from and written to the parsed config.
- *
- * @category models
- */
 export interface VersionAccess<E = unknown> {
   /** Read the current version from the parsed config. */
   readonly get: (raw: unknown) => Effect.Effect<number, E>
   /** Return the config with `version` written back. */
   readonly set: {
+    /**
+     * Data-first: the parsed config and the version to write.
+     *
+     * **Example** (Write version 2 back)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import { VersionAccess } from "@beep/config-file/ConfigMigration"
+     *
+     * Effect.runSync(VersionAccess.default.set({ version: 1 }, 2)) // => { version: 2 }
+     * ```
+     */
     (raw: unknown, version: number): Effect.Effect<unknown, E>
+    /**
+     * Data-last: the version first, giving a function of the parsed config.
+     *
+     * **Example** (Write version 2 back in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import { VersionAccess } from "@beep/config-file/ConfigMigration"
+     *
+     * Effect.runSync(VersionAccess.default.set(2)({ version: 1 })) // => { version: 2 }
+     * ```
+     */
     (version: number): (raw: unknown) => Effect.Effect<unknown, E>
   }
 }
@@ -182,14 +209,16 @@ class VersionAccessError extends S.TaggedError<VersionAccessError, { readonly br
   },
   { description: "The default version reader could not read a numeric top-level `version` from the parsed config" }
 ) {
-  override name = "Error"
+  override readonly name = "Error"
 }
 
-const setDefaultVersion: VersionAccess["set"] = dual(2, (raw: unknown, version: number): Effect.Effect<unknown> =>
-  Effect.succeed({
-    ...(P.isObjectKeyword(raw) ? raw : P.isString(raw) && Str.isNonEmpty(raw) ? Str.split(raw, "") : {}),
-    version
-  })
+const setDefaultVersion: VersionAccess<VersionAccessError>["set"] = dual(
+  2,
+  (raw: unknown, version: number): Effect.Effect<unknown> =>
+    Effect.succeed({
+      ...(P.isObjectKeyword(raw) ? raw : P.isString(raw) && Str.isNonEmpty(raw) ? Str.split(raw, "") : {}),
+      version
+    })
 )
 
 const getDefaultVersion = (raw: unknown): Effect.Effect<number, VersionAccessError> => {
@@ -203,6 +232,10 @@ const defaultVersionAccess: VersionAccess<VersionAccessError> = { get: getDefaul
 
 /**
  * The version accessors: `default` reads and writes a top-level `version` field.
+ *
+ * **Details**
+ *
+ * A version access says how the version number is read from and written to the parsed config.
  *
  * **Example** (Read the default top-level version)
  *

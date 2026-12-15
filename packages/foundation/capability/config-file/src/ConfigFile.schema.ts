@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -57,7 +58,7 @@ import { $I } from "./internal/identity.ts"
  * import { ConfigFileNotFoundError } from "@beep/config-file/ConfigFile"
  *
  * const error = ConfigFileNotFoundError.make({ searched: ["explicitPath"], candidates: ["./app.json"] })
- * error.message // => "No config file found (searched: explicitPath — 1 candidate path checked)"
+ * error.message // => "No config file found (searched: explicitPath; candidate paths checked: 1)"
  * ```
  *
  * @category errors
@@ -96,7 +97,7 @@ export class ConfigFileNotFoundError extends S.TaggedError<ConfigFileNotFoundErr
    */
   override get message(): string {
     const count = this.candidates.length
-    const probed = count === 0 ? "" : ` — ${count} candidate path${count === 1 ? "" : "s"} checked`
+    const probed = count === 0 ? "" : `; candidate paths checked: ${count}`
     return `No config file found (searched: ${A.join(this.searched, ", ")}${probed})`
   }
 }
@@ -497,21 +498,170 @@ export type ConfigUpdateError = ConfigLoadError | ConfigFileWriteError | ConfigD
  */
 export interface ConfigFileShape<A> {
   readonly discover: Effect.Effect<ReadonlyArray<ConfigSource<A>>, ConfigReadError>
+  /**
+   * The serialized text of a value, written nowhere: byte for byte what `write` would put on disk.
+   *
+   * **Gotchas**
+   *
+   * Emits no event. A codec failure carries no `path`, and a validation failure's `path` is `Option.none()`.
+   */
   readonly encode: {
+    /**
+     * Data-first: the value and the options.
+     *
+     * **Example** (Encode a value with no header)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as S from "effect/Schema"
+     *
+     * import { ConfigFile } from "@beep/config-file/ConfigFile"
+     *
+     * const AppShape = S.Struct({ port: S.Finite })
+     * class AppConfig extends ConfigFile.Service<AppConfig, typeof AppShape.Type>()("app/Config") {}
+     *
+     * const program = Effect.gen(function* () {
+     *   const config = yield* AppConfig
+     *   return yield* config.encode({ port: 8080 }, {})
+     * })
+     * Effect.isEffect(program) // => true
+     * ```
+     */
     (value: A, options: ConfigEncodeOptions.Encoded): Effect.Effect<string, ConfigEncodeError>
+    /**
+     * Data-last: the options first, for a pipe.
+     *
+     * **Example** (Encode a value in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as S from "effect/Schema"
+     *
+     * import { ConfigFile } from "@beep/config-file/ConfigFile"
+     *
+     * const AppShape = S.Struct({ port: S.Finite })
+     * class AppConfig extends ConfigFile.Service<AppConfig, typeof AppShape.Type>()("app/Config") {}
+     *
+     * const program = Effect.gen(function* () {
+     *   const config = yield* AppConfig
+     *   return yield* config.encode({ header: "# app" })({ port: 8080 })
+     * })
+     * Effect.isEffect(program) // => true
+     * ```
+     */
     (options: ConfigEncodeOptions.Encoded): (value: A) => Effect.Effect<string, ConfigEncodeError>
   }
   readonly load: Effect.Effect<A, ConfigLoadError>
   readonly loadFrom: (path: string) => Effect.Effect<A, ConfigReadError>
   readonly loadOrDefault: (defaultValue: A) => Effect.Effect<A, ConfigReadError>
   readonly save: (value: A) => Effect.Effect<string, ConfigSaveError>
+  /**
+   * Loads the current value, applies `fn`, saves the result and returns it.
+   *
+   * **Gotchas**
+   *
+   * With `defaultValue` the load cannot fail with {@link ConfigFileNotFoundError}. Publishes `Updated` alone: the save
+   * inside it emits no `Saved`.
+   */
   readonly update: {
+    /**
+     * Data-first: the transform and the value to start from when nothing is found.
+     *
+     * **Example** (Bump the port, starting from a default)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as S from "effect/Schema"
+     *
+     * import { ConfigFile } from "@beep/config-file/ConfigFile"
+     *
+     * const AppShape = S.Struct({ port: S.Finite })
+     * class AppConfig extends ConfigFile.Service<AppConfig, typeof AppShape.Type>()("app/Config") {}
+     *
+     * const program = Effect.gen(function* () {
+     *   const config = yield* AppConfig
+     *   return yield* config.update((current) => ({ port: current.port + 1 }), { port: 8080 })
+     * })
+     * Effect.isEffect(program) // => true
+     * ```
+     */
     (fn: (current: A) => A, defaultValue?: A): Effect.Effect<A, ConfigUpdateError>
+    /**
+     * Data-last: the default first, then the transform.
+     *
+     * **Example** (Bump the port in two steps)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as S from "effect/Schema"
+     *
+     * import { ConfigFile } from "@beep/config-file/ConfigFile"
+     *
+     * const AppShape = S.Struct({ port: S.Finite })
+     * class AppConfig extends ConfigFile.Service<AppConfig, typeof AppShape.Type>()("app/Config") {}
+     *
+     * const program = Effect.gen(function* () {
+     *   const config = yield* AppConfig
+     *   return yield* config.update({ port: 8080 })((current) => ({ port: current.port + 1 }))
+     * })
+     * Effect.isEffect(program) // => true
+     * ```
+     */
     (defaultValue?: A): (fn: (current: A) => A) => Effect.Effect<A, ConfigUpdateError>
   }
   readonly validate: (value: unknown) => Effect.Effect<A, ConfigValidationError>
+  /**
+   * Encodes a value and writes it to an explicit path.
+   *
+   * **Gotchas**
+   *
+   * Does not create the parent directory: that is `save`'s job, and `write` targets a path the caller already vouched
+   * for.
+   */
   readonly write: {
+    /**
+     * Data-first: the value, the path and the options.
+     *
+     * **Example** (Write a value to a path)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as S from "effect/Schema"
+     *
+     * import { ConfigFile } from "@beep/config-file/ConfigFile"
+     *
+     * const AppShape = S.Struct({ port: S.Finite })
+     * class AppConfig extends ConfigFile.Service<AppConfig, typeof AppShape.Type>()("app/Config") {}
+     *
+     * const program = Effect.gen(function* () {
+     *   const config = yield* AppConfig
+     *   return yield* config.write({ port: 8080 }, "./app.config.json", {})
+     * })
+     * Effect.isEffect(program) // => true
+     * ```
+     */
     (value: A, path: string, options?: ConfigEncodeOptions.Encoded): Effect.Effect<void, ConfigWriteError>
+    /**
+     * Data-last: the path and the options first, for a pipe.
+     *
+     * **Example** (Write a value in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as S from "effect/Schema"
+     *
+     * import { ConfigFile } from "@beep/config-file/ConfigFile"
+     *
+     * const AppShape = S.Struct({ port: S.Finite })
+     * class AppConfig extends ConfigFile.Service<AppConfig, typeof AppShape.Type>()("app/Config") {}
+     *
+     * const program = Effect.gen(function* () {
+     *   const config = yield* AppConfig
+     *   return yield* config.write("./app.config.json", {})({ port: 8080 })
+     * })
+     * Effect.isEffect(program) // => true
+     * ```
+     */
     (path: string, options?: ConfigEncodeOptions.Encoded): (value: A) => Effect.Effect<void, ConfigWriteError>
   }
 }
@@ -622,7 +772,9 @@ export interface ConfigReadOptions<A, I> {
 }
 
 /** A seeded test directory could not be made, filled or removed: the platform under the test is broken. */
-class TestDirectoryDefect extends S.TaggedError<TestDirectoryDefect>($I.id("TestDirectoryDefect"))(
+class TestDirectoryDefect extends S.TaggedError<TestDirectoryDefect, { readonly brand: unique symbol }>(
+  $I.id("TestDirectoryDefect")
+)(
   "TestDirectoryDefect",
   {
     path: S.String,
@@ -702,6 +854,10 @@ interface WriteRequest<A> {
   readonly header: O.Option<string>
 }
 
+/** Logs a defect a consumer's event hub raised, as a cause, without failing the load. */
+const logEmitDefect = (cause: Cause.Cause<never>): Effect.Effect<void> =>
+  Effect.logDebug("ConfigEvents.emit: consumer hub raised a defect", cause)
+
 /** Builds every member of the service from the options and the platform it runs on. */
 const makeImpl = <A, I, RR>(request: ImplRequest<A, I, RR>): ConfigFileShape<A> => {
   const { fs, options, path, resolverEnv } = request
@@ -724,7 +880,7 @@ const makeImpl = <A, I, RR>(request: ImplRequest<A, I, RR>): ConfigFileShape<A> 
             })
           ),
           Effect.asVoid,
-          Effect.catchDefect((defect) => Effect.logDebug("ConfigEvents.emit: consumer hub raised a defect", defect))
+          Effect.catchDefect((defect) => logEmitDefect(Cause.die(defect)))
         )
     })
 
@@ -796,7 +952,7 @@ const makeImpl = <A, I, RR>(request: ImplRequest<A, I, RR>): ConfigFileShape<A> 
     DiscoveryReport<A>,
     ConfigReadError
   > {
-    const found = yield* Effect.forEach(options.resolvers, (resolver) => discoverOne(resolver))
+    const found = yield* Effect.forEach(options.resolvers, (resolver) => discoverOne(resolver), { concurrency: 1 })
     return {
       sources: A.getSomes(A.map(found, (discovery) => discovery.source)),
       candidates: A.flatMap(found, (discovery) => discovery.misses)
@@ -820,7 +976,7 @@ const makeImpl = <A, I, RR>(request: ImplRequest<A, I, RR>): ConfigFileShape<A> 
 
   const loadNow = Effect.fn("ConfigFile.load")(function* (): Effect.fn.Return<A, ConfigLoadError> {
     const { candidates, sources } = yield* discoverAll()
-    if (!A.isArrayNonEmpty(sources)) {
+    if (!A.isReadonlyArrayNonEmpty(sources)) {
       yield* emit(ConfigEventPayload.cases.NotFound.make({}))
       return yield* ConfigFileNotFoundError.make({ searched, candidates })
     }
@@ -831,7 +987,7 @@ const makeImpl = <A, I, RR>(request: ImplRequest<A, I, RR>): ConfigFileShape<A> 
     defaultValue: A
   ): Effect.fn.Return<A, ConfigReadError> {
     const { sources } = yield* discoverAll()
-    if (!A.isArrayNonEmpty(sources)) {
+    if (!A.isReadonlyArrayNonEmpty(sources)) {
       yield* emit(ConfigEventPayload.cases.NotFound.make({}))
       return defaultValue
     }
@@ -900,16 +1056,18 @@ const makeImpl = <A, I, RR>(request: ImplRequest<A, I, RR>): ConfigFileShape<A> 
     return target
   })
 
+  const writeNow = Effect.fn("ConfigFile.write")(function* (
+    value: A,
+    target: string,
+    encodeOptions?: ConfigEncodeOptions.Encoded
+  ): Effect.fn.Return<void, ConfigWriteError> {
+    yield* encodeAndWrite({ value, target, header: headerOf(encodeOptions) })
+    yield* emit(ConfigEventPayload.cases.Written.make({ path: target }))
+  })
+
   const write: ConfigFileShape<A>["write"] = dual(
     (args) => P.isString(args[1]),
-    Effect.fn("ConfigFile.write")(function* (
-      value: A,
-      target: string,
-      encodeOptions?: ConfigEncodeOptions.Encoded
-    ): Effect.fn.Return<void, ConfigWriteError> {
-      yield* encodeAndWrite({ value, target, header: headerOf(encodeOptions) })
-      yield* emit(ConfigEventPayload.cases.Written.make({ path: target }))
-    })
+    (value: A, target: string, encodeOptions?: ConfigEncodeOptions.Encoded) => writeNow(value, target, encodeOptions)
   )
 
   const save: ConfigFileShape<A>["save"] = Effect.fn("ConfigFile.save")(function* (
@@ -930,14 +1088,16 @@ const makeImpl = <A, I, RR>(request: ImplRequest<A, I, RR>): ConfigFileShape<A> 
     return updated
   })
 
+  const updateNow = Effect.fn("ConfigFile.update")(function* (
+    fn: (current: A) => A,
+    defaultValue?: A
+  ): Effect.fn.Return<A, ConfigUpdateError> {
+    return yield* updateOnce({ fn, defaultValue: O.fromUndefinedOr(defaultValue) }).pipe(updateLock.withPermits(1))
+  })
+
   const update: ConfigFileShape<A>["update"] = dual(
     (args) => P.isFunction(args[0]),
-    Effect.fn("ConfigFile.update")(function* (
-      fn: (current: A) => A,
-      defaultValue?: A
-    ): Effect.fn.Return<A, ConfigUpdateError> {
-      return yield* updateLock.withPermits(1)(updateOnce({ fn, defaultValue: O.fromUndefinedOr(defaultValue) }))
-    })
+    (fn: (current: A) => A, defaultValue?: A) => updateNow(fn, defaultValue)
   )
 
   const load: ConfigFileShape<A>["load"] = loadNow()
@@ -958,6 +1118,25 @@ type RequirementsOf<Rs extends ConfigResolver<unknown>> =
 type ConfigFileKey<Self, A, Shape extends ConfigFileShape<A>> = Context.Key<Self, Shape> &
   Context.Key<Self, ConfigFileShape<A>> &
   ([ConfigFileShape<NoInfer<A>>] extends [Shape] ? unknown : never)
+
+/** The key seen as a key of exactly `ConfigFileShape<A>`, the service a layer builds. */
+const shapeKey = <Self, A, Shape extends ConfigFileShape<A>>(
+  key: ConfigFileKey<Self, A, Shape>
+): Context.Key<Self, ConfigFileShape<A>> => key
+
+/** The service a layer provides, built from the implementation's members, each named as the shape names it. */
+const serviceOf = <A>(service: ConfigFileShape<A>): ConfigFileShape<A> => {
+  const discover: ConfigFileShape<A>["discover"] = service.discover
+  const encode: ConfigFileShape<A>["encode"] = service.encode
+  const load: ConfigFileShape<A>["load"] = service.load
+  const loadFrom: ConfigFileShape<A>["loadFrom"] = service.loadFrom
+  const loadOrDefault: ConfigFileShape<A>["loadOrDefault"] = service.loadOrDefault
+  const save: ConfigFileShape<A>["save"] = service.save
+  const update: ConfigFileShape<A>["update"] = service.update
+  const validate: ConfigFileShape<A>["validate"] = service.validate
+  const write: ConfigFileShape<A>["write"] = service.write
+  return { discover, encode, load, loadFrom, loadOrDefault, save, update, validate, write }
+}
 
 const layer: {
   <
@@ -983,22 +1162,12 @@ const layer: {
     options: ConfigFileOptions<A, I, RR>
   ): Layer.Layer<Self, never, FileSystem.FileSystem | Path.Path | RR> =>
     Layer.effect(
-      ConfigFile,
+      shapeKey(ConfigFile),
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
         const resolverEnv = yield* Effect.context<RR>()
-        const service = makeImpl({ options, fs, path, resolverEnv })
-        const discover: ConfigFileShape<A>["discover"] = service.discover
-        const encode: ConfigFileShape<A>["encode"] = service.encode
-        const load: ConfigFileShape<A>["load"] = service.load
-        const loadFrom: ConfigFileShape<A>["loadFrom"] = service.loadFrom
-        const loadOrDefault: ConfigFileShape<A>["loadOrDefault"] = service.loadOrDefault
-        const save: ConfigFileShape<A>["save"] = service.save
-        const update: ConfigFileShape<A>["update"] = service.update
-        const validate: ConfigFileShape<A>["validate"] = service.validate
-        const write: ConfigFileShape<A>["write"] = service.write
-        return ConfigFile.of({ discover, encode, load, loadFrom, loadOrDefault, save, update, validate, write })
+        return serviceOf(makeImpl({ options, fs, path, resolverEnv }))
       })
     )
 )
@@ -1026,7 +1195,7 @@ const testLayer: {
     options: ConfigFileTestOptions<A, I>
   ): Layer.Layer<Self, never, FileSystem.FileSystem | Path.Path> =>
     Layer.effect(
-      ConfigFile,
+      shapeKey(ConfigFile),
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
@@ -1050,7 +1219,7 @@ const testLayer: {
                 Effect.catchTag("PlatformError", dieForDirectory(target))
               )
           },
-          { discard: true }
+          { concurrency: 1, discard: true }
         )
 
         const resolvers = A.map(R.keys(options.files), (name) => Resolvers.staticDir({ dir, filename: name }))
@@ -1071,16 +1240,7 @@ const testLayer: {
           path,
           resolverEnv
         })
-        const discover: ConfigFileShape<A>["discover"] = service.discover
-        const encode: ConfigFileShape<A>["encode"] = service.encode
-        const load: ConfigFileShape<A>["load"] = service.load
-        const loadFrom: ConfigFileShape<A>["loadFrom"] = service.loadFrom
-        const loadOrDefault: ConfigFileShape<A>["loadOrDefault"] = service.loadOrDefault
-        const save: ConfigFileShape<A>["save"] = service.save
-        const update: ConfigFileShape<A>["update"] = service.update
-        const validate: ConfigFileShape<A>["validate"] = service.validate
-        const write: ConfigFileShape<A>["write"] = service.write
-        return ConfigFile.of({ discover, encode, load, loadFrom, loadOrDefault, save, update, validate, write })
+        return serviceOf(service)
       })
     )
 )

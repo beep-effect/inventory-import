@@ -4,7 +4,6 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import * as jsoncParser from "jsonc-parser"
@@ -19,10 +18,7 @@ import { TomlLocalDate, TomlLocalDateTime, TomlLocalTime, TomlOffsetDateTime } f
 
 import { corpusFixtures, corpusText } from "../support/codecCorpus.ts"
 
-const isTomlTemporal = P.or(
-  P.or(S.is(TomlLocalDate), S.is(TomlLocalTime)),
-  P.or(S.is(TomlLocalDateTime), S.is(TomlOffsetDateTime))
-)
+const isTomlTemporal = P.or(P.or(TomlLocalDate.is, TomlLocalTime.is), P.or(TomlLocalDateTime.is, TomlOffsetDateTime.is))
 
 const dropFractionalSeconds = Str.replace(/\.\d+(?=Z|[+-]\d{2}:\d{2}|$)/, "")
 

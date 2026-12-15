@@ -9,23 +9,14 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-interface RawGlobOptions {
-  readonly eager: true
-  readonly import: "default"
-  readonly query: "?raw"
-}
-
-declare global {
-  interface ImportMeta {
-    glob<T>(pattern: string, options: RawGlobOptions): Record<string, T>
+const corpusInlinedAtTransform: Readonly<Record<string, string>> = import.meta.glob<string>(
+  "../fixtures/codec-corpus/*/*",
+  {
+    query: "?raw",
+    import: "default",
+    eager: true
   }
-}
-
-const corpusInlinedAtTransform = import.meta.glob<string>("../fixtures/codec-corpus/*/*", {
-  query: "?raw",
-  import: "default",
-  eager: true
-})
+)
 
 /**
  * One corpus file: the codec lane (its directory), its name and its text.

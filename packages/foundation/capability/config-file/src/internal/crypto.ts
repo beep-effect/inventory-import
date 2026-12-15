@@ -11,8 +11,7 @@ import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Base64 from "effect/encoding/Base64"
 
-import { LiteralKit } from "@beep/schema/LiteralKit"
-
+import { CryptoPhase } from "../ConfigCodec.errors.ts"
 import { $I } from "./identity.ts"
 
 const owaspPbkdf2Sha256Iterations = 600_000
@@ -23,26 +22,6 @@ const owaspPbkdf2Sha256Iterations = 600_000
  * @category constants
  */
 export const IV_LENGTH = 12
-
-/**
- * Where a cryptographic step failed.
- *
- * @category models
- */
-export const CryptoPhase = LiteralKit(["KeyDerivation", "Encrypt", "Decrypt", "Encoding"]).pipe(
-  $I.annotate("CryptoPhase", { description: "Where a cryptographic step failed." })
-)
-
-export type CryptoPhase = typeof CryptoPhase.Type
-
-export declare namespace CryptoPhase {
-  /**
-   * `CryptoPhase` as it is encoded.
-   *
-   * @category models
-   */
-  export type Encoded = "KeyDerivation" | "Encrypt" | "Decrypt" | "Encoding"
-}
 
 /**
  * The words a message uses for each cryptographic step.
@@ -80,6 +59,13 @@ export declare namespace CryptoFailure {
   }
 }
 
+/**
+ * The AES-GCM key type the host's Web Crypto hands back, read from the global `crypto` rather than from DOM types.
+ *
+ * @category models
+ */
+export type CryptoKey = Parameters<typeof globalThis.crypto.subtle.encrypt>[1]
+
 const fail =
   (phase: CryptoPhase) =>
   (cause: unknown): CryptoFailure =>
@@ -108,18 +94,42 @@ export const toArrayBufferView = (src: Uint8Array): Uint8Array<ArrayBuffer> => {
 export const deriveKey: {
   /**
    * Data-last: the salt first, giving a function of the passphrase.
+   *
+   * **Example** (Derive a key from a passphrase in a pipe)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { pipe } from "effect/Function"
+   *
+   * import { deriveKey } from "./crypto.ts"
+   *
+   * Effect.isEffect(pipe("correct horse", deriveKey(new Uint8Array(16)))) // => true
+   * ```
    */
   (salt: Uint8Array): (passphrase: string) => Effect.Effect<CryptoKey, CryptoFailure>
   /**
    * Data-first: the passphrase and the salt.
+   *
+   * **Example** (Derive a key from a passphrase)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   *
+   * import { deriveKey } from "./crypto.ts"
+   *
+   * Effect.isEffect(deriveKey("correct horse", new Uint8Array(16))) // => true
+   * ```
    */
   (passphrase: string, salt: Uint8Array): Effect.Effect<CryptoKey, CryptoFailure>
 } = dual(2, (passphrase: string, salt: Uint8Array): Effect.Effect<CryptoKey, CryptoFailure> =>
   Effect.tryPromise({
     try: () =>
-      globalThis.crypto.subtle
-        .importKey("raw", new TextEncoder().encode(passphrase), "PBKDF2", false, ["deriveKey"])
-        .then((keyMaterial) =>
+      globalThis.crypto.subtle.importKey("raw", new TextEncoder().encode(passphrase), "PBKDF2", false, ["deriveKey"]),
+    catch: fail("KeyDerivation")
+  }).pipe(
+    Effect.flatMap((keyMaterial) =>
+      Effect.tryPromise({
+        try: () =>
           globalThis.crypto.subtle.deriveKey(
             {
               name: "PBKDF2",
@@ -131,10 +141,11 @@ export const deriveKey: {
             { name: "AES-GCM", length: 256 },
             false,
             ["encrypt", "decrypt"]
-          )
-        ),
-    catch: fail("KeyDerivation")
-  })
+          ),
+        catch: fail("KeyDerivation")
+      })
+    )
+  )
 )
 
 /**
@@ -172,10 +183,31 @@ export const fromBase64 = (raw: string): Effect.Effect<Uint8Array<ArrayBuffer>, 
 export const toBase64: {
   /**
    * Data-last: the ciphertext first, giving a function of the IV.
+   *
+   * **Example** (Envelope an empty ciphertext in a pipe)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { pipe } from "effect/Function"
+   *
+   * import { toBase64 } from "./crypto.ts"
+   *
+   * Effect.runSync(pipe(new Uint8Array(12), toBase64(new ArrayBuffer(0)))) // => "AAAAAAAAAAAAAAAA"
+   * ```
    */
   (ciphertext: ArrayBuffer): (iv: Uint8Array) => Effect.Effect<string, CryptoFailure>
   /**
    * Data-first: the IV and the ciphertext.
+   *
+   * **Example** (Envelope an empty ciphertext)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   *
+   * import { toBase64 } from "./crypto.ts"
+   *
+   * Effect.runSync(toBase64(new Uint8Array(12), new ArrayBuffer(0))) // => "AAAAAAAAAAAAAAAA"
+   * ```
    */
   (iv: Uint8Array, ciphertext: ArrayBuffer): Effect.Effect<string, CryptoFailure>
 } = dual(2, (iv: Uint8Array, ciphertext: ArrayBuffer): Effect.Effect<string, CryptoFailure> =>
@@ -199,6 +231,15 @@ export const toBase64: {
 export const decrypt: {
   /**
    * Data-last: the IV and the ciphertext, giving a function of the key.
+   *
+   * **Example** (Prepare to decrypt with a key supplied later)
+   *
+   * ```ts
+   * import { decrypt, randomIv } from "./crypto.ts"
+   *
+   * const decryptWith = decrypt(randomIv(), new Uint8Array(new ArrayBuffer(4)))
+   * typeof decryptWith // => "function"
+   * ```
    */
   (
     iv: Uint8Array<ArrayBuffer>,
@@ -206,6 +247,19 @@ export const decrypt: {
   ): (key: CryptoKey) => Effect.Effect<ArrayBuffer, CryptoFailure>
   /**
    * Data-first: the key, the IV and the ciphertext.
+   *
+   * **Example** (Decrypt under a derived key)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   *
+   * import { deriveKey, decrypt, randomIv } from "./crypto.ts"
+   *
+   * const program = Effect.flatMap(deriveKey("correct horse", new Uint8Array(16)), (key) =>
+   *   decrypt(key, randomIv(), new Uint8Array(new ArrayBuffer(4)))
+   * )
+   * Effect.isEffect(program) // => true
+   * ```
    */
   (
     key: CryptoKey,
@@ -233,6 +287,15 @@ export const decrypt: {
 export const encrypt: {
   /**
    * Data-last: the IV and the plaintext, giving a function of the key.
+   *
+   * **Example** (Prepare to encrypt with a key supplied later)
+   *
+   * ```ts
+   * import { encrypt, randomIv } from "./crypto.ts"
+   *
+   * const encryptWith = encrypt(randomIv(), new Uint8Array(new ArrayBuffer(4)))
+   * typeof encryptWith // => "function"
+   * ```
    */
   (
     iv: Uint8Array<ArrayBuffer>,
@@ -240,6 +303,19 @@ export const encrypt: {
   ): (key: CryptoKey) => Effect.Effect<ArrayBuffer, CryptoFailure>
   /**
    * Data-first: the key, the IV and the plaintext.
+   *
+   * **Example** (Encrypt under a derived key)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   *
+   * import { deriveKey, encrypt, randomIv } from "./crypto.ts"
+   *
+   * const program = Effect.flatMap(deriveKey("correct horse", new Uint8Array(16)), (key) =>
+   *   encrypt(key, randomIv(), new Uint8Array(new ArrayBuffer(4)))
+   * )
+   * Effect.isEffect(program) // => true
+   * ```
    */
   (
     key: CryptoKey,

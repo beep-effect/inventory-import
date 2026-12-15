@@ -1,18 +1,22 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 
 import { ConfigCodecError } from "@beep/config-file/ConfigCodec"
 import { ConfigEvents } from "@beep/config-file/ConfigEvent"
+import type { ConfigLoadError } from "@beep/config-file/ConfigFile"
 import {
   ConfigDefaultPathMissingError,
   ConfigFile,
@@ -26,8 +30,10 @@ import { JsonCodec } from "@beep/config-file/JsonCodec"
 import { MergeStrategy } from "@beep/config-file/MergeStrategy"
 import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 
-class Document extends S.Opaque<Document>()(S.Struct({ port: S.Finite })) {}
-class PositiveDocument extends S.Opaque<PositiveDocument>()(S.Struct({ port: S.Finite.check(S.isGreaterThan(0)) })) {}
+const Document = S.Struct({ port: S.Finite })
+type Document = typeof Document.Type
+const PositiveDocument = S.Struct({ port: S.Finite.check(S.isGreaterThan(0)) })
+type PositiveDocument = typeof PositiveDocument.Type
 class Service extends ConfigFile.Service<Service, Document>()("coverage/ConfigFile") {}
 const platform = Layer.mergeAll(MemoryFileSystem.layer, Path.layer)
 
@@ -37,11 +43,7 @@ const countingLayer = (validations: Ref.Ref<number>) =>
     codec: JsonCodec,
     strategy: MergeStrategy.firstMatch(),
     files: { "nested/config.json": '{"port":4242}' },
-    validate: (value) =>
-      Effect.as(
-        Ref.update(validations, (n) => n + 1),
-        value
-      )
+    validate: (value) => validations.pipe(Ref.update(Num.increment), Effect.as(value))
   })
 
 interface Seeding {
@@ -52,14 +54,18 @@ interface Seeding {
 const loadSeeded = Effect.fnUntraced(function* ({
   validations,
   scope
-}: Seeding): Effect.fn.Return<string, unknown, FileSystem.FileSystem | Path.Path> {
+}: Seeding): Effect.fn.Return<
+  string,
+  ConfigLoadError | Cause.NoSuchElementError | PlatformError.PlatformError,
+  FileSystem.FileSystem | Path.Path
+> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const context = yield* Layer.buildWithScope(countingLayer(validations), scope)
+  const context = yield* validations.pipe(countingLayer, Layer.buildWithScope(scope))
   const config = Context.get(context, Service)
   const sources = yield* config.discover
   assert.lengthOf(sources, 1)
-  const source = yield* A.head(sources)
+  const source = yield* A.head(sources).pipe(Effect.fromOption)
   assert.strictEqual(path.basename(source.path), "config.json")
   const exists = yield* fs.exists(source.path)
   assert.isTrue(exists)
@@ -179,7 +185,7 @@ it.effect(
     assertNone(ConfigValidationError.make({ path: O.none(), issue: "invalid" }).schemaIssue)
     assert.strictEqual(
       ConfigFileNotFoundError.make({ searched: ["one", "two"], candidates: ["/a", "/b"] }).message,
-      "No config file found (searched: one, two: 2 candidate paths checked)"
+      "No config file found (searched: one, two; candidate paths checked: 2)"
     )
   })
 )

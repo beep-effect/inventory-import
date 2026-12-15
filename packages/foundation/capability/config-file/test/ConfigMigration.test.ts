@@ -103,7 +103,7 @@ describe("ConfigMigration.make", () => {
       })
       const error = yield* codec.parse(`{"version":0}`).pipe(Effect.asVoid, Effect.flip)
       assert.instanceOf(error, ConfigMigrationError)
-      assert.isTrue(S.is(ConfigMigrationError)(error))
+      assert.isTrue(ConfigMigrationError.is(error))
       assert.strictEqual(error.version, Number.POSITIVE_INFINITY)
       assert.strictEqual(error.migration, "infinity-fails")
       assert.strictEqual(error.phase, "Apply")
@@ -121,7 +121,7 @@ describe("ConfigMigration.make", () => {
       })
       const error = yield* codec.parse(`{"version":1}`).pipe(Effect.asVoid, Effect.flip)
       assert.instanceOf(error, ConfigMigrationError)
-      assert.isTrue(S.is(ConfigMigrationError)(error))
+      assert.isTrue(ConfigMigrationError.is(error))
       assert.strictEqual(error.migration, "add-b")
       assert.strictEqual(error.version, 2)
       assert.strictEqual(error.phase, "Apply")
@@ -251,7 +251,7 @@ class VersionAccessError extends S.TaggedError<VersionAccessError, { readonly br
   "VersionAccessError",
   { message: S.String }
 ) {
-  override name = "Error"
+  override readonly name = "Error"
 }
 
 const metaSchemaVersionAccess: VersionAccess<VersionAccessError> = {
@@ -345,7 +345,7 @@ describe("ConfigMigration.make with a custom versionAccess", () => {
         ConfigMigrationError,
         "the document satisfies the default accessor, so failing proves the custom get ran"
       )
-      assert.isTrue(S.is(ConfigMigrationError)(error))
+      assert.isTrue(ConfigMigrationError.is(error))
       assert.strictEqual(error.phase, "ReadVersion")
       assert.strictEqual(error.version, 0)
       assert.strictEqual(error.migration, "")
@@ -364,7 +364,7 @@ describe("ConfigMigration.make with a custom versionAccess", () => {
       })
       const error = yield* codec.parse(`{"meta":{"schemaVersion":"two"}}`).pipe(Effect.asVoid, Effect.flip)
       assert.instanceOf(error, ConfigMigrationError)
-      assert.isTrue(S.is(ConfigMigrationError)(error))
+      assert.isTrue(ConfigMigrationError.is(error))
       assert.strictEqual(error.phase, "ReadVersion")
     })
   )
@@ -383,7 +383,7 @@ describe("ConfigMigration.make with a custom versionAccess", () => {
       })
       const error = yield* codec.parse(`{"meta":{"schemaVersion":1}}`).pipe(Effect.asVoid, Effect.flip)
       assert.instanceOf(error, ConfigMigrationError)
-      assert.isTrue(S.is(ConfigMigrationError)(error))
+      assert.isTrue(ConfigMigrationError.is(error))
       assert.strictEqual(error.phase, "WriteVersion")
       assert.strictEqual(error.version, 2)
       assert.strictEqual(error.migration, "add-b")

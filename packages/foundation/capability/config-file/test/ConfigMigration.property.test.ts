@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
-import * as R from "effect/Record"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -37,8 +37,8 @@ describe("ConfigMigration schema properties", () => {
   roundTrips({ name: "ConfigMigrationError", schema: ConfigMigrationError })
 })
 
-class Latest extends S.Opaque<Latest>()(S.Struct({ version: S.tag(2), payload: S.Json })) {}
-class Previous extends S.Opaque<Previous>()(S.Struct({ version: S.tag(1), payload: S.Json })) {}
+const Latest = S.Struct({ version: S.tag(2), payload: S.Json })
+const Previous = S.Struct({ version: S.tag(1), payload: S.Json })
 const migrating = ConfigMigration.make({
   codec: JsonCodec,
   migrations: [{ version: 2, name: "upgrade", up: Effect.succeed }]
@@ -106,8 +106,8 @@ it.effect(
     assert.strictEqual(error.migration, "add-b")
     assert.notStrictEqual(error.name, "add-b", "a payload field called name would shadow Error.name in logs")
     assert.isFalse(Str.startsWith("add-b")(String(error)))
-    const encoded = yield* S.encodeEffect(ConfigMigrationError)(error)
-    assert.isTrue(R.has(encoded, "migration"))
-    assert.isFalse(R.has(encoded, "name"), "the encoded error carries no name field")
+    const encoded = yield* ConfigMigrationError.encodeEffect(error)
+    assert.isTrue(P.hasProperty(encoded, "migration"))
+    assert.isFalse(P.hasProperty(encoded, "name"), "the encoded error carries no name field")
   })
 )

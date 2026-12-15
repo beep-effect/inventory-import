@@ -5,22 +5,21 @@ import * as S from "effect/Schema"
 
 import type { ConfigCodecError } from "@beep/config-file/ConfigCodec"
 import { YamlCodec } from "@beep/config-file/YamlCodec"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 const NumberValue = S.Finite.check(S.isBetween({ minimum: -9_007_199_254_740_991, maximum: 9_007_199_254_740_991 }))
-const JsonWithSafeNumbers: S.Codec<S.Json> = S.suspend((): S.Codec<S.Json> =>
-  S.Union([
-    S.Null,
-    S.Boolean,
-    S.String,
-    NumberValue,
-    S.Array(JsonWithSafeNumbers),
-    S.Record(S.String, JsonWithSafeNumbers)
-  ])
+const SafeJson: S.Codec<S.Json> = S.suspend((): S.Codec<S.Json> =>
+  S.Union([S.Null, S.Boolean, S.String, NumberValue, S.Array(SafeJson), S.Record(S.String, SafeJson)])
 )
-const equivalent = S.toEquivalence(JsonWithSafeNumbers)
+const JsonWithSafeNumbers = SafeJson.pipe(
+  withStatics((schema) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(schema),
+    equivalence: S.toEquivalence(schema)
+  }))
+)
 
 describe("YamlCodec property floor", () => {
   it.effect.prop(
@@ -29,9 +28,9 @@ describe("YamlCodec property floor", () => {
     Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, ConfigCodecError | S.SchemaError> {
       const encoded = yield* YamlCodec.stringify(value)
       const parsed = yield* YamlCodec.parse(encoded)
-      const decoded = yield* S.decodeUnknownEffect(JsonWithSafeNumbers)(parsed)
+      const decoded = yield* JsonWithSafeNumbers.decodeUnknownEffect(parsed)
       assert.isTrue(
-        equivalent(decoded, value),
+        JsonWithSafeNumbers.equivalence(decoded, value),
         "the YAML engine decodes integers beyond the safe range as bigint, so numbers stay in it"
       )
     }),
@@ -49,8 +48,8 @@ describe("YamlCodec property floor", () => {
       assert.deepStrictEqual(reparsed, parsed)
       const again = yield* YamlCodec.stringify(reparsed)
       assert.strictEqual(again, formatted)
-      const value2 = yield* S.decodeUnknownEffect(JsonWithSafeNumbers)(reparsed)
-      assert.isTrue(equivalent(value2, value))
+      const value2 = yield* JsonWithSafeNumbers.decodeUnknownEffect(reparsed)
+      assert.isTrue(JsonWithSafeNumbers.equivalence(value2, value))
     }),
     runs
   )

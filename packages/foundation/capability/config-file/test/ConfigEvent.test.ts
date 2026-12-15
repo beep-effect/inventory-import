@@ -2,11 +2,14 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertFailure, assertNone, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as PubSub from "effect/PubSub"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 
 import { ConfigCodecError } from "@beep/config-file/ConfigCodec"
 import type { ConfigEvent, ConfigEventsShape } from "@beep/config-file/ConfigEvent"
@@ -36,7 +39,7 @@ const payloadsOf = (events: ReadonlyArray<ConfigEvent>): ReadonlyArray<ConfigEve
 
 interface ReadLayerOptions {
   readonly files: MemoryFileSystem.Seed
-  readonly resolvers: ReadonlyArray<ConfigResolver>
+  readonly resolvers: ReadonlyArray<ConfigResolver<FileSystem.FileSystem | Path.Path>>
 }
 
 const explicitApp = [ConfigResolver.explicitPath("/app/.apprc")]
@@ -71,7 +74,7 @@ describe("ConfigEventPayload", () => {
     "does not define the never-emitted v3 variants",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, never> {
       for (const tag of ["Stringified", "ResolutionFailed"] as const) {
-        const result = yield* Effect.result(S.decodeUnknownEffect(ConfigEventPayload)({ _tag: tag }))
+        const result = yield* Effect.result(ConfigEventPayload.decodeUnknownEffect(R.singleton("_tag", tag)))
         assertFailure(
           result,
           Result.match(result, {
@@ -87,7 +90,7 @@ describe("ConfigEventPayload", () => {
     "still defines the variants the pipeline does emit",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, never> {
       const notFound = ConfigEventPayload.cases.NotFound.make({})
-      const result = yield* Effect.result(S.decodeEffect(ConfigEventPayload)(notFound))
+      const result = yield* Effect.result(ConfigEventPayload.decodeEffect(notFound))
       assertSuccess(result, notFound)
     })
   )
@@ -103,14 +106,16 @@ describe("ConfigEvent source reporting", () => {
   )((it) => {
     it.effect(
       "Resolved carries every contributing source under layeredMerge",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | AppConfig> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | AppConfig | Scope.Scope> {
         const svc = yield* ConfigEvents
         const sub = yield* PubSub.subscribe(svc.events)
         const cfg = yield* AppConfig
         yield* cfg.load
 
         const collected = yield* drain(sub)
-        const resolved = yield* A.findFirst(payloadsOf(collected), ConfigEventPayload.guards.Resolved)
+        const resolved = yield* A.findFirst(payloadsOf(collected), ConfigEventPayload.guards.Resolved).pipe(
+          Effect.fromOption
+        )
 
         assert.deepStrictEqual(
           A.map(resolved.sources, (s) => s.path),
@@ -135,14 +140,16 @@ describe("ConfigEvent source reporting", () => {
   )((it) => {
     it.effect(
       "Loaded carries every contributing source too",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | AppConfig> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | AppConfig | Scope.Scope> {
         const svc = yield* ConfigEvents
         const sub = yield* PubSub.subscribe(svc.events)
         const cfg = yield* AppConfig
         yield* cfg.load
 
         const collected = yield* drain(sub)
-        const loaded = yield* A.findFirst(payloadsOf(collected), ConfigEventPayload.guards.Loaded)
+        const loaded = yield* A.findFirst(payloadsOf(collected), ConfigEventPayload.guards.Loaded).pipe(
+          Effect.fromOption
+        )
 
         assert.deepStrictEqual(
           A.map(loaded.sources, (s) => s.path),
@@ -160,7 +167,7 @@ describe("ConfigEvent per-operation granularity", () => {
   })((it) => {
     it.effect(
       "write emits Written",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | AppConfig> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | AppConfig | Scope.Scope> {
         const svc = yield* ConfigEvents
         const sub = yield* PubSub.subscribe(svc.events)
         const cfg = yield* AppConfig
@@ -178,7 +185,7 @@ describe("ConfigEvent per-operation granularity", () => {
   it.layer(writeLayer(recordingFs({})), { timeout: "30 seconds" })((it) => {
     it.effect(
       "save emits Saved",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | AppConfig> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | AppConfig | Scope.Scope> {
         const svc = yield* ConfigEvents
         const sub = yield* PubSub.subscribe(svc.events)
         const cfg = yield* AppConfig
@@ -196,7 +203,7 @@ describe("ConfigEvent per-operation granularity", () => {
   it.layer(writeLayer(recordingFs({ "/app/.apprc": `{"port":1}` })), { timeout: "30 seconds" })((it) => {
     it.effect(
       "update emits Updated exactly once and does not emit Written or Saved",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | AppConfig> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | AppConfig | Scope.Scope> {
         const svc = yield* ConfigEvents
         const sub = yield* PubSub.subscribe(svc.events)
         const cfg = yield* AppConfig
@@ -217,14 +224,16 @@ describe("ConfigEvent per-operation granularity", () => {
   it.layer(writeLayer(recordingFs({ "/app/.apprc": `{"port":1}` })), { timeout: "30 seconds" })((it) => {
     it.effect(
       "Updated names the path that was written",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | AppConfig> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | AppConfig | Scope.Scope> {
         const svc = yield* ConfigEvents
         const sub = yield* PubSub.subscribe(svc.events)
         const cfg = yield* AppConfig
         yield* cfg.update((current) => AppShape.make({ port: current.port + 1 }))
 
         const drain4 = yield* drain(sub)
-        const updated = yield* A.findFirst(payloadsOf(drain4), ConfigEventPayload.guards.Updated)
+        const updated = yield* A.findFirst(payloadsOf(drain4), ConfigEventPayload.guards.Updated).pipe(
+          Effect.fromOption
+        )
         assert.strictEqual(updated.path, "/app/.apprc")
       })
     )
@@ -236,14 +245,16 @@ describe("ConfigEvent failure variants carry structured errors", () => {
     (it) => {
       it.effect(
         "ParseFailed is emitted with a structured ConfigCodecError, never a string",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | AppConfig> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | AppConfig | Scope.Scope> {
           const svc = yield* ConfigEvents
           const sub = yield* PubSub.subscribe(svc.events)
           const cfg = yield* AppConfig
           yield* Effect.result(cfg.load)
 
           const collected = yield* drain(sub)
-          const parseFailed = yield* A.findFirst(payloadsOf(collected), ConfigEventPayload.guards.ParseFailed)
+          const parseFailed = yield* A.findFirst(payloadsOf(collected), ConfigEventPayload.guards.ParseFailed).pipe(
+            Effect.fromOption
+          )
 
           assert.isNotString(parseFailed.error, "subscribers branch on the structured error, not on error.message")
           assert.isTrue(ConfigCodecError.is(parseFailed.error), "expected a ConfigCodecError")
@@ -257,14 +268,17 @@ describe("ConfigEvent failure variants carry structured errors", () => {
   })((it) => {
     it.effect(
       "ValidationFailed is emitted with a structured ConfigValidationError, never a string",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | AppConfig> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | AppConfig | Scope.Scope> {
         const svc = yield* ConfigEvents
         const sub = yield* PubSub.subscribe(svc.events)
         const cfg = yield* AppConfig
         yield* Effect.result(cfg.load)
 
         const collected = yield* drain(sub)
-        const validationFailed = yield* A.findFirst(payloadsOf(collected), ConfigEventPayload.guards.ValidationFailed)
+        const validationFailed = yield* A.findFirst(
+          payloadsOf(collected),
+          ConfigEventPayload.guards.ValidationFailed
+        ).pipe(Effect.fromOption)
 
         assert.isNotString(validationFailed.error)
         assert.isTrue(
@@ -310,7 +324,7 @@ describe("ConfigEvents opt-in", () => {
   it.layer(Layer.mergeAll(sharedEventsLayer, noEventsLayer), { timeout: "30 seconds" })((it) => {
     it.effect(
       "publishes nothing when `events` is omitted, even if ConfigEvents is in context",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | AppConfig> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | AppConfig | Scope.Scope> {
         const svc = yield* ConfigEvents
         const sub = yield* PubSub.subscribe(svc.events)
         const cfg = yield* AppConfig

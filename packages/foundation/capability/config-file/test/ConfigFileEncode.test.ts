@@ -5,14 +5,16 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as PubSub from "effect/PubSub"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
 import type { ConfigCodec as ConfigCodecShape } from "@beep/config-file/ConfigCodec"
 import { ConfigCodecError } from "@beep/config-file/ConfigCodec"
 import { ConfigEventPayload, ConfigEvents } from "@beep/config-file/ConfigEvent"
-import type { ConfigEncodeOptions, ConfigFileShape } from "@beep/config-file/ConfigFile"
+import type { ConfigEncodeOptions, ConfigFileShape, ConfigWriteError } from "@beep/config-file/ConfigFile"
 import { ConfigFile, ConfigValidationError } from "@beep/config-file/ConfigFile"
 import { JsonCodec } from "@beep/config-file/JsonCodec"
 import { MergeStrategy } from "@beep/config-file/MergeStrategy"
@@ -60,7 +62,11 @@ interface EncodedAndWritten {
 const encodeAndWrite = Effect.fn("encodeAndWrite")(function* ({
   target,
   options
-}: EncodeAndWrite): Effect.fn.Return<EncodedAndWritten, unknown, DocConfig | FileSystem.FileSystem> {
+}: EncodeAndWrite): Effect.fn.Return<
+  EncodedAndWritten,
+  ConfigWriteError | PlatformError.PlatformError,
+  DocConfig | FileSystem.FileSystem
+> {
   const cfg = yield* DocConfig
   const fs = yield* FileSystem.FileSystem
   const encoded = yield* cfg.encode(value, options)
@@ -167,7 +173,7 @@ describe("ConfigFile.encode", () => {
           ConfigValidationError,
           "deliberatelyInvalid skips the constructor, so the schema encode must reject it"
         )
-        assert.isTrue(S.is(ConfigValidationError)(error))
+        assert.isTrue(ConfigValidationError.is(error))
         assertNone(error.path)
       })
     )
@@ -182,10 +188,10 @@ describe("ConfigFile.encode", () => {
         const fromWrite = yield* Effect.flip(cfg.write(value, "/x/config.json"))
 
         assert.instanceOf(fromEncode, ConfigCodecError)
-        assert.isTrue(S.is(ConfigCodecError)(fromEncode))
+        assert.isTrue(ConfigCodecError.is(fromEncode))
         assert.isUndefined(fromEncode.path)
         assert.instanceOf(fromWrite, ConfigCodecError)
-        assert.isTrue(S.is(ConfigCodecError)(fromWrite))
+        assert.isTrue(ConfigCodecError.is(fromWrite))
         assert.strictEqual(fromWrite.path, "/x/config.json")
       })
     )
@@ -194,7 +200,7 @@ describe("ConfigFile.encode", () => {
   it.layer(eventful, { timeout: "30 seconds" })((it) => {
     it.effect(
       "a stringify failure emits StringifyFailed from write but nothing at all from encode",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | DocConfig> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | DocConfig | Scope.Scope> {
         const svc = yield* ConfigEvents
         const sub = yield* PubSub.subscribe(svc.events)
         const cfg = yield* DocConfig
@@ -207,7 +213,7 @@ describe("ConfigFile.encode", () => {
 
         assert.lengthOf(afterEncode, 0)
         assert.lengthOf(afterWrite, 1)
-        const published = yield* A.head(afterWrite)
+        const published = yield* A.head(afterWrite).pipe(Effect.fromOption)
         assert.isTrue(
           ConfigEventPayload.guards.StringifyFailed(published.event),
           "write still publishes, so an empty afterEncode is not a dead subscription"

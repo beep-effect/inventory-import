@@ -6,10 +6,10 @@ import * as S from "effect/Schema"
 
 import type { CryptoFailure } from "../../src/internal/crypto.ts"
 import {
+  IV_LENGTH,
   decrypt,
   encrypt,
   fromBase64,
-  IV_LENGTH,
   randomIv,
   toArrayBufferView,
   toBase64
@@ -19,9 +19,7 @@ import { fcRuns } from "../support/fcRuns.ts"
 const runs = { arbitrary: fcRuns(100) }
 const Byte = S.Int.check(S.isBetween({ minimum: 0, maximum: 255 }))
 
-class Envelope extends S.Opaque<Envelope>()(
-  S.Struct({ iv: S.Array(Byte).check(S.isBetweenLength(IV_LENGTH, IV_LENGTH)), payload: S.Array(Byte) })
-) {}
+const Envelope = S.Struct({ iv: S.Array(Byte).check(S.isBetweenLength(IV_LENGTH, IV_LENGTH)), payload: S.Array(Byte) })
 
 /** A copy of the bytes after the IV, in storage of their own. */
 const tailBuffer = (bytes: Uint8Array): ArrayBuffer => toArrayBufferView(bytes.subarray(IV_LENGTH)).buffer

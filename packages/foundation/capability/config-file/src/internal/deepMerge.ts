@@ -44,10 +44,28 @@ export const isPlainObject = (value: unknown): value is Record<PropertyKey, unkn
 export const canMerge: {
   /**
    * Data-last: the second value first, giving a predicate of the first.
+   *
+   * **Example** (Test a record against a date in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { canMerge } from "./deepMerge.ts"
+   *
+   * pipe({ port: 1 }, canMerge(new Date(0))) // => false
+   * ```
    */
   (b: unknown): (a: unknown) => boolean
   /**
    * Data-first: both values.
+   *
+   * **Example** (Test two plain records)
+   *
+   * ```ts
+   * import { canMerge } from "./deepMerge.ts"
+   *
+   * canMerge({ port: 1 }, { host: "localhost" }) // => true
+   * ```
    */
   (a: unknown, b: unknown): boolean
 } = dual(
@@ -147,10 +165,28 @@ function mergeInto(request: MergeRequest<object>): object {
 export const deepMerge: {
   /**
    * Data-last: the lower-priority source first, giving a function of the target.
+   *
+   * **Example** (Fill missing keys in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { deepMerge } from "./deepMerge.ts"
+   *
+   * pipe({ port: 8080 }, deepMerge({ port: 80, host: "localhost" })) // => { port: 8080, host: "localhost" }
+   * ```
    */
   (source: object): <T extends object>(target: T) => T
   /**
    * Data-first: the higher-priority target and the lower-priority source.
+   *
+   * **Example** (Fill missing keys from a base)
+   *
+   * ```ts
+   * import { deepMerge } from "./deepMerge.ts"
+   *
+   * deepMerge({ port: 8080 }, { port: 80, host: "localhost" }) // => { port: 8080, host: "localhost" }
+   * ```
    */
   <T extends object>(target: T, source: object): T
 } = dual(2, <T extends object>(target: T, source: object): T => mergeInto({ target, source }))

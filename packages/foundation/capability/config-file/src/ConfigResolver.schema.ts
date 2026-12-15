@@ -125,31 +125,6 @@ export declare namespace ConfigProbe {
   }
 }
 
-/**
- * A composable config file resolver: one lookup strategy.
- *
- * **Details**
- *
- * `resolve` yields `Option.some(path)` when a config file is found and `Option.none()` when it is not. Its error
- * channel is `never` by contract: every filesystem failure (permission denied, ENOTDIR, a broken symlink) is absorbed
- * into `Option.none()`, so a failure on one tier never aborts the chain. Discovery is best-effort on purpose.
- *
- * `R` carries the resolver's requirements. The built-ins require `FileSystem.FileSystem | Path.Path`, satisfied once by
- * the consumer's platform layer at the edge.
- *
- * `resolveMatch` and `resolveProbe` are optional, and stay optional: a hand-rolled resolver that omits them is a
- * complete `ConfigResolver`. The pipeline then falls back to `resolveMatch`, then `resolve`, reporting a bare `{ path }`
- * match and contributing nothing to `ConfigFileNotFoundError.candidates`. Every built-in implements `resolveProbe` and
- * derives the other two from it, so the three can never disagree.
- *
- * They exist because a resolver's `name` cannot identify which candidate matched once one resolver probes several
- * (`upwardWalk` with a `filenames` list, or with `subpaths`). A consumer that needs the anchor directory reads
- * {@link ConfigMatch} `dir` instead of string-matching the discovered path's tail. `probed` reports what the lookup
- * checked, not everything it could have: a short-circuiting walk lists the prefix ending at the match, and an absorbed
- * filesystem failure lists nothing.
- *
- * @category models
- */
 export interface ConfigResolver<R = never> {
   /** The resolver's name, reported in `searched` lists, events and `ConfigSource.resolver`. */
   readonly name: string
@@ -168,9 +143,10 @@ export interface ConfigResolver<R = never> {
  *
  * Exactly one of `filename` and `filenames` is given. `filename` is the one-name form; `filenames` is the
  * per-directory candidate list: every name is probed at each ancestor before the walk ascends, which is the
- * "config-dir" convention (`.app.toml`, then `app.toml`, then `.config/app.toml`, all at one level) that separate
- * `upwardWalk` entries cannot express, because the chain exhausts one resolver to the filesystem root before starting
- * the next. A `filenames` entry may itself carry a relative directory (`".config/app.toml"`).
+ * "config-dir" convention (a dotted name, then the plain name, then the name inside a dot-config folder, all at one
+ * level) that separate `upwardWalk` entries cannot express, because the chain exhausts one resolver to the filesystem
+ * root before starting the next. A `filenames` entry may itself carry a relative directory, such as the dot-config
+ * folder.
  *
  * `cwd` is where the walk starts (the process cwd when left out), `stopAt` an absolute ceiling the walk stops at,
  * inclusive, `subpaths` the directories probed under each ancestor, in order (`["."]` when left out), and `name` the
@@ -286,9 +262,9 @@ const firstExisting = Effect.fnUntraced(function* (
 ): Effect.fn.Return<FirstExisting, never, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
   const found = yield* Walker.firstMatch(paths, (candidate) => fs.exists(candidate))
-  const checkedThroughMatch = O.match(
-    O.flatMap(found, (target) => A.findFirstIndex(paths, (candidate) => candidate === target)),
-    { onNone: () => paths, onSome: (index) => A.take(paths, index + 1) }
+  const checkedThroughMatch = found.pipe(
+    O.flatMap((target) => A.findFirstIndex(paths, (candidate) => candidate === target)),
+    O.match({ onNone: () => paths, onSome: (index) => A.take(paths, index + 1) })
   )
   return { found, probed: checkedThroughMatch }
 })
@@ -385,20 +361,20 @@ const rootAnchored: {
       if (O.isNone(root)) return emptyProbe()
 
       const givenSubpaths = O.fromUndefinedOr(options.subpaths)
-      const candidates = A.map(subpathsOf(givenSubpaths), (sub) => ({
-        sub,
-        path: path.join(root.value, sub, options.filename)
-      }))
+      const candidates = givenSubpaths.pipe(
+        subpathsOf,
+        A.map((sub) => ({ sub, path: path.join(root.value, sub, options.filename) }))
+      )
       const { found, probed } = yield* firstExisting(A.map(candidates, (candidate) => candidate.path))
       const match = O.flatMap(found, (target) => A.findFirst(candidates, (candidate) => candidate.path === target))
-      return probeOf(
-        O.map(match, (candidate): ConfigMatch.Encoded => ({
+      return match.pipe(
+        O.map((candidate): ConfigMatch.Encoded => ({
           path: candidate.path,
           dir: root.value,
           filename: options.filename,
           ...subpathKey({ given: givenSubpaths, sub: candidate.sub })
         })),
-        probed
+        probeOf(probed)
       )
     })
   )
@@ -454,6 +430,27 @@ const systemEtc = (options: SystemEtcOptions): ConfigResolver<ResolverRequiremen
  * The built-in resolvers, in the order a typical chain uses them.
  *
  * **Details**
+ *
+ * A resolver is one lookup strategy. `resolve` yields `Option.some(path)` when a config file is found and
+ * `Option.none()` when it is not. Its error channel is `never` by contract: every filesystem failure (permission denied,
+ * ENOTDIR, a broken symlink) is absorbed into `Option.none()`, so a failure on one tier never aborts the chain. Discovery
+ * is best-effort on purpose.
+ *
+ * `R` carries the resolver's requirements. The built-ins require `FileSystem.FileSystem | Path.Path`, satisfied once by
+ * the consumer's platform layer at the edge.
+ *
+ * `resolveMatch` and `resolveProbe` are optional, and stay optional: a hand-rolled resolver that omits them is a
+ * complete `ConfigResolver`. The pipeline then falls back to `resolveMatch`, then `resolve`, reporting a bare `{ path }`
+ * match and contributing nothing to `ConfigFileNotFoundError.candidates`. Every built-in implements `resolveProbe` and
+ * derives the other two from it, so the three can never disagree.
+ *
+ * They exist because a resolver's `name` cannot identify which candidate matched once one resolver probes several
+ * (`upwardWalk` with a `filenames` list, or with `subpaths`). A consumer that needs the anchor directory reads
+ * {@link ConfigMatch} `dir` instead of string-matching the discovered path's tail. `probed` reports what the lookup
+ * checked, not everything it could have: a short-circuiting walk lists the prefix ending at the match, and an absorbed
+ * filesystem failure lists nothing.
+ *
+ * The built-ins:
  *
  * - `explicitPath(target)` resolves to `target` when it exists on disk: no walking, no filename convention.
  * - `staticDir({ dir, filename })` resolves `path.join(dir, filename)` when it exists on disk.

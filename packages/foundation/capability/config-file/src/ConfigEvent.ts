@@ -6,10 +6,13 @@
  */
 
 import * as Context from "effect/Context"
+import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as PubSub from "effect/PubSub"
 import * as S from "effect/Schema"
+
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { $I } from "./internal/identity.ts"
 
@@ -111,36 +114,100 @@ export const ConfigEventPayload = S.TaggedUnion({
 }).pipe(
   $I.annotate("ConfigEventPayload", {
     description: "Every event published during config discovery, parsing, validation and persistence."
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeUnknownEffect: S.decodeUnknownEffect(schema)
+  }))
 )
 
 export type ConfigEventPayload = typeof ConfigEventPayload.Type
 
 export declare namespace ConfigEventPayload {
+  /**
+   * The `Discovered` case: a resolver matched a path, before the file is read.
+   *
+   * @category models
+   */
   export type Discovered = Extract<ConfigEventPayload, { readonly _tag: "Discovered" }>
+  /**
+   * The `Discovered` case, encoded.
+   *
+   * @category models
+   */
   export namespace Discovered {
+    /**
+     * The `Discovered` case as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Discovered"
       readonly path: string
       readonly resolver: string
     }
   }
+  /**
+   * The `NotFound` case: the resolver chain matched nothing.
+   *
+   * @category models
+   */
   export type NotFound = Extract<ConfigEventPayload, { readonly _tag: "NotFound" }>
+  /**
+   * The `NotFound` case, encoded.
+   *
+   * @category models
+   */
   export namespace NotFound {
+    /**
+     * The `NotFound` case as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotFound"
     }
   }
+  /**
+   * The `Parsed` case: the codec turned file content into a document.
+   *
+   * @category models
+   */
   export type Parsed = Extract<ConfigEventPayload, { readonly _tag: "Parsed" }>
+  /**
+   * The `Parsed` case, encoded.
+   *
+   * @category models
+   */
   export namespace Parsed {
+    /**
+     * The `Parsed` case as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Parsed"
       readonly path: string
       readonly codec: string
     }
   }
+  /**
+   * The `ParseFailed` case: the codec could not turn file content into a document.
+   *
+   * @category models
+   */
   export type ParseFailed = Extract<ConfigEventPayload, { readonly _tag: "ParseFailed" }>
+  /**
+   * The `ParseFailed` case, encoded.
+   *
+   * @category models
+   */
   export namespace ParseFailed {
+    /**
+     * The `ParseFailed` case as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ParseFailed"
       readonly path: string
@@ -148,65 +215,190 @@ export declare namespace ConfigEventPayload {
       readonly error: S.Json
     }
   }
+  /**
+   * The `Validated` case: the document satisfied the schema and any caller-supplied `validate`.
+   *
+   * @category models
+   */
   export type Validated = Extract<ConfigEventPayload, { readonly _tag: "Validated" }>
+  /**
+   * The `Validated` case, encoded.
+   *
+   * @category models
+   */
   export namespace Validated {
+    /**
+     * The `Validated` case as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Validated"
       readonly path: string
     }
   }
+  /**
+   * The `ValidationFailed` case: the document did not satisfy the schema or a caller-supplied `validate`.
+   *
+   * @category models
+   */
   export type ValidationFailed = Extract<ConfigEventPayload, { readonly _tag: "ValidationFailed" }>
+  /**
+   * The `ValidationFailed` case, encoded.
+   *
+   * @category models
+   */
   export namespace ValidationFailed {
+    /**
+     * The `ValidationFailed` case as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ValidationFailed"
       readonly path: string
       readonly error: S.Json
     }
   }
+  /**
+   * The `Resolved` case: the merge strategy combined the discovered sources.
+   *
+   * @category models
+   */
   export type Resolved = Extract<ConfigEventPayload, { readonly _tag: "Resolved" }>
+  /**
+   * The `Resolved` case, encoded.
+   *
+   * @category models
+   */
   export namespace Resolved {
+    /**
+     * The `Resolved` case as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Resolved"
       readonly sources: ReadonlyArray<ConfigSourceRef.Encoded>
       readonly strategy: string
     }
   }
+  /**
+   * The `Loaded` case: the load completed.
+   *
+   * @category models
+   */
   export type Loaded = Extract<ConfigEventPayload, { readonly _tag: "Loaded" }>
+  /**
+   * The `Loaded` case, encoded.
+   *
+   * @category models
+   */
   export namespace Loaded {
+    /**
+     * The `Loaded` case as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Loaded"
       readonly sources: ReadonlyArray<ConfigSourceRef.Encoded>
     }
   }
+  /**
+   * The `StringifyFailed` case: the codec could not serialize a value on a write path.
+   *
+   * @category models
+   */
   export type StringifyFailed = Extract<ConfigEventPayload, { readonly _tag: "StringifyFailed" }>
+  /**
+   * The `StringifyFailed` case, encoded.
+   *
+   * @category models
+   */
   export namespace StringifyFailed {
+    /**
+     * The `StringifyFailed` case as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "StringifyFailed"
       readonly codec: string
       readonly error: S.Json
     }
   }
+  /**
+   * The `Written` case: `write` persisted a value to an explicit path.
+   *
+   * @category models
+   */
   export type Written = Extract<ConfigEventPayload, { readonly _tag: "Written" }>
+  /**
+   * The `Written` case, encoded.
+   *
+   * @category models
+   */
   export namespace Written {
+    /**
+     * The `Written` case as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Written"
       readonly path: string
     }
   }
+  /**
+   * The `Saved` case: `save` persisted a value to the configured `defaultPath`.
+   *
+   * @category models
+   */
   export type Saved = Extract<ConfigEventPayload, { readonly _tag: "Saved" }>
+  /**
+   * The `Saved` case, encoded.
+   *
+   * @category models
+   */
   export namespace Saved {
+    /**
+     * The `Saved` case as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Saved"
       readonly path: string
     }
   }
+  /**
+   * The `Updated` case: `update` loaded, transformed and persisted a value.
+   *
+   * @category models
+   */
   export type Updated = Extract<ConfigEventPayload, { readonly _tag: "Updated" }>
+  /**
+   * The `Updated` case, encoded.
+   *
+   * @category models
+   */
   export namespace Updated {
+    /**
+     * The `Updated` case as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Updated"
       readonly path: string
     }
   }
+  /**
+   * `ConfigEventPayload` as it is encoded: one of its cases, encoded.
+   *
+   * @category models
+   */
   export type Encoded =
     | Discovered.Encoded
     | NotFound.Encoded
@@ -255,7 +447,7 @@ export declare namespace ConfigEvent {
    * @category models
    */
   export interface Encoded {
-    readonly timestamp: string
+    readonly timestamp: DateTime.Utc
     readonly event: ConfigEventPayload.Encoded
   }
 }
@@ -292,7 +484,7 @@ export interface ConfigEventsShape {
  * const subscriber = Effect.gen(function* () {
  *   const hub = yield* ConfigEvents
  *   return yield* PubSub.subscribe(hub.events)
- * }).pipe(Effect.provide(ConfigEvents.layer))
+ * })
  * Effect.isEffect(subscriber) // => true
  * ```
  *

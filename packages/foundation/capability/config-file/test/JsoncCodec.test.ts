@@ -24,7 +24,7 @@ describe("JsoncCodec", () => {
 
   it.effect(
     "wraps a jsonc parse failure as ConfigCodecError with the cause preserved structurally",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
       const error = yield* JsoncCodec.parse("{ not jsonc").pipe(Effect.asVoid, Effect.flip)
       assert.isTrue(ConfigCodecError.is(error))
       assert.strictEqual(error.codec, "jsonc")
@@ -65,7 +65,7 @@ describe("JsoncCodec", () => {
 
   it.effect(
     "wraps a stringify failure as ConfigCodecError with the cause preserved",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, string> {
       const circular: Record<string, unknown> = {}
       circular.self = circular
       const error = yield* Effect.flip(JsoncCodec.stringify(circular))
