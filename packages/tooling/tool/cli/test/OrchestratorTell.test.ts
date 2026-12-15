@@ -163,6 +163,24 @@ describe("orchestrator tell's rules", () => {
     ).toBe(true)
   })
 
+  it("leaves out a law's notes on vendored files, which crowded out the line that failed", () => {
+    const laws = A.join(
+      [
+        "2026-12-15T04:36:00.0000000Z ##[group]Run bun run beep check laws",
+        "2026-12-15T04:36:00.1000000Z ##[endgroup]",
+        "2026-12-15T04:36:01.0000000Z index-key  packages/foundation/modeling/utils  packages/foundation/modeling/utils/package.json:15  . opens ./src/index.ts  (vendored)",
+        '2026-12-15T04:36:01.1000000Z self-import  packages/foundation/modeling/utils  packages/foundation/modeling/utils/src/Path.ts:19  "@beep/utils/Defect"  (vendored)',
+        "2026-12-15T04:36:02.0000000Z docs:check FAIL  docs/commands.md is not what the CLIs' help makes of it, from line 268. It is generated: run",
+        "2026-12-15T04:36:03.0000000Z ##[error]Process completed with exit code 1."
+      ],
+      "\n"
+    )
+    expect(refusalLines(laws)).toStrictEqual([
+      "docs:check FAIL  docs/commands.md is not what the CLIs' help makes of it, from line 268. It is generated: run",
+      "##[error]Process completed with exit code 1."
+    ])
+  })
+
   it("tells a Fallow audit's findings with the files its annotations name, as its log names none", () => {
     const audit = A.join(
       [

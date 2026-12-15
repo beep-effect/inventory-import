@@ -82,9 +82,12 @@ const stamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z ?/u
 /** A terminal's colour codes. */
 const colours = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*[A-Za-z]`, "gu")
 
-/** A line that says something passed, or a runner's or turbo's own chatter, which says nothing of a refusal. */
+/**
+ * A line that says something passed, a law's note on a vendored file (which never refuses), or a runner's or turbo's
+ * own chatter: none says anything of a refusal.
+ */
 const passing =
-  /(?: OK |\bpassed in\b|\bcache (?:hit|bypass|miss)\b|^\$ |^\s*\u2713|^\s*\u2022|^(?:Memory|Check width|Cache|turbo): |^\s*(?:Tasks|Cached|Time): |^@[\w/.-]+:[\w:-]+$)/u
+  /(?: OK |\(vendored\)$|\bpassed in\b|\bcache (?:hit|bypass|miss)\b|^\$ |^\s*\u2713|^\s*\u2022|^(?:Memory|Check width|Cache|turbo): |^\s*(?:Tasks|Cached|Time): |^@[\w/.-]+:[\w:-]+$)/u
 
 /** A log line without its time stamp and colours. */
 const cleanLine = (line: string): string => pipe(line, Str.replace(stamp, ""), Str.replaceAll(colours, ""), Str.trimEnd)
