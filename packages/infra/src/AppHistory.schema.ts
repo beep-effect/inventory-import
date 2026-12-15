@@ -8,7 +8,7 @@ import * as S from "effect/Schema"
 import { $I } from "./internal/identity.ts"
 
 /**
- * One app within an Artifacts namespace.
+ * The app's repository name
  *
  * @category models
  */
@@ -18,12 +18,16 @@ export const AppId = S.String.check(S.isPattern(/^[a-z0-9][a-z0-9-]{1,62}$/)).pi
 )
 export type AppId = typeof AppId.Type
 export declare namespace AppId {
-  /** The repository name on the wire. */
+  /**
+   * The repository name on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
- * A full Git commit id.
+ * The commit serving one app version
  *
  * @category models
  */
@@ -33,12 +37,16 @@ export const AppVersion = S.String.check(S.isPattern(/^[0-9a-f]{40}$/)).pipe(
 )
 export type AppVersion = typeof AppVersion.Type
 export declare namespace AppVersion {
-  /** The hexadecimal object name. */
+  /**
+   * The hexadecimal object name.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
- * The published branch or a named draft.
+ * The published ref or one isolated draft
  *
  * @category models
  */
@@ -48,12 +56,20 @@ export const AppBranch = S.String.check(S.isPattern(/^(main|draft\/[a-z0-9][a-z0
 )
 export type AppBranch = typeof AppBranch.Type
 export declare namespace AppBranch {
-  /** The short Git branch name. */
+  /**
+   * The short Git branch name.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
- * A repository operation failed. Provider credentials never appear in this error.
+ * The requested history could not be read or updated
+ *
+ * **Details**
+ *
+ * Provider credentials never appear in this error.
  *
  * @category errors
  */
@@ -67,7 +83,11 @@ export class HistoryUnavailable extends S.TaggedError<HistoryUnavailable, { read
   { description: "The requested history could not be read or updated" }
 ) {}
 export declare namespace HistoryUnavailable {
-  /** The failed app lookup. */
+  /**
+   * The failed app lookup.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "HistoryUnavailable"
     readonly app: AppId.Encoded

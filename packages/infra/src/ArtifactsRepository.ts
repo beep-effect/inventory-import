@@ -32,7 +32,7 @@ const file = S.fromJsonString(WorkflowDefinition)
 /**
  * The host creates an empty repository and grants Git access to the named app.
  *
- * @category services
+ * @category models
  */
 export interface ArtifactsAccess {
   readonly create: (app: AppId) => Effect.Effect<void, HistoryUnavailable>
