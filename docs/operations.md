@@ -138,9 +138,11 @@ shape with the Worker's name in them. A printed Worker update can contain a clas
 
 ## Who may open a preview
 
-A preview (`pr-<number>`) is behind Cloudflare Access: its address asks for an email and a one-time code before
-the app's own sign-in page, and only the emails in the `preview` environment's secret `PREVIEW_ACCESS` pass. No
-other stage has a gate. The emails are in no file of the repository, which is public.
+A preview (`pr-<number>`) is behind Cloudflare Access. People use a one-time PIN sent to an email listed in
+`PREVIEW_ACCESS`. When configured, the separate service policy accepts the agent token identified by
+`PREVIEW_AGENT_TOKEN_ID`. Send credentials only to the intended preview host and never follow redirects with them.
+Both paths lead to the app’s own sign-in. Preview sign-up stays closed even when a deploy shell has `SIGN_UP`.
+Staging and production read their own `SIGN_UP` allowlists. Keep all addresses outside this public repository.
 
 The list is a field of a 1Password item: the emails on one line, separated by commas. Agents use the service
 account to edit the item, pass values on stdin, and keep only the `op://` reference. Its reference is the line
@@ -148,7 +150,7 @@ account to edit the item, pass values on stdin, and keep only the `op://` refere
 writes it to the `preview` environment as a secret. Production's sign-up list is handled the same way, through the
 line `SIGN_UP` there, written to the `production` environment. To change either list, pass the updated value
 to the item's field through the PATH `op` shim on stdin. If the write fails, run `op-doctor` and address the
-failing line. Then deploy the repository's stack again:
+failing line. The [cutover hold](../goals/consoles-as-code/history/2026-12-09-staging-cutover-runbook.md) blocks the repository stack apply. After verification and plan review, deploy with the following command.
 
 ```bash
 bun run beep infra setup --staging
