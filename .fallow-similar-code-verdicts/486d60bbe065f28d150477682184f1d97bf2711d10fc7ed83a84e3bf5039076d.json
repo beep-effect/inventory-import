@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:486d60bbe065f28d150477682184f1d97bf2711d10fc7ed83a84e3bf5039076d",
+  "review_key": "similar-code:review:v1:f0be260c3b18791205ef7fcabc2e41917f3ddd66017d576c53c9fa3e60874b2e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "writeOf is the projection's reading of one event envelope into the write it makes; ItemRowStore's itemOf is a test fixture that builds such writes by hand to hand the store. Both make ItemRowWrite values; one reads events, the other has none."
+}

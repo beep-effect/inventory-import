@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4c7f4a9a9767cac7701804ff5d7a16e34d799a0f66efa1f220de070143e1c5d3",
+  "review_key": "similar-code:review:v1:3faf063fe3f4e0b33fafd36bc5d8dacfd60a19587b1f6ce67b7003ab0e405f79",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "app.ts inMemoryAppLimited builds the whole app's routes with a chosen address limit, docs, network and settings; inMemoryHandlers builds only the guarded handlers. Two test layers of different reach over the same in-memory services."
+}

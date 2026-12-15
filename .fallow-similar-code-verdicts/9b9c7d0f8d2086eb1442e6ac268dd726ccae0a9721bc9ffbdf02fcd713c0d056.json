@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9b9c7d0f8d2086eb1442e6ac268dd726ccae0a9721bc9ffbdf02fcd713c0d056",
+  "review_key": "similar-code:review:v1:f8ceb306402f407cbbb04f1841ec852044aaa9bfc1a6c08fd25d703ce25e4671",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "handlersOn builds the guarded handlers on a fresh test database with the real services, a chosen import store and models, acting as whoever `as` named; inMemoryHandlers builds them on the in-memory twins for one member. Same handlers, different storage and identity."
+}

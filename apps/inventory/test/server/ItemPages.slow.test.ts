@@ -2,8 +2,8 @@
  * The Items page's reads of the model's item rows on fresh local D1, held to their memory twin: 120 items written to
  * both by `ItemRowStore`, then the same questions asked of each. A cost filter that 45 of them pass, sorted by name,
  * three pages of 20; the facets; and the walk by SKU. Each answer agrees row for row, in the same order, with the same
- * total and page count. The test database holds no member record, so D1 names the creator by the member's id, as the
- * twin always does.
+ * total and page count. The creator is left out of the comparison: D1 names them from the member record, which the
+ * twin does not have, so it gives the member's id.
  *
  * @packageDocumentation
  */
@@ -15,14 +15,17 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -78,7 +81,7 @@ const createdItem = (n: number): ItemRowWrite => {
       confirm: "confirm-1",
       row: n + 1,
       part: 0,
-      fields: JSON.stringify(fields),
+      fields: S.encodeSync(S.UnknownFromJsonString)(fields),
       version: `confirm-1/${n + 1}/0`
     })
   })
@@ -95,7 +98,10 @@ const costlyByName = (page: number): ItemQuery =>
     search: ""
   })
 
-const pageOf = (page: ItemPage) => ({ data: page.data, total: page.total, pageCount: page.pageCount })
+/** An item as both stores must agree on it: everything but who created it, which only D1 names. */
+const shared = (item: StoredItem) => Struct.omit(item, ["createdBy"])
+
+const pageOf = (page: ItemPage) => ({ data: A.map(page.data, shared), total: page.total, pageCount: page.pageCount })
 
 const pagesDatabase = Layer.mergeAll(ItemPagesD1, ItemRowStoreD1).pipe(Layer.provideMerge(TestDatabase))
 
@@ -127,16 +133,20 @@ layer(pagesDatabase, { timeout: "60 seconds" })("the Items page's reads of the m
           Str.Order
         )
       )
-      // No member record holds mem_dana here: the creator is named by the id the row holds.
-      expect(A.map(A.take(first.data, 1), (item) => item.createdBy)).toEqual(["mem_dana"])
+      // D1 names the creator from the member record; the twin, which has none, by the id the row holds.
+      const twinFirst = yield* twin.pages.page({ organizationId, query: costlyByName(1) })
+      expect(A.map(A.take(first.data, 1), (item) => item.createdBy)).toEqual(["Dana Whitfield"])
+      expect(A.map(A.take(twinFirst.data, 1), (item) => item.createdBy)).toEqual(["mem_dana"])
 
       const facetsOnD1 = yield* d1.pages.facets(organizationId)
-      expect(facetsOnD1).toEqual(yield* twin.pages.facets(organizationId))
+      const facetsInMemory = yield* twin.pages.facets(organizationId)
+      expect(facetsOnD1).toEqual(facetsInMemory)
       expect(facetsOnD1.total).toBe(120)
 
       const walk = { organizationId, after: O.some("PRT-0050"), take: 30 }
       const bySkuOnD1 = yield* d1.pages.bySku(walk)
-      expect(bySkuOnD1).toEqual(yield* twin.pages.bySku(walk))
+      const bySkuInMemory = yield* twin.pages.bySku(walk)
+      expect(A.map(bySkuOnD1, shared)).toEqual(A.map(bySkuInMemory, shared))
       expect(A.map(A.take(bySkuOnD1, 2), (item) => item.sku)).toEqual(["PRT-0051", "PRT-0052"])
     })
   )

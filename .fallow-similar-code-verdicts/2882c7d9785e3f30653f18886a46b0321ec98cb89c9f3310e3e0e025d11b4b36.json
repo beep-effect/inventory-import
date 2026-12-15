@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2882c7d9785e3f30653f18886a46b0321ec98cb89c9f3310e3e0e025d11b4b36",
+  "review_key": "similar-code:review:v1:769596503c8423a19b58b1e0bd0e513a9451c91d31f9a90ef67a2830cee63a26",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two slow tests' fixtures for one item's writes, shaped for their cases: HeldItems' itemOf takes the import and file row per create and the import per replace and restore (dual, seq last), to tell which import holds what; ItemRowStore's fixes the create's import and takes each other write as a record of every field it varies, with edits. Merging would make one test pass arguments it never varies."
+}

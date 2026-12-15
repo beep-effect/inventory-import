@@ -280,10 +280,8 @@ const populatedPascalCutover = Effect.fnUntraced(function* (): Effect.fn.Return<
       (SELECT json_extract(payload, '$.kind') = 'Stored' FROM importDraftTakenBack) AS takenBack,
       (SELECT category = 'Components' AND rowid = 41 AND uom = 'EA' FROM item) AS item,
       (SELECT category = 'RawMaterials' AND revisionAfter = 2 FROM importReplaced) AS replaced,
-      (SELECT json_extract(fields, '$.category') = 'Supplies' AND json_extract(fields, '$.stocking.kind') = 'Active'
-          AND json_extract(fields, '$.name') = 'components' FROM itemRow) AS itemRow,
-      (SELECT json_extract(fields, '$.category') = 'FinishedGoods'
-          AND json_extract(fields, '$.stocking.kind') = 'Discontinued' FROM itemRowCopy) AS itemCopy,
+      (SELECT count(*) = 0 FROM itemRow) AS itemRow,
+      (SELECT count(*) = 0 FROM itemRowCopy) AS itemCopy,
       (SELECT json_extract(payload, '$[0].status') = 'Ready'
           AND json_extract(payload, '$[0].name') = 'components'
           AND json_extract(payload, '$[0].item.category') = 'Packaging'
@@ -322,6 +320,8 @@ const populatedPascalCutover = Effect.fnUntraced(function* (): Effect.fn.Return<
       takenBack: 1,
       item: 1,
       replaced: 1,
+      // The model's rows and their copies are emptied by the migration that gives a row its creation and revision:
+      // ItemRows writes them again from the model's history.
       itemRow: 1,
       itemCopy: 1,
       plan: 1,
