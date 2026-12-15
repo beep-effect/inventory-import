@@ -2,7 +2,7 @@
 type: Goal
 title: README standards for the root and every workspace
 description: Generate a useful guide at creation, verify local facts and migrate every existing README in reviewed batches.
-status: active
+status: done
 from: explorations/readme-standards
 ---
 
@@ -42,7 +42,7 @@ it before closeout. Keep the root and workspace rules distinct. Preserve existin
   history, sign-in, telemetry, architecture and security guidance. Follow the workspace navigation to real guides.
 - [x] Review each batch in the rendered Markdown diff for accurate purpose, usage, boundaries, verification and
   links. Preserve vendored provenance and workbook trust details. Record batch paths and findings in plan history.
-- [ ] `bun run beep docs check` passes with the standard, generator instructions, laws and command references
+- [x] `bun run beep docs check` passes with the standard, generator instructions, laws and command references
   updated. `bun run check` passes across fresh discovery of the root and every workspace with no baseline.
   Inspect the final diff with `git diff origin/main...HEAD` for temporary exemptions left behind.
 

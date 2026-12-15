@@ -16,7 +16,7 @@ shows the sample output. No design blocker remains.
 | 3 | Extend generation to all families. Update parity fixtures, callers, standards and agent guidance. Ship steps 1–3 together under the normal check with a shrinking baseline for existing violations only. | done |
 | 4 | Migrate the root and app guides. Verify launch paths, navigation and existing setup guidance. Record the reviewed paths and reduce the baseline. | done |
 | 5 | Migrate remaining packages by family in reviewed batches. Preserve specialist detail, verify examples and remove resolved violations after each batch. | done |
-| 6 | Remove the baseline and its handling. Rediscover all workspaces, run the acceptance checks and record final coverage and review evidence. | doing |
+| 6 | Remove the baseline and its handling. Rediscover all workspaces, run the acceptance checks and record final coverage and review evidence. | done |
 
 ## History
 
@@ -40,3 +40,16 @@ shows the sample output. No design blocker remains.
   The strict checker resolved import targets, local links and scripts. Removed the temporary findings
   and the parity exclusion together after the batches. The CLI type-check and 79 focused tests passed,
   including discovery of an untracked workspace under a new root glob.
+
+## Closing note
+
+The generator and the documentation check now use the same guide structure. All 80 packages and four
+apps have a README, and the root has its own task outline. The inventory comes from workspace globs.
+The final diff against main contains no README baseline or parity exception.
+
+The CLI type-check, lint and 128 focused tests passed. The complete documentation check covered 3,267
+corpus documents alongside the README checks. The branch audit reported no introduced dead code,
+complexity findings or clone groups. The changed checks passed both groups (4 and 243 tasks).
+The full `bun run check` passed all 666 tasks (505 cached, run `mxokn6g5-yog3ge`). The app-map
+fixtures need temporary storage outside Git. The default temporary directory contained a Git marker,
+so the successful run used a clean temporary directory with the pinned Bun and Node versions.
