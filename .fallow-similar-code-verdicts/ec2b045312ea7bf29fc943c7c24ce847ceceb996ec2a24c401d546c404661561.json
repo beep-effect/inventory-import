@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ec2b045312ea7bf29fc943c7c24ce847ceceb996ec2a24c401d546c404661561",
+  "review_key": "similar-code:review:v1:bfca4aeab6abb8d6361371c614632d0bc10d8b76dac5b69439abf3e0fb41a79e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "trialSignIn builds dual-store PostgreSQL+D1 browser and SCIM directory drivers with route gating and directory handoff for PostgreSQL stages; signIn builds the single-store D1 driver for D1 stages."
+}

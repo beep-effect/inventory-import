@@ -148,7 +148,6 @@ const pluginPaths = HashSet.fromIterable([
  * rows on PostgreSQL together and `member` reads and writes both stay on D1.
  *
  * decision: the-trial-reopens-organization-update-only
- * decision: 2026-12-14-staging-postgres-keeps-d1-member-roster-and-reopens-non-creating-routes
  */
 const closedPaths = HashSet.fromIterable(["/api/auth/organization/delete", "/api/auth/organization/create"])
 

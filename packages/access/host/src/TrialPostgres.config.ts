@@ -256,8 +256,10 @@ export const trialBrowserDatabase =
         }
         return writer.findOne(query)
       },
-      findMany: (query) =>
-        isRoster(query.model) ? hook(findMemberMany({ writer, roster, query })) : writer.findMany(query),
+      findMany: (query) => {
+        if (isRoster(query.model)) return hook(findMemberMany({ writer, roster, query }))
+        return writer.findMany(query)
+      },
       count: (query) => storeFor({ writer, model: query.model }).count(query),
       create: (query) => storeFor({ writer, model: query.model }).create(query),
       update: (query) => storeFor({ writer, model: query.model }).update(query),

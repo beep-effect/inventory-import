@@ -267,7 +267,7 @@ class PersonSummary extends S.Opaque<PersonSummary, { readonly brand: unique sym
   S.Struct({ memberId: S.String, role: S.String })
 ) {}
 class PersonAddedOutcome extends S.Opaque<PersonAddedOutcome, { readonly brand: unique symbol }>()(
-  S.Struct({ _tag: S.Literal("Success"), success: PersonSummary })
+  S.TaggedStruct("Success", { success: PersonSummary })
 ) {}
 const PersonList = S.Array(PersonSummary)
 class CreatedTeam extends S.Opaque<CreatedTeam, { readonly brand: unique symbol }>()(
@@ -348,7 +348,8 @@ const assertNonCreatingStagingRoutes = Effect.fn("TrialOrganizationTest.assertNo
       jsonBody: { organizationId: "org_prairie", data: { name: "Staging Org Check" } }
     })
     expect(renamed.status).toBe(200)
-    expect((yield* readJson({ schema: OrgSummary, response: renamed })).name).toBe("Staging Org Check")
+    const renamedOrg = yield* readJson({ schema: OrgSummary, response: renamed })
+    expect(renamedOrg.name).toBe("Staging Org Check")
 
     const listed = yield* callSite({
       site: input.site,
@@ -357,7 +358,8 @@ const assertNonCreatingStagingRoutes = Effect.fn("TrialOrganizationTest.assertNo
       cookie: input.cookie
     })
     expect(listed.status).toBe(200)
-    expect(yield* readJson({ schema: OrgList, response: listed })).toContainEqual({
+    const listedOrgs = yield* readJson({ schema: OrgList, response: listed })
+    expect(listedOrgs).toContainEqual({
       id: "org_prairie",
       name: "Staging Org Check"
     })
@@ -369,7 +371,8 @@ const assertNonCreatingStagingRoutes = Effect.fn("TrialOrganizationTest.assertNo
       cookie: input.cookie
     })
     expect(full.status).toBe(200)
-    expect((yield* readJson({ schema: FullOrg, response: full })).name).toBe("Staging Org Check")
+    const fullOrg = yield* readJson({ schema: FullOrg, response: full })
+    expect(fullOrg.name).toBe("Staging Org Check")
 
     const restored = yield* callSite({
       site: input.site,
