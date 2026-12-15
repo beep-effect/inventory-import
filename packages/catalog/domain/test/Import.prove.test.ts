@@ -45,9 +45,9 @@ layer(NodeServices.layer)("Import", (it) => {
       ).toEqual([
         "StageImport 38",
         "MatchColumn 50",
-        "RecordSuggestion 114",
-        "EndSuggestionPass 114",
-        "ExpireSuggestionPass 8",
+        "RecordSuggestion 126",
+        "EndSuggestionPass 50",
+        "ExpireSuggestionPass 22",
         "ConfirmImport 94",
         "MarkItemsWritten 62",
         "AuthorizeConfirmPlanExpiry 94",

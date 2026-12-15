@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d60c2877ab1aa0cd85ee3190fcaeea43ff2cc664488c8de24fbdca63d7f8c6ef",
+  "review_key": "similar-code:review:v1:ab509dfae4a369807b4e3df24824524fbf6d1f1f2eb59ae61a225044aa20a5ef",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "modelsOn builds the hosted models from the host's layers; workerOn already calls modelsOn and adds the telemetry exporter and the Worker's fetch on top. The shared part is the host's type, which each states because workerOn's adds telemetry: one composes the other."
+}
