@@ -69,7 +69,7 @@ export declare namespace TooManyStatus {
  *
  * **Details**
  *
- * A server's failure of its own: any status from 500.
+ *
  *
  * @category models
  */

@@ -30,7 +30,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * The atom's initial value, for `RegistryProvider`'s `initialValues`: the member is read from `from`.
  *
- * @category getters
+ * @category constructors
  */
 export const provideMember = (from: Atom.Atom<O.Option<Member>>): readonly [Atom.Atom<unknown>, unknown] =>
   Atom.initialValue(memberSource, from)
@@ -76,7 +76,7 @@ const askedOnce = (registry: AtomRegistry.AtomRegistry): void => {
 /**
  * The atom's initial value, for `RegistryProvider`'s `initialValues`: whether it is being asked is read from `from`.
  *
- * @category getters
+ * @category constructors
  */
 export const provideWhoIsSignedInAsked = (from: Atom.Atom<boolean>): readonly [Atom.Atom<unknown>, unknown] =>
   Atom.initialValue(whoIsSignedInAskedSource, from)

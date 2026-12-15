@@ -77,7 +77,7 @@ export type FailureOptions = {
 /**
  * Render with the reader supplied by the screen, using English for existing callers without reader settings.
  *
- * @category formatting
+ * @category combinators
  */
 export const renderForReader =
   <A>(render: (reader: WordsShape) => A) =>
@@ -329,7 +329,7 @@ const requestProblems =
 /**
  * Place typed request issues on their payload fields, with request-wide problems on the form.
  *
- * @category getters
+ * @category converting
  */
 export const formIssuesOfRequest = (
   error: unknown
