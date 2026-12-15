@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9b62c4a81b1db23857ebda9595c36ffa4753d3c22ac25b645e84878b1ae7a137",
+  "review_key": "similar-code:review:v1:3c8c9f0cc9bd207345d39b85e6b348bf1c56c7058a86a5135e3eaf509f642361",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "EveryChangeHasItsOwnNumber and AndGetsTheNextNumber are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

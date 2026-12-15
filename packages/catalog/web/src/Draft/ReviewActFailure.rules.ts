@@ -17,6 +17,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { reviewFailures } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
@@ -28,6 +29,7 @@ import type { RefusalSentences } from "@inventory/client/SayError.runtime"
 import { installRejectionSentences } from "@inventory/client/SayError.runtime"
 import { Role } from "@inventory/kernel/Role"
 
+import { ReviewScreen, reviewScreen } from "../Review/ReviewScreen.catalog.ts"
 import { $I } from "../internal/identity.ts"
 import { QueuedCommand } from "./values/QueuedCommand.value.ts"
 
@@ -261,6 +263,7 @@ const Rejection = S.Union([
   ...UndoRowStep.Command.rejects,
   ...DecideGroup.Command.rejects,
   ...UndoGroup.Command.rejects,
+  ...RecordSuggestion.Command.rejects,
   // A staging or a cancel with no upload on its way for its sender: read in the words of an upload that is not there.
   NotUploading
 ]).pipe(
@@ -293,7 +296,11 @@ const sentences = (reader: WordsShape): RefusalSentences<Rejection> => {
     HistoryEnds: () => words(say(text.HistoryEnds.make({}))),
     NotWhatWasUnder: () => words(say(text.NotWhatWasUnder.make({}))),
     StepTaken: () => words(say(text.StepTaken.make({}))),
-    ReviewMovedOn: () => words(say(text.ReviewMovedOn.make({})))
+    ReviewMovedOn: () => words(say(text.ReviewMovedOn.make({}))),
+    SuggestionsStillRunning: () => ({
+      title: reader.say(ReviewScreen.cases.ImportRefused.make({}), reviewScreen),
+      sentence: reader.say(ReviewScreen.cases.SuggestionsRunning.make({}), reviewScreen)
+    })
   }
 }
 

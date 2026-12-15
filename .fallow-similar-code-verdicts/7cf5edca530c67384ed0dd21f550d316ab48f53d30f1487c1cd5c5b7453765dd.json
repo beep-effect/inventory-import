@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7cf5edca530c67384ed0dd21f550d316ab48f53d30f1487c1cd5c5b7453765dd",
+  "review_key": "similar-code:review:v1:a13e002839e331a1f1c5d141de25a33a822ace754c9cf10f8007c18f7343218a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SelectContent positions the list of choices. SelectTrigger is the focusable control that opens it."
+}

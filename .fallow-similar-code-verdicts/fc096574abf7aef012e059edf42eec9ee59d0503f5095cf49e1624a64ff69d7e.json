@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fc096574abf7aef012e059edf42eec9ee59d0503f5095cf49e1624a64ff69d7e",
+  "review_key": "similar-code:review:v1:daa6fa504384dcf8e2c25ddf178994cc32a8a8345187dfe6e4ba931b68b24989",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "NavigationMenu owns the root and decides whether to include a viewport. NavigationMenuViewport positions the active panel with its own offset."
+}

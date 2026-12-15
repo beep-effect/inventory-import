@@ -92,6 +92,24 @@ export declare namespace WebhookSecretSetting {
   export type Encoded = string
 }
 
+/**
+ * A Stripe price identifier for the hosted trial
+ *
+ * @category models
+ */
+export const BillingTrialPrice = S.String.check(S.isPattern(/^price_[A-Za-z0-9]+$/)).pipe(
+  $I.annotate("BillingTrialPrice", { description: "A Stripe price identifier for the hosted trial" })
+)
+export type BillingTrialPrice = typeof BillingTrialPrice.Type
+export declare namespace BillingTrialPrice {
+  /**
+   * The Stripe price ID supplied by the trial deployment.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
+
 const OpReference = S.String.check(
   S.isPattern(/^op:\/\/[^\s<>"]+$/, {
     title: "1Password reference",
@@ -228,6 +246,7 @@ const adminOfOrganization = Effect.fn("billing.adminOfOrganization")(function* (
 const billingPlugin = Effect.fn("billing.plugin")(function* (input: {
   readonly webhookSecret: Redacted.Redacted<string>
   readonly client: Stripe
+  readonly trialPrice: O.Option<string>
 }): Effect.fn.Return<AuthPluginDeclaration> {
   const { stripe } = yield* Effect.promise(() => import("@better-auth/stripe"))
   const plugin = stripe({
@@ -237,7 +256,20 @@ const billingPlugin = Effect.fn("billing.plugin")(function* (input: {
     organization: { enabled: true },
     subscription: {
       enabled: true,
-      plans: A.empty<StripePlan>(),
+      plans: O.match(input.trialPrice, {
+        onNone: () => A.empty<StripePlan>(),
+        onSome: (priceId) => [{ name: "integration-trial", priceId, freeTrial: { days: 7 } }]
+      }),
+      ...(O.isSome(input.trialPrice)
+        ? {
+            getCheckoutSessionParams: () => ({
+              params: {
+                payment_method_collection: "if_required",
+                subscription_data: { trial_settings: { end_behavior: { missing_payment_method: "cancel" } } }
+              }
+            })
+          }
+        : {}),
       authorizeReference: ({ user, referenceId }, ctx) =>
         hook(adminOfOrganization({ ctx, userId: user.id, organizationId: referenceId }))
     }
@@ -269,12 +301,17 @@ export const stripeClient = (secretKey: Redacted.Redacted<string>): Effect.Effec
 export const organizationBilling = Effect.fn("billing.organizationBilling")(function* (input: {
   readonly secretKey: O.Option<Redacted.Redacted<string>>
   readonly webhookSecret: O.Option<Redacted.Redacted<string>>
+  readonly trialPrice: O.Option<BillingTrialPrice>
   readonly client: (secretKey: Redacted.Redacted<string>) => Effect.Effect<Stripe>
 }): Effect.fn.Return<O.Option<AuthPluginDeclaration>, BillingSecretsIncomplete> {
   const both = O.all({ secretKey: input.secretKey, webhookSecret: input.webhookSecret })
   if (O.isSome(both)) {
     const client = yield* input.client(both.value.secretKey)
-    const plugin = yield* billingPlugin({ webhookSecret: both.value.webhookSecret, client })
+    const plugin = yield* billingPlugin({
+      webhookSecret: both.value.webhookSecret,
+      client,
+      trialPrice: input.trialPrice
+    })
     return O.some(plugin)
   }
   if (O.isNone(input.secretKey) && O.isNone(input.webhookSecret)) return O.none()
@@ -291,4 +328,5 @@ export const organizationBilling = Effect.fn("billing.organizationBilling")(func
 export const configuredBilling = (input: {
   readonly secretKey: O.Option<Redacted.Redacted<string>>
   readonly webhookSecret: O.Option<Redacted.Redacted<string>>
+  readonly trialPrice: O.Option<BillingTrialPrice>
 }) => organizationBilling({ ...input, client: stripeClient })

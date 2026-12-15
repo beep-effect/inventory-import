@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a073e7a9fa61e6afd71a927e21a2144bf9e033a11f98781b74f73c09f9f69e68",
+  "review_key": "similar-code:review:v1:8cc67703c2b326cdc20e9c4d8e9fe8ed527dd235456497e19c1987f4db9e05dd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyAConfirmWithItemsWrittenIsReopened and OnlyOnePassRunsAtATime are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

@@ -38,6 +38,7 @@ import { RouteFinding } from "./Route.schema.ts"
  * @category models
  */
 export const SweepStanding = LiteralKit([
+  "Incomplete",
   "Conflicting",
   "RedIntroduced",
   "RedInherited",
@@ -417,6 +418,26 @@ export declare namespace SweepGoal {
 }
 
 /**
+ * A shared GitHub read in the sweep
+ *
+ * @category models
+ */
+export const SweepSource = LiteralKit(["Pulls", "Threads", "Push", "Night"]).pipe(
+  $I.annotate("SweepSource", { description: "A shared GitHub read in the sweep" })
+)
+
+export type SweepSource = typeof SweepSource.Type
+
+export declare namespace SweepSource {
+  /**
+   * The encoded form accepted by the `SweepSource` schema.
+   *
+   * @category models
+   */
+  export type Encoded = SweepSource
+}
+
+/**
  * What one sweep of the open pull requests, the register and main found
  *
  * **Details**
@@ -439,8 +460,11 @@ export class OrchestratorSweep extends S.Opaque<OrchestratorSweep, { readonly br
       S.annotateKey({ description: "What the role's store said when its record could not be read" }),
       S.OptionFromOptionalKey
     ),
+    unavailable: S.Array(SweepSource).pipe(S.annotateKey({ description: "Shared GitHub reads that failed" })),
+    failedHeads: S.Array(PrNumber).pipe(S.annotateKey({ description: "Pull requests whose runs could not be read" })),
+    failedJobs: S.Array(S.Int).pipe(S.annotateKey({ description: "Run ids whose jobs GitHub could not return" })),
     unreadRuns: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
-      S.annotateKey({ description: "Red runs whose jobs were not read, over the sweep's cap" })
+      S.annotateKey({ description: "Red runs whose jobs were not read, because the read failed or exceeded the cap" })
     )
   }).pipe(
     $I.annotate("OrchestratorSweep", {
@@ -463,6 +487,9 @@ export declare namespace OrchestratorSweep {
     readonly mainPush: MainRun.Encoded
     readonly night: MainRun.Encoded
     readonly registerSaid?: string
+    readonly unavailable: ReadonlyArray<SweepSource.Encoded>
+    readonly failedHeads: ReadonlyArray<number>
+    readonly failedJobs: ReadonlyArray<number>
     readonly unreadRuns: number
   }
 }

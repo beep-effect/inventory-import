@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:06bb546a206e3131c4c806fe0a48635ec058d6b89864cf21487954cd8f28d2cb",
+  "review_key": "similar-code:review:v1:95e596045876bfd50d4d9fc39f5095b22cb30b84907eb15f7711ca4b48a90c19",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The draft calendar reads day strings and formats a localized label. The UI calendar derives dates from filter.value and converts chosen days back to filter values."
+}

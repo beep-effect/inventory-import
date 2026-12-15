@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c53fc58d94e5050955fa782677a239e6f9daac7e99a963627a50998e268707ea",
+  "review_key": "similar-code:review:v1:9005d34234b31c3dd82b547e91b0a1bbd3747e2ed428f9b7665a232272ea619e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SecretCapture simulates stderr diagnostics, arbitrary codes and pending exits. Exiftool injects a stdout stream and always completes successfully."
+}

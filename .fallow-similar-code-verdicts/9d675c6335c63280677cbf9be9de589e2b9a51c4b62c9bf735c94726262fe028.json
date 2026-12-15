@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9d675c6335c63280677cbf9be9de589e2b9a51c4b62c9bf735c94726262fe028",
+  "review_key": "similar-code:review:v1:298c7ce79441a7293d535554bf8981a69bc1768c5dde30e3656437c185186820",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both scope a layer around a test. The memory test restricts the layer to closed, infallible builds while Journal explicitly binds a scope and admits layer errors. Keep package fixtures independent."
+}

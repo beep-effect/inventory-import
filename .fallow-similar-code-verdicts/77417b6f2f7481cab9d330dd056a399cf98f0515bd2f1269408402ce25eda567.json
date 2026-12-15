@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:77417b6f2f7481cab9d330dd056a399cf98f0515bd2f1269408402ce25eda567",
+  "review_key": "similar-code:review:v1:4a499fe0817edc394a896ea293f5404f1524195fa07d0880e38c2b2d8ec0ae5a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "noOperatorActs (access-domain) builds the rule that no operator is at the keyboard when people change; aViewerChangesNothing (catalog-domain) builds the rule that a viewer changes no row. Two models' request contexts, different fields, different rules."
+}

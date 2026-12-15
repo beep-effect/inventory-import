@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:189a629732eef0b28d98fca1a83706836fa3e4bd040eaedc133a601cd0b6bbab",
+  "review_key": "similar-code:review:v1:f1e91acc017d6bf82197adcad7ef65e02934fd21239aa82e66fbea63303851d0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The filter menu manages the collection, add action and available columns. A filter item edits or removes one rule and handles its own keyboard events."
+}

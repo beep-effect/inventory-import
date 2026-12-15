@@ -1,7 +1,8 @@
 /**
  * What the catalog's three-command search does not always reach, replayed in memory beside it: an import's items
- * written, a take-back, its walk and a reopen, and the undo of a row's decision and of a group. Each takes four commands
- * or more from nothing, an upload's beginning being the first.
+ * written, a take-back, its walk and a reopen, the undo of a row's decision and of a group, and the end of a suggestion
+ * pass. Each takes four commands or more from nothing, an upload's beginning being the first; a pass is ended by its
+ * saga, which the two policies the search skips start.
  *
  * @packageDocumentation
  */
@@ -9,10 +10,13 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { Story } from "@alchemy.run/domain/Story"
 
+import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
+import { SuggestionLine } from "@inventory/catalog-contract/Import/values/SuggestionLine.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
@@ -23,6 +27,7 @@ import * as GroupUndone from "@inventory/catalog-domain/Group/events/GroupUndone
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import * as MarkItemsWritten from "@inventory/catalog-domain/Import/commands/MarkItemsWritten.command"
+import * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
 import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
@@ -34,11 +39,14 @@ import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportSta
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
 import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
+import * as SuggestionPassEnded from "@inventory/catalog-domain/Import/events/SuggestionPassEnded.event"
+import * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/SuggestionRecorded.event"
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
 import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
 import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
+import { PassOutcome, PassOutcomeText } from "@inventory/catalog-domain/Suggestion/values/PassOutcome.value"
 import { Upload } from "@inventory/catalog-domain/Upload/Upload.aggregate"
 import * as UploadBegun from "@inventory/catalog-domain/Upload/events/UploadBegun.event"
 import * as UploadFinished from "@inventory/catalog-domain/Upload/events/UploadFinished.event"
@@ -209,8 +217,42 @@ const groupUndoWitness = Story.make(Catalog, { layer: CatalogHandlersAnyone })(
   Story.then(Import.ref(grouped), GroupCounted.Event.make({ change: 2, top: 0, ...groupOfTwo, label: "undo" }))
 )
 
-// What the three stories above record, by the name of the rule that asks for it.
+// A press of "Suggest fixes" on an import with no file held: `SuggestOnAsk` starts the pass, which has nothing to ask
+// and ends at once. The search skips that policy, so it never sees a pass end; `SuggestionDeadline.story.test.ts` runs
+// the same press through its deadline.
+const asked = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c5c")
+const nothingToAsk = O.getOrThrow(
+  S.encodeOption(PassOutcomeText)(
+    PassOutcome.cases.Done.make({
+      made: 0,
+      answeredBy: SuggestionAnswer.cases.Rules.make({ cause: SuggestionFallback.cases.NoQuestions.make({}) }),
+      lines: [SuggestionLine.cases.NoQuestions.make({})]
+    })
+  )
+)
+
+const passEndWitness = Story.make(Catalog, { layer: CatalogHandlersAnyone })(
+  Story.clock("2026-12-15T09:00:00.000Z"),
+  Story.provide(CurrentActor, reviewer),
+  Story.given(Import.ref(asked), ImportStaged.Event.make(reviewFile)),
+  Story.when(RecordSuggestion.Command.make({ importId: asked })),
+  Story.then(
+    Import.ref(asked),
+    SuggestionRecorded.Event.make({
+      by: "ana",
+      agent: O.none(),
+      byName: O.some("Ana"),
+      role: O.some("editor"),
+      pass: 1,
+      opening: 0
+    }),
+    SuggestionPassEnded.Event.make({ pass: 1, by: "ana", outcome: nothingToAsk })
+  )
+)
+
+// What the four stories above record, by the name of the rule that asks for it.
 const witnessed = [
+  "Catalog.ASuggestionPassCanEnd",
   "Catalog.AnImportsItemsCanBeWritten",
   "Catalog.AnImportCanBeTakenBack",
   "Catalog.AnImportCanBeReopened",
@@ -237,7 +279,7 @@ const unwitnessed = (reason: string): boolean => {
 }
 
 /** With the directed steps witnessed, keep every other obligation of the bounded search. */
-export const afterTakeBackWitness = Effect.all([takeBackWitness, rowUndoWitness, groupUndoWitness], {
+export const afterTakeBackWitness = Effect.all([takeBackWitness, rowUndoWitness, groupUndoWitness, passEndWitness], {
   concurrency: 1,
   discard: true
 }).pipe(Effect.as((reasons: ReadonlyArray<string>) => A.filter(reasons, unwitnessed)))

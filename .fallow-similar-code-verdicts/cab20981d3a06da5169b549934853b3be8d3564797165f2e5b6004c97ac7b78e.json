@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cab20981d3a06da5169b549934853b3be8d3564797165f2e5b6004c97ac7b78e",
+  "review_key": "similar-code:review:v1:63322ad6cddc710f915c04c7c9538d55106856c7ff65f71ac7a7a072bed18e1e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "EveryChangeHasItsOwnNumber and OnlyAConfirmWithItemsWrittenIsTakenBack are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

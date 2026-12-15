@@ -44,6 +44,7 @@ import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.
 import * as RemoveItem from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
 import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
 import * as RestoreItem from "@inventory/catalog-domain/Item/commands/RestoreItem.command"
+import { CallAllowanceTaken } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
@@ -97,7 +98,7 @@ const catalogOn = ({
   readonly raise: number
 }) =>
   Catalog.layer(handlersRaisedBy(raise), catalogLayerOptions).pipe(
-    Layer.provide(Layer.mergeAll(platform.layer, CatalogStoresD1, NobodySignedIn)),
+    Layer.provide(Layer.mergeAll(platform.layer, CatalogStoresD1, CallAllowanceTaken, NobodySignedIn)),
     Layer.orDie
   )
 

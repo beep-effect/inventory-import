@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ecfbd7eef0eab4b2d7227e1cf1f824d5513e4c8f1417625a29d553815b389ce8",
+  "review_key": "similar-code:review:v1:bf9afafaa0af86682fc5d0355da0945f471ea0867cfa94dc698e8ec1e591e1c9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The glossary declares optional free text with a fixed description. Streaming tools take a caller description and validate a positive integer."
+}

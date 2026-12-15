@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d668829ae1dbad66685f174e8c4c50ae070a9349e756de833c11ca6e5946258f",
+  "review_key": "similar-code:review:v1:8e62af9cc3d79555dbda2bb03ef0147ad00091a9846faa23f4e074195f55e085",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeRecordingTracer records every attribute written to a span; the model trace test's recorder records each span's name, kind, id and parent as an exporter sees it. Same Tracer.make shape, different things kept, in packages that do not depend on each other."
+}

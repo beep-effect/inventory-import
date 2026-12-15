@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:10045322555c11a318e330aad73f402d159c76e478c4b53499ee38edcc6d5feb",
+  "review_key": "similar-code:review:v1:fd7792d67b1020862454d306dea82e2defe41e4e89fd7a38c4796321465d070a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "describeEncoding uses successful JSON output for any encoding and defaults to \"undefined\". Manchester uses JSON only for strings and otherwise calls String."
+}

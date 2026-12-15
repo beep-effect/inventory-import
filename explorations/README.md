@@ -45,6 +45,7 @@ Each packet keeps its research and decisions. Graduated packets also record deci
 A decision reaching outside its own packet may name a goal, a numbered step or an exploration in one
 `decides:` field. For example, `decides: goals/forms#7` puts that decision in the forms goal's packet.
 
+- [Verifying the UI with ui-sdk](ui-sdk-verification/README.md) graduated on 2026-12-15. The [first goal](../goals/ui-sdk-verification/SPEC.md) covers required name, keyboard and agent refusal checks plus advisory geometry.
 - [Knowledge source drivers](knowledge-source-drivers/README.md) (graduated) maps nine sources for existing prose. Its [first goal](../goals/google-workspace-driver/SPEC.md) covers Google Drive and Docs offline.
 - [Repository and package READMEs](readme-standards/README.md) graduated to [README standards](../goals/readme-standards/SPEC.md) on 2026-12-15. The goal covers generation, checks and migration for the root and every workspace.
 - [An account pool for every machine](account-pool/README.md) (graduated): each Claude plan, Console credit pool and ChatGPT plan as its own signed-in T3 Code instance on every machine, with a spent thread moved to the next account. Its [goal](../goals/account-pool/SPEC.md) is being built.
@@ -172,10 +173,9 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   this repository and its lane cut) and twelve decisions. Graduated to the goal `ui-sdk-migration` (2026-12-09), not
   yet begun.
 
-- [federated-knowledge](federated-knowledge/README.md): a knowledge domain where a person or an agent proposes an
-  evidence-backed claim about a work item, a reviewer publishes it for a team, and a correction keeps what was true
-  and what was known. Opened on 2026-12-09 from twelve documents Benjamin assembled, kept as captures; four
-  decisions, and research on six providers under way.
+- [Federated knowledge](federated-knowledge/README.md) graduated on 2026-12-15 to
+  [knowledge-domain](../goals/knowledge-domain/SPEC.md). The first goal proves in memory how a correction
+  changes what we know about a blocked step while preserving what we knew earlier. Launch waits for a goal slot.
 
 - [versioning](versioning/README.md) (graduated): what a version is across CLIs, MCP servers, schemas, and APIs, what counts as a
   breaking change, and the check that refuses one. Opened on 2026-12-14 in `capture` stage and graduated on 2026-12-15

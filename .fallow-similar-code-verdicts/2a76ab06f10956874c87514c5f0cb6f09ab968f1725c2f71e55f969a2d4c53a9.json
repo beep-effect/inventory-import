@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2a76ab06f10956874c87514c5f0cb6f09ab968f1725c2f71e55f969a2d4c53a9",
+  "review_key": "similar-code:review:v1:0f6e2d373fcb7a01f0ecc528d7fd1513140ef52bf9b8d88041c0e200810a3ec8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The fixtures build different local Greeting services. ProvidedBy supplies text while BetterAuthHooks supplies hello."
+}

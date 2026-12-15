@@ -79,7 +79,21 @@ export const modelWorkerEnv = (bound: {
     readonly endpoint: Redacted.Redacted<string>
     readonly headers?: Redacted.Redacted<string>
   }
+  readonly ai?: {
+    readonly model: string
+    readonly fallbackModels: string
+    readonly key?: Cloudflare.WorkerBindingResource
+  }
 }): Cloudflare.WorkerBindingProps => ({
+  // The model a suggestion pass asks: the same ids and key the site is given, read by `aiSettings`.
+  ...O.match(O.fromUndefinedOr(bound.ai), {
+    onNone: () => ({}),
+    onSome: ({ model, fallbackModels, key }) => ({
+      AI_MODEL: model,
+      AI_FALLBACK_MODELS: fallbackModels,
+      ...R.getSomes({ OPENROUTER_API_KEY: O.fromUndefinedOr(key) })
+    })
+  }),
   ...R.getSomes({ AUTH_DATABASE: O.fromUndefinedOr(bound.authDatabase) }),
   ...O.match(O.fromUndefinedOr(bound.localTelemetry), {
     onNone: () => ({}),

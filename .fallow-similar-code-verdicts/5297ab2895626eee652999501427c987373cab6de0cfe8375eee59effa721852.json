@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5297ab2895626eee652999501427c987373cab6de0cfe8375eee59effa721852",
+  "review_key": "similar-code:review:v1:ed3f6ab2ac39733bed58ce5a9916a53ab7289fc6121e17e2ab687427e3f468d2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SQL key encoding falls back to \"undefined\" for arbitrary values. GitHub quotes strings and returns the encoder's error message on failure."
+}

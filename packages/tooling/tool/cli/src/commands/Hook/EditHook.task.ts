@@ -35,7 +35,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import type { HookRefused, RepoError } from "../../Cli.errors.ts"
 import type { ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Report } from "../../Report.schema.ts"
+import type { Line, Report } from "../../Report.schema.ts"
 import { render } from "../../Report.schema.ts"
 import { IdiomHookOutput } from "../IdiomHook/IdiomHook.schema.ts"
 import { collections, collectionsSentence } from "../Laws/Collections.check.ts"
@@ -69,6 +69,7 @@ import { SweepFinding, sweepFiles } from "../Laws/Sweep.check.ts"
 import { SwitchFinding, readSwitches, readsSwitches } from "../Laws/Switch.check.ts"
 import { UnionsFinding, unionsFiles } from "../Laws/Unions.check.ts"
 import { LawRead } from "../Laws/internal/budget.ts"
+import { ListedFinding } from "../Laws/internal/listed.ts"
 import { SCHEMA_IDIOM_STATE_ENV, schemaIdiomHookOutput } from "../SchemaIdioms/SchemaIdiomsHook.task.ts"
 import { LawRefused } from "./EditOnce.schema.ts"
 import { filterIdiomHints } from "./FilterIdioms.rules.ts"
@@ -80,10 +81,27 @@ import { temporalIdiomHints } from "./TemporalIdioms.rules.ts"
 /** What a hook needs of the platform: files, paths, processes and a digest. */
 type Platform = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Digest.Digest
 
+interface Judgment {
+  readonly report: Report
+  readonly useful: boolean
+}
+
+// Only a finding whose renderer supplies both the offending place and a remedy qualifies.
+// A refusal heading, a ledger problem or an unreadable file can fail the same law.
+const judgment =
+  <Finding>(actionable: (finding: Finding) => boolean) =>
+  (sentence: (finding: Finding) => Line) =>
+  (findings: ReadonlyArray<Finding>): Judgment => ({
+    report: render(sentence)(findings),
+    useful: A.some(findings, actionable)
+  })
+
+const listedJudgment = judgment<ListedFinding>(ListedFinding.guards.At)
+
 /** One law of an edit hook: its name, as `bun run beep laws <name>` takes it, and its report on one file. */
 interface EditLaw {
   readonly law: string
-  readonly report: (file: string) => Effect.Effect<Report, RepoError | S.SchemaError, Repo>
+  readonly report: (file: string) => Effect.Effect<Judgment, RepoError | S.SchemaError, Repo>
 }
 
 /** What an edit hook reads, and its laws in the order their words are said. */
@@ -104,30 +122,50 @@ const lawHooks: { readonly [hook in LawHook]: LawHookSpec } = {
       {
         law: "defaults",
         report: (file) =>
-          Effect.map(defaults([file], { write: false, exempt: exemptions }), render(DefaultsFinding.defaultsSentence))
+          Effect.map(
+            defaults([file], { write: false, exempt: exemptions }),
+            judgment<DefaultsFinding>(DefaultsFinding.guards.Over)(DefaultsFinding.defaultsSentence)
+          )
       }
     ]
   },
   shapes: {
     endings: typeScriptFile,
     laws: [
-      { law: "shapes", report: (file) => Effect.map(sweepFiles([file]), render(SweepFinding.sweepSentence)) },
-      { law: "unions", report: (file) => Effect.map(unionsFiles([file]), render(UnionsFinding.unionsSentence)) }
+      {
+        law: "shapes",
+        report: (file) =>
+          Effect.map(sweepFiles([file]), judgment<SweepFinding>(SweepFinding.guards.Broke)(SweepFinding.sweepSentence))
+      },
+      {
+        law: "unions",
+        report: (file) =>
+          Effect.map(
+            unionsFiles([file]),
+            judgment<UnionsFinding>(UnionsFinding.guards.At)(UnionsFinding.unionsSentence)
+          )
+      }
     ]
   },
   idioms: {
     endings: codeFile,
     laws: [
-      { law: "empty-checks", report: (file) => Effect.map(emptyChecks([file]), render(emptyChecksSentence)) },
-      { law: "module-headers", report: (file) => Effect.map(moduleHeaders([file]), render(moduleHeadersSentence)) },
-      { law: "native-arrays", report: (file) => Effect.map(nativeArrays([file]), render(nativeArraysSentence)) },
-      { law: "collections", report: (file) => Effect.map(collections([file]), render(collectionsSentence)) },
-      { law: "squash", report: (file) => Effect.map(squash([file]), render(squashSentence)) },
-      { law: "cause-string", report: (file) => Effect.map(causeString([file]), render(causeStringSentence)) },
-      { law: "swallow", report: (file) => Effect.map(swallow([file]), render(swallowSentence)) },
-      { law: "reporting", report: (file) => Effect.map(reporting([file]), render(reportingSentence)) },
-      { law: "die", report: (file) => Effect.map(die([file]), render(dieSentence)) },
-      { law: "runs", report: (file) => Effect.map(runs([file]), render(runsSentence)) }
+      { law: "empty-checks", report: (file) => Effect.map(emptyChecks([file]), listedJudgment(emptyChecksSentence)) },
+      {
+        law: "module-headers",
+        report: (file) => Effect.map(moduleHeaders([file]), listedJudgment(moduleHeadersSentence))
+      },
+      {
+        law: "native-arrays",
+        report: (file) => Effect.map(nativeArrays([file]), listedJudgment(nativeArraysSentence))
+      },
+      { law: "collections", report: (file) => Effect.map(collections([file]), listedJudgment(collectionsSentence)) },
+      { law: "squash", report: (file) => Effect.map(squash([file]), listedJudgment(squashSentence)) },
+      { law: "cause-string", report: (file) => Effect.map(causeString([file]), listedJudgment(causeStringSentence)) },
+      { law: "swallow", report: (file) => Effect.map(swallow([file]), listedJudgment(swallowSentence)) },
+      { law: "reporting", report: (file) => Effect.map(reporting([file]), listedJudgment(reportingSentence)) },
+      { law: "die", report: (file) => Effect.map(die([file]), listedJudgment(dieSentence)) },
+      { law: "runs", report: (file) => Effect.map(runs([file]), listedJudgment(runsSentence)) }
     ]
   }
 }
@@ -192,6 +230,7 @@ export const askItsCheckout = Effect.fn("EditHook.askItsCheckout")(function* (in
 
 /** What one law said on the file: its name and the lines of its refusal, none when it did not refuse. */
 interface LawSaid {
+  readonly useful: boolean
   readonly law: string
   readonly lines: ReadonlyArray<string>
 }
@@ -205,11 +244,16 @@ const lawWords = Effect.fn("EditHook.lawWords")(function* (input: {
     input.spec.laws,
     ({ law, report }) =>
       report(input.edited.file).pipe(
-        Effect.map((found) => (found.failed ? A.map(found.lines, (line) => line.text) : A.empty<string>())),
+        Effect.map(({ report: found, useful }): LawSaid => ({
+          law,
+          useful,
+          lines: found.failed ? A.map(found.lines, (line) => line.text) : []
+        })),
         Effect.catchCause((cause) =>
-          Effect.logDebug("A law of an edit hook failed; it says nothing", cause).pipe(Effect.as(A.empty<string>()))
-        ),
-        Effect.map((lines): LawSaid => ({ law, lines }))
+          Effect.logDebug("A law of an edit hook failed; it says nothing", cause).pipe(
+            Effect.as<LawSaid>({ law, useful: false, lines: [] })
+          )
+        )
       ),
     { concurrency: 1 }
   ).pipe(within(Repo.layer({ cwd: input.edited.root })))
@@ -219,10 +263,10 @@ const lawWords = Effect.fn("EditHook.lawWords")(function* (input: {
 const refusedOf = (said: ReadonlyArray<LawSaid>): ReadonlyArray<LawRefused> =>
   A.filterMap(
     said,
-    Filter.fromPredicateOption(({ law, lines }: LawSaid) =>
+    Filter.fromPredicateOption(({ law, lines, useful }: LawSaid) =>
       A.match(lines, {
         onEmpty: O.none,
-        onNonEmpty: (refusal) => O.some(LawRefused.make({ law, lines: A.length(refusal) }))
+        onNonEmpty: (refusal) => O.some(LawRefused.make({ law, useful, lines: A.length(refusal) }))
       })
     )
   )
@@ -456,19 +500,19 @@ export const sayAnswer = Effect.fn("EditHook.sayAnswer")(function* (
 })
 
 /**
- * Prints one line on standard output, when there is one; a line that cannot be printed is logged and the hook goes
- * on, since a hook never stops an edit.
+ * Reports whether the line reached standard output. A failed write leaves delivery unknown and lets the edit proceed.
  *
  * @category programs
  */
 export const sayOnStandardOutput = Effect.fn("EditHook.sayOnStandardOutput")(function* (said: {
   readonly line: O.Option<string>
   readonly what: string
-}): Effect.fn.Return<void, never, Stdio.Stdio> {
-  if (O.isNone(said.line)) return
+}): Effect.fn.Return<boolean, never, Stdio.Stdio> {
+  if (O.isNone(said.line)) return false
   const stdio = yield* Stdio.Stdio
-  yield* Stream.run(Stream.make(`${said.line.value}\n`), stdio.stdout()).pipe(
-    Effect.catchCause((cause) => Effect.logDebug(`${said.what} could not be printed`, cause))
+  return yield* Stream.run(Stream.make(`${said.line.value}\n`), stdio.stdout()).pipe(
+    Effect.as(true),
+    Effect.catchCause((cause) => Effect.logDebug(`${said.what} could not be printed`, cause).pipe(Effect.as(false)))
   )
 })
 

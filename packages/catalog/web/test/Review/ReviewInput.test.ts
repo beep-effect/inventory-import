@@ -2,7 +2,7 @@
  * What the Review step works its review out from: the staged rows, and the choices, stored items, created rows and
  * suggestions of the model's read of the import (`ImportReview`), never the import's view (`GET /imports/:id`, which
  * every page here leaves unanswered: asked, it dies). A read that comes back with the same values keeps the input
- * worked out before, and the suggestions a person asks for are put into the read the review is worked out from.
+ * worked out before.
  *
  * @packageDocumentation
  */
@@ -18,10 +18,7 @@ import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
-import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
-import { SuggestionLine } from "@inventory/catalog-contract/Import/values/SuggestionLine.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
@@ -30,7 +27,7 @@ import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { importTableOf } from "@inventory/catalog-web/Import/ImportView.atoms"
-import { importReviewOf, suggestFixes } from "@inventory/catalog-web/Import/Imports.atoms"
+import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import { reviewInputOf } from "@inventory/catalog-web/Review/ReviewDraft.atoms"
 import { recheckOf } from "@inventory/catalog-web/Review/ReviewStep.atoms"
 import { settle } from "@inventory/client/TestWorld"
@@ -78,15 +75,13 @@ const nameSuggestion = (id: string) =>
 
 /** A suggestion the model stores for the import before the page opens. */
 const stored = nameSuggestion("00000000-0000-4000-8000-000000000003")
-/** A suggestion the person asks for on the page. */
-const asked = nameSuggestion("00000000-0000-4000-8000-000000000004")
 
 /** The model's read as these tests make it: the read the model answers, with one created row and one suggestion. */
 const modelParts = { createdIds: ["row-2"], suggestions: [stored] }
 
 /**
  * A page whose model answers `ImportReview` with `modelParts` laid on the read it would give, and counts each time it
- * is asked; its HTTP client answers the staged rows and `suggest`, and nothing else.
+ * is asked; its HTTP client answers the staged rows, and nothing else.
  */
 const reviewPage = Effect.fnUntraced(function* (): Effect.fn.Return<
   { readonly registry: AtomRegistry.AtomRegistry; readonly reads: MutableRef.MutableRef<number> },
@@ -106,16 +101,7 @@ const reviewPage = Effect.fnUntraced(function* (): Effect.fn.Return<
     model: O.some({ ...member, ImportReview: review }),
     endpoints: {
       imports: {
-        table: () => Effect.succeed(table),
-        suggest: () =>
-          Effect.succeed(
-            SuggestOutcome.make({
-              suggestions: [stored, asked],
-              made: [asked],
-              answeredBy: SuggestionAnswer.cases.Rules.make({ cause: SuggestionFallback.cases.AllowanceUsed.make({}) }),
-              lines: [SuggestionLine.cases.NamesFromDescription.make({ count: 1 })]
-            })
-          )
+        table: () => Effect.succeed(table)
       }
     }
   })
@@ -176,27 +162,6 @@ describe("what the review is worked out from", () => {
         O.map(O.all({ first, second }), ({ first, second }) => first === second),
         true
       )
-    })
-  )
-
-  it.effect(
-    "takes the suggestions a person asks for into the model's read it is worked out from",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const { registry, reads } = yield* reviewPage()
-      yield* opened(registry)
-      registry.mount(suggestFixes)
-      registry.set(suggestFixes, importId)
-      yield* settle
-      assertSome(
-        O.map(registry.get(reviewInputOf(importId)), (input) => input.suggestions),
-        [stored, asked]
-      )
-      assertSome(
-        O.map(importReviewOf(importId).peek(registry), (read) => read.suggestions),
-        [stored, asked]
-      )
-      // Put in place from the answer: the model is not asked again for it.
-      expect(MutableRef.get(reads)).toBe(1)
     })
   )
 })

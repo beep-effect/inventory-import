@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bba1f9588529dde16023134a8ba8d9394f645ce26ce2b54be76e3506de45877a",
+  "review_key": "similar-code:review:v1:e9f3d2e0314dc4cdcf82a3d20e7bf0bb2eb1eca6c8996df5df42ee25e15618ec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Wink maps a failed Result to a typed error. GroupStore turns an effectful schema failure into a labelled Invariant defect."
+}

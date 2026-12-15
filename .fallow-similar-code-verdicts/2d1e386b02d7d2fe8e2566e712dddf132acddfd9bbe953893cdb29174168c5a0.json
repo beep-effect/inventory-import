@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2d1e386b02d7d2fe8e2566e712dddf132acddfd9bbe953893cdb29174168c5a0",
+  "review_key": "similar-code:review:v1:ec3293f8ba94ec55b46ae64785e0a7501d4df2ccdc317d866f3e80389c6e875e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The sidebar menu button is the primary item with size and emphasis variants. Its action is a separate control beside the item."
+}

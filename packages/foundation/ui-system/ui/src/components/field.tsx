@@ -21,6 +21,9 @@ import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
+import { kitChoices } from "@inventory/ui/KitChoices.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
 import { Separator } from "@inventory/ui/components/separator"
 
 // ui-sdk's Field parts: the field gives its control a name, ids, `aria-describedby` and `aria-invalid`, so a caller
@@ -35,7 +38,7 @@ function FieldSet({
   return (
     <FieldSetPart
       className={cn(
-        "flex flex-col gap-6",
+        controlParts.FieldSet.className,
         "has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3",
         className
       )}
@@ -55,7 +58,12 @@ function FieldLegend({
   return (
     <FieldLegendPart
       data-variant={variant}
-      className={cn("mb-3 font-medium", "data-[variant=legend]:text-base", "data-[variant=label]:text-sm", className)}
+      className={cn(
+        controlParts.FieldLegend.className,
+        "data-[variant=legend]:text-base",
+        "data-[variant=label]:text-sm",
+        className
+      )}
       {...props}
     />
   )
@@ -65,41 +73,27 @@ function FieldGroup({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof FieldGroupPart>, "className"> & { readonly className?: string | undefined }) {
-  return (
-    <FieldGroupPart
-      className={cn(
-        "group/field-group @container/field-group flex w-full flex-col gap-7 data-[slot=checkbox-group]:gap-3 [&>[data-slot=field-group]]:gap-4",
-        className
-      )}
-      {...props}
-    />
-  )
+  return <FieldGroupPart className={cn(controlParts.FieldGroup.className, className)} {...props} />
 }
 
-const fieldVariants = cva("group/field flex w-full gap-3 data-invalid:text-destructive", {
+const fieldVariants = cva(controlParts.FieldSurface.className, {
   variants: {
-    orientation: {
-      vertical: ["flex-col [&>*]:w-full [&>.sr-only]:w-auto"],
-      horizontal: [
-        "flex-row items-center",
-        "[&>[data-slot=field-label]]:flex-auto",
-        "has-[>[data-slot=field-content]]:items-start has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px"
-      ],
-      responsive: [
-        "flex-col @md/field-group:flex-row @md/field-group:items-center [&>*]:w-full @md/field-group:[&>*]:w-auto [&>.sr-only]:w-auto",
-        "@md/field-group:[&>[data-slot=field-label]]:flex-auto",
-        "@md/field-group:has-[>[data-slot=field-content]]:items-start @md/field-group:has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px"
-      ]
-    }
+    orientation: kitChoices.fieldOrientation.bind({
+      vertical: "flex-col [&>*]:w-full [&>.sr-only]:w-auto",
+      horizontal:
+        "flex-row items-center [&>[data-slot=field-label]]:flex-auto has-[>[data-slot=field-content]]:items-start has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
+      responsive:
+        "flex-col @md/field-group:flex-row @md/field-group:items-center [&>*]:w-full @md/field-group:[&>*]:w-auto [&>.sr-only]:w-auto @md/field-group:[&>[data-slot=field-label]]:flex-auto @md/field-group:has-[>[data-slot=field-content]]:items-start @md/field-group:has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px"
+    })
   },
   defaultVariants: {
-    orientation: "vertical"
+    orientation: kitChoices.fieldOrientation.initial
   }
 })
 
 function Field({
   className,
-  orientation = "vertical",
+  orientation = kitChoices.fieldOrientation.initial,
   ...props
 }: Omit<React.ComponentProps<typeof FieldPart>, "className"> &
   VariantProps<typeof fieldVariants> & { readonly className?: string | undefined }) {
@@ -113,15 +107,7 @@ function Field({
   )
 }
 
-function FieldContent({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="field-content"
-      className={cn("group/field-content flex flex-1 flex-col gap-1.5 leading-snug", className)}
-      {...props}
-    />
-  )
-}
+const FieldContent = styledPart("div")({ ...controlParts.FieldContent, attributes: { "data-slot": "field-content" } })
 
 function FieldLabel({
   className,
@@ -131,7 +117,7 @@ function FieldLabel({
     <FieldLabelPart
       className={cn(
         // The label look `label.tsx` gave it, kept now that the field's own label part draws it.
-        "group/field-label peer/field-label flex w-fit items-center gap-2 text-sm leading-snug font-medium select-none group-data-disabled/field:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50",
+        controlParts.FieldLabel.className,
         "has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col has-[>[data-slot=field]]:rounded-md has-[>[data-slot=field]]:border [&>*]:data-[slot=field]:p-4",
         "has-data-checked:border-primary has-data-checked:bg-primary/5 dark:has-data-checked:bg-primary/10",
         className
@@ -141,18 +127,7 @@ function FieldLabel({
   )
 }
 
-function FieldTitle({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="field-label"
-      className={cn(
-        "flex w-fit items-center gap-2 text-sm leading-snug font-medium group-data-disabled/field:opacity-50",
-        className
-      )}
-      {...props}
-    />
-  )
-}
+const FieldTitle = styledPart("div")({ ...controlParts.FieldTitle, attributes: { "data-slot": "field-label" } })
 
 function FieldDescription({
   className,
@@ -161,7 +136,7 @@ function FieldDescription({
   return (
     <FieldDescriptionPart
       className={cn(
-        "text-sm leading-normal font-normal text-muted-foreground group-has-[[data-orientation=horizontal]]/field:text-balance",
+        controlParts.FieldDescription.className,
         "last:mt-0 nth-last-2:-mt-1 [[data-variant=legend]+&]:-mt-1.5",
         "[&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
         className
@@ -182,7 +157,7 @@ function FieldSeparator({
     <div
       data-slot="field-separator"
       data-content={Boolean(children)}
-      className={cn("relative -my-2 h-5 text-sm group-data-[variant=outline]/field-group:-mb-2", className)}
+      className={cn(controlParts.FieldSeparator.className, className)}
       {...props}
     >
       <Separator className="absolute inset-0 top-1/2" />
@@ -226,7 +201,7 @@ function FieldError({
     }
 
     return (
-      <ul className="ml-4 flex list-disc flex-col gap-1">
+      <ul className={controlParts.FieldError.className}>
         {A.map(uniqueErrors, (error, index) => error?.message && <li key={index}>{error.message}</li>)}
       </ul>
     )

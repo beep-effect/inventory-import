@@ -46,6 +46,7 @@ import * as ImportStaged from "./events/ImportStaged.event.ts"
 import * as ImportTakenBack from "./events/ImportTakenBack.event.ts"
 import * as ItemsTakenBack from "./events/ItemsTakenBack.event.ts"
 import * as ItemsWritten from "./events/ItemsWritten.event.ts"
+import * as SuggestionPassEnded from "./events/SuggestionPassEnded.event.ts"
 import * as SuggestionRecorded from "./events/SuggestionRecorded.event.ts"
 
 /**
@@ -86,6 +87,7 @@ export class ImportStatus extends Domain.View(
       ActCounted: ActCounted.evolve,
       GroupCounted: GroupCounted.evolve,
       SuggestionRecorded: SuggestionRecorded.evolve,
+      SuggestionPassEnded: SuggestionPassEnded.evolve,
       ImportConfirmed: ImportConfirmed.evolve,
       ItemsWritten: ItemsWritten.evolve,
       ImportTakenBack: ImportTakenBack.evolve,
@@ -100,7 +102,8 @@ export class ImportStatus extends Domain.View(
     computed: {
       confirmStands: ImportState.confirmStands,
       hasGroupInForce: ImportState.hasGroupInForce,
-      itemsBeingTakenBack: ImportState.itemsBeingTakenBack
+      itemsBeingTakenBack: ImportState.itemsBeingTakenBack,
+      suggesting: ImportState.suggesting
     },
     // The library's count of changes to what the view computes, 0 by default (`@alchemy.run/domain/src/View.ts:260`).
     // The view has never been deployed, so nothing is rebuilt from an earlier version. Once a deploy is kept, raise

@@ -87,8 +87,8 @@ const emitReference = (origin: string): Plugin => ({
 })
 
 export default defineConfig(({ mode }) => {
-  const { DOCS_PUBLIC_HOSTNAME } = loadEnv(mode, root, "DOCS_PUBLIC_HOSTNAME")
-  const hostname = Str.trim(DOCS_PUBLIC_HOSTNAME ?? "")
+  const { DOCS_WORKERS_DEV_HOSTNAME } = loadEnv(mode, root, "DOCS_WORKERS_DEV_HOSTNAME")
+  const hostname = Str.trim(DOCS_WORKERS_DEV_HOSTNAME ?? "")
   return {
     appType: "mpa",
     plugins: [tailwindcss(), emitReference(`https://${Str.isEmpty(hostname) ? "docs.example.invalid" : hostname}`)],

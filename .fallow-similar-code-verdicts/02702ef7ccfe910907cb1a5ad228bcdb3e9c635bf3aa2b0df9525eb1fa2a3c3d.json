@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:02702ef7ccfe910907cb1a5ad228bcdb3e9c635bf3aa2b0df9525eb1fa2a3c3d",
+  "review_key": "similar-code:review:v1:2916276d100200aedf2e780456f2ea6be7e7e1d1a6ca5eca5713f0a786a375d3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The UI sort popover manages sorting through table.setSorting. HeldTableMenusSort maps query ordering and defaults to menu keys and writes query changes."
+}

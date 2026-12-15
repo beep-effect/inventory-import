@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:641fb9784517b2fbc6f7475f3ac29b59d07764d0221b8e20da187981285de049",
+  "review_key": "similar-code:review:v1:135b6335010027924d42844ab664c61e764d7491ed6a34c65d87406aa9a6c438",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "posixDirname cuts at the last slash and defaults to empty. RegistryKind cuts at the first and preserves unslashed input."
+}

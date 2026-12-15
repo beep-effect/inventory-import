@@ -5,7 +5,6 @@ import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import type { PlatformError } from "effect/PlatformError"
-import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
@@ -13,7 +12,7 @@ import { expectTypeOf, vi } from "vitest"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { lawPackage, lawPackageDir } from "../src/Turbo.schema.ts"
+import { lawPackage } from "../src/Turbo.schema.ts"
 import { checkChanged } from "../src/commands/Check/CheckChanged.command.ts"
 import {
   ChangedCheckInput,
@@ -25,8 +24,7 @@ import {
   changedCheckPlan
 } from "../src/commands/Check/CheckChanged.schema.ts"
 import type { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
-import { LawSelection, PartitionWork } from "../src/commands/Check/CiPartition.schema.ts"
-import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
+import { firstStageTree, namedLaws } from "./support/firstStage.ts"
 import { inTree, json, onMain } from "./support/tree.ts"
 
 const leaf = CheckPackage.make({ name: "@x/leaf", scripts: ["check", "lint", "test"], dependencies: [] })
@@ -197,29 +195,16 @@ describe("changed check planner", () => {
       void,
       RepoError | Config.ConfigError | CheckRunFailed | PlatformError
     > {
-      // Every law the partition table names is a task of the law package's own turbo.json, so each law partition
-      // holds one at least; the root's own law and the documentation ledgers take the rest of each half.
-      const named = A.flatMap(partitions, (partition) =>
-        PartitionWork.guards.Laws(partition.work) && LawSelection.guards.Named(partition.work.laws)
-          ? partition.work.laws.laws
-          : A.empty<string>()
-      )
-      const own = A.map(named, Str.slice(`${lawPackage}#`.length))
       const { runs } = yield* changedIn({
-        tree: {
-          "package.json": json({ name: "root", workspaces: ["packages/*"] }),
-          "turbo.json": json({
-            tasks: { "//#defaults:check": {}, [`${lawPackage}#doc-ledgers:check`]: {}, check: {}, lint: {}, test: {} }
-          }),
-          [`${lawPackageDir}/turbo.json`]: json({ tasks: R.fromEntries(A.map(own, (task) => [task, {}])) })
-        },
+        tree: firstStageTree,
         file: "packages/leaf/edited.ts",
         selected: [{ name: "@x/leaf" }],
         stage: "first"
       })
       const words = A.flatMap(runs, Str.split(" "))
       expect(A.every(runs, Str.startsWith("run "))).toBe(true)
-      for (const law of [...named, "//#defaults:check", `${lawPackage}#doc-ledgers:check`]) expect(words).toContain(law)
+      for (const law of [...namedLaws, "//#defaults:check", `${lawPackage}#doc-ledgers:check`])
+        expect(words).toContain(law)
       for (const task of ["check", "lint", "test", "@x/leaf#test", "@x/leaf#prove"]) expect(words).not.toContain(task)
       expect(A.some(words, Str.startsWith("--filter"))).toBe(false)
     })

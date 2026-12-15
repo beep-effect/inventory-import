@@ -25,6 +25,7 @@ import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 import * as TestClock from "effect/testing/TestClock"
 
+import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Stream } from "../src/Report.schema.ts"
 import { localLaunch } from "../src/commands/Orchestrator/AgentRouting.task.ts"
@@ -94,6 +95,7 @@ const reachable = heldBy({ holder: holderOn(O.some("thread-holder")), released: 
 
 /** What a delivery runs against: the role's store, the send, and the start of a successor thread. */
 type Fakes = {
+  readonly offline?: boolean | undefined
   readonly read: RoleStoreShape["read"]
   readonly write: RoleStoreShape["write"]
   readonly send: ThreadSendShape["send"]
@@ -106,10 +108,12 @@ const deliverAt = Effect.fnUntraced(function* (ask: {
   readonly fakes: Fakes
 }): Effect.fn.Return<OrchestratorDelivery, never, Scope.Scope> {
   yield* DateTime.makeUnsafe(ask.at).pipe(DateTime.toEpochMillis, TestClock.setTime)
-  const noRun = Effect.succeed(MainRun.cases.None.make({}))
+  const offline = Effect.fail(RepoError.make({ path: "gh", message: "HTTP 502" }))
+  const noRun = ask.fakes.offline === true ? offline : Effect.succeed(MainRun.cases.None.make({}))
+  const empty = ask.fakes.offline === true ? offline : Effect.succeed([])
   const built = yield* Layer.build(
     Layer.mergeAll(
-      Layer.mock(SweepGitHub)({ openPulls: Effect.succeed([]), pullThreads: Effect.succeed([]) }),
+      Layer.mock(SweepGitHub)({ openPulls: empty, pullThreads: empty }),
       Layer.mock(MergeGitHub)({ mainRun: noRun, nightRun: noRun }),
       Layer.sync(RoleStore, () => {
         const read: RoleStoreShape["read"] = ask.fakes.read
@@ -143,6 +147,7 @@ const deliverAt = Effect.fnUntraced(function* (ask: {
 const deliveredAt = Effect.fnUntraced(function* (ask: {
   readonly record: O.Option<RoleRecord>
   readonly at: string
+  readonly offline?: boolean
   readonly refuse: boolean
 }): Effect.fn.Return<readonly [OrchestratorDelivery, ReadonlyArray<ThreadPost>], never, Scope.Scope> {
   const posts = yield* Ref.make(A.empty<ThreadPost>())
@@ -151,6 +156,7 @@ const deliveredAt = Effect.fnUntraced(function* (ask: {
   const done = yield* deliverAt({
     at: ask.at,
     fakes: {
+      offline: ask.offline,
       read: Effect.succeed(RoleTip.make({ commit: O.none(), record: ask.record })),
       write: () => Effect.void,
       send,
@@ -166,6 +172,27 @@ const lastStream = (done: OrchestratorDelivery): O.Option<Stream> =>
   A.last(deliveryLines(done)).pipe(O.map((line) => line.to))
 
 describe("orchestrator sweep --deliver", () => {
+  it.effect(
+    "delivers a partial report during a GitHub outage without claiming zero open pulls",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const [done, sent] = yield* deliveredAt({
+        record: O.some(reachable),
+        at: "2026-12-10T08:30:00Z",
+        refuse: false,
+        offline: true
+      })
+      expect(done.report.unavailable).toStrictEqual(["Pulls", "Threads", "Push", "Night"])
+      expect(A.map(sent, (post) => post.threadId)).toStrictEqual(["thread-holder"])
+      const message = A.join(
+        A.map(sent, (post) => post.message),
+        ""
+      )
+      expect(message).toContain("open pull requests unavailable")
+      expect(message).not.toContain("0 open pull requests")
+      expect(message).not.toContain("HTTP 502")
+    })
+  )
+
   it.effect(
     "sends the sweep to the holder's thread, its first line naming it, and writes nothing to the record",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {

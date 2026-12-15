@@ -28,6 +28,7 @@ import {
 } from "lucide-react"
 import * as React from "react"
 
+import { gridParts } from "@inventory/ui/components/GridParts.data"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import {
   getColumnFitSize,
@@ -104,7 +105,7 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
         <MenuTrigger
           tabIndex={-1}
           className={cn(
-            "flex size-full items-center justify-between gap-2 p-2 text-sm font-normal text-muted-foreground outline-none hover:bg-accent/40 hover:[&>svg:last-child]:opacity-100 data-open:[&>svg:last-child]:opacity-100 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset data-open:bg-accent/40 [&_svg]:size-4",
+            gridParts.DataGridColumnHeaderContent.className,
             isAnyColumnResizing && "pointer-events-none",
             className
           )}
@@ -178,7 +179,7 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
       {canSort && (
         <MenuGroup>
           <MenuCheckboxItem
-            className="relative ltr:pr-8 ltr:pl-2 rtl:pr-2 rtl:pl-8 [&_svg]:text-muted-foreground [&>[data-slot=menu-item-indicator]]:ltr:right-2 [&>[data-slot=menu-item-indicator]]:ltr:left-auto [&>[data-slot=menu-item-indicator]]:rtl:right-auto [&>[data-slot=menu-item-indicator]]:rtl:left-2"
+            className={gridParts.DataGridColumnMenuItems.className}
             value="asc"
             checked={sortDirection === "asc"}
             closeOnSelect
@@ -340,7 +341,7 @@ function DataGridColumnResizerImpl<TData extends RowData, TValue>({
       aria-valuemax={Number.isFinite(maxSize) ? maxSize : undefined}
       tabIndex={-1}
       className={cn(
-        "absolute top-0 h-full w-0.5 cursor-ew-resize touch-none bg-border transition-opacity select-none after:absolute after:inset-y-0 after:content-[''] hover:bg-primary focus:bg-primary focus:outline-none",
+        gridParts.DataGridColumnResizer.className,
         isNextColumnPinned ? "inset-e-0 after:-inset-s-4 after:inset-e-0" : "-inset-e-px after:-inset-x-2",
         isResizing ? "z-30 bg-primary" : "z-10 opacity-0 hover:opacity-100"
       )}

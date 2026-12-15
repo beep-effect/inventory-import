@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c5bf7bee4382797610ebbdcf4854d357c47a7069f5a2c0ee4ff02e26dc259ac6",
+  "review_key": "similar-code:review:v1:82b4bcc6e95967b05e2edcac8abb4fd0032823fc8c8d2edf579d2d4a874fb048",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DateFilterValue builds a localized label from a condition's texts. The column date filter validates range endpoints before updating the column."
+}

@@ -7,6 +7,7 @@
 import { useAtomValue } from "@effect/atom-react"
 
 import { isNarrow } from "./ContentWidth.atoms.ts"
+import { screenParts } from "./ScreenParts.data.ts"
 import { Skeleton } from "./components/skeleton.tsx"
 
 /**
@@ -19,7 +20,7 @@ export function StepsSkeleton() {
   const narrow = useAtomValue(isNarrow)
   if (!narrow) return null
   return (
-    <div className="flex h-14 flex-none items-center gap-4 border-b px-4 sm:px-9 md:h-12">
+    <div className={screenParts.StepsSkeleton.className}>
       <Skeleton className="size-7" />
       <Skeleton className="h-4 w-16" />
       <span className="flex-1" />

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a0e00dd9a1d5249da42a0f296f30100e744da961068062023145d3ae4e0bc015",
+  "review_key": "similar-code:review:v1:b796be55f75a860a62b1192d3db0b04bca16eca4da2a03b6b12d91f6451b2cbc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SidebarSeparator supplies sidebar selectors. ItemSeparator forces horizontal orientation for the item layout."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e431a4b86f772c4f915e24aeea9654333e94b12ca634648a9dc54270d331a360",
+  "review_key": "similar-code:review:v1:9d2fbf91a6e6655e0e70d49b83fb35a91d20498968043cf7aabbe5b7835ae4b5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The draft join control translates And and Or through joinWords and receives a listbox ID. The UI control displays its raw operator and validates changes with JoinOperators.is."
+}

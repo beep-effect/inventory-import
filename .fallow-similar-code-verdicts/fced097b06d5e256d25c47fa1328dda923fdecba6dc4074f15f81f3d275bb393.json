@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fced097b06d5e256d25c47fa1328dda923fdecba6dc4074f15f81f3d275bb393",
+  "review_key": "similar-code:review:v1:7f68da3d97e05f3dbc195106723805fddf476c82a10ff164338fd53e568a4d94",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyAnImportWithNothingInForceIsRemoved and OnlyOnePassRunsAtATime are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

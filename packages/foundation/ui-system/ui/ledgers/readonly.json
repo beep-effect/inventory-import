@@ -27,7 +27,7 @@
   "packages/foundation/ui-system/ui/src/components/data-table/data-table-features.ts": 13,
   "packages/foundation/ui-system/ui/src/components/data-table/data-table-filter-menu.tsx": 27,
   "packages/foundation/ui-system/ui/src/components/data-table/data-table-filters.ts": 24,
-  "packages/foundation/ui-system/ui/src/components/data-table/data-table-frame-skeleton.tsx": 6,
+  "packages/foundation/ui-system/ui/src/components/data-table/data-table-frame-skeleton.tsx": 4,
   "packages/foundation/ui-system/ui/src/components/data-table/data-table-pagination.tsx": 7,
   "packages/foundation/ui-system/ui/src/components/data-table/data-table-range-filter.tsx": 4,
   "packages/foundation/ui-system/ui/src/components/data-table/data-table-records.tsx": 13,

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4bebc1e79ef1131dbfd229a1a99b6f3e4fc419af04374e32754708cdf27029af",
+  "review_key": "similar-code:review:v1:764646f63971fc7e321e2d3aa67b5af64ef29b83164fb783814fcb420c7ef5da",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CheckboxGroup represents a set of independent selections. RadioGroup delegates mutually exclusive selection to a different primitive."
+}
