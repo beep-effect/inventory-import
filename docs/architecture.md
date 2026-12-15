@@ -277,7 +277,7 @@ driver, a host or the server; and the browser never imports the server. The revi
 pure `review` on the same staged rows and decisions, so the server refuses what the preview refused. Every model call
 first takes one from the organization's daily allowance, a `TakeCall` sent to the usage model (`src/server/Models.service.ts`:
 over the service binding to the model's Worker, or in memory under plain Vite); when it is used up, or there is no
-key, the feature's rules answer. The `modelCall` table stays, unused, until move 7.
+key, the feature's rules answer.
 
 <!-- The two sections below moved here from CLAUDE.md word for word on 2026-11-26 (goals/focus-and-friction, step 4). -->
 

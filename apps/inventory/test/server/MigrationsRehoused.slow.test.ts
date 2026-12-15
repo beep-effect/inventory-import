@@ -298,7 +298,7 @@ const populatedPascalCutover = Effect.fnUntraced(function* (): Effect.fn.Return<
       (SELECT json_extract(payload, '$[0].itemId') = 'item' FROM confirmPlanPiece WHERE kind = 'Replacements')
         AS replacements,
       (SELECT count(*) = 1 FROM confirmPlan WHERE shown = 'shown' AND digest = 'digest') AS digest,
-      (SELECT kind = 'Suggest' FROM modelCall) AS modelCall,
+      (SELECT count(*) = 0 FROM sqlite_master WHERE name IN ('modelCall', 'modelCall_org')) AS modelCall,
       (SELECT action = 'AddedPerson' AND detail = 'Added a person' FROM activity) AS activity,
       (SELECT action = 'TookBackAnImport' AND detail = 'keep' FROM importLineRow) AS batchActivity
   `)
