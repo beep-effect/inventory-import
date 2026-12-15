@@ -33,6 +33,13 @@ The inventory and diagnostic baseline can start independently. Check the latest 
 observation. Record an unmet evidence threshold as such and leave settlement open until a qualifying
 proposal reaches its observation date. Never create a proposal just to close this goal.
 
+On December 15, 2026, Benjamin approved a monthly GitHub Actions budget of $25 for the
+beep-effect organization. GitHub confirmed the increase from $0 with the automatic cutoff
+and existing alerts enabled. The repository remains private. On the rerun for `15196e341d`,
+[domain verification](https://github.com/beep-effect/inventory-import/actions/runs/49661653498/job/152991487103)
+and [the aggregate check](https://github.com/beep-effect/inventory-import/actions/runs/49661653498/job/152999481756)
+passed, confirming that hosted jobs could run again.
+
 ## Decisions and closeout
 
 Use the [decisions listed in the specification](SPEC.md#decisions). Record new product or architectural
