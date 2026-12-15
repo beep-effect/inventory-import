@@ -47,3 +47,14 @@ useful samples. These records predate the new measurement.
 This hour cannot establish either weekly result. Start with instrumented coverage and record the harness
 and clone scope. Compare the same failures against full checks before and after moving a late check earlier.
 Report unknowns, the cost and both seven-day windows.
+
+## Matched failure cases
+
+[The December 15 root law run](https://github.com/beep-effect/inventory-import/actions/runs/49608389883/job/152772060538)
+on `d9259c5697` refused two paths in comments and a new assertion in a file with one existing exception.
+[The replay tests](../../../packages/tooling/tool/cli/test/LawsByFile.test.ts) reduce those edits to
+fixtures. Each compares the named file with the full check on the same tree, requires the original
+locations in the reduced example and the proposed correction, then checks the repair with both readers.
+
+Hosted CI runs the cases with `bun run --cwd packages/tooling/tool/cli test:second LawsByFile.test.ts`.
+This comparison tests agreement. It does not measure delivery time or activate either law at the edit.
