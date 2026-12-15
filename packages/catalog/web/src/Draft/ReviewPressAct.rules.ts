@@ -158,7 +158,7 @@ export const undoneAt: {
    * const [review] = Catalog.queries
    * const schema = O.getOrThrow(O.fromUndefinedOr(review.definition.success))
    * const read = Effect.runSync(S.decodeEffect(schema)({
-   *   place: { change: 4, standing: "Open" }, decisions: [], own: {}, namesByChange: {},
+   *   place: { change: 4, standing: "Open" }, press: { seen: 4, shown: "" }, decisions: [], own: {}, namesByChange: {},
    *   undone: { "row-2": 3 }, lastGroup: 4, opening: 0,
    *   groups: [{ step: "hold", change: 4, madeOn: 0, by: "Dana", parts: [{ rows: ["row-2"], patch: { kind: "LeaveOut" } }] }],
    *   takenBack: [], columnsAt: [], fileName: "rows.csv", choices: [], mapping: [], unusedColumns: [],
@@ -185,7 +185,7 @@ export const undoneAt: {
    * const [review] = Catalog.queries
    * const schema = O.getOrThrow(O.fromUndefinedOr(review.definition.success))
    * const read = Effect.runSync(S.decodeEffect(schema)({
-   *   place: { change: 4, standing: "Open" }, decisions: [], own: {}, namesByChange: {},
+   *   place: { change: 4, standing: "Open" }, press: { seen: 4, shown: "" }, decisions: [], own: {}, namesByChange: {},
    *   undone: { "row-2": 3 }, lastGroup: 4, opening: 0,
    *   groups: [{ step: "hold", change: 4, madeOn: 0, by: "Dana", parts: [{ rows: ["row-2"], patch: { kind: "LeaveOut" } }] }],
    *   takenBack: [], columnsAt: [], fileName: "rows.csv", choices: [], mapping: [], unusedColumns: [],
@@ -222,7 +222,7 @@ export const coveredAfter: {
    * const [review] = Catalog.queries
    * const schema = O.getOrThrow(O.fromUndefinedOr(review.definition.success))
    * const read = Effect.runSync(S.decodeEffect(schema)({
-   *   place: { change: 4, standing: "Open" }, decisions: [], own: {}, namesByChange: {},
+   *   place: { change: 4, standing: "Open" }, press: { seen: 4, shown: "" }, decisions: [], own: {}, namesByChange: {},
    *   undone: { "row-2": 3 }, lastGroup: 4, opening: 0,
    *   groups: [{ step: "hold", change: 4, madeOn: 0, by: "Dana", parts: [{ rows: ["row-2"], patch: { kind: "LeaveOut" } }] }],
    *   takenBack: [], columnsAt: [], fileName: "rows.csv", choices: [], mapping: [], unusedColumns: [],
@@ -249,7 +249,7 @@ export const coveredAfter: {
    * const [review] = Catalog.queries
    * const schema = O.getOrThrow(O.fromUndefinedOr(review.definition.success))
    * const read = Effect.runSync(S.decodeEffect(schema)({
-   *   place: { change: 4, standing: "Open" }, decisions: [], own: {}, namesByChange: {},
+   *   place: { change: 4, standing: "Open" }, press: { seen: 4, shown: "" }, decisions: [], own: {}, namesByChange: {},
    *   undone: { "row-2": 3 }, lastGroup: 4, opening: 0,
    *   groups: [{ step: "hold", change: 4, madeOn: 0, by: "Dana", parts: [{ rows: ["row-2"], patch: { kind: "LeaveOut" } }] }],
    *   takenBack: [], columnsAt: [], fileName: "rows.csv", choices: [], mapping: [], unusedColumns: [],

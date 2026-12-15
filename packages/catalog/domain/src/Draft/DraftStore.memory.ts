@@ -9,7 +9,8 @@
  * It keeps its own rows, not the drafts the other twins share (`Catalog.memory.ts`): those are today's tables, which
  * the screens read from the save's write until layer 2 moves that read. What a review is compared against is given
  * by the test (`compared`); an import it was not given is compared against a file with no columns, on which no match
- * moves a field.
+ * moves a field. The stored items a confirm's digest names, with their ids and revisions, are given by the test too
+ * (`stored`), beside the fields `compared` holds of them; an import it was not given has none.
  *
  * @packageDocumentation
  */
@@ -29,6 +30,7 @@ import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 
@@ -86,6 +88,7 @@ export class DraftRowsState extends S.Opaque<DraftRowsState, { readonly brand: u
         suggestions: S.Array(Suggestion)
       })
     ).pipe(S.withConstructorDefault(Effect.sync(HashMap.empty))),
+    stored: S.HashMap(S.String, S.Array(StoredItem)).pipe(S.withConstructorDefault(Effect.sync(HashMap.empty))),
     marks: S.HashSet(InputPlace).pipe(S.withConstructorDefault(Effect.sync(HashSet.empty)))
   }).pipe(
     $I.annotate("DraftRowsState", {
@@ -119,6 +122,7 @@ export declare namespace DraftRowsState {
         readonly suggestions: ReadonlyArray<Suggestion.Encoded>
       }
     >
+    readonly stored: HashMap.HashMap<string, ReadonlyArray<StoredItem.Encoded>>
     readonly marks: HashSet.HashSet<InputPlace.Encoded>
   }
 }
@@ -226,7 +230,8 @@ const applied: {
     history: HashMap.remove(next.history, key),
     takenBack: HashMap.remove(next.takenBack, key),
     places: HashMap.remove(next.places, key),
-    compared: HashMap.remove(next.compared, key)
+    compared: HashMap.remove(next.compared, key),
+    stored: HashMap.remove(next.stored, key)
   })
 })
 
@@ -403,6 +408,12 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
         })
       )
     })
+    const stored: DraftStoreShape["stored"] = Effect.fn("DraftStore.stored")(function* (
+      importId: string
+    ): Effect.fn.Return<ReadonlyArray<StoredItem>> {
+      const state = yield* Ref.get(ref)
+      return state.stored.pipe(HashMap.get(importId), O.match({ onNone: A.empty<StoredItem>, onSome: identity }))
+    })
     const write: DraftStoreShape["write"] = Effect.fn("DraftStore.write")(function* (
       writes: ReadonlyArray<DraftWrite>
     ): Effect.fn.Return<void> {
@@ -471,7 +482,7 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
         return O.flatMap(found, (step) => step.under)
       })
     )
-    return DraftStore.of({ organizationOf, mySteps, undoLevel, facts, compared, read, write })
+    return DraftStore.of({ organizationOf, mySteps, undoLevel, facts, compared, stored, read, write })
   })
 )
 
