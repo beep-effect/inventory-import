@@ -19,8 +19,8 @@ shorter list, then the local commands. Sizes are job-minutes a day at the volume
 | 1 | The backstop: the nightly forced run of everything on `main`; a red night is `main` red with its issue; a stacked merge group plans against `main` | the safety every later skip rests on | ci-plan steps 2 and 3 | done [rehearsed](history/2026-12-09-step-1-nightly-backstop.md) |
 | 2 | The laws in the plan's stage: the planning job runs the laws the change touches, the heavy jobs wait on it, the gates read the plan, and the plan is the pull request's marks | a superseded or refused push costs one runner | ci-plan step 3; step 1 | done [laws in plan](history/2026-12-10-step-2-laws-in-plan.md) |
 | 3 | Laws by input and by file: every law task names its inputs, the both-ways comparison over history, per-file runs against `main`'s ledger | the first stage in about a minute; documents in under 3 | nothing for the inputs and the by-file runs (3a to 3c); step 2 for the stage they run in | done [3c](history/2026-12-09-step-3c-laws-by-file.md) |
-| 4 | The run-everything list: a manifest as its own workspace on the union graph, `bun.lock` by workspace, the plan's rule files only, `decisions/` and `.agents/` markdown as documents, each after `check replay` reads 0 | about one run in four no longer runs everything | ci-plan step 3 |doing [three of four](history/2026-12-09-step-4-run-everything.md) |
-| 5 | The local commands: `check:changed` and the pre-push hook run the first stage; the documents say so | a push in a minute or two | step 3 | doing [local first stage](history/2026-12-09-step-5-local-first-stage.md) |
+| 4 | The run-everything list: a manifest as its own workspace on the union graph, `bun.lock` by workspace, the plan's rule files only, `decisions/` and `.agents/` markdown as documents, each after `check replay` reads 0 | about one run in four no longer runs everything | ci-plan step 3 | doing [manifests](history/2026-12-15-step-4-manifests.md) |
+| 5 | The local commands: `check:changed` and the pre-push hook run the first stage; the documents say so | a push in a minute or two | step 3 | done [timings](history/2026-12-15-step-5-timings.md) |
 | 6 | The "after" week against the targets, and the closing note | the goal's proof | steps 1 to 5 | todo |
 
 ## Blocker
@@ -73,5 +73,16 @@ For each merged pull request, every run of the window over the 946 merged:
 | of them in cancelled runs | 50.6 | none set |
 | Runs started | 3.8 | none set |
 | of them cancelled | 1.5 | none set |
+
+### Local first stage (step 5)
+
+Recorded from DankStation's check log on 2026-12-14 and 2026-12-15 ([timings](history/2026-12-15-step-5-timings.md)) against the pre-step-5 baseline ([step 5 note](history/2026-12-09-step-5-local-first-stage.md)):
+
+| Command | Before step 5 | After step 5 (median, range) |
+| --- | --- | --- |
+| `bun run check:changed` (documents) | `13 min 49 s` overall median (`11 min 37 s` to `23 min 49 s`) | `41 s` (`19 s` to `1 min 5 s`, 12 runs) |
+| `bun run check:changed` (code) | `13 min 49 s` overall median; `1 h 14 min 59 s` cold CLI run | `7 min 42 s` (`3 min 27 s` to `8 min 29 s`, 5 runs; `3 min 27 s` warm) |
+| pre-push hook (documents) | `1 h 25 min 47 s` | `1 min 12 s` (`58 s` to `3 min 31 s`, 8 runs; `58 s`–`1 min 16 s` warm) |
+| pre-push hook (code) | `1 h 25 min 47 s` | `6 min 52 s` (`4 min 51 s` to `8 min 2 s`, 4 runs; `4 min 51 s` uncontended) |
 
 The "after" week is written here by step 6.
