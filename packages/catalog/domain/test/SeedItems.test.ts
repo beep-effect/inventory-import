@@ -427,9 +427,10 @@ describe("The seed of the items stored before the model", () => {
       expect(listedBefore).toEqual(["BLT-0021", "NUT-0022"])
 
       // The next run removes it, on the version its row holds (the edit that gave it its aisle label), and keeps the
-      // nut, which the records hold.
+      // nut, which the records hold. This store reads the nut again (D1's would not, as `ItemRows` holds it): its
+      // create is answered with its first receipt, so it counts as created once more with nothing new written.
       const repaired = yield* seedItems().pipe(Effect.provideContext(context))
-      expect(repaired).toEqual(SeedTotals.make({ created: 0, alreadyThere: 1, placed: 0, removed: 1 }))
+      expect(repaired).toEqual(SeedTotals.make({ created: 1, alreadyThere: 0, placed: 0, removed: 1 }))
       const states = yield* Effect.gen(function* () {
         const items = yield* Item
         return [yield* items.get("org_prairie/BLT-0021"), yield* items.get("org_prairie/NUT-0022")] as const
@@ -441,7 +442,7 @@ describe("The seed of the items stored before the model", () => {
 
       // Once `ItemRows` has written the removal, a run finds nothing more to remove.
       const third = yield* seedItems().pipe(Effect.provideContext(context))
-      expect(third).toEqual(SeedTotals.make({ created: 0, alreadyThere: 1, placed: 0, removed: 0 }))
+      expect(third).toEqual(SeedTotals.make({ created: 1, alreadyThere: 0, placed: 0, removed: 0 }))
     }, Effect.scoped)
   )
 })
