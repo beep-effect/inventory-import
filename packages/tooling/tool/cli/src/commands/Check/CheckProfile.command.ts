@@ -121,11 +121,20 @@ const taskReadsOf = Effect.fn("Check.profile.taskReads")(function* (): Effect.fn
   const rootTurbo = yield* read(repo.join(repo.root, "turbo.json"))
   const root = rootInputs(rootTurbo)
   // The root's laws (`//#name`) run on every change, so their inputs decide nothing; `name#task` is one workspace's.
+  const nameOfTask = TurboTask.match({
+    Root: ({ name }) => name,
+    InPackage: ({ task }) => task,
+    Every: ({ task }) => task
+  })
   const shared = A.flatMap(root, ({ task, glob }) =>
     TurboTask.match(task, {
       Root: () => A.empty<TaskRead>(),
-      InPackage: ({ package: reader }) => A.of<TaskRead>(TaskRead.cases.One.make({ reader, glob })),
-      Every: () => A.of<TaskRead>(TaskRead.cases.Every.make({ glob }))
+      InPackage: ({ package: reader, task: taskName }) =>
+        A.of<TaskRead>(
+          TaskRead.cases.One.make({ reader, glob, task: S.decodeUnknownOption(S.NonEmptyString)(taskName) })
+        ),
+      Every: ({ task: name }) =>
+        A.of<TaskRead>(TaskRead.cases.Every.make({ glob, task: S.decodeUnknownOption(S.NonEmptyString)(name) }))
     })
   )
   const workspaces = yield* repo.workspaces
@@ -142,7 +151,9 @@ const taskReadsOf = Effect.fn("Check.profile.taskReads")(function* (): Effect.fn
         ({ task }) => !(TurboTask.guards.Every(task) && A.contains(laws, task.task))
       )
       return A.flatMap(O.toArray(manifest.name), (reader) =>
-        A.map(inputs, ({ glob }): TaskRead => TaskRead.cases.One.make({ reader, glob }))
+        A.map(inputs, ({ task, glob }): TaskRead =>
+          TaskRead.cases.One.make({ reader, glob, task: S.decodeUnknownOption(S.NonEmptyString)(nameOfTask(task)) })
+        )
       )
     }),
     { concurrency: 1 }

@@ -40,7 +40,7 @@ import type { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.t
 import { CheckFinding, FixLine } from "../src/commands/Check/CheckSummary.schema.ts"
 import { checkSentence } from "../src/commands/Check/CheckSummary.task.ts"
 import { CheckTier } from "../src/commands/Check/CheckTier.schema.ts"
-import { CiPlan, LeftOutReason } from "../src/commands/Check/CiPartition.schema.ts"
+import { Allocation, CiPlan, LeftOut, LeftOutReason } from "../src/commands/Check/CiPartition.schema.ts"
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import { planFor, planLines } from "../src/commands/Check/CiPlan.rules.ts"
 import {
@@ -1182,6 +1182,72 @@ describe("the push's widths on this host's budget", () => {
         ["Preview production bundle", "2x4", "2x2"],
         ["Preview Wrangler bundle dry run", "no turbo", "no turbo"]
       ])
+    })
+  )
+
+  it.effect(
+    "runs only narrowed tasks in `prePushPlan` and omits `CI static reference` and `cli-tests-second` when excluded",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const lintIds: ReadonlyArray<(typeof partitions)[number]["id"]> = [
+        "rest-longest",
+        "rest-others",
+        "rest-docs",
+        "rest-app",
+        "laws-ledgers",
+        "laws-scratch",
+        "laws-heavy",
+        "laws-root",
+        "web"
+      ]
+      const narrowedPlan = CiPlan.make({
+        event: "pull_request",
+        allocated: A.map(lintIds, (partition) =>
+          Allocation.make({
+            partition,
+            why: "lint only",
+            tasks: A.contains(["rest-longest", "rest-others", "rest-docs", "rest-app", "web"], partition)
+              ? O.some(["lint"])
+              : O.none()
+          })
+        ),
+        leftOut: A.map(
+          A.filter(
+            A.map(partitions, (partition) => partition.id),
+            (id) => !A.contains(lintIds, id)
+          ),
+          (partition) =>
+            LeftOut.make({
+              partition,
+              reason: LeftOutReason.cases.NotReached.make({ sentence: "not reached" })
+            })
+        )
+      })
+      const encoded = yield* CiPlan.FromJson.encodeEffect(narrowedPlan)
+      const steps = yield* inTree(
+        {
+          "bin/bun": '#!/bin/sh\n[ "$4" = "ci" ] && [ "$5" = "plan" ] || exit 1\ncat profile.txt\n',
+          "profile.txt": `plan=${encoded}\n`
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const fs = yield* FileSystem.FileSystem
+          yield* fs.chmod(repo.join(repo.root, "bin/bun"), 0o755)
+          return yield* prePushPlan({ cwd: repo.root, base: "0123abc", stage: "reached" }).pipe(
+            withEnv({ PATH: `${repo.join(repo.root, "bin")}:/usr/bin:/bin` })
+          )
+        })
+      )
+      const names = A.map(steps, (step) => step.name)
+      expect(names).not.toContain("CI CLI tests (second set)")
+      expect(names).not.toContain("CI static reference")
+      const docsStep = A.findFirst(steps, (step) => step.name === "CI packages (documentation site)")
+      expect(O.map(docsStep, (step) => checkedWords(step.args))).toEqual(
+        O.some(["lint", "--filter=@inventory/docs", "--summarize", "--continue"])
+      )
+      const webStep = A.findFirst(steps, (step) => step.name === "CI catalog web")
+      expect(O.map(webStep, (step) => checkedWords(step.args))).toEqual(
+        O.some(["lint", "--filter=@inventory/catalog-web", "--summarize", "--continue"])
+      )
     })
   )
 })

@@ -326,6 +326,28 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   const plan = yield* planned()
   const first = firstStageSteps(plan)
   const runs = (partition: PartitionId) => allocates({ plan, partition })
+  const partitionTasks = (partition: PartitionId): O.Option<ReadonlyArray<string>> =>
+    O.flatMap(
+      A.findFirst(plan.allocated, (entry) => entry.partition === partition),
+      (entry) => entry.tasks
+    )
+  const hasPartitionTask = (input: { readonly partition: PartitionId; readonly task: string }): boolean =>
+    O.match(partitionTasks(input.partition), {
+      onNone: () => true,
+      onSome: (tasks) => A.contains(tasks, input.task)
+    })
+  const packageArgs = (input: {
+    readonly partition: PartitionId
+    readonly filters: ReadonlyArray<string>
+  }): ReadonlyArray<string> =>
+    O.match(partitionTasks(input.partition), {
+      onNone: () => beep("check", "packages", "--", ...input.filters, ...packageOptions),
+      onSome: (tasks) => checked([...tasks, ...input.filters, ...packageOptions])
+    })
+  const webTasks = O.match(partitionTasks("web"), {
+    onNone: () => ["check", "lint", "test"] as const,
+    onSome: (tasks) => (A.isReadonlyArrayNonEmpty(tasks) ? tasks : (["check", "lint", "test"] as const))
+  })
   const selected = {
     documents: documentsOnlyFor({ plan, partition: "rest-longest" }),
     web: runs("web"),
@@ -342,7 +364,8 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
     if (task === "prove") return !selected.prove
     return selected.documents || !A.contains(["check", "lint", "test", "test:second"], task)
   })
-  const rest = !selected.documents
+  const rest =
+    !selected.documents && (runs("rest-longest") || runs("rest-others") || runs("rest-docs") || runs("rest-app"))
   const web = selected.web
   const longestFilters = yield* filtersOf("rest-longest")
   const cliSecondFilters = yield* filtersOf("cli-tests-second")
@@ -355,50 +378,70 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   const slowOthersFilters = yield* filtersOf("slow-grid")
   const firstHalf = yield* slowShardOf("slow-app-first")
   const secondHalf = yield* slowShardOf("slow-others")
+  const restSteps: ReadonlyArray<PrePushStep> = [
+    ...(runs("rest-longest")
+      ? [
+          {
+            name: "CI packages (CLI and catalog domain)",
+            args: packageArgs({ partition: "rest-longest", filters: longestFilters }),
+            ceilings: oneWorker,
+            draftable: true
+          }
+        ]
+      : []),
+    ...(runs("cli-tests-second") || (runs("rest-longest") && O.isNone(partitionTasks("rest-longest")))
+      ? [
+          {
+            name: "CI CLI tests (second set)",
+            args: checked(["test:second", ...cliSecondFilters, ...packageOptions]),
+            ceilings: oneWorker,
+            draftable: true
+          }
+        ]
+      : []),
+    ...(runs("rest-app")
+      ? [
+          {
+            name: "CI packages (the app and the longest tests)",
+            args: packageArgs({ partition: "rest-app", filters: appFilters }),
+            ceilings: oneWorker,
+            draftable: true
+          }
+        ]
+      : []),
+    ...(runs("rest-docs")
+      ? [
+          {
+            name: "CI packages (documentation site)",
+            args: packageArgs({ partition: "rest-docs", filters: docsFilters }),
+            ceilings: oneWorker,
+            draftable: true
+          }
+        ]
+      : []),
+    ...(runs("rest-others")
+      ? [
+          {
+            name: "CI packages (other workspaces)",
+            args: packageArgs({ partition: "rest-others", filters: othersFilters }),
+            ceilings: oneWorker,
+            draftable: true
+          }
+        ]
+      : []),
+    ...(runs("rest-docs") && hasPartitionTask({ partition: "rest-docs", task: "build" })
+      ? [{ name: "CI static reference", args: ["run", "--cwd", "apps/docs", "test:reference"] }]
+      : [])
+  ]
   const groups: ReadonlyArray<readonly [boolean, ReadonlyArray<PrePushStep>]> = [
     [true, first],
-    [
-      rest,
-      [
-        {
-          name: "CI packages (CLI and catalog domain)",
-          args: beep("check", "packages", "--", ...longestFilters, ...packageOptions),
-          ceilings: oneWorker,
-          draftable: true
-        },
-        {
-          name: "CI CLI tests (second set)",
-          args: checked(["test:second", ...cliSecondFilters, ...packageOptions]),
-          ceilings: oneWorker,
-          draftable: true
-        },
-        {
-          name: "CI packages (the app and the longest tests)",
-          args: beep("check", "packages", "--", ...appFilters, ...packageOptions),
-          ceilings: oneWorker,
-          draftable: true
-        },
-        {
-          name: "CI packages (documentation site)",
-          args: beep("check", "packages", "--", ...docsFilters, ...packageOptions),
-          ceilings: oneWorker,
-          draftable: true
-        },
-        {
-          name: "CI packages (other workspaces)",
-          args: beep("check", "packages", "--", ...othersFilters, ...packageOptions),
-          ceilings: oneWorker,
-          draftable: true
-        },
-        { name: "CI static reference", args: ["run", "--cwd", "apps/docs", "test:reference"] }
-      ]
-    ],
+    [rest, restSteps],
     [
       web || rest,
       [
         {
           name: web ? "CI catalog web" : "Workstation check for catalog web",
-          args: checked(["check", "lint", "test", ...webFilters, ...packageOptions]),
+          args: checked([...webTasks, ...webFilters, ...packageOptions]),
           ceilings: oneWorker
         }
       ]
