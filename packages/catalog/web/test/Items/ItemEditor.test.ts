@@ -172,6 +172,10 @@ const world = Effect.fnUntraced(function* (): Effect.fn.Return<
   // Whether each save went as the browser keeps it when the page is left (`keepalive`).
   const keptAlive: Array<boolean> = []
   const server = MutableRef.make(item)
+  const model = yield* itemsModelWith({
+    ...itemsModelStart,
+    page: () => Effect.sync(() => ItemPage.make({ data: [MutableRef.get(server)], total: 1, pageCount: 1 }))
+  })
   const registry = yield* registryOnTestClock({
     ...registryStart,
     endpoints: {
@@ -189,12 +193,7 @@ const world = Effect.fnUntraced(function* (): Effect.fn.Return<
           )
       }
     },
-    model: O.some(
-      itemsModelWith({
-        ...itemsModelStart,
-        page: () => Effect.sync(() => ItemPage.make({ data: [MutableRef.get(server)], total: 1, pageCount: 1 }))
-      })
-    ),
+    model: O.some(model),
     idleTTL: O.some(20)
   })
   /** The save that is out. */
@@ -494,6 +493,15 @@ describe("an item edited again after its save has answered, before the table is 
       const reads = MutableRef.make(0)
       const late = Deferred.makeUnsafe<void>()
       const pageOf = (row: StoredItem) => ItemPage.make({ data: [row], total: 1, pageCount: 1 })
+      const model = yield* itemsModelWith({
+        ...itemsModelStart,
+        page: () =>
+          Effect.suspend(() =>
+            MutableRef.incrementAndGet(reads) === 1
+              ? Effect.succeed(server.pipe(MutableRef.get, pageOf))
+              : Deferred.await(late).pipe(Effect.map(() => server.pipe(MutableRef.get, pageOf)))
+          )
+      })
       const registry = yield* registryOnTestClock({
         ...registryStart,
         endpoints: {
@@ -519,17 +527,7 @@ describe("an item edited again after its save has answered, before the table is 
               )
           }
         },
-        model: O.some(
-          itemsModelWith({
-            ...itemsModelStart,
-            page: () =>
-              Effect.suspend(() =>
-                MutableRef.incrementAndGet(reads) === 1
-                  ? Effect.succeed(server.pipe(MutableRef.get, pageOf))
-                  : Deferred.await(late).pipe(Effect.map(() => server.pipe(MutableRef.get, pageOf)))
-              )
-          })
-        )
+        model: O.some(model)
       })
       const rowShown = () => {
         const expectedSome2 = registry.get(itemsPage).pipe(
@@ -611,6 +609,10 @@ describe("an open editor and the server's answers to the item saves", () => {
         )
       )
       const who = Atom.make(member("mem_dana", "org_prairie"))
+      const model = yield* itemsModelWith({
+        ...itemsModelStart,
+        page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 }))
+      })
       const registry = yield* registryOnTestClock({
         ...registryStart,
         endpoints: {
@@ -618,12 +620,7 @@ describe("an open editor and the server's answers to the item saves", () => {
             edit: () => Effect.succeed(Struct.assign(item, { revision: 4 }))
           }
         },
-        model: O.some(
-          itemsModelWith({
-            ...itemsModelStart,
-            page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 }))
-          })
-        ),
+        model: O.some(model),
         signedIn: O.some(who)
       })
       registry.mount(editItemOf(itemId))
@@ -685,6 +682,10 @@ describe("an open editor and the server's answers to the item saves", () => {
         )
       )
       const who = Atom.make(member("mem_dana", "org_prairie"))
+      const model = yield* itemsModelWith({
+        ...itemsModelStart,
+        page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 }))
+      })
       const registry = yield* registryOnTestClock({
         ...registryStart,
         endpoints: {
@@ -702,12 +703,7 @@ describe("an open editor and the server's answers to the item saves", () => {
               )
           }
         },
-        model: O.some(
-          itemsModelWith({
-            ...itemsModelStart,
-            page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 }))
-          })
-        ),
+        model: O.some(model),
         signedIn: O.some(who)
       })
       registry.mount(editItemOf(itemId))
@@ -749,6 +745,10 @@ describe("the answer of an item's last save", () => {
         )
       )
       const who = Atom.make(member("mem_dana", "org_prairie"))
+      const model = yield* itemsModelWith({
+        ...itemsModelStart,
+        page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 }))
+      })
       const registry = yield* registryOnTestClock({
         ...registryStart,
         endpoints: {
@@ -756,12 +756,7 @@ describe("the answer of an item's last save", () => {
             edit: () => Effect.succeed(Struct.assign(item, { revision: 4 }))
           }
         },
-        model: O.some(
-          itemsModelWith({
-            ...itemsModelStart,
-            page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 }))
-          })
-        ),
+        model: O.some(model),
         signedIn: O.some(who),
         idleTTL: O.some(20)
       })

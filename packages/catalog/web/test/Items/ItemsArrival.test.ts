@@ -104,7 +104,7 @@ const itemsOnScreen = Effect.fnUntraced(function* (): Effect.fn.Return<
   const reads = MutableRef.make(0)
   const opened = MutableRef.make(0)
   const statuses = yield* Queue.unbounded<Read.ViewSnapshot<ImportState.State | null>>()
-  const model = itemsModelWith({
+  const model = yield* itemsModelWith({
     ...itemsModelStart,
     page: () =>
       Effect.sync(() => {

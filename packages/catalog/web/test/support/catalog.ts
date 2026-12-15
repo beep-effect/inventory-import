@@ -87,7 +87,11 @@ import { apiRuntime, forgetReads, provideApi } from "@inventory/client/Api.runti
 import { makeApi } from "@inventory/client/Call.runtime"
 import { provideMember, provideWhoIsSignedInAsked } from "@inventory/client/Member.runtime"
 import { settle, testTime } from "@inventory/client/TestWorld"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
+import { Member } from "@inventory/kernel/Member"
+
+import { modelWorld } from "./modelWorld.ts"
 
 /** The catalog model's member client, as a test gives the model's reads. */
 type MemberClient = Context.Service.Shape<typeof CatalogMemberApi.Client>
@@ -155,15 +159,32 @@ export const itemsModelStart: ItemsReads = {
   status: () => Stream.never
 }
 
+/** The member the stand-in model's client is signed in as. */
+const modelOwner = Member.make({
+  id: MemberId.make("mem_dana"),
+  name: "Dana Whitfield",
+  role: "editor",
+  organizationId: OrganizationId.make("org_prairie"),
+  organizationName: "Prairie"
+})
+
 /**
  * A member client of the catalog's model that answers the Items page's two reads and the import status a confirm or a
- * take-back follows, with `reads`; it holds nothing else.
+ * take-back follows with `reads`; every other read and command is the model's own, over an empty import.
  */
-export const itemsModelWith = (reads: ItemsReads): MemberClient =>
-  unsafeAssert<MemberClient>(
-    { ItemsPage: reads.page, ItemFacets: reads.facets, ImportStatus: { watch: reads.status } },
-    "The Items page asks the catalog's model only ItemsPage and ItemFacets, and a confirm or a take-back follows only ImportStatus.watch: a test of them gives these three and the screen under test reads nothing else."
-  )
+export const itemsModelWith = Effect.fnUntraced(function* (
+  reads: ItemsReads
+): Effect.fn.Return<MemberClient, never, Scope.Scope> {
+  const world = yield* modelWorld({ importId, table: emptyTable, owner: modelOwner, members: [modelOwner] })
+  const member = yield* world.memberAs(modelOwner)
+  const client: MemberClient = {
+    ...member,
+    ItemsPage: reads.page,
+    ItemFacets: reads.facets,
+    ImportStatus: { ...member.ImportStatus, watch: reads.status }
+  }
+  return client
+})
 
 /** Exposes the test client through the same service the screen reads. */
 export const catalogLayer = (client: CatalogApiClient): Layer.Layer<CatalogClient> =>
