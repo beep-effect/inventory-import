@@ -141,6 +141,7 @@
   "dependencies": {
     "@beep/browser": "workspace:*",
     "@beep/identity": "workspace:*",
+    "@beep/kit-description": "workspace:*",
     "@beep/schema": "workspace:*",
     "@beep/unsafe-assert": "workspace:*",
     "@effect/atom-react": "catalog:",
