@@ -12,6 +12,8 @@ options:
   - "Remove D1 composite foreign keys on member and move member fully to PostgreSQL before the staging cutover"
 recommended: "Keep D1 foreign keys intact, fix member writes/reads to D1, reopen non-creating routes, and run the staging cutover"
 answer: "Keep D1 foreign keys intact, fix member writes/reads to D1, reopen non-creating routes, and run the staging cutover"
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-15-member-rows-writes-the-member-its-line-and-the-anchor#the reopened routes that write a member or an invitation"
 ---
 
 # Staging PostgreSQL keeps the D1 member roster and reopens non-creating routes
