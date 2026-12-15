@@ -89,12 +89,12 @@ const latest = Effect.fn("GoalEvidence.latest")(function* (): Effect.fn.Return<W
   if (O.isNone(found) || matches.length !== 1)
     return yield* invalid(`${runner} has no unique Domain verification job for ${head_sha}`)
   const job = found.value
-  const checks = A.filter(
-    O.getOrElse(job.steps, () => []),
-    (item) => item.name === "Check every domain"
+  const checks = job.steps.pipe(
+    O.getOrElse(() => []),
+    A.filter((item) => item.name === "Check every domain")
   )
   const full = checks.length === 1 && A.every(checks, (item) => O.contains(item.conclusion, "success"))
-  const result = O.match(job.conclusion, { onNone: () => "unknown", onSome: (value) => value })
+  const result = O.getOrElse(job.conclusion, () => "unknown")
   return {
     runner,
     source: head_sha,

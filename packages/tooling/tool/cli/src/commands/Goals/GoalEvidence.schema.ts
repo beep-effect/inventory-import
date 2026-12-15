@@ -87,8 +87,11 @@ class GoalRun extends S.Opaque<GoalRun, { readonly brand: unique symbol }>()(
     id: number.annotateKey({ description: "GitHub workflow run" }),
     run_attempt: number.annotateKey({ description: "Attempt whose jobs to inspect" }),
     head_sha: sha.annotateKey({ description: "Commit checked out by this push" }),
+    // literal-case: GitHub reports the actual target branch name.
     head_branch: S.Literal("main").annotateKey({ description: "Authoritative branch" }),
+    // literal-case: GitHub Actions spells its push event in lowercase.
     event: S.Literal("push").annotateKey({ description: "Full verification on landing" }),
+    // literal-case: GitHub Actions reports the exact workflow file path.
     path: S.Literal(".github/workflows/ci.yml").annotateKey({ description: "Repository CI workflow" })
   }).pipe($I.annotate("GoalRun", { description: "One main push to the repository CI workflow" }))
 ) {}
@@ -114,7 +117,7 @@ class GoalJob extends S.Opaque<GoalJob, { readonly brand: unique symbol }>()(
 /**
  * Read the workflow and its attempt independently. A green workflow by itself cannot prove a job ran.
  *
- * @category decoding
+ * @category converting
  */
 export const evidenceSource = {
   runs: S.decodeEffect(

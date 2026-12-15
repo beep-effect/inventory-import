@@ -8,6 +8,7 @@ import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
 import { UnknownValue } from "@beep/schema/Wire"
@@ -96,8 +97,8 @@ const main = (input: ReturnType<typeof hosted>) =>
     return runner.pipe(Layer.merge(githubFixtureLayer), Layer.build)
   })
 
-const verdictOf = (slug: string) => (input: ReturnType<typeof hosted>) =>
-  Effect.gen(function* () {
+const verdictOf = (slug: string) =>
+  Effect.fnUntraced(function* (input: ReturnType<typeof hosted>): Effect.fn.Return<string, never, Repo | Scope.Scope> {
     const context = yield* main(input)
     const findings = yield* Effect.provideContext(goalsDone(slug), context)
     return A.join(printed(render(goalDoneSentence(slug))(findings)), "\n")
