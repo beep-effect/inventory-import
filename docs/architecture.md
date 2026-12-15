@@ -416,6 +416,8 @@ packages/usage/          The usage context (the day's model calls), as two packa
                         and domain/ (the
                         allowance as a model of `@alchemy.run/domain`: its aggregate, view, Apis, proof, stories and
                         mutants, hosted by apps/model).
+packages/warehouse/      The warehouse context scaffold: contract/, domain/, host/ and web/. The web layer starts
+                        with the Warehouses module. The app has no warehouse endpoints or screens yet.
 packages/agent-briefings/host/  @inventory/agent-briefings-host, the local stdio MCP process for enrolled Witness readers.
 packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d1, better-auth, openrouter, duckdb, agent-record-ingest, quickbooks-online). The kernel
                         also holds the ERP vocabulary (`Terms.vocab.ts`: the one place a term's facts are written) and
@@ -621,10 +623,10 @@ each package's `src`, tests, `internal/` and vendored files left out:
 
 | Layer | Packages | Endings its files have today, with their count | Held, no file yet |
 | --- | --- | --- | --- |
-| contract | 3 | `value` 43, `read` 11, `id` 6, `payload` 6, `rejection` 3, `contract` 2, `port` 1, `rules` 1 | `command`, `external`, `schema` |
-| domain | 3 | `value` 41, `rules` 24, `event` 14, `command` 12, `port` 9, `transition` 8, `handler` 7, `api` 5, `aggregate` 4, `decision` 4, `state` 4, `union` 4, `rejection` 3, `context` 2, `handlers` 2, `id` 2, `memory` 2, `middleware` 2, `model` 2, `ports` 2, `view` 2, `metrics` 1, `reference` 1 | `compaction`, `external`, `policy`, `projection`, `query`, `rewrite`, `saga`, `schema`, `sealed`, `stream` |
-| host | 3 | `adapter` 12, `host` 2, `http` 2, `test-layer` 2, `config` 1, `main` 1 (only `src/bin.main.ts`), `mcp` 1, `metrics` 1, `route` 1 | `cli`, `cron`, `relations`, `singleton`, `table`, `toolkit` |
-| web | 2 | `screen` 15, `atoms` 8, `state` 4, `form` 3, `runtime` 3, `data` 2, `rules` 2 | `browser`, `component`, `hook`, `main`, `value` |
+| contract | 4 | `value` 43, `read` 11, `id` 6, `payload` 6, `rejection` 3, `contract` 2, `port` 1, `rules` 1 | `command`, `external`, `schema` |
+| domain | 4 | `value` 41, `rules` 24, `event` 14, `command` 12, `port` 9, `transition` 8, `handler` 7, `api` 5, `aggregate` 4, `decision` 4, `state` 4, `union` 4, `rejection` 3, `context` 2, `handlers` 2, `id` 2, `memory` 2, `middleware` 2, `model` 2, `ports` 2, `view` 2, `metrics` 1, `reference` 1 | `compaction`, `external`, `policy`, `projection`, `query`, `rewrite`, `saga`, `schema`, `sealed`, `stream` |
+| host | 4 | `adapter` 12, `host` 2, `http` 2, `test-layer` 2, `config` 1, `main` 1 (only `src/bin.main.ts`), `mcp` 1, `metrics` 1, `route` 1 | `cli`, `cron`, `relations`, `singleton`, `table`, `toolkit` |
+| web | 3 | `screen` 15, `atoms` 8, `state` 4, `form` 3, `runtime` 3, `data` 3, `rules` 2 | `browser`, `component`, `hook`, `main`, `value` |
 | kernel | 1 | `schema` 6, `context` 2, `middleware` 2, `errors` 1, `id` 1, `port` 1, `rules` 1, `vocab` 1 | `service` |
 | driver | 3 | `schema` 4, `service` 4, `errors` 3, `test-layer` 3, `config` 2, `hook` 1, `metrics` 1 | `rules` |
 | client | 1 | `schema` 8, `browser` 7, `atoms` 6, `rules` 6, `runtime` 5 | none |

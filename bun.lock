@@ -1774,6 +1774,67 @@
         "vitest": "catalog:",
       },
     },
+    "packages/warehouse/contract": {
+      "name": "@inventory/warehouse-contract",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/warehouse/domain": {
+      "name": "@inventory/warehouse-domain",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/warehouse/host": {
+      "name": "@inventory/warehouse-host",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/warehouse/web": {
+      "name": "@inventory/warehouse-web",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "@types/react": "catalog:",
+        "@types/react-dom": "catalog:",
+        "oxlint": "catalog:",
+        "tsrs": "catalog:",
+        "typescript": "catalog:",
+        "vitest": "catalog:",
+      },
+      "peerDependencies": {
+        "react": "catalog:",
+        "react-dom": "catalog:",
+      },
+    },
   },
   "trustedDependencies": [
     "esbuild",
@@ -2931,6 +2992,14 @@
     "@inventory/usage-contract": ["@inventory/usage-contract@workspace:packages/usage/contract"],
 
     "@inventory/usage-domain": ["@inventory/usage-domain@workspace:packages/usage/domain"],
+
+    "@inventory/warehouse-contract": ["@inventory/warehouse-contract@workspace:packages/warehouse/contract"],
+
+    "@inventory/warehouse-domain": ["@inventory/warehouse-domain@workspace:packages/warehouse/domain"],
+
+    "@inventory/warehouse-host": ["@inventory/warehouse-host@workspace:packages/warehouse/host"],
+
+    "@inventory/warehouse-web": ["@inventory/warehouse-web@workspace:packages/warehouse/web"],
 
     "@isaacs/nonrecursive-glob-match": ["@isaacs/nonrecursive-glob-match@1.1.0", "", {}, "sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw=="],
 

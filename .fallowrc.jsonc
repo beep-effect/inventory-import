@@ -273,6 +273,14 @@
       "packages/usage/contract/tsconfig.test.json",
       "packages/usage/domain/tsconfig.json",
       "packages/usage/domain/tsconfig.test.json",
+      "packages/warehouse/contract/tsconfig.json",
+      "packages/warehouse/contract/tsconfig.test.json",
+      "packages/warehouse/domain/tsconfig.json",
+      "packages/warehouse/domain/tsconfig.test.json",
+      "packages/warehouse/host/tsconfig.json",
+      "packages/warehouse/host/tsconfig.test.json",
+      "packages/warehouse/web/tsconfig.json",
+      "packages/warehouse/web/tsconfig.test.json",
       "scratchpad/tsconfig.json",
       "tsconfig.config.json"
     ]

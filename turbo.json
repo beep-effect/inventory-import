@@ -124,7 +124,11 @@
         "@inventory/taxonomy#doc-findings",
         "@inventory/ui#doc-findings",
         "@inventory/usage-contract#doc-findings",
-        "@inventory/usage-domain#doc-findings"
+        "@inventory/usage-domain#doc-findings",
+        "@inventory/warehouse-contract#doc-findings",
+        "@inventory/warehouse-domain#doc-findings",
+        "@inventory/warehouse-host#doc-findings",
+        "@inventory/warehouse-web#doc-findings"
       ],
       "cache": false,
       "inputs": [
@@ -346,7 +350,11 @@
         "@inventory/taxonomy#docs:model",
         "@inventory/ui#docs:model",
         "@inventory/usage-contract#docs:model",
-        "@inventory/usage-domain#docs:model"
+        "@inventory/usage-domain#docs:model",
+        "@inventory/warehouse-contract#docs:model",
+        "@inventory/warehouse-domain#docs:model",
+        "@inventory/warehouse-host#docs:model",
+        "@inventory/warehouse-web#docs:model"
       ],
       "inputs": ["package.json"],
       "outputs": [

@@ -16,6 +16,7 @@
               "@beep/d1",
               "@beep/doc-model",
               "@beep/duckdb",
+              "@beep/google-workspace",
               "@beep/infra",
               "@beep/openrouter",
               "@beep/quickbooks-online",
@@ -39,7 +40,11 @@
               "@inventory/taxonomy",
               "@inventory/ui",
               "@inventory/usage-contract",
-              "@inventory/usage-domain"
+              "@inventory/usage-domain",
+              "@inventory/warehouse-contract",
+              "@inventory/warehouse-domain",
+              "@inventory/warehouse-host",
+              "@inventory/warehouse-web"
             ],
             "patterns": [
               {
@@ -51,6 +56,7 @@
                   "@beep/d1/**",
                   "@beep/doc-model/**",
                   "@beep/duckdb/**",
+                  "@beep/google-workspace/**",
                   "@beep/infra/**",
                   "@beep/openrouter/**",
                   "@beep/quickbooks-online/**",
@@ -74,7 +80,11 @@
                   "@inventory/taxonomy/**",
                   "@inventory/ui/**",
                   "@inventory/usage-contract/**",
-                  "@inventory/usage-domain/**"
+                  "@inventory/usage-domain/**",
+                  "@inventory/warehouse-contract/**",
+                  "@inventory/warehouse-domain/**",
+                  "@inventory/warehouse-host/**",
+                  "@inventory/warehouse-web/**"
                 ],
                 "message": "Denied by workspace boundary law (packages/tooling/tool/cli/src/commands/Laws/Boundaries.check.ts)."
               }
