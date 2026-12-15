@@ -44,14 +44,18 @@ const groupOf = (mediaType: string): string => {
   return A.contains(named, topLevel) ? topLevel : "misc"
 }
 
+/** The media types of `from` that name their source and have an extension, each with its source and extensions. */
+const toTable = (from: Readonly<Record<string, CatalogEntry>>): Readonly<Record<string, TableEntry>> =>
+  R.filterMap(
+    from,
+    ({ source, extensions }): Result.Result<TableEntry, void> =>
+      source !== undefined && extensions !== undefined && A.isReadonlyArrayNonEmpty(extensions)
+        ? Result.succeed({ source, extensions })
+        : Result.failVoid
+  )
+
 /** Every media type whose source `mime-db` names and that has an extension, with its source and extensions. */
-const withExtensions = R.filterMap(
-  entries,
-  ({ source, extensions }): Result.Result<TableEntry, void> =>
-    source !== undefined && extensions !== undefined && A.isReadonlyArrayNonEmpty(extensions)
-      ? Result.succeed({ source, extensions })
-      : Result.failVoid
-)
+const withExtensions = toTable(entries)
 
 /** Every item of `extra` that `known` does not hold, in `extra`'s order: what a merge appends. */
 const notIn: {
@@ -65,7 +69,7 @@ const notIn: {
 /** The extension table of one group: `mime-db`'s, with the supplement's media types and extensions merged in. */
 const tableOf = (group: string): Readonly<Record<string, TableEntry>> => {
   const fromCatalog = R.filter(withExtensions, (_, mediaType) => groupOf(mediaType) === group)
-  const extra = O.getOrElse(R.get(extensionSupplement, group), () => R.empty<string, TableEntry>())
+  const extra = toTable(O.getOrElse(R.get(extensionSupplement, group), () => R.empty<string, CatalogEntry>()))
   return R.union(fromCatalog, extra, (entry, more) => {
     const added = notIn(more.extensions, entry.extensions)
     return { source: entry.source, extensions: A.appendAll(entry.extensions, added) }

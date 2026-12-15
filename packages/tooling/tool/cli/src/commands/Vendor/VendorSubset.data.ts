@@ -187,7 +187,32 @@ const profileFolderPatch: SourcePatch.Encoded = {
 }
 
 /** The patches as written, each file's in the order they apply. */
+// The reason the patches give that name renderAssignmentUnion's mask call once.
+const maskedReason =
+  "renderAssignmentUnion masked a selected match in two places with the same call; one local function masks it, so the clones law finds no copy. Unnecessary once beep-effect names the call itself."
+
 const listed: ReadonlyArray<SourcePatch.Encoded> = [
+  {
+    pkg: "@beep/schema",
+    file: "src/CredentialPatternBank/CredentialPatternBank.policy.ts",
+    from: '  let output = "";\n  for (const match of rawMatches(text, grammar)) {',
+    to: '  let output = "";\n  const masked = (match: RegExpMatchArray): string =>\n    Str.replace(new RegExp(grammar.pattern, "iu"), replacement)(capture(match, 0));\n  for (const match of rawMatches(text, grammar)) {',
+    reason: maskedReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/CredentialPatternBank/CredentialPatternBank.policy.ts",
+    from: '      output += Str.replace(new RegExp(grammar.pattern, "iu"), replacement)(capture(selected.value, 0));\n',
+    to: "      output += masked(selected.value);\n",
+    reason: maskedReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/CredentialPatternBank/CredentialPatternBank.policy.ts",
+    from: '    output += Str.replace(new RegExp(grammar.pattern, "iu"), replacement)(capture(selected.value, 0));\n',
+    to: "    output += masked(selected.value);\n",
+    reason: maskedReason
+  },
   ...A.flatMap(identityEdits, ({ pkg, file, reason, edits }) =>
     A.map(edits, ({ from, to }) => ({ pkg, file, reason, from, to }))
   ),
@@ -870,7 +895,7 @@ export const sourcePatches: ReadonlyArray<SourcePatch> = A.map(listed, (patch) =
 
 /**
  * npm packages a vendored package may depend on, beside Effect and the kit's own: `type-fest`, which the copied types
- * import, and `mime-db`, which `@beep/schema`'s own `src/internal/mimeTypes.ts` reads.
+ * import, and `mime-db`, which the kit's own `mimeTypes` module reads.
  *
  * @category constants
  */

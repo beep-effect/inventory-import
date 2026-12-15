@@ -450,8 +450,22 @@
     {
       "path": "src/CredentialPatternBank/CredentialPatternBank.policy.ts",
       "sourceSha256": "336e653d65c0076c8c865990abd746a559c3c988d0c866bdd05828316674124c",
-      "sha256": "336e653d65c0076c8c865990abd746a559c3c988d0c866bdd05828316674124c",
-      "rewrites": []
+      "sha256": "a546ca83b761c2a5f2d4189d2993cea6556fdca757d6ecaf0616ca9f57259e07",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "  let output = \"\";\n  for (const match of rawMatches(text, grammar)) { ->   let output = \"\";\n  const masked = (match: RegExpMatchArray): string =>\n    Str.replace(new RegExp(grammar.pattern, \"iu\"), replacement)(capture(match, 0));\n  for (const match of rawMatches(text, grammar)) {",
+          "reason": "renderAssignmentUnion masked a selected match in two places with the same call; one local function masks it, so the clones law finds no copy. Unnecessary once beep-effect names the call itself."
+        },
+        {
+          "change": "      output += Str.replace(new RegExp(grammar.pattern, \"iu\"), replacement)(capture(selected.value, 0));\n ->       output += masked(selected.value);\n",
+          "reason": "renderAssignmentUnion masked a selected match in two places with the same call; one local function masks it, so the clones law finds no copy. Unnecessary once beep-effect names the call itself."
+        },
+        {
+          "change": "    output += Str.replace(new RegExp(grammar.pattern, \"iu\"), replacement)(capture(selected.value, 0));\n ->     output += masked(selected.value);\n",
+          "reason": "renderAssignmentUnion masked a selected match in two places with the same call; one local function masks it, so the clones law finds no copy. Unnecessary once beep-effect names the call itself."
+        }
+      ]
     },
     {
       "path": "src/CredentialPatternBank/CredentialPatternBank.schema.ts",
@@ -1812,6 +1826,7 @@
     "src/Cap.schema.ts",
     "src/Wire.schema.ts",
     "src/internal/identity.ts",
+    "src/internal/mimeTypes.supplement.json",
     "src/internal/mimeTypes.supplement.ts",
     "src/internal/mimeTypes.ts",
     "test/Cap.test.ts",

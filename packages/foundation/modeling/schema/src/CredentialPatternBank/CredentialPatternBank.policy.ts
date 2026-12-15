@@ -1,4 +1,4 @@
-// Vendored from beep-effect aeeca4c81468:packages/foundation/modeling/schema/src/CredentialPatternBank/CredentialPatternBank.policy.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect aeeca4c81468:packages/foundation/modeling/schema/src/CredentialPatternBank/CredentialPatternBank.policy.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Pure matching, masking and consumer-rendered replacement for the canonical bank.
  * @packageDocumentation
@@ -210,6 +210,8 @@ const renderAssignmentUnion = (text: string, grammar: CredentialRule, replacemen
   let cursor = 0;
   let end = 0;
   let output = "";
+  const masked = (match: RegExpMatchArray): string =>
+    Str.replace(new RegExp(grammar.pattern, "iu"), replacement)(capture(match, 0));
   for (const match of rawMatches(text, grammar)) {
     const start = offset(match);
     const nextEnd = start + Str.length(capture(match, 0));
@@ -218,7 +220,7 @@ const renderAssignmentUnion = (text: string, grammar: CredentialRule, replacemen
       continue;
     }
     if (O.isSome(selected)) {
-      output += Str.replace(new RegExp(grammar.pattern, "iu"), replacement)(capture(selected.value, 0));
+      output += masked(selected.value);
       cursor = end;
     }
     output += Str.slice(cursor, start)(text);
@@ -226,7 +228,7 @@ const renderAssignmentUnion = (text: string, grammar: CredentialRule, replacemen
     end = nextEnd;
   }
   if (O.isSome(selected)) {
-    output += Str.replace(new RegExp(grammar.pattern, "iu"), replacement)(capture(selected.value, 0));
+    output += masked(selected.value);
     cursor = end;
   }
   return output + Str.slice(cursor)(text);
