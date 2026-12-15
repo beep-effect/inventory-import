@@ -1,5 +1,5 @@
 {
-  "base": "5b5b9c3418c0e20ea0f965cabb98195d0e8fc088",
+  "base": "62ab101e2f0222b242bb871a2f620b4dadf4ff7d",
   "exports": {
     "NamespaceDeclaration:Type:@beep/toml/Toml.TomlParseError.Encoded": "a12d6426c8dfcb53d4c8f9a895b576463a088d5a7d78a15f1f4c40e1b7368c76:c01ae82c44f74c9d29eff12040fb932aacd2d95c4cc058df18a2934afc4d58c6",
     "NamespaceDeclaration:Type:@beep/toml/Toml.TomlStringifyError.Encoded": "7e6b05612fc07c5feb1f53a8579c84be51811d78960f65470bddfab7244ef60d:626e754a6081598da7515f9e90be0296d778b89791bf6aef8c757331657120f0",
@@ -103,15 +103,15 @@
     "RootDeclaration:Value:@beep/toml/internal/diagnostics.TOML_SEMANTIC_ERROR_CODES": "fc3d1f8cfe0da84c03e64a07da3478c7a99393e44d830d00dee43aca6958377c:586ae7fbe6457ecc393b1bc47fc8348e0d74744e431a928058dfc738806fe982",
     "RootDeclaration:Value:@beep/toml/internal/diagnostics.TOML_STRINGIFY_ERROR_CODES": "3de8daf202ed1bec16c20315570c5ebe1e9a06865e7dc210eb58af5c8664ba54:2c509b339e277dc4ea20c18b26db28c63023c267139e2a2ef614daaf28e37d45",
     "RootDeclaration:Value:@beep/toml/internal/diagnostics.TomlFormatInvariantError": "98aef93c9cbac49e87ba5cad7992896cd69423935b05c3c79a29152a4f03eedb:4f1eefadd421637d05e2c57479500a46644f2cc9ea868735916a912615d2793e",
-    "RootDeclaration:Value:@beep/toml/internal/diagnostics.raise": "bdfba8467c51a20fda7143612d73aabcf07561063ec71d51827d4348a092cbeb:ffda9aa4c959d270815d06ad270e31ec2e7458aa51e08467e46b13236e23cb4b",
-    "RootDeclaration:Value:@beep/toml/internal/diagnostics.rethrowForeign": "f1b1fe632c70562b593eb7f8365ae52617502693ed202a966768871f07f78f83:d6c25a6378894bebe2a89c02a8f11dac5a8e959d0a29c4035379513faaccc7c8",
+    "RootDeclaration:Value:@beep/toml/internal/diagnostics.raise": "bdfba8467c51a20fda7143612d73aabcf07561063ec71d51827d4348a092cbeb:1c8254c3be21697abf0b5f8a2fe2817dd2280027722ab141df5ad7c93f725ac3",
+    "RootDeclaration:Value:@beep/toml/internal/diagnostics.rethrowForeign": "f1b1fe632c70562b593eb7f8365ae52617502693ed202a966768871f07f78f83:c39b9298cf0ab30260eea189867f930fce9f4fb1ffab059fc857b6724c952ce4",
     "RootDeclaration:Value:@beep/toml/internal/identity.$I": "0563d45e45eef0d930acb54f74678c43d5718197646153a2ce63d0e9190a16ef:40e8f571bc2e9880b557c20bb0046c5711828b8a4729aa590c087f15fbafeab5",
     "RootDeclaration:Value:@beep/toml/internal/limits.GuardExceeded": "5507253304d10f4a591a96119e1714766b85bc542cef7d991b8bfd1fb2f902f6:af0448e37df23128e284463c5e706d59b1a7f99fac32e41c9bc8b361880be064",
     "RootDeclaration:Value:@beep/toml/internal/limits.GuardReason": "af0b5fb27afa789f1b3ba995a3812d37c93ebfe51cdb392a5ac6e7bee0b2bf7d:50d6094275704c9fb4896bfd2629f1fed59ad91035487469d1f61e1543d69149",
     "RootDeclaration:Value:@beep/toml/internal/limits.MAX_NESTING_DEPTH": "dee859f9b9345a63ea7f6cbf6276c778559a620e383461a9ac7778bcaafa9271:a157933704f647d1f58661639e29a69c8d44c994cac7e07441032de3e1ae0cfe",
-    "RootDeclaration:Value:@beep/toml/internal/limits.assertCap": "749eb4ca3db969ae9dc3a6c88f766e35ca8a30332e8fe15d25a6aba738e73d3d:c13b03f25e7f33158b6bb53087b139b77fd2cf7d5d8635882293d0fb1d68875b",
+    "RootDeclaration:Value:@beep/toml/internal/limits.assertCap": "749eb4ca3db969ae9dc3a6c88f766e35ca8a30332e8fe15d25a6aba738e73d3d:267d920b8de26033bc9a595b39c92b6bf9177014f1687412407f810788389bd0",
     "RootDeclaration:Value:@beep/toml/internal/parser.parseExpressions": "74c0f606972dae83b4f8a88e95f99a6484b34c94165bd4c90c4567230b0876e7:5777946b8a7e980fb09c09c153152956ae208e1c0b5d16fa52ece8d679534b1a",
-    "RootDeclaration:Value:@beep/toml/internal/scanner.assertValidUnicode": "7f4dbdc57458931a0f74903f524c553ff9b0d0c2972e7ada0ce50e09ae4335d8:b693c767fc0faab5f62c2ed56126c57e2184c634c62d47599c5c8dde300c977f",
+    "RootDeclaration:Value:@beep/toml/internal/scanner.assertValidUnicode": "7f4dbdc57458931a0f74903f524c553ff9b0d0c2972e7ada0ce50e09ae4335d8:610df3ca65ef4e38055fbd09326bea9d38883cd737bcf1ecdb4e1f9cd870471e",
     "RootDeclaration:Value:@beep/toml/internal/scanner.classifyValueToken": "22b65b9c8c70a828823169eab135e08817fc6281d0eb9786a2703922918c2e0b:82698e3e5d7cc4b85fe0f870189eccdc8bd8a3b006d3bd85d6e4d7f13d366815",
     "RootDeclaration:Value:@beep/toml/internal/scanner.isBareKeyChar": "dba4a7cebd721c869b9c3af94476769c85f84185e12ecc94125881f647f69bcd:0b7fcc67f764c611ecbd24e3686bab2cebaa020e15585042d6bb2a42bae02ba0",
     "RootDeclaration:Value:@beep/toml/internal/scanner.scanBareKey": "a4a99c4e9cb6685dc65342164f4c339b947452a4116d9ba432e899b679406663:fec8197d1bef99d94f5a91b41b9d8f5d45756013594bb44f487022ea15d5f6b5",
@@ -126,8 +126,8 @@
     "RootDeclaration:Value:@beep/toml/internal/scanner.skipBom": "2bc812ce9a9942b68397b9e30b8cc1b97207e1b8c116082c5642114b28024a82:26ef9378aaf8b7b10ddeb9dd03abdc5a4abf9417c48fff902f206ef4877c64a1",
     "RootDeclaration:Value:@beep/toml/internal/semantic.analyze": "c1b64335945290c7348c7865287b90945ee6fc34bcf166d3c9657144449a439e:4a642928739201075e754f90f298a3fde1df4b7ee3d9c1af0cb920c69edf5cdc",
     "RootDeclaration:Value:@beep/toml/internal/semantic.buildValue": "9b75fa14b8f8591faa94059b558ea47ca87a4a110d61e73496fd286b2db73609:d25e48a5160773cb11150bf7e569e8719d96a99613b4c83a8a9b4aa4708ab2aa",
-    "RootDeclaration:Value:@beep/toml/internal/stringifyValue.renderInlineValue": "4a7c9d716bdc53aa12a58ae2f186e3b4150fa58a5a91b1a3446525490da39863:69122d2989485623cff4a62e274e35d57ccaff6832a77c8d5982d9a8983bfc6e",
-    "RootDeclaration:Value:@beep/toml/internal/stringifyValue.renderKey": "bc3599e251aba4fd43d0052c3de78273b8737a294e8749637945cc1b95f85f93:f6f2f157f064dc2986852f2feff957f3d529a3894b883a2a38ed0ced8cac70ce",
-    "RootDeclaration:Value:@beep/toml/internal/stringifyValue.stringifyValue": "e035ff215e2da106cbdb3ed703acde15ff5c15af6af03a7b4126010606c5a6cd:d20a7e4c6e7f233c93689541da28be74d7b4c1367ce110c7a905248562300abc"
+    "RootDeclaration:Value:@beep/toml/internal/stringifyValue.renderInlineValue": "4a7c9d716bdc53aa12a58ae2f186e3b4150fa58a5a91b1a3446525490da39863:650d9ccb5e99508a088ba01d82bf81a02e0e985666499d693299ee652a79e74a",
+    "RootDeclaration:Value:@beep/toml/internal/stringifyValue.renderKey": "bc3599e251aba4fd43d0052c3de78273b8737a294e8749637945cc1b95f85f93:52d6016ac6ee19ae8206cd92b6c4882e94cae174f1fd3458778c8f841bbdf563",
+    "RootDeclaration:Value:@beep/toml/internal/stringifyValue.stringifyValue": "e035ff215e2da106cbdb3ed703acde15ff5c15af6af03a7b4126010606c5a6cd:ce5515ad8c7a3951ae1bc9ed1096ed933fa07eae1ba76cd7c7e401023b82b5a0"
   }
 }

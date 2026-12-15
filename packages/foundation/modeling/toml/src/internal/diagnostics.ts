@@ -359,7 +359,7 @@ export declare namespace TomlFormatInvariantError {
  * Result.isFailure(result) && result.failure // => 3
  * ```
  *
- * @category constructors
+ * @category programs
  */
 export const raise: {
   /**
@@ -415,6 +415,6 @@ export const raise: {
  * Result.isFailure(result) && result.failure // => "boom"
  * ```
  *
- * @category constructors
+ * @category programs
  */
 export const rethrowForeign = (thrown: unknown): never => Result.getOrThrowWith(Result.fail(thrown), identity)

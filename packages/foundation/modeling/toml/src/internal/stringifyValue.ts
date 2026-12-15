@@ -146,7 +146,7 @@ const renderString = (value: string): string => {
  * renderKey("server port") // => '"server port"'
  * ```
  *
- * @category converting
+ * @category formatting
  */
 export const renderKey = (key: string): string => (BARE_KEY.test(key) ? key : renderString(key))
 
@@ -250,7 +250,7 @@ const renderInline: {
  * renderInlineValue({ ports: [8080, 8081] }) // => "{ ports = [8080, 8081] }"
  * ```
  *
- * @category converting
+ * @category formatting
  */
 export const renderInlineValue = (value: unknown): string => renderInline(value, [], 0, [])
 
@@ -431,7 +431,7 @@ const emitTable: {
  * stringifyValue({ port: 8080 }, "\n") // => "port = 8080\n"
  * ```
  *
- * @category converting
+ * @category formatting
  */
 export const stringifyValue: {
   /**
