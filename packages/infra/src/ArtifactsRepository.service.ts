@@ -21,10 +21,13 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { checkDefinition } from "@beep/workflow/CheckDefinition"
 import { WorkflowCatalog } from "@beep/workflow/WorkflowCatalog"
 import { WorkflowDefinition } from "@beep/workflow/WorkflowDefinition"
-import { WorkflowDefinitions, type WorkflowDefinitionsShape } from "@beep/workflow/WorkflowDefinitions"
+import type { WorkflowDefinitionsShape } from "@beep/workflow/WorkflowDefinitions"
+import { WorkflowDefinitions } from "@beep/workflow/WorkflowDefinitions"
 import { DefinitionNotFound, DefinitionRefused, VersionTaken } from "@beep/workflow/WorkflowErrors"
 
-import { AppBranch, type AppId, AppVersion, HistoryUnavailable } from "./AppHistory.schema.ts"
+import type { AppId } from "./AppHistory.schema.ts"
+import { AppBranch, AppVersion, HistoryUnavailable } from "./AppHistory.schema.ts"
+import type { AppRepositoryShape } from "./AppRepository.service.ts"
 import { AppRepository } from "./AppRepository.service.ts"
 
 const main = AppBranch.make("main")
@@ -59,7 +62,15 @@ export const repositoryLayer = (access: ArtifactsAccess) =>
         const remote = yield* access.remote(app)
         const auth = yield* access.authorization(app)
         const command = Effect.fn("AppRepository.git")(
-          function* (args: ReadonlyArray<string>, input: string = "", exporting: boolean = false) {
+          function* ({
+            args,
+            input,
+            exporting
+          }: {
+            readonly args: ReadonlyArray<string>
+            readonly input: string
+            readonly exporting: boolean
+          }) {
             const handle = yield* spawner.spawn(
               ChildProcess.make(
                 "git",
@@ -90,12 +101,12 @@ export const repositoryLayer = (access: ArtifactsAccess) =>
               { concurrency: "unbounded" }
             )
             if (code !== 0) return yield* HistoryUnavailable.make({ app })
-            return Str.trimEnd(out)
+            return yield* S.decodeEffect(S.Trim)(out)
           },
           Effect.scoped,
           Effect.timeout("30 seconds")
         )
-        const git = (...args: ReadonlyArray<string>) => command(args)
+        const git = (...args: ReadonlyArray<string>) => command({ args, input: "", exporting: false })
         yield* git("init", "-b", "main")
         yield* git("remote", "add", "origin", remote.href)
         yield* git("fetch", "--no-tags", "origin")
@@ -106,64 +117,84 @@ export const repositoryLayer = (access: ArtifactsAccess) =>
           yield* git("push", "--no-verify", "origin", `${version}:refs/heads/${branch}`)
           return version
         })
-        const key = Effect.fn("AppRepository.key")(function* (id: string, version: number) {
-          const hash = yield* command(["hash-object", "--stdin"], id)
+        const key = Effect.fn("AppRepository.key")(function* ({
+          id,
+          version
+        }: {
+          readonly id: string
+          readonly version: number
+        }) {
+          const hash = yield* command({ args: ["hash-object", "--stdin"], input: id, exporting: false })
           return `workflow-${hash}-${version}.json`
         })
         const initialized = yield* git("branch", "-r", "--list", "origin/main")
-        return { git, key, versionOf, push, command, cwd, initialized: initialized !== "" }
+        return { git, key, versionOf, push, command, cwd, initialized: Str.isNonEmpty(initialized) }
       })
-      const transaction = <T, E>(effect: Effect.Effect<T, E, Scope.Scope>, app: AppId) =>
-        Effect.scoped(effect).pipe(Effect.mapError(() => HistoryUnavailable.make({ app })))
-      const commit = Effect.fn("AppRepository.write")(function* (
-        app: AppId,
-        branch: AppBranch,
-        definition: WorkflowDefinition
-      ) {
-        const { git, key, push, cwd, initialized } = yield* checkout(app)
-        const path = yield* key(definition.id, definition.version)
-        if (branch !== main || initialized) {
-          yield* git("checkout", "--detach", refOf(branch))
-          const held = yield* git("ls-files", "--", path)
-          if (held !== "") return false
-        }
-        const json = yield* S.encodeEffect(file)(definition)
-        yield* fs.writeFileString(`${cwd}/${path}`, json, { flag: "wx" })
-        yield* fs.writeFileString(`${cwd}/active.json`, json)
-        yield* git("add", "--", path, "active.json")
-        yield* git("commit", "--no-verify", "-m", `Save workflow version ${definition.version}`)
-        return yield* push(branch)
-      }, transaction)
-      const lookup = Effect.fn("AppRepository.find")(function* (app: AppId, id: string, version: number) {
-        const { git, key, initialized } = yield* checkout(app)
-        if (!initialized) return false
-        const path = yield* key(id, version)
-        const held = yield* git("ls-tree", "--name-only", refOf(main), "--", path)
-        if (held === "") return false
-        const json = yield* git("show", `${refOf(main)}:${path}`)
-        return yield* S.decodeEffect(file)(json)
-      }, transaction)
-      return AppRepository.of({
-        create: Effect.fn("AppRepository.create")((app: AppId) => access.create(app)),
-        head: Effect.fn("AppRepository.head")(function* (app: AppId, branch: AppBranch) {
+      const transaction =
+        (app: AppId) =>
+        <T, E>(effect: Effect.Effect<T, E, Scope.Scope>) =>
+          Effect.scoped(effect).pipe(Effect.mapError(() => HistoryUnavailable.make({ app })))
+      const write = Effect.fn("AppRepository.write")(
+        function* ({ app, branch, definition }: Parameters<AppRepositoryShape["commit"]>[0]) {
+          const { git, key, push, cwd, initialized } = yield* checkout(app)
+          const path = yield* key(definition)
+          if (branch !== main || initialized) {
+            yield* git("checkout", "--detach", refOf(branch))
+            const held = yield* git("ls-files", "--", path)
+            if (Str.isNonEmpty(held)) return false
+          }
+          const json = yield* S.encodeEffect(file)(definition)
+          yield* fs.writeFileString(`${cwd}/${path}`, json, { flag: "wx" })
+          yield* fs.writeFileString(`${cwd}/active.json`, json)
+          yield* git("add", "--", path, "active.json")
+          yield* git("commit", "--no-verify", "-m", `Save workflow version ${definition.version}`)
+          return yield* push(branch)
+        },
+        (effect, { app }) => transaction(app)(effect)
+      )
+      const find = Effect.fn("AppRepository.find")(
+        function* ({ app, id, version }: Parameters<AppRepositoryShape["lookup"]>[0]) {
+          const { git, key, initialized } = yield* checkout(app)
+          if (!initialized) return false
+          const path = yield* key({ id, version })
+          const held = yield* git("ls-tree", "--name-only", refOf(main), "--", path)
+          if (Str.isEmpty(held)) return false
+          const json = yield* git("show", `${refOf(main)}:${path}`)
+          return yield* S.decodeEffect(file)(json)
+        },
+        (effect, { app }) => transaction(app)(effect)
+      )
+      const create: AppRepositoryShape["create"] = Effect.fn("AppRepository.create")((app: AppId) => access.create(app))
+      const head: AppRepositoryShape["head"] = Effect.fn("AppRepository.head")(
+        function* ({ app, branch }: Parameters<AppRepositoryShape["head"]>[0]) {
           const { versionOf } = yield* checkout(app)
           return yield* versionOf(refOf(branch))
-        }, transaction),
-        read: Effect.fn("AppRepository.read")(function* (app: AppId, version: AppVersion) {
+        },
+        (effect, { app }) => transaction(app)(effect)
+      )
+      const read: AppRepositoryShape["read"] = Effect.fn("AppRepository.read")(
+        function* ({ app, version }: Parameters<AppRepositoryShape["read"]>[0]) {
           const { git } = yield* checkout(app)
           const json = yield* git("show", `${version}:active.json`)
           return yield* S.decodeEffect(file)(json)
-        }, transaction),
-        commit: Effect.fn("AppRepository.commit")(function* (app, branch, definition) {
-          const guards = yield* catalog.guards
-          const actions = yield* catalog.actions
-          const problems = checkDefinition(definition, guards, actions)
-          if (A.isReadonlyArrayNonEmpty(problems)) return yield* DefinitionRefused.make({ problems })
-          const result = yield* commit(app, branch, definition)
-          if (result === false) return yield* VersionTaken.make({ id: definition.id, version: definition.version })
-          return result
-        }),
-        draft: Effect.fn("AppRepository.draft")(function* (app: AppId, branch: AppBranch) {
+        },
+        (effect, { app }) => transaction(app)(effect)
+      )
+      const commit: AppRepositoryShape["commit"] = Effect.fn("AppRepository.commit")(function* ({
+        app,
+        branch,
+        definition
+      }: Parameters<AppRepositoryShape["commit"]>[0]) {
+        const guards = yield* catalog.guards
+        const actions = yield* catalog.actions
+        const problems = checkDefinition(definition, guards, actions)
+        if (A.isReadonlyArrayNonEmpty(problems)) return yield* DefinitionRefused.make({ problems })
+        const result = yield* write({ app, branch, definition })
+        if (result === false) return yield* VersionTaken.make({ id: definition.id, version: definition.version })
+        return result
+      })
+      const draft: AppRepositoryShape["draft"] = Effect.fn("AppRepository.draft")(
+        function* ({ app, branch }: Parameters<AppRepositoryShape["draft"]>[0]) {
           const { git, versionOf } = yield* checkout(app)
           const version = yield* versionOf(refOf(main))
           yield* git(
@@ -174,45 +205,60 @@ export const repositoryLayer = (access: ArtifactsAccess) =>
             `${version}:refs/heads/${branch}`
           )
           return version
-        }, transaction),
-        publish: Effect.fn("AppRepository.publish")(function* (app: AppId, branch: AppBranch) {
+        },
+        (effect, { app }) => transaction(app)(effect)
+      )
+      const publish: AppRepositoryShape["publish"] = Effect.fn("AppRepository.publish")(
+        function* ({ app, branch }: Parameters<AppRepositoryShape["publish"]>[0]) {
           const { git, push } = yield* checkout(app)
           if (branch === main) return yield* HistoryUnavailable.make({ app })
           yield* git("checkout", "--detach", refOf(main))
           yield* git("merge-base", "--is-ancestor", refOf(main), refOf(branch))
           yield* git("merge", "--ff-only", refOf(branch))
           return yield* push(main)
-        }, transaction),
-        revert: Effect.fn("AppRepository.revert")(function* (app: AppId, version: AppVersion) {
+        },
+        (effect, { app }) => transaction(app)(effect)
+      )
+      const revert: AppRepositoryShape["revert"] = Effect.fn("AppRepository.revert")(
+        function* ({ app, version }: Parameters<AppRepositoryShape["revert"]>[0]) {
           const { git, push } = yield* checkout(app)
           yield* git("merge-base", "--is-ancestor", version, refOf(main))
           yield* git("checkout", "--detach", refOf(main))
           yield* git("restore", "--source", version, "--staged", "--worktree", "--", "active.json")
           yield* git("commit", "--no-verify", "-m", `Restore ${version}`)
           return yield* push(main)
-        }, transaction),
-        lookup: Effect.fn("AppRepository.lookup")(function* (app, id, version) {
-          const result = yield* lookup(app, id, version)
-          if (result === false) return yield* DefinitionNotFound.make({ id, version })
-          return result
-        }),
-        exportHistory: Effect.fn("AppRepository.exportHistory")(function* (app: AppId, mirror: URL) {
+        },
+        (effect, { app }) => transaction(app)(effect)
+      )
+      const lookup: AppRepositoryShape["lookup"] = Effect.fn("AppRepository.lookup")(function* ({
+        app,
+        id,
+        version
+      }: Parameters<AppRepositoryShape["lookup"]>[0]) {
+        const result = yield* find({ app, id, version })
+        if (result === false) return yield* DefinitionNotFound.make({ id, version })
+        return result
+      })
+      const exportHistory: AppRepositoryShape["exportHistory"] = Effect.fn("AppRepository.exportHistory")(
+        function* ({ app, mirror }: Parameters<AppRepositoryShape["exportHistory"]>[0]) {
           if (!/^https:\/\/github\.com\/[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+\.git$/.test(mirror.href))
             return yield* HistoryUnavailable.make({ app })
           const { command } = yield* checkout(app)
-          yield* command(
-            [
+          yield* command({
+            args: [
               "push",
               "--no-verify",
               mirror.href,
               "refs/remotes/origin/main:refs/heads/main",
               "refs/remotes/origin/draft/*:refs/heads/draft/*"
             ],
-            "",
-            true
-          )
-        }, transaction)
-      })
+            input: "",
+            exporting: true
+          })
+        },
+        (effect, { app }) => transaction(app)(effect)
+      )
+      return AppRepository.of({ create, head, read, commit, draft, publish, revert, lookup, exportHistory })
     })
   )
 
@@ -226,16 +272,15 @@ export const definitionsLayer = (app: AppId): Layer.Layer<WorkflowDefinitions, n
     WorkflowDefinitions,
     Effect.gen(function* () {
       const repository = yield* AppRepository
-      const read: WorkflowDefinitionsShape["read"] = dual(2, (id: string, version: number) =>
-        repository.lookup(app, id, version).pipe(Effect.catchTag("HistoryUnavailable", Effect.die))
+      const read: WorkflowDefinitionsShape["read"] = dual(2, (self: string, version: number) =>
+        repository.lookup({ app, id: self, version }).pipe(Effect.catchTag("HistoryUnavailable", Effect.die))
       )
-      return WorkflowDefinitions.of({
-        read,
-        save: Effect.fn("WorkflowDefinitions.save")((definition: WorkflowDefinition) =>
+      const save: WorkflowDefinitionsShape["save"] = Effect.fn("WorkflowDefinitions.save")(
+        (definition: WorkflowDefinition) =>
           repository
-            .commit(app, main, definition)
+            .commit({ app, branch: main, definition })
             .pipe(Effect.as(definition), Effect.catchTag("HistoryUnavailable", Effect.die))
-        )
-      })
+      )
+      return WorkflowDefinitions.of({ read, save })
     })
   )

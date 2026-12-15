@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
 
@@ -19,21 +20,29 @@ type History<A, E = never> = Effect.Effect<A, HistoryUnavailable | E>
  *
  * @category services
  */
-export class AppRepository extends Context.Service<
-  AppRepository,
-  {
-    readonly create: (app: AppId) => History<void>
-    readonly commit: (
-      app: AppId,
-      branch: AppBranch,
-      definition: WorkflowDefinition
-    ) => History<AppVersion, DefinitionRefused | VersionTaken>
-    readonly head: (app: AppId, branch: AppBranch) => History<AppVersion>
-    readonly read: (app: AppId, version: AppVersion) => History<WorkflowDefinition>
-    readonly draft: (app: AppId, branch: AppBranch) => History<AppVersion>
-    readonly publish: (app: AppId, branch: AppBranch) => History<AppVersion>
-    readonly revert: (app: AppId, version: AppVersion) => History<AppVersion>
-    readonly lookup: (app: AppId, id: string, version: number) => History<WorkflowDefinition, DefinitionNotFound>
-    readonly exportHistory: (app: AppId, mirror: URL) => History<void>
-  }
->()($I.id("AppRepository")) {}
+export interface AppRepositoryShape {
+  readonly create: (app: AppId) => History<void>
+  readonly commit: (input: {
+    readonly app: AppId
+    readonly branch: AppBranch
+    readonly definition: WorkflowDefinition
+  }) => History<AppVersion, DefinitionRefused | VersionTaken>
+  readonly head: (input: { readonly app: AppId; readonly branch: AppBranch }) => History<AppVersion>
+  readonly read: (input: { readonly app: AppId; readonly version: AppVersion }) => History<WorkflowDefinition>
+  readonly draft: (input: { readonly app: AppId; readonly branch: AppBranch }) => History<AppVersion>
+  readonly publish: (input: { readonly app: AppId; readonly branch: AppBranch }) => History<AppVersion>
+  readonly revert: (input: { readonly app: AppId; readonly version: AppVersion }) => History<AppVersion>
+  readonly lookup: (input: {
+    readonly app: AppId
+    readonly id: string
+    readonly version: number
+  }) => History<WorkflowDefinition, DefinitionNotFound>
+  readonly exportHistory: (input: { readonly app: AppId; readonly mirror: URL }) => History<void>
+}
+
+/**
+ * The history of each app, independent of its records.
+ *
+ * @category services
+ */
+export class AppRepository extends Context.Service<AppRepository, AppRepositoryShape>()($I.id("AppRepository")) {}
