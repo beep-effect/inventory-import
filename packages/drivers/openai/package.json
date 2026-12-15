@@ -7,7 +7,10 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./OpenAi": "./src/OpenAi.service.ts",
+    "./OpenAiConfig": "./src/OpenAi.config.ts",
+    "./OpenAiError": "./src/OpenAi.errors.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -21,9 +24,12 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@effect/ai-openai": "catalog:",
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@beep/schema": "workspace:*",
+    "@beep/schema-tests": "workspace:*",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "vitest": "catalog:"
