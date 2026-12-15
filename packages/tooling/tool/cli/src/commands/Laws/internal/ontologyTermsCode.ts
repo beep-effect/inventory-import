@@ -421,7 +421,7 @@ const importing = ["ImportDeclaration", "ExportNamedDeclaration", "ExportAllDecl
 /**
  * What `source` says of the vocabulary's marks.
  *
- * **Example** (What source says of the vocabulary's marks)
+ * **Example** (Reading a file with a lone vocabulary import)
  *
  * ```ts
  * import { readOntologyTerms } from "./ontologyTermsCode.ts"

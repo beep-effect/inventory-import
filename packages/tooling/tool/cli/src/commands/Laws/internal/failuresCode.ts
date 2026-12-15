@@ -127,7 +127,7 @@ const browserFolders: ReadonlyArray<RegExp> = [
  *
  * **Details**
  *
- * A file whose code runs in the browser, by its folder (`browserFolders`).
+ * A path passes when at least one pattern in `browserFolders` matches it. `BrowserCode.is` gives the same test as a predicate.
  *
  * @category models
  */
@@ -156,7 +156,7 @@ export declare namespace BrowserCode {
 /**
  * True for a file whose code runs in the browser, by its folder.
  *
- * **Example** (True for a file whose code runs in the browser, by its folder)
+ * **Example** (Checking an atoms file in the client package)
  *
  * ```ts
  * import { isBrowserCode } from "./failuresCode.ts"

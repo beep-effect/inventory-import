@@ -194,7 +194,7 @@ const date = /\b20\d{2}-[01]\d-[0-3]\d\b/g
 /**
  * The people whose names a comment does not carry.
  *
- * @category getters
+ * @category constants
  */
 export const people: ReadonlyArray<string> = ["Benjamin"]
 

@@ -52,7 +52,7 @@ const groupBranch = /^gh-readonly-queue\/.+\/pr-\d+-([0-9a-f]{40})$/
  * digits at its end are the commit the group was built on, which holds main and the groups queued ahead of it. A name
  * with a shorter or upper-case hash, or one that only begins or ends like a group's, is no group's.
  *
- * @category converting
+ * @category getters
  */
 export const mergeGroupBase = (branch: string): O.Option<string> =>
   O.flatMap(Str.match(groupBranch)(branch), (found) => A.get(found, 1))

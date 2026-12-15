@@ -500,7 +500,7 @@ export const fenceModule = (input: {
 /**
  * The name of a fence's test: its example's title, and the line of the source its code starts on.
  *
- * @category converting
+ * @category formatting
  */
 export const testName = (fence: DocFence): string =>
   O.match(fence.title, {
@@ -513,7 +513,7 @@ export const testName = (fence: DocFence): string =>
  * assertions run as the test runs, and failing when one of the fence's `// =>` lines never ran (one in a function
  * never called, or under a guard that is false), so an assertion cannot pass by not running.
  *
- * @category converting
+ * @category formatting
  */
 export const collectorOf = (input: {
   readonly source: string
