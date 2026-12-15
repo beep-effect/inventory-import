@@ -43,6 +43,9 @@
     "apps/model/src/internal/rehearsalRestoreWorkflow.ts",
     "packages/foundation/ui-system/ui/test/support/renderButton.ts",
     "packages/infra/src/AgentRecord.stack.ts",
+    // Inventory.stack.ts passes these preview Worker entry points to Alchemy by path.
+    "packages/infra/src/AppLoader.main.ts",
+    "packages/infra/src/TestCatalogue.main.ts",
     "packages/infra/src/AuthTrialWorkflow.stack.ts",
     "packages/infra/src/InventoryPreview.stack.ts",
     "packages/review/test/support/RenderHook.ts",

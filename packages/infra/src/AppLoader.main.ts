@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import type {
@@ -62,8 +63,8 @@ const repositoryFor = (namespace: Bindings["APP_HISTORY"]): Pick<AppRepositorySh
           try: () => repo.readFile({ ref: version, path: "app.mjs" }),
           catch: unavailable
         })
-        if (blob === null) return yield* unavailable()
-        return yield* Effect.tryPromise({ try: () => blob.text(), catch: unavailable })
+        const content = yield* Effect.fromOption(O.fromNullishOr(blob), unavailable)
+        return yield* Effect.tryPromise({ try: () => content.text(), catch: unavailable })
       })
     )
 })
