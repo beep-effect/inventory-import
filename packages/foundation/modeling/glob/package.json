@@ -34,7 +34,7 @@
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
-    "minimatch": "11.0.8",
+    "minimatch": "11.0.13",
     "vitest": "catalog:"
   },
   "beep": {

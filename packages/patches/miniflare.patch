@@ -1,5 +1,5 @@
 Package: miniflare
-Applies-to: 5.20261207.1
+Applies-to: 5.20261208.1
 Upstream: not yet reported
 Why: When Durable Objects are inspected (`unsafeInspectDurableObjects`, which wrangler 4.171.0's `createTestHarness`
   turns on, or `unsafeLocalExplorer`), miniflare wraps each SQLite Durable Object class in a generated entry module
@@ -13,10 +13,10 @@ Remove-when: miniflare writes the wrapper entry with string export names (or quo
 Test: test/miniflare/01-string-named-durable-object-wrapper/StringNamedDurableObjectWrapper.test.ts
 
 diff --git a/dist/src/index.js b/dist/src/index.js
-index 45c7468..9fe05dd 100644
+index a339216..c409e4e 100644
 --- a/dist/src/index.js
 +++ b/dist/src/index.js
-@@ -45053,10 +45053,14 @@ function generateWrapperEntry(userEntryName, durableObjectClassNames) {
+@@ -106734,10 +106734,14 @@ function generateWrapperEntry(userEntryName, durableObjectClassNames) {
      `export * from "./${userEntryName}";`,
      `export default __mf_original__.default;`
    ];

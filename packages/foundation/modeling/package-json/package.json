@@ -42,7 +42,7 @@
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "@types/validate-npm-package-name": "4.0.2",
-    "validate-npm-package-name": "7.0.2",
+    "validate-npm-package-name": "8.0.0",
     "vitest": "catalog:"
   },
   "beep": {
