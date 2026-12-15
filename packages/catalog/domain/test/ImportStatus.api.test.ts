@@ -62,6 +62,7 @@ import type { DecidedBeforeTheConfirm } from "@inventory/catalog-domain/Review/R
 import type { GroupedAfter } from "@inventory/catalog-domain/Review/Review.rejection"
 import type { NotYourStep } from "@inventory/catalog-domain/Review/Review.rejection"
 import type { StepTaken } from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
@@ -155,6 +156,7 @@ const hosted = Effect.gen(function* () {
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
+      Layer.provide(suggestionPassTwins),
       Layer.provide(record),
       Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
       Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),

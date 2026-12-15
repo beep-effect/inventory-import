@@ -79,6 +79,7 @@ import type {
   NoLongerThere,
   PutBackSince
 } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { Member } from "@inventory/kernel/Member"
@@ -246,6 +247,7 @@ const hostedOn = Effect.fnUntraced(function* (
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
+      Layer.provide(suggestionPassTwins),
       Layer.provide(recordOf(removed)),
       Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
       Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),

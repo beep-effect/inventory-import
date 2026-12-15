@@ -73,6 +73,7 @@ import * as RowState from "@inventory/catalog-domain/Row/Row.state"
 import { NO_DECISION } from "@inventory/catalog-domain/Row/Row.state"
 import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
 import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
+import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { ActStandingFromUndoneAt } from "@inventory/catalog-domain/values/ActStanding.value"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { Level, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
@@ -410,7 +411,7 @@ export const story = Story.make(Catalog, {
     Layer.provide(NobodyAsked),
     Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
     Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
-    Layer.provide(draftRowsMemory)
+    Layer.provide(Layer.provideMerge(suggestionPassMemory, draftRowsMemory))
   )
 })
 type Step = Parameters<typeof story>[number]

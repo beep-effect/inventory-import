@@ -17,6 +17,7 @@
  * @packageDocumentation
  */
 
+import type * as Context from "effect/Context"
 import * as Layer from "effect/Layer"
 import type { WorkflowEngine } from "effect/workflow/WorkflowEngine"
 
@@ -25,6 +26,7 @@ import type * as Model from "@alchemy.run/domain/Model"
 
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 
+import type { CallAllowance } from "./Answer/CallAllowance.external.ts"
 import {
   AColumnCanBeMatched,
   AGroupBelongsToItsImportsOrganization,
@@ -90,6 +92,10 @@ import { DecidingGroup } from "./Review/DecidingGroup.decision.ts"
 import { Undoing } from "./Review/Undoing.decision.ts"
 import { UndoingGroup } from "./Review/UndoingGroup.decision.ts"
 import { Row } from "./Row/Row.aggregate.ts"
+import { SuggestOnAsk, SuggestOnAskLive } from "./Suggestion/SuggestOnAsk.policy.ts"
+import type { Suggester } from "./Suggestion/Suggester.external.ts"
+import { SuggestionPass, SuggestionPassLive } from "./Suggestion/SuggestionPass.saga.ts"
+import type { SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -113,8 +119,8 @@ export class Catalog extends Domain.Model(
     views: [ImportStatus],
     streams: [ImportActs],
     projections: [ItemRows, DraftRows, ImportBatches],
-    sagas: [CreateItems, TakeBackItems],
-    policies: [WriteOnConfirm, TakeBackItemsOnTakenBack],
+    sagas: [CreateItems, TakeBackItems, SuggestionPass],
+    policies: [WriteOnConfirm, TakeBackItemsOnTakenBack, SuggestOnAsk],
     queries: [
       ImportReview,
       MySteps,
@@ -151,7 +157,7 @@ export class Catalog extends Domain.Model(
       AnImportCanBeStaged,
       AColumnCanBeMatched,
       ASuggestionCanBeRecorded,
-  ASuggestionPassCanEnd,
+      ASuggestionPassCanEnd,
       AnImportCanBeConfirmed,
       AnImportsItemsCanBeWritten,
       AnImportCanBeTakenBack,
@@ -180,7 +186,9 @@ export class Catalog extends Domain.Model(
  * what each confirm and take-back did, which `ImportBatches` writes (`ImportBatchStore`) and the Result step's two
  * queries read (`ImportResultStore`), and what a take-back would do now, which `TakeBackPreview` reads
  * (`TakeBackPreviewStore`), and the Items page's reads of the rows `ItemRows` writes, which `ItemsPage`, `ItemFacets`
- * and `ItemsBySku` ask (`ItemPages`). A host gives these; the model gives the rest (its aggregates, views and streams)
+ * and `ItemsBySku` ask (`ItemPages`), and what a suggestion pass calls: where suggestions are kept (`SuggestionStore`),
+ * the model that suggests (`Suggester`) and the day's allowance of calls (`CallAllowance`), the last two declared as
+ * external systems. A host gives these; the model gives the rest (its aggregates, views and streams)
  * itself.
  * The HTTP handlers that stay have their own ports, `CatalogPorts` in `Catalog.ports.ts`, checked by `handlersOf`.
  *
@@ -196,6 +204,9 @@ export type CatalogModelPorts =
   | ImportResultStore
   | TakeBackPreviewStore
   | ItemPages
+  | SuggestionStore
+  | Context.Service.Identifier<typeof Suggester>
+  | Context.Service.Identifier<typeof CallAllowance>
 
 /**
  * What `Catalog.layer` asks of its handlers: the `toLayer` of each projection and query and the `validate` of each
@@ -246,5 +257,7 @@ export const CatalogHandlers: Layer.Layer<CatalogHandled, never, CatalogModelPor
     CreateItemsLive,
     WriteOnConfirmLive,
     TakeBackItemsLive,
-    TakeBackItemsOnTakenBackLive
+    TakeBackItemsOnTakenBackLive,
+    SuggestionPassLive,
+    SuggestOnAskLive
   )

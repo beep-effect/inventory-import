@@ -169,8 +169,6 @@ export const actingAs: {
    * ```
    */
   <A, E, R>(self: Effect.Effect<A, E, R>, actor: Actor): Effect.Effect<A, E, Exclude<R, CurrentActor>>
-} = dual(
-  2,
-  <A, E, R>(self: Effect.Effect<A, E, R>, actor: Actor): Effect.Effect<A, E, Exclude<R, CurrentActor>> =>
-    Effect.provideService(self, CurrentActor, actor)
+} = dual(2, <A, E, R>(self: Effect.Effect<A, E, R>, actor: Actor): Effect.Effect<A, E, Exclude<R, CurrentActor>> =>
+  Effect.provideService(self, CurrentActor, actor)
 )

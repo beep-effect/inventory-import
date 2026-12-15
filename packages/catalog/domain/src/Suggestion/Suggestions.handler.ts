@@ -18,6 +18,7 @@ import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
+import type { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
 import { SuggestionLine } from "@inventory/catalog-contract/Import/values/SuggestionLine.value"
 import { Suggestion, storedSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
@@ -30,27 +31,22 @@ import { CurrentActor } from "@inventory/kernel/Actor"
 import { asAgent } from "@inventory/kernel/Agent"
 /** The agent that suggests. It only proposes, and the most it may do is what an editor may do. */
 import { AgentRun } from "@inventory/kernel/AgentRun"
+import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { ActivityId } from "@inventory/kernel/Ids"
 import { ownValue } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import type { DisplayName } from "@inventory/kernel/Text"
 
 import { Actor } from "../Actor/Actor.context.ts"
+import type { ModelAnswered } from "../Answer/Answerer.port.ts"
 import { Answerer } from "../Answer/Answerer.port.ts"
 import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { AllowanceAnswer } from "../Answer/values/AllowanceAnswer.value.ts"
-import { ModelQuestion } from "../Answer/values/ModelQuestion.value.ts"
 import { $I } from "../internal/identity.ts"
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
-import type { SuggestSource } from "./Suggest.rules.ts"
-import {
-  ProposedSuggestion,
-  SuggestDigest,
-  answerByRules,
-  digest,
-  guard,
-  questions,
-  suggestLines
-} from "./Suggest.rules.ts"
+import type { SuggestDigest, SuggestSource } from "./Suggest.rules.ts"
+import { ProposedSuggestion, answerByRules, digest, guard, questions, suggestLines } from "./Suggest.rules.ts"
+import { suggestQuestion } from "./SuggestQuestion.rules.ts"
 import { SuggestionStore } from "./SuggestionStore.port.ts"
 import { StoreSuggestions } from "./values/StoreSuggestions.value.ts"
 import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
@@ -69,18 +65,6 @@ export const suggester = AgentRun.make({ agent: "Suggestions", maxRole: "editor"
  * @category combinators
  */
 export const asSuggester = (actor: Actor): Actor => Actor.make(Struct.assign(actor, { agent: O.some(suggester) }))
-
-// What the model is told. It picks and names; it is never asked to count or to rate itself.
-const system = A.join(
-  [
-    "You help a person review a spreadsheet of inventory items. You only suggest: a person accepts or rejects every suggestion, and nothing you say is stored as an item.",
-    "names: for each row in rowsWithoutName, a short name for the item taken from its description: the thing itself, in title case, without phrases like 'for general use'. Use only words the description has. Leave a row out when the description does not say what the item is.",
-    "categories: for each row in rowsWithoutCategory, the one value from the categories list that fits the item's name and description. Copy it exactly as written. Leave a row out when none clearly fits.",
-    "columns: for each field in fieldsWithoutColumn, the heading from unusedHeadings whose name and examples clearly hold that field. Copy the heading exactly. Leave a field out when no heading clearly fits: notes and comments are not a field.",
-    "Answer only for the row numbers, fields and headings you are given."
-  ],
-  "\n"
-)
 
 /**
  * Suggestions worked out before storage.
@@ -112,19 +96,23 @@ export declare namespace Proposed {
 }
 
 /**
- * Works out the suggestions for an import and stores nothing: the model's answer when one can be asked, the rules'
- * otherwise, each through the guard. `take` takes one call from the day's allowance and is run only when a model is
- * about to be asked; with no model nothing is taken. Whoever answered is in `answeredBy`, with the reason when it was
- * the rules.
+ * Works out the suggestions for an import and stores nothing, with the model and the allowance given as effects.
+ *
+ * **Details**
+ *
+ * The model's answer when one can be asked, the rules' otherwise, each through the guard. `take` takes one call from
+ * the day's allowance and is run only when `status` says a model is about to be asked; with no model nothing is
+ * taken. `ask` is the one call to the model. Whoever answered is in `answeredBy`, with the reason when it was the
+ * rules.
  *
  * @category programs
  */
-export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
+export const proposeWith = Effect.fn("Suggestions.proposeWith")(function* <R, R2>(input: {
   readonly source: SuggestSource
-  readonly fileName: string
+  readonly status: ModelAvailability
   readonly take: Effect.Effect<AllowanceAnswer, never, R>
-}): Effect.fn.Return<Proposed, never, R | Answerer> {
-  const answerer = yield* Answerer
+  readonly ask: (asked: SuggestDigest) => Effect.Effect<ModelAnswered<SuggestAnswer>, AiUnavailable, R2>
+}): Effect.fn.Return<Proposed, never, R | R2> {
   const asked = digest(input.source)
   const fallback = SuggestionFallback.cases
   if (questions(asked) === 0) {
@@ -135,7 +123,7 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
     })
   }
   // One call from the day's allowance, taken before the call is made, and only when there is a model to ask.
-  const call = ModelAvailability.is.On(answerer.status) ? yield* input.take : AllowanceAnswer.cases.Taken.make({})
+  const call = ModelAvailability.is.On(input.status) ? yield* input.take : AllowanceAnswer.cases.Taken.make({})
   const byRules = (cause: SuggestionFallback): Proposed => {
     const checked = guard({ source: input.source, answer: answerByRules(asked), by: suggestedByRule })
     return Proposed.make({
@@ -154,20 +142,7 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
     )
   }
   if (AllowanceAnswer.guards.Uncounted(call)) return byRules(fallback.AllowanceUnavailable.make({}))
-  const sent = yield* SuggestDigest.FromJson.encodeEffect(asked).pipe(
-    ownValue("Suggestions.propose: the question to the model did not encode")
-  )
-  const answer = yield* answerer
-    .ask(
-      ModelQuestion.make({
-        name: "suggest",
-        prompt: `What is open in the file "${input.fileName}":\n${sent}`,
-        system: O.some(system),
-        maxOutputTokens: O.some(2000)
-      }),
-      SuggestAnswer
-    )
-    .pipe(asAgent(suggester), Effect.result)
+  const answer = yield* Effect.result(input.ask(asked))
   if (Result.isFailure(answer)) return byRules(fallback.ModelFailed.make({ kind: answer.failure.kind }))
   const { value, answeredBy } = answer.success
   const checked = guard({ source: input.source, answer: value, by: suggestedByModel(answeredBy.model) })
@@ -177,6 +152,82 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
     lines: suggestLines({ made: checked.suggestions, refused: checked.refused.length, asked, by: "Model" })
   })
 })
+
+/**
+ * Works out the suggestions for an import through the `Answerer` port and stores nothing.
+ *
+ * **Details**
+ *
+ * `proposeWith`, asking the port's model as the suggestion agent. `take` takes one call from the day's allowance and
+ * is run only when a model is about to be asked.
+ *
+ * @category programs
+ */
+export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
+  readonly source: SuggestSource
+  readonly fileName: string
+  readonly take: Effect.Effect<AllowanceAnswer, never, R>
+}): Effect.fn.Return<Proposed, never, R | Answerer> {
+  const answerer = yield* Answerer
+  return yield* proposeWith({
+    source: input.source,
+    status: answerer.status,
+    take: input.take,
+    ask: (asked) =>
+      suggestQuestion({ fileName: input.fileName, asked }).pipe(
+        ownValue("Suggestions.propose: the question to the model did not encode"),
+        Effect.flatMap((question) => answerer.ask(question, SuggestAnswer)),
+        asAgent(suggester)
+      )
+  })
+})
+
+/**
+ * The one write of a request's suggestions: the suggestions with their ids, the fact, and the "AskedForSuggestions"
+ * line that names who asked, how many were made and who answered.
+ *
+ * **Details**
+ *
+ * The line names the suggestion agent, and says that nothing was changed: a suggestion is a proposal the person
+ * accepts or rejects.
+ *
+ * @category constructors
+ */
+export const suggestionsWrite = (input: {
+  readonly importId: ImportId
+  readonly fileName: string
+  readonly suggestions: ReadonlyArray<Suggestion>
+  readonly answeredBy: SuggestionAnswer
+  readonly auditId: ActivityId
+  readonly by: { readonly organizationId: OrganizationId; readonly id: MemberId; readonly name: DisplayName }
+  readonly createdAt: DateTime.Utc
+}): StoreSuggestions => {
+  const n = input.suggestions.length
+  const who = SuggestionAnswer.match(input.answeredBy, {
+    Model: (by) => by.model,
+    Rules: () => "the rules, with no model"
+  })
+  return StoreSuggestions.make({
+    draft: input.importId,
+    suggestions: input.suggestions,
+    fact: O.some(
+      SuggestionAnswer.match(input.answeredBy, {
+        Model: ({ model }) => ActivityFact.cases.SuggestionsByModel.make({ fileName: input.fileName, count: n, model }),
+        Rules: () => ActivityFact.cases.SuggestionsByRules.make({ fileName: input.fileName, count: n })
+      })
+    ),
+    audit: Activity.make({
+      id: input.auditId,
+      organizationId: input.by.organizationId,
+      actorId: input.by.id,
+      actorName: input.by.name,
+      action: "AskedForSuggestions",
+      detail: `${input.fileName}: ${n} ${n === 1 ? "suggestion" : "suggestions"} for the review, answered by ${who}; nothing was changed`,
+      agent: O.some(suggester.agent),
+      createdAt: input.createdAt
+    })
+  })
+}
 
 /** What a request for suggestions stored, who answered, what happened in lines, and the audit line it wrote. */
 class Suggested extends S.Opaque<Suggested, { readonly brand: unique symbol }>()(
@@ -234,32 +285,15 @@ export const suggest = Effect.fn("Suggestions.suggest")(function* (input: {
   )
   const id = yield* random.uuidV4()
   const createdAt = yield* DateTime.now
-  const n = suggestions.length
-  const who = SuggestionAnswer.match(proposed.answeredBy, {
-    Model: (by) => by.model,
-    Rules: () => "the rules, with no model"
-  })
   const made = yield* store.store(
-    StoreSuggestions.make({
-      draft: input.importId,
+    suggestionsWrite({
+      importId: input.importId,
+      fileName: input.fileName,
       suggestions,
-      fact: O.some(
-        SuggestionAnswer.match(proposed.answeredBy, {
-          Model: ({ model }) =>
-            ActivityFact.cases.SuggestionsByModel.make({ fileName: input.fileName, count: n, model }),
-          Rules: () => ActivityFact.cases.SuggestionsByRules.make({ fileName: input.fileName, count: n })
-        })
-      ),
-      audit: Activity.make({
-        id: ActivityId.make(id),
-        organizationId: actor.organizationId,
-        actorId: actor.id,
-        actorName: actor.name,
-        action: "AskedForSuggestions",
-        detail: `${input.fileName}: ${n} ${n === 1 ? "suggestion" : "suggestions"} for the review, answered by ${who}; nothing was changed`,
-        agent: O.some(suggester.agent),
-        createdAt
-      })
+      answeredBy: proposed.answeredBy,
+      auditId: ActivityId.make(id),
+      by: { organizationId: actor.organizationId, id: actor.id, name: actor.name },
+      createdAt
     })
   )
   return Suggested.make({

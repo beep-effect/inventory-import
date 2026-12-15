@@ -112,9 +112,8 @@ export declare namespace Event {
  *
  * @category combinators
  */
-export const evolve = evolveBy(
-  (s: ImportState.State, e: Event): ImportState.State =>
-    ImportState.guards.Open(s)
-      ? ImportState.Open.make(Struct.assign(s, { suggestions: s.suggestions + 1, passAt: e.pass }))
-      : s
+export const evolve = evolveBy((s: ImportState.State, e: Event): ImportState.State =>
+  ImportState.guards.Open(s)
+    ? ImportState.Open.make(Struct.assign(s, { suggestions: s.suggestions + 1, passAt: e.pass }))
+    : s
 )

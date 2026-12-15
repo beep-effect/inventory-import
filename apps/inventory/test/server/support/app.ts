@@ -85,6 +85,7 @@ import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memo
 import { ItemsBeforeTheModel } from "@inventory/catalog-domain/Item/ItemsBeforeTheModel.port"
 import { seedItems } from "@inventory/catalog-domain/Item/SeedItems.handler"
 import type { SeedTotals } from "@inventory/catalog-domain/Item/values/ItemBeforeTheModel.value"
+import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { ItemsBeforeTheModelD1 } from "@inventory/catalog-host/ItemsBeforeTheModelD1"
 import { AnswererOpenRouter } from "@inventory/catalog-host/Model"
 import { ModelAllowanceViaUsage } from "@inventory/catalog-host/ModelAllowance"
@@ -200,7 +201,7 @@ export const SignedOutAuth = BetterAuthTest.signedOut
  * place of the D1 stores the Worker and `bun run dev` write.
  */
 export const CatalogTwins = Layer.mergeAll(
-  draftRowsMemory,
+  Layer.provideMerge(suggestionPassMemory, draftRowsMemory),
   Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
   Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
 )

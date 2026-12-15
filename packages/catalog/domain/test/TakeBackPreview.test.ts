@@ -49,6 +49,7 @@ import type { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/value
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
+import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 
 import type { TakeBackPreview } from "../src/Import/TakeBackPreview.query.ts"
 import { columnsByHeading } from "./columnTexts.ts"
@@ -106,6 +107,7 @@ const ports = Layer.mergeAll(
   EveryoneStillIn,
   Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
   draftRowsMemory,
+  suggestionPassTwins,
   Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
 )
 

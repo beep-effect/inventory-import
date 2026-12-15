@@ -1,0 +1,238 @@
+/**
+ * Works out the suggestions one press asked for, in durable steps, and tells the import when it has ended.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as HashSet from "effect/HashSet"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Schedule from "effect/Schedule"
+import * as S from "effect/Schema"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as Activity from "effect/workflow/Activity"
+import type * as WorkflowEngine from "effect/workflow/WorkflowEngine"
+
+import * as Domain from "@alchemy.run/domain"
+import type { RuntimeContext } from "alchemy/RuntimeContext"
+
+import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
+import { SuggestionLine } from "@inventory/catalog-contract/Import/values/SuggestionLine.value"
+import { Suggestion, storedSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
+import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { ownValue } from "@inventory/kernel/Invariant"
+import { Role } from "@inventory/kernel/Role"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { DisplayName } from "@inventory/kernel/Text"
+
+import { Actor, actingAs } from "../Actor/Actor.context.ts"
+import { CallAllowance } from "../Answer/CallAllowance.external.ts"
+import { reviewDraft } from "../Draft/DraftReview.rules.ts"
+import { DraftStore } from "../Draft/DraftStore.port.ts"
+import { Import } from "../Import/Import.aggregate.ts"
+import * as EndSuggestionPass from "../Import/commands/EndSuggestionPass.command.ts"
+import { $I } from "../internal/identity.ts"
+import { stepDefect } from "../internal/stepDefect.ts"
+import { NotReady } from "../internal/stepRetry.ts"
+import { ImportKey } from "../values/ImportKey.id.ts"
+import { Suggester } from "./Suggester.external.ts"
+import { SuggestionStore } from "./SuggestionStore.port.ts"
+import { proposeWith, suggestionsWrite } from "./Suggestions.handler.ts"
+import { PassOutcome, PassOutcomeText } from "./values/PassOutcome.value.ts"
+
+// A step that did not reach the store is tried three times more, 2 s, 4 s and 8 s apart: the person is watching
+// "Suggesting fixes", so the pass gives up and says so well before a confirm's item writes would.
+const passSchedule: Schedule.Schedule<unknown, NotReady> = Schedule.max([
+  Schedule.exponential("2 seconds"),
+  Schedule.recurs(3)
+])
+
+/** What a pass worked out, before it is stored: the suggestions with their ids, and the line's id and time. */
+const Worked = S.Struct({
+  fileName: S.String,
+  suggestions: S.Array(Suggestion),
+  answeredBy: SuggestionAnswer,
+  lines: S.NonEmptyArray(SuggestionLine),
+  audit: ActivityId,
+  at: S.DateTimeUtcFromString
+})
+type Worked = typeof Worked.Type
+
+const result = {
+  outcome: PassOutcome.pipe(S.annotateKey({ description: "What the pass did" }))
+}
+
+/**
+ * Work out the suggestions one press asked for, and record on the import that the pass ended
+ *
+ * **Details**
+ *
+ * One run for one recorded suggestion: its key is the import's id and the place of that event in the import's
+ * history, so a redelivered event starts nothing twice. It acts as the member who pressed, with the role they had at
+ * the press.
+ *
+ * @category models
+ */
+export class SuggestionPass extends Domain.Saga(
+  "SuggestionPass",
+  {
+    key: S.String,
+    input: {
+      importId: ImportKey,
+      organizationId: S.String,
+      by: S.String.annotateKey({ description: "The member who pressed" }),
+      byName: S.String.annotateKey({ description: "Their display name at the press" }),
+      role: Role.pipe(S.annotateKey({ description: "Their role at the press" })),
+      pass: S.Int.annotateKey({ description: "The number of the suggestion whose pass this is" }),
+      opening: S.Int.annotateKey({ description: "The import's count of confirms at the press" })
+    },
+    result
+  },
+  $I.named("SuggestionPass", {
+    description: "Work out the suggestions one press asked for, and record on the import that the pass ended"
+  })
+) {}
+
+type Ran = S.Struct.Type<typeof result>
+type Steps = WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
+
+/**
+ * Take one call when a model will be asked, ask it, pass every answer through the guard, store what passes with one
+ * audit line, and end the pass on the import with what happened.
+ *
+ * **Details**
+ *
+ * Three steps, each recorded once: what was worked out (the model's answer is never asked for twice by a replay),
+ * the write, and the import's `EndSuggestionPass`. The call is taken under the run's key, so a step tried again takes
+ * no second call. With nothing open in the file, no model, a day that is used up or a model that fails, the rules
+ * answer and the lines say why. A store that is not reached after the step's tries ends the pass as `Failed`, with
+ * nothing made, so the person can ask again. A model proposes and never writes: nothing but suggestions and their
+ * line is stored.
+ *
+ * @category layers
+ */
+export const SuggestionPassLive = SuggestionPass.toLayer(
+  Effect.gen(function* () {
+    const imports = yield* Import
+    const drafts = yield* DraftStore
+    const store = yield* SuggestionStore
+    const model = yield* Suggester
+    const allowance = yield* CallAllowance
+    const random = yield* SecureRandom.SecureRandom
+    return Effect.fn("SuggestionPass.run")(function* ({
+      key,
+      importId,
+      organizationId,
+      by,
+      byName,
+      role,
+      pass,
+      opening
+    }): Effect.fn.Return<Ran, never, RuntimeContext | Steps> {
+      const actor = Actor.make({ organizationId, memberId: by, name: byName, role, agent: O.none() })
+      const who = O.all({ draft: ImportId.decodeOption(importId), name: DisplayName.decodeOption(byName) })
+      // What the pass proposes, with the ids it will be stored under: worked out once, whatever is replayed after.
+      const work = Effect.fn("SuggestionPass.work")(function* (): Effect.fn.Return<
+        Worked,
+        StorageUnavailable,
+        RuntimeContext
+      > {
+        const written = yield* drafts.read(importId)
+        const facts = yield* drafts.facts(importId)
+        const compared = yield* drafts.compared({ importId })
+        const { current } = reviewDraft({ written, facts, compared })
+        const fileName = O.match(written.start, { onNone: () => "", onSome: (start) => start.fileName })
+        const audit = ActivityId.make(yield* random.uuidV4())
+        const at = yield* DateTime.now
+        if (O.isNone(compared.table)) {
+          // No file is held for the import: there is nothing to ask about.
+          return {
+            fileName,
+            suggestions: [],
+            answeredBy: SuggestionAnswer.cases.Rules.make({ cause: SuggestionFallback.cases.NoQuestions.make({}) }),
+            lines: [SuggestionLine.cases.NoQuestions.make({})],
+            audit,
+            at
+          }
+        }
+        const status = yield* model.status()
+        const proposed = yield* proposeWith({
+          source: { table: compared.table.value, review: current, suggestions: compared.suggestions },
+          status: status.availability,
+          take: allowance.take({ organizationId, memberId: by, role, purpose: "Suggest", key: `suggest/${key}` }),
+          ask: (asked) => model.suggest({ fileName, asked })
+        })
+        const suggestions = yield* Effect.forEach(
+          proposed.suggestions,
+          (made) => Effect.map(random.uuidV4(), (id) => storedSuggestion({ id: SuggestionId.make(id), made })),
+          { concurrency: 1 }
+        )
+        return { fileName, suggestions, answeredBy: proposed.answeredBy, lines: proposed.lines, audit, at }
+      })
+      // The write, and how many of this pass's suggestions are stored after it: counted from what is stored, so a
+      // write tried again after it landed still says what the pass made.
+      const keep = Effect.fn("SuggestionPass.keep")(function* (
+        worked: Worked
+      ): Effect.fn.Return<number, StorageUnavailable> {
+        if (A.isReadonlyArrayEmpty(worked.suggestions) || O.isNone(who)) return 0
+        yield* store.store(
+          suggestionsWrite({
+            importId: who.value.draft,
+            fileName: worked.fileName,
+            suggestions: worked.suggestions,
+            answeredBy: worked.answeredBy,
+            auditId: worked.audit,
+            by: {
+              organizationId: OrganizationId.make(organizationId),
+              id: MemberId.make(by),
+              name: who.value.name
+            },
+            createdAt: worked.at
+          })
+        )
+        const stored = yield* store.list(who.value.draft, OrganizationId.make(organizationId))
+        const mine = HashSet.fromIterable(A.map(worked.suggestions, (suggestion) => suggestion.id))
+        return A.countBy(stored, (suggestion) => HashSet.has(mine, suggestion.id))
+      })
+      const worked = Activity.make({
+        name: "SuggestionPass.work",
+        success: Worked,
+        error: NotReady,
+        execute: work()
+      }).pipe(Activity.retry({ name: "SuggestionPass.work", schedule: passSchedule }))
+      const kept = (found: Worked): Effect.Effect<PassOutcome, NotReady, Steps> =>
+        Activity.make({
+          name: "SuggestionPass.keep",
+          success: S.Natural,
+          error: NotReady,
+          execute: keep(found)
+        }).pipe(
+          Activity.retry({ name: "SuggestionPass.keep", schedule: passSchedule }),
+          Effect.map((made) => PassOutcome.cases.Done.make({ made, answeredBy: found.answeredBy, lines: found.lines }))
+        )
+      const outcome = yield* worked.pipe(
+        Effect.flatMap(kept),
+        Effect.catch(() => Effect.succeed(PassOutcome.cases.Failed.make({})))
+      )
+      yield* Activity.make({
+        name: "SuggestionPass.ended",
+        execute: PassOutcomeText.encodeEffect(outcome).pipe(
+          ownValue("SuggestionPass.ended: the pass's outcome did not encode"),
+          Effect.flatMap((text) =>
+            imports.send(EndSuggestionPass.Command.make({ importId, pass, opening, outcome: text }), {
+              commandId: `suggestion-pass-ended/${key}`
+            })
+          ),
+          actingAs(actor),
+          stepDefect({ step: "SuggestionPass.ended", why: "the import refused the end of its own pass" })
+        )
+      })
+      return { outcome }
+    })
+  })
+).pipe(Layer.provide(SecureRandom.layerWebCrypto))
