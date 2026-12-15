@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e902a7b60790903f19148dd987332457d78f033e906c3a482f302dab325c1dbf",
+  "review_key": "similar-code:review:v1:e509c563e06d948e789e0a859cea7fbda175ff380349b7d1bc5e94d018c2f660",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "queryOf maps the address parameters onto ItemQuery in the domain's in-memory tests; costlyByName is the app slow test's fixed query (cost above 75, by name, page of 20). Test helpers in two packages; both only fill ItemQuery.make."
+}

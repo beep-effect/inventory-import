@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:288f571e1edab311d581a51c5dd31513899ddec6f87485ea5a81351773de416c",
+  "review_key": "similar-code:review:v1:4ce748405326e5dfec0ddeb71576af0ccefe3ad4ba6bdd37ea3e4038f4dc57e6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pageOfSku is the server's query for the one item an edit names (SKU equals, first page of ten, no sort); costlyByName is a slow test's fixture query (unit cost above 75, sorted by name, the given page of 20). Both only fill ItemQuery.make with different values."
+}

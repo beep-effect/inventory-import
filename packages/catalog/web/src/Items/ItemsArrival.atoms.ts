@@ -43,7 +43,8 @@ const reReadWhen = (watch: typeof arrived) =>
       get.subscribe(
         watch(id),
         (read) => {
-          if (AsyncResult.isSuccess(read)) invalidate([...catalogKeys.items, ...catalogKeys.itemFacets])
+          // The followed status ends after its one settled frame: asked once, when that frame is final.
+          if (AsyncResult.isSuccess(read) && !read.waiting) invalidate([...catalogKeys.items, ...catalogKeys.itemFacets])
         },
         { immediate: true }
       )
@@ -53,22 +54,20 @@ const reReadOnArrival = reReadWhen(arrived)
 const reReadOnLeaving = reReadWhen(left)
 
 /** What each followed import's follow is stopped with, so a second confirm of it follows from the start again. */
-const following = Atom.make(HashMap.empty<string, () => void>()).pipe(Atom.keepAlive)
+const following = Atom.make(HashMap.empty<ImportId, () => void>()).pipe(Atom.keepAlive)
 
-const follow = (input: {
-  readonly registry: AtomRegistry.AtomRegistry
-  readonly view: ImportView
-  readonly watch: typeof arrived
-  readonly follower: typeof reReadOnArrival
-}): void => {
-  const { registry, view, watch, follower } = input
-  // An import staged before the model has no status to follow: D1 wrote its items in one batch, already read.
-  if (view.legacyReview) return
-  O.map(HashMap.get(registry.get(following), view.id), (stop) => stop())
-  registry.refresh(watch(view.id))
-  const stop = registry.mount(follower(view.id))
-  registry.update(following, HashMap.set(view.id, stop))
-}
+/** A follow of one kind of settling: the program a confirm or a take-back calls with the view the server answered. */
+const followOf =
+  (kind: { readonly watch: typeof arrived; readonly follower: typeof reReadOnArrival }) =>
+  (input: { readonly registry: AtomRegistry.AtomRegistry; readonly view: ImportView }): void => {
+    const { registry, view } = input
+    // An import staged before the model has no status to follow: D1 wrote its items in one batch, already read.
+    if (view.legacyReview) return
+    registry.get(following).pipe(HashMap.get(view.id), O.map((stop) => stop()))
+    registry.refresh(kind.watch(view.id))
+    const stop = registry.mount(kind.follower(view.id))
+    registry.update(following, HashMap.set(view.id, stop))
+  }
 
 /**
  * After a confirm made in this tab: the Items page is asked once more when the import's last item is written.
@@ -87,10 +86,7 @@ const follow = (input: {
  *
  * @category programs
  */
-export const followItemsArriving = (input: {
-  readonly registry: AtomRegistry.AtomRegistry
-  readonly view: ImportView
-}): void => follow({ ...input, watch: arrived, follower: reReadOnArrival })
+export const followItemsArriving = followOf({ watch: arrived, follower: reReadOnArrival })
 
 /**
  * After a take-back made in this tab: the Items page is asked once more when the take-back's walk of the items is
@@ -98,7 +94,4 @@ export const followItemsArriving = (input: {
  *
  * @category programs
  */
-export const followItemsLeaving = (input: {
-  readonly registry: AtomRegistry.AtomRegistry
-  readonly view: ImportView
-}): void => follow({ ...input, watch: left, follower: reReadOnLeaving })
+export const followItemsLeaving = followOf({ watch: left, follower: reReadOnLeaving })
