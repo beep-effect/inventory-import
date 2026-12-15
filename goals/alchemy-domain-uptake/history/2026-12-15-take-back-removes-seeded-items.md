@@ -1,7 +1,7 @@
 ---
 type: History
 title: "Move 4: a take-back of an import staged before the model removes its seeded items, 2026-12-15"
-description: "After the old take-back of an import the model has no record of is written to D1, the site sends RemoveItem for each item the seed copied of it that D1 no longer holds, so the Items page shows what is stored; a changed record the take-back kept stays, and the seed run removes any copy whose removal was missed. A confirm that would replace an item an earlier import is still writing is refused until it is written."
+description: "After the old take-back of an import the model has no record of is written to D1, the site sends RemoveItem for each item the seed copied of it that D1 no longer holds, so the Items page shows what is stored; a changed record the take-back kept stays, and the seed run removes any copy whose removal was missed. A confirm that would replace an item an earlier import is still writing is refused until it is written, and a confirm carrying decisions of its own is refused."
 ---
 
 # Move 4: a take-back of an import staged before the model removes its seeded items
@@ -52,6 +52,18 @@ Nothing was run on the workstation (no local checks); hosted CI is the check.
   model, not yet seeded, is of no import the model holds and goes on as before. The in-memory app's twin is
   `ItemOriginsNone`.
 
+- **A confirm carrying decisions of its own.** From Benjamin's answer
+  [a confirm carrying choices is refused](../../../decisions/2026-12-15-a-confirm-carrying-choices-is-refused.md).
+  The model planned a confirm without the decisions in its `set` while D1's write saved and applied them, so D1 could
+  replace an item the model kept. `imports.commit` now refuses a confirm whose `set` or `clear` is not empty, right
+  after the role check and before anything is sent to the model or written, with `DecisionsInConfirm` (400, in
+  `CommitRejection`; the words in `ReviewFailure.DecisionsInConfirm`, English and Spanish: save each decision first,
+  then confirm again). The screen already sends both empty. The fields stay in `ConfirmRequest` (its property and
+  bounds tests generate them, and the store's `ConfirmWrite.unsaved` still carries the shape), and its description
+  says they are empty. Tests that chose a row inside the confirm now send it first: `savedBy`, or `savedIn` for an
+  import in a later opening (an act names the opening it was made in), on the model; `landed` on the twins; and by
+  SQL into `importDecision` for the 50,000-row file.
+
 ## Checked by
 
 These are tests, not proofs; no rule, lock entry or mutant changed.
@@ -73,6 +85,14 @@ These are tests, not proofs; no rule, lock entry or mutant changed.
 - `TakeBack.slow.test.ts`: the replacing tests wait for the first import's items before the second confirm, and the
   edits of the replaced item then find the model's item at the replacement's revision.
 
+- `ConfirmRevision.slow.test.ts`: on D1, a confirm on the newer picture carrying a decision Marcus had not sent is
+  refused with `DecisionsInConfirm`: no item, the import open at its revision with Dana's decision alone, no import on
+  the trail. Once the decision is sent as an act, the confirm of the newest picture writes both rows and 155 items.
+- `Endpoints.test.ts`: over the twins, a confirm that sets a row and one that clears a row are each refused with
+  `DecisionsInConfirm`, and the draft, its decisions and the stored items stay.
+- `MatchTakeBacks.test.ts`: a confirm that sets no row reads no `madeOn` key, even one ahead of the draft; one that
+  sets a row is refused before any key is read.
+
 ## Waits
 
 - A take-back whose removals did not reach the model (logged, counted `refused`) leaves those items on the Items page
@@ -86,3 +106,6 @@ These are tests, not proofs; no rule, lock entry or mutant changed.
 - An import the model holds whose items D1 wrote but the model never will has no rows in `ItemRows` and is not
   seeded. A confirm replacing those items is refused only while that import's state says its items are being
   written; otherwise it goes on and the model's write skips them, as before. Not seen in a test.
+- With `set` and `clear` refused, the handler's judgement of the decisions a confirm carries (`madeOn` read for the
+  rows it sets, `RevisionAhead` for one named ahead) is reached by no request. It is left in place; removing it, and
+  the fields, is a later change.

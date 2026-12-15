@@ -19,6 +19,7 @@ import type { RequestRejected } from "@beep/locale/RequestValidation"
 
 import type {
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   ImportNotFound,
   RevisionAhead,
@@ -55,6 +56,7 @@ layer(TypedApp)("suggestions for an import", (it) => {
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem

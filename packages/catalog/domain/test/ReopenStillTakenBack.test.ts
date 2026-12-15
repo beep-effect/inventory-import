@@ -26,6 +26,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftMoved,
   ImportNotFound,
   RevisionAhead,
@@ -105,6 +106,7 @@ describe("Reopen while the import is still being taken back", () => {
         | DraftBusy
         | ImportNotFound
         | RevisionAhead
+        | DecisionsInConfirm
         | AcceptsTakenBack
         | DraftMoved
         | ImportView
@@ -147,6 +149,7 @@ describe("Reopen while the import is still being taken back", () => {
         | DraftBusy
         | ImportNotFound
         | RevisionAhead
+        | DecisionsInConfirm
         | AcceptsTakenBack
         | DraftMoved
         | ImportView

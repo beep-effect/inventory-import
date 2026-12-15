@@ -51,10 +51,11 @@ import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payl
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
+  ImportNotFound as ViewNotFound,
   RevisionAhead,
-  UploadNotFound,
-  ImportNotFound as ViewNotFound
+  UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DownloadRequest, ReviewDownloadRequest } from "@inventory/catalog-contract/Import/Press.payload"
@@ -202,6 +203,7 @@ const confirmedThroughModel = Effect.fn("test.confirmedThroughModel")(function* 
   | AlreadyImported
   | DraftBusy
   | RevisionAhead
+  | DecisionsInConfirm
   | DraftMoved
   | AcceptsTakenBack
   | BadRequestProblem
@@ -354,6 +356,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
         | AlreadyImported
         | DraftBusy
         | RevisionAhead
+        | DecisionsInConfirm
         | DraftMoved
         | AcceptsTakenBack
         | BadRequestProblem
@@ -483,6 +486,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
         | AlreadyImported
         | DraftBusy
         | RevisionAhead
+        | DecisionsInConfirm
         | DraftMoved
         | AcceptsTakenBack
         | BadRequestProblem

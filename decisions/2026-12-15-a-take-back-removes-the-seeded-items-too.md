@@ -12,6 +12,10 @@ options:
 recommended: "Remove them too"
 answer: "Remove them too"
 decides: goals/alchemy-domain-uptake#4
+governs:
+  - apps/inventory/src/server/Models.service.ts#ImportCommandsOverCatalog
+  - apps/inventory/test/server/TakeBackSeeded.slow.test.ts
+  - packages/catalog/domain/src/Import/Imports.handler.ts#importsEndpoints
 ---
 
 **Decision:** items stored before the catalog model are copied into it once so the Items page shows them. When an

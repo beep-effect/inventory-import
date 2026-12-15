@@ -35,11 +35,12 @@ import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payl
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
+  ImportNotFound as ViewNotFound,
   RevisionAhead,
-  UploadNotFound,
-  ImportNotFound as ViewNotFound
+  UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -152,6 +153,7 @@ layer(TypedApp)("ImportBatches hosted on D1, beside today's confirm", (it) => {
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | BadRequestProblem
       | RequestRejected

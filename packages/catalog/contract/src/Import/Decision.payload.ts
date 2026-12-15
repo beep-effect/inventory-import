@@ -64,15 +64,17 @@ const madeOn = S.Record(RowKey, Revision)
   })
 
 /**
- * A confirm: the press's id, the last change and the digest its screen was shown, the draft's revision as the screen shows it, and the decisions made on that screen that are not saved yet (new or different in `set`, taken back in `clear`)
+ * A confirm: the press's id, the last change and the digest its screen was shown, and the draft's revision as the screen shows it. Its `set` and `clear` are empty: a confirm carrying decisions of its own is refused (`DecisionsInConfirm`), each is saved first
  *
  * **Details**
  *
  * What a confirm sends: the press's own id, the import's last change its screen had received and the digest of what
  * it was shown (`ImportView.press`), which the server names in the command it sends the catalog's model; and, for the
- * write that stays on D1 until the model writes the items, the revision of the draft its screen shows and the person's
- * own decisions that screen holds and the server has not been sent yet, with the revision those were made on. Never
- * anybody else's decision, and never one the screen did not show.
+ * write that stays on D1 until the model writes the items, the revision of the draft its screen shows. The person's
+ * decisions are each sent to the model as an act before the press; a confirm whose `set` or `clear` is not empty is
+ * refused before anything is sent or written.
+ *
+ * decision: 2026-12-15-a-confirm-carrying-choices-is-refused
  *
  * @category models
  */
@@ -108,7 +110,7 @@ export class ConfirmRequest extends S.Opaque<ConfirmRequest, { readonly brand: u
     .pipe(
       $I.annotate("ConfirmRequest", {
         description:
-          "A confirm: the press's id, the last change and the digest its screen was shown, the draft's revision as the screen shows it, and the decisions made on that screen that are not saved yet (new or different in `set`, taken back in `clear`)"
+          "A confirm: the press's id, the last change and the digest its screen was shown, and the draft's revision as the screen shows it. Its `set` and `clear` are empty: a confirm carrying decisions of its own is refused (`DecisionsInConfirm`), each is saved first"
       })
     )
 ) {

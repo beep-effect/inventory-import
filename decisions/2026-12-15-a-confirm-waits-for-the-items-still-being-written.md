@@ -13,6 +13,11 @@ options:
 recommended: "Refuse while still saving"
 answer: "Refuse while still saving"
 decides: goals/alchemy-domain-uptake#4
+governs:
+  - apps/inventory/src/server/Models.service.ts#ImportCommandsOverCatalog
+  - packages/catalog/domain/src/Confirm/ConfirmPress.rules.ts#prepareConfirm
+  - packages/catalog/domain/src/Import/Imports.handler.ts#importsEndpoints
+  - packages/catalog/domain/src/Item/ItemOrigins.port.ts#ItemOrigins
 ---
 
 **Decision:** the Items page reads the catalog model. A confirm can replace an item the model has no row for yet:

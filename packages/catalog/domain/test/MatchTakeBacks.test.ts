@@ -1,8 +1,8 @@
 /**
  * What a draft keeps of its matches' take-backs (every entry while the import is open, counted only by the rows it can
  * name), what a judgement read and whether it is still so, and that a `madeOn` key naming no row of the save is not
- * read, over the twins. What a match takes back is tested in the model's reader (`OutOfForce.test.ts`); the match is
- * the model's `MatchColumn`, so no case here sends one.
+ * read (a confirm sets none: one carrying a decision is refused), over the twins. What a match takes back is tested in
+ * the model's reader (`OutOfForce.test.ts`); the match is the model's `MatchColumn`, so no case here sends one.
  *
  * @packageDocumentation
  */
@@ -24,9 +24,10 @@ import type {
   AlreadyImported,
   DraftMoved,
   ImportNotFound,
+  RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
-import { AcceptsTakenBack, DraftBusy, RevisionAhead } from "@inventory/catalog-contract/Import/Import.rejection"
+import { AcceptsTakenBack, DecisionsInConfirm, DraftBusy } from "@inventory/catalog-contract/Import/Import.rejection"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -98,6 +99,7 @@ const seeded = Effect.fn("seeded")(function* (table: StagedTable): Effect.fn.Ret
   | ImportNotFound
   | Cause.NoSuchElementError
   | RevisionAhead
+  | DecisionsInConfirm
   | UploadNotFound
   | StorageUnavailable,
   Effect.Services<typeof importsEndpoints>
@@ -120,7 +122,7 @@ const seeded = Effect.fn("seeded")(function* (table: StagedTable): Effect.fn.Ret
 describe("a madeOn key that names no row of the confirm", () => {
   layer(App)("is not read", (it) => {
     it.effect(
-      "a confirm is judged on the rows it sets only, and not refused for a key beside them",
+      "a confirm sets no row, so no key is read; one that sets a row is refused before its keys are",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         | FileProblem
@@ -131,6 +133,7 @@ describe("a madeOn key that names no row of the confirm", () => {
         | ImportNotFound
         | ImportView
         | RevisionAhead
+        | DecisionsInConfirm
         | AcceptsTakenBack
         | DraftMoved
         | Cause.NoSuchElementError
@@ -138,7 +141,7 @@ describe("a madeOn key that names no row of the confirm", () => {
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const { imports, view, params } = yield* seeded(reviewed)
-        const set = flags({ "row-2": { out: true } })
+        // It sets no row (its decisions were saved before it), so no key of its `madeOn` is read, even one ahead.
         const confirmed = yield* imports
           .commit({
             params,
@@ -146,8 +149,8 @@ describe("a madeOn key that names no row of the confirm", () => {
               {
                 ...confirmPress(),
                 revision: view.revision,
-                madeOn: { "row-2": view.revision, "not-a-row": 999_999 },
-                set,
+                madeOn: { "row-2": 999_999, "not-a-row": 999_999 },
+                set: {},
                 clear: []
               },
               { disableChecks: true }
@@ -155,20 +158,26 @@ describe("a madeOn key that names no row of the confirm", () => {
           })
           .pipe(as(marcus))
         expect(confirmed.status).toBe("Imported")
-        // A row it does set, named on a revision the draft has not reached, is still refused.
+        // One that sets a row is refused before any key is read: the decision is saved first.
         const { params: other, view: otherView } = yield* seeded(reviewed)
-        const ahead = yield* Effect.flip(
+        const carried = yield* Effect.flip(
           imports
             .commit({
               params: other,
               payload: ConfirmRequest.make(
-                { ...confirmPress(), revision: otherView.revision, madeOn: { "row-2": 999_999 }, set, clear: [] },
+                {
+                  ...confirmPress(),
+                  revision: otherView.revision,
+                  madeOn: { "row-2": 999_999 },
+                  set: flags({ "row-2": { out: true } }),
+                  clear: []
+                },
                 { disableChecks: true }
               )
             })
             .pipe(as(marcus))
         )
-        expect(RevisionAhead.is(ahead)).toBe(true)
+        expect(DecisionsInConfirm.is(carried)).toBe(true)
       })
     )
   })

@@ -21,6 +21,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportKept,
@@ -62,6 +63,7 @@ layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it)
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem

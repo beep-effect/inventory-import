@@ -36,6 +36,7 @@ import type { ImportKept, UploadNotFound } from "@inventory/catalog-contract/Imp
 import {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
@@ -252,6 +253,7 @@ describe("an import, over the twins", () => {
         | DraftBusy
         | ImportNotFound
         | RevisionAhead
+        | DecisionsInConfirm
         | AcceptsTakenBack
         | DraftMoved
         | StorageUnavailable,
@@ -409,9 +411,10 @@ describe("an import, over the twins", () => {
         void,
         | Effect.Error<ReturnType<typeof stage>>
         | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
+        | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["get"]>>
         | Effect.Error<ReturnType<Effect.Success<typeof itemsEndpoints>["edit"]>>
         | StorageUnavailable,
-        Effect.Services<typeof importsEndpoints | typeof itemsEndpoints | typeof stage> | ImportStore
+        Effect.Services<typeof importsEndpoints | typeof itemsEndpoints | typeof stage> | ImportStore | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
         const items = yield* itemsEndpoints
@@ -444,17 +447,19 @@ describe("an import, over the twins", () => {
             ]
           })
         ).pipe(as(marcus))
+        // Replace is saved before the press, as a decision of its own: a confirm carrying one is refused.
+        yield* landed({
+          memory: yield* CatalogMemoryRef,
+          id: second.id,
+          row: "row-2",
+          decision: RowDecision.fromFlags({ stored: "Replace" })
+        })
+        const chosen = yield* imports.get({ params: { id: second.id }, query: { row: [] } }).pipe(as(marcus))
         const confirmed = yield* imports
           .commit({
             params: { id: second.id },
             payload: ConfirmRequest.make(
-              {
-                ...confirmPress(),
-                revision: second.revision,
-                madeOn: { "row-2": second.revision },
-                set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) },
-                clear: []
-              },
+              { ...confirmPress(), ...none, revision: chosen.revision, madeOn: {} },
               { disableChecks: true }
             )
           })
@@ -485,6 +490,48 @@ describe("an import, over the twins", () => {
         expect(bothEdited).toEqual(TakeBackCounts.make({ kept: 1, keptReplaced: 1 }))
         const otherOrganization = yield* store.takeBackCounts(second.id, elena.organizationId)
         expect(otherOrganization).toEqual(TakeBackCounts.make({ kept: 0, keptReplaced: 0 }))
+      })
+    )
+  })
+
+  layer(App)("a confirm carrying decisions of its own", (it) => {
+    it.effect(
+      "is refused, whether it sets a row or clears one, and writes nothing: the draft, its decisions and Items stay",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | Effect.Error<ReturnType<typeof stage>>
+        | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
+        | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["get"]>>
+        | StorageUnavailable,
+        Effect.Services<typeof importsEndpoints | typeof stage> | CatalogMemoryRef | ImportStore
+      > {
+        const imports = yield* importsEndpoints
+        const staged = yield* stage(tableOf({ fileName: "carried.csv", lines: fiveLines })).pipe(as(marcus))
+        yield* landed({
+          memory: yield* CatalogMemoryRef,
+          id: staged.id,
+          row: "row-3",
+          decision: RowDecision.fromFlags({ out: true })
+        })
+        const read = yield* imports.get({ params: { id: staged.id }, query: { row: [] } }).pipe(as(marcus))
+        const carrying = (choices: { readonly set: ConfirmRequest["set"]; readonly clear: ReadonlyArray<string> }) =>
+          imports
+            .commit({
+              params: { id: staged.id },
+              payload: ConfirmRequest.make(
+                { ...confirmPress(), ...choices, revision: read.revision, madeOn: {} },
+                { disableChecks: true }
+              )
+            })
+            .pipe(as(marcus))
+        yield* refusedAs(
+          carrying({ set: { "row-2": RowDecision.fromFlags({ out: true }) }, clear: [] }),
+          DecisionsInConfirm
+        )
+        yield* refusedAs(carrying({ set: {}, clear: ["row-3"] }), DecisionsInConfirm)
+        const after = yield* imports.get({ params: { id: staged.id }, query: { row: [] } }).pipe(as(marcus))
+        expect([after.status, after.revision, R.keys(after.decisions)]).toEqual(["Open", read.revision, ["row-3"]])
+        expect((yield* storedOfActor().pipe(as(marcus))).length).toBe(0)
       })
     )
   })

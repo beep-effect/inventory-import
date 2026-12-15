@@ -44,6 +44,7 @@ import {
 import {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportKept,
@@ -1423,6 +1424,7 @@ export const importsEndpoints = Effect.gen(function* () {
     ImportView,
     | AcceptsTakenBack
     | AlreadyImported
+    | DecisionsInConfirm
     | DraftBusy
     | DraftMoved
     | Forbidden
@@ -1432,6 +1434,12 @@ export const importsEndpoints = Effect.gen(function* () {
     CurrentActor | ReaderLocale
   > {
     const actor = yield* requireRole("editor")
+    // A confirm carries no decisions of its own: each is saved first, so the catalog's model plans the confirm from the
+    // same decisions D1 writes. One that carries some is refused before anything is sent or written.
+    // decision: 2026-12-15-a-confirm-carrying-choices-is-refused
+    if (A.isReadonlyArrayNonEmpty(R.keys(payload.set)) || A.isReadonlyArrayNonEmpty(payload.clear)) {
+      return yield* DecisionsInConfirm.make({ detail: failure.DecisionsInConfirm.make({}) })
+    }
     const stamp = stampFor((yield* ReaderLocale).reader.tag)
     const tried = yield* Ref.make<ReadonlyArray<ConfirmId>>([])
     // The line carries the press's id as its own, so a later press can know this one failed and nothing of it was

@@ -1,11 +1,13 @@
 /**
- * Checks that a stale Confirm writes neither items nor the reviewer's pending row changes. When two presses
- * name the same revision, D1 writes only the press the model recorded. The other press receives the
- * already-imported response. Each case exercises the handlers and SQL against a fresh D1 database.
+ * Checks that a stale Confirm writes neither items nor the reviewer's pending row changes, and that a Confirm carrying
+ * decisions of its own is refused and writes nothing. When two presses name the same revision, D1 writes only the
+ * press the model recorded. The other press receives the already-imported response. Each case exercises the handlers
+ * and SQL against a fresh D1 database.
  *
  * **Details**
  *
  * decision: 2026-11-30-of-two-confirms-at-once-only-the-model-s-press-is-written
+ * decision: 2026-12-15-a-confirm-carrying-choices-is-refused
  *
  * @packageDocumentation
  */
@@ -41,7 +43,12 @@ import type {
   RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
-import { AlreadyImported, DraftBusy, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
+import {
+  AlreadyImported,
+  DecisionsInConfirm,
+  DraftBusy,
+  DraftMoved
+} from "@inventory/catalog-contract/Import/Import.rejection"
 import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -76,7 +83,7 @@ const undoUnit = { "row-18": RowDecision.fromFlags({ reverted: ["uom"] }) }
 
 layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
   it.effect(
-    "made on an older picture it is refused and writes nothing; made again on the newer one it writes, unsent rows too",
+    "made on an older picture it is refused and writes nothing; carrying a decision of its own it is refused and writes nothing; made on the newest picture it writes every saved row",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | S.SchemaError
@@ -90,6 +97,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
@@ -106,53 +114,60 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([messy], "items_messy.csv")) }).pipe(marcus)
       const params = { id: staged.id }
-      // Dana decides a row Marcus's screen has not shown: the import's record moves on by one act.
-      const theirs = yield* savedBy({ who: Members.dana, id: staged.id, set: acceptComma })
-      expect(theirs).toBe(1)
-
-      // Marcus confirms the picture he has, with a decision of his own he had not sent yet.
-      const refused = yield* Effect.flip(
+      const confirmOf = (view: ImportView, set: ConfirmRequest["set"]) =>
         client.imports
           .commit({
             params,
             payload: ConfirmRequest.make({
-              ...pressed(staged),
-              revision: staged.revision,
-              madeOn: R.map(undoUnit, () => staged.revision),
-              set: undoUnit,
-              clear: ["row-55"]
+              ...pressed(view),
+              revision: view.revision,
+              madeOn: R.map(set, () => view.revision),
+              set,
+              clear: []
             })
           })
           .pipe(marcus)
-      )
-      expect(DraftMoved.is(refused) ? refused.revision : refused).toBe(staged.revision)
-      // Nothing was written: no item, the import open where Dana left it, her decision there and his not.
-      expect((yield* storedItems("org_prairie")).length).toBe(0)
-      const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
-      expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", staged.revision, ["row-55"]])
-      const trail = yield* client.activity.recent().pipe(marcus)
-      expect(A.filter(trail, (line) => line.action === "ImportedItems")).toEqual([])
+      // Nothing written: no item, the import open, the decisions `rows` there and no other, no import on the trail.
+      const nothingWritten = Effect.fnUntraced(function* (rows: ReadonlyArray<string>): Effect.fn.Return<
+        ImportView,
+        | Effect.Error<ReturnType<typeof storedItems>>
+        | Effect.Error<ReturnType<typeof client.imports.get>>
+        | Effect.Error<ReturnType<typeof client.activity.recent>>,
+        // literal-case: HttpApi group names.
+        ImportStore | TestApiNeeds<"activity" | "imports" | "items">
+      > {
+        expect((yield* storedItems("org_prairie")).length).toBe(0)
+        const open = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
+        expect([open.status, open.revision, R.keys(open.decisions)]).toEqual(["Open", staged.revision, rows])
+        const trail = yield* client.activity.recent().pipe(marcus)
+        expect(A.filter(trail, (line) => line.action === "ImportedItems")).toEqual([])
+        return open
+      })
+      // Dana decides a row Marcus's screen has not shown: the import's record moves on by one act.
+      const theirs = yield* savedBy({ who: Members.dana, id: staged.id, set: acceptComma })
+      expect(theirs).toBe(1)
 
-      // He has the newer picture now and confirms it: her row and his are both in what is written.
-      const confirmed = yield* client.imports
-        .commit({
-          params,
-          payload: ConfirmRequest.make({
-            ...pressed(still),
-            revision: still.revision,
-            madeOn: R.map(undoUnit, () => still.revision),
-            set: undoUnit,
-            clear: []
-          })
-        })
-        .pipe(marcus)
+      // Marcus confirms the picture he has: it is refused as moved on.
+      const refused = yield* Effect.flip(confirmOf(staged, {}))
+      expect(DraftMoved.is(refused) ? refused.revision : refused).toBe(staged.revision)
+      const still = yield* nothingWritten(["row-55"])
+
+      // On the newer picture he confirms with a decision of his own he had not sent: refused, it is saved first.
+      const carried = yield* Effect.flip(confirmOf(still, undoUnit))
+      expect(DecisionsInConfirm.is(carried)).toBe(true)
+      yield* nothingWritten(["row-55"])
+
+      // He sends his decision as the screen sends an act, reads the picture with it and confirms that: both rows go in.
+      yield* savedBy({ who: Members.marcus, id: staged.id, set: undoUnit })
+      const newest = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
+      const confirmed = yield* confirmOf(newest, {})
       const resultOption = confirmed.result
       assertTrue(O.isSome(resultOption), "expected result to be present")
       const result = resultOption.value
       expect([confirmed.status, result.created, result.notImported]).toEqual(["Imported", 155, 45])
       expect(A.sort(R.keys(confirmed.decisions), Order.String)).toEqual(["row-18", "row-55"])
       // One revision on, so the confirmed import is never taken for the open one it was made from.
-      expect(confirmed.revision).toBe(still.revision + 1)
+      expect(confirmed.revision).toBe(newest.revision + 1)
       expect((yield* storedItems("org_prairie")).length).toBe(155)
     })
   )
@@ -171,6 +186,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
@@ -337,6 +353,7 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
@@ -392,6 +409,7 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem

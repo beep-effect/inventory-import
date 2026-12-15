@@ -223,6 +223,53 @@ export declare namespace RevisionAhead {
 }
 
 /**
+ * A confirm carried decisions of its own (`set` or `clear` not empty). Nothing was written: each decision is saved first
+ *
+ * **Details**
+ *
+ * A confirm carried decisions in its own request: rows decided (`set`) or decisions taken back (`clear`). The
+ * catalog's model plans a confirm from the decisions it has recorded, so a decision that travels only with the confirm
+ * would be written by today's write and not by the model's. The screen saves each decision as it is made and sends
+ * none with its confirm; a caller that does is refused before anything is sent or written, and saves the decisions
+ * first.
+ *
+ * @category errors
+ */
+export class DecisionsInConfirm extends S.TaggedError<DecisionsInConfirm, { readonly brand: unique symbol }>(
+  $I.id("DecisionsInConfirm")
+)(
+  "DecisionsInConfirm",
+  { detail: ReviewFailure.cases.DecisionsInConfirm },
+  {
+    description:
+      "A confirm carried decisions of its own (`set` or `clear` not empty). Nothing was written: each decision is saved first",
+    httpApiStatus: 400
+  }
+) {
+  /** The English shown by existing callers after decoding the failure. */
+  get reason(): string {
+    return englishFailure(this.detail)
+  }
+  /** A refusal: one Info line naming who was refused what, with no stack. */
+  override get [ErrorReporter.severity](): LogLevel.Severity {
+    return "Info"
+  }
+
+  static readonly is = S.is(this)
+}
+export declare namespace DecisionsInConfirm {
+  /**
+   * `DecisionsInConfirm` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "DecisionsInConfirm"
+    readonly detail: Extract<ReviewFailure.Encoded, { readonly _tag: "DecisionsInConfirm" }>
+  }
+}
+
+/**
  * What the request was worked out against kept changing under every try: the import (a column matched, or, for a save of rows that waited, any save), or the stored items, created rows or suggestions its judgement read. Nothing was written; `reason` says which
  *
  * **Details**
@@ -493,6 +540,7 @@ export const CommitRejection = S.Union([
   DraftMoved,
   AcceptsTakenBack,
   RevisionAhead,
+  DecisionsInConfirm,
   DraftBusy
 ]).pipe($I.annotate("CommitRejection", { description: "Why a confirm is refused" }), S.toTaggedUnion("_tag"))
 export type CommitRejection = typeof CommitRejection.Type
@@ -509,6 +557,7 @@ export declare namespace CommitRejection {
     | DraftMoved.Encoded
     | AcceptsTakenBack.Encoded
     | RevisionAhead.Encoded
+    | DecisionsInConfirm.Encoded
     | DraftBusy.Encoded
 }
 

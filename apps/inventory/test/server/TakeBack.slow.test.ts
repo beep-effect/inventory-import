@@ -28,6 +28,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
@@ -62,7 +63,7 @@ import { stage } from "./support/files.ts"
 import * as Members from "./support/members.ts"
 import { itemsTakenBack, itemsWritten, recorded } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
-import { savedBy } from "./support/saved.ts"
+import { savedBy, savedIn } from "./support/saved.ts"
 import { pageIdOf, storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
@@ -81,6 +82,7 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
@@ -120,15 +122,23 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       ])
       // Opened again, one answer given (the decimal comma on row 55), confirmed again: one more item.
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
-      const reopened = yield* client.imports.reopen({ params }).pipe(marcus)
+      yield* client.imports.reopen({ params }).pipe(marcus)
+      // The answer is sent as the screen sends an act, in the import's second opening, before the press.
+      yield* savedIn({
+        who: Members.marcus,
+        id: staged.id,
+        set: { "row-55": RowDecision.fromFlags({ accepted: ["unitCost"] }) },
+        opening: 1
+      })
+      const answered = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       const second = yield* client.imports
         .commit({
           params,
           payload: ConfirmRequest.make({
-            ...pressed(reopened),
-            revision: reopened.revision,
-            madeOn: { "row-55": reopened.revision },
-            set: { "row-55": RowDecision.fromFlags({ accepted: ["unitCost"] }) },
+            ...pressed(answered),
+            revision: answered.revision,
+            madeOn: {},
+            set: {},
             clear: []
           })
         })
@@ -190,6 +200,7 @@ layer(TypedApp)("vendor cost from the file to Items", (it) => {
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
@@ -270,9 +281,7 @@ const importWithReplacement = Effect.fn("test.importWithReplacement")(function* 
   expect(copy).not.toBe(source)
   const second = yield* upload({ client, table: yield* stage(new File([copy], "items_changed.csv")) }).pipe(marcus)
   // Replace is chosen as the screen chooses it, an act sent to the model before the press, and the press names the
-  // review that act made. A choice sent only with the confirm (`set`) is saved by D1's write alone, after the model has
-  // staged its plan without it: D1 then replaces the item and the model keeps the first import's, so the Items page
-  // refuses every edit of it as changed by someone else.
+  // review that act made. A confirm carrying a choice of its own (`set`) is refused: the choice is saved first.
   yield* savedBy({ who: Members.marcus, id: second.id, set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) } })
   const chosen = yield* client.imports.get({ query: { row: [] }, params: { id: second.id } }).pipe(marcus)
   const replaced = yield* client.imports
@@ -310,6 +319,7 @@ layer(TypedApp)("a take-back of an import that replaced a stored item", (it) => 
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
@@ -378,6 +388,7 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | ItemNotFound
@@ -562,6 +573,7 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | ItemNotFound
@@ -661,6 +673,7 @@ layer(TypedApp)("a take-back walked by the catalog's model (catalog-22)", (it) =
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
@@ -727,6 +740,7 @@ layer(TypedApp)(
         | AlreadyImported
         | DraftBusy
         | RevisionAhead
+        | DecisionsInConfirm
         | DraftMoved
         | AcceptsTakenBack
         | ItemNotFound
