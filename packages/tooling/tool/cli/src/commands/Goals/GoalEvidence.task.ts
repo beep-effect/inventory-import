@@ -74,22 +74,31 @@ const latest = Effect.fn("GoalEvidence.latest")(function* (): Effect.fn.Return<W
   const { jobs } = yield* evidenceSource.jobs(raw).pipe(Effect.mapError(RepoError.fromGhCodecError(runner)))
   const matches = A.filter(
     jobs,
-    (job) => job.name === "Domain verification" && job.run_id === id && job.head_sha === head_sha
+    (job) =>
+      job.name === "Domain verification" &&
+      job.run_id === id &&
+      job.run_attempt === run_attempt &&
+      job.head_sha === head_sha
   )
   const found = A.head(matches)
   if (O.isNone(found) || matches.length !== 1)
     return yield* invalid(`${runner} has no unique Domain verification job for ${head_sha}`)
   const job = found.value
-  const full = O.exists(job.steps, (steps) =>
-    A.some(steps, (item) => item.name === "Check every domain" && O.contains(item.conclusion, "success"))
+  const checks = A.filter(
+    O.getOrElse(job.steps, () => []),
+    (item) => item.name === "Check every domain"
   )
+  const full = checks.length === 1 && A.every(checks, (item) => O.contains(item.conclusion, "success"))
   const result = O.match(job.conclusion, { onNone: () => "unknown", onSome: (value) => value })
   return {
     runner,
     source: head_sha,
     reference: job.html_url,
     result,
-    problems: full && result === "success" ? [] : [`full domain verification did not pass (${result})`]
+    problems:
+      full && result === "success"
+        ? []
+        : [`full domain verification did not pass (job ${result}, ${checks.length} matching steps)`]
   }
 })
 

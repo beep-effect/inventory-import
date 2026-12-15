@@ -56,9 +56,13 @@ const hosted = (source: string) => ({
       name: "Domain verification",
       head_sha: source,
       run_id: 7,
+      run_attempt: 2,
       html_url: "https://github.com/example/repo/actions/runs/7/job/8",
       conclusion: "success",
-      steps: [{ name: "Check every domain", conclusion: "success" }]
+      steps: [
+        { name: "The main this run tested, ", conclusion: "success" },
+        { name: "Check every domain", conclusion: "success" }
+      ]
     }
   ]
 })
@@ -102,6 +106,27 @@ const verdictOf = (slug: string) => (input: ReturnType<typeof hosted>) =>
 
 const price = verdictOf("price")
 const complete = "out: goals/price: complete"
+
+it.effect("rejects a job from another attempt and a skipped full step with a successful namesake", () =>
+  inGitTree(
+    tree,
+    Effect.gen(function* () {
+      const run = hosted(yield* head)
+      const padded = A.map(run.jobs, (job) => ({
+        ...job,
+        steps: [{ name: "Check every domain ", conclusion: "success" }]
+      }))
+      expect(yield* price({ ...run, jobs: padded })).toContain("did not pass")
+      const earlier = A.map(run.jobs, (job) => ({ ...job, run_attempt: 1 }))
+      expect(yield* price({ ...run, jobs: earlier })).toContain("no unique Domain verification job")
+      const ambiguous = A.map(run.jobs, (job) => ({
+        ...job,
+        steps: [...job.steps, { name: "Check every domain", conclusion: "skipped" }]
+      }))
+      expect(yield* price({ ...run, jobs: ambiguous })).toContain("did not pass")
+    })
+  )
+)
 
 it.effect(
   "distinguishes a recorded run from a scoped manual observation and refuses missing, failed, unrelated and unavailable runs",

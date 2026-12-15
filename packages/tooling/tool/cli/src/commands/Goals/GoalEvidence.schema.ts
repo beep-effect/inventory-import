@@ -96,14 +96,15 @@ class GoalRun extends S.Opaque<GoalRun, { readonly brand: unique symbol }>()(
 const conclusion = S.OptionFromNullOr(S.String)
 class GoalJob extends S.Opaque<GoalJob, { readonly brand: unique symbol }>()(
   S.Struct({
-    name: text.annotateKey({ description: "Job name" }),
+    name: S.String.annotateKey({ description: "Job name as reported by GitHub" }),
     run_id: number.annotateKey({ description: "Run containing this job" }),
+    run_attempt: number.annotateKey({ description: "Attempt that executed this job" }),
     head_sha: sha.annotateKey({ description: "Revision the job tested" }),
     html_url: S.URLFromString.annotateKey({ description: "Permanent link to this job" }),
     conclusion: conclusion.annotateKey({ description: "Job result" }),
     steps: S.Array(
       S.Struct({
-        name: text.annotateKey({ description: "Workflow step name" }),
+        name: S.String.annotateKey({ description: "Workflow step name as reported by GitHub" }),
         conclusion: conclusion.annotateKey({ description: "Step result" })
       })
     ).pipe(S.annotateKey({ description: "Steps actually executed by the runner" }), S.OptionFromOptionalKey)
