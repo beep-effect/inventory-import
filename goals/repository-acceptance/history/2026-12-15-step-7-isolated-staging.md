@@ -6,6 +6,8 @@ description: Fresh checkout and hosted checks for the first main candidate after
 
 # Step 7 on isolated staging
 
+This rerun follows the [December 5 rating](2026-12-05-step-7-independent-rerating.md), which left release confidence open.
+
 ## Fresh checkout
 
 I fetched main and checked out `ed47fc9d468499cd6f2b4ee72561e64d37d1437d` detached in a fresh
