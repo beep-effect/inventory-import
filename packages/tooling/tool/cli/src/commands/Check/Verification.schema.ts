@@ -17,6 +17,10 @@ import { MutantKey } from "../Mutants/Mutants.schema.ts"
 const sentence = S.NonEmptyString.check(S.isTrimmed())
 
 /**
+ * A behavior and the test that exhibits it
+ *
+ * **Details**
+ *
  * One counterexample, its executable test case and the inputs that can invalidate it.
  *
  * @category models
@@ -49,6 +53,10 @@ export declare namespace VerificationObligation {
 }
 
 /**
+ * The executable requirements of an enrolled package
+ *
+ * **Details**
+ *
  * The obligations every enrolled domain supplies. Omitting a field fails decoding before any test runs.
  *
  * @category models
@@ -81,6 +89,10 @@ export declare namespace VerificationDomain {
 }
 
 /**
+ * The workspaces that owe domain checks
+ *
+ * **Details**
+ *
  * The independent list of packages to inventory, so deleting a package's requirements cannot silently drop coverage.
  *
  * @category models

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:61feeddc1525e4f7e27e720f766d2daa85c95e423278c104e3b564be0ae52093",
+  "review_key": "similar-code:review:v1:2736c578e3c625bff4e8d237535ce9ed8348e897bc477710e174e92c5fee4c41",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both consult PackageTarget and flatten conditional lists. filesOf constructs paths and contents for the package writer, including the domain README and build configuration. nextSteps emits Next findings for work outside the generated files, including dependency wiring and documentation. They already share the domain predicate. Combining them would couple file generation to unrelated instructions."
+}
