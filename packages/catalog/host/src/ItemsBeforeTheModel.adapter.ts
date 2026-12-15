@@ -6,6 +6,8 @@
  * that import's confirm creates it in the model itself (`CreateItems`), and a seed run while it is being written would
  * take its create's place and count it as already there.
  *
+ * **Details**
+ *
  * `seededGone` reads the other way: the `itemRow` rows of an import the model has no record of (the seed's copies)
  * whose SKU no `item` row of their organization holds, so the seed removes them from the model. An item of an import
  * the model holds is never read here either.
