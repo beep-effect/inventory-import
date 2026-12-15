@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
@@ -13,6 +15,12 @@ import { emit } from "../../Report.schema.ts"
 import { safeFixSpecs } from "../Fix/SafeFixes.data.ts"
 import { SafeFixes } from "../Fix/SafeFixes.service.ts"
 import { SweepFinding, ledgersLowered } from "../Laws/Sweep.check.ts"
+import { BoundaryOverrideSyncOutcome, BoundaryRefreshResult } from "./BoundaryOverrides.schema.ts"
+import {
+  runOxlintWithBoundaryRefresh,
+  syncCatalogDomainBoundaryOverrides,
+  watchBoundaryManifests
+} from "./BoundaryOverrides.task.ts"
 import { lintFix, lintFixStaged } from "./LintFix.task.ts"
 
 const full = Flag.Boolean("full").pipe(
@@ -70,13 +78,81 @@ export const lintSweepCommand = Command.make("sweep", {}, () =>
   example({ does: "Fixes every file past the ledgers and lowers the ledgers of the laws with a safe fix" })
 )
 
+const traceRefreshResult = BoundaryRefreshResult.match({
+  IgnoredPath: () => Effect.void,
+  ManifestUnchanged: () => Effect.void,
+  ConfigUnchanged: () => Effect.void,
+  ConfigUpdated: ({ outcome }) => Console.log(BoundaryOverrideSyncOutcome.syncSentence(outcome).text),
+  SkippedUnreadable: ({ path, reason }) => Console.error(`lint boundaries watch WARN  ${path}: ${reason}`)
+})
+
+/**
+ * Generates or refreshes `packages/catalog/domain/.oxlintrc.json` from the active workspace boundary table.
+ *
+ * @category programs
+ */
+export const lintBoundariesSyncCommand = Command.make("sync", {}, () =>
+  syncCatalogDomainBoundaryOverrides().pipe(
+    Effect.flatMap((outcome) => emit(BoundaryOverrideSyncOutcome.syncSentence)(A.of(outcome))),
+    Effect.asVoid
+  )
+).pipe(
+  Command.withShortDescription("write packages/catalog/domain/.oxlintrc.json when its denied-import list changes"),
+  Command.withDescription(
+    "Generates or updates `packages/catalog/domain/.oxlintrc.json` from the shared workspace boundary helpers (`deniedWorkspaceNamesFor`). Repeated runs compare bytes first and leave file bytes and mtime untouched when nothing changed."
+  ),
+  example({ does: "Synchronizes the generated catalog-domain Oxlint boundary override" })
+)
+
+/**
+ * Watches workspace manifests and refreshes `packages/catalog/domain/.oxlintrc.json` when boundary inputs change.
+ *
+ * @category programs
+ */
+export const lintBoundariesWatchCommand = Command.make("watch", {}, () =>
+  watchBoundaryManifests({ onTrace: traceRefreshResult })
+).pipe(
+  Command.withShortDescription("watch root and workspace manifests to keep boundary overrides updated"),
+  Command.withDescription(
+    "Syncs `packages/catalog/domain/.oxlintrc.json` and continuously watches `package.json`, `apps/`, and `packages/` for manifest or workspace-set changes, rewriting the override only when its bytes change."
+  ),
+  example({ does: "Watches workspace manifests and updates catalog-domain boundary overrides" })
+)
+
+/**
+ * Starts the wrapped Oxlint language server with live boundary-override synchronization.
+ *
+ * @category programs
+ */
+export const lintBoundariesLspCommand = Command.make("lsp", {}, () => runOxlintWithBoundaryRefresh(["--lsp"])).pipe(
+  Command.withShortDescription("run oxlint --lsp with live manifest watching and config-change notifications"),
+  Command.withDescription(
+    "Runs the repository's `oxlint --lsp` wrapper directly on standard input/output while watching workspace manifests and notifying the running language server only when generated override bytes actually change."
+  ),
+  example({ does: "Starts the wrapped Oxlint LSP server for editor boundary diagnostics" })
+)
+
+/**
+ * Subcommands managing package-local generated Oxlint boundary overrides.
+ *
+ * @category programs
+ */
+export const lintBoundariesCommand = Command.make("boundaries").pipe(
+  Command.withShortDescription("sync, watch, or serve package-local Oxlint boundary overrides"),
+  Command.withDescription(
+    "Synchronizes, watches, and serves package-local Oxlint boundary overrides generated from `laws boundaries`."
+  ),
+  example({ words: "--help", does: "Lists the boundary override commands" }),
+  Command.withSubcommands([lintBoundariesSyncCommand, lintBoundariesWatchCommand, lintBoundariesLspCommand])
+)
+
 /**
  * The lint's commands.
  *
  * @category programs
  */
 export const lintCommand = Command.make("lint").pipe(
-  Command.withDescription("The lint's fixers"),
-  example({ words: "--help", does: "Lists the lint's fixers" }),
-  Command.withSubcommands([lintFixCommand, lintSweepCommand])
+  Command.withDescription("The lint's fixers and generated boundary overrides"),
+  example({ words: "--help", does: "Lists the lint's commands" }),
+  Command.withSubcommands([lintFixCommand, lintSweepCommand, lintBoundariesCommand])
 )

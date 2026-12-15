@@ -1024,12 +1024,16 @@ const PlainFamily = FamilyName.pick(["foundation", "kernel", "drivers", "web-kit
 type PlainFamily = typeof PlainFamily.Type
 
 /**
+ * What a workspace is, for the boundaries table
+ *
+ * **Details**
+ *
  * What a workspace is, for the table: an app, a layer of a context (with the context it belongs to), a package of the
  * design system (with its layer when it names one), or a package of one of the plain families.
  *
- * @category schemas
+ * @category models
  */
-const WorkspaceKind = S.TaggedUnion({
+export const WorkspaceKind = S.TaggedUnion({
   App: {},
   Context: {
     context: S.Option(S.String).pipe(S.annotateKey({ description: "The context it belongs to, as beep.context says" })),
@@ -1061,36 +1065,102 @@ const WorkspaceKind = S.TaggedUnion({
   }))
 )
 
-/** The decoded value of `WorkspaceKind`. */
-type WorkspaceKind = typeof WorkspaceKind.Type
+export type WorkspaceKind = typeof WorkspaceKind.Type
 
-/** The encoded value of `WorkspaceKind` and of each member, written out. */
-declare namespace WorkspaceKind {
+export declare namespace WorkspaceKind {
+  /**
+   * Narrows `WorkspaceKind` to records whose `_tag` is `"App"`.
+   *
+   * @category models
+   */
+  export type App = Extract<WorkspaceKind, { readonly _tag: "App" }>
+  /**
+   * Narrows `WorkspaceKind` to records whose `_tag` is `"Context"`.
+   *
+   * @category models
+   */
   export type Context = Extract<WorkspaceKind, { readonly _tag: "Context" }>
+  /**
+   * Narrows `WorkspaceKind` to records whose `_tag` is `"UiSystem"`.
+   *
+   * @category models
+   */
+  export type UiSystem = Extract<WorkspaceKind, { readonly _tag: "UiSystem" }>
+  /**
+   * Narrows `WorkspaceKind` to records whose `_tag` is `"Plain"`.
+   *
+   * @category models
+   */
+  export type Plain = Extract<WorkspaceKind, { readonly _tag: "Plain" }>
+  /**
+   * The wire representation of the `App` case of `WorkspaceKind` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace App {
+    /**
+     * The `App` case of `WorkspaceKind` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "App"
     }
   }
+  /**
+   * The wire representation of the `Context` case of `WorkspaceKind` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Context {
+    /**
+     * The `Context` case of `WorkspaceKind` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Context"
       readonly context: O.Option<string>
       readonly layer: ContextLayer.Encoded
     }
   }
+  /**
+   * The wire representation of the `UiSystem` case of `WorkspaceKind` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace UiSystem {
+    /**
+     * The `UiSystem` case of `WorkspaceKind` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "UiSystem"
       readonly layer: O.Option<UiSystemLayer.Encoded>
     }
   }
+  /**
+   * The wire representation of the `Plain` case of `WorkspaceKind` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Plain {
+    /**
+     * The `Plain` case of `WorkspaceKind` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Plain"
       readonly family: Exclude<FamilyName.Encoded, "app" | "context" | "ui-system">
     }
   }
+  /**
+   * The encoded form accepted by the `WorkspaceKind` schema.
+   *
+   * @category models
+   */
   export type Encoded = App.Encoded | Context.Encoded | UiSystem.Encoded | Plain.Encoded
 }
 
@@ -1098,8 +1168,7 @@ declare namespace WorkspaceKind {
 const contextLayerOf = (kind: WorkspaceKind): O.Option<ContextLayer> =>
   WorkspaceKind.guards.Context(kind) ? O.some(kind.layer) : O.none()
 
-/** Why a workspace's `beep` block is not one the table knows: its family, or its layer for that family. */
-type Unknown = Data.TaggedEnum<{
+export type Unknown = Data.TaggedEnum<{
   readonly Family: { readonly word: O.Option<string> }
   readonly Layer: {
     readonly family: FamilyName
@@ -1107,14 +1176,22 @@ type Unknown = Data.TaggedEnum<{
     readonly accepted: ReadonlyArray<string>
   }
 }>
-const Unknown = Data.taggedEnum<Unknown>()
+
+/**
+ * Why a workspace's `beep` block is not one the table knows: its family, or its layer for that family.
+ *
+ * @category models
+ */
+export const Unknown = Data.taggedEnum<Unknown>()
 
 /**
  * What a workspace is, for the table: an app by its folder, or what its `beep` block says. A family the table does not
  * know, a layer its family does not take, or a context's package with no layer is refused, each with the words that
  * are accepted.
+ *
+ * @category getters
  */
-const kindOf = (workspace: Workspace): Result.Result<WorkspaceKind, Unknown> => {
+export const kindOf = (workspace: Workspace): Result.Result<WorkspaceKind, Unknown> => {
   if (Str.includes("/apps/")(workspace.dir)) return Result.succeed(WorkspaceKind.cases.App.make({}))
   const family = O.flatMap(workspace.manifest.beep, (block) => block.family)
   const context = O.flatMap(workspace.manifest.beep, (block) => block.context)
@@ -1249,6 +1326,37 @@ export const allowed =
         })
     })
   }
+
+/** The package name of `target` when `source` cannot depend on it according to `allowed`. */
+const isDeniedTarget =
+  (source: Workspace, sourceKind: WorkspaceKind) =>
+  (target: Workspace): O.Option<string> => {
+    if (target.dir === source.dir) return O.none()
+    if (O.makeEquivalence(Str.Equivalence)(target.manifest.name, source.manifest.name)) return O.none()
+    return O.all({
+      name: target.manifest.name,
+      targetKind: Result.getSuccess(kindOf(target))
+    }).pipe(
+      O.filter(({ targetKind }) => !allowed(sourceKind)(targetKind)),
+      O.map(({ name }) => name)
+    )
+  }
+
+/**
+ * Sorted, unique names of workspaces that `source` may not depend on according to `kindOf` and `allowed`.
+ *
+ * @category getters
+ */
+export const deniedWorkspaceNamesFor = (input: {
+  readonly source: Workspace
+  readonly workspaces: ReadonlyArray<Workspace>
+}): Result.Result<ReadonlyArray<string>, Unknown> =>
+  Result.map(kindOf(input.source), (sourceKind) =>
+    A.sort(
+      A.dedupe(A.filterMap(input.workspaces, Filter.fromPredicateOption(isDeniedTarget(input.source, sourceKind)))),
+      Order.String
+    )
+  )
 
 /**
  * Names the local infrastructure entry that an app may declare as a development dependency and import in its

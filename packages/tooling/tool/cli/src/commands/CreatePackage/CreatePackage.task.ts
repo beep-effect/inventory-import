@@ -17,6 +17,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { SyncFinding } from "../../Sync.schema.ts"
 import { configSync } from "../ConfigSync/ConfigSync.task.ts"
+import { syncCatalogDomainBoundaryOverridesIfPresent } from "../Lint/BoundaryOverrides.task.ts"
 import type { Install } from "../Scratch/ScratchTools.task.ts"
 import { ToolOutcome, lastLines, outcomeOf } from "../Scratch/ScratchTools.task.ts"
 import { filesOf, manifestOf } from "./CreatePackage.data.ts"
@@ -360,6 +361,7 @@ export const createPackage: {
     const synced = yield* configSync("Write", tools.install)
     const installedBySync = A.some(synced, SyncFinding.isAnyOf(["Installed", "InstallFailed"]))
     const installed = installedBySync ? [] : [yield* tools.install]
+    yield* syncCatalogDomainBoundaryOverridesIfPresent()
     return A.flatten<ReadonlyArray<ReadonlyArray<CreatePackageFinding>>>([
       planned,
       [formattedFinding],

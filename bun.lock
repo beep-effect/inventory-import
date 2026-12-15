@@ -1677,6 +1677,7 @@
       "version": "0.0.0",
       "bin": {
         "beep-cli": "./src/bin.main.ts",
+        "beep-oxlint": "./src/oxlint.main.ts",
       },
       "dependencies": {
         "@beep/agent-record-model": "workspace:*",
