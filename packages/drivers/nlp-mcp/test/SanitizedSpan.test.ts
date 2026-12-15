@@ -12,13 +12,13 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Tracer from "effect/Tracer"
 import * as McpSchema from "effect/ai/McpSchema"
 import * as McpServer from "effect/ai/McpServer"
 import * as Toolkit from "effect/ai/Toolkit"
 
 import { sanitizedToolkit } from "@beep/mcp-kit/SanitizedSpan"
 import { NlpToolkit } from "@beep/nlp-processing/Tools/NlpToolkit"
+import { makeRecordingTracer } from "@beep/span-tests/RecordingTracer"
 import { WinkNlpToolkitLive } from "@beep/wink/WinkTools"
 
 import { $I } from "../src/internal/identity.ts"
@@ -30,30 +30,6 @@ class StubClientDereferenced extends S.TaggedError<StubClientDereferenced, { rea
   {},
   { description: "A test dereferenced the stub caller's reverse client, which it never holds." }
 ) {}
-
-interface RecordedAttribute {
-  readonly key: string
-  readonly value: unknown
-}
-
-const makeRecordingTracer = (): {
-  readonly captured: ReadonlyArray<RecordedAttribute>
-  readonly tracer: Tracer.Tracer
-} => {
-  const captured: Array<RecordedAttribute> = []
-  const tracer = Tracer.make({
-    span: (options) => {
-      const span = new Tracer.NativeSpan(options)
-      const original = span.attribute.bind(span)
-      span.attribute = (key: string, value: unknown) => {
-        captured.push({ key, value })
-        original(key, value)
-      }
-      return span
-    }
-  })
-  return { captured, tracer }
-}
 
 const stubClientInfo = { name: "nlp-mcp-sanitized-span-test", version: "0.0.0" }
 

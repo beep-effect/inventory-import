@@ -673,6 +673,7 @@
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@beep/span-tests": "workspace:*",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "vitest": "catalog:",
@@ -816,6 +817,7 @@
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@beep/span-tests": "workspace:*",
         "@effect/platform-node": "catalog:",
         "@types/node": "catalog:",
         "vitest": "catalog:",
@@ -1527,6 +1529,19 @@
         "vitest": "catalog:",
       },
     },
+    "packages/foundation/testing/span-tests": {
+      "name": "@beep/span-tests",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/foundation/testing/test-throw": {
       "name": "@beep/test-throw",
       "version": "0.0.0",
@@ -2167,6 +2182,8 @@
     "@beep/semantic-web": ["@beep/semantic-web@workspace:packages/foundation/capability/semantic-web"],
 
     "@beep/semver": ["@beep/semver@workspace:packages/foundation/modeling/semver"],
+
+    "@beep/span-tests": ["@beep/span-tests@workspace:packages/foundation/testing/span-tests"],
 
     "@beep/spdx": ["@beep/spdx@workspace:packages/foundation/modeling/spdx"],
 

@@ -31,11 +31,11 @@ import { StrictDynamicToolRefused, sanitizedToolkit } from "@beep/mcp-kit/Saniti
 import type { ConformanceHttp } from "@beep/mcp-kit/test/ConformanceTestKit"
 import { connectHttp, layerConformanceHttp } from "@beep/mcp-kit/test/ConformanceTestKit"
 import { withJsonText } from "@beep/schema/Wire"
+import { makeRecordingTracer } from "@beep/span-tests/RecordingTracer"
 
 import { $I } from "../src/internal/identity.ts"
 import { fixtureHost } from "./fixtures/FixtureHost.ts"
 import { StubMcpClientLayer, makeStubMcpClient } from "./fixtures/McpClient.ts"
-import { makeRecordingTracer } from "./support/RecordingTracer.ts"
 import { firstJson, firstText } from "./support/ToolText.ts"
 
 const FixtureTool = Tool.make("fixture_tool", {
