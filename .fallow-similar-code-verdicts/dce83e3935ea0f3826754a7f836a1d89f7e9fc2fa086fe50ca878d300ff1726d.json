@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dce83e3935ea0f3826754a7f836a1d89f7e9fc2fa086fe50ca878d300ff1726d",
+  "review_key": "similar-code:review:v1:6e3d9777ba53257fcb65d350db1662184fae313f3a17ebfe4a43991fefb6f7ec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionProposals builds the proposal schema and encoder; makeContradictionAssessment builds the assessment over those proposals with unique ids. Item versus the collection's record."
+}

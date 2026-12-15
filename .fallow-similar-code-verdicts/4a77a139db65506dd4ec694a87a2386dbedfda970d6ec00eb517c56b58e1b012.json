@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4a77a139db65506dd4ec694a87a2386dbedfda970d6ec00eb517c56b58e1b012",
+  "review_key": "similar-code:review:v1:6b83ea8930e3077aa231a960de61dd4b4410a03b85a6007a713b9dad6edbc64c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Item.AnEditThatChangesNothingRecordsNothing requires an EditItem that names the record and aisle label a stored item already holds to record no event; Item.AReplaceIsOnlyOfAStoredItemOnTheVersionItNames checks ReplaceItem against command.expect and its new fields and version. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

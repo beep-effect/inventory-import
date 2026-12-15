@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f9e4434fff6fa6f1e70a084807f2a8fc83e20a09ca476130e2586b1f8044d9a3",
+  "review_key": "similar-code:review:v1:ba1f4a5a1ff492fca557b4b7d5e53bce9727dfeb94bb1f4e6b1f66276a94074f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionBeliefPairs builds the belief-pair schemas; makeDetectionBelief builds the detection belief over refs, match basis and proposal content. Different records."
+}

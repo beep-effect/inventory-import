@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dc5e503c183e30347013d36e7a3770e5b5e9289d17582a324f0de3b918d18f7d",
+  "review_key": "similar-code:review:v1:12d04613cc0c80abe10a144a753263c081dea656c3f8b5aaa4b5a6292f04453c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "headQuads writes the four head-graph quads; pubinfoQuads writes the publisher, creation time and optional source-digest quads in the pubinfo graph. Different graphs and predicates."
+}

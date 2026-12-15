@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:45a45c1b4418dcd67881bbe681c5c06f182e30b3aad11281e4992d8e72d24f70",
+  "review_key": "similar-code:review:v1:6929ccca039cc1447440b7640eb1a7c568c3c8eb9dc29c228a17b0a5e58e110c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionProposals builds the resolution proposal schema; makeDetectionBelief builds the detection belief over the belief ref, match basis and proposal content. Different records."
+}

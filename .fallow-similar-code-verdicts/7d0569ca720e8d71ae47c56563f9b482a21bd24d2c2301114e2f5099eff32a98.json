@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7d0569ca720e8d71ae47c56563f9b482a21bd24d2c2301114e2f5099eff32a98",
+  "review_key": "similar-code:review:v1:a898bf1c1c20575dfe2a17584a048d0d7c1d7fd3f222924486b074d55caf22b1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionBehavior builds canonicalisation, digests and seals; makeContradictionCandidate builds the candidate content schemas. Behaviour versus schema."
+}

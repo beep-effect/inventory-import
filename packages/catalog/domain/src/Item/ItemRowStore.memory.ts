@@ -124,7 +124,13 @@ const applied: {
         copies: A.append(state.copies, w.copy)
       }),
     Restored: (w) => Struct.assign(state, { rows: withRecord(state.rows, w.item, w), copies: restoring(state, w) }),
-    Removed: (w) => Struct.assign(state, { rows: HashMap.remove(state.rows, w.item) })
+    Removed: (w) => Struct.assign(state, { rows: HashMap.remove(state.rows, w.item) }),
+    Edited: (w) =>
+      Struct.assign(state, {
+        rows: HashMap.modify(state.rows, w.item, (row) =>
+          ItemRow.make(Struct.assign(row, { fields: w.fields, aisle: w.aisle, version: w.version }))
+        )
+      })
   })
 )
 

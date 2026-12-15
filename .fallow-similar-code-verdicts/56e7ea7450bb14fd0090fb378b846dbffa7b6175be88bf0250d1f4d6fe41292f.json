@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:56e7ea7450bb14fd0090fb378b846dbffa7b6175be88bf0250d1f4d6fe41292f",
+  "review_key": "similar-code:review:v1:c8d1d01921014c979e1fc9064479b9f4f38631d93e2c9275741a644caf4e256b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeBeliefVersionRef builds the edge-version reference schema; makeContradictionBeliefPairs builds pairs of those references with a distinctness check. One builds the item, the other the pair."
+}

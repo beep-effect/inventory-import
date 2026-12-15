@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:edde9bed46c1ec47d65702061e910496179a8ead7270aecc1556ac7cee5b1c44",
+  "review_key": "similar-code:review:v1:bff14eeaf7bcf318f65cc95117128a6de37886df703a1675ca52fff236b2fb92",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionProposals builds the proposal schema and encoder; makeContradictionBehavior builds canonicalisation, digests and seals over all classes. Schema versus behaviour."
+}

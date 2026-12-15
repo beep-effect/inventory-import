@@ -12,7 +12,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
-import { Fields, Version } from "../ItemText.schema.ts"
+import { Aisle, Fields, Version } from "../ItemText.schema.ts"
 import { ItemInstance, organizationOfItem } from "./ItemInstance.value.ts"
 import { ItemRow } from "./ItemRow.value.ts"
 import { ReplacedCopy } from "./ReplacedCopy.value.ts"
@@ -30,6 +30,7 @@ import { WritePlace } from "./WritePlace.value.ts"
  *   `wasVersion`).
  * - `Restored`: the record and version put back on the row, and the copy that held them marked `restored`.
  * - `Removed`: the row is deleted.
+ * - `Edited`: the record, the aisle label and the version a person's edit made, on the row.
  *
  * **Gotchas**
  *
@@ -59,6 +60,13 @@ export const ItemRowWrite = S.TaggedUnion({
   Removed: {
     place: WritePlace,
     item: ItemInstance.pipe(S.annotateKey({ description: "The item removed" }))
+  },
+  Edited: {
+    place: WritePlace,
+    item: ItemInstance.pipe(S.annotateKey({ description: "The item edited" })),
+    fields: Fields.pipe(S.annotateKey({ description: "The record the item holds now, as one text" })),
+    aisle: Aisle.pipe(S.annotateKey({ description: "Where on the floor it is kept now; empty for nowhere said" })),
+    version: Version.pipe(S.annotateKey({ description: "The version the edit made" }))
   }
 }).pipe(
   $I.annotate("ItemRowWrite", { description: "What one event of an item writes where its rows are stored" }),
@@ -166,11 +174,37 @@ export declare namespace ItemRowWrite {
     }
   }
   /**
+   * The stored row changed by a person's edit.
+   *
+   * @category models
+   */
+  export type Edited = Extract<ItemRowWrite, { readonly _tag: "Edited" }>
+  /**
+   * The stored row changed by a person's edit.
+   *
+   * @category models
+   */
+  export namespace Edited {
+    /**
+     * The `Edited` shape as it is encoded.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Edited"
+      readonly place: WritePlace.Encoded
+      readonly item: ItemInstance.Encoded
+      readonly fields: Fields.Encoded
+      readonly aisle: Aisle.Encoded
+      readonly version: Version.Encoded
+    }
+  }
+  /**
    * The `ItemRowWrite` shape as it is encoded.
    *
    * @category models
    */
-  export type Encoded = Created.Encoded | Replaced.Encoded | Restored.Encoded | Removed.Encoded
+  export type Encoded = Created.Encoded | Replaced.Encoded | Restored.Encoded | Removed.Encoded | Edited.Encoded
 }
 
 /**
@@ -183,7 +217,8 @@ export const itemOfWrite = (write: ItemRowWrite): ItemInstance =>
     Created: (w) => w.row.item,
     Replaced: (w) => w.copy.item,
     Restored: (w) => w.item,
-    Removed: (w) => w.item
+    Removed: (w) => w.item,
+    Edited: (w) => w.item
   })
 
 /**

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:101af0116e1368db8521bcf227283f10bb7a08014fbcdcbe88575b15f7555595",
+  "review_key": "similar-code:review:v1:28c5fe549c02b6c8026e8705d65b906fc4929bf15490e4ebf893e61cfa962086",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeClaimEvidenceReview builds the review record (basis, reviewer, reviewedAt); makeClaimEvidenceReviewStatus builds the verification, review-status and explanation schemas over that review. Same factory shape, different records."
+}

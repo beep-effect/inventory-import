@@ -9,6 +9,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { $I } from "../internal/identity.ts"
@@ -136,6 +137,52 @@ export declare namespace Fields {
    */
   export type Encoded = string
 }
+
+/**
+ * Where on the floor an item is kept; empty when no edit gave it a place
+ *
+ * **Details**
+ *
+ * The aisle label as the item's blocks hold it: the text an edit gives, at most 64 characters, and the empty text
+ * while no edit gave one. Only an edit writes it: an import's create starts it empty, and a replace and a restore
+ * leave it as it is. It is kept beside the record and never inside it, so an import's row, which holds no aisle
+ * label, never clears one.
+ *
+ * **Gotchas**
+ *
+ * That a label is trimmed is not checked here: the prover does not read a pattern. The edit's own schema
+ * (`ItemEdit`) trims it before the server sends it.
+ *
+ * @category models
+ */
+export const Aisle = S.String.check(S.isMaxLength(64)).pipe(
+  $I.annotate("Aisle", {
+    description: "Where on the floor an item is kept; empty when no edit gave it a place"
+  })
+)
+export type Aisle = typeof Aisle.Type
+export declare namespace Aisle {
+  /**
+   * The `Aisle` shape as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
+
+/**
+ * The aisle label as an item's state and its stored row both hold it: an optional key on the wire (decision 35), read
+ * as empty on an item stored before an edit could give one, and empty on an item made without one.
+ *
+ * @category models
+ */
+export const heldAisle = () => ({
+  aisle: Aisle.pipe(
+    S.annotateKey({ description: "Where on the floor it is kept, as an edit gave it; empty when none did" }),
+    S.withConstructorDefault(Effect.succeed("")),
+    S.withDecodingDefaultTypeKey(Effect.succeed(""))
+  )
+})
 
 /**
  * One confirm of an import, as its sender names it

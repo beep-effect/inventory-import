@@ -62,7 +62,10 @@ export const entries: ReadonlyArray<string> = [
   "@beep/schema/SchemaUtils/index",
   "@beep/schema/SchemaUtils/defectDiagnostics",
   "@beep/schema/SchemaUtils/optionalDefect",
+  "@beep/schema/SemanticVersion",
   "@beep/schema/Sha256",
+  "@beep/schema/Signal",
+  "@beep/schema/UnitInterval",
   "@beep/schema/URL",
   "@beep/schema/WellFormedText",
   "@beep/utils/Array",
@@ -93,7 +96,8 @@ export const tests: Readonly<Record<string, ReadonlyArray<string>>> = {
     "collectAnnotationsAt.test.ts",
     "withKeyDefaults.test.ts",
     "SchemaUtils/defectDiagnostics.test.ts",
-    "SchemaUtils/optionalDefect.test.ts"
+    "SchemaUtils/optionalDefect.test.ts",
+    "Signal.test.ts"
   ],
   "@beep/utils": [
     "Array.test.ts",

@@ -34,8 +34,11 @@
     "./SchemaUtils/withKeyDefaults": "./src/SchemaUtils/withKeyDefaults.ts",
     "./SchemaUtils/withLiteralKitStatics": "./src/SchemaUtils/withLiteralKitStatics.ts",
     "./SchemaUtils/withStatics": "./src/SchemaUtils/withStatics.ts",
+    "./SemanticVersion": "./src/SemanticVersion.ts",
     "./Sha256": "./src/Sha256.ts",
+    "./Signal": "./src/Signal.ts",
     "./URL": "./src/URL.ts",
+    "./UnitInterval": "./src/UnitInterval.ts",
     "./WellFormedText": "./src/WellFormedText.ts",
     "./Wire": "./src/Wire.schema.ts"
   },
@@ -1437,6 +1440,26 @@
       ]
     },
     {
+      "path": "src/SemanticVersion.ts",
+      "sourceSha256": "2f1cce952cb3a5191ea22f339d1859b18ecfc53fd2ee95b9dce639842114eeae",
+      "sha256": "bec11ebe9ed440fbba17d884e8de3992dffcc84ecf34665fde798581a909acc3",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"SemanticVersion\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"SemanticVersion\", {\n ->   $I.annotate(\"SemanticVersion\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
       "path": "src/Sha256.ts",
       "sourceSha256": "c90a20a3b2a4a1b69aff99b9c05bb0d18db3a7a98898268274c1b41eaf42da11",
       "sha256": "316181cbaff916a44f6d49dd4552745cd3d8fafeb89b690953ad491e6bd1ef4a",
@@ -1473,6 +1496,54 @@
       ]
     },
     {
+      "path": "src/Signal.ts",
+      "sourceSha256": "0130aeb226777ebd2216b596088a2cc298e763430ef2f702aab42155993770bc",
+      "sha256": "4a450ffce11620500b0dc34bf60b64480b7ac559e866c8e562618960a5b3583f",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"Signal\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"AbsenceReason\", { description: \"The stated reason an observation has no value.\" })\n ->   $I.annotate(\"AbsenceReason\", { description: \"The stated reason an observation has no value.\" })\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"Signal\", { description: \"An observed value or an explicit reason it is absent.\" })\n ->     $I.annotate(\"Signal\", { description: \"An observed value or an explicit reason it is absent.\" })\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"OrdinalLevel\", { description: \"The ordered labels reported by an ordinal judgment.\" })\n ->   $I.annotate(\"OrdinalLevel\", { description: \"The ordered labels reported by an ordinal judgment.\" })\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"Similarity\", { description: \"A model's similarity reading under a named metric.\" })\n ->     $I.annotate(\"Similarity\", { description: \"A model's similarity reading under a named metric.\" })\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"ClassifierProbability\", {\n ->     $I.annotate(\"ClassifierProbability\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"OrdinalJudgment\", { description: \"A reported ordinal level without a numeric coercion.\" })\n ->     $I.annotate(\"OrdinalJudgment\", { description: \"A reported ordinal level without a numeric coercion.\" })\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"MeasurementKind\", { description: \"The distinct contracts for a typed measurement.\" })\n ->   $I.annotate(\"MeasurementKind\", { description: \"The distinct contracts for a typed measurement.\" })\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"Measurement\", { description: \"A typed measurement whose cases never imply a blended score.\" }),\n ->   $I.annotate(\"Measurement\", { description: \"A typed measurement whose cases never imply a blended score.\" }),\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
       "path": "src/URL.ts",
       "sourceSha256": "a2b1eae5df76ecfa91ee50058969e9ea6aaa7eaf3b04185436f6c1458578e57c",
       "sha256": "e9203819dee1d577311f6035cf61456b9f71f48821569349881290722e5592a3",
@@ -1497,6 +1568,26 @@
         {
           "change": "import { O } from \"@beep/utils\"; -> import * as O from \"@beep/utils/Option\";",
           "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check, and the closure would reach the root's every module. The subpath holds the same module. Unnecessary once beep-effect's URL.ts imports @beep/utils/Option itself."
+        }
+      ]
+    },
+    {
+      "path": "src/UnitInterval.ts",
+      "sourceSha256": "e14862e84372de17924f353fd98a7e129cdce66ca2d7fcaeb6bf30df5f8a8756",
+      "sha256": "e6b2a24955b960184721b06a0a30ab083b5689eb59def1b153917d8044633f8f",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"UnitInterval\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"UnitInterval\", {\n ->   $I.annotate(\"UnitInterval\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
         }
       ]
     },
@@ -1707,6 +1798,14 @@
       "sourceSha256": "891750904da1b331eebe0b0f7ffca960a1a988f8f840c7c7cfe4cc7ae82d5777",
       "sha256": "891750904da1b331eebe0b0f7ffca960a1a988f8f840c7c7cfe4cc7ae82d5777",
       "rewrites": []
+    },
+    {
+      "path": "test/Signal.test.ts",
+      "sourceSha256": "329abbd38b49ee161f6a6872f68ebc23c916acbdd95c17a6537ffad0f2ab4dac",
+      "sha256": "fb4b91e737a7c85dae89dfe4a3ad18324551104564274dd1d4735a04d879ec93",
+      "rewrites": [
+        "@beep/test-runner -> @effect/vitest"
+      ]
     }
   ],
   "local": [

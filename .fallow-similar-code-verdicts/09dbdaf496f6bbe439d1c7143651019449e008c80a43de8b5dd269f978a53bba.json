@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:09dbdaf496f6bbe439d1c7143651019449e008c80a43de8b5dd269f978a53bba",
+  "review_key": "similar-code:review:v1:a7962299be16e4dbd963ad15e30d5f65549eeac9cb9fc69828ce480ead8e14bf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionCandidate builds the canonicalised pair and the digest-covered candidate content over assessment, match-basis and pair classes; makeDetectedContradiction builds the sealed detector output over the candidate content class. Two stages of one contradiction model, different schemas and fields."
+}

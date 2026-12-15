@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1f3ea0a1c59a018408aa84283c23f903f0473e51c8117bb0c293d20c4821b3d5",
+  "review_key": "similar-code:review:v1:9739207fce8141f0ddbe1d830608c886d9dbd9d28f1aa63f00eb2d07e67c7fd0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionMatchBasis builds the match-basis schema with unique evidence-id checks; makeContradictionBehavior builds canonicalisation, the evidence digest, the candidate key and the seals. A schema versus the behaviour over it."
+}

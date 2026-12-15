@@ -85,7 +85,9 @@ sweep stopped arriving, check it there first.
    a thread of its own, then `bun run beep orchestrator register convert --id <name> --kind thread --address <thread>`.
    Retire what has ended.
 2. `bun run beep orchestrator handover --to <thread> --machine <machine>`. One commit moves the holder, the register
-   and the sweep's target together. The next timer firing reaches the successor with nothing rebound.
+   and the sweep's target together. The next timer firing reaches the successor with nothing rebound. The successor
+   is a top-level thread, never a sub-agent or a delegated child: `claim` names a sub-agent by the session that owns
+   it, so a child can never complete the move and the role stays unheld until the lease lapses.
 3. Send the successor a brief: the promises made, the next actions, and anything waiting on Benjamin. The brief is
    prose and goes by `t3_thread_send` only. It never goes on the ref, which is public: no environment id, host
    address, token or account there. Ask the successor to run this skill's take-over; its `claim` completes the move.

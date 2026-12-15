@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:775e2ae5bf19e3ddfdf55e788529bcd8f8fe372649dc7e5680004c0261bdc118",
+  "review_key": "similar-code:review:v1:ffa021722d80a3217df862a827ef044c68ed66519055cae522fb593e6987cb32",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "reversed (test) reverses every table to produce a non-canonical envelope; canonicalDocumentJson sorts every table by key. The test's scrambler versus the canonical order it checks."
+}

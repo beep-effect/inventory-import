@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:219e29c5a0ff0a420a1aa1ac57d8b364963c84df596a70151d01a107580f9fc0",
+  "review_key": "similar-code:review:v1:f7d4c401663d904bb281789599840417369a89cfeca5b955eb132ae050777e63",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "referencesResolve checks every body reference names an annotation of an allowed kind; restrict narrows the document to a closed kind set. A predicate versus a transform."
+}

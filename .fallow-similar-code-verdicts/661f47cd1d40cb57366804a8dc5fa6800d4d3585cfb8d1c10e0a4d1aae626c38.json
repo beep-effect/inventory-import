@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:661f47cd1d40cb57366804a8dc5fa6800d4d3585cfb8d1c10e0a4d1aae626c38",
+  "review_key": "similar-code:review:v1:a149184a3dcbf12f8b0504a90c0b195d6aade369cf868a6299a7e34f9280b7a0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionAssessment builds the detector assessment schema; makeDetectedContradiction builds the sealed detector output. Different records."
+}

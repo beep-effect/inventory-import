@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d0d0151cf1809b3d870c5c86f77d728e7400b9384521b9768e23984c95d40d4a",
+  "review_key": "similar-code:review:v1:ff2cd5e5a22a59102a11fab2577dae42e7001de22b07881d2b9abf4e64156ada",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "eligibilityOf combines stance, retraction and orphan reasons and falls back to unresolvedEligibility; stanceReasons returns only the stance's reasons. eligibilityOf calls stanceReasons."
+}

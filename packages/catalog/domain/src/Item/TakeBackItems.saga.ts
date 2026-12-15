@@ -358,8 +358,9 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         keptRows: kept
       })
       // BRIDGE (host-18, catalog-22): the take-back's counts are D1's (the endpoint sent what D1 keeps), the walk's are
-      // the model's. An edit made on the Items page reaches only D1 until `EditItem` (catalog-31, move 4), so the two
-      // can differ: D1's take-back stands and the difference is logged, once, in this last step.
+      // the model's. An edit made on the Items page is written to D1 first and sent to the model after (`EditItem`),
+      // and an item stored before the model held items is edited in D1 only, so the two can differ: D1's take-back
+      // stands and the difference is logged, once, in this last step.
       const disagreed = Effect.fn("TakeBackItems.disagreed")(function* (): Effect.fn.Return<void> {
         const state = yield* imports.get(Import.ref(importId))
         if (
