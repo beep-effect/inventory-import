@@ -7,10 +7,12 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import { constVoid } from "effect/Function"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import * as React from "react"
@@ -40,11 +42,11 @@ describe("PastDays", () => {
     const history = AllowanceDaysState.make({
       days: [ClosedDay.make({ day: wednesday, calls: 7 }), ClosedDay.make({ day: thursday, calls: 40 })]
     })
-    const markup = drawn(AsyncResult.success(O.some(history)))
+    const markup = drawn(O.some(history).pipe(AsyncResult.success))
     expect(markup).toContain("Past days")
     expect(markup).toContain("The last 90 days with model calls, newest first, each ending at midnight UTC.")
     expect(markup).toContain("<th")
-    const rows = markup.split("<tr").slice(2)
+    const rows = A.drop(Str.split(markup, "<tr"), 2)
     expect(rows.length).toBe(2)
     expect(rows[0]).toContain(written(thursday))
     expect(rows[0]).toContain(">40<")
@@ -53,7 +55,7 @@ describe("PastDays", () => {
   })
 
   it("says no day has closed yet, for none read and for a history with no day", () => {
-    const noneYet = drawn(AsyncResult.success(O.none()))
+    const noneYet = drawn(O.none<AllowanceDaysState>().pipe(AsyncResult.success))
     expect(noneYet).toContain("No past days yet")
     expect(noneYet).toContain("A day with model calls is listed here once it ends at midnight UTC.")
     expect(noneYet).not.toContain("<table")
@@ -73,7 +75,7 @@ describe("PastDays", () => {
       detail: AccessReason.cases.MemberRole.make({ role: "editor", organization: "Prairie", required: "admin" }),
       required: "admin"
     })
-    const markup = drawn(AsyncResult.failure(Cause.fail(refused)))
+    const markup = drawn(refused.pipe(Cause.fail, AsyncResult.failure))
     expect(markup).toContain("The past days could not be read")
     expect(markup).toContain(sayError(refused, { fields: {} }).sentence)
     expect(markup).toContain("This needs the admin role")

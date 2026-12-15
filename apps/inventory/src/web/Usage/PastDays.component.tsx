@@ -97,7 +97,7 @@ export function PastDays(props: PastDaysProps) {
                     <TableBody>
                       {A.map(days, (closed) => (
                         <TableRow key={DateTime.formatIsoDateUtc(closed.day)}>
-                          <TableCell className="font-semibold">
+                          <TableCell>
                             {DateTime.formatUtc(closed.day, {
                               weekday: "short",
                               month: "short",
@@ -105,7 +105,9 @@ export function PastDays(props: PastDaysProps) {
                               year: "numeric"
                             })}
                           </TableCell>
-                          <TableCell className="text-right tabular-nums">{closed.calls}</TableCell>
+                          <TableCell>
+                            <span className="block text-right tabular-nums">{closed.calls}</span>
+                          </TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
