@@ -1,7 +1,7 @@
 ---
 type: History
 title: "Move 4: a take-back of an import staged before the model removes its seeded items, 2026-12-15"
-description: "After the old take-back of an import the model has no record of is written to D1, the site sends RemoveItem for each item the seed copied of it that D1 no longer holds, so the Items page shows what is stored; a changed record the take-back kept stays, and the seed run removes any copy whose removal was missed."
+description: "After the old take-back of an import the model has no record of is written to D1, the site sends RemoveItem for each item the seed copied of it that D1 no longer holds, so the Items page shows what is stored; a changed record the take-back kept stays, and the seed run removes any copy whose removal was missed. A confirm that would replace an item an earlier import is still writing is refused until it is written."
 ---
 
 # Move 4: a take-back of an import staged before the model removes its seeded items
@@ -38,6 +38,20 @@ Nothing was run on the workstation (no local checks); hosted CI is the check.
   and `seedNow` run the model Worker's seed in an app; `stagedBeforeTheModel` stages an import in D1 alone (also used
   by `ModelFallback.slow.test.ts`).
 
+- **A confirm that replaces an item still being written.** From Benjamin's answer
+  [a confirm waits for the items still being written](../../../decisions/2026-12-15-a-confirm-waits-for-the-items-still-being-written.md).
+  A confirm staged its plan with the version `ItemRows` held of each item it replaces; for an item an earlier import
+  was still writing, there was none, the model's write skipped it as changed since while D1 replaced it, and the Items
+  page showed the old record. Now `prepareConfirm` asks `readWriting` about the replaced items `ItemRows` holds no row
+  of, and when one of them is still being written it refuses with `ItemsStillBeingWritten` (the take-back's and the
+  reopen's refusal) and stages nothing. The handler says it as a reopen pressed then is (`DraftBusy`, "Try again in a
+  moment."), and the person presses again. `ItemOrigins` (`Item/ItemOrigins.port.ts`, on D1 `ItemOriginsD1`) reads
+  which import the model holds stored each such item (its `item` row, of an import with a row in `importDraftFact`,
+  while `itemRow` has none); `ImportCommandsOverCatalog` then asks `ImportStatus` of each, and
+  `ImportState.itemsBeingWritten` (a confirm stands and is not yet marked written) decides. An item stored before the
+  model, not yet seeded, is of no import the model holds and goes on as before. The in-memory app's twin is
+  `ItemOriginsNone`.
+
 ## Checked by
 
 These are tests, not proofs; no rule, lock entry or mutant changed.
@@ -52,6 +66,13 @@ These are tests, not proofs; no rule, lock entry or mutant changed.
 - `CatalogApis.api.test.ts` and `ModelWorker.test.ts`: `RemoveItem` is a server command, refused with no session, to
   a viewer and to another organization.
 
+- `ConfirmPress.api.test.ts`: on the memory host, a press that replaces the bolt while `readWriting` says its import
+  is still writing it is refused with `ItemsStillBeingWritten`, asked about that one item, and stages nothing; once
+  the earlier import's create lands, the same press is staged on the version it gave (without asking again), and the
+  model takes the confirm.
+- `TakeBack.slow.test.ts`: the replacing tests wait for the first import's items before the second confirm, and the
+  edits of the replaced item then find the model's item at the replacement's revision.
+
 ## Waits
 
 - A take-back whose removals did not reach the model (logged, counted `refused`) leaves those items on the Items page
@@ -59,3 +80,9 @@ These are tests, not proofs; no rule, lock entry or mutant changed.
   nothing and sends nothing.
 - An item the import replaced and the take-back put back in D1 keeps the replacement's record in the model: the seed
   copied the item under the import that created it, so `HeldItems` of this import does not reach it.
+- No slow test presses the second confirm before the first import's items are written: on the fixture's clock the
+  first import's writes wait for the test, so whether its row exists at the press is not settled by the test. The
+  refusal is checked on the memory host alone.
+- An import the model holds whose items D1 wrote but the model never will has no rows in `ItemRows` and is not
+  seeded. A confirm replacing those items is refused only while that import's state says its items are being
+  written; otherwise it goes on and the model's write skips them, as before. Not seen in a test.
