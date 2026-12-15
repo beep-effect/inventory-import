@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:47d1c60a30e4cd9d0d3e833aacbd6c0740aa01ad9951ab45b4835a03aa756f38",
+  "review_key": "similar-code:review:v1:c2bb7266a65491f24af0889f92038edf98aeb88580d8545d6973e990d7e2f03a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The UI range editor derives bounds from column metadata and owns an invalid timer. The controlled editor uses useBoundsDraft and emits two strings via onChange."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4a5db59e4039dde55897b7ae03a9a60a25962809ff96a82cf732d1fb29eaa417",
+  "review_key": "similar-code:review:v1:005efd4299b2fd3fee4be5984d22a7b48281fc352f262ad7347a57ef40de4da2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The UI date filter validates ISO days and updates a TanStack column. The controlled filter takes optional day bounds, locale and an onChange callback."
+}

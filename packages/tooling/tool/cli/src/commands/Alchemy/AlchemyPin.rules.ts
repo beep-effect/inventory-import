@@ -68,7 +68,8 @@ export const roots: ReadonlyArray<string> = [
   "@alchemy.run/1password",
   "@alchemy.run/better-auth",
   "@alchemy.run/neon",
-  "@alchemy.run/ontology"
+  "@alchemy.run/ontology",
+  "@alchemy.run/stripe"
 ]
 
 /**

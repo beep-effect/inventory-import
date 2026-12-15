@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:823051895788d02b2792c4db05d6af32fe1b0437a4edc27e0fefdd1ef0dc3afe",
+  "review_key": "similar-code:review:v1:59ae18564b1c87e45afbf8b72cae8b5860a97e92c34ab196dfac1b680dd3d7d8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ofAConfirmThatCloses and OnlyOnePassRunsAtATime are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

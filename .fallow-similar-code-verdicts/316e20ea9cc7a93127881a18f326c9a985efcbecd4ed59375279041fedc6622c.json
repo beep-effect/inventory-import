@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:316e20ea9cc7a93127881a18f326c9a985efcbecd4ed59375279041fedc6622c",
+  "review_key": "similar-code:review:v1:2083f3156e09fe6bb4d3911a33ff4a4b70aec9ef602ed7062cdc880b2376f727",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "doneOf keeps fixes and repairs only when the file was written. recordOf consumes an optional EditDone after reply delivery, counts refusals even without a write and omits timing for a clipped reply. Combining them would require delivery information before the batch has finished."
+}

@@ -77,6 +77,7 @@
     "@alchemy.run/node-utils": "file:vendor/alchemy/alchemy.run-node-utils-f01970b.tgz",
     "@alchemy.run/ontology": "file:vendor/alchemy/alchemy.run-ontology-f01970b.tgz",
     "@alchemy.run/sql": "file:vendor/alchemy/alchemy.run-sql-f01970b.tgz",
+    "@alchemy.run/stripe": "file:vendor/alchemy/alchemy.run-stripe-f01970b.tgz",
     "@distilled.cloud/acme": "file:vendor/alchemy/distilled.cloud-acme-f01970b.tgz",
     "@distilled.cloud/aws": "file:vendor/alchemy/distilled.cloud-aws-f01970b.tgz",
     "@distilled.cloud/aws4signer": "file:vendor/alchemy/distilled.cloud-aws4signer-f01970b.tgz",
@@ -87,6 +88,7 @@
     "@distilled.cloud/neon": "file:vendor/alchemy/distilled.cloud-neon-f01970b.tgz",
     "@distilled.cloud/resend": "file:vendor/distilled/resend-70dd6f7.tgz",
     "@distilled.cloud/s3": "file:vendor/alchemy/distilled.cloud-s3-f01970b.tgz",
+    "@distilled.cloud/stripe": "file:vendor/alchemy/distilled.cloud-stripe-f01970b.tgz",
     "@distilled.cloud/upload": "file:vendor/alchemy/distilled.cloud-upload-f01970b.tgz",
     "alchemy": "file:vendor/alchemy/alchemy-f01970b.tgz",
     "better-call": "1.4.6"

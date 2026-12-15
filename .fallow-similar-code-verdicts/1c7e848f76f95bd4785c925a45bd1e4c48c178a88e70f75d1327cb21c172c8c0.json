@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1c7e848f76f95bd4785c925a45bd1e4c48c178a88e70f75d1327cb21c172c8c0",
+  "review_key": "similar-code:review:v1:0e3c77e6b62863211529b846b024f4cbf9319ae078200e7c1e464180386ca3a3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "EveryChangeHasItsOwnNumber and NothingReopensOrConfirmsWhileItemsAreTakenBack are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

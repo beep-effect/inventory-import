@@ -117,20 +117,26 @@ const details = ({ missing, duplicates, diagnostics, deferred, absent }: Finding
   ...A.map(absent, (file) => `Deferred ${file} outside the current inventory.`)
 ]
 
-const report = Effect.fn("DocLaw.companions")(function* (input: {
+/**
+ * Print the selected directions and return the evidence for the workspace gate.
+ *
+ * @category programs
+ */
+export const reportCompanions = Effect.fn("DocLaw.companions")(function* (input: {
   readonly changed: Scope
   readonly list: boolean
-}): Effect.fn.Return<void, RepoError, Repo> {
+}): Effect.fn.Return<Findings, RepoError, Repo> {
   const result = yield* checkCompanions(input.changed)
   const { missing, duplicates, deferred, diagnostics, absent } = result
   const pending = A.length(deferred) + A.length(diagnostics) + A.length(absent)
   const scope = O.isSome(input.changed) ? "changed owners, other owners deferred to CI" : "workspace"
   yield* Console.log(
-    `doc-links companions (${scope}): ${A.length(missing)} missing, ${A.length(duplicates)} repeated, ${pending} deferred (advisory).`
+    `doc-links companions (${scope}): ${A.length(missing)} missing, ${A.length(duplicates)} repeated, ${pending} deferred.`
   )
   if (input.list) {
     for (const line of details(result)) yield* Console.log(line)
   }
+  return result
 })
 
 /**
@@ -142,21 +148,10 @@ export const changedCompanions = (paths: ReadonlyArray<string>) => {
   const files = A.filter(paths, isInventoryFile)
   return A.isReadonlyArrayEmpty(files)
     ? Effect.void
-    : report({ changed: O.some(files), list: true }).pipe(
+    : reportCompanions({ changed: O.some(files), list: true }).pipe(
+        Effect.asVoid,
         Effect.catchTag("RepoError", (error) =>
           Console.log(`doc-links companions deferred to CI at ${error.path}: ${error.message}`)
         )
       )
 }
-
-/**
- * Report workspace gaps separately from the strict checks on links already written.
- *
- * @category programs
- */
-export const workspaceCompanions = (list: boolean) =>
-  report({ changed: O.none(), list }).pipe(
-    Effect.catchTag("RepoError", (error) =>
-      Console.warn(`doc-links companions unavailable at ${error.path}: ${error.message} (advisory).`)
-    )
-  )

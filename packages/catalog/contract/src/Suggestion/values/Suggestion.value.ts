@@ -360,3 +360,19 @@ export const suggestionFits = (input: {
     Category: () => Category.is(input.to) && !O.isSome(categoryFromWord(input.file.category)),
     Column: () => false
   })
+
+/**
+ * Where a stored suggestion applies: a field's column, or one row's name or category.
+ *
+ * **Details**
+ *
+ * An import keeps one suggestion for each place, so a second request stores nothing where one is kept.
+ *
+ * @category getters
+ */
+export const suggestionPlace = (suggestion: Suggestion): string =>
+  Suggestion.match(suggestion, {
+    Column: (column) => `:${column.field}`,
+    Name: (cell) => `${cell.rowId}:name`,
+    Category: (cell) => `${cell.rowId}:category`
+  })

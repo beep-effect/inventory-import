@@ -90,6 +90,7 @@ import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/I
 import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import type { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
+import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import type { CrossSiteRequest, Forbidden } from "@inventory/kernel/AccessError"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
@@ -371,6 +372,7 @@ it.effect(
     const services = yield* Layer.build(
       Catalog.layer(CatalogHandlers).pipe(
         Layer.provide(memory.layer),
+        Layer.provide(suggestionPassTwins),
         Layer.provideMerge(
           Layer.mergeAll(
             Layer.succeedContext(drafts),

@@ -67,7 +67,15 @@ const compiler = Effect.fn("Docs.inventoryCompiler")(function* (input: {
     compilerOptions: { allowJs: true, noEmit: true }
   })
   for (const file of input.files) project.addSourceFileAtPathIfExists(repo.join(repo.root, file))
-  return project.getProgram().compilerObject
+  const program = project.getProgram().compilerObject
+  // TypeScript searches ancestor node_modules folders when a local dependency is
+  // absent. Never use declarations from a surrounding checkout as evidence.
+  const outside = A.findFirst(
+    program.getSourceFiles(),
+    (source) => !program.isSourceFileDefaultLibrary(source) && !Str.startsWith(`${repo.root}/`)(source.fileName)
+  )
+  if (O.isSome(outside)) return yield* refuse(config)(`Compiler input outside the workspace: ${outside.value.fileName}`)
+  return program
 })
 
 interface Group {

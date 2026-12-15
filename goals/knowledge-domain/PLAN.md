@@ -6,12 +6,9 @@ description: Across six groups, 54 ordered tests take the in-memory WorkItem mod
 
 # Knowledge domain implementation plan
 
-## Current blocker
+## Launch
 
-Implementation has not started. Launch waits for an active goal slot under the
-[brief's no-gos](../../explorations/federated-knowledge/BRIEF.md#no-gos).
-Benjamin's [2026-12-15 confirmation](../../explorations/federated-knowledge/decisions/2026-12-15-benjamin-confirms-the-twelve-choices-and-the-packet-graduates.md)
-settled all twelve delegated choices and approved graduation. This packet records the work ahead.
+Benjamin approved launch on 2026-12-15 after [kit-description](https://github.com/beep-effect/inventory-import/pull/1928) merged. Step 1 starts from `c555055522`.
 
 ## Steps
 

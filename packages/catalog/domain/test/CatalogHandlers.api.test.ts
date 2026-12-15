@@ -33,6 +33,7 @@ import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 
 import { DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
 import { ImportActsLive } from "../src/Draft/ImportActs.stream.ts"
@@ -59,6 +60,7 @@ const ports = Layer.mergeAll(
   EveryoneStillIn,
   Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
   draftRowsMemory,
+  suggestionPassTwins,
   Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
 )
 

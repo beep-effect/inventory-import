@@ -86,3 +86,5 @@ Recorded from DankStation's check log on 2026-12-14 and 2026-12-15 ([timings](hi
 | pre-push hook (code) | `1 h 25 min 47 s` | `6 min 52 s` (`4 min 51 s` to `8 min 2 s`, 4 runs; `4 min 51 s` uncontended) |
 
 The "after" week is written here by step 6.
+
+Per [Benjamin's 2026-12-15 rulings](../../explorations/check-selection/decisions/2026-12-15-wait-for-organic-single-file-prs-until-step-6.md), step 4 waits for an organic single workspace `package.json` pull request through `~2026-12-22` (falling back to a closed unmerged draft pull request at step 6 if none arrives), and [step 6 shares the clean post-Dec-15 week](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md) (`2026-12-16`–`2026-12-23`) with [ci-plan](../ci-plan/PLAN.md) step 5 and [check-relevance](../check-relevance/PLAN.md) step 6.

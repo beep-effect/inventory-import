@@ -20,6 +20,7 @@ import * as ImportStaged from "./ImportStaged.event.ts"
 import * as ImportTakenBack from "./ImportTakenBack.event.ts"
 import * as ItemsTakenBack from "./ItemsTakenBack.event.ts"
 import * as ItemsWritten from "./ItemsWritten.event.ts"
+import * as SuggestionPassEnded from "./SuggestionPassEnded.event.ts"
 import * as SuggestionRecorded from "./SuggestionRecorded.event.ts"
 
 /**
@@ -68,6 +69,7 @@ export const ImportEvent = S.Union([
   ActCounted.Event,
   GroupCounted.Event,
   SuggestionRecorded.Event,
+  SuggestionPassEnded.Event,
   ImportConfirmed.Event,
   ItemsWritten.Event,
   ConfirmPlanFenced.Event,
@@ -107,7 +109,8 @@ export declare namespace ImportEvent {
       }
     | ActCounted.Event.Encoded
     | GroupCounted.Event.Encoded
-    | { readonly _tag: "SuggestionRecorded"; readonly by: string; readonly agent?: string }
+    | SuggestionRecorded.Event.Encoded
+    | SuggestionPassEnded.Event.Encoded
     | {
         readonly _tag: "ImportConfirmed"
         readonly change: Change.Encoded

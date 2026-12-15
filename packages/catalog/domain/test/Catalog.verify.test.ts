@@ -64,7 +64,7 @@ import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { Level } from "@inventory/catalog-domain/values/Level.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import { CatalogHandlersAnyone } from "./session.ts"
+import { CatalogHandlersSearched } from "./session.ts"
 import { afterTakeBackWitness } from "./takeBackWitness.ts"
 
 /** The lock file as Verify writes it: each rule's kind and text, under the model's name. */
@@ -123,7 +123,8 @@ const DEPTH = 3
  */
 const INSTANCES = { full: 2, short: 1 }[inject("propertyRuns")]
 
-const story = Story.make(Catalog, { layer: CatalogHandlersAnyone })
+// A sequence the search found is run on the model it searched: the two suggestion policies it skips do nothing here.
+const story = Story.make(Catalog, { layer: CatalogHandlersSearched })
 const unmatched = fieldColumnsOf([])
 
 // The solver models these fields as bounded strings. Give each distinct witness a distinct encoding when replaying
@@ -251,7 +252,7 @@ layer(NodeServices.layer)("Catalog", (it) => {
       const proved = yield* lockedProved()
       // The number the verification guide states for the rules that must stay proved. It is read from the lock as it
       // stood before this run: a rule added or taken out on purpose changes it here and there, with the lock.
-      expect(proved.length).toBe(171)
+      expect(proved.length).toBe(173)
       const report = yield* Verify.report(Catalog, {
         apis: [CatalogApi],
         story: replay,
@@ -265,14 +266,16 @@ layer(NodeServices.layer)("Catalog", (it) => {
         // the search runs the walk behind each ImportTakenBack. Its route from TakeBackImport through ItemsTakenBack is
         // also run by TakeBackHosted.test.ts on the hosted Catalog (the walk, a kept item named by its row, the reopen
         // after it), by TakeBackItems.test.ts, by the take-back stories and takeBackWitness.ts, and by the catalog-22
-        // case of the hosted take-back test on the app's harness.
-        allow: { skipped: ["WriteOnConfirm"] }
+        // case of the hosted take-back test on the app's harness. SuggestOnAsk and SuggestionDeadline read the import
+        // through its aggregate client too: SuggestionPass.api.test.ts and the model's SuggestionPass.story.test.ts run
+        // a press through the pass to its outcome, and SuggestionDeadline.story.test.ts a pass that never reports.
+        allow: { skipped: ["SuggestOnAsk", "SuggestionDeadline", "WriteOnConfirm"] }
       })
       const said = Verify.render(report)
       expect(
         A.map(report.explored.skipped, (entry) => entry.policy),
         said
-      ).toEqual(["WriteOnConfirm"])
+      ).toEqual(["SuggestOnAsk", "SuggestionDeadline", "WriteOnConfirm"])
       // The bound a checked rule and a reached rule stand on.
       expect(report.explored.depth, said).toBe(DEPTH)
       // Nothing is left undone: no rule broken, none the lock holds differently, none required to be proved and only

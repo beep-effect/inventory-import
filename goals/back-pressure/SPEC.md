@@ -108,3 +108,4 @@ Answered by Benjamin by dialog on 2026-12-10, in
 2. [The fast loop is budgeted checks at the edit](../../explorations/check-selection/decisions/2026-12-10-the-fast-loop-is-budgeted-checks-at-the-edit.md),
    in every harness, with one type-check server a machine.
 3. [The goal logs its decisions in check-selection](../../explorations/check-selection/decisions/2026-12-10-back-pressure-logs-its-decisions-in-check-selection.md).
+4. [Split tracks: back-pressure steps 0–2 proceed on 2026-12-17](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md) (2026-12-15).

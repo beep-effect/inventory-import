@@ -1,0 +1,38 @@
+defaults:check FAIL  code that settles absence, a starting value or a clean-up by itself. A schema settles it, where the value enters (docs/standards/schema-first.md):
+packages/catalog/contract/src/Item/Item.read.ts  holds 1 absence, and may hold 0: a comparison with null or undefined, or an unwrapped S.optionalKey in contract/domain/host. Give the optional key an OptionFrom*, a decoding default, absentAsNone or emptyWhenLeftOut wrapper. Decode the value where it enters (S.OptionFromOptionalKey, S.OptionFromNullOr, S.OptionFromNullishOr), then O.match, O.map or O.isSome; if it tells two cases apart, the type is a tagged union (SF-4, SF-6)
+  packages/catalog/contract/src/Item/Item.read.ts:112  S.optionalKey
+packages/catalog/domain/src/Catalog.memory.ts  holds 1 fallback, and may hold 0: Keep an existing Option through to the renderer and use O.match there to render Some and None. Set a starting value on the schema (S.withConstructorDefault, S.withDecodingDefaultTypeKey), or decode missing input to an Option at the boundary (SF-5). The flagged patterns include a `??`, a `||` before a value, a getOrElse or an O.match whose onSome gives its value back, a zero-argument synchronous onNone expression arrow returning a number, empty string/array/object, null or undefined in contract/domain/host, a Result.getOrThrow or Effect.runSync call in src outside tests, and a default on a parameter or a destructured name.
+  packages/catalog/domain/src/Catalog.memory.ts:387  change.shelfCode ?? stored.shelfCode
+packages/catalog/domain/src/Item/StoredItemEdit.rules.ts  holds 1 fallback, and may hold 0: Keep an existing Option through to the renderer and use O.match there to render Some and None. Set a starting value on the schema (S.withConstructorDefault, S.withDecodingDefaultTypeKey), or decode missing input to an Option at the boundary (SF-5). The flagged patterns include a `??`, a `||` before a value, a getOrElse or an O.match whose onSome gives its value back, a zero-argument synchronous onNone expression arrow returning a number, empty string/array/object, null or undefined in contract/domain/host, a Result.getOrThrow or Effect.runSync call in src outside tests, and a default on a parameter or a destructured name.
+  packages/catalog/domain/src/Item/StoredItemEdit.rules.ts:85  edit.shelfCode ?? item.shelfCode
+packages/catalog/web/src/Items/ItemEdit.form.ts  holds 1 fallback, and may hold 0: Keep an existing Option through to the renderer and use O.match there to render Some and None. Set a starting value on the schema (S.withConstructorDefault, S.withDecodingDefaultTypeKey), or decode missing input to an Option at the boundary (SF-5). The flagged patterns include a `??`, a `||` before a value, a getOrElse or an O.match whose onSome gives its value back, a zero-argument synchronous onNone expression arrow returning a number, empty string/array/object, null or undefined in contract/domain/host, a Result.getOrThrow or Effect.runSync call in src outside tests, and a default on a parameter or a destructured name.
+  packages/catalog/web/src/Items/ItemEdit.form.ts:320  edited.shelfCode ?? O.none()
+defaults:check FAILED in 16.3 s, whole: it reads across files, or has no by-file mode
+props-types:check FAIL  an exported component takes props that are not <Component>Props declared in its file. Write what each line says (.tsx files in UI package source and scratchpad experiment source are read but tests and the kit's vendored folders; the files in ledgers/props-types.json are listed):
+packages/catalog/web/src/Items/ItemCell.component.tsx:242  ItemCellShelfCode takes ItemCellRow, a type of another name: its props type is named for it, ItemCellShelfCodeProps, declared in this file (type ItemCellShelfCodeProps = ItemCellRow where a type is shared), and write ItemCellShelfCodeProps on its first parameter; see docs/standards/building-screens.md
+props-types:check FAILED in 0.9 s, whole: it reads across files, or has no by-file mode
+packages/catalog/contract/src/Item/values/ShelfCode.value.ts  1 places, and the law allows none: fix them
+  405: @inventory/catalog-contract/Item/values/ShelfCode.value.ShelfCode: Write the annotation description as the lead: The shelf code, from 1 to 64 characters
+packages/catalog/domain/src/Item/ItemText.schema.ts  1 places, and the law allows none: fix them
+  6310: @inventory/catalog-domain/Item/ItemText.schema.ShelfCodeText: Write the annotation description as the lead: The shelf code; empty when unset
+##[error]packages/catalog/domain/src/Item/commands/ItemCommand.union.ts:13:3: Member 'ConfirmKey' of the import declaration should be sorted alphabetically.
+##[error]packages/catalog/web/src/Items/ItemColumns.rules.ts:31:3: Member 'ItemCellCategory' of the import declaration should be sorted alphabetically.
+[16:23:24.362] ERROR (#1): Error [AssertionError]: expected [ [ 'P3', …(2) ], [ 'P13', …(2) ] ] to deeply equal []
+    at <runner-home>/work/inventory-import/inventory-import/packages/ontology/test/Pointers.test.ts:390:21 {
+  actual: [
+    [
+      'P3',
+      'packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem',
+      'shelfCode'
+    ],
+    [
+      'P13',
+      'packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem',
+      'shelfCode'
+    ]
+  ],
+  expected: [],
+  showDiff: true,
+  operator: 'deepStrictEqual',
+  [cause]: undefined
+}

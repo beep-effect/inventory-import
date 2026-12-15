@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7eccf78a7c4daf79e108b562540ed66af67eb494e69a6df0ab6802385fb72bbe",
+  "review_key": "similar-code:review:v1:62ad249f5ae0b435baef4616b65d7b03842b67a193fbcdcca1f47cdad4f2d4b5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two story fixtures building a SuggestionRecorded event for different people and stories (Ana pressing in the deadline story, Dana with an agent option in the review story). Test data, not logic."
+}

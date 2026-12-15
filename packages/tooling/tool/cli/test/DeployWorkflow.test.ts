@@ -266,7 +266,6 @@ layer(here)("the deploy workflow", (it) => {
           "secrets.STAGING_CLOUDFLARE_API_TOKEN",
           "secrets.STAGING_TEST_ACCOUNT_PASSWORD",
           "secrets.TELEMETRY_COLLECTOR_AUTHORIZATION",
-          "vars.DOCS_PUBLIC_HOSTNAME",
           "vars.PREVIEW_CLOUDFLARE_ACCOUNT_ID",
           "vars.PRODUCTION_CLOUDFLARE_ACCOUNT_ID",
           "vars.STAGING_AUTH_NEON_ORG",
@@ -634,8 +633,7 @@ layer(here)("the deploy workflow", (it) => {
           STAGING_AUTH_STORE: "${{ vars.STAGING_AUTH_STORE || 'D1' }}",
           STAGING_AUTH_NEON_ORG: "${{ vars.STAGING_AUTH_NEON_ORG }}",
           NEON_API_KEY: "${{ secrets.NEON_API_KEY }}",
-          ...telemetry,
-          DOCS_PUBLIC_HOSTNAME: "${{ vars.DOCS_PUBLIC_HOSTNAME }}"
+          ...telemetry
         },
         "release-tag": {},
         production: {
