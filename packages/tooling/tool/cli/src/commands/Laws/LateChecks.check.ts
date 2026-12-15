@@ -183,7 +183,7 @@ export const staticLateJobs = (workflow: string): ReadonlyArray<string> =>
 /**
  * The `law:` names a hook source runs, in the order it names them, each once.
  *
- * @category converting
+ * @category getters
  */
 export const hookLaws = (source: string): ReadonlyArray<string> => {
   const found: Array<string> = []
