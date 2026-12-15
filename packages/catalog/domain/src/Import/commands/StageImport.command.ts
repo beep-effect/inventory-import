@@ -11,6 +11,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import type { Actor } from "../../Actor/Actor.context.ts"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { commandText } from "../../CommandText.rules.ts"
@@ -110,6 +111,19 @@ export type Decided = ReadonlyArray<
 export type Refusal = AlreadyStaged | ImportNotFound | NotPermitted | NotUploading
 
 /**
+ * Whether an upload is still being sent and was begun by this member in this organization, the one upload the member
+ * may stage.
+ *
+ * @category predicates
+ */
+const beganHere = ({ upload, actor }: { readonly upload: UploadState.State; readonly actor: Actor }): boolean => {
+  if (!UploadState.guards.Uploading(upload)) return false
+  if (upload.organizationId !== actor.organizationId) return false
+  if (upload.by !== actor.memberId) return false
+  return true
+}
+
+/**
  * Makes an upload an import: one `UploadFinished` on the upload and one `ImportStaged` on the import, in the actor's
  * organization, or nothing on either.
  *
@@ -203,9 +217,7 @@ export const decide: {
     }
     if (!ImportState.guards.Unstaged(s)) return yield* AlreadyStaged.make({})
     // Another member's upload, or another organization's, is answered as one this member has none of.
-    if (!UploadState.guards.Uploading(u)) return yield* NotUploading.make({})
-    if (actor.organizationId !== u.organizationId) return yield* NotUploading.make({})
-    if (actor.memberId !== u.by) return yield* NotUploading.make({})
+    if (!beganHere({ upload: u, actor })) return yield* NotUploading.make({})
     return [
       upload.record(UploadFinished.Event.make({ by: actor.memberId })),
       life.record(

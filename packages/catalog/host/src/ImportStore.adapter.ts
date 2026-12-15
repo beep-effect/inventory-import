@@ -204,7 +204,6 @@ export const ImportStoreD1 = Layer.effect(
         )
     )
     return ImportStore.of({
-      recordDownload,
       startedUpload,
       beginUpload,
       findUpload,
@@ -212,6 +211,7 @@ export const ImportStoreD1 = Layer.effect(
       uploadChunks,
       finishUpload,
       discardUpload,
+      recordDownload,
       table,
       storedAmong,
       fixed,
