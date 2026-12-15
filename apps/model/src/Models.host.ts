@@ -111,21 +111,15 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4>(host: {
     Effect.gen(function* () {
       const shared = yield* Layer.build(Layer.mergeAll(host.platform, host.sessions, host.catalogStores))
       const receipts = yield* Layer.build(host.receipts)
-      const usage: HostedModelsShape["usage"] = Context.merge(
-        yield* Layer.build(usageModel).pipe(Effect.provideContext(shared)),
-        receipts
-      )
-      const catalog: HostedModelsShape["catalog"] = Context.merge(
-        yield* Layer.build(catalogModel).pipe(Effect.provideContext(shared)),
-        receipts
-      )
+      const usageBuilt = yield* Layer.build(usageModel).pipe(Effect.provideContext(shared))
+      const usage: HostedModelsShape["usage"] = Context.merge(usageBuilt, receipts)
+      const catalogBuilt = yield* Layer.build(catalogModel).pipe(Effect.provideContext(shared))
+      const catalog: HostedModelsShape["catalog"] = Context.merge(catalogBuilt, receipts)
       // The built model, with the server Api's session in place of the member's: one model, two sessions.
       const serverSession = yield* Layer.build(CatalogServerSession).pipe(Effect.provideContext(shared))
       const catalogServer: HostedModelsShape["catalogServer"] = Context.merge(catalog, serverSession)
-      const usernames: HostedModelsShape["usernames"] = Context.merge(
-        yield* Layer.build(usernameModel).pipe(Effect.provideContext(shared)),
-        receipts
-      )
+      const usernamesBuilt = yield* Layer.build(usernameModel).pipe(Effect.provideContext(shared))
+      const usernames: HostedModelsShape["usernames"] = Context.merge(usernamesBuilt, receipts)
       return HostedModels.of({ usage, catalog, catalogServer, usernames })
     })
   )
