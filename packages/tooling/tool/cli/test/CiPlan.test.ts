@@ -1,8 +1,9 @@
 /**
- * The partition table and the plan read from it: a pull request allocates what its change reaches by the profile
- * rules, a merge group and a push allocate everything, a plan with a partition removed fails the check a job runs on
- * it, packing by weight keeps a partition that runs alone apart, and the law refuses a table that leaves a package
- * out or names one twice. Every fixture is in memory: no git, no process.
+ * The partition table and the plan read from it: a pull request, merge group, and queue push allocate what their
+ * change reaches by the profile rules and declared task inputs, a non-queue push and nightly run allocate everything,
+ * a plan with a partition or task removed fails the check a job runs on it, packing by weight keeps a partition that
+ * runs alone apart, and the law refuses a table that leaves a package out or names one twice. Every fixture is in
+ * memory: no git, no process.
  *
  * @packageDocumentation
  */
@@ -16,7 +17,7 @@ import * as Struct from "effect/Struct"
 import { expectTypeOf } from "vitest"
 
 import { ChangeRead, ProfilePackage, TaskRead } from "../src/commands/Check/CheckProfile.schema.ts"
-import type { PartitionId, PlanEvent } from "../src/commands/Check/CiPartition.schema.ts"
+import type { PartitionExtra, PartitionId, PlanEvent } from "../src/commands/Check/CiPartition.schema.ts"
 import {
   Allocation,
   CiPlan,
@@ -42,6 +43,7 @@ import {
   matrixFor,
   packByWeight,
   packageFilters,
+  partitionExtrasFor,
   planBase,
   planFor,
   planLines,
@@ -52,6 +54,7 @@ import {
   startedFor,
   startedOf
 } from "../src/commands/Check/CiPlan.rules.ts"
+import { TaskDep, TaskInputRule, TaskSpec } from "../src/commands/Check/TaskInputs.schema.ts"
 import { CiPartitionsFinding, partitionFindings } from "../src/commands/Laws/CiPartitions.check.ts"
 
 const pkg = (input: {
@@ -337,29 +340,56 @@ describe("the plan of a run", () => {
     }
   })
 
-  it("a documents-only merge group leaves the similar code review out, saying why, and runs every other partition", () => {
+  it("a queue-pushed main run (`selectPush: true`) selects by change, running docs-only laws in `plan`", () => {
+    const docsChange = changeOf(["docs/ci.md", "goals/x/PLAN.md"])
+    const docsQueue = planFor({ event: "push", change: docsChange, table: partitions, selectPush: true })
+    expect(ids(docsQueue)).toEqual(["laws-root"])
+    expect(runsLawsInPlan({ plan: docsQueue, change: docsChange, selectPush: true })).toBe(true)
+    expect(jobsFor({ plan: docsQueue, table: partitions, lawsInPlan: true })).toEqual([])
+    expect(startedFor({ plan: docsQueue, table: partitions })).toEqual([])
+
+    const docsManual = planFor({ event: "push", change: docsChange, table: partitions, selectPush: false })
+    expect(ids(docsManual)).toEqual(A.filter(everyId, (id) => !A.contains(pullRequestIds, id)))
+    expect(runsLawsInPlan({ plan: docsManual, change: docsChange, selectPush: false })).toBe(false)
+
+    const codeChange = changeOf(["packages/tooling/tool/cli/src/commands/Ci/Census.task.ts"])
+    const codeQueue = planFor({ event: "push", change: codeChange, table: partitions, selectPush: true })
+    expect(ids(codeQueue)).toContain("rest-longest")
+    expect(leftIds(codeQueue)).toContain("preview")
+    expect(leftIds(codeQueue)).toContain("web")
+    expect(runsLawsInPlan({ plan: codeQueue, change: codeChange, selectPush: true })).toBe(false)
+  })
+
+  it("a documents-only merge group selects `laws-root` alone and runs it in `laws` with `--force` (`runsLawsInPlan: false`)", () => {
+    const change = changeOf(["docs/ci.md", "goals/x/PLAN.md"])
     const plan = planFor({
       event: "merge_group",
-      change: changeOf(["docs/ci.md", "goals/x/PLAN.md"]),
+      change,
       table: partitions
     })
-    expect(ids(plan)).toEqual(A.filter(everyId, (id) => !A.contains(startedIds, id)))
-    expect(leftIds(plan)).toEqual(startedIds)
+    expect(ids(plan)).toEqual(["laws-root"])
+    expect(leftIds(plan)).toEqual(A.filter(everyId, (id) => id !== "laws-root"))
     const review = A.findFirst(plan.leftOut, (entry) => entry.partition === "similar-code-review").pipe(O.getOrThrow)
     expect(LeftOutReason.leftOutSentence(review.reason)).toBe(
       "documents only (2 changed files), which reach no package task"
     )
+    const preview = A.findFirst(plan.leftOut, (entry) => entry.partition === "preview").pipe(O.getOrThrow)
+    expect(LeftOutReason.guards.PullRequestsOnly(preview.reason)).toBe(true)
     expect(startedFor({ plan, table: partitions })).toEqual([])
+    expect(runsLawsInPlan({ plan, change })).toBe(false)
   })
 
-  it("a merge group of one documents change and one code change runs the similar code review", () => {
+  it("a merge group of one documents change and one code change allocates reached partitions and the similar code review", () => {
     const plan = planFor({
       event: "merge_group",
       change: changeOf(["docs/ci.md", "packages/tooling/tool/cli/src/commands/Ci/Census.task.ts"]),
       table: partitions
     })
     expect(startedFor({ plan, table: partitions })).toEqual(["similar-code-review"])
-    expect(leftIds(plan)).toEqual(["preview", "fallow-audit"])
+    expect(ids(plan)).toContain("rest-longest")
+    expect(leftIds(plan)).toContain("web")
+    expect(leftIds(plan)).toContain("preview")
+    expect(leftIds(plan)).toContain("fallow-audit")
   })
 
   it("a merge group whose change cannot be read runs the similar code review", () => {
@@ -377,14 +407,24 @@ describe("the plan of a run", () => {
     expect(planBase({ event: "merge_group", given: "HEAD^1" })).toBe(MAIN_BASE)
     expect(MAIN_BASE).toBe("origin/main")
     expect(planBase({ event: "pull_request", given: "HEAD^1" })).toBe("HEAD^1")
-    const stacked = planFor({ event: "merge_group", change: changeOf(["docs/ci.md"]), table: partitions })
-    expect(ids(stacked)).toEqual(matrixIds)
+    const stackedDocs = planFor({ event: "merge_group", change: changeOf(["docs/ci.md"]), table: partitions })
+    expect(ids(stackedDocs)).toEqual(["laws-root"])
+    const stackedUnread = planFor({
+      event: "merge_group",
+      change: ChangeRead.cases.Unread.make({ why: "no base" }),
+      table: partitions
+    })
+    expect(ids(stackedUnread)).toEqual([...matrixIds, "similar-code-review"])
   })
 
   it("prints one line a partition under a heading, and every partition a matrix holds in one job's matrix", () => {
-    const plan = planFor({ event: "merge_group", change: changeOf(["docs/ci.md"]), table: partitions })
+    const plan = planFor({
+      event: "merge_group",
+      change: ChangeRead.cases.Unread.make({ why: "no base" }),
+      table: partitions
+    })
     const lines = planLines({ plan, table: partitions })
-    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 20 of 23 partitions allocated"))
+    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 21 of 23 partitions allocated"))
     expect(lines).toHaveLength(24)
     expect(lines).toContain(
       "  left out  Preview [preview]: a merge_group event does not start it: it starts on a pull request alone"
@@ -417,7 +457,7 @@ describe("the first stage of a plan", () => {
   })
 
   it("leaves out a law partition the plan does not allocate, and holds no other partition", () => {
-    const whole = planFor({ event: "merge_group", change: changeOf(["docs/ci.md"]), table: partitions })
+    const whole = planFor({ event: "schedule", change: changeOf(["docs/ci.md"]), table: partitions })
     const plan = CiPlan.make({
       event: whole.event,
       allocated: A.filter(whole.allocated, (entry) => entry.partition !== "laws-scratch"),
@@ -434,7 +474,7 @@ describe("the encoded sides", () => {
 })
 
 describe("the jobs of the workflow", () => {
-  const all = planFor({ event: "merge_group", change: changeOf(["docs/ci.md"]), table: partitions })
+  const all = planFor({ event: "schedule", change: changeOf(["docs/ci.md"]), table: partitions })
   const rowsOf = (input: { readonly plan: CiPlan; readonly job: MatrixJob }) =>
     matrixFor({ plan: input.plan, table: partitions, job: input.job, ceiling: packingCeiling })
 
@@ -551,8 +591,19 @@ describe("the jobs of the workflow", () => {
     expect(jobsFor({ plan: cliPlan, table: partitions, lawsInPlan: false })).toEqual(["laws", "parts"])
   })
 
-  it("gives a merge group work in every job", () => {
+  it("gives a scheduled run and an unread merge group work in every job", () => {
     expect(jobsFor({ plan: all, table: partitions, lawsInPlan: false })).toEqual(["laws", "parts", "model", "reason"])
+    const unreadGroup = planFor({
+      event: "merge_group",
+      change: ChangeRead.cases.Unread.make({ why: "no base" }),
+      table: partitions
+    })
+    expect(jobsFor({ plan: unreadGroup, table: partitions, lawsInPlan: false })).toEqual([
+      "laws",
+      "parts",
+      "model",
+      "reason"
+    ])
   })
 
   it("writes a selection as turbo's filters", () => {
@@ -665,6 +716,178 @@ describe("the check an allocated job runs on its plan", () => {
         (entry) => entry.tasks
       )
     ).toEqual(O.some(["test"]))
+  })
+
+  it("narrows code partitions and extras by declared turbo task specs while keeping root-setting monotonicity", () => {
+    const rule = (input: {
+      readonly mode: "Include" | "Exclude"
+      readonly scope: "Default" | "Package" | "Root"
+      readonly glob: string
+    }) => TaskInputRule.make(input)
+    const baseSpecs: ReadonlyArray<TaskSpec> = [
+      TaskSpec.make({
+        owner: O.none(),
+        task: "transit",
+        extendsParent: false,
+        hasExplicitInputs: true,
+        inputs: [
+          rule({ mode: "Include", scope: "Default", glob: "" }),
+          rule({ mode: "Exclude", scope: "Package", glob: "**/*.md" }),
+          rule({ mode: "Exclude", scope: "Package", glob: "test/**" })
+        ],
+        hasExplicitDeps: true,
+        dependsOn: [TaskDep.cases.Dependencies.make({ task: "transit" })]
+      }),
+      TaskSpec.make({
+        owner: O.none(),
+        task: "check",
+        extendsParent: false,
+        hasExplicitInputs: false,
+        inputs: [],
+        hasExplicitDeps: true,
+        dependsOn: [TaskDep.cases.Local.make({ task: "transit" })]
+      }),
+      TaskSpec.make({
+        owner: O.none(),
+        task: "lint",
+        extendsParent: false,
+        hasExplicitInputs: false,
+        inputs: [],
+        hasExplicitDeps: true,
+        dependsOn: []
+      }),
+      TaskSpec.make({
+        owner: O.none(),
+        task: "test",
+        extendsParent: false,
+        hasExplicitInputs: false,
+        inputs: [],
+        hasExplicitDeps: true,
+        dependsOn: [TaskDep.cases.Local.make({ task: "transit" })]
+      }),
+      TaskSpec.make({
+        owner: O.none(),
+        task: "prove",
+        extendsParent: false,
+        hasExplicitInputs: false,
+        inputs: [],
+        hasExplicitDeps: false,
+        dependsOn: []
+      }),
+      TaskSpec.make({
+        owner: O.some("@inventory/catalog-domain"),
+        task: "prove",
+        extendsParent: false,
+        hasExplicitInputs: true,
+        inputs: [rule({ mode: "Include", scope: "Package", glob: "src/**/*.aggregate.ts" })],
+        hasExplicitDeps: true,
+        dependsOn: [TaskDep.cases.Package.make({ workspace: "@beep/schema", task: "transit" })]
+      }),
+      TaskSpec.make({
+        owner: O.some("@inventory/docs"),
+        task: "build",
+        extendsParent: false,
+        hasExplicitInputs: true,
+        inputs: [
+          rule({ mode: "Include", scope: "Default", glob: "" }),
+          rule({ mode: "Exclude", scope: "Package", glob: "test/**" })
+        ],
+        hasExplicitDeps: true,
+        dependsOn: [TaskDep.cases.Local.make({ task: "transit" })]
+      }),
+      TaskSpec.make({
+        owner: O.some("@inventory/docs"),
+        task: "test:reference",
+        extendsParent: false,
+        hasExplicitInputs: true,
+        inputs: [rule({ mode: "Include", scope: "Package", glob: "test/Reference.hosted.test.ts" })],
+        hasExplicitDeps: true,
+        dependsOn: [TaskDep.cases.Local.make({ task: "build" })]
+      })
+    ]
+
+    const schemaTestPlan = planFor({
+      event: "pull_request",
+      change: ChangeRead.cases.Read.make({
+        base: "0123456789abcdef",
+        packages,
+        taskReads: [],
+        taskSpecs: baseSpecs,
+        changedFiles: ["packages/foundation/modeling/schema/test/Schema.test.ts"]
+      }),
+      table: partitions
+    })
+    const restOthers = A.findFirst(schemaTestPlan.allocated, (entry) => entry.partition === "rest-others")
+    expect(O.flatMap(restOthers, (entry) => entry.tasks)).toEqual(O.some(["check", "lint", "test"]))
+    expect(leftIds(schemaTestPlan)).toContain("prove")
+
+    const docsUnitPlan = planFor({
+      event: "pull_request",
+      change: ChangeRead.cases.Read.make({
+        base: "0123456789abcdef",
+        packages,
+        taskReads: [],
+        taskSpecs: baseSpecs,
+        changedFiles: ["apps/docs/test/Reference.test.ts"]
+      }),
+      table: partitions
+    })
+    const docsUnitAlloc = A.findFirst(docsUnitPlan.allocated, (entry) => entry.partition === "rest-docs").pipe(
+      O.getOrThrow
+    )
+    expect(docsUnitAlloc.tasks).toEqual(O.some(["check", "lint", "test"]))
+    const restDocsPartition = A.findFirst(partitions, (p) => p.id === "rest-docs").pipe(O.getOrThrow)
+    expect(partitionExtrasFor({ partition: restDocsPartition, tasks: docsUnitAlloc.tasks })).toEqual([])
+
+    const docsHostedPlan = planFor({
+      event: "pull_request",
+      change: ChangeRead.cases.Read.make({
+        base: "0123456789abcdef",
+        packages,
+        taskReads: [],
+        taskSpecs: baseSpecs,
+        changedFiles: ["apps/docs/test/Reference.hosted.test.ts"]
+      }),
+      table: partitions
+    })
+    const docsHostedAlloc = A.findFirst(docsHostedPlan.allocated, (entry) => entry.partition === "rest-docs").pipe(
+      O.getOrThrow
+    )
+    expect(docsHostedAlloc.tasks).toEqual(O.none())
+    expect(partitionExtrasFor({ partition: restDocsPartition, tasks: docsHostedAlloc.tasks })).toEqual([
+      "StaticReference" satisfies PartitionExtra
+    ])
+
+    const appTransitPlan = planFor({
+      event: "pull_request",
+      change: ChangeRead.cases.Read.make({
+        base: "0123456789abcdef",
+        packages,
+        taskReads: [],
+        taskSpecs: baseSpecs,
+        changedFiles: ["packages/review/src/Grid.ts"]
+      }),
+      table: partitions
+    })
+    const slowGridAlloc = A.findFirst(appTransitPlan.allocated, (entry) => entry.partition === "slow-grid").pipe(
+      O.getOrThrow
+    )
+    const slowGridPartition = A.findFirst(partitions, (p) => p.id === "slow-grid").pipe(O.getOrThrow)
+    expect(partitionExtrasFor({ partition: slowGridPartition, tasks: slowGridAlloc.tasks })).toEqual(["DataGrid"])
+
+    const monotonePlan = planFor({
+      event: "pull_request",
+      change: ChangeRead.cases.Read.make({
+        base: "0123456789abcdef",
+        packages,
+        taskReads: [],
+        taskSpecs: baseSpecs,
+        changedFiles: [".oxlintrc.json", "packages/foundation/modeling/schema/test/Schema.test.ts"]
+      }),
+      table: partitions
+    })
+    const longestEntry = A.findFirst(monotonePlan.allocated, (entry) => entry.partition === "rest-longest")
+    expect(O.flatMap(longestEntry, (entry) => entry.tasks)).toEqual(O.some(["lint"]))
   })
 })
 

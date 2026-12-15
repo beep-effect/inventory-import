@@ -36,10 +36,13 @@ permissions:
   contents: read
 
 # The main a merge group was built on, for every `ci plan` of the run (the plan and each job's derivation again): a
-# merge group's whole change is read from it for the similar code review's partition, so a documents change queued
-# behind a code change is read with it (goals/check-relevance, step 4). Empty on any other event.
+# merge group's whole change is read from it for selection, so a documents change queued behind a code change is read
+# with it (goals/check-relevance, steps 3–4). On a merge-queue landing push onto main, QUEUE_PUSH is "true" and
+# PUSH_BASE is `github.event.before` so main re-selects the landed delta. Empty on any other event.
 env:
   GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+  QUEUE_PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name == 'github-merge-queue[bot]' && 'true' || '' }}
+  PUSH_BASE: ${{ github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '' }}
 
 # A pull request's new push cancels its run in progress. Retain every main push so a burst of queue merges cannot
 # replace pending CI runs. A merge group is keyed by its pull request, read from its head commit's message ("Merge pull
@@ -58,13 +61,14 @@ concurrency:
 
 jobs:
   # The plan of the run: which partitions of the check it gives a runner, read from the partition table in the
-  # repository's CLI (packages/tooling/tool/cli/src/commands/Check/CiPartitions.data.ts; goals/ci-plan, step 3). A pull
-  # request allocates each partition its change reaches, by the profile rule the partition names (`check profile`'s);
-  # the root laws run on every change, documents included; a merge group and a push allocate every partition. Within
-  # one job, short partitions are packed onto one runner by weight up to eight minutes of work, and a partition with a
-  # recorded reason to run alone keeps a runner of its own. Each job below takes its matrix from this job's outputs and
-  # derives the plan again before its work (`ci plan --verify`), so a plan that left out a partition with work fails the
-  # run. A job the plan gives no work is skipped, and the required name that waits for it says so.
+  # repository's CLI (packages/tooling/tool/cli/src/commands/Check/CiPartitions.data.ts; goals/ci-plan, step 3). Pull
+  # requests, merge groups, and merge-queue pushes onto main allocate each partition and task its change reaches, by
+  # the profile rule and declared `turbo.json` inputs; `laws-root` runs on every change, documents included; non-queue
+  # pushes and nights allocate every partition. Within one job, short partitions are packed onto one runner by weight up
+  # to eight minutes of work, and a partition with a recorded reason to run alone keeps a runner of its own. Each job
+  # below takes its matrix from this job's outputs and derives the plan again before its work (`ci plan --verify`), so
+  # a plan that left out a partition with work fails the run. A job the plan gives no work is skipped, and the required
+  # name that waits for it says so.
   # The jobs of their own a pull request starts (the preview, the Fallow audit, the similar code review) are listed in
   # `started` and start only when the plan lists them (goals/check-relevance, step 4).
   plan:
@@ -130,15 +134,15 @@ jobs:
       - name: The commits this pull request adds, reported
         if: github.event_name == 'pull_request'
         run: bun run beep commits check --report HEAD^1..HEAD^2
-      # On a pull request, the first-stage laws run here before any heavy job takes a runner (goals/check-selection,
-      # step 2): a superseded push or a law failure costs one runner. Merge groups, pushes and nights run forced laws
-      # across the `laws` matrix job below.
+      # On a documents-only pull request or queue-pushed main run, the first-stage laws run here before any heavy job
+      # takes a runner (goals/check-selection, step 2; goals/check-relevance, step 3): a superseded push or a law
+      # failure costs one runner. Code runs, merge groups, non-queue pushes and nights run laws in `laws` below.
       - name: Install scratchpad dependencies
-        if: ${{ github.event_name == 'pull_request' && steps.plan.outputs.root_law_parts != '' && hashFiles('scratchpad/bun.lock') != '' }}
+        if: ${{ (github.event_name == 'pull_request' || env.QUEUE_PUSH == 'true') && steps.plan.outputs.root_law_parts != '' && hashFiles('scratchpad/bun.lock') != '' }}
         working-directory: scratchpad
         run: bun install --frozen-lockfile
       - name: The shared cache
-        if: ${{ github.event_name == 'pull_request' && (steps.plan.outputs.root_law_parts != '' || steps.plan.outputs.docs_law_parts != '') }}
+        if: ${{ (github.event_name == 'pull_request' || env.QUEUE_PUSH == 'true') && (steps.plan.outputs.root_law_parts != '' || steps.plan.outputs.docs_law_parts != '') }}
         env:
           API: ${{ vars.TURBO_CACHE_API }}
           TEAM: ${{ vars.TURBO_CACHE_TEAM }}
@@ -146,17 +150,17 @@ jobs:
           MODE: local:rw,remote:r
         run: bun run beep ci shared-cache
       - name: The root laws
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.plan.outputs.root_law_parts != '' }}
+        if: ${{ !cancelled() && (github.event_name == 'pull_request' || env.QUEUE_PUSH == 'true') && steps.plan.outputs.root_law_parts != '' }}
         run: bun run beep check laws --shard root ${{ steps.plan.outputs.root_law_parts }} -- --concurrency=10
         env:
           VITEST_MAX_WORKERS: 1
       - name: The documentation laws
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.plan.outputs.docs_law_parts != '' }}
+        if: ${{ !cancelled() && (github.event_name == 'pull_request' || env.QUEUE_PUSH == 'true') && steps.plan.outputs.docs_law_parts != '' }}
         run: bun run beep check laws --shard documentation -- --concurrency=2
         env:
           VITEST_MAX_WORKERS: 1
       - name: Keep turbo's times
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && (steps.plan.outputs.root_law_parts != '' || steps.plan.outputs.docs_law_parts != '') }}
+        if: ${{ !cancelled() && (github.event_name == 'pull_request' || env.QUEUE_PUSH == 'true') && (steps.plan.outputs.root_law_parts != '' || steps.plan.outputs.docs_law_parts != '') }}
         uses: actions/upload-artifact@v7
         with:
           name: turbo-runs-plan-laws

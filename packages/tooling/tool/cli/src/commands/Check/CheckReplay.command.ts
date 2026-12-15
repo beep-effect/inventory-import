@@ -20,15 +20,7 @@ import { readEntries, readLine, readLines } from "../../Text.schema.ts"
 import { gitBlob, lockAt, packagesAt } from "./CheckChange.task.ts"
 import { profileFacts } from "./CheckProfile.command.ts"
 import type { TaskRead } from "./CheckProfile.schema.ts"
-import {
-  LockReach,
-  ProfileInput,
-  ProfileJob,
-  changeProfile,
-  lockfile,
-  skipsWork,
-  unionPackages
-} from "./CheckProfile.schema.ts"
+import { ChangeRead, LockReach, ProfileJob, lockfile, unionPackages } from "./CheckProfile.schema.ts"
 import type { CheckRun } from "./CheckReplay.schema.ts"
 import {
   CheckRunsPage,
@@ -38,7 +30,24 @@ import {
   replayLines,
   replaySentence
 } from "./CheckReplay.schema.ts"
+import type { PartitionId } from "./CiPartition.schema.ts"
+import { partitions } from "./CiPartitions.data.ts"
+import { allocates, planFor } from "./CiPlan.rules.ts"
 import { lockReach } from "./LockReach.rules.ts"
+import type { TaskSpec } from "./TaskInputs.schema.ts"
+
+const jobPartition: Readonly<Record<ProfileJob, PartitionId>> = {
+  rest: "rest-others",
+  web: "web",
+  slow: "slow-grid",
+  prove: "prove",
+  verify: "verify",
+  fold: "fold",
+  reason: "reason",
+  "two-reviewers": "two-reviewers",
+  preview: "preview",
+  fallow: "fallow-audit"
+}
 
 interface EvaluatedCommit {
   readonly pull: number
@@ -70,25 +79,23 @@ const skipsForDiff = Effect.fnUntraced(function* (input: {
   readonly head: string
   readonly changedFiles: ReadonlyArray<string>
   readonly taskReads: ReadonlyArray<TaskRead>
+  readonly taskSpecs: ReadonlyArray<TaskSpec>
   readonly blobText: (blob: string) => Effect.Effect<string, RepoError>
 }): Effect.fn.Return<(job: ProfileJob) => boolean, RepoError, Repo> {
   const atHead = yield* packagesAt({ rev: input.head, blobText: input.blobText })
   const atBase = yield* packagesAt({ rev: input.base, blobText: input.blobText })
   const packages = unionPackages(atHead, atBase)
   const lock = yield* readLockReach({ changedFiles: input.changedFiles, from: input.base, to: input.head })
-  return (job) =>
-    skipsWork(
-      changeProfile(
-        ProfileInput.make({
-          job,
-          base: input.base,
-          packages,
-          taskReads: input.taskReads,
-          changedFiles: input.changedFiles,
-          lock
-        })
-      )
-    )
+  const change = ChangeRead.cases.Read.make({
+    base: input.base,
+    packages,
+    taskReads: input.taskReads,
+    taskSpecs: input.taskSpecs,
+    changedFiles: input.changedFiles,
+    lock
+  })
+  const plan = planFor({ event: "pull_request", change, table: partitions })
+  return (job) => !allocates({ plan, partition: jobPartition[job] })
 })
 
 const betweenSkips = Effect.fnUntraced(function* (input: {
@@ -96,6 +103,7 @@ const betweenSkips = Effect.fnUntraced(function* (input: {
   readonly to: string
   readonly job: ProfileJob
   readonly taskReads: ReadonlyArray<TaskRead>
+  readonly taskSpecs: ReadonlyArray<TaskSpec>
   readonly blobText: (blob: string) => Effect.Effect<string, RepoError>
 }): Effect.fn.Return<boolean, RepoError, Repo> {
   const diff = yield* runGit(["diff", "--name-only", "-z", input.from, input.to, "--"])
@@ -106,6 +114,7 @@ const betweenSkips = Effect.fnUntraced(function* (input: {
     head: input.to,
     changedFiles,
     taskReads: input.taskReads,
+    taskSpecs: input.taskSpecs,
     blobText: input.blobText
   })
   return skips(input.job)
@@ -127,6 +136,7 @@ const findPassingLater = Effect.fnUntraced(function* (input: {
   readonly candidates: ReadonlyArray<EvaluatedCommit>
   readonly index: number
   readonly taskReads: ReadonlyArray<TaskRead>
+  readonly taskSpecs: ReadonlyArray<TaskSpec>
   readonly blobText: (blob: string) => Effect.Effect<string, RepoError>
 }): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
   const later = A.get(input.candidates, input.index)
@@ -139,6 +149,7 @@ const findPassingLater = Effect.fnUntraced(function* (input: {
       to: later.value.commit,
       job: input.row.job,
       taskReads: input.taskReads,
+      taskSpecs: input.taskSpecs,
       blobText: input.blobText
     }))
   return untouched ? O.some(later.value.commit) : yield* findPassingLater({ ...input, index: input.index + 1 })
@@ -148,15 +159,16 @@ const resolveRow = Effect.fnUntraced(function* (input: {
   readonly row: ReplayRow
   readonly siblings: ReadonlyArray<EvaluatedCommit>
   readonly taskReads: ReadonlyArray<TaskRead>
+  readonly taskSpecs: ReadonlyArray<TaskSpec>
   readonly blobText: (blob: string) => Effect.Effect<string, RepoError>
 }): Effect.fn.Return<ReplayRow, RepoError, Repo> {
-  const { row, siblings, taskReads, blobText } = input
+  const { row, siblings, taskReads, taskSpecs, blobText } = input
   if (!row.skips || !isRedRow(row)) return row
   const candidates = A.filter(
     siblings,
     (other) => other.commit !== row.commit && O.contains(lastConclusion({ runs: other.runs, job: row.job }), "success")
   )
-  const resolvedBy = yield* findPassingLater({ row, candidates, index: 0, taskReads, blobText })
+  const resolvedBy = yield* findPassingLater({ row, candidates, index: 0, taskReads, taskSpecs, blobText })
   return O.isNone(resolvedBy)
     ? row
     : ReplayRow.make({
@@ -172,6 +184,7 @@ const resolveRow = Effect.fnUntraced(function* (input: {
 const resolveFlakes = Effect.fnUntraced(function* (input: {
   readonly evaluated: ReadonlyArray<EvaluatedCommit>
   readonly taskReads: ReadonlyArray<TaskRead>
+  readonly taskSpecs: ReadonlyArray<TaskSpec>
   readonly blobText: (blob: string) => Effect.Effect<string, RepoError>
 }): Effect.fn.Return<ReadonlyArray<ReplayRow>, RepoError, Repo> {
   const resolved = yield* Effect.forEach(
@@ -180,7 +193,14 @@ const resolveFlakes = Effect.fnUntraced(function* (input: {
       const siblings = A.filter(input.evaluated, (other) => other.pull === entry.pull)
       return yield* Effect.forEach(
         entry.rows,
-        (row) => resolveRow({ row, siblings, taskReads: input.taskReads, blobText: input.blobText }),
+        (row) =>
+          resolveRow({
+            row,
+            siblings,
+            taskReads: input.taskReads,
+            taskSpecs: input.taskSpecs,
+            blobText: input.blobText
+          }),
         { concurrency: 1 }
       )
     }),
@@ -207,7 +227,7 @@ export const checkReplay = Effect.fn("Check.replay")(function* (options: {
     onSome: (pull) => A.filter(every, (merge) => merge.pull === pull),
     onNone: () => O.match(options.last, { onNone: () => every, onSome: (count) => A.take(every, count) })
   })
-  const { taskReads } = yield* profileFacts()
+  const { taskReads, taskSpecs } = yield* profileFacts()
   // A manifest's blob is read once however many commits hold it: most commits share every manifest with the last.
   const blobs = yield* Cache.make({
     lookup: (blob: string) => gitBlob(blob).pipe(Effect.provideService(Repo, repo)),
@@ -263,7 +283,7 @@ export const checkReplay = Effect.fn("Check.replay")(function* (options: {
       const base = yield* readLine(merge)
       const diff = yield* runGit(["diff", "--name-only", "-z", base, commit, "--"])
       const changedFiles = yield* readEntries(diff)
-      const skips = yield* skipsForDiff({ base, head: commit, changedFiles, taskReads, blobText })
+      const skips = yield* skipsForDiff({ base, head: commit, changedFiles, taskReads, taskSpecs, blobText })
       const rows = A.map(ProfileJob.literals, (job) =>
         ReplayRow.make({
           pull,
@@ -278,7 +298,7 @@ export const checkReplay = Effect.fn("Check.replay")(function* (options: {
     { concurrency: 8 }
   )
   const evaluated = A.getSomes(perCommit)
-  const rows = yield* resolveFlakes({ evaluated, taskReads, blobText })
+  const rows = yield* resolveFlakes({ evaluated, taskReads, taskSpecs, blobText })
   const lines = replayLines(rows)
   const span = O.match(O.all([A.last(merges), A.head(merges)]), {
     onNone: () => "",

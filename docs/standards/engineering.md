@@ -164,15 +164,17 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   `CiPartition.schema.ts`): for each partition its name, the required name it answers to, what it runs and on which
   settings, the profile rule that says which change reaches it, its weight in seconds and, where it keeps a runner
   alone, the reason. The first job of `ci.yml`, "The plan of this run" (`timeout-minutes: 15`), runs
-  `bun run beep ci plan --github [--pr <n>] HEAD^1`: a pull request allocates each partition its change reaches (and
-  on root-settings-only changes, only the matching task kinds and extras of each allocated partition, passed via
-  `PLAN` to `beep check packages --part`), with workspace manifests, workspace `turbo.json` exceptions, `bun.lock`,
-  non-rule CLI files, root settings, and `decisions/`/`.agents/` markdown separated cleanly from run-everything; a
-  merge group plans against `origin/main` and allocates every partition (except PR-only jobs and documents-only
-  `similar-code-review`), and a push or nightly run allocates every non-PR-only partition. On scoped non-CLI pull requests (`runsLawsInPlan`), `plan` connects to the shared cache read-only and runs
-  the first-stage laws inline before any heavy job (`parts`, `model`, `reason`, `preview`, `audit`,
-  `similar-code-review`) takes a runner, leaving the 5-runner `laws` matrix out of `jobs`; full plans, CLI edits, merge
-  groups, pushes, and nights keep the 5-runner `laws` matrix. `ci plan --github` writes the plan's computed marks
+  `bun run beep ci plan --github [--pr <n>] HEAD^1`: pull requests, merge groups (against `origin/main` / `GROUP_BASE`),
+  and merge-queue landing pushes onto `main` (`QUEUE_PUSH == 'true'`, against `PUSH_BASE` / `HEAD^1`) allocate each
+  partition and task their change reaches by profile rules and declared `turbo.json` task inputs/dependencies
+  (`TaskSpec` in `TaskInputs.schema.ts`, with `!test/**` keeping unit tests off `transit`/`build` and `apps/docs`
+  `test:reference` separated from `build`; passing via `PLAN` to `beep check packages --part`), with workspace
+  manifests, workspace `turbo.json` exceptions, `bun.lock`, non-rule CLI files, root settings, and
+  `decisions/`/`.agents/` markdown separated cleanly from run-everything; non-queue pushes and nights allocate every
+  non-PR-only partition. On documents-only pull requests and queue-pushed `main` runs (`runsLawsInPlan`), `plan`
+  connects to the shared cache read-only and runs `laws-root` inline before any heavy job takes a runner, leaving the
+  5-runner `laws` matrix out of `jobs`; code runs, merge groups (which run forced `laws-root` in `laws`), non-queue
+  pushes, and nights keep the `laws` matrix. `ci plan --github` writes the plan's computed marks
   (`lane:documents`/`lane:selected`/`lane:full`, `skipped:*`) and partition tables to `GITHUB_STEP_SUMMARY` and mirrors
   the managed labels onto same-repo pull requests (advisory only; no gate reads labels). Each allocated second-stage
   runner derives the plan again (`bun run beep ci plan --verify <partition>`) and fails on any gap. "Check, test and
