@@ -75,7 +75,7 @@ describe("PastDays", () => {
       detail: AccessReason.cases.MemberRole.make({ role: "editor", organization: "Prairie", required: "admin" }),
       required: "admin"
     })
-    const markup = drawn(refused.pipe(Cause.fail, AsyncResult.failure))
+    const markup = drawn(refused.pipe(Cause.fail, AsyncResult.failure<O.Option<AllowanceDaysState>, Forbidden>))
     expect(markup).toContain("The past days could not be read")
     expect(markup).toContain(sayError(refused, { fields: {} }).sentence)
     expect(markup).toContain("This needs the admin role")
