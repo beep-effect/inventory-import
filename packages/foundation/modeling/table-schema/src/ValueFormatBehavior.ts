@@ -290,7 +290,7 @@ export interface FormatContext {
 /**
  * The text a rule needs: the constant, or the sibling's text, none when the sibling holds none.
  *
- * @category formatting
+ * @category getters
  */
 export const siblingText: {
   /**

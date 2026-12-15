@@ -7,8 +7,8 @@
  *
  * **Details**
  *
- * It keeps its own rows, not the `items` the other twins share (`Catalog.memory.ts`): those are today's Items table,
- * which `GET /items/page` reads until the Items page moves to the model's queries. Two things `ItemPages` here does
+ * It keeps its own rows, not the `items` the other twins share (`Catalog.memory.ts`): those are D1's `item` table,
+ * which the Items page no longer reads (it asks the model's queries, over these rows). Two things `ItemPages` here does
  * not imitate, and a test of them belongs on D1: the search's forgiveness of one wrong letter and its ranking, and
  * the creator's name, which the D1 adapter reads from the member record (here the creator is named by their member
  * id).

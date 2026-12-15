@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:090cf5f3519954b68bcb09dd8ac87ff10201093a27b9d4f28b3e1cab53ee8764",
+  "review_key": "similar-code:review:v1:6358757a1626843cbf982ae7e4c44730b5f8722657a58732400e6f4f0a03a6ab",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "C8 checks whether domains and ranges resolve and permits an unspecified external range. C9 checks the parent property's kind and constraints. An unspecified range passes C8 but fails C9 when the parent requires Content."
+}

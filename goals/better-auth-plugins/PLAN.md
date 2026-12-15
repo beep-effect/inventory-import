@@ -34,4 +34,5 @@ The [SPEC](SPEC.md) holds the capabilities and their acceptance checks. A step t
 
 ## Current blocker
 
-None. Every decision the steps named was answered on 2026-12-05 and is linked from the SPEC.
+[Step 20 remains held](../better-auth-api/PLAN.md#current-blocker) pending isolated staging verification,
+its plugin prerequisites and the one-store route checks.

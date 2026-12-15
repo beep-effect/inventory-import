@@ -2,7 +2,7 @@
 type: Goal
 title: "catalog-boundary-diagnostics"
 description: Pilot generated package-local Oxlint import restrictions in catalog domain with deterministic setup/manifest refresh, LSP config notification, and a live editor rename verification.
-status: active
+status: done
 from: explorations/architectural-boundaries
 ---
 
@@ -29,10 +29,10 @@ Give developers immediate Oxlint diagnostics on the import line inside `@invento
 
 ## Acceptance
 
-- [ ] A deterministic generator produces the package-local Oxlint override for `packages/catalog/domain` from the shared boundary table (exact package name + subpath pattern per denied target, sorted, idempotent second run leaving mtime/bytes unchanged).
-- [ ] Workspace setup and manifest-change triggers (workspace set, package name, or classification changes) recompute the override and notify the running language server when output changes, without self-triggering loops.
-- [ ] Live verification in one un-restarted editor session is recorded in `history/`: denied package and subpath imports report one diagnostic each (while an allowed neighbor and lookalike stay clear), renaming `usage-domain` to `metering-domain` refreshes diagnostics to the new edge, replacing with a permitted import clears diagnostics, undoing restores the original diagnostic (matching behavior in a test file), and the withheld-refresh control proves `bun run beep laws boundaries` still refuses the forbidden edge while distinguishing missing declarations from denied dependencies.
-- [ ] `bun run beep laws boundaries` and all repository checks on the final head pass in CI.
+- [x] A deterministic generator produces the package-local Oxlint override for `packages/catalog/domain` from the shared boundary table (exact package name + subpath pattern per denied target, sorted, idempotent second run leaving mtime/bytes unchanged).
+- [x] Workspace setup and manifest-change triggers (workspace set, package name, or classification changes) recompute the override and notify the running language server when output changes, without self-triggering loops.
+- [x] Live verification in one un-restarted editor session is recorded in `history/`: denied package and subpath imports report one diagnostic each (while an allowed neighbor and lookalike stay clear), renaming `usage-domain` to `metering-domain` refreshes diagnostics to the new edge, replacing with a permitted import clears diagnostics, undoing restores the original diagnostic (matching behavior in a test file), and the withheld-refresh control proves `bun run beep laws boundaries` still refuses the forbidden edge while distinguishing missing declarations from denied dependencies.
+- [x] `bun run beep laws boundaries` and all repository checks on the final head pass in CI.
 
 ## Decisions
 
@@ -40,3 +40,7 @@ Give developers immediate Oxlint diagnostics on the import line inside `@invento
 - [Refresh generated Oxlint overrides at workspace setup and manifest changes with LSP notification](../../explorations/architectural-boundaries/decisions/2026-12-15-refresh-overrides-on-setup-and-manifest-changes-with-lsp-notify.md)
 - [Pilot covers denied named package edges from the boundary law table](../../explorations/architectural-boundaries/decisions/2026-12-15-pilot-covers-denied-named-package-edges-only.md)
 - [Confirm architectural-boundaries brief, graduate, and start catalog-boundary-diagnostics](../../explorations/architectural-boundaries/decisions/2026-12-15-brief-matches-graduate-catalog-boundary-diagnostics.md)
+
+## Closing
+
+[PR #1827](https://github.com/beep-effect/inventory-import/pull/1827) merged as `8fbe717307` with green CI, delivering the shared-table Oxlint override generator for `@inventory/catalog-domain`, workspace setup and manifest/classification watch triggers, `beep-oxlint` LSP notification on actual override byte changes, and unit/property/integration tests. The un-restarted VS Code `1.150.0` + `oxc.oxc-vscode` `v1.64.2` + `oxlint` `1.95.0` rename verification and withheld-refresh `laws boundaries` control are recorded in [the live editor verification receipt](history/2026-12-15-live-editor-verification.md).

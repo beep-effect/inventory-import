@@ -136,7 +136,7 @@ const W3cVocab = {
  * ```ts
  * import { RdfVocab } from "@beep/vocabulary/Rdf"
  *
- * RdfVocab.xsd.terms // => ["string", "dateTime", "boolean"]
+ * RdfVocab.xsd.terms // => ["string", "dateTime", "boolean", "decimal", "integer", "date", "double"]
  * ```
  *
  * @category constants
@@ -145,7 +145,10 @@ const W3cVocab = {
 export const RdfVocab = {
   ...W3cVocab,
   owl: { iri: W3cVocab.owl.iri, terms: [...W3cVocab.owl.terms, "disjointWith", "versionIRI"] },
-  xsd: { iri: "http://www.w3.org/2001/XMLSchema#", terms: ["string", "dateTime", "boolean"] },
+  xsd: {
+    iri: "http://www.w3.org/2001/XMLSchema#",
+    terms: ["string", "dateTime", "boolean", "decimal", "integer", "date", "double"]
+  },
   dcterms: { iri: "http://purl.org/dc/terms/", terms: ["isReplacedBy", "source"] }
 } as const satisfies VocabShape
 

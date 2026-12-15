@@ -184,7 +184,7 @@ const enumFilter = ({ options }: EnumConstraint): SchemaAST.Filter<unknown> => {
  * expression; one the engine rejects yields `None`. An `enum` check ignores the
  * `null` option, which speaks about absent values and not about present ones.
  *
- * @category getters
+ * @category converting
  */
 export const constraintCheck: {
   /**
