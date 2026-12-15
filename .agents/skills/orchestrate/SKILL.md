@@ -43,7 +43,8 @@ before a single start, and takes over using the procedure below.
    Benjamin with the ask tool, or under **Needs Benjamin** in a headless run. A holder that cannot send routes
    nothing.
 3. `bun run beep orchestrator claim`. It wins on an empty record, a released one or a lapsed lease, and is refused
-   with the holder's name otherwise. A refusal means someone else holds the role: go back to step 1. A successor named
+   with the holder's name otherwise. If the CLI refuses a delegated caller, stop and use a top-level thread.
+   If someone else holds the role, go back to step 1. A successor named
    by a `handover` claims the same way; that fills in its title, harness, model and machine.
 4. Broadcast, once to each live unit: "the orchestrator is `<your thread>`; `bun run beep orchestrator who`". The live
    units are the register's rows of kind `thread` (`bun run beep orchestrator register list`) and the owners of the
@@ -66,7 +67,9 @@ record names. The sweep renews nothing. When it arrives:
    role: stop acting as the orchestrator, and report to the thread `who` prints. When no command runs at all (the
    shell fails on every call, as E2BIG did on 2026-12-13) but sends still work, renew nothing: say so to the units
    you route, and the lease lapses and the timer starts a successor within the hour.
-2. Read the report's table, not the runs behind it. Act on each line by the table below.
+2. Read the report's table. A partial sweep names the reads that failed. Leave incomplete rows for the next sweep.
+   When jobs or the main push are unavailable, treat a red result as provisional until the comparison succeeds.
+   Act on the remaining lines by the table below.
 3. Delegate any larger read (a run's logs, a long diff, a thread's history) to a child or to the owner, and keep only
    its answer. The orchestrator's context is for routing. The orchestrators of 2026-12-09 compacted on routing detail.
 
@@ -94,8 +97,8 @@ sweep stopped arriving, check it there first.
    Retire what has ended.
 2. `bun run beep orchestrator handover --to <thread> --machine <machine>`. One commit moves the holder, the register
    and the sweep's target together. The next timer firing reaches the successor with nothing rebound. The successor
-   is a top-level thread, never a sub-agent or a delegated child: `claim` names a sub-agent by the session that owns
-   it, so a child can never complete the move and the role stays unheld until the lease lapses.
+   must be a top-level thread. The CLI refuses delegated T3 targets before moving the lease and refuses writes
+   from a delegated T3 thread before looking up its parent.
 3. Send the successor a brief: the promises made, the next actions, and anything waiting on Benjamin. The brief is
    prose and goes by `t3_thread_send` only. It never goes on the ref, which is public: no environment id, host
    address, token or account there. Ask the successor to run this skill's take-over; its `claim` completes the move.

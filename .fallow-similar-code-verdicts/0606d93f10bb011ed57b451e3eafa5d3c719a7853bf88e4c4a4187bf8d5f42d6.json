@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0606d93f10bb011ed57b451e3eafa5d3c719a7853bf88e4c4a4187bf8d5f42d6",
+  "review_key": "similar-code:review:v1:e0945692af4afd4edb43c1166666284b811511e3089300489007bec19ef767c4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "swept supplies a fixed clock, default review threads and fixture jobs for tests, then calls sweepOf. Production sweepOf joins the actual inputs into rows, goal counts and stale units. The fixture already shares the implementation."
+}

@@ -20,6 +20,7 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
+import { RepoError } from "../src/Cli.errors.ts"
 import type { Conclusion, WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
 import { RegisterUnit, RoleHolder, RoleRecord, RoleTip } from "../src/commands/Orchestrator/Role.schema.ts"
 import type { RoleStoreShape } from "../src/commands/Orchestrator/RoleStore.service.ts"
@@ -186,6 +187,9 @@ const swept = (ask: {
     mainPush: O.fromUndefinedOr(ask.mainPush).pipe(O.getOrElse(() => mainRedOnTypes)),
     night: MainRun.cases.None.make({}),
     record: Result.succeed(O.fromUndefinedOr(ask.record)),
+    failedJobs: [],
+    failedHeads: [],
+    unavailable: [],
     unreadRuns: 0
   })
 
@@ -343,6 +347,39 @@ describe("orchestrator sweep", () => {
   })
 
   it.effect(
+    "reports a failed jobs read and still compares the next red run with main",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const pulls = [pullOf({ number: 19 }), pullOf({ number: 20 }), pullOf({ number: 21 })]
+      const built = yield* Layer.build(
+        Layer.mergeAll(
+          Layer.mock(SweepGitHub)({
+            openPulls: Effect.succeed(pulls),
+            pullThreads: Effect.succeed([]),
+            headRuns: (head) =>
+              Str.endsWith("19")(head)
+                ? Effect.fail(RepoError.make({ path: "gh", message: "HTTP 502" }))
+                : Effect.succeed([runOf({ id: Str.endsWith("20")(head) ? 201 : 211, conclusion: "failure" })]),
+            runJobs: (id) =>
+              id === 201
+                ? Effect.fail(RepoError.make({ path: "gh", message: "HTTP 502" }))
+                : Effect.succeed([jobOf({ name: "Types", conclusion: "failure" })])
+          }),
+          Layer.mock(MergeGitHub)({
+            mainRun: Effect.succeed(mainRedOnTypes),
+            nightRun: Effect.succeed(MainRun.cases.None.make({}))
+          }),
+          Layer.mock(RoleStore)({ read: Effect.succeed(RoleTip.make({ commit: O.none(), record: O.none() })) })
+        )
+      )
+      const report = yield* orchestratorSweep().pipe(Effect.provideContext(built))
+      expect(A.map(report.rows, (row) => row.standing)).toStrictEqual(["Incomplete", "RedIntroduced", "RedInherited"])
+      expect(report.failedHeads).toStrictEqual([19])
+      expect(report.unreadRuns).toBe(1)
+      expect(A.some(sweepLines(report), (line) => Str.includes("run 201")(line.text))).toBe(true)
+    })
+  )
+
+  it.effect(
     "reads the list, the threads, one run list per head and main's runs once each, and a red run's jobs at most once",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       yield* now.pipe(DateTime.toEpochMillis, TestClock.setTime)
@@ -372,7 +409,7 @@ describe("orchestrator sweep", () => {
         Layer.mock(RoleStore)({ read })
       )
       const built = yield* Layer.build(fakes)
-      const report = yield* orchestratorSweep().pipe(Effect.provideContext(built), Effect.orDie)
+      const report = yield* orchestratorSweep().pipe(Effect.provideContext(built))
       expect(A.map(report.rows, (row) => row.standing)).toStrictEqual(["RedInherited", "WaitingOnThreads"])
       expect(A.map(report.goals, (goal) => goal.goal)).toStrictEqual(["orchestrate"])
       const made = yield* Ref.get(calls)
