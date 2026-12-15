@@ -937,35 +937,43 @@ export const subdomainSaid = (answer: Answered.Encoded): Result.Result<string, s
     Result.map(({ sentence }) => sentence)
   )
 
-const checkPreviewPermissions = Effect.fn("InfraSetup.checkPreviewPermissions")(function* (
-  tokenId: CloudflareId,
-  required: ReadonlyArray<string>
-): Effect.fn.Return<void, RepoError | SetupStopped, Workstation> {
-  const workstation = yield* Workstation
-  const needs = A.join(required, ", ")
-  const getCall = `cf accounts tokens get ${tokenId}`
-  const permitted = yield* heard(Permitted, { call: asPreviews(getCall), what: `\`${getCall}\`` })
-  const lacking = Result.map(permitted, (token) => {
-    const allowed = A.flatMap(token.policies, (policy) =>
-      PolicyEffect.is.allow(policy.effect) ? A.map(policy.permission_groups, (group) => group.name) : []
-    )
-    return A.filter(required, (need) => !A.contains(allowed, need))
+const checkPreviewPermissions: {
+  (
+    required: ReadonlyArray<string>
+  ): (tokenId: CloudflareId) => Effect.Effect<void, RepoError | SetupStopped, Workstation>
+  (tokenId: CloudflareId, required: ReadonlyArray<string>): Effect.Effect<void, RepoError | SetupStopped, Workstation>
+} = dual(
+  2,
+  Effect.fn("InfraSetup.checkPreviewPermissions")(function* (
+    tokenId: CloudflareId,
+    required: ReadonlyArray<string>
+  ): Effect.fn.Return<void, RepoError | SetupStopped, Workstation> {
+    const workstation = yield* Workstation
+    const needs = A.join(required, ", ")
+    const getCall = `cf accounts tokens get ${tokenId}`
+    const permitted = yield* heard(Permitted, { call: asPreviews(getCall), what: `\`${getCall}\`` })
+    const lacking = Result.map(permitted, (token) => {
+      const allowed = A.flatMap(token.policies, (policy) =>
+        PolicyEffect.is.allow(policy.effect) ? A.map(policy.permission_groups, (group) => group.name) : []
+      )
+      return A.filter(required, (need) => !A.contains(allowed, need))
+    })
+    if (Result.isSuccess(lacking) && !A.isReadonlyArrayNonEmpty(lacking.success)) {
+      yield* workstation.say(`Cloudflare: the previews' token is active and allows what a deploy needs (${needs}).`)
+    } else {
+      yield* workstation.say(
+        Result.match(lacking, {
+          onFailure: (why) =>
+            `Cloudflare: the previews' token is active, but its permissions were not shown (${why}), so they were not checked. A deploy needs: ${needs}.`,
+          onSuccess: (missing) =>
+            `Cloudflare: the previews' token is active and lacks: ${A.join(missing, ", ")}. A deploy needs: ${needs}. Add them to the token in the dashboard, or go on if the names differ there.`
+        })
+      )
+      const yes = yield* workstation.confirm("Go on with this token?")
+      if (!yes) return yield* stop("Stopped at the previews' token. Nothing was changed.")
+    }
   })
-  if (Result.isSuccess(lacking) && !A.isReadonlyArrayNonEmpty(lacking.success)) {
-    yield* workstation.say(`Cloudflare: the previews' token is active and allows what a deploy needs (${needs}).`)
-  } else {
-    yield* workstation.say(
-      Result.match(lacking, {
-        onFailure: (why) =>
-          `Cloudflare: the previews' token is active, but its permissions were not shown (${why}), so they were not checked. A deploy needs: ${needs}.`,
-        onSuccess: (missing) =>
-          `Cloudflare: the previews' token is active and lacks: ${A.join(missing, ", ")}. A deploy needs: ${needs}. Add them to the token in the dashboard, or go on if the names differ there.`
-      })
-    )
-    const yes = yield* workstation.confirm("Go on with this token?")
-    if (!yes) return yield* stop("Stopped at the previews' token. Nothing was changed.")
-  }
-})
+)
 
 /**
  * Whether the previews' token works and is allowed what a deploy needs, and its account has the workers.dev
