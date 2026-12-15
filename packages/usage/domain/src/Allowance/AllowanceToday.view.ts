@@ -170,7 +170,8 @@ export const memberReading = (sessions: SessionLookupShape) =>
  */
 export const AllowanceTodayLive = AllowanceToday.toLayer(
   Effect.gen(function* () {
-    const reader = memberReading(yield* SessionLookup)
+    const sessions = yield* SessionLookup
+    const reader = memberReading(sessions)
     return Effect.fn("AllowanceToday.validate")(function* (request): Effect.fn.Return<
       void,
       AllowanceNotFound | StorageUnavailable,

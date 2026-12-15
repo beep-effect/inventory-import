@@ -204,7 +204,8 @@ export class AllowanceDays extends Domain.View(
  */
 export const AllowanceDaysLive = AllowanceDays.toLayer(
   Effect.gen(function* () {
-    const reader = memberReading(yield* SessionLookup)
+    const sessions = yield* SessionLookup
+    const reader = memberReading(sessions)
     return Effect.fn("AllowanceDays.validate")(function* (request): Effect.fn.Return<
       void,
       AllowanceNotFound | Forbidden | StorageUnavailable,
