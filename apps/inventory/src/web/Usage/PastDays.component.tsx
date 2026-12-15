@@ -91,7 +91,7 @@ export function PastDays(props: PastDaysProps) {
                     <TableHeader>
                       <TableRow variant="still">
                         <TableHead>Day</TableHead>
-                        <TableHead className="text-right">Used</TableHead>
+                        <TableHead className="text-end">Used</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -106,7 +106,7 @@ export function PastDays(props: PastDaysProps) {
                             })}
                           </TableCell>
                           <TableCell>
-                            <span className="block text-right tabular-nums">{closed.calls}</span>
+                            <span className="block text-end tabular-nums">{closed.calls}</span>
                           </TableCell>
                         </TableRow>
                       ))}
