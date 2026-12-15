@@ -216,7 +216,7 @@ const hasBlankLineBetweenChildren = (block: BlockNode): boolean =>
  * void (listConstruct.canContain("paragraph"))
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const listConstruct = new BlockConstruct("list", false, {
   canContain: (child) => child === "listItem",
@@ -292,7 +292,7 @@ export const listConstruct = new BlockConstruct("list", false, {
  * void (listItemConstruct.canContain("listItem"))
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const listItemConstruct = new BlockConstruct("listItem", false, {
   canContain: containsFlow,
@@ -357,7 +357,7 @@ export const listItemConstruct = new BlockConstruct("listItem", false, {
  * void (listItemStart.name)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const listItemStart = new BlockStart(
   "listItem",

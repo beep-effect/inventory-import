@@ -17,7 +17,7 @@ const stamp = (value: number): string => Str.replace(".", "_")(String(value))
  *
  * `walk.webm` cut from 1.5 to 4 seconds is `walk-1_5s-4s.gif`.
  *
- * @category getters
+ * @category formatting
  */
 export const clipName = (request: Pick<ClipRequest, "video" | "from" | "to">): string => {
   const base = Str.replace(/^.*\//, "")(request.video)
@@ -34,7 +34,7 @@ export const clipName = (request: Pick<ClipRequest, "video" | "from" | "to">): s
  * palette made from its own frames. `-n` refuses to write over a file that is already there, so a clip is never
  * replaced; `-loglevel error` keeps ffmpeg's banner and progress off the output.
  *
- * @category getters
+ * @category converting
  */
 export const gifArguments = (input: {
   readonly request: ClipRequest

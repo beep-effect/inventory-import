@@ -57,7 +57,7 @@ const storedColumns = (description: string) =>
  * A decision as drafts have always stored it: flags and lists whose keys are left out when they say nothing.
  * `{ out: true, kept: true }` is a kept row the person then left out.
  *
- * The stored form of a decision: each part that says nothing is left out.
+ *
  *
  * @category models
  */

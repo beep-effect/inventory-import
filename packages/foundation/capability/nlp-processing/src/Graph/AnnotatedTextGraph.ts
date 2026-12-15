@@ -696,7 +696,7 @@ export const countNodesByType = (graph: AnnotatedTextGraph): Record<string, numb
  * // => []
  * ```
  *
- * @category getters
+ * @category converting
  */
 export const toArray = (graph: AnnotatedTextGraph): ReadonlyArray<AnnotatedNode> =>
   graph.pipe(Graph.nodes, Graph.values, A.fromIterable)

@@ -83,7 +83,7 @@ const bundlePath = (input: {
  * routers write) reads as `:name`. A client library's table of endpoints passes the same test, so a path found only in
  * a bundle is a guess: `map routes` lists it as unreached, for the walk or a person to rule out.
  *
- * @category programs
+ * @category getters
  */
 export const bundlePaths = (input: { readonly text: string; readonly target: Target }): ReadonlyArray<BundlePath> => {
   const apiPaths = O.getOrElse(O.fromNullishOr(input.target.apiPaths), (): ReadonlyArray<string> => [])
@@ -112,7 +112,7 @@ const walkedRoute = (input: {
 /**
  * Whether the target refuses a route or never records it: a template, or a page's own path
  *
- * @category programs
+ * @category predicates
  */
 export const isDenied = (input: { readonly route: RouteTemplate | string; readonly target: Target }): boolean =>
   A.some([...input.target.denyPaths, ...input.target.capture.denyRoutes], (prefix) => under(input.route, prefix))
@@ -127,7 +127,7 @@ export const isDenied = (input: { readonly route: RouteTemplate | string; readon
  * templates the walk already knows first, so a page the walk reached by an id is not listed again by its literal; a
  * word where the template has a parameter (`/imports/new` beside `/imports/:id`) stays a route of its own.
  *
- * @category programs
+ * @category getters
  */
 export const knownRoutes = (input: {
   readonly graph: StateGraph

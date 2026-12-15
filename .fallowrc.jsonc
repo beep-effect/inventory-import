@@ -190,6 +190,8 @@
       "packages/foundation/modeling/jsonc/tsconfig.test.json",
       "packages/foundation/modeling/jsonl/tsconfig.json",
       "packages/foundation/modeling/jsonl/tsconfig.test.json",
+      "packages/foundation/modeling/kit-description/tsconfig.json",
+      "packages/foundation/modeling/kit-description/tsconfig.test.json",
       "packages/foundation/modeling/lockfiles/tsconfig.json",
       "packages/foundation/modeling/lockfiles/tsconfig.test.json",
       "packages/foundation/modeling/managed-section/tsconfig.json",

@@ -73,7 +73,7 @@ const allFixable: Fixable = () => true
 /**
  * The kinds nothing on this screen can settle, as a test on a kind's id.
  *
- * @category predicates
+ * @category constructors
  */
 export const fixableBy = (kinds: ReadonlyArray<ProblemKind>): Fixable => {
   const not = A.map(

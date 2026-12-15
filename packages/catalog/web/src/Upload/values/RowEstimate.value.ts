@@ -135,7 +135,7 @@ export declare namespace RowEstimate {
  * // => "About"
  * ```
  *
- * @category getters
+ * @category converting
  */
 export const rowsOf = (progress: { readonly rowsAbout: O.Option<number>; readonly exact: boolean }): RowEstimate =>
   O.match(progress.rowsAbout, {

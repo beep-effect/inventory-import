@@ -62,7 +62,7 @@ export const decodeGroupRows = (rows: GroupRows.Encoded): Effect.Effect<GroupRow
 /**
  * An import's recorded acts that match `where`, read page by page as the model pages them.
  *
- * @category converting
+ * @category programs
  */
 export const importActs = ({
   client,

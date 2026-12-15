@@ -38,7 +38,7 @@ import { settle } from "@inventory/client/TestWorld"
 import { when } from "@inventory/ui/Dates.rules"
 import type { ListColumn, ListTable } from "@inventory/ui/ListTable.component"
 
-import { registryOnTestClock, registryStart } from "../support/catalog.ts"
+import { itemsModelStart, itemsModelWith, registryOnTestClock, registryStart } from "../support/catalog.ts"
 
 const table = vi.hoisted(() => vi.fn<(props: Parameters<typeof ListTable<ChangeRecord>>[0]) => null>(() => null))
 vi.mock("@inventory/ui/ListTable.component", () => ({ ListTable: table }))
@@ -276,10 +276,8 @@ it.effect(
       `${importId}:14.2:category:${createdAt}`
     ])
     const answer = yield* Deferred.make<ReadonlyArray<ChangeRecord>>()
-    const registry = yield* registryOnTestClock({
-      ...registryStart,
-      endpoints: { imports: { changes: () => Deferred.await(answer) } }
-    })
+    const answers = yield* itemsModelWith({ ...itemsModelStart, changes: () => Deferred.await(answer) })
+    const registry = yield* registryOnTestClock({ ...registryStart, endpoints: {}, model: O.some(answers) })
     expect(registry.get(props.columns)).toBe(importDecisionColumns)
     registry.mount(props.rows)
     registry.mount(importDecisions)

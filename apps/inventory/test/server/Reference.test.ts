@@ -26,6 +26,7 @@ import { Member } from "@inventory/kernel/Member"
 import { TestFetch, inMemoryApp, noNetwork, send, testOrigin, testSettings } from "./support/app.ts"
 import { dana, priya } from "./support/members.ts"
 import { dyingModel } from "./support/model.ts"
+import { viewRequest } from "./support/view.ts"
 
 /** A model whose every call dies: a bug inside a handler, as the handler meets it. */
 const DyingModel = dyingModel(Invariant.make({ message: "the model client broke" }))
@@ -61,9 +62,9 @@ layer(appAs(dana))("a handler that dies", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const answer = yield* send({
         method: "POST",
-        path: "/api/v1/system/ai-check",
+        path: "/api/v1/assistant/view",
         actingAs: O.some("mem_dana"),
-        body: O.some({}),
+        body: O.some(viewRequest("sort by name")),
         headers: { origin: testOrigin }
       })
       expect(answer.status).toBe(500)

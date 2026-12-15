@@ -69,7 +69,7 @@ const inNumber = (format: NumberFormat) => ValueFormat.cases.Number.make({ forma
  * The digit settings of the number choices that keep every digit: a column's own rule written with them is the same
  * rule as its choice, so the Format menu does not list it beside Default.
  *
- * @category constructors
+ * @category constants
  */
 export const everyDigitOptions = NumberFormatOptions.make({ maximumFractionDigits: O.some(20) })
 const everyDigit = everyDigitOptions
@@ -81,7 +81,7 @@ const moneyDigits = NumberFormatOptions.make({ minimumFractionDigits: O.some(2),
  * The Number choice's rule: the number with thousands separators and every digit it holds ("1,234.5"), as the floor's
  * number cells write it.
  *
- * @category constructors
+ * @category constants
  */
 export const asANumber: ValueFormat = inNumber(NumberFormat.cases.Standard.make({ baseFormatOptions: everyDigit }))
 

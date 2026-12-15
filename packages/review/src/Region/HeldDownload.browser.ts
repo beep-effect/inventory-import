@@ -99,7 +99,7 @@ export const loadHeldWriter = (load: HeldWriterLoad): Effect.Effect<HeldWriter, 
 
 /**
  * Fetches the writer, writes the rows not imported to `fileName` and hands the file to the browser. Never fails: a
- * missing chunk and a defect are each said in a toast, and the defect's whole cause is logged once.
+ * missing chunk and a defect are each said in a toast, and any other failure is treated as a defect, logged by its kind without the cause.
  *
  * @category programs
  */

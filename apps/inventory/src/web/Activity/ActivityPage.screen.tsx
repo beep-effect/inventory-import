@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
+import * as Atom from "effect/reactivity/Atom"
 
 import { auditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.atoms"
 import { importDecisions } from "@inventory/catalog-web/Activity/ImportDecisions.atoms"
@@ -75,7 +76,9 @@ export function ActivityPage() {
   }
   const changesRead = useAtomValue(importDecisions)
   const askChangesAgain = useAtomRefresh(importDecisions)
-  const count = O.exists(chosen, ActivityView.is.Imports) ? confirmedImportCount : pastImportCount
+  const count: Atom.Atom<
+    AsyncResult.AsyncResult<number, Atom.Failure<typeof confirmedImportCount> | Atom.Failure<typeof pastImportCount>>
+  > = O.exists(chosen, ActivityView.is.Imports) ? confirmedImportCount : pastImportCount
   const pastRead = useAtomValue(count)
   const askPastAgain = useAtomRefresh(count)
   const changes = shapeOf(changesRead, askChangesAgain)

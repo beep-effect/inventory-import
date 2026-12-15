@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:84580b1acc6950a0627278501c0f090f06eec9d34da52718ac85287529e4c2d4",
+  "review_key": "similar-code:review:v1:fe8fa485f291b961e8cfc0c4b8a2b919f3c4e3681e4fd6c72b21c5ac34308dc6",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RangeSlider in HeldTableMenus.component.tsx is a thin adapter that reads MenuBinding query/facet/locale atoms and delegates rendering directly to DataTableSliderFilter rather than duplicating its implementation."
+}

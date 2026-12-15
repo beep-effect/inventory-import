@@ -315,7 +315,7 @@ const appendLiteralLink: {
  * void (wwwAutolinkConstruct.triggers)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const wwwAutolinkConstruct = new InlineConstruct("wwwAutolink", [C_LOWER_W], (scanner) => {
   const { subject } = scanner
@@ -389,7 +389,7 @@ const urlLinkEnd: {
  * void (urlAutolinkConstruct.triggers)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const urlAutolinkConstruct = new InlineConstruct("urlAutolink", [C_COLON], (scanner) => {
   const colon = scanner.pos
@@ -767,7 +767,7 @@ const linkifyRun = (pieces: ReadonlyArray<RunPiece>): void => {
  * void [root.firstChild?.type, root.firstChild?.data.url]
  * ```
  *
- * @category converting
+ * @category programs
  */
 export const linkifyEmails = (root: InlineNode): void => {
   const pending: InlineNode[] = [root]

@@ -2,7 +2,7 @@
 type: Goal
 title: doc-link-inventory
 description: Identify schema companions and account for every first-party module and JSDoc block.
-status: active
+status: done
 from: explorations/jsdoc-interconnections
 ---
 

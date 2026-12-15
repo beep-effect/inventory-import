@@ -259,7 +259,7 @@ export interface OrderReading {
 /**
  * The words the sort reads for a table's columns of codes: every named column that gives its owner's words.
  *
- * @category constructors
+ * @category getters
  */
 export const codeWordsOf = <Row>(table: {
   readonly columns: ReadonlyArray<ResolvedColumn<Row>>

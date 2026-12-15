@@ -87,7 +87,7 @@ const CONTINUATION_INDENT = 4
  * void (footnoteDefinitionConstruct.canContain("listItem"))
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const footnoteDefinitionConstruct = new BlockConstruct("footnoteDefinition", false, {
   // `cmark_node_can_contain_type` groups FOOTNOTE_DEFINITION with DOCUMENT,
@@ -141,7 +141,7 @@ export const footnoteDefinitionConstruct = new BlockConstruct("footnoteDefinitio
  * void (footnoteDefinitionStart.name)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const footnoteDefinitionStart = new BlockStart(
   "footnoteDefinition",

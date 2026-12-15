@@ -151,7 +151,7 @@ export function queue(input: {
 }
 
 /**
- * The next undecided row after `afterId` in `list`, wrapping round; undefined when none is left.
+ * The next undecided row after `afterId` in `list`, wrapping round; `None` when none is left.
  *
  * @category getters
  */

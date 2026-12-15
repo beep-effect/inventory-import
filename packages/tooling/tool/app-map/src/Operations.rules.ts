@@ -281,7 +281,7 @@ const byHash = Order.mapInput(
  * A persisted-query request with no document is matched to a bundle document by its SHA-256. Fragments a document
  * spreads are taken from the bundles when the document does not define them.
  *
- * @category getters
+ * @category constructors
  */
 export const operationsReport = (input: {
   readonly target: Target

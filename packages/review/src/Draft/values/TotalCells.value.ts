@@ -117,7 +117,7 @@ export declare namespace TotalCells {
  * Completes one row at entry and retains extra file keys. Only this constructor grants membership in TotalCells.
  * A null prototype makes unknown reserved names empty while explicitly supplied reserved keys retain their text.
  *
- * @category getters
+ * @category constructors
  */
 export const totalCells: {
   /**

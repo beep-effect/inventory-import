@@ -5,7 +5,8 @@
  * its Review step opens on (`ImportReview`), its steps (`MySteps`, `MyStepUnder`), and its Result step's numbers and
  * rows (`ImportResultCounts`, `ImportOutcomes`) and what a take-back would do now (`TakeBackPreview`), which the Result
  * step does not read yet, and the Items page's table, its filters' values and every item by SKU (`ItemsPage`,
- * `ItemFacets`, `ItemsBySku`), which the Items page does not read yet. Confirm, Take back and Remove are not here:
+ * `ItemFacets`, `ItemsBySku`), and the organization's confirmed imports and the values its imports wrote (`PastImports`,
+ * `ImportChanges`), which the first screen and the Activity page read. Confirm, Take back and Remove are not here:
  * each stays an `/api/v1` endpoint of the site whose handler reads D1 first and then sends the command through
  * `CatalogServerApi`. Every kind is listed, since a kind left out is served whole
  * (`@alchemy.run/domain/src/Api.ts:74-93`). The one thing not to break: no command whose input the server works out
@@ -45,7 +46,9 @@ export class CatalogMemberApi extends Domain.Api(
       "TakeBackPreview",
       "ItemsPage",
       "ItemFacets",
-      "ItemsBySku"
+      "ItemsBySku",
+      "PastImports",
+      "ImportChanges"
     ]
   },
   $I.named("CatalogMemberApi", {

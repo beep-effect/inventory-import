@@ -1,7 +1,7 @@
 /**
  * Exercises model Worker failures through the handlers and SQL by failing one in-memory RPC call before dispatch.
  * Confirm and Take back must report that nothing was saved and retain the corresponding failure record.
- * If the usage Worker cannot count a key check, the check must return the allowance refusal.
+ * If the usage Worker cannot count a call, the table assistant is answered by the rules, with the sentence that says so.
  *
  * **Details**
  *
@@ -18,6 +18,7 @@ import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
@@ -30,7 +31,7 @@ import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
+import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
   AcceptsTakenBack,
@@ -43,11 +44,11 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
-import type { ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
-import { ModelCallsUncounted, uncountedSentence } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import { uncountedSentence } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -55,6 +56,7 @@ import type { ModelsShape } from "../../src/server/Models.service.ts"
 import { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { ModelsInMemory, as, testAppWithOn } from "./support/app.ts"
+import { items } from "./support/columns.ts"
 import { stage } from "./support/files.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { storedItems } from "./support/stored.ts"
@@ -106,14 +108,20 @@ const FailingModels = Layer.effect(
   })
 ).pipe(Layer.provide(ModelsInMemory))
 
-/** A model that answers the key's check, so the check asks the usage model for a call first. */
-const greeting = OpenRouterTest.scripted([{ text: '{"greeting":"Hello there, how are you"}', modelId: O.none() }], {
-  model: ModelId.make("scripted/model"),
-  fallbackModels: [],
-  policy: ModelPolicy.default
-})
+/** A model that answers the table assistant, so the assistant asks the usage model for a call first. */
+const sorting = OpenRouterTest.scripted(
+  [{ text: '{"changes":[{"kind":"Sort","column":"name","direction":"Asc"}],"cannot":""}', modelId: O.none() }],
+  {
+    model: ModelId.make("scripted/model"),
+    fallbackModels: [],
+    policy: ModelPolicy.default
+  }
+)
 
-layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
+/** Who answered a request for a view, whether it changed the view or was refused. */
+const answeredBy = (answer: { readonly answeredBy: AnsweredBy }): AnsweredBy => answer.answeredBy
+
+layer(testAppWithOn({ ai: sorting.layer, models: FailingModels }))(
   "a model's Worker failing under the person's work",
   (it) => {
     it.effect(
@@ -223,14 +231,10 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
     )
 
     it.effect(
-      "the check that the key works, when the calls cannot be counted, is refused with the sentence that says so",
+      "the table assistant, when the calls cannot be counted, is answered by the rules with the sentence that says so",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         | S.SchemaError
-        | AiUnavailable
-        | Forbidden
-        | ModelCallsUncounted
-        | ModelCallsUsedUp
         | NotSignedIn
         | StorageUnavailable
         | BadRequestProblem
@@ -238,18 +242,27 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError,
-        TestApiNeeds<"system">
+        TestApiNeeds<"assistant">
       > {
-        const client = yield* HttpApiTest.groups(Api, ["system"])
+        const client = yield* HttpApiTest.groups(Api, ["assistant"])
+        const ask = client.assistant
+          .view({
+            payload: ViewRequest.make({ prompt: "sort by name", table: "Items", columns: items, searchable: false })
+          })
+          .pipe(as("mem_marcus"))
         yield* arm("Take")
-        const refused = yield* client.system.checkAi().pipe(as("mem_marcus"), Effect.exit)
-        expect(Exit.findErrorOption(refused)).toEqual(O.some(ModelCallsUncounted.make({ reason: uncountedSentence })))
+        const uncounted = yield* ask
+        expect(Result.match(uncounted, { onSuccess: answeredBy, onFailure: answeredBy })).toEqual(
+          AnsweredBy.cases.Rules.make({ reason: uncountedSentence })
+        )
         expect(uncountedSentence).toBe(
           "The AI calls could not be counted just now, so the model was not asked. Try again in a moment."
         )
-        // Counted again, the check asks the model.
-        const checked = yield* client.system.checkAi().pipe(as("mem_marcus"))
-        expect(checked.reply).toBe("Hello there, how are you")
+        // Counted again, the model is asked.
+        const counted = yield* ask
+        expect(AnsweredBy.guards.Model(Result.match(counted, { onSuccess: answeredBy, onFailure: answeredBy }))).toBe(
+          true
+        )
       })
     )
   }

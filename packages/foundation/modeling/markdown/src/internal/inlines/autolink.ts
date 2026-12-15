@@ -44,7 +44,7 @@ const reAutolink = stickyOf(/^<[A-Za-z][A-Za-z0-9.+-]{1,31}:[^<>\0- ]*>/i)
  * void [autolinkConstruct.name, autolinkConstruct.triggers[0]]
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const autolinkConstruct: InlineConstruct = {
   name: "autolink",

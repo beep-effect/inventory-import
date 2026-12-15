@@ -1,0 +1,2570 @@
+Reference Outside trial. Reference pinned at 9b1febab28ba4f47d459c1d44595ea5ae94ae7a9.
+Working directory for commands below: .scratch/reference-trials/reference-outside.
+Preflight ran before output capture was initialized. Commands and the tool results retained for those calls follow.
+
+[parent] $ git ls-tree -r --name-only 9b1febab28 | rg -i 'reference|claude.md|inventory'
+[exit 0] Tool output was truncated. It identified CLAUDE.md and the reference files.
+
+[parent] $ ls -la .scratch/reference-trials; git ls-tree -r --name-only 9b1febab28 -- docs kit packages/kit | rg 'reference|kit|context'
+[exit 0] Found reference-outside, docs/kit.md, docs/reference.md, docs/terms/kit.md and docs/terms/reference-point.md.
+
+[parent] $ git show 9b1febab28:docs/reference.md; ls -A .scratch/reference-trials/reference-outside; git show 9b1febab28:CLAUDE.md
+[exit 0] Tool output was truncated. The reference guide pointed to docs/map.md. The generated repo already had its source and dependencies.
+
+[parent] $ git ls-tree -r --name-only 9b1febab28 -- docs explorations goals | rg 'kit|reference-trial|outside' | rg -v '/history/'
+[exit 0] Found the kit guide and the surrounding document names. No history files were read.
+
+[generated repo] $ git status --short; cat README.md; cat package.json; rg --files src test docs | head -100
+[exit 0] Initial status was clean. The scaffold was create-beep-app 0.1.0 and package.json had no beep script.
+
+[parent] $ git show 9b1febab28:docs/building.md | head -150; git show 9b1febab28:docs/map.md | rg -in 'context|kit|laws' | head -55; git show 9b1febab28:docs/kit.md | rg -in 'context|laws|outside|test'
+[exit 0] Found the schema-first feature sequence, module taxonomy and law reach. The kit and the reference expose different toolchains.
+Scope refusals (not invoked): check, check:changed, check:full, prove, mutants, repository-wide verification, parent generation, history, help, subagents, publication and commits.
+?? .outside-command-output
+src/domain/Upload.ts
+src/domain/TableView.ts
+src/domain/Spreadsheet.ts
+src/domain/SheetLayout.ts
+src/domain/RecordSearch.ts
+src/domain/RecordQuery.ts
+src/domain/RecordImport.ts
+src/domain/Record.ts
+src/domain/Identity.ts
+src/domain/FileProblem.ts
+src/domain/Described.ts
+src/domain/Agent.ts
+src/domain/Activity.ts
+test/server/Records.slow.test.ts
+src/api/v1/Version.ts
+src/api/v1/Security.ts
+src/api/v1/People.ts
+src/api/v1/ModelTrouble.ts
+src/api/v1/Identity.ts
+src/api/v1/Document.ts
+src/api/v1/Assistant.ts
+src/api/v1/Api.ts
+test/domain/Upload.test.ts
+test/domain/TableView.test.ts
+test/domain/SheetLayout.test.ts
+test/domain/RowParts.test.ts
+test/domain/RecordSearch.test.ts
+test/domain/RecordImport.test.ts
+test/domain/Identity.test.ts
+test/domain/FileProblem.test.ts
+src/server/worker.ts
+src/server/handlers.ts
+src/server/Records.ts
+scripts/check-strict.mjs:6://   node scripts/check-strict.mjs --project <tsconfig>   one project (absolute or relative path)
+local beep executable probe: 1
+1.4.5
+v26.15.0
+[exit 0]
+
+$ cd ../../.. && git show 9b1febab28:docs/standards/new-packages.md
+git show 9b1febab28:docs/standards/schema-first.md | rg -n '^##|constructor|annotat'
+git show 9b1febab28:docs/standards/effect-imports.md | head -80
+git show 9b1febab28:docs/index.md | rg -n 'standards|context'
+---
+type: Standard
+title: A new package is made by the command
+description: A package of an offered family (context, drivers, foundation, tooling, ui-system) is made with `bun run beep create-package`, never by copying a sibling; a foundation package of the kind `browser` gets a DOM project with no Node types and the browser lint; a package with module folders (a context's web layer, a review package) is made with its first module (`--module`), listed in `beep.modules`, its data file `src/<Module>/<Module>.data.ts` holding the module's name and its first test in `test/<Module>/`, which reads that name. No shell needs an edit by hand, and the command's slow test holds every family to the 35 laws it lists.
+tags: [engineering]
+status: draft
+reach: offered to beep-effect
+---
+
+A new package is made by `bun run beep create-package`, never by copying a sibling's folder and editing it. A copy
+brings the sibling's code, its ledgers' lines and its scripts with it, and misses a list it is not in: the workspaces,
+fallow's projects, the app's two screen lists, the root's tsconfig references and syncpack's sources. The command
+writes the empty shell its family has and puts it in each list, so the new package passes `bun run check` before it
+holds a line of its own. A package with module folders (a context's web layer, a review package) is made with its
+first module: the command takes its name, the package lists it, the module's folder holds its data file and its first
+test sits in that module's test folder (goals/create-package; the decisions are rounds one to four in
+[the ideal-architecture decisions](../../explorations/ideal-architecture/decisions/),
+[create-package names a new module package's first module](../../explorations/ideal-architecture/decisions/2026-11-30-create-package-names-a-new-module-packages-first-module.md)
+and [a new module's first file is its data file](../../explorations/ideal-architecture/decisions/2026-11-30-a-new-modules-first-file-is-its-data-file.md)).
+
+In a fresh clone, run `bun install --frozen-lockfile` from the repository root before the first
+`bun run beep create-package` invocation. The dry run also loads the repository CLI and needs its dependencies.
+
+## Which package it makes
+
+| Family | Command | Package | Folder |
+| --- | --- | --- | --- |
+| A context's layer | `create-package pricing --family context --layer contract\|domain\|host` | `@inventory/pricing-<layer>` | `packages/pricing/<layer>` |
+| A context's web layer | `create-package pricing --family context --layer web --module Prices` | `@inventory/pricing-web` | `packages/pricing/web` |
+| A driver | `create-package stripe --family drivers` | `@beep/stripe` | `packages/drivers/stripe` |
+| A foundation library | `create-package money --family foundation --kind browser\|capability\|modeling\|primitive\|testing\|typing` | `@beep/money` | `packages/foundation/<kind>/money` |
+| A tool | `create-package release-notes --family tooling` | `@beep/release-notes` | `packages/tooling/tool/release-notes` |
+| A review package | `create-package charts --family ui-system --layer review --module Charts` | `@inventory/charts` | `packages/foundation/ui-system/charts` |
+| A design-system library | `create-package gauges --family ui-system --layer library` | `@inventory/gauges` | `packages/foundation/ui-system/gauges` |
+
+A name starts with a letter and is small letters and digits in words joined by single hyphens, at most 40 characters.
+The kernel, infra, ontology and web-kit have one package each, and the command makes no second; an app is a design of
+its own, and the command makes none. Each is refused with the reason, as are a name or folder already taken, a missing
+or foreign `--layer` or `--kind`, and a context named as a package or a family's folder. `--module` is asked of a
+package with module folders and refused for any other, as is a name `laws module-folders` refuses in `beep.modules` (no
+slash, dot or space, never `values` or `internal`; the law asks the same code which packages have module folders,
+`hasModuleFolders`, and which names are folder names, `isModuleName`), and so is one too long to name its data file
+(`<Module>.data.ts` in at most 255 bytes). The law reads no case rule, so neither does the command: a lower-case or odd
+name is written as given. A refused run writes nothing.
+
+## What it writes and what it leaves to you
+
+- **The shell:** the licence, `package.json`, `tsconfig.json` and `tsconfig.test.json`, `vitest.config.ts`, the
+  identity composer `src/internal/identity.ts` and one test that `$I.id("Smoke")` produces the package-qualified name; in a UI package it is the one file
+  `internal/` holds (`bun run beep laws block-files`). The test is `test/Identity.test.ts`; a package with module folders
+  lists its first module in `package.json` (`"beep": { …, "modules": ["<Module>"] }`), writes the module's data
+  file `src/<Module>/<Module>.data.ts` (a header and one constant, `export const moduleName = "<Module>"`, the
+  module's name under a name that is an identifier whatever the module is called) and puts the test at
+  `test/<Module>/Identity.test.ts`, which also reads `moduleName` from the data file, so fallow's audit reaches the
+  file from a test and does not count it as dead code. A package with screens (a context's web layer, every ui-system
+  package) adds `.oxlintrc.json`. A foundation package of the kind `browser` runs in the browser
+  and has no screens: its `tsconfig.json` has the DOM's types and no Node's (`"types": []`), so its source cannot reach
+  a Node global, its `tsconfig.test.json` adds Node's for the tests, its `.oxlintrc.json` is the client's (the browser
+  lint and the atoms rule), and it is in neither of the app's screen lists. A foundation package of the kind
+  `capability` is a technical capability with behaviour at run time, made under `packages/foundation/capability/`
+  with the shell of a package that runs on Node. It may run in any runtime, the Worker included (`@beep/same-origin`
+  is one); one whose code uses Node is never imported by Worker or browser code. No law reads that line: a goal that
+  ports Node capability packages checks it with its acceptance grep
+  ([the decision](../../explorations/ideal-architecture/decisions/2026-12-09-a-capability-package-may-run-anywhere-node-ones-stay-out-of-the-worker.md)).
+  A package that runs on Node has two
+  projects with the same options, so its `check` type-checks `tsconfig.test.json` alone, one program holding the source
+  and its tests; `bun run beep laws boundaries` holds what the source's own program proved (nothing under `src`
+  reaches `test`, and no test declares a global or a module the source would see). A browser or screens package keeps
+  both programs. A domain adds the three-project vitest
+  config and a `turbo.json` naming the prove and verify inputs, and has no `prove` or `verify` script until its first
+  proof: vitest fails a project that matches no file (round four).
+- **The registration:**
+  - a `workspaces` pattern, only when none covers the folder;
+  - the two projects in `.fallowrc.jsonc`, in order, the comments kept;
+  - for a package with screens, `screenPackages` in `apps/inventory/vite.config.ts` and an `@source` line in
+    `apps/inventory/src/web/index.css`;
+  - then the formatter on what it wrote, `config-sync` and `bun install`.
+- **Next steps, printed and not edited:**
+  - the dependency of each package that imports it;
+  - a context's wiring in the app;
+  - a CI `--filter` line, only for a job of its own;
+  - the `docs/architecture.md` Layout block and the family's table;
+  - the description;
+  - a domain's proof scripts;
+  - in a package with module folders, its module's first screen or component in `src/<Module>/`, beside the data
+    file, and each further module as a folder of its own listed in `beep.modules`.
+
+`--dry-run` prints the files (the module's data file among them), the root edits and the steps after them, and leaves `git status` clean. A package of a
+family the command does not offer is a design question for Benjamin, not a copy.
+
+## The check
+
+- `bun run --cwd packages/tooling/tool/cli test:slow` runs `test/CreatePackage.slow.test.ts`. It makes one package of
+  every family and layer or kind (fourteen packages) in a temporary repository, through the command's own task, and
+  runs the 35 laws it lists, the UI grammar's laws among them (`atom-builds`, `atom-names`, `block-files`,
+  `component-names`, `event-props`, `module-folders`, `pattern-keys`, `props-types`, `words`; a law of it that lands
+  later joins the list), `config-sync --check`, the formatter's check, and each package's `check`, `lint` and `test`
+  over them. It does not run every task of `bun run check`, nor fallow.
+- A fast test (`test/CreatePackageParity.test.ts`) holds each family's file list and manifest keys (the top-level
+  keys, the scripts and the `beep` keys, `beep.modules` among them) equal to a real sibling's, every allowed
+  difference named with its reason. Sources are not compared, the first module's data file among them: what a
+  sibling's modules hold changes as its screens are built, so the data file is held by `test/CreatePackage.test.ts`
+  and by the slow test's laws, not by a sibling.
+- `test/CreatePackage.test.ts` and `test/CreatePackageCommand.test.ts` prove each refusal from a planted case,
+  writing nothing.
+
+A package with module folders lists its modules and every test sits in a module's test folder, so the command names
+the first module of a web or review package and puts its test there (`bun run beep laws module-folders`). The law also
+refuses a listed module whose `src/<Module>/` holds no file, so the shell writes the module's data file there, the
+smallest file of a kind both the web and the review layer hold, which invents no UI. There is no exception: no shell
+the command makes needs an edit by hand, and the slow test runs its laws over the web and review shells with nothing
+set aside.
+
+What no check sees: a package made by copying. Its laws still run on it, but nothing says it was copied.
+4:description: Data is an Effect Schema that decodes into canonical Effect values, normalises, defaults and refuses emptiness at the boundary, models every finite variant as a tagged union whose members and tags are PascalCase, annotates keys as keys, generates only valid values, exports its types under its own name, every struct an S.Opaque class, and builds a value with its checks off only inside a schema's decode.
+18:`crispen` and `jsdoc-annotation-specialist` skills, and Effect's `SCHEMA.md` and `ARBITRARY.md`.
+24:## SF-1. A key, an element or a member is annotated as a key
+27:`S.annotateKey`. A plain schema ends with `.pipe($I.annotate("Name", { description }))`. A schema class with an identifier argument takes
+28:`$I.id("Name")` and a plain record with a literal description. A block or a wire-side annotation takes
+29:`$I.named("Name", { description })`. Put the key annotation first in a field's pipe: after
+35:    name: S.NonEmptyString.pipe(S.annotateKey({ description: "Name on the supplier's invoices" })),
+36:    codes: S.Array(S.NonEmptyString.annotateKey({ description: "One supplier code" })).pipe(
+37:      S.annotateKey({ description: "Codes the supplier uses" })
+39:  }).pipe($I.annotate("Supplier", { description: "A company items are bought from" }))
+44:`rg -n '^\s*\w+\??:\s.*\.annotate\(' <package>/src` finds none. `SCHEMA.md` documents key annotations for
+53:## SF-2. A boundary decodes into Effect's own values
+79:  at: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the delivery arrived" })),
+80:  wait: S.DurationFromMillis.pipe(S.annotateKey({ description: "How long it waited" })),
+81:  size: S.ByteSizeFromNumber.pipe(S.annotateKey({ description: "File size" }))
+82:}).pipe($I.annotate("Received", { description: "When a file arrived, its wait and its size" }))
+95:## SF-3. A value is normalised in its schema
+106:  $I.annotate("Sku", { description: "A stock code in uppercase" })
+116:## SF-4. Absence is `Option`, decoded in the schema
+134:## SF-5. Starting values and missing-input values live on the schema
+146:      S.annotateKey({ description: "A remark, when the file has one" }),
+151:      S.annotateKey({ description: "Labels" }),
+156:      S.annotateKey({ description: "Whether it is sold" }),
+160:  }).pipe($I.annotate("Line", { description: "One line" }))
+170:## SF-10. An emptiness rule on data is a schema check, made where the data comes in
+179:export const Recipients = S.NonEmptyArray(S.String).pipe($I.annotate("Recipients", { description: "One or more recipients" }))
+181:export const Tags = S.Array(S.String).check(S.isNonEmpty()).pipe($I.annotate("Tags", { description: "One or more tags" }))
+183:export const Label = S.NonEmptyString.pipe($I.annotate("Label", { description: "A non-empty label" }))
+184:export const Name = S.String.check(S.isNonEmpty()).pipe($I.annotate("Name", { description: "A non-empty name" }))
+198:## SF-6. Every finite set of cases is a tagged union
+219:  S.Struct({ kind: S.tag("Detect") }).pipe($I.annotate("Detect", { description: "Find the delimiter" }))
+224:    delimiter: S.Literals([",", ";"]).pipe(S.annotateKey({ description: "The delimiter" }))
+225:  }).pipe($I.annotate("Fixed", { description: "Use this delimiter" }))
+229:  $I.annotate("DelimiterChoice", { description: "How the delimiter is chosen" })
+247:## SF-7. A schema generates only valid values
+253:sometimes called a "toArbitrary" annotation), or the test passes `Arbitrary.schema(X, { shrink })`. Every new named
+258:  $I.annotate("Count", { description: "A whole number from 0 to 1,000,000" })
+280:).pipe($I.annotate("Count", { description: "A whole number from 0 to 1,000,000" }))
+297:A refusal's exact words are asserted only where the words are this repository's own: an `expected` annotation, as
+308:## SF-8. Call pure data operations on the owning schema
+318:Use field-level constructor and decoding defaults according to SF-5. Give a distinct complete value a short name on the schema, such as `State.empty`. It can differ from what `State.make({})` produces. A factory or getter supplies a fresh value when callers mutate it. An intrinsic preset requires no request, service, clock or user context.
+326:## SF-9. Which schema form, and its types under its own name
+328:Plain data is `class X extends S.Opaque<X, { readonly brand: unique symbol }>()(S.Struct({...}).pipe($I.annotate("X", { description }))) {}`,
+342:  export const Sku = S.String.pipe(S.brand("Sku"), $I.annotate("Sku", { description: "A stock code" }))
+385:    S.Struct({ name: S.NonEmptyString }).pipe($I.annotate("Supplier", { description: "A company items are bought from" }))
+416:## SF-11. A typed value is decoded or proved
+420:([decision](../../explorations/ideal-architecture/decisions/2026-12-01-an-unchecked-constructor-stays-only-inside-a-schemas-decode.md)).
+423:unchecked constructor, `X.make({…}, { disableChecks: true })`, stays only inside a schema's decode: the `decode` of
+426:sentence of R6 ([shape-rules](../../goals/shape-rules/SPEC.md)) that kept the unchecked constructor for data "not
+444:  $I.annotate("ItemFromRow", { description: "An inventory item decoded from its stored fields" })
+448:Where a place moves from the unchecked constructor to a decode or a checked `make`, a value past a bound that flowed
+461:## SF-12. A literal member and a tag are PascalCase
+---
+type: Standard
+title: Effect imports
+description: Every Effect module is imported whole from its own path under one fixed name, never through the "effect" barrel or a folder of modules, and a check holds it.
+tags: [effect, imports, engineering]
+status: draft
+reach: offered to beep-effect
+---
+
+One module, one path, one name. A reader who sees `O.map` or `HttpClient.execute` anywhere in the repository knows
+which module it is without scrolling to the imports, and a search for `effect/Option` finds every file that uses it.
+
+These are beep-effect's rules, taken as written: `standards/effect-laws-v1.md` laws 1 and 2,
+`standards/effect-first-development.md` section EF-4, `.patterns/effect-module-paths.md`, and law 2 of its
+`effect-first-development` skill. Where its code and its rules disagree, the rule is followed; the disagreements are
+listed at the end. Every path below exists in the installed `effect` 4.2.1, and the check reads the installed
+package, never a list.
+
+## EI-1. A module comes from its own path, whole
+
+```ts
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as HttpClient from "effect/http/HttpClient"
+import * as SqlClient from "effect/sql/SqlClient"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as D1Client from "@effect/sql-d1/D1Client"
+```
+
+Never the root barrel, and never a folder of modules (`effect/ai`, `effect/cli`, `effect/crypto`, `effect/devtools`,
+`effect/encoding`, `effect/http`, `effect/http-api`, `effect/observability`, `effect/reactivity`, `effect/rpc`,
+`effect/schema`, `effect/sql`, `effect/testing` and the rest). The same holds for a re-export, for `import(...)`, and
+for an example in a comment or a document.
+
+```ts
+// Wrong: the root barrel, a folder of modules, a package root.
+import { Effect, Option, Array as Arr } from "effect"
+import { HttpClient, HttpClientRequest } from "effect/http"
+import { SqlClient } from "effect/sql"
+import { D1Client } from "@effect/sql-d1"
+```
+
+Check: `bun run beep laws imports`
+
+## EI-2. A module has one name
+
+| Module | Import line | Name |
+| --- | --- | --- |
+| `effect/Array` | `import * as A from "effect/Array"` | `A` |
+| `effect/Option` | `import * as O from "effect/Option"` | `O` |
+| `effect/Predicate` | `import * as P from "effect/Predicate"` | `P` |
+| `effect/Record` | `import * as R from "effect/Record"` | `R` |
+| `effect/Schema` | `import * as S from "effect/Schema"` | `S` |
+| `effect/String` | `import * as Str from "effect/String"` | `Str` |
+| `effect/Equal` | `import * as Eq from "effect/Equal"` | `Eq` |
+| `effect/Boolean` | `import * as Bool from "effect/Boolean"` | `Bool` |
+| `effect/Function`, whole | `import * as F from "effect/Function"` | `F` |
+| `effect/BigInt` | `import * as BI from "effect/BigInt"` | `BI` |
+| `effect/RegExp` | `import * as Regex from "effect/RegExp"` | `Regex` |
+| `effect/Number` | `import * as Num from "effect/Number"` | `Num` |
+| every other module | `import * as Effect from "effect/Effect"`, `import * as DateTime from "effect/DateTime"`, `import * as HashMap from "effect/HashMap"`, `import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"`, `import * as TestClock from "effect/testing/TestClock"` | the last part of its path |
+
+The first five are law; `Str`, `Eq` and `Bool` are EF-4's; `F` is the name beep-effect's standard writes in its own
+examples; `BI` and `Regex` are the only names its code uses for modules that would otherwise hide a global; `Num` is
+Benjamin's choice between the two names its code uses.
+
+The only time a module takes another name is when its own is already taken in that file by something else, as in the
+CSV reader's test, where `Csv` is the package under test:
+
+```ts
+import * as Csv from "@beep/csv/Csv"
+import * as EffectCsv from "effect/encoding/Csv"
+```
+
+```ts
+// Wrong: a second name for a module that has one.
+import * as Arr from "effect/Array"
+import * as Option from "effect/Option"
+10:* [Standards](standards/index.md) - My standards for this work, each rule with its check. Read the ones under "Read before building"; look up the rest when the task touches them.
+25:* [Forms](standards/forms.md) - How to declare a form, show a refusal and reopen the item editor after a refused save.
+26:* [Tables](standards/tables.md) - How a stored table is declared with Drizzle, each rule with its check: the pins, the table kind, names, checks, migrations, the batch bridge and Better Auth's tables. Most checks are not built yet (goals/drizzle).
+[exit 0]
+
+$ cat src/api/v1/Document.ts src/server/worker.ts
+rg -n '^(export |const |import )' src/server/handlers.ts src/api/v1/Api.ts
+cat vitest.config.ts scripts/check-strict.mjs
+cat src/domain/Described.ts
+git status --short --untracked-files=no
+// What the OpenAPI document says that the contract's own types cannot: corrections made to the generated document
+// only (`OpenApi.Transform` on the `Api`, applied last). Nothing here changes a route, a payload or an answer; the
+// one thing not to break is that every line below states what the server already does, never what it should do.
+import { Equal } from "effect"
+
+/** The name of the security scheme every signed-in endpoint lists: the session cookie Better Auth sets. */
+export const sessionCookieScheme = "sessionCookie"
+
+/**
+ * The session cookie as an OpenAPI security scheme. Declared here, in the document, and not as `security` on the
+ * `Identity` middleware: that would make Effect hand the middleware a decoded cookie, and both implementations (the
+ * session's, and the tests' header identity, which reads no cookie) would have to change shape for a line of docs.
+ */
+const sessionCookie = {
+  type: "apiKey",
+  in: "cookie",
+  name: "reference-outside.session_token",
+  description:
+    "The session cookie Better Auth sets when you sign in at `POST /api/auth/sign-in/email` (HttpOnly, " +
+    "SameSite=Lax). A copy served over https names it `__Secure-reference-outside.session_token`. The browser sends it by " +
+    "itself; nothing in a header or a payload can choose who a request acts as."
+}
+
+type Json = Record<string, any>
+
+const methods = ["get", "put", "post", "delete", "patch", "head", "options"]
+
+/** Every operation of the document, with its method. */
+const operationsOf = (spec: Json): Array<{ readonly method: string; readonly operation: Json }> => {
+  const found: Array<{ readonly method: string; readonly operation: Json }> = []
+  for (const item of Object.values<Json>(spec["paths"] ?? {})) {
+    for (const method of methods) {
+      const operation = item[method]
+      if (operation !== undefined) found.push({ method, operation })
+    }
+  }
+  return found
+}
+
+const refPrefix = "#/components/schemas/"
+
+/** Every `$ref` to a component schema, anywhere in the document, pointed at the component's new name. */
+const renameRefs = (node: unknown, renamed: Readonly<Record<string, string>>): void => {
+  if (Array.isArray(node)) {
+    for (const item of node) renameRefs(item, renamed)
+    return
+  }
+  if (typeof node !== "object" || node === null) return
+  const object = node as Json
+  const ref = object["$ref"]
+  if (typeof ref === "string" && ref.startsWith(refPrefix)) {
+    const name = ref.slice(refPrefix.length)
+    if (Object.hasOwn(renamed, name)) object["$ref"] = `${refPrefix}${renamed[name]}`
+  }
+  for (const value of Object.values(object)) renameRefs(value, renamed)
+}
+
+/**
+ * Component names a reader and a generated client can use. Effect names the wire side of a `Schema.Class` or a
+ * `Schema.TaggedError` with `Encoded` appended (`MemberEncoded`), and emits a second copy (`RowDecision_1`) of a
+ * named schema it meets through two routes. Here a class takes its own name when that name is free, and a numbered
+ * copy that is identical to the original is folded into it. A copy that differs keeps its number.
+ */
+const nameComponents = (spec: Json): void => {
+  const schemas: Json = spec["components"]["schemas"]
+  const renamed: Record<string, string> = {}
+  for (const name of Object.keys(schemas)) {
+    const copy = /^(.+)_\d+$/.exec(name)
+    const original = copy?.[1]
+    if (original !== undefined && Object.hasOwn(schemas, original) && Equal.equals(schemas[name], schemas[original])) {
+      renamed[name] = original
+      continue
+    }
+    const plain = /^(.+)Encoded$/.exec(name)?.[1]
+    if (plain !== undefined && !Object.hasOwn(schemas, plain)) renamed[name] = plain
+  }
+  const next: Json = {}
+  for (const [name, schema] of Object.entries(schemas)) {
+    const to = renamed[name] ?? name
+    if (!Object.hasOwn(next, to)) next[to] = schema
+  }
+  spec["components"]["schemas"] = next
+  renameRefs(spec, renamed)
+}
+
+/**
+ * Responses the server can never send, taken off the operations that list them. `SameOrigin` and `ProblemDetails`
+ * cover the whole API, so Effect documents their errors on every operation; but `SameOrigin` lets every read through
+ * (`allowsRequest` in src/server/SameOrigin.ts), so a GET never answers `CrossSiteRequest`, and an operation with no
+ * path parameter, no query and no body has nothing a caller sent that could fail its Schema with a 400. A 403 that
+ * also covers `Forbidden` (a role too low) is shared by both errors and is left as it is.
+ */
+const dropImpossibleResponses = (spec: Json): void => {
+  for (const { method, operation } of operationsOf(spec)) {
+    const responses: Json = operation["responses"] ?? {}
+    const refused = responses["403"]?.["content"]?.["application/json"]?.["schema"]?.["$ref"]
+    if (method === "get" && refused === `${refPrefix}CrossSiteRequest`) delete responses["403"]
+    const parameters: ReadonlyArray<unknown> = operation["parameters"] ?? []
+    if (parameters.length === 0 && operation["requestBody"] === undefined) delete responses["400"]
+  }
+}
+
+/**
+ * The session cookie declared as a scheme, and required on every operation that can answer 401: exactly the
+ * endpoints under the `Identity` middleware, whose error (`NotSignedIn`) is that 401. `identity.session` answers for
+ * nobody too, has no 401, and stays open.
+ */
+const declareSessionCookie = (spec: Json): void => {
+  spec["components"]["securitySchemes"] = {
+    ...spec["components"]["securitySchemes"],
+    [sessionCookieScheme]: sessionCookie
+  }
+  for (const { operation } of operationsOf(spec)) {
+    if (operation["responses"]?.["401"] !== undefined) operation["security"] = [{ [sessionCookieScheme]: [] }]
+  }
+}
+
+/**
+ * The generated OpenAPI document with what only the document can say. Given to `OpenApi.Transform` on the `Api`.
+ */
+export const describeDocument = (spec: Json): Json => {
+  nameComponents(spec)
+  dropImpossibleResponses(spec)
+  declareSessionCookie(spec)
+  return spec
+}
+import { D1Client } from "@effect/sql-d1"
+import { env, waitUntil } from "cloudflare:workers"
+import { ConfigProvider, Layer } from "effect"
+import { makeApp, toTracedFetch } from "./App.ts"
+import { Auth } from "./Auth.ts"
+import { RequestTelemetry } from "./RequestTelemetry.ts"
+import { SessionIdentityLive } from "./SessionIdentity.ts"
+
+// Cloudflare Worker entry: the app (App.ts) on the D1 binding, with every setting and secret read through one
+// ConfigProvider built from this Worker's `env` (wrangler.jsonc `vars`, and `.dev.vars` or `wrangler secret put`
+// for secrets). Nothing else reads `env`; bindings such as `DB` are passed here and nowhere else. Tracing that leaves
+// the Worker (RequestTelemetry.ts) is built per request and finished under `waitUntil` after the answer.
+
+const settings = ConfigProvider.layer(ConfigProvider.fromUnknown(env))
+
+const app = makeApp({
+  database: D1Client.layer({ db: env.DB }).pipe(Layer.orDie),
+  // Sign-in: the actor comes from the session cookie (SessionIdentity.ts), and Better Auth answers /api/auth/*.
+  identity: SessionIdentityLive,
+  // Better Auth takes the D1 binding itself. Its work after an answer (rate-limit updates, cleanup) is handed to
+  // `waitUntil`, so the answer does not wait for it and the Worker is not stopped before it is done.
+  auth: Auth.layer({ database: env.DB, production: import.meta.env.PROD, backgroundTasks: waitUntil }),
+  production: import.meta.env.PROD,
+  docs: import.meta.env.DEV
+}).pipe(Layer.provide(settings))
+
+const { fetch } = toTracedFetch({
+  app,
+  telemetry: RequestTelemetry.layer.pipe(Layer.provide(settings)),
+  waitUntil
+})
+
+/** The Worker's request handler: every /api/* request, with the API's security headers on the way out. */
+export default { fetch } satisfies ExportedHandler<Env>
+src/api/v1/Api.ts:1:import { Effect, Schema } from "effect"
+src/api/v1/Api.ts:2:import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, OpenApi } from "effect/http-api"
+src/api/v1/Api.ts:3:import { Activity } from "../../domain/Activity.ts"
+src/api/v1/Api.ts:4:import { instant, personName, reasonForPerson } from "../../domain/Described.ts"
+src/api/v1/Api.ts:5:import { StagingOutcome } from "../../domain/FileProblem.ts"
+src/api/v1/Api.ts:6:import { RecordEdit, StoredRecord } from "../../domain/Record.ts"
+src/api/v1/Api.ts:7:import {
+src/api/v1/Api.ts:18:import { RecordFacets, RecordPage, RecordQuery } from "../../domain/RecordQuery.ts"
+src/api/v1/Api.ts:19:import { chunkRows } from "../../domain/Upload.ts"
+src/api/v1/Api.ts:20:import { AssistantApi } from "./Assistant.ts"
+src/api/v1/Api.ts:21:import { describeDocument } from "./Document.ts"
+src/api/v1/Api.ts:22:import { Forbidden, Identity, IdentityApi } from "./Identity.ts"
+src/api/v1/Api.ts:23:import { aiTroubles, modelSentences } from "./ModelTrouble.ts"
+src/api/v1/Api.ts:24:import { PeopleApi } from "./People.ts"
+src/api/v1/Api.ts:25:import { SameOrigin } from "./Security.ts"
+src/api/v1/Api.ts:26:import { apiPrefix } from "./Version.ts"
+src/api/v1/Api.ts:32:export { apiPrefix } from "./Version.ts"
+src/api/v1/Api.ts:35:export const openApiPath = `${apiPrefix}/openapi.json` as const
+src/api/v1/Api.ts:38:export const docsPath = `${apiPrefix}/docs` as const
+src/api/v1/Api.ts:41:export const AiProvider = Schema.Literals(["openrouter", "gateway"]).annotate({
+src/api/v1/Api.ts:45:export type AiProvider = typeof AiProvider.Type
+src/api/v1/Api.ts:48:export class AiRoute extends Schema.Class<AiRoute, { readonly brand: unique symbol }>("AiRoute")(
+src/api/v1/Api.ts:60:export class AiStatus extends Schema.Class<AiStatus, { readonly brand: unique symbol }>("AiStatus")(
+src/api/v1/Api.ts:81:export const AnsweredBy = Schema.Union([
+src/api/v1/Api.ts:94:export type AnsweredBy = typeof AnsweredBy.Type
+src/api/v1/Api.ts:97:export class SystemStatus extends Schema.Class<SystemStatus, { readonly brand: unique symbol }>("SystemStatus")(
+src/api/v1/Api.ts:112:export class AiCheck extends Schema.Class<AiCheck, { readonly brand: unique symbol }>("AiCheck")(
+src/api/v1/Api.ts:125:export { modelSentences } from "./ModelTrouble.ts"
+src/api/v1/Api.ts:128:export const AiTrouble = Schema.Literals(aiTroubles).annotate({
+src/api/v1/Api.ts:135:export type AiTrouble = typeof AiTrouble.Type
+src/api/v1/Api.ts:142:export class AiUnavailable extends Schema.TaggedError<AiUnavailable, { readonly brand: unique symbol }>()(
+src/api/v1/Api.ts:160:export const aiUnavailable = (input: { readonly kind: AiTrouble; readonly retryable: boolean }): AiUnavailable =>
+src/api/v1/Api.ts:167:export class ModelCallsUsedUp extends Schema.TaggedError<ModelCallsUsedUp, { readonly brand: unique symbol }>()(
+src/api/v1/Api.ts:174:export class SystemApi extends HttpApiGroup.make("system")
+src/api/v1/Api.ts:202:export class ActivityApi extends HttpApiGroup.make("activity")
+src/api/v1/Api.ts:225:export const RowOutcome = Schema.Struct({
+src/api/v1/Api.ts:247:export type RowOutcome = typeof RowOutcome.Type
+src/api/v1/Api.ts:250:export const ImportResult = Schema.Struct({
+src/api/v1/Api.ts:264:export type ImportResult = typeof ImportResult.Type
+src/api/v1/Api.ts:271:export const ImportEvent = Schema.TaggedUnion({
+src/api/v1/Api.ts:289:export type ImportEvent = typeof ImportEvent.Type
+src/api/v1/Api.ts:292:export const ChangedRecord = Schema.Struct({
+src/api/v1/Api.ts:299:export type ChangedRecord = typeof ChangedRecord.Type
+src/api/v1/Api.ts:302:export const changedRecordsShown = 20
+src/api/v1/Api.ts:309:export const TakeBackState = Schema.Struct({
+src/api/v1/Api.ts:324:export type TakeBackState = typeof TakeBackState.Type
+src/api/v1/Api.ts:330:export class ImportView extends Schema.Class<ImportView, { readonly brand: unique symbol }>("ImportView")(
+src/api/v1/Api.ts:374:export class ImportNotFound extends Schema.TaggedError<ImportNotFound, { readonly brand: unique symbol }>()(
+src/api/v1/Api.ts:384:export class ColumnNotFound extends Schema.TaggedError<ColumnNotFound, { readonly brand: unique symbol }>()(
+src/api/v1/Api.ts:391:export class AlreadyImported extends Schema.TaggedError<AlreadyImported, { readonly brand: unique symbol }>()(
+src/api/v1/Api.ts:402:export class ImportKept extends Schema.TaggedError<ImportKept, { readonly brand: unique symbol }>()(
+src/api/v1/Api.ts:416:export const openImportsShown = 5
+src/api/v1/Api.ts:419:export const OpenImports = Schema.Struct({
+src/api/v1/Api.ts:432:export type OpenImports = typeof OpenImports.Type
+src/api/v1/Api.ts:434:const importId = {
+src/api/v1/Api.ts:444:export class UploadNotFound extends Schema.TaggedError<UploadNotFound, { readonly brand: unique symbol }>()(
+src/api/v1/Api.ts:455:export const UploadStart = Schema.Struct({
+src/api/v1/Api.ts:469:export type UploadStart = typeof UploadStart.Type
+src/api/v1/Api.ts:475:export const UploadChunk = Schema.Struct({
+src/api/v1/Api.ts:485:export type UploadChunk = typeof UploadChunk.Type
+src/api/v1/Api.ts:491:export const DecisionDelta = Schema.Struct({
+src/api/v1/Api.ts:502:export type DecisionDelta = typeof DecisionDelta.Type
+src/api/v1/Api.ts:505:export const ChangeRecord = Schema.Struct({
+src/api/v1/Api.ts:522:export type ChangeRecord = typeof ChangeRecord.Type
+src/api/v1/Api.ts:529:export class ImportsApi extends HttpApiGroup.make("imports")
+src/api/v1/Api.ts:710:export const RecordQueryParams = Schema.Struct({
+src/api/v1/Api.ts:744:export type RecordQueryParams = typeof RecordQueryParams.Type
+src/api/v1/Api.ts:747:export class RecordNotFound extends Schema.TaggedError<RecordNotFound, { readonly brand: unique symbol }>()(
+src/api/v1/Api.ts:761:export class RecordChanged extends Schema.TaggedError<RecordChanged, { readonly brand: unique symbol }>()(
+src/api/v1/Api.ts:775:export class RecordsApi extends HttpApiGroup.make("records")
+src/api/v1/Api.ts:826:export class Api extends HttpApi.make("reference-outside")
+src/server/handlers.ts:1:import { Clock, Effect, Layer, Schema } from "effect"
+src/server/handlers.ts:2:import { HttpServerRequest } from "effect/http"
+src/server/handlers.ts:3:import { HttpApiBuilder } from "effect/http-api"
+src/server/handlers.ts:4:import { AiCheck, Api, ModelCallsUsedUp, SystemStatus } from "../api/v1/Api.ts"
+src/server/handlers.ts:5:import { CurrentActor } from "../api/v1/Identity.ts"
+src/server/handlers.ts:6:import { Activities } from "./Activities.ts"
+src/server/handlers.ts:7:import { Ai } from "./Ai.ts"
+src/server/handlers.ts:8:import { requireRole } from "./Identity.ts"
+src/server/handlers.ts:9:import { ImportHandlers, RecordHandlers } from "./ImportHandlers.ts"
+src/server/handlers.ts:10:import { Members } from "./Members.ts"
+src/server/handlers.ts:11:import { ModelCalls, usedUpWords } from "./ModelCalls.ts"
+src/server/handlers.ts:12:import { People } from "./People.ts"
+src/server/handlers.ts:13:import { Sessions } from "./SessionIdentity.ts"
+src/server/handlers.ts:14:import { TableAssistant } from "./TableAssistant.ts"
+src/server/handlers.ts:19:const SystemHandlers = HttpApiBuilder.group(
+src/server/handlers.ts:56:const ActivityHandlers = HttpApiBuilder.group(
+src/server/handlers.ts:70:const IdentityHandlers = HttpApiBuilder.group(
+src/server/handlers.ts:92:const PeopleHandlers = HttpApiBuilder.group(
+src/server/handlers.ts:120:const AssistantHandlers = HttpApiBuilder.group(
+src/server/handlers.ts:136:export const Handlers = Layer.mergeAll(
+import { configDefaults, defineConfig } from "vitest/config"
+
+// Unit tests run in Node, without the Cloudflare plugin: they cover the domain and
+// services through their Effect interfaces. The running app is checked in workerd by `bun run dev`.
+// Two projects. "fast" is what the loop check runs (`bun run check`). "slow" holds the files named `*.slow.test.ts`:
+// tests that start workerd, sign in, use a real database or run the type-checker. `bun run check:full` and
+// `bun run test` run both.
+const slow = ["test/**/*.slow.test.ts"]
+
+export default defineConfig({
+  test: {
+    environment: "node",
+    projects: [
+      {
+        extends: true,
+        test: { name: "fast", include: ["test/**/*.test.ts"], exclude: [...configDefaults.exclude, ...slow] }
+      },
+      // Each slow test may take 30 s: sign-in hashes passwords, and a busy machine slows workerd down.
+      { extends: true, test: { name: "slow", include: slow, testTimeout: 30_000 } }
+    ]
+  }
+})
+// `bun run check:strict`: the Effect diagnostics at their production severity, as a measurement, not a gate.
+// `bun run check` uses the hour profile in tsconfig.base.json, where style rules are suggestions that never fail it.
+// This runs the same rules with every suggestion raised to the error it is in production, prints the findings grouped
+// by rule with a total, and exits 0. The TypeScript compiler's own errors are `bun run check`'s job, not counted here.
+//   bun run check:strict                       every project in tsconfig.json
+//   node scripts/check-strict.mjs --project <tsconfig>   one project (absolute or relative path)
+//   bun run check:strict -- --all              every finding, not the first three of each rule
+import { execFileSync } from "node:child_process"
+import { readFileSync } from "node:fs"
+import { dirname, join, relative, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
+
+const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
+
+/** JSON with comments and trailing commas (tsconfig) as a value. Strings are kept as they are. */
+export function parseJsonc(text) {
+  let out = ""
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i]
+    if (c === '"') {
+      let j = i + 1
+      while (j < text.length && text[j] !== '"') j += text[j] === "\\" ? 2 : 1
+      out += text.slice(i, j + 1)
+      i = j
+    } else if (c === "/" && text[i + 1] === "/") {
+      while (i < text.length && text[i] !== "\n") i += 1
+      out += "\n"
+    } else if (c === "/" && text[i + 1] === "*") {
+      i = text.indexOf("*/", i + 2) + 1
+    } else {
+      out += c
+    }
+  }
+  return JSON.parse(out.replace(/,(\s*[}\]])/g, "$1"))
+}
+
+/** The plugin options with every "suggestion" raised to "error": the production profile. */
+export function productionProfile(plugin) {
+  const raise = (severities) =>
+    Object.fromEntries(
+      Object.entries(severities ?? {}).map(([rule, level]) => [rule, level === "suggestion" ? "error" : level])
+    )
+  return {
+    ...plugin,
+    diagnosticSeverity: raise(plugin.diagnosticSeverity),
+    overrides: (plugin.overrides ?? []).map((o) => ({
+      ...o,
+      options: { ...o.options, diagnosticSeverity: raise(o.options?.diagnosticSeverity) }
+    }))
+  }
+}
+
+/** Findings grouped by rule, most first, each finding once even when two projects include its file. */
+export function groupFindings(findings) {
+  const seen = new Set()
+  const byRule = {}
+  for (const f of findings) {
+    const key = `${f.file}:${f.line}:${f.column}:${f.name}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    ;(byRule[f.name] ??= []).push(f)
+  }
+  const rules = Object.entries(byRule).sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1))
+  return { total: seen.size, rules }
+}
+
+function projects(args) {
+  const named = []
+  for (let i = 0; i < args.length; i += 1) if (args[i] === "--project" && args[i + 1]) named.push(resolve(args[i + 1]))
+  if (named.length > 0) return named
+  const root = parseJsonc(readFileSync(join(ROOT, "tsconfig.json"), "utf8"))
+  return (root.references ?? []).map((r) => join(ROOT, r.path))
+}
+
+/** The plugin options a project resolves to: its own, or the first found up its `extends` chain. */
+function pluginOf(tsconfig) {
+  const config = parseJsonc(readFileSync(tsconfig, "utf8"))
+  const own = (config.compilerOptions?.plugins ?? []).find((p) => p.name === "@effect/language-service")
+  if (own !== undefined) return own
+  if (typeof config.extends !== "string") return undefined
+  return pluginOf(resolve(dirname(tsconfig), config.extends))
+}
+
+function main(args) {
+  const started = Date.now()
+  const findings = []
+  for (const project of projects(args)) {
+    const plugin = pluginOf(project)
+    if (plugin === undefined) continue
+    let out
+    try {
+      out = execFileSync(
+        process.execPath,
+        [
+          join(ROOT, "node_modules", "@effect", "tsgo", "dist", "effect-tsgo.cjs"),
+          "diagnostics",
+          "--project",
+          project,
+          "--format",
+          "json",
+          "--lspconfig",
+          JSON.stringify(productionProfile(plugin))
+        ],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 }
+      )
+    } catch (error) {
+      // The command exits 1 when it finds an error; its report is still on stdout.
+      out = error.stdout ?? ""
+    }
+    const report = out.trim() === "" ? { diagnostics: [] } : JSON.parse(out)
+    findings.push(...report.diagnostics)
+  }
+  const { total, rules } = groupFindings(findings)
+  console.log("Effect diagnostics at production severity (bun run check:strict). A measurement: this never fails.")
+  for (const [rule, list] of rules) {
+    console.log(`  ${rule}: ${list.length}`)
+    const shown = args.includes("--all") ? list : list.slice(0, 3)
+    for (const f of shown) console.log(`    ${relative(ROOT, f.file)}:${f.line}:${f.column}`)
+    if (list.length > shown.length) console.log(`    and ${list.length - shown.length} more (--all lists them)`)
+  }
+  console.log(
+    `Total: ${total} finding${total === 1 ? "" : "s"} in ${rules.length} rule${rules.length === 1 ? "" : "s"} (${((Date.now() - started) / 1000).toFixed(1)} s).`
+  )
+}
+
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+  main(process.argv.slice(2))
+// Three kinds of field the contract has many of, each described once: a moment, the name of who did something, and
+// the sentence an error carries. Annotation only: all three are plain strings on the wire and nothing is checked
+// beyond that, so a stored value written before a rule existed still decodes.
+import { Schema } from "effect"
+
+/**
+ * A moment the server recorded, as text. The server writes every one with `DateTime.formatIso`, so the document
+ * says `date-time`; the format is stated, not enforced.
+ *
+ * @example instant("When the import created the record")
+ */
+export const instant = (what: string) =>
+  Schema.String.annotate({
+    description: `${what}, as an ISO 8601 instant in UTC`,
+    format: "date-time",
+    examples: ["2026-03-02T09:30:00.000Z"]
+  })
+
+/**
+ * The name of the member who did something, copied when they did it so the line still reads right after they are
+ * renamed or removed. For the screen only: people are told apart by id, and no rule compares this.
+ *
+ * @example personName("Who confirmed the import")
+ */
+export const personName = (what: string) =>
+  Schema.String.annotate({
+    description: `${what}: the member's name as it was then, for the screen. Not an id`,
+    examples: ["Marcus Oyelaran"]
+  })
+
+/**
+ * The sentence every error of the contract carries. Written for the person, so a screen can show it as it is; it
+ * never repeats what the request sent.
+ */
+export const reasonForPerson = Schema.String.annotate({
+  description: "What happened and what to do, in words for the person. A screen can show it as it is"
+})
+[exit 0]
+
+$ sed -n '826,866p' src/api/v1/Api.ts
+sed -n '115,170p' src/server/handlers.ts
+rg -n 'Handlers|provide' src/server/App.ts
+cat src/api/v1/Assistant.ts | tail -65
+sed -n '1,160p' test/server/Docs.test.ts
+rg -n 'kit|law|check-images' docs/standards/engineering.md docs/standards/index.md CLAUDE.md
+cat tsconfig.worker.json tsconfig.test.json
+export class Api extends HttpApi.make("reference-outside")
+  .add(SystemApi)
+  .add(IdentityApi)
+  .add(ActivityApi)
+  .add(ImportsApi)
+  .add(RecordsApi)
+  .add(PeopleApi)
+  .add(AssistantApi)
+  .middleware(HttpApiMiddleware.ProblemDetails)
+  .middleware(SameOrigin)
+  .prefix(apiPrefix)
+  .annotate(HttpApi.PayloadParseOptions, { errors: "all" })
+  .annotate(OpenApi.Title, "Records API")
+  // The document's own version, not the path's and not package.json's: the major is
+  // the `v1` of the address, the minor goes up when the contract gains something, the patch when only words change.
+  .annotate(OpenApi.Version, "1.0.0")
+  // No `OpenApi.Servers`: OpenAPI reads a document without one as served from "/" of whichever host serves it, which
+  // is the truth here. Written out as "/", it is joined to every path as "//api/v1/..." on the reference page.
+  .annotate(
+    OpenApi.Description,
+    "The contract the browser calls.\n\n" +
+      "**Signing in** is not part of this document: `POST /api/auth/sign-in/email` (Better Auth, with `email` and " +
+      "`password` as JSON) sets the session cookie every endpoint here reads, except `GET /identity/session`, which " +
+      "answers for nobody too.\n\n" +
+      "Each endpoint acts as the signed-in member of their active organization and sees only that organization's " +
+      "rows; nothing in a payload can name another member or organization.\n\n" +
+      "A write must come from this app's own pages (`Sec-Fetch-Site: same-origin`, or an `Origin` that is the " +
+      "app's own). A request with neither header is not from a browser page and is let through to the session check."
+  )
+  .annotate(OpenApi.Transform, describeDocument) {}
+    })
+  })
+)
+
+// The table assistant: any member may ask, because it changes only their own view.
+const AssistantHandlers = HttpApiBuilder.group(
+  Api,
+  "assistant",
+  Effect.fn(function* (handlers) {
+    const assistant = yield* TableAssistant
+    return handlers.handle(
+      "view",
+      Effect.fn("assistant.view")(function* ({ payload }) {
+        const actor = yield* CurrentActor
+        return yield* assistant.view(actor, payload)
+      })
+    )
+  })
+)
+
+/** Every endpoint of the API contract, implemented. `App.ts` provides the services they need. */
+export const Handlers = Layer.mergeAll(
+  SystemHandlers,
+  IdentityHandlers,
+  ActivityHandlers,
+  ImportHandlers,
+  RecordHandlers,
+  PeopleHandlers,
+  AssistantHandlers
+)
+12:import { Handlers } from "./handlers.ts"
+76:    Layer.provide(Handlers),
+77:    Layer.provide(options.identity),
+78:    Layer.provide(SameOriginLive),
+79:    Layer.provide(HttpApiMiddleware.layerProblemDetails({ includeDetails: true }))
+97:  return Layer.mergeAll(storage, TableAssistant.layer.pipe(Layer.provide(storage)))
+104: * The whole app on a given database, identity and sign-in. Settings come from the ConfigProvider the caller provides
+117:    Layer.provide(Sessions.layer({ production: options.production })),
+118:    Layer.provide(Services),
+119:    Layer.provide(options.auth),
+120:    Layer.provide(options.database),
+121:    Layer.provide(HttpServer.layerServices),
+122:    // Merged, not just provided: the logger, log level and error reporter must be in the context requests run in.
+123:    Layer.provideMerge(Observability.layer({ production: options.production }))
+import { Schema } from "effect"
+import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
+import { ColumnCatalog, maxPrompt, ViewOutcome } from "../../domain/TableView.ts"
+import { Identity } from "./Identity.ts"
+
+// The table assistant: a request typed in words becomes a checked change to the person's own view of a table. Any
+// signed-in member may use it, because it changes nothing stored; it is still a POST under the identity middleware,
+// so the session, the organization and the same-origin rule apply as everywhere else.
+
+// The limit is checked after the trim, so the document's own `maxLength` cannot state it: the sentence does.
+const promptDescription = `What the person wants to see, in their words. Spaces around it are dropped; what is left is 1 to ${maxPrompt} characters`
+
+/** What the screen sends: the person's request and the table's columns, which every answer is checked against. */
+export const ViewRequest = Schema.Struct({
+  prompt: Schema.Trim.check(Schema.isNonEmpty(), Schema.isMaxLength(maxPrompt))
+    .annotate({ description: promptDescription })
+    .pipe(Schema.annotateEncoded({ description: promptDescription, examples: ["only kilograms, cheapest first"] }))
+    .annotateKey({ messageMissingKey: "Type what you want to see in the table." }),
+  table: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(40)).annotate({
+    description: 'Which table the request is about, as the person reads its name ("Records")',
+    examples: ["Records"]
+  }),
+  columns: ColumnCatalog,
+  searchable: Schema.Boolean.annotate({ description: "The table has a search box over every column" })
+}).annotate({ identifier: "ViewRequest", description: "A request for a view of a table, with the table's columns" })
+/** The decoded value of `ViewRequest`. */
+export type ViewRequest = typeof ViewRequest.Type
+
+/** The table assistant's endpoint. */
+export class AssistantApi extends HttpApiGroup.make("assistant")
+  .add(
+    HttpApiEndpoint.post("view", "/view", { payload: ViewRequest, success: ViewOutcome })
+      .annotate(OpenApi.Summary, "Turn a request in words into checked changes to a table's view")
+      .annotate(
+        OpenApi.Description,
+        "A request typed in words becomes a checked change to the person's own view of a table: a sort, a filter, a search, a column shown or hidden. Any signed-in member may use it, because it changes nothing stored. Answers 200 with the changes, or with a refusal worded for the person; the answer says whether a model or the fixed rules read the request. With no model, or with the day's model calls used up, the rules answer."
+      )
+  )
+  .middleware(Identity)
+  .prefix("/assistant")
+  .annotate(OpenApi.Title, "Table assistant")
+  .annotate(
+    OpenApi.Description,
+    "A request typed in words becomes a checked change to the person's own view of a table. It changes nothing stored, so any signed-in member may use it."
+  ) {}
+import { expect, layer } from "@effect/vitest"
+import { Array as Arr, Effect, String as Str } from "effect"
+import { Member, MemberId, OrganizationId } from "../../src/domain/Identity.ts"
+import { Ai } from "../../src/server/Ai.ts"
+import { inMemoryApp, send, TestFetch } from "./support/app.ts"
+
+// The API reference page a development build serves at /api/v1/docs: Scalar, from the bundled script (no CDN), under
+// a content security policy that allows exactly the page's two inline scripts by hash and nothing from elsewhere.
+// That it renders without a policy violation was checked in a real browser (headless Chromium) on `bun run dev`.
+
+const dana = Member.make({
+  id: MemberId.make("mem_dana"),
+  name: "Dana Whitfield",
+  role: "admin",
+  organizationId: OrganizationId.make("org_prairie"),
+  organizationName: "Example Works (test)"
+})
+
+const sha256 = (text: string) =>
+  Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))).pipe(
+    Effect.map((digest) =>
+      btoa(
+        Arr.join(
+          Arr.map(Arr.fromIterable(new Uint8Array(digest)), (byte) => String.fromCharCode(byte)),
+          ""
+        )
+      )
+    )
+  )
+
+layer(TestFetch.layer(inMemoryApp({ member: dana, ai: Ai.layerFor({ routes: [], model: "test/model" }), docs: true })))(
+  "the API reference page",
+  (it) => {
+    it.effect("is served with a policy that allows its own two scripts by hash and nothing else", () =>
+      Effect.gen(function* () {
+        const page = yield* send({ path: "/api/v1/docs" })
+        expect(page.status).toBe(200)
+        expect(page.headers.get("content-type")).toContain("text/html")
+        const scripts = Arr.map(
+          Arr.fromIterable(Str.matchAll(/<script>([\s\S]*?)<\/script>/g)(page.text)),
+          (match) => match[1] ?? ""
+        )
+        expect(scripts.length).toBe(2)
+        const hashes = yield* Effect.forEach(scripts, sha256)
+        const policy = page.headers.get("content-security-policy") ?? ""
+        expect(policy).toContain(
+          `script-src ${Arr.join(
+            Arr.map(hashes, (hash) => `'sha256-${hash}'`),
+            " "
+          )};`
+        )
+        expect(policy).not.toContain("unsafe-eval")
+        expect(policy).toContain("connect-src 'self'")
+        // No source other than this origin: in the browser the page made no request elsewhere (checked headless).
+        expect(policy).not.toMatch(/https?:/)
+        // The rest of the API keeps its own policy.
+        const status = yield* send({ path: "/api/v1/system/status" })
+        expect(status.headers.get("content-security-policy")).toBe("default-src 'none'; frame-ancestors 'none'")
+      })
+    )
+  }
+)
+CLAUDE.md:102:  look for one: in this project (`docs/kit.md`, `docs/index.md`), and in a reference repository Benjamin has named.
+CLAUDE.md:179:| Before hand-building a component | `shadcn`, with the `shadcn` MCP server | Look it up in `@shadcn`, `@diceui` and `@tablecn` first (the MCP tools, or `bunx shadcn@latest search`). Add it with the CLI, `yes n \| bunx shadcn@latest add <item>`, then `bun install --lockfile-only`. Never `--overwrite`. Steps in `docs/kit.md` "Finding and adding a component". Where it and "UI" below disagree (`cn` comes from `"cn"`, status is `StatusPill`), "UI" below wins |
+CLAUDE.md:181:| Adding or changing anything under `docs/` | `okf-open-knowledge-format` | Frontmatter with `type`, `title`, `description` and an honest `generated`; list the file in its folder's `index.md`, then `bun run docs:check`. Links inside `docs/` are relative (`../kit.md`), never `/`-rooted: the bundle is not the repository root. Its validator runs through that script: do not install okflint in the hour |
+CLAUDE.md:306:docs/         Standards, the kit, patterns, the glossary and sign-in (`docs/index.md` lists them); qa/ and session/ are evidence.
+{
+  "extends": "./tsconfig.base.json",
+  "$schema": "./node_modules/@effect/tsgo/schema.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.worker.tsbuildinfo",
+    "target": "es2023",
+    "lib": ["ES2023"],
+    "module": "esnext",
+    "types": ["@cloudflare/workers-types/experimental", "vite/client"],
+    "moduleResolution": "bundler"
+  },
+  "include": ["src/server", "src/api", "src/domain"]
+}
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.test.tsbuildinfo",
+    "target": "es2023",
+    "lib": ["ES2023"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "types": ["node", "vite/client"]
+  },
+  "include": ["test"],
+  "exclude": ["test/fixtures/profiles"]
+}
+[exit 0]
+
+$ cd ../../.. && git show 9b1febab28:packages/catalog/contract/src/Item/Item.read.ts | head -75
+git show 9b1febab28:packages/catalog/domain/src/Item/ItemStore.port.ts | head -75
+git show 9b1febab28:packages/catalog/domain/src/Item/Items.handler.ts | head -85
+git show 9b1febab28:docs/standards/schema-first.md | sed -n '10,96p;247,325p'
+/**
+ * THE INVENTORY ITEM. What the import brings in and the Items page lists: a SKU (the key a second import is matched
+ * by), a name, a category and a unit of measure from fixed lists, a unit cost in US dollars, stock numbers, two
+ * switches, tags, two dates, and two nested values (dimensions and up to three vendors). The one thing not to break:
+ * every value is read from the text as written (a cost from its digits as a decimal string, never through a float; a
+ * date only when it has one reading), never through a guess.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-item-name-preferred-vendor-and-tags-enforced-on-writes
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { nullAsNone } from "@beep/schema/Wire"
+
+import { $I } from "../internal/identity.ts"
+import { Category } from "../values/Category.value.ts"
+import { maxAisleLabelLength } from "./values/AisleLabel.value.ts"
+import { ItemFields } from "./values/ItemFields.value.ts"
+import { Stocking } from "./values/Stocking.value.ts"
+import { Uom } from "./values/Uom.value.ts"
+
+/**
+ * The longest description an item may be given by an edit, in characters.
+ *
+ * @category constants
+ */
+export const maxDescriptionLength = 32_767
+
+/**
+ * The plain values one item should have after an edit, and the revision it was made on
+ *
+ * **Details**
+ *
+ * What a person sends to change one item by hand: the plain values it should have afterwards, and the revision they
+ * saw. The SKU names the item and is never changed (it is the item's identity), and tags, dimensions and vendors are
+ * not among the values, since only an import writes them. The aisle label is the other way round: only an edit writes it, never an import. An edit made on an
+ * older revision is refused instead of overwriting a change the person did not see.
+ * What an item cannot be is refused by this schema, as a 400 that names the field: a name of only spaces, a day that
+ * is not on the calendar, and (through `Stocking`) discontinued and active at once.
+ *
+ * @category models
+ */
+export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol }>()(
+  S.Struct({
+    revision: S.Int.check(S.isGreaterThanOrEqualTo(1)).annotateKey({
+      description: "The revision the person was looking at when they made the change",
+      examples: [1],
+      messageMissingKey: "Send the revision of the item the change was made on."
+    }),
+    sku: ItemFields.fields.sku.annotateKey({
+      description: "The SKU of the item the change is of, as the Items page shows it; an edit never changes it",
+      messageMissingKey: "Send the SKU of the item the change is of."
+    }),
+    // Trim before checking the stored name’s length and nonblank constraints.
+    name: S.String.pipe(
+      S.decodeTo(ItemFields.fields.name.check(S.isTrimmed()), SchemaTransformation.trim())
+    ).annotateKey({
+      description: "The item's name, 1 to 120 characters; spaces round it are trimmed",
+      examples: ["Oak Foam Insert"],
+      messageMissingKey: "Give the item a name."
+    }),
+    description: S.String.check(S.isMaxLength(maxDescriptionLength)).pipe(
+      nullAsNone({
+        description: "Free text about the item; null for none",
+        messageMissingKey: "Give a description, or null for none."
+      })
+    ),
+    category: Category.annotateKey({ messageMissingKey: "Choose the category." }),
+    uom: Uom.annotateKey({ messageMissingKey: "Choose the unit of measure." }),
+/**
+ * What the catalog keeps about items, as its handlers ask for it: a page of them sorted and filtered where they are
+ * stored, the facets, and the one edit a person makes by hand. The D1 adapter is in `catalog-host`.
+ *
+ * @packageDocumentation
+ */
+
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+
+import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import { ItemFacets, ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
+import { OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
+
+import { $I } from "../internal/identity.ts"
+import type { EditOutcome } from "./values/EditOutcome.value.ts"
+
+/**
+ * What the item store does, member by member.
+ *
+ * @category services
+ */
+export interface ItemStoreShape {
+  /**
+   * One page of the organization's items that hold every search word and pass the filters, and how many pages
+   * and items they make in all. With a search and no order chosen, the items with the most words in their name
+   * come first, then in their SKU, then by SKU.
+   */
+  readonly page: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Count results for a search in an empty catalog)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
+     * import { OrganizationId } from "@inventory/kernel/Ids"
+     * import type { ItemStoreShape } from "@inventory/catalog-domain/Item/ItemStore.port"
+     * import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     *
+     * const organizationId = OrganizationId.make("org-1")
+     * const query = ItemQuery.make({ page: 1, perPage: 10, sorting: [], filters: [], joinOperator: "and", search: "bolt" })
+     *
+     * const program = Effect.gen(function* () {
+     *   const service: ItemStoreShape = yield* ItemStore
+     *   return yield* service.page(organizationId)(query)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after.total // => 0
+     * after.pageCount // => 0
+     * ```
+     */
+    (organizationId: OrganizationId): (self: ItemQuery) => Effect.Effect<ItemPage, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Count results for a search in an empty catalog)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
+     * import { OrganizationId } from "@inventory/kernel/Ids"
+     * import type { ItemStoreShape } from "@inventory/catalog-domain/Item/ItemStore.port"
+     * import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     *
+     * const organizationId = OrganizationId.make("org-1")
+     * const query = ItemQuery.make({ page: 1, perPage: 10, sorting: [], filters: [], joinOperator: "and", search: "bolt" })
+     *
+/**
+ * The items an organization has, as its endpoint answers for them: the organization is always the actor's, never one
+ * named in the request. An edit is the catalog's model's where the server runs one (`EditItem`, whose rows the Items
+ * page reads), and D1's `item` row follows it, with its line in the audit trail.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
+
+import { ItemChanged, ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
+import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+import type { Forbidden } from "@inventory/kernel/AccessError"
+import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
+import type { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
+
+import { ImportStore } from "../Import/ImportStore.port.ts"
+import { ItemCommands } from "./ItemCommands.port.ts"
+import { ItemStore } from "./ItemStore.port.ts"
+import { sameAsEdit, sameEditable } from "./StoredItemEdit.rules.ts"
+import { EditOutcome } from "./values/EditOutcome.value.ts"
+
+/** What the person is told when the item is not in their organization any more. */
+const goneReason = "This item is not in your organization any more: the import that created it was taken back."
+
+/**
+ * What the endpoint of the items group does. Only an editor may change an item, and only one of their own
+ * organization: the organization is always the actor's, never one named in the request.
+ *
+ * @category programs
+ */
+export const itemsEndpoints = Effect.gen(function* () {
+  const items = yield* ItemStore
+  const imports = yield* ImportStore
+  // The catalog's model where the server runs one; without one an edit writes only what D1 holds.
+  const commands = yield* Effect.serviceOption(ItemCommands)
+
+  // D1 alone: the item by the id D1 gave it, on the revision the person saw.
+  const inD1 = Effect.fn("items.editInD1")(function* (input: {
+    readonly id: ItemId
+    readonly actor: Member
+    readonly payload: ItemEdit
+  }): Effect.fn.Return<StoredItem, ItemChanged | ItemNotFound | StorageUnavailable> {
+    const done = yield* items.edit(input.id, input.actor, input.payload)
+    return yield* EditOutcome.match(done, {
+      Edited: ({ item }) => Effect.succeed(item),
+      Same: ({ item }) => Effect.succeed(item),
+      Changed: ({ item }) =>
+        Effect.fail(ItemChanged.make({ reason: `Someone changed ${item.sku} while you were editing it.`, item })),
+      Missing: () => Effect.fail(ItemNotFound.make({ reason: goneReason }))
+    })
+  })
+
+  // D1's `item` row follows an edit the model took, with the line in the audit trail, only while it still holds the
+  // item the edit was made on: D1 counts its own revisions, so the row is matched on what it says, and the edit is
+  // then written on the revision D1 gave that row, which D1 checks as it writes. A row that already says what the edit
+  // says was followed. A row that says something else was changed since (another edit followed first, or an import
+  // replaced it), and writing this edit would undo that: it is left to the follow of the change after it. The person's
+  // edit stands in the model whatever D1 answers, so a row D1 does not hold, one it holds otherwise, or one it cannot
+  // write, is logged and never said.
+  const followInD1 = Effect.fn("items.followInD1")(function* (input: {
+    readonly actor: Member
+    readonly payload: ItemEdit
+    readonly before: StoredItem
+  }): Effect.fn.Return<void> {
+    const { actor, payload, before } = input
+    const written = Effect.gen(function* () {
+      const stored = yield* imports.storedAmong([skuKey(payload)], actor.organizationId)
+      const held = A.head(stored)
+      if (O.isNone(held)) return yield* Effect.logWarning("D1 holds no item of an edited SKU: the model's edit stands")
+      if (sameAsEdit(held.value, payload)) return
+      if (!sameEditable(held.value, before))
+        return yield* Effect.logWarning("D1 did not follow an item's edit the model took: the model's edit stands")
+      const done = yield* items.edit(
+        held.value.id,
+        actor,
+        ItemEdit.make(Struct.assign(payload, { revision: held.value.revision }))
+      )
+The schema is the truth about the data. What a value is, what it becomes when it crosses a boundary, what it starts
+as, what it is when the input leaves it out, and which cases it can be, are all said once, in the schema, and the code
+around it reads as intent. These rules apply to every new package and to code as it moves into one; the app's existing
+code is measured against them, not yet rewritten.
+
+Every name below was checked in effect 4.2.1's source (`node_modules/effect/src`), and every example compiled and ran
+under the repository's full type-check profile. The sources these rules come from are beep-effect's
+`standards/schema-first-development-prompt.md` and its `schema-first-development`, `effect-first-development`,
+`crispen` and `jsdoc-annotation-specialist` skills, and Effect's `SCHEMA.md` and `ARBITRARY.md`.
+
+In the examples, `S` is `effect/Schema` and `$I` comes from the package's `src/internal/identity.ts`
+([Identity](identity.md)).
+
+
+## SF-1. A key, an element or a member is annotated as a key
+
+A struct field, a tuple element, the element of an array or record and a union member are described with
+`S.annotateKey`. A plain schema ends with `.pipe($I.annotate("Name", { description }))`. A schema class with an identifier argument takes
+`$I.id("Name")` and a plain record with a literal description. A block or a wire-side annotation takes
+`$I.named("Name", { description })`. Put the key annotation first in a field's pipe: after
+`S.OptionFromOptionalKey` or a decoding default it is dropped from the generated JSON Schema.
+
+```ts
+export class Supplier extends S.Opaque<Supplier, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.NonEmptyString.pipe(S.annotateKey({ description: "Name on the supplier's invoices" })),
+    codes: S.Array(S.NonEmptyString.annotateKey({ description: "One supplier code" })).pipe(
+      S.annotateKey({ description: "Codes the supplier uses" })
+    )
+  }).pipe($I.annotate("Supplier", { description: "A company items are bought from" }))
+) {}
+// S.resolveAnnotationsKey(Supplier.fields.name)?.description === "Name on the supplier's invoices"
+```
+
+`rg -n '^\s*\w+\??:\s.*\.annotate\(' <package>/src` finds none. `SCHEMA.md` documents key annotations for
+struct keys and tuple elements ("Key Annotations", "Element Annotations", "Key-level Annotations"). For array, record
+and union members the call is accepted, but 4.1.4's JSON Schema output does not show it (tried: a described array
+element and union member produce bare `items` and `anyOf` entries), so there it is documentation for the reader of
+the code. Tried as well: a field described before `S.OptionFromOptionalKey` keeps its description in
+`S.toJsonSchemaDocument`, one described after it loses it.
+
+Judged: the reviewer (`.claude/agents/reviewer.md`)
+
+## SF-2. A boundary decodes into Effect's own values
+
+At a boundary (a file, a payload, a row, a setting) a value is decoded into the Effect type that means it, with the
+schema `effect/Schema` ships, never kept as the string or number it arrived as.
+
+| The value is | Decode with |
+| --- | --- |
+| a time (ISO string, millis, `Date`, HTTP date) | `S.DateTimeUtcFromString`, `S.DateTimeUtcFromMillis`, `S.DateTimeUtcFromDate`, `S.DateTimeUtcFromHttpDate`, `S.DateTimeZonedFromString` |
+| a duration | `S.DurationFromMillis`, `S.DurationFromNanos`, `S.DurationFromString`, `S.DurationFromIsoString` |
+| a size in bytes | `S.ByteSizeFromNumber`, `S.ByteSizeFromBigInt`, `S.ByteSizeFromString` |
+| a decimal amount | `S.BigDecimalFromString` |
+| bytes in text | `S.Uint8ArrayFromBase64`, `S.Uint8ArrayFromBase64Url`, `S.Uint8ArrayFromHex`; text in text: `S.StringFromBase64`, `S.StringFromBase64Url`, `S.StringFromHex`, `S.StringFromUriComponent` |
+| a secret | `S.Redacted`, `S.RedactedFromValue` (settings: `Config.Redacted`) |
+| an email | the boundary’s named schema over `Email` from `@beep/schema/Email` |
+| a URL, query parameters | `S.URLFromString`, `S.URL`, `S.UrlParams`, `S.URLSearchParams` |
+| JSON | `S.fromJsonString(schema)`, `S.Json`, `S.JsonObject`, `S.JsonArray` |
+| a version | `S.SemVerFromString`, `S.SemVerRangeFromString` |
+| a map or set | `S.HashMap`, `S.HashSet` |
+| HTTP headers, cookies, DNS records, a graph | `S.Headers`, `S.Cookie`, `S.Cookies`, `S.DnsRecord` and its members, `S.Graph` |
+
+Two things asked for have no schema in 4.1.4: a JSON patch is computed by the `effect/JsonPatch` module over
+`S.Json` values, and XML is read by `effect/encoding/Xml`. A file's text encoding has no schema either; a format
+package names its encodings with a `LiteralKit`.
+
+```ts
+export const Received = S.Struct({
+  at: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the delivery arrived" })),
+  wait: S.DurationFromMillis.pipe(S.annotateKey({ description: "How long it waited" })),
+  size: S.ByteSizeFromNumber.pipe(S.annotateKey({ description: "File size" }))
+}).pipe($I.annotate("Received", { description: "When a file arrived, its wait and its size" }))
+```
+
+The sensitive-field check in `bun run beep laws schema-types` reads password, token, signing secret, API key,
+private key and email fields, including tagged-error fields. It follows local schema aliases, checks and decoding
+pipelines. A review checks the decoded type of an imported codec. The public local test-account password
+is the recorded exception.
+
+No field holding a time, duration, byte size or amount is `S.String`, `S.Int` or `S.Finite`
+(`rg -n '(At|[dD]ate|Bytes|Ms)\??:\s*S\.(String|Int|Finite)' <package>/src` finds none).
+
+Judged: the reviewer (`.claude/agents/reviewer.md`)
+
+## SF-3. A value is normalised in its schema
+
+## SF-7. A schema generates only valid values
+
+Checks are strict enough that `Arbitrary.schema(X)` (`effect/Arbitrary`) produces only values the domain accepts:
+counts are `S.Int` with `S.isBetween` or `S.isGreaterThanOrEqualTo` (`S.Natural` is the non-negative integer),
+strings and arrays carry `S.isMinLength`/`S.isMaxLength` where the domain bounds them, patterns use `S.isPattern`.
+Where a check cannot steer generation, a declaration supplies `toCodecArbitrary` (the 4.1.4 name of what is
+sometimes called a "toArbitrary" annotation), or the test passes `Arbitrary.schema(X, { shrink })`. Every new named
+schema has the property "generates only valid values".
+
+```ts
+export const Count = S.Int.check(S.isBetween({ minimum: 0, maximum: 1_000_000 })).pipe(
+  $I.annotate("Count", { description: "A whole number from 0 to 1,000,000" })
+)
+
+it.prop("Count generates only valid values", [Arbitrary.schema(Count)], ([n]) => {
+  expect(S.is(Count)(n)).toBe(true)
+})
+```
+
+SF-7 accepts both forms. My rule, 2026-11-29
+([TestSchema named for new codec tests](../../explorations/effect-test-services/decisions/2026-11-29-testschema-named-for-new-codec-tests.md)):
+a new codec test uses `effect/testing/TestSchema`, with `new TestSchema.Asserts(X)`.
+`arbitrary().verifyGeneration()` is the property above, `verifyRoundTripEffect()` the round trip, and
+`decoding()` and `encoding()` give `succeedEffect` and `failEffect`, each run inside `it.effect`. Only the Effect forms
+and `verifyGeneration`: the other forms return promises. `promises:check` refuses one that is awaited or used in an
+`async` function; one returned straight from `it()` (`it("x", () => asserts.verifyRoundTrip())`) passes it, and is
+caught by review. A codec that is lossy on
+purpose (it trims or lower-cases, say) gets `decoding` and `encoding` cases, never the round trip. The
+existing "generates only valid values" tests stay as they are until each is touched for another reason.
+
+```ts
+export const Count = S.Int.check(
+  S.isBetween({ minimum: 0, maximum: 1_000_000 }, { expected: "a count from 0 to 1,000,000" })
+).pipe($I.annotate("Count", { description: "A whole number from 0 to 1,000,000" }))
+
+const asserts = new TestSchema.Asserts(Count)
+
+it("Count generates only valid values", () => {
+  asserts.arbitrary().verifyGeneration()
+})
+
+it.effect("Count encodes and decodes back to itself", () => asserts.verifyRoundTripEffect())
+
+it.effect("Count reads 12", () => asserts.decoding().succeedEffect(12))
+
+it.effect("Count refuses -1 in our words", () =>
+  asserts.decoding().failEffect(-1, "Expected a count from 0 to 1,000,000")
+)
+```
+
+A refusal's exact words are asserted only where the words are this repository's own: an `expected` annotation, as
+above, or a message we wrote
+([exact refusal words only where ours](../../explorations/effect-test-services/decisions/2026-11-29-exact-refusal-words-only-where-ours.md)).
+Elsewhere a refusal is checked as a failure, named per input; Effect's own wording is never asserted.
+
+Each new schema file has a `*.property.test.ts` with that property, and `Arbitrary.schema` does not throw. A
+new codec test imports `effect/testing/TestSchema`, uses none of its promise forms (`promises:check` for an awaited or
+`async` one, review for one returned straight from `it()`), and asserts no refusal's words that Effect wrote.
+
+Judged: the reviewer (`.claude/agents/reviewer.md`)
+
+## SF-8. Call pure data operations on the owning schema
+
+A named schema owns the operations a caller needs for its data. Put them on the class as `static readonly` members, or attach them to the final, distinct schema value with `withStatics`. Use the Effect factory's name for a codec, guard or assertion. For example, read `yield* Row.decodeUnknownEffect(input)` and pass `Row.is` directly to a filter. A schema's structural equivalence is `Row.equivalence = S.toEquivalence(Row)`. Use `equals` for an equality operation with those semantics. A union supplies its own matcher and case guards. A literal kit supports both `Status.is(value)` and `Status.is.Ready(value)`.
+
+Use `Row.Collection.decodeUnknownEffect` for an ordinary array of rows. It preserves order and duplicates and accepts an empty sequence. Its JSON text view is `Row.Collection.FromJson`. A nonempty, unique or otherwise constrained collection gets a name that carries that distinction.
+
+A named view owns the operations on that representation. `Row.FromJson.decodeEffect(text)` parses JSON and validates a row if its view is `S.fromJsonString(Row)`. A JSON codec over `S.Unknown` accepts any valid JSON. Preserve the input contract, parse options, error mapping and synchronous or asynchronous behavior of each caller. Application-specific recovery stays at the boundary. Use only the operations a caller needs. The choice of a throwing codec still requires a throwing boundary.
+
+A tagged error can own a pure translation of a typed failure and explicit context. For an error used by many commands, `fs.remove(path).pipe(CommandFailed.mapRemoveError(path))` names the operation that produces the diagnostic. Use `mapError` when the error has one unambiguous translation. The caller still chooses when to recover, log, retry or run another effect. See the [error translation decision](../../explorations/ideal-architecture/decisions/2026-12-05-schema-owned-error-translations.md).
+
+Use field-level constructor and decoding defaults according to SF-5. Give a distinct complete value a short name on the schema, such as `State.empty`. It can differ from what `State.make({})` produces. A factory or getter supplies a fresh value when callers mutate it. An intrinsic preset requires no request, service, clock or user context.
+
+Attach statics to a schema the module owns. Decorating an imported singleton would change it for all importers. A reader that accepts its schema as a parameter still derives the requested operation from that parameter. A fold that chooses actions using several models or a service belongs with that workflow.
+
+See the [worked pattern](schema-first-development-prompt.md#pattern-6-schema-owned-operations-and-values), the [ownership inventory](../../goals/schema-owned-operations/INVENTORY.md) and the [view and preset trait](../../.agents/traits/schema-owns-its-views-and-presets.md).
+
+Check: `bun run beep laws schema-operations`
+
+[exit 0]
+
+$ sed -n '1,200p' test/server/support/app.ts
+rg -n 'class Int|const Int|class Natural|const Natural' node_modules/effect/src/Schema.ts
+cat .oxfmtrc.json
+rg -n 'include|exclude|typeAware|ignore' .oxlintrc.json
+bun run beep laws format
+// @effect-diagnostics nodeBuiltinImport:off
+// The app as the tests run it. Two storages: `TestDatabase`, a real D1 database in local workerd with the real
+// migrations (slow: name the file `*.slow.test.ts`), and the in-memory services in `inMemory`, for rules that live in
+// the handlers and middleware (fast). Settings come from a ConfigProvider, the same way the Worker gets them. Sign-in
+// is real on the D1 database (`TestAuth`, Better Auth on the same binding); in memory nobody is signed in to it
+// (`SignedOutAuth`), and the header identity names the actor.
+import { readdirSync, readFileSync } from "node:fs"
+import type { D1Database } from "@cloudflare/workers-types"
+import { D1Client } from "@effect/sql-d1"
+import {
+  Array as Arr,
+  Config,
+  ConfigProvider,
+  Context,
+  DateTime,
+  Effect,
+  Layer,
+  MutableRef,
+  Option,
+  Record as Rec,
+  Ref,
+  Schema,
+  String as Str
+} from "effect"
+import { DevTools } from "effect/devtools"
+import { type HttpRouter, HttpServer } from "effect/http"
+import { HttpApiMiddleware } from "effect/http-api"
+import { getPlatformProxy, unstable_splitSqlQuery } from "wrangler"
+import { OrganizationChoice } from "../../../src/api/v1/Identity.ts"
+import { Activity, ActivityId } from "../../../src/domain/Activity.ts"
+import { type Member, MemberId, type OrganizationId } from "../../../src/domain/Identity.ts"
+import { Activities } from "../../../src/server/Activities.ts"
+import { Ai } from "../../../src/server/Ai.ts"
+import { makeApp, makeRoutes, servicesWith, toFetch } from "../../../src/server/App.ts"
+import { Auth } from "../../../src/server/Auth.ts"
+import { Handlers } from "../../../src/server/handlers.ts"
+import { IdentityLive } from "../../../src/server/Identity.ts"
+import { Imports } from "../../../src/server/Imports.ts"
+import { Members } from "../../../src/server/Members.ts"
+import { ModelCalls } from "../../../src/server/ModelCalls.ts"
+import { People } from "../../../src/server/People.ts"
+import { Records } from "../../../src/server/Records.ts"
+import { answerByRules, TableAssistant } from "../../../src/server/TableAssistant.ts"
+import * as Observability from "../../../src/server/Observability.ts"
+import { SameOriginLive } from "../../../src/server/SameOrigin.ts"
+import { Sessions, SessionIdentityLive } from "../../../src/server/SessionIdentity.ts"
+import { testAccountPassword } from "../../../src/server/TestAccounts.ts"
+
+const migrations = new URL("../../../migrations/", import.meta.url)
+
+/** Settings as the tests see them: no AI key, the model id wrangler.jsonc sets, a sign-in secret, and quiet logs. */
+export const testSettings = {
+  AI_MODEL: "anthropic/claude-haiku-5.5",
+  LOG_LEVEL: "Warn",
+  BETTER_AUTH_SECRET: "[redacted test fixture]",
+} as const
+
+/** A ConfigProvider over plain values: what worker.ts builds from `env`, for a test. */
+export const settingsLayer = (values: Record<string, string> = testSettings) =>
+  ConfigProvider.layer(ConfigProvider.fromUnknown(values))
+
+/**
+ * Effect DevTools for the Node test runtime, where it works (the Worker cannot hold the connection: see
+ * src/server/Observability.ts). Off unless EFFECT_DEVTOOLS_URL is set, for example
+ * `EFFECT_DEVTOOLS_URL=ws://localhost:34437 bun run test -- test/server` with the DevTools panel listening.
+ */
+export const DevToolsWhenAsked = Layer.unwrap(
+  Effect.gen(function* () {
+    // Read from the process environment itself: the app's own settings are the test's, not the shell's.
+    const url = yield* Config.option(Config.String("EFFECT_DEVTOOLS_URL")).parse(ConfigProvider.fromEnv())
+    return Option.match(url, { onNone: () => Layer.empty, onSome: (address) => DevTools.layer(address) })
+  })
+).pipe(Layer.orDie)
+
+/**
+ * A fresh D1 database (local workerd, nothing persisted) with every migration applied, in filename order, as the raw
+ * binding: Better Auth takes it directly. `TestDatabase` and `TestAuth` share the one this layer opens.
+ */
+export class TestD1 extends Context.Service<TestD1, D1Database>()("reference-outside/test/server/support/app/TestD1") {
+  static readonly layer = Layer.effect(
+    TestD1,
+    Effect.gen(function* () {
+      const proxy = yield* Effect.acquireRelease(
+        Effect.promise(() =>
+          getPlatformProxy<{ DB: D1Database }>({
+            configPath: new URL("./wrangler.test.jsonc", import.meta.url).pathname,
+            persist: false
+          })
+        ),
+        (open) => Effect.promise(() => open.dispose())
+      )
+      const db = proxy.env.DB
+      const files = Arr.sort(
+        Arr.filter(readdirSync(migrations), (name) => Str.endsWith(".sql")(name)),
+        Str.Order
+      )
+      yield* Effect.forEach(files, (name) => runSqlFile(db, new URL(name, migrations)))
+      return db
+    })
+  )
+}
+
+/** Runs one SQL file against the binding, statement by statement, in one batch. */
+const runSqlFile = (db: D1Database, file: URL) =>
+  Effect.promise(() => db.batch(Arr.map(unstable_splitSqlQuery(readFileSync(file, "utf8")), (sql) => db.prepare(sql))))
+
+/** The SQL client on the test database. */
+export const TestDatabase = Layer.unwrap(
+  Effect.gen(function* () {
+    return D1Client.layer({ db: yield* TestD1 })
+  })
+).pipe(Layer.provide(TestD1.layer), Layer.orDie)
+
+/**
+ * Better Auth on the test database, as the Worker builds it: no `waitUntil`, rate limits off unless asked for, and a
+ * development build unless `production` says otherwise.
+ */
+export const TestAuth = (options: { readonly rateLimit?: boolean; readonly production?: boolean } = {}) =>
+  Layer.unwrap(
+    Effect.gen(function* () {
+      return Auth.layer({
+        database: yield* TestD1,
+        production: options.production ?? false,
+        rateLimit: options.rateLimit ?? false
+      })
+    })
+  ).pipe(Layer.provide(TestD1.layer))
+
+/** Sign-in for the in-memory app: nobody is ever signed in, and /api/auth/* is not there. A test double. */
+export const SignedOutAuth = Layer.succeed(
+  Auth,
+  Auth.of({
+    handle: Effect.fn("Auth.handler")(function* () {
+      return new Response(null, { status: 404 })
+    }),
+    session: Effect.fn("Auth.session")(function* () {
+      return Option.none()
+    }),
+    publicOrigin: Option.none()
+  })
+)
+
+/** The whole app on a fresh test database, as the Worker composes it, with the header identity naming the actor. */
+export const TestApp = makeApp({
+  database: TestDatabase,
+  identity: IdentityLive,
+  auth: TestAuth(),
+  production: false,
+  docs: false
+}).pipe(Layer.provideMerge(DevToolsWhenAsked), Layer.provide(settingsLayer()))
+
+/**
+ * The audit trail in memory, for tests of the rules that live in handlers and middleware: it starts with one line per
+ * organization, so a count has something to count. SQL itself is tested on D1.
+ */
+export const InMemoryActivities = Layer.effect(
+  Activities,
+  Effect.gen(function* () {
+    const at = yield* DateTime.now
+    const rows = yield* Ref.make<ReadonlyArray<Activity>>(
+      Arr.map(["org_prairie", "org_northline"] as const, (org, index) =>
+        Activity.make({
+          id: ActivityId.make(`act_${index}`),
+          organizationId: org as OrganizationId,
+          actorId: MemberId.make(org === "org_prairie" ? "mem_dana" : "mem_elena"),
+          actorName: "Seeded",
+          action: "Uploaded a file",
+          detail: "records.csv: 13 rows staged, nothing imported yet",
+          createdAt: at
+        })
+      )
+    )
+    const inOrganization = (organizationId: OrganizationId) =>
+      Effect.map(
+        Ref.get(rows),
+        Arr.filter((row) => row.organizationId === organizationId)
+      )
+    return Activities.of({
+      recent: Effect.fn("Activities.recent")(function* (organizationId: OrganizationId) {
+        return yield* inOrganization(organizationId)
+      }),
+      count: Effect.fn("Activities.count")(function* (organizationId: OrganizationId) {
+        const found = yield* inOrganization(organizationId)
+        return found.length
+      })
+    })
+  })
+)
+
+/**
+ * A service the in-memory app does not have: its storage is SQL, tested on D1 (`*.slow.test.ts`). Any call dies with
+ * a sentence naming the method, so a fast test that reaches one says what it reached.
+ */
+const notInMemory = <I, S extends object>(tag: Context.Key<I, S>, name: string) =>
+  Layer.succeed(
+    tag,
+    new Proxy({} as S, {
+      get: (_, method) => () => Effect.die(`${name}.${String(method)} is not in memory: test it on D1`)
+    })
+  )
+8053:export const Int: Int = Number.check(isInt())
+8077:export const Natural: Natural = Int.check(isGreaterThanOrEqualTo(0))
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 120,
+  "semi": false,
+  "singleQuote": false,
+  "trailingComma": "none",
+  "ignorePatterns": [
+    "src/web/components/ui/**",
+    "src/web/shadcn-utilities.css",
+    "dist/**",
+    "migrations/**",
+    "package-lock.json",
+    "bun.lock",
+    "**/*.md",
+    "docs/**",
+    ".agents/**",
+    ".claude/**",
+    ".codex/**"
+  ]
+}
+17:      // with its key (Effect has no weak collection). The vendored components in src/web/components/ui are ignored
+35:  "ignorePatterns": ["src/web/components/ui/**", "dist/**", ".agents/**", ".claude/**", ".codex/**"]
+error: Cannot run "<private-path>
+note: Bun cannot run json files directly
+[exit 1]
+
+$ rg -n 'export const (inMemoryApp|send)|export class TestFetch' test/server/support/app.ts
+rg -n -A9 '^export function isInt' node_modules/effect/src/Schema.ts
+rg -n '^[[:space:]]*"oxlint"|typeAware|typeCheck' .oxlintrc.json
+git ls-files --error-unmatch src/api/v1/Api.ts
+249:export const inMemoryApp = <E, R>({
+347:export class TestFetch extends Context.Service<
+374:export const send = Effect.fn("test.send")(function* (options: {
+8014:export function isInt(annotations?: Annotations.Filter) {
+8015-  return makeFilter(
+8016-    (n: number) => globalThis.Number.isSafeInteger(n),
+8017-    {
+8018-      expected: "an integer",
+8019-      representation: {
+8020-        id: "effect/schema/isInt",
+8021-        payload: null
+8022-      },
+8023-      toJsonSchema: () => ({
+--
+8098:export function isInt32(annotations?: Annotations.Filter) {
+8099-  return new SchemaAST.FilterGroup(
+8100-    [
+8101-      isInt(),
+8102-      isBetween({ minimum: -2147483648, maximum: 2147483647 })
+8103-    ],
+8104-    {
+8105-      expected: "a 32-bit integer",
+8106-      ...annotations
+8107-    }
+src/api/v1/Api.ts
+[exit 0]
+
+$ sed -n '249,273p;347,422p' test/server/support/app.ts
+rg -n 'verifyGeneration\(' node_modules/effect/src/testing/TestSchema.ts
+rg -n 'Number.*(max|subtract)|export const (max|subtract)' node_modules/effect/src/Number.ts
+export const inMemoryApp = <E, R>({
+  ai,
+  docs = false,
+  member,
+  settings = testSettings
+}: {
+  readonly member: Member
+  readonly ai: Layer.Layer<Ai, E, R>
+  /** Mount the API reference page, as a development build does. */
+  readonly docs?: boolean
+  /** The settings the app reads, as the Worker's `env` would give them. Default: `testSettings`. */
+  readonly settings?: Record<string, string>
+}) =>
+  makeRoutes({ docs, identity: IdentityLive }).pipe(
+    Layer.provide(Sessions.layer({ production: false })),
+    Layer.provide(SignedOutAuth),
+    Layer.provide(InMemoryActivities),
+    Layer.provide(InMemoryStorage),
+    Layer.provide(actingAs(member)),
+    Layer.provide(ai),
+    Layer.provide(HttpServer.layerServices),
+    Layer.provideMerge(Observability.layer({ production: false })),
+    Layer.provideMerge(DevToolsWhenAsked),
+    Layer.provide(settingsLayer(settings))
+  )
+export class TestFetch extends Context.Service<
+  TestFetch,
+  { readonly handle: (request: Request) => Promise<Response> }
+>()("reference-outside/test/server/support/app/TestFetch") {
+  static readonly layer = <E>(app: Layer.Layer<never, E, HttpRouter.HttpRouter>) =>
+    Layer.effect(
+      TestFetch,
+      Effect.map(
+        Effect.acquireRelease(
+          Effect.sync(() => toFetch(app)),
+          (running) => Effect.promise(() => running.dispose())
+        ),
+        (running) => TestFetch.of({ handle: running.fetch })
+      )
+    )
+}
+
+const toJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
+const fromJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))
+
+/** The address the tests send to. Its origin is the app's own. */
+export const testOrigin = "http://localhost:5320"
+
+/**
+ * Sends one request to the app the way a browser or curl would, as the member named by `actingAs` (the demo
+ * identity header), and reads back the status, the headers and the JSON body.
+ */
+export const send = Effect.fn("test.send")(function* (options: {
+  readonly path: string
+  readonly method?: string
+  readonly actingAs?: string
+  readonly body?: unknown
+  readonly headers?: Record<string, string>
+}) {
+  const { handle } = yield* TestFetch
+  const body = options.body === undefined ? undefined : yield* toJson(options.body).pipe(Effect.orDie)
+  const headers = new Headers(options.headers)
+  if (options.actingAs !== undefined) headers.set("x-acting-as", options.actingAs)
+  if (body !== undefined) headers.set("content-type", "application/json")
+  const response = yield* Effect.promise(() =>
+    handle(
+      new Request(`${testOrigin}${options.path}`, {
+        method: options.method ?? (body === undefined ? "GET" : "POST"),
+        headers,
+        ...(body === undefined ? {} : { body })
+      })
+    )
+  )
+  const text = yield* Effect.promise(() => response.text())
+  const json = text === "" ? undefined : yield* fromJson(text).pipe(Effect.orElseSucceed(() => text))
+  return { status: response.status, headers: response.headers, json, text }
+})
+
+/** The local test accounts, written into the test database the way `bun run dev` writes them. */
+export const SeededAccounts = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const db = yield* TestD1
+    yield* runSqlFile(db, new URL("../../../scripts/dev-accounts.sql", import.meta.url))
+  })
+).pipe(Layer.provide(TestD1.layer))
+
+/**
+ * Sign-in end to end: the app exactly as the Worker builds it (the session identity, Better Auth's routes beside the
+ * HttpApi), on a fresh test database with the test accounts, rate limits on, the breach check off unless the settings
+ * turn it on, and a development build unless `production` says otherwise.
+ */
+export const signInApp = (
+  options: { readonly settings?: Record<string, string>; readonly production?: boolean } = {}
+) =>
+  TestFetch.layer(
+    // One layer, so the database, Better Auth and the seeding share one test database.
+    Layer.merge(
+      makeApp({
+        database: TestDatabase,
+        identity: SessionIdentityLive,
+        auth: TestAuth({ rateLimit: true, production: options.production ?? false }),
+405:   * `verifyGeneration()` generates arbitrary values and asserts each value satisfies the schema's `is` predicate. It
+415:   * asserts.arbitrary().verifyGeneration({ seed: 1, runs: 20 }) // => undefined
+429:      verifyGeneration(options?: Arbitrary.CheckOptions): void {
+219: * Number.subtract(2, 3) // => -1
+226:export const subtract: {
+239:   * Number.subtract(2, 3) // => -1
+259:   * Number.subtract(2, 3) // => -1
+825: * const between = Number.between({ minimum: 0, maximum: 5 })
+851:   * const between = Number.between({ minimum: 0, maximum: 5 })
+882:   * const between = Number.between({ minimum: 0, maximum: 5 })
+924: * const clamp = Number.clamp({ minimum: 1, maximum: 5 })
+958:   * const clamp = Number.clamp({ minimum: 1, maximum: 5 })
+997:   * const clamp = Number.clamp({ minimum: 1, maximum: 5 })
+1099: * Number.max(2, 3) // => 3
+1108:export const max: {
+1121:   * Number.max(2, 3) // => 3
+1143:   * Number.max(2, 3) // => 3
+[exit 0]
+
+$ set -e
+mkdir -p src/domain/Replenishment
+cat > src/domain/Replenishment/StockTarget.payload.ts <<'EOF'
+import * as S from "effect/Schema"
+
+/** The counts for one item, measured in the same unit. */
+export class StockTarget extends S.Opaque<StockTarget, { readonly brand: unique symbol }>()(
+  S.Struct({
+    onHand: S.Natural.annotateKey({
+      description: "Whole units currently on hand",
+      messageMissingKey: "Enter the number of units on hand."
+    }),
+    target: S.Natural.annotateKey({
+      description: "Whole units to have on hand after restocking",
+      messageMissingKey: "Enter the target number of units."
+    })
+  }).annotate({
+    identifier: "StockTarget",
+    description: "Current and target stock for one item, in whole units"
+  })
+) {}
+EOF
+cat > src/domain/Replenishment/Replenishment.read.ts <<'EOF'
+import * as Num from "effect/Number"
+import * as S from "effect/Schema"
+import type { StockTarget } from "./StockTarget.payload.ts"
+
+/** The additional stock needed to reach the supplied target. */
+export class Replenishment extends S.Opaque<Replenishment, { readonly brand: unique symbol }>()(
+  S.Struct({
+    unitsToOrder: S.Natural.annotateKey({ description: "Whole units to order, zero when the target is met" })
+  }).annotate({
+    identifier: "Replenishment",
+    description: "The shortfall between current and target stock"
+  })
+) {
+  static readonly fromStock = ({ onHand, target }: StockTarget): Replenishment =>
+    Replenishment.make({ unitsToOrder: Num.max(0, Num.subtract(target, onHand)) })
+}
+EOF
+cat > src/api/v1/Replenishment.contract.ts <<'EOF'
+import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
+import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
+import * as OpenApi from "effect/http-api/OpenApi"
+import { Replenishment } from "../../domain/Replenishment/Replenishment.read.ts"
+import { StockTarget } from "../../domain/Replenishment/StockTarget.payload.ts"
+import { Identity } from "./Identity.ts"
+
+/** Preview how many units to order for one item. */
+export class ReplenishmentApi extends HttpApiGroup.make("replenishment")
+  .add(
+    HttpApiEndpoint.post("preview", "/preview", { payload: StockTarget, success: Replenishment })
+      .annotate(OpenApi.Summary, "Calculate how many units to order")
+      .annotate(OpenApi.Description, "Uses the current and target counts you provide. Saves nothing.")
+  )
+  .middleware(Identity)
+  .prefix("/replenishment")
+  .annotate(OpenApi.Title, "Replenishment") {}
+EOF
+cat > src/server/Replenishment.handler.ts <<'EOF'
+import * as Effect from "effect/Effect"
+import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
+import { Api } from "../api/v1/Api.ts"
+import { Replenishment } from "../domain/Replenishment/Replenishment.read.ts"
+
+/** Serve the calculation using the counts decoded by the contract. */
+export const ReplenishmentHandlers = HttpApiBuilder.group(Api, "replenishment", (handlers) =>
+  handlers.handle(
+    "preview",
+    Effect.fn("replenishment.preview")(function* ({ payload }) {
+      return Replenishment.fromStock(payload)
+    })
+  )
+)
+EOF
+sed -i '/^import { PeopleApi }/a import { ReplenishmentApi } from "./Replenishment.contract.ts"' src/api/v1/Api.ts
+sed -i '/^  \.add(AssistantApi)$/a\  .add(ReplenishmentApi)' src/api/v1/Api.ts
+sed -i 's/OpenApi.Version, "1.0.0"/OpenApi.Version, "1.1.0"/' src/api/v1/Api.ts
+sed -i '/^import { People }/a import { ReplenishmentHandlers } from "./Replenishment.handler.ts"' src/server/handlers.ts
+sed -i 's/^  AssistantHandlers$/  AssistantHandlers,\n  ReplenishmentHandlers/' src/server/handlers.ts
+git diff --stat
+ src/api/v1/Api.ts      | 4 +++-
+ src/server/handlers.ts | 4 +++-
+ 2 files changed, 6 insertions(+), 2 deletions(-)
+[exit 0]
+
+$ set -e
+cat > test/domain/Replenishment.property.test.ts <<'EOF'
+import { it } from "@effect/vitest"
+import * as TestSchema from "effect/testing/TestSchema"
+import { Replenishment } from "../../src/domain/Replenishment/Replenishment.read.ts"
+import { StockTarget } from "../../src/domain/Replenishment/StockTarget.payload.ts"
+
+it("generates valid stock counts", () => {
+  new TestSchema.Asserts(StockTarget).arbitrary().verifyGeneration()
+})
+
+it("generates valid replenishment quantities", () => {
+  new TestSchema.Asserts(Replenishment).arbitrary().verifyGeneration()
+})
+EOF
+cat > test/server/Replenishment.test.ts <<'EOF'
+import { expect, layer } from "@effect/vitest"
+import * as Effect from "effect/Effect"
+import { Member, MemberId, OrganizationId } from "../../src/domain/Identity.ts"
+import { Ai } from "../../src/server/Ai.ts"
+import { inMemoryApp, send, TestFetch } from "./support/app.ts"
+
+const viewer = Member.make({
+  id: MemberId.make("mem_priya"),
+  name: "Priya",
+  role: "viewer",
+  organizationId: OrganizationId.make("org_prairie"),
+  organizationName: "Example Works (test)"
+})
+
+const path = "/api/v1/replenishment/preview"
+
+layer(TestFetch.layer(inMemoryApp({ member: viewer, ai: Ai.layerFor({ routes: [], model: "test/model" }) })))(
+  "replenishment preview",
+  (it) => {
+    it.effect("shows the shortfall and returns zero when stock meets or exceeds the target", () =>
+      Effect.forEach(
+        [
+          { onHand: 3, target: 10, unitsToOrder: 7 },
+          { onHand: 10, target: 10, unitsToOrder: 0 },
+          { onHand: 15, target: 10, unitsToOrder: 0 },
+          { onHand: 0, target: Number.MAX_SAFE_INTEGER, unitsToOrder: Number.MAX_SAFE_INTEGER }
+        ],
+        ({ onHand, target, unitsToOrder }) =>
+          Effect.gen(function* () {
+            const response = yield* send({ path, actingAs: viewer.id, body: { onHand, target } })
+            expect(response.status).toBe(200)
+            expect(response.json).toEqual({ unitsToOrder })
+          }),
+        { discard: true }
+      )
+    )
+
+    it.effect("refuses missing, negative, fractional and unsafe counts", () =>
+      Effect.forEach(
+        [{ onHand: 3 }, { onHand: -1, target: 10 }, { onHand: 3, target: 1.5 }, {
+          onHand: 0,
+          target: Number.MAX_SAFE_INTEGER + 1
+        }],
+        (body) =>
+          Effect.gen(function* () {
+            const response = yield* send({ path, actingAs: viewer.id, body })
+            expect(response.status).toBe(400)
+          }),
+        { discard: true }
+      )
+    )
+
+    it.effect("requires a signed-in member", () =>
+      Effect.gen(function* () {
+        const response = yield* send({ path, body: { onHand: 3, target: 10 } })
+        expect(response.status).toBe(401)
+      })
+    )
+  }
+)
+EOF
+bun run format -- src/api/v1/Api.ts src/api/v1/Replenishment.contract.ts src/domain/Replenishment src/server/handlers.ts src/server/Replenishment.handler.ts test/domain/Replenishment.property.test.ts test/server/Replenishment.test.ts
+rg -n '1\.0\.0|paths.*length|Object\.keys.*paths' test/server test/api || test ! -d test/api
+$ oxfmt "src/api/v1/Api.ts" "src/api/v1/Replenishment.contract.ts" src/domain/Replenishment src/server/handlers.ts src/server/Replenishment.handler.ts test/domain/Replenishment.property.test.ts test/server/Replenishment.test.ts
+Finished in 24ms on 8 files using 48 threads.
+rg: test/api: No such file or directory (os error 2)
+test/server/Security.test.ts:122:      expect(document.json).toMatchObject({ info: { title: "Records API", version: "1.0.0" } })
+[exit 0]
+
+$ sed -n '102,152p' test/server/Security.test.ts
+      const twoWrong = yield* send({
+        path: "/api/v1/assistant/view",
+        body: { ...view("  "), table: Str.repeat(41)("x") }
+      })
+      expect(twoWrong.status).toBe(400)
+      const problem = yield* Schema.decodeUnknownEffect(ProblemDocument)(twoWrong.json)
+      expect(Arr.map(problem.errors, (issue) => issue.path)).toEqual([
+        ["payload", "prompt"],
+        ["payload", "table"]
+      ])
+      const missing = yield* send({ path: "/api/v1/assistant/view", body: { ...view("x"), prompt: undefined } })
+      const absent = yield* Schema.decodeUnknownEffect(ProblemDocument)(missing.json)
+      expect(Arr.map(absent.errors, (issue) => issue.message)).toEqual(["Type what you want to see in the table."])
+    })
+  )
+
+  it.effect("serves the OpenAPI document with the descriptions written on the schemas, and no reference page", () =>
+    Effect.gen(function* () {
+      const document = yield* send({ path: "/api/v1/openapi.json" })
+      expect(document.status).toBe(200)
+      expect(document.json).toMatchObject({ info: { title: "Records API", version: "1.0.0" } })
+      // A schema description, a field description and a key description each reach the document.
+      expect(document.text).toContain("A record as stored for one organization")
+      expect(document.text).toContain("Data rows the pieces will carry in all")
+      expect(document.text).toContain("The file column's position, from 0, that fills the field; null for none")
+      expect(document.text).toContain("True when trying again later may work")
+      // The session cookie is the one scheme, required wherever a 401 can come back, and the session answer is open.
+      const spec = yield* Schema.decodeUnknownEffect(OpenApiDocument)(document.json)
+      expect(Rec.keys(spec.components.securitySchemes)).toEqual(["sessionCookie"])
+      const operations = Arr.flatMap(Rec.values(spec.paths), (item) => Rec.toEntries(item))
+      for (const [, operation] of operations) {
+        expect(operation.security).toEqual(Rec.has(operation.responses, "401") ? [{ sessionCookie: [] }] : [])
+      }
+      expect(Rec.get(spec.paths, "/api/v1/identity/session")).toEqual(
+        Option.some({ get: expect.objectContaining({ security: [] }) })
+      )
+      // A read is never refused as cross-site, so no GET lists that 403; and no component keeps Effect's suffix.
+      for (const [method, operation] of operations) {
+        if (method === "get") expect(Rec.has(operation.responses, "403")).toBe(false)
+      }
+      expect(Arr.filter(Rec.keys(spec.components.schemas), Str.endsWith("Encoded"))).toEqual([])
+      expect((yield* send({ path: "/api/v1/docs" })).status).toBe(404)
+    })
+  )
+})
+
+it("sends a person back only to a path on this site", () => {
+  expect(safeRedirectPath("/imports/42?tab=review#row-3")).toEqual(Option.some("/imports/42?tab=review#row-3"))
+  expect(safeRedirectPath("https://elsewhere.example/")).toEqual(Option.none())
+  expect(safeRedirectPath("//elsewhere.example/")).toEqual(Option.none())
+  expect(safeRedirectPath("/\\elsewhere.example/")).toEqual(Option.none())
+[exit 0]
+
+$ set -e
+sed -i 's/version: "1.0.0"/version: "1.1.0"/' test/server/Security.test.ts
+bun run test -- --project fast --maxWorkers 1 test/domain/Replenishment.property.test.ts test/server/Replenishment.test.ts test/server/Security.test.ts
+$ vitest run --project fast --maxWorkers "1" test/domain/Replenishment.property.test.ts test/server/Replenishment.test.ts test/server/Security.test.ts
+
+ RUN  v5.1.0 <private-path>
+
+stdout | test/server/Replenishment.test.ts > replenishment preview > requires a signed-in member
+[06:31:54.583] ERROR (#48): Error [AssertionError]: expected 200 to be 401 // Object.is equality
+    at <private-path>:61:33 {
+  actual: 200,
+  expected: 401,
+  showDiff: true,
+  operator: 'strictEqual',
+  [cause]: undefined
+}
+
+ ❯ |fast| test/server/Replenishment.test.ts (3 tests | 1 failed) 43ms
+   ❯ replenishment preview (3)
+     × requires a signed-in member 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |fast| test/server/Replenishment.test.ts > replenishment preview > requires a signed-in member
+AssertionError: expected 200 to be 401 // Object.is equality
+
+- Expected
++ Received
+
+- 401
++ 200
+
+ ❯ test/server/Replenishment.test.ts:61:33
+     59|       Effect.gen(function* () {
+     60|         const response = yield* send({ path, body: { onHand: 3, target…
+     61|         expect(response.status).toBe(401)
+       |                                 ^
+     62|       })
+     63|     )
+ ❯ ~effect/Effect/successCont node_modules/effect/src/internal/effect.ts:1496:28
+ ❯ ~effect/Effect/evaluate node_modules/effect/src/internal/core.ts:586:30
+ ❯ FiberImpl.runLoop node_modules/effect/src/internal/effect.ts:709:43
+ ❯ FiberImpl.evaluate node_modules/effect/src/internal/effect.ts:637:23
+ ❯ FiberImpl.evaluate node_modules/effect/src/internal/effect.ts:626:29
+ ❯ node_modules/effect/src/internal/effect.ts:1224:17
+ ❯ node_modules/effect/src/internal/effect.ts:1158:14
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  1 failed | 9 passed (10)
+   Start at  06:31:51
+   Duration  3.12s (import 79%, transform 16%, tests 4%)
+
+error: script "test" exited with code 1
+[exit 1]
+
+$ rg -n -A24 'const actingAs' test/server/support/app.ts
+sed -n '45,100p' test/server/Security.test.ts
+sed -n '1,100p' src/server/Identity.ts
+git status --short --untracked-files=all
+222:export const actingAs = (member: Member) =>
+223-  Layer.succeed(
+224-    Members,
+225-    Members.of({
+226-      all: Effect.succeed([member]),
+227-      findById: Effect.fn("Members.findById")(function* () {
+228-        return Option.some(member)
+229-      }),
+230-      findByUser: Effect.fn("Members.findByUser")(function* () {
+231-        return Option.some(member)
+232-      }),
+233-      inOrganization: Effect.fn("Members.inOrganization")(function* () {
+234-        return [member]
+235-      }),
+236-      organizationsOf: Effect.fn("Members.organizationsOf")(function* () {
+237-        return [OrganizationChoice.make({ id: member.organizationId, name: member.organizationName })]
+238-      }),
+239-      testAccounts: Effect.fn("Members.testAccounts")(function* () {
+240-        return []
+241-      })
+242-    })
+243-  )
+244-
+245-/**
+246- * The API's routes and middleware on in-memory storage, acting as `member`, with the given model layer: the fast
+  searchable: false
+})
+
+layer(App)("the API over HTTP", (it) => {
+  it.effect("grants no other origin access, and every answer carries the security headers", () =>
+    Effect.gen(function* () {
+      // Another site, and another app on this machine (a localhost origin), get no CORS grant.
+      for (const origin of ["https://elsewhere.example", "http://localhost:5999"]) {
+        const read = yield* send({ path: "/api/v1/system/status", headers: { origin } })
+        expect(read.status).toBe(200)
+        expect(read.headers.get("access-control-allow-origin")).toBeNull()
+        const preflight = yield* send({
+          path: "/api/v1/assistant/view",
+          method: "OPTIONS",
+          headers: { origin, "access-control-request-method": "POST" }
+        })
+        expect(preflight.headers.get("access-control-allow-origin")).toBeNull()
+      }
+      const missing = yield* send({ path: "/api/v1/no-such-thing" })
+      for (const answer of [yield* send({ path: "/api/v1/system/status" }), missing]) {
+        expect(Rec.fromEntries(answer.headers)).toMatchObject({
+          "cache-control": "no-store",
+          "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+          "cross-origin-embedder-policy": "require-corp",
+          "cross-origin-opener-policy": "same-origin",
+          "cross-origin-resource-policy": "same-origin",
+          "referrer-policy": "no-referrer",
+          "strict-transport-security": "max-age=63072000; includeSubDomains",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY"
+        })
+      }
+      expect(missing.status).toBe(404)
+    })
+  )
+
+  it.effect("refuses a write another site asked for before it acts as anyone, and takes the app's own", () =>
+    Effect.gen(function* () {
+      const write = (headers: Record<string, string>) =>
+        send({ path: "/api/v1/assistant/view", body: view("sort by name"), headers })
+      const crossSite = yield* write({ "sec-fetch-site": "cross-site", origin: "https://elsewhere.example" })
+      expect(crossSite.status).toBe(403)
+      expect(crossSite.json).toMatchObject({ _tag: "CrossSiteRequest" })
+      const sibling = yield* write({ "sec-fetch-site": "same-site" })
+      expect(sibling.status).toBe(403)
+      const oldBrowser = yield* write({ origin: "https://elsewhere.example" })
+      expect(oldBrowser.status).toBe(403)
+      expect((yield* write({ "sec-fetch-site": "same-origin" })).status).toBe(200)
+      expect((yield* write({ origin: "http://localhost:5320" })).status).toBe(200)
+      // Reading is never refused: no other origin can see the answer anyway.
+      const read = yield* send({ path: "/api/v1/activity", headers: { "sec-fetch-site": "cross-site" } })
+      expect(read.status).toBe(200)
+    })
+  )
+
+  it.effect("lists every problem in a request at once, with the message written for a missing field", () =>
+import { Effect, Layer, Option } from "effect"
+import { HttpServerRequest } from "effect/http"
+import { actingAsHeader, CurrentActor, Forbidden, Identity, NotSignedIn } from "../api/v1/Identity.ts"
+import { hasRole, MemberId, type Role } from "../domain/Identity.ts"
+import { CurrentAgent } from "./Agent.ts"
+import { Members } from "./Members.ts"
+
+// TEST IDENTITY. There are no credentials: the `x-acting-as` header names a member, and a request without it acts
+// as `defaultMemberId`. Handler and database tests use it to run as a fixed actor. The Worker does not: `worker.ts`
+// passes `SessionIdentityLive` (SessionIdentity.ts), which reads the session cookie, `bun run build` checks this
+// layer is not in the Worker bundle (scripts/check-production-identity.mjs), and test/server/Auth.slow.test.ts
+// checks the header changes nothing there.
+//
+// `requireRole` below is shared by both: role checks run on the server whichever identity is in place.
+
+/** Who a request without the header acts as in a test. */
+const defaultMemberId = "mem_dana"
+
+/**
+ * The test implementation of the `Identity` middleware: resolves the member named by the header. Marked pure, so a
+ * production bundle, which never provides it, leaves it out. Every span and log line inside the request carries the
+ * actor's and organization's ids (never a name), as with the session identity.
+ */
+export const IdentityLive = /* @__PURE__ */ Layer.effect(
+  Identity,
+  /* @__PURE__ */ Effect.gen(function* () {
+    const members = yield* Members
+    return Identity.of(
+      Effect.fn("Identity")(function* (httpEffect) {
+        const request = yield* HttpServerRequest.HttpServerRequest
+        const header = request.headers[actingAsHeader]
+        const member = yield* members.findById(MemberId.make(header ?? defaultMemberId))
+        if (Option.isNone(member)) {
+          // The header's value is not echoed: what a request sent is not repeated to the screen or the log.
+          return yield* NotSignedIn.make({ reason: "The test identity names no member of this app." })
+        }
+        const who = {
+          "actor.id": member.value.id,
+          "actor.role": member.value.role,
+          "organization.id": member.value.organizationId
+        }
+        yield* Effect.annotateCurrentSpan(who)
+        return yield* httpEffect.pipe(
+          Effect.provideService(CurrentActor, member.value),
+          Effect.annotateSpans(who),
+          Effect.annotateLogs(who)
+        )
+      })
+    )
+  })
+)
+
+/**
+ * Fails with `Forbidden` unless the current actor has at least `minimum`, and, when an agent is acting for them
+ * (src/server/Agent.ts), unless the agent's `maxRole` allows it too. Call it first in any handler that writes. The
+ * reason speaks to the person ("You are a viewer …") and never names them, so it is safe in a log too.
+ */
+export const requireRole = Effect.fn("requireRole")(function* (minimum: Role) {
+  const actor = yield* CurrentActor
+  if (!hasRole(actor.role, minimum)) {
+    return yield* Forbidden.make({
+      reason: `You are a ${actor.role} in ${actor.organizationName}. This needs the ${minimum} role: ask an admin there.`,
+      required: minimum
+    })
+  }
+  const agent = yield* Effect.serviceOption(CurrentAgent)
+  if (Option.isSome(agent) && !hasRole(agent.value.maxRole, minimum)) {
+    return yield* Forbidden.make({
+      reason: `${agent.value.agent} acts for you with at most the ${agent.value.maxRole} role. This needs the ${minimum} role.`,
+      required: minimum
+    })
+  }
+  return actor
+})
+ M src/api/v1/Api.ts
+ M src/server/handlers.ts
+ M test/server/Security.test.ts
+?? .outside-command-output
+?? src/api/v1/Replenishment.contract.ts
+?? src/domain/Replenishment/Replenishment.read.ts
+?? src/domain/Replenishment/StockTarget.payload.ts
+?? src/server/Replenishment.handler.ts
+?? test/domain/Replenishment.property.test.ts
+?? test/server/Replenishment.test.ts
+[exit 0]
+
+$ rg -n -A44 'export const SessionIdentityLive' src/server/SessionIdentity.ts
+rg -n 'makeRoutes|readonly identity' src/server/App.ts
+rg -n '1\.0\.0' src/web src/server docs --glob '!**/session/**'
+37:export const SessionIdentityLive = Layer.effect(
+38-  Identity,
+39-  Effect.gen(function* () {
+40-    const auth = yield* Auth
+41-    const members = yield* Members
+42-    return Identity.of(
+43-      Effect.fn("Identity")(function* (httpEffect) {
+44-        const request = yield* HttpServerRequest.HttpServerRequest
+45-        const session = yield* auth.session(new Headers(request.headers))
+46-        if (Option.isNone(session)) {
+47-          return yield* NotSignedIn.make({ reason: "Sign in to continue." })
+48-        }
+49-        const member = yield* actorOf(members, session.value)
+50-        if (Option.isNone(member)) {
+51-          // No request value in the reason: what a request sent is not repeated to the screen or the log.
+52-          return yield* NotSignedIn.make({
+53-            reason:
+54-              session.value.activeOrganizationId === null
+55-                ? "You are signed in but not part of an organization yet."
+56-                : "You are no longer a member of that organization."
+57-          })
+58-        }
+59-        // Ids only, never a name or an email: every span and log line inside the request carries who acted.
+60-        const who = {
+61-          "actor.id": member.value.id,
+62-          "actor.role": member.value.role,
+63-          "organization.id": member.value.organizationId
+64-        }
+65-        yield* Effect.annotateCurrentSpan(who)
+66-        return yield* httpEffect.pipe(
+67-          Effect.provideService(CurrentActor, member.value),
+68-          Effect.annotateSpans(who),
+69-          Effect.annotateLogs(who)
+70-        )
+71-      })
+72-    )
+73-  })
+74-)
+75-
+76-/** The session as the browser needs it, in one answer (`GET /api/v1/identity/session`). */
+77-export class Sessions extends Context.Service<Sessions, { state(headers: Headers): Effect.Effect<SessionState> }>()(
+78-  "reference-outside/server/SessionIdentity/Sessions"
+79-) {
+80-  /**
+81-   * The answer from the Better Auth session, the same membership rule as `SessionIdentityLive`, and the sign-in
+70:export const makeRoutes = <E, R>(options: { readonly docs: boolean; readonly identity: Layer.Layer<Identity, E, R> }) =>
+111:  readonly identity: Layer.Layer<Identity, IE, IR>
+116:  makeRoutes({ docs: options.docs, identity: options.identity }).pipe(
+[exit 1]
+
+$ set -e
+sed -i 's/import { OrganizationChoice }/import { type Identity, OrganizationChoice }/' test/server/support/app.ts
+sed -i '/^  settings = testSettings$/i\  identity = IdentityLive,' test/server/support/app.ts
+sed -i '/^  readonly settings?: Record<string, string>$/i\  readonly identity?: Layer.Layer<Identity, never, Auth | Members>' test/server/support/app.ts
+sed -i 's/makeRoutes({ docs, identity: IdentityLive })/makeRoutes({ docs, identity })/' test/server/support/app.ts
+sed -i '/^import { Ai }/a import { SessionIdentityLive } from "../../src/server/SessionIdentity.ts"' test/server/Replenishment.test.ts
+python - <<'PY'
+from pathlib import Path
+p = Path("test/server/Replenishment.test.ts")
+s = p.read_text()
+i = s.index('    it.effect("requires a signed-in member"')
+s = s[:i] + '''  }
+)
+
+layer(
+  TestFetch.layer(
+    inMemoryApp({ member: viewer, ai: Ai.layerFor({ routes: [], model: "test/model" }), identity: SessionIdentityLive })
+  )
+)("signed-out replenishment preview", (it) => {
+  it.effect("requires a signed-in member", () =>
+    Effect.gen(function* () {
+      const response = yield* send({ path, body: { onHand: 3, target: 10 } })
+      expect(response.status).toBe(401)
+    })
+  )
+})
+'''
+p.write_text(s)
+PY
+bun run format -- test/server/support/app.ts test/server/Replenishment.test.ts test/server/Security.test.ts
+bun run test -- --project fast --maxWorkers 1 test/domain/Replenishment.property.test.ts test/server/Replenishment.test.ts test/server/Security.test.ts
+$ oxfmt test/server/support/app.ts test/server/Replenishment.test.ts test/server/Security.test.ts
+Finished in 1ms on 3 files using 48 threads.
+$ vitest run --project fast --maxWorkers "1" test/domain/Replenishment.property.test.ts test/server/Replenishment.test.ts test/server/Security.test.ts
+
+ RUN  v5.1.0 <private-path>
+
+
+ Test Files  3 passed (3)
+      Tests  10 passed (10)
+   Start at  06:32:14
+   Duration  2.32s (import 86%, transform 8%, tests 6%, worker 1%)
+
+[exit 0]
+
+$ set -e
+bun run lint -- src/api/v1/Api.ts src/api/v1/Replenishment.contract.ts src/domain/Replenishment src/server/handlers.ts src/server/Replenishment.handler.ts test/domain/Replenishment.property.test.ts test/server/Replenishment.test.ts test/server/Security.test.ts test/server/support/app.ts
+bun run format:check -- src/api/v1/Api.ts src/api/v1/Replenishment.contract.ts src/domain/Replenishment src/server/handlers.ts src/server/Replenishment.handler.ts test/domain/Replenishment.property.test.ts test/server/Replenishment.test.ts test/server/Security.test.ts test/server/support/app.ts
+git diff --check
+git diff --numstat
+git ls-files --others --exclude-standard -- src test
+$ oxlint "src/api/v1/Api.ts" "src/api/v1/Replenishment.contract.ts" src/domain/Replenishment src/server/handlers.ts src/server/Replenishment.handler.ts test/domain/Replenishment.property.test.ts test/server/Replenishment.test.ts test/server/Security.test.ts test/server/support/app.ts
+src/server/Replenishment.handler.ts:10:40: warning eslint(require-yield): This generator function does not have `yield` help: Add a `yield` expression inside the generator body, or convert it to a regular function if iteration behavior is not needed.
+test/server/support/app.ts:133:39: warning eslint(require-yield): This generator function does not have `yield` help: Add a `yield` expression inside the generator body, or convert it to a regular function if iteration behavior is not needed.
+test/server/support/app.ts:136:40: warning eslint(require-yield): This generator function does not have `yield` help: Add a `yield` expression inside the generator body, or convert it to a regular function if iteration behavior is not needed.
+test/server/support/app.ts:214:46: warning eslint(require-yield): This generator function does not have `yield` help: Add a `yield` expression inside the generator body, or convert it to a regular function if iteration behavior is not needed.
+test/server/support/app.ts:227:47: warning eslint(require-yield): This generator function does not have `yield` help: Add a `yield` expression inside the generator body, or convert it to a regular function if iteration behavior is not needed.
+test/server/support/app.ts:230:51: warning eslint(require-yield): This generator function does not have `yield` help: Add a `yield` expression inside the generator body, or convert it to a regular function if iteration behavior is not needed.
+test/server/support/app.ts:233:59: warning eslint(require-yield): This generator function does not have `yield` help: Add a `yield` expression inside the generator body, or convert it to a regular function if iteration behavior is not needed.
+test/server/support/app.ts:236:61: warning eslint(require-yield): This generator function does not have `yield` help: Add a `yield` expression inside the generator body, or convert it to a regular function if iteration behavior is not needed.
+test/server/support/app.ts:239:55: warning eslint(require-yield): This generator function does not have `yield` help: Add a `yield` expression inside the generator body, or convert it to a regular function if iteration behavior is not needed.
+$ oxfmt --check "src/api/v1/Api.ts" "src/api/v1/Replenishment.contract.ts" src/domain/Replenishment src/server/handlers.ts src/server/Replenishment.handler.ts test/domain/Replenishment.property.test.ts test/server/Replenishment.test.ts test/server/Security.test.ts test/server/support/app.ts
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 8ms on 10 files using 48 threads.
+3	1	src/api/v1/Api.ts
+3	1	src/server/handlers.ts
+1	1	test/server/Security.test.ts
+4	2	test/server/support/app.ts
+src/api/v1/Replenishment.contract.ts
+src/domain/Replenishment/Replenishment.read.ts
+src/domain/Replenishment/StockTarget.payload.ts
+src/server/Replenishment.handler.ts
+test/domain/Replenishment.property.test.ts
+test/server/Replenishment.test.ts
+[exit 0]
+
+$ set -e
+python - <<'PY'
+from pathlib import Path
+p = Path("src/server/Replenishment.handler.ts")
+p.write_text(p.read_text().replace('Effect.fn("replenishment.preview")(function* ({ payload }) {\n      return Replenishment.fromStock(payload)\n    })', 'Effect.fn("replenishment.preview")(({ payload }) => Effect.succeed(Replenishment.fromStock(payload)))'))
+PY
+bun run format -- src/server/Replenishment.handler.ts
+bun run lint -- src/api/v1/Api.ts src/api/v1/Replenishment.contract.ts src/domain/Replenishment src/server/handlers.ts src/server/Replenishment.handler.ts test/domain/Replenishment.property.test.ts test/server/Replenishment.test.ts test/server/Security.test.ts test/server/support/app.ts
+bun run format:check -- src/api/v1/Api.ts src/api/v1/Replenishment.contract.ts src/domain/Replenishment src/server/handlers.ts src/server/Replenishment.handler.ts test/domain/Replenishment.property.test.ts test/server/Replenishment.test.ts test/server/Security.test.ts test/server/support/app.ts
+git diff --check
+bun run test -- --project fast --maxWorkers 1 test/domain/Replenishment.property.test.ts test/server/Replenishment.test.ts test/server/Security.test.ts
+$ oxfmt src/server/Replenishment.handler.ts
+Finished in 1ms on 1 files using 48 threads.
+$ oxlint "src/api/v1/Api.ts" "src/api/v1/Replenishment.contract.ts" src/domain/Replenishment src/server/handlers.ts src/server/Replenishment.handler.ts test/domain/Replenishment.property.test.ts test/server/Replenishment.test.ts test/server/Security.test.ts test/server/support/app.ts
+test/server/support/app.ts:133:39: warning eslint(require-yield): This generator function does not have `yield` help: Add a `yield` expression inside the generator body, or convert it to a regular function if iteration behavior is not needed.
+test/server/support/app.ts:136:40: warning eslint(require-yield): This generator function does not have `yield` help: Add a `yield` expression inside the generator body, or convert it to a regular function if iteration behavior is not needed.
+test/server/support/app.ts:214:46: warning eslint(require-yield): This generator function does not have `yield` help: Add a `yield` expression inside the generator body, or convert it to a regular function if iteration behavior is not needed.
+test/server/support/app.ts:227:47: warning eslint(require-yield): This generator function does not have `yield` help: Add a `yield` expression inside the generator body, or convert it to a regular function if iteration behavior is not needed.
+test/server/support/app.ts:230:51: warning eslint(require-yield): This generator function does not have `yield` help: Add a `yield` expression inside the generator body, or convert it to a regular function if iteration behavior is not needed.
+test/server/support/app.ts:233:59: warning eslint(require-yield): This generator function does not have `yield` help: Add a `yield` expression inside the generator body, or convert it to a regular function if iteration behavior is not needed.
+test/server/support/app.ts:236:61: warning eslint(require-yield): This generator function does not have `yield` help: Add a `yield` expression inside the generator body, or convert it to a regular function if iteration behavior is not needed.
+test/server/support/app.ts:239:55: warning eslint(require-yield): This generator function does not have `yield` help: Add a `yield` expression inside the generator body, or convert it to a regular function if iteration behavior is not needed.
+$ oxfmt --check "src/api/v1/Api.ts" "src/api/v1/Replenishment.contract.ts" src/domain/Replenishment src/server/handlers.ts src/server/Replenishment.handler.ts test/domain/Replenishment.property.test.ts test/server/Replenishment.test.ts test/server/Security.test.ts test/server/support/app.ts
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 6ms on 10 files using 48 threads.
+$ vitest run --project fast --maxWorkers "1" test/domain/Replenishment.property.test.ts test/server/Replenishment.test.ts test/server/Security.test.ts
+
+ RUN  v5.1.0 <private-path>
+
+
+ Test Files  3 passed (3)
+      Tests  10 passed (10)
+   Start at  06:32:39
+   Duration  2.23s (import 86%, transform 7%, tests 7%)
+
+[exit 0]
+
+$ python - <<'PY'
+from pathlib import Path
+
+path = Path("../outside-transcript.txt")
+transcript = path.read_text()
+summary = next(line for line in transcript.splitlines() if line.startswith("Preflight before transcript initialization:"))
+preflight = r"""Preflight ran before output capture was initialized. Commands and the tool results retained for those calls follow.
+
+[parent] $ git ls-tree -r --name-only 9b1febab28 | rg -i 'reference|claude.md|inventory'
+[exit 0] Tool output was truncated. It identified CLAUDE.md and the reference files.
+
+[parent] $ ls -la .scratch/reference-trials; git ls-tree -r --name-only 9b1febab28 -- docs kit packages/kit | rg 'reference|kit|context'
+[exit 0] Found reference-outside, docs/kit.md, docs/reference.md, docs/terms/kit.md and docs/terms/reference-point.md.
+
+[parent] $ git show 9b1febab28:docs/reference.md; ls -A .scratch/reference-trials/reference-outside; git show 9b1febab28:CLAUDE.md
+[exit 0] Tool output was truncated. The reference guide pointed to docs/map.md. The generated repo already had its source and dependencies.
+
+[parent] $ git ls-tree -r --name-only 9b1febab28 -- docs explorations goals | rg 'kit|reference-trial|outside' | rg -v '/history/'
+[exit 0] Found the kit guide and the surrounding document names. No history files were read.
+
+[generated repo] $ git status --short; cat README.md; cat package.json; rg --files src test docs | head -100
+[exit 0] Initial status was clean. The scaffold was create-beep-app 0.1.0 and package.json had no beep script.
+
+[parent] $ git show 9b1febab28:docs/building.md | head -150; git show 9b1febab28:docs/map.md | rg -in 'context|kit|laws' | head -55; git show 9b1febab28:docs/kit.md | rg -in 'context|laws|outside|test'
+[exit 0] Found the schema-first feature sequence, module taxonomy and law reach. The kit and the reference expose different toolchains."""
+lines = transcript.replace(summary, preflight).splitlines(keepends=True)
+path.write_text("".join(line for line in lines).replace(
+    next(line.strip() for line in lines if line.strip().startswith('BETTER_AUTH_SECRET: "')),
+    'BETTER_AUTH_SECRET: "[redacted test fixture]",'
+))
+PY
+git diff -- src/api/v1/Api.ts src/server/handlers.ts test/server/Security.test.ts test/server/support/app.ts
+git status --short --untracked-files=all -- src test
+wc -l ../outside-transcript.txt
+diff --git a/src/api/v1/Api.ts b/src/api/v1/Api.ts
+index 9bb31f3..a366eec 100644
+--- a/src/api/v1/Api.ts
++++ b/src/api/v1/Api.ts
+@@ -22,6 +22,7 @@ import { describeDocument } from "./Document.ts"
+ import { Forbidden, Identity, IdentityApi } from "./Identity.ts"
+ import { aiTroubles, modelSentences } from "./ModelTrouble.ts"
+ import { PeopleApi } from "./People.ts"
++import { ReplenishmentApi } from "./Replenishment.contract.ts"
+ import { SameOrigin } from "./Security.ts"
+ import { apiPrefix } from "./Version.ts"
+
+@@ -831,6 +832,7 @@ export class Api extends HttpApi.make("reference-outside")
+   .add(RecordsApi)
+   .add(PeopleApi)
+   .add(AssistantApi)
++  .add(ReplenishmentApi)
+   .middleware(HttpApiMiddleware.ProblemDetails)
+   .middleware(SameOrigin)
+   .prefix(apiPrefix)
+@@ -838,7 +840,7 @@ export class Api extends HttpApi.make("reference-outside")
+   .annotate(OpenApi.Title, "Records API")
+   // The document's own version, not the path's and not package.json's: the major is
+   // the `v1` of the address, the minor goes up when the contract gains something, the patch when only words change.
+-  .annotate(OpenApi.Version, "1.0.0")
++  .annotate(OpenApi.Version, "1.1.0")
+   // No `OpenApi.Servers`: OpenAPI reads a document without one as served from "/" of whichever host serves it, which
+   // is the truth here. Written out as "/", it is joined to every path as "//api/v1/..." on the reference page.
+   .annotate(
+diff --git a/src/server/handlers.ts b/src/server/handlers.ts
+index da6da8f..9b0ea5a 100644
+--- a/src/server/handlers.ts
++++ b/src/server/handlers.ts
+@@ -10,6 +10,7 @@ import { ImportHandlers, RecordHandlers } from "./ImportHandlers.ts"
+ import { Members } from "./Members.ts"
+ import { ModelCalls, usedUpWords } from "./ModelCalls.ts"
+ import { People } from "./People.ts"
++import { ReplenishmentHandlers } from "./Replenishment.handler.ts"
+ import { Sessions } from "./SessionIdentity.ts"
+ import { TableAssistant } from "./TableAssistant.ts"
+
+@@ -140,5 +141,6 @@ export const Handlers = Layer.mergeAll(
+   ImportHandlers,
+   RecordHandlers,
+   PeopleHandlers,
+-  AssistantHandlers
++  AssistantHandlers,
++  ReplenishmentHandlers
+ )
+diff --git a/test/server/Security.test.ts b/test/server/Security.test.ts
+index 7e9f672..8461808 100644
+--- a/test/server/Security.test.ts
++++ b/test/server/Security.test.ts
+@@ -119,7 +119,7 @@ layer(App)("the API over HTTP", (it) => {
+     Effect.gen(function* () {
+       const document = yield* send({ path: "/api/v1/openapi.json" })
+       expect(document.status).toBe(200)
+-      expect(document.json).toMatchObject({ info: { title: "Records API", version: "1.0.0" } })
++      expect(document.json).toMatchObject({ info: { title: "Records API", version: "1.1.0" } })
+       // A schema description, a field description and a key description each reach the document.
+       expect(document.text).toContain("A record as stored for one organization")
+       expect(document.text).toContain("Data rows the pieces will carry in all")
+diff --git a/test/server/support/app.ts b/test/server/support/app.ts
+index 662ff59..d047f05 100644
+--- a/test/server/support/app.ts
++++ b/test/server/support/app.ts
+@@ -26,7 +26,7 @@ import { DevTools } from "effect/devtools"
+ import { type HttpRouter, HttpServer } from "effect/http"
+ import { HttpApiMiddleware } from "effect/http-api"
+ import { getPlatformProxy, unstable_splitSqlQuery } from "wrangler"
+-import { OrganizationChoice } from "../../../src/api/v1/Identity.ts"
++import { type Identity, OrganizationChoice } from "../../../src/api/v1/Identity.ts"
+ import { Activity, ActivityId } from "../../../src/domain/Activity.ts"
+ import { type Member, MemberId, type OrganizationId } from "../../../src/domain/Identity.ts"
+ import { Activities } from "../../../src/server/Activities.ts"
+@@ -250,6 +250,7 @@ export const inMemoryApp = <E, R>({
+   ai,
+   docs = false,
+   member,
++  identity = IdentityLive,
+   settings = testSettings
+ }: {
+   readonly member: Member
+@@ -257,9 +258,10 @@ export const inMemoryApp = <E, R>({
+   /** Mount the API reference page, as a development build does. */
+   readonly docs?: boolean
+   /** The settings the app reads, as the Worker's `env` would give them. Default: `testSettings`. */
++  readonly identity?: Layer.Layer<Identity, never, Auth | Members>
+   readonly settings?: Record<string, string>
+ }) =>
+-  makeRoutes({ docs, identity: IdentityLive }).pipe(
++  makeRoutes({ docs, identity }).pipe(
+     Layer.provide(Sessions.layer({ production: false })),
+     Layer.provide(SignedOutAuth),
+     Layer.provide(InMemoryActivities),
+ M src/api/v1/Api.ts
+ M src/server/handlers.ts
+ M test/server/Security.test.ts
+ M test/server/support/app.ts
+?? src/api/v1/Replenishment.contract.ts
+?? src/domain/Replenishment/Replenishment.read.ts
+?? src/domain/Replenishment/StockTarget.payload.ts
+?? src/server/Replenishment.handler.ts
+?? test/domain/Replenishment.property.test.ts
+?? test/server/Replenishment.test.ts
+2433 ../outside-transcript.txt
+[exit 0]
+
+$ set -e
+printf '\nTwo prior transcript-verification invocations: exit 1 before edits or checks because the capture wrapper put its closing parenthesis on the heredoc terminator line.\n' >> ../outside-transcript.txt
+python - <<'PY'
+from pathlib import Path
+p = Path("test/server/support/app.ts")
+s = p.read_text()
+doc = next(line for line in s.splitlines() if "The settings the app reads, as the Worker" in line)
+identity = "  readonly identity?: Layer.Layer<Identity, never, Auth | Members>"
+p.write_text(s.replace(f"{doc}\n{identity}", f"  /** Identity middleware to exercise with the in-memory services. */\n{identity}\n{doc}"))
+PY
+bun run format:check -- test/server/support/app.ts
+git diff --check
+python - <<'PY'
+from pathlib import Path
+import re
+log = Path("../outside-transcript.txt").read_text()
+assert not re.search(r"/(?:home|Users)/[\w.-]+/", log)
+assert sum(line.startswith("  BETTER_AUTH_SECRET:") and "[redacted test fixture]" in line for line in log.splitlines()) == 1
+print("Transcript private-path and fixture redaction checks passed.")
+PY
+
+Two prior transcript-verification invocations: exit 1 before edits or checks because the capture wrapper put its closing parenthesis on the heredoc terminator line.
+$ oxfmt --check test/server/support/app.ts
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 1ms on 1 files using 48 threads.
+Transcript private-path and fixture redaction checks passed.
+[exit 0]

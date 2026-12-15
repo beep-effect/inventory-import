@@ -82,7 +82,7 @@ const isChecked = (line: string): boolean => reCheckedBox.test(line)
  * void (taskListItemStart.name)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const taskListItemStart = new BlockStart(
   "taskListItem",

@@ -27,7 +27,7 @@ export interface Drawn<A> {
 /**
  * One read as a screen draws it.
  *
- * @category getters
+ * @category converting
  */
 export const resultOf = <A, E>(result: AsyncResult.AsyncResult<A, E>): Drawn<A> => {
   const error = AsyncResult.isFailure(result) && !result.waiting ? failureOf(result.cause) : O.none()

@@ -30,7 +30,7 @@ import { ResultFilter } from "./values/ResultFilter.value.ts"
 /**
  * An item count as it appears in the history and the take-back confirmation.
  *
- * @category getters
+ * @category formatting
  */
 export const items = (n: number) => `${n} ${n === 1 ? "item" : "items"}`
 
