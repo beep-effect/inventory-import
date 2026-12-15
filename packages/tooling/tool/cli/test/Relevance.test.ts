@@ -19,6 +19,7 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
@@ -873,7 +874,7 @@ const runWeeklyCase = Effect.fn("RelevanceTest.runWeeklyCase")(function* (input:
     readonly summaries: ReadonlyArray<string>
   },
   RepoError,
-  Repo
+  Repo | Scope.Scope
 > {
   yield* at(input.now).pipe(DateTime.toEpochMillis, TestClock.setTime)
   const writes = yield* Ref.make<ReadonlyArray<string>>(A.empty())
@@ -889,6 +890,8 @@ const runWeeklyCase = Effect.fn("RelevanceTest.runWeeklyCase")(function* (input:
     },
     kept: O.some((line) => Ref.update(writes, A.append(line)))
   })
+  const silentContext = yield* Layer.build(CheckRecorder.layerNone)
+  const recorder = Context.get(silentContext, CheckRecorder)
   const pullsService = CensusPullsGitHub.of({
     pullRequestsSince: Effect.fn("CensusPullsGitHub.pullRequestsSince")(() => Effect.succeed(input.pulls))
   })
@@ -917,7 +920,7 @@ const runWeeklyCase = Effect.fn("RelevanceTest.runWeeklyCase")(function* (input:
     Effect.provideService(CensusPullsGitHub, pullsService),
     Effect.provideService(CensusCache, cache),
     Effect.provideService(RelevanceTimes, timesService),
-    Effect.provide(CheckRecorder.layerNone),
+    Effect.provideService(CheckRecorder, recorder),
     Effect.provideService(Runner, runner),
     Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(input.vars))
   )
