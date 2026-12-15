@@ -1,5 +1,5 @@
 /**
- * Exercises journey command refusals before launching a browser. Both journeys report a missing Chrome executable
+ * Exercises journey command refusals before launching a browser. The journeys report a missing Chrome executable
  * and the reviewer journey rejects an unknown expectation. Hosted browser jobs cover grid input and concurrent
  * reviewers on the running app.
  *
@@ -47,20 +47,22 @@ describe("journey, run through its command line", () => {
     })
   )
 
-  it.effect(
-    "two-reviewers with CHROME_PATH naming no file says where it looked and that nothing was run",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const ran = yield* played({ args: ["two-reviewers"], chrome: "/nope" })
-      expect(ran.result).toEqual(
-        Result.fail(
-          CommandFailed.make({
-            message: `two-reviewers FAIL  no browser at ${diagnosticPath({ text: "/nope", file: "/nope" })}: set CHROME_PATH. Nothing was run.`
-          })
+  for (const name of ["two-reviewers", "take-back-kept"]) {
+    it.effect(
+      `${name} refuses a missing browser before starting a stack`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+        const ran = yield* played({ args: [name], chrome: "/nope" })
+        expect(ran.result).toEqual(
+          Result.fail(
+            CommandFailed.make({
+              message: `${name} FAIL  no browser at ${diagnosticPath({ text: "/nope", file: "/nope" })}: set CHROME_PATH. Nothing was run.`
+            })
+          )
         )
-      )
-      expect([ran.out, ran.err]).toEqual([[], []])
-    })
-  )
+        expect([ran.out, ran.err]).toEqual([[], []])
+      })
+    )
+  }
 
   it.effect(
     "two-reviewers --expect bogus names the flag, the value and the two it takes, and runs nothing",

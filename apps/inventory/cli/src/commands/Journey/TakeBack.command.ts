@@ -156,8 +156,12 @@ const cutThenReload = Effect.fn("journey.takeBack.cutThenReload")(function* (inp
   return read
 })
 
-/** A second tab does not follow item writes. Reload it while the import's items arrive or leave. */
-const itemsLine = Effect.fn("journey.takeBack.itemsLine")(function* (input: {
+/**
+ * Reload the separate Items tab while the import’s items arrive or leave.
+ *
+ * @category programs
+ */
+export const itemsLine = Effect.fn("journey.takeBack.itemsLine")(function* (input: {
   readonly page: Page
   readonly expected?: number
 }): Effect.fn.Return<string, StepThrew> {
@@ -189,8 +193,12 @@ const baselineOn = (page: Page) =>
     return count.value
   })
 
-/** The Activity page opened from the side bar, and its take-back row if it shows one in time. */
-const activityRow = Effect.fn("journey.takeBack.activityRow")(function* ({
+/**
+ * Open Activity and read this file’s take-back row if it appears in time.
+ *
+ * @category programs
+ */
+export const activityRow = Effect.fn("journey.takeBack.activityRow")(function* ({
   page,
   rowWords,
   name
