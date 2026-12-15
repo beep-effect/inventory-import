@@ -25,7 +25,7 @@ Resolve declarations with the TypeScript checker before inspecting tags. Preserv
 
 ## Acceptance
 
-- [ ] Run `bun run test` with fixtures for schema classes and constants, Encoded interfaces and aliases, unrelated namespaces, missing members and multiple owners. Check exact IDs with no links and with a wrong destination.
+- [x] Run `bun run test` with fixtures for schema classes and constants, Encoded interfaces and aliases, unrelated namespaces, missing members and multiple owners. Check exact IDs with no links and with a wrong destination.
 - [ ] Run `bun run test` with renamed imports, barrels, nested namespaces, colliding names and incomplete compiler inputs. Require one canonical pair per owner or an explicit diagnostic.
 - [ ] Run the planned `bun run beep docs link-inventory` twice on one revision. Compare sorted outputs and reconcile paths with Git. Account for headers, overloads, private blocks, tests, configs, declarations, exemptions and exclusions. Fail unassigned, duplicate or unreadable inputs.
 - [ ] Run `bun run beep docs link-inventory --package packages/access/domain` and the workspace command. Record per-owner totals, both account pairs, missing directions, unknowns and candidate families in goal history. Verify the source diff stays empty.

@@ -53,6 +53,7 @@ import { DocCategory, DocLinkResolution } from "@beep/doc-model/DocModel.schema"
 import { memberOverloads } from "../Laws/DocOverloads.check.ts"
 import type { BlockProblem } from "./DocBlock.rules.ts"
 import { fenceStretches, readScopedBlock } from "./DocBlock.rules.ts"
+import { companionDirections } from "./DocCompanions.rules.ts"
 import type { Imports } from "./DocFacets.rules.ts"
 import {
   annotationsOf,
@@ -91,6 +92,7 @@ export interface SourceReading {
   readonly apis: ReadonlyArray<DocApi.Encoded>
   readonly diagnostics: ReadonlyArray<DocDiagnostic.Encoded>
   readonly fingerprintSources: ReadonlyArray<FingerprintSource>
+  readonly companionDirections: ReadonlyArray<readonly [string, string]>
 }
 
 /**
@@ -948,6 +950,7 @@ export const readSource = (input: {
   readonly context: SourceContext
   readonly sourceFile: ts.SourceFile
   readonly captureFingerprints?: boolean
+  readonly captureCompanions?: boolean
 }): SourceReading => {
   const { context, sourceFile } = input
   const link: LinkContext = { context, sourceFile }
@@ -1326,6 +1329,10 @@ export const readSource = (input: {
   return {
     module: { ...moduleParts, signatureLinks: Chunk.toReadonlyArray(signatureLinks) },
     apis: merged,
+    companionDirections:
+      input.captureCompanions === true
+        ? companionDirections({ checker: context.checker, sourceFile, apis: merged })
+        : [],
     fingerprintSources:
       input.captureFingerprints === true
         ? A.filterMap(

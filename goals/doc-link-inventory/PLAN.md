@@ -10,11 +10,11 @@ The [specification](SPEC.md) gives the proof for each step in order.
 
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
-| 1 | Derive directed pairs from merged schema declarations | None | doing |
+| 1 | Derive directed pairs from merged schema declarations | None | done [evidence](history/2026-12-15-direct-companions.md) |
 | 2 | Reconcile aliases, re-exports and uncertain identities | 1 | todo |
 | 3 | Expose an inventory command and reconcile the whole repository | 2 | todo |
 | 4 | Record the pilot and workspace totals | 3 | todo |
 
 ## Current blocker
 
-None. Begin with the two account schemas and the wrong-target counterexample.
+None. Next, classify incomplete evidence and reconcile indirect exports.
