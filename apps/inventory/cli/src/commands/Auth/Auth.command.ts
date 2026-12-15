@@ -30,6 +30,7 @@ import { authTrialReferenceCommand } from "./AuthTrialReference.command.ts"
 import { authTrialRemovedCommand } from "./AuthTrialRemoved.command.ts"
 import { authTrialSocialCommand } from "./AuthTrialSocial.command.ts"
 import { authTrialSsoCommand } from "./AuthTrialSso.command.ts"
+import { authTrialStripeCommand } from "./AuthTrialStripe.command.ts"
 import { authTrialTokensCommand } from "./AuthTrialTokens.command.ts"
 
 /**
@@ -64,6 +65,7 @@ export const authCommand = Command.make("auth").pipe(
     authTrialRemovedCommand,
     authTrialSocialCommand,
     authTrialSsoCommand,
+    authTrialStripeCommand,
     authTrialTokensCommand
   ])
 )

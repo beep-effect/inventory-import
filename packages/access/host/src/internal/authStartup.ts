@@ -20,7 +20,7 @@ import type { AuthSettings } from "../Auth.config.ts"
 import { authSettings } from "../Auth.config.ts"
 import type { AuthPluginDeclaration } from "../AuthComposition.config.ts"
 import { configuredDub } from "../DubLead.config.ts"
-import { configuredBilling } from "../OrganizationBilling.config.ts"
+import { BillingTrialPrice, configuredBilling } from "../OrganizationBilling.config.ts"
 import type { SocialProviders } from "../SocialSignIn.config.ts"
 import { configuredProviders, googleOneTap } from "../SocialSignIn.config.ts"
 
@@ -48,14 +48,19 @@ export interface AuthStartup {
  */
 export const authStartup = Effect.fn("authStartup")(function* (build: {
   readonly production: boolean
+  readonly stripeTrial?: boolean
 }): Effect.fn.Return<AuthStartup, Config.ConfigError> {
   const registry = yield* Effect.serviceOption(UsernameDirectory)
   const operators = yield* namedOperators
   const settings = yield* authSettings(build)
   const providers = configuredProviders(settings)
+  const trialPrice = build.stripeTrial
+    ? yield* Config.schema(BillingTrialPrice, "AUTH_INTEGRATION_STRIPE_PRICE").pipe(Config.option)
+    : O.none()
   const billing = yield* configuredBilling({
     secretKey: settings.stripeSecretKey,
-    webhookSecret: settings.stripeWebhookSecret
+    webhookSecret: settings.stripeWebhookSecret,
+    trialPrice
   }).pipe(
     Effect.catchTag("BillingSecretsIncomplete", (failure) => Effect.die(Invariant.make({ message: failure.message })))
   )

@@ -1,0 +1,448 @@
+/**
+ * Exercise the hosted authentication trial through Stripe Checkout, then read back and retire its test objects.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
+import * as Config from "effect/Config"
+import * as Console from "effect/Console"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
+import * as Schedule from "effect/Schedule"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Command from "effect/cli/Command"
+import * as Flag from "effect/cli/Flag"
+import type * as Cookies from "effect/http/Cookies"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
+
+import { API_VERSION } from "@distilled.cloud/stripe/ApiVersion"
+import * as Credentials from "@distilled.cloud/stripe/Credentials"
+import * as Stripe from "@distilled.cloud/stripe/stripe"
+
+import { $I } from "../../../../src/internal/identity.ts"
+import type { CommandFailed } from "../../Cli.errors.ts"
+import { example } from "../../Door.data.ts"
+import { step } from "../Journey/Journey.service.ts"
+import {
+  decoded,
+  failed,
+  holds,
+  launchTrialChromium,
+  northlineOnly,
+  prairieId,
+  reviewer,
+  send,
+  signIn,
+  trialOrigin
+} from "./TrialSite.task.ts"
+
+class Checkout extends S.Opaque<Checkout, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String.check(S.isPattern(/^cs_test_[A-Za-z0-9]+$/)).pipe(S.annotateKey({ description: "Test Checkout ID" })),
+    url: S.String.check(S.isPattern(/^https:\/\/checkout\.stripe\.com\/c\/pay\/cs_test_[^\s]+$/)).pipe(
+      S.annotateKey({ description: "Stripe's hosted test Checkout" })
+    )
+  }).pipe($I.annotate("Checkout", { description: "A hosted Stripe test session" }))
+) {}
+
+class Subscription extends S.Opaque<Subscription, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String.pipe(S.annotateKey({ description: "The stored subscription ID" })),
+    referenceId: S.String.pipe(S.annotateKey({ description: "The subscriber organization" })),
+    stripeSubscriptionId: S.String.pipe(S.annotateKey({ description: "The provider subscription ID" })),
+    priceId: S.String.pipe(S.annotateKey({ description: "The provider price ID" })),
+    plan: S.String.pipe(S.annotateKey({ description: "The Inventory subscription plan" })),
+    status: S.String.pipe(S.annotateKey({ description: "The stored status" })),
+    trialStart: S.String.pipe(S.annotateKey({ description: "When the trial began" })),
+    trialEnd: S.String.pipe(S.annotateKey({ description: "When the trial ends" }))
+  }).pipe($I.annotate("Subscription", { description: "The active organization subscription returned by Better Auth" }))
+) {}
+
+const plan = "integration-trial"
+const customerQuery = 'metadata["organizationId"]:"org_prairie" AND metadata["customerType"]:"organization"'
+const retry = { times: 24, schedule: Schedule.spaced("5 seconds") }
+const ownedTrial = Config.all({
+  run: Config.NonEmptyString("AUTH_INTEGRATION_STRIPE_RUN"),
+  product: Config.NonEmptyString("AUTH_INTEGRATION_STRIPE_PRODUCT"),
+  price: Config.NonEmptyString("AUTH_INTEGRATION_STRIPE_PRICE"),
+  customer: Config.NonEmptyString("AUTH_INTEGRATION_STRIPE_CUSTOMER"),
+  endpoint: Config.NonEmptyString("AUTH_INTEGRATION_STRIPE_ENDPOINT")
+})
+
+const stripeKey = Effect.gen(function* () {
+  const key = yield* Config.Redacted("STRIPE_API_KEY")
+  yield* holds({
+    ok: /^(?:sk|rk)_test_[A-Za-z0-9]+$/.test(Redacted.value(key)),
+    message: "Only a Stripe test key can run the authentication trial."
+  })
+  return key
+})
+
+const checkAvailable = Stripe.GetCustomersSearch({ query: customerQuery, limit: 2 }).pipe(
+  Effect.mapError(() => failed("Could not search the test account for existing Prairie trial customers.")),
+  Effect.flatMap(({ data, has_more }) =>
+    holds({
+      ok: A.isReadonlyArrayEmpty(data) && !has_more,
+      message: "A Stripe test customer already matches Prairie. This run may not reuse it."
+    })
+  ),
+  Effect.tap(() => Console.log("Verified the Stripe test key can search and Prairie has no matching test customer."))
+)
+
+const subscriptions = (input: { readonly origin: string; readonly cookies: Cookies.Cookies; readonly what: string }) =>
+  send({
+    ...input,
+    method: "GET",
+    path: `/api/auth/subscription/list?customerType=organization&referenceId=${prairieId}`,
+    status: 200
+  }).pipe(Effect.flatMap((response) => decoded({ response, schema: S.Array(Subscription), what: input.what })))
+
+const completeCheckout = Effect.fn("TrialStripe.completeCheckout")(function* (
+  checkout: Checkout
+): Effect.fn.Return<void, CommandFailed | Config.ConfigError, Scope.Scope> {
+  const browser = yield* launchTrialChromium("Could not open Chromium for Stripe Checkout.")
+  yield* step("Stripe's hosted trial did not offer a card-free Start trial action.")(async () => {
+    // A fresh browser has no Inventory session; the success redirect cannot update the subscription.
+    const page = await browser.newPage()
+    await page.goto(checkout.url, { waitUntil: "domcontentloaded" })
+    await page.getByRole("button", { name: /^Start (?:free )?trial$/i }).waitFor()
+    const card = page.locator('input[autocomplete="cc-number"], input[name="cardNumber"]')
+    if (await card.first().isVisible()) return false
+    await page.getByRole("button", { name: /^Start (?:free )?trial$/i }).click()
+    return true
+  }).pipe(Effect.flatMap((cardFree) => holds({ ok: cardFree, message: "Stripe Checkout asked for card details." })))
+  yield* Console.log("Stripe Checkout displayed Start trial and accepted the submission without card details.")
+})
+
+const resendCreated = Effect.fn("TrialStripe.resendCreated")(function* (input: {
+  readonly event: string
+  readonly endpoint: string
+}): Effect.fn.Return<void, CommandFailed | Config.ConfigError, HttpClient.HttpClient> {
+  const key = yield* stripeKey
+  yield* holds({
+    ok: /^evt_[A-Za-z0-9]+$/.test(input.event) && /^we_[A-Za-z0-9]+$/.test(input.endpoint),
+    message: "The Stripe resend requires an observed event and endpoint ID."
+  })
+  // This is Stripe CLI's events resend operation. The pinned Distilled package has no operation for it.
+  const response = yield* HttpClient.execute(
+    HttpClientRequest.post(`https://api.stripe.com/v1/events/${input.event}/retry`).pipe(
+      HttpClientRequest.bearerToken(key),
+      HttpClientRequest.bodyUrlParams({ webhook_endpoint: input.endpoint })
+    )
+  ).pipe(Effect.mapError(() => failed("Stripe could not resend the subscription-created event.")))
+  yield* holds({
+    ok: response.status >= 200 && response.status < 300,
+    message: `Stripe refused event resend (HTTP ${response.status}).`
+  })
+})
+
+const prove = Effect.gen(function* () {
+  const ids = yield* ownedTrial
+  const origin = yield* trialOrigin
+  const { product, price, endpoint, customers } = yield* Effect.all({
+    product: Stripe.GetProduct({ id: ids.product }),
+    price: Stripe.GetPrice({ price: ids.price }),
+    endpoint: Stripe.GetWebhookEndpoint({ webhook_endpoint: ids.endpoint }),
+    customers: Stripe.GetCustomersSearch({ query: customerQuery, limit: 2 }).pipe(
+      Effect.filterOrFail(
+        ({ data, has_more }) => !has_more && data.length === 1 && data[0]?.id === ids.customer,
+        () => failed("The run's customer is not yet the sole Stripe search result for Prairie.")
+      ),
+      Effect.retry(retry)
+    )
+  }).pipe(Effect.mapError(() => failed("Could not read the run's Stripe catalog, endpoint and customer.")))
+  const customer = customers.data[0]
+  yield* holds({
+    ok:
+      !product.livemode &&
+      product.active &&
+      product.metadata.inventory_auth_trial_run === ids.run &&
+      !price.livemode &&
+      price.active &&
+      price.product === ids.product &&
+      price.unit_amount === 0 &&
+      price.currency === "usd" &&
+      price.recurring?.interval === "month" &&
+      price.metadata.inventory_auth_trial_run === ids.run &&
+      !endpoint.livemode &&
+      endpoint.status === "enabled" &&
+      endpoint.api_version === API_VERSION &&
+      endpoint.url === `${origin}/api/auth/stripe/webhook` &&
+      endpoint.metadata.inventory_auth_trial_run === ids.run &&
+      customer?.livemode === false &&
+      customer.metadata.inventory_auth_trial_run === ids.run,
+    message: "The Stripe provider readback did not match this run's test-mode catalog, customer and webhook."
+  })
+  yield* Console.log(
+    `Stripe test-mode readback: ${ids.product}, ${ids.price} (USD 0), ${ids.customer}, ${ids.endpoint}.`
+  )
+
+  const password = yield* Config.Redacted("AUTH_INTEGRATION_REVIEWER_PASSWORD")
+  const otherPassword = yield* Config.Redacted("AUTH_INTEGRATION_NORTHLINE_PASSWORD")
+  const cookies = yield* signIn({ origin, email: reviewer, password, what: "Sign in as the Prairie admin" })
+  const other = yield* signIn({
+    origin,
+    email: northlineOnly,
+    password: otherPassword,
+    what: "Sign in as the Northline-only member"
+  })
+  const body = {
+    plan,
+    customerType: "organization",
+    referenceId: prairieId,
+    successUrl: "/",
+    cancelUrl: "/",
+    disableRedirect: true,
+    metadata: { inventory_auth_trial_run: ids.run }
+  }
+  const upgrade = { origin, method: "POST", path: "/api/auth/subscription/upgrade", body } as const
+  yield* send({ ...upgrade, cookies: other, status: 401, what: "Cross-organization checkout" })
+  yield* send({
+    origin,
+    method: "GET",
+    path: `/api/auth/subscription/list?customerType=organization&referenceId=${prairieId}`,
+    cookies: other,
+    status: 401,
+    what: "Cross-organization subscription read"
+  })
+  yield* Console.log(
+    "The Northline-only account was denied both checkout and subscription readback for Prairie (HTTP 401)."
+  )
+  const before = yield* subscriptions({ origin, cookies, what: "Read Prairie subscriptions before checkout" })
+  yield* holds({ ok: A.isReadonlyArrayEmpty(before), message: "Prairie already has a visible subscription." })
+
+  const startedAt = Math.floor((yield* Clock.currentTimeMillis) / 1000)
+  const response = yield* send({ ...upgrade, cookies, status: 200, what: "Start Stripe checkout for Prairie" })
+  const checkout = yield* decoded({ response, schema: Checkout, what: "Start Stripe checkout for Prairie" })
+  const opened = yield* Stripe.GetCheckoutSession({ session: checkout.id }).pipe(
+    Effect.mapError(() => failed("Stripe could not read back the opened Checkout session."))
+  )
+  yield* holds({
+    ok:
+      !opened.livemode &&
+      opened.mode === "subscription" &&
+      opened.customer === ids.customer &&
+      opened.status === "open" &&
+      opened.amount_total === 0 &&
+      opened.payment_method_collection === "if_required",
+    message: "Stripe Checkout does not match the owned customer and card-free zero-dollar session."
+  })
+  yield* send({
+    origin,
+    method: "POST",
+    path: "/api/auth/stripe/webhook",
+    status: 400,
+    body: { type: "checkout.session.completed" },
+    what: "Unsigned Stripe webhook"
+  })
+  yield* completeCheckout(checkout)
+  const completed = yield* Stripe.GetCheckoutSession({ session: checkout.id }).pipe(
+    Effect.mapError(() => failed("Stripe could not read back completion.")),
+    Effect.filterOrFail(
+      (session) => session.status === "complete",
+      () => failed("Stripe Checkout did not complete.")
+    ),
+    Effect.retry(retry)
+  )
+  const subscriptionId = completed.subscription
+  if (
+    completed.livemode ||
+    completed.amount_total !== 0 ||
+    completed.payment_status !== "no_payment_required" ||
+    typeof subscriptionId !== "string"
+  )
+    return yield* failed("Checkout did not complete as a zero-dollar test subscription.")
+
+  const { subscription, methods, invoices } = yield* Effect.all({
+    subscription: Stripe.GetSubscription({ subscription_exposed_id: subscriptionId }),
+    methods: Stripe.GetCustomerPaymentMethods({ customer: ids.customer, limit: 1 }),
+    invoices: Stripe.GetInvoices({ customer: ids.customer, limit: 25 })
+  }).pipe(Effect.mapError(() => failed("Could not read the Stripe subscription, payment methods and invoices.")))
+  yield* holds({
+    ok:
+      !subscription.livemode &&
+      subscription.status === "trialing" &&
+      subscription.customer === ids.customer &&
+      subscription.items.data.length === 1 &&
+      subscription.items.data[0]?.price.id === ids.price &&
+      subscription.default_payment_method == null &&
+      A.isReadonlyArrayEmpty(methods.data) &&
+      !invoices.has_more &&
+      A.every(invoices.data, (invoice) => invoice.amount_paid === 0 && invoice.amount_due === 0),
+    message: "Stripe's subscription readback did not confirm a card-free trial with zero due and zero paid."
+  })
+
+  const listed = yield* subscriptions({
+    origin,
+    cookies,
+    what: "Read the subscription created by the signed webhook"
+  }).pipe(
+    Effect.filterOrFail(
+      (rows) => rows.length === 1 && rows[0]?.stripeSubscriptionId === subscriptionId,
+      () => failed("The signed webhook has not populated Prairie's subscription.")
+    ),
+    Effect.retry(retry)
+  )
+  const row = listed[0]
+  if (
+    row === undefined ||
+    row.plan !== plan ||
+    row.status !== "trialing" ||
+    row.referenceId !== prairieId ||
+    row.priceId !== ids.price
+  )
+    return yield* failed("The webhook's subscription did not match Prairie's trial.")
+  yield* Console.log(
+    `Hosted test Checkout completed (${checkout.id}, ${subscriptionId}). Stripe read back trialing, no payment method and USD 0 paid. Inventory refused an unsigned webhook and read back Prairie's signed-webhook subscription.`
+  )
+
+  const { data } = yield* Stripe.GetEvents({
+    type: "customer.subscription.created",
+    created: { gte: startedAt },
+    delivery_success: true,
+    limit: 100
+  }).pipe(
+    Effect.mapError(() => failed("Could not read delivered Stripe subscription-created events.")),
+    Effect.filterOrFail(
+      (events) =>
+        A.some(
+          events.data,
+          (event) => !event.livemode && S.is(S.Struct({ id: S.Literal(subscriptionId) }))(event.data.object)
+        ),
+      () => failed("Stripe has not recorded delivery of the subscription-created event.")
+    ),
+    Effect.retry(retry)
+  )
+  const event = A.findFirst(
+    data,
+    (item) => !item.livemode && S.is(S.Struct({ id: S.Literal(subscriptionId) }))(item.data.object)
+  )
+  if (O.isNone(event)) return yield* failed("The delivered event for this run was missing.")
+  yield* resendCreated({ event: event.value.id, endpoint: ids.endpoint })
+  yield* Effect.sleep("5 seconds")
+  const after = yield* subscriptions({ origin, cookies, what: "Read Prairie after the signed event resend" })
+  yield* holds({
+    ok:
+      after.length === 1 &&
+      after[0]?.id === row.id &&
+      after[0]?.status === row.status &&
+      after[0]?.stripeSubscriptionId === row.stripeSubscriptionId &&
+      after[0]?.trialStart === row.trialStart &&
+      after[0]?.trialEnd === row.trialEnd,
+    message: "The duplicate event changed Prairie's stored subscription."
+  })
+  yield* Console.log(
+    `Stripe accepted resend of ${event.value.id} to ${ids.endpoint}. The existing Prairie subscription stayed at one row with the same ID, status and trial dates.`
+  )
+})
+
+const expire = Effect.gen(function* () {
+  const ids = yield* ownedTrial
+  const customer = yield* Stripe.GetCustomer({ customer: ids.customer }).pipe(
+    Effect.mapError(() => failed("Could not read the trial customer before closing Checkout."))
+  )
+  yield* holds({
+    ok: "livemode" in customer && !customer.livemode && customer.metadata.inventory_auth_trial_run === ids.run,
+    message: "This run cannot retire an unowned Stripe customer."
+  })
+  const sessions = yield* Stripe.GetCheckoutSessions({ customer: ids.customer, limit: 100 }).pipe(
+    Effect.mapError(() => failed("Could not list active trial Checkout sessions before teardown."))
+  )
+  yield* holds({
+    ok:
+      !sessions.has_more && A.every(sessions.data, (session) => !session.livemode && session.customer === ids.customer),
+    message: "Stripe returned an unexpected collection of trial Checkout sessions."
+  })
+  yield* Effect.forEach(
+    sessions.data,
+    (session) =>
+      Effect.gen(function* () {
+        if (session.status === "open") {
+          const expired = yield* Stripe.CreateCheckoutSessionExpire({ session: session.id })
+          yield* holds({ ok: expired.status === "expired", message: "The test Checkout session did not expire." })
+        }
+        if (typeof session.subscription === "string") {
+          const subscription = yield* Stripe.GetSubscription({ subscription_exposed_id: session.subscription })
+          yield* holds({
+            ok:
+              !subscription.livemode &&
+              subscription.customer === ids.customer &&
+              A.every(subscription.items.data, (item) => item.price.id === ids.price),
+            message: "This run cannot cancel an unowned Stripe subscription."
+          })
+          if (subscription.status !== "canceled") {
+            const canceled = yield* Stripe.DeleteSubscription({
+              subscription_exposed_id: subscription.id,
+              invoice_now: false,
+              prorate: false
+            })
+            yield* holds({ ok: canceled.status === "canceled", message: "The test subscription did not cancel." })
+          }
+          yield* Console.log(`Verified test subscription ${subscription.id} canceled.`)
+        }
+      }),
+    { discard: true }
+  ).pipe(Effect.mapError(() => failed("Could not retire the run's Stripe Checkout or subscription.")))
+})
+
+const removed = Effect.gen(function* () {
+  const ids = yield* ownedTrial
+  const { product, price, customer, endpoint } = yield* Effect.all({
+    product: Stripe.GetProduct({ id: ids.product }),
+    price: Stripe.GetPrice({ price: ids.price }),
+    customer: Stripe.GetCustomer({ customer: ids.customer }),
+    endpoint: Stripe.GetWebhookEndpoint({ webhook_endpoint: ids.endpoint }).pipe(
+      Effect.as(false),
+      Effect.catchIf(
+        (error) =>
+          error._tag === "NotFound" ||
+          (error._tag === "InvalidRequestError" && (error.status === 404 || error.code === "resource_missing")),
+        () => Effect.succeed(true)
+      )
+    )
+  }).pipe(Effect.mapError(() => failed("Could not verify Stripe resources after Alchemy destroy.")))
+  yield* holds({
+    ok:
+      !product.livemode &&
+      !product.active &&
+      product.metadata.inventory_auth_trial_run === ids.run &&
+      !price.livemode &&
+      !price.active &&
+      price.metadata.inventory_auth_trial_run === ids.run &&
+      "deleted" in customer &&
+      customer.deleted &&
+      endpoint,
+    message: "The trial product and price must be archived, the customer deleted and the endpoint absent."
+  })
+  yield* Console.log(
+    `Verified Stripe product ${ids.product} and price ${ids.price} archived, customer ${ids.customer} deleted and webhook ${ids.endpoint} absent.`
+  )
+})
+
+/**
+ * Check, exercise, or verify teardown of the Stripe integration trial.
+ *
+ * @category commands
+ */
+export const authTrialStripeCommand = Command.make(
+  "trial-stripe",
+  { phase: Flag.Literals("phase", ["available", "proof", "expire", "removed"]) },
+  ({ phase }) =>
+    Effect.gen(function* () {
+      const apiKey = yield* stripeKey
+      const phases = { available: checkAvailable, proof: Effect.scoped(prove), expire, removed }
+      yield* phases[phase].pipe(
+        Effect.provide(Layer.mergeAll(Credentials.credentials({ apiKey }), FetchHttpClient.layer))
+      )
+    })
+).pipe(
+  Command.withDescription("Check, exercise, or verify teardown of the hosted Stripe test checkout."),
+  example({ words: "--phase proof", does: "Runs the hosted test Checkout and verifies the signed webhook" })
+)

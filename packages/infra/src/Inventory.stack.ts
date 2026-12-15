@@ -82,6 +82,7 @@ import {
   trialEmail,
   trialResend
 } from "./internal/authIntegration.ts"
+import { stripeTrialProviders, stripeTrialRun, trialStripe } from "./internal/authTrialStripe.ts"
 import { exactTrueOf, inWorkflow, refusalsAsConfig, secretOf, signUpListOf, textOf } from "./internal/deployment.ts"
 import { $I } from "./internal/identity.ts"
 import {
@@ -352,6 +353,7 @@ export const inventory = Effect.gen(function* () {
 
   const { resend, switches, email, accessOnly, trial } = yield* trialResources
   const integration = integrationSite(switches)
+  const stripe = switches ? yield* trialStripe : O.none()
   const standing = yield* standingAuthStore
 
   const database = yield* Cloudflare.D1.Database("Database", {
@@ -576,6 +578,7 @@ export const inventory = Effect.gen(function* () {
       }),
       // decision: 2026-12-09-integration-stage-test-keys-and-routes
       ...integration.bindings,
+      ...O.match(stripe, { onNone: () => ({}), onSome: ({ bindings }) => bindings }),
       BETTER_AUTH_SECRET: signInSecret,
       ...googleEnv,
       ...microsoftEnv,
@@ -649,6 +652,7 @@ export const inventory = Effect.gen(function* () {
     url: website.url,
     ...O.match(docs, { onNone: () => ({}), onSome: ({ url }) => ({ docs: url }) }),
     ...integration.outputs,
+    ...O.match(stripe, { onNone: () => ({}), onSome: ({ outputs }) => outputs }),
     ...O.match(trial, {
       onNone: () => ({}),
       onSome: ({ branch, project, connection }) => ({
@@ -718,10 +722,14 @@ export const stackProviders = Layer.mergeAll(Cloudflare.providers(), DomainCloud
         Effect.match({ onFailure: () => true, onSuccess: (phase) => !StagingAuthStore.is.D1(phase) })
       )
       const standing = StagingStageName.is(stage) && declared
-      return AuthIntegrationStageName.is(stage) || AuthAccessPlan.isStage(stage) || standing
-        ? Neon.providers()
-        : Layer.empty
-    }).pipe(Layer.unwrap)
+      const integration = AuthIntegrationStageName.is(stage)
+      const stripe = integration ? yield* stripeTrialRun : O.none()
+      const neon = integration || AuthAccessPlan.isStage(stage) || standing
+      return Layer.mergeAll(
+        neon ? Neon.providers() : Layer.empty,
+        O.isSome(stripe) ? stripeTrialProviders : Layer.empty
+      )
+    }).pipe(Layer.unwrap, Layer.orDie)
   )
 )
 

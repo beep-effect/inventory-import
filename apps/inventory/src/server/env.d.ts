@@ -61,6 +61,8 @@ interface Env {
   readonly STRIPE_SECRET_KEY?: string
   /** Stripe webhook signing secret. Set only together with the test secret key. */
   readonly STRIPE_WEBHOOK_SECRET?: string
+  /** Zero-dollar Stripe price bound only to the hosted authentication trial. */
+  readonly AUTH_INTEGRATION_STRIPE_PRICE?: string
   /** Dub token. Empty sends no lead. */
   readonly DUB_API_KEY?: string
 }
