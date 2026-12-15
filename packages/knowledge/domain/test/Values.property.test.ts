@@ -78,6 +78,7 @@ it.effect("3. requires support and keeps claims open ended with only two claimab
         }
       ]
     }
+    expect(Version.fields).not.toHaveProperty("note")
     yield* decode(claim)
     yield* decode({ ...claim, state: "Cleared" })
     for (const change of [{ validUntil: instant }, { support: [] }, { state: "Unknown" }, { state: "Withdrawn" }]) {
