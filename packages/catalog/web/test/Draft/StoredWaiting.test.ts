@@ -9,7 +9,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -129,7 +128,7 @@ describe("waiting rows as this browser keeps them today", () => {
 })
 
 // An older page kept what waited in `rows`, with one revision for every row or one each, the values seen apart, and
-// the rows on hold in `held`, each with why (`kind`) and the closed tabs' decisions beside it.
+// the rows on hold in `held`, which is no longer read.
 describe("waiting rows as an older page kept them", () => {
   it("one revision for every row: each row waits on it, seen as nothing", () => {
     const text = `{"leftOver":false,"rows":{"row-1":{"out":true},"row-2":null},"madeOn":3}`
@@ -160,56 +159,12 @@ describe("waiting rows as an older page kept them", () => {
     expect(encoded(storedFromText(O.some(text)))).toEqual(O.some(text))
   })
 
-  it("rows on hold of each kind come back as their lines", () => {
+  it("rows an older page held are no longer read: the rows that waited still come back, and nothing else", () => {
     const text =
       `{"leftOver":false,"rows":{"row-9":{"out":true}},"madeOn":2,"held":{` +
-      `"row-7":{"mine":{"out":true},"madeOn":5,"why":{"kind":"refused","reason":"Row 7 was removed"}},` +
-      `"row-8":{"mine":{"out":true},"madeOn":5,"why":{"kind":"elsewhere","theirs":{"kept":true}},` +
-      `"closed":[{"decision":null,"madeOn":2,"seen":null,"refused":null}]},` +
-      `"row-9":{"mine":{"out":true},"madeOn":5,"why":{"kind":"refused","reason":"Row 9 was removed"}},` +
-      `"row-10":{"mine":{"out":true},"madeOn":5,"why":{"kind":"othertab"},` +
-      `"closed":[{"decision":{"kept":true},"madeOn":1,"seen":[{"out":true}],"refused":"x"}]},` +
-      `"row-11":{"mine":{"kept":true},"madeOn":5,"why":{"kind":"othertab","thisTab":null}}}}`
-    const gone = (parts: Partial<Side>) => side({ here: false, madeOn: 5, ...parts })
-    const closedOf8 = side({ decision: O.none(), madeOn: 2, here: false })
-    const closedOf10 = side({
-      decision: O.some(kept),
-      madeOn: 1,
-      here: false,
-      seen: [O.some(out)],
-      refused: O.some("x")
-    })
+      `"row-7":{"mine":{"out":true},"madeOn":5,"why":{"kind":"refused","reason":"Row 7 was removed"}}}}`
     expect(toWaiting(storedFromText(O.some(text)))).toEqual(
-      O.some({
-        rows: { "row-9": side({ madeOn: 2 }) },
-        lines: {
-          "row-7": { sides: [side({ madeOn: 5, refused: O.some("Row 7 was removed") })], theirs: O.none() },
-          "row-8": { sides: [side({ madeOn: 5, overtaken: true }), closedOf8], theirs: O.some(O.some(kept)) },
-          "row-9": { sides: [gone({ refused: O.some("Row 9 was removed") })], theirs: O.none() },
-          "row-10": { sides: [closedOf10], theirs: O.none() },
-          "row-11": { sides: [gone({ decision: O.some(kept) })], theirs: O.none() }
-        },
-        confirms: O.none(),
-        leftOver: O.none()
-      })
+      O.some({ rows: { "row-9": side({ madeOn: 2 }) }, lines: {}, confirms: O.none(), leftOver: O.none() })
     )
-    expect(encoded(storedFromText(O.some(text)))).toEqual(
-      O.some(
-        Str.replaceAll(
-          '"kind":"othertab"',
-          '"kind":"OtherTab"'
-        )(
-          Str.replaceAll(
-            '"kind":"elsewhere"',
-            '"kind":"Elsewhere"'
-          )(Str.replaceAll('"kind":"refused"', '"kind":"Refused"')(text))
-        )
-      )
-    )
-  })
-
-  it("a hold of a kind it does not know makes the whole entry read as none", () => {
-    const text = `{"leftOver":false,"rows":{},"madeOn":2,"held":{"row-7":{"mine":null,"madeOn":5,"why":{"kind":"lost"}}}}`
-    expect(storedFromText(O.some(text))).toEqual(O.none())
   })
 })
