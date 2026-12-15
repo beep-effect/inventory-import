@@ -81,12 +81,24 @@ The ontology refusal named P3, P13 and the field but omitted both required edits
 looked up the rules independently. The [diagnostic change](https://github.com/beep-effect/inventory-import/pull/1899)
 adds the annotation and placement instructions. The original run alone cannot establish that the new message helps.
 
-## Independent repeat of Shelf code
+## Excluded Shelf code attempt
 
 A new agent started in a clean clone at
 [27287577](https://github.com/beep-effect/inventory-import/commit/27287577b447083da8d297483511f5b3cac50205).
 The reference now contains the diagnostic change. The assignment changed only the clone and
-transcript paths and the reference commit. The agent received no prior implementation or findings.
+transcript paths and the reference commit. The assignment contained no prior implementation or findings.
+
+The [command transcript](2026-12-15-excluded-repeat.txt) records a Git search across the goals
+that returned 158 lines of the earlier field transcript, including the schema and model edits.
+The agent reported the exposure. We excluded local commit `a3533141df63dbc6bacdb0eadc71fd516c49294c`
+from the trial and did not submit it to hosted CI.
+
+## Independent repeat of Shelf code
+
+A different agent started with a fresh clone of
+[ea273f8c](https://github.com/beep-effect/inventory-import/commit/ea273f8cbe6148f5539cdf04e65b7ad56508b180),
+the next reference used for the trial. The assignment now explicitly excludes this goal's
+directory from searches and reads. It gives no implementation guidance.
 
 ## Unit proposal
 
