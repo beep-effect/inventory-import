@@ -4,38 +4,45 @@
  * @packageDocumentation
  */
 
-import { globSync } from "node:fs"
-
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 import { expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
+import * as Tuple from "effect/Tuple"
 
 import manifest from "../package.json" with { type: "json" }
 
-it("1. opens each declared public domain kind and keeps implementation files private", () => {
-  const publicKinds = [
-    "aggregate",
-    "api",
-    "command",
-    "context",
-    "event",
-    "memory",
-    "middleware",
-    "model",
-    "port",
-    "rejection",
-    "rules",
-    "state",
-    "value",
-    "view"
-  ]
-  const files = globSync("**/*.ts", { cwd: new URL("../src/", import.meta.url) })
-  const entries = publicKinds
-    .filter((kind) => files.some((file) => file.endsWith(`.${kind}.ts`)))
-    .map((kind) => [`./*.${kind}`, `./src/*.${kind}.ts`])
-  expect(manifest.exports).toEqual({
-    "./package.json": "./package.json",
-    ...Object.fromEntries(entries),
-    "./internal/*": null
-  })
-  expect(manifest.exports).not.toHaveProperty(["./*.query"])
-  expect(manifest.exports).not.toHaveProperty(["./*.projection"])
-})
+it.effect("1. opens each declared public domain kind and keeps implementation files private", () =>
+  Effect.gen(function* () {
+    const publicKinds = [
+      "aggregate",
+      "api",
+      "command",
+      "context",
+      "event",
+      "memory",
+      "middleware",
+      "model",
+      "port",
+      "rejection",
+      "rules",
+      "state",
+      "value",
+      "view"
+    ]
+    const fs = yield* FileSystem.FileSystem
+    const files = yield* fs.readDirectory("src", { recursive: true })
+    const declared = A.filter(publicKinds, (kind) => A.some(files, Str.endsWith(`.${kind}.ts`)))
+    const entries = A.map(declared, (kind) => Tuple.make(`./*.${kind}`, `./src/*.${kind}.ts`))
+    expect(manifest.exports).toEqual({
+      "./package.json": "./package.json",
+      ...R.fromEntries(entries),
+      "./internal/*": null
+    })
+    expect(manifest.exports).not.toHaveProperty(["./*.query"])
+    expect(manifest.exports).not.toHaveProperty(["./*.projection"])
+  }).pipe(Effect.provide(NodeFileSystem.layer))
+)

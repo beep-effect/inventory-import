@@ -6,15 +6,16 @@
 
 import { expect, it } from "@effect/vitest"
 
-it("8. gives each case its own words and distinguishes an unavailable probe", async () => {
-  const { englishReason } = await import("../src/Reason.catalog.ts")
-  const { englishReturnReason } = await import("../src/ReturnReason.catalog.ts")
-  const { englishProposalStatus } = await import("../src/ProposalStatus.catalog.ts")
-  const { englishWorkItemAnswer } = await import("../src/WorkItemAnswer.catalog.ts")
-  const { englishAuthorship } = await import("../src/Authorship.catalog.ts")
-  const { englishCorrection } = await import("../src/Correction.catalog.ts")
-  const { englishProbeAnswer } = await import("../src/ProbeAnswer.catalog.ts")
-  const { Reason } = await import("../src/values/Reason.value.ts")
+import { englishAuthorship } from "../src/Authorship.catalog.ts"
+import { englishCorrection } from "../src/Correction.catalog.ts"
+import { englishProbeAnswer } from "../src/ProbeAnswer.catalog.ts"
+import { englishProposalStatus } from "../src/ProposalStatus.catalog.ts"
+import { englishReason } from "../src/Reason.catalog.ts"
+import { englishReturnReason } from "../src/ReturnReason.catalog.ts"
+import { englishWorkItemAnswer } from "../src/WorkItemAnswer.catalog.ts"
+import { Reason } from "../src/values/Reason.value.ts"
+
+it("8. gives each case its own words and distinguishes an unavailable probe", () => {
   const words = [
     englishReason(Reason.cases.WaitsOnPullRequest.make({ number: 704 })),
     englishReason(Reason.cases.WaitsOnGoal.make({ goal: "forms" })),
@@ -44,6 +45,6 @@ it("8. gives each case its own words and distinguishes an unavailable probe", as
     englishProbeAnswer("Fails"),
     englishProbeAnswer("NotChecked")
   ]
-  for (const word of words) expect(word.trim()).not.toBe("")
+  for (const word of words) expect(word).toMatch(/\S/)
   expect(englishProbeAnswer("NotChecked")).toBe("Could not check")
 })
