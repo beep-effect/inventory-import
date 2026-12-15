@@ -1088,7 +1088,7 @@ export const ItemCommandsOverCatalog = Layer.effect(
         const server = yield* models.catalogServer
         const fields = yield* ItemFields.WriteFromJson.encodeEffect(fieldsOf(item))
         // The aisle as the item's row holds it: its schema reads a label never given as empty.
-        const { aisle } = yield* S.decodeUnknownEffect(S.Struct({ aisle: ItemRow.fields.aisle }))(
+        const { aisle } = yield* S.decodeEffect(S.Struct({ aisle: ItemRow.fields.aisle }))(
           R.getSomes({ aisle: item.aisleLabel })
         )
         const on = (expect: ItemRow["version"]) =>
