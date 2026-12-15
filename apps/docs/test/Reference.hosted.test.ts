@@ -45,6 +45,25 @@ const directions = [
   { from: encoded, to: seed, purpose: "the schema that derives the email lookup key" }
 ]
 
+const expectAccountLinks = ({
+  graph,
+  markdown,
+  url
+}: {
+  readonly graph: Store
+  readonly markdown: string
+  readonly url: string
+}): void => {
+  const sections = Str.split(/\n## /)(markdown)
+  for (const { from, to, purpose } of directions) {
+    const section = A.findFirst(sections, Str.startsWith(`${from.name}\n`)).pipe(O.getOrUndefined)
+    expect(section).toContain(`### See also\n\n- [${to.name}](<${accountPath}#${to.anchor}>) for ${purpose}`)
+    const source = namedNode(`${url}#${from.anchor}`)
+    const target = namedNode(`${url}#${to.anchor}`)
+    expect(graph.match(source, namedNode("https://schema.org/relatedLink"), target)).toHaveLength(1)
+  }
+}
+
 layer(NodeFileSystem.layer)("Built reference", (it) => {
   it.effect(
     "loads the JSON-LD of every generated page as a connected graph with no blank nodes",
@@ -83,14 +102,7 @@ layer(NodeFileSystem.layer)("Built reference", (it) => {
       )
       assertDefined(account)
       const markdown = yield* fs.readFileString(`${dist}${accountPath}index.md`)
-      const sections = Str.split(/\n## /)(markdown)
-      for (const { from, to, purpose } of directions) {
-        const section = A.findFirst(sections, Str.startsWith(`${from.name}\n`)).pipe(O.getOrUndefined)
-        expect(section).toContain(`### See also\n\n- [${to.name}](<${accountPath}#${to.anchor}>) for ${purpose}`)
-        const source = namedNode(`${account.subject.value}#${from.anchor}`)
-        const target = namedNode(`${account.subject.value}#${to.anchor}`)
-        expect(graph.match(source, namedNode("https://schema.org/relatedLink"), target)).toHaveLength(1)
-      }
+      expectAccountLinks({ graph, markdown, url: account.subject.value })
       for (const { subject, object, graph: graphName } of graph.match()) {
         expect(subject.termType).toBe("NamedNode")
         expect(object.termType).not.toBe("BlankNode")
