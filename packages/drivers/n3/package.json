@@ -2,11 +2,13 @@
   "name": "@beep/n3",
   "version": "0.0.0",
   "private": true,
-  "description": "the n3 driver: what it holds is said here once it holds something",
+  "description": "Turtle codec backed by N3.js: reads Turtle into @beep/rdf datasets and writes them back",
   "license": "MIT",
   "type": "module",
   "sideEffects": [],
   "exports": {
+    "./N3": "./src/N3.service.ts",
+    "./N3Error": "./src/N3.errors.ts",
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -21,10 +23,14 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
-    "effect": "catalog:"
+    "@beep/rdf": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "effect": "catalog:",
+    "n3": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
+    "@types/n3": "catalog:",
     "@types/node": "catalog:",
     "vitest": "catalog:"
   },
