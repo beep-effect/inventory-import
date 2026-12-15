@@ -1,0 +1,31 @@
+name: Reference trial rule
+on:
+  push:
+    branches: [trial/rg-dec15-rule-ci-3]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      TURBO_CONCURRENCY: "2"
+      VITEST_MAX_WORKERS: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 43ffbff836ec813b6cde6c8c68fc9b4ee59a7273
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: Install ripgrep for the published search test
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ripgrep
+      - run: bun run check
