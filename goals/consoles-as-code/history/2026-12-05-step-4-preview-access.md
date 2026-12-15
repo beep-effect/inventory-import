@@ -139,6 +139,8 @@ created. Its apply stays Benjamin's. The isolated staging cutover goes on under
 
 ## December 15 follow-up
 
+The [staging support inquiry](2026-12-15-staging-support.md) records the authorization and submission status.
+
 The [preview and staging readback](2026-12-15-preview.md) covers anonymous redirects, agent access and the
 remaining verification holds.
 

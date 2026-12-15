@@ -19,6 +19,7 @@ import * as TestClock from "effect/testing/TestClock"
 
 import type { OpenRouterShape } from "@beep/openrouter/OpenRouter"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
+import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"
 import type { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
 import type { AnswerSchema, ModelAnswer, ModelPrompt } from "@beep/openrouter/OpenRouterModel"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
@@ -144,12 +145,15 @@ export const itemsTakenBack = Effect.fn("test.itemsTakenBack")(function* (
   )
 }, Effect.scoped)
 
-/** A model whose every call dies with `defect`: a bug inside a handler, as the handler meets it. */
+/**
+ * A model that is on and whose every call dies with `defect`: a bug inside a handler, as the handler meets it. On, so
+ * that a handler which asks a model only when one can be asked (the table assistant) reaches the call.
+ */
 export const dyingModel = (defect: unknown): Layer.Layer<OpenRouter> =>
   Layer.effect(
     OpenRouter,
     Effect.gen(function* () {
-      const off = yield* OpenRouter
+      const on = yield* OpenRouter
       const generateObject: OpenRouterShape["generateObject"] = dual(
         2,
         <Sc extends AnswerSchema>(
@@ -157,7 +161,15 @@ export const dyingModel = (defect: unknown): Layer.Layer<OpenRouter> =>
           _schema: Sc
         ): Effect.Effect<ModelAnswer<Sc["Type"]>, ModelUnavailable> => Effect.die(defect)
       )
-      const status: OpenRouterShape["status"] = off.status
+      const status: OpenRouterShape["status"] = on.status
       return OpenRouter.of({ status, generateObject })
     })
-  ).pipe(Layer.provide(OpenRouterTest.off("NoKey", ModelId.make("test/model"))))
+  ).pipe(
+    Layer.provide(
+      OpenRouterTest.scripted([{ text: "{}", modelId: O.none() }], {
+        model: ModelId.make("test/model"),
+        fallbackModels: [],
+        policy: ModelPolicy.default
+      }).layer
+    )
+  )

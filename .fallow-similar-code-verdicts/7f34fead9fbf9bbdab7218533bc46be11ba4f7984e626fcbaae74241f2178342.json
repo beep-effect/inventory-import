@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7f34fead9fbf9bbdab7218533bc46be11ba4f7984e626fcbaae74241f2178342",
+  "review_key": "similar-code:review:v1:efa94faab030c30a4904a7aa13de9d35033a7fb21523decb8c76fbe020c81719",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "termRatifications pairs terms and unqualified concept notations with decision numbers. termsOf checks graph subjects using qualified concept names and includes fixed individuals."
+}

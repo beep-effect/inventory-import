@@ -216,6 +216,6 @@ export function isFatalCode(code: YamlErrorCode): boolean {
  * Result.isFailure(result) && result.failure // => "boom"
  * ```
  *
- * @category constructors
+ * @category programs
  */
 export const rethrowForeign = (thrown: unknown): never => Result.getOrThrowWith(Result.fail(thrown), identity)

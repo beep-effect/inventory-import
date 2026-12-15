@@ -381,6 +381,6 @@ export const StandardOperations = {
  * // => true
  * ```
  *
- * @category constants
+ * @category getters
  */
 export const getOperationNames = (): ReadonlyArray<string> => A.fromIterable(Struct.keys(StandardOperations))

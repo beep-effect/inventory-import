@@ -68,13 +68,14 @@ export const openImports = shown(
 
 /**
  * The imports confirmed at least once, last confirmed first, each with how many of its items are stored now: the way
- * back to a past import's result from the first screen. The server counts the older ones.
+ * back to a past import's result from the first screen. The catalog's model answers it (`PastImports`), counts the
+ * older ones, and is asked with the receipts this read owes.
  *
  * @category constants
  */
-export const pastImports = catalogApi.query((api) => api.imports.past(), {
+export const pastImports = catalogModel.queried((client, _get, atLeast) => client.PastImports({}, { atLeast }), {
   keep: "Unwatched",
-  reactivityKeys: O.some(catalogKeys.pastImports)
+  reactivityKeys: catalogKeys.pastImports
 })
 
 /** Goes to the first screen when the address names this import, and stays where it is otherwise. */
@@ -140,7 +141,7 @@ export const removeImportOf = perKey((id: ImportId) =>
  * revision the tab already holds, like every other answer put in place: the list the card comes from can be behind
  * what the import's own screens have since been told.
  *
- * @category constants
+ * @category programs
  */
 export const giveView = Atom.fnSync((view: ImportView, get) => {
   putView({ registry: get.registry, view })
@@ -283,7 +284,7 @@ export const sendColumnMatchOf = perKey((id: ImportId) =>
  * Opens a confirmed import's review again (to fix what was not imported): its new view is put in place at once, and
  * the lists of open and past imports and the audit trail are asked again.
  *
- * @category constants
+ * @category programs
  */
 export const reopenImport = apiRuntime.fn<ImportId>()(
   Effect.fnUntraced(function* (
@@ -302,7 +303,7 @@ export const reopenImport = apiRuntime.fn<ImportId>()(
  * Takes a confirmed import back: its new view is put in place at once, and the Items page is asked again when the
  * take-back's items have left.
  *
- * @category constants
+ * @category programs
  */
 export const takeBackImport = apiRuntime.fn<ImportView>()(
   Effect.fnUntraced(function* (
@@ -330,7 +331,7 @@ export const takeBackImport = apiRuntime.fn<ImportView>()(
  * and into the import's view: decisions saved and a column matched while the model worked stay. Suggestions carry no
  * change of the import, so no act brings the read again by itself.
  *
- * @category constants
+ * @category programs
  */
 export const suggestFixes = apiRuntime.fn<ImportId>()(
   Effect.fnUntraced(function* (

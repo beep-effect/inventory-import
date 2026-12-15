@@ -36,6 +36,8 @@
     "oxfmt.scratchpad.config.ts",
     // The app's cloudflare.config.ts names the Worker's entry by path, which fallow's Wrangler plugin does not read.
     "apps/inventory/src/server/worker.main.ts",
+    // Imports.slow.test.ts passes the confirmed read to this Bun entry point over stdin.
+    "packages/ontology/src/catalog.main.ts",
     // Wrangler loads these four files by path only for the isolated-staging rehearsal.
     "apps/model/src/internal/rehearsalSource.ts",
     "apps/model/src/internal/rehearsalDestination.ts",

@@ -356,6 +356,19 @@ const classParents =
       onSome: (term) => [...A.fromOption(localParentKey(term)), ...term.categoryParents]
     })
 
+/** A gist class and its ancestors, including when the range names the gist class directly. */
+const gistLineage: {
+  (key: string): (vocabulary: Vocabulary) => ReadonlyArray<string>
+  (vocabulary: Vocabulary, key: string): ReadonlyArray<string>
+} = dual(2, (vocabulary: Vocabulary, key: string): ReadonlyArray<string> => {
+  const gistParent = (name: string): ReadonlyArray<string> =>
+    R.get(vocabulary.gist.classes, name).pipe(
+      O.flatMap((gist) => gist.parent),
+      A.fromOption
+    )
+  return [key, ...A.fromIterable(reached(key, gistParent))]
+})
+
 /** The gist classes a class falls under: the gist parent of the class or of any class above it, and their ancestors. */
 const gistAncestors: {
   (key: string): (vocabulary: Vocabulary) => HashSet.HashSet<string>
@@ -366,12 +379,7 @@ const gistAncestors: {
     lineage,
     Filter.fromPredicateOption((cls) => O.flatMap(R.get(vocabulary.classes, cls), gistParentName))
   )
-  const gistParent = (name: string): ReadonlyArray<string> =>
-    R.get(vocabulary.gist.classes, name).pipe(
-      O.flatMap((gist) => gist.parent),
-      A.fromOption
-    )
-  return HashSet.fromIterable(A.flatMap(named, (name) => [name, ...A.fromIterable(reached(name, gistParent))]))
+  return HashSet.fromIterable(A.flatMap(named, (name) => gistLineage(vocabulary, name)))
 })
 
 const tables = (vocabulary: Vocabulary): ReadonlyArray<readonly [TermKind, ReadonlyArray<string>]> => [
@@ -631,6 +639,10 @@ const c8 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
     A.flatMap(R.toEntries(vocabulary.objectProperties), ([key, term]) => [
       ...domainFindings(vocabulary, "ObjectProperty", key, term.domain),
       ...RangeTarget.match(term.range, {
+        External: ({ key: name }) =>
+          name === "Unspecified" || R.has(vocabulary.gist.classes, name)
+            ? []
+            : [finding("C8", "ObjectProperty", key, "Unknown gist range.")],
         Class: (range) =>
           R.has(vocabulary.classes, range.key)
             ? []
@@ -751,6 +763,12 @@ const c9 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
             Object: (relation) => [
               ...domainCheck(vocabulary, "ObjectProperty", key, term.domain, relation),
               ...(RangeTarget.match(term.range, {
+                External: ({ key: external }) =>
+                  O.match(relation.range, {
+                    onNone: () => true,
+                    onSome: (parent) =>
+                      external !== "Unspecified" && A.contains(gistLineage(vocabulary, external), parent)
+                  }),
                 Class: (range) => domainFits(vocabulary, O.some(range.key), relation.range),
                 Scheme: () => O.isNone(relation.range)
               })
@@ -1039,6 +1057,7 @@ const c15 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
     ...A.flatMap(live(objectProperties), ([key, term]) => [
       ...A.flatMap(A.fromOption(term.domain), (domain) => liveLink(classes, "ObjectProperty", key, "domain", domain)),
       ...RangeTarget.match(term.range, {
+        External: () => [],
         Class: (range) => liveLink(classes, "ObjectProperty", key, "range", range.key),
         Scheme: (range) => liveLink(schemes, "ObjectProperty", key, "range", range.key)
       })

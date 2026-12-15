@@ -34,7 +34,7 @@ import { $I } from "./internal/identity.ts"
  * verdicts // => [true, false]
  * ```
  *
- * @category predicates
+ * @category constants
  */
 export const orderable = {
   Boolean: true,
@@ -154,7 +154,7 @@ const checkKey =
 /**
  * Checks an ordering against the properties of an object type and returns every violation, key by key.
  *
- * @category predicates
+ * @category getters
  */
 export const checkOrdering: {
   /**

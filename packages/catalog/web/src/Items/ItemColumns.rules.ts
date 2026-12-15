@@ -52,7 +52,7 @@ import { dimensionsText } from "./ItemText.rules.ts"
  * Which columns show when the table opens in `room` pixels: all of them when they fit, else the queue steps aside
  * one by one until the rest do, so the table opens without a sideways scroll. "View" brings any of them back.
  *
- * @category predicates
+ * @category constructors
  */
 export const fitting = (room: number): Partial<Record<ColumnId, boolean>> => {
   const all = aroundTable + editWidth + A.reduce(columnIds, 0, (sum, id) => sum + widths[id][0])

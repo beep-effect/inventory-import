@@ -51,7 +51,7 @@ const numericMetrics = ["Filled", "ExactDistinct", "Sum", "Avg", "Min", "Max", "
  * facts // => [["Filled", "ExactDistinct", "Min", "Max"], ["Filled", "ExactDistinct"]]
  * ```
  *
- * @category predicates
+ * @category constants
  */
 export const allowedMetrics = {
   Boolean: distinctCounts,
@@ -112,7 +112,7 @@ const exactOnly = ["Exact"] as const
 /**
  * The ways objects can be grouped by a property of each type.
  *
- * @category predicates
+ * @category constants
  */
 export const allowedGroupings = {
   Boolean: exactOnly,
@@ -213,7 +213,7 @@ export declare namespace MetricResultKind {
  * facts // => ["Integer", "Numeric", "SameAsProperty"]
  * ```
  *
- * @category predicates
+ * @category constants
  */
 export const metricResultKind: { readonly [Metric in AggregationKind]: MetricResultKind } = {
   Count: "Integer",
@@ -452,7 +452,7 @@ const isPropertyMetric = (metric: Aggregation): metric is PropertyMetric => !Agg
 /**
  * Checks the metrics and groupings of a request against the properties of an object type and returns every violation.
  *
- * @category predicates
+ * @category getters
  */
 export const checkAggregation: {
   /**

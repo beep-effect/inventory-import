@@ -121,7 +121,7 @@ const isScript = (entry: CaptureEntry) =>
  *
  * Reply headers that carry session state (`set-cookie`) are left out; cookies are read by name only.
  *
- * @category programs
+ * @category converting
  */
 export const readCapture = (input: { readonly file: string; readonly capture: SavedCapture }): Readings => {
   const observations: Array<Observation> = []
@@ -166,7 +166,7 @@ export const readCapture = (input: { readonly file: string; readonly capture: Sa
 /**
  * The strings of one saved bundle: its text as a script, for the rules, the library signatures and keys.
  *
- * @category programs
+ * @category converting
  */
 export const readBundle = (input: { readonly file: string; readonly value: string }): Readings => {
   const cite = ({ part, rule, matched }: Match & { readonly part: CapturePart }) =>
@@ -182,7 +182,7 @@ export const readBundle = (input: { readonly file: string; readonly value: strin
 /**
  * The TXT answers of one apex, as strings the rules' `dns` patterns read.
  *
- * @category programs
+ * @category converting
  */
 export const readDns = (input: {
   readonly apex: string
@@ -705,7 +705,7 @@ const address = /^(?:\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-f:.]+\])$/i
  * The apex hosts of a target's hosts, each once, for the one DNS query each gets. An address or a one-label name
  * (`localhost`) has none.
  *
- * @category programs
+ * @category getters
  */
 export const apexes = (hosts: ReadonlyArray<string>): ReadonlyArray<string> =>
   A.dedupe(

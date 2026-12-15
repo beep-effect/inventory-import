@@ -139,7 +139,7 @@ export type ReviewColumn = ColumnData & { readonly display: (value: string) => s
  *
  * A column's schema-backed metadata and its required drawing capability.
  *
- * @category constants
+ * @category constructors
  */
 export const ReviewColumn = {
   make: (

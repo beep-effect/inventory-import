@@ -162,7 +162,7 @@ describe("Vocabulary", () => {
   it.effect(
     "refuses an unregistered XSD datatype",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
-      const publishedAt = { ...twoTerms.datatypeProperties.publishedAt, datatype: "xsd:integer" }
+      const publishedAt = { ...twoTerms.datatypeProperties.publishedAt, datatype: "xsd:duration" }
       const refusal = yield* Effect.flip(
         Vocabulary.decodeUnknownEffect({ ...twoTerms, datatypeProperties: { publishedAt } }, strict)
       )
@@ -368,10 +368,10 @@ describe("the types a vocabulary module leans on", () => {
     expectTypeOf<
       "rdf:type" | "owl:disjointWith" | "owl:versionIRI" | "xsd:dateTime" | "xsd:boolean"
     >().toExtend<RdfCurie>()
-    expectTypeOf<"xsd:integer">().not.toExtend<Curie<typeof RdfVocab>>()
+    expectTypeOf<"xsd:duration">().not.toExtend<Curie<typeof RdfVocab>>()
     const leaf: XsdTerm = "string"
     expect(RdfVocab.xsd.iri).toBe("http://www.w3.org/2001/XMLSchema#")
-    expect(RdfVocab.xsd.terms).toEqual([leaf, "dateTime", "boolean"])
+    expect(RdfVocab.xsd.terms).toEqual([leaf, "dateTime", "boolean", "decimal", "integer", "date", "double"])
     expect(RdfVocab.owl.terms).toContain("disjointWith")
     expect(RdfVocab.owl.terms).toContain("versionIRI")
     expect(RdfVocab.rdf.terms).toContain("type")

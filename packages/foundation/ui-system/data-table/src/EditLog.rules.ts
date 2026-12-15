@@ -219,7 +219,7 @@ const afterUndo: {
  * - A refused or conflicted save changes nothing but the row's save being out.
  * - An undo that wrote takes its entry out; a refused one takes every entry of its row out (`NotUndone`).
  *
- * @category getters
+ * @category combinators
  */
 export const afterSent: {
   /**

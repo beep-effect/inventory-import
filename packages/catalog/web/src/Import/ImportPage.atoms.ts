@@ -53,7 +53,7 @@ export const readAgainWhenBackOf = perKey((id: ImportId) =>
 /**
  * The person asked for an import to be read again: its view and its rows, whichever could not be.
  *
- * @category constants
+ * @category programs
  */
 export const readAgain = Atom.fnSync((id: ImportId, get) => {
   if (AsyncResult.isFailure(get.registry.get(importViewOf(id)))) importViewOf(id).askAgain(get.registry, O.none())

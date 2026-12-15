@@ -64,7 +64,7 @@ import * as Members from "./support/members.ts"
 import { itemsTakenBack, itemsWritten, recorded } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { savedBy, savedIn } from "./support/saved.ts"
-import { pageIdOf, storedItems } from "./support/stored.ts"
+import { pageIdOf, pastImportsOf, storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 layer(TypedApp)("a take-back after two confirms", (it) => {
@@ -116,8 +116,8 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       const firstResult = firstResultOption.value
       expect(firstResult.created).toBe(155)
       // Listed among the past imports at once, its items counted from what is stored.
-      const listed = yield* client.imports.past().pipe(marcus)
-      expect(A.map(listed.imports, (past) => [past.id, past.status, past.items, past.notImported])).toEqual([
+      const listed = yield* pastImportsOf("org_prairie")
+      expect(A.map(listed, (past) => [past.id, past.status, past.items, past.notImported])).toEqual([
         [staged.id, "Imported", 155, 45]
       ])
       // Opened again, one answer given (the decimal comma on row 55), confirmed again: one more item.
@@ -152,8 +152,8 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       expect(A.map(takeBacks, (event) => [event.removed, event.kept])).toEqual([[156, 0]])
       expect((yield* storedItems("org_prairie")).length).toBe(0)
       // Still listed, so its result stays one click away, with nothing of it left in the system.
-      const after = yield* client.imports.past().pipe(marcus)
-      expect(A.map(after.imports, (past) => [past.status, past.items])).toEqual([["TakenBack", 0]])
+      const after = yield* pastImportsOf("org_prairie")
+      expect(A.map(after, (past) => [past.status, past.items])).toEqual([["TakenBack", 0]])
       const trail = yield* client.activity.recent().pipe(marcus)
       const lineOption = A.findFirst(trail, (entry) => entry.action === "TookBackAnImport")
       assertTrue(O.isSome(lineOption), "expected line to be present")

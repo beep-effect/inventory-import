@@ -140,7 +140,7 @@ export const replacingSentences = (input: { readonly current: Review; readonly r
  * The review's activity: the file's notes and the columns no field reads as what was read, what the review may do,
  * and the facts of the file.
  *
- * @category getters
+ * @category constructors
  */
 export const reviewActivity = (input: {
   readonly reader: WordsShape

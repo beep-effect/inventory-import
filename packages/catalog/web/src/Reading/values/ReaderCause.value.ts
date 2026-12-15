@@ -20,7 +20,7 @@ import { $I } from "../../internal/identity.ts"
  * (`S.Defect({ includeStack: true })`: both ends are ours, and it never leaves the page). The page writes it to the log
  * as one record; it is never shown.
  *
- * A failure of the reader, decoded: a `Cause` whose failures and defects are `Error`s with their stacks.
+ * Decoding yields a `Cause` whose failures and defects are `Error`s.
  *
  * @category models
  */

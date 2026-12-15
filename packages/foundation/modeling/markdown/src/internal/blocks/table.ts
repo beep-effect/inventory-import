@@ -751,7 +751,7 @@ const canStartTableHeader = (args: { readonly scanner: BlockScanner; readonly co
  * void (tableHeaderStart.name)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const tableHeaderStart = new BlockStart(
   "tableHeader",
@@ -818,7 +818,7 @@ export const tableHeaderStart = new BlockStart(
  * void (tableRowStart.name)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const tableRowStart = new BlockStart(
   "tableRow",
@@ -862,7 +862,7 @@ export const tableRowStart = new BlockStart(
  * void (tableConstruct.canContain("paragraph"))
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const tableConstruct = new BlockConstruct("table", false, {
   canContain: (child) => child === "tableRow",
@@ -900,7 +900,7 @@ export const tableConstruct = new BlockConstruct("table", false, {
  * void (tableRowConstruct.canContain("tableRow"))
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const tableRowConstruct = new BlockConstruct("tableRow", false, {
   canContain: (child) => child === "tableCell",
@@ -932,7 +932,7 @@ export const tableRowConstruct = new BlockConstruct("tableRow", false, {
  * void (tableCellConstruct.canContain("paragraph"))
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const tableCellConstruct = new BlockConstruct("tableCell", false, {
   canContain: containsNothing,

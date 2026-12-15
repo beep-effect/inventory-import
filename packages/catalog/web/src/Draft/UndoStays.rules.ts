@@ -72,6 +72,6 @@ export const staysAfterUndoFor =
  *
  * When Dana changes row 14 after the step being undone, the message names Dana and tells the reviewer that row 14 stays.
  *
- * @category predicates
+ * @category formatting
  */
 export const staysAfterUndo = staysAfterUndoFor(English.words)

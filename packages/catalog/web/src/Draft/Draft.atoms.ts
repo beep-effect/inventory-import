@@ -46,7 +46,7 @@ export const takeBackDismissalsOf = perKey((key: string) =>
  * The entries with rows still to be sent in this tab, whoever they belong to (a switch of organization leaves the other
  * one's rows waiting here): counted as they are kept, and as they are found at page start.
  *
- * @category getters
+ * @category constants
  */
 export const entriesToSend = Atom.make(HashSet.empty<string>()).pipe(Atom.keepAlive)
 

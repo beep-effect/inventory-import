@@ -69,7 +69,7 @@ export const groupableColumns = (
  * A group's key as text: the value as the wire carries it, then its unit after a space ("10 BX"); Not set the empty
  * text, which no value has (an empty text is a blank). The view's closed groups and the address name a group this way.
  *
- * @category getters
+ * @category formatting
  */
 export const groupedValueText: (key: GroupedValue) => string = GroupedValue.match({
   Value: ({ value, unit }) => {

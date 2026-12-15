@@ -38,7 +38,7 @@ const ATTRIBUTE = `(?:\\s+${ATTRIBUTENAME}${ATTRIBUTEVALUESPEC}?)`
  * void (openingTag.test("</img>"))
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const OPENTAG = `<${TAGNAME}${ATTRIBUTE}*\\s*/?>`
 
@@ -55,7 +55,7 @@ export const OPENTAG = `<${TAGNAME}${ATTRIBUTE}*\\s*/?>`
  * void (closingTag.test("<section>"))
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const CLOSETAG = `</${TAGNAME}\\s*[>]`
 
@@ -83,7 +83,7 @@ const CDATA = "<!\\[CDATA\\[[\\s\\S]*?\\]\\]>"
  * void (rawHtml.test("plain text"))
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const HTMLTAG = `(?:${OPENTAG}|${CLOSETAG}|${HTMLCOMMENT}|${PROCESSINGINSTRUCTION}|${DECLARATION}|${CDATA})`
 
@@ -104,6 +104,6 @@ export const HTMLTAG = `(?:${OPENTAG}|${CLOSETAG}|${HTMLCOMMENT}|${PROCESSINGINS
  * void (reHtmlTag.test("text<em>"))
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const reHtmlTag = new RegExp(`^${HTMLTAG}`)
