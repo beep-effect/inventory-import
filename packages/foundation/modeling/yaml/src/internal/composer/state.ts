@@ -324,7 +324,7 @@ export function hasMeta(m: NodeMeta): boolean {
  * meta.pipe(MutableRef.get, hasMeta) // => false
  * ```
  *
- * @category getters
+ * @category programs
  */
 export function clearMeta(m: MutableRef.MutableRef<NodeMeta>): void {
   MutableRef.set(m, NodeMeta.make({}))
@@ -378,7 +378,7 @@ export function commentProps(n: CommentFieldsView): CommentFieldsView {
  * state.errors.items()[0]?.message // => "Unexpected content: (empty)"
  * ```
  *
- * @category combinators
+ * @category programs
  */
 export const reportUnexpectedContent: {
   /**
@@ -445,7 +445,7 @@ export const reportUnexpectedContent: {
  * meta.tagSpan?.length // => 5
  * ```
  *
- * @category getters
+ * @category combinators
  */
 export const recordPendingTag: {
   /**
@@ -865,7 +865,7 @@ export const MAX_NESTING_DEPTH = 256
  * state.errors.items()[0]?.code // => "NestingDepthExceeded"
  * ```
  *
- * @category getters
+ * @category programs
  */
 export function enterNesting(...[state, cst]: [state: ComposerState, cst: CstNode]): boolean {
   if (MutableRef.get(state.depth) >= MAX_NESTING_DEPTH) {
@@ -909,7 +909,7 @@ export function enterNesting(...[state, cst]: [state: ComposerState, cst: CstNod
  * MutableRef.get(state.depth) // => 0
  * ```
  *
- * @category getters
+ * @category programs
  */
 export function exitNesting(state: ComposerState): void {
   MutableRef.decrement(state.depth)

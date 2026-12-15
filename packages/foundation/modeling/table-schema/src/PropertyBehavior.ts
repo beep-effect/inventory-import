@@ -49,7 +49,7 @@ import { structCodec } from "./internal/projectedCodec.ts"
  * facts // => [11, false, true]
  * ```
  *
- * @category getters
+ * @category constants
  */
 export const leafCodec = sharedCodec
 

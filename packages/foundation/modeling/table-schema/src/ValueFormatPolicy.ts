@@ -52,7 +52,7 @@ const noFormats = [] as const
  * facts // => [["Number"], []]
  * ```
  *
- * @category predicates
+ * @category constants
  */
 export const allowedFormats = {
   Boolean: ["Boolean"],
@@ -79,7 +79,7 @@ const fractionalNumberFormats = A.filter(everyNumberFormat, (kind) => kind !== "
  * The number formats a property of each type admits: every one for a whole number, every one but fixed values (whose
  * keys are integers) for a number with a fraction, none for a type that is not a number.
  *
- * @category predicates
+ * @category constants
  */
 export const allowedNumberFormats: { readonly [Kind in PropertyTypeKind]: ReadonlyArray<NumberFormatKind> } = {
   Boolean: [],
@@ -101,7 +101,7 @@ export const allowedNumberFormats: { readonly [Kind in PropertyTypeKind]: Readon
  * The date presets a property of each type admits: on a day, the ones that print no time of day (a day has none); on
  * an instant, all seven.
  *
- * @category predicates
+ * @category constants
  */
 export const allowedDatetimePresets: { readonly [Kind in PropertyTypeKind]: ReadonlyArray<DatetimePreset> } = {
   Boolean: [],
@@ -399,7 +399,7 @@ const presetOf = (rule: ValueFormat): O.Option<DatetimePreset> =>
 /**
  * Checks whether a named format parameter can read text from its sibling.
  *
- * @category predicates
+ * @category getters
  */
 export const checkFormatSibling: {
   /**
@@ -468,7 +468,7 @@ export const checkFormatSibling: {
  * every violation: a kind of rule, a number format or a preset the property's type does not admit, and each sibling it
  * reads that is not declared or is not text (each naming both fields).
  *
- * @category predicates
+ * @category getters
  */
 export const checkFormat: {
   /**

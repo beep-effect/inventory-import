@@ -46,7 +46,7 @@ const DayFromYear1000 = S.declare(isDayFromYear1000).pipe(
   })
 )
 
-const DayText = CalendarDay.pipe(S.decodeTo(DayFromYear1000))
+const DayText = CalendarDay.pipe(S.annotate({ format: "date" }), S.decodeTo(DayFromYear1000))
 const fromDayText = (day: string): DateTime.Utc => DateTime.makeUnsafe(`${day}T00:00:00.000Z`)
 const UtcDay = S.declare(
   (at: unknown): at is DateTime.Utc =>

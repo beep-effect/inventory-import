@@ -134,7 +134,7 @@ const startsWithinOrigin =
  * canonicalizeSchemaOrgIri("http://purl.org/dc/terms/creator") // => "http://purl.org/dc/terms/creator"
  * ```
  *
- * @category formatting
+ * @category converting
  */
 export const canonicalizeSchemaOrgIri = (value: string): string =>
   pipe(

@@ -208,7 +208,7 @@ export const resolveScalar: {
  * getScalarStyle(node) // => "single-quoted"
  * ```
  *
- * @category converting
+ * @category getters
  */
 export function getScalarStyle(node: CstNode): ScalarStyle {
   if (CstNodeType.is.BlockScalar(node.type)) {
@@ -240,7 +240,7 @@ export function getScalarStyle(node: CstNode): ScalarStyle {
  * O.getOrUndefined(getBlockChomp(node)) // => "keep"
  * ```
  *
- * @category converting
+ * @category getters
  */
 export function getBlockChomp(node: CstNode): O.Option<ScalarChomp> {
   if (!CstNodeType.is.BlockScalar(node.type)) return O.none()
@@ -278,7 +278,7 @@ const blockHeaderIndicators = (node: CstNode): O.Option<string> =>
  * O.getOrUndefined(getBlockIndent(node)) // => 2
  * ```
  *
- * @category converting
+ * @category getters
  */
 export function getBlockIndent(node: CstNode): O.Option<number> {
   if (!CstNodeType.is.BlockScalar(node.type)) return O.none()

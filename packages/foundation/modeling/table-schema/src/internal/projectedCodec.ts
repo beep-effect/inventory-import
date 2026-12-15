@@ -41,7 +41,7 @@ import * as S from "effect/Schema"
  * verdicts // => [true, false, true, false]
  * ```
  *
- * @category converting
+ * @category constructors
  */
 export const structCodec = (
   fields: ReadonlyArray<readonly [name: string, codec: S.Codec<unknown, unknown>]>

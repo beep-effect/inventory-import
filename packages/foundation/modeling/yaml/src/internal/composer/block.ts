@@ -117,7 +117,7 @@ const isYamlScalar = S.is(YamlScalar)
  * state.errors.items()[0]?.code // => "UnexpectedToken"
  * ```
  *
- * @category predicates
+ * @category programs
  */
 export function validatePendingProperty(
   ...[child, meta, state]: [child: CstNode, meta: NodeMeta, state: ComposerState]
@@ -2221,7 +2221,7 @@ export const keyIdentity: {
  * state.warnings.items()[0]?.code // => "DuplicateKey"
  * ```
  *
- * @category predicates
+ * @category programs
  */
 export const checkDuplicateKeys: {
   /**
@@ -2384,7 +2384,7 @@ const wasIntroducedByExplicitKeyIndicator: {
  * state.errors.items()[0]?.message // => "Implicit mapping key must not span multiple lines"
  * ```
  *
- * @category predicates
+ * @category programs
  */
 export const checkMultilineImplicitKeys: {
   /**
@@ -2504,7 +2504,7 @@ const checkImplicitKeySeparatorLine: {
  * state.errors.items()[0]?.message // => "Trailing content after value on same line"
  * ```
  *
- * @category predicates
+ * @category programs
  */
 export const checkTrailingContentOnSameLine: {
   /**
@@ -3180,7 +3180,7 @@ const seqTrailingComment: {
  * mergeMetaComment(NodeMeta.make({ comment: "head" }), "tail") === "head\ntail" // => true
  * ```
  *
- * @category combinators
+ * @category formatting
  */
 export const mergeMetaComment: {
   /**

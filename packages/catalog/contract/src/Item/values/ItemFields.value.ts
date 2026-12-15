@@ -18,6 +18,8 @@ import * as Str from "effect/String"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { nullAsNone } from "@beep/schema/Wire"
 
+import { aboutClass, aboutPath, aboutProperty } from "@inventory/kernel/TermsPointer"
+
 import { $I } from "../../internal/identity.ts"
 import { Category } from "../../values/Category.value.ts"
 import { Count } from "./Count.value.ts"
@@ -108,43 +110,80 @@ export class ItemFields extends S.Opaque<ItemFields, { readonly brand: unique sy
       .annotateKey({
         description: "The code the item is known by. No two items of one organization share it, and it never changes",
         messageMissingKey: "Give the item's SKU: three capital letters, a hyphen and four digits, like SHH-9574."
-      }),
+      })
+      .pipe(
+        S.annotateKey(
+          aboutPath([
+            {
+              property: "inv:identifiedBy",
+              node: "inv:ItemIdentifier",
+              fixed: [{ property: "inv:identifierKind", concept: "inv:IdentifierKindScheme-sku" }]
+            },
+            { property: "inv:identifierText" }
+          ])
+        )
+      ),
     name: S.NonEmptyString.check(
       S.isMaxLength(maxNameLength),
       // A name of only spaces is no name.
       S.isPattern(/\S/, { expected: "a name with at least one character that is not a space" })
-    ).annotateKey({
-      description: "The item's name, 1 to 120 characters, trimmed",
-      examples: ["Oak Foam Insert"]
-    }),
+    )
+      .annotateKey({
+        description: "The item's name, 1 to 120 characters, trimmed",
+        examples: ["Oak Foam Insert"]
+      })
+      .pipe(S.annotateKey(aboutProperty("inv:name"))),
     description: S.String.annotate({
       description: "Free text; null for none",
       examples: ["Oak foam insert for general use."]
-    }).pipe(nullAsNone({ description: "What the item is, in a sentence or two; null when the file gives none" })),
+    }).pipe(
+      nullAsNone({ description: "What the item is, in a sentence or two; null when the file gives none" }),
+      S.annotateKey(aboutProperty("inv:description"))
+    ),
     category: Category.annotateKey({
       description:
         "What kind of stock the item is: one of raw-materials, components, finished-goods, packaging, supplies",
       messageMissingKey: "Choose the category."
-    }),
+    }).pipe(S.annotateKey(aboutProperty("inv:itemCategory"))),
     uom: Uom.annotateKey({
       description: "The unit the item is counted and costed in: EA (each), BX (box), KG, M or L",
       messageMissingKey: "Choose the unit of measure."
-    }),
+    }).pipe(S.annotateKey(aboutProperty("inv:baseUnit"))),
     unitCost: UnitCost.annotateKey({
       description: "The cost of one unit in US dollars, a decimal string read from the digits, up to 4 decimals"
-    }),
+    }).pipe(
+      S.annotateKey(
+        aboutPath([
+          { property: "inv:costOf", node: "inv:CostObservation", reverse: true },
+          { property: "inv:costAmount", node: "inv:MoneyAmount" },
+          { property: "inv:minorUnits" }
+        ])
+      )
+    ),
     quantityOnHand: Count.annotateKey({
       description: "How many are in stock; 0 when the file gives none",
       examples: [3845]
-    }),
+    }).pipe(
+      S.annotateKey(
+        aboutPath([
+          { property: "inv:forItem", node: "inv:StockPosition", reverse: true },
+          { property: "inv:hasMeasure", node: "inv:InventoryMeasure" },
+          { property: "inv:hasQuantity", node: "inv:QuantityValue" },
+          { property: "inv:numericValue" }
+        ])
+      )
+    ),
     reorderPoint: ReorderAtCount.pipe(
-      nullAsNone({ description: "Reorder when the quantity on hand falls to this number; null when nobody set one" })
+      nullAsNone({ description: "Reorder when the quantity on hand falls to this number; null when nobody set one" }),
+      S.annotateKey(
+        aboutPath([{ property: "inv:reorderPoint", node: "inv:QuantityValue" }, { property: "inv:numericValue" }])
+      )
     ),
     // Whether the item is in use; active when the file does not say.
-    stocking: Stocking,
+    stocking: Stocking.pipe(S.annotateKey(aboutProperty("inv:lifecycleState"))),
     lotTracked: S.Boolean.annotateKey({
       description: "Whether stock is tracked by lot; false when the file does not say"
-    }),
+    }).pipe(S.annotateKey(aboutProperty("inv:trackingMethod"))),
     // Checked on what code holds, so a write of other tags is refused; read through `eachTagOnce`.
     tags: S.Array(TagAsStored)
       .pipe(
@@ -155,20 +194,42 @@ export class ItemFields extends S.Opaque<ItemFields, { readonly brand: unique sy
           eachTagOnce
         )
       )
-      .annotateKey({ description: "Words the item is filed under; the file writes them in one cell with | between" }),
+      .annotateKey({ description: "Words the item is filed under; the file writes them in one cell with | between" })
+      .pipe(S.annotateKey(aboutProperty("inv:taggedWith"))),
     firstReceivedOn: IsoDate.pipe(
       nullAsNone({ description: "The day the item first came into stock, as year-month-day; null when not known" }),
       S.flip,
       S.annotateKey({ examples: ["2019-03-18"] }),
-      S.flip
+      S.flip,
+      S.annotateKey(aboutProperty("inv:firstReceivedOn"))
     ),
     dimensions: Dimensions.pipe(
-      nullAsNone({ description: "The item's length, width and height with their unit, all together; null for none" })
+      nullAsNone({ description: "The item's length, width and height with their unit, all together; null for none" }),
+      S.annotateKey(
+        aboutPath([{ property: "inv:length", node: "inv:QuantityValue" }, { property: "inv:numericValue" }])
+      )
     ),
-    vendors: S.Array(Vendor).check(S.isMaxLength(3)).annotate({ description: "Up to three vendors" }).annotateKey({
-      description: "Who the item can be bought from: up to three, at most one of them preferred; empty for none"
+    vendors: S.Array(Vendor)
+      .check(S.isMaxLength(3))
+      .annotate({ description: "Up to three vendors" })
+      .annotateKey({
+        description: "Who the item can be bought from: up to three, at most one of them preferred; empty for none"
+      })
+      .pipe(
+        S.annotateKey(
+          aboutPath([
+            { property: "inv:offeredItem", node: "inv:VendorItem", reverse: true },
+            { property: "inv:vendorName" }
+          ])
+        )
+      )
+  }).pipe(
+    $I.annotate("ItemFields", {
+      ...aboutClass("inv:InventoryItemSpecification"),
+      fieldsOnly: true,
+      description: "What one item needs before it can be stored"
     })
-  }).pipe($I.annotate("ItemFields", { description: "What one item needs before it can be stored" }))
+  )
 ) {
   /** An item as it is written: its fields, with at most one preferred vendor. Encoding refuses any other. */
   static readonly toWrite = ItemFields.check(onePreferredAtMost)

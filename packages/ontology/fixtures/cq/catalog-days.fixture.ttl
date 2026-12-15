@@ -1,0 +1,6 @@
+@prefix inv: <https://example.org/inventory-import/ontology/> .
+@prefix f: <https://example.org/inventory-import/fixture/catalog/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Calendar-day literals are outside the OWL 2 DL datatype map.
+f:crate inv:discontinuedOn "2025-02-26"^^xsd:date .
