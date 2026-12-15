@@ -95,20 +95,38 @@ const forwarded = (checker: ts.TypeChecker) => (root: string) => (source: ts.Sou
   })
 }
 
-// Include unchanged readers of a changed alias even if its new declaration is elsewhere.
-const importsChanged = (checker: ts.TypeChecker) => (changed: HashSet.HashSet<string>) => (source: ts.SourceFile) =>
-  A.some(source.statements, (node) => {
-    if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) return false
-    if (node.moduleSpecifier === undefined) return false
+const dependencies = (checker: ts.TypeChecker) => (source: ts.SourceFile) =>
+  A.flatMap(source.statements, (node) => {
+    if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) return []
+    if (node.moduleSpecifier === undefined) return []
     const symbol = checker.getSymbolAtLocation(node.moduleSpecifier)
-    return A.some(symbol?.declarations ?? [], (declaration) =>
-      HashSet.has(changed, declaration.getSourceFile().fileName)
-    )
+    return A.map(symbol?.declarations ?? [], (declaration) => ({
+      target: declaration.getSourceFile().fileName,
+      reader: source.fileName
+    }))
   })
+
+// Follow reverse edges only within this owner. A visited file never re-enters the
+// frontier, even when a barrel exports the schema that imports it.
+const affectedReaders =
+  (checker: ts.TypeChecker) => (changed: HashSet.HashSet<string>) => (read: ReadonlyArray<Reading>) => {
+    if (HashSet.size(changed) === 0) return changed
+    const readers = A.groupBy(
+      A.flatMap(read, ({ sourceFile }) => dependencies(checker)(sourceFile)),
+      (edge) => edge.target
+    )
+    let seen = changed
+    let frontier = A.fromIterable(changed)
+    while (A.isArrayNonEmpty(frontier)) {
+      const next = A.flatMap(frontier, (file) => A.map(readers[file] ?? [], (edge) => edge.reader))
+      frontier = A.dedupe(A.filter(next, (file) => !HashSet.has(seen, file)))
+      seen = HashSet.union(seen, HashSet.fromIterable(frontier))
+    }
+    return seen
+  }
 
 interface Reading extends Pick<ReturnType<typeof readSource>, "apis" | "module"> {
   readonly file: string
-  readonly affected: boolean
   readonly sourceFile: ts.SourceFile
   readonly moduleName: string
   readonly required: boolean
@@ -117,15 +135,7 @@ interface Reading extends Pick<ReturnType<typeof readSource>, "apis" | "module">
 }
 
 interface Batch extends ReturnType<typeof companionInventory> {
-  readonly files: ReadonlyArray<Omit<Reading, "sourceFile"> & { readonly owner: string }>
-}
-
-const selection = (group: Group) => (checker: ts.TypeChecker) => (root: string) => (source: ts.SourceFile) => {
-  const touched = HashSet.has(group.changed, source.fileName)
-  return {
-    affected: touched || (HashSet.size(group.changed) > 0 && importsChanged(checker)(group.changed)(source)),
-    forwards: group.review || touched ? forwarded(checker)(root)(source) : []
-  }
+  readonly files: ReadonlyArray<Omit<Reading, "sourceFile"> & { readonly owner: string; readonly affected: boolean }>
 }
 
 const readGroup = Effect.fn("Docs.inventoryGroup")(function* (group: Group): Effect.fn.Return<Batch, RepoError, Repo> {
@@ -152,7 +162,10 @@ const readGroup = Effect.fn("Docs.inventoryGroup")(function* (group: Group): Eff
         : { blocks: [], errors: [] }
       if (A.isReadonlyArrayNonEmpty(errors)) return yield* refuse(file)(A.join(errors, "\n"))
       return {
-        ...selection(group)(checker)(repo.root)(sourceFile),
+        forwards:
+          group.review || HashSet.has(group.changed, sourceFile.fileName)
+            ? forwarded(checker)(repo.root)(sourceFile)
+            : [],
         sourceFile,
         apis,
         file,
@@ -164,11 +177,16 @@ const readGroup = Effect.fn("Docs.inventoryGroup")(function* (group: Group): Eff
     }),
     { concurrency: 1 }
   )
+  const affected = affectedReaders(checker)(group.changed)(read)
   const companions = companionInventory({ checker, sources: read })
   return {
     directions: companions.directions,
     diagnostics: A.map(companions.diagnostics, (item) => ({ ...item, file: repo.relative(item.file, repo.root) })),
-    files: A.map(read, ({ sourceFile: _sourceFile, ...entry }) => ({ ...entry, owner: group.dir }))
+    files: A.map(read, ({ sourceFile, ...entry }) => ({
+      ...entry,
+      owner: group.dir,
+      affected: HashSet.has(affected, sourceFile.fileName)
+    }))
   }
 })
 

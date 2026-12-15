@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
 
@@ -18,9 +19,11 @@ import { vi } from "vitest"
 import { Repo } from "../src/Repo.service.ts"
 import { checkChanged } from "../src/commands/Check/CheckChanged.command.ts"
 import { checkCompanions } from "../src/commands/Laws/DocCompanionLinks.task.ts"
-import { documentationLaw } from "../src/commands/Laws/DocLaw.task.ts"
+import { documentationLaw, documentationLedgers } from "../src/commands/Laws/DocLaw.task.ts"
 import { firstStageTree } from "./support/firstStage.ts"
 import { inGitTree, json } from "./support/tree.ts"
+
+const containsText = (text: string) => (line: unknown) => P.isString(line) && Str.includes(text)(line)
 
 const reader = "packages/fixture/src/Account.ts"
 const target = "packages/fixture/src/Target.ts"
@@ -52,7 +55,8 @@ export declare namespace Account {
 const tree = {
   "packages/fixture/package.json": json({ name: "@fixture/docs", type: "module", scripts: { "docs:model": "model" } }),
   "packages/fixture/tsconfig.json": config,
-  [reader]: source("./Target"),
+  [reader]: source("./Relay"),
+  "packages/fixture/src/Relay.ts": "export type { Input } from './Target'",
   [target]: "export declare namespace Input { export type Encoded = string }"
 }
 
@@ -113,6 +117,20 @@ describe("companion link callers", () => {
 })
 
 layer(TestConsole.layer)("companion diagnostics through the commands", (it) => {
+  it.effect("reports unavailable advisory evidence after strict findings pass", () =>
+    inGitTree(
+      {
+        ...tree,
+        "packages/fixture/test/Broken.ts": "export const broken =",
+        "packages/fixture/.data/docs/doc-links.json": json({ files: [reader, target], places: [] })
+      },
+      Effect.gen(function* () {
+        yield* documentationLedgers({ law: O.some("doc-links"), list: false })
+        expect(A.some(yield* TestConsole.warnLines, containsText("doc-links companions unavailable"))).toBe(true)
+      })
+    )
+  )
+
   it.effect("prints the same location, direction and target for a changed reader and a workspace run", () =>
     inGitTree(
       {
@@ -128,7 +146,7 @@ layer(TestConsole.layer)("companion diagnostics through the commands", (it) => {
         const bin = repo.join(repo.root, "bin")
         expect((yield* repo.run("chmod", ["+x", repo.join(bin, "turbo")])).code).toBe(0)
         const path = yield* Config.String("PATH")
-        const lines = Effect.map(TestConsole.logLines, A.filter(Str.includes("missing-companion-link")))
+        const lines = Effect.map(TestConsole.logLines, A.filter(containsText("missing-companion-link")))
         yield* Effect.acquireUseRelease(
           Effect.sync(() => {
             vi.stubEnv("PATH", `${bin}:${path}`)

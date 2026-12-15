@@ -151,4 +151,9 @@ export const changedCompanions = (paths: ReadonlyArray<string>) => {
  *
  * @category programs
  */
-export const workspaceCompanions = (list: boolean) => report({ changed: O.none(), list })
+export const workspaceCompanions = (list: boolean) =>
+  report({ changed: O.none(), list }).pipe(
+    Effect.catchTag("RepoError", (error) =>
+      Console.warn(`doc-links companions unavailable at ${error.path}: ${error.message} (advisory).`)
+    )
+  )
