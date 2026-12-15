@@ -1,0 +1,63 @@
+---
+type: History
+title: What each pilot can detect
+description: Workflow and catalog counterexamples, the checks that see them, the inputs they depend on and the limits of the two service comparisons.
+---
+
+# What each pilot can detect
+
+[Steps 1 and 3](../PLAN.md) start from the repository at `a479aec052`. The checks below run from
+the root. The last column identifies inputs to track beyond the test itself. Both pilots also depend
+on the test runner, its configuration, the lockfile and the code those inputs load.
+
+| Risk and failing example | Check | Kind and limit | Inputs |
+| --- | --- | --- | --- |
+| A save accepts Held when the only edge into it leaves Approved, an ending state. | `bun run --cwd packages/foundation/modeling/workflow test WorkflowAgreement.test.ts CheckDefinition.test.ts` | Examples compare the graph check with the reducer, including an alternative route to Held. | Definition schema, graph walk, reducer, snapshot |
+| A refused or malformed event poisons the next valid submission. An accepted transition records its destination as its origin. | `bun run --cwd packages/foundation/modeling/workflow test` | The runner trace checks exact observations. The reducer properties sample inputs. Two runners can share a reducer defect, so the suite also asserts the ordered history directly. | Event decoder, guards, runner keys, reducer, snapshot, workflow engine |
+| Resume repeats an action after a defect. | `bun run --cwd packages/foundation/modeling/workflow test EngineRunner.test.ts` | Engine journal examples check failure and execution count. The memory runner exposes no journal to resume. | Activity names, journal, engine registration, action execution |
+| The aggregate lets an import reopen before the walk completes. | `bun run --cwd packages/catalog/domain prove Import.prove.test.ts` | The prover checks the aggregate's command paths. It cannot establish D1 atomicity or that the projection has caught up. | Import aggregate, command guards, event folds, prover |
+| The model has removed its 155 items while D1 still holds 155. A read loses an intervening edit, duplicates Activity or reopens too soon. | `bun run --cwd apps/inventory test:slow TakeBackCutOff.slow.test.ts` | Recovery examples cover the split between writes, the changed SKU and reopen. They do not cover every interruption inside the walk. | Import handlers and model, take-back walk, D1 batch, migrations, sample and read models |
+| A retry under one command returns a replacement plan or exposes another organization's plan. | `bun run --cwd apps/inventory test:slow ConfirmPlanStore.slow.test.ts` | Direct comparison plus existing race, expiry and large-plan examples on both implementations. | Confirm plan values, memory and D1 stores, migrations, test database |
+
+## What the older checks missed
+
+At [the original workflow revision](https://github.com/beep-effect/inventory-import/commit/8f1e51a77337c2b7ad633904dd456b571e2709d9)
+the terminal edge and corrected submission exposed real discrepancies. Writing the destination into
+the history's origin survived the old tests. The ordered history example caught it in
+[the workflow repair](https://github.com/beep-effect/inventory-import/pull/1877).
+
+The [writer and walk trial](../../../explorations/verification-ladder/research/02-trial-1-a-quint-model-replayed-on-the-writer.md)
+ran the two deleted waits against the original checks in
+[the writer PR](https://github.com/beep-effect/inventory-import/pull/1521) and
+[the walk PR](https://github.com/beep-effect/inventory-import/pull/1522). Both passed those checks.
+Bounded trace replay caught the missing waits. At `243c19a9d` the
+[interruption trial](../../../explorations/verification-ladder/research/05-trial-4-a-take-back-stopped-midway.md)
+split D1's batch and observed a recorded take-back with all 155 items left. A second press could not
+repair it. The [subsequent readback](../../take-back-agreement/history/2026-12-10-an-import-in-the-split.md)
+at `6fd3a4c64` documents the distinct, recoverable gap between the model and D1. Those observations
+belong to their recorded revisions. They do not certify the current tree.
+
+## Replaying the comparisons
+
+The [comparison](../../../packages/foundation/testing/layer-tests/src/FirstDivergence.ts) in
+`cfa918ac6d` reports the first unequal operation, including a missing or extra one. Each scenario
+runs with fresh layers. Neither pair permits an observable difference on the shared operations.
+
+- [Workflow](../../../packages/foundation/modeling/workflow/test/WorkflowAgreement.test.ts) submits
+  false, malformed input, true and true again. The first two leave Draft untouched. The third records
+  one Draft to Approved step and one action. The fourth leaves both counts unchanged. Doubling the
+  action in the engine catalog first differs at operation 3, the corrected submission. Substituting
+  the earlier refusal or corrupting only the saved step in the recorded trace also differs at 3.
+  The focused workflow command with `WorkflowAgreement.test.ts` passed five tests locally on this
+  change before rebasing onto `99e850a7ad`.
+- [Confirm plans](../../../apps/inventory/test/server/ConfirmPlanStore.slow.test.ts) delivers the
+  first plan, a duplicate, a conflicting plan, another tenant's plan and a late retry. A planted
+  response that returns the conflicting plan first differs at operation 3 even though both reads
+  are still correct. This control changes the observation only. The clean comparison uses the
+  actual memory store and migrated local D1. Its execution awaits hosted CI.
+
+The [weekly service](../../agent-loop/history/2026-12-15-weekly-rework-budget.md) reported at most
+69 distinct sessions over 13 days before rework. The fourteen-day span could not qualify and the
+service skipped 196 linked merges. No qualifying prediction or settlement follows from that run.
+The [partial pressure report](../../back-pressure/history/2026-12-14-step-0-week-so-far.md) ends
+before the December 17 cutoff and has gaps in the edit record. Neither observation closes a window.
