@@ -14,13 +14,14 @@ it("8. gives each case its own words and distinguishes an unavailable probe", as
   const { englishAuthorship } = await import("../src/Authorship.catalog.ts")
   const { englishCorrection } = await import("../src/Correction.catalog.ts")
   const { englishProbeAnswer } = await import("../src/ProbeAnswer.catalog.ts")
+  const { Reason } = await import("../src/values/Reason.value.ts")
   const words = [
-    englishReason({ _tag: "WaitsOnPullRequest", number: 704 }),
-    englishReason({ _tag: "WaitsOnGoal", goal: "forms" }),
-    englishReason({ _tag: "WaitsOnStep", goal: "forms", step: 7 }),
-    englishReason({ _tag: "WaitsOnDecision", decision: "review" }),
-    englishReason({ _tag: "CheckFailing", check: "build" }),
-    englishReason({ _tag: "WaitsOnBenjamin" }),
+    englishReason(Reason.cases.WaitsOnPullRequest.make({ number: 704 })),
+    englishReason(Reason.cases.WaitsOnGoal.make({ goal: "forms" })),
+    englishReason(Reason.cases.WaitsOnStep.make({ goal: "forms", step: 7 })),
+    englishReason(Reason.cases.WaitsOnDecision.make({ decision: "review" })),
+    englishReason(Reason.cases.CheckFailing.make({ check: "build" })),
+    englishReason(Reason.cases.WaitsOnBenjamin.make({})),
     englishReturnReason("EvidenceDoesNotSay"),
     englishReturnReason("WrongStep"),
     englishReturnReason("WrongStart"),

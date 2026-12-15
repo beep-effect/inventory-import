@@ -1762,6 +1762,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@inventory/kernel": "workspace:*",
         "@inventory/knowledge-contract": "workspace:*",
         "effect": "catalog:",
       },

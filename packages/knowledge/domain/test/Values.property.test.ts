@@ -24,19 +24,25 @@ it("2. identifies a numbered step of a goal", async () => {
 
 it("3. requires support and keeps claims open ended with only two claimable states", async () => {
   const { Proposal } = await import("../src/WorkItem/values/Proposal.value.ts")
+  const { Reason } = await import("@inventory/knowledge-contract/values/Reason.value")
+  const { Pointer } = await import("@inventory/knowledge-contract/values/Pointer.value")
+  const { Proposer } = await import("../src/WorkItem/values/Proposer.value.ts")
+  const { MemberId } = await import("@inventory/kernel/Ids")
   const decode = S.decodeUnknownResult(Proposal)
   const claim = {
     proposalId: "p1",
     item,
     state: "Blocked",
-    reason: { _tag: "WaitsOnPullRequest", number: 704 },
+    reason: Reason.cases.WaitsOnPullRequest.make({ number: 704 }),
     validFrom: instant,
     head: 0,
     probes: [],
     submittedAt: instant,
     digest: "a".repeat(64),
-    proposer: { _tag: "Person", memberId: "reviewer" },
-    support: [{ pointer: { _tag: "PullRequest", number: 704, head: "b".repeat(40) }, authorship: "Independent" }]
+    proposer: Proposer.cases.Person.make({ memberId: MemberId.make("reviewer") }),
+    support: [
+      { pointer: Pointer.cases.PullRequest.make({ number: 704, head: "b".repeat(40) }), authorship: "Independent" }
+    ]
   }
   expect(Result.isSuccess(decode(claim))).toBe(true)
   expect(Result.isSuccess(decode({ ...claim, state: "Cleared" }))).toBe(true)
@@ -65,7 +71,7 @@ it("5. counts Unicode code points and requires a forward span", async () => {
 
 it("6. generates and round-trips the public values and refuses unknown reasons", async () => {
   const { Reason } = await import("@inventory/knowledge-contract/values/Reason.value")
-  expect(Result.isFailure(S.decodeUnknownResult(Reason)({ _tag: "SomethingElse" }))).toBe(true)
+  expect(Result.isFailure(S.decodeUnknownResult(S.fromJsonString(Reason))('{"_tag":"SomethingElse"}'))).toBe(true)
   const schemas = [
     (await import("@inventory/knowledge-contract/values/WorkItemRef.value")).WorkItemRef,
     Reason,
