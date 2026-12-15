@@ -8,6 +8,7 @@ import { createRequire } from "node:module"
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -195,7 +196,10 @@ export const identityLaw = Effect.fn("Identity.check")(function* (flags: {
           )
         })
         const fixes = exists && write ? yield* applyFixes() : []
-        const edited = A.getSomes(A.map(fixes, (fix) => fix.edited))
+        const edited = A.filterMap(
+          fixes,
+          Filter.fromPredicateOption((fix) => fix.edited)
+        )
         const formatError = yield* formatEdited(edited)
         if (O.isSome(formatError)) return Result.fail(formatError.value)
         const scanned = yield* Effect.forEach(
@@ -226,7 +230,10 @@ export const identityLaw = Effect.fn("Identity.check")(function* (flags: {
           }),
           { concurrency: 1 }
         )
-        const fresh = A.getSomes(A.map(scanned, (one) => one.fresh))
+        const fresh = A.filterMap(
+          scanned,
+          Filter.fromPredicateOption((one) => one.fresh)
+        )
         const read = readPackage({ package: pkg, files: fresh })
         const lines = A.flatten([
           A.flatMap(fixes, (fix) => fix.lines),
@@ -235,10 +242,7 @@ export const identityLaw = Effect.fn("Identity.check")(function* (flags: {
         ])
         const census = (): Line => {
           const declarations = A.filter(read.declarations, (one) => one.covered)
-          const nominal = A.filter(
-            declarations,
-            (one) => !DeclarationKind.is.Block(one.kind) && one.persistedKey !== true
-          )
+          const nominal = A.filter(declarations, (one) => !DeclarationKind.is.Block(one.kind))
           const counts = A.map(
             ["Literal", "None", "OldComposer"],
             (kind) => A.filter(nominal, (one) => one.naming === kind).length

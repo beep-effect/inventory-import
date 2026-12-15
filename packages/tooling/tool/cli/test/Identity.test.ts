@@ -78,6 +78,28 @@ describe("identity", () => {
     )
 
   it.effect(
+    "rejects a raw persisted key through the normal workspace check",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const lines = yield* inTree(
+        {
+          "packages/sample/package.json": manifest,
+          "packages/sample/src/internal/identity.ts": root,
+          "packages/sample/src/Actor.ts": A.join(
+            [
+              ...head,
+              'import * as Domain from "@alchemy.run/domain"',
+              'class Actor extends Domain.RequestContext<Actor>()("@t/sample/User/Actor", S.String) {}'
+            ],
+            "\n"
+          )
+        },
+        onMain().pipe(Effect.andThen(identityLaw(check)))
+      )
+      expect(A.map(lines, (line) => line.text)).toContainEqual(expect.stringContaining("Actor.ts:5 R5"))
+    })
+  )
+
+  it.effect(
     "checks and counts source in a workspace and its nested CLI without a composer",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* inTree(
@@ -152,7 +174,7 @@ describe("writing identities", () => {
           "packages/sample/package.json": manifest,
           "packages/sample/src/internal/identity.ts": root,
           "packages/sample/src/Clock.ts":
-            'import * as Context from "effect/Context"\nclass Clock extends Context.Service<Clock,{}>()("Clock") {}',
+            'import * as Context from "effect/Context"\nclass Clock extends Context.Service<Clock,{}>()("@t/sample/Clock") {}',
           "packages/sample/test/Row.ts":
             'import { $SampleId } from "../src/internal/identity.ts"\nconst $I = $SampleId.create("Row")\nexport const code = $I.make("Row")\n'
         },
@@ -255,7 +277,7 @@ it.effect(
       },
       onMain().pipe(Effect.andThen(identityLaw({ ...check, census: true })))
     )
-    expect(A.map(lines, (line) => line.text)).toContain("packages/sample\t0\t1\t1\t1\t0")
+    expect(A.map(lines, (line) => line.text)).toContain("packages/sample\t1\t1\t1\t1\t0")
   })
 )
 

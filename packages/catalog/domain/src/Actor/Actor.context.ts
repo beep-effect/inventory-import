@@ -111,6 +111,6 @@ export declare namespace Actor {
  * @category services
  */
 export class CurrentActor extends Domain.RequestContext<CurrentActor>()(
-  "@inventory/catalog-domain/Actor/CurrentActor",
+  $I.requestContext("Actor", "CurrentActor"),
   Actor
 ) {}

@@ -11,10 +11,10 @@ The [specification](SPEC.md) records the request, acceptance checks and four dec
 | # | Step | Status |
 | --- | --- | --- |
 | 1 | Settle ownership, key shapes, shorthand and coverage. Record the compiler probe. | done |
-| 2 | Compare the census with an independent inventory. Trace each constructor to its defining module and identify missed forms, exclusions and foreign keys. | todo |
-| 3 | Add the typed requestContext method and type and runtime tests in the identity package. Pin historical keys in both domains. | todo |
-| 4 | Extend the existing law and repair path, migrate both actors and any uncovered declarations, and update guidance in the same change. | todo |
-| 5 | Run the acceptance checks, record results and remaining exclusions in history, then close through the normal goal process. | todo |
+| 2 | Compare the census with an independent inventory. Trace each constructor to its defining module and identify missed forms, exclusions and foreign keys. | done |
+| 3 | Add the typed requestContext method and type and runtime tests in the identity package. Pin historical keys in both domains. | done |
+| 4 | Extend the existing law and repair path, migrate both actors and any uncovered declarations, and update guidance in the same change. | done |
+| 5 | Run the acceptance checks, record results and remaining exclusions in history, then close through the normal goal process. | doing |
 
 ## Starting evidence and blocker
 

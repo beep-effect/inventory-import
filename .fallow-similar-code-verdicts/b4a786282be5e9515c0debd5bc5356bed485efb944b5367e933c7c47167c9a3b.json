@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b4a786282be5e9515c0debd5bc5356bed485efb944b5367e933c7c47167c9a3b",
+  "review_key": "similar-code:review:v1:b77abd063955817d5b41f337f1384980562792f6342bfc07ad4a7c0dde8e7617",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fixIdentity dispatches the package composer file to fixComposerFile. That helper changes only the package literal and validates the result with readIdentityFile. Applying the general declaration rewrites there would bypass that safeguard."
+}
