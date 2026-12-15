@@ -53,6 +53,19 @@ site Worker and its version previews by immutable Worker ID, with zero allow pol
 to both paths returned HTTP 302 to Cloudflare Access on both the main trial hostname and the active version's
 `93c0e064-` preview hostname. No application HTML or session response was returned to those requests.
 
-A one-time retry was scheduled for 18:40 UTC. Retain the Access restriction while the Worker exists. After
-deletion, remove the trial Access application, reconcile the original Alchemy state and verify the saved removal
-receipt before reusing the stage.
+### Cloudflare support case 02491507
+
+At 18:40:23 UTC the retry confirmed the original Worker ID and active version before requesting deletion by ID.
+Cloudflare again returned HTTP 500 with code 10013 (Ray ID `a6a793918f749181-MSP`). Access still covered
+the Worker and its version previews with zero allow policies. Both hosts redirected anonymous requests to
+the application and the session API to Access.
+
+Following [Benjamin's decision to open a case](https://github.com/beep-effect/inventory-import/blob/fffd189f2921c5d726bb62a785d4369318097a46/goals/better-auth-plugins/decisions/2026-12-15-a-support-case-is-opened-for-the-stuck-stage-worker.md),
+we filed [Cloudflare case 02491507](https://www.support.cloudflare.com/s/case/500j2000003fycqAAA/workers-api-10013-error-prevents-deleting-stuck-worker)
+on the preview account at priority P3. The portal showed `New` at 18:48 UTC. The case asks Cloudflare to remove
+only the stuck trial Worker or repair the deletion failure. It includes three deletion Ray IDs and the failure
+to disable the workers.dev route. No billing changes were requested or made.
+
+Keep the Access restriction and Alchemy state intact pending Cloudflare's reply. Before reusing the hostname,
+confirm the original Worker is gone, remove only the trial Access application, reconcile the original Alchemy
+state and run `trial-removed` with the saved receipt.
