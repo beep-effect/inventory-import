@@ -32,6 +32,7 @@ import { activity } from "@inventory/access-host/Activity.table"
 import { member } from "@inventory/access-host/Member.table"
 import { organization } from "@inventory/access-host/Organization.table"
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
@@ -499,6 +500,16 @@ export const DraftStoreD1 = Layer.effect(
         }
       },
       storageRefused({ step: "DraftStore.compared", during: "Read" })
+    )
+
+    // The same items `compared` reads the fields of, whole: a confirm names an item by its id and revision.
+    const stored: DraftStoreShape["stored"] = Effect.fn("DraftStore.stored")(
+      function* (importId: ImportKey): Effect.fn.Return<ReadonlyArray<StoredItem>, ScopeError | StorageUnavailable> {
+        const scope = yield* findScope(importId)
+        if (O.isNone(scope)) return []
+        return yield* imports.items(scope.value.organizationId)
+      },
+      storageRefused({ step: "DraftStore.stored", during: "Read" })
     )
 
     const historyOf = (r: { readonly organizationId: string; readonly importId: string; readonly by: string }) =>
@@ -1046,6 +1057,6 @@ export const DraftStoreD1 = Layer.effect(
       storageRefused({ step: "DraftStore.write", during: "Write" })
     )
 
-    return DraftStore.of({ organizationOf, facts, compared, read, write, mySteps, undoLevel })
+    return DraftStore.of({ organizationOf, facts, compared, stored, read, write, mySteps, undoLevel })
   })
 ).pipe(Layer.provide(Layer.merge(ImportStoreD1, SuggestionStoreD1)), Layer.provide(Drizzle.layer))

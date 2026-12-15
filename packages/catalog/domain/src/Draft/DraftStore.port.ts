@@ -15,6 +15,7 @@ import type * as Effect from "effect/Effect"
 import type * as O from "effect/Option"
 
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -171,6 +172,11 @@ export interface DraftStoreShape {
     readonly importId: ImportKey
     readonly staging?: O.Option<Pick<ImportStaged.Event, "organizationId" | "by">>
   }) => Effect.Effect<DraftCompared, StorageUnavailable>
+  /**
+   * The stored items the import's review is compared against, as stored now, each with its id and revision: what a
+   * confirm would replace or skip, which the confirm's digest names. None for an import the store does not hold.
+   */
+  readonly stored: (importId: ImportKey) => Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
   /** What is written of the import: its start, rows, take-backs and place. */
   readonly read: (importId: ImportKey) => Effect.Effect<DraftRead, StorageUnavailable>
   /**

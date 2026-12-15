@@ -1,7 +1,8 @@
 /**
  * The Review step's confirm, wired to the import's read and to the server, without the screen: the one request a press
- * sends (the revision the screen holds and nothing else), what holds the button back when the server does not make it,
- * and what a made confirm does.
+ * sends (the revision the screen holds and nothing else), the press it names (the one the model's read of the review
+ * holds, never the import's view's), what holds the button back when the server does not make it, and what a made
+ * confirm does.
  *
  * @packageDocumentation
  */
@@ -9,25 +10,32 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
+import type * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Atom from "effect/reactivity/Atom"
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
 import type { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { AcceptsTakenBack, AlreadyImported, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
+import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import type { HeldBack } from "@inventory/catalog-web/Draft/values/HeldBack.value"
 import { importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
+import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import {
   confirmHeldBackOf,
   confirmOnScreenOf,
@@ -35,9 +43,11 @@ import {
   pressConfirmOf
 } from "@inventory/catalog-web/Review/ReviewConfirm.atoms"
 import { settle, testTime } from "@inventory/client/TestWorld"
-import type { Member } from "@inventory/kernel/Member"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
 
 import { importNo, registryOnTime, registryStart, viewAt } from "../support/catalog.ts"
+import { modelWorld } from "../support/modelWorld.ts"
 import { memberOf, memberStart } from "../support/session.ts"
 
 // The page: where the person is taken, and what is said to them.
@@ -83,6 +93,29 @@ type Refusal = DraftMoved | AcceptsTakenBack | AlreadyImported
 
 const dana = memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" })
 
+type MemberClient = Context.Service.Shape<typeof CatalogMemberApi.Client>
+type ReviewCall = MemberClient["ImportReview"]
+
+/** Dana as the catalog's model holds her: who stages the import and reads its review. */
+const owner = Member.make({
+  id: MemberId.make("mem_dana"),
+  name: "Dana Whitfield",
+  role: "editor",
+  organizationId: OrganizationId.make("org_prairie"),
+  organizationName: "Prairie"
+})
+
+/** The file the model's import is staged from. */
+const table = StagedTable.make({
+  fileName: "items.csv",
+  kind: "Csv",
+  sheet: O.none(),
+  headerRowNumber: 1,
+  columns: [{ index: 0, letter: "A", label: "SKU" }],
+  rows: [{ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] }],
+  notes: []
+})
+
 /** What a test holds of its world: the registry, the requests the server was sent, and the person's moves. */
 interface World {
   readonly registry: AtomRegistry.AtomRegistry
@@ -106,9 +139,14 @@ interface World {
 /**
  * A server for one import, with Dana signed in, on the clock of the `it.effect` test that asks for it: every request
  * answers only when the test says so, and is kept as it was sent. The Review step is drawn (`confirmOnScreenOf`
- * mounted) on the import at revision 10.
+ * mounted) on the import at revision 10. The model's reads are asked of `model`; with none, the page asks the model
+ * nothing and holds no read of the review.
  */
-const world = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<World, never, Scope.Scope> {
+const worldOver = Effect.fnUntraced(function* (input: {
+  readonly id: ImportId
+  readonly model: O.Option<MemberClient>
+}): Effect.fn.Return<World, never, Scope.Scope> {
+  const { id } = input
   const time = yield* testTime
   const signedIn = Atom.make<O.Option<Member>>(dana).pipe(Atom.keepAlive)
   // True while who is signed in is being asked again: a press waits for the answer.
@@ -124,6 +162,7 @@ const world = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<World
     time,
     signedIn: O.some(signedIn),
     asked: O.some(asked),
+    model: input.model,
     endpoints: {
       imports: {
         get: () => {
@@ -167,6 +206,9 @@ const world = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<World
   }
 })
 
+/** A page with no model: no read of the review is held. */
+const world = (id: ImportId) => worldOver({ id, model: O.none() })
+
 describe("the review's confirm", () => {
   it.effect(
     "names the revision the screen holds and carries nothing else, as a new press, kept past the page",
@@ -182,6 +224,44 @@ describe("the review's confirm", () => {
       t.press()
       yield* settle
       expect(t.confirms.length).toBe(1)
+    })
+  )
+
+  it.effect(
+    "names the press of the model's read of the review, never the one the import's view holds",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      const id = importNo(68)
+      const model = yield* modelWorld({ importId: id, table, owner, members: [owner] })
+      const member = yield* model.memberAs(owner)
+      // The model's own read, with a press a test can tell from every other laid on it.
+      const named = PressPicture.make({ seen: 7, shown: "the review's digest" })
+      const review: ReviewCall = (...args: Parameters<ReviewCall>) =>
+        Effect.map(member.ImportReview(...args), (read) => Struct.assign(read, { press: named }))
+      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }) })
+      // The view the screen holds names another press: the confirm does not send it.
+      const viewed = PressPicture.make({ seen: 3, shown: "the view's digest" })
+      t.registry.set(importViewOf(id), t.atRevision({ revision: 10, press: O.some(viewed) }))
+      t.registry.mount(importReviewOf(id))
+      yield* AtomRegistry.getResult(t.registry, importReviewOf(id), { suspendOnWaiting: true }).pipe(Effect.orDie)
+      yield* settle
+      t.press()
+      yield* settle
+      const first = yield* Effect.fromOption(A.head(t.confirms))
+      expect([first.payload.seen, first.payload.shown, first.payload.revision]).toEqual([7, "the review's digest", 10])
+    })
+  )
+
+  it.effect(
+    "with no read of the review held, names no press, whatever the import's view holds",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      const id = importNo(69)
+      const t = yield* world(id)
+      const viewed = PressPicture.make({ seen: 3, shown: "the view's digest" })
+      t.registry.set(importViewOf(id), t.atRevision({ revision: 10, press: O.some(viewed) }))
+      t.press()
+      yield* settle
+      const first = yield* Effect.fromOption(A.head(t.confirms))
+      expect([first.payload.seen, first.payload.shown]).toEqual([0, ""])
     })
   )
 
