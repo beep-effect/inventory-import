@@ -938,17 +938,18 @@ export const subdomainSaid = (answer: Answered.Encoded): Result.Result<string, s
   )
 
 const checkPreviewPermissions = Effect.fn("InfraSetup.checkPreviewPermissions")(function* (
-  tokenId: CloudflareId
+  tokenId: CloudflareId,
+  required: ReadonlyArray<string>
 ): Effect.fn.Return<void, RepoError | SetupStopped, Workstation> {
   const workstation = yield* Workstation
-  const needs = A.join(previewTokenNeeds, ", ")
+  const needs = A.join(required, ", ")
   const getCall = `cf accounts tokens get ${tokenId}`
   const permitted = yield* heard(Permitted, { call: asPreviews(getCall), what: `\`${getCall}\`` })
   const lacking = Result.map(permitted, (token) => {
     const allowed = A.flatMap(token.policies, (policy) =>
       PolicyEffect.is.allow(policy.effect) ? A.map(policy.permission_groups, (group) => group.name) : []
     )
-    return A.filter(previewTokenNeeds, (need) => !A.contains(allowed, need))
+    return A.filter(required, (need) => !A.contains(allowed, need))
   })
   if (Result.isSuccess(lacking) && !A.isReadonlyArrayNonEmpty(lacking.success)) {
     yield* workstation.say(`Cloudflare: the previews' token is active and allows what a deploy needs (${needs}).`)
@@ -971,7 +972,9 @@ const checkPreviewPermissions = Effect.fn("InfraSetup.checkPreviewPermissions")(
  * subdomain the state store needs, said before anything is made with it. A token that cannot show its own
  * permissions, or lacks one, is his to go on with or not; an account with no subdomain stops the run.
  */
-const tokenChecked = Effect.gen(function* () {
+const tokenChecked = Effect.fn("InfraSetup.tokenChecked")(function* (
+  options: SetupOptions
+): Effect.fn.Return<O.Option<string>, RepoError | SetupStopped, Workstation> {
   const workstation = yield* Workstation
   const verified = yield* heard(Verified, {
     call: asPreviews("cf accounts tokens verify"),
@@ -987,7 +990,10 @@ const tokenChecked = Effect.gen(function* () {
       `cf says the token ${localEnvFile} names for the previews' account is "${verified.success.status}", not active (\`cf accounts tokens verify\`). Check ${previewTokenName} there, or the token in the dashboard. Nothing was changed.`
     )
   }
-  yield* checkPreviewPermissions(verified.success.id)
+  const required = has(options.sizes, "staging")
+    ? A.append(previewTokenNeeds, "Access: Apps and Policies Write")
+    : previewTokenNeeds
+  yield* checkPreviewPermissions(verified.success.id, required)
   const subdomain = yield* heard(SubdomainAnswer, {
     call: subdomainCall,
     what: "Cloudflare's workers.dev subdomain question"
@@ -1392,7 +1398,7 @@ export const setup = Effect.fn("InfraSetup.setup")(function* (
   yield* Effect.forEach(runMap(options.sizes), workstation.say, { concurrency: 1, discard: true })
   // Before the first step, so a token that will not do is said before anything is made with it or beside it.
   const preview = previewByToken
-    ? PreviewAccount.cases.ByToken.make({ subdomain: yield* tokenChecked })
+    ? PreviewAccount.cases.ByToken.make({ subdomain: yield* tokenChecked(options) })
     : PreviewAccount.cases.Unchosen.make({})
   if (has(options.sizes, "staging")) yield* stagingTokenChecked
   const steps = stepsFor(options.sizes)
