@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:45dce1ca72e678074421dadcdf9dd6948cbf53ef145def923f476f859fdb99ce",
+  "review_key": "similar-code:review:v1:8e62af9cc3d79555dbda2bb03ef0147ad00091a9846faa23f4e074195f55e085",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RecordingTracer intercepts attribute writes and forwards them. The telemetry recorder saves span identity, kind and parent at creation."
+}

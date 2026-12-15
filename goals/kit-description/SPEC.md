@@ -2,7 +2,7 @@
 type: Goal
 title: "kit-description"
 description: "One checked ComponentDescription schema (tokens, words, states, accessibility) drawn by the React screen kit first, starting with StatusPill and covering every kit component after ui-sdk-migration."
-status: active
+status: done
 from: explorations/builder-runtime
 ---
 
@@ -31,10 +31,10 @@ Define one checked `ComponentDescription` schema covering design tokens, localiz
 
 ## Acceptance
 
-- [ ] `ComponentDescription` Effect Schema (tokens, words, states, accessibility) and schema validation/conformance tests pass type-check and unit tests.
-- [ ] Proving slice: [StatusPill](../../packages/foundation/ui-system/ui/src/StatusPill.component.tsx) is defined via `ComponentDescription` using [Theme.data.ts](../../packages/foundation/ui-system/ui/src/Theme.data.ts), [theme.css](../../packages/foundation/ui-system/ui/src/theme.css), [ReviewWords.data.ts](../../packages/review/src/Region/ReviewWords.data.ts), and [ImportWords.data.ts](../../packages/catalog/web/src/Import/ImportWords.data.ts), and rendered by the React renderer with parity tests.
-- [ ] Every remaining `@inventory/ui` kit component as left by [`ui-sdk-migration`](../ui-sdk-migration/SPEC.md) is described through `ComponentDescription` and drawn by React with accessibility and test parity preserved.
-- [ ] All checks pass in CI with the closing pull request merged and `bun run beep goals done kit-description` printing `goals/kit-description: complete`.
+- [x] `ComponentDescription` Effect Schema (tokens, words, states, accessibility) and schema validation/conformance tests pass type-check and unit tests.
+- [x] Proving slice: [StatusPill](../../packages/foundation/ui-system/ui/src/StatusPill.component.tsx) is defined via `ComponentDescription` using [Theme.data.ts](../../packages/foundation/ui-system/ui/src/Theme.data.ts), [theme.css](../../packages/foundation/ui-system/ui/src/theme.css), [ReviewWords.data.ts](../../packages/review/src/Region/ReviewWords.data.ts), and [ImportWords.data.ts](../../packages/catalog/web/src/Import/ImportWords.data.ts), and rendered by the React renderer with parity tests.
+- [x] Every remaining `@inventory/ui` kit component as left by [`ui-sdk-migration`](../ui-sdk-migration/SPEC.md) is described through `ComponentDescription` and drawn by React with accessibility and test parity preserved.
+- [x] All checks pass in CI with the closing pull request merged and `bun run beep goals done kit-description` printing `goals/kit-description: complete`.
 
 ## Decisions
 

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a0fdc2076105215e6e3baea72e02f5b57c8baf5056dc36b6f50ea7772d00152d",
+  "review_key": "similar-code:review:v1:94e2be137ebd61a21f93dc5b3cae4c4a2bab720bedeb42994ba0600a4dfa1cff",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both build the same prefix lengths from a zero seed. Each depends on its package's private matching step, so extracting the table alone would split the algorithm."
+}

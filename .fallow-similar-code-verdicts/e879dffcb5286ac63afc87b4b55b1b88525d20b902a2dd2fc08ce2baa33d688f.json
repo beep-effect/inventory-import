@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e879dffcb5286ac63afc87b4b55b1b88525d20b902a2dd2fc08ce2baa33d688f",
+  "review_key": "similar-code:review:v1:a617e06ccaf5921b7e3f0adc3c9beb3507377ddb45e35b14e1f7172bfd881236",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The recorder distinguishes check exit codes, interruptions and stopped runs. The observation helper retains success values and distinguishes dies from failures."
+}
