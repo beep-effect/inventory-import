@@ -34,6 +34,7 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -45,6 +46,7 @@ import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { itemsTakenBack, itemsWritten } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
+import { storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 /** What D1 holds of the one import a test made, counted from its tables. */
@@ -111,9 +113,10 @@ layer(TypedApp)("a take-back whose D1 batch is refused part-way", (it) => {
       | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
-      | HttpClientError,
+      | HttpClientError
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient
+      TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient | ImportStore
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
       const sql = yield* SqlClient.SqlClient
@@ -174,7 +177,7 @@ layer(TypedApp)("a take-back whose D1 batch is refused part-way", (it) => {
         )
       ).toEqual(["items_messy.csv"])
       expect(A.filter(trail, (line) => line.action === "TookBackAnImport")).toHaveLength(0)
-      expect((yield* client.items.list().pipe(marcus)).length).toBe(155)
+      expect((yield* storedItems("org_prairie")).length).toBe(155)
 
       // A read while D1 still refuses: it tries to finish the take-back the model holds, D1 refuses that batch too,
       // and the import is answered as it stands, with nothing written.
@@ -197,7 +200,7 @@ layer(TypedApp)("a take-back whose D1 batch is refused part-way", (it) => {
       ])
       const after = yield* client.activity.recent().pipe(marcus)
       expect(A.filter(after, (line) => line.action === "TookBackAnImport")).toHaveLength(1)
-      expect((yield* client.items.list().pipe(marcus)).length).toBe(0)
+      expect((yield* storedItems("org_prairie")).length).toBe(0)
     })
   )
 })

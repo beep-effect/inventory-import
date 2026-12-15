@@ -44,6 +44,7 @@ import { stage } from "./support/files.ts"
 import { marcus as marcusMember } from "./support/members.ts"
 import { statusOf } from "./support/model.ts"
 import { pressed, removeOf, takeBackOf } from "./support/press.ts"
+import { storedItems } from "./support/stored.ts"
 import { beginUpload, sendChunk } from "./support/upload.ts"
 
 layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it) => {
@@ -69,7 +70,8 @@ layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it)
       | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
-      | HttpClientError,
+      | HttpClientError
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
       TestApiNeeds<"items" | "imports"> | Models | ImportStore
     > {
@@ -102,7 +104,7 @@ layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it)
           })
         })
         .pipe(marcus)
-      const stored = yield* client.items.list().pipe(marcus)
+      const stored = yield* storedItems("org_prairie")
       expect(confirmed.status).toBe("Imported")
       expect(stored.length).toBeGreaterThan(0)
 
@@ -110,7 +112,7 @@ layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it)
         .takeBack({ params: { id: staged.id }, payload: takeBackOf(confirmed) })
         .pipe(marcus)
       expect(back.status).toBe("TakenBack")
-      const left = yield* client.items.list().pipe(marcus)
+      const left = yield* storedItems("org_prairie")
       expect(left).toEqual([])
 
       const reopened = yield* client.imports.reopen({ params: { id: staged.id } }).pipe(marcus)

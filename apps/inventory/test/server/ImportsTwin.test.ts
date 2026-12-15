@@ -78,6 +78,7 @@ import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResul
 import type { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
@@ -102,6 +103,7 @@ import { confirmTwice } from "./support/confirmAgain.ts"
 import { stage } from "./support/files.ts"
 import { marcus } from "./support/members.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
+import { storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId.make("test/model")) }))(
@@ -127,9 +129,10 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         | RequestRejected
         | InternalServerErrorProblem
         | CrossSiteRequest
-        | HttpClientError,
+        | HttpClientError
+        | StorageUnavailable,
         // literal-case: HttpApi group names.
-        TestApiNeeds<"imports" | "items">
+        TestApiNeeds<"imports" | "items"> | ImportStore
       > {
         const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
         const table = yield* stage(new File([messy], "items_messy.csv"))
@@ -200,7 +203,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
             })
           ])
         )
-        const stored = yield* client.items.list()
+        const stored = yield* storedItems(marcus.organizationId)
         expect(stored.length).toBe(155)
         const crateOption = A.findFirst(stored, (item) => item.sku === "XRR-0266")
         assertTrue(O.isSome(crateOption), "expected crate to be present")
@@ -250,7 +253,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         const back = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) })
         const taken = A.filter(back.history, ImportEvent.guards.TakenBack)
         expect(A.map(taken, (event) => [event.removed, event.kept])).toEqual([[155, 0]])
-        const left = yield* client.items.list()
+        const left = yield* storedItems(marcus.organizationId)
         expect([back.status, left.length]).toEqual(["TakenBack", 1])
       })
     )

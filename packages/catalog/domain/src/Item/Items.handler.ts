@@ -18,7 +18,6 @@ import type { Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { ImportStore } from "../Import/ImportStore.port.ts"
 import { ItemCommands } from "./ItemCommands.port.ts"
 import { ItemStore } from "./ItemStore.port.ts"
 import { EditOutcome } from "./values/EditOutcome.value.ts"
@@ -30,18 +29,9 @@ import { EditOutcome } from "./values/EditOutcome.value.ts"
  * @category programs
  */
 export const itemsEndpoints = Effect.gen(function* () {
-  const imports = yield* ImportStore
   const items = yield* ItemStore
   // An edit is told to the catalog's model where the server runs one; without one it writes only what D1 holds.
   const commands = yield* Effect.serviceOption(ItemCommands)
-  const list = Effect.fn("items.list")(function* (): Effect.fn.Return<
-    ReadonlyArray<StoredItem>,
-    StorageUnavailable,
-    CurrentActor
-  > {
-    const actor = yield* CurrentActor
-    return yield* imports.items(actor.organizationId)
-  })
   const page = Effect.fn("items.page")(function* ({
     query
   }: {
@@ -101,5 +91,5 @@ export const itemsEndpoints = Effect.gen(function* () {
         )
     })
   })
-  return { list, page, facets, edit }
+  return { page, facets, edit }
 })

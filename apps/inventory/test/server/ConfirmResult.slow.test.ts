@@ -51,6 +51,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
@@ -66,6 +67,7 @@ import { as, heldStores, testAppOn } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { itemsTakenBack, itemsWritten, statusOf } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
+import { storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 const host = heldStores()
@@ -156,9 +158,9 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
     "the messy sample confirmed stores 155 items; no count until they are written, then counts adding up to 200",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      ConfirmErrors,
+      ConfirmErrors | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"imports" | "items"> | Models | SqlClient.SqlClient | Scope.Scope
+      TestApiNeeds<"imports" | "items"> | Models | SqlClient.SqlClient | Scope.Scope | ImportStore
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
       const marcus = as("mem_marcus")
@@ -181,7 +183,7 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
             .pipe(marcus)
         )
         yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
-        const stored = yield* client.items.list().pipe(as("mem_priya"))
+        const stored = yield* storedItems("org_prairie")
         expect(stored.length).toBe(155)
 
         // With the confirm's receipt: who and when, and no count, while the items' counts are not written.

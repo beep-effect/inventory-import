@@ -43,6 +43,7 @@ import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -57,6 +58,7 @@ import { confirmTwice } from "./support/confirmAgain.ts"
 import { stage } from "./support/files.ts"
 import { recorded } from "./support/model.ts"
 import { pressed, removeOf, takeBackOf } from "./support/press.ts"
+import { storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 layer(TypedApp)("an import of items", (it) => {
@@ -82,9 +84,10 @@ layer(TypedApp)("an import of items", (it) => {
       | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
-      | HttpClientError,
+      | HttpClientError
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items">
+      TestApiNeeds<"activity" | "imports" | "items"> | ImportStore
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
       const marcus = as("mem_marcus")
@@ -141,7 +144,7 @@ layer(TypedApp)("an import of items", (it) => {
       )
 
       // What landed, as any member reads it: nested values decoded, the cost as the digits said.
-      const stored = yield* client.items.list().pipe(as("mem_priya"))
+      const stored = yield* storedItems("org_prairie")
       expect(stored.length).toBe(155)
       const bySku = (sku: string) => {
         const valueOption = A.findFirst(stored, (item) => item.sku === sku)
@@ -214,7 +217,7 @@ layer(TypedApp)("an import of items", (it) => {
       assertTrue(O.isSome(secondResultOption), "expected secondResult to be present")
       const secondResult = secondResultOption.value
       expect([secondResult.created, secondResult.already, secondResult.notImported]).toEqual([1, 155, 44])
-      expect((yield* client.items.list().pipe(marcus)).length).toBe(156)
+      expect((yield* storedItems("org_prairie")).length).toBe(156)
 
       // A file whose row says something else than a stored item: it waits, and only "replace" changes the item.
       const changed = yield* stage(
@@ -245,7 +248,7 @@ layer(TypedApp)("an import of items", (it) => {
       assertTrue(O.isSome(replacedResultOption), "expected replacedResult to be present")
       const replacedResult = replacedResultOption.value
       expect([replacedResult.updated, replacedResult.already, replacedResult.created]).toEqual([1, 24, 0])
-      const after = yield* client.items.list().pipe(marcus)
+      const after = yield* storedItems("org_prairie")
       const insertOption = A.findFirst(after, (item) => item.sku === "SHH-9574")
       assertTrue(O.isSome(insertOption), "expected insert to be present")
       const insert = insertOption.value
@@ -286,7 +289,7 @@ layer(TypedApp)("an import of items", (it) => {
       assertTrue(O.isSome(takenResultOption), "expected takenResult to be present")
       const takenResult = takenResultOption.value
       expect([taken.status, takenResult.takenBack, takenResult.created]).toEqual(["TakenBack", 24, 1])
-      expect((yield* client.items.list().pipe(marcus)).length).toBe(157)
+      expect((yield* storedItems("org_prairie")).length).toBe(157)
     })
   )
 })

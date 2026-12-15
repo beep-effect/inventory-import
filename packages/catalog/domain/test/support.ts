@@ -25,6 +25,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { TakeBackRequest } from "@inventory/catalog-contract/Import/Press.payload"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -34,6 +35,7 @@ import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import type { ItemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -261,4 +263,18 @@ export const nudgeOf = Effect.fnUntraced(function* (input: {
     row: 1,
     part: 0
   })
+})
+
+/**
+ * Every item of the acting member's organization, by SKU, as the import store holds them: what `GET /items` answered
+ * before that read became the catalog's model's `ItemsBySku`.
+ */
+export const storedOfActor = Effect.fn("test.storedOfActor")(function* (): Effect.fn.Return<
+  ReadonlyArray<StoredItem>,
+  StorageUnavailable,
+  CurrentActor | ImportStore
+> {
+  const actor = yield* CurrentActor
+  const store = yield* ImportStore
+  return yield* store.items(actor.organizationId)
 })

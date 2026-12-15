@@ -86,7 +86,19 @@ import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { InstrumentedImports, instrumentedImports } from "./instrumentedImports.ts"
-import { as, confirmPress, dana, elena, fiveLines, marcus, priya, stage, tableOf, takeBackPress } from "./support.ts"
+import {
+  as,
+  confirmPress,
+  dana,
+  elena,
+  fiveLines,
+  marcus,
+  priya,
+  stage,
+  storedOfActor,
+  tableOf,
+  takeBackPress
+} from "./support.ts"
 
 const withCrypto = <A, E>(memory: Layer.Layer<A, E>) => Layer.mergeAll(memory, SecureRandom.layerWebCrypto)
 const App = withCrypto(catalogMemory)
@@ -266,7 +278,7 @@ describe("an import, over the twins", () => {
         expect(directHistory.length).toBe(1)
         const otherHistory = yield* pipe(id, store.history(elena.organizationId))
         expect(otherHistory).toEqual([])
-        const stored = yield* items.list().pipe(as(priya))
+        const stored = yield* storedOfActor().pipe(as(priya))
         expect(A.map(stored, (item) => [item.sku, item.name, BigDecimal.format(item.unitCost), item.revision])).toEqual(
           [
             ["AAA-0001", "Oak Crate", "12.5", 1],
@@ -275,7 +287,7 @@ describe("an import, over the twins", () => {
           ]
         )
         // Another organization sees none of them.
-        const got12 = yield* items.list().pipe(as(elena))
+        const got12 = yield* storedOfActor().pipe(as(elena))
         expect(got12.length).toBe(0)
         yield* refusedAs(
           imports
@@ -289,7 +301,7 @@ describe("an import, over the twins", () => {
             .pipe(as(marcus)),
           AlreadyImported
         )
-        const got13 = yield* items.list().pipe(as(marcus))
+        const got13 = yield* storedOfActor().pipe(as(marcus))
         expect(got13.length).toBe(3)
         const got1 = yield* said("Imported items")
         expect(got1).toEqual(["Marcus Oyelaran: Imported items: Created 3 items from five.csv"])
@@ -304,7 +316,7 @@ describe("an import, over the twins", () => {
         ImportStore | ItemStore | CatalogMemoryRef
       > {
         const items = yield* itemsEndpoints
-        const stored = yield* items.list().pipe(as(marcus))
+        const stored = yield* storedOfActor().pipe(as(marcus))
         const crate = O.getOrThrow(A.findFirst(stored, (item) => item.sku === "AAA-0001"))
         const edit = ItemEdit.make({
           revision: crate.revision,
@@ -366,7 +378,7 @@ describe("an import, over the twins", () => {
           O.some(2),
           1
         ])
-        const got14 = yield* items.list().pipe(as(marcus))
+        const got14 = yield* storedOfActor().pipe(as(marcus))
         expect(A.map(got14, (item) => item.sku)).toEqual(["AAA-0001"])
         yield* imports.takeBack({ params: { id }, payload }).pipe(as(marcus))
         const got3 = yield* said("Took back an import")
@@ -388,8 +400,9 @@ describe("an import, over the twins", () => {
         void,
         | Effect.Error<ReturnType<typeof stage>>
         | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
-        | Effect.Error<ReturnType<Effect.Success<typeof itemsEndpoints>["edit"]>>,
-        Effect.Services<typeof importsEndpoints | typeof itemsEndpoints | typeof stage>
+        | Effect.Error<ReturnType<Effect.Success<typeof itemsEndpoints>["edit"]>>
+        | StorageUnavailable,
+        Effect.Services<typeof importsEndpoints | typeof itemsEndpoints | typeof stage> | ImportStore
       > {
         const imports = yield* importsEndpoints
         const items = yield* itemsEndpoints
@@ -440,7 +453,7 @@ describe("an import, over the twins", () => {
         assertTrue(O.isSome(confirmed.result), "expected confirmed.result to be present")
         expect([confirmed.result.value.created, confirmed.result.value.updated]).toEqual([1, 1])
 
-        const stored = yield* items.list().pipe(as(marcus))
+        const stored = yield* storedOfActor().pipe(as(marcus))
         const replaced = A.findFirst(stored, (item) => item.sku === "AAA-0001")
         const created = A.findFirst(stored, (item) => item.sku === "AAA-0002")
         assertTrue(O.isSome(replaced), "expected replaced to be present")
@@ -802,8 +815,11 @@ layer(App)("stock-only edits", (it) => {
       void,
       | Effect.Error<ReturnType<typeof stage>>
       | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
-      | Effect.Error<ReturnType<Effect.Success<typeof itemsEndpoints>["edit"]>>,
-      Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor> | Effect.Services<typeof itemsEndpoints>
+      | Effect.Error<ReturnType<Effect.Success<typeof itemsEndpoints>["edit"]>>
+      | StorageUnavailable,
+      | Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor>
+      | Effect.Services<typeof itemsEndpoints>
+      | ImportStore
     > {
       const imports = yield* importsEndpoints
       const ready = yield* stage(tableOf({ fileName: "edits.csv", lines: A.take(fiveLines, 1) })).pipe(as(marcus))
@@ -817,7 +833,7 @@ layer(App)("stock-only edits", (it) => {
         })
         .pipe(as(marcus))
       const items = yield* itemsEndpoints
-      const stored = items.list().pipe(as(marcus))
+      const stored = storedOfActor().pipe(as(marcus))
       const before = yield* stored
       const crate = O.getOrThrow(A.findFirst(before, (item) => item.sku === "AAA-0001"))
       const read = Effect.map(stored, (all) => O.getOrThrow(A.findFirst(all, (item) => item.id === crate.id)))
@@ -847,8 +863,11 @@ layer(App)("an item's edit, told to the catalog's model", (it) => {
       | Effect.Error<ReturnType<typeof stage>>
       | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
       | Effect.Error<ReturnType<Effect.Success<typeof itemsEndpoints>["edit"]>>
-      | StoredItem,
-      Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor> | Effect.Services<typeof itemsEndpoints>
+      | StoredItem
+      | StorageUnavailable,
+      | Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor>
+      | Effect.Services<typeof itemsEndpoints>
+      | ImportStore
     > {
       const imports = yield* importsEndpoints
       const ready = yield* stage(tableOf({ fileName: "told.csv", lines: A.take(fiveLines, 1) })).pipe(as(marcus))
@@ -872,7 +891,7 @@ layer(App)("an item's edit, told to the catalog's model", (it) => {
         })
       })
       const items = yield* itemsEndpoints.pipe(Effect.provideService(ItemCommands, recording))
-      const stored = yield* items.list().pipe(as(marcus))
+      const stored = yield* storedOfActor().pipe(as(marcus))
       const crate = O.getOrThrow(A.findFirst(stored, (item) => item.sku === "AAA-0001"))
       const params = { id: crate.id }
       const payload = ItemEdit.make(Struct.assign(crate, { name: "Oak Crate, told" }))
@@ -1056,8 +1075,11 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
       | Effect.Error<ReturnType<typeof stage>>
       | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
       | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["takeBack"]>>
-      | Effect.Error<ReturnType<Effect.Success<typeof itemsEndpoints>["edit"]>>,
-      Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor> | Effect.Services<typeof itemsEndpoints>
+      | Effect.Error<ReturnType<Effect.Success<typeof itemsEndpoints>["edit"]>>
+      | StorageUnavailable,
+      | Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor>
+      | Effect.Services<typeof itemsEndpoints>
+      | ImportStore
     > {
       const imports = yield* importsEndpoints
       const items = yield* itemsEndpoints
@@ -1097,7 +1119,7 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
       )
       const before = yield* takenBackBySku
       expect(before).toEqual({ "AAA-0001": false, "AAA-0002": false })
-      const stock = yield* items.list().pipe(as(marcus))
+      const stock = yield* storedOfActor().pipe(as(marcus))
       const kept = O.getOrThrow(A.findFirst(stock, (item) => item.sku === "AAA-0001"))
       yield* items
         .edit({
@@ -1335,7 +1357,7 @@ describe("a confirm another write overtakes after the handler checked its revisi
         )
         expect(DraftMoved.is(refused) ? refused.revision : refused).toBe(view.revision + 1)
         // Nothing of the confirm: no item, the import still open with Dana's decision, no line for an import.
-        const stored = yield* items.list().pipe(as(marcus))
+        const stored = yield* storedOfActor().pipe(as(marcus))
         const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         const imported = yield* said("Imported items")
         expect([stored.length, still.status, still.revision, R.keys(still.decisions), imported]).toEqual([

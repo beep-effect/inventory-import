@@ -363,7 +363,8 @@ export const inMemoryHandlers = <E, R>({
   const access = InMemoryAccess(member)
   const models = InMemoryModels.pipe(Layer.provide(access))
   return guardedHandlers.pipe(
-    Layer.provide(InMemoryStorage.pipe(Layer.provide(Layer.mergeAll(access, ai, models)))),
+    // Merged, so a test reads what the twins store (`storedItems`) beside what the routes answer.
+    Layer.provideMerge(InMemoryStorage.pipe(Layer.provide(Layer.mergeAll(access, ai, models)))),
     Layer.provideMerge(models),
     Layer.provideMerge(access),
     Layer.provide(SignedOutAuth),

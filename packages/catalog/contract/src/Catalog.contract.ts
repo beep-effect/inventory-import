@@ -471,22 +471,14 @@ export declare namespace EditRejection {
 
 /**
  * The items an organization has. Items are created by confirming an import; an editor can change one afterwards,
- * which also means the import that created it can no longer take it back.
+ * which also means the import that created it can no longer take it back. Every item by SKU is the catalog's model's
+ * question `ItemsBySku`, not an endpoint here.
  *
  * @category models
  */
 // literal-case: HttpApi accessor name
 export class ItemsApi extends HttpApiGroup.make("items")
   .add(
-    // literal-case: HttpApi accessor name
-    HttpApiEndpoint.get("list", "/", {
-      success: S.Array(StoredItem).annotate({ description: "Every item of the organization, by SKU" })
-    })
-      .annotate(OpenApi.Summary, "Every item of the organization")
-      .annotate(
-        OpenApi.Description,
-        "Every item the caller's organization has, by SKU, in one answer, unpaged. Any member may read it."
-      ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("page", "/page", { query: ItemQueryParams, success: ItemPage })
       .annotate(HttpApi.RedactedNames, { query: typedItemQueryParams })
