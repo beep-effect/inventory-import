@@ -4,16 +4,21 @@ Read a git repository's state, history, notes, config and submodules as a typed 
 
 ## Use
 
-There is no public API yet. Run `bun run test` here to exercise the package identity.
+```ts
+import { Git } from "@beep/git/Git"
+```
 
 ## Boundaries
 
-Only package metadata is exported. Keep imports out of `src/internal`.
+Every call spawns `git` through the platform's child-process layer with a bounded output and a timeout; tests swap in
+`Git.layerTest` or a scripted spawner instead of a real process. Keep imports out of `src/internal`.
 
 ## Verify
 
-Run `bun run check` here to type-check the source and tests.
+Run `bun run check` here to type-check the workspace. Run `bun run test` for the local test suite, and
+`bun run test:slow` for the integration tests, which run a real `git`.
 
 ## Related docs
 
+- [Entry point](./src/Git.service.ts)
 - [Package conventions](../../../docs/standards/new-packages.md)
