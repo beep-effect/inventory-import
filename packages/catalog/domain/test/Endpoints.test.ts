@@ -1166,10 +1166,12 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
       | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
       | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["takeBack"]>>
       | Effect.Error<ReturnType<Effect.Success<typeof itemsEndpoints>["edit"]>>
+      | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["get"]>>
       | StorageUnavailable,
       | Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor>
       | Effect.Services<typeof itemsEndpoints>
       | ImportStore
+      | CatalogMemoryRef
     > {
       const imports = yield* importsEndpoints
       const items = yield* itemsEndpoints
@@ -1180,20 +1182,21 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
         })
       ).pipe(as(marcus))
       const params = { id: view.id }
+      // Each decision is saved before the confirm, as a confirm carrying decisions of its own is refused.
+      const memory = yield* CatalogMemoryRef
+      yield* landed({ memory, id: view.id, row: "row-2", decision: RowDecision.fromFlags({ accepted: ["name"] }) })
+      yield* landed({
+        memory,
+        id: view.id,
+        row: "row-3",
+        decision: RowDecision.fromFlags({ edits: { name: "Steel Bolt, large" } })
+      })
+      const decided = yield* imports.get({ params, query: { row: [] } }).pipe(as(marcus))
       yield* imports
         .commit({
           params,
           payload: ConfirmRequest.make(
-            {
-              ...confirmPress(),
-              revision: view.revision,
-              madeOn: { "row-2": view.revision, "row-3": view.revision },
-              set: {
-                "row-2": RowDecision.fromFlags({ accepted: ["name"] }),
-                "row-3": RowDecision.fromFlags({ edits: { name: "Steel Bolt, large" } })
-              },
-              clear: []
-            },
+            { ...confirmPress(), ...none, revision: decided.revision, madeOn: {} },
             { disableChecks: true }
           )
         })

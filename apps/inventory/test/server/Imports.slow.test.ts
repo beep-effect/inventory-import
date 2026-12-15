@@ -115,18 +115,25 @@ layer(TypedApp)("an import of items", (it) => {
       ])
       expect(staged.unusedColumns).toEqual([{ index: 15, letter: "P", label: "Internal Notes", filled: 20 }])
 
-      // The person accepts the decimal comma on row 55 and undoes the rule's "bx" on row 18: the confirm carries both.
+      // The person accepts the decimal comma on row 55 and undoes the rule's "bx" on row 18, each saved as the screen
+      // saves it, an act before the press: a confirm carrying decisions of its own is refused.
+      yield* savedBy({
+        who: Members.marcus,
+        id: staged.id,
+        set: {
+          "row-55": RowDecision.fromFlags({ accepted: ["unitCost"] }),
+          "row-18": RowDecision.fromFlags({ reverted: ["uom"] })
+        }
+      })
+      const decided = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
       const confirmed = yield* client.imports
         .commit({
           params: { id: staged.id },
           payload: ConfirmRequest.make({
-            ...pressed(staged),
-            revision: staged.revision,
-            madeOn: { "row-55": staged.revision, "row-18": staged.revision },
-            set: {
-              "row-55": RowDecision.fromFlags({ accepted: ["unitCost"] }),
-              "row-18": RowDecision.fromFlags({ reverted: ["uom"] })
-            },
+            ...pressed(decided),
+            revision: decided.revision,
+            madeOn: {},
+            set: {},
             clear: []
           })
         })

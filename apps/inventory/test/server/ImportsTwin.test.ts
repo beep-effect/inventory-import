@@ -98,6 +98,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { Models } from "../../src/server/Models.service.ts"
 import { digits } from "../support/cost.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { inMemoryHandlers } from "./support/app.ts"
@@ -105,6 +106,7 @@ import { confirmTwice } from "./support/confirmAgain.ts"
 import { stage } from "./support/files.ts"
 import { marcus } from "./support/members.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
+import { savedBy } from "./support/saved.ts"
 import { storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
@@ -135,7 +137,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         | HttpClientError
         | StorageUnavailable,
         // literal-case: HttpApi group names.
-        TestApiNeeds<"imports"> | ImportStore | ItemStore
+        TestApiNeeds<"imports"> | ImportStore | ItemStore | Models
       > {
         const client = yield* HttpApiTest.groups(Api, ["imports"])
         const table = yield* stage(new File([messy], "items_messy.csv"))
@@ -177,17 +179,24 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         const ordinary = yield* client.imports.get({ params, query: { row: [] }, responseMode: "response-only" })
         const ordinaryBody = yield* ordinary.json
         expect(ordinaryBody).not.toHaveProperty("rowDetails")
-        // The confirm carries the person's own decisions not saved yet.
+        // The person's own decisions are saved as the screen saves them, each an act, before the confirm: a confirm
+        // carrying decisions of its own is refused.
+        yield* savedBy({
+          who: marcus,
+          id: staged.id,
+          set: {
+            "row-55": RowDecision.fromFlags({ accepted: ["unitCost"] }),
+            "row-18": RowDecision.fromFlags({ reverted: ["uom"] })
+          }
+        })
+        const decided = yield* client.imports.get({ params, query: { row: [] } })
         const confirmed = yield* client.imports.commit({
           params,
           payload: ConfirmRequest.make({
-            ...pressed(staged),
-            revision: staged.revision,
-            madeOn: { "row-55": staged.revision, "row-18": staged.revision },
-            set: {
-              "row-55": RowDecision.fromFlags({ accepted: ["unitCost"] }),
-              "row-18": RowDecision.fromFlags({ reverted: ["uom"] })
-            },
+            ...pressed(decided),
+            revision: decided.revision,
+            madeOn: {},
+            set: {},
             clear: []
           })
         })

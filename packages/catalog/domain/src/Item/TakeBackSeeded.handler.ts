@@ -27,7 +27,7 @@ const sendsAtOnce = 16
 
 // The SKU's key an item's row names, with the row; none for an instance that does not read as one, which is left.
 const withSku = (row: ItemRow): O.Option<readonly [ItemRow, string]> =>
-  O.map(ItemInstanceId.decodeOption(row.item), ([, , sku]) => [row, sku] as const)
+  O.map(ItemInstanceId.decodeUnknownOption(row.item), ([, , sku]) => [row, sku] as const)
 
 /**
  * Removes from the model each item it holds of the import that the stored records no longer hold, and answers what it
