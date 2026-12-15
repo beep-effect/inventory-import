@@ -78,6 +78,7 @@ const workerProvider = Context.Service<Alchemy.Provider<Alchemy.ResourceLike>, P
 const declarationLayer = ({ stage, env }: { readonly stage: string; readonly env: Readonly<Record<string, string>> }) =>
   Layer.mergeAll(
     Layer.succeed(Alchemy.Stage, stage),
+    Layer.succeed(Alchemy.AlchemyContext, { dev: false, dotAlchemy: ".alchemy", adopt: false }),
     Layer.effect(
       Alchemy.Stack,
       Effect.sync(() => ({
@@ -1003,6 +1004,7 @@ layer(declarationLayer({ stage: "prod", env: { OPENROUTER_API_KEY: modelKeyValue
         const result = yield* inventoryForStage
         const stack = yield* Alchemy.Stack
         expect(resourceProps(stack, "Database")).toMatchObject({ importFiles: [] })
+        expect(stack.resources).not.toHaveProperty("Documentation")
         expect(websiteEnv(stack)).not.toHaveProperty("APP_HISTORY")
         expect(resourceProps(stack, "Website")).toMatchObject({
           workersDev: false,
@@ -1078,6 +1080,7 @@ layer(
       expect(stack.resources).not.toHaveProperty("AuthTrialProject")
       expect(stack.resources).not.toHaveProperty("AuthDatabase")
       expect(stack.resources).not.toHaveProperty("HttpsRedirect")
+      expect(stack.resources).not.toHaveProperty("Documentation")
       expect(websiteEnv(stack)).not.toHaveProperty("SIGN_UP")
       expect(stack.resources).not.toHaveProperty("AuthSender")
       expect(websiteEnv(stack)).not.toHaveProperty("AUTH_DATABASE")
@@ -1262,6 +1265,26 @@ layer(
     env: { STAGING_TEST_ACCOUNT_PASSWORD: repoSettings.STAGING_TEST_ACCOUNT_PASSWORD }
   })
 )("staging inventory without a collector", (it) => {
+  it.effect(
+    "serves the static reference only on the isolated staging workers.dev address",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Config.ConfigError,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack
+    > {
+      const result = yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      const docs = resourceProps(stack, "Documentation")
+      expect(docs).toMatchObject({
+        name: "inventory-docs-staging",
+        workersDev: true,
+        env: { DOCS_WORKERS_DEV_HOSTNAME: "inventory-docs-staging.inventory-import-staging.workers.dev" }
+      })
+      expect(docs).not.toHaveProperty("domain")
+      expect(result).toHaveProperty("docs")
+    })
+  )
+
   it.effect(
     "protects the database and model Worker from removal",
     Effect.fnUntraced(function* (): Effect.fn.Return<
