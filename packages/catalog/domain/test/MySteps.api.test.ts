@@ -126,7 +126,11 @@ const hosted = Effect.gen(function* () {
   const synced = <E>(send: Effect.Effect<Committed, E>): Effect.Effect<void, E | ConsistencyTimeout> =>
     Effect.flatMap(send, wait)
   yield* commands.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
-  yield* synced(commands.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading }))
+  yield* synced(
+    commands
+      .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
+      .pipe(Effect.catchTag("NotUploading", Effect.die))
+  )
   return { as, commands, synced }
 })
 

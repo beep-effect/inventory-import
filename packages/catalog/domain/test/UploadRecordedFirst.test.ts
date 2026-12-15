@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
@@ -47,7 +48,7 @@ interface SentFactsShape {
 
 /** What the recording port saw, for a test to read. */
 class SentFacts extends Context.Service<SentFacts, SentFactsShape>()(
-  "@inventory/catalog-domain/test/UploadRecordedFirst/SentFacts"
+  "@inventory/catalog-domain/test/UploadRecordedFirst.test/SentFacts"
 ) {}
 
 /** A port that records each fact with what the store held at that moment, in place of the model. */
@@ -97,12 +98,15 @@ layer(Layer.merge(world, SecureRandom.layerWebCrypto), { buildPerTest: true })("
       const store = yield* ImportStore
       const { sent } = yield* SentFacts
       const first = yield* imports.beginUpload(startOf("one-file")).pipe(as(marcus), Effect.flatMap(Effect.fromResult))
-      expect(yield* Ref.get(sent)).toEqual([{ fact: "begun", uploadId: first.id, rowStored: false }])
+      const seen1 = yield* Ref.get(sent)
+      expect(seen1).toEqual([{ fact: "begun", uploadId: first.id, rowStored: false }])
       // The row is stored under the id the fact was sent with.
-      expect(O.isSome(yield* store.findUpload(first.id, marcus))).toBe(true)
+      const seen2 = yield* store.findUpload(first.id, marcus)
+      expect(O.isSome(seen2)).toBe(true)
       const again = yield* imports.beginUpload(startOf("one-file")).pipe(as(marcus), Effect.flatMap(Effect.fromResult))
       expect(again.id).toBe(first.id)
-      expect(yield* Ref.get(sent)).toEqual([
+      const seen3 = yield* Ref.get(sent)
+      expect(seen3).toEqual([
         { fact: "begun", uploadId: first.id, rowStored: false },
         { fact: "begun", uploadId: first.id, rowStored: true }
       ])
@@ -127,8 +131,10 @@ layer(Layer.merge(world, SecureRandom.layerWebCrypto), { buildPerTest: true })("
       const start = yield* imports.beginUpload(startOf("one-file")).pipe(as(marcus), Effect.flatMap(Effect.fromResult))
       const discarded = yield* imports.discardUpload({ params: { id: start.id } }).pipe(as(marcus))
       expect(discarded).toEqual(uploadDiscard(true))
-      expect(A.last(yield* Ref.get(sent))).toEqual(O.some({ fact: "discarded", uploadId: start.id, rowStored: true }))
-      assertNone(yield* store.findUpload(start.id, marcus))
+      const seen4 = yield* Ref.get(sent)
+      expect(A.last(seen4)).toEqual(O.some({ fact: "discarded", uploadId: start.id, rowStored: true }))
+      const seen5 = yield* store.findUpload(start.id, marcus)
+      assertNone(seen5)
     })
   )
 
@@ -144,12 +150,14 @@ layer(Layer.merge(world, SecureRandom.layerWebCrypto), { buildPerTest: true })("
       const { down } = yield* SentFacts
       const start = yield* imports.beginUpload(startOf("kept-file")).pipe(as(marcus), Effect.flatMap(Effect.fromResult))
       yield* Ref.set(down, true)
-      const refused = yield* imports.beginUpload(startOf("lost-file")).pipe(as(marcus), Effect.flip)
-      expect(refused).toEqual(StorageUnavailable.make({ during: "Write" }))
-      expect(yield* store.startedUpload({ key: UploadKey.make("lost-file"), actor: marcus })).toEqual(O.none())
-      const kept = yield* imports.discardUpload({ params: { id: start.id } }).pipe(as(marcus), Effect.flip)
-      expect(kept).toEqual(StorageUnavailable.make({ during: "Write" }))
-      expect(O.isSome(yield* store.findUpload(start.id, marcus))).toBe(true)
+      const refused = yield* imports.beginUpload(startOf("lost-file")).pipe(as(marcus), Effect.result)
+      expect(refused).toEqual(Result.fail(StorageUnavailable.make({ during: "Write" })))
+      const seen6 = yield* store.startedUpload({ key: UploadKey.make("lost-file"), actor: marcus })
+      expect(seen6).toEqual(O.none())
+      const kept = yield* imports.discardUpload({ params: { id: start.id } }).pipe(as(marcus), Effect.result)
+      expect(kept).toEqual(Result.fail(StorageUnavailable.make({ during: "Write" })))
+      const seen7 = yield* store.findUpload(start.id, marcus)
+      expect(O.isSome(seen7)).toBe(true)
     })
   )
 })

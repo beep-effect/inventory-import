@@ -73,16 +73,20 @@ layer(draftDatabase, { timeout: "60 seconds" })("expired uploads on D1", (it) =>
         uploadId: id,
         organizationId: otherOrg
       })
-      expect(yield* stored).toEqual({ uploads: 1, pieces: 1 })
+      const seen1 = yield* stored
+      expect(seen1).toEqual({ uploads: 1, pieces: 1 })
 
       yield* d1.dropExpiredUpload({ place, uploadId: id, organizationId: org })
-      expect(yield* stored).toEqual({ uploads: 0, pieces: 0 })
-      expect(yield* lines).toEqual(linesBefore)
+      const seen2 = yield* stored
+      expect(seen2).toEqual({ uploads: 0, pieces: 0 })
+      const seen3 = yield* lines
+      expect(seen3).toEqual(linesBefore)
 
       // The same event handed again deletes nothing: rows stored since under that id stay.
       yield* begin
       yield* d1.dropExpiredUpload({ place, uploadId: id, organizationId: org })
-      expect(yield* stored).toEqual({ uploads: 1, pieces: 1 })
+      const seen4 = yield* stored
+      expect(seen4).toEqual({ uploads: 1, pieces: 1 })
     })
   )
 })

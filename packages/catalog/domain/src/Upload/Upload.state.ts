@@ -36,7 +36,7 @@ export const owner = {
 export class Unbegun extends S.Opaque<Unbegun, { readonly brand: unique symbol }>()(
   S.Struct({
     status: S.tag("Unbegun")
-  }).pipe($I.annotate("UploadStateUnbegun", { description: "An upload nobody began" }))
+  }).pipe($I.annotate("Unbegun", { description: "An upload nobody began" }))
 ) {}
 export declare namespace Unbegun {
   /**
@@ -76,7 +76,7 @@ export class Uploading extends S.Opaque<Uploading, { readonly brand: unique symb
     ...owner,
     rows: S.Natural.pipe(S.annotateKey({ description: "How many rows the browser said the file has" })),
     pieces: S.Natural.pipe(S.annotateKey({ description: "In how many pieces the rows travel" }))
-  }).pipe($I.annotate("UploadStateUploading", { description: "An upload whose file is on its way" }))
+  }).pipe($I.annotate("Uploading", { description: "An upload whose file is on its way" }))
 ) {}
 export declare namespace Uploading {
   /**
@@ -102,7 +102,7 @@ export class Finished extends S.Opaque<Finished, { readonly brand: unique symbol
   S.Struct({
     status: S.tag("Finished"),
     ...owner
-  }).pipe($I.annotate("UploadStateFinished", { description: "An upload that became an import" }))
+  }).pipe($I.annotate("Finished", { description: "An upload that became an import" }))
 ) {}
 export declare namespace Finished {
   /**
@@ -126,7 +126,7 @@ export class Discarded extends S.Opaque<Discarded, { readonly brand: unique symb
   S.Struct({
     status: S.tag("Discarded"),
     ...owner
-  }).pipe($I.annotate("UploadStateDiscarded", { description: "An upload its starter cancelled" }))
+  }).pipe($I.annotate("Discarded", { description: "An upload its starter cancelled" }))
 ) {}
 export declare namespace Discarded {
   /**
@@ -150,9 +150,7 @@ export class Expired extends S.Opaque<Expired, { readonly brand: unique symbol }
   S.Struct({
     status: S.tag("Expired"),
     ...owner
-  }).pipe(
-    $I.annotate("UploadStateExpired", { description: "An upload that was never finished and ended at its deadline" })
-  )
+  }).pipe($I.annotate("Expired", { description: "An upload that was never finished and ended at its deadline" }))
 ) {}
 export declare namespace Expired {
   /**

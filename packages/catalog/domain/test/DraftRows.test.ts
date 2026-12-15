@@ -883,12 +883,14 @@ describe("DraftRows on the memory host, from the review's own commands", () => {
       const { client, sent } = yield* hosted
       yield* client.BeginUpload({ uploadId: id, rows: 20, pieces: 1 }).pipe(Effect.orDie)
       yield* sent(
-        client.StageImport({
-          importId: id,
-          fileName: "items.csv",
-          rows: 20,
-          columns: columnsByHeading
-        })
+        client
+          .StageImport({
+            importId: id,
+            fileName: "items.csv",
+            rows: 20,
+            columns: columnsByHeading
+          })
+          .pipe(Effect.catchTag("NotUploading", Effect.die))
       )
       const afterRow = yield* sent(
         client.DecideRow({

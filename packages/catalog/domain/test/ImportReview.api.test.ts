@@ -280,12 +280,14 @@ const staged = Effect.gen(function* () {
   const host = yield* hostedOn(drafts)
   const asAna = yield* host.clientsAs(sessionAs(ana))
   yield* asAna.server.BeginUpload({ uploadId: importId, rows: 20, pieces: 1 }).pipe(Effect.orDie)
-  const receipt = yield* asAna.server.StageImport({
-    importId,
-    fileName: "items.csv",
-    rows: 20,
-    columns: columnsByHeading
-  })
+  const receipt = yield* asAna.server
+    .StageImport({
+      importId,
+      fileName: "items.csv",
+      rows: 20,
+      columns: columnsByHeading
+    })
+    .pipe(Effect.catchTag("NotUploading", Effect.die))
   return { ...host, asAna, receipt }
 })
 
@@ -339,8 +341,10 @@ describe("StageImport through CatalogServerApi", () => {
       const { member, server } = yield* host.clientsAs(sessionAs(ana))
       const withPadding = { ...upload, fileName: `  ${upload.fileName}  ` }
       yield* server.BeginUpload({ uploadId: importId, rows: upload.rows, pieces: 1 }).pipe(Effect.orDie)
-      const first = yield* server.StageImport(withPadding, { ...finish, consistency: "strong" })
-      const again = yield* server.StageImport(withPadding, finish)
+      const first = yield* server
+        .StageImport(withPadding, { ...finish, consistency: "strong" })
+        .pipe(Effect.catchTag("NotUploading", Effect.die))
+      const again = yield* server.StageImport(withPadding, finish).pipe(Effect.catchTag("NotUploading", Effect.die))
       expect(again).toEqual(first)
       const history = yield* member.ImportStatus.list(importId, { atLeast: again.commits })
       expect(A.map(history.entries, (entry) => entry.event)).toEqual([
@@ -401,7 +405,7 @@ describe("StageImport through CatalogServerApi", () => {
       const host = yield* hostedOn(drafts)
       const { member, server } = yield* host.clientsAs(sessionAs(ana))
       yield* server.BeginUpload({ uploadId: importId, rows: upload.rows, pieces: 1 }).pipe(Effect.orDie)
-      const receipt = yield* server.StageImport(upload, finish)
+      const receipt = yield* server.StageImport(upload, finish).pipe(Effect.catchTag("NotUploading", Effect.die))
       const read = yield* member.ImportReview({ importId }, { atLeast: receipt.commits })
       expect(read.place).toEqual(DraftPlace.make({ standing: "Open", change: 0 }))
       expect(read.fileName).toBe("November stock.csv")
@@ -659,12 +663,14 @@ describe("ImportReview, on an import the twin holds no file for", () => {
     > {
       const { asAna } = yield* staged
       yield* asAna.server.BeginUpload({ uploadId: noFileStaged, rows: 2, pieces: 1 }).pipe(Effect.orDie)
-      const receipt = yield* asAna.server.StageImport({
-        importId: noFileStaged,
-        fileName: "items.csv",
-        rows: 2,
-        columns: columnsByHeading
-      })
+      const receipt = yield* asAna.server
+        .StageImport({
+          importId: noFileStaged,
+          fileName: "items.csv",
+          rows: 2,
+          columns: columnsByHeading
+        })
+        .pipe(Effect.catchTag("NotUploading", Effect.die))
       const read = yield* asAna.member.ImportReview({ importId: noFileStaged }, { atLeast: receipt.commits })
       expect(read.fileName).toBe("items.csv")
       expect(read.choices).toEqual([])
@@ -778,12 +784,14 @@ describe("ImportReview, when the rows do not come", () => {
       const host = yield* hostedOn(stalled)
       const asAna = yield* host.clientsAs(sessionAs(ana))
       yield* asAna.server.BeginUpload({ uploadId: importId, rows: 20, pieces: 1 }).pipe(Effect.orDie)
-      const receipt = yield* asAna.server.StageImport({
-        importId,
-        fileName: "items.csv",
-        rows: 20,
-        columns: columnsByHeading
-      })
+      const receipt = yield* asAna.server
+        .StageImport({
+          importId,
+          fileName: "items.csv",
+          rows: 20,
+          columns: columnsByHeading
+        })
+        .pipe(Effect.catchTag("NotUploading", Effect.die))
       // Alchemy polls using Effect's default clock, outside the test's TestClock.
       const late = yield* Effect.acquireUseRelease(
         Effect.sync(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })),

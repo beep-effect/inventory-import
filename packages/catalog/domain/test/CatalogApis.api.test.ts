@@ -270,7 +270,9 @@ const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>): Ef
   const { clientsAs, control } = yield* hosted
   const asAna = yield* clientsAs(sessionAs(ana))
   yield* asAna.server.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
-  yield* asAna.server.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
+  yield* asAna.server
+    .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
+    .pipe(Effect.catchTag("NotUploading", Effect.die))
   const staged = control.commits.length
   const { member, server } = yield* clientsAs(caller)
   const byMember = yield* Effect.forEach(
@@ -322,10 +324,9 @@ const stageForWrite = Effect.fnUntraced(function* (): Effect.fn.Return<
   const { clientsAs, control } = yield* hosted
   const clients = yield* clientsAs(sessionAs(ana))
   yield* clients.server.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
-  yield* clients.server.StageImport(
-    { importId, fileName: "items.csv", rows: 3, columns: columnsByHeading },
-    { consistency: "strong" }
-  )
+  yield* clients.server
+    .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading }, { consistency: "strong" })
+    .pipe(Effect.catchTag("NotUploading", Effect.die))
   return { ...clients, control }
 })
 
@@ -399,7 +400,9 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       expect(A.filter(R.keys(serverItemCases), (name) => name in member)).toEqual([])
       // Through the server's Api the staging is taken, and the session names who acts.
       yield* server.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
-      yield* server.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
+      yield* server
+        .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
+        .pipe(Effect.catchTag("NotUploading", Effect.die))
       expect(A.filter(control.commits, (commit) => commit.aggregate === "Import")).toEqual([
         { aggregate: "Import", id: importId, index: 0 }
       ])
@@ -430,20 +433,23 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
         )
         return R.fromEntries(said)
       })
-      expect(yield* saidTo(noSession)).toEqual(R.map(serverUploadCases, () => ({ refused: "NotSignedIn" })))
-      expect(yield* saidTo(sessionAs(priya))).toEqual(
-        R.map(serverUploadCases, () => ({ refused: "NotPermitted", required: "editor" }))
-      )
+      const seen1 = yield* saidTo(noSession)
+      expect(seen1).toEqual(R.map(serverUploadCases, () => ({ refused: "NotSignedIn" })))
+      const seen2 = yield* saidTo(sessionAs(priya))
+      expect(seen2).toEqual(R.map(serverUploadCases, () => ({ refused: "NotPermitted", required: "editor" })))
       // Another organization's admin learns nothing of it: the id is taken, and no upload of theirs is on its way.
-      expect(yield* saidTo(sessionAs(elena))).toEqual({
+      const seen3 = yield* saidTo(sessionAs(elena))
+      expect(seen3).toEqual({
         BeginUpload: AlreadyBegun.make({}),
         DiscardUpload: NotUploading.make({})
       })
       expect(control.commits.length).toBe(begun)
       // Its starter cancels it, once.
-      expect(yield* answer(asAna.server.DiscardUpload({ uploadId: pending }))).toBe("accepted")
+      const seen4 = yield* answer(asAna.server.DiscardUpload({ uploadId: pending }))
+      expect(seen4).toBe("accepted")
       expect(control.commits.length).toBe(begun + 1)
-      expect(yield* answer(asAna.server.DiscardUpload({ uploadId: pending }))).toEqual(NotUploading.make({}))
+      const seen5 = yield* answer(asAna.server.DiscardUpload({ uploadId: pending }))
+      expect(seen5).toEqual(NotUploading.make({}))
     }, Effect.scoped)
   )
 

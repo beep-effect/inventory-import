@@ -571,8 +571,14 @@ export const ModelAllowanceOverUsage = Layer.effect(
   })
 )
 
-/** The refusals a staging's send and a read of the import's last change are answered with; anything else is a defect. */
-const NotFoundOrNotPermitted = S.Union([ImportNotFound, NotPermitted, NotUploading]).pipe(
+/** The refusals a read of the import's last change is answered with; anything else is a defect. */
+const NotFoundOrNotPermitted = S.Union([ImportNotFound, NotPermitted]).pipe(
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({ is: S.is(schema) }))
+)
+
+/** The refusals a staging's send is answered with; anything else is a defect. */
+const StagingRefused = S.Union([ImportNotFound, NotPermitted, NotUploading]).pipe(
   S.toTaggedUnion("_tag"),
   withStatics((schema) => ({ is: S.is(schema) }))
 )
@@ -654,11 +660,7 @@ export const StageUploadOverCatalog = Layer.effect(
           )
         yield* recorded.pipe(
           Effect.asVoid,
-          Effect.catchIf(
-            NotFoundOrNotPermitted.is,
-            Effect.fail,
-            workerFailed({ step: "StageUpload.stage", during: "Write" })
-          ),
+          Effect.catchIf(StagingRefused.is, Effect.fail, workerFailed({ step: "StageUpload.stage", during: "Write" })),
           Effect.catchTags({
             ImportNotFound: () =>
               Effect.fail(

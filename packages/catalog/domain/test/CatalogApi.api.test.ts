@@ -290,7 +290,9 @@ const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>): Ef
   const { clientAs, control } = yield* hosted
   const asAna = yield* clientAs(sessionAs(ana))
   yield* asAna.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
-  yield* asAna.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
+  yield* asAna
+    .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
+    .pipe(Effect.catchTag("NotUploading", Effect.die))
   const staged = control.commits.length
   const client = yield* clientAs(caller)
   const answers = yield* Effect.forEach(
@@ -371,7 +373,9 @@ describe("CatalogApi, served in process through Session", () => {
       const { clientAs, control } = yield* hosted
       const client = yield* clientAs(sessionAs(ana))
       yield* client.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
-      yield* client.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
+      yield* client
+        .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
+        .pipe(Effect.catchTag("NotUploading", Effect.die))
       // The upload's beginning, then its finish and the import's staging, recorded together.
       expect(A.filter(control.commits, (commit) => commit.aggregate === "Import")).toEqual([
         { aggregate: "Import", id: importId, index: 0 }
@@ -401,12 +405,13 @@ describe("CatalogApi, served in process through Session", () => {
         )
         return R.fromEntries(said)
       })
-      expect(yield* saidTo(noSession)).toEqual(R.map(uploadCases, () => ({ refused: "NotSignedIn" })))
-      expect(yield* saidTo(sessionAs(priya))).toEqual(
-        R.map(uploadCases, () => ({ refused: "NotPermitted", required: "editor" }))
-      )
+      const seen1 = yield* saidTo(noSession)
+      expect(seen1).toEqual(R.map(uploadCases, () => ({ refused: "NotSignedIn" })))
+      const seen2 = yield* saidTo(sessionAs(priya))
+      expect(seen2).toEqual(R.map(uploadCases, () => ({ refused: "NotPermitted", required: "editor" })))
       // Another organization's admin learns nothing of it: the id is taken, and no upload of theirs is on its way.
-      expect(yield* saidTo(sessionAs(elena))).toEqual({
+      const seen3 = yield* saidTo(sessionAs(elena))
+      expect(seen3).toEqual({
         BeginUpload: AlreadyBegun.make({}),
         DiscardUpload: NotUploading.make({})
       })
@@ -415,7 +420,8 @@ describe("CatalogApi, served in process through Session", () => {
       const nobody = yield* clientAs(noSession)
       yield* nobody.ExpireUpload({ uploadId: pending }).pipe(Effect.orDie)
       expect(control.commits.length).toBe(begun + 1)
-      expect(yield* answer(asAna.DiscardUpload({ uploadId: pending }))).toEqual(NotUploading.make({}))
+      const seen4 = yield* answer(asAna.DiscardUpload({ uploadId: pending }))
+      expect(seen4).toEqual(NotUploading.make({}))
     }, Effect.scoped)
   )
 
