@@ -312,6 +312,21 @@ const proposeByRule: {
     }
     return O.none()
   }
+  const uomProposal = (): O.Option<Proposal> => {
+    const spelling = inCapitals(trimmed)
+    if (spelling !== "ECAH") return O.none()
+    const to = "EA"
+    return O.some(
+      proposal({
+        field,
+        kind: "Uom",
+        to,
+        reading: proposalReadings.Likely.make({}),
+        basis: evidence.OtherRowsSay.make({ cell: trimmed, rows, agreeing: ctx.countOf(field, to), to }),
+        group: groups.Ask.make({ field, text: spelling })
+      })
+    )
+  }
   // A cost with thousands commas: a question when its one comma may be a decimal comma, else its digits, when they read.
   const commaCost = (bare: string): O.Option<Proposal> => {
     const digits = Str.replaceAll(",", "")(bare)
@@ -520,7 +535,7 @@ const proposeByRule: {
     name: noProposal,
     description: noProposal,
     category: categoryProposal,
-    uom: noProposal,
+    uom: uomProposal,
     unitCost: costProposal,
     quantityOnHand: () => countProposal("quantityOnHand"),
     reorderPoint: () => countProposal("reorderPoint"),
