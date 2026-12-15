@@ -123,8 +123,8 @@ const renameOrganization = Effect.fn("TrialOrganizationTest.renameOrganization")
   })
 })
 
-layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
-  "integration trial organization routes",
+layer(Layer.fresh(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer)))(
+  "integration trial Stripe routes",
   (it) => {
     it.effect(
       "routes Stripe trial requests to the membership and webhook signature checks",
@@ -173,7 +173,12 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         expect(unsigned.status).toBe(400)
       })
     )
+  }
+)
 
+layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
+  "integration trial organization routes",
+  (it) => {
     it.effect(
       "reopens organization/update across Better Auth and session reads while keeping delete closed",
       Effect.fnUntraced(function* (): Effect.fn.Return<
