@@ -185,10 +185,11 @@ layer(Layer.mergeAll(recordingWrites, Path.layer))("the write command", (it) => 
           ),
         { concurrency: 1 }
       )
+      const projected = yield* catalogShapes.pipe(Effect.orDie)
       const logs = yield* TestConsole.logLines
       expect(A.drop(logs, start)).toStrictEqual([
         ...reported,
-        `wrote packages/ontology/generated/inventory.shacl.ttl: ${catalogShapes().triples.length} triples`
+        `wrote packages/ontology/generated/inventory.shacl.ttl: ${projected.triples.length} triples`
       ])
     })
   )

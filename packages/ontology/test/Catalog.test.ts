@@ -5,9 +5,9 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertFailure, assertNone } from "@effect/vitest/utils"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
-import * as O from "effect/Option"
 import type * as S from "effect/Schema"
 
 import { DataFactory, Parser, Store } from "n3"
@@ -16,7 +16,7 @@ import { Validator } from "shacl-engine"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import type { Invariant } from "@inventory/kernel/Invariant"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { vocabulary } from "@inventory/kernel/Terms"
 
 import shapes from "../generated/inventory.shacl.ttl?raw"
@@ -54,7 +54,7 @@ const crate = {
   revision: 1
 }
 const fixture = Effect.fn("fixture")(function* (
-  changes: Partial<StoredItem.Encoded> = {}
+  changes: Partial<StoredItem.Encoded>
 ): Effect.fn.Return<ConfirmedRead.Encoded, S.SchemaError> {
   const json = yield* UnknownValue.FromJson.encodeEffect({
     organizationId: "org_prairie",
@@ -65,16 +65,20 @@ const fixture = Effect.fn("fixture")(function* (
   })
   return yield* ConfirmedRead.fromJson(json).pipe(Effect.flatMap(ConfirmedRead.encode))
 })
-it("projects exactly the committed Core shapes and rejects missing or duplicate markers", () => {
-  expect(catalogShapes().text).toEqual(shapes)
-  expect(O.isNone(storedTarget([]))).toBe(true)
-  expect(O.isNone(storedTarget([StoredItem, StoredItem]))).toBe(true)
-})
+it.effect(
+  "projects exactly the committed Core shapes and rejects missing or duplicate markers",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError | S.SchemaError> {
+    const projected = yield* catalogShapes
+    expect(projected.text).toEqual(shapes)
+    assertNone(storedTarget([]))
+    assertNone(storedTarget([StoredItem, StoredItem]))
+  })
+)
 it.effect(
   "checks the target set, both focus/path controls and restoration",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Invariant> {
-    const read = yield* fixture()
-    const graph = catalogGraph(read)
+    const read = yield* fixture({})
+    const graph = yield* catalogGraph(read)
     const date = DataFactory.namedNode("http://www.w3.org/2001/XMLSchema#date")
     for (const [key, day] of [
       ["discontinuedOn", crate.stocking.on],
@@ -86,8 +90,8 @@ it.effect(
     }
     const result1 = yield* validateCatalog({ read, shapes, expectedCount: 1 })
     expect(result1).toMatchObject({ controls: ["name", "unknown"], violations: 0 })
-    const result2 = yield* Effect.exit(validateCatalog({ read, shapes, expectedCount: 155 }))
-    expect(Exit.isFailure(result2)).toBe(true)
+    const result2 = yield* Effect.result(validateCatalog({ read, shapes, expectedCount: 155 }))
+    assertFailure(result2, Invariant.make({ message: "Stored item target mismatch" }))
   })
 )
 it.effect(
@@ -95,9 +99,11 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const validator = new Validator(new Store(new Parser().parse(shapes)), { factory: DataFactory })
     const preferred = { ...offer, isPreferred: true }
-    const absent = yield* fixture({ dimensions: null, vendors: [preferred, preferred] }).pipe(Effect.map(catalogGraph))
+    const absent = yield* fixture({ dimensions: null, vendors: [preferred, preferred] }).pipe(
+      Effect.flatMap(catalogGraph)
+    )
     expect((yield* Effect.promise(() => validator.validate({ dataset: absent }))).conforms).toBe(true)
-    const dataset = yield* fixture().pipe(Effect.map(catalogGraph))
+    const dataset = yield* fixture({}).pipe(Effect.flatMap(catalogGraph))
     dataset.removeQuads(dataset.getQuads(null, DataFactory.namedNode(vocabulary.namespace + "height"), null, null))
     expect((yield* Effect.promise(() => validator.validate({ dataset }))).conforms).toBe(false)
   })

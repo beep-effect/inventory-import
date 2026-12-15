@@ -357,14 +357,17 @@ const classParents =
     })
 
 /** A gist class and its ancestors, including when the range names the gist class directly. */
-const gistLineage = (vocabulary: Vocabulary, key: string): ReadonlyArray<string> => {
+const gistLineage: {
+  (key: string): (vocabulary: Vocabulary) => ReadonlyArray<string>
+  (vocabulary: Vocabulary, key: string): ReadonlyArray<string>
+} = dual(2, (vocabulary: Vocabulary, key: string): ReadonlyArray<string> => {
   const gistParent = (name: string): ReadonlyArray<string> =>
     R.get(vocabulary.gist.classes, name).pipe(
       O.flatMap((gist) => gist.parent),
       A.fromOption
     )
   return [key, ...A.fromIterable(reached(key, gistParent))]
-}
+})
 
 /** The gist classes a class falls under: the gist parent of the class or of any class above it, and their ancestors. */
 const gistAncestors: {

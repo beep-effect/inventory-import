@@ -6,6 +6,8 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -22,52 +24,81 @@ import { vocabulary } from "@inventory/kernel/Terms"
 import { enrolled } from "./Enrolled.data.ts"
 import { w3 } from "./Project.rules.ts"
 
-const record = S.decodeUnknownOption(S.Record(S.String, S.Unknown))
-const asRecord = (input: unknown) => O.getOrThrow(record(input))
-const fields = (schema: S.Top) =>
-  asRecord(S.toJsonSchemaDocument(S.toEncoded(schema), { referencePolicy: () => undefined }).schema["properties"])
-const requiredNumber = (value: unknown) => O.getOrThrow(S.decodeUnknownOption(S.Finite)(value))
-const choices = (input: unknown, scheme: string) => {
-  const values = O.getOrThrow(S.decodeUnknownOption(S.NonEmptyArray(S.String))(input))
-  return (
+const properties = (schema: S.Top) =>
+  S.toJsonSchemaDocument(S.toEncoded(schema), { referencePolicy: () => undefined }).schema["properties"]
+const object = S.Record(S.String, S.Unknown)
+const asObject = S.decodeUnknownEffect(object)
+const itemFields = S.decodeUnknownEffect(S.Record(S.Literals(R.keys(StoredItem.fields)), object))
+const vendorFields = S.decodeUnknownEffect(S.Record(S.Literals(R.keys(Vendor.fields)), object))
+const codes = S.decodeUnknownEffect(S.NonEmptyArray(S.String))
+const requiredNumber = S.decodeUnknownEffect(S.Finite)
+const alternatives = S.decodeUnknownOption(S.Array(object))
+const choices: {
+  (scheme: string): (values: ReadonlyArray<string>) => string
+  (values: ReadonlyArray<string>, scheme: string): string
+} = dual(
+  2,
+  (values: ReadonlyArray<string>, scheme: string) =>
     "sh:in ( " +
     A.join(
       A.map(values, (v) => "inv:" + scheme + "Scheme-" + v),
       " "
     ) +
     " )"
-  )
-}
+)
 const path = (name: string) =>
   Str.startsWith(name, "^") ? "[ sh:inversePath inv:" + Str.slice(name, 1) + " ]" : "inv:" + name
-const field = (name: string, rule: string, min = 1, max = 1) =>
-  "sh:property [ sh:path " +
-  path(name) +
-  (min > 0 ? " ; sh:minCount " + min : "") +
-  (max > 0 ? " ; sh:maxCount " + max : "") +
-  (Str.isNonEmpty(rule) ? " ; " + rule : "") +
-  " ]"
-const node = (name: string, properties: ReadonlyArray<string>, target = name) =>
-  "inv:" +
-  name +
-  "Shape a sh:NodeShape ; " +
-  (Str.isNonEmpty(target) ? "sh:targetClass inv:" + target + " ; " : "") +
-  "sh:closed true ; sh:ignoredProperties ( rdf:type ) ;\n  " +
-  A.join(properties, " ;\n  ") +
-  " .\n"
+const field: {
+  (rule: string, min: number, max: number): (name: string) => string
+  (name: string, rule: string, min: number, max: number): string
+} = dual(
+  4,
+  (name: string, rule: string, min: number, max: number) =>
+    "sh:property [ sh:path " +
+    path(name) +
+    (min > 0 ? " ; sh:minCount " + min : "") +
+    (max > 0 ? " ; sh:maxCount " + max : "") +
+    (Str.isNonEmpty(rule) ? " ; " + rule : "") +
+    " ]"
+)
+const node: {
+  (properties: ReadonlyArray<string>): (name: string) => string
+  (name: string, properties: ReadonlyArray<string>): string
+} = dual(
+  2,
+  (name: string, properties: ReadonlyArray<string>) =>
+    "inv:" +
+    name +
+    "Shape a sh:NodeShape ; " +
+    "sh:targetClass inv:" +
+    name +
+    " ; " +
+    "sh:closed true ; sh:ignoredProperties ( rdf:type ) ;\n  " +
+    A.join(properties, " ;\n  ") +
+    " .\n"
+)
 const datatype = (key: keyof typeof vocabulary.datatypeProperties) =>
   "sh:datatype " + vocabulary.datatypeProperties[key].datatype
 const ref = (key: keyof typeof vocabulary.classes) => "sh:class inv:" + key
 const iri = "sh:nodeKind sh:IRI"
 const amount = ref("MoneyAmount")
 const fixed = (key: string) => "sh:hasValue inv:" + key
-const group = (keys: ReadonlyArray<string>, present: boolean) =>
-  "[ " +
-  A.join(
-    A.map(keys, (k) => "sh:property [ sh:path inv:" + k + " ; " + (present ? "sh:minCount 1" : "sh:maxCount 0") + " ]"),
-    " ; "
-  ) +
-  " ]"
+const group: {
+  (present: boolean): (keys: ReadonlyArray<string>) => string
+  (keys: ReadonlyArray<string>, present: boolean): string
+} = dual(
+  2,
+  (keys: ReadonlyArray<string>, present: boolean) =>
+    "[ " +
+    A.join(
+      A.map(
+        keys,
+        (k) => "sh:property [ sh:path inv:" + k + " ; " + (present ? "sh:minCount 1" : "sh:maxCount 0") + " ]"
+      ),
+      " ; "
+    ) +
+    " ]"
+)
 
 /**
  * Select exactly one annotated stored form. A second marker must never silently replace the first.
@@ -84,32 +115,59 @@ export const storedTarget = (schemas: ReadonlyArray<S.Top>) => {
  *
  * @category converting
  */
-export const catalogShapes = () => {
+export const catalogShapes = Effect.gen(function* () {
   const schemas = R.values(enrolled)
-  const item = storedTarget(schemas).pipe(O.getOrThrow, fields)
-  const vendor = A.findFirst(schemas, (schema) => schema === Vendor).pipe(O.getOrThrow, fields)
-  const one = (key: string, rule: string, source = item, property = key) => {
-    const schema = asRecord(source[key])
-    const alternatives = schema["anyOf"]
-    const nullable = A.isArray(alternatives) && A.some(alternatives, (a) => asRecord(a)["type"] === "null")
-    return field(property, rule, nullable ? 0 : 1)
-  }
-  const name = asRecord(item["name"])
-  const count = asRecord(item["quantityOnHand"])
-  const dimensions = O.getOrThrow(S.decodeUnknownOption(S.Array(S.Unknown))(asRecord(item["dimensions"])["anyOf"]))
-  const axes = asRecord(
-    A.findFirst(dimensions, (x) => asRecord(x)["type"] === "object").pipe(O.getOrThrow, asRecord)["properties"]
-  )
+  const stored = yield* Effect.fromOption(storedTarget(schemas))
+  const offer = yield* Effect.fromOption(A.findFirst(schemas, (schema) => schema === Vendor))
+  const item = yield* stored.pipe(properties, itemFields)
+  const vendor = yield* offer.pipe(properties, vendorFields)
+  const one: {
+    (rule: string, source: Readonly<Record<string, unknown>>, property: string): (key: string) => string
+    (key: string, rule: string, source: Readonly<Record<string, unknown>>, property: string): string
+  } = dual(4, (key: string, rule: string, source: Readonly<Record<string, unknown>>, property: string) => {
+    const nullable = S.decodeUnknownOption(object)(source[key]).pipe(
+      O.flatMap((schema) => alternatives(schema["anyOf"])),
+      O.exists((variants) => A.some(variants, (variant) => variant["type"] === "null"))
+    )
+    return field(property, rule, nullable ? 0 : 1, 1)
+  })
+  const name = yield* asObject(item["name"])
+  const count = yield* asObject(item["quantityOnHand"])
+  const dimensions = yield* asObject(item["dimensions"])
+  const variants = yield* S.decodeUnknownEffect(S.Array(object))(dimensions["anyOf"])
+  const dimension = yield* Effect.fromOption(A.findFirst(variants, (x) => x["type"] === "object"))
+  const axes = yield* asObject(dimension["properties"])
   const sizes = A.filter(R.keys(axes), (key) => key !== "unit")
-  const units = choices(asRecord(item["uom"])["enum"], "UnitOfMeasureCode")
-  const measurement = choices(asRecord(axes["unit"])["enum"], "UnitOfMeasureCode")
+  const bounds = yield* Effect.forEach(
+    sizes,
+    (key) =>
+      asObject(axes[key]).pipe(
+        Effect.flatMap((axis) => requiredNumber(axis["exclusiveMinimum"])),
+        Effect.map((bound) => ({ key, bound }))
+      ),
+    { concurrency: 1 }
+  )
+  const uom = yield* asObject(item["uom"])
+  const unit = yield* asObject(axes["unit"])
+  const baseCodes = yield* codes(uom["enum"])
+  const axisCodes = yield* codes(unit["enum"])
+  const units = choices(baseCodes, "UnitOfMeasureCode")
+  const measurement = choices(axisCodes, "UnitOfMeasureCode")
+  const minCount = yield* requiredNumber(count["minimum"])
+  const maxCount = yield* requiredNumber(count["maximum"])
+  const minName = yield* requiredNumber(name["minLength"])
+  const maxName = yield* requiredNumber(name["maxLength"])
+  const vendors = yield* asObject(item["vendors"])
+  const maxOffers = yield* requiredNumber(vendors["maxItems"])
+  const vendorName = yield* asObject(vendor["vendorName"])
+  const minVendorName = yield* requiredNumber(vendorName["minLength"])
   const quantity = ref("QuantityValue")
   const counts =
     quantity +
     " ; sh:node [ sh:property [ sh:path inv:numericValue ; sh:minInclusive " +
-    requiredNumber(count["minimum"]) +
+    minCount +
     " ; sh:maxInclusive " +
-    requiredNumber(count["maximum"]) +
+    maxCount +
     ' ; sh:pattern "^[0-9]+$" ] ]'
   const shape = A.join(
     [
@@ -119,15 +177,12 @@ export const catalogShapes = () => {
       "@prefix rdf: <" + w3.rdf + "> .",
       "@prefix xsd: <" + w3.xsd + "> .",
       node("InventoryItemSpecification", [
-        field("inTenant", iri),
+        field("inTenant", iri, 1, 1),
         one(
           "name",
-          datatype("name") +
-            " ; sh:minLength " +
-            requiredNumber(name["minLength"]) +
-            " ; sh:maxLength " +
-            requiredNumber(name["maxLength"]) +
-            ' ; sh:pattern "\\\\S"'
+          datatype("name") + " ; sh:minLength " + minName + " ; sh:maxLength " + maxName + ' ; sh:pattern "\\\\S"',
+          item,
+          "name"
         ),
         one(
           "sku",
@@ -138,19 +193,19 @@ export const catalogShapes = () => {
           item,
           "identifiedBy"
         ),
-        one("description", datatype("description")),
+        one("description", datatype("description"), item, "description"),
         one("category", choices(R.values(categoryWords), "ItemCategory"), item, "itemCategory"),
         one("uom", units, item, "baseUnit"),
         one("unitCost", ref("CostObservation"), item, "^costOf"),
         one("quantityOnHand", ref("StockPosition"), item, "^forItem"),
-        one("reorderPoint", counts),
+        one("reorderPoint", counts, item, "reorderPoint"),
         one(
           "stocking",
           choices(R.keys(vocabulary.schemes.ItemLifecycleScheme.concepts), "ItemLifecycle"),
           item,
           "lifecycleState"
         ),
-        field("discontinuedOn", datatype("discontinuedOn"), 0),
+        field("discontinuedOn", datatype("discontinuedOn"), 0, 1),
         "sh:or ( [ sh:property [ sh:path inv:lifecycleState ; sh:hasValue inv:ItemLifecycleScheme-discontinued ] ; sh:property [ sh:path inv:discontinuedOn ; sh:minCount 1 ] ] [ sh:property [ sh:path inv:lifecycleState ; sh:in ( inv:ItemLifecycleScheme-active inv:ItemLifecycleScheme-inactive ) ] ; sh:property [ sh:path inv:discontinuedOn ; sh:maxCount 0 ] ] )",
         one(
           "lotTracked",
@@ -159,29 +214,26 @@ export const catalogShapes = () => {
           "trackingMethod"
         ),
         field("taggedWith", "sh:class <" + vocabulary.gist.namespace + "Tag>", 0, 0),
-        one("firstReceivedOn", datatype("firstReceivedOn")),
-        ...A.map(sizes, (key) =>
+        one("firstReceivedOn", datatype("firstReceivedOn"), item, "firstReceivedOn"),
+        ...A.map(bounds, ({ key, bound }) =>
           field(
             key,
             quantity +
               " ; sh:node [ sh:property [ sh:path inv:unit ; " +
               measurement +
               " ] ; sh:property [ sh:path inv:numericValue ; sh:minExclusive " +
-              requiredNumber(asRecord(axes[key])["exclusiveMinimum"]) +
+              bound +
               " ] ]",
-            0
+            0,
+            1
           )
         ),
         "sh:xone ( " + group(sizes, false) + " " + group(sizes, true) + " )",
-        field("^offeredItem", ref("VendorItem"), 0, requiredNumber(asRecord(item["vendors"])["maxItems"]))
+        field("^offeredItem", ref("VendorItem"), 0, maxOffers)
       ]),
       node("VendorItem", [
-        field("offeredItem", ref("InventoryItemSpecification")),
-        one(
-          "vendorName",
-          datatype("vendorName") + " ; sh:minLength " + requiredNumber(asRecord(vendor["vendorName"])["minLength"]),
-          vendor
-        ),
+        field("offeredItem", ref("InventoryItemSpecification"), 1, 1),
+        one("vendorName", datatype("vendorName") + " ; sh:minLength " + minVendorName, vendor, "vendorName"),
         one(
           "vendorSku",
           ref("ItemIdentifier") +
@@ -196,40 +248,40 @@ export const catalogShapes = () => {
           vendor,
           "leadTime"
         ),
-        one("isPreferred", datatype("isPreferred"), vendor)
+        one("isPreferred", datatype("isPreferred"), vendor, "isPreferred")
       ]),
       node("ItemIdentifier", [
-        field("identifierText", datatype("identifierText")),
-        field("identifierKind", choices(["sku", "vendorSku"], "IdentifierKind")),
-        field("issuedBy", iri, 0),
-        field("identifierKey", datatype("identifierKey"), 0)
+        field("identifierText", datatype("identifierText"), 1, 1),
+        field("identifierKind", choices(["sku", "vendorSku"], "IdentifierKind"), 1, 1),
+        field("issuedBy", iri, 0, 1),
+        field("identifierKey", datatype("identifierKey"), 0, 1)
       ]),
       node("CostObservation", [
-        field("costOf", ref("InventoryItemSpecification")),
-        field("costAmount", amount),
-        field("costPerUnit", units),
-        field("costBasis", fixed("CostBasisScheme-stated"))
+        field("costOf", ref("InventoryItemSpecification"), 1, 1),
+        field("costAmount", amount, 1, 1),
+        field("costPerUnit", units, 1, 1),
+        field("costBasis", fixed("CostBasisScheme-stated"), 1, 1)
       ]),
       node("MoneyAmount", [
-        field("minorUnits", datatype("minorUnits") + " ; sh:minInclusive 0 ; sh:maxInclusive 9999999999999999"),
-        field("minorUnitScale", datatype("minorUnitScale") + " ; sh:hasValue 4"),
-        field("currency", fixed("USD"))
+        field("minorUnits", datatype("minorUnits") + " ; sh:minInclusive 0 ; sh:maxInclusive 9999999999999999", 1, 1),
+        field("minorUnitScale", datatype("minorUnitScale") + " ; sh:hasValue 4", 1, 1),
+        field("currency", fixed("USD"), 1, 1)
       ]),
       node("StockPosition", [
-        field("forItem", ref("InventoryItemSpecification")),
-        field("inTenant", iri),
-        field("asOf", datatype("asOf")),
-        field("reportedIn", iri),
-        field("positionBasis", fixed("PositionBasisScheme-reported")),
-        field("hasMeasure", ref("InventoryMeasure"))
+        field("forItem", ref("InventoryItemSpecification"), 1, 1),
+        field("inTenant", iri, 1, 1),
+        field("asOf", datatype("asOf"), 1, 1),
+        field("reportedIn", iri, 1, 1),
+        field("positionBasis", fixed("PositionBasisScheme-reported"), 1, 1),
+        field("hasMeasure", ref("InventoryMeasure"), 1, 1)
       ]),
       node("InventoryMeasure", [
-        field("measureKind", fixed("InventoryMeasureKindScheme-onHand")),
-        field("hasQuantity", counts)
+        field("measureKind", fixed("InventoryMeasureKindScheme-onHand"), 1, 1),
+        field("hasQuantity", counts, 1, 1)
       ]),
-      node("QuantityValue", [field("numericValue", datatype("numericValue")), field("unit", iri)])
+      node("QuantityValue", [field("numericValue", datatype("numericValue"), 1, 1), field("unit", iri, 1, 1)])
     ],
     "\n"
   )
   return { text: shape, triples: new Parser().parse(shape) }
-}
+})

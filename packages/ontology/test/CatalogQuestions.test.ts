@@ -6,6 +6,7 @@
 
 import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Str from "effect/String"
 
 import { vocabulary } from "@inventory/kernel/Terms"
@@ -23,14 +24,27 @@ const fixture = catalog + "\n" + days
 const inv = vocabulary.namespace
 const f = vocabulary.base + "/fixture/catalog/"
 const prefix = `PREFIX inv: <${inv}> PREFIX f: <${f}> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> PREFIX xsd: <http://www.w3.org/2001/XMLSchema#> `
-const query = Effect.fn("query")(function* (
-  select: string,
-  variables: string[],
-  input = fixture
-): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused | NotAsked> {
-  const graph = yield* readTurtle(vocabulary.base, owl + "\n" + input)
-  return yield* ask(graph, prefix + select, variables)
-})
+const query: {
+  (
+    variables: string[],
+    graphText: string
+  ): (select: string) => Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused | NotAsked>
+  (
+    select: string,
+    variables: string[],
+    graphText: string
+  ): Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused | NotAsked>
+} = dual(
+  3,
+  Effect.fn("query")(function* (
+    select: string,
+    variables: string[],
+    graphText: string
+  ): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused | NotAsked> {
+    const graph = yield* readTurtle(vocabulary.base, owl + "\n" + graphText)
+    return yield* ask(graph, prefix + select, variables)
+  })
+)
 const items = "?item a/rdfs:subClassOf* inv:ItemSpecification . "
 const prices = `?cost a/rdfs:subClassOf* inv:CostObservation ; inv:costOf ?item ; inv:costAmount ?money ; inv:costPerUnit ?unit .
  ?money inv:minorUnits ?digits ; inv:minorUnitScale 4 ; inv:currency ?currency .
@@ -41,7 +55,7 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, TurtleRefused | NotAsked> {
     const select = `SELECT ?item ?name ?sku WHERE { ${items} ?item inv:inTenant f:prairie ; inv:name ?name .
  OPTIONAL { ?item inv:identifiedBy ?id . ?id inv:identifierKind inv:IdentifierKindScheme-sku ; inv:identifierText ?sku } } ORDER BY ?item`
-    const rows = yield* query(select, ["item", "name", "sku"])
+    const rows = yield* query(select, ["item", "name", "sku"], fixture)
     expect(rows).toEqual([
       [f + "bolt", "Steel Hex Bolt M8", ""],
       [f + "crate", "Fiberglass Crate", "XRR-0266"]
@@ -70,7 +84,7 @@ it.effect(
  OPTIONAL { ?offer inv:leadTime ?lead . ?lead inv:numericValue ?days ; inv:unit inv:day }
  OPTIONAL { ?offer inv:identifiedBy/inv:identifierText ?code } }`
     const vars = ["name", "code", "amount", "currency", "days", "preferred"]
-    const result2 = yield* query(select, vars)
+    const result2 = yield* query(select, vars, fixture)
     expect(result2).toEqual([["Tidewater Fasteners", "", "3.87", inv + "USD", "43", "false"]])
     const result3 = yield* query(
       select,
@@ -98,7 +112,7 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, TurtleRefused | NotAsked> {
     const select = `SELECT ?item ?day ?active WHERE { ${items} ?item inv:lifecycleState inv:ItemLifecycleScheme-discontinued ; inv:discontinuedOn ?day . FILTER(datatype(?day)=xsd:date) BIND(EXISTS { ?item inv:lifecycleState inv:ItemLifecycleScheme-active } AS ?active) }`
     const vars = ["item", "day", "active"]
-    const result6 = yield* query(select, vars)
+    const result6 = yield* query(select, vars, fixture)
     expect(result6).toEqual([[f + "crate", "2025-02-26", "false"]])
     const result7 = yield* query(
       select,
@@ -113,7 +127,7 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, TurtleRefused | NotAsked> {
     const select = `SELECT * WHERE { ${prices} }`
     const vars = ["item", "amount", "currency"]
-    const result8 = yield* query(select, vars)
+    const result8 = yield* query(select, vars, fixture)
     expect(result8).toEqual([[f + "bolt", "35.82", inv + "USD"]])
     const result9 = yield* query(select, vars, Str.replace(fixture, "358200", "3.582E5"))
     expect(result9).toEqual([])
@@ -157,7 +171,7 @@ it.effect(
  { ?bad a/rdfs:subClassOf* inv:QuantityValue . FILTER NOT EXISTS { ?bad inv:unit ?u } }
  UNION { ?bad a/rdfs:subClassOf* inv:ItemSpecification ; (inv:length|inv:width|inv:height) ?any .
  FILTER NOT EXISTS { ?bad inv:length/inv:unit ?u ; inv:width/inv:unit ?u ; inv:height/inv:unit ?u } } } ORDER BY ?bad`
-    const result12 = yield* query(select, ["bad"])
+    const result12 = yield* query(select, ["bad"], fixture)
     expect(result12).toEqual([])
     const result13 = yield* query(select, ["bad"], Str.replace(fixture, " ; inv:height f:h", ""))
     expect(result13).toEqual([[f + "crate"]])
@@ -171,7 +185,7 @@ it.effect(
   "CQ-V04 flags fractional eaches and allows the same magnitude in kilograms",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, TurtleRefused | NotAsked> {
     const select = `SELECT ?qty WHERE { ?qty a/rdfs:subClassOf* inv:QuantityValue ; inv:unit inv:UnitOfMeasureCodeScheme-EA ; inv:numericValue ?n . FILTER(?n != FLOOR(?n)) }`
-    const result16 = yield* query(select, ["qty"])
+    const result16 = yield* query(select, ["qty"], fixture)
     expect(result16).toEqual([])
     const sample =
       fixture +

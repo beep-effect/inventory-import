@@ -44,7 +44,7 @@ export const write = Effect.fn("ontology.write")(function* (): Effect.fn.Return<
     }),
     { concurrency: 1, discard: true }
   )
-  const shapes = catalogShapes()
+  const shapes = yield* catalogShapes.pipe(Effect.orDie)
   yield* fs.writeFileString(path.join(root, "generated/inventory.shacl.ttl"), shapes.text)
   yield* Console.log(`wrote packages/ontology/generated/inventory.shacl.ttl: ${shapes.triples.length} triples`)
 })
