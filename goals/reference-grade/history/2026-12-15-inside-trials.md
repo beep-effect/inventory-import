@@ -137,7 +137,9 @@ ontology edits up front, this attempt alone cannot show how it would respond to 
 The agent did not run a browser walk or regenerate the full Verify lock.
 
 The first run passed 741 of 750 tasks with zero cached. The agent received the complete
-job log with timestamps and terminal formatting removed. The defaults law named the optional
+job log with timestamps and terminal formatting removed. The
+[diagnostic excerpts](2026-12-15-blind-refusals.txt) preserve the instructions and actual counts.
+The defaults law named the optional
 key and fallback expressions and suggested schema defaults or Option handling. The props
 law named `ItemCellShelfCodeProps`. The documentation law supplied both annotation leads.
 
