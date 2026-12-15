@@ -24,6 +24,7 @@ import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 import * as TestClock from "effect/testing/TestClock"
 
+import { Repo } from "../src/Repo.service.ts"
 import type { Stream } from "../src/Report.schema.ts"
 import { StaleTip } from "../src/commands/Orchestrator/Role.errors.ts"
 import { RegisterUnit, RoleHolder, RoleRecord, RoleTip } from "../src/commands/Orchestrator/Role.schema.ts"
@@ -106,6 +107,7 @@ const deliverAt = Effect.fnUntraced(function* (ask: {
   const noRun = Effect.succeed(MainRun.cases.None.make({}))
   const built = yield* Layer.build(
     Layer.mergeAll(
+      Layer.mock(Repo)({}),
       Layer.mock(SweepGitHub)({ openPulls: Effect.succeed([]), pullThreads: Effect.succeed([]) }),
       Layer.mock(MergeGitHub)({ mainRun: noRun, nightRun: noRun }),
       Layer.sync(RoleStore, () => {
@@ -125,8 +127,15 @@ const deliverAt = Effect.fnUntraced(function* (ask: {
       })
     )
   )
-  const account = SuccessorAccount.make({ provider: "claude_gmail", model: "claude-opus-5-5" })
-  return yield* orchestratorDeliver({ account }).pipe(Effect.provideContext(built), Effect.orDie)
+  const account = SuccessorAccount.make({
+    provider: "codex_gmail",
+    model: "gpt-6.3-astra",
+    option: "reasoningEffort=medium"
+  })
+  return yield* orchestratorDeliver({ account: Effect.succeed(account) }).pipe(
+    Effect.provideContext(built),
+    Effect.orDie
+  )
 })
 
 /** `sweep --deliver` at `at` over a record that is never written, and the posts the T3 CLI took. */
@@ -339,8 +348,8 @@ describe("orchestrator sweep --deliver on a lapsed lease", () => {
       expect(A.map(written, (record) => record.generation)).toStrictEqual([4, 4])
       expect(A.map(written, (record) => record.holder.machine)).toStrictEqual(["beep-worker", "beep-worker"])
       expect(A.map(started, (opening) => opening.title)).toStrictEqual(["Orchestrator successor (generation 5)"])
-      expect(A.map(started, (opening) => [opening.provider, opening.model])).toStrictEqual([
-        ["claude_gmail", "claude-opus-5-5"]
+      expect(A.map(started, (opening) => [opening.provider, opening.model, opening.option])).toStrictEqual([
+        ["codex_gmail", "gpt-6.3-astra", "reasoningEffort=medium"]
       ])
       expect(A.map(started, (opening) => Str.startsWith("/orchestrate\n")(opening.message))).toStrictEqual([true])
       expect(

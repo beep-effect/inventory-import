@@ -82,6 +82,7 @@ export class ThreadStart extends Context.Service<ThreadStart, ThreadStartShape>(
           opening.provider,
           "--model",
           opening.model,
+          ...(Str.isEmpty(opening.option) ? [] : ["--option", opening.option]),
           ".",
           "-"
         ],
