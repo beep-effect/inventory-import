@@ -22,6 +22,7 @@ import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
 import { HeldItemsD1 } from "@inventory/catalog-host/HeldItemsD1"
 import { ImportBatchStoreD1 } from "@inventory/catalog-host/ImportBatchStoreD1"
 import { ImportResultStoreD1 } from "@inventory/catalog-host/ImportResultStoreD1"
+import { ItemPagesD1 } from "@inventory/catalog-host/ItemPagesD1"
 import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
 import { TakeBackPreviewStoreD1 } from "@inventory/catalog-host/TakeBackPreviewStoreD1"
 
@@ -61,8 +62,8 @@ export const CatalogHosted = Catalog.layer(CatalogHandlers, catalogLayerOptions)
  * take-back's walk reaches through `HeldItemsD1` (read from the rows `ItemRowStoreD1` writes), and what each confirm and
  * take-back did through `ImportBatchStoreD1`, in tables of its own, which `ImportResultStoreD1` reads (the batch store
  * reads the confirm plans through the same `ConfirmPlanStoreD1` it gives the model), and what a take-back would do now
- * through `TakeBackPreviewStoreD1` (today's `item`, `importReplaced` and `importBatch`), on whatever D1 client
- * the context holds: the site's under plain Vite in local development, where the site's Worker hosts
+ * through `TakeBackPreviewStoreD1` (today's `item`, `importReplaced` and `importBatch`), and the Items page's reads of
+ * the rows `ItemRowStoreD1` writes through `ItemPagesD1`, on whatever D1 client the context holds: the site's under plain Vite in local development, where the site's Worker hosts
  * the models in its memory. The Web Crypto random source is the ids' of
  * the rows the import store writes.
  *
@@ -71,6 +72,7 @@ export const CatalogHosted = Catalog.layer(CatalogHandlers, catalogLayerOptions)
 export const CatalogStoresD1 = Layer.mergeAll(
   DraftStoreD1,
   ItemRowStoreD1,
+  ItemPagesD1,
   HeldItemsD1,
   ImportResultStoreD1,
   TakeBackPreviewStoreD1,

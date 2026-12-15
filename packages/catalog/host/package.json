@@ -15,6 +15,7 @@
     "./ImportResultStoreD1": "./src/ImportResultStore.adapter.ts",
     "./ModelLineStoreD1": "./src/ModelLineStore.adapter.ts",
     "./DraftStoreD1": "./src/DraftStore.adapter.ts",
+    "./ItemPagesD1": "./src/ItemPages.adapter.ts",
     "./ItemRowStoreD1": "./src/ItemRowStore.adapter.ts",
     "./ImportBatchStoreD1": "./src/ImportBatchStore.adapter.ts",
     "./TakeBackPreviewStoreD1": "./src/TakeBackPreviewStore.adapter.ts",

@@ -47,7 +47,7 @@ const removeItem = Effect.gen(function* () {
 
 layer(TestDatabase, { timeout: "60 seconds" })("the search triggers on the migrated item table", (it) => {
   it.effect(
-    "are the three the search needs and the plan's generation trigger, all a migrated database holds",
+    "are the three each search index needs and the plan's generation trigger, all a migrated database holds",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
       const sql = yield* SqlClient.SqlClient
       const triggers = yield* SqlSchema.findAll({
@@ -57,6 +57,9 @@ layer(TestDatabase, { timeout: "60 seconds" })("the search triggers on the migra
       })(undefined)
       expect(A.map(triggers, (trigger) => trigger.name)).toEqual([
         "confirmPlanGeneration",
+        "itemRow_search_delete",
+        "itemRow_search_insert",
+        "itemRow_search_update",
         "item_search_delete",
         "item_search_insert",
         "item_search_update"
