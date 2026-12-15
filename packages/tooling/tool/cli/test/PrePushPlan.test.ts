@@ -1156,6 +1156,7 @@ describe("the push's widths on this host's budget", () => {
         ["CI documentation laws", "2x1", "2x1"],
         // Each of its two turbo runs: 10x1 each before, whatever ran beside it.
         ["CI root laws", "3x1", "2x1"],
+        ["CI domain verification", "no turbo", "no turbo"],
         ["CI packages (CLI and catalog domain)", "2x1", "2x1"],
         ["CI CLI tests (second set)", "2x1", "2x1"],
         ["CI packages (the app and the longest tests)", "2x1", "2x1"],
