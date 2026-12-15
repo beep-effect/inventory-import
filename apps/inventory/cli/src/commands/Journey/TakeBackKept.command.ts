@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
@@ -102,12 +103,25 @@ const checkStored = Effect.fn("journey.kept.checkStored")(function* (input: {
   return row.value
 })
 
+/**
+ * Allocate a permanent evidence directory for this invocation, including partial runs.
+ *
+ * @category programs
+ */
+export const keptEvidence = Effect.fn("journey.kept.evidence")(function* (
+  directory: string
+): Effect.fn.Return<string, JourneyFailed, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  yield* fs.makeDirectory(directory, { recursive: true }).pipe(JourneyFailed.mapError())
+  return yield* fs.makeTempDirectory({ directory, prefix: "run-" }).pipe(JourneyFailed.mapError())
+})
+
 const run = Effect.gen(function* () {
   const journey = yield* Journey
   yield* journey.browser
   const origin = yield* journey.servedCatalog
   const app = yield* App
-  const folder = app.file("..", "..", ".scratch/shots/verify-import/take-back-kept")
+  const folder = yield* keptEvidence(app.file("..", "..", ".scratch/shots/verify-import/take-back-kept"))
   const { page, pages, problems, fs } = yield* opened({ name: "take-back-kept", origin, folder, gate: O.none() })
   const imported = yield* play({ page, folder, origin, problems })
   const wrong = differences(imported)

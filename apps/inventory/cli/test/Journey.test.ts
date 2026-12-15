@@ -6,9 +6,11 @@
  * @packageDocumentation
  */
 
+import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
@@ -17,6 +19,7 @@ import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 import { CommandFailed } from "../src/Cli.errors.ts"
 import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
 import { Journey } from "../src/commands/Journey/Journey.service.ts"
+import { keptEvidence } from "../src/commands/Journey/TakeBackKept.command.ts"
 import { differences } from "../src/commands/Journey/TwoReviewers.rules.ts"
 import { built, cliOf, noTools, ranIn } from "./support/folder.ts"
 
@@ -30,6 +33,25 @@ const played = (input: { readonly args: ReadonlyArray<string>; readonly chrome: 
     tools: noTools,
     env: { CHROME_PATH: input.chrome }
   })
+
+it.effect("keeps a partial take-back run separate from a previous successful record", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const root = yield* fs.makeTempDirectoryScoped()
+    const directory = `${root}/take-back-kept`
+    const first = yield* keptEvidence(directory)
+    yield* fs.writeFileString(`${first}/record.txt`, "passed")
+    yield* fs.writeFileString(`${first}/05-keep-confirm.png`, "first")
+    const retry = yield* keptEvidence(directory)
+    yield* fs.writeFileString(`${retry}/05-keep-confirm.png`, "retry")
+    const files = yield* fs.readDirectory(retry)
+    expect(files).toEqual(["05-keep-confirm.png"])
+    const original = yield* fs.readFileString(`${first}/05-keep-confirm.png`)
+    expect(original).toBe("first")
+    const record = yield* fs.readFileString(`${first}/record.txt`)
+    expect(record).toBe("passed")
+  }).pipe(built(NodeServices.layer))
+)
 
 describe("journey, run through its command line", () => {
   it.effect(

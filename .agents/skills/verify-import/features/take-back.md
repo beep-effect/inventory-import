@@ -59,7 +59,9 @@ Run `bun run beep app journey take-back-kept` from the repository root. The comm
 Dev stack and closes it on success or failure. It takes no origin or preview credentials. The kept item disappears
 with the stack.
 
-In `.scratch/shots/verify-import/take-back-kept/`, check the confirmation in `05-keep-confirm.png` for 154
+Open the exact `.scratch/shots/verify-import/take-back-kept/run-<suffix>/` folder printed by the command.
+Each invocation gets a new folder. A failed run can leave partial screenshots. Only a successful run writes
+`record.txt`. Check the confirmation in `05-keep-confirm.png` for 154
 items to take back and Kraft Pellets (`TJF-4602`) to keep. The Result in `06-kept.png` names that item.
 After reloading Items, the journey checks its stored ID and the new unit cost of $12.34 in `07-stored-cost.png`.
 Check `08-activity.png` and `record.txt` for 154 removed and one kept.
