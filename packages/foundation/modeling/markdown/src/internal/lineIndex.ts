@@ -106,7 +106,7 @@ export declare namespace LineColumn {
  * void [point.line, point.column]
  * ```
  *
- * @category combinators
+ * @category models
  */
 export class LineIndex {
   private readonly text: string

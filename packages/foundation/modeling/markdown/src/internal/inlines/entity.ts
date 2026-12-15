@@ -36,7 +36,7 @@ const reEntityHere = stickyOf(new RegExp(`^${ENTITY}`, "i"))
  * void (entityConstruct.triggers)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const entityConstruct: InlineConstruct = {
   name: "entity",

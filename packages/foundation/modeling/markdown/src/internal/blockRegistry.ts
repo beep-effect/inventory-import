@@ -191,7 +191,7 @@ const dialects = HashMap.fromIterable<MarkdownDialectRaw, BlockDialect>([
  * void (blockDialect("commonmark").starts.length)
  * ```
  *
- * @category converting
+ * @category getters
  */
 export const blockDialect = (dialect: MarkdownDialectRaw): BlockDialect =>
   dialects.pipe(

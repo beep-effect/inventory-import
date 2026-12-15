@@ -37,7 +37,7 @@ const decodeFenceChar = S.decodeUnknownResult(FenceChar)
  * void (fencedCodeStart.name)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const fencedCodeStart = new BlockStart(
   "fencedCode",
