@@ -43,29 +43,29 @@ export const companionDirections = ({
       HashMap.get(node.getStart()),
       O.filter((api) => node.getSourceFile() === sourceFile && api.source.range[1] === node.getEnd())
     )
-  return A.flatMap(checker.getExportsOfModule(moduleSymbol), (symbol): ReadonlyArray<readonly [string, string]> => {
+  const schemaOwner = (symbol: ts.Symbol) => {
     const value = symbol.valueDeclaration
-    if (value === undefined || !(ts.isVariableDeclaration(value) || ts.isClassDeclaration(value))) return []
-    const owner = recordAt(value)
-    if (O.isNone(owner) || owner.value.scope !== "RootDeclaration" || owner.value.bucket !== "Value") return []
-    const member = A.findFirst(checker.getExportsOfModule(symbol), (item) => item.name === "Encoded")
-    if (O.isNone(member) || !isSchemaType(checker.getTypeOfSymbolAtLocation(symbol, value))) return []
-    const declarations = member.value.declarations ?? []
-    if (A.length(declarations) !== 1) return []
-    const declaration = declarations[0]
-    if (
-      declaration === undefined ||
-      !(ts.isTypeAliasDeclaration(declaration) || ts.isInterfaceDeclaration(declaration))
+    if (value === undefined || !(ts.isVariableDeclaration(value) || ts.isClassDeclaration(value))) return O.none()
+    return recordAt(value).pipe(
+      O.filter((api) => api.scope === "RootDeclaration" && api.bucket === "Value"),
+      O.filter(() => isSchemaType(checker.getTypeOfSymbolAtLocation(symbol, value)))
     )
-      return []
-    const encoded = recordAt(declaration)
-    if (
-      O.isNone(encoded) ||
-      encoded.value.scope !== "NamespaceDeclaration" ||
-      encoded.value.parentApiName !== owner.value.apiName ||
-      encoded.value.bucket !== "Type"
+  }
+  const encodedMember = (symbol: ts.Symbol) =>
+    A.findFirst(checker.getExportsOfModule(symbol), (item) => item.name === "Encoded").pipe(
+      O.flatMap((member) => {
+        const declarations = member.declarations ?? []
+        return A.length(declarations) === 1 ? A.head(declarations) : O.none()
+      }),
+      O.filter((node) => ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node)),
+      O.flatMap(recordAt),
+      O.filter((api) => api.scope === "NamespaceDeclaration" && api.bucket === "Type")
     )
-      return []
+  return A.flatMap(checker.getExportsOfModule(moduleSymbol), (symbol): ReadonlyArray<readonly [string, string]> => {
+    const encoded = encodedMember(symbol)
+    if (O.isNone(encoded)) return []
+    const owner = schemaOwner(symbol)
+    if (O.isNone(owner) || encoded.value.parentApiName !== owner.value.apiName) return []
     return [
       [owner.value.id, encoded.value.id],
       [encoded.value.id, owner.value.id]
