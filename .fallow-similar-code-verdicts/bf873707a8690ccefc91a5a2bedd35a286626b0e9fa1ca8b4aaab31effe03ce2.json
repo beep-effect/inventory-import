@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bf873707a8690ccefc91a5a2bedd35a286626b0e9fa1ca8b4aaab31effe03ce2",
+  "review_key": "similar-code:review:v1:3e32740aae43085e47487e27d2a1f957144263c93ba5e463d52ee18cb5750aca",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "WithinADayTheCountRisesByOne holds on the same day and says the count rose by exactly one; ANewDayStartsAtOne holds when the day changed or the allowance was fresh and says the count is 1. Two cases of the same counter, each a separate proved rule of the Allowance aggregate."
+}

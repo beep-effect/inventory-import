@@ -28,10 +28,8 @@ import {
   PageHeaderLine,
   PageHeaderTitle
 } from "@inventory/ui/PageHeader.component"
-import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
+import { ReadFailed } from "@inventory/ui/ReadFailed.component"
 import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
-import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
-import { Button } from "@inventory/ui/components/button"
 
 import { actor as signedIn } from "../Session/Session.atoms.ts"
 import { AddPersonDialog } from "./AddPerson.component.tsx"
@@ -79,18 +77,12 @@ export function PeoplePage() {
       </PageHeader>
       {O.match(error, {
         onSome: (error) => (
-          <div className="px-4 sm:px-9">
-            <Alert variant="destructive">
-              <AlertTitle>The people could not be loaded</AlertTitle>
-              <AlertDescription>
-                {sayError(error, { fields: {} }).sentence}
-                <ReferenceLine reference={sayError(error, { fields: {} }).reference} />
-                <Button variant="outline" size="sm" onClick={askAgain}>
-                  Try again
-                </Button>
-              </AlertDescription>
-            </Alert>
-          </div>
+          <ReadFailed
+            title="The people could not be loaded"
+            sentence={sayError(error, { fields: {} }).sentence}
+            reference={sayError(error, { fields: {} }).reference}
+            onRetry={askAgain}
+          />
         ),
         onNone: () =>
           O.match(data, {

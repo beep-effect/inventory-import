@@ -105,7 +105,6 @@ layer(TestDatabase)("tenancy in the database", (it) => {
         "itemRow",
         "itemRowCopy",
         "member",
-        "modelCall",
         "organizationRole",
         "projectionMarker",
         "team"
@@ -185,10 +184,6 @@ layer(TestDatabase)("tenancy in the database", (it) => {
               source, decidedBy, how, createdAt)
             VALUES ('org_northline', 'imp_p', 'bat_p', 2, 'XXX-0001', 'uom', 'ea', 'EA', 'Rule', 'Person',
               'AcceptedProposal', ${at})`
-        ),
-        yield* refused(
-          sql`INSERT INTO modelCall (id, organizationId, actorId, kind, createdAt)
-            VALUES ('call_n', 'org_northline', 'mem_dana', 'View', ${at})`
         )
       ]
       for (const error of errors) expect(error).toContain("FOREIGN KEY constraint failed")

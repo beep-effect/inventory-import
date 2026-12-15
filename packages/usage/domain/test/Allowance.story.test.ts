@@ -1,7 +1,7 @@
 /**
  * The allowance's days as stories on the model in memory, every call sent as a command with the story's clock set:
  * forty calls in a UTC day, the forty-first refused and nothing recorded, the count back at 1 on the first call after
- * midnight UTC (decision 25), a second organization's own count, a viewer taking only the table assistant's call, and
+ * midnight UTC (decision 25), that call closing the day before it, a second organization's own count, a viewer taking only the table assistant's call, and
  * a member of another organization refused, the role asked before the organization. Each story reads `AllowanceToday` too, the count a member's screen would
  * follow. The one thing not to break: a story fails on a rejection no `rejected` names and on an event no `then`
  * names, so a refused take is shown to record nothing.
@@ -25,13 +25,13 @@ import type { ModelCallPurpose } from "@inventory/usage-contract/Allowance/value
 import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
+import { Counting, Fresh, dayOf } from "@inventory/usage-domain/Allowance/Allowance.state"
 import { AllowanceToday, AllowanceTodayState } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import * as TakeCall from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.event"
+import * as DayClosed from "@inventory/usage-domain/Allowance/events/DayClosed.event"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 
-import { Counting, Fresh } from "../src/Allowance/Allowance.state.ts"
-import { dayOf } from "../src/Allowance/Allowance.state.ts"
 import { AllowanceTodayAnyone, ana, hal, vic } from "./session.ts"
 
 const story = Story.make(Usage, { layer: AllowanceTodayAnyone })
@@ -103,7 +103,13 @@ it.effect("past midnight UTC the next call names the new day and counts 1, with 
     ...calls({ by: ana, n: 40, day: thursday, purpose: "Suggest" }),
     // 09:00 plus fifteen hours is 00:00 on Friday.
     Story.advance("15 hours"),
-    ...calls({ by: ana, n: 1, day: friday, purpose: "View" }),
+    // The first call of Friday closes Thursday with its forty before it counts its own.
+    Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "View" })),
+    Story.then(
+      prairie,
+      DayClosed.Event.make({ organizationId: ana.organizationId, day: thursday, calls: 40 }),
+      CallTaken.Event.make({ organizationId: ana.organizationId, day: friday, by: ana.memberId, purpose: "View" })
+    ),
     Story.state(prairie, { day: friday, taken: 1 }),
     Story.view(AllowanceToday, prairie, AllowanceTodayState.make({ day: friday, taken: 1 }))
   )
@@ -205,7 +211,7 @@ it.effect(
     const attempt = Effect.fnUntraced(function* (
       taken: number
     ): Effect.fn.Return<
-      ReadonlyArray<CallTaken.Event>,
+      ReadonlyArray<DayClosed.Event | CallTaken.Event>,
       TakeCall.DayUsedUp | TakeCall.NotPermitted | AllowanceNotFound
     > {
       return yield* TakeCall.decide(
@@ -246,7 +252,11 @@ it.effect(
       Story.view(AllowanceToday, prairie, AllowanceTodayState.make({ day: old.day, taken: 2 })),
       Story.clock("1970-01-01T00:00:00.000Z"),
       Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "View" })),
-      Story.then(prairie, CallTaken.Event.make({ ...old, day: midnight })),
+      Story.then(
+        prairie,
+        DayClosed.Event.make({ organizationId: old.organizationId, day: old.day, calls: 2 }),
+        CallTaken.Event.make({ ...old, day: midnight })
+      ),
       Story.view(AllowanceToday, prairie, AllowanceTodayState.make({ day: midnight, taken: 1 }))
     )
   })

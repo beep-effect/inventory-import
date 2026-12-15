@@ -1,11 +1,13 @@
 /**
- * The one command of an allowance: the rejections only it returns, and what the allowance decides of it. No command
- * starts a day and nothing is scheduled: the first call of a later day counts 1 against that day (decision 25: "the
- * 40 come back together at 00:00 UTC").
+ * The command that takes a call from an allowance: the rejections only it returns, and what the allowance decides of
+ * it. No command starts a day and nothing is scheduled: the first call of a later day counts 1 against that day
+ * (decision 25: "the 40 come back together at 00:00 UTC"). The one thing not to break: that first call closes the day
+ * before it when no `CloseDay` has, so a day's total is recorded before its count is let go.
  *
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
@@ -26,6 +28,7 @@ import { $I } from "../../internal/identity.ts"
 import { AllowanceNotFound } from "../Allowance.rejection.ts"
 import * as AllowanceState from "../Allowance.state.ts"
 import * as CallTaken from "../events/CallTaken.event.ts"
+import * as DayClosed from "../events/DayClosed.event.ts"
 
 /**
  * The day's model calls are used; they come back at midnight UTC
@@ -101,7 +104,7 @@ export class Command extends Domain.Command(
       organizationId: OrganizationId.pipe(S.annotateKey({ description: "The organization the call is taken from" })),
       purpose: ModelCallPurpose.pipe(S.annotateKey({ description: "What the call is for" }))
     },
-    events: [CallTaken.Event],
+    events: [DayClosed.Event, CallTaken.Event],
     rejects: [DayUsedUp, NotPermitted, AllowanceNotFound]
   },
   $I.named("TakeCall", {
@@ -113,6 +116,9 @@ export class Command extends Domain.Command(
  * Counts one call against the day `now` falls on, or against the stored day when the clock is behind it.
  *
  * **Details**
+ *
+ * A call on a later day than the one still counted records `DayClosed` for that day, with its count, before its own
+ * `CallTaken`; a day already closed, or no day yet, records the call alone.
  *
  * The checks run in this order, and the first that fails is the rejection: `NotPermitted` for a viewer asking for
  * anything but the table assistant's call; `AllowanceNotFound` for another organization's allowance; `DayUsedUp` when
@@ -156,7 +162,11 @@ export const decide: {
     context: { readonly now: DateTime.Utc }
   ): (
     s: AllowanceState.State
-  ) => Effect.Effect<ReadonlyArray<CallTaken.Event>, DayUsedUp | NotPermitted | AllowanceNotFound, CurrentActor>
+  ) => Effect.Effect<
+    ReadonlyArray<DayClosed.Event | CallTaken.Event>,
+    DayUsedUp | NotPermitted | AllowanceNotFound,
+    CurrentActor
+  >
   /**
    * Data-first. Decide the command with its state and clock together.
    *
@@ -190,29 +200,38 @@ export const decide: {
     s: AllowanceState.State,
     cmd: Command,
     context: { readonly now: DateTime.Utc }
-  ): Effect.Effect<ReadonlyArray<CallTaken.Event>, DayUsedUp | NotPermitted | AllowanceNotFound, CurrentActor>
+  ): Effect.Effect<
+    ReadonlyArray<DayClosed.Event | CallTaken.Event>,
+    DayUsedUp | NotPermitted | AllowanceNotFound,
+    CurrentActor
+  >
 } = dual(
   3,
   Effect.fn("Allowance.TakeCall")(function* (
     s: AllowanceState.State,
     cmd: Command,
     { now }: { readonly now: DateTime.Utc }
-  ): Effect.fn.Return<ReadonlyArray<CallTaken.Event>, DayUsedUp | NotPermitted | AllowanceNotFound, CurrentActor> {
+  ): Effect.fn.Return<
+    ReadonlyArray<DayClosed.Event | CallTaken.Event>,
+    DayUsedUp | NotPermitted | AllowanceNotFound,
+    CurrentActor
+  > {
     const actor = yield* CurrentActor
     // Report the insufficient role before comparing the request's organization.
     if (actor.role === "viewer" && cmd.purpose !== "View") return yield* NotPermitted.make({ required: "editor" })
     if (actor.organizationId !== cmd.organizationId) return yield* AllowanceNotFound.make({})
     const today = AllowanceState.dayOf(now)
-    // A later day starts its own count; a clock behind the stored day counts against the stored day.
+    // A later day starts its own count, after closing the day still counted when no CloseDay has; a clock behind the
+    // stored day counts against the stored day.
     if (AllowanceState.guards.Fresh(s) || DateTime.isGreaterThan(today, s.day)) {
-      return [
+      return A.appendAll(DayClosed.closing(s), [
         CallTaken.Event.make({
           organizationId: cmd.organizationId,
           day: today,
           by: actor.memberId,
           purpose: cmd.purpose
         })
-      ]
+      ])
     }
     if (s.taken >= dailyModelCalls) return yield* DayUsedUp.make({ day: s.day })
     return [

@@ -1,7 +1,8 @@
 /**
  * Where one organization's allowance of model calls is. Read as a namespace named `AllowanceState`:
  * `AllowanceState.State`, `AllowanceState.Counting`, `AllowanceState.guards.Counting`. Days are UTC midnights
- * in the model and signed epoch-day ordinals in stored state and events.
+ * in the model and signed epoch-day ordinals in stored state and events. The one thing not to break: a day's count is
+ * kept until its closing is recorded (`Closed`), so a day's total is never lost to the first call of the next.
  *
  * @packageDocumentation
  */
@@ -82,7 +83,9 @@ export declare namespace UtcDay {
   export type Encoded = number
 }
 
-const Status = LiteralKit(["Fresh", "Counting"]).annotate({ description: "Whether a call has been taken" })
+const Status = LiteralKit(["Fresh", "Counting", "Closed"]).annotate({
+  description: "Whether a call has been taken, and whether the day of the last one is closed"
+})
 
 /**
  * An allowance no call was taken from yet
@@ -141,29 +144,67 @@ export declare namespace Counting {
 }
 
 /**
- * One organization's model calls: none yet, or the day of the last and how many it took
+ * The day of an allowance's last call, closed into the history, with the count it closed with
  *
  * **Details**
  *
- * Where an organization's allowance is: no call taken yet, or the day of its last call with how many it has taken
- * that day.
+ * The day's total is recorded (`DayClosed`) and kept here until the next call: a later day's first call counts 1, and
+ * a call that still lands on the closed day (a clock behind it) opens it again, one more than it closed with, to be
+ * closed again with its new total.
  *
  * @category models
  */
-export const State = Status.mapMembers(() => Tuple.make(Fresh, Counting)).pipe(
+export class Closed extends S.Opaque<Closed, { readonly brand: unique symbol }>()(
+  S.Struct({
+    status: S.tag(Status.Enum.Closed),
+    organizationId: OrganizationId.pipe(S.annotateKey({ description: "The organization this allowance is" })),
+    day: UtcDay.pipe(S.annotateKey({ description: "The UTC day closed, as days since 1970-01-01" })),
+    taken: S.Int.pipe(S.annotateKey({ description: "How many calls that day took when it was closed" }))
+  }).pipe(
+    $I.annotate("Closed", {
+      description: "The day of an allowance's last call, closed into the history, with the count it closed with"
+    })
+  )
+) {}
+export declare namespace Closed {
+  /**
+   * The organization, encoded UTC day, and count stored once the day of the last call is closed.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly status: "Closed"
+    readonly organizationId: OrganizationId.Encoded
+    readonly day: UtcDay.Encoded
+    readonly taken: number
+  }
+}
+
+/**
+ * One organization's model calls: none yet, the day of the last and how many it took, or that day closed
+ *
+ * **Details**
+ *
+ * Where an organization's allowance is: no call taken yet, the day of its last call with how many it has taken that
+ * day, or that day closed into the history with its total.
+ *
+ * @category models
+ */
+export const State = Status.mapMembers(() => Tuple.make(Fresh, Counting, Closed)).pipe(
   $I.annotate("State", {
-    description: "One organization's model calls: none yet, or the day of the last and how many it took"
+    description:
+      "One organization's model calls: none yet, the day of the last and how many it took, or that day closed"
   }),
   S.toTaggedUnion("status")
 )
 export type State = typeof State.Type
 export declare namespace State {
   /**
-   * The fresh or counting allowance distinguished by its status field.
+   * The fresh, counting or closed allowance distinguished by its status field.
    *
    * @category models
    */
-  export type Encoded = Fresh.Encoded | Counting.Encoded
+  export type Encoded = Fresh.Encoded | Counting.Encoded | Closed.Encoded
 }
 /**
  * The guards on `AllowanceState` used by commands, transitions and proofs.

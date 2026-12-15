@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:69f106dd310627a19700ceaee9dd3444f3e4dc786c87adce06453045f7799325",
+  "review_key": "similar-code:review:v1:0a13b0027b3d73323d1ba847c4577ed609c503bd89b693f2fe3c95cf7436cec9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ANewDayStartsAtOne constrains the count when the day changes; AnAllowanceNeverChangesOrganization constrains the organization id between any two Counting states. The shared shape is the guard prefix every Allowance transition rule has."
+}

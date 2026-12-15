@@ -146,7 +146,8 @@
       "Gallery",
       "Runtime",
       "Shell",
-      "Telemetry"
+      "Telemetry",
+      "Usage"
     ]
   }
 }

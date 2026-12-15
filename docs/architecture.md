@@ -277,7 +277,7 @@ driver, a host or the server; and the browser never imports the server. The revi
 pure `review` on the same staged rows and decisions, so the server refuses what the preview refused. Every model call
 first takes one from the organization's daily allowance, a `TakeCall` sent to the usage model (`src/server/Models.service.ts`:
 over the service binding to the model's Worker, or in memory under plain Vite); when it is used up, or there is no
-key, the feature's rules answer. The `modelCall` table stays, unused, until move 7.
+key, the feature's rules answer.
 
 <!-- The two sections below moved here from CLAUDE.md word for word on 2026-11-26 (goals/focus-and-friction, step 4). -->
 
@@ -289,8 +289,8 @@ sign-in secret into `.dev.vars` the first time. [Local development in a worktree
 - **The frame**: a sidebar with the organization (a picker when there are two), the pages and the signed-in person's
   menu (theme, sign-out, the test accounts), a breadcrumb in the bar beside it, and `PageHeader` for each page's
   title row (`src/web/Shell/AppShell.component.tsx`, `AppSidebar.component.tsx`, `packages/foundation/ui-system/ui/src/PageHeader.component.tsx`, `src/web/Shell/Workspace.component.tsx`).
-  **The sidebar lists only screens that exist**: each is one line in `appPages` (`Shell.data.ts`) and one branch in
-  `Workspace.component.tsx`. A screen with no use is deleted, not hidden: its page file, its branch, its line, its endpoints
+  **The sidebar lists only screens that exist**, and only those offered to the member's role: each is one line in
+  `appPages` (`Shell.data.ts`, with the lowest role it is offered to) and one branch in `Workspace.component.tsx`. A screen with no use is deleted, not hidden: its page file, its branch, its line, its endpoints
   and service if nothing else uses them, and its tests. Ask Benjamin before deleting one.
 - **Sign-in** (Better Auth: accounts, organizations, roles, sessions; [docs/auth.md](auth.md)). In development
   the app opens already signed in as the first test account, Dana Whitfield, admin of Example Works (test),
@@ -322,6 +322,14 @@ sign-in secret into `.dev.vars` the first time. [Local development in a worktree
   name, who tried and the reference (`ImportStore.failed`, written after the failed write: `docs/standards/errors.md`).
 - **People** (`@inventory/access-web/People/PeoplePage.screen`): who is in the organization; an admin adds a person by the email they
   signed up with, changes a role or removes someone, and the organization always keeps an admin.
+- **Model calls today** (`src/web/Usage/ModelCallsPage.screen.tsx`), offered to an admin only (`offeredPages` in
+  `src/web/Shell/Shell.rules.ts`, each page's `role` in `appPages`): the day's model calls used and left, followed live
+  from the usage model's `AllowanceToday` and worked out against today's UTC day. The read itself is open to every
+  member of the organization.
+- **Each day's model calls closed into a history**: the usage model's `CloseDay`, sent at 00:05 UTC by the model
+  Worker's daily cron (`apps/model/src/DayClose.host.ts`, `closeEndedDays`), records `DayClosed` with the finished day's
+  count; the first call of a later day records it first when no cron has. `AllowanceDays` holds the closed days and is
+  on no Api yet: who reads it and how many days it keeps are open.
 - **One model service** (`@beep/openrouter`, set up by the app in `src/server/Model.layer.ts` and asked through `@inventory/catalog-host/Model`) with **one daily allowance** (the usage context's `ModelAllowanceGateway`, 40 calls a
   day per organization, taken before each call): every model feature draws on it, and when it is used up the feature
   says so in plain words and its rules answer. `GET /api/v1/system/status` says whether a model is on.
@@ -677,7 +685,7 @@ is the package's `beep.context`: `Catalog.runtime.ts`, `Catalog.data.ts`), and t
 the module that reads it; a file under `test/` that is no `*.test.ts(x)` (support, fixtures, a helper) is no test,
 nor is the drift test `encoded:write` writes at `test/Encoded.types.test.ts`. The client, the kit's house files and
 the form package are flat, `src/<Stem>.<kind>.ts` and `src/values/`, their tests flat in `test/`. Checked by
-`bun run beep laws module-folders`. The app declares Activity, Gallery, Runtime, Shell and Telemetry as modules.
+`bun run beep laws module-folders`. The app declares Activity, Gallery, Runtime, Shell, Telemetry and Usage as modules.
 
 **How an import names a file.** A domain and a contract export by one pattern key for each kind another package
 reads, `"./*.command": "./src/*.command.ts"`, beside `./package.json`. An import names the file by its path under

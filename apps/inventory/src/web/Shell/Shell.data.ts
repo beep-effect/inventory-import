@@ -1,36 +1,16 @@
 /**
- * The workspace pages and menu choices.
+ * The account menu's choices: the themes and the languages. The pages are in `Pages.data.ts`, kept apart because the
+ * theme reaches browser code and a rule over the pages is type-checked without the browser's types.
  *
  * @packageDocumentation
  */
 
 import type { LucideIcon } from "lucide-react"
-import { HistoryIcon, MonitorIcon, MoonIcon, SunIcon, TableIcon, UploadIcon, UsersIcon } from "lucide-react"
+import { MonitorIcon, MoonIcon, SunIcon } from "lucide-react"
 
 import { LocaleTag, readerTags } from "@beep/locale/LocaleTag"
 
 import type { Theme } from "@inventory/ui/Theme.atoms"
-
-import type { AppPath } from "./values/AppPath.value.ts"
-
-/**
- * A page the sidebar links to. `path` is its address; `icon` is all that shows when the sidebar is collapsed.
- *
- * @category models
- */
-export type AppPage = { readonly path: AppPath; readonly label: string; readonly icon: LucideIcon }
-
-/**
- * The app's pages, in the order the sidebar lists them.
- *
- * @category constants
- */
-export const appPages: ReadonlyArray<AppPage> = [
-  { path: "/", label: "Import", icon: UploadIcon },
-  { path: "/items", label: "Items", icon: TableIcon },
-  { path: "/activity", label: "Activity", icon: HistoryIcon },
-  { path: "/people", label: "People", icon: UsersIcon }
-]
 
 /**
  * The theme choices and icons in the account menu.

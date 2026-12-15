@@ -63,8 +63,8 @@ import {
 
 import { BrandMark } from "./BrandMark.component.tsx"
 import { signInSaid, signOutSaid, switchSaid } from "./Shell.atoms.ts"
-import { appPages, languageNames, themes } from "./Shell.data.ts"
-import { addressInAnother } from "./Shell.rules.ts"
+import { languageNames, themes } from "./Shell.data.ts"
+import { addressInAnother, offeredPages } from "./Shell.rules.ts"
 import type { AppPath } from "./values/AppPath.value.ts"
 import { Initials } from "./values/Initials.value.ts"
 
@@ -402,6 +402,9 @@ export type AppSidebarProps = { readonly current: AppPath }
  */
 export function AppSidebar(props: AppSidebarProps) {
   const { isMobile, setOpenMobile } = useSidebar()
+  const { actor } = useAtomValue(sessionView)
+  // Only the pages offered to the member's role: an admin's page is not listed for a viewer or an editor.
+  const pages = O.map(actor, (member) => member.role).pipe(offeredPages)
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -412,7 +415,7 @@ export function AppSidebar(props: AppSidebarProps) {
           <SidebarGroupLabel>Pages</SidebarGroupLabel>
           <nav aria-label="Pages">
             <SidebarMenu>
-              {A.map(appPages, (page) => (
+              {A.map(pages, (page) => (
                 <SidebarMenuItem key={page.path}>
                   <SidebarMenuButton
                     isActive={page.path === props.current}

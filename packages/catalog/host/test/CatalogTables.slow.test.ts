@@ -113,7 +113,6 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D
         "apikey",
         "deviceCode",
         "subscription",
-        "modelCall",
         "itemSearch",
         "itemSearch_config",
         "itemSearch_content",

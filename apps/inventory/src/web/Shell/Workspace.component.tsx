@@ -42,9 +42,9 @@ import { Button } from "@inventory/ui/components/button"
 import { AppShell } from "./AppShell.component.tsx"
 import { AppSidebar } from "./AppSidebar.component.tsx"
 import { PageSkeleton } from "./PageSkeleton.component.tsx"
+import type { AppPage } from "./Pages.data.ts"
 import { noImport } from "./Shell.atoms.ts"
-import type { AppPage } from "./Shell.data.ts"
-import { appPages } from "./Shell.data.ts"
+import { offeredPages } from "./Shell.rules.ts"
 import { AppPath } from "./values/AppPath.value.ts"
 
 // Each page is its own chunk, fetched when it is first opened: the shell loads without the review table, the
@@ -64,6 +64,9 @@ const activityPageScreen = loadChunk(() => import("@/Activity/ActivityPage.scree
 )
 const peoplePageScreen = loadChunk(() => import("@inventory/access-web/People/PeoplePage.screen")).pipe(
   Effect.map((module) => module.PeoplePage)
+)
+const modelCallsPageScreen = loadChunk(() => import("@/Usage/ModelCallsPage.screen")).pipe(
+  Effect.map((module) => module.ModelCallsPage)
 )
 
 /**
@@ -131,12 +134,14 @@ function Crumbs(props: { readonly page: AppPage; readonly importId: O.Option<Imp
  */
 export default function Workspace() {
   const { path, params } = useAtomValue(location)
+  const { actor } = useAtomValue(sessionView)
   // The browser asks before the page is left while an import has rows still to be sent, whatever page is shown.
   useAtomMount(askBeforeLeaving)
-  // An address that names no page shows the first one.
+  // An address that names no page, or a page not offered to the member's role, shows the first one.
+  const offered = O.map(actor, (member) => member.role).pipe(offeredPages)
   const current = O.orElse(
-    A.findFirst(appPages, (page) => page.path === path),
-    () => A.head(appPages)
+    A.findFirst(offered, (page) => page.path === path),
+    () => A.head(offered)
   )
   if (O.isNone(current)) return null
   return <WorkspaceFrame current={current.value} params={params} />
@@ -192,12 +197,13 @@ function WorkspaceFrame(props: { readonly current: AppPage; readonly params: URL
         <SessionNotice />
         <div className="min-h-0 flex-1">
           <React.Suspense fallback={<PageSkeleton path={current.path} params={params} />}>
-            {/* One slot, four pages: each keyed by its path, so a switch starts the other page afresh. */}
+            {/* One slot, five pages: each keyed by its path, so a switch starts the other page afresh. */}
             {AppPath.match(current.path, {
               "/": () => <LazyScreen key="/" screen={importPageScreen} props={{}} />,
               "/items": () => <LazyScreen key="/items" screen={itemsPageScreen} props={{}} />,
               "/activity": () => <LazyScreen key="/activity" screen={activityPageScreen} props={{}} />,
-              "/people": () => <LazyScreen key="/people" screen={peoplePageScreen} props={{}} />
+              "/people": () => <LazyScreen key="/people" screen={peoplePageScreen} props={{}} />,
+              "/model-calls": () => <LazyScreen key="/model-calls" screen={modelCallsPageScreen} props={{}} />
             })}
           </React.Suspense>
         </div>

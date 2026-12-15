@@ -3,8 +3,8 @@
  *
  * **Details**
  *
- * The one thing not to break: each purpose points to a notation in `inv:ModelCallPurposeScheme` and is a word the `modelCall` table's check allows. One added here is added to neither: add it to the scheme, the table's
- * check as well.
+ * The one thing not to break: each purpose points to a notation in `inv:ModelCallPurposeScheme`. One added here is not
+ * added to the scheme: add it there as well.
  *
  * @packageDocumentation
  */

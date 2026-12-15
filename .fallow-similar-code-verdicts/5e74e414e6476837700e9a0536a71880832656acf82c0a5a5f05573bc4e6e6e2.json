@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5e74e414e6476837700e9a0536a71880832656acf82c0a5a5f05573bc4e6e6e2",
+  "review_key": "similar-code:review:v1:2b0c2533e309a7e108b2cae322d993590c970148f6a9a573eea841d7dcb5271c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ADayChangesOnlyForward compares the counted day before and after any event; AClosingRecordsTheDaysCount checks that each DayClosed event names the day and count the state held before it. One orders days, the other ties a closing to the state it closes."
+}
