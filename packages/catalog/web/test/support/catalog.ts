@@ -277,9 +277,11 @@ export const itemOnTheModel = Effect.fn("test.itemOnTheModel")(function* (
     readonly payload: ItemEdit
   }): Effect.fn.Return<StoredItem, ItemChanged | ItemNotFound> {
     const missing = ItemNotFound.make({ reason: "This item is not in your organization any more." })
-    const held = yield* read()
-    if (O.isNone(held) || held.value.id !== params.id) return yield* missing
-    const edited = withEdit(held.value, payload)
+    const held = yield* read().pipe(
+      Effect.flatMap((found) => Effect.fromOption(found).pipe(Effect.mapError(() => missing)))
+    )
+    if (held.id !== params.id) return yield* missing
+    const edited = withEdit(held, payload)
     const text = yield* fieldsText(edited)
     const { aisle } = yield* S.decodeEffect(S.Struct({ aisle: ItemRow.fields.aisle }))(
       R.getSomes({ aisle: edited.aisleLabel })
