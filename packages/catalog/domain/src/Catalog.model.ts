@@ -77,6 +77,8 @@ import { MySteps, MyStepsLive } from "./Draft/MySteps.query.ts"
 import { Group } from "./Group/Group.aggregate.ts"
 import { Import } from "./Import/Import.aggregate.ts"
 import { ImportChanges, ImportChangesLive } from "./Import/ImportChanges.query.ts"
+import { ImportHistory, ImportHistoryLive } from "./Import/ImportHistory.stream.ts"
+import { ImportHistoryWriter, ImportHistoryWriterLive } from "./Import/ImportHistoryWriter.projection.ts"
 import type { ImportListStore } from "./Import/ImportListStore.port.ts"
 import { ImportStatus, ImportStatusLive } from "./Import/ImportStatus.view.ts"
 import { PastImports, PastImportsLive } from "./Import/PastImports.query.ts"
@@ -126,8 +128,8 @@ export class Catalog extends Domain.Model(
     aggregates: [Import, Row, Group, Item, Upload],
     decisions: [Staging, Deciding, Undoing, DecidingGroup, UndoingGroup],
     views: [ImportStatus],
-    streams: [ImportActs],
-    projections: [ItemRows, DraftRows, ImportBatches, UploadPieces],
+    streams: [ImportActs, ImportHistory],
+    projections: [ItemRows, DraftRows, ImportBatches, UploadPieces, ImportHistoryWriter],
     sagas: [CreateItems, TakeBackItems],
     policies: [WriteOnConfirm, TakeBackItemsOnTakenBack, UploadDeadline],
     queries: [
@@ -246,7 +248,7 @@ export type CatalogHosted =
   typeof Catalog extends Model.ModelClass<string, infer Provided, infer _Handled, infer _Parts> ? Provided : never
 
 /**
- * What the model's blocks need to be hosted, merged: the validators of `ImportStatus` and `ImportActs`, the handlers
+ * What the model's blocks need to be hosted, merged: the validators of `ImportStatus`, `ImportActs` and `ImportHistory`, the handlers
  * of its projections and queries, the confirm's policy and writer, and the take-back's policy and walk. A host gives
  * the plan store, the held items and the batch and result stores beside the draft and item stores, plus its workflow
  * engine. Its type is
@@ -259,9 +261,11 @@ export const CatalogHandlers: Layer.Layer<CatalogHandled, never, CatalogModelPor
   Layer.mergeAll(
     ImportStatusLive,
     ImportActsLive,
+    ImportHistoryLive,
     ItemRowsLive,
     DraftRowsLive,
     ImportBatchesLive,
+    ImportHistoryWriterLive,
     ImportReviewLive,
     MyStepsLive,
     MyStepUnderLive,
