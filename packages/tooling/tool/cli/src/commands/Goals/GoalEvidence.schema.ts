@@ -75,7 +75,7 @@ interface WrittenCriterion {
 
 export declare namespace GoalCriteria {
   /**
-   * Contents of verification/criteria.json.
+   * The enrollment registry for goal criteria.
    *
    * @category models
    */
