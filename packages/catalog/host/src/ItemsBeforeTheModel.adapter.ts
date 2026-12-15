@@ -6,6 +6,10 @@
  * that import's confirm creates it in the model itself (`CreateItems`), and a seed run while it is being written would
  * take its create's place and count it as already there.
  *
+ * `seededGone` reads the other way: the `itemRow` rows of an import the model has no record of (the seed's copies)
+ * whose SKU no `item` row of their organization holds, so the seed removes them from the model. An item of an import
+ * the model holds is never read here either.
+ *
  * @packageDocumentation
  */
 
@@ -34,6 +38,7 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import { importDraftFact } from "./ImportDraftFact.table.ts"
 import { item } from "./Item.table.ts"
 import { itemRow } from "./ItemRow.table.ts"
+import { createdColumns, heldItemRows } from "./internal/heldItemRows.ts"
 import { $I } from "./internal/identity.ts"
 import { itemReadFields } from "./internal/itemRow.ts"
 import { itemSelection } from "./internal/itemSelection.ts"
@@ -47,6 +52,15 @@ const beforeTheModel: SQL = sql`NOT EXISTS (SELECT 1 FROM ${itemRow}
   AND NOT EXISTS (SELECT 1 FROM ${importDraftFact}
   WHERE ${importDraftFact.organizationId} = ${item.organizationId}
     AND ${importDraftFact.importId} = ${item.importId})`
+
+// True while no stored item of the row's organization holds its SKU, and the model has recorded nothing of the import
+// whose confirm the row names: a copy the seed made of an item a take-back has since removed from the stored records.
+const seededAndGone: SQL = sql`NOT EXISTS (SELECT 1 FROM ${item}
+  WHERE ${item.organizationId} = ${itemRow.organizationId}
+    AND ${itemRow.item} = ${item.organizationId} || '/' || ${item.skuKey})
+  AND NOT EXISTS (SELECT 1 FROM ${importDraftFact}
+  WHERE ${importDraftFact.organizationId} = ${itemRow.organizationId}
+    AND ${importDraftFact.importId} = ${itemRow.importId})`
 
 const { item: _item, ...source } = ItemBeforeTheModel.fields
 
@@ -125,6 +139,19 @@ export const ItemsBeforeTheModelD1: Layer.Layer<ItemsBeforeTheModel, never, D1Cl
         )
     })
 
+    const findGone = SqlSchema.findAll({
+      Request: S.Void,
+      Result: heldItemRows.created,
+      execute: () =>
+        query((db) =>
+          db
+            .select(createdColumns)
+            .from(itemRow)
+            .where(seededAndGone)
+            .orderBy(itemRow.organizationId, itemRow.item)
+        )
+    })
+
     const organizations: ItemsBeforeTheModelShape["organizations"] = findOrganizations(undefined).pipe(
       Effect.map(A.map((row) => row.organizationId)),
       storageRefused({ step: "ItemsBeforeTheModel.organizations", during: "Read" })
@@ -136,6 +163,10 @@ export const ItemsBeforeTheModelD1: Layer.Layer<ItemsBeforeTheModel, never, D1Cl
       storageRefused({ step: "ItemsBeforeTheModel.ofOrganization", during: "Read" })
     )
 
-    return ItemsBeforeTheModel.of({ organizations, ofOrganization })
+    const seededGone: ItemsBeforeTheModelShape["seededGone"] = findGone(undefined).pipe(
+      storageRefused({ step: "ItemsBeforeTheModel.seededGone", during: "Read" })
+    )
+
+    return ItemsBeforeTheModel.of({ organizations, ofOrganization, seededGone })
   })
 ).pipe(Layer.provide(Drizzle.layer))

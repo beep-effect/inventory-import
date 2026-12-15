@@ -76,7 +76,8 @@ layer(Hosted)("the item seed on the model Worker's cron", (it) => {
       const asked = yield* Ref.make(0)
       const store = ItemsBeforeTheModel.of({
         organizations: Effect.succeed([organizationId]),
-        ofOrganization: () => Effect.as(Ref.update(asked, (count) => count + 1), [source])
+        ofOrganization: () => Effect.as(Ref.update(asked, (count) => count + 1), [source]),
+        seededGone: Effect.succeed([])
       })
       yield* seedItemsOnCron().pipe(Effect.provideService(ItemsBeforeTheModel, store))
       yield* seedItemsOnCron().pipe(Effect.provideService(ItemsBeforeTheModel, store))
@@ -98,7 +99,8 @@ layer(Hosted)("the item seed on the model Worker's cron", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels> {
       const store = ItemsBeforeTheModel.of({
         organizations: Effect.fail(StorageUnavailable.make({ during: "Read" })),
-        ofOrganization: () => Effect.succeed([])
+        ofOrganization: () => Effect.succeed([]),
+        seededGone: Effect.succeed([])
       })
       const fired = yield* seedItemsOnCron().pipe(Effect.provideService(ItemsBeforeTheModel, store), Effect.exit)
       expect(Exit.isSuccess(fired)).toBe(true)

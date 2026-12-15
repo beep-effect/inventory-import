@@ -1,10 +1,12 @@
 /**
  * A take-back of an import staged before the catalog's model, whose items the model Worker's seed copied into the
  * model: each item the take-back removes from D1 leaves the Items page (the model's `ItemsPage`) too, and an item
- * someone edited since, which the take-back keeps and names, stays on it. Said plainly: a test on D1 with the models in memory,
- * not a proof.
+ * someone edited since, which the take-back keeps and names, stays on it. And when a seeded item leaves D1 with no
+ * removal sent to the model (a removal that was missed), the next seed run removes it and the Items page drops it.
+ * Said plainly: a test on D1 with the models in memory, not a proof.
  *
  * decision: 2026-12-15-a-take-back-removes-the-seeded-items-too
+ * decision: 2026-12-15-the-seed-run-repairs-a-missed-removal
  *
  * @packageDocumentation
  */
@@ -15,6 +17,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
+import * as SqlClient from "effect/sql/SqlClient"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
@@ -68,7 +71,7 @@ layer(testAppOn(ModelsSeeding))("a take-back of an import staged before the mode
       void,
       unknown,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"items" | "imports"> | Models | ImportStore | Scope.Scope
+      TestApiNeeds<"items" | "imports"> | Models | ImportStore | SqlClient.SqlClient | Scope.Scope
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
       const marcus = as("mem_marcus")
@@ -117,6 +120,16 @@ layer(testAppOn(ModelsSeeding))("a take-back of an import staged before the mode
       // The Items page shows what is stored: the edited item, and none of those the take-back removed.
       const after = yield* itemsPage()
       expect(after).toEqual([edited.value.sku])
+
+      // The kept item then leaves D1 with no removal sent to the model, as a removal that failed leaves it: the Items
+      // page still lists it, until the next seed run removes it from the model.
+      const sql = yield* SqlClient.SqlClient
+      yield* sql`DELETE FROM item WHERE organizationId = 'org_prairie' AND sku = ${edited.value.sku}`
+      expect(yield* storedItems("org_prairie")).toEqual([])
+      expect(yield* itemsPage()).toEqual([edited.value.sku])
+      const repaired = yield* seedNow
+      expect([repaired.removed, repaired.created]).toEqual([1, 0])
+      expect(yield* itemsPage()).toEqual([])
     })
   )
 })
