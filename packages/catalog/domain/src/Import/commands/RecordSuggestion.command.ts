@@ -13,6 +13,7 @@ import type { Actor } from "../../Actor/Actor.context.ts"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { $I } from "../../internal/identity.ts"
+import { rejectionUnion } from "../../internal/rejectionUnion.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { ImportNotFound, NoImportThere, NotOpen, NotPermitted } from "../Import.rejection.ts"
 import * as ImportState from "../Import.state.ts"
@@ -32,7 +33,10 @@ export class SuggestionsStillRunning extends Domain.Rejection(
   "SuggestionsStillRunning",
   {},
   $I.named("SuggestionsStillRunning", { description: "Suggestions are already being worked out for this file" })
-) {}
+) {
+  /** Whether a refusal is this one: a press while the import's pass still runs. */
+  static readonly is = rejectionUnion([this]).is
+}
 
 /**
  * Record that a suggestion was asked for; it changes no decision

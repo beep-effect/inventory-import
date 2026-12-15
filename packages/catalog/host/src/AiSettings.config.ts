@@ -35,7 +35,8 @@ const OpenRouterKey = S.String.pipe(
       decode: (key: string): O.Option<Redacted.Redacted<string>> =>
         O.map(O.liftPredicate(key, NonBlankKey.is), (value) => Redacted.make(value)),
       // None writes no text: the key itself where there is one, an empty setting where there is none.
-      encode: (key: O.Option<Redacted.Redacted<string>>): string => A.join(A.map(O.toArray(key), Redacted.value), "")
+      encode: (key: O.Option<Redacted.Redacted<string>>): string =>
+        key.pipe(O.toArray, A.map(Redacted.value), A.join(""))
     })
   )
 ).annotate({ description: "The OpenRouter key, none when it is unset or blank." })

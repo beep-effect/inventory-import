@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 
-import { useAtom, useAtomMount, useAtomValue } from "@effect/atom-react"
+import { useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
@@ -76,6 +76,69 @@ function PassOutcomeStatus(props: { readonly outcome: PassOutcome; readonly read
   )
 }
 
+/** The button that asks for suggestions, reading "Suggesting fixes" while a pass runs; a refused press says why. */
+function SuggestButton(props: {
+  readonly importId: ImportId
+  readonly suggesting: boolean
+  readonly reader: WordsShape
+}) {
+  const { importId, reader, suggesting } = props
+  const say = reader.say(reviewScreen)
+  const c = ReviewScreen.cases
+  const registry = useAtomValue(registryOf)
+  const write = sendSuggestionAskOf(importId)
+  const setAsked = useAtomSet(passAskedOf(importId))
+  const refused = <A, E>(exit: Exit.Exit<A, E>): void => {
+    if (Exit.isSuccess(exit)) return
+    setAsked(false)
+    toastCause(exit.cause, {
+      lead: O.some(say(c.SuggestionFailed.make({}))),
+      reader,
+      refusal: askRefusalFor(reader)
+    })
+  }
+  const suggest = () => {
+    setAsked(true)
+    press({ registry, write, value: RecordSuggestion.Command.make({ importId }), ended: refused })
+  }
+  return (
+    <Button variant="outline" size="xs" disabled={suggesting} onClick={suggest}>
+      {suggesting ? <Spinner aria-hidden /> : null}
+      {say(suggesting ? c.Suggesting.make({}) : c.Suggest.make({}))}
+    </Button>
+  )
+}
+
+/** One button for each suggested file column, matching it when pressed. */
+function ColumnButtons(
+  props: Pick<ReviewSuggestionsProps, "columnSuggestions" | "canMatch" | "onMatch"> & {
+    readonly reader: WordsShape
+  }
+) {
+  const { reader } = props
+  const say = reader.say(reviewScreen)
+  return (
+    <>
+      {A.map(props.columnSuggestions, (suggestion) => (
+        <Button
+          key={suggestion.id}
+          variant="outline"
+          size="xs"
+          disabled={!props.canMatch}
+          onClick={() => props.onMatch({ field: suggestion.field, column: O.some(suggestion.column) })}
+        >
+          {say(
+            ReviewScreen.cases.UseColumn.make({
+              heading: suggestion.heading,
+              field: reviewFieldLabel(reader)(suggestion.field)
+            })
+          )}
+        </Button>
+      ))}
+    </>
+  )
+}
+
 /**
  * Asks for suggestions where the rules have none (nothing a pass makes changes a row: each waits for the person),
  * offers each suggested column, and says what the last pass did once none is running.
@@ -89,52 +152,21 @@ function PassOutcomeStatus(props: { readonly outcome: PassOutcome; readonly read
  */
 export function ReviewSuggestions(props: ReviewSuggestionsProps) {
   const reader = useAtomValue(readerWording)
-  const say = reader.say(reviewScreen)
-  const c = ReviewScreen.cases
-  const registry = useAtomValue(registryOf)
   const local = useAtomValue(reviewLocalOf(props.importId))
-  const write = sendSuggestionAskOf(props.importId)
-  const sending = useAtomValue(write).waiting
+  const sending = useAtomValue(sendSuggestionAskOf(props.importId)).waiting
   const pass = useAtomValue(suggestionPassOf(props.importId))
-  const [asked, setAsked] = useAtom(passAskedOf(props.importId))
+  const asked = useAtomValue(passAskedOf(props.importId))
   useAtomMount(followSuggestionPassOf(props.importId))
   const suggesting = sending || asked || O.exists(pass, (shown) => shown.running)
-  const suggest = () => {
-    setAsked(true)
-    press({
-      registry,
-      write,
-      value: RecordSuggestion.Command.make({ importId: props.importId }),
-      ended: (exit) => {
-        if (Exit.isSuccess(exit)) return
-        setAsked(false)
-        toastCause(exit.cause, {
-          lead: O.some(say(c.SuggestionFailed.make({}))),
-          reader,
-          refusal: askRefusalFor(reader)
-        })
-      }
-    })
-  }
   return (
     <>
-      {props.canSuggest ? (
-        <Button variant="outline" size="xs" disabled={suggesting} onClick={suggest}>
-          {suggesting ? <Spinner aria-hidden /> : null}
-          {say(suggesting ? c.Suggesting.make({}) : c.Suggest.make({}))}
-        </Button>
-      ) : null}
-      {A.map(props.columnSuggestions, (suggestion) => (
-        <Button
-          key={suggestion.id}
-          variant="outline"
-          size="xs"
-          disabled={!props.canMatch}
-          onClick={() => props.onMatch({ field: suggestion.field, column: O.some(suggestion.column) })}
-        >
-          {say(c.UseColumn.make({ heading: suggestion.heading, field: reviewFieldLabel(reader)(suggestion.field) }))}
-        </Button>
-      ))}
+      {props.canSuggest ? <SuggestButton importId={props.importId} suggesting={suggesting} reader={reader} /> : null}
+      <ColumnButtons
+        columnSuggestions={props.columnSuggestions}
+        canMatch={props.canMatch}
+        onMatch={props.onMatch}
+        reader={reader}
+      />
       {local.suggested.pipe(
         O.filter(() => !suggesting),
         O.match({
