@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import { expect, layer } from "@effect/vitest"
+import { expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
@@ -14,6 +14,9 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
+
+import { firstDivergence } from "@beep/layer-tests/FirstDivergence"
+import { providedBy } from "@beep/layer-tests/ProvidedBy"
 
 import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
@@ -294,3 +297,66 @@ for (const [name, store] of stores) {
     )
   })
 }
+
+type PlanObservation = {
+  readonly operation: string
+  readonly observed: {
+    readonly returned: StagedConfirmPlan
+    readonly stored: O.Option<StagedConfirmPlan>
+    readonly other: O.Option<StagedConfirmPlan>
+  }
+}
+
+const firstPlan = planWith({ commandId: sharedId, digest: "first" })
+const replacement = planWith({ commandId: sharedId, digest: "retry" })
+const otherPlan = planWith({ commandId: sharedId, digest: "other" })
+
+const deliveries = Effect.fnUntraced(function* (): Effect.fn.Return<
+  A.NonEmptyReadonlyArray<PlanObservation>,
+  StorageUnavailable,
+  ConfirmPlanStore
+> {
+  const plans = yield* ConfirmPlanStore
+  const deliver = (operation: string, organizationId: string, plan: StagedConfirmPlan) =>
+    Effect.gen(function* () {
+      const returned = yield* plans.stage({ organizationId, plan })
+      const stored = yield* plans.get({ organizationId: prairie, commandId: sharedId })
+      const other = yield* plans.get({ organizationId: northline, commandId: sharedId })
+      return { operation, observed: { returned, stored, other } }
+    })
+  return [
+    yield* deliver("stage", prairie, firstPlan),
+    yield* deliver("duplicate", prairie, firstPlan),
+    yield* deliver("conflicting retry", prairie, replacement),
+    yield* deliver("other organization", northline, otherPlan),
+    yield* deliver("retry after other write", prairie, replacement)
+  ]
+})
+
+it.effect(
+  "memory and D1 agree on each return value and both tenants after every delivery",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable> {
+    const expected = yield* deliveries().pipe(providedBy(ConfirmPlanStoreMemory))
+    const actual = yield* deliveries().pipe(providedBy(ConfirmPlanStoreD1.pipe(Layer.provide(TestDatabase))))
+    expect(firstDivergence({ expected, actual })).toEqual(O.none())
+    const before = { returned: firstPlan, stored: O.some(firstPlan), other: O.none() }
+    const after = { ...before, other: O.some(otherPlan) }
+    expect(A.map(expected, (entry) => entry.observed)).toEqual([
+      before,
+      before,
+      before,
+      { ...after, returned: otherPlan },
+      after
+    ])
+
+    // A last-write-wins response is wrong even if the database still holds the first plan.
+    const broken = A.map(actual, (entry) =>
+      entry.operation === "conflicting retry"
+        ? { operation: entry.operation, observed: { ...entry.observed, returned: replacement } }
+        : entry
+    )
+    expect(firstDivergence({ expected, actual: broken })).toMatchObject(
+      O.some({ position: 3, actual: O.some({ operation: "conflicting retry" }) })
+    )
+  })
+)

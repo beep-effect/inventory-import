@@ -6,17 +6,23 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertFailure } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { InMemory } from "@alchemy.run/domain"
 
+import { firstDivergence } from "@beep/layer-tests/FirstDivergence"
+import { providedBy } from "@beep/layer-tests/ProvidedBy"
 import { CatalogName } from "@beep/workflow/CatalogName"
 import { checkDefinition } from "@beep/workflow/CheckDefinition"
 import { UnreachableState } from "@beep/workflow/DefinitionProblem"
 import { step } from "@beep/workflow/Step"
+import type { StepOutcome } from "@beep/workflow/StepOutcome"
 import { WorkflowCatalog } from "@beep/workflow/WorkflowCatalog"
 import { Transition, WorkflowDefinition, WorkflowEvent, WorkflowState } from "@beep/workflow/WorkflowDefinition"
 import { WorkflowDefinitions } from "@beep/workflow/WorkflowDefinitions"
@@ -35,12 +41,13 @@ const draft = WorkflowState.make({ name: "Draft", ending: false })
 const approved = WorkflowState.make({ name: "Approved", ending: true })
 const submit = Transition.make({ from: "Draft", event: "submit", to: "Approved" })
 const allow = CatalogName.make("allow")
+const record = CatalogName.make("record")
 const approval = WorkflowDefinition.make({
   id: "order-approval",
   version: 1,
   states: [draft, approved],
   initial: "Draft",
-  transitions: [Transition.make({ from: "Draft", event: "submit", guards: [allow], to: "Approved" })]
+  transitions: [Transition.make({ from: "Draft", event: "submit", guards: [allow], actions: [record], to: "Approved" })]
 })
 
 describe("Definition and runtime agreement", () => {
@@ -83,48 +90,121 @@ describe("Definition and runtime agreement", () => {
   })
 })
 
-const catalogue = WorkflowCatalog.layerMemory({
-  guards: [{ name: allow, passes: (event) => event.payload === true }],
-  actions: [],
-  events: [
-    {
-      name: "submit",
-      decode: (payload) =>
-        S.decodeUnknownEffect(S.Boolean)(payload).pipe(Effect.mapError(() => EventRejected.make({ event: "submit" })))
-    }
-  ]
-})
-const definitions = WorkflowDefinitions.layerMemory.pipe(Layer.provide(catalogue))
-const memory = WorkflowRunner.layerMemory.pipe(Layer.provide(catalogue), Layer.provideMerge(definitions))
-const engine = WorkflowRunner.layerEngine.pipe(
-  Layer.provide(catalogue),
-  Layer.provideMerge(definitions),
-  Layer.provideMerge(InMemory)
-)
-
 type RunnerError = DefinitionRefused | VersionTaken | DefinitionNotFound | RunNotFound | EventRejected | CatalogMiss
 
-const retry = Effect.fnUntraced(function* (): Effect.fn.Return<
-  void,
-  RunnerError,
-  WorkflowDefinitions | WorkflowRunner
-> {
+type Submission = {
+  readonly operation: string
+  readonly observed: {
+    readonly response: Result.Result<StepOutcome, RunNotFound | EventRejected | CatalogMiss>
+    readonly snapshot: WorkflowSnapshot
+    readonly actions: number
+  }
+}
+
+const submissions = Effect.fnUntraced(function* (
+  actions: Ref.Ref<number>
+): Effect.fn.Return<A.NonEmptyReadonlyArray<Submission>, RunnerError, WorkflowDefinitions | WorkflowRunner> {
   const stored = yield* WorkflowDefinitions
   const runner = yield* WorkflowRunner
   yield* stored.save(approval)
   const run = yield* runner.start(approval.id, approval.version)
-  const refused = yield* runner.send(run, "submit", false)
-  expect(refused.snapshot.steps).toEqual([])
-  const invalid = yield* runner.send(run, "submit", "invalid").pipe(Effect.result)
-  assertFailure(invalid, EventRejected.make({ event: "submit" }))
-  const corrected = yield* runner.send(run, "submit", true)
-  const snapshot = yield* runner.read(run)
-  expect([refused.kind, corrected.kind, snapshot.state]).toEqual(["Refused", "Finished", "Approved"])
-  expect(snapshot.steps).toEqual([TakenStep.make({ event: "submit", from: "Draft", to: "Approved" })])
+  const send = (operation: string, payload: unknown) =>
+    Effect.gen(function* () {
+      const response = yield* runner.send(run, "submit", payload).pipe(Effect.result)
+      const snapshot = yield* runner.read(run)
+      return { operation, observed: { response, snapshot, actions: yield* Ref.get(actions) } }
+    })
+  return [
+    yield* send("guard refusal", false),
+    yield* send("failed decoding", "invalid"),
+    yield* send("corrected submission", true),
+    yield* send("repeated delivery", true)
+  ]
 })
-it.layer(memory, { excludeTestServices: true })((it) => {
-  it.effect("memory accepts a corrected submission after refusal", retry)
+
+const trace = Effect.fnUntraced(function* (implementation: {
+  readonly runner: Layer.Layer<WorkflowRunner, never, WorkflowCatalog | WorkflowDefinitions>
+  readonly recordAction: (counter: Ref.Ref<number>) => Effect.Effect<void>
+}): Effect.fn.Return<A.NonEmptyReadonlyArray<Submission>, RunnerError> {
+  const actions = yield* Ref.make(0)
+  const catalogue = WorkflowCatalog.layerMemory({
+    guards: [{ name: allow, passes: (event) => event.payload === true }],
+    actions: [{ name: record, run: () => implementation.recordAction(actions) }],
+    events: [
+      {
+        name: "submit",
+        decode: (payload) =>
+          S.decodeUnknownEffect(S.Boolean)(payload).pipe(Effect.mapError(() => EventRejected.make({ event: "submit" })))
+      }
+    ]
+  })
+  const definitions = WorkflowDefinitions.layerMemory.pipe(Layer.provide(catalogue))
+  const layer = implementation.runner.pipe(Layer.provide(catalogue), Layer.provideMerge(definitions))
+  return yield* submissions(actions).pipe(providedBy(layer))
 })
-it.layer(engine, { excludeTestServices: true })((it) => {
-  it.effect("engine accepts a corrected submission after refusal", retry)
-})
+
+const engine = WorkflowRunner.layerEngine.pipe(Layer.provide(InMemory))
+const count = (counter: Ref.Ref<number>) => Ref.update(counter, (value) => value + 1)
+const memory = trace({ runner: WorkflowRunner.layerMemory, recordAction: count })
+
+it.live(
+  "memory and engine agree on each response, stored history and action count",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, RunnerError> {
+    const expected = yield* memory
+    const actual = yield* trace({ runner: engine, recordAction: count })
+    expect(firstDivergence({ expected, actual })).toEqual(O.none())
+    const taken = TakenStep.make({ event: "submit", from: "Draft", to: "Approved" })
+    expect(
+      A.map(expected, ({ observed }) => [observed.snapshot.state, observed.snapshot.steps, observed.actions])
+    ).toEqual([
+      ["Draft", [], 0],
+      ["Draft", [], 0],
+      ["Approved", [taken], 1],
+      ["Approved", [taken], 1]
+    ])
+    expect(A.map(expected, ({ observed }) => Result.map(observed.response, (outcome) => outcome.kind))).toEqual([
+      Result.succeed("Refused"),
+      Result.fail(EventRejected.make({ event: "submit" })),
+      Result.succeed("Finished"),
+      Result.succeed("Refused")
+    ])
+  })
+)
+
+it.live(
+  "detects an action run twice at the corrected submission, before redelivery",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, RunnerError> {
+    const expected = yield* memory
+    const actual = yield* trace({
+      runner: engine,
+      recordAction: (counter) => count(counter).pipe(Effect.andThen(count(counter)))
+    })
+    expect(firstDivergence({ expected, actual })).toMatchObject(
+      O.some({ position: 3, actual: O.some({ operation: "corrected submission", observed: { actions: 2 } }) })
+    )
+  })
+)
+
+it.live(
+  "locates a replayed refusal and a damaged stored history independently",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, RunnerError> {
+    const expected = yield* memory
+    const actual = yield* trace({ runner: engine, recordAction: count })
+    const refused = A.headNonEmpty(actual)
+    const damaged = WorkflowSnapshot.make({
+      definition: approval,
+      state: "Approved",
+      steps: [TakenStep.make({ event: "submit", from: "Approved", to: "Approved" })]
+    })
+    for (const defect of [{ response: refused.observed.response }, { snapshot: damaged }]) {
+      const broken = A.map(actual, (entry) =>
+        entry.operation === "corrected submission"
+          ? { operation: entry.operation, observed: { ...entry.observed, ...defect } }
+          : entry
+      )
+      expect(firstDivergence({ expected, actual: broken })).toMatchObject(
+        O.some({ position: 3, actual: O.some({ operation: "corrected submission" }) })
+      )
+    }
+  })
+)
