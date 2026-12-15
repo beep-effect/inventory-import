@@ -44,6 +44,10 @@ class GoalCriterion extends S.Opaque<GoalCriterion, { readonly brand: unique sym
 ) {}
 
 /**
+ * Acceptance items that require executable evidence
+ *
+ * **Details**
+ *
  * The claim registry on main. A missing or unreadable registry cannot silently turn enrollment off.
  *
  * @category models
@@ -146,6 +150,10 @@ class GoalReceipt extends S.Opaque<GoalReceipt, { readonly brand: unique symbol 
 ) {}
 
 /**
+ * One receipt per enrolled acceptance item
+ *
+ * **Details**
+ *
  * JSON receipts for a goal, distinct from the historical status in its SPEC.
  *
  * @category models
