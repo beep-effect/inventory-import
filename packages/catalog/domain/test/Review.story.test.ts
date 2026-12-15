@@ -88,6 +88,7 @@ import { AgentRun } from "@inventory/kernel/AgentRun"
 
 import { ImportOutcomes } from "../src/Draft/ImportOutcomes.query.ts"
 import { ImportResultCounts } from "../src/Draft/ImportResultCounts.query.ts"
+import { ConfirmPressed, ImportHistory } from "../src/Import/ImportHistory.stream.ts"
 import { TakeBackPreview } from "../src/Import/TakeBackPreview.query.ts"
 import { columnsByHand, columnsByHeading, skuInA, skuInB, tagsNone, unitCostListPrice, uomUnit } from "./columnTexts.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
@@ -767,7 +768,20 @@ it.effect("a plan built before the last act may not be confirmed after it", () =
     Story.when(confirm({ seen: 2, planAt: 1 })),
     Story.rejected(PlanBehind.make({ last: 2 })),
     Story.when(confirm({ seen: 2, planAt: 2 })),
-    Story.then(life, confirmed(3))
+    Story.then(life, confirmed(3)),
+    // The press is kept on the import's history at once, under the name the member record holds; its line follows the
+    // write of its items.
+    Story.streamed(
+      ImportHistory,
+      life,
+      ConfirmPressed.make({
+        organizationId: "org_prairie",
+        by: "ana",
+        byName: "Member ana",
+        plan: "confirm-3",
+        ...counts
+      })
+    )
   )
 )
 it.effect("a plan that would do something else than the button said is refused: the stored items changed", () =>

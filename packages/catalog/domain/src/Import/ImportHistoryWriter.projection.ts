@@ -98,22 +98,21 @@ const confirmLines = (input: {
 }): ReadonlyArray<HistoryEntry> => {
   const { before, written } = input
   const presses = A.flatMap(before, ({ entry, at }) => (ConfirmPressed.is(entry) ? [{ pressed: entry, at }] : []))
-  return O.toArray(
-    O.map(
-      A.findLast(presses, ({ pressed }) => pressed.plan === written.plan),
-      ({ pressed, at }) =>
-        Confirmed.make({
-          organizationId: pressed.organizationId,
-          by: pressed.by,
-          byName: pressed.byName,
-          plan: pressed.plan,
-          at,
-          created: written.created,
-          updated: written.updated,
-          already: pressed.already + (pressed.created - written.created),
-          notImported: pressed.notImported + (pressed.updated - written.updated)
-        })
-    )
+  return A.findLast(presses, ({ pressed }) => pressed.plan === written.plan).pipe(
+    O.map(({ pressed, at }) =>
+      Confirmed.make({
+        organizationId: pressed.organizationId,
+        by: pressed.by,
+        byName: pressed.byName,
+        plan: pressed.plan,
+        at,
+        created: written.created,
+        updated: written.updated,
+        already: pressed.already + (pressed.created - written.created),
+        notImported: pressed.notImported + (pressed.updated - written.updated)
+      })
+    ),
+    O.toArray
   )
 }
 
@@ -124,21 +123,20 @@ const takeBackLines = (input: {
 }): ReadonlyArray<HistoryEntry> => {
   const { before, walked } = input
   const presses = A.flatMap(before, ({ entry, at }) => (TakeBackPressed.is(entry) ? [{ pressed: entry, at }] : []))
-  return O.toArray(
-    O.map(
-      A.findLast(presses, ({ pressed }) => pressed.change === walked.takeBack),
-      ({ pressed, at }) =>
-        TakenBack.make({
-          organizationId: pressed.organizationId,
-          by: pressed.by,
-          byName: pressed.byName,
-          change: pressed.change,
-          at,
-          removed: walked.removed,
-          restored: walked.restored,
-          kept: walked.kept + walked.keptReplaced
-        })
-    )
+  return A.findLast(presses, ({ pressed }) => pressed.change === walked.takeBack).pipe(
+    O.map(({ pressed, at }) =>
+      TakenBack.make({
+        organizationId: pressed.organizationId,
+        by: pressed.by,
+        byName: pressed.byName,
+        change: pressed.change,
+        at,
+        removed: walked.removed,
+        restored: walked.restored,
+        kept: walked.kept + walked.keptReplaced
+      })
+    ),
+    O.toArray
   )
 }
 
@@ -170,22 +168,24 @@ export const ImportHistoryWriterLive = ImportHistoryWriter.toLayer(
     > {
       const { by } = press
       const life = yield* imports.get(Import.ref(press.input.key.id))
-      return yield* Effect.forEach(
-        O.toArray(organizationOf(life)),
-        Effect.fnUntraced(function* (
-          organizationId: string
-        ): Effect.fn.Return<
-          { readonly organizationId: string; readonly by: string; readonly byName: string },
-          StorageUnavailable
-        > {
-          const member = yield* memberNow(sessions, { id: by, organizationId })
-          const byName = yield* Effect.fromOption(member).pipe(
-            Effect.map((found) => found.name),
-            Effect.orElseSucceed(() => formerMember)
-          )
-          return { organizationId, by, byName }
-        }),
-        { concurrency: 1 }
+      return yield* organizationOf(life).pipe(
+        O.toArray,
+        Effect.forEach(
+          Effect.fnUntraced(function* (
+            organizationId: string
+          ): Effect.fn.Return<
+            { readonly organizationId: string; readonly by: string; readonly byName: string },
+            StorageUnavailable
+          > {
+            const member = yield* memberNow(sessions, { id: by, organizationId })
+            const byName = yield* Effect.fromOption(member).pipe(
+              Effect.map((found) => found.name),
+              Effect.orElseSucceed(() => formerMember)
+            )
+            return { organizationId, by, byName }
+          }),
+          { concurrency: 1 }
+        )
       )
     })
     // What one input appends, given every entry written for the import before it.

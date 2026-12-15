@@ -76,7 +76,7 @@ export const takeBackAvailability = (input: {
 }
 
 /** A confirm's line of the history: what it created and replaced, by whom and when. */
-const importedWords = (said: {
+const importedLineSentence = (said: {
   readonly created: number
   readonly updated: number
   readonly by: string
@@ -86,7 +86,7 @@ const importedWords = (said: {
   `Imported ${items(said.created)}${said.updated === 0 ? "" : `, updated ${said.updated}`}, ${said.by}, ${whenShort(said.at, said.now)}`
 
 /** A take-back's line of the history: what it removed, put back and kept, who and when. */
-const tookBackWords = (said: {
+const tookBackLineSentence = (said: {
   readonly removed: number
   readonly restored: number
   readonly kept: number
@@ -104,9 +104,9 @@ const tookBackWords = (said: {
 export const eventLine = (now: DateTime.Utc): ((event: ImportEvent) => string) =>
   ImportEvent.match({
     Confirmed: (event) =>
-      importedWords({ created: event.created, updated: event.updated, by: event.by, at: event.at, now }),
+      importedLineSentence({ created: event.created, updated: event.updated, by: event.by, at: event.at, now }),
     TakenBack: (event) =>
-      tookBackWords({
+      tookBackLineSentence({
         removed: event.removed,
         restored: event.restored,
         kept: event.kept,
@@ -145,13 +145,19 @@ const historyLine = (now: DateTime.Utc): ((entry: HistoryEntry) => O.Option<Hist
       ImportHistoryConfirmed: (line) =>
         O.some({
           key: `confirm:${line.plan}`,
-          text: importedWords({ created: line.created, updated: line.updated, by: line.byName, at: line.at, now })
+          text: importedLineSentence({
+            created: line.created,
+            updated: line.updated,
+            by: line.byName,
+            at: line.at,
+            now
+          })
         }),
       ImportHistoryTakeBackPressed: () => O.none(),
       ImportHistoryTakenBack: (line) =>
         O.some({
           key: `take-back:${line.change}`,
-          text: tookBackWords({
+          text: tookBackLineSentence({
             removed: line.removed,
             restored: line.restored,
             kept: line.kept,

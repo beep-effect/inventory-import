@@ -16,6 +16,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
@@ -103,18 +104,21 @@ const hosted = Effect.gen(function* () {
   const record = Layer.sync(SessionLookup, () => {
     const verdictOf: SessionLookupShape["verdictOf"] = noVerdict
     const memberNow: SessionLookupShape["memberNow"] = (asked) =>
-      Effect.map(Ref.get(removed), (gone) =>
-        HashSet.has(gone, asked.id)
-          ? O.none()
-          : O.some(
-              Member.make({
-                id: asked.id,
-                name: `Member ${asked.id}`,
-                role: "viewer",
-                organizationId: asked.organizationId,
-                organizationName: `Organization ${asked.organizationId}`
-              })
-            )
+      removed.pipe(
+        Ref.get,
+        Effect.map((gone) =>
+          HashSet.has(gone, asked.id)
+            ? O.none()
+            : O.some(
+                Member.make({
+                  id: asked.id,
+                  name: `Member ${asked.id}`,
+                  role: "viewer",
+                  organizationId: asked.organizationId,
+                  organizationName: `Organization ${asked.organizationId}`
+                })
+              )
+        )
       )
     return SessionLookup.of({ verdictOf, memberNow })
   })
@@ -231,10 +235,20 @@ const lineCounts = (lines: ReadonlyArray<Confirmed>) =>
     notImported: line.notImported
   }))
 
+type Entry = ConfirmPressed | Confirmed | TakeBackPressed | TakenBack
+
+/** What kind of entry each is, in a test's words: a press, or the line written from it. */
+const kindOf = Match.type<Entry>().pipe(
+  Match.tagsExhaustive({
+    ImportHistoryConfirmPressed: () => "confirm pressed",
+    ImportHistoryConfirmed: () => "confirm line",
+    ImportHistoryTakeBackPressed: () => "take-back pressed",
+    ImportHistoryTakenBack: () => "take-back line"
+  })
+)
+
 /** Every entry of the import's history, oldest first, as `reader` reads it. */
-const entriesFor = Effect.fnUntraced(function* (
-  reader: Client
-): Effect.fn.Return<ReadonlyArray<ConfirmPressed | Confirmed | TakeBackPressed | TakenBack>, ListError> {
+const entriesFor = Effect.fnUntraced(function* (reader: Client): Effect.fn.Return<ReadonlyArray<Entry>, ListError> {
   const page = yield* reader.ImportHistory.list(importId)
   return A.map(page.entries, (entry) => entry.event)
 })
@@ -252,7 +266,7 @@ describe("ImportHistory on a model of its own, from the import's own events", ()
       yield* host.recordOn(confirmedAs({ change: 1, plan: firstPlan }))
       // Pressed and not yet written: who confirmed is kept, and there is no line.
       const writing = yield* entriesFor(reader)
-      expect(A.map(writing, (entry) => entry._tag)).toEqual(["ImportHistoryConfirmPressed"])
+      expect(A.map(writing, kindOf)).toEqual(["confirm pressed"])
       expect(A.filter(writing, Confirmed.is)).toEqual([])
 
       yield* TestClock.adjust("1 minute")
@@ -314,13 +328,13 @@ describe("ImportHistory on a model of its own, from the import's own events", ()
       yield* host.recordOn(confirmedAs({ change: 4, plan: secondPlan }))
       yield* host.recordOn(writtenLess)
       const all = yield* entriesFor(reader)
-      expect(A.map(all, (entry) => entry._tag)).toEqual([
-        "ImportHistoryConfirmPressed",
-        "ImportHistoryConfirmed",
-        "ImportHistoryTakeBackPressed",
-        "ImportHistoryTakenBack",
-        "ImportHistoryConfirmPressed",
-        "ImportHistoryConfirmed"
+      expect(A.map(all, kindOf)).toEqual([
+        "confirm pressed",
+        "confirm line",
+        "take-back pressed",
+        "take-back line",
+        "confirm pressed",
+        "confirm line"
       ])
       // The second write replaced one item fewer than the review stated: the line says what was stored.
       const second = A.filter(A.filter(all, Confirmed.is), (line) => line.plan === secondPlan)
@@ -354,7 +368,7 @@ describe("ImportHistory on a model of its own, from the import's own events", ()
       // A write that names another plan than the one pressed.
       yield* host.recordOn(ItemsWritten.Event.make({ plan: secondPlan, created: 1, updated: 1, skipped: [] }))
       const entries = yield* entriesFor(reader)
-      expect(A.map(entries, (entry) => entry._tag)).toEqual(["ImportHistoryConfirmPressed"])
+      expect(A.map(entries, kindOf)).toEqual(["confirm pressed"])
     }, Effect.scoped)
   )
 
