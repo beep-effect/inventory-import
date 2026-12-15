@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -267,6 +268,12 @@ export const documentationLedgers = Effect.fn("DocLaw.workspace")(function* (fla
   const laws = O.match(flags.law, { onNone: () => docLawNames, onSome: A.of })
   const findings = yield* Effect.forEach(laws, (law) => findingsOf(law)({ ...flags, local: false }), { concurrency: 1 })
   yield* emit((line: Line) => line)(A.flatten(findings))
+  // A local changed check already examined the affected owners before invoking Turbo.
+  const hosted = yield* Config.option(Config.String("CI")).pipe(Effect.orElseSucceed(() => O.none()))
+  if (A.contains(laws, "doc-links") && (O.isSome(flags.law) || O.isSome(hosted))) {
+    const { workspaceCompanions } = yield* Effect.promise(() => import("./DocCompanionLinks.task.ts"))
+    yield* workspaceCompanions(flags.list)
+  }
 })
 
 /**
