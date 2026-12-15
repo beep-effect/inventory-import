@@ -173,7 +173,7 @@ const isPlainObject: (value: unknown) => value is Readonly<Record<string, unknow
  * A.join(R.keys(sortKeys({ z: 1, version: "1.0.0", name: "p", _a: 2 })), ",") // => "name,version,z,_a"
  * ```
  *
- * @category formatting
+ * @category converting
  */
 export const sortKeys = (obj: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> => {
   const known: Array<readonly [string, unknown, number]> = []
@@ -220,7 +220,7 @@ const STRIP_EMPTY_KEYS = HashSet.make(
  * stripEmptyDependencyMaps({ name: "p", scripts: {}, dependencies: {} }) // => { name: "p" }
  * ```
  *
- * @category formatting
+ * @category converting
  */
 export const stripEmptyDependencyMaps = (raw: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> =>
   R.fromEntries(
@@ -249,7 +249,7 @@ const DEFAULT_INDENT = 2
  * O.map(detectIndent('{\n    "name": "p"\n}'), (indent) => indent.length) // => O.some(4)
  * ```
  *
- * @category formatting
+ * @category getters
  */
 export const detectIndent = (source: string): O.Option<string> =>
   A.findFirst(Str.split(source, "\n"), (line) =>
@@ -267,7 +267,7 @@ export const detectIndent = (source: string): O.Option<string> =>
  * `"tab"` becomes a real tab, `"preserve"` reuses the indentation detected from `sourceText` (falling back to the
  * two-space default when no source text or no indented line is available), and a number passes through.
  *
- * @category formatting
+ * @category converting
  */
 export const resolveIndent: {
   /**
@@ -331,7 +331,7 @@ const boolOrTrue = (value: boolean | undefined): boolean => (P.isBoolean(value) 
  * resolveFormatOptions() // => { indent: 2, sort: true, stripEmpty: true, newline: true }
  * ```
  *
- * @category formatting
+ * @category converting
  */
 export const resolveFormatOptions = (options?: {
   readonly indent?: number | "tab" | "preserve"
