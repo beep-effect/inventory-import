@@ -173,7 +173,7 @@ export interface VersionAccess<E = unknown> {
      *
      * import { VersionAccess } from "@beep/config-file/ConfigMigration"
      *
-     * const access = VersionAccess.default
+     * const access: VersionAccess<Error> = VersionAccess.default
      * Effect.runSync(access.set({ version: 1 }, 2)) // => { version: 2 }
      * ```
      */
@@ -188,7 +188,7 @@ export interface VersionAccess<E = unknown> {
      *
      * import { VersionAccess } from "@beep/config-file/ConfigMigration"
      *
-     * const access = VersionAccess.default
+     * const access: VersionAccess<Error> = VersionAccess.default
      * Effect.runSync(access.set(2)({ version: 1 })) // => { version: 2 }
      * ```
      */
