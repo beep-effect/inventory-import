@@ -309,8 +309,8 @@ const named = (said: unknown): string =>
 /**
  * The reads the Api serves whose cases are a file of their own, through the member's Api, where a viewer reads and is
  * not refused: `ImportStatus.api.test.ts`, `ImportReview.api.test.ts`, `MySteps.api.test.ts`, for the Result step's
- * two, `ImportResultCounts.test.ts`, and for what a take-back would do now, `TakeBackPreview.test.ts`. A read served
- * later with no test of its own still fails here by name.
+ * two, `ImportResultCounts.test.ts`, for what a take-back would do now, `TakeBackPreview.test.ts`, and for the Items
+ * page's three, `ItemQueries.api.test.ts`. A read served later with no test of its own still fails here by name.
  */
 const readsHeldElsewhere = [
   "ImportStatus",
@@ -320,7 +320,10 @@ const readsHeldElsewhere = [
   "MyStepUnder",
   "ImportResultCounts",
   "ImportOutcomes",
-  "TakeBackPreview"
+  "TakeBackPreview",
+  "ItemsPage",
+  "ItemFacets",
+  "ItemsBySku"
 ]
 
 describe("CatalogApi, served in process through Session", () => {
