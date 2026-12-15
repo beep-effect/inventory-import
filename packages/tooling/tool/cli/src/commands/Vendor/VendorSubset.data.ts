@@ -218,7 +218,18 @@ const maskedReason =
 const fnIncrementReason =
   "The Effect language service refuses a callback that adds 1 where effect/Number's increment says the same (preferEffectNumber), in tests too. Unnecessary once beep-effect's Fn.test.ts calls increment itself."
 
+// The reason the patch gives that names Fn's schema by the identity it has here.
+const fnIdentityReason =
+  "Here every vendored module annotates with @beep/schema's one identity composer, so Fn's schema is named @beep/schema/Fn where beep-effect's per-module composer names it @beep/schema/Fn/Fn. The test reads the name this package gives. Unnecessary once beep-effect names its schemas without the module folder."
+
 const listed: ReadonlyArray<SourcePatch.Encoded> = [
+  {
+    pkg: "@beep/schema",
+    file: "test/Fn.test.ts",
+    from: 'toContain("Expected @beep/schema/Fn/Fn")',
+    to: 'toContain("Expected @beep/schema/Fn")',
+    reason: fnIdentityReason
+  },
   {
     pkg: "@beep/schema",
     file: "test/Fn.test.ts",

@@ -39,7 +39,7 @@ describe("Fn schema", () => {
       const failure1 = yield* Effect.exit(S.decodeUnknownEffect(schema)(null));
       pipe(failure1, Exit.isFailure, assertTrue);
       if (Exit.isFailure(failure1)) {
-        expect(Cause.pretty(failure1.cause)).toContain("Expected @beep/schema/Fn/Fn");
+        expect(Cause.pretty(failure1.cause)).toContain("Expected @beep/schema/Fn");
       }
     })
   );
