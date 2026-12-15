@@ -30,7 +30,7 @@ import { Git } from "@beep/git/Git"
 import type { GitInvocation } from "@beep/git/GitCommand"
 import { GitCommand } from "@beep/git/GitCommand"
 import { GitCommandError, GitCommandErrorKind, NotARepositoryError, UnknownRefError } from "@beep/git/GitError"
-import { GitIdentEmail, NoteEntry, NotesCommit, NoteWrite } from "@beep/git/GitModels"
+import { GitIdentEmail, NoteEntry, NoteWrite, NotesCommit } from "@beep/git/GitModels"
 
 import { parseNotesList, parseObjectId } from "../src/internal/parsers.ts"
 import type { GitFailure } from "./support/scriptedGit.ts"

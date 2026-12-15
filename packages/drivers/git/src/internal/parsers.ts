@@ -644,9 +644,11 @@ const ObjectId = S.String.check(S.isPattern(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/)).
  * **Example** (Recognize a full object id)
  *
  * ```ts
+ * import * as Str from "effect/String"
+ *
  * import { isObjectId } from "./parsers.ts"
  *
- * [isObjectId("a".repeat(40)), isObjectId("abc")]
+ * [isObjectId(Str.repeat("a", 40)), isObjectId("abc")]
  * // => [true, false]
  * ```
  *
@@ -677,11 +679,12 @@ const noteEntryOf = (line: string): Result.Result<NoteEntry, string> => {
  * import * as A from "effect/Array"
  * import * as O from "effect/Option"
  * import * as Result from "effect/Result"
+ * import * as Str from "effect/String"
  *
  * import { parseNotesList } from "./parsers.ts"
  *
- * const line = `${"a".repeat(40)} ${"b".repeat(40)}\n`
- * parseNotesList(line).pipe(Result.map(A.map((entry) => entry.object === "b".repeat(40))), Result.getSuccess)
+ * const line = `${Str.repeat("a", 40)} ${Str.repeat("b", 40)}\n`
+ * parseNotesList(line).pipe(Result.map(A.map((entry) => entry.object === Str.repeat("b", 40))), Result.getSuccess)
  * // => O.some([true])
  * ```
  *
@@ -702,11 +705,12 @@ export const parseNotesList = (output: string): Result.Result<ReadonlyArray<Note
  * ```ts
  * import * as O from "effect/Option"
  * import * as Result from "effect/Result"
+ * import * as Str from "effect/String"
  *
  * import { parseObjectId } from "./parsers.ts"
  *
- * Result.getSuccess(parseObjectId(`${"c".repeat(40)}\n`))
- * // => O.some("c".repeat(40))
+ * Result.getSuccess(parseObjectId(`${Str.repeat("c", 40)}\n`))
+ * // => O.some(Str.repeat("c", 40))
  * ```
  *
  * @category converting
@@ -804,10 +808,11 @@ export const parseMergeTree: {
    * ```ts
    * import { pipe } from "effect/Function"
    * import * as Result from "effect/Result"
+   * import * as Str from "effect/String"
    *
    * import { parseMergeTree } from "./parsers.ts"
    *
-   * pipe(`${"a".repeat(40)}\u0000`, parseMergeTree(false), Result.isSuccess)
+   * pipe(`${Str.repeat("a", 40)}\u0000`, parseMergeTree(false), Result.isSuccess)
    * // => true
    * ```
    */
@@ -820,12 +825,13 @@ export const parseMergeTree: {
    * ```ts
    * import * as O from "effect/Option"
    * import * as Result from "effect/Result"
+   * import * as Str from "effect/String"
    *
    * import { MergeTreeResult } from "@beep/git/GitModels"
    *
    * import { parseMergeTree } from "./parsers.ts"
    *
-   * const output = `${"a".repeat(40)}\u0000a.ts\u0000\u00001\u0000a.ts\u0000Auto-merging\u0000Auto-merging a.ts\n\u0000`
+   * const output = `${Str.repeat("a", 40)}\u0000a.ts\u0000\u00001\u0000a.ts\u0000Auto-merging\u0000Auto-merging a.ts\n\u0000`
    * parseMergeTree(output, true).pipe(
    *   Result.map((result) =>
    *     MergeTreeResult.match(result, { Clean: () => [], Conflicted: (conflicted) => conflicted.messages })

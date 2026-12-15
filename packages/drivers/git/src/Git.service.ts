@@ -57,9 +57,9 @@ import type {
   GitRemoteUrlOptions,
   GitResetOptions,
   GitRestoreOptions,
-  GitRmOptions,
   GitRevListOptions,
   GitRevParseOptions,
+  GitRmOptions,
   GitStashPushOptions,
   GitStatusOptions,
   GitSubmoduleAddOptions,
@@ -87,8 +87,8 @@ import type {
   MergeTreeResult,
   NameStatusEntry,
   NoteEntry,
-  NotesCommit,
   NoteWrite,
+  NotesCommit,
   RefEntry,
   StashEntry,
   StatusEntry,
@@ -126,7 +126,7 @@ import {
 
 /** A count git takes as a flag value: a whole number from zero, past the safe-integer range included. */
 const NonNegativeInteger = S.Finite.check(S.isMultipleOf(1), S.isGreaterThanOrEqualTo(0)).pipe(
-  $I.annotate("GitNonNegativeInteger", {
+  $I.annotate("NonNegativeInteger", {
     description: "A finite non-negative integer, including values beyond the safe-integer range."
   }),
   withStatics((schema) => ({ is: S.is(schema) }))
@@ -134,7 +134,7 @@ const NonNegativeInteger = S.Finite.check(S.isMultipleOf(1), S.isGreaterThanOrEq
 
 /** A `--find-renames` similarity threshold. */
 const RenameScorePercent = S.Finite.check(S.isInt(), S.isBetween({ minimum: 1, maximum: 100 })).pipe(
-  $I.annotate("GitRenameScorePercent", {
+  $I.annotate("RenameScorePercent", {
     description: "A `--find-renames` similarity threshold, a whole percent from 1 to 100."
   }),
   withStatics((schema) => ({ is: S.is(schema) }))
@@ -142,7 +142,7 @@ const RenameScorePercent = S.Finite.check(S.isInt(), S.isBetween({ minimum: 1, m
 
 /** A `--diff-filter` value. */
 const DiffFilter = S.String.check(S.isPattern(/^[ACDMRTUXB*]+$/i)).pipe(
-  $I.annotate("GitDiffFilter", {
+  $I.annotate("DiffFilter", {
     description: "A non-empty `--diff-filter` set of git status letters or `*`, lower case excluding."
   }),
   withStatics((schema) => ({ is: S.is(schema) }))
@@ -330,6 +330,11 @@ export declare namespace UpdateRefChange {
    * @category models
    */
   export type Create = Extract<UpdateRefChange, { readonly _tag: "Create" }>
+  /**
+   * The wire form of the `Create` case of `UpdateRefChange`, as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Create {
     /**
      * {@link UpdateRefChange.Create} as it is encoded.
@@ -347,6 +352,11 @@ export declare namespace UpdateRefChange {
    * @category models
    */
   export type Delete = Extract<UpdateRefChange, { readonly _tag: "Delete" }>
+  /**
+   * The wire form of the `Delete` case of `UpdateRefChange`, as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Delete {
     /**
      * {@link UpdateRefChange.Delete} as it is encoded.
@@ -1297,12 +1307,10 @@ const makeShape = (execution: Execution): GitShape => {
       })
       const invocation = GitCommand.log(options)
       if (options.follow && paths.length !== 1) {
-        return yield* Effect.fail(
-          refusedIn(cwd, {
-            args: invocation.redactedArgs,
-            detail: `refused --follow: git follows exactly one path, received ${paths.length}`
-          })
-        )
+        return yield* refusedIn(cwd, {
+          args: invocation.redactedArgs,
+          detail: `refused --follow: git follows exactly one path, received ${paths.length}`
+        })
       }
       const parse = parseLogFor({ nameStatus, includeBody: options.includeBody })
       const classified = yield* runFor(invocation, cwd, "Log")
@@ -2956,6 +2964,10 @@ export interface GitShape {
    * in scope (or in `options.file` only) as {@link ConfigListEntry} values.
    * `-z` keeps multi-line values lossless.
    *
+   * **Details**
+   *
+   * Data-first `configList(cwd, options)`; data-last `configList(options)(cwd)`.
+   *
    * **Gotchas**
    *
    * **With no `scope`, this reads the MERGED configuration** — repository-local
@@ -2969,10 +2981,6 @@ export interface GitShape {
    * `file` and `scope` both select a source and git accepts only one — passing
    * both fails typed as a {@link GitCommandError} rather than silently
    * preferring either.
-   *
-   * **Details**
-   *
-   * Data-first `configList(cwd, options)`; data-last `configList(options)(cwd)`.
    */
   readonly configList: {
     /**
@@ -6978,13 +6986,14 @@ export interface GitShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
+     * import * as Str from "effect/String"
      *
      * import type { GitShape } from "@beep/git/Git"
      * import { Git, UpdateRefChange } from "@beep/git/Git"
      *
      * const program = Effect.gen(function* () {
      *   const git: GitShape = yield* Git
-     *   const run = git.updateRef("refs/heads/feature", UpdateRefChange.cases.Create.make({ create: "a".repeat(40) }))
+     *   const run = git.updateRef("refs/heads/feature", UpdateRefChange.cases.Create.make({ create: Str.repeat("a", 40) }))
      *   return yield* run("/repo")
      * })
      * Effect.isEffect(program) // => true
@@ -7001,13 +7010,14 @@ export interface GitShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
+     * import * as Str from "effect/String"
      *
      * import type { GitShape } from "@beep/git/Git"
      * import { Git, UpdateRefChange } from "@beep/git/Git"
      *
      * const program = Effect.gen(function* () {
      *   const git: GitShape = yield* Git
-     *   return yield* git.updateRef("/repo", "refs/heads/feature", UpdateRefChange.cases.Create.make({ create: "a".repeat(40) }))
+     *   return yield* git.updateRef("/repo", "refs/heads/feature", UpdateRefChange.cases.Create.make({ create: Str.repeat("a", 40) }))
      * })
      * Effect.isEffect(program) // => true
      * ```
@@ -7419,7 +7429,7 @@ export interface GitShape {
  * `Git.makeTest` derives each member's data-last form from its stub, so a stub is one plain function of the working
  * directory and the member's other values.
  *
- * @category type-level
+ * @category models
  */
 export type GitStubs = {
   readonly [K in keyof GitShape]: GitShape[K] extends {
@@ -7535,8 +7545,8 @@ const stubOf: {
   <K extends keyof GitStubs>(member: K): (overrides: Partial<GitStubs>) => GitStubs[K]
   <K extends keyof GitStubs>(overrides: Partial<GitStubs>, member: K): GitStubs[K]
 } = dual(2, <K extends keyof GitStubs>(overrides: Partial<GitStubs>, member: K): GitStubs[K] => {
-  const stub = overrides[member]
-  return P.isUndefined(stub) ? unstubbed[member] : stub
+  const stubs: GitStubs = { ...unstubbed, ...overrides }
+  return stubs[member]
 })
 
 /**

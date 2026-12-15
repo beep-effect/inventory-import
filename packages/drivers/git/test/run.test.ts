@@ -9,8 +9,8 @@ import { describe, it } from "@effect/vitest"
 import { assertExitFailure, assertFalse, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import type * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
@@ -73,7 +73,7 @@ describe("runCollected", () => {
             handleOf({
               exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
               isRunning: true,
-              kill: Ref.update(killed, (count) => count + 1),
+              kill: Ref.update(killed, Num.increment),
               stdout: Stream.make(new TextEncoder().encode("ok\n")),
               stderr: Stream.make(chunk, chunk, chunk),
               all: Stream.empty
@@ -143,14 +143,13 @@ describe("available", () => {
   it.effect(
     "lets a defect propagate: only a typed PlatformError is absorbed",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const broke = SpawnerBroke.make({ message: "boom" })
       const dying = Layer.succeed(
         ChildProcessSpawner.ChildProcessSpawner,
-        ChildProcessSpawner.make(() => Effect.die(SpawnerBroke.make({ message: "boom" })))
+        ChildProcessSpawner.make(() => Effect.die(broke))
       )
       const exit = yield* command.pipe(available, providedBy(dying), Effect.exit)
-      assertTrue(Exit.isFailure(exit))
-      assertTrue(Cause.hasDies(exit.cause))
-      assertFalse(Cause.hasFails(exit.cause))
+      assertExitFailure(exit, Cause.die(broke))
     })
   )
 })

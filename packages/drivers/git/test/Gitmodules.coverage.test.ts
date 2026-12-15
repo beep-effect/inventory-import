@@ -3,7 +3,6 @@ import { assertNone } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import type { GitConfigEditError, GitConfigParseError } from "@beep/git/GitConfig"
 import { GitConfig } from "@beep/git/GitConfig"
@@ -87,7 +86,7 @@ describe("Gitmodules coverage", () => {
       const invalidPath = GitmodulesEntry.make({ name: "lib", path: "p\0", url: "u" }, { disableChecks: true })
       assert.strictEqual(refused(Gitmodules.add(config, invalidPath)).reason, "InvalidValue")
       const decoded = yield* Effect.result(
-        S.decodeEffect(Gitmodules.FromString)('[submodule "lib"]\npath = p\nurl = u\nignore = bad\n')
+        Gitmodules.FromString.decodeEffect('[submodule "lib"]\npath = p\nurl = u\nignore = bad\n')
       )
       refused(decoded)
     })

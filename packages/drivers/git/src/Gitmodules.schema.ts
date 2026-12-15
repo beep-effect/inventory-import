@@ -410,7 +410,12 @@ const optionalFieldTexts = (entry: GitmodulesEntry.Encoded): ReadonlyArray<reado
 const renderEntryLines = (entry: GitmodulesEntry.Encoded): ReadonlyArray<string> => {
   const optional = pipe(
     optionalFieldTexts(entry),
-    A.flatMap(([key, value]) => A.map(A.fromOption(value), (text) => `\t${key} = ${serializeValue(text)}`))
+    A.flatMap(([key, value]) =>
+      value.pipe(
+        A.fromOption,
+        A.map((text) => `\t${key} = ${serializeValue(text)}`)
+      )
+    )
   )
   return [
     serializeHeader("submodule", entry.name),
@@ -513,7 +518,11 @@ export class Gitmodules extends S.Class<Gitmodules, { readonly brand: unique sym
   /**
    * A codec between `.gitmodules` text and the typed view: decoding parses, encoding writes the canonical document.
    */
-  static readonly FromString: S.Codec<Gitmodules, string> = S.String.pipe(
+  static readonly FromString: S.Codec<Gitmodules, string> & {
+    readonly decodeEffect: (text: string) => Effect.Effect<Gitmodules, S.SchemaError>
+    readonly encodeEffect: (modules: Gitmodules) => Effect.Effect<string, S.SchemaError>
+    readonly encodeUnknownEffect: (input: unknown) => Effect.Effect<string, S.SchemaError>
+  } = S.String.pipe(
     S.decodeTo(
       Gitmodules,
       SchemaTransformation.transformEffect<Gitmodules.Encoded, string>({
@@ -524,8 +533,27 @@ export class Gitmodules extends S.Class<Gitmodules, { readonly brand: unique sym
           }),
         encode: (fields) => Effect.succeed(render(fields))
       })
-    )
+    ),
+    withStatics((schema) => ({
+      decodeEffect: S.decodeEffect(schema),
+      encodeEffect: S.encodeEffect(schema),
+      encodeUnknownEffect: S.encodeUnknownEffect(schema)
+    }))
   )
+
+  /**
+   * Decodes the typed view's encoded fields, failing with a `SchemaError` when an entry does not decode.
+   *
+   * @category converting
+   */
+  static readonly decodeEffect = S.decodeEffect(this)
+
+  /**
+   * Whether two documents hold the same entries, field by field.
+   *
+   * @category predicates
+   */
+  static readonly equivalence = S.toEquivalence(this)
 
   /**
    * Sets a submodule's url, keeping the rest of the document as written.
@@ -668,7 +696,7 @@ export class Gitmodules extends S.Class<Gitmodules, { readonly brand: unique sym
      *
      * const program = Effect.gen(function* () {
      *   const config: GitConfig = yield* GitConfig.parse('[submodule "lib"]\n\tbranch = main\n')
-     *   const edited = yield* Effect.fromResult(pipe(config, Gitmodules.setBranch("lib")))
+     *   const edited = yield* Effect.fromResult(pipe(config, Gitmodules.setBranch("lib", undefined)))
      *   return edited.stringify()
      * })
      * Effect.runSync(program)
@@ -724,7 +752,7 @@ export class Gitmodules extends S.Class<Gitmodules, { readonly brand: unique sym
      *
      * const program = Effect.gen(function* () {
      *   const config: GitConfig = yield* GitConfig.parse('[submodule "lib"]\n\tshallow = true\n')
-     *   const edited = yield* Effect.fromResult(pipe(config, Gitmodules.setShallow("lib")))
+     *   const edited = yield* Effect.fromResult(pipe(config, Gitmodules.setShallow("lib", undefined)))
      *   return edited.stringify()
      * })
      * Effect.runSync(program)

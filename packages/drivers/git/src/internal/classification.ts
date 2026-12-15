@@ -73,22 +73,67 @@ export const Classified = S.TaggedUnion({
 export type Classified = typeof Classified.Type
 
 export declare namespace Classified {
+  /**
+   * A run that completed: its stdout.
+   *
+   * @category models
+   */
   export type Success = Extract<Classified, { readonly _tag: "Success" }>
+  /**
+   * The wire form of the `Success` case of `Classified`, as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Success {
+    /**
+     * {@link Classified.Success} as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Success"
       readonly output: string
     }
   }
+  /**
+   * A silent exit 1 read as data: its stdout.
+   *
+   * @category models
+   */
   export type Differs = Extract<Classified, { readonly _tag: "Differs" }>
+  /**
+   * The wire form of the `Differs` case of `Classified`, as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Differs {
+    /**
+     * {@link Classified.Differs} as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Differs"
       readonly output: string
     }
   }
+  /**
+   * A run that failed: the error it carries.
+   *
+   * @category models
+   */
   export type Failure = Extract<Classified, { readonly _tag: "Failure" }>
+  /**
+   * The wire form of the `Failure` case of `Classified`, as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Failure {
+    /**
+     * {@link Classified.Failure} as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Failure"
       readonly error: GitCommandError.Encoded
@@ -193,16 +238,6 @@ export type ClassifiedFor<K extends ClassifyKind> = Extract<
       | (K extends "Merge" ? "MergeConflict" | "DirtyWorktree" : never)
   }
 >
-
-/**
- * One classified run, with the spawner already bound by the execution module.
- *
- * @category models
- */
-export interface RunFor {
-  <K extends ClassifyKind>(cwd: string, kind: K): (invocation: GitInvocation) => Effect.Effect<ClassifiedFor<K>>
-  <K extends ClassifyKind>(invocation: GitInvocation, cwd: string, kind: K): Effect.Effect<ClassifiedFor<K>>
-}
 
 const NOT_A_REPOSITORY = "not a git repository"
 const UNKNOWN_REF_PATTERNS: ReadonlyArray<string> = [
@@ -451,7 +486,7 @@ export const runClassified: {
   ): Effect.Effect<Classified, never, ChildProcessSpawner.ChildProcessSpawner> => {
     const { cwd, kind, env, options } = classifying
     const place: Place = { cwd, args: invocation.redactedArgs }
-    const command = ChildProcess.setEnv(ChildProcess.setCwd(invocation.command, cwd), env)
+    const command = invocation.command.pipe(ChildProcess.setCwd(cwd), ChildProcess.setEnv(env))
     return runCollected(command, options.maxOutputBytes).pipe(
       Effect.map((outcome) => classify({ outcome, place, kind })),
       Effect.catch((outcome) => Effect.succeed(classify({ outcome, place, kind }))),

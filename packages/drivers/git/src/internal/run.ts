@@ -310,7 +310,7 @@ export const runCollected: {
  *
  * import { available } from "./run.ts"
  *
- * Effect.isEffect(available(ChildProcess.make("git", ["--version"])))
+ * ChildProcess.make("git", ["--version"]).pipe(available, Effect.isEffect)
  * // => true
  * ```
  *

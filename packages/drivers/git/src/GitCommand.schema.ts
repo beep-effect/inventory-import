@@ -24,7 +24,7 @@ import { $I } from "./internal/identity.ts"
 
 const StandardCommandSchema = S.declare(
   (u: unknown): u is ChildProcess.StandardCommand => ChildProcess.isCommand(u) && ChildProcess.isStandardCommand(u)
-).pipe($I.annotate("StandardCommand", { description: "A single spawnable (non-piped) child-process command." }))
+).pipe($I.annotate("StandardCommandSchema", { description: "A single spawnable (non-piped) child-process command." }))
 
 /**
  * A pure `git` invocation: the spawnable command plus the diagnostic argv it may keep.
@@ -901,18 +901,6 @@ export interface GitWorktreeLockOptions {
   readonly reason?: string | undefined
 }
 
-// A constructor of one subject and optional settings, data-first or in a pipe.
-interface WithOptions<Subject, Options> {
-  (subject: Subject, options?: Options): GitInvocation
-  (options?: Options): (subject: Subject) => GitInvocation
-}
-
-// A constructor of one subject and settings that carry a required value, data-first or in a pipe.
-interface WithRequired<Subject, Options> {
-  (subject: Subject, options: Options): GitInvocation
-  (options: Options): (subject: Subject) => GitInvocation
-}
-
 const REDACTED = "<redacted>"
 
 const GitArgRedaction = LiteralKit(["Value", "Url"]).pipe(
@@ -1020,11 +1008,66 @@ const ignoreSubmodulesArgs = (ignore: StatusIgnoreSubmodules | undefined): Reado
 const remoteOrOrigin = (remote: string | undefined): string => (P.isString(remote) ? remote : "origin")
 
 const show: {
+  /**
+   * Data-first: every value at once.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.show("HEAD", "README.md").redactedArgs
+   * // => ["show", "HEAD:README.md"]
+   * ```
+   */
   (ref: string, path: string): GitInvocation
+  /**
+   * Data-last: the values after the first, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("HEAD", GitCommand.show("README.md")).redactedArgs
+   * // => ["show", "HEAD:README.md"]
+   * ```
+   */
   (path: string): (ref: string) => GitInvocation
 } = dual(2, (ref: string, path: string): GitInvocation => git(["show", `${ref}:${path}`]))
 
-const lsTree: WithOptions<string, GitLsTreeOptions> = dual(
+const lsTree: {
+  /**
+   * Data-first: the ref and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.lsTree("HEAD", { pathspec: ["src"] }).redactedArgs
+   * // => ["ls-tree", "-r", "-z", "HEAD", "--", "src"]
+   * ```
+   */
+  (ref: string, options?: GitLsTreeOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("HEAD", GitCommand.lsTree({ fullTree: true })).redactedArgs
+   * // => ["ls-tree", "-r", "-z", "--full-tree", "HEAD"]
+   * ```
+   */
+  (options?: GitLsTreeOptions): (ref: string) => GitInvocation
+} = dual(
   (args) => P.isString(args[0]),
   (ref: string, options?: GitLsTreeOptions): GitInvocation =>
     git([
@@ -1040,12 +1083,64 @@ const lsTree: WithOptions<string, GitLsTreeOptions> = dual(
 const refExists = (ref: string): GitInvocation => git(["cat-file", "-e", ref])
 
 const mergeBase: {
+  /**
+   * Data-first: every value at once.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.mergeBase("main", "feature").redactedArgs
+   * // => ["merge-base", "main", "feature"]
+   * ```
+   */
   (a: string, b: string): GitInvocation
+  /**
+   * Data-last: the values after the first, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("main", GitCommand.mergeBase("feature")).redactedArgs
+   * // => ["merge-base", "main", "feature"]
+   * ```
+   */
   (b: string): (a: string) => GitInvocation
 } = dual(2, (a: string, b: string): GitInvocation => git(["merge-base", a, b]))
 
 const isAncestor: {
+  /**
+   * Data-first: every value at once.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.isAncestor("main", "feature").redactedArgs
+   * // => ["merge-base", "--is-ancestor", "main", "feature"]
+   * ```
+   */
   (ancestor: string, descendant: string): GitInvocation
+  /**
+   * Data-last: the values after the first, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("main", GitCommand.isAncestor("feature")).redactedArgs
+   * // => ["merge-base", "--is-ancestor", "main", "feature"]
+   * ```
+   */
   (descendant: string): (ancestor: string) => GitInvocation
 } = dual(2, (ancestor: string, descendant: string): GitInvocation =>
   git(["merge-base", "--is-ancestor", ancestor, descendant])
@@ -1066,19 +1161,46 @@ const rangeArgs: {
   })
 )
 
-const changedFiles: WithRequired<string, GitChangedFilesOptions> = dual(
-  2,
-  (base: string, options: GitChangedFilesOptions): GitInvocation =>
-    git([
-      "diff",
-      "--name-only",
-      "-z",
-      relativeArg(options.relative),
-      ...diffListFlags(options),
-      ...ignoreSubmodulesArgs(options.ignoreSubmodules),
-      ...rangeArgs(base, options),
-      ...pathspecArgs(options.pathspec)
-    ])
+const changedFiles: {
+  /**
+   * Data-first: the base and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.changedFiles("main", { head: "HEAD" }).redactedArgs
+   * // => ["diff", "--name-only", "-z", "--no-relative", "main...HEAD"]
+   * ```
+   */
+  (base: string, options: GitChangedFilesOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("main", GitCommand.changedFiles({ head: "HEAD", twoDot: true, relative: true })).redactedArgs
+   * // => ["diff", "--name-only", "-z", "--relative", "main", "HEAD"]
+   * ```
+   */
+  (options: GitChangedFilesOptions): (base: string) => GitInvocation
+} = dual(2, (base: string, options: GitChangedFilesOptions): GitInvocation =>
+  git([
+    "diff",
+    "--name-only",
+    "-z",
+    relativeArg(options.relative),
+    ...diffListFlags(options),
+    ...ignoreSubmodulesArgs(options.ignoreSubmodules),
+    ...rangeArgs(base, options),
+    ...pathspecArgs(options.pathspec)
+  ])
 )
 
 const workingDiff = (cached: ReadonlyArray<string>) => (options?: GitWorkingDiffOptions) =>
@@ -1114,7 +1236,36 @@ const peeled: {
   O.match(O.fromUndefinedOr(options.peel), { onNone: () => ref, onSome: (peel) => `${ref}^{${peel}}` })
 )
 
-const revParse: WithOptions<string, GitRevParseOptions> = dual(
+const revParse: {
+  /**
+   * Data-first: the ref and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.revParse("HEAD", { quiet: true }).redactedArgs
+   * // => ["rev-parse", "--verify", "--quiet", "--end-of-options", "HEAD"]
+   * ```
+   */
+  (ref: string, options?: GitRevParseOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("v1", GitCommand.revParse({ peel: "commit", quiet: true })).redactedArgs
+   * // => ["rev-parse", "--verify", "--quiet", "--end-of-options", "v1^{commit}"]
+   * ```
+   */
+  (options?: GitRevParseOptions): (ref: string) => GitInvocation
+} = dual(
   (args) => P.isString(args[0]),
   (ref: string, options?: GitRevParseOptions): GitInvocation =>
     O.match(O.fromUndefinedOr(options), {
@@ -1130,7 +1281,36 @@ const revParse: WithOptions<string, GitRevParseOptions> = dual(
     })
 )
 
-const checkout: WithOptions<string, GitCheckoutOptions> = dual(
+const checkout: {
+  /**
+   * Data-first: the ref and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.checkout("main", { detach: true }).redactedArgs
+   * // => ["checkout", "--detach", "main"]
+   * ```
+   */
+  (ref: string, options?: GitCheckoutOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("v1", GitCommand.checkout({ detach: true })).redactedArgs
+   * // => ["checkout", "--detach", "v1"]
+   * ```
+   */
+  (options?: GitCheckoutOptions): (ref: string) => GitInvocation
+} = dual(
   (args) => P.isString(args[0]),
   (ref: string, options?: GitCheckoutOptions): GitInvocation =>
     git(["checkout", ...switches<GitCheckoutOptions>([["detach", "--detach"]])(options), ref])
@@ -1143,7 +1323,36 @@ const fetchSwitches = switches<GitFetchOptions>([
   ["noWriteFetchHead", "--no-write-fetch-head"]
 ])
 
-const fetch: WithOptions<string, GitFetchOptions> = dual(
+const fetch: {
+  /**
+   * Data-first: the remote and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.fetch("origin", { ref: "main", depth: 1 }).redactedArgs
+   * // => ["fetch", "--depth", "1", "origin", "main"]
+   * ```
+   */
+  (remote: string, options?: GitFetchOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("https://user:token@example.com/r.git", GitCommand.fetch({ prune: true })).redactedArgs
+   * // => ["fetch", "--prune", "https://<redacted>@example.com/r.git"]
+   * ```
+   */
+  (options?: GitFetchOptions): (remote: string) => GitInvocation
+} = dual(
   (args) => P.isString(args[0]),
   (remote: string, options?: GitFetchOptions): GitInvocation =>
     git([
@@ -1183,32 +1392,141 @@ const submoduleUpdate = (options?: GitSubmoduleUpdateOptions): GitInvocation =>
     ...pathspecArgs(options?.paths)
   ])
 
-const submoduleAdd: WithRequired<string, GitSubmoduleAddOptions> = dual(
-  2,
-  (url: string, options: GitSubmoduleAddOptions): GitInvocation =>
-    git(["submodule", "add", ...depthArgs(options.depth), "--", secretUrl(url), options.path])
+const submoduleAdd: {
+  /**
+   * Data-first: the url and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.submoduleAdd("../lib.git", { path: "lib" }).redactedArgs
+   * // => ["submodule", "add", "--", "../lib.git", "lib"]
+   * ```
+   */
+  (url: string, options: GitSubmoduleAddOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("../lib.git", GitCommand.submoduleAdd({ path: "lib", depth: 1 })).redactedArgs
+   * // => ["submodule", "add", "--depth", "1", "--", "../lib.git", "lib"]
+   * ```
+   */
+  (options: GitSubmoduleAddOptions): (url: string) => GitInvocation
+} = dual(2, (url: string, options: GitSubmoduleAddOptions): GitInvocation =>
+  git(["submodule", "add", ...depthArgs(options.depth), "--", secretUrl(url), options.path])
 )
 
 const sparseCheckoutSet: {
+  /**
+   * Data-first: every value at once.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.sparseCheckoutSet(["src"], true).redactedArgs
+   * // => ["sparse-checkout", "set", "--cone", "src"]
+   * ```
+   */
   (patterns: ReadonlyArray<string>, cone: boolean): GitInvocation
+  /**
+   * Data-last: the values after the first, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe(["src/*.ts"], GitCommand.sparseCheckoutSet(false)).redactedArgs
+   * // => ["sparse-checkout", "set", "--no-cone", "src/*.ts"]
+   * ```
+   */
   (cone: boolean): (patterns: ReadonlyArray<string>) => GitInvocation
 } = dual(2, (patterns: ReadonlyArray<string>, cone: boolean): GitInvocation =>
   git(["sparse-checkout", "set", cone ? "--cone" : "--no-cone", ...patterns])
 )
 
-const configSet: WithRequired<string, GitConfigSetOptions> = dual(
-  2,
-  (key: string, options: GitConfigSetOptions): GitInvocation =>
-    git([
-      "config",
-      ...fileArgs(options.file),
-      ...switches<GitConfigSetOptions>([["add", "--add"]])(options),
-      key,
-      secretValue(options.value)
-    ])
+const configSet: {
+  /**
+   * Data-first: the key and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.configSet("user.name", { value: "Ada" }).redactedArgs
+   * // => ["config", "user.name", "<redacted>"]
+   * ```
+   */
+  (key: string, options: GitConfigSetOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("remote.origin.fetch", GitCommand.configSet({ value: "+refs/*", file: ".gitmodules", add: true })).redactedArgs
+   * // => ["config", "-f", ".gitmodules", "--add", "remote.origin.fetch", "<redacted>"]
+   * ```
+   */
+  (options: GitConfigSetOptions): (key: string) => GitInvocation
+} = dual(2, (key: string, options: GitConfigSetOptions): GitInvocation =>
+  git([
+    "config",
+    ...fileArgs(options.file),
+    ...switches<GitConfigSetOptions>([["add", "--add"]])(options),
+    key,
+    secretValue(options.value)
+  ])
 )
 
-const add: WithOptions<ReadonlyArray<string>, GitAddOptions> = dual(
+const add: {
+  /**
+   * Data-first: the paths and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.add(["a.ts", "b.ts"], { force: true }).redactedArgs
+   * // => ["add", "--force", "--", "a.ts", "b.ts"]
+   * ```
+   */
+  (paths: ReadonlyArray<string>, options?: GitAddOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe(["dist"], GitCommand.add({ force: true })).redactedArgs
+   * // => ["add", "--force", "--", "dist"]
+   * ```
+   */
+  (options?: GitAddOptions): (paths: ReadonlyArray<string>) => GitInvocation
+} = dual(
   (args) => A.isArray(args[0]),
   (paths: ReadonlyArray<string>, options?: GitAddOptions): GitInvocation =>
     git(["add", ...switches<GitAddOptions>([["force", "--force"]])(options), "--", ...paths])
@@ -1228,7 +1546,36 @@ const clean = (options?: GitCleanOptions): GitInvocation =>
     ...pathspecArgs(options?.paths)
   ])
 
-const restore: WithOptions<ReadonlyArray<string>, GitRestoreOptions> = dual(
+const restore: {
+  /**
+   * Data-first: the paths and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.restore(["a.ts"], { staged: true }).redactedArgs
+   * // => ["restore", "--staged", "--", "a.ts"]
+   * ```
+   */
+  (paths: ReadonlyArray<string>, options?: GitRestoreOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe(["a.ts"], GitCommand.restore({ source: "HEAD~1" })).redactedArgs
+   * // => ["restore", "--source", "HEAD~1", "--", "a.ts"]
+   * ```
+   */
+  (options?: GitRestoreOptions): (paths: ReadonlyArray<string>) => GitInvocation
+} = dual(
   (args) => A.isArray(args[0]),
   (paths: ReadonlyArray<string>, options?: GitRestoreOptions): GitInvocation =>
     git([
@@ -1243,7 +1590,36 @@ const restore: WithOptions<ReadonlyArray<string>, GitRestoreOptions> = dual(
     ])
 )
 
-const branchCreate: WithOptions<string, GitBranchCreateOptions> = dual(
+const branchCreate: {
+  /**
+   * Data-first: the name and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.branchCreate("feature", { startPoint: "main" }).redactedArgs
+   * // => ["branch", "feature", "main"]
+   * ```
+   */
+  (name: string, options?: GitBranchCreateOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("feature", GitCommand.branchCreate({ checkout: true, force: true })).redactedArgs
+   * // => ["checkout", "-B", "feature"]
+   * ```
+   */
+  (options?: GitBranchCreateOptions): (name: string) => GitInvocation
+} = dual(
   (args) => P.isString(args[0]),
   (name: string, options?: GitBranchCreateOptions): GitInvocation => {
     const target = [name, ...valueArgs(options?.startPoint)]
@@ -1253,13 +1629,71 @@ const branchCreate: WithOptions<string, GitBranchCreateOptions> = dual(
   }
 )
 
-const branchDelete: WithOptions<string, GitForceOptions> = dual(
+const branchDelete: {
+  /**
+   * Data-first: the name and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.branchDelete("feature", { force: true }).redactedArgs
+   * // => ["branch", "-D", "feature"]
+   * ```
+   */
+  (name: string, options?: GitForceOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("feature", GitCommand.branchDelete({ force: true })).redactedArgs
+   * // => ["branch", "-D", "feature"]
+   * ```
+   */
+  (options?: GitForceOptions): (name: string) => GitInvocation
+} = dual(
   (args) => P.isString(args[0]),
   (name: string, options?: GitForceOptions): GitInvocation =>
     git(["branch", options?.force === true ? "-D" : "-d", name])
 )
 
-const nameStatus: WithOptions<string, GitNameStatusOptions> = dual(
+const nameStatus: {
+  /**
+   * Data-first: the base and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.nameStatus("HEAD", { relative: true }).redactedArgs
+   * // => ["diff", "--name-status", "-z", "--relative", "HEAD"]
+   * ```
+   */
+  (base: string, options?: GitNameStatusOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("main", GitCommand.nameStatus({ head: "HEAD", findRenames: 50 })).redactedArgs
+   * // => ["diff", "--name-status", "-z", "--no-relative", "--find-renames=50%", "main...HEAD"]
+   * ```
+   */
+  (options?: GitNameStatusOptions): (base: string) => GitInvocation
+} = dual(
   (args) => P.isString(args[0]),
   (base: string, options?: GitNameStatusOptions): GitInvocation =>
     git([
@@ -1352,7 +1786,36 @@ const log = (options?: LogOptions): GitInvocation =>
     ...logWalkArgs(options)
   ])
 
-const configGet: WithOptions<string, GitConfigScopeOptions> = dual(
+const configGet: {
+  /**
+   * Data-first: the key and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.configGet("user.name", { scope: "local" }).redactedArgs
+   * // => ["config", "--local", "--get", "user.name"]
+   * ```
+   */
+  (key: string, options?: GitConfigScopeOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("user.name", GitCommand.configGet({ scope: "global" })).redactedArgs
+   * // => ["config", "--global", "--get", "user.name"]
+   * ```
+   */
+  (options?: GitConfigScopeOptions): (key: string) => GitInvocation
+} = dual(
   (args) => P.isString(args[0]),
   (key: string, options?: GitConfigScopeOptions): GitInvocation =>
     git(["config", ...scopeArgs(options?.scope), "--get", key])
@@ -1390,7 +1853,36 @@ const submoduleStatus = (options?: GitSubmodulePathsOptions): GitInvocation =>
 const submoduleInit = (paths?: ReadonlyArray<string>): GitInvocation =>
   git(["submodule", "init", ...pathspecArgs(paths)])
 
-const submoduleDeinit: WithOptions<ReadonlyArray<string>, GitSubmoduleDeinitOptions> = dual(
+const submoduleDeinit: {
+  /**
+   * Data-first: the paths and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.submoduleDeinit(["lib"], { force: true }).redactedArgs
+   * // => ["submodule", "deinit", "--force", "--", "lib"]
+   * ```
+   */
+  (paths: ReadonlyArray<string>, options?: GitSubmoduleDeinitOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe([], GitCommand.submoduleDeinit({ all: true, force: true })).redactedArgs
+   * // => ["submodule", "deinit", "--force", "--all"]
+   * ```
+   */
+  (options?: GitSubmoduleDeinitOptions): (paths: ReadonlyArray<string>) => GitInvocation
+} = dual(
   (args) => A.isArray(args[0]),
   (paths: ReadonlyArray<string>, options?: GitSubmoduleDeinitOptions): GitInvocation =>
     git([
@@ -1405,11 +1897,66 @@ const submoduleSync = (options?: GitSubmodulePathsOptions): GitInvocation =>
   git(["submodule", "sync", ...recursiveSwitch(options), ...pathspecArgs(options?.paths)])
 
 const submoduleSetUrl: {
+  /**
+   * Data-first: every value at once.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.submoduleSetUrl("lib", "../lib.git").redactedArgs
+   * // => ["submodule", "set-url", "--", "lib", "../lib.git"]
+   * ```
+   */
   (path: string, url: string): GitInvocation
+  /**
+   * Data-last: the values after the first, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("lib", GitCommand.submoduleSetUrl("https://user:token@example.com/lib.git")).redactedArgs
+   * // => ["submodule", "set-url", "--", "lib", "https://<redacted>@example.com/lib.git"]
+   * ```
+   */
   (url: string): (path: string) => GitInvocation
 } = dual(2, (path: string, url: string): GitInvocation => git(["submodule", "set-url", "--", path, secretUrl(url)]))
 
-const submoduleSetBranch: WithOptions<string, GitSubmoduleSetBranchOptions> = dual(
+const submoduleSetBranch: {
+  /**
+   * Data-first: the path and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.submoduleSetBranch("lib", { branch: "main" }).redactedArgs
+   * // => ["submodule", "set-branch", "--branch", "main", "--", "lib"]
+   * ```
+   */
+  (path: string, options?: GitSubmoduleSetBranchOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("lib", GitCommand.submoduleSetBranch()).redactedArgs
+   * // => ["submodule", "set-branch", "--default", "--", "lib"]
+   * ```
+   */
+  (options?: GitSubmoduleSetBranchOptions): (path: string) => GitInvocation
+} = dual(
   (args) => P.isString(args[0]),
   (path: string, options?: GitSubmoduleSetBranchOptions): GitInvocation =>
     git([
@@ -1427,7 +1974,36 @@ const submoduleSetBranch: WithOptions<string, GitSubmoduleSetBranchOptions> = du
 const submoduleAbsorbgitdirs = (paths?: ReadonlyArray<string>): GitInvocation =>
   git(["submodule", "absorbgitdirs", ...pathspecArgs(paths)])
 
-const submoduleForeach: WithOptions<string, GitSubmoduleForeachOptions> = dual(
+const submoduleForeach: {
+  /**
+   * Data-first: the command and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.submoduleForeach("git status", { quiet: true }).redactedArgs
+   * // => ["submodule", "foreach", "--quiet", "git status"]
+   * ```
+   */
+  (command: string, options?: GitSubmoduleForeachOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("git status", GitCommand.submoduleForeach({ recursive: true, quiet: true })).redactedArgs
+   * // => ["submodule", "foreach", "--quiet", "--recursive", "git status"]
+   * ```
+   */
+  (options?: GitSubmoduleForeachOptions): (command: string) => GitInvocation
+} = dual(
   (args) => P.isString(args[0]),
   (command: string, options?: GitSubmoduleForeachOptions): GitInvocation =>
     git([
@@ -1441,7 +2017,36 @@ const submoduleForeach: WithOptions<string, GitSubmoduleForeachOptions> = dual(
     ])
 )
 
-const lsRemote: WithOptions<string, GitLsRemoteOptions> = dual(
+const lsRemote: {
+  /**
+   * Data-first: the remote and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.lsRemote("origin", { heads: true, patterns: ["main"] }).redactedArgs
+   * // => ["ls-remote", "--heads", "origin", "main"]
+   * ```
+   */
+  (remote: string, options?: GitLsRemoteOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("origin", GitCommand.lsRemote({ tags: true })).redactedArgs
+   * // => ["ls-remote", "--tags", "origin"]
+   * ```
+   */
+  (options?: GitLsRemoteOptions): (remote: string) => GitInvocation
+} = dual(
   (args) => P.isString(args[0]),
   (remote: string, options?: GitLsRemoteOptions): GitInvocation =>
     git([
@@ -1456,14 +2061,66 @@ const lsRemote: WithOptions<string, GitLsRemoteOptions> = dual(
 )
 
 const remoteAdd: {
+  /**
+   * Data-first: every value at once.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.remoteAdd("origin", "../r.git").redactedArgs
+   * // => ["remote", "add", "origin", "../r.git"]
+   * ```
+   */
   (name: string, url: string): GitInvocation
+  /**
+   * Data-last: the values after the first, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("origin", GitCommand.remoteAdd("../r.git")).redactedArgs
+   * // => ["remote", "add", "origin", "../r.git"]
+   * ```
+   */
   (url: string): (name: string) => GitInvocation
 } = dual(2, (name: string, url: string): GitInvocation => git(["remote", "add", name, secretUrl(url)]))
 
 const remoteRemove = (name: string): GitInvocation => git(["remote", "remove", name])
 
 const remoteSetUrl: {
+  /**
+   * Data-first: every value at once.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.remoteSetUrl("origin", "../r.git").redactedArgs
+   * // => ["remote", "set-url", "origin", "../r.git"]
+   * ```
+   */
   (name: string, url: string): GitInvocation
+  /**
+   * Data-last: the values after the first, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("origin", GitCommand.remoteSetUrl("../r.git")).redactedArgs
+   * // => ["remote", "set-url", "origin", "../r.git"]
+   * ```
+   */
   (url: string): (name: string) => GitInvocation
 } = dual(2, (name: string, url: string): GitInvocation => git(["remote", "set-url", name, secretUrl(url)]))
 
@@ -1504,7 +2161,36 @@ const branchList = (options?: GitBranchListOptions): GitInvocation =>
     "--format=%(HEAD)%00%(refname:short)%00%(objectname)"
   ])
 
-const tagCreate: WithOptions<string, GitTagCreateOptions> = dual(
+const tagCreate: {
+  /**
+   * Data-first: the name and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.tagCreate("v1", { message: "first" }).redactedArgs
+   * // => ["tag", "-m", "first", "v1"]
+   * ```
+   */
+  (name: string, options?: GitTagCreateOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("v1", GitCommand.tagCreate({ ref: "main", force: true })).redactedArgs
+   * // => ["tag", "--force", "v1", "main"]
+   * ```
+   */
+  (options?: GitTagCreateOptions): (name: string) => GitInvocation
+} = dual(
   (args) => P.isString(args[0]),
   (name: string, options?: GitTagCreateOptions): GitInvocation =>
     git([
@@ -1523,7 +2209,36 @@ const tagList = (pattern?: string): GitInvocation => git(["tag", "--list", ...va
 const forEachRef = (patterns?: ReadonlyArray<string>): GitInvocation =>
   git(["for-each-ref", "--format=%(refname)%00%(objectname)%00%(objecttype)", ...listArgs(patterns)])
 
-const revList: WithOptions<string, GitRevListOptions> = dual(
+const revList: {
+  /**
+   * Data-first: the ref and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.revList("HEAD", { limit: 3 }).redactedArgs
+   * // => ["rev-list", "--max-count=3", "HEAD"]
+   * ```
+   */
+  (ref: string, options?: GitRevListOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("HEAD", GitCommand.revList({ firstParent: true })).redactedArgs
+   * // => ["rev-list", "--first-parent", "HEAD"]
+   * ```
+   */
+  (options?: GitRevListOptions): (ref: string) => GitInvocation
+} = dual(
   (args) => P.isString(args[0]),
   (ref: string, options?: GitRevListOptions): GitInvocation =>
     git([
@@ -1534,7 +2249,36 @@ const revList: WithOptions<string, GitRevListOptions> = dual(
     ])
 )
 
-const revListCount: WithOptions<string, GitFirstParentOptions> = dual(
+const revListCount: {
+  /**
+   * Data-first: the range and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.revListCount("main..HEAD", { firstParent: true }).redactedArgs
+   * // => ["rev-list", "--count", "--first-parent", "--end-of-options", "main..HEAD", "--"]
+   * ```
+   */
+  (range: string, options?: GitFirstParentOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("main..HEAD", GitCommand.revListCount({ firstParent: true })).redactedArgs
+   * // => ["rev-list", "--count", "--first-parent", "--end-of-options", "main..HEAD", "--"]
+   * ```
+   */
+  (options?: GitFirstParentOptions): (range: string) => GitInvocation
+} = dual(
   (args) => P.isString(args[0]),
   (range: string, options?: GitFirstParentOptions): GitInvocation =>
     git([
@@ -1562,7 +2306,37 @@ const byNoteObject = Order.mapInput(Order.String, (note: NoteWrite) => note.obje
 const noteBlock = (note: NoteWrite): string => `N inline ${note.object}\n${fastImportData(note.body)}`
 
 const replaceNotes: {
+  /**
+   * Data-first: every value at once.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   * import { NoteWrite, NotesCommit } from "@beep/git/GitModels"
+   *
+   * const commit = NotesCommit.make({ message: "notes", name: "Bot", email: "bot@example.com", timestamp: 0 })
+   * GitCommand.replaceNotes("refs/notes/review", [NoteWrite.make({ object: "abc", body: "ok" })], commit).redactedArgs
+   * // => ["fast-import", "--quiet", "--force", "--done"]
+   * ```
+   */
   (ref: string, notes: ReadonlyArray<NoteWrite>, commit: NotesCommit): GitInvocation
+  /**
+   * Data-last: the values after the first, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   * import { NotesCommit } from "@beep/git/GitModels"
+   *
+   * const commit = NotesCommit.make({ message: "notes", name: "Bot", email: "bot@example.com", timestamp: 0 })
+   * pipe("refs/notes/review", GitCommand.replaceNotes([], commit)).redactedArgs
+   * // => ["fast-import", "--quiet", "--force", "--done"]
+   * ```
+   */
   (notes: ReadonlyArray<NoteWrite>, commit: NotesCommit): (ref: string) => GitInvocation
 } = dual(3, (ref: string, notes: ReadonlyArray<NoteWrite>, commit: NotesCommit): GitInvocation => {
   const blocks = pipe(notes, A.sort(byNoteObject), A.map(noteBlock))
@@ -1581,7 +2355,33 @@ const replaceNotes: {
 })
 
 const mergeTree: {
+  /**
+   * Data-first: every value at once.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.mergeTree("main", "feature").redactedArgs
+   * // => ["merge-tree", "--write-tree", "-z", "--name-only", "--end-of-options", "main", "feature"]
+   * ```
+   */
   (base: string, head: string): GitInvocation
+  /**
+   * Data-last: the values after the first, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("main", GitCommand.mergeTree("feature")).redactedArgs
+   * // => ["merge-tree", "--write-tree", "-z", "--name-only", "--end-of-options", "main", "feature"]
+   * ```
+   */
   (head: string): (base: string) => GitInvocation
 } = dual(2, (base: string, head: string): GitInvocation =>
   git(["merge-tree", "--write-tree", "-z", "--name-only", "--end-of-options", base, head])
@@ -1593,7 +2393,33 @@ const upstream = (branch: string): GitInvocation =>
 const checkRefFormat = (ref: string): GitInvocation => git(["check-ref-format", ref])
 
 const updateRef: {
+  /**
+   * Data-first: every value at once.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.updateRef("refs/heads/topic", { create: "abc" }).redactedArgs
+   * // => ["update-ref", "--end-of-options", "refs/heads/topic", "abc", ""]
+   * ```
+   */
   (ref: string, change: GitUpdateRefChange): GitInvocation
+  /**
+   * Data-last: the values after the first, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("refs/heads/topic", GitCommand.updateRef({ delete: "abc" })).redactedArgs
+   * // => ["update-ref", "-d", "--end-of-options", "refs/heads/topic", "abc"]
+   * ```
+   */
   (change: GitUpdateRefChange): (ref: string) => GitInvocation
 } = dual(2, (ref: string, change: GitUpdateRefChange): GitInvocation =>
   "create" in change
@@ -1610,7 +2436,36 @@ const commitSwitches = switches<GitCommitOptions>([
   ["noGpgSign", "--no-gpg-sign"]
 ])
 
-const commit: WithOptions<string, GitCommitOptions> = dual(
+const commit: {
+  /**
+   * Data-first: the message and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.commit("fix: typo", { all: true }).redactedArgs
+   * // => ["commit", "--all", "-m", "fix: typo"]
+   * ```
+   */
+  (message: string, options?: GitCommitOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("wip", GitCommand.commit({ allowEmpty: true, author: "Ada <ada@example.com>" })).redactedArgs
+   * // => ["commit", "--allow-empty", "--author=Ada <ada@example.com>", "-m", "wip"]
+   * ```
+   */
+  (options?: GitCommitOptions): (message: string) => GitInvocation
+} = dual(
   (args) => P.isString(args[0]),
   (message: string, options?: GitCommitOptions): GitInvocation =>
     git([
@@ -1629,13 +2484,71 @@ const pushSwitches = switches<GitPushOptions>([
   ["setUpstream", "--set-upstream"]
 ])
 
-const push: WithOptions<string, GitPushOptions> = dual(
+const push: {
+  /**
+   * Data-first: the remote and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.push("origin", { refspec: "main", setUpstream: true }).redactedArgs
+   * // => ["push", "--set-upstream", "origin", "main"]
+   * ```
+   */
+  (remote: string, options?: GitPushOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("origin", GitCommand.push({ forceWithLease: true })).redactedArgs
+   * // => ["push", "--force-with-lease", "origin"]
+   * ```
+   */
+  (options?: GitPushOptions): (remote: string) => GitInvocation
+} = dual(
   (args) => P.isString(args[0]),
   (remote: string, options?: GitPushOptions): GitInvocation =>
     git(["push", ...pushSwitches(options), secretUrl(remote), ...valueArgs(options?.refspec)])
 )
 
-const pull: WithOptions<string, GitPullOptions> = dual(
+const pull: {
+  /**
+   * Data-first: the remote and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.pull("origin", { ref: "main", ffOnly: true }).redactedArgs
+   * // => ["pull", "--ff-only", "origin", "main"]
+   * ```
+   */
+  (remote: string, options?: GitPullOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("origin", GitCommand.pull({ rebase: true })).redactedArgs
+   * // => ["pull", "--rebase", "origin"]
+   * ```
+   */
+  (options?: GitPullOptions): (remote: string) => GitInvocation
+} = dual(
   (args) => P.isString(args[0]),
   (remote: string, options?: GitPullOptions): GitInvocation =>
     git([
@@ -1652,13 +2565,71 @@ const pull: WithOptions<string, GitPullOptions> = dual(
 const configList = (options?: GitConfigListOptions): GitInvocation =>
   git(["config", ...fileArgs(options?.file), ...scopeArgs(options?.scope), "--list", "-z"])
 
-const configGetAll: WithOptions<string, GitConfigFileOptions> = dual(
+const configGetAll: {
+  /**
+   * Data-first: the key and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.configGetAll("remote.origin.fetch", { file: ".git/config" }).redactedArgs
+   * // => ["config", "-f", ".git/config", "--get-all", "-z", "remote.origin.fetch"]
+   * ```
+   */
+  (key: string, options?: GitConfigFileOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("submodule.lib.url", GitCommand.configGetAll({ file: ".gitmodules" })).redactedArgs
+   * // => ["config", "-f", ".gitmodules", "--get-all", "-z", "submodule.lib.url"]
+   * ```
+   */
+  (options?: GitConfigFileOptions): (key: string) => GitInvocation
+} = dual(
   (args) => P.isString(args[0]),
   (key: string, options?: GitConfigFileOptions): GitInvocation =>
     git(["config", ...fileArgs(options?.file), "--get-all", "-z", key])
 )
 
-const configUnset: WithOptions<string, GitConfigUnsetOptions> = dual(
+const configUnset: {
+  /**
+   * Data-first: the key and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.configUnset("user.name", { all: true }).redactedArgs
+   * // => ["config", "--unset-all", "user.name"]
+   * ```
+   */
+  (key: string, options?: GitConfigUnsetOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("remote.origin.fetch", GitCommand.configUnset({ all: true, value: "+refs/*" })).redactedArgs
+   * // => ["config", "--unset-all", "--fixed-value", "remote.origin.fetch", "<redacted>"]
+   * ```
+   */
+  (options?: GitConfigUnsetOptions): (key: string) => GitInvocation
+} = dual(
   (args) => P.isString(args[0]),
   (key: string, options?: GitConfigUnsetOptions): GitInvocation =>
     git([
@@ -1672,19 +2643,104 @@ const configUnset: WithOptions<string, GitConfigUnsetOptions> = dual(
     ])
 )
 
-const configRemoveSection: WithOptions<string, GitConfigFileOptions> = dual(
+const configRemoveSection: {
+  /**
+   * Data-first: the section and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.configRemoveSection("submodule.lib", { file: ".git/config" }).redactedArgs
+   * // => ["config", "-f", ".git/config", "--remove-section", "submodule.lib"]
+   * ```
+   */
+  (section: string, options?: GitConfigFileOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("submodule.lib", GitCommand.configRemoveSection({ file: ".gitmodules" })).redactedArgs
+   * // => ["config", "-f", ".gitmodules", "--remove-section", "submodule.lib"]
+   * ```
+   */
+  (options?: GitConfigFileOptions): (section: string) => GitInvocation
+} = dual(
   (args) => P.isString(args[0]),
   (section: string, options?: GitConfigFileOptions): GitInvocation =>
     git(["config", ...fileArgs(options?.file), "--remove-section", section])
 )
 
-const configRenameSection: WithRequired<string, GitConfigRenameSectionOptions> = dual(
-  2,
-  (oldName: string, options: GitConfigRenameSectionOptions): GitInvocation =>
-    git(["config", ...fileArgs(options.file), "--rename-section", oldName, options.newName])
+const configRenameSection: {
+  /**
+   * Data-first: the oldName and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.configRenameSection("submodule.lib", { newName: "submodule.library" }).redactedArgs
+   * // => ["config", "--rename-section", "submodule.lib", "submodule.library"]
+   * ```
+   */
+  (oldName: string, options: GitConfigRenameSectionOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("submodule.lib", GitCommand.configRenameSection({ newName: "submodule.x", file: ".gitmodules" })).redactedArgs
+   * // => ["config", "-f", ".gitmodules", "--rename-section", "submodule.lib", "submodule.x"]
+   * ```
+   */
+  (options: GitConfigRenameSectionOptions): (oldName: string) => GitInvocation
+} = dual(2, (oldName: string, options: GitConfigRenameSectionOptions): GitInvocation =>
+  git(["config", ...fileArgs(options.file), "--rename-section", oldName, options.newName])
 )
 
-const rm: WithOptions<ReadonlyArray<string>, GitRmOptions> = dual(
+const rm: {
+  /**
+   * Data-first: the paths and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.rm(["a.ts"], { cached: true }).redactedArgs
+   * // => ["rm", "--cached", "--", "a.ts"]
+   * ```
+   */
+  (paths: ReadonlyArray<string>, options?: GitRmOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe(["dir"], GitCommand.rm({ recursive: true, force: true })).redactedArgs
+   * // => ["rm", "-r", "--force", "--", "dir"]
+   * ```
+   */
+  (options?: GitRmOptions): (paths: ReadonlyArray<string>) => GitInvocation
+} = dual(
   (args) => A.isArray(args[0]),
   (paths: ReadonlyArray<string>, options?: GitRmOptions): GitInvocation =>
     git([
@@ -1699,11 +2755,69 @@ const rm: WithOptions<ReadonlyArray<string>, GitRmOptions> = dual(
     ])
 )
 
-const mv: WithRequired<string, GitMvOptions> = dual(2, (source: string, options: GitMvOptions): GitInvocation =>
+const mv: {
+  /**
+   * Data-first: the source and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.mv("a.ts", { destination: "b.ts" }).redactedArgs
+   * // => ["mv", "--", "a.ts", "b.ts"]
+   * ```
+   */
+  (source: string, options: GitMvOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("a.ts", GitCommand.mv({ destination: "b.ts", force: true })).redactedArgs
+   * // => ["mv", "--force", "--", "a.ts", "b.ts"]
+   * ```
+   */
+  (options: GitMvOptions): (source: string) => GitInvocation
+} = dual(2, (source: string, options: GitMvOptions): GitInvocation =>
   git(["mv", ...switches<GitMvOptions>([["force", "--force"]])(options), "--", source, options.destination])
 )
 
-const checkIgnore: WithOptions<ReadonlyArray<string>, GitCheckIgnoreOptions> = dual(
+const checkIgnore: {
+  /**
+   * Data-first: the paths and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.checkIgnore(["dist/a.js"], { noIndex: true }).redactedArgs
+   * // => ["check-ignore", "--no-index", "-z", "--stdin"]
+   * ```
+   */
+  (paths: ReadonlyArray<string>, options?: GitCheckIgnoreOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe(["dist/a.js"], GitCommand.checkIgnore({ noIndex: true })).redactedArgs
+   * // => ["check-ignore", "--no-index", "-z", "--stdin"]
+   * ```
+   */
+  (options?: GitCheckIgnoreOptions): (paths: ReadonlyArray<string>) => GitInvocation
+} = dual(
   (args) => A.isArray(args[0]),
   (paths: ReadonlyArray<string>, options?: GitCheckIgnoreOptions): GitInvocation =>
     git(
@@ -1716,7 +2830,36 @@ const checkIgnore: WithOptions<ReadonlyArray<string>, GitCheckIgnoreOptions> = d
     )
 )
 
-const worktreeAdd: WithOptions<string, GitWorktreeAddOptions> = dual(
+const worktreeAdd: {
+  /**
+   * Data-first: the path and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.worktreeAdd("../wt", { newBranch: "topic", ref: "main" }).redactedArgs
+   * // => ["worktree", "add", "-b", "topic", "../wt", "main"]
+   * ```
+   */
+  (path: string, options?: GitWorktreeAddOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("../wt", GitCommand.worktreeAdd({ detach: true })).redactedArgs
+   * // => ["worktree", "add", "--detach", "../wt"]
+   * ```
+   */
+  (options?: GitWorktreeAddOptions): (path: string) => GitInvocation
+} = dual(
   (args) => P.isString(args[0]),
   (path: string, options?: GitWorktreeAddOptions): GitInvocation =>
     git([
@@ -1736,7 +2879,36 @@ const worktreeList = (): GitInvocation => git(["worktree", "list", "--porcelain"
 
 const worktreePrune = (): GitInvocation => git(["worktree", "prune"])
 
-const worktreeLock: WithOptions<string, GitWorktreeLockOptions> = dual(
+const worktreeLock: {
+  /**
+   * Data-first: the path and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.worktreeLock("../wt", { reason: "in use" }).redactedArgs
+   * // => ["worktree", "lock", "--reason", "in use", "../wt"]
+   * ```
+   */
+  (path: string, options?: GitWorktreeLockOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("../wt", GitCommand.worktreeLock({ reason: "on a removable disk" })).redactedArgs
+   * // => ["worktree", "lock", "--reason", "on a removable disk", "../wt"]
+   * ```
+   */
+  (options?: GitWorktreeLockOptions): (path: string) => GitInvocation
+} = dual(
   (args) => P.isString(args[0]),
   (path: string, options?: GitWorktreeLockOptions): GitInvocation =>
     git(["worktree", "lock", ...ifPresent(options?.reason, (reason) => ["--reason", reason]), path])
@@ -1744,7 +2916,36 @@ const worktreeLock: WithOptions<string, GitWorktreeLockOptions> = dual(
 
 const worktreeUnlock = (path: string): GitInvocation => git(["worktree", "unlock", path])
 
-const worktreeRemove: WithOptions<string, GitForceOptions> = dual(
+const worktreeRemove: {
+  /**
+   * Data-first: the path and its settings.
+   *
+   * **Example** (Data-first)
+   *
+   * ```ts
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * GitCommand.worktreeRemove("../wt", { force: true }).redactedArgs
+   * // => ["worktree", "remove", "--force", "../wt"]
+   * ```
+   */
+  (path: string, options?: GitForceOptions): GitInvocation
+  /**
+   * Data-last: the settings, for a pipe.
+   *
+   * **Example** (Data-last)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { GitCommand } from "@beep/git/GitCommand"
+   *
+   * pipe("../wt", GitCommand.worktreeRemove({ force: true })).redactedArgs
+   * // => ["worktree", "remove", "--force", "../wt"]
+   * ```
+   */
+  (options?: GitForceOptions): (path: string) => GitInvocation
+} = dual(
   (args) => P.isString(args[0]),
   (path: string, options?: GitForceOptions): GitInvocation =>
     git(["worktree", "remove", ...switches<GitForceOptions>([["force", "--force"]])(options), path])
@@ -1803,26 +3004,6 @@ export class GitCommand {
   /**
    * Builds `git show <ref>:<path>`: a file as it is at a revision, nothing checked out.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.show("HEAD", "README.md").redactedArgs
-   * // => ["show", "HEAD:README.md"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("HEAD", GitCommand.show("README.md")).redactedArgs
-   * // => ["show", "HEAD:README.md"]
-   * ```
-   *
    * @category constructors
    */
   static readonly show = show
@@ -1834,26 +3015,6 @@ export class GitCommand {
    *
    * Split the output on `"\0"`, never `"\n"`: a path may hold a newline. Without `fullTree`, a run from a
    * subdirectory lists only that subdirectory, relative to it.
-   *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.lsTree("HEAD", { pathspec: ["src"] }).redactedArgs
-   * // => ["ls-tree", "-r", "-z", "HEAD", "--", "src"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("HEAD", GitCommand.lsTree({ fullTree: true })).redactedArgs
-   * // => ["ls-tree", "-r", "-z", "--full-tree", "HEAD"]
-   * ```
    *
    * @category constructors
    */
@@ -1878,26 +3039,6 @@ export class GitCommand {
   /**
    * Builds `git merge-base <a> <b>`: the best common ancestor of two commits.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.mergeBase("main", "feature").redactedArgs
-   * // => ["merge-base", "main", "feature"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("main", GitCommand.mergeBase("feature")).redactedArgs
-   * // => ["merge-base", "main", "feature"]
-   * ```
-   *
    * @category constructors
    */
   static readonly mergeBase = mergeBase
@@ -1905,52 +3046,12 @@ export class GitCommand {
   /**
    * Builds `git merge-base --is-ancestor`, which exits 0 when the first commit is an ancestor of the second.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.isAncestor("main", "feature").redactedArgs
-   * // => ["merge-base", "--is-ancestor", "main", "feature"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("main", GitCommand.isAncestor("feature")).redactedArgs
-   * // => ["merge-base", "--is-ancestor", "main", "feature"]
-   * ```
-   *
    * @category constructors
    */
   static readonly isAncestor = isAncestor
 
   /**
    * Builds `git diff --name-only -z`: the paths changed between `base` and a head, three-dot unless `twoDot`.
-   *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.changedFiles("main", { head: "HEAD" }).redactedArgs
-   * // => ["diff", "--name-only", "-z", "--no-relative", "main...HEAD"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("main", GitCommand.changedFiles({ head: "HEAD", twoDot: true, relative: true })).redactedArgs
-   * // => ["diff", "--name-only", "-z", "--relative", "main", "HEAD"]
-   * ```
    *
    * @category constructors
    */
@@ -2011,26 +3112,6 @@ export class GitCommand {
    *
    * With settings, `--end-of-options` comes before the ref, `quiet` adds `--quiet` and `peel` asks for `<ref>^{commit}`.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.revParse("HEAD").redactedArgs
-   * // => ["rev-parse", "--verify", "HEAD"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("v1", GitCommand.revParse({ peel: "commit", quiet: true })).redactedArgs
-   * // => ["rev-parse", "--verify", "--quiet", "--end-of-options", "v1^{commit}"]
-   * ```
-   *
    * @category constructors
    */
   static readonly revParse = revParse
@@ -2038,52 +3119,12 @@ export class GitCommand {
   /**
    * Builds `git checkout <ref>`, detached when `detach` is set.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.checkout("main").redactedArgs
-   * // => ["checkout", "main"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("v1", GitCommand.checkout({ detach: true })).redactedArgs
-   * // => ["checkout", "--detach", "v1"]
-   * ```
-   *
    * @category constructors
    */
   static readonly checkout = checkout
 
   /**
    * Builds `git fetch <remote>`; the remote is a sensitive positional, so a URL's userinfo is masked.
-   *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.fetch("origin", { ref: "main", depth: 1 }).redactedArgs
-   * // => ["fetch", "--depth", "1", "origin", "main"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("https://user:token@example.com/r.git", GitCommand.fetch({ prune: true })).redactedArgs
-   * // => ["fetch", "--prune", "https://<redacted>@example.com/r.git"]
-   * ```
    *
    * @category constructors
    */
@@ -2156,26 +3197,6 @@ export class GitCommand {
   /**
    * Builds `git restore -- <paths>`, from `source` and into the index or the worktree as asked.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.restore(["a.ts"], { staged: true }).redactedArgs
-   * // => ["restore", "--staged", "--", "a.ts"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe(["a.ts"], GitCommand.restore({ source: "HEAD~1" })).redactedArgs
-   * // => ["restore", "--source", "HEAD~1", "--", "a.ts"]
-   * ```
-   *
    * @category constructors
    */
   static readonly restore = restore
@@ -2183,52 +3204,12 @@ export class GitCommand {
   /**
    * Builds `git branch <name>`, or `git checkout -b <name>` with `checkout`; `force` moves an existing branch.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.branchCreate("feature", { startPoint: "main" }).redactedArgs
-   * // => ["branch", "feature", "main"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("feature", GitCommand.branchCreate({ checkout: true, force: true })).redactedArgs
-   * // => ["checkout", "-B", "feature"]
-   * ```
-   *
    * @category constructors
    */
   static readonly branchCreate = branchCreate
 
   /**
    * Builds `git branch -d <name>`, or `-D` with `force`.
-   *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.branchDelete("feature").redactedArgs
-   * // => ["branch", "-d", "feature"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("feature", GitCommand.branchDelete({ force: true })).redactedArgs
-   * // => ["branch", "-D", "feature"]
-   * ```
    *
    * @category constructors
    */
@@ -2253,52 +3234,12 @@ export class GitCommand {
   /**
    * Builds `git submodule add -- <url> <path>`; the URL is a sensitive positional.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.submoduleAdd("../lib.git", { path: "lib" }).redactedArgs
-   * // => ["submodule", "add", "--", "../lib.git", "lib"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("../lib.git", GitCommand.submoduleAdd({ path: "lib", depth: 1 })).redactedArgs
-   * // => ["submodule", "add", "--depth", "1", "--", "../lib.git", "lib"]
-   * ```
-   *
    * @category constructors
    */
   static readonly submoduleAdd = submoduleAdd
 
   /**
    * Builds `git sparse-checkout set`, in cone mode or not.
-   *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.sparseCheckoutSet(["src"], true).redactedArgs
-   * // => ["sparse-checkout", "set", "--cone", "src"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe(["src/*.ts"], GitCommand.sparseCheckoutSet(false)).redactedArgs
-   * // => ["sparse-checkout", "set", "--no-cone", "src/*.ts"]
-   * ```
    *
    * @category constructors
    */
@@ -2307,26 +3248,6 @@ export class GitCommand {
   /**
    * Builds `git config <key> <value>`; the value is a sensitive positional.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.configSet("user.name", { value: "Ada" }).redactedArgs
-   * // => ["config", "user.name", "<redacted>"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("remote.origin.fetch", GitCommand.configSet({ value: "+refs/*", file: ".gitmodules", add: true })).redactedArgs
-   * // => ["config", "-f", ".gitmodules", "--add", "remote.origin.fetch", "<redacted>"]
-   * ```
-   *
    * @category constructors
    */
   static readonly configSet = configSet
@@ -2334,52 +3255,12 @@ export class GitCommand {
   /**
    * Builds `git add -- <paths>`, adding ignored paths too with `force`.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.add(["a.ts"]).redactedArgs
-   * // => ["add", "--", "a.ts"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe(["dist"], GitCommand.add({ force: true })).redactedArgs
-   * // => ["add", "--force", "--", "dist"]
-   * ```
-   *
    * @category constructors
    */
   static readonly add = add
 
   /**
    * Builds `git diff --name-status -z`: each changed path with its status letter, against `base` or a range.
-   *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.nameStatus("HEAD").redactedArgs
-   * // => ["diff", "--name-status", "-z", "--no-relative", "HEAD"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("main", GitCommand.nameStatus({ head: "HEAD", findRenames: 50 })).redactedArgs
-   * // => ["diff", "--name-status", "-z", "--no-relative", "--find-renames=50%", "main...HEAD"]
-   * ```
    *
    * @category constructors
    */
@@ -2493,9 +3374,9 @@ export class GitCommand {
    * **Example** (Follow one file)
    *
    * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
+   * import { GitCommand, LogOptions } from "@beep/git/GitCommand"
    *
-   * GitCommand.log({ paths: ["a.ts"], follow: true, limit: 5 }).redactedArgs
+   * GitCommand.log(LogOptions.make({ paths: ["a.ts"], follow: true, limit: 5 })).redactedArgs
    * // => ["log", "--no-show-signature", "-z", "--format=%x00%H%x00%aI%x00%cI%x00%an%x00%ae%x00%s", "--name-only", "--follow", "--max-count=5", "--", "a.ts"]
    * ```
    *
@@ -2505,26 +3386,6 @@ export class GitCommand {
 
   /**
    * Builds `git config --get <key>`, scoped to one file when `scope` is set.
-   *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.configGet("user.name").redactedArgs
-   * // => ["config", "--get", "user.name"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("user.name", GitCommand.configGet({ scope: "global" })).redactedArgs
-   * // => ["config", "--global", "--get", "user.name"]
-   * ```
    *
    * @category constructors
    */
@@ -2597,26 +3458,6 @@ export class GitCommand {
   /**
    * Builds `git submodule deinit`, of the paths given or `--all`, forced with `force`.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.submoduleDeinit(["lib"]).redactedArgs
-   * // => ["submodule", "deinit", "--", "lib"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe([], GitCommand.submoduleDeinit({ all: true, force: true })).redactedArgs
-   * // => ["submodule", "deinit", "--force", "--all"]
-   * ```
-   *
    * @category constructors
    */
   static readonly submoduleDeinit = submoduleDeinit
@@ -2640,52 +3481,12 @@ export class GitCommand {
   /**
    * Builds `git submodule set-url -- <path> <url>`; the URL is a sensitive positional.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.submoduleSetUrl("lib", "../lib.git").redactedArgs
-   * // => ["submodule", "set-url", "--", "lib", "../lib.git"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("lib", GitCommand.submoduleSetUrl("https://user:token@example.com/lib.git")).redactedArgs
-   * // => ["submodule", "set-url", "--", "lib", "https://<redacted>@example.com/lib.git"]
-   * ```
-   *
    * @category constructors
    */
   static readonly submoduleSetUrl = submoduleSetUrl
 
   /**
    * Builds `git submodule set-branch`, to `branch` or, absent, back to the remote's default branch.
-   *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.submoduleSetBranch("lib", { branch: "main" }).redactedArgs
-   * // => ["submodule", "set-branch", "--branch", "main", "--", "lib"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("lib", GitCommand.submoduleSetBranch()).redactedArgs
-   * // => ["submodule", "set-branch", "--default", "--", "lib"]
-   * ```
    *
    * @category constructors
    */
@@ -2710,26 +3511,6 @@ export class GitCommand {
   /**
    * Builds `git submodule foreach <command>`.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.submoduleForeach("git status").redactedArgs
-   * // => ["submodule", "foreach", "git status"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("git status", GitCommand.submoduleForeach({ recursive: true, quiet: true })).redactedArgs
-   * // => ["submodule", "foreach", "--quiet", "--recursive", "git status"]
-   * ```
-   *
    * @category constructors
    */
   static readonly submoduleForeach = submoduleForeach
@@ -2737,52 +3518,12 @@ export class GitCommand {
   /**
    * Builds `git ls-remote <remote>`; the remote is a sensitive positional.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.lsRemote("origin", { heads: true, patterns: ["main"] }).redactedArgs
-   * // => ["ls-remote", "--heads", "origin", "main"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("origin", GitCommand.lsRemote({ tags: true })).redactedArgs
-   * // => ["ls-remote", "--tags", "origin"]
-   * ```
-   *
    * @category constructors
    */
   static readonly lsRemote = lsRemote
 
   /**
    * Builds `git remote add <name> <url>`; the URL is a sensitive positional.
-   *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.remoteAdd("origin", "../r.git").redactedArgs
-   * // => ["remote", "add", "origin", "../r.git"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("origin", GitCommand.remoteAdd("../r.git")).redactedArgs
-   * // => ["remote", "add", "origin", "../r.git"]
-   * ```
    *
    * @category constructors
    */
@@ -2806,26 +3547,6 @@ export class GitCommand {
 
   /**
    * Builds `git remote set-url <name> <url>`; the URL is a sensitive positional.
-   *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.remoteSetUrl("origin", "../r.git").redactedArgs
-   * // => ["remote", "set-url", "origin", "../r.git"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("origin", GitCommand.remoteSetUrl("../r.git")).redactedArgs
-   * // => ["remote", "set-url", "origin", "../r.git"]
-   * ```
    *
    * @category constructors
    */
@@ -2930,26 +3651,6 @@ export class GitCommand {
   /**
    * Builds `git tag <name>`, annotated with `message`, at `ref` or `HEAD`.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.tagCreate("v1", { message: "first" }).redactedArgs
-   * // => ["tag", "-m", "first", "v1"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("v1", GitCommand.tagCreate({ ref: "main", force: true })).redactedArgs
-   * // => ["tag", "--force", "v1", "main"]
-   * ```
-   *
    * @category constructors
    */
   static readonly tagCreate = tagCreate
@@ -3005,52 +3706,12 @@ export class GitCommand {
   /**
    * Builds `git rev-list <ref>`, up to `limit` commits, first parents only with `firstParent`.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.revList("HEAD", { limit: 3 }).redactedArgs
-   * // => ["rev-list", "--max-count=3", "HEAD"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("HEAD", GitCommand.revList({ firstParent: true })).redactedArgs
-   * // => ["rev-list", "--first-parent", "HEAD"]
-   * ```
-   *
    * @category constructors
    */
   static readonly revList = revList
 
   /**
    * Builds `git rev-list --count`, of the commits in a range.
-   *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.revListCount("main..HEAD").redactedArgs
-   * // => ["rev-list", "--count", "--end-of-options", "main..HEAD", "--"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("main..HEAD", GitCommand.revListCount({ firstParent: true })).redactedArgs
-   * // => ["rev-list", "--count", "--first-parent", "--end-of-options", "main..HEAD", "--"]
-   * ```
    *
    * @category constructors
    */
@@ -3112,56 +3773,12 @@ export class GitCommand {
    * The stream goes on stdin. Notes are written sorted by object, and the commit's author, committer and time come
    * from `commit`, so the same notes give the same commit id.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   * import { NoteWrite, NotesCommit } from "@beep/git/GitModels"
-   *
-   * const commit = NotesCommit.make({ message: "notes", name: "Bot", email: "bot@example.com", timestamp: 0 })
-   * GitCommand.replaceNotes("refs/notes/review", [NoteWrite.make({ object: "abc", body: "ok" })], commit).redactedArgs
-   * // => ["fast-import", "--quiet", "--force", "--done"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   * import { NotesCommit } from "@beep/git/GitModels"
-   *
-   * const commit = NotesCommit.make({ message: "notes", name: "Bot", email: "bot@example.com", timestamp: 0 })
-   * pipe("refs/notes/review", GitCommand.replaceNotes([], commit)).redactedArgs
-   * // => ["fast-import", "--quiet", "--force", "--done"]
-   * ```
-   *
    * @category constructors
    */
   static readonly replaceNotes = replaceNotes
 
   /**
    * Builds `git merge-tree --write-tree -z --name-only`: a merge computed without touching the working tree.
-   *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.mergeTree("main", "feature").redactedArgs
-   * // => ["merge-tree", "--write-tree", "-z", "--name-only", "--end-of-options", "main", "feature"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("main", GitCommand.mergeTree("feature")).redactedArgs
-   * // => ["merge-tree", "--write-tree", "-z", "--name-only", "--end-of-options", "main", "feature"]
-   * ```
    *
    * @category constructors
    */
@@ -3202,52 +3819,12 @@ export class GitCommand {
   /**
    * Builds `git update-ref`: creates a ref only where none exists, or deletes it only while it holds an object.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.updateRef("refs/heads/topic", { create: "abc" }).redactedArgs
-   * // => ["update-ref", "--end-of-options", "refs/heads/topic", "abc", ""]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("refs/heads/topic", GitCommand.updateRef({ delete: "abc" })).redactedArgs
-   * // => ["update-ref", "-d", "--end-of-options", "refs/heads/topic", "abc"]
-   * ```
-   *
    * @category constructors
    */
   static readonly updateRef = updateRef
 
   /**
    * Builds `git commit -m <message>`, with the switches asked for.
-   *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.commit("fix: typo", { all: true }).redactedArgs
-   * // => ["commit", "--all", "-m", "fix: typo"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("wip", GitCommand.commit({ allowEmpty: true, author: "Ada <ada@example.com>" })).redactedArgs
-   * // => ["commit", "--allow-empty", "--author=Ada <ada@example.com>", "-m", "wip"]
-   * ```
    *
    * @category constructors
    */
@@ -3256,52 +3833,12 @@ export class GitCommand {
   /**
    * Builds `git push <remote>`; the remote is a sensitive positional.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.push("origin", { refspec: "main", setUpstream: true }).redactedArgs
-   * // => ["push", "--set-upstream", "origin", "main"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("origin", GitCommand.push({ forceWithLease: true })).redactedArgs
-   * // => ["push", "--force-with-lease", "origin"]
-   * ```
-   *
    * @category constructors
    */
   static readonly push = push
 
   /**
    * Builds `git pull <remote>`; the remote is a sensitive positional.
-   *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.pull("origin", { ref: "main", ffOnly: true }).redactedArgs
-   * // => ["pull", "--ff-only", "origin", "main"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("origin", GitCommand.pull({ rebase: true })).redactedArgs
-   * // => ["pull", "--rebase", "origin"]
-   * ```
    *
    * @category constructors
    */
@@ -3326,52 +3863,12 @@ export class GitCommand {
   /**
    * Builds `git config --get-all -z <key>`: every value of a multi-valued key.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.configGetAll("remote.origin.fetch").redactedArgs
-   * // => ["config", "--get-all", "-z", "remote.origin.fetch"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("submodule.lib.url", GitCommand.configGetAll({ file: ".gitmodules" })).redactedArgs
-   * // => ["config", "-f", ".gitmodules", "--get-all", "-z", "submodule.lib.url"]
-   * ```
-   *
    * @category constructors
    */
   static readonly configGetAll = configGetAll
 
   /**
    * Builds `git config --unset`, or `--unset-all` with `all`; a given value is a sensitive positional.
-   *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.configUnset("user.name").redactedArgs
-   * // => ["config", "--unset", "user.name"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("remote.origin.fetch", GitCommand.configUnset({ all: true, value: "+refs/*" })).redactedArgs
-   * // => ["config", "--unset-all", "--fixed-value", "remote.origin.fetch", "<redacted>"]
-   * ```
    *
    * @category constructors
    */
@@ -3380,52 +3877,12 @@ export class GitCommand {
   /**
    * Builds `git config --remove-section <section>`.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.configRemoveSection("submodule.lib").redactedArgs
-   * // => ["config", "--remove-section", "submodule.lib"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("submodule.lib", GitCommand.configRemoveSection({ file: ".gitmodules" })).redactedArgs
-   * // => ["config", "-f", ".gitmodules", "--remove-section", "submodule.lib"]
-   * ```
-   *
    * @category constructors
    */
   static readonly configRemoveSection = configRemoveSection
 
   /**
    * Builds `git config --rename-section <old> <new>`.
-   *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.configRenameSection("submodule.lib", { newName: "submodule.library" }).redactedArgs
-   * // => ["config", "--rename-section", "submodule.lib", "submodule.library"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("submodule.lib", GitCommand.configRenameSection({ newName: "submodule.x", file: ".gitmodules" })).redactedArgs
-   * // => ["config", "-f", ".gitmodules", "--rename-section", "submodule.lib", "submodule.x"]
-   * ```
    *
    * @category constructors
    */
@@ -3434,52 +3891,12 @@ export class GitCommand {
   /**
    * Builds `git rm -- <paths>`, with the switches asked for.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.rm(["a.ts"], { cached: true }).redactedArgs
-   * // => ["rm", "--cached", "--", "a.ts"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe(["dir"], GitCommand.rm({ recursive: true, force: true })).redactedArgs
-   * // => ["rm", "-r", "--force", "--", "dir"]
-   * ```
-   *
    * @category constructors
    */
   static readonly rm = rm
 
   /**
    * Builds `git mv -- <source> <destination>`, overwriting with `force`.
-   *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.mv("a.ts", { destination: "b.ts" }).redactedArgs
-   * // => ["mv", "--", "a.ts", "b.ts"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("a.ts", GitCommand.mv({ destination: "b.ts", force: true })).redactedArgs
-   * // => ["mv", "--force", "--", "a.ts", "b.ts"]
-   * ```
    *
    * @category constructors
    */
@@ -3488,52 +3905,12 @@ export class GitCommand {
   /**
    * Builds `git check-ignore -z --stdin`, with the paths on stdin, NUL-terminated: those git ignores come back.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.checkIgnore(["dist/a.js"]).redactedArgs
-   * // => ["check-ignore", "-z", "--stdin"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe(["dist/a.js"], GitCommand.checkIgnore({ noIndex: true })).redactedArgs
-   * // => ["check-ignore", "--no-index", "-z", "--stdin"]
-   * ```
-   *
    * @category constructors
    */
   static readonly checkIgnore = checkIgnore
 
   /**
    * Builds `git worktree add <path>`, with the switches asked for.
-   *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.worktreeAdd("../wt", { newBranch: "topic", ref: "main" }).redactedArgs
-   * // => ["worktree", "add", "-b", "topic", "../wt", "main"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("../wt", GitCommand.worktreeAdd({ detach: true })).redactedArgs
-   * // => ["worktree", "add", "--detach", "../wt"]
-   * ```
    *
    * @category constructors
    */
@@ -3558,26 +3935,6 @@ export class GitCommand {
   /**
    * Builds `git worktree remove <path>`, forced with `force`.
    *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.worktreeRemove("../wt").redactedArgs
-   * // => ["worktree", "remove", "../wt"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("../wt", GitCommand.worktreeRemove({ force: true })).redactedArgs
-   * // => ["worktree", "remove", "--force", "../wt"]
-   * ```
-   *
    * @category constructors
    */
   static readonly worktreeRemove = worktreeRemove
@@ -3600,26 +3957,6 @@ export class GitCommand {
 
   /**
    * Builds `git worktree lock <path>`, with a reason when one is given.
-   *
-   * **Example** (Data-first)
-   *
-   * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * GitCommand.worktreeLock("../wt").redactedArgs
-   * // => ["worktree", "lock", "../wt"]
-   * ```
-   *
-   * **Example** (Data-last)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   *
-   * import { GitCommand } from "@beep/git/GitCommand"
-   *
-   * pipe("../wt", GitCommand.worktreeLock({ reason: "on a removable disk" })).redactedArgs
-   * // => ["worktree", "lock", "--reason", "on a removable disk", "../wt"]
-   * ```
    *
    * @category constructors
    */
@@ -3663,9 +4000,9 @@ export class GitCommand {
    * **Example** (Write the staged patch)
    *
    * ```ts
-   * import { GitCommand } from "@beep/git/GitCommand"
+   * import { DiffPatchOptions, GitCommand } from "@beep/git/GitCommand"
    *
-   * GitCommand.diffPatch({ cached: true, unified: 0 }).redactedArgs
+   * GitCommand.diffPatch(DiffPatchOptions.make({ cached: true, unified: 0 })).redactedArgs
    * // => ["diff", "--no-color", "--no-ext-diff", "--unified=0", "--cached", "--"]
    * ```
    *

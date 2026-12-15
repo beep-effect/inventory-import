@@ -2,7 +2,6 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
 
 import type { GitmodulesParseError } from "@beep/git/Gitmodules"
 import { Gitmodules, GitmodulesDecodeError, GitmodulesEntry } from "@beep/git/Gitmodules"
@@ -22,7 +21,7 @@ describe("Gitmodules property floor", () => {
     "canonical formatting is idempotent and parse/stringify preserves typed fields",
     [Arbitrary.schema(Gitmodules)],
     Effect.fnUntraced(function* ([modules]): Effect.fn.Return<void, GitmodulesParseError> {
-      const equivalent = S.toEquivalence(Gitmodules)
+      const equivalent = Gitmodules.equivalence
       const text = modules.stringify()
       const parsed = yield* Gitmodules.parse(text)
       assertTrue(equivalent(parsed, modules))

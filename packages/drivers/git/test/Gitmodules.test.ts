@@ -175,12 +175,13 @@ describe("Gitmodules", () => {
     })
 
     it("malformed git-config text surfaces the underlying parse error", () => {
-      assertTrue(GitConfigParseError.is(decodeFailure('[submodule "unclosed\n')))
+      assertTrue(decodeFailure('[submodule "unclosed\n').pipe(GitConfigParseError.is))
     })
 
     it.effect(
       "the Effect form derives from parseResult behind its span",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | GitmodulesParseError> {
+      // The flipped parse fails with the document it parsed, had the text been valid.
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, GitmodulesParseError | Gitmodules> {
         const modules = yield* Gitmodules.parse(REAL_WORLD)
         assert.lengthOf(modules.entries, 2)
         const error = yield* Effect.flip(Gitmodules.parse('[submodule "a"]\n\turl = u\n'))
@@ -193,10 +194,10 @@ describe("Gitmodules", () => {
     it.effect(
       "decodes text and re-encodes the canonical document",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | GitmodulesParseError> {
-        const modules = yield* S.decodeEffect(Gitmodules.FromString)(REAL_WORLD)
+        const modules = yield* Gitmodules.FromString.decodeEffect(REAL_WORLD)
         assert.lengthOf(modules.entries, 2)
-        const encoded = yield* S.encodeUnknownEffect(Gitmodules.FromString)(modules)
-        const again = yield* S.decodeEffect(Gitmodules.FromString)(encoded)
+        const encoded = yield* Gitmodules.FromString.encodeUnknownEffect(modules)
+        const again = yield* Gitmodules.FromString.decodeEffect(encoded)
         assert.deepStrictEqual(again, modules, "a decode of the canonical rendering agrees with the original decode")
       })
     )
@@ -204,7 +205,7 @@ describe("Gitmodules", () => {
     it.effect(
       "a malformed document fails schema decode",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | GitmodulesParseError> {
-        const exit = yield* Effect.exit(S.decodeEffect(Gitmodules.FromString)('[submodule "a"]\n'))
+        const exit = yield* Effect.exit(Gitmodules.FromString.decodeEffect('[submodule "a"]\n'))
         assertExitFailure(exit, exit.pipe(Exit.getCause, O.getOrThrow))
       })
     )
@@ -348,7 +349,7 @@ describe("Gitmodules round-1 codec regressions", () => {
         assert.throws(() => GitmodulesEntry.make(fields), /Schema validation failed/, field)
         const decoded = yield* Effect.exit(S.decodeEffect(GitmodulesEntry)(fields))
         assertExitFailure(decoded, decoded.pipe(Exit.getCause, O.getOrThrow))
-        const encoded = yield* Effect.exit(S.encodeUnknownEffect(Gitmodules.FromString)({ entries: [fields] }))
+        const encoded = yield* Effect.exit(Gitmodules.FromString.encodeUnknownEffect({ entries: [fields] }))
         assertExitFailure(encoded, encoded.pipe(Exit.getCause, O.getOrThrow))
       }
     })
@@ -364,8 +365,8 @@ describe("Gitmodules round-1 codec regressions", () => {
           GitmodulesEntry.make({ name: "b", path: "p", url: "u" })
         ]
       })
-      const encoded = yield* S.encodeEffect(Gitmodules.FromString)(modules)
-      const decoded = yield* S.decodeEffect(Gitmodules.FromString)(encoded)
+      const encoded = yield* Gitmodules.FromString.encodeEffect(modules)
+      const decoded = yield* Gitmodules.FromString.decodeEffect(encoded)
       assert.deepStrictEqual(decoded, modules)
       const second = decoded.entries[1]
       assertDefined(second)
@@ -382,9 +383,9 @@ describe("Gitmodules round-1 codec regressions", () => {
         GitmodulesEntry.make({ name: "a", path: "second", url: "v" })
       ]
       assert.throws(() => Gitmodules.make({ entries }))
-      const decoded = yield* Effect.exit(S.decodeEffect(Gitmodules)({ entries }))
+      const decoded = yield* Effect.exit(Gitmodules.decodeEffect({ entries }))
       assertExitFailure(decoded, decoded.pipe(Exit.getCause, O.getOrThrow))
-      const encoded = yield* Effect.exit(S.encodeUnknownEffect(Gitmodules.FromString)({ entries }))
+      const encoded = yield* Effect.exit(Gitmodules.FromString.encodeUnknownEffect({ entries }))
       assertExitFailure(encoded, encoded.pipe(Exit.getCause, O.getOrThrow))
     })
   )
@@ -398,8 +399,8 @@ describe("Gitmodules round-1 codec regressions", () => {
           GitmodulesEntry.make({ name: "alpha", path: "second", url: "v" })
         ]
       })
-      const text = yield* S.encodeEffect(Gitmodules.FromString)(modules)
-      const value1 = yield* S.decodeEffect(Gitmodules.FromString)(text)
+      const text = yield* Gitmodules.FromString.encodeEffect(modules)
+      const value1 = yield* Gitmodules.FromString.decodeEffect(text)
       assert.deepStrictEqual(value1, modules)
     })
   )
@@ -498,7 +499,7 @@ describe("Gitmodules setters, data-last", () => {
   const text = '[submodule "lib"]\n\tpath = lib\n\turl = ../lib.git\n'
 
   it("pipes a document through the fixed-arity setters", () => {
-    const edited = ok(pipe(ok(GitConfig.parseResult(text)), Gitmodules.setUrl("lib", "../new.git")))
+    const edited = GitConfig.parseResult(text).pipe(ok, Gitmodules.setUrl("lib", "../new.git"), ok)
     assertSome(edited.get({ section: "submodule", subsection: "lib", key: "url" }), "../new.git")
   })
 

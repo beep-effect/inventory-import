@@ -20,7 +20,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import type { GitInvocation } from "../GitCommand.schema.ts"
 import { GitCommand } from "../GitCommand.schema.ts"
 import type { GitOptions } from "../GitModels.schema.ts"
-import type { ClassifiedFor, ClassifyKind, RunFor } from "./classification.ts"
+import type { ClassifiedFor, ClassifyKind } from "./classification.ts"
 import { Classified, runClassified } from "./classification.ts"
 import { BASE_ENV, isOpenSshVariant, sshEnv } from "./sshEnvironment.ts"
 
@@ -56,7 +56,10 @@ const readAmbient = (name: string): Effect.Effect<O.Option<string>> =>
  *
  * import { makeWith } from "./execution.ts"
  *
- * Effect.isEffect(Effect.map(makeWith(GitOptions.make({})), (execution) => execution.runFor))
+ * makeWith(GitOptions.make({})).pipe(
+ *   Effect.map((execution) => execution.runFor),
+ *   Effect.isEffect
+ * )
  * // => true
  * ```
  *
@@ -64,9 +67,101 @@ const readAmbient = (name: string): Effect.Effect<O.Option<string>> =>
  */
 export interface Execution {
   /** A local run: the fixed non-interactive pins, no ssh config read. */
-  readonly runFor: RunFor
+  readonly runFor: {
+    /**
+     * Data-last: the directory and the classification first, the invocation last, for a pipe.
+     *
+     * **Example** (Run git status locally in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { pipe } from "effect/Function"
+     *
+     * import { GitCommand } from "@beep/git/GitCommand"
+     * import { GitOptions } from "@beep/git/GitModels"
+     *
+     * import type { Execution } from "./execution.ts"
+     * import { makeWith } from "./execution.ts"
+     *
+     * const run = makeWith(GitOptions.make({})).pipe(
+     *   Effect.flatMap((execution: Execution) => pipe(GitCommand.status(), execution.runFor(".", "Generic")))
+     * )
+     * Effect.isEffect(run)
+     * // => true
+     * ```
+     */
+    <K extends ClassifyKind>(cwd: string, kind: K): (invocation: GitInvocation) => Effect.Effect<ClassifiedFor<K>>
+    /**
+     * Data-first: the invocation, the directory and the classification.
+     *
+     * **Example** (Run git status locally)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import { GitCommand } from "@beep/git/GitCommand"
+     * import { GitOptions } from "@beep/git/GitModels"
+     *
+     * import type { Execution } from "./execution.ts"
+     * import { makeWith } from "./execution.ts"
+     *
+     * const run = makeWith(GitOptions.make({})).pipe(
+     *   Effect.flatMap((execution: Execution) => execution.runFor(GitCommand.status(), ".", "Generic"))
+     * )
+     * Effect.isEffect(run)
+     * // => true
+     * ```
+     */
+    <K extends ClassifyKind>(invocation: GitInvocation, cwd: string, kind: K): Effect.Effect<ClassifiedFor<K>>
+  }
   /** A network run: the repository's ssh configuration resolved before the spawn. */
-  readonly runForNetwork: RunFor
+  readonly runForNetwork: {
+    /**
+     * Data-last: the directory and the classification first, the invocation last, for a pipe.
+     *
+     * **Example** (Run git status over the network settings in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { pipe } from "effect/Function"
+     *
+     * import { GitCommand } from "@beep/git/GitCommand"
+     * import { GitOptions } from "@beep/git/GitModels"
+     *
+     * import type { Execution } from "./execution.ts"
+     * import { makeWith } from "./execution.ts"
+     *
+     * const run = makeWith(GitOptions.make({})).pipe(
+     *   Effect.flatMap((execution: Execution) => pipe(GitCommand.status(), execution.runForNetwork(".", "Generic")))
+     * )
+     * Effect.isEffect(run)
+     * // => true
+     * ```
+     */
+    <K extends ClassifyKind>(cwd: string, kind: K): (invocation: GitInvocation) => Effect.Effect<ClassifiedFor<K>>
+    /**
+     * Data-first: the invocation, the directory and the classification.
+     *
+     * **Example** (Run git status over the network settings)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import { GitCommand } from "@beep/git/GitCommand"
+     * import { GitOptions } from "@beep/git/GitModels"
+     *
+     * import type { Execution } from "./execution.ts"
+     * import { makeWith } from "./execution.ts"
+     *
+     * const run = makeWith(GitOptions.make({})).pipe(
+     *   Effect.flatMap((execution: Execution) => execution.runForNetwork(GitCommand.status(), ".", "Generic"))
+     * )
+     * Effect.isEffect(run)
+     * // => true
+     * ```
+     */
+    <K extends ClassifyKind>(invocation: GitInvocation, cwd: string, kind: K): Effect.Effect<ClassifiedFor<K>>
+  }
 }
 
 /**
@@ -103,7 +198,7 @@ export const makeWith = Effect.fnUntraced(function* (
   )
   const ssh: AmbientSsh = { command, program, variant }
 
-  const runFor: RunFor = dual(
+  const runFor: Execution["runFor"] = dual(
     3,
     <K extends ClassifyKind>(invocation: GitInvocation, cwd: string, kind: K): Effect.Effect<ClassifiedFor<K>> =>
       runClassified(invocation, { cwd, kind, env: BASE_ENV, options }).pipe(
@@ -141,7 +236,7 @@ export const makeWith = Effect.fnUntraced(function* (
         })
   })
 
-  const runForNetwork: RunFor = dual(
+  const runForNetwork: Execution["runForNetwork"] = dual(
     3,
     Effect.fnUntraced(function* <K extends ClassifyKind>(
       invocation: GitInvocation,

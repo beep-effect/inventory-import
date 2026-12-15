@@ -301,7 +301,8 @@ describe("GitConfig", () => {
   describe("parse", () => {
     it.effect(
       "the Effect form derives from parseResult behind its span",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, GitConfigParseError> {
+      // The flipped parse fails with the document it parsed, had the text been valid.
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, GitConfigParseError | GitConfig> {
         const doc = yield* GitConfig.parse("[core]\n\tbare = false\n")
         assert.deepStrictEqual(doc.get({ section: "core", key: "bare" }), O.some("false"))
         const error = yield* Effect.flip(GitConfig.parse("[unclosed\n"))
@@ -562,7 +563,7 @@ describe("GitConfig", () => {
       assert.strictEqual(refused(badSub).reason, "InvalidSubsection")
       const badValue = doc.set({ section: "a", key: "k", value: "nul\0byte" })
       assert.strictEqual(refused(badValue).reason, "InvalidValue")
-      assertTrue(GitConfigEditError.is(refused(badValue)))
+      assertTrue(badValue.pipe(refused, GitConfigEditError.is))
     })
 
     it("a GitConfig cannot be made over text that does not scan", () => {

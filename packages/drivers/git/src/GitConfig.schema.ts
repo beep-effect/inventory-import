@@ -218,7 +218,7 @@ const editErrorDetails: {
   MissingKey: (error) => `${A.join([editErrorAddress(error), ...editErrorKey(error)], " ")} does not exist`,
   InvalidSectionName: (error) => `invalid section name "${error.section}"`,
   InvalidSubsection: () => "invalid subsection name",
-  InvalidKey: (error) => `invalid variable name "${A.join(editErrorKey(error), "")}"`,
+  InvalidKey: (error) => `invalid variable name "${error.pipe(editErrorKey, A.join(""))}"`,
   InvalidValue: () => "the value cannot be represented in git-config syntax"
 }
 
@@ -816,7 +816,9 @@ const removeEntries = (removal: EntryRemoval): Result.Result<GitConfig, GitConfi
   const { address, op, text } = removal
   return pipe(
     requireSections({ op, text, target: address }),
-    Result.map((matches) => A.map(removal.pick(matchingEntries(matches, address.key)), removalSplice(text))),
+    Result.map((matches) =>
+      A.map(removal.pick(matchingEntries(matches, address.key)), (found) => removalSplice(text, found))
+    ),
     Result.flatMap((splices) =>
       A.isReadonlyArrayNonEmpty(splices)
         ? Result.succeed(splices)
@@ -886,6 +888,13 @@ export class GitConfig extends S.Class<GitConfig, { readonly brand: unique symbo
     const diagnostics = A.map(raw.diagnostics, toDiagnostic(lineStarts(text)))
     return Result.fail(GitConfigParseError.make({ input: text, diagnostics }))
   }
+
+  /**
+   * Whether two documents are the same: the same text and the same structure scanned from it.
+   *
+   * @category predicates
+   */
+  static readonly equivalence = S.toEquivalence(this)
 
   /**
    * Parses git-config text into a document as an Effect that fails with `GitConfigParseError`.

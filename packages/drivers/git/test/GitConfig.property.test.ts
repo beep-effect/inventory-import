@@ -2,7 +2,6 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import {
@@ -39,7 +38,7 @@ describe("GitConfig property floor", () => {
       const parsed = yield* GitConfig.parse(text)
       assert.strictEqual(parsed.stringify(), text)
       const reparsed = yield* GitConfig.parse(parsed.stringify())
-      assertTrue(S.toEquivalence(GitConfig)(reparsed, parsed))
+      assertTrue(GitConfig.equivalence(reparsed, parsed))
       assert.strictEqual(reparsed.stringify(), parsed.stringify())
       assert.deepStrictEqual(GitConfig.parseResult(text), GitConfig.parseResult(reparsed.stringify()))
     }),

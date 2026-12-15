@@ -288,7 +288,9 @@ export class CommitLogEntry extends S.Opaque<CommitLogEntry, { readonly brand: u
         description: "The paths this commit touched, root-relative and raw; empty when it touched none."
       })
     ),
-    changes: S.optionalKey(S.Array(NameStatusEntry)).pipe(
+    changes: NameStatusEntry.pipe(
+      S.Array,
+      S.optionalKey,
       S.annotateKey({
         description: "The `--name-status` record of every touched path; present only when the listing asked for it."
       })
@@ -323,7 +325,7 @@ export class CommitLogEntry extends S.Opaque<CommitLogEntry, { readonly brand: u
    *   subject: "feat: index",
    *   paths: []
    * })
-   * Effect.runSync(Effect.isFailure(decoded))
+   * decoded.pipe(Effect.isFailure, Effect.runSync)
    * // => true
    * ```
    *
@@ -430,7 +432,7 @@ export class StatusRenderOptions extends S.Opaque<StatusRenderOptions, { readonl
    *
    * import { StatusRenderOptions } from "@beep/git/GitModels"
    *
-   * Effect.runSync(Effect.isFailure(StatusRenderOptions.decodeUnknownEffect({ renames: "Sideways" })))
+   * StatusRenderOptions.decodeUnknownEffect({ renames: "Sideways" }).pipe(Effect.isFailure, Effect.runSync)
    * // => true
    * ```
    *
@@ -932,9 +934,11 @@ export declare namespace RefEntry {
  * **Example** (Read the annotated object)
  *
  * ```ts
+ * import * as Str from "effect/String"
+ *
  * import { NoteEntry } from "@beep/git/GitModels"
  *
- * NoteEntry.make({ note: "a".repeat(40), object: "b".repeat(40) }).object.length
+ * NoteEntry.make({ note: Str.repeat("a", 40), object: Str.repeat("b", 40) }).object.length
  * // => 40
  * ```
  *
@@ -974,7 +978,7 @@ export declare namespace NoteEntry {
  *
  * import { NoteWrite } from "@beep/git/GitModels"
  *
- * const note = NoteWrite.make({ object: "b".repeat(40), body: "fix: subject\n" })
+ * const note = NoteWrite.make({ object: Str.repeat("b", 40), body: "fix: subject\n" })
  * Str.endsWith("\n")(note.body)
  * // => true
  * ```
@@ -1244,14 +1248,17 @@ export declare namespace LsFilesEntry {
  * **Example** (Branch on a merge preview)
  *
  * ```ts
+ * import * as A from "effect/Array"
+ * import * as Str from "effect/String"
+ *
  * import { MergeTreeResult } from "@beep/git/GitModels"
  *
  * const result = MergeTreeResult.cases.Conflicted.make({
- *   tree: "f".repeat(40),
+ *   tree: Str.repeat("f", 40),
  *   paths: ["goals/INDEX.md"],
  *   messages: ["CONFLICT (content): Merge conflict in goals/INDEX.md"]
  * })
- * MergeTreeResult.match(result, { Clean: () => "merged", Conflicted: (conflicted) => conflicted.paths.join(",") })
+ * MergeTreeResult.match(result, { Clean: () => "merged", Conflicted: (conflicted) => A.join(conflicted.paths, ",") })
  * // => "goals/INDEX.md"
  * ```
  *
@@ -1279,15 +1286,45 @@ export const MergeTreeResult = S.TaggedUnion({
 export type MergeTreeResult = typeof MergeTreeResult.Type
 
 export declare namespace MergeTreeResult {
+  /**
+   * A merge-tree run with no conflict: the tree it wrote.
+   *
+   * @category models
+   */
   export type Clean = Extract<MergeTreeResult, { readonly _tag: "Clean" }>
+  /**
+   * The wire form of the `Clean` case of `MergeTreeResult`, as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * {@link MergeTreeResult.Clean} as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
       readonly tree: string
     }
   }
+  /**
+   * A merge-tree run with conflicts: the tree it wrote, the conflicted paths and git's messages.
+   *
+   * @category models
+   */
   export type Conflicted = Extract<MergeTreeResult, { readonly _tag: "Conflicted" }>
+  /**
+   * The wire form of the `Conflicted` case of `MergeTreeResult`, as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Conflicted {
+    /**
+     * {@link MergeTreeResult.Conflicted} as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Conflicted"
       readonly tree: string

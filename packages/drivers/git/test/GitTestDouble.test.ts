@@ -263,7 +263,7 @@ describe("Git.makeTest", () => {
         const exit = yield* Effect.exit(effect)
         assertExitFailure(exit, exit.pipe(Exit.getCause, O.getOrThrow))
         assert.isTrue(
-          Cause.hasDies(exit.cause),
+          exit.cause.pipe(Cause.hasDies),
           `${method} should die unstubbed: makeTest() fills every slot, so no double stubs every method to satisfy tsc`
         )
       }
@@ -297,8 +297,7 @@ describe("Git.layerTest", () => {
         const git = yield* Git
         const exit = yield* Effect.exit(git.checkout(cwd, "main", {}))
         assertExitFailure(exit, exit.pipe(Exit.getCause, O.getOrThrow))
-        assertExitFailure(exit, exit.pipe(Exit.getCause, O.getOrThrow))
-        assert.isTrue(Cause.hasDies(exit.cause))
+        assert.isTrue(exit.cause.pipe(Cause.hasDies))
       })
     )
   })

@@ -22,6 +22,8 @@
 
 import * as A from "effect/Array"
 import { dual, pipe } from "effect/Function"
+import * as MutableList from "effect/MutableList"
+import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -39,13 +41,13 @@ import { $I } from "./identity.ts"
 /** Text in lower case: git compares section and variable names this way. */
 const LowerCased = S.String.pipe(
   S.decode(SchemaTransformation.toLowerCase()),
-  $I.annotate("GitConfigLowerCased", { description: "Text in lower case, as git compares section and key names." }),
+  $I.annotate("LowerCased", { description: "Text in lower case, as git compares section and key names." }),
   withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
 )
 
 /** JSON quoting for a diagnostic that names a value, escapes included. */
 const QuotedText = S.fromJsonString(S.String).pipe(
-  $I.annotate("GitConfigQuotedText", { description: "Text quoted as JSON for a diagnostic." }),
+  $I.annotate("QuotedText", { description: "Text quoted as JSON for a diagnostic." }),
   withStatics((schema) => ({ encodeResult: S.encodeResult(schema) }))
 )
 
@@ -324,15 +326,15 @@ export declare namespace RawParse {
 
 /** A section while the scanner still adds entries to it and has not found where it ends. */
 interface MutableSection {
-  bodyStart: number
-  bracketLength: number
-  bracketOffset: number
-  contentEnd: number
-  entries: Array<RawEntry>
-  fold: boolean
-  name: string
-  offset: number
-  subsection: string | undefined
+  readonly bodyStart: number
+  readonly bracketLength: number
+  readonly bracketOffset: number
+  readonly contentEnd: MutableRef.MutableRef<number>
+  readonly entries: MutableList.MutableList<RawEntry>
+  readonly fold: boolean
+  readonly name: string
+  readonly offset: number
+  readonly subsection: string | undefined
 }
 
 const isWs = (ch: string | undefined): boolean => ch === " " || ch === "\t"
@@ -435,19 +437,17 @@ const isLineBreakChar = (ch: string | undefined): boolean => ch === "\n" || ch =
 
 /** What a scan has found so far: the diagnostics, the sections, and the text it reads. */
 interface ScanState {
-  readonly diagnostics: Array<RawDiagnostic>
-  readonly sections: Array<MutableSection>
+  readonly diagnostics: MutableList.MutableList<RawDiagnostic>
+  readonly sections: MutableRef.MutableRef<ReadonlyArray<MutableSection>>
   readonly text: string
 }
 
 const closeSection: {
-  (sections: Array<MutableSection>, end: number): void
-  (end: number): (sections: Array<MutableSection>) => void
-} = dual(2, (sections: Array<MutableSection>, end: number): void => {
-  const open = O.filter(A.last(sections), (current) => current.contentEnd === -1)
-  O.map(open, (current) => {
-    current.contentEnd = end
-  })
+  (sections: ReadonlyArray<MutableSection>, end: number): void
+  (end: number): (sections: ReadonlyArray<MutableSection>) => void
+} = dual(2, (sections: ReadonlyArray<MutableSection>, end: number): void => {
+  const open = O.filter(A.last(sections), (current) => MutableRef.get(current.contentEnd) === -1)
+  O.map(open, (current) => MutableRef.set(current.contentEnd, end))
 })
 
 const scanHeaderLine: {
@@ -456,13 +456,11 @@ const scanHeaderLine: {
 } = dual(3, (state: ScanState, lineStart: number, bracketOffset: number): number => {
   const header = scanHeader(state.text, lineStart, bracketOffset, state.diagnostics)
   O.map(O.fromUndefinedOr(header.section), (section) => {
-    closeSection(state.sections, lineStart)
-    state.sections.push({
-      ...section,
-      bodyStart: header.next,
-      contentEnd: -1,
-      entries: O.toArray(header.entry)
-    })
+    closeSection(MutableRef.get(state.sections), lineStart)
+    const entries = MutableList.make<RawEntry>()
+    MutableList.appendAll(entries, O.toArray(header.entry))
+    const opened: MutableSection = { ...section, bodyStart: header.next, contentEnd: MutableRef.make(-1), entries }
+    MutableRef.update(state.sections, (sections) => A.append(sections, opened))
   })
   return header.next
 })
@@ -473,9 +471,10 @@ const scanEntryLine: {
 } = dual(3, (state: ScanState, lineStart: number, keyStart: number): number => {
   const scanned = scanEntry(state.text, lineStart, keyStart, state.diagnostics)
   O.map(O.fromUndefinedOr(scanned.entry), (entry) =>
-    O.match(A.last(state.sections), {
+    O.match(A.last(MutableRef.get(state.sections)), {
       onNone: () => {
-        state.diagnostics.push(
+        MutableList.append(
+          state.diagnostics,
           RawDiagnostic.make({
             code: "InvalidLine",
             message: `variable "${entry.key}" appears before any section header`,
@@ -485,7 +484,7 @@ const scanEntryLine: {
         )
       },
       onSome: (current) => {
-        current.entries.push(entry)
+        MutableList.append(current.entries, entry)
       }
     })
   )
@@ -500,7 +499,8 @@ const scanLine: {
   const i = skipWs(text, lineStart === 0 && text[0] === "﻿" ? 1 : lineStart)
   if (isStrayCarriageReturn(text, i)) {
     const next = skipToLineEnd(text, i)
-    state.diagnostics.push(
+    MutableList.append(
+      state.diagnostics,
       RawDiagnostic.make({
         code: "InvalidLine",
         message: "unexpected text after carriage return",
@@ -515,13 +515,24 @@ const scanLine: {
 })
 
 const scanLines = (text: string): RawParse => {
-  const state: ScanState = { diagnostics: [], sections: [], text }
+  const state: ScanState = {
+    diagnostics: MutableList.make<RawDiagnostic>(),
+    sections: MutableRef.make<ReadonlyArray<MutableSection>>([]),
+    text
+  }
   let offset = 0
   while (offset < text.length) offset = scanLine(state, offset)
-  closeSection(state.sections, text.length)
+  const sections = MutableRef.get(state.sections)
+  closeSection(sections, text.length)
   return RawParse.make({
-    sections: A.map(state.sections, (section) => RawSection.make(section)),
-    diagnostics: state.diagnostics
+    sections: A.map(sections, (section) =>
+      RawSection.make({
+        ...section,
+        contentEnd: MutableRef.get(section.contentEnd),
+        entries: MutableList.toArray(section.entries)
+      })
+    ),
+    diagnostics: MutableList.toArray(state.diagnostics)
   })
 }
 
@@ -573,7 +584,7 @@ interface HeaderScan {
 /** Where a header being scanned sits, and the list its diagnostics go to. */
 interface HeaderContext {
   readonly bracketOffset: number
-  readonly diagnostics: Array<RawDiagnostic>
+  readonly diagnostics: MutableList.MutableList<RawDiagnostic>
   readonly lineStart: number
   readonly text: string
 }
@@ -591,7 +602,8 @@ const refuseLine: {
   (refusal: HeaderRefusal): (context: EntryContext) => number
 } = dual(2, (context: EntryContext, refusal: HeaderRefusal): number => {
   const next = skipToLineEnd(context.text, refusal.at)
-  context.diagnostics.push(
+  MutableList.append(
+    context.diagnostics,
     RawDiagnostic.make({
       code: refusal.code,
       message: refusal.message,
@@ -701,28 +713,45 @@ const closeHeader: {
 })
 
 const scanHeader: {
-  (text: string, lineStart: number, bracketOffset: number, diagnostics: Array<RawDiagnostic>): HeaderScan
-  (lineStart: number, bracketOffset: number, diagnostics: Array<RawDiagnostic>): (text: string) => HeaderScan
-} = dual(4, (text: string, lineStart: number, bracketOffset: number, diagnostics: Array<RawDiagnostic>): HeaderScan => {
-  const context: HeaderContext = { bracketOffset, diagnostics, lineStart, text }
-  const nameEnd = skipWhile(text, bracketOffset + 1, isNameChar)
-  const name = Str.slice(bracketOffset + 1, nameEnd)(text)
-  if (Str.isEmpty(name)) return malformedHeader(context, nameEnd, "section header has no name")
-  const afterName = skipWs(text, nameEnd)
-  if (text[afterName] !== '"') return closeHeader(context, { name, quoted: O.none() }, afterName)
-  if (afterName === nameEnd) {
-    return malformedHeader(context, afterName, "expected whitespace before quoted subsection")
+  (
+    text: string,
+    lineStart: number,
+    bracketOffset: number,
+    diagnostics: MutableList.MutableList<RawDiagnostic>
+  ): HeaderScan
+  (
+    lineStart: number,
+    bracketOffset: number,
+    diagnostics: MutableList.MutableList<RawDiagnostic>
+  ): (text: string) => HeaderScan
+} = dual(
+  4,
+  (
+    text: string,
+    lineStart: number,
+    bracketOffset: number,
+    diagnostics: MutableList.MutableList<RawDiagnostic>
+  ): HeaderScan => {
+    const context: HeaderContext = { bracketOffset, diagnostics, lineStart, text }
+    const nameEnd = skipWhile(text, bracketOffset + 1, isNameChar)
+    const name = Str.slice(bracketOffset + 1, nameEnd)(text)
+    if (Str.isEmpty(name)) return malformedHeader(context, nameEnd, "section header has no name")
+    const afterName = skipWs(text, nameEnd)
+    if (text[afterName] !== '"') return closeHeader(context, { name, quoted: O.none() }, afterName)
+    if (afterName === nameEnd) {
+      return malformedHeader(context, afterName, "expected whitespace before quoted subsection")
+    }
+    const quoted = scanQuotedSubsection(text, afterName + 1)
+    if (!quoted.closed) {
+      return headerFailure(context, {
+        at: quoted.end,
+        code: "UnterminatedQuote",
+        message: "unterminated subsection name"
+      })
+    }
+    return closeHeader(context, { name, quoted: O.some(quoted.value) }, skipWs(text, quoted.end))
   }
-  const quoted = scanQuotedSubsection(text, afterName + 1)
-  if (!quoted.closed) {
-    return headerFailure(context, {
-      at: quoted.end,
-      code: "UnterminatedQuote",
-      message: "unterminated subsection name"
-    })
-  }
-  return closeHeader(context, { name, quoted: O.some(quoted.value) }, skipWs(text, quoted.end))
-})
+)
 
 /** A scanned variable line, when there was one to keep, and where scanning goes on. */
 interface EntryScan {
@@ -732,7 +761,7 @@ interface EntryScan {
 
 /** Where a variable line being scanned sits, and the list its diagnostics go to. */
 interface EntryContext {
-  readonly diagnostics: Array<RawDiagnostic>
+  readonly diagnostics: MutableList.MutableList<RawDiagnostic>
   readonly lineStart: number
   readonly text: string
 }
@@ -746,18 +775,36 @@ const entryFailure: {
 }))
 
 /** How far a value has been read: the decoded text, the position, and the last significant character. */
-interface ValueCursor {
-  decoded: string
-  i: number
-  inQuotes: boolean
-  significantDecoded: number
-  significantEnd: number
+interface ValueAt {
+  readonly decoded: string
+  readonly i: number
+  readonly inQuotes: boolean
+  readonly significantDecoded: number
+  readonly significantEnd: number
 }
 
-const markSignificant = (cursor: ValueCursor): void => {
-  cursor.significantDecoded = cursor.decoded.length
-  cursor.significantEnd = cursor.i - 1
+/** The read of one value as it moves along the line. */
+type ValueCursor = MutableRef.MutableRef<ValueAt>
+
+/** One move of a value's cursor: how far, the text it adds to the value, and whether the value is significant to it. */
+interface ValueStep {
+  readonly width: number
+  readonly decoded: string
+  readonly significant: boolean
 }
+
+/** Moves the cursor by `width` characters, adding `decoded` to the value, and marks the value significant up to it. */
+const advance: {
+  (cursor: ValueCursor, step: ValueStep): void
+  (step: ValueStep): (cursor: ValueCursor) => void
+} = dual(2, (cursor: ValueCursor, step: ValueStep): void => {
+  MutableRef.update(cursor, (at) => {
+    const moved = { ...at, i: at.i + step.width, decoded: at.decoded + step.decoded }
+    return step.significant
+      ? { ...moved, significantDecoded: moved.decoded.length, significantEnd: moved.i - 1 }
+      : moved
+  })
+})
 
 const VALUE_ESCAPES: Readonly<Record<string, string>> = { n: "\n", t: "\t", b: "\b", '"': '"', "\\": "\\" }
 
@@ -773,7 +820,7 @@ const continuationWidth: {
 /** The value being read when an escape is met: the text, the key it belongs to, the cursor and the diagnostics. */
 interface ValueRead {
   readonly cursor: ValueCursor
-  readonly diagnostics: Array<RawDiagnostic>
+  readonly diagnostics: MutableList.MutableList<RawDiagnostic>
   readonly key: string
   readonly text: string
 }
@@ -786,21 +833,20 @@ const stepMappedEscape: {
   const mapped = O.flatMap(O.fromUndefinedOr(next), (escape) => R.get(VALUE_ESCAPES, escape))
   return O.match(mapped, {
     onNone: () => {
-      read.diagnostics.push(
+      MutableList.append(
+        read.diagnostics,
         RawDiagnostic.make({
           code: "InvalidEscape",
-          message: `invalid escape sequence \\${A.join(O.toArray(O.fromUndefinedOr(next)), "")} in value of "${read.key}"`,
-          offset: cursor.i,
+          message: `invalid escape sequence \\${O.fromUndefinedOr(next).pipe(O.toArray, A.join(""))} in value of "${read.key}"`,
+          offset: MutableRef.get(cursor).i,
           length: 2
         })
       )
-      cursor.i += 2
+      advance(cursor, { width: 2, decoded: "", significant: false })
       return false
     },
     onSome: (escaped) => {
-      cursor.decoded += escaped
-      cursor.i += 2
-      markSignificant(cursor)
+      advance(cursor, { width: 2, decoded: escaped, significant: true })
       return false
     }
   })
@@ -808,16 +854,15 @@ const stepMappedEscape: {
 
 const stepValueEscape = (read: ValueRead): boolean => {
   const { cursor, text } = read
-  const next = text[cursor.i + 1]
-  if (!P.isString(next) && !cursor.inQuotes) {
-    cursor.i += 1
-    markSignificant(cursor)
+  const at = MutableRef.get(cursor)
+  const next = text[at.i + 1]
+  if (!P.isString(next) && !at.inQuotes) {
+    advance(cursor, { width: 1, decoded: "", significant: true })
     return true
   }
-  const continuation = continuationWidth(text, cursor.i)
+  const continuation = continuationWidth(text, at.i)
   if (continuation > 0) {
-    cursor.i += continuation
-    markSignificant(cursor)
+    advance(cursor, { width: continuation, decoded: "", significant: true })
     return false
   }
   return stepMappedEscape(read, next)
@@ -825,37 +870,38 @@ const stepValueEscape = (read: ValueRead): boolean => {
 
 /** Whether a character ends the value: a comment start outside quotes. */
 const endsValue: {
-  (ch: string, cursor: ValueCursor): boolean
-  (cursor: ValueCursor): (ch: string) => boolean
-} = dual(2, (ch: string, cursor: ValueCursor): boolean => !cursor.inQuotes && isCommentStart(ch))
+  (ch: string, cursor: ValueAt): boolean
+  (cursor: ValueAt): (ch: string) => boolean
+} = dual(2, (ch: string, cursor: ValueAt): boolean => !cursor.inQuotes && isCommentStart(ch))
 
 /** Whether a character is blank before any of the value, outside quotes, and so skipped. */
 const isLeadingBlank: {
-  (ch: string, cursor: ValueCursor): boolean
-  (cursor: ValueCursor): (ch: string) => boolean
-} = dual(2, (ch: string, cursor: ValueCursor): boolean => !cursor.inQuotes && Str.isEmpty(cursor.decoded) && isWs(ch))
+  (ch: string, cursor: ValueAt): boolean
+  (cursor: ValueAt): (ch: string) => boolean
+} = dual(2, (ch: string, cursor: ValueAt): boolean => !cursor.inQuotes && Str.isEmpty(cursor.decoded) && isWs(ch))
 
 /** Whether a kept character moves the value's significant end: anything quoted, or anything not blank. */
 const isSignificant: {
-  (ch: string, cursor: ValueCursor): boolean
-  (cursor: ValueCursor): (ch: string) => boolean
-} = dual(2, (ch: string, cursor: ValueCursor): boolean => cursor.inQuotes || !isWs(ch))
+  (ch: string, cursor: ValueAt): boolean
+  (cursor: ValueAt): (ch: string) => boolean
+} = dual(2, (ch: string, cursor: ValueAt): boolean => cursor.inQuotes || !isWs(ch))
 
 const stepValueChar: {
   (ch: string, cursor: ValueCursor): boolean
   (cursor: ValueCursor): (ch: string) => boolean
 } = dual(2, (ch: string, cursor: ValueCursor): boolean => {
+  const at = MutableRef.get(cursor)
   if (ch === '"') {
-    cursor.inQuotes = !cursor.inQuotes
-    cursor.i += 1
-    markSignificant(cursor)
+    MutableRef.set(cursor, { ...at, inQuotes: !at.inQuotes })
+    advance(cursor, { width: 1, decoded: "", significant: true })
     return false
   }
-  if (endsValue(ch, cursor)) return true
-  cursor.i += 1
-  if (isLeadingBlank(ch, cursor)) return false
-  cursor.decoded += ch
-  if (isSignificant(ch, cursor)) markSignificant(cursor)
+  if (endsValue(ch, at)) return true
+  if (isLeadingBlank(ch, at)) {
+    advance(cursor, { width: 1, decoded: "", significant: false })
+    return false
+  }
+  advance(cursor, { width: 1, decoded: ch, significant: isSignificant(ch, at) })
   return false
 })
 
@@ -868,23 +914,24 @@ const isValueLineEnd: {
 })
 
 const scanValue: {
-  (read: Omit<ValueRead, "cursor">, valueOffset: number): ValueCursor
-  (valueOffset: number): (read: Omit<ValueRead, "cursor">) => ValueCursor
-} = dual(2, (read: Omit<ValueRead, "cursor">, valueOffset: number): ValueCursor => {
-  const cursor: ValueCursor = {
+  (read: Omit<ValueRead, "cursor">, valueOffset: number): ValueAt
+  (valueOffset: number): (read: Omit<ValueRead, "cursor">) => ValueAt
+} = dual(2, (read: Omit<ValueRead, "cursor">, valueOffset: number): ValueAt => {
+  const cursor: ValueCursor = MutableRef.make<ValueAt>({
     decoded: "",
     i: valueOffset,
     inQuotes: false,
     significantDecoded: 0,
     significantEnd: valueOffset - 1
-  }
+  })
   const { text } = read
-  while (cursor.i < text.length && !isValueLineEnd(text, cursor.i)) {
-    const ch = Str.slice(cursor.i, cursor.i + 1)(text)
+  while (MutableRef.get(cursor).i < text.length && !isValueLineEnd(text, MutableRef.get(cursor).i)) {
+    const i = MutableRef.get(cursor).i
+    const ch = Str.slice(i, i + 1)(text)
     const valueEnded = ch === "\\" ? stepValueEscape({ ...read, cursor }) : stepValueChar(ch, cursor)
     if (valueEnded) break
   }
-  return cursor
+  return MutableRef.get(cursor)
 })
 
 /** A variable line with no `=`: its key and where the key and the line sit. */
@@ -939,7 +986,8 @@ const unterminatedValue: {
 } = dual(
   2,
   (context: EntryContext, value: { readonly key: string; readonly offset: number; readonly end: number }): void => {
-    context.diagnostics.push(
+    MutableList.append(
+      context.diagnostics,
       RawDiagnostic.make({
         code: "UnterminatedQuote",
         message: `unterminated quoted value of "${value.key}"`,
@@ -974,30 +1022,42 @@ const valueEntry: {
 })
 
 const scanEntry: {
-  (text: string, lineStart: number, keyStart: number, diagnostics: Array<RawDiagnostic>): EntryScan
-  (lineStart: number, keyStart: number, diagnostics: Array<RawDiagnostic>): (text: string) => EntryScan
-} = dual(4, (text: string, lineStart: number, keyStart: number, diagnostics: Array<RawDiagnostic>): EntryScan => {
-  const context: EntryContext = { diagnostics, lineStart, text }
-  if (!/[A-Za-z]/.test(Str.slice(keyStart, keyStart + 1)(text))) {
-    return entryFailure(context, {
-      at: keyStart,
-      code: "InvalidKey",
-      message: "variable names must start with a letter"
-    })
+  (text: string, lineStart: number, keyStart: number, diagnostics: MutableList.MutableList<RawDiagnostic>): EntryScan
+  (
+    lineStart: number,
+    keyStart: number,
+    diagnostics: MutableList.MutableList<RawDiagnostic>
+  ): (text: string) => EntryScan
+} = dual(
+  4,
+  (
+    text: string,
+    lineStart: number,
+    keyStart: number,
+    diagnostics: MutableList.MutableList<RawDiagnostic>
+  ): EntryScan => {
+    const context: EntryContext = { diagnostics, lineStart, text }
+    if (!/[A-Za-z]/.test(Str.slice(keyStart, keyStart + 1)(text))) {
+      return entryFailure(context, {
+        at: keyStart,
+        code: "InvalidKey",
+        message: "variable names must start with a letter"
+      })
+    }
+    const keyEnd = skipWhile(text, keyStart, isKeyChar)
+    const key = Str.slice(keyStart, keyEnd)(text)
+    const i = skipWs(text, keyEnd)
+    if (endsLineOrComment(text, i)) return bareEntry(context, { at: i, key, keyEnd })
+    if (text[i] !== "=") {
+      return entryFailure(context, {
+        at: i,
+        code: "InvalidLine",
+        message: `unexpected character ${quoteJson(Str.slice(i, i + 1)(text))} after variable name "${key}"`
+      })
+    }
+    return valueEntry(context, { at: i, key, keyEnd })
   }
-  const keyEnd = skipWhile(text, keyStart, isKeyChar)
-  const key = Str.slice(keyStart, keyEnd)(text)
-  const i = skipWs(text, keyEnd)
-  if (endsLineOrComment(text, i)) return bareEntry(context, { at: i, key, keyEnd })
-  if (text[i] !== "=") {
-    return entryFailure(context, {
-      at: i,
-      code: "InvalidLine",
-      message: `unexpected character ${quoteJson(Str.slice(i, i + 1)(text))} after variable name "${key}"`
-    })
-  }
-  return valueEntry(context, { at: i, key, keyEnd })
-})
+)
 
 const sameSubsection: {
   (section: RawSection, subsection: string | undefined): boolean
