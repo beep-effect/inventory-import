@@ -16,3 +16,10 @@ found zero labelled proposals. The fixtures demonstrate the refusal paths only. 
 must produce a qualifying proposal before we can record a prediction, the full observation window,
 its actual results and the aggregate coverage from `agents rates`. The proposal remains for Benjamin
 to merge or close.
+
+[PR 1915](https://github.com/beep-effect/inventory-import/pull/1915) landed at
+`c1aa98000f23e6f8d97f035d382c105890b0bd12`, tree `fb08b31c1b8c8f53cfbd32586bb15cc053ba8d30`.
+The [hosted fixture results](2026-12-15-service-agreement.md#hosted-counterexamples-and-their-limits)
+cover the proposal reader and settlement on the proposed merge. The
+[push to main](https://github.com/beep-effect/inventory-import/actions/runs/49661160958)
+failed in planning. The scheduled observation and follow-up remain open.
