@@ -158,7 +158,14 @@ The agent corrected the schema, storage, editor and test fixtures in
 The item proof still checks all five exact path counts, with 43 for `EditItem` as measured
 in the first run. The placement test checks both 65 rows and 65 distinct field keys.
 The [second hosted job](https://github.com/beep-effect/inventory-import/actions/runs/49638352581/job/152878088738)
-checks that source commit.
+checked out that source commit and passed 746 of 750 tasks with zero cached. The item
+proof passed, as did all 70 pointer tests and 27 table row parity tests. The declared tables
+matched the snapshot and migrated database.
+
+The configuration check and both catalog type checks reported four nested calls, each with
+its suggested pipe expression. The domain type check also found duplicate `O` imports in
+three generated examples. The domain test task failed on those examples. The agent received
+the full log with timestamps and terminal formatting removed.
 
 ## Unit proposal
 
