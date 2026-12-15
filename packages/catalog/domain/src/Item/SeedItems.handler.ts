@@ -1,0 +1,158 @@
+/**
+ * The one-time seed of the items stored before the catalog's model held items: `CreateItem` for each, as the confirm
+ * that stored it would have sent it, so the Items page reads the model alone. It runs where the model's items are
+ * sent (the model's Worker), reads what to send from `ItemsBeforeTheModel`, and may run any number of times: each
+ * item's commands carry its id, and an item the model holds already is answered `AlreadyThere`.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import type * as S from "effect/Schema"
+
+import type { Identifier } from "@alchemy.run/domain/Aggregate"
+
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
+
+import { Actor, CurrentActor } from "../Actor/Actor.context.ts"
+import { Item } from "./Item.aggregate.ts"
+import { ItemsBeforeTheModel } from "./ItemsBeforeTheModel.port.ts"
+import * as CreateItem from "./commands/CreateItem.command.ts"
+import * as EditItem from "./commands/EditItem.command.ts"
+import { CreateVersion } from "./values/CreateVersion.value.ts"
+import type { ItemBeforeTheModel } from "./values/ItemBeforeTheModel.value.ts"
+import { SeedTotals } from "./values/ItemBeforeTheModel.value.ts"
+
+// Items of one organization sent side by side: each is its own instance, so their sends do not wait on one another.
+const sendsAtOnce = 16
+
+type Seeded = { readonly created: boolean; readonly placed: boolean }
+
+const kept: Seeded = { created: false, placed: false }
+
+// One item sent on as the member who confirmed its import, under the version that confirm's create would have given
+// it, then given its aisle label: the label is an edit's, and a create carries none.
+const seedOne = Effect.fn("SeedItems.item")(function* ({
+  organizationId,
+  source
+}: {
+  readonly organizationId: string
+  readonly source: ItemBeforeTheModel
+}): Effect.fn.Return<Seeded, S.SchemaError, Identifier<typeof Item>> {
+  const items = yield* Item
+  const { item } = source
+  const sku = skuKey(item)
+  const version = yield* CreateVersion.encodeUnknownEffect({
+    confirm: source.confirm,
+    row: source.row,
+    part: source.part
+  })
+  const fields = yield* ItemFields.WriteFromJson.encodeEffect(fieldsOf(item))
+  const actor = Actor.make({
+    organizationId,
+    memberId: source.createdById,
+    name: item.createdBy,
+    role: "editor",
+    agent: O.none()
+  })
+  const commandId = `seed/${item.id}`
+  // An editor in their own organization, with an id made from the item's own: neither rejection can come back, and
+  // one id never carries two inputs.
+  const created = yield* items
+    .send(
+      CreateItem.Command.make({
+        organizationId,
+        sku,
+        fields,
+        version,
+        importId: source.importId,
+        confirm: source.confirm,
+        row: source.row,
+        part: source.part
+      }),
+      { commandId }
+    )
+    .pipe(Effect.orDie, Effect.provideService(CurrentActor, actor))
+  if (!CreateItem.Outcome.is.Created(created.reply.outcome)) return kept
+  if (O.isNone(item.aisleLabel)) return { created: true, placed: false }
+  const placing = `${commandId}/aisle`
+  const placed = yield* items
+    .send(
+      EditItem.Command.make({
+        organizationId,
+        sku,
+        expect: version,
+        fields,
+        aisle: item.aisleLabel.value,
+        version: placing
+      }),
+      { commandId: placing }
+    )
+    .pipe(
+      Effect.as(true),
+      // Someone edited the item between its create and this: their edit stands.
+      Effect.catchTag("ItemChanged", () => Effect.succeed(false)),
+      Effect.orDie,
+      Effect.provideService(CurrentActor, actor)
+    )
+  return { created: true, placed }
+})
+
+// One item, or nothing when its record no longer reads as an item can be written: it stays where it is, named in the
+// log, and the totals do not count it.
+const seedOrSkip = Effect.fn("SeedItems.itemOrSkip")(function* (input: {
+  readonly organizationId: string
+  readonly source: ItemBeforeTheModel
+}): Effect.fn.Return<O.Option<Seeded>, never, Identifier<typeof Item>> {
+  return yield* seedOne(input).pipe(
+    Effect.asSome,
+    Effect.catchTag("SchemaError", () =>
+      Effect.logWarning("An item stored before the model does not read as an item: it is not seeded").pipe(
+        Effect.annotateLogs({ "app.step": "SeedItems.item", "domain.correlation_id": `seed/${input.source.item.id}` }),
+        Effect.as(O.none<Seeded>())
+      )
+    )
+  )
+})
+
+/**
+ * Sends each item stored before the model on to it, organization by organization, and answers what it did.
+ *
+ * **Details**
+ *
+ * The item is created as the member who confirmed its import, with the import, confirm, row and part that import's
+ * confirm named, under the version that confirm's create would have given it; an item with an aisle label is then
+ * edited to hold it. Run again, it reads only the items `ItemRows` has not written yet, and their commands are
+ * answered with their first receipts.
+ *
+ * **Gotchas**
+ *
+ * The model stamps the create with the time the seed sends it, so a seeded item reads "Added" on the seed's day and at
+ * revision 1.
+ *
+ * @category combinators
+ */
+export const seedItems = Effect.fn("SeedItems.run")(function* (): Effect.fn.Return<
+  SeedTotals,
+  StorageUnavailable,
+  Identifier<typeof Item> | ItemsBeforeTheModel
+> {
+  const before = yield* ItemsBeforeTheModel
+  const organizations = yield* before.organizations
+  const seeded = yield* Effect.forEach(organizations, (organizationId) =>
+    Effect.flatMap(before.ofOrganization(organizationId), (sources) =>
+      Effect.forEach(sources, (source) => seedOrSkip({ organizationId, source }), { concurrency: sendsAtOnce })
+    )
+  )
+  const all = A.getSomes(A.flatten(seeded))
+  return SeedTotals.make({
+    created: A.filter(all, (one) => one.created).length,
+    alreadyThere: A.filter(all, (one) => !one.created).length,
+    placed: A.filter(all, (one) => one.placed).length
+  })
+})
