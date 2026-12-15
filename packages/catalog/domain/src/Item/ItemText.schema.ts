@@ -138,6 +138,38 @@ export declare namespace Fields {
 }
 
 /**
+ * Where on the floor an item is kept; empty when no edit gave it a place
+ *
+ * **Details**
+ *
+ * The aisle label as the item's blocks hold it: the text an edit gives, at most 64 characters, and the empty text
+ * while no edit gave one. Only an edit writes it: an import's create starts it empty, and a replace and a restore
+ * leave it as it is. It is kept beside the record and never inside it, so an import's row, which holds no aisle
+ * label, never clears one.
+ *
+ * **Gotchas**
+ *
+ * That a label is trimmed is not checked here: the prover does not read a pattern. The edit's own schema
+ * (`ItemEdit`) trims it before the server sends it.
+ *
+ * @category models
+ */
+export const Aisle = S.String.check(S.isMaxLength(64)).pipe(
+  $I.annotate("Aisle", {
+    description: "Where on the floor an item is kept; empty when no edit gave it a place"
+  })
+)
+export type Aisle = typeof Aisle.Type
+export declare namespace Aisle {
+  /**
+   * The `Aisle` shape as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
+
+/**
  * One confirm of an import, as its sender names it
  *
  * **Details**

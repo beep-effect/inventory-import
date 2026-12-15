@@ -7,8 +7,9 @@
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
-import type { ConfirmKey, Fields, SourcePart, SourceRow, Version } from "../ItemText.schema.ts"
+import type { Aisle, ConfirmKey, Fields, SourcePart, SourceRow, Version } from "../ItemText.schema.ts"
 import * as ItemCreated from "./ItemCreated.event.ts"
+import * as ItemEdited from "./ItemEdited.event.ts"
 import * as ItemRemoved from "./ItemRemoved.event.ts"
 import * as ItemReplaced from "./ItemReplaced.event.ts"
 import * as ItemRestored from "./ItemRestored.event.ts"
@@ -22,10 +23,13 @@ import * as ItemRestored from "./ItemRestored.event.ts"
  *
  * @category models
  */
-export const ItemEvent = S.Union([ItemCreated.Event, ItemReplaced.Event, ItemRestored.Event, ItemRemoved.Event]).pipe(
-  $I.annotate("ItemEvent", { description: "An event the item folds" }),
-  S.toTaggedUnion("_tag")
-)
+export const ItemEvent = S.Union([
+  ItemCreated.Event,
+  ItemReplaced.Event,
+  ItemRestored.Event,
+  ItemRemoved.Event,
+  ItemEdited.Event
+]).pipe($I.annotate("ItemEvent", { description: "An event the item folds" }), S.toTaggedUnion("_tag"))
 export type ItemEvent = typeof ItemEvent.Type
 export declare namespace ItemEvent {
   /**
@@ -64,5 +68,12 @@ export declare namespace ItemEvent {
     | {
         readonly _tag: "ItemRemoved"
         readonly importId: string
+      }
+    | {
+        readonly _tag: "ItemEdited"
+        readonly fields: Fields.Encoded
+        readonly aisle: Aisle.Encoded
+        readonly version: Version.Encoded
+        readonly by: string
       }
 }

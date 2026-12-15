@@ -5,9 +5,10 @@
  * version its plan saw; a take-back removes what it created and puts back what it replaced, each only while the item is
  * on the version that import left, so take-backs in turn walk back through any number of replaces, latest first. An
  * item changed since, or not stored any more, is kept as it is: the command is accepted, records nothing and answers
- * `Kept`, so the take-back can name it. The item keeps no history: the event of a replace carries what it put aside.
- * This is trial 8 of research 07 without the edit, which joins at move 4. Nothing sends these commands yet, and no Api
- * a browser reaches lists them.
+ * `Kept`, so the take-back can name it. A person's edit by hand changes it only on the version the person saw, and
+ * gives it a version no import made, so the import that created or replaced it keeps it at its take-back. The item
+ * keeps no history: the event of a replace carries what it put aside. The model's sagas send an import's four
+ * commands and the server sends the edit; no Api a browser reaches lists any of them.
  *
  * **Details**
  *
@@ -32,19 +33,24 @@ import {
   ARestoreIsOnlyOfAnUnchangedItemAndExact,
   ASecondCreateChangesNothing,
   AViewerChangesNothing,
+  AnEditIsOnlyOfAStoredItemOnTheVersionItNames,
+  AnEditThatChangesNothingRecordsNothing,
   AnItemIsOfTheOrganizationItsKeyNames,
   AnItemKeepsWhoCreatedIt,
   AnItemNeverChangesOrganization,
   OnlyACreateBringsBackARemovedItem,
   OnlyACreateRecordsOnAnItemNotStored,
+  OnlyAnEditChangesTheAisleLabel,
   OnlyItsOwnOrganizationChangesIt
 } from "./Item.transition.ts"
 import { itemKeyOf } from "./ItemText.schema.ts"
 import * as CreateItem from "./commands/CreateItem.command.ts"
+import * as EditItem from "./commands/EditItem.command.ts"
 import * as RemoveItem from "./commands/RemoveItem.command.ts"
 import * as ReplaceItem from "./commands/ReplaceItem.command.ts"
 import * as RestoreItem from "./commands/RestoreItem.command.ts"
 import * as ItemCreated from "./events/ItemCreated.event.ts"
+import * as ItemEdited from "./events/ItemEdited.event.ts"
 import * as ItemRemoved from "./events/ItemRemoved.event.ts"
 import * as ItemReplaced from "./events/ItemReplaced.event.ts"
 import * as ItemRestored from "./events/ItemRestored.event.ts"
@@ -54,8 +60,8 @@ import * as ItemRestored from "./events/ItemRestored.event.ts"
  *
  * **Details**
  *
- * An item is created, replaced, restored and removed, each only on the version its command names. Its id is its
- * organization's id and its SKU's key with a `/` between (`itemKeyOf`).
+ * An item is created, replaced, restored, removed and edited, each only on the version its command names. Its id is
+ * its organization's id and its SKU's key with a `/` between (`itemKeyOf`).
  *
  * @category models
  */
@@ -77,21 +83,26 @@ export class Item extends Domain.Aggregate(
       AnItemNeverChangesOrganization,
       AnItemIsOfTheOrganizationItsKeyNames,
       OnlyItsOwnOrganizationChangesIt,
-      AViewerChangesNothing
+      AViewerChangesNothing,
+      AnEditIsOnlyOfAStoredItemOnTheVersionItNames,
+      AnEditThatChangesNothingRecordsNothing,
+      OnlyAnEditChangesTheAisleLabel
     },
-    commands: [CreateItem.Command, ReplaceItem.Command, RestoreItem.Command, RemoveItem.Command],
+    commands: [CreateItem.Command, ReplaceItem.Command, RestoreItem.Command, RemoveItem.Command, EditItem.Command],
     keyOf: (cmd) => itemKeyOf(cmd),
     decide: {
       CreateItem: CreateItem.decide,
       ReplaceItem: ReplaceItem.decide,
       RestoreItem: RestoreItem.decide,
-      RemoveItem: RemoveItem.decide
+      RemoveItem: RemoveItem.decide,
+      EditItem: EditItem.decide
     },
     evolve: {
       ItemCreated: ItemCreated.evolve,
       ItemReplaced: ItemReplaced.evolve,
       ItemRestored: ItemRestored.evolve,
-      ItemRemoved: ItemRemoved.evolve
+      ItemRemoved: ItemRemoved.evolve,
+      ItemEdited: ItemEdited.evolve
     },
     reply: {
       CreateItem: CreateItem.reply,

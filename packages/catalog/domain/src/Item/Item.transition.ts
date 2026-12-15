@@ -1,7 +1,8 @@
 /**
  * The rules of every step of an item: what a command may make of the state before it. Each is one comparison the
  * prover reads, and the lock keeps its text. A step that records nothing (a second create, a restore or a removal of
- * an item that is not stored or was changed since) is a step too, and every rule holds of it.
+ * an item that is not stored or was changed since, an edit that says what the item already says) is a step too, and
+ * every rule holds of it.
  *
  * @packageDocumentation
  */
@@ -80,6 +81,47 @@ export const ARestoreIsOnlyOfAnUnchangedItemAndExact: Rule = ({ before, after, c
       && ((after.fields === before.fields && after.version === before.version)
         || (before.version === command.after && after.fields === command.fields && after.version === command.version))
     : after.status === before.status)
+
+/**
+ * An edit changes only a stored item, only on the version it names, and to exactly the record, the aisle label and
+ * the version it brings: an edit never writes over a change the person did not see.
+ *
+ * @category properties
+ */
+export const AnEditIsOnlyOfAStoredItemOnTheVersionItNames: Rule = ({ before, after, command }) =>
+  !ItemCommand.guards.EditItem(command)
+  || (ItemState.guards.Stored(before)
+    ? ItemState.guards.Stored(after)
+      && ((after.fields === before.fields && after.aisle === before.aisle && after.version === before.version)
+        || (before.version === command.expect
+          && after.fields === command.fields
+          && after.aisle === command.aisle
+          && after.version === command.version))
+    : after.status === before.status)
+
+/**
+ * The same edit sent again writes nothing: an edit that says what the item already says records no event.
+ *
+ * @category properties
+ */
+export const AnEditThatChangesNothingRecordsNothing: Rule = ({ before, command, events }) =>
+  !ItemCommand.guards.EditItem(command)
+  || !ItemState.guards.Stored(before)
+  || before.fields !== command.fields
+  || before.aisle !== command.aisle
+  || A.isReadonlyArrayEmpty(events)
+
+/**
+ * Only an edit changes where an item is kept: an import's replace and a take-back's restore leave the aisle label as
+ * it was.
+ *
+ * @category properties
+ */
+export const OnlyAnEditChangesTheAisleLabel: Rule = ({ before, after, command }) =>
+  !ItemState.guards.Stored(before)
+  || !ItemState.guards.Stored(after)
+  || after.aisle === before.aisle
+  || ItemCommand.guards.EditItem(command)
 
 /**
  * A take-back removes only an item unchanged since the create.

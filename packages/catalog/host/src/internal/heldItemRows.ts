@@ -7,6 +7,7 @@
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { Aisle } from "@inventory/catalog-domain/Item/ItemText.schema"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
 
@@ -22,7 +23,8 @@ class CreatedRow extends S.Opaque<CreatedRow, { readonly brand: unique symbol }>
     sourceRow: ItemRow.fields.row,
     sourcePart: ItemRow.fields.part,
     fields: ItemRow.fields.fields,
-    version: ItemRow.fields.version
+    version: ItemRow.fields.version,
+    aisle: Aisle.pipe(S.annotateKey({ description: "Where on the floor it is kept; empty until an edit says" }))
   }).pipe(
     $I.annotate("CreatedRow", {
       description: "An item's row as itemRow stores it: its origin under the table's column names"

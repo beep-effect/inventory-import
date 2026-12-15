@@ -51,6 +51,7 @@ import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/I
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import type { ChangedSince } from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
 import * as ItemCreated from "@inventory/catalog-domain/Item/events/ItemCreated.event"
+import * as ItemEdited from "@inventory/catalog-domain/Item/events/ItemEdited.event"
 import * as ItemRemoved from "@inventory/catalog-domain/Item/events/ItemRemoved.event"
 import * as ItemReplaced from "@inventory/catalog-domain/Item/events/ItemReplaced.event"
 import * as ItemRestored from "@inventory/catalog-domain/Item/events/ItemRestored.event"
@@ -97,6 +98,9 @@ const replaced = ItemReplaced.Event.make({
 })
 const restored = ItemRestored.Event.make({ importId: second, fields: asFirst, version: "v1" })
 const removed = ItemRemoved.Event.make({ importId: first })
+// A person's edit of the bolt: a new record, kept in aisle A-12.
+const asEdited = '{"sku":"BLT-0042","name":"Steel Bolt, zinc plated","unitCost":"3.1"}'
+const edited = ItemEdited.Event.make({ fields: asEdited, aisle: "A-12", version: "e1", by: "ana" })
 
 /** The bolt's row as the first import's create wrote it. */
 const rowAsFirst = ItemRow.make({
@@ -203,6 +207,25 @@ describe("ItemRows, each event handed twice to its handler", () => {
       const state = yield* handed([input(created, 1), input(replaced, 2), restore], [restore])
       expect(HashMap.get(state.rows, bolt)).toEqual(O.some(rowAsFirst))
       expect(state.copies).toEqual([ReplacedCopy.make(Struct.assign(copyOfFirst, { restored: true }))])
+    })
+  )
+
+  it.effect(
+    "one ItemEdited handed twice writes the record, the aisle label and the version once, and keeps no copy",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const edit = input(edited, 2)
+      const state = yield* handed([input(created, 1), edit], [edit])
+      expect(HashMap.get(state.rows, bolt)).toEqual(
+        O.some(ItemRow.make(Struct.assign(rowAsFirst, { fields: asEdited, aisle: "A-12", version: "e1" })))
+      )
+      expect(state.copies).toEqual([])
+      expect(HashSet.size(state.marks)).toBe(2)
+      // Handed again after a later import replaced the item: the edit is already written, and the label stays.
+      const later = ItemReplaced.Event.make(Struct.assign(replaced, { was: asEdited, wasVersion: "e1" }))
+      const late = yield* handed([input(created, 1), edit], [input(later, 3)], [edit])
+      expect(HashMap.get(late.rows, bolt)).toEqual(
+        O.some(ItemRow.make(Struct.assign(rowAsFirst, { fields: asSecond, aisle: "A-12", version: "v2" })))
+      )
     })
   )
 

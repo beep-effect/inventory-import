@@ -1,10 +1,11 @@
 /**
- * Proves the item's twelve rules for each of its four commands, for every state and every input: a second create
- * changes nothing; a replace, a restore and a removal each land only on the version they name; a restore puts back
- * exactly what is named; nothing changes organization or creator. It also says that some state lets each command
+ * Proves the item's fifteen rules for each of its five commands, for every state and every input: a second create
+ * changes nothing; a replace, a restore, a removal and an edit each land only on the version they name; a restore puts
+ * back exactly what is named; an edit that changes nothing records nothing, and only an edit changes the aisle label;
+ * nothing changes organization or creator. It also says that some state lets each command
  * record, that no event is left to a decision, and that the code did what the prover read. Seconds, in `prove`.
  *
- * What it does not say: that a valid create, replace, restore or removal is taken. The stories hold that
+ * What it does not say: that a valid create, replace, restore, removal or edit is taken. The stories hold that
  * (`Item.story.test.ts`).
  *
  * @packageDocumentation
@@ -30,17 +31,17 @@ layer(NodeServices.layer)("Item", (it) => {
       const report = yield* Prove.report(Item, { source: new URL("../src/Item/Item.aggregate.ts", import.meta.url) })
       const said = whatBroke(Prove.render(report))
       expect(aggregateFailures(report), said).toEqual([])
-      // The twelve rules, each asked of each of the four commands.
-      expect(report.transitions.length, said).toBe(12)
+      // The fifteen rules, each asked of each of the five commands.
+      expect(report.transitions.length, said).toBe(15)
       expect(
-        A.every(report.transitions, (rule) => rule.commands.length === 4),
+        A.every(report.transitions, (rule) => rule.commands.length === 5),
         said
       ).toBe(true)
       // Past 4,096 paths the prover proves nothing: a check that adds paths shows here first.
       expect(
         A.map(report.commands, (command) => `${command.command} ${command.paths}`),
         said
-      ).toEqual(["CreateItem 19", "ReplaceItem 23", "RestoreItem 25", "RemoveItem 21"])
+      ).toEqual(["CreateItem 19", "ReplaceItem 23", "RestoreItem 25", "RemoveItem 21", "EditItem 24"])
       // Every event of the item is recorded by one of its own commands.
       expect(report.outside).toEqual([])
       // Every check of every schema is one the prover reads, so a broken rule comes back with its counterexample.

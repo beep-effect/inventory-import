@@ -32,6 +32,7 @@ import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 import type { ItemRowStoreShape } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { onlyOfOrganization } from "@inventory/catalog-domain/Item/ItemRowWrite.rules"
+import { Aisle } from "@inventory/catalog-domain/Item/ItemText.schema"
 import { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ItemRowWrite, itemOfWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
@@ -140,6 +141,21 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
           .set({ fields, version })
           .where(and(item(at), fresh({ db, at })))
     })
+    // A person's edit: the record, the aisle label and the version it made. A replace and a restore leave the label.
+    const edit = yield* Drizzle.statement({
+      Request: S.Struct({
+        at: WriteAt,
+        fields: ItemRow.fields.fields,
+        aisle: Aisle,
+        version: ItemRow.fields.version
+      }),
+      Result: NoRows,
+      build: ({ request: { at, fields, aisle, version }, db }) =>
+        db
+          .update(itemRow)
+          .set({ fields, aisle, version })
+          .where(and(item(at), fresh({ db, at })))
+    })
     const create = yield* Drizzle.statement({
       Request: S.Struct({ at: WriteAt, row: ItemRow }),
       Result: NoRows,
@@ -157,7 +173,8 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
                 sourceRow: sql`${row.row}`.as("sourceRow"),
                 sourcePart: sql`${row.part}`.as("sourcePart"),
                 fields: sql`${row.fields}`.as("fields"),
-                version: sql`${row.version}`.as("version")
+                version: sql`${row.version}`.as("version"),
+                aisle: sql`${row.aisle}`.as("aisle")
               })
               .from(sql`(SELECT 1)`)
               .where(fresh({ db, at }))
@@ -171,7 +188,8 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
               sourceRow: sql`excluded.sourceRow`,
               sourcePart: sql`excluded.sourcePart`,
               fields: sql`excluded.fields`,
-              version: sql`excluded.version`
+              version: sql`excluded.version`,
+              aisle: sql`excluded.aisle`
             }
           })
     })
@@ -251,7 +269,8 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
             markRestored({ at, importId }),
             record({ at, fields, version })
           ],
-          Removed: () => [remove(at)]
+          Removed: () => [remove(at)],
+          Edited: ({ fields, aisle, version }) => [edit({ at, fields, aisle, version })]
         })
         return [...made, mark(at)]
       }

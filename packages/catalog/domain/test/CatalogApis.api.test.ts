@@ -1,8 +1,8 @@
 /**
  * The catalog's two Apis in process, through the `Session` middleware every command names, on the memory host: what a
  * member's browser may send (`CatalogMemberApi`) and what only the server sends (`CatalogServerApi`). Each command is
- * on exactly one of the two, but the item's four, which neither serves: a saga of the model will send them, with no
- * Api between. A command of the server's is not a call a member's client has; and every command of
+ * on exactly one of the two, but four of the item's, which neither serves: a saga of the model sends them, with no
+ * Api between. The item's fifth, `EditItem`, is the server's: the endpoint that edits an item sends it. A command of the server's is not a call a member's client has; and every command of
  * either, sent by nobody, by a viewer and by a member of another organization, is refused with nothing committed, as
  * `CatalogApi.api.test.ts` shows for the whole model. Said plainly: a test of each served call, not a proof.
  *
@@ -42,6 +42,7 @@ import { ItemsStillBeingWritten } from "@inventory/catalog-domain/Import/command
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
+import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -85,7 +86,7 @@ const told = (refusal: unknown): unknown =>
     ? { refused: refusal._tag, required: refusal.required }
     : ImportNotFound.is(refusal)
       ? { refused: refusal._tag, reason: refusal.reason }
-      : NotSignedIn.is(refusal)
+      : NotSignedIn.is(refusal) || ItemNotFound.is(refusal)
         ? { refused: refusal._tag }
         : refusal
 
@@ -189,6 +190,21 @@ const serverCases: Readonly<Record<string, (client: Server) => Effect.Effect<unk
   RecordSuggestion: (client) => answer(client.RecordSuggestion({ importId }))
 }
 
+/** The one command of an item the server sends, on an item of Prairie's: a person's edit. */
+const serverItemCases: Readonly<Record<string, (client: Server) => Effect.Effect<unknown>>> = {
+  EditItem: (client) =>
+    answer(
+      client.EditItem({
+        organizationId: "org_prairie",
+        sku: "BLT-0042",
+        expect: "v1",
+        fields: '{"name":"Bolt, zinc"}',
+        aisle: "A-12",
+        version: "e1"
+      })
+    )
+}
+
 /** The tags of the commands an Api or the model holds, in one order. */
 const tagsOf = (commands: ReadonlyArray<{ readonly tag: string }>): ReadonlyArray<string> =>
   A.sort(
@@ -231,6 +247,7 @@ const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>): Ef
   {
     readonly member: Record<string, unknown>
     readonly server: Record<string, unknown>
+    readonly items: Record<string, unknown>
     readonly staged: number
     readonly after: number
   },
@@ -252,9 +269,15 @@ const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>): Ef
     ([name, send]) => Effect.map(send(server), (said) => [name, said] as const),
     { concurrency: 1 }
   )
+  const ofItems = yield* Effect.forEach(
+    R.toEntries(serverItemCases),
+    ([name, send]) => Effect.map(send(server), (said) => [name, said] as const),
+    { concurrency: 1 }
+  )
   return {
     member: R.fromEntries(byMember),
     server: R.fromEntries(byServer),
+    items: R.fromEntries(ofItems),
     staged,
     after: control.commits.length
   }
@@ -292,21 +315,27 @@ const stageForWrite = Effect.fnUntraced(function* (): Effect.fn.Return<
 })
 
 describe("CatalogMemberApi and CatalogServerApi, served in process through Session", () => {
-  it("each command of the model but the item's is on exactly one of the two, and only a member's serves a read", () => {
+  it("each command of the model but four of the item's is on exactly one of the two, and only a member's serves a read", () => {
     expect(tagsOf(CatalogMemberApi.commands)).toEqual(A.sort(R.keys(memberCases), Order.String))
-    expect(tagsOf(CatalogServerApi.commands)).toEqual(A.sort(R.keys(serverCases), Order.String))
+    expect(tagsOf(CatalogServerApi.commands)).toEqual(
+      A.sort([...R.keys(serverCases), ...R.keys(serverItemCases)], Order.String)
+    )
     expect(A.intersection(tagsOf(CatalogMemberApi.commands), tagsOf(CatalogServerApi.commands))).toEqual([])
-    // The item's commands are on neither: taken from the aggregate itself, so a fifth joins this list by being its.
+    // Of the item's commands only the edit is served, by the server's Api, and none by a member's: taken from the
+    // aggregate itself, so a sixth joins this list by being its.
     const served = tagsOf([...CatalogMemberApi.commands, ...CatalogServerApi.commands])
-    expect(A.intersection(served, tagsOf(Item.definition.commands))).toEqual([])
+    expect(A.intersection(served, tagsOf(Item.definition.commands))).toEqual(R.keys(serverItemCases))
+    expect(A.intersection(tagsOf(CatalogMemberApi.commands), tagsOf(Item.definition.commands))).toEqual([])
     expect(served).not.toContain(AuthorizePlanExpiry.tag)
     expect(
-      tagsOf([
-        ...CatalogMemberApi.commands,
-        ...CatalogServerApi.commands,
-        ...Item.definition.commands,
-        AuthorizePlanExpiry
-      ])
+      A.dedupe(
+        tagsOf([
+          ...CatalogMemberApi.commands,
+          ...CatalogServerApi.commands,
+          ...Item.definition.commands,
+          AuthorizePlanExpiry
+        ])
+      )
     ).toEqual(tagsOf(Catalog.commands))
     // The reads are the member's view of an import's status (`ImportStatus.api.test.ts`), its acts, the review its
     // Review step opens on (`ImportReview.api.test.ts`) and the member's own history (`MySteps.api.test.ts`).
@@ -347,6 +376,9 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       expect(member.StageImport).toBeUndefined()
       // @ts-expect-error and a suggestion
       expect(member.RecordSuggestion).toBeUndefined()
+      // @ts-expect-error and an item's edit, which the endpoint sends after D1 holds it
+      expect(member.EditItem).toBeUndefined()
+      expect(A.filter(R.keys(serverItemCases), (name) => name in member)).toEqual([])
       // Through the server's Api the staging is taken, and the session names who acts.
       yield* server.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
       expect(control.commits).toEqual([{ aggregate: "Import", id: importId, index: 0 }])
@@ -496,9 +528,10 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       | StorageUnavailable
       | CommandIdReused
     > {
-      const { member, server, staged, after } = yield* answersOf(noSession)
+      const { member, server, items, staged, after } = yield* answersOf(noSession)
       expect(member).toEqual(R.map(memberCases, () => ({ refused: "NotSignedIn" })))
       expect(server).toEqual(R.map(serverCases, () => ({ refused: "NotSignedIn" })))
+      expect(items).toEqual(R.map(serverItemCases, () => ({ refused: "NotSignedIn" })))
       expect(after).toBe(staged)
     })
   )
@@ -516,9 +549,10 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       | StorageUnavailable
       | CommandIdReused
     > {
-      const { member, server, staged, after } = yield* answersOf(sessionAs(priya))
+      const { member, server, items, staged, after } = yield* answersOf(sessionAs(priya))
       expect(member).toEqual(R.map(memberCases, () => ({ refused: "NotPermitted", required: "editor" })))
       expect(server).toEqual(R.map(serverCases, () => ({ refused: "NotPermitted", required: "editor" })))
+      expect(items).toEqual(R.map(serverItemCases, () => ({ refused: "NotPermitted", required: "editor" })))
       expect(after).toBe(staged)
     })
   )
@@ -536,9 +570,11 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       | StorageUnavailable
       | CommandIdReused
     > {
-      const { member, server, staged, after } = yield* answersOf(sessionAs(elena))
+      const { member, server, items, staged, after } = yield* answersOf(sessionAs(elena))
       expect(member).toEqual(R.map(memberCases, () => ({ refused: "ImportNotFound", reason: NoImportThere })))
       expect(server).toEqual(R.map(serverCases, () => ({ refused: "ImportNotFound", reason: NoImportThere })))
+      // An item of Prairie's is answered as one that is not there: an edit names no organization but the sender's.
+      expect(items).toEqual(R.map(serverItemCases, () => ({ refused: "ItemNotFound" })))
       expect(after).toBe(staged)
     })
   )
