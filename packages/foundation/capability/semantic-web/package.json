@@ -7,6 +7,9 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
+    "./services/canonicalization": "./src/services/canonicalization.ts",
+    "./services/shacl-validation": "./src/services/shacl-validation.ts",
+    "./services/sparql-query": "./src/services/sparql-query.ts",
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -21,6 +24,8 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/rdf": "workspace:*",
+    "@beep/schema": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
