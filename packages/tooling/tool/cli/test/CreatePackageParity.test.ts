@@ -219,10 +219,7 @@ const listedIn =
  * which a law writes for the files it counts, and which a new package, counted at nothing, never has.
  */
 const isShell = (path: string): boolean =>
-  path !== "README.md" &&
-  !Str.startsWith("src/")(path) &&
-  !Str.startsWith("test/")(path) &&
-  !Str.startsWith("ledgers/")(path)
+  !Str.startsWith("src/")(path) && !Str.startsWith("test/")(path) && !Str.startsWith("ledgers/")(path)
 
 /** The keys of one block of a manifest, each as `<block>.<key>`: none when the block is not there. */
 const blockKeys =

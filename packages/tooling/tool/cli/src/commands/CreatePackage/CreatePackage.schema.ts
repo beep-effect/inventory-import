@@ -154,13 +154,23 @@ export declare namespace PackageName {
 }
 
 /**
- * A single, nonblank opening paragraph for the package guide.
+ * When to use the package, on one line
  *
- * @category schemas
+ * @category models
  */
 export const PackageDescription = S.Trim.check(S.isPattern(/^[^\r\n]+$/)).pipe(
   $I.annotate("PackageDescription", { description: "When to use the package, on one line" })
 )
+
+export type PackageDescription = typeof PackageDescription.Type
+export declare namespace PackageDescription {
+  /**
+   * The description before trimming.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
 
 /**
  * The flags for a package scaffolding request

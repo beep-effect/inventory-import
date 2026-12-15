@@ -1,7 +1,29 @@
 # @beep/identity
 
+Give package declarations stable, package-qualified names.
+
+## Use
+
+```ts
+import * as Identity from "@beep/identity/Identity"
+
+const $I = Identity.make("@example/invoices")
+const invoiceId = $I.id("Invoice")
+```
+
 A package creates its composer with `Identity.make` in `src/internal/identity.ts`.
 The composer supplies `id` for a declaration key, `annotate` for a schema, and
 `named` for an annotation record. Each name is qualified by the package name.
 
-See the [identity standard](../../../../docs/standards/identity.md) for the three verbs and their uses.
+## Boundaries
+
+Create one composer per package and reuse it for declarations in that package.
+
+## Verify
+
+Run `bun run check` here to type-check the workspace. Run `bun run test` for the local test suite.
+
+## Related docs
+
+- [Entry point](./src/Identity.ts)
+- [Identity standard](../../../../docs/standards/identity.md)
