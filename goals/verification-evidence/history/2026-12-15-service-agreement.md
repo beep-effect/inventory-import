@@ -61,7 +61,8 @@ runs with fresh layers. Neither pair permits an observable difference on the sha
 [PR 1907](https://github.com/beep-effect/inventory-import/pull/1907) merged at
 [`ea273f8cbe`](https://github.com/beep-effect/inventory-import/commit/ea273f8cbe6148f5539cdf04e65b7ad56508b180)
 after [the merge queue run](https://github.com/beep-effect/inventory-import/actions/runs/49610542438)
-passed. On the PR head `9fd1be5eab` the two jobs reported these results.
+passed. The two earlier PR jobs below checked `61a9f5d78e`, the prospective merge of `9fd1be5eab`
+into `a3762a17d7`. The queue later tested a different tree when main advanced.
 
 - [The workflow and comparison tests](https://github.com/beep-effect/inventory-import/actions/runs/49603890666/job/152755890378)
   passed all five agreement cases, three engine cases, seven definition cases and two tests of
@@ -70,6 +71,21 @@ passed. On the PR head `9fd1be5eab` the two jobs reported these results.
   passed all 15 confirm-plan cases, including the comparison against D1 and the conflicting retry.
   The D1 run used the test database.
 
+## Verification on the proposed merges
+
+Both jobs ran `bun run beep check verification --base HEAD^1`, selected both packages and passed
+the invariant, refusal and recovery checks for each. Workflow caught `history-origin` and catalog
+caught `reopen-still-taken-back`. The checkout logs identify the tested commits. The GitHub Git
+commit records give their trees, each equal to its PR head's tree.
+
+| Hosted job | PR head | Checked commit | Checked tree |
+| --- | --- | --- | --- |
+| [Domain enrollment](https://github.com/beep-effect/inventory-import/actions/runs/49615449838/job/152797578506) | `0d07c5be82` | `c789f73ed6aec56ad810edfc0956ad4ad6e58363` | `039f48ac23dc6b62200aafab1db19813405949f1` |
+| [Goal claims](https://github.com/beep-effect/inventory-import/actions/runs/49615559711/job/152798004508) | `aff3aa0b23` | `f3827936d6e6af7115b1146b0eb483b0588a0b57` | `9e1c9afe14372623fabe6f05f6e35cee94b632a6` |
+
+These runs show the affected checks on the PRs. The completion command requires a separate full
+verification on a push to main.
+
 ## Operational evidence still outstanding
 
 The [weekly service](../../agent-loop/history/2026-12-15-weekly-rework-budget.md) reported at most
@@ -77,3 +93,9 @@ The [weekly service](../../agent-loop/history/2026-12-15-weekly-rework-budget.md
 service skipped 196 linked merges. No qualifying prediction or settlement follows from that run.
 The [partial pressure report](../../back-pressure/history/2026-12-14-step-0-week-so-far.md) ends
 before the December 17 cutoff and has gaps in the edit record. Neither observation closes a window.
+
+At 18:36 UTC on December 15, the readback on dankserver showed a completed briefing rebuild at
+17:40:00 UTC and a local generation with its segments directory. The loop service ran from 17:40:26
+to 17:40:48 UTC, exited successfully and reported the same thirteen-day upper bound. The timer last
+triggered on December 13 and was next due December 20 at 03:20 UTC. The December 15 run therefore
+cannot supply the scheduled observation. The number of qualifying cases remains unknown.
