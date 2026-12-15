@@ -43,7 +43,7 @@ export const FileType = LiteralKit([
   "Socket",
   "Unknown"
 ]).pipe(
-  $I.annotate("FileType", { description: "The kind of a file-system entry, as effect/FileSystem reports it" })
+  $I.annotate("FileType", { description: "The kind of a file-system entry, as effect/FileSystem reports it." })
 )
 
 export type FileType = typeof FileType.Type
