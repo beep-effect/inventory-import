@@ -4,6 +4,12 @@
  * after that records nothing; and a pass that reports first is left as it ended when its deadline comes. The model and
  * the allowance are stubbed in the first story, so a pass waits on the model for as long as the story lets it.
  *
+ * A third story fails the model's one call with `AiUnavailable`: the rules answer, the pass ends saying so, and the run
+ * `SuggestOnAsk` started reads `Completed` with that outcome under the key the policy gives it, the import and the
+ * press's place in its history. Starting that run again under the same key is the library's keyed start, which wakes
+ * no run that exists: the story shows it asks nothing and records nothing, not how the policy keys its runs.
+ * Said plainly: stories of what each pass does, not a proof; a saga has no rule the prover reads.
+ *
  * @packageDocumentation
  */
 
@@ -17,6 +23,7 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 
+import type { Step } from "@alchemy.run/domain/Story"
 import { Story } from "@alchemy.run/domain/Story"
 
 import { aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
@@ -56,6 +63,8 @@ import { Upload } from "@inventory/catalog-domain/Upload/Upload.aggregate"
 import * as UploadBegun from "@inventory/catalog-domain/Upload/events/UploadBegun.event"
 import * as UploadFinished from "@inventory/catalog-domain/Upload/events/UploadFinished.event"
 
+import { SuggestionPass } from "../src/Suggestion/SuggestionPass.saga.ts"
+import { ImportKey } from "../src/values/ImportKey.id.ts"
 import { CatalogHandlersAnyone, EveryoneStillIn } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c72")
@@ -142,6 +151,17 @@ const nothingToAsk = outcomeText(
     lines: [SuggestionLine.cases.NoQuestions.make({})]
   })
 )
+/**
+ * What a pass ends with when the model fails and the rules answer: the file has no description to name a row from, so
+ * the rules make nothing, and the reason names the model's trouble.
+ */
+const rulesAfterDown = PassOutcome.cases.Done.make({
+  made: 0,
+  answeredBy: SuggestionAnswer.cases.Rules.make({ cause: SuggestionFallback.cases.ModelFailed.make({ kind: "Down" }) }),
+  lines: [SuggestionLine.cases.NoSuggestions.make({})]
+})
+/** The run of the first pass: keyed by the import and the place of the press in its history, after the staging. */
+const firstRun = `${importId}:2`
 const ended = (pass: { readonly pass: number; readonly outcome: string }): SuggestionPassEnded.Event =>
   SuggestionPassEnded.Event.make({ pass: pass.pass, by: "ana", outcome: pass.outcome })
 
@@ -169,6 +189,21 @@ const handlersWaiting = CatalogHandlers.pipe(
 const waiting = Story.make(Catalog, { layer: handlersWaiting, stub: [Suggester, SuggesterStatus, CallAllowance] })
 const story = Story.make(Catalog, { layer: CatalogHandlersAnyone })
 
+/**
+ * The steps the stubbed stories start with: the upload Ana began is staged as the import with no field matched, and
+ * she presses Suggest fixes, which the import records as its first pass.
+ */
+const stagedAndPressed: ReadonlyArray<Step> = [
+  Story.clock("2026-12-15T09:00:00.000Z"),
+  Story.provide(CurrentActor, ana),
+  Story.given(upload, uploadBegun),
+  Story.when(stage),
+  Story.then(upload, UploadFinished.Event.make({ by: "ana" })),
+  Story.then(life, staged),
+  Story.when(press),
+  Story.then(life, asked(1))
+]
+
 /** That no pass runs on the import, and what the last one said. */
 const restsWith = (outcome: string) => (state: ImportState.State) =>
   expect([ImportState.suggesting(state), ImportState.guards.Open(state) ? state.lastPass : "not open"]).toEqual([
@@ -180,14 +215,7 @@ it.effect(
   "a pass that never reports is ended ten minutes after its press, and not a millisecond earlier; the next press is taken, and a late report records nothing",
   () =>
     waiting(
-      Story.clock("2026-12-15T09:00:00.000Z"),
-      Story.provide(CurrentActor, ana),
-      Story.given(upload, uploadBegun),
-      Story.when(stage),
-      Story.then(upload, UploadFinished.Event.make({ by: "ana" })),
-      Story.then(life, staged),
-      Story.when(press),
-      Story.then(life, asked(1)),
+      ...stagedAndPressed,
       // The pass asks whether a model can be asked, and is never answered.
       Story.call("first", SuggesterStatus.status, undefined),
       Story.advance(justBefore),
@@ -199,10 +227,9 @@ it.effect(
       Story.when(press),
       Story.then(life, asked(2)),
       Story.call("second", SuggesterStatus.status, undefined),
-      // The first pass reports at last, by the rules: its end is of a pass that is over, so nothing is recorded.
+      // The first pass reports at last, by the rules: with no key, no call is taken and no model asked, and its end is
+      // of a pass that is over, so nothing is recorded.
       Story.succeed("first", SuggesterStatus.status, { availability: "NoKey" }),
-      Story.call(Suggester.suggest, {}),
-      Story.fail(Suggester.suggest, aiUnavailable({ kind: "NoKey", retryable: false })),
       Story.then(life),
       // The second pass reports in time and ends itself.
       Story.succeed("second", SuggesterStatus.status, { availability: "On" }),
@@ -238,4 +265,38 @@ it.effect("a pass that reports first is left as it ended when its deadline comes
     Story.advance(passEndsAfter),
     Story.then(life)
   )
+)
+
+it.effect(
+  "a model that fails is answered by the rules: the pass ends saying why, its run completes with that outcome, and a second start of the same run asks nothing",
+  () =>
+    waiting(
+      ...stagedAndPressed,
+      Story.call(SuggesterStatus.status, undefined),
+      Story.succeed(SuggesterStatus.status, { availability: "On" }),
+      // One call, taken under the run's own key, so a step tried again takes no second one.
+      Story.call(CallAllowance.take, { memberId: "ana", purpose: "Suggest", key: `suggest/${firstRun}` }),
+      Story.succeed(CallAllowance.take, AllowanceAnswer.cases.Taken.make({})),
+      Story.call(Suggester.suggest, { fileName: "items.csv" }),
+      Story.fail(Suggester.suggest, aiUnavailable({ kind: "Down", retryable: true })),
+      // The rules answer, and the pass ends with what they made and the model's trouble as the reason.
+      Story.then(life, ended({ pass: 1, outcome: outcomeText(rulesAfterDown) })),
+      Story.saga(SuggestionPass, firstRun, { _tag: "Completed", result: { outcome: rulesAfterDown } }),
+      // The library's keyed start: a run that exists is not started again, so no call and no new fact.
+      Story.start(SuggestionPass, firstRun, {
+        importId: ImportKey.make(importId),
+        organizationId: "org_prairie",
+        by: "ana",
+        byName: "Ana",
+        role: "editor",
+        pass: 1,
+        opening: 0
+      }),
+      Story.then(life),
+      Story.saga(SuggestionPass, firstRun, { _tag: "Completed", result: { outcome: rulesAfterDown } }),
+      // Its deadline then finds no pass running.
+      Story.advance(passEndsAfter),
+      Story.then(life),
+      Story.state(life, restsWith(outcomeText(rulesAfterDown)))
+    )
 )

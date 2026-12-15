@@ -11,6 +11,14 @@
  * command that declares it: that needs the stories' steps as data. That a step ran and stated every event is the
  * story's own doing (`Review.story.test.ts`, its header).
  *
+ * The model's processes are held the same way. A policy counts once a story file makes one of the events that start
+ * it (`<Tag>.Event.make(`). That the event is committed by a step, not only seeded with `Story.given` (seeded history
+ * starts no policy), and that the story states what the policy then records, is each story's own doing. A saga counts
+ * once a story file has it at a step or a stub: `Story.saga(`, `Story.start(` or `Story.signal(` with it, or a
+ * `Layer.<constructor>(` that stubs its client; an import of it, a type or a comment that names it is not counted. Both
+ * lists are read from the model (`Catalog.definitions.policies`, `Catalog.sagas`), so a policy or a saga added with no
+ * story fails here, naming it.
+ *
  * @packageDocumentation
  */
 
@@ -26,7 +34,9 @@ import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import expiryStories from "./ConfirmPlanExpiry.story.test.ts?raw"
 import groupStories from "./Group.story.test.ts?raw"
 import itemStories from "./Item.story.test.ts?raw"
+import retryStories from "./PolicyRetries.story.test.ts?raw"
 import reviewStories from "./Review.story.test.ts?raw"
+import deadlineStories from "./SuggestionDeadline.story.test.ts?raw"
 import uploadStories from "./Upload.story.test.ts?raw"
 
 /** What a command of a model shows of itself to this check: its tag and the tags of the refusals it can give. */
@@ -124,5 +134,81 @@ describe("every read of the model has a story step", () => {
     expect(unread(readSteps(), without)).toEqual(["Story.query(ImportReview"])
     const added = [...readSteps(), { step: "query", name: "Import" }]
     expect(unread(added, stories)).toEqual(["Story.query(Import"])
+  })
+})
+
+/** What a policy of the model shows this check: its name and the tags of the events that start it. */
+interface Started {
+  readonly name: string
+  readonly on: ReadonlyArray<string>
+}
+
+/** The model's processes as this check reads them: its policies, each with what starts it, and its sagas by name. */
+interface Processes {
+  readonly policies: ReadonlyArray<Started>
+  readonly sagas: ReadonlyArray<string>
+}
+
+/** The model's policies and sagas, read from its definition. */
+const processesOf = (): Processes => ({
+  policies: A.map(Catalog.definitions.policies, (policy) => ({
+    name: policy.policyName,
+    on: A.map(policy.definition.on, (event) => event.tag)
+  })),
+  sagas: A.map(Catalog.sagas, (saga) => saga.sagaName)
+})
+
+/**
+ * The policies no story starts and the sagas no story runs, given the model's processes and its story files. A tag
+ * or a name counts only as a whole name, and a saga's name only as the first argument of a story's step or of the
+ * Layer that stubs it.
+ */
+const unstarted: {
+  (stories: ReadonlyArray<string>): (processes: Processes) => Processes
+  (processes: Processes, stories: ReadonlyArray<string>): Processes
+} = dual(2, (processes: Processes, stories: ReadonlyArray<string>): Processes => {
+  const said = (pattern: RegExp) => A.some(stories, (story) => pattern.test(story))
+  return {
+    policies: A.filter(
+      processes.policies,
+      (policy) => !A.some(policy.on, (tag) => said(new RegExp(`(?<![\\w$])${tag}(?:\\.Event)?\\.make\\(`)))
+    ),
+    sagas: A.filter(
+      processes.sagas,
+      (saga) => !said(new RegExp(`(?:Story\\.(?:saga|start|signal)|Layer\\.\\w+)\\(${saga}(?![\\w$])`))
+    )
+  }
+})
+
+const processStories = [...stories, deadlineStories, retryStories]
+
+describe("every policy and every saga of the model has a story", () => {
+  it("each policy is started by an event a story makes, and each saga is named by a story", () => {
+    // The model declares both kinds, so neither half is held vacuously.
+    const declared = processesOf()
+    expect([A.isReadonlyArrayNonEmpty(declared.policies), A.isReadonlyArrayNonEmpty(declared.sagas)]).toEqual([
+      true,
+      true
+    ])
+    expect(unstarted(declared, processStories)).toEqual({ policies: [], sagas: [] })
+  })
+
+  it("names a policy and a saga added to the model with no story", () => {
+    const declared = processesOf()
+    const added: Processes = {
+      policies: [...declared.policies, { name: "ArchiveOnIdle", on: ["ImportIdled"] }],
+      sagas: [...declared.sagas, "ArchiveImports"]
+    }
+    const missing = unstarted(added, processStories)
+    expect([A.map(missing.policies, (policy) => policy.name), missing.sagas]).toEqual([
+      ["ArchiveOnIdle"],
+      ["ArchiveImports"]
+    ])
+  })
+
+  it("names the saga whose only steps are taken out, and does not count its import or a comment", () => {
+    // Its steps go; its import, `{ SuggestionPass }` from `/SuggestionPass.saga.ts`, and the header that names it stay.
+    const without = A.map(processStories, Str.replaceAll("(SuggestionPass,", "(Elsewhere,"))
+    expect(unstarted(processesOf(), without).sagas).toEqual(["SuggestionPass"])
   })
 })

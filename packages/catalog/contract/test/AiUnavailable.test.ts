@@ -10,6 +10,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -37,3 +38,24 @@ it("describes a bad answer as one that may be retried, as its sentence says", ()
   const bad = aiUnavailable({ kind: "BadAnswer", retryable: true })
   expect(Str.endsWith("try again.")(bad.reason)).toBe(true)
 })
+
+it("makes a bad answer retryable whatever it is given, and leaves every other trouble as given", () => {
+  expect(aiUnavailable({ kind: "BadAnswer", retryable: false }).retryable).toBe(true)
+  expect(aiUnavailable({ kind: "Refused", retryable: false }).retryable).toBe(false)
+  expect(aiUnavailable({ kind: "Busy", retryable: true }).retryable).toBe(true)
+})
+
+/** What the model port fails with, as `AiUnavailable.mapError` turns it into the contract's error. */
+const mapped = (trouble: "BadAnswer" | "Refused") =>
+  Effect.fail({ _tag: "ModelUnavailable" as const, trouble, retryable: false }).pipe(
+    AiUnavailable.mapError,
+    Effect.flip
+  )
+
+it.effect("tells the person a bad answer may be tried again when the driver says it will not ask again itself", () =>
+  Effect.all({ bad: mapped("BadAnswer"), refused: mapped("Refused") }, { concurrency: 1 }).pipe(
+    Effect.map(({ bad, refused }) =>
+      expect([bad.kind, bad.retryable, refused.kind, refused.retryable]).toEqual(["BadAnswer", true, "Refused", false])
+    )
+  )
+)

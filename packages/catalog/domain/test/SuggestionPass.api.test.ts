@@ -1,8 +1,10 @@
 /**
  * A press of Suggest fixes through `CatalogMemberApi`, on the memory host: the press is recorded, `SuggestOnAsk` starts
  * one `SuggestionPass`, the pass takes one call, asks the model once, stores what passes the guard and records its
- * end on the import, as the member who pressed. A second press while the pass runs is refused and takes no call; a day
- * that is used up or a model that fails is answered by the rules. The model and the allowance are the test's own
+ * end on the import, as the member who pressed. A second press while the pass runs is refused and takes no call; the
+ * same press sent again under its commandId, during the pass or after it ended, is answered from its first receipt and
+ * starts nothing; a day that is used
+ * up or a model that fails is answered by the rules. The model and the allowance are the test's own
  * Layers of `Suggester`, `SuggesterStatus` and `CallAllowance`, so each call is counted and the model answers when the
  * test lets it.
  *
@@ -283,6 +285,48 @@ describe("a press of Suggest fixes, through CatalogMemberApi", () => {
       const allTakes = yield* Ref.get(host.takes)
       const keys = A.map(allTakes, (take) => take.key)
       expect(A.dedupe(keys).length).toBe(2)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "sent twice under one commandId, is answered from its first receipt and starts no second pass",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const host = yield* hosted({ allowance: taken, answer: Effect.succeed(nothingSuggested) })
+      const once = { commandId: "suggest-press-1" }
+      const first = yield* host.member.RecordSuggestion({ importId }, once).pipe(Effect.orDie)
+      const receiptOf = (receipt: typeof first) => [receipt.stream, receipt.version, receipt.commits]
+      // Read after the press's own receipt, the import shows a pass running.
+      const read = yield* host.member.ImportStatus.get(importId, { atLeast: [first] }).pipe(Effect.orDie)
+      expect(P.isNotNull(read) && ImportState.Open.is(read) && ImportState.suggesting(read)).toBe(true)
+      yield* Deferred.await(host.reached)
+      // The same press again while the pass runs: the first receipt, not a refusal.
+      const during = yield* host.member.RecordSuggestion({ importId }, once).pipe(Effect.orDie)
+      expect(receiptOf(during)).toEqual(receiptOf(first))
+      yield* Deferred.succeed(host.gate, undefined)
+      yield* endedAfter({ member: host.member, asked: 1 })
+      // The same press again once the pass has ended, when a new press would be taken: still the first receipt, so no
+      // second pass is recorded and no second call is taken.
+      const resent = yield* host.member.RecordSuggestion({ importId }, once).pipe(Effect.orDie)
+      expect(receiptOf(resent)).toEqual(receiptOf(first))
+      expect([(yield* Ref.get(host.takes)).length, yield* Ref.get(host.asks)]).toEqual([1, 1])
+      // Read after that receipt, the import shows the one pass over, and who answered it.
+      const after = yield* host.member.ImportStatus.get(importId, { atLeast: [resent] }).pipe(Effect.orDie)
+      const open = yield* Effect.fromOption(O.filter(O.fromNullishOr(after), ImportState.Open.is)).pipe(
+        Effect.mapError(() => Invariant.make({ message: "The import is not open after its pass" })),
+        Effect.orDie
+      )
+      expect([open.suggestions, ImportState.suggesting(open)]).toEqual([1, false])
+      const outcome = yield* lastPass(open)
+      expect(PassOutcome.guards.Done(outcome) ? outcome.answeredBy : "not done").toEqual(
+        SuggestionAnswer.cases.Model.make(model)
+      )
+      // One press recorded and one pass ended.
+      const recorded = yield* host.member.ImportStatus.list(importId, { after: 0 }).pipe(Effect.orDie)
+      const events = A.map(recorded.entries, ({ event }) => event)
+      expect([
+        A.countBy(events, ImportEvent.guards.SuggestionRecorded),
+        A.countBy(events, ImportEvent.guards.SuggestionPassEnded)
+      ]).toEqual([1, 1])
     }, Effect.scoped)
   )
 

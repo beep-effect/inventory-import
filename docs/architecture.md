@@ -403,7 +403,7 @@ packages/access/         The access context (who may do what), as four packages:
 packages/catalog/        The catalog context (items and the imports that write them), as four packages: contract/ (the
                         schemas of items, staged files, decisions, changes, suggestions and results, and the imports,
                         items and assistant groups), domain/ (the pure rules the screen and the server both run: the
-                        review, suggestions, the table view's checks, sheet layout, upload pieces; the six ports, their
+                        review, suggestions, the table view's checks, sheet layout, upload pieces; the seven ports, their
                         in-memory twins and what each endpoint does: no SQL, no HTTP; and the review as a model of
                         `@alchemy.run/domain`, in memory only: the `Import`, `Row` and `Group` aggregates, the four
                         decisions that record an act on two of them, their stories and their proofs, docs/verify.md;
