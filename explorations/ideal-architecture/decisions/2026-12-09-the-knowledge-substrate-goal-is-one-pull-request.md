@@ -2,7 +2,7 @@
 type: Decision
 title: "The knowledge-substrate goal is one pull request: the packet and all six waves"
 date: 2026-12-09
-state: answered
+state: superseded
 chose: benjamin
 asked: chat
 options:
@@ -11,6 +11,8 @@ options:
 recommended: "One pull request for each wave"
 answer: "One pull request"
 decides: goals/knowledge-substrate-ports
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-14-knowledge-substrate-wave-a-checkpoint-merges-now"
 ---
 
 # The knowledge-substrate goal is one pull request
