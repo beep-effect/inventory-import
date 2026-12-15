@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:70d1f3377e7a05bac04fe2d46e96b7bb9391a42fab7b468114b7119ae6670e40",
+  "review_key": "similar-code:review:v1:1f63f59da7adc019c8acc5a79c148e14ea29a558f119ea518229fd3ea566b1d9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "decodeResultOf decodes into a Result; encodeValue encodes as an Effect. Opposite directions in different carriers."
+}

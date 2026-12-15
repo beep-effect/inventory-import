@@ -281,12 +281,15 @@ const drafts = DraftStoreMemory.pipe(Layer.provideMerge(DraftRowsMemory.layer))
 const staged = Effect.gen(function* () {
   const host = yield* hostedOn(drafts)
   const asAna = yield* host.clientsAs(sessionAs(ana))
-  const receipt = yield* asAna.server.StageImport({
-    importId,
-    fileName: "items.csv",
-    rows: 20,
-    columns: columnsByHeading
-  })
+  yield* asAna.server.BeginUpload({ uploadId: importId, rows: 20, pieces: 1 }).pipe(Effect.orDie)
+  const receipt = yield* asAna.server
+    .StageImport({
+      importId,
+      fileName: "items.csv",
+      rows: 20,
+      columns: columnsByHeading
+    })
+    .pipe(Effect.catchTag("NotUploading", Effect.die))
   return { ...host, asAna, receipt }
 })
 
@@ -329,7 +332,7 @@ describe("StageImport through CatalogServerApi", () => {
   const finish = { commandId: importId }
 
   it.effect(
-    "the same command id returns the original receipt and records one staging event",
+    "the same command id returns the original receipt and records one staging",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | Effect.Error<ReturnType<Clients["server"]["StageImport"]>>
@@ -339,8 +342,11 @@ describe("StageImport through CatalogServerApi", () => {
       const host = yield* hostedOn(drafts)
       const { member, server } = yield* host.clientsAs(sessionAs(ana))
       const withPadding = { ...upload, fileName: `  ${upload.fileName}  ` }
-      const first = yield* server.StageImport(withPadding, { ...finish, consistency: "strong" })
-      const again = yield* server.StageImport(withPadding, finish)
+      yield* server.BeginUpload({ uploadId: importId, rows: upload.rows, pieces: 1 }).pipe(Effect.orDie)
+      const first = yield* server
+        .StageImport(withPadding, { ...finish, consistency: "strong" })
+        .pipe(Effect.catchTag("NotUploading", Effect.die))
+      const again = yield* server.StageImport(withPadding, finish).pipe(Effect.catchTag("NotUploading", Effect.die))
       expect(again).toEqual(first)
       const history = yield* member.ImportStatus.list(importId, { atLeast: again.commits })
       expect(A.map(history.entries, (entry) => entry.event)).toEqual([
@@ -352,7 +358,8 @@ describe("StageImport through CatalogServerApi", () => {
           by: ana.memberId
         })
       ])
-      expect(host.commits()).toBe(1)
+      // The upload's beginning, then its finish and the staging, recorded together.
+      expect(host.commits()).toBe(3)
     }, Effect.scoped)
   )
 
@@ -381,10 +388,12 @@ describe("StageImport through CatalogServerApi", () => {
     > {
       const host = yield* hostedOn(drafts)
       const { server } = yield* host.clientsAs(sessionAs(ana))
+      yield* server.BeginUpload({ uploadId: importId, rows: upload.rows, pieces: 1 }).pipe(Effect.orDie)
       yield* server.StageImport(upload, finish)
       const refused = yield* Effect.flip(server.StageImport(upload, { commandId: "second-finish" }))
       expect(refused).toEqual(AlreadyStaged.make({}))
-      expect(host.commits()).toBe(1)
+      // The upload's beginning, then its finish and the staging, recorded together.
+      expect(host.commits()).toBe(3)
     }, Effect.scoped)
   )
 
@@ -397,7 +406,8 @@ describe("StageImport through CatalogServerApi", () => {
     > {
       const host = yield* hostedOn(drafts)
       const { member, server } = yield* host.clientsAs(sessionAs(ana))
-      const receipt = yield* server.StageImport(upload, finish)
+      yield* server.BeginUpload({ uploadId: importId, rows: upload.rows, pieces: 1 }).pipe(Effect.orDie)
+      const receipt = yield* server.StageImport(upload, finish).pipe(Effect.catchTag("NotUploading", Effect.die))
       const read = yield* member.ImportReview({ importId }, { atLeast: receipt.commits })
       expect(read.place).toEqual(DraftPlace.make({ standing: "Open", change: 0 }))
       expect(read.fileName).toBe("November stock.csv")
@@ -654,12 +664,15 @@ describe("ImportReview, on an import the twin holds no file for", () => {
       Scope.Scope
     > {
       const { asAna } = yield* staged
-      const receipt = yield* asAna.server.StageImport({
-        importId: noFileStaged,
-        fileName: "items.csv",
-        rows: 2,
-        columns: columnsByHeading
-      })
+      yield* asAna.server.BeginUpload({ uploadId: noFileStaged, rows: 2, pieces: 1 }).pipe(Effect.orDie)
+      const receipt = yield* asAna.server
+        .StageImport({
+          importId: noFileStaged,
+          fileName: "items.csv",
+          rows: 2,
+          columns: columnsByHeading
+        })
+        .pipe(Effect.catchTag("NotUploading", Effect.die))
       const read = yield* asAna.member.ImportReview({ importId: noFileStaged }, { atLeast: receipt.commits })
       expect(read.fileName).toBe("items.csv")
       expect(read.choices).toEqual([])
@@ -747,7 +760,18 @@ const stalled: Layer.Layer<DraftStore | DraftRowsMemory> = Layer.effect(
     const read: DraftStoreShape["read"] = store.read
     const mySteps: DraftStoreShape["mySteps"] = store.mySteps
     const undoLevel: DraftStoreShape["undoLevel"] = store.undoLevel
-    return DraftStore.of({ organizationOf, mySteps, undoLevel, facts, compared, stored, read, write })
+    const dropExpiredUpload: DraftStoreShape["dropExpiredUpload"] = store.dropExpiredUpload
+    return DraftStore.of({
+      organizationOf,
+      mySteps,
+      undoLevel,
+      facts,
+      compared,
+      stored,
+      read,
+      write,
+      dropExpiredUpload
+    })
   })
 ).pipe(Layer.provide(DraftStoreMemory), Layer.provideMerge(DraftRowsMemory.layer))
 
@@ -761,12 +785,15 @@ describe("ImportReview, when the rows do not come", () => {
     > {
       const host = yield* hostedOn(stalled)
       const asAna = yield* host.clientsAs(sessionAs(ana))
-      const receipt = yield* asAna.server.StageImport({
-        importId,
-        fileName: "items.csv",
-        rows: 20,
-        columns: columnsByHeading
-      })
+      yield* asAna.server.BeginUpload({ uploadId: importId, rows: 20, pieces: 1 }).pipe(Effect.orDie)
+      const receipt = yield* asAna.server
+        .StageImport({
+          importId,
+          fileName: "items.csv",
+          rows: 20,
+          columns: columnsByHeading
+        })
+        .pipe(Effect.catchTag("NotUploading", Effect.die))
       // Alchemy polls using Effect's default clock, outside the test's TestClock.
       const late = yield* Effect.acquireUseRelease(
         Effect.sync(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })),

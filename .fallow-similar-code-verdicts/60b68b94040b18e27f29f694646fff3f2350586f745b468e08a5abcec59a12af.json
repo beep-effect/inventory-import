@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:60b68b94040b18e27f29f694646fff3f2350586f745b468e08a5abcec59a12af",
+  "review_key": "similar-code:review:v1:212c47ca9a5c62826078cffe3c3470217ec9caf1a9274783d1a65cc52e8f5164",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "rawNumberAt reads a beep QA tag as a finite number; rawTextAt reads it as text. Two readings of one raw value, each with its own shared reader (finiteNumberOf, textOf)."
+}

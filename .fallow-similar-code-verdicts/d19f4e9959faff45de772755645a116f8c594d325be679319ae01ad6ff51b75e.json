@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d19f4e9959faff45de772755645a116f8c594d325be679319ae01ad6ff51b75e",
+  "review_key": "similar-code:review:v1:124d949604f218c7c4e4006653e5a5bce41f523dcbacc3871f16efdec6e03a49",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "selectSource picks which copy of a tool a resolution uses; resolvedFrom calls it and builds the whole ResolvedTool from that choice, the versions and the local context."
+}

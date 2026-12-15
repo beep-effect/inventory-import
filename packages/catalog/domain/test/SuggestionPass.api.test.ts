@@ -171,7 +171,9 @@ const hosted = Effect.fnUntraced(function* (input: {
   const over = Layer.merge(sessionAs(ana), Layer.succeedContext(built))
   const member = yield* Layer.build(CatalogMemberApi.layerClientInProcess.pipe(Layer.provide(over)))
   const server = yield* Layer.build(CatalogServerApi.layerClientInProcess.pipe(Layer.provide(over)))
-  yield* Context.get(server, CatalogServerApi.Client)
+  const asServer = Context.get(server, CatalogServerApi.Client)
+  yield* asServer.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
+  yield* asServer
     .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading }, { consistency: "strong" })
     .pipe(Effect.orDie)
   const stored = Ref.get(rows).pipe(

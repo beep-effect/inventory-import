@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5e9d29c81de25921b3f3418cb9d41eeb061c84776d1b8801b134a722d7da174f",
+  "review_key": "similar-code:review:v1:3c1fa63a55825258b0af6725f106e6a4156960bae4eec485bb793a5e5a39acfc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "appFailure turns a GitHubError into a GitHubAppError of a step kind; asUnauthorized turns a GitHubAppError into an Unauthorized GitHubError for the client layer. Opposite conversions."
+}

@@ -27,8 +27,8 @@ import {
   CheckReport
 } from "@beep/github-reporting/CheckDocument"
 import { ManagedDocument } from "@beep/github-reporting/ManagedDocument"
+import { deliberatelyInvalid } from "@beep/schema-tests/DeliberatelyInvalid"
 
-import { deliberatelyInvalid } from "./support/deliberatelyInvalid.ts"
 import { withLayer } from "./support/withLayer.ts"
 
 const NS = "savvy-web"

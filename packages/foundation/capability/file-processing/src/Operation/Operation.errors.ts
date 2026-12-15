@@ -93,6 +93,9 @@ export class FileProcessingOperationError extends S.TaggedError<
     description: "Sanitized operation-level error exposed by the file-processing capability boundary."
   }
 ) {
+  /** Whether a value is a file-processing operation error. */
+  static readonly is = S.is(this)
+
   /** Create an operation error from a reason and sanitized context. */
   static readonly fromReason: {
     /**

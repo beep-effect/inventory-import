@@ -51,12 +51,18 @@ import { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterS
 import { CallAllowanceTaken, SuggestionStoreOnDrafts } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { PassOutcome, PassOutcomeText } from "@inventory/catalog-domain/Suggestion/values/PassOutcome.value"
 import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
+import { Upload } from "@inventory/catalog-domain/Upload/Upload.aggregate"
+import * as UploadBegun from "@inventory/catalog-domain/Upload/events/UploadBegun.event"
+import * as UploadFinished from "@inventory/catalog-domain/Upload/events/UploadFinished.event"
 import { CatalogTest } from "@inventory/catalog-host/CatalogTest"
 
 import { PeopleStillIn } from "./support/binding.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c71")
 const life = Import.ref(importId)
+// The upload the import is staged from, begun by `ana`: it has the import's id.
+const upload = Upload.ref(importId)
+const uploadBegun = UploadBegun.Event.make({ organizationId: "org_prairie", by: "ana", rows: 3, pieces: 1 })
 const ana: Actor = Actor.make({
   organizationId: "org_prairie",
   memberId: "ana",
@@ -146,7 +152,9 @@ it.effect(
   () =>
     story(
       Story.provide(CurrentActor, ana),
+      Story.given(upload, uploadBegun),
       Story.when(StageImport.Command.make({ importId, fileName: "items.csv", rows: 3, columns })),
+      Story.then(upload, UploadFinished.Event.make({ by: "ana" })),
       Story.then(
         life,
         ImportStaged.Event.make({ organizationId: "org_prairie", fileName: "items.csv", rows: 3, columns, by: "ana" })

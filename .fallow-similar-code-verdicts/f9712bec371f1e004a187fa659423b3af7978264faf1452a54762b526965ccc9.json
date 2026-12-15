@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f9712bec371f1e004a187fa659423b3af7978264faf1452a54762b526965ccc9",
+  "review_key": "similar-code:review:v1:c1e52a3950b343e43685ec5e8344abff5ce39122e8062e3c4551d1d29807f5d6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both are typed wire fixtures with overrides, each filling the required fields of a different GitHub route's response type; the variable item carries a value, the secret item never does."
+}

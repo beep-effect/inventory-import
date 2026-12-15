@@ -21,6 +21,7 @@ import type { ConfigLoadError, ConfigSaveError } from "@beep/config-file/ConfigF
 import { ConfigFile } from "@beep/config-file/ConfigFile"
 import { JsonCodec } from "@beep/config-file/JsonCodec"
 import { MergeStrategy } from "@beep/config-file/MergeStrategy"
+import { providedBy } from "@beep/layer-tests/ProvidedBy"
 import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 import { UnknownValue } from "@beep/schema/Wire"
 import { HostProcessPlatform } from "@beep/utils/HostProcess"
@@ -28,8 +29,6 @@ import { AppDirs } from "@beep/xdg/AppDirs"
 import type { XdgPlatform } from "@beep/xdg/Xdg"
 import { Xdg, XdgPaths } from "@beep/xdg/Xdg"
 import { XdgConfig } from "@beep/xdg/XdgConfig"
-
-import { providedBy } from "./support/layers.ts"
 
 const paths = XdgPaths.make({
   home: "/srv/ada",

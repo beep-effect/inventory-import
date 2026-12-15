@@ -21,7 +21,6 @@ import * as MatchColumn from "./MatchColumn.command.ts"
 import * as RecordSuggestion from "./RecordSuggestion.command.ts"
 import * as RemoveImport from "./RemoveImport.command.ts"
 import * as ReopenImport from "./ReopenImport.command.ts"
-import * as StageImport from "./StageImport.command.ts"
 import * as TakeBackImport from "./TakeBackImport.command.ts"
 
 /**
@@ -51,7 +50,6 @@ import * as TakeBackImport from "./TakeBackImport.command.ts"
  * @category models
  */
 export const ImportCommand = S.Union([
-  StageImport.Command,
   MatchColumn.Command,
   RecordSuggestion.Command,
   EndSuggestionPass.Command,
@@ -72,13 +70,6 @@ export declare namespace ImportCommand {
    * @category models
    */
   export type Encoded =
-    | {
-        readonly _tag: "StageImport"
-        readonly importId: ImportKey.Encoded
-        readonly fileName: string
-        readonly rows: number
-        readonly columns: Columns.Encoded
-      }
     | {
         readonly _tag: "MatchColumn"
         readonly importId: ImportKey.Encoded

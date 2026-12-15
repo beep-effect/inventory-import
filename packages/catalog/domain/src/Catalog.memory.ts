@@ -223,6 +223,7 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
     const uploads = memoryUploads({ ref, random })
     const drafts = memoryDrafts({ ref, random })
     const confirms = memoryConfirms({ ref, random })
+    const startedUpload: ImportStoreShape["startedUpload"] = uploads.startedUpload
     const beginUpload: ImportStoreShape["beginUpload"] = uploads.beginUpload
     const findUpload: ImportStoreShape["findUpload"] = uploads.findUpload
     const putChunk: ImportStoreShape["putChunk"] = uploads.putChunk
@@ -292,6 +293,7 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
     )
     return ImportStore.of({
       recordDownload,
+      startedUpload,
       beginUpload,
       findUpload,
       putChunk,

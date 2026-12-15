@@ -1,0 +1,37 @@
+{
+  "name": "@beep/schema-tests",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The schema round-trip property and a deliberately ill-typed value, shared by the property and coverage tests of every package",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./DeliberatelyInvalid": "./src/DeliberatelyInvalid.ts",
+    "./package.json": "./package.json",
+    "./RoundTrips": "./src/RoundTrips.ts"
+  },
+  "scripts": {
+    "check": "tsrs -p tsconfig.test.json",
+    "doc-findings": "beep-cli laws doc-findings",
+    "doc-inputs": "beep-cli docs model --package . --inputs-only --use-prepared-inputs",
+    "docs:model": "beep-cli docs model --package . --force --use-prepared-inputs",
+    "encoded:write": "beep-cli laws encoded --write --package .",
+    "examples:write": "beep-cli docs examples --write --package .",
+    "lint": "oxlint --quiet src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@beep/identity": "workspace:*",
+    "@effect/vitest": "catalog:",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  },
+  "beep": {
+    "family": "foundation",
+    "kind": "testing"
+  }
+}

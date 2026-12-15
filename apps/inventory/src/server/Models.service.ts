@@ -126,6 +126,10 @@ import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import type { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
 import type { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import { NotUploading } from "@inventory/catalog-domain/Upload/Upload.rejection"
+import type { UploadCommandsShape } from "@inventory/catalog-domain/Upload/UploadCommands.port"
+import { UploadCommands } from "@inventory/catalog-domain/Upload/UploadCommands.port"
+import { AlreadyBegun } from "@inventory/catalog-domain/Upload/commands/BeginUpload.command"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId } from "@inventory/kernel/Ids"
@@ -574,8 +578,14 @@ export const ModelAllowanceOverUsage = Layer.effect(
   })
 )
 
-/** The refusals a staging's send and a read of the import's last change are answered with; anything else is a defect. */
+/** The refusals a read of the import's last change is answered with; anything else is a defect. */
 const NotFoundOrNotPermitted = S.Union([ImportNotFound, NotPermitted]).pipe(
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({ is: S.is(schema) }))
+)
+
+/** The refusals a staging's send is answered with; anything else is a defect. */
+const StagingRefused = S.Union([ImportNotFound, NotPermitted, NotUploading]).pipe(
   S.toTaggedUnion("_tag"),
   withStatics((schema) => ({ is: S.is(schema) }))
 )
@@ -657,13 +667,16 @@ export const StageUploadOverCatalog = Layer.effect(
           )
         yield* recorded.pipe(
           Effect.asVoid,
-          Effect.catchIf(
-            NotFoundOrNotPermitted.is,
-            Effect.fail,
-            workerFailed({ step: "StageUpload.stage", during: "Write" })
-          ),
+          Effect.catchIf(StagingRefused.is, Effect.fail, workerFailed({ step: "StageUpload.stage", during: "Write" })),
           Effect.catchTags({
             ImportNotFound: () =>
+              Effect.fail(
+                UploadNotFound.make({
+                  detail: ReviewFailure.cases.MissingUpload.make({})
+                })
+              ),
+            // No upload on its way for this member is read in the words of a missing upload.
+            NotUploading: () =>
               Effect.fail(
                 UploadNotFound.make({
                   detail: ReviewFailure.cases.MissingUpload.make({})
@@ -682,6 +695,90 @@ export const StageUploadOverCatalog = Layer.effect(
       staged<Forbidden | UploadNotFound | StorageUnavailable, Scope.Scope>
     )
     return StageUpload.of({ stage })
+  })
+)
+
+/** The refusals an upload's begin and cancel are answered with; anything else is a defect of the send. */
+const UploadRefused = S.Union([NotPermitted, AlreadyBegun, NotUploading]).pipe(
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({ is: S.is(schema) }))
+)
+
+/** A model that refuses an editor the upload the site let them begin or cancel: the editor role is asked for. */
+const needsEditor = (actor: Member): Effect.Effect<never, Forbidden> =>
+  Effect.fail(
+    Forbidden.make({
+      detail: AccessReason.cases.NeedsEditor.make({ organization: actor.organizationName }),
+      required: "editor"
+    })
+  )
+
+/**
+ * Sends an upload's beginning and its cancelling to the catalog's model as the current session, before the endpoint
+ * writes or deletes the pieces.
+ *
+ * **Details**
+ *
+ * A begin goes under the command id `upload:<key>` and a cancel under `discard:<id>`, so either sent again is answered
+ * with the first receipt. `AlreadyBegun` is an upload the model already holds and `NotUploading` one it holds as not on
+ * its way: neither is a failure of the request, and the endpoint goes on.
+ *
+ * @category layers
+ */
+export const UploadCommandsOverCatalog = Layer.effect(
+  UploadCommands,
+  Effect.gen(function* () {
+    const models = yield* Models
+    const begun: UploadCommandsShape["begun"] = Effect.fn("UploadCommands.begun")(function* ({
+      uploadId,
+      key,
+      rows,
+      pieces,
+      actor
+    }): Effect.fn.Return<void, Forbidden | StorageUnavailable> {
+      const headers = yield* carriedNow
+      const commandId = `upload:${key}`
+      yield* namesFlow(commandId)
+      const sent = Effect.flatMap(models.catalogServer, (server) =>
+        server.BeginUpload({ uploadId, rows, pieces }, { commandId, headers })
+      )
+      yield* sent.pipe(
+        Effect.asVoid,
+        Effect.scoped,
+        Effect.catchIf(UploadRefused.is, Effect.fail, workerFailed({ step: "UploadCommands.begun", during: "Write" })),
+        Effect.catchTags({
+          AlreadyBegun: () => Effect.void,
+          NotUploading: () => Effect.void,
+          NotPermitted: () => needsEditor(actor)
+        })
+      )
+    })
+    const discarded: UploadCommandsShape["discarded"] = Effect.fn("UploadCommands.discarded")(function* ({
+      uploadId,
+      actor
+    }): Effect.fn.Return<void, Forbidden | StorageUnavailable> {
+      const headers = yield* carriedNow
+      const commandId = `discard:${uploadId}`
+      yield* namesFlow(commandId)
+      const sent = Effect.flatMap(models.catalogServer, (server) =>
+        server.DiscardUpload({ uploadId }, { commandId, headers })
+      )
+      yield* sent.pipe(
+        Effect.asVoid,
+        Effect.scoped,
+        Effect.catchIf(
+          UploadRefused.is,
+          Effect.fail,
+          workerFailed({ step: "UploadCommands.discarded", during: "Write" })
+        ),
+        Effect.catchTags({
+          AlreadyBegun: () => Effect.void,
+          NotUploading: () => Effect.void,
+          NotPermitted: () => needsEditor(actor)
+        })
+      )
+    })
+    return UploadCommands.of({ begun, discarded })
   })
 )
 

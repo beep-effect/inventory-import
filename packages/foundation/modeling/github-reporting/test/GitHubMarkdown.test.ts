@@ -11,9 +11,8 @@ import * as Str from "effect/String"
 
 import { GitHubHeadingDepth, GitHubListOptions, GitHubMarkdown } from "@beep/github-reporting/GitHubMarkdown"
 import { Markdown } from "@beep/markdown/Markdown"
+import { deliberatelyInvalid } from "@beep/schema-tests/DeliberatelyInvalid"
 import { throwInTest } from "@beep/test-throw"
-
-import { deliberatelyInvalid } from "./support/deliberatelyInvalid.ts"
 
 class DateRow extends S.Opaque<DateRow, { readonly brand: unique symbol }>()(S.Struct({ at: S.DateTimeUtc })) {}
 

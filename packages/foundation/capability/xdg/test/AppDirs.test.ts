@@ -21,6 +21,7 @@ import * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
+import { providedBy } from "@beep/layer-tests/ProvidedBy"
 import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 import { HostProcessPlatform } from "@beep/utils/HostProcess"
 import type { AppDirsShape, ResolvedAppDirs } from "@beep/xdg/AppDirs"
@@ -38,7 +39,6 @@ import type { XdgEnvError } from "@beep/xdg/Xdg"
 import { Xdg, XdgPaths } from "@beep/xdg/Xdg"
 
 import { FixtureFailure } from "./support/causes.ts"
-import { providedBy } from "./support/layers.ts"
 
 const xdgPaths = (
   homes: Pick<XdgPaths.Encoded, "configHome" | "dataHome" | "cacheHome" | "stateHome" | "runtimeDir">

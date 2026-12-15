@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fdcbd1950a07b9c6953f07bb9e31f292ccfe4d619c627cb46bebea46080d27ad",
+  "review_key": "similar-code:review:v1:404a14ad059a6c54c0b59b8aa477cfb09fabe409a1d24dc2d2287ab1e7639a26",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnImportIsOfItsUploadsOrganization(relation) and TheImportIsStagedInItsUploadsOrganization are two named rules of the models' verify lock, each over its own record or pair of records, and each searched, proved and reported by its own name. They share a shape (a predicate over a before and after state, or over two records) but assert different invariants, so one implementation would drop a rule from the lock."
+}

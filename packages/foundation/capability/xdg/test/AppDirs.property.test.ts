@@ -6,6 +6,7 @@
 
 import { describe } from "@effect/vitest"
 
+import { roundTrips } from "@beep/schema-tests/RoundTrips"
 import {
   AppDirKind,
   AppDirOverrides,
@@ -15,8 +16,6 @@ import {
   AppDirsOverrideError,
   ResolvedAppDirs
 } from "@beep/xdg/AppDirs"
-
-import { roundTrips } from "./support/roundTrips.ts"
 
 describe("AppDirs schema laws", () => {
   roundTrips({ name: "AppDirKind", schema: AppDirKind })

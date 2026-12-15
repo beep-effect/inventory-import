@@ -27,6 +27,7 @@ import expiryStories from "./ConfirmPlanExpiry.story.test.ts?raw"
 import groupStories from "./Group.story.test.ts?raw"
 import itemStories from "./Item.story.test.ts?raw"
 import reviewStories from "./Review.story.test.ts?raw"
+import uploadStories from "./Upload.story.test.ts?raw"
 
 /** What a command of a model shows of itself to this check: its tag and the tags of the refusals it can give. */
 type Told = { readonly tag: string; readonly rejects: ReadonlyArray<{ readonly tag: string }> }
@@ -58,10 +59,10 @@ const untold: {
   }
 })
 
-const stories = [reviewStories, groupStories, itemStories, expiryStories]
+const stories = [reviewStories, groupStories, itemStories, expiryStories, uploadStories]
 
 describe("every command and every refusal has a story", () => {
-  it("the model's twenty-one commands and all their rejections are in the story files", () => {
+  it("the model's twenty-four commands and all their rejections are in the story files", () => {
     expect(untold([...Catalog.commands], stories)).toEqual({ commands: [], rejections: [] })
   })
 

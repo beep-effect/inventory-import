@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bdc70ab2c778d100470b93210bd67cdae8b48781f885f5101d480902764e7182",
+  "review_key": "similar-code:review:v1:bd18a745a2c73247b180aa736c3e57125e28ca244ba6af67e6257ed1bf277fb6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "appFailure wraps a GitHubError and keeps its reason; decodeFailure wraps a SchemaError and words the reason from the step. Different causes and different reasons."
+}

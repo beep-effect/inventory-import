@@ -588,7 +588,18 @@ export const heldStores = () => {
             )
           )
         )
-      return DraftStore.of({ organizationOf, mySteps, undoLevel, facts, compared, stored, read, write })
+      const dropExpiredUpload: DraftStoreShape["dropExpiredUpload"] = real.dropExpiredUpload
+      return DraftStore.of({
+        organizationOf,
+        mySteps,
+        undoLevel,
+        facts,
+        compared,
+        stored,
+        read,
+        write,
+        dropExpiredUpload
+      })
     })
   )
   const gatedBatches = Layer.effect(

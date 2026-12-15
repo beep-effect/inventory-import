@@ -28,6 +28,7 @@ import type { DecisionStep } from "./values/DecisionStep.value.ts"
 import type { DraftFact } from "./values/DraftFact.value.ts"
 import type { DraftRead } from "./values/DraftRead.value.ts"
 import type { DraftWrite } from "./values/DraftWrite.value.ts"
+import type { InputPlace } from "./values/InputPlace.value.ts"
 import type { UndoLevel } from "./values/UndoLevel.value.ts"
 
 /**
@@ -186,6 +187,17 @@ export interface DraftStoreShape {
    * A match's "MatchedAColumn" line is kept by its own key, whatever the place: handed again, it adds nothing.
    */
   readonly write: (writes: ReadonlyArray<DraftWrite>) => Effect.Effect<void, StorageUnavailable>
+  /**
+   * Deletes the pieces of an upload that ended at its deadline, and the upload's own row, at most once by the place
+   * of its `UploadExpired`. An upload that was finished or cancelled first has no rows left, and nothing is deleted.
+   * On D1 that is importUploadChunk, then importUpload, then the marker, each delete conditional on the marker's
+   * absence.
+   */
+  readonly dropExpiredUpload: (expired: {
+    readonly place: InputPlace
+    readonly uploadId: ImportKey
+    readonly organizationId: string
+  }) => Effect.Effect<void, StorageUnavailable>
 }
 
 /**

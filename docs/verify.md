@@ -31,24 +31,27 @@ the lock (`test/Proving.test.ts`).
 
 | | Rules | How far each is known to hold |
 | --- | --- | --- |
-| The import's own (`Import`) | 36 | Proved for every state and every input, for each of its twelve commands and for all four decisions |
+| The import's own (`Import`) | 36 | Proved for every state and every input, for each of its eleven commands and for all five decisions |
 | The row's own (`Row`) | 7 | Proved, for both decisions that record on a row |
 | An act on a group's own (`Group`) | 9 | Proved, for both decisions that record on a group |
 | The item's own (`Item`) | 16 | Proved for every state and every input, for each of its five commands |
+| The upload's own (`Upload`) | 5 | Proved for every state and every input, for each of its three commands and for the staging |
+| A file staged from its upload (`StageImport`) | 7 | Proved |
 | An act on a row (`DecideRow`) | 26 | Proved |
 | Its undo (`UndoRowStep`) | 29 | Proved |
 | An act on a group (`DecideGroup`) | 20 | Proved |
 | Its undo (`UndoGroup`) | 15 | Proved |
-| Between an import and one row, or one group | 2 | Proved: every decision that records on both keeps it |
+| Between an import and one row, one group, or its upload | 3 | Proved: every decision that records on both keeps it |
 | Over every import, row and group at once | 9 | Searched: every sequence of up to three commands over two of each, and 200 longer walks; on a pull request one of each (goals/ci-speed, step 17); every night 5,000 more on a new seed. Never proved |
-| That each command can be taken | 18 | Reached: one sequence of commands was found that gets there. Not a proof, and it says nothing of any other sequence |
+| That every upload begun ends | 1 | Searched, in the same sequences: each is run until nothing reacts and every scheduled command came due, and no upload is then still on its way. Never proved |
+| That each command can be taken | 21 | Reached: one sequence of commands was found that gets there. Not a proof, and it says nothing of any other sequence |
 
 **A proved rule says what never happens.** It is proved from the code of `decide` and `evolve`, for every state the
 schemas and the invariants allow and every input, not sampled by a test.
 
-**No rule says that a valid act is taken.** A `decide` that refused everything would keep all 160. That an act is
+**No rule says that a valid act is taken.** A `decide` that refused everything would keep all 173. That an act is
 recorded, with the events it should record, is held by tests: the stories (`test/Review.story.test.ts`,
-`test/Group.story.test.ts` and `test/Item.story.test.ts`, with at least one for each of the sixteen commands),
+`test/Group.story.test.ts`, `test/Item.story.test.ts` and `test/Upload.story.test.ts`, with at least one for each of the sixteen commands),
 and the property that drives the model with the review region's own presses
 (`packages/catalog/web/test/Review/ReviewModelFold*.fold.test.ts`). Verify checks reachability in its three-command search
 and longer walks. A fixed memory-host story stages and confirms the import, records the written items, takes it
@@ -392,7 +395,7 @@ stands. Shown on this model: with the line of `UndoingGroup` that refuses an und
 deleted, `OnlyTheLastGroupInForceIsTakenBack` is only `checked`, nothing is left undone, the report is verified,
 and the lock, whose text of the rule has not changed, is silent. So the test also gives Verify the library's list of
 rules that must stay proved (`require: { proved }`, Benjamin, 2026-11-22: "Lock plus the library's proved list"):
-the names the lock keeps of the kinds a proof covers, 158 of them (the Verify test states the number, so it cannot drift from this page unseen). The same deletion then fails by name:
+the names the lock keeps of the kinds a proof covers, 173 of them (the Verify test states the number, so it cannot drift from this page unseen). The same deletion then fails by name:
 
 ```text
 Not done
@@ -463,9 +466,10 @@ summary report.
 Tracked root files outside workspaces that are not install-wide (`package.json`, `tsconfig.base.json`, `turbo.json`,
 `.bun-version`, `.tool-versions`, `bunfig.toml`), `bun.lock`, or root documentation (`*.md`) live in `rootSettings` in
 `packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts` with their `TaskKind`s (`Lint`, `Format`,
-`Types`, `Test`, `Build`, `Proof`, `Laws`, `Fallow`, `Preview`). A pull request changing only root settings (and
-optional documents) runs only the partitions and tasks matching those kinds and any explicit workspace task input
-(`TaskRead.One` / `TaskRead.Every`), leaving out unreached tests, builds, proofs, journeys, and deploys: for example, a
-change to `.oxlintrc.json` runs package `lint` across workspaces and the root laws (`laws-ledgers`, `laws-scratch`,
-`laws-heavy`, `laws-root`) with no `test`, `build`, proof, Fallow, or preview job. A change to a workspace's
-`turbo.json` runs every job so a pull request cannot narrow its own declared task inputs.
+`Types`, `Test`, `Build`, `Proof`, `Laws`, `Fallow`, `Preview`). Pull requests, merge groups (`GROUP_BASE`), and
+merge-queue pushes onto `main` (`QUEUE_PUSH == 'true'`) select partitions and tasks by `rootSettings` and declared
+`turbo.json` task inputs and `dependsOn` closures (`TaskInputs.schema.ts`), leaving out unreached tests, builds,
+proofs, journeys, and deploys: for example, a change to `.oxlintrc.json` runs package `lint` across workspaces and the
+root laws (`laws-ledgers`, `laws-scratch`, `laws-heavy`, `laws-root`) with no `test`, `build`, proof, Fallow, or
+preview job, while a workspace test change skips `build` (`!test/**` on `transit`) and unreached downstream packages. A
+change to a workspace's `turbo.json` runs every job so a pull request cannot narrow its own declared task inputs.

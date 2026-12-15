@@ -107,12 +107,15 @@ const staged = Effect.gen(function* () {
   const server = Context.get(serverClient, CatalogServerApi.Client)
   const applied = (receipt: { readonly stream: string; readonly version: number }) =>
     DraftRows.caughtUp(receipt).pipe(Effect.provideContext(model))
-  const receipt = yield* server.StageImport({
-    importId,
-    fileName: table.fileName,
-    rows: table.rows.length,
-    columns: columnsByHeading
-  })
+  yield* server.BeginUpload({ uploadId: importId, rows: table.rows.length, pieces: 1 }).pipe(Effect.orDie)
+  const receipt = yield* server
+    .StageImport({
+      importId,
+      fileName: table.fileName,
+      rows: table.rows.length,
+      columns: columnsByHeading
+    })
+    .pipe(Effect.catchTag("NotUploading", Effect.die))
   yield* applied(receipt)
   const activity = Ref.get(ref).pipe(Effect.map((state) => HashMap.get(state.activity, importId)))
   const commitCount = () => memory.control.commits.length

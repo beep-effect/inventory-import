@@ -52,6 +52,9 @@ import { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterS
 import { SuggestionStoreOnDrafts } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { PassOutcome, PassOutcomeText } from "@inventory/catalog-domain/Suggestion/values/PassOutcome.value"
 import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
+import { Upload } from "@inventory/catalog-domain/Upload/Upload.aggregate"
+import * as UploadBegun from "@inventory/catalog-domain/Upload/events/UploadBegun.event"
+import * as UploadFinished from "@inventory/catalog-domain/Upload/events/UploadFinished.event"
 
 import { CatalogHandlersAnyone, EveryoneStillIn } from "./session.ts"
 
@@ -94,6 +97,9 @@ const table = StagedTable.make({
 const columns = O.getOrThrow(
   ColumnsText.encodeOption(fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.None.make({ field }))))
 )
+// The upload the import is staged from, begun by `ana`: it has the import's id.
+const upload = Upload.ref(importId)
+const uploadBegun = UploadBegun.Event.make({ organizationId: "org_prairie", by: "ana", rows: 3, pieces: 1 })
 const stage = StageImport.Command.make({ importId, fileName: "items.csv", rows: 3, columns })
 const staged = ImportStaged.Event.make({
   organizationId: "org_prairie",
@@ -176,7 +182,9 @@ it.effect(
     waiting(
       Story.clock("2026-12-15T09:00:00.000Z"),
       Story.provide(CurrentActor, ana),
+      Story.given(upload, uploadBegun),
       Story.when(stage),
+      Story.then(upload, UploadFinished.Event.make({ by: "ana" })),
       Story.then(life, staged),
       Story.when(press),
       Story.then(life, asked(1)),

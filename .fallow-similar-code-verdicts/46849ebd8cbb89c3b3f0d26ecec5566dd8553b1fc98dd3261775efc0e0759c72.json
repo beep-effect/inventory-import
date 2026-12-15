@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:46849ebd8cbb89c3b3f0d26ecec5566dd8553b1fc98dd3261775efc0e0759c72",
+  "review_key": "similar-code:review:v1:7334477e8f46d553806ec9c12c619c03be2c3db21a9636c1fec9fe8a7b51fc9a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The corpus limitOf floors a requested limit and clamps it between one and the documents available, so a query always ranks at least one document; the tools limitOf hands the requested count to A.take unchanged, where a count past the end keeps every item and zero or less keeps none. Sharing either would change what one of the two callers returns."
+}

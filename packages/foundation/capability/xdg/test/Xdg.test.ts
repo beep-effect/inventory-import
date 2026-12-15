@@ -19,11 +19,11 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
+import { providedBy } from "@beep/layer-tests/ProvidedBy"
 import { UnknownValue } from "@beep/schema/Wire"
 import { Xdg, XdgEnvError, XdgPaths, XdgPlatform } from "@beep/xdg/Xdg"
 
 import { FixtureFailure } from "./support/causes.ts"
-import { providedBy } from "./support/layers.ts"
 
 const quoted = (text: string): string =>
   Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(text), identity)

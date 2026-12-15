@@ -417,7 +417,7 @@ packages/usage/          The usage context (the day's model calls), as two packa
                         allowance as a model of `@alchemy.run/domain`: its aggregate, view, Apis, proof, stories and
                         mutants, hosted by apps/model).
 packages/agent-briefings/host/  @inventory/agent-briefings-host, the local stdio MCP process for enrolled Witness readers.
-packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d1, better-auth, openrouter, duckdb, agent-record-ingest, quickbooks-online). The kernel
+packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d1, better-auth, openrouter, duckdb, agent-record-ingest, quickbooks-online, commands, exiftool, github, libpff, n3, wink, nlp-mcp). The kernel
                         also holds the ERP vocabulary (`Terms.vocab.ts`: the one place a term's facts are written) and
                         the typed helpers a record is marked with (`Terms.rules.ts`, `@inventory/kernel/TermsPointer`).
 packages/ontology/       @inventory/ontology: what is made from the vocabulary and what checks it. The projector and the
@@ -471,7 +471,11 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         the sole explicit compiler claim for approved library typing gaps; `@beep/test-throw`
                         (testing/) the sole `throw`, for a test double that fails as the platform does, and
                         `@beep/import-graph` (testing/) the import graph a package's boundary test reads. And
-                        `@beep/memory-file-system` (testing/) the in-memory FileSystem tests seed and fault. And
+                        `@beep/memory-file-system` (testing/) the in-memory FileSystem tests seed and fault,
+                        `@beep/schema-tests` (testing/) the schema round-trip property (`roundTrips`) and a
+                        deliberately ill-typed value (`deliberatelyInvalid`), `@beep/span-tests` (testing/) the
+                        recording tracer a span test reads each written attribute from, and `@beep/layer-tests`
+                        (testing/) `providedBy`, which runs a test program over one fresh build of a layer. And
                         @beep/identity (modeling/identity) supplies each package’s composer (docs/standards/identity.md). And
                         `@beep/browser` (browser/browser): the browser's APIs as calls that answer an Option or an
                         Effect, the page's one runtime and `perKey` (goals/ui-grammar, step 7); every family may
@@ -555,6 +559,7 @@ A technique that reads the same in another product fails the test. It goes to a 
 | `packages/foundation/modeling/` | Schemas and helpers that have no behavior at run time. | `@beep/schema`, `@beep/csv`, `@beep/identity`, `@beep/kit-description` |
 | `packages/foundation/browser/` | The browser's APIs, read once and answered as an Option or an Effect, and what every package that runs in the browser shares. | `@beep/browser` |
 | `packages/foundation/capability/` | A technical capability that has behavior at run time. It has no product semantics, it wraps no external engine, and two or more named packages import it. It may run in any runtime; one that uses Node is never imported by Worker or browser code ([decision](../explorations/ideal-architecture/decisions/2026-12-09-a-capability-package-may-run-anywhere-node-ones-stay-out-of-the-worker.md)). | `@beep/same-origin` |
+| `packages/foundation/testing/` | What the tests and test doubles of several packages share. | `@beep/import-graph`, `@beep/layer-tests`, `@beep/memory-file-system`, `@beep/schema-tests`, `@beep/span-tests` |
 | `packages/tooling/tool/doc-model/` | Documentation records consumed by the extractor and the reference site. | `DocModel.schema.ts` |
 | `packages/agent-briefings/host/` | A local MCP host process launched by the agent-record CLI. | `Witness.mcp.ts` |
 | `packages/drivers/` | An external engine, SDK or service. | `@beep/d1`, `@beep/duckdb` (the Witness tables), `@beep/agent-record-ingest` (the R2 ingest Worker), `@beep/quickbooks-online` (Intuit QuickBooks Online Accounting API v3 driver) |

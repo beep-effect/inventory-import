@@ -746,6 +746,10 @@ test(
       fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.None.make({ field })))
     )
     const server = yield* CatalogServerApi.clientHttp(`${model}${HostedModel.serverPath("catalog")}`)
+    yield* server.BeginUpload(
+      { uploadId: importId, rows: 3, pieces: 1 },
+      { headers: { cookie }, consistency: "strong" }
+    )
     const receipt = yield* server.StageImport(
       { importId, fileName: "catalog-host.csv", rows: 3, columns },
       { headers: { cookie }, consistency: "strong" }
@@ -866,6 +870,10 @@ test(
       fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.None.make({ field })))
     )
     const server = yield* CatalogServerApi.clientHttp(`${model}${HostedModel.serverPath("catalog")}`)
+    yield* server.BeginUpload(
+      { uploadId: importId, rows: 3, pieces: 1 },
+      { headers: { cookie }, consistency: "strong" }
+    )
     yield* server.StageImport(
       { importId, fileName: "watch-catalog.csv", rows: 3, columns },
       { headers: { cookie }, consistency: "strong" }

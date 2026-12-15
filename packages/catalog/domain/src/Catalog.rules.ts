@@ -1,13 +1,13 @@
 /**
- * The rules of the catalog's model: its two relations, its invariants over every instance at once, and one
- * `sometimes` rule per command. Each is written as it was in `Catalog.model.ts`, with its type on its name: the lock
+ * The rules of the catalog's model: its three relations, its invariants over every instance at once, the one rule of
+ * where every sequence ends up, and one `sometimes` rule per command. Each is written as it was in `Catalog.model.ts`, with its type on its name: the lock
  * keeps a rule's text, and this is that text.
  *
  * **Details**
  *
- * A relation is proved, so the two relations call nothing. The invariants and the `sometimes` rules are searched,
- * never proved: Verify runs them as they are written and does not read their code, so they may call the helpers
- * below.
+ * A relation is proved, so the three relations call nothing. The invariants, the `eventually` rule and the `sometimes`
+ * rules are searched, never proved: Verify runs them as they are written and does not read their code, so they may
+ * call the helpers below.
  *
  * @packageDocumentation
  */
@@ -24,6 +24,8 @@ import { ImportEvent } from "./Import/events/ImportEvent.union.ts"
 import { ItemEvent } from "./Item/events/ItemEvent.union.ts"
 import * as RowState from "./Row/Row.state.ts"
 import { RowEvent } from "./Row/events/RowEvent.union.ts"
+import * as UploadState from "./Upload/Upload.state.ts"
+import { UploadEvent } from "./Upload/events/UploadEvent.union.ts"
 import { ActStanding } from "./values/ActStanding.value.ts"
 
 /** One instance as a rule sees it: its name and what it holds. */
@@ -65,6 +67,12 @@ type ImportAndRow = { readonly life: Held<ImportState.State>; readonly row: Held
 /** A relation of an import and one act on a group of its rows. */
 type ImportAndGroup = { readonly life: Held<ImportState.State>; readonly group: Held<GroupState.State> }
 
+/** A relation of an upload and an import: the import an upload becomes has the upload's id. */
+type UploadAndImport = { readonly upload: Held<UploadState.State>; readonly life: Held<ImportState.State> }
+
+/** The uploads, as a rule over every instance sees them. */
+type Uploads = { readonly Upload: ReadonlyArray<Held<UploadState.State>> }
+
 /** A model invariant over the instances of `Over`. */
 type Invariant<Over> = (all: Over) => boolean
 
@@ -74,6 +82,7 @@ type Sometimes = (all: {
   readonly Row: ReadonlyArray<Recorded<RowEvent>>
   readonly Group: ReadonlyArray<Recorded<GroupEvent>>
   readonly Item: ReadonlyArray<Recorded<ItemEvent>>
+  readonly Upload: ReadonlyArray<Recorded<UploadEvent>>
 }) => boolean
 
 /** Whether a row's state is one an act has reached. */
@@ -195,6 +204,17 @@ export const AGroupBelongsToItsImportsOrganization: (on: ImportAndGroup) => bool
   || group.state.importId !== life.id
   || (!ImportState.guards.Unstaged(life.state) && group.state.organizationId === life.state.organizationId)
 
+/**
+ * An import that was staged is of the organization its upload was begun in: an upload's id is the id its import has,
+ * and no import is staged without the upload it came from.
+ *
+ * @category properties
+ */
+export const AnImportIsOfItsUploadsOrganization: (on: UploadAndImport) => boolean = ({ upload, life }) =>
+  upload.id !== life.id
+  || ImportState.guards.Unstaged(life.state)
+  || (!UploadState.guards.Unbegun(upload.state) && upload.state.organizationId === life.state.organizationId)
+
 // Invariants: searched over short sequences, never proved.
 
 /**
@@ -297,6 +317,17 @@ export const NoGroupActIsLaterThanTheImportsLast: Invariant<GroupsAndImports> = 
       group.change <= life.lastGroup
       && (ActStanding.guards.InForce(group.standing) || group.standing.at <= life.lastGroup)
   )
+
+// Where every sequence ends up, once nothing is left to react and every scheduled command has come due: searched,
+// never proved.
+
+/**
+ * Every upload ends: once its deadline has come, none is still on its way.
+ *
+ * @category properties
+ */
+export const EveryUploadEnds: Invariant<Uploads> = (all) =>
+  A.every(all.Upload, (upload) => !UploadState.guards.Uploading(upload.state))
 
 // Each command can be taken: some sequence of commands, from a model with nothing in it, records its event. A change
 // that made the model refuse a command shows here as "never reached". It is a search, and it says nothing of any other
@@ -427,3 +458,24 @@ export const AnItemCanBeRemoved: Sometimes = (all) => recorded(all.Item, ItemEve
  * @category properties
  */
 export const AnItemCanBeEdited: Sometimes = (all) => recorded(all.Item, ItemEvent.guards.ItemEdited)
+
+/**
+ * An upload can be begun.
+ *
+ * @category properties
+ */
+export const AnUploadCanBeBegun: Sometimes = (all) => recorded(all.Upload, UploadEvent.guards.UploadBegun)
+
+/**
+ * An upload can be cancelled.
+ *
+ * @category properties
+ */
+export const AnUploadCanBeDiscarded: Sometimes = (all) => recorded(all.Upload, UploadEvent.guards.UploadDiscarded)
+
+/**
+ * An upload can end at its deadline.
+ *
+ * @category properties
+ */
+export const AnUploadCanExpire: Sometimes = (all) => recorded(all.Upload, UploadEvent.guards.UploadExpired)

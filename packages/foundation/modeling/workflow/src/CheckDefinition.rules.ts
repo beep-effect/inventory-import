@@ -8,7 +8,7 @@
  */
 
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
@@ -28,41 +28,38 @@ import {
 import type { Transition, WorkflowDefinition } from "./WorkflowDefinition.schema.ts"
 
 const knownNames = (definition: WorkflowDefinition): HashSet.HashSet<string> =>
-  A.reduce(definition.states, HashSet.empty<string>(), (names, state) =>
-    HashSet.has(names, state.name) ? names : HashSet.add(names, state.name)
+  pipe(
+    definition.states,
+    A.map((state) => state.name),
+    HashSet.fromIterable
   )
 
-const reachableFrom: {
-  (
-    initial: string,
-    known: HashSet.HashSet<string>
-  ): (transitions: ReadonlyArray<Pick<Transition, "from" | "to">>) => HashSet.HashSet<string>
-  (
-    transitions: ReadonlyArray<Pick<Transition, "from" | "to">>,
-    initial: string,
-    known: HashSet.HashSet<string>
-  ): HashSet.HashSet<string>
-} = dual(
-  3,
-  (
-    transitions: ReadonlyArray<Pick<Transition, "from" | "to">>,
-    initial: string,
-    known: HashSet.HashSet<string>
-  ): HashSet.HashSet<string> => {
-    if (!HashSet.has(known, initial)) return HashSet.empty()
-    const queue = [initial]
-    let seen = HashSet.make(initial)
-    for (const current of queue) {
-      for (const transition of transitions) {
-        if (transition.from !== current || !HashSet.has(known, transition.to) || HashSet.has(seen, transition.to))
-          continue
-        seen = HashSet.add(seen, transition.to)
-        queue.push(transition.to)
-      }
+/** An ending state is reachable itself, but the reducer refuses every event offered there. */
+const reachableFrom = (definition: WorkflowDefinition): HashSet.HashSet<string> => {
+  const { initial, transitions } = definition
+  const known = knownNames(definition)
+  const endings = pipe(
+    definition.states,
+    A.filter((state) => state.ending),
+    A.map((state) => state.name),
+    HashSet.fromIterable
+  )
+  if (!HashSet.has(known, initial)) return HashSet.empty()
+  const traversable = A.filter(
+    transitions,
+    (transition) => !HashSet.has(endings, transition.from) && HashSet.has(known, transition.to)
+  )
+  const queue = [initial]
+  let seen = HashSet.make(initial)
+  for (const current of queue) {
+    for (const transition of traversable) {
+      if (transition.from !== current || HashSet.has(seen, transition.to)) continue
+      seen = HashSet.add(seen, transition.to)
+      queue.push(transition.to)
     }
-    return seen
   }
-)
+  return seen
+}
 
 const nextCount: {
   (event: string): (events: MutableHashMap.MutableHashMap<string, number>) => number
@@ -148,15 +145,14 @@ const missingEnding = (definition: WorkflowDefinition): ReadonlyArray<Definition
 
 /** Each state the start cannot reach, said once. */
 const unreachableStates = (definition: WorkflowDefinition): ReadonlyArray<DefinitionProblem> => {
-  const problems: Array<DefinitionProblem> = []
-  const reached = reachableFrom(definition.transitions, definition.initial, knownNames(definition))
-  const reported = MutableHashSet.empty<string>()
-  for (const state of definition.states) {
-    if (HashSet.has(reached, state.name) || MutableHashSet.has(reported, state.name)) continue
-    MutableHashSet.add(reported, state.name)
-    problems.push(UnreachableState.make({ name: state.name }))
-  }
-  return problems
+  const reached = reachableFrom(definition)
+  return pipe(
+    definition.states,
+    A.map((state) => state.name),
+    A.dedupe,
+    A.filter((name) => !HashSet.has(reached, name)),
+    A.map((name) => UnreachableState.make({ name }))
+  )
 }
 
 /** Each guard or action a transition names that the catalogue does not hold, in the order they are named. */
@@ -179,7 +175,7 @@ const unknownOf = (offered: {
  *
  * Repeated state names come first, then an unknown start, then each transition's unknown ends and a repeated state
  * and event, then a missing ending state, then each unreachable state, then each unknown guard and each unknown
- * action. An ending state that cannot be reached is unreachable, and is not also reported as a missing ending.
+ * action. Reachability stops at ending states. An unreachable ending state still counts as an ending.
  *
  * @category getters
  */

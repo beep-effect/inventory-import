@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f0c9a9c04253e4e26a8ac8ddc30918600f3f8050b3bc958b94d1c9e26590d5df",
+  "review_key": "similar-code:review:v1:dde4bd6f4b3a03ae7af0afcf377cb5371631155e41b5555cc7b75468e517a464",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "decodeResultOf is a test helper decoding into a Result; decodeInputSync is the vendored Fn schema's own synchronous input decoder that throws on a bad input inside a function schema. A test probe and a library internal of another package."
+}

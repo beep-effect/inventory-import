@@ -22,6 +22,7 @@
     "./FileName": "./src/FileName.ts",
     "./FilePath": "./src/FilePath/index.ts",
     "./FileType": "./src/FileType.schema.ts",
+    "./Fn": "./src/Fn/index.ts",
     "./IeeeNumber": "./src/IeeeNumber.ts",
     "./LiteralKit": "./src/LiteralKit/index.ts",
     "./LocalDate": "./src/LocalDate/index.ts",
@@ -29,6 +30,7 @@
     "./OpenApiDocument": "./test/support/openApiDocument.ts",
     "./PatternOntology": "./src/PatternOntology/index.ts",
     "./PosixPath": "./src/PosixPath.ts",
+    "./SafeRemoteHost": "./src/SafeRemoteHost.ts",
     "./SchemaUtils": "./src/SchemaUtils/index.ts",
     "./SchemaUtils/collectAnnotationsAt": "./src/SchemaUtils/collectAnnotationsAt.ts",
     "./SchemaUtils/defectDiagnostics": "./src/SchemaUtils/defectDiagnostics.ts",
@@ -57,6 +59,7 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/unsafe-assert": "workspace:*",
     "@beep/utils": "workspace:*",
     "effect": "catalog:",
     "mime-db": "catalog:"

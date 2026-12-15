@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:38ff00423b73f03342fa16a3894cfec502fcd45e31ef8bb8d01a9f956ecd173e",
+  "review_key": "similar-code:review:v1:6c4cb26884ac7f2d7b1e9183fb904229de8792ce45f510f5ffe20fd8e7733c16",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "issueDecodeCases checks that get and list report a malformed issue in the decode channel; commentDecodeCases checks commentOnce's listed and created phases and counts the replies it used. Different operations and different assertions."
+}

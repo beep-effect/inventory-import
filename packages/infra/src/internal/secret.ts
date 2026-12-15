@@ -18,7 +18,7 @@ import { $I } from "./identity.ts"
  *
  * Secret text with at least one non-whitespace character; its bytes are never trimmed.
  *
- * The text of a nonblank secret.
+ *
  *
  * @category models
  */

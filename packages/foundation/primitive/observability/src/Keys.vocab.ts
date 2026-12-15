@@ -94,6 +94,11 @@ export const SpanKey = LiteralKit([
   "app.nlp.operation",
   "app.nlp.cache",
   "app.nlp.fallback",
+  // A file read as a stream of lines: the length of its path, how many lines or records it gave and its size in bytes,
+  // each a number, never the path or the text.
+  "app.stream.path_length",
+  "app.stream.count",
+  "app.stream.size_bytes",
   // An attributed operation run: its activity id, the operation term it ran, how many entities it used and
   // generated, and how it ended.
   "app.activity.id",

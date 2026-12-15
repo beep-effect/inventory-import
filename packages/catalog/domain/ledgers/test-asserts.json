@@ -1,5 +1,4 @@
 {
-  "packages/catalog/domain/test/AbandonedUploads.test.ts": 2,
   "packages/catalog/domain/test/BoundaryDefaults.test.ts": 2,
   "packages/catalog/domain/test/ConfirmDigest.property.test.ts": 2,
   "packages/catalog/domain/test/Endpoints.test.ts": 9,

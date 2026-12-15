@@ -17,6 +17,7 @@ import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Argument from "effect/cli/Argument"
@@ -61,7 +62,7 @@ import { mergeLinks } from "./MergeLinks.task.ts"
 import { outcomeRates } from "./OutcomeRates.task.ts"
 import { sweep } from "./Outcomes.task.ts"
 import { rebuild } from "./Rebuild.task.ts"
-import { cutLines, replayCandidates } from "./ReplayCut.task.ts"
+import { cutLines, replayCandidates, weeklyReplayCandidates } from "./ReplayCut.task.ts"
 import { repositorySessions } from "./RepositorySessions.task.ts"
 import { scheduleCommand } from "./Schedule.command.ts"
 import { publishSharedRebuild, sharedRebuild } from "./SharedRebuild.task.ts"
@@ -559,10 +560,11 @@ const weeklyLoopCommand = Command.make(
     const occupied = yield* loopOpenRefusal({ cwd: path.resolve("."), target: repository })
     if (O.isSome(occupied)) return yield* Console.log(occupied.value)
     const store = yield* openLoopStore({ enrollment: input.enrollment, worker: args.worker })
-    yield* store
+    const stored = yield* store
       .keys(repository)
       .pipe(Effect.mapError(() => TransferStopped.make({ reason: "The Worker did not verify the loop credential." })))
-    const cut = yield* replayCandidates(input).pipe(Effect.provideService(CandidateStore, store))
+    const cut = yield* weeklyReplayCandidates({ ...input, stored }).pipe(Effect.provideService(CandidateStore, store))
+    if (P.isString(cut)) return yield* Console.log(cut)
     yield* Effect.forEach(cutLines(cut), Console.log, { discard: true, concurrency: 1 })
     const record = { data: input.data, repository, store }
     const { sessions, candidates } = yield* readLoopRecord(record)

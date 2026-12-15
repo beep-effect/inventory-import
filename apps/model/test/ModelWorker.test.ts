@@ -40,6 +40,7 @@ import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
+import { NotUploading } from "@inventory/catalog-domain/Upload/Upload.rejection"
 import { UserId } from "@inventory/kernel/Ids"
 import type { ApiSegment } from "@inventory/model-app/HostedModel"
 import { HostedModel, addressedMemberHeader } from "@inventory/model-app/HostedModel"
@@ -191,6 +192,8 @@ describe("the Apis at each hosted model's two addresses", () => {
     expect(tags(declared.usage.server)).toEqual(["TakeCall"])
     // And for the catalog: what the server sends after reading what is stored, none of it a member's.
     expect(tags(declared.catalog.server)).toEqual([
+      "BeginUpload",
+      "DiscardUpload",
       "StageImport",
       "ConfirmImport",
       "MarkItemsWritten",
@@ -332,7 +335,12 @@ describe("the model's Worker", () => {
       "stages an import at the catalog's server address, and a member reads its status at the catalog's member address",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Domain.ConsistencyTimeout | ImportStatusReadError | StageImport.AlreadyStaged | S.SchemaError | CommandIdReused,
+        | Domain.ConsistencyTimeout
+        | ImportStatusReadError
+        | StageImport.AlreadyStaged
+        | NotUploading
+        | S.SchemaError
+        | CommandIdReused,
         RpcMiddleware.ForClient<Session> | HostedModels | Scope.Scope
       > {
         const client = yield* binding
@@ -343,6 +351,7 @@ describe("the model's Worker", () => {
           Effect.provideService(HttpClient.HttpClient, client)
         )
         const input = yield* stageRequest(anasImport)
+        yield* server.BeginUpload({ uploadId: input.importId, rows: 3, pieces: 1 }, as(ana)).pipe(Effect.orDie)
         const staged = yield* server.StageImport(input, as(ana))
         const read = yield* member.ImportStatus.get(anasImport, { ...as(ana), atLeast: [staged] })
         expect(read).toMatchObject({ status: "Open", organizationId: ana.organizationId, rows: 3, changes: 0 })
@@ -359,7 +368,12 @@ describe("the model's Worker", () => {
       "stages nothing when StageImport is sent to the catalog's member address, whose Api does not serve it",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Domain.ConsistencyTimeout | ImportStatusReadError | StageImport.AlreadyStaged | S.SchemaError | CommandIdReused,
+        | Domain.ConsistencyTimeout
+        | ImportStatusReadError
+        | StageImport.AlreadyStaged
+        | NotUploading
+        | S.SchemaError
+        | CommandIdReused,
         RpcMiddleware.ForClient<Session> | HostedModels | Scope.Scope
       > {
         const client = yield* binding
@@ -379,6 +393,7 @@ describe("the model's Worker", () => {
         const server = yield* CatalogServerApi.clientHttp(at(catalogServer)).pipe(
           Effect.provideService(HttpClient.HttpClient, client)
         )
+        yield* server.BeginUpload({ uploadId: input.importId, rows: 3, pieces: 1 }, actor).pipe(Effect.orDie)
         const staged = yield* server.StageImport(input, actor)
         const updated = yield* member.ImportStatus.get(misroutedImport, { ...actor, atLeast: [staged] })
         expect(updated).toMatchObject({ status: "Open", organizationId: ana.organizationId, rows: 3 })

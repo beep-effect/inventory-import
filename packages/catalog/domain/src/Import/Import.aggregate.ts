@@ -5,9 +5,10 @@
  * rows is one change, recorded with the group's own instance; the import holds its number as the last group act, and
  * the number of the last group still in force, the only one that may be taken back ("Only the last group act"). Rows
  * and groups are not here: each decided row is its own instance (`Row`), each group act its own (`Group`), and the four
- * decisions record an act on the import and on one of them, or on neither. The one thing not to break: a rule is one
- * comparison. The prover takes both sides of every `&&`, `||` and `?:` it cannot settle, in the code and in every rule
- * a decision reads, and past 4,096 paths it proves nothing.
+ * decisions record an act on the import and on one of them, or on neither. The import does not decide its own
+ * staging: the staging decision records `ImportStaged` on it, in one write with the finish of its upload. The one
+ * thing not to break: a rule is one comparison. The prover takes both sides of every `&&`, `||` and `?:` it cannot
+ * settle, in the code and in every rule a decision reads, and past 4,096 paths it proves nothing.
  *
  * **Details**
  *
@@ -71,7 +72,6 @@ import * as MatchColumn from "./commands/MatchColumn.command.ts"
 import * as RecordSuggestion from "./commands/RecordSuggestion.command.ts"
 import * as RemoveImport from "./commands/RemoveImport.command.ts"
 import * as ReopenImport from "./commands/ReopenImport.command.ts"
-import * as StageImport from "./commands/StageImport.command.ts"
 import * as TakeBackImport from "./commands/TakeBackImport.command.ts"
 import * as ActCounted from "./events/ActCounted.event.ts"
 import * as ColumnMatched from "./events/ColumnMatched.event.ts"
@@ -146,7 +146,6 @@ export class Import extends Domain.Aggregate(
       ADeadlineEndsOnlyThePassItWasSetFor
     },
     commands: [
-      StageImport.Command,
       MatchColumn.Command,
       RecordSuggestion.Command,
       EndSuggestionPass.Command,
@@ -159,11 +158,10 @@ export class Import extends Domain.Aggregate(
       ReopenImport.Command,
       RemoveImport.Command
     ],
-    events: [ActCounted.Event, GroupCounted.Event],
+    events: [ImportStaged.Event, ActCounted.Event, GroupCounted.Event],
     keyOf: (cmd) => cmd.importId,
     reply: { AuthorizeConfirmPlanExpiry: AuthorizeConfirmPlanExpiry.reply },
     decide: {
-      StageImport: StageImport.decide,
       MatchColumn: MatchColumn.decide,
       RecordSuggestion: RecordSuggestion.decide,
       EndSuggestionPass: EndSuggestionPass.decide,

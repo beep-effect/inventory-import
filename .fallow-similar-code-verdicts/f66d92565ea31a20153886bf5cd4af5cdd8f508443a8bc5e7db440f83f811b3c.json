@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f66d92565ea31a20153886bf5cd4af5cdd8f508443a8bc5e7db440f83f811b3c",
+  "review_key": "similar-code:review:v1:79178789738658b9540274d6de3fcaed35174b916918dd994ea0fc80710dceb6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Vendored kit: isInternalIpv4 tests a dotted IPv4 host against the loopback, link-local and private prefixes; isInternalHost also refuses localhost names and IPv6 loopback, link-local and unique-local forms, and calls isInternalIpv4 on the host and on an IPv4 mapped in IPv6."
+}

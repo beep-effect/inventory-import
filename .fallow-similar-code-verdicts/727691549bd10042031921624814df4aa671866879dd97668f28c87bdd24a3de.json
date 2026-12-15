@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:727691549bd10042031921624814df4aa671866879dd97668f28c87bdd24a3de",
+  "review_key": "similar-code:review:v1:3af881f31b22cf2a86fc5fcc5592d5322d1e5a01d5f20957b46e3ea52b541a8c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "rawAt finds a beep QA tag's raw value by its exact XMP-beepQA key; rawTextAt reads that value as text through textOf. A lookup and a reading built on it."
+}

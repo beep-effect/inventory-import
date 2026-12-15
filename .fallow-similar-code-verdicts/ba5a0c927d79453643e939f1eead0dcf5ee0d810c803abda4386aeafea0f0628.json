@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ba5a0c927d79453643e939f1eead0dcf5ee0d810c803abda4386aeafea0f0628",
+  "review_key": "similar-code:review:v1:0847f4b151a5b065e1b34189aab5ad647e6836a656ee9bc1000864e14bdaa027",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "codeProfile handles non-reaches rules and validates subject workspaces before delegating JobRule.Reaches jobs with taskSpecs to reachesByTaskSpecs, which evaluates declared-input closures."
+}
