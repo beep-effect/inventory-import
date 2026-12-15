@@ -24,8 +24,6 @@ import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare"
@@ -34,7 +32,6 @@ import * as Alchemy from "alchemy"
 import * as Output from "alchemy/Output"
 import * as Secrets from "alchemy/Secrets"
 
-import { withStatics } from "@beep/schema/SchemaUtils"
 import * as O from "@beep/utils/Option"
 
 import ModelWorker, {
@@ -52,7 +49,6 @@ import { opEnvReferences } from "./OpReferences.stack.ts"
 import {
   AuthAccessPlan,
   AuthIntegrationStageName,
-  Hostname,
   PlanSource,
   StagePlan,
   StagingAuthStore,
@@ -82,6 +78,7 @@ import {
   trialEmail,
   trialResend
 } from "./internal/authIntegration.ts"
+import { stripeTrialProviders, stripeTrialRun, trialStripe } from "./internal/authTrialStripe.ts"
 import { exactTrueOf, inWorkflow, refusalsAsConfig, secretOf, signUpListOf, textOf } from "./internal/deployment.ts"
 import { $I } from "./internal/identity.ts"
 import {
@@ -92,14 +89,7 @@ import {
 } from "./internal/staging.ts"
 import { stagingAuthNeonOrgVariable, stagingAuthStore, stagingAuthStorePhase } from "./internal/stagingAuthStore.ts"
 
-const DocumentationHostname = Hostname.pipe(
-  S.check(
-    S.makeFilter((name) => Str.endsWith(".beep-effect.com")(name) && name !== "inventory.beep-effect.com", {
-      expected: "DOCS_PUBLIC_HOSTNAME to be an available subdomain of beep-effect.com"
-    })
-  ),
-  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
-)
+const stagingDocsWorker = "inventory-docs-staging"
 
 /**
  * The primary and fallback models for deployed stages. The local Worker configuration uses the same pair.
@@ -194,7 +184,7 @@ export const LinkedWorktree = Context.Reference<O.Option<string>>($I.id("LinkedW
   defaultValue: () => O.none()
 })
 
-/** The providers needed by the access and email trials for this stage. */
+/** The providers needed by the access, email and billing trials for this stage. */
 const trialResources = Effect.gen(function* () {
   const plan = yield* InfraStage
   const inbox = StagePlan.guards.AuthIntegration(plan)
@@ -204,7 +194,8 @@ const trialResources = Effect.gen(function* () {
   const trial = accessOnly || inbox ? yield* Effect.asSome(authIntegration) : O.none()
   // The integration stage on workers.dev turns on its own two switches: the Turnstile test keys and the plugin routes.
   const switches = O.isSome(resend)
-  return { resend, switches, email, accessOnly, trial }
+  const stripe = switches ? yield* trialStripe : O.none()
+  return { resend, switches, email, accessOnly, trial, stripe }
 })
 
 /**
@@ -295,6 +286,9 @@ const checkoutWebsite = Effect.fn("Inventory.checkoutWebsite")(function* (settin
 const previewFeedback = (plan: StagePlan) =>
   StagePlan.guards.Preview(plan) || StagePlan.guards.AuthIntegration(plan) ? { mode: "qa-preview" } : {}
 
+/** A Worker upload replaces the dashboard CPU limit. Keep the verified staging budget on every Website upload. */
+const websiteLimits = (plan: StagePlan) => (StagePlan.guards.Staging(plan) ? { limits: { cpuMs: 30_000 } } : {})
+
 /** How the two Workers run and which local settings and collector they share. */
 const workerSettings = Effect.gen(function* () {
   const plan = yield* InfraStage
@@ -354,7 +348,7 @@ export const inventory = Effect.gen(function* () {
   const path = yield* Path.Path
   const app = path.resolve(import.meta.dirname, "../../../apps/inventory")
 
-  const { resend, switches, email, accessOnly, trial } = yield* trialResources
+  const { resend, switches, email, accessOnly, trial, stripe } = yield* trialResources
   const integration = integrationSite(switches)
   const standing = yield* standingAuthStore
 
@@ -478,6 +472,12 @@ export const inventory = Effect.gen(function* () {
         secret: signInSecret,
         receiptKey,
         secureCookies: site.secureCookies,
+        // The model Worker runs the suggestion pass, so it is given the model the site is given.
+        ai: {
+          model: modelIds.AI_MODEL,
+          fallbackModels: modelIds.AI_FALLBACK_MODELS,
+          ...O.getSomesStruct({ key: modelKey })
+        },
         ...O.getSomesStruct({
           authDatabase: trial.pipe(
             O.map(({ connection }) => connection),
@@ -500,6 +500,7 @@ export const inventory = Effect.gen(function* () {
   const websiteName = O.orElse(integration.pinnedName, () => named("website"))
   const history = yield* previewHistory
   const websiteProps = {
+    ...websiteLimits(plan),
     ...O.match(websiteName, { onNone: () => ({}), onSome: (name) => ({ name }) }),
     // Written out: `enable_request_signal` exposes client disconnects through `Request.signal`. Better Auth's password hashing needs `nodejs_compat`, and Alchemy does not add it for this date.
     compatibility: { date: "2026-11-01", flags: ["nodejs_compat" as const, "enable_request_signal" as const] },
@@ -580,6 +581,7 @@ export const inventory = Effect.gen(function* () {
       }),
       // decision: 2026-12-09-integration-stage-test-keys-and-routes
       ...integration.bindings,
+      ...O.match(stripe, { onNone: () => ({}), onSome: ({ bindings }) => bindings }),
       BETTER_AUTH_SECRET: signInSecret,
       ...googleEnv,
       ...microsoftEnv,
@@ -628,32 +630,27 @@ export const inventory = Effect.gen(function* () {
 
   yield* httpsRedirect
 
-  const docsHost = StagePlan.guards.Staging(plan) ? yield* textOf("DOCS_PUBLIC_HOSTNAME") : O.none()
-  const docs = yield* docsHost.pipe(
-    O.map((hostname) =>
-      DocumentationHostname.decodeEffect(hostname).pipe(
-        Effect.flatMap((domain) =>
-          Cloudflare.Website.StaticSite("Documentation", {
-            cwd: path.resolve(import.meta.dirname, "../../.."),
-            command: "bun run --cwd apps/docs build",
-            outdir: "apps/docs/dist",
-            compatibility: { date: "2026-11-01" },
-            assets: { htmlHandling: "auto-trailing-slash", notFoundHandling: "none" },
-            workersDev: false,
-            domain: { name: domain, zoneName: "beep-effect.com" },
-            env: { DOCS_PUBLIC_HOSTNAME: domain }
-          })
-        )
+  const docs = staging
+    ? yield* Effect.asSome(
+        Cloudflare.Website.StaticSite("Documentation", {
+          name: stagingDocsWorker,
+          cwd: path.resolve(import.meta.dirname, "../../.."),
+          command: "bun run --cwd apps/docs build",
+          outdir: "apps/docs/dist",
+          compatibility: { date: "2026-11-01" },
+          assets: { htmlHandling: "auto-trailing-slash", notFoundHandling: "none" },
+          workersDev: true,
+          env: { DOCS_WORKERS_DEV_HOSTNAME: `${stagingDocsWorker}.inventory-import-staging.workers.dev` }
+        })
       )
-    ),
-    Effect.transposeOption
-  )
+    : O.none()
 
   return {
     stage: plan.stage,
     url: website.url,
     ...O.match(docs, { onNone: () => ({}), onSome: ({ url }) => ({ docs: url }) }),
     ...integration.outputs,
+    ...O.match(stripe, { onNone: () => ({}), onSome: ({ outputs }) => outputs }),
     ...O.match(trial, {
       onNone: () => ({}),
       onSome: ({ branch, project, connection }) => ({
@@ -723,10 +720,14 @@ export const stackProviders = Layer.mergeAll(Cloudflare.providers(), DomainCloud
         Effect.match({ onFailure: () => true, onSuccess: (phase) => !StagingAuthStore.is.D1(phase) })
       )
       const standing = StagingStageName.is(stage) && declared
-      return AuthIntegrationStageName.is(stage) || AuthAccessPlan.isStage(stage) || standing
-        ? Neon.providers()
-        : Layer.empty
-    }).pipe(Layer.unwrap)
+      const integration = AuthIntegrationStageName.is(stage)
+      const stripe = integration ? yield* stripeTrialRun : O.none()
+      const neon = integration || AuthAccessPlan.isStage(stage) || standing
+      return Layer.mergeAll(
+        neon ? Neon.providers() : Layer.empty,
+        O.isSome(stripe) ? stripeTrialProviders : Layer.empty
+      )
+    }).pipe(Layer.unwrap, Layer.orDie)
   )
 )
 

@@ -33,18 +33,20 @@ layer(NodeServices.layer)("Import", (it) => {
       // The report always ends on the event the import leaves to the decisions: that is said below, not a failure.
       const said = whatBroke(Str.replace(/✗ Import folds [^\n]*\n[^\n]*\n/, "")(Prove.render(report)))
       expect(aggregateFailures(report), said).toEqual([])
-      // The 30 rules of a step, and past 4,096 paths the prover proves nothing: a check that adds paths shows here
+      // The 32 rules of a step, and past 4,096 paths the prover proves nothing: a check that adds paths shows here
       // first. The item-writing check doubles TakeBackImport from 39 paths to 78; recording a take-back's walk
       // (`MarkItemsTakenBack`, catalog-22) is 78 of its own, and waiting for that walk takes ReopenImport from 50 to 58.
       // ConfirmImport is 94 with both its later checks: the walk's wait and the fenced plan (`ConfirmPlanExpired`).
       // MatchColumn has 50 paths: every press carries the actor's name, so none branches on a name or none.
-      expect(report.transitions.length, said).toBe(30)
+      expect(report.transitions.length, said).toBe(32)
       expect(
         A.map(report.commands, (command) => `${command.command} ${command.paths}`),
         said
       ).toEqual([
         "MatchColumn 50",
-        "RecordSuggestion 114",
+        "RecordSuggestion 126",
+        "EndSuggestionPass 50",
+        "ExpireSuggestionPass 22",
         "ConfirmImport 94",
         "MarkItemsWritten 62",
         "AuthorizeConfirmPlanExpiry 94",

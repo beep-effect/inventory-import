@@ -15,7 +15,7 @@ All of them come from the same commit because one `node_modules` holds one `alch
 ## What is here
 
 <!-- pin:start (written by `beep vendor alchemy repin` from sources.json; do not edit by hand) -->
-The commit is `f01970b` of the library's `main`, pinned on 2026-12-14: 23 packages, 42.8 MB as files.
+The commit is `f01970b` of the library's `main`, pinned on 2026-12-15: 25 packages, 45.8 MB as files.
 
 | Package | Version | Licence | Size | Sibling addresses replaced |
 | --- | --- | --- | ---: | ---: |
@@ -31,6 +31,7 @@ The commit is `f01970b` of the library's `main`, pinned on 2026-12-14: 23 packag
 | `@alchemy.run/node-utils` | 2.0.0-beta.88 | Apache-2.0 | 83.1 kB | 0 |
 | `@alchemy.run/ontology` | 2.0.0-beta.88 | Apache-2.0 | 215.6 kB | 5 |
 | `@alchemy.run/sql` | 2.0.0-beta.88 | Apache-2.0 | 136.8 kB | 1 |
+| `@alchemy.run/stripe` | 2.0.0-beta.88 | Apache-2.0 | 523.0 kB | 4 |
 | `@distilled.cloud/acme` | 1.0.0-rc.23 | Apache-2.0 | 55.2 kB | 1 |
 | `@distilled.cloud/aws` | 1.0.0-rc.23 | Apache-2.0 | 20.8 MB | 2 |
 | `@distilled.cloud/aws4signer` | 1.0.0-rc.23 | Apache-2.0 | 44.0 kB | 1 |
@@ -40,6 +41,7 @@ The commit is `f01970b` of the library's `main`, pinned on 2026-12-14: 23 packag
 | `@distilled.cloud/iceberg` | 1.0.0-rc.23 | Apache-2.0 | 100.2 kB | 1 |
 | `@distilled.cloud/neon` | 1.0.0-rc.23 | Apache-2.0 | 270.0 kB | 1 |
 | `@distilled.cloud/s3` | 1.0.0-rc.23 | Apache-2.0 | 487.2 kB | 3 |
+| `@distilled.cloud/stripe` | 1.0.0-rc.23 | Apache-2.0 | 2.5 MB | 1 |
 | `@distilled.cloud/upload` | 1.0.0-rc.23 | Apache-2.0 | 8.4 kB | 0 |
 | `alchemy` | 2.0.0-beta.88 | Apache-2.0 | 2.1 MB | 2 |
 <!-- pin:end -->

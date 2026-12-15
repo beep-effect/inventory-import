@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:947400b5d47e50e9eff50c96725f31d39e7ea759be3decc21a348d064f0aa312",
+  "review_key": "similar-code:review:v1:cd8e515727ef04a8571f80b596504c9181edfa54c172eb107eaa1c09b800d1cc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The column slider derives a faceted range and unit from its table. The controlled range editor settles typed bounds and emits a pair of strings."
+}

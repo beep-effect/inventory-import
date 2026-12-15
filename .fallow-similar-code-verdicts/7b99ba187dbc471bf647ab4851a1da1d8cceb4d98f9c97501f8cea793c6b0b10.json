@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7b99ba187dbc471bf647ab4851a1da1d8cceb4d98f9c97501f8cea793c6b0b10",
+  "review_key": "similar-code:review:v1:1e1caedd1d0afcc763582fc04c9d76145c4cd5fb496e573263a105d329f11077",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The UI control validates an operator from the filter variant. The draft control looks up the current label and available operators on the column."
+}

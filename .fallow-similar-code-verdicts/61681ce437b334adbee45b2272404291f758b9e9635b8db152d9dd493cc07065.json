@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:61681ce437b334adbee45b2272404291f758b9e9635b8db152d9dd493cc07065",
+  "review_key": "similar-code:review:v1:27caa69c6d94b0efb0be608c5fc4e624b7cd4f11003080c66d659b4fb81b3799",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two schema fields of a suggestion: where it lands and which field it names. Same annotate shape, different meaning and checks."
+}

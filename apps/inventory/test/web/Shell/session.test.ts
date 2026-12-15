@@ -47,6 +47,7 @@ import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchCol
 import { Event as ActCounted } from "@inventory/catalog-domain/Import/events/ActCounted.event"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import type { Query } from "@inventory/client/Api.runtime"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -1220,6 +1221,7 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
       sessions: Layer.succeed(lookups.SessionLookup, lookup),
       catalogStores: Layer.mergeAll(
         draftTwin.draftRowsMemory,
+        suggestionPassTwins,
         Layer.provideMerge(heldTwin.HeldItemsMemory, itemTwin.itemRowsMemory),
         Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
       ),

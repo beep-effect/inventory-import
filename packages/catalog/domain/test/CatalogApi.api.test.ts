@@ -102,6 +102,7 @@ const cases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>
     answer(client.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })),
   MatchColumn: (client) => answer(client.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 })),
   RecordSuggestion: (client) => answer(client.RecordSuggestion({ importId })),
+  EndSuggestionPass: (client) => answer(client.EndSuggestionPass({ importId, pass: 1, opening: 0, outcome: "" })),
   ConfirmImport: (client) =>
     answer(
       client.ConfirmImport({
@@ -356,15 +357,57 @@ const readsHeldElsewhere = [
   "ImportChanges"
 ]
 
+/**
+ * The command a suggestion pass's deadline sends: it refuses nobody, so it is not among the cases a sender is refused
+ * by, and has a test of its own below.
+ */
+const passDeadlineCommand = "ExpireSuggestionPass"
+
 describe("CatalogApi, served in process through Session", () => {
   it("has a case for every entry it serves, and no case for one it does not", () => {
     expect(A.sort(A.map(CatalogApi.serves, nameOf), Order.String)).toEqual(
       A.sort(
-        [...R.keys(cases), ...R.keys(uploadCases), deadlineCommand, ...R.keys(itemCases), ...readsHeldElsewhere],
+        [
+          ...R.keys(cases),
+          ...R.keys(uploadCases),
+          deadlineCommand,
+          ...R.keys(itemCases),
+          ...readsHeldElsewhere,
+          passDeadlineCommand
+        ],
         Order.String
       )
     )
   })
+
+  it.effect(
+    "a pass's deadline is refused only with no session: a viewer, another organization and an editor are answered, and the import can still be asked",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<ReturnType<Client["StageImport"]>>,
+      Scope.Scope
+    > {
+      const { clientAs } = yield* hosted
+      const asAna = yield* clientAs(sessionAs(ana))
+      yield* asAna.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
+      yield* asAna
+        .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
+        .pipe(Effect.catchTag("NotUploading", Effect.die))
+      const said = yield* Effect.forEach(
+        [noSession, sessionAs(priya), sessionAs(elena), sessionAs(ana)],
+        (session) =>
+          clientAs(session).pipe(
+            Effect.flatMap((client) => answer(client.ExpireSuggestionPass({ importId, pass: 1, outcome: "" }))),
+            Effect.map(named)
+          ),
+        { concurrency: 1 }
+      )
+      // No pass runs on the import, so each deadline that is answered records nothing: the next press is taken.
+      expect(said).toEqual(["NotSignedIn", "accepted", "accepted", "accepted"])
+      const pressed = yield* answer(asAna.RecordSuggestion({ importId }))
+      expect(named(pressed)).toBe("accepted")
+    }, Effect.scoped)
+  )
 
   it.effect(
     "an editor of the import's organization stages it: the session names who acts",
@@ -451,6 +494,7 @@ describe("CatalogApi, served in process through Session", () => {
         StageImport: "AlreadyStaged",
         MatchColumn: "accepted",
         RecordSuggestion: "accepted",
+        EndSuggestionPass: "accepted",
         ConfirmImport: "ReviewMovedOn",
         AuthorizeConfirmPlanExpiry: "accepted",
         MarkItemsWritten: "accepted",

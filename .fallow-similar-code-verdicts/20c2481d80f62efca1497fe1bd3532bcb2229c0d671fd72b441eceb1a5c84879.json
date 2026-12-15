@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:20c2481d80f62efca1497fe1bd3532bcb2229c0d671fd72b441eceb1a5c84879",
+  "review_key": "similar-code:review:v1:9892f1baf80ccc3e9f4db5b8a4cd696c545be8935c01d059c7758c91ddca9068",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyOnePassRunsAtATime and NothingIsWrittenBeforeConfirm are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3280c3f73b259a2ef57c4739abd25c94f940c1d310a91ad4849aecf9129e0a8a",
+  "review_key": "similar-code:review:v1:9ca19e32cbd6efea3f944438f531c7e077c69cb44a5092ecdfb4fa5e4b9fd298",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "EveryChangeHasItsOwnNumber and ATakeBackIsOfEverythingInForce are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c5ba7aa5417e7dba7cbdb541cc1b657565b7e7bc5c48a6c4da8170ade4677bf4",
+  "review_key": "similar-code:review:v1:e0704387569bd2c6b6af178e52e73acb19b50a21d964cbcb34711037527dfa5c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyOnePassRunsAtATime and NothingReopensOrConfirmsWhileItemsAreTakenBack are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

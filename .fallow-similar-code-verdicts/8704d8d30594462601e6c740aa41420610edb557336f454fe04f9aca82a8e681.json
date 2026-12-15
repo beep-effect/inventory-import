@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8704d8d30594462601e6c740aa41420610edb557336f454fe04f9aca82a8e681",
+  "review_key": "similar-code:review:v1:771aecd5db877ca8b78706b95aaa40f8d76ea9d014cb893efb475b8a39ad6546",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "askRefusalFor (Review screen) adds the SuggestionsStillRunning refusal and otherwise delegates to importRefusalFor; importRefusalFor maps the import's own refusals. One already calls the other."
+}

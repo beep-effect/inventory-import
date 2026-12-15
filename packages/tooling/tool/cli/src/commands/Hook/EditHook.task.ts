@@ -500,19 +500,19 @@ export const sayAnswer = Effect.fn("EditHook.sayAnswer")(function* (
 })
 
 /**
- * Prints one line on standard output, when there is one; a line that cannot be printed is logged and the hook goes
- * on, since a hook never stops an edit.
+ * Reports whether the line reached standard output. A failed write leaves delivery unknown and lets the edit proceed.
  *
  * @category programs
  */
 export const sayOnStandardOutput = Effect.fn("EditHook.sayOnStandardOutput")(function* (said: {
   readonly line: O.Option<string>
   readonly what: string
-}): Effect.fn.Return<void, never, Stdio.Stdio> {
-  if (O.isNone(said.line)) return
+}): Effect.fn.Return<boolean, never, Stdio.Stdio> {
+  if (O.isNone(said.line)) return false
   const stdio = yield* Stdio.Stdio
-  yield* Stream.run(Stream.make(`${said.line.value}\n`), stdio.stdout()).pipe(
-    Effect.catchCause((cause) => Effect.logDebug(`${said.what} could not be printed`, cause))
+  return yield* Stream.run(Stream.make(`${said.line.value}\n`), stdio.stdout()).pipe(
+    Effect.as(true),
+    Effect.catchCause((cause) => Effect.logDebug(`${said.what} could not be printed`, cause).pipe(Effect.as(false)))
   )
 })
 

@@ -2,7 +2,9 @@
 type: Decision
 title: "A server call names its acting agent in a header"
 date: 2026-12-03
-state: answered
+state: superseded
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-15-the-suggestion-pass-names-its-agent-inside-the-model"
 ---
 
 **Decision:** catalog-28 with access-05. The suggest path sends `RecordSuggestion` to the catalog's model, and the

@@ -108,3 +108,5 @@ Answered by Benjamin by dialog on 2026-12-05, in
 13. [It builds on ci-plan](../../explorations/check-selection/decisions/2026-12-05-check-selection-builds-on-ci-plan.md) and keeps only what ci-plan lacks.
 14. [One goal](../../explorations/check-selection/decisions/2026-12-05-one-goal-check-selection.md), and
     [the brief matches](../../explorations/check-selection/decisions/2026-12-05-the-check-selection-brief-matches.md).
+15. [Split tracks for 2026-12-17 and ~2026-12-22](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md) (2026-12-15).
+16. [Wait for organic single-file PRs through ~2026-12-22](../../explorations/check-selection/decisions/2026-12-15-wait-for-organic-single-file-prs-until-step-6.md) (2026-12-15).

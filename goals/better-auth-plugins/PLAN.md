@@ -29,10 +29,10 @@ The [SPEC](SPEC.md) holds the capabilities and their acceptance checks. A step t
 | 17 | API Key and Agent Auth. | 15 | done [API key & Agent Auth receipts](history/2026-12-11-integration-trial-keys-agent.md) |
 | 18 | Stripe in test mode. | 4 | doing [waits for test key](decisions/2026-12-14-stripe-proof-waits-for-test-key-in-beep-dev-secrets.md) |
 | 19 | Dub. | 4 | done [slow-test credit](history/2026-12-14-dub-slow-test-credit.md) |
-| 20 | Move staging's authentication store to PostgreSQL through Alchemy as the cutover rehearsal, with stable identifiers read before and after. | 5–19 | doing [apply and rollback](history/2026-12-09-staging-postgres-cutover.md) |
+| 20 | Move staging's authentication store to PostgreSQL through Alchemy as the cutover rehearsal, with stable identifiers read before and after. | 5–19 | done [staging receipt](history/2026-12-15-staging-postgres.md) |
 | 21 | Reconcile every line of the capture against `main`, tear down or name what is kept, and close the goal in its own pull request. | 2–20 | todo |
 
-## Current blocker
+## Remaining work
 
-[Step 20 remains held](../better-auth-api/PLAN.md#current-blocker) pending isolated staging verification,
-its plugin prerequisites and the one-store route checks.
+[Step 20 passed](history/2026-12-15-staging-postgres.md). Step 21 still awaits the remaining social
+sign-in and Stripe checks in steps 9 and 18.

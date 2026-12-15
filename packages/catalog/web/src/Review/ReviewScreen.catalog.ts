@@ -110,6 +110,7 @@ export const ReviewScreen = S.TaggedUnion({
   FixVendors: {},
   EditorTitle: { field: S.String, place: S.String },
   SuggestionFailed: {},
+  SuggestionsRunning: {},
   DownloadFailed: {},
   ImportRefused: {},
   TakeBackChecking: {},
@@ -325,6 +326,7 @@ export declare namespace ReviewScreen {
     | { readonly _tag: "FixVendors" }
     | { readonly _tag: "EditorTitle"; readonly field: string; readonly place: string }
     | { readonly _tag: "SuggestionFailed" }
+    | { readonly _tag: "SuggestionsRunning" }
     | { readonly _tag: "DownloadFailed" }
     | { readonly _tag: "ImportRefused" }
     | { readonly _tag: "TakeBackChecking" }
@@ -558,6 +560,7 @@ export const reviewScreen = {
     FixVendors: "Fix vendors",
     EditorTitle: "{$field}, row {$place}",
     SuggestionFailed: "No suggestions were made.",
+    SuggestionsRunning: "Suggestions are already being worked out for this file.",
     DownloadFailed: "The file was not saved.",
     ImportRefused: "That did not work",
     TakeBackChecking: "Checking whether this import can be taken back.",
@@ -1892,6 +1895,13 @@ export const reviewScreen = {
       sourceHash: "330cca14736cc4d3be9cbf4f15b99adcdd39749d44cec8624c4bf469de737f94",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-04",
+      reviewed: false
+    }),
+    SuggestionsRunning: modelEntry({
+      text: "Ya se están preparando sugerencias para este archivo.",
+      sourceHash: "697d2580c8a2be79696a6611383728c741443eafca56d879406752179b1b93a2",
+      model: "anthropic/claude-fable-5.2",
+      on: "2026-12-15",
       reviewed: false
     }),
     Length: modelEntry({

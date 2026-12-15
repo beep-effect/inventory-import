@@ -50,6 +50,7 @@ import * as RemoveItem from "@inventory/catalog-domain/Item/commands/RemoveItem.
 import { CreatedOn } from "@inventory/catalog-domain/Item/values/CreatedOn.value"
 import { ItemBeforeTheModel, SeedTotals } from "@inventory/catalog-domain/Item/values/ItemBeforeTheModel.value"
 import { SeededRemoval, SeededTakeBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
+import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -121,6 +122,7 @@ const hosted = Effect.fn("test.hosted")(function* (
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
+      Layer.provide(suggestionPassTwins),
       Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
       Layer.provide(EveryoneStillIn),
       Layer.provide(Layer.succeedContext(rows)),

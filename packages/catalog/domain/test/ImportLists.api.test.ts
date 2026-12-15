@@ -35,6 +35,7 @@ import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handl
 import { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import type { Member as Person } from "@inventory/kernel/Member"
 
 import { memoryOnTestClock } from "./memory.ts"
@@ -66,7 +67,8 @@ const ports = Layer.mergeAll(
   EveryoneStillIn,
   Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
   draftRowsMemory,
-  Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
+  Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory),
+  suggestionPassTwins
 )
 
 const hosted = Effect.fnUntraced(function* (): Effect.fn.Return<Hosted, never, Scope.Scope> {

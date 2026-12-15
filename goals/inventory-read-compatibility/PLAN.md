@@ -19,4 +19,4 @@ set the baseline pair and launch gate.
 
 ## Current blocker
 
-Launch waits on PR #1805 (`alchemy-domain-uptake` Move 4 Items screens) merging to `main` so the Items HTTP surface settles before capturing baselines.
+None.

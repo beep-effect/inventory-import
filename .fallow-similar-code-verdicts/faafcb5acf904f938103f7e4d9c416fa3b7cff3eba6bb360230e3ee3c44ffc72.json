@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:faafcb5acf904f938103f7e4d9c416fa3b7cff3eba6bb360230e3ee3c44ffc72",
+  "review_key": "similar-code:review:v1:10fafde6b4dd7381e3482ae18122245dfc275c105a3e18cd8c55fcc5f1f5a68f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyOnePassRunsAtATime and ATakeBackIsOfEverythingInForce are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

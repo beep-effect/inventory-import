@@ -29,7 +29,7 @@ const repository = { owner: "beep-effect", repository: "inventory-import" }
  * The environment's optional secrets beside the sending key: the Google and Microsoft clients the deploy binds to the
  * trial's site Worker, the full-access Resend key only the email-code step holds, and the Entra tenant, OIDC client
  * and SAML metadata address the single sign-on registration of Prairie reads, with the Google and Entra proofs'
- * members and the domain Prairie verifies on this stage alone.
+ * members and the domain Prairie verifies on this stage alone. Stripe is scoped to the test-mode checkout job.
  */
 const optionalSecrets = [
   { resource: "GoogleClientId", name: "GOOGLE_CLIENT_ID" },
@@ -37,6 +37,7 @@ const optionalSecrets = [
   { resource: "MicrosoftClientId", name: "MICROSOFT_CLIENT_ID" },
   { resource: "MicrosoftClientSecret", name: "MICROSOFT_CLIENT_SECRET" },
   { resource: "TrialResendReadKey", name: "RESEND_READ_API_KEY" },
+  { resource: "TrialStripeTestKey", name: "AUTH_INTEGRATION_STRIPE_TEST_KEY" },
   { resource: "EntraTenantId", name: "AUTH_INTEGRATION_ENTRA_TENANT_ID" },
   { resource: "EntraOidcClientId", name: "AUTH_INTEGRATION_ENTRA_OIDC_CLIENT_ID" },
   { resource: "EntraOidcClientSecret", name: "AUTH_INTEGRATION_ENTRA_OIDC_CLIENT_SECRET" },

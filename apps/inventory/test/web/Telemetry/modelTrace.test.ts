@@ -31,6 +31,7 @@ import { vi } from "vitest"
 
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
+import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import type { Member } from "@inventory/kernel/Member"
 import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
@@ -164,6 +165,7 @@ it.live(
         sessions: Layer.succeed(lookups.SessionLookup, lookup),
         catalogStores: Layer.mergeAll(
           draftTwin.draftRowsMemory,
+          suggestionPassTwins,
           Layer.provideMerge(heldTwin.HeldItemsMemory, itemTwin.itemRowsMemory),
           Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
         ),

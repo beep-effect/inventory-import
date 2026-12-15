@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7615b528764dfa4daf5d044c6a4fd0506b06dd3e62521dc1690108155b1897ee",
+  "review_key": "similar-code:review:v1:4d30641289637473beaec48708cb22c76a10c6167e62630ec5b86388bf313a45",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnImportIsOpenedAgainOnlyByReopen and OnlyOnePassRunsAtATime are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

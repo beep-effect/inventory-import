@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4f0e8c1daa1727823782a7740595ecb902677d0b7192aa1ace80302f554f5429",
+  "review_key": "similar-code:review:v1:70a03798fae62269640a934b38e90598d1d53edcfd2d20bac3d177c867943bb8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The UI menu selects eligible leaf columns from the table. The data-table menu receives rows and delegates add, reorder and reset to callbacks."
+}

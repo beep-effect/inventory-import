@@ -32,9 +32,10 @@ import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemFacets, ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import type { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import {
-  Suggestion,
   suggestionFromStored,
+  suggestionPlace,
   suggestionToStored
 } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -426,12 +427,7 @@ export const SuggestionStoreMemory: Layer.Layer<SuggestionStore, never, CatalogM
   SuggestionStore,
   Effect.gen(function* () {
     const ref = yield* CatalogMemoryRef
-    const where = (suggestion: Suggestion): string =>
-      Suggestion.match(suggestion, {
-        Column: (column) => `:${column.field}`,
-        Name: (cell) => `${cell.rowId}:name`,
-        Category: (cell) => `${cell.rowId}:category`
-      })
+    const where = suggestionPlace
     const list: SuggestionStoreShape["list"] = dual(
       2,
       Effect.fnUntraced(function* (

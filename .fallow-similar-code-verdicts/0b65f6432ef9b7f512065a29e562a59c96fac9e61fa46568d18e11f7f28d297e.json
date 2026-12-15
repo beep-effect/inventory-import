@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0b65f6432ef9b7f512065a29e562a59c96fac9e61fa46568d18e11f7f28d297e",
+  "review_key": "similar-code:review:v1:6e2b347aa0bf60295f14b93e8225dc164fa2af34424bbb43c164cb5e617a0c6f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The UI menu manages the trigger, open state and table columns. FilterMenuRows reads the held filter scope, facets and locale to construct editable rows."
+}
