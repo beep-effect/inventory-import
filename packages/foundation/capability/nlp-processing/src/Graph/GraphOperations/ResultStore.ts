@@ -325,7 +325,8 @@ export interface ResultStoreShape {
      *   AnyOperationResult,
      *   ResultKey,
      *   ResultStore,
-     *   ResultStoreLive
+     *   ResultStoreLive,
+     *   type ResultStoreShape
      * } from "@beep/nlp-processing/Graph/GraphOperations/ResultStore"
      * import { ExecutionId, ExecutionMetrics } from "@beep/nlp-processing/Graph/GraphOperations/Types"
      * import { TermIri } from "@beep/rdf/Term"
@@ -339,7 +340,7 @@ export interface ResultStoreShape {
      *   originalGraph: null,
      *   timestamp: 0
      * })
-     * const program = ResultStore.use((store) =>
+     * const program = ResultStore.use((store: ResultStoreShape) =>
      *   pipe(key, store.store(result), Effect.andThen(store.has(key)))
      * )
      * Effect.runSync(program.pipe(Effect.provide(ResultStoreLive)))
@@ -359,7 +360,8 @@ export interface ResultStoreShape {
      *   AnyOperationResult,
      *   ResultKey,
      *   ResultStore,
-     *   ResultStoreLive
+     *   ResultStoreLive,
+     *   type ResultStoreShape
      * } from "@beep/nlp-processing/Graph/GraphOperations/ResultStore"
      * import { ExecutionId, ExecutionMetrics } from "@beep/nlp-processing/Graph/GraphOperations/Types"
      * import { TermIri } from "@beep/rdf/Term"
@@ -373,7 +375,7 @@ export interface ResultStoreShape {
      *   originalGraph: null,
      *   timestamp: 0
      * })
-     * const program = ResultStore.use((store) => store.store(key, result).pipe(Effect.andThen(store.stats)))
+     * const program = ResultStore.use((store: ResultStoreShape) => store.store(key, result).pipe(Effect.andThen(store.stats)))
      * Effect.runSync(program.pipe(Effect.provide(ResultStoreLive))).size
      * // => 1
      * ```
@@ -436,7 +438,7 @@ const makeResultStore = Ref.make<HashMap.HashMap<string, StoredResult>>(HashMap.
 
       stats: Ref.get(storeRef).pipe(
         Effect.map((map) => {
-          const entries = A.fromIterable(HashMap.values(map))
+          const entries = map.pipe(HashMap.values, A.fromIterable)
           const timestamps = A.map(entries, (e) => e.timestamp)
           return CacheStats.make({
             newestEntry: A.match(timestamps, {

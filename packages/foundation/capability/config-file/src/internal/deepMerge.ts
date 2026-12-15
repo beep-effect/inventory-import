@@ -45,14 +45,14 @@ export const canMerge: {
   /**
    * Data-last: the second value first, giving a predicate of the first.
    *
-   * **Example** (Test a record against a date in a pipe)
+   * **Example** (Test a record against an array in a pipe)
    *
    * ```ts
    * import { pipe } from "effect/Function"
    *
    * import { canMerge } from "./deepMerge.ts"
    *
-   * pipe({ port: 1 }, canMerge(new Date(0))) // => false
+   * pipe({ port: 1 }, canMerge([1])) // => false
    * ```
    */
   (b: unknown): (a: unknown) => boolean
@@ -173,7 +173,8 @@ export const deepMerge: {
    *
    * import { deepMerge } from "./deepMerge.ts"
    *
-   * pipe({ port: 8080 }, deepMerge({ port: 80, host: "localhost" })) // => { port: 8080, host: "localhost" }
+   * const target: { readonly port: number; readonly host?: string } = { port: 8080 }
+   * pipe(target, deepMerge({ port: 80, host: "localhost" })) // => { port: 8080, host: "localhost" }
    * ```
    */
   (source: object): <T extends object>(target: T) => T
@@ -185,7 +186,8 @@ export const deepMerge: {
    * ```ts
    * import { deepMerge } from "./deepMerge.ts"
    *
-   * deepMerge({ port: 8080 }, { port: 80, host: "localhost" }) // => { port: 8080, host: "localhost" }
+   * const target: { readonly port: number; readonly host?: string } = { port: 8080 }
+   * deepMerge(target, { port: 80, host: "localhost" }) // => { port: 8080, host: "localhost" }
    * ```
    */
   <T extends object>(target: T, source: object): T

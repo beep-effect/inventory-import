@@ -6,10 +6,15 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { canMerge, deepMerge, isPlainObject } from "../../src/internal/deepMerge.ts"
+import { $I } from "../../src/internal/identity.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
-const Fields = S.Struct({ constructor: S.String, prototype: S.String, payload: S.Json })
+class Fields extends S.Opaque<Fields, { readonly brand: unique symbol }>()(
+  S.Struct({ constructor: S.String, prototype: S.String, payload: S.Json }).pipe(
+    $I.annotate("DeepMergeFields", { description: "Own constructor and prototype fields beside a JSON payload." })
+  )
+) {}
 class Settings extends S.Class<Settings, { readonly brand: unique symbol }>("deepMerge.property/Settings")({
   port: S.Int,
   host: S.String
@@ -23,12 +28,26 @@ class Settings extends S.Class<Settings, { readonly brand: unique symbol }>("dee
     return `${this.host}:${this.port}`
   }
 }
-const Payload = S.Struct({ text: S.String, values: S.Array(S.Json) })
-type Payload = typeof Payload.Type
-const Section = S.Struct({ constructor: S.String, prototype: S.String, payload: Payload })
-type Section = typeof Section.Type
-const Document = S.Struct({ section: Section, items: S.Array(S.Json) })
-const SettingsFields = S.Struct({ port: S.Int, host: S.String })
+class Payload extends S.Opaque<Payload, { readonly brand: unique symbol }>()(
+  S.Struct({ text: S.String, values: S.Array(S.Json) }).pipe(
+    $I.annotate("DeepMergePayload", { description: "A text and a list of JSON values." })
+  )
+) {}
+class Section extends S.Opaque<Section, { readonly brand: unique symbol }>()(
+  S.Struct({ constructor: S.String, prototype: S.String, payload: Payload }).pipe(
+    $I.annotate("DeepMergeSection", { description: "A section with own constructor and prototype fields." })
+  )
+) {}
+class Document extends S.Opaque<Document, { readonly brand: unique symbol }>()(
+  S.Struct({ section: Section, items: S.Array(S.Json) }).pipe(
+    $I.annotate("DeepMergeDocument", { description: "A section beside a list of JSON items." })
+  )
+) {}
+class SettingsFields extends S.Opaque<SettingsFields, { readonly brand: unique symbol }>()(
+  S.Struct({ port: S.Int, host: S.String }).pipe(
+    $I.annotate("DeepMergeSettingsFields", { description: "The encoded fields of the settings class." })
+  )
+) {}
 
 const required: unique symbol = Symbol("required")
 const higherOnly: unique symbol = Symbol("higher only")
@@ -36,23 +55,34 @@ const lowerOnly: unique symbol = Symbol("lower only")
 const nested: unique symbol = Symbol("nested")
 const protoLabel: unique symbol = Symbol("__proto__")
 
-const NestedPriority = S.Struct({
-  priority: S.String,
-  local: S.optionalKey(S.String),
-  fallback: S.optionalKey(S.String)
-})
-type NestedPriority = typeof NestedPriority.Type
-const SymbolSection = S.Struct({ [nested]: NestedPriority })
-type SymbolSection = typeof SymbolSection.Type
-const Symbols = S.Struct({
-  [required]: S.String,
-  [higherOnly]: S.optionalKey(S.String),
-  [lowerOnly]: S.optionalKey(S.String),
-  [protoLabel]: S.String,
-  constructor: S.String,
-  prototype: S.String,
-  section: SymbolSection
-})
+class NestedPriority extends S.Opaque<NestedPriority, { readonly brand: unique symbol }>()(
+  S.Struct({
+    priority: S.String,
+    local: S.optionalKey(S.String),
+    fallback: S.optionalKey(S.String)
+  }).pipe(
+    $I.annotate("DeepMergeNestedPriority", { description: "A priority with optional local and fallback values." })
+  )
+) {}
+class SymbolSection extends S.Opaque<SymbolSection, { readonly brand: unique symbol }>()(
+  S.Struct({ [nested]: NestedPriority }).pipe(
+    $I.annotate("DeepMergeSymbolSection", { description: "A section keyed by a symbol." })
+  )
+) {}
+class Symbols extends S.Opaque<Symbols, { readonly brand: unique symbol }>()(
+  S.Struct({
+    [required]: S.String,
+    [higherOnly]: S.optionalKey(S.String),
+    [lowerOnly]: S.optionalKey(S.String),
+    [protoLabel]: S.String,
+    constructor: S.String,
+    prototype: S.String,
+    section: SymbolSection
+  }).pipe($I.annotate("DeepMergeSymbols", { description: "A document with symbol keys and own constructor fields." }))
+) {
+  static readonly decodeEffect = S.decodeEffect(Symbols)
+  static readonly is = S.is(Symbols)
+}
 
 describe("deepMerge structural properties", () => {
   it.effect(
@@ -162,10 +192,10 @@ describe("deepMerge structural properties", () => {
         prototype: lowerFields.prototype,
         section: { [nested]: { priority: lowerFields.constructor, fallback: lowerFields.prototype } }
       }
-      const target = yield* S.decodeEffect(Symbols)(higherFieldsWithSymbols)
-      const source = yield* S.decodeEffect(Symbols)(lowerFieldsWithSymbols)
+      const target = yield* Symbols.decodeEffect(higherFieldsWithSymbols)
+      const source = yield* Symbols.decodeEffect(lowerFieldsWithSymbols)
       const actual = deepMerge(source)(target)
-      assert.isTrue(S.is(Symbols)(actual))
+      assert.isTrue(Symbols.is(actual))
       assert.deepStrictEqual(actual, {
         [required]: higherFields.constructor,
         [higherOnly]: higherFields.prototype,

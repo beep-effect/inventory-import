@@ -169,11 +169,12 @@ const UnitInterval = S.Finite.check(S.isBetween({ minimum: 0, maximum: 1 }))
  * ```ts
  * import { ContentDigest } from "@beep/file-processing/Artifact/Artifact"
  * import { PageOcrModelIdentity } from "@beep/file-processing/PageOcr/PageOcrSchema"
+ * import * as Str from "effect/String"
  *
  * const model = PageOcrModelIdentity.make({
  *   modelId: "example-org/example-ocr",
  *   quantization: "Q8_0",
- *   weightsDigest: ContentDigest.make(`sha256:${"a".repeat(64)}`)
+ *   weightsDigest: ContentDigest.make(`sha256:${Str.repeat(64)("a")}`)
  * })
  * model.quantization // => "Q8_0"
  * ```
@@ -202,10 +203,10 @@ export declare namespace PageOcrModelIdentity {
    */
   export interface Encoded {
     readonly modelId: string
-    readonly projectorDigest?: string
+    readonly projectorDigest?: ContentDigest.Encoded
     readonly quantization?: string
     readonly revision?: string
-    readonly weightsDigest: string
+    readonly weightsDigest: ContentDigest.Encoded
   }
 }
 
@@ -272,10 +273,11 @@ export declare namespace PageOcrEngineIdentity {
  * ```ts
  * import { ContentDigest } from "@beep/file-processing/Artifact/Artifact"
  * import { PageImage } from "@beep/file-processing/PageOcr/PageOcrSchema"
+ * import * as Str from "effect/String"
  *
  * const image = PageImage.make({
  *   bytes: new Uint8Array([137, 80, 78, 71]),
- *   digest: ContentDigest.make(`sha256:${"b".repeat(64)}`),
+ *   digest: ContentDigest.make(`sha256:${Str.repeat(64)("b")}`),
  *   dpi: 300,
  *   mediaType: "image/png"
  * })
@@ -305,7 +307,7 @@ export declare namespace PageImage {
    */
   export interface Encoded {
     readonly bytes: Uint8Array
-    readonly digest: string
+    readonly digest: ContentDigest.Encoded
     readonly dpi?: PosInt.Encoded
     readonly mediaType: PageImageMediaType.Encoded
   }
@@ -342,8 +344,9 @@ class PageOcrRequestBase extends S.Opaque<PageOcrRequestBase, { readonly brand: 
  * ```ts
  * import { ArtifactId, ContentDigest, OperationId } from "@beep/file-processing/Artifact/Artifact"
  * import { PageImage, PageOcrRequest } from "@beep/file-processing/PageOcr/PageOcrSchema"
+ * import * as Str from "effect/String"
  *
- * const hex = "c".repeat(64)
+ * const hex = Str.repeat(64)("c")
  * const request = PageOcrRequest.make({
  *   image: PageImage.make({
  *     bytes: new Uint8Array([137, 80, 78, 71]),
@@ -381,7 +384,7 @@ export const PageOcrRequest = PageOcrRequestBase.check(
   }))
 )
 
-export type PageOcrRequest = InstanceType<typeof PageOcrRequestBase>
+export type PageOcrRequest = typeof PageOcrRequest.Type
 
 export declare namespace PageOcrRequest {
   /**
@@ -393,11 +396,11 @@ export declare namespace PageOcrRequest {
     readonly image: PageImage.Encoded
     readonly languages: ReadonlyArray<string>
     readonly maxOutputChars?: PosInt.Encoded
-    readonly operationId: string
+    readonly operationId: OperationId.Encoded
     readonly pageCount: PosInt.Encoded
     readonly pageNumber: PosInt.Encoded
-    readonly sourceArtifactId: string
-    readonly sourceDigest: string
+    readonly sourceArtifactId: ArtifactId.Encoded
+    readonly sourceDigest: ContentDigest.Encoded
     readonly textFormat: PageOcrTextFormat.Encoded
   }
 }
@@ -451,8 +454,9 @@ export declare namespace PageOcrTiming {
  * ```ts
  * import { ArtifactId, ContentDigest, OperationId } from "@beep/file-processing/Artifact/Artifact"
  * import { PageOcrEngineIdentity, PageOcrResult, PageOcrTiming } from "@beep/file-processing/PageOcr/PageOcrSchema"
+ * import * as Str from "effect/String"
  *
- * const hex = "d".repeat(64)
+ * const hex = Str.repeat(64)("d")
  * const result = PageOcrResult.make({
  *   confidence: 0.93,
  *   engine: PageOcrEngineIdentity.make({ engineId: "tesseract/eng", family: "Tesseract", version: "5.5.3" }),
@@ -502,11 +506,11 @@ export declare namespace PageOcrResult {
   export interface Encoded {
     readonly confidence?: number
     readonly engine: PageOcrEngineIdentity.Encoded
-    readonly imageDigest: string
-    readonly operationId: string
+    readonly imageDigest: ContentDigest.Encoded
+    readonly operationId: OperationId.Encoded
     readonly pageNumber: PosInt.Encoded
-    readonly sourceArtifactId: string
-    readonly sourceDigest: string
+    readonly sourceArtifactId: ArtifactId.Encoded
+    readonly sourceDigest: ContentDigest.Encoded
     readonly text: string
     readonly textFormat: PageOcrTextFormat.Encoded
     readonly timing: PageOcrTiming.Encoded

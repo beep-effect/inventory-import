@@ -648,29 +648,28 @@ interface Absorb {
 }
 
 /** An unreadable directory settled by the walk's mode: `Fail` fails typed, `Skip` reads as nothing, `Record` keeps it. */
-const settleUnreadable = (
-  absorb: Absorb,
-  cause: PlatformError.PlatformError
-): Effect.Effect<O.Option<never>, DescendError> =>
-  OnUnreadable.match(absorb.settings.onUnreadable, {
-    Fail: () =>
-      Effect.fail(
-        DescendError.make({
-          pattern: absorb.settings.pattern.source,
-          reason: "UnreadableDirectory",
-          path: absorb.relative
+const settleUnreadable =
+  (absorb: Absorb) =>
+  (cause: PlatformError.PlatformError): Effect.Effect<O.Option<never>, DescendError> =>
+    OnUnreadable.match(absorb.settings.onUnreadable, {
+      Fail: () =>
+        Effect.fail(
+          DescendError.make({
+            pattern: absorb.settings.pattern.source,
+            reason: "UnreadableDirectory",
+            path: absorb.relative
+          })
+        ),
+      Skip: () => Effect.succeedNone,
+      Record: () =>
+        Effect.sync(() => {
+          MutableRef.update(
+            absorb.settings.unreadable,
+            A.append(UnreadableDirectory.make({ path: absorb.relative, cause }))
+          )
+          return O.none()
         })
-      ),
-    Skip: () => Effect.succeedNone,
-    Record: () =>
-      Effect.sync(() => {
-        MutableRef.update(
-          absorb.settings.unreadable,
-          A.append(UnreadableDirectory.make({ path: absorb.relative, cause }))
-        )
-        return O.none()
-      })
-  })
+    })
 
 /** A directory read that failed, settled by the walk's mode: `NotFound` reads as nothing, the rest as the mode says. */
 const absorbUnreadable =
@@ -682,7 +681,7 @@ const absorbUnreadable =
         "PlatformError",
         "NotFound",
         () => Effect.succeedNone,
-        (_reason, cause) => settleUnreadable(absorb, cause)
+        (_reason, cause) => settleUnreadable(absorb)(cause)
       )
     )
 
@@ -696,15 +695,14 @@ const realPathOf = Effect.fnUntraced(function* (
     .pipe(absorbUnreadable({ settings: probe.settings, relative: probe.relative }))
 })
 
-/** The names a frame's directory lists, or none when its unreadable failure was absorbed. */
+/** The names a frame's directory lists, or none when it vanished or its unreadable failure was absorbed. */
 const readEntries = Effect.fnUntraced(function* (
   listing: Pick<Listed, "settings" | "frame">
-): Effect.fn.Return<ReadonlyArray<string>, DescendError, FileSystem.FileSystem> {
+): Effect.fn.Return<O.Option<ReadonlyArray<string>>, DescendError, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
-  const entries = yield* fs
+  return yield* fs
     .readDirectory(listing.frame.absolute)
     .pipe(absorbUnreadable({ settings: listing.settings, relative: listing.frame.relative }))
-  return O.getOrElse(entries, A.empty<string>)
 })
 
 /** The walk's answer in its mode: the bare matches, or the matches with the unreadable directories recorded. */
@@ -814,13 +812,19 @@ const classifyEntry = Effect.fnUntraced(function* (
   return O.none<string | DescendFrame>()
 })
 
+/** Where a walk's outcomes go: the files it matched and the frames still to visit. */
+interface Collected {
+  readonly results: Array<string>
+  readonly frames: Array<DescendFrame>
+}
+
 /** The outcomes of one listing put where they belong: files into the results, frames onto the worklist. */
 const collectOutcomes =
-  (results: Array<string>, frames: Array<DescendFrame>) =>
+  (collected: Collected) =>
   (outcomes: ReadonlyArray<O.Option<string | DescendFrame>>): void => {
     for (const outcome of A.getSomes(outcomes)) {
-      if (P.isString(outcome)) results.push(outcome)
-      else frames.push(outcome)
+      if (P.isString(outcome)) collected.results.push(outcome)
+      else collected.frames.push(outcome)
     }
   }
 
@@ -971,10 +975,11 @@ export const descend: {
     const frames: Array<DescendFrame> = [root.value]
     for (const frame of walkFrames(frames)) {
       const entries = yield* readEntries({ settings, frame })
-      const outcomes = yield* Effect.forEach(entries, (entry) => classifyEntry({ settings, frame, entry }), {
+      if (O.isNone(entries)) continue
+      const outcomes = yield* Effect.forEach(entries.value, (entry) => classifyEntry({ settings, frame, entry }), {
         concurrency: ENTRY_CONCURRENCY
       })
-      collectOutcomes(results, frames)(outcomes)
+      collectOutcomes({ results, frames })(outcomes)
     }
     return finish(settings)(A.sort(results, Order.String))
   })

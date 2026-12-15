@@ -38,7 +38,6 @@ export const encodeProcessRunManifestJson: {
    *
    * ```ts
    * import * as Effect from "effect/Effect"
-   * import * as R from "effect/Record"
    * import * as Str from "effect/String"
    * import { OperationId } from "@beep/file-processing/Artifact/Artifact"
    * import { encodeProcessRunManifestJson } from "@beep/file-processing/Extraction/ExtractionCodec"
@@ -46,12 +45,29 @@ export const encodeProcessRunManifestJson: {
    *   FileProcessingCoverageSummary,
    *   ProcessRunManifest
    * } from "@beep/file-processing/Extraction/ExtractionManifest"
-   * import { FileFormatFamily } from "@beep/file-processing/Strategy/Strategy"
    *
    * const counts = { Failed: 0, Skipped: 0, Succeeded: 0 }
+   * const byFormat = {
+   *   Doc: counts,
+   *   Docm: counts,
+   *   Docx: counts,
+   *   Eml: counts,
+   *   Html: counts,
+   *   ImageMetadata: counts,
+   *   Markdown: counts,
+   *   Msg: counts,
+   *   PdfTextLayer: counts,
+   *   PlainText: counts,
+   *   Pst: counts,
+   *   Rtf: counts,
+   *   Unknown: counts,
+   *   Xhtml: counts,
+   *   Xls: counts,
+   *   Xlsx: counts
+   * }
    * const manifest = ProcessRunManifest.make({
    *   coverage: FileProcessingCoverageSummary.make({
-   *     byFormat: R.fromIterableWith(FileFormatFamily.literals, (format) => [format, counts]),
+   *     byFormat,
    *     failedCount: 0,
    *     skippedCount: 0,
    *     sourceCount: 0,
@@ -80,7 +96,6 @@ export const encodeProcessRunManifestJson: {
    *
    * ```ts
    * import * as Effect from "effect/Effect"
-   * import * as R from "effect/Record"
    * import * as Str from "effect/String"
    * import { OperationId } from "@beep/file-processing/Artifact/Artifact"
    * import { encodeProcessRunManifestJson } from "@beep/file-processing/Extraction/ExtractionCodec"
@@ -88,12 +103,29 @@ export const encodeProcessRunManifestJson: {
    *   FileProcessingCoverageSummary,
    *   ProcessRunManifest
    * } from "@beep/file-processing/Extraction/ExtractionManifest"
-   * import { FileFormatFamily } from "@beep/file-processing/Strategy/Strategy"
    *
    * const counts = { Failed: 0, Skipped: 0, Succeeded: 0 }
+   * const byFormat = {
+   *   Doc: counts,
+   *   Docm: counts,
+   *   Docx: counts,
+   *   Eml: counts,
+   *   Html: counts,
+   *   ImageMetadata: counts,
+   *   Markdown: counts,
+   *   Msg: counts,
+   *   PdfTextLayer: counts,
+   *   PlainText: counts,
+   *   Pst: counts,
+   *   Rtf: counts,
+   *   Unknown: counts,
+   *   Xhtml: counts,
+   *   Xls: counts,
+   *   Xlsx: counts
+   * }
    * const manifest = ProcessRunManifest.make({
    *   coverage: FileProcessingCoverageSummary.make({
-   *     byFormat: R.fromIterableWith(FileFormatFamily.literals, (format) => [format, counts]),
+   *     byFormat,
    *     failedCount: 0,
    *     skippedCount: 0,
    *     sourceCount: 0,
@@ -129,15 +161,31 @@ export const encodeFileProcessingCoverageSummaryJson: {
    *
    * ```ts
    * import * as Effect from "effect/Effect"
-   * import * as R from "effect/Record"
    * import * as Str from "effect/String"
    * import { encodeFileProcessingCoverageSummaryJson } from "@beep/file-processing/Extraction/ExtractionCodec"
    * import { FileProcessingCoverageSummary } from "@beep/file-processing/Extraction/ExtractionManifest"
-   * import { FileFormatFamily } from "@beep/file-processing/Strategy/Strategy"
    *
    * const counts = { Failed: 0, Skipped: 0, Succeeded: 0 }
+   * const byFormat = {
+   *   Doc: counts,
+   *   Docm: counts,
+   *   Docx: counts,
+   *   Eml: counts,
+   *   Html: counts,
+   *   ImageMetadata: counts,
+   *   Markdown: counts,
+   *   Msg: counts,
+   *   PdfTextLayer: counts,
+   *   PlainText: counts,
+   *   Pst: counts,
+   *   Rtf: counts,
+   *   Unknown: counts,
+   *   Xhtml: counts,
+   *   Xls: counts,
+   *   Xlsx: counts
+   * }
    * const summary = FileProcessingCoverageSummary.make({
-   *   byFormat: R.fromIterableWith(FileFormatFamily.literals, (format) => [format, counts]),
+   *   byFormat,
    *   failedCount: 0,
    *   skippedCount: 0,
    *   sourceCount: 0,
@@ -157,15 +205,31 @@ export const encodeFileProcessingCoverageSummaryJson: {
    *
    * ```ts
    * import * as Effect from "effect/Effect"
-   * import * as R from "effect/Record"
    * import * as Str from "effect/String"
    * import { encodeFileProcessingCoverageSummaryJson } from "@beep/file-processing/Extraction/ExtractionCodec"
    * import { FileProcessingCoverageSummary } from "@beep/file-processing/Extraction/ExtractionManifest"
-   * import { FileFormatFamily } from "@beep/file-processing/Strategy/Strategy"
    *
    * const counts = { Failed: 0, Skipped: 0, Succeeded: 0 }
+   * const byFormat = {
+   *   Doc: counts,
+   *   Docm: counts,
+   *   Docx: counts,
+   *   Eml: counts,
+   *   Html: counts,
+   *   ImageMetadata: counts,
+   *   Markdown: counts,
+   *   Msg: counts,
+   *   PdfTextLayer: counts,
+   *   PlainText: counts,
+   *   Pst: counts,
+   *   Rtf: counts,
+   *   Unknown: counts,
+   *   Xhtml: counts,
+   *   Xls: counts,
+   *   Xlsx: counts
+   * }
    * const summary = FileProcessingCoverageSummary.make({
-   *   byFormat: R.fromIterableWith(FileFormatFamily.literals, (format) => [format, counts]),
+   *   byFormat,
    *   failedCount: 0,
    *   skippedCount: 0,
    *   sourceCount: 0,
@@ -197,15 +261,15 @@ export const encodeSourceProcessingRecordJson: {
    * import { SourceProcessingRecord } from "@beep/file-processing/Extraction/ExtractionManifest"
    *
    * const hex = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-   * const line = JSON.stringify({
-   *   artifactId: `artifact:${hex}`,
-   *   digest: `sha256:${hex}`,
-   *   format: "PlainText",
-   *   operationId: `operation:${hex}`,
-   *   relativePath: "note.txt",
-   *   sizeBytes: 4,
-   *   status: "Succeeded"
-   * })
+   * const line = `{
+   *   "artifactId": "artifact:${hex}",
+   *   "digest": "sha256:${hex}",
+   *   "format": "PlainText",
+   *   "operationId": "operation:${hex}",
+   *   "relativePath": "note.txt",
+   *   "sizeBytes": 4,
+   *   "status": "Succeeded"
+   * }`
    * const encode = encodeSourceProcessingRecordJson({ errors: "all" })
    * const json = Effect.runSync(SourceProcessingRecord.FromJson.decodeUnknownEffect(line).pipe(Effect.flatMap(encode)))
    * Str.includes('"status":"Succeeded"')(json) // => true
@@ -224,16 +288,16 @@ export const encodeSourceProcessingRecordJson: {
    * import { SourceProcessingRecord } from "@beep/file-processing/Extraction/ExtractionManifest"
    *
    * const hex = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-   * const line = JSON.stringify({
-   *   artifactId: `artifact:${hex}`,
-   *   digest: `sha256:${hex}`,
-   *   format: "Xls",
-   *   operationId: `operation:${hex}`,
-   *   relativePath: "table.xls",
-   *   sizeBytes: 64,
-   *   skipReason: "FormatOutOfScope",
-   *   status: "Skipped"
-   * })
+   * const line = `{
+   *   "artifactId": "artifact:${hex}",
+   *   "digest": "sha256:${hex}",
+   *   "format": "Xls",
+   *   "operationId": "operation:${hex}",
+   *   "relativePath": "table.xls",
+   *   "sizeBytes": 64,
+   *   "skipReason": "FormatOutOfScope",
+   *   "status": "Skipped"
+   * }`
    * const record = Effect.runSync(SourceProcessingRecord.FromJson.decodeUnknownEffect(line))
    * const json = Effect.runSync(encodeSourceProcessingRecordJson(record, { errors: "all" }))
    * Str.includes('"skipReason":"FormatOutOfScope"')(json) // => true
@@ -260,15 +324,15 @@ export const encodeFileProcessingFailureRecordJson: {
    * import { FileProcessingFailureRecord } from "@beep/file-processing/Extraction/ExtractionManifest"
    *
    * const hex = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-   * const line = JSON.stringify({
-   *   artifactId: `artifact:${hex}`,
-   *   format: "Xls",
-   *   message: "XLS is classified but extraction is deferred in V1.",
-   *   operationId: `operation:${hex}`,
-   *   reason: "FormatOutOfScope",
-   *   relativePath: "table.xls",
-   *   status: "Skipped"
-   * })
+   * const line = `{
+   *   "artifactId": "artifact:${hex}",
+   *   "format": "Xls",
+   *   "message": "XLS is classified but extraction is deferred in V1.",
+   *   "operationId": "operation:${hex}",
+   *   "reason": "FormatOutOfScope",
+   *   "relativePath": "table.xls",
+   *   "status": "Skipped"
+   * }`
    * const encode = encodeFileProcessingFailureRecordJson({ errors: "all" })
    * const json = Effect.runSync(
    *   FileProcessingFailureRecord.FromJson.decodeUnknownEffect(line).pipe(Effect.flatMap(encode))
@@ -289,14 +353,14 @@ export const encodeFileProcessingFailureRecordJson: {
    * import { FileProcessingFailureRecord } from "@beep/file-processing/Extraction/ExtractionManifest"
    *
    * const hex = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-   * const line = JSON.stringify({
-   *   artifactId: `artifact:${hex}`,
-   *   message: "No engine could classify the source.",
-   *   operationId: `operation:${hex}`,
-   *   reason: "UnsupportedFileFormat",
-   *   relativePath: "mystery.bin",
-   *   status: "Failed"
-   * })
+   * const line = `{
+   *   "artifactId": "artifact:${hex}",
+   *   "message": "No engine could classify the source.",
+   *   "operationId": "operation:${hex}",
+   *   "reason": "UnsupportedFileFormat",
+   *   "relativePath": "mystery.bin",
+   *   "status": "Failed"
+   * }`
    * const record = Effect.runSync(FileProcessingFailureRecord.FromJson.decodeUnknownEffect(line))
    * const json = Effect.runSync(encodeFileProcessingFailureRecordJson(record, { errors: "all" }))
    * Str.includes('"reason":"UnsupportedFileFormat"')(json) // => true
@@ -323,10 +387,10 @@ export const encodeChildArtifactRecordJson: {
    * import { ChildArtifactRecord } from "@beep/file-processing/Extraction/ExtractionManifest"
    *
    * const hex = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-   * const line = JSON.stringify({
-   *   child: { id: `artifact:${hex}`, relativePath: "children/message.txt" },
-   *   sourceArtifactId: `artifact:${hex}`
-   * })
+   * const line = `{
+   *   "child": { "id": "artifact:${hex}", "relativePath": "children/message.txt" },
+   *   "sourceArtifactId": "artifact:${hex}"
+   * }`
    * const encode = encodeChildArtifactRecordJson({ errors: "all" })
    * const json = Effect.runSync(ChildArtifactRecord.FromJson.decodeUnknownEffect(line).pipe(Effect.flatMap(encode)))
    * Str.includes("children/message.txt")(json) // => true
@@ -345,10 +409,10 @@ export const encodeChildArtifactRecordJson: {
    * import { ChildArtifactRecord } from "@beep/file-processing/Extraction/ExtractionManifest"
    *
    * const hex = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-   * const line = JSON.stringify({
-   *   child: { id: `artifact:${hex}`, relativePath: "children/note.txt", sizeBytes: 12 },
-   *   sourceArtifactId: `artifact:${hex}`
-   * })
+   * const line = `{
+   *   "child": { "id": "artifact:${hex}", "relativePath": "children/note.txt", "sizeBytes": 12 },
+   *   "sourceArtifactId": "artifact:${hex}"
+   * }`
    * const record = Effect.runSync(ChildArtifactRecord.FromJson.decodeUnknownEffect(line))
    * const json = Effect.runSync(encodeChildArtifactRecordJson(record, { errors: "all" }))
    * Str.includes('"sizeBytes":12')(json) // => true

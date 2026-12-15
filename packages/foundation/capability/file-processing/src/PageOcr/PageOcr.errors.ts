@@ -149,9 +149,9 @@ export declare namespace PageOcrError {
     readonly _tag: "PageOcrError"
     readonly engineId?: string
     readonly message: string
-    readonly operationId?: string
+    readonly operationId?: OperationId.Encoded
     readonly pageNumber?: PosInt.Encoded
     readonly reason: PageOcrErrorReason.Encoded
-    readonly sourceArtifactId?: string
+    readonly sourceArtifactId?: ArtifactId.Encoded
   }
 }

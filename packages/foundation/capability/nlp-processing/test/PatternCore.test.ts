@@ -8,7 +8,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { PatternElement } from "@beep/nlp-processing/Core/Pattern"
+import type { LiteralPatternElement, PatternElement } from "@beep/nlp-processing/Core/Pattern"
 import { EntityPatternOption, LiteralPatternOption, POSPatternOption, Pattern } from "@beep/nlp-processing/Core/Pattern"
 import {
   addElements,
@@ -83,9 +83,9 @@ describe("Core Pattern", () => {
     expect(isEmpty(pattern)).toBe(false)
     expect(hasMark(pattern)).toBe(true)
     assertSome(getMark(pattern), [0, 1])
-    assertTrue(O.exists(head(pattern), isPOSElement))
-    assertTrue(O.exists(last(pattern), isLiteralElement))
-    assertTrue(O.exists(elementAt(pattern, 1), isPOSElement))
+    assertTrue(head(pattern).pipe(O.exists(isPOSElement)))
+    assertTrue(last(pattern).pipe(O.exists(isLiteralElement)))
+    assertTrue(elementAt(pattern, 1).pipe(O.exists(isPOSElement)))
   })
 
   it.effect(
@@ -136,10 +136,10 @@ describe("Core Pattern", () => {
     )
     const combined = combine(pattern, make("other", [pos("VERB")]), { id: "combined" })
 
-    assertTrue(O.exists(elementAt(patched, 0), isEntityElement))
-    assertTrue(O.exists(elementAt(patched, 1), isPOSElement))
-    assertTrue(O.exists(elementAt(generalized, 0), isPOSElement))
-    assertTrue(O.exists(elementAt(generalized, 1), isEntityElement))
+    assertTrue(elementAt(patched, 0).pipe(O.exists(isEntityElement)))
+    assertTrue(elementAt(patched, 1).pipe(O.exists(isPOSElement)))
+    assertTrue(elementAt(generalized, 0).pipe(O.exists(isPOSElement)))
+    assertTrue(elementAt(generalized, 1).pipe(O.exists(isEntityElement)))
     expect(combined.id).toBe("combined")
     expect(length(combined)).toBe(4)
   })
@@ -212,7 +212,10 @@ describe("Core Pattern", () => {
 
   it.effect(
     "rejects all-empty pattern options at the schema boundary",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      POSPatternOption | EntityPatternOption | LiteralPatternOption
+    > {
       const emptyPos = yield* Effect.flip(decodePOSPatternOption([""]))
       const emptyEntity = yield* Effect.flip(decodeEntityPatternOption([""]))
       const emptyLiteral = yield* Effect.flip(decodeLiteralPatternOption([""]))
@@ -224,7 +227,7 @@ describe("Core Pattern", () => {
 
   it.effect(
     "rejects reserved literal choices that would collide with typed bracket syntax",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, LiteralPatternElement> {
       expect(() => literal("DATE")).toThrow()
       const reservedLiteral = yield* Effect.flip(decodeBracketStringToLiteralPatternElement("[DATE]"))
       assertTrue(S.isSchemaError(reservedLiteral))

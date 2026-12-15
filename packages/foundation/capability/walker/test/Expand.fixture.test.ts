@@ -43,7 +43,6 @@ const srcFiles = ["src/errors/problem.ts", "src/index.ts", "src/nested/deep.ts"]
 
 describe("GlobExpansionError — declared equivalence", () => {
   it("compares by pattern and cause", () => {
-    const same = GlobExpansionError.equivalence
     const cause = DescendError.make({ pattern: "src/*.ts", reason: "UnreadableDirectory", path: "src" })
     const first = GlobExpansionError.make({ pattern: "src/*.ts", cause })
     const second = GlobExpansionError.make({
@@ -52,8 +51,8 @@ describe("GlobExpansionError — declared equivalence", () => {
     })
     const different = GlobExpansionError.make({ pattern: "test/*.ts", cause })
 
-    assert.isTrue(same(first, second))
-    assert.isFalse(same(first, different))
+    assert.isTrue(GlobExpansionError.equivalence(first, second))
+    assert.isFalse(GlobExpansionError.equivalence(first, different))
   })
 })
 

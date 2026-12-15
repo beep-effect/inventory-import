@@ -107,7 +107,7 @@ export const deriveArchiveChildArtifact: {
    *   })
    * )
    * const derive = deriveArchiveChildArtifact("children\\message.txt", { engine: "libpff", subject: "libpff" })
-   * const error = await Effect.runPromise(Effect.flip(derive(operation)).pipe(Effect.provide(Digest.layerWebCrypto)))
+   * const error = await Effect.runPromise(derive(operation).pipe(Effect.flip, Effect.provide(Digest.layerWebCrypto)))
    * error.reason // => "ArchiveExportFailed"
    * ```
    */

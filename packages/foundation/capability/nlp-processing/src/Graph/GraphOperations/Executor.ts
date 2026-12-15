@@ -69,9 +69,13 @@ export interface GraphExecutorShape {
      * import * as Effect from "effect/Effect"
      * import { singleton } from "@beep/nlp-processing/Graph/EffectGraph"
      * import { trim } from "@beep/nlp-processing/Graph/GraphOperations/Catalog"
-     * import { GraphExecutor, GraphExecutorTest } from "@beep/nlp-processing/Graph/GraphOperations/Executor"
+     * import {
+     *   GraphExecutor,
+     *   GraphExecutorTest,
+     *   type GraphExecutorShape
+     * } from "@beep/nlp-processing/Graph/GraphOperations/Executor"
      *
-     * const program = GraphExecutor.use((executor) =>
+     * const program = GraphExecutor.use((executor: GraphExecutorShape) =>
      *   singleton(" hi ").pipe(Effect.flatMap((graph) => executor.estimateCost(trim)(graph)))
      * )
      * Effect.runSync(program.pipe(Effect.provide(GraphExecutorTest))).memoryCost
@@ -88,9 +92,13 @@ export interface GraphExecutorShape {
      * import * as Effect from "effect/Effect"
      * import { singleton } from "@beep/nlp-processing/Graph/EffectGraph"
      * import { trim } from "@beep/nlp-processing/Graph/GraphOperations/Catalog"
-     * import { GraphExecutor, GraphExecutorTest } from "@beep/nlp-processing/Graph/GraphOperations/Executor"
+     * import {
+     *   GraphExecutor,
+     *   GraphExecutorTest,
+     *   type GraphExecutorShape
+     * } from "@beep/nlp-processing/Graph/GraphOperations/Executor"
      *
-     * const program = GraphExecutor.use((executor) =>
+     * const program = GraphExecutor.use((executor: GraphExecutorShape) =>
      *   singleton(" hi ").pipe(Effect.flatMap((graph) => executor.estimateCost(graph, trim)))
      * )
      * Effect.runSync(program.pipe(Effect.provide(GraphExecutorTest))).memoryCost
@@ -112,10 +120,14 @@ export interface GraphExecutorShape {
      * import * as Effect from "effect/Effect"
      * import { singleton } from "@beep/nlp-processing/Graph/EffectGraph"
      * import { trim } from "@beep/nlp-processing/Graph/GraphOperations/Catalog"
-     * import { GraphExecutor, GraphExecutorTest } from "@beep/nlp-processing/Graph/GraphOperations/Executor"
+     * import {
+     *   GraphExecutor,
+     *   GraphExecutorTest,
+     *   type GraphExecutorShape
+     * } from "@beep/nlp-processing/Graph/GraphOperations/Executor"
      *
-     * const program = GraphExecutor.use((executor) =>
-     *   singleton(" hi ").pipe(Effect.flatMap((graph) => executor.execute(trim)(graph)))
+     * const program = GraphExecutor.use((executor: GraphExecutorShape) =>
+     *   singleton(" hi ").pipe(Effect.flatMap((graph) => executor.execute(trim, {})(graph)))
      * )
      * Effect.runSync(program.pipe(Effect.provide(GraphExecutorTest))).newNodes[0]?.data
      * // => "hi"
@@ -136,10 +148,14 @@ export interface GraphExecutorShape {
      * import * as Effect from "effect/Effect"
      * import { singleton } from "@beep/nlp-processing/Graph/EffectGraph"
      * import { trim } from "@beep/nlp-processing/Graph/GraphOperations/Catalog"
-     * import { GraphExecutor, GraphExecutorTest } from "@beep/nlp-processing/Graph/GraphOperations/Executor"
+     * import {
+     *   GraphExecutor,
+     *   GraphExecutorTest,
+     *   type GraphExecutorShape
+     * } from "@beep/nlp-processing/Graph/GraphOperations/Executor"
      *
-     * const program = GraphExecutor.use((executor) =>
-     *   singleton(" hi ").pipe(Effect.flatMap((graph) => executor.execute(graph, trim)))
+     * const program = GraphExecutor.use((executor: GraphExecutorShape) =>
+     *   singleton(" hi ").pipe(Effect.flatMap((graph) => executor.execute(graph, trim, {})))
      * )
      * Effect.runSync(program.pipe(Effect.provide(GraphExecutorTest))).newNodes.length
      * // => 1
@@ -164,9 +180,13 @@ export interface GraphExecutorShape {
      * import * as Effect from "effect/Effect"
      * import { singleton } from "@beep/nlp-processing/Graph/EffectGraph"
      * import { trim } from "@beep/nlp-processing/Graph/GraphOperations/Catalog"
-     * import { GraphExecutor, GraphExecutorTest } from "@beep/nlp-processing/Graph/GraphOperations/Executor"
+     * import {
+     *   GraphExecutor,
+     *   GraphExecutorTest,
+     *   type GraphExecutorShape
+     * } from "@beep/nlp-processing/Graph/GraphOperations/Executor"
      *
-     * const program = GraphExecutor.use((executor) =>
+     * const program = GraphExecutor.use((executor: GraphExecutorShape) =>
      *   singleton(" hi ").pipe(Effect.flatMap((graph) => executor.validate(trim)(graph)))
      * )
      * Effect.runSync(program.pipe(Effect.provide(GraphExecutorTest))).valid
@@ -183,9 +203,13 @@ export interface GraphExecutorShape {
      * import * as Effect from "effect/Effect"
      * import { singleton } from "@beep/nlp-processing/Graph/EffectGraph"
      * import { trim } from "@beep/nlp-processing/Graph/GraphOperations/Catalog"
-     * import { GraphExecutor, GraphExecutorTest } from "@beep/nlp-processing/Graph/GraphOperations/Executor"
+     * import {
+     *   GraphExecutor,
+     *   GraphExecutorTest,
+     *   type GraphExecutorShape
+     * } from "@beep/nlp-processing/Graph/GraphOperations/Executor"
      *
-     * const program = GraphExecutor.use((executor) =>
+     * const program = GraphExecutor.use((executor: GraphExecutorShape) =>
      *   singleton(" hi ").pipe(Effect.flatMap((graph) => executor.validate(graph, trim)))
      * )
      * Effect.runSync(program.pipe(Effect.provide(GraphExecutorTest))).errors.length
@@ -431,11 +455,16 @@ const emptyFold = (): ExecutionFold => ({
   newNodes: A.empty<GraphNode<unknown>>()
 })
 
-const executeRun = Effect.fnUntraced(function* <A, B, R, E>(run: {
+/** One execution: the graph, the operation applied to its leaves and the options given, if any. */
+interface ExecuteRun<A, B, R, E> {
   readonly graph: EffectGraph<A>
   readonly operation: GraphOperation<A, B, R, E>
   readonly options: (typeof Types.ExecutionOptions)["~type.make.in"] | undefined
-}): Effect.fn.Return<Types.OperationResult<unknown, unknown>, ExecutionError, R | ResultStore.ResultStore> {
+}
+
+const executeRun = Effect.fnUntraced(function* <A, B, R, E>(
+  run: ExecuteRun<A, B, R, E>
+): Effect.fn.Return<Types.OperationResult<unknown, unknown>, ExecutionError, R | ResultStore.ResultStore> {
   const { graph, operation } = run
   const opts = Types.ExecutionOptions.make({ ...run.options })
   const executionId = yield* Types.generateExecutionId
@@ -452,18 +481,23 @@ const executeRun = Effect.fnUntraced(function* <A, B, R, E>(run: {
   })
 })
 
+const executeTraced = Effect.fn("GraphExecutor.execute")(function* <A, B, R, E>(
+  run: ExecuteRun<A, B, R, E>
+): Effect.fn.Return<Types.OperationResult<unknown, unknown>, ExecutionError, R | ResultStore.ResultStore> {
+  return yield* executeRun(run).pipe(
+    Obs.nlpStep(run.operation.operation.name),
+    Obs.observeNlpWorkflow("GraphExecutor.execute")
+  )
+})
+
 const execute: GraphExecutorShape["execute"] = dual(
   (args) => args.length >= 3 || isEffectGraph(args[0]),
-  Effect.fn("GraphExecutor.execute")(function* <A, B, R, E>(
+  <A, B, R, E>(
     graph: EffectGraph<A>,
     operation: GraphOperation<A, B, R, E>,
     options?: (typeof Types.ExecutionOptions)["~type.make.in"]
-  ): Effect.fn.Return<Types.OperationResult<unknown, unknown>, ExecutionError, R | ResultStore.ResultStore> {
-    return yield* executeRun({ graph, operation, options }).pipe(
-      Obs.nlpStep(operation.operation.name),
-      Obs.observeNlpWorkflow("GraphExecutor.execute")
-    )
-  })
+  ): Effect.Effect<Types.OperationResult<unknown, unknown>, ExecutionError, R | ResultStore.ResultStore> =>
+    executeTraced({ graph, operation, options })
 )
 
 const validate: GraphExecutorShape["validate"] = dual(

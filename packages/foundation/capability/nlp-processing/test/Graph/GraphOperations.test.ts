@@ -161,7 +161,7 @@ describe("ResultStore", () => {
     readonly key: ResultStore.ResultKey
     readonly result: Types.OperationResult<unknown, never>
   }> {
-    const node = yield* EG.makeNode<unknown>("payload")
+    const node = yield* EG.makeNode<unknown>("payload", {})
     const executionId = yield* Types.generateExecutionId
     const result = yield* Types.makeOperationResult(executionId, {
       errors: [],

@@ -308,7 +308,7 @@ const addSentenceAnnotations = Effect.fn("AnnotatedTextGraph.addSentenceAnnotati
  * import * as Effect from "effect/Effect"
  * import { addPOSAnnotations, empty } from "@beep/nlp-processing/Graph/AnnotatedTextGraph"
  *
- * Effect.isEffect(addPOSAnnotations(empty()))
+ * empty().pipe(addPOSAnnotations, Effect.isEffect)
  * // => true
  * ```
  *
@@ -333,7 +333,7 @@ export const addPOSAnnotations = (
  * import * as Effect from "effect/Effect"
  * import { addLemmaAnnotations, empty } from "@beep/nlp-processing/Graph/AnnotatedTextGraph"
  *
- * Effect.isEffect(addLemmaAnnotations(empty()))
+ * empty().pipe(addLemmaAnnotations, Effect.isEffect)
  * // => true
  * ```
  *
@@ -358,7 +358,7 @@ export const addLemmaAnnotations = (
  * import * as Effect from "effect/Effect"
  * import { addEntityAnnotations, empty } from "@beep/nlp-processing/Graph/AnnotatedTextGraph"
  *
- * Effect.isEffect(addEntityAnnotations(empty()))
+ * empty().pipe(addEntityAnnotations, Effect.isEffect)
  * // => true
  * ```
  *
@@ -383,7 +383,7 @@ export const addEntityAnnotations = (
  * import * as Effect from "effect/Effect"
  * import { addDependencyAnnotations, empty } from "@beep/nlp-processing/Graph/AnnotatedTextGraph"
  *
- * Effect.isEffect(addDependencyAnnotations(empty()))
+ * empty().pipe(addDependencyAnnotations, Effect.isEffect)
  * // => true
  * ```
  *

@@ -217,11 +217,17 @@ const lexicalChain = (chain: Chain): ReadonlyArray<string> =>
         )
   )
 
+/** One ascent: the start and the options, if any. */
+interface Ascent {
+  readonly start: string
+  readonly options: AscendOptions.Encoded | undefined
+}
+
 /** `ascend` with its arguments in place: the start and the options, if any. */
 const ascendFrom = Effect.fn("Walker.ascend")(function* (
-  start: string,
-  options?: AscendOptions.Encoded
+  ascent: Ascent
 ): Effect.fn.Return<ReadonlyArray<string>, never, Path.Path> {
+  const { start, options } = ascent
   const path = yield* Path.Path
   const { maxDepth } = yield* AscendCap.decodeEffect({ ...options }).pipe(
     Effect.catchTag("SchemaError", (error) =>
@@ -279,18 +285,24 @@ const ascend: {
 } = dual(
   (args) => P.isString(args[0]),
   (start: string, options?: AscendOptions.Encoded): Effect.Effect<ReadonlyArray<string>, never, Path.Path> =>
-    ascendFrom(start, options)
+    ascendFrom({ start, options })
 )
 
 /** The options `ascendWithin` takes: the cap only, since the ceiling is its own argument. */
 type WithinOptions = Pick<AscendOptions.Encoded, "maxDepth">
 
+/** One ascent within a ceiling: the start, the ceiling, if any, and the options, if any. */
+interface AscentWithin {
+  readonly start: string
+  readonly ceiling: O.Option<string>
+  readonly options: WithinOptions | undefined
+}
+
 /** `ascendWithin` with its arguments in place: the start, the ceiling and the options, if any. */
 const ascendWithinFrom = Effect.fn("Walker.ascendWithin")(function* (
-  start: string,
-  ceiling: O.Option<string>,
-  options?: WithinOptions
+  ascent: AscentWithin
 ): Effect.fn.Return<ReadonlyArray<string>, never, FileSystem.FileSystem | Path.Path> {
+  const { start, ceiling, options } = ascent
   if (O.isNone(ceiling)) return yield* ascend(start, options)
   return yield* ascendToPhysical({ start, ceiling: ceiling.value, options })
 })
@@ -341,7 +353,7 @@ const ascendWithin: {
     ceiling: O.Option<string>,
     options?: WithinOptions
   ): Effect.Effect<ReadonlyArray<string>, never, FileSystem.FileSystem | Path.Path> =>
-    ascendWithinFrom(start, ceiling, options)
+    ascendWithinFrom({ start, ceiling, options })
 )
 
 /** An ascent with a present ceiling: the start, the ceiling and the cap. */

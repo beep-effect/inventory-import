@@ -30,10 +30,16 @@ import { JsonCodec } from "@beep/config-file/JsonCodec"
 import { MergeStrategy } from "@beep/config-file/MergeStrategy"
 import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 
-const Document = S.Struct({ port: S.Finite })
-type Document = typeof Document.Type
-const PositiveDocument = S.Struct({ port: S.Finite.check(S.isGreaterThan(0)) })
-type PositiveDocument = typeof PositiveDocument.Type
+import { $I } from "../src/internal/identity.ts"
+
+class Document extends S.Opaque<Document, { readonly brand: unique symbol }>()(
+  S.Struct({ port: S.Finite }).pipe($I.annotate("CoverageDocument", { description: "A document holding one port." }))
+) {}
+class PositiveDocument extends S.Opaque<PositiveDocument, { readonly brand: unique symbol }>()(
+  S.Struct({ port: S.Finite.check(S.isGreaterThan(0)) }).pipe(
+    $I.annotate("CoveragePositiveDocument", { description: "A document holding one port above zero." })
+  )
+) {}
 class Service extends ConfigFile.Service<Service, Document>()("coverage/ConfigFile") {}
 const platform = Layer.mergeAll(MemoryFileSystem.layer, Path.layer)
 
@@ -113,7 +119,7 @@ it.layer(
       const config = yield* Service
       const loadError = yield* Effect.flip(config.load)
       assert.isTrue(ConfigFileNotFoundError.is(loadError))
-      const saveError = yield* Effect.flip(config.save({ port: 1 }))
+      const saveError = yield* Effect.flip(config.save(Document.make({ port: 1 })))
       assert.isTrue(ConfigDefaultPathMissingError.is(saveError))
     })
   )
@@ -156,7 +162,7 @@ it.layer(
       const config = yield* Service
       const fs = yield* FileSystem.FileSystem
       yield* fs.makeDirectory("/app")
-      yield* config.write({ port: 3 }, "/app/config.json")
+      yield* config.write(Document.make({ port: 3 }), "/app/config.json")
       const read = yield* ConfigFile.read("/app/config.json", { schema: Document, codec: JsonCodec })
       assert.deepStrictEqual(read, { port: 3 })
     })
@@ -209,7 +215,7 @@ it.layer(
     "discovery uses match-only resolver metadata and loadOrDefault uses the found value",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Service> {
       const config = yield* Service
-      const loadedOrDefault = yield* config.loadOrDefault({ port: 99 })
+      const loadedOrDefault = yield* config.loadOrDefault(Document.make({ port: 99 }))
       assert.deepStrictEqual(loadedOrDefault, { port: 7 })
       const sources = yield* config.discover
       assert.deepStrictEqual(sources, [
@@ -260,7 +266,9 @@ it.layer(
     "write reports schema encode rejection as validation rather than codec failure",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Service> {
       const config = yield* Service
-      const error = yield* Effect.flip(config.write({ port: 0 }, "/unwritten"))
+      const error = yield* Effect.flip(
+        config.write(PositiveDocument.make({ port: 0 }, { disableChecks: true }), "/unwritten")
+      )
       assert.isTrue(ConfigValidationError.is(error))
       assert.strictEqual(error.message, 'Config validation failed at "/unwritten"')
     })
@@ -290,7 +298,7 @@ it.layer(
     "save preserves the directory creation failure and destination",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Service> {
       const config = yield* Service
-      const error = yield* Effect.flip(config.save({ port: 1 }))
+      const error = yield* Effect.flip(config.save(Document.make({ port: 1 })))
       assert.instanceOf(error, ConfigFileWriteError)
       assert.strictEqual(error.cause, deniedDirectory)
       assert.strictEqual(error.path, "/blocked/config.json")

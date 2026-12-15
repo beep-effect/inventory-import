@@ -58,9 +58,10 @@ const testIdentifierHex = "3a6eb0790f39ac87c94f3856b2dd2c5d110e6811602261a9a923d
  * ```ts
  * import { decodeTestOperationIdentifiers } from "@beep/file-processing/test"
  * import * as Effect from "effect/Effect"
+ * import * as Str from "effect/String"
  *
  * const identifiers = await Effect.runPromise(decodeTestOperationIdentifiers())
- * identifiers.digest.startsWith("sha256:") // => true
+ * Str.startsWith("sha256:")(identifiers.digest) // => true
  * ```
  *
  * @category programs

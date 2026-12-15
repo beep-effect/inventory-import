@@ -20,7 +20,7 @@ import * as Semaphore from "effect/Semaphore"
 
 import type { ConfigCodec } from "./ConfigCodec.errors.ts"
 import { CryptoPhase } from "./ConfigCodec.errors.ts"
-import type { CryptoFailure, CryptoKey } from "./internal/crypto.ts"
+import type { CryptoFailure } from "./internal/crypto.ts"
 import {
   IV_LENGTH,
   PassphraseKeyDerivation,
@@ -98,6 +98,14 @@ export declare namespace ConfigEncryptionError {
 
 const toPublic = (failure: CryptoFailure): ConfigEncryptionError =>
   ConfigEncryptionError.make({ phase: failure.phase, cause: failure.cause })
+
+/**
+ * The AES-GCM key a {@link EncryptedCodecKey} resolves to, the type the host's Web Crypto hands back, read from the
+ * global `crypto` rather than from DOM types.
+ *
+ * @category models
+ */
+export type CryptoKey = Parameters<typeof globalThis.crypto.subtle.encrypt>[1]
 
 export type EncryptedCodecKey = Data.TaggedEnum<{
   readonly CryptoKey: { readonly key: Effect.Effect<CryptoKey, ConfigEncryptionError> }

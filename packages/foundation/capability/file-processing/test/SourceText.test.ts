@@ -41,7 +41,7 @@ const acceptsPage = (input: unknown): boolean => pipe(SourceTextPage.decodeUnkno
 /** The generation link SourceTextPage advertises, when it is a plain transformation. */
 const generationLink = (): O.Option<{
   readonly to: SchemaAST.AST
-  readonly transformation: SchemaTransformation.Transformation<SourceTextPage, unknown>
+  readonly transformation: SchemaTransformation.Transformation<SourceTextPage, unknown, unknown, unknown>
 }> => {
   const annotations: O.Option<S.Annotations.Declaration<unknown, []>> = O.fromUndefinedOr(
     SchemaAST.toType(SourceTextPage.ast).annotations
@@ -220,7 +220,7 @@ describe("@beep/file-processing SourceText", () => {
         SchemaAST.decodeTo(link.to, SchemaAST.toType(SourceTextPage.ast), link.transformation)
       ).pipe(withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) })))
       const encoded = yield* linkCodec.encodeEffect(page)
-      const encodedIdentity = yield* SourceTextIdentity.encodeResult(page.identity)
+      const encodedIdentity = yield* SourceTextIdentity.encodeResult(page.identity).pipe(Effect.fromResult)
 
       assert.deepStrictEqual(
         encoded,

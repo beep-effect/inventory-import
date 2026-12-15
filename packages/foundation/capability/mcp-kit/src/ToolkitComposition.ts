@@ -74,7 +74,6 @@ export const gatedLayer: {
    * **Example** (Create an entry)
    *
    * ```ts
-   * import { pipe } from "effect/Function"
    * import * as Layer from "effect/Layer"
    *
    * import { SourceAuthRegistration } from "@beep/mcp-kit/SourceAuth"
@@ -96,6 +95,7 @@ export const gatedLayer: {
    * **Example** (Create an entry in a pipe)
    *
    * ```ts
+   * import { pipe } from "effect/Function"
    * import * as Layer from "effect/Layer"
    *
    * import { SourceAuthRegistration } from "@beep/mcp-kit/SourceAuth"

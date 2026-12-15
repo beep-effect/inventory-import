@@ -87,16 +87,16 @@ export interface FileProcessingServiceShape {
  * ```ts
  * import * as Digest from "effect/crypto/Digest"
  * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
  * import { makeFileProcessingServiceLayer } from "@beep/file-processing/Service/FileProcessingLayer"
  * import { FileProcessingService } from "@beep/file-processing/Service/FileProcessingService"
  * import { TestFileProcessingEngine } from "@beep/file-processing/test"
  *
- * const program = FileProcessingService.pipe(
- *   Effect.map((service) => typeof service.process),
- *   Effect.provide(makeFileProcessingServiceLayer([TestFileProcessingEngine])),
- *   Effect.provide(Digest.layerWebCrypto)
+ * const program = FileProcessingService.pipe(Effect.map((service) => typeof service.process))
+ * const layer = makeFileProcessingServiceLayer([TestFileProcessingEngine]).pipe(
+ *   Layer.provideMerge(Digest.layerWebCrypto)
  * )
- * await Effect.runPromise(program) // => "function"
+ * await Effect.runPromise(program.pipe(Effect.provide(layer))) // => "function"
  * ```
  *
  * @category services
@@ -150,6 +150,7 @@ export const collectSourceOutcomeRecords = (
  * ```ts
  * import * as Digest from "effect/crypto/Digest"
  * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
  * import { DetectFileOperation } from "@beep/file-processing/Operation/OperationSchema"
  * import { makeFileProcessingServiceLayer } from "@beep/file-processing/Service/FileProcessingLayer"
  * import { detectFile } from "@beep/file-processing/Service/FileProcessingService"
@@ -172,11 +173,12 @@ export const collectSourceOutcomeRecords = (
  *   }
  * }).pipe(
  *   Effect.flatMap(detectFile),
- *   Effect.map((result) => result.format),
- *   Effect.provide(makeFileProcessingServiceLayer([TestFileProcessingEngine])),
- *   Effect.provide(Digest.layerWebCrypto)
+ *   Effect.map((result) => result.format)
  * )
- * await Effect.runPromise(program) // => "Markdown"
+ * const layer = makeFileProcessingServiceLayer([TestFileProcessingEngine]).pipe(
+ *   Layer.provideMerge(Digest.layerWebCrypto)
+ * )
+ * await Effect.runPromise(program.pipe(Effect.provide(layer))) // => "Markdown"
  * ```
  *
  * @category programs
@@ -201,6 +203,7 @@ export const detectFile = Effect.fn("FileProcessing.detectFile")(function* (
  * ```ts
  * import * as Digest from "effect/crypto/Digest"
  * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
  * import { ExtractFileOperation } from "@beep/file-processing/Operation/OperationSchema"
  * import { makeFileProcessingServiceLayer } from "@beep/file-processing/Service/FileProcessingLayer"
  * import { extractFile } from "@beep/file-processing/Service/FileProcessingService"
@@ -224,11 +227,12 @@ export const detectFile = Effect.fn("FileProcessing.detectFile")(function* (
  *   }
  * }).pipe(
  *   Effect.flatMap(extractFile),
- *   Effect.map((result) => result.text),
- *   Effect.provide(makeFileProcessingServiceLayer([TestFileProcessingEngine])),
- *   Effect.provide(Digest.layerWebCrypto)
+ *   Effect.map((result) => result.text)
  * )
- * await Effect.runPromise(program) // => "hello"
+ * const layer = makeFileProcessingServiceLayer([TestFileProcessingEngine]).pipe(
+ *   Layer.provideMerge(Digest.layerWebCrypto)
+ * )
+ * await Effect.runPromise(program.pipe(Effect.provide(layer))) // => "hello"
  * ```
  *
  * @category programs
@@ -253,6 +257,7 @@ export const extractFile = Effect.fn("FileProcessing.extractFile")(function* (
  * ```ts
  * import * as Digest from "effect/crypto/Digest"
  * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
  * import { ExportArchiveOperation } from "@beep/file-processing/Operation/OperationSchema"
  * import { makeFileProcessingServiceLayer } from "@beep/file-processing/Service/FileProcessingLayer"
  * import { exportArchive } from "@beep/file-processing/Service/FileProcessingService"
@@ -275,11 +280,12 @@ export const extractFile = Effect.fn("FileProcessing.extractFile")(function* (
  *   }
  * }).pipe(
  *   Effect.flatMap(exportArchive),
- *   Effect.map((result) => result.children.length),
- *   Effect.provide(makeFileProcessingServiceLayer([TestFileProcessingEngine])),
- *   Effect.provide(Digest.layerWebCrypto)
+ *   Effect.map((result) => result.children.length)
  * )
- * await Effect.runPromise(program) // => 1
+ * const layer = makeFileProcessingServiceLayer([TestFileProcessingEngine]).pipe(
+ *   Layer.provideMerge(Digest.layerWebCrypto)
+ * )
+ * await Effect.runPromise(program.pipe(Effect.provide(layer))) // => 1
  * ```
  *
  * @category programs
@@ -304,6 +310,7 @@ export const exportArchive = Effect.fn("FileProcessing.exportArchive")(function*
  * ```ts
  * import * as Digest from "effect/crypto/Digest"
  * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
  * import { ProcessFileOperation } from "@beep/file-processing/Operation/OperationSchema"
  * import { makeFileProcessingServiceLayer } from "@beep/file-processing/Service/FileProcessingLayer"
  * import { processFile } from "@beep/file-processing/Service/FileProcessingService"
@@ -327,11 +334,12 @@ export const exportArchive = Effect.fn("FileProcessing.exportArchive")(function*
  *   }
  * }).pipe(
  *   Effect.flatMap(processFile),
- *   Effect.map((result) => result.resultKind),
- *   Effect.provide(makeFileProcessingServiceLayer([TestFileProcessingEngine])),
- *   Effect.provide(Digest.layerWebCrypto)
+ *   Effect.map((result) => result.resultKind)
  * )
- * await Effect.runPromise(program) // => "Extracted"
+ * const layer = makeFileProcessingServiceLayer([TestFileProcessingEngine]).pipe(
+ *   Layer.provideMerge(Digest.layerWebCrypto)
+ * )
+ * await Effect.runPromise(program.pipe(Effect.provide(layer))) // => "Extracted"
  * ```
  *
  * @category programs

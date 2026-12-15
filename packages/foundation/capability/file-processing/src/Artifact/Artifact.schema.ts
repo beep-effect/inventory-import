@@ -81,11 +81,12 @@ const ArtifactName = S.Union([
  * ```ts
  * import { ArtifactId } from "@beep/file-processing/Artifact/Artifact"
  * import * as Effect from "effect/Effect"
+ * import * as Str from "effect/String"
  *
  * const id = await Effect.runPromise(
  *   ArtifactId.decodeUnknownEffect("artifact:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
  * )
- * id.startsWith("artifact:") // => true
+ * Str.startsWith("artifact:")(id) // => true
  * ArtifactId.is(id) // => true
  * ```
  *
@@ -118,11 +119,12 @@ export declare namespace ArtifactId {
  * ```ts
  * import { OperationId } from "@beep/file-processing/Artifact/Artifact"
  * import * as Effect from "effect/Effect"
+ * import * as Str from "effect/String"
  *
  * const id = await Effect.runPromise(
  *   OperationId.decodeUnknownEffect("operation:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
  * )
- * id.startsWith("operation:") // => true
+ * Str.startsWith("operation:")(id) // => true
  * ```
  *
  * @category models
@@ -154,11 +156,12 @@ export declare namespace OperationId {
  * ```ts
  * import { ContentDigest } from "@beep/file-processing/Artifact/Artifact"
  * import * as Effect from "effect/Effect"
+ * import * as Str from "effect/String"
  *
  * const digest = await Effect.runPromise(
  *   ContentDigest.decodeUnknownEffect("sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
  * )
- * digest.slice(0, 7) // => "sha256:"
+ * Str.slice(0, 7)(digest) // => "sha256:"
  * ```
  *
  * @category models
@@ -224,7 +227,7 @@ export declare namespace ArtifactLocatorKind {
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  *
- * const value = await Effect.runPromise(S.decodeUnknownEffect(PosixPath)("fixtures/readme.md"))
+ * const value = await Effect.runPromise(S.decodeEffect(PosixPath)("fixtures/readme.md"))
  * ArtifactLocator.make({ kind: "Synthetic", value }).kind // => "Synthetic"
  * ```
  *
@@ -270,7 +273,7 @@ export declare namespace ArtifactLocator {
  *     {
  *       digest: ContentDigest.decodeUnknownEffect(`sha256:${hex}`),
  *       id: ArtifactId.decodeUnknownEffect(`artifact:${hex}`),
- *       relativePath: S.decodeUnknownEffect(PosixPath)("README.md")
+ *       relativePath: S.decodeEffect(PosixPath)("README.md")
  *     },
  *     { concurrency: 1 }
  *   )
@@ -348,7 +351,7 @@ export declare namespace SourceArtifact {
  *   Effect.all(
  *     {
  *       id: ArtifactId.decodeUnknownEffect("artifact:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
- *       relativePath: S.decodeUnknownEffect(PosixPath)("text/README.txt")
+ *       relativePath: S.decodeEffect(PosixPath)("text/README.txt")
  *     },
  *     { concurrency: 1 }
  *   )

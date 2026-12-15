@@ -14,13 +14,17 @@ import { JsonCodec } from "@beep/config-file/JsonCodec"
 import { MergeStrategy } from "@beep/config-file/MergeStrategy"
 import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 
+import { $I } from "../src/internal/identity.ts"
 import { matchOf, probeOf } from "./support/probes.ts"
 
 const platform = (files: MemoryFileSystem.Seed): Layer.Layer<FileSystem.FileSystem | Path.Path> =>
   Layer.mergeAll(MemoryFileSystem.layerWith(files), Path.layer)
 
-const Doc = S.Struct({ from: S.String })
-type Doc = typeof Doc.Type
+class Doc extends S.Opaque<Doc, { readonly brand: unique symbol }>()(
+  S.Struct({ from: S.String }).pipe(
+    $I.annotate("ResolverMatchDoc", { description: "A document naming where it came from." })
+  )
+) {}
 
 class DocConfig extends ConfigFile.Service<DocConfig, Doc>()("test/DocConfig") {}
 

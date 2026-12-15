@@ -13,9 +13,11 @@ import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
 
@@ -47,7 +49,7 @@ const failingRemove = (input: {
   readonly failure: PlatformError.PlatformError
 }): FileSystem.FileSystem =>
   Struct.assign(input.fs, {
-    remove: () => Ref.update(input.attempts, (count) => count + 1).pipe(Effect.andThen(Effect.fail(input.failure)))
+    remove: () => Ref.update(input.attempts, Num.increment).pipe(Effect.andThen(Effect.fail(input.failure)))
   })
 
 it.layer(PathSafetyTestLayer)("@beep/file-processing PathSafety — native filesystem", (it) => {
@@ -81,8 +83,8 @@ it.layer(PathSafetyTestLayer)("@beep/file-processing PathSafety — native files
       const root = yield* fs.makeTempDirectoryScoped({ prefix: "beep-path-safety-" })
       const makeDirectoryCalls = yield* Ref.make(0)
       const instrumentedFileSystem: FileSystem.FileSystem = Struct.assign(fs, {
-        makeDirectory: (target: string, options?: FileSystem.MakeDirectoryOptions) =>
-          Ref.update(makeDirectoryCalls, (count) => count + 1).pipe(Effect.andThen(fs.makeDirectory(target, options)))
+        makeDirectory: (target: string, options?: Parameters<FileSystem.FileSystem["makeDirectory"]>[1]) =>
+          Ref.update(makeDirectoryCalls, Num.increment).pipe(Effect.andThen(fs.makeDirectory(target, options)))
       })
 
       yield* Effect.flip(
@@ -239,8 +241,7 @@ it.layer(PathSafetyTestLayer)("@beep/file-processing PathSafety — native files
 
       assertTrue(PathSafetyViolationReason.is.CanonicalRootNotAbsolute(resolveError.reason))
       assertTrue(
-        writeError instanceof PathSafetyError &&
-          PathSafetyViolationReason.is.CanonicalRootNotAbsolute(writeError.reason)
+        S.is(PathSafetyError)(writeError) && PathSafetyViolationReason.is.CanonicalRootNotAbsolute(writeError.reason)
       )
     })
   )

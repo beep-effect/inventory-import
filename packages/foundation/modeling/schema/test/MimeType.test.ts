@@ -65,7 +65,17 @@ describe("MimeType kinds", () => {
   });
 
   it("accepts every media type upstream registered, each in its kind: mime-db's IANA entries and the supplement", () => {
-    const entries: Readonly<Record<string, { readonly source?: string }>> = catalog;
+    const entries: Readonly<
+      Record<
+        string,
+        {
+          readonly source?: string;
+          readonly charset?: string;
+          readonly compressible?: boolean;
+          readonly extensions?: ReadonlyArray<string>;
+        }
+      >
+    > = catalog;
     const registered = R.filter(entries, ({ source }) => source === "iana");
     const fromCatalog = R.keys(registered);
     const supplemented = R.values(registeredSupplement);

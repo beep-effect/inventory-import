@@ -103,6 +103,10 @@ export const extractBracketContent = (value: string): O.Option<string> =>
     O.map(Str.slice(1, -1))
   )
 
+// The whitespace and line terminators at either end of a choice: what `String.prototype.trim` removes, since `\s`
+// matches the same characters.
+const surroundingWhitespace = /^\s+|\s+$/gu
+
 /**
  * Splits bracket content on `|` into its choices, each trimmed of surrounding whitespace.
  *
@@ -117,7 +121,7 @@ export const extractBracketContent = (value: string): O.Option<string> =>
  * @category converting
  */
 export const splitBracketValues = (content: string): ReadonlyArray<string> =>
-  pipe(content, Str.split("|"), A.map(Str.trim))
+  pipe(content, Str.split("|"), A.map(Str.replace(surroundingWhitespace, "")))
 
 /**
  * Joins choices into a bracket string.

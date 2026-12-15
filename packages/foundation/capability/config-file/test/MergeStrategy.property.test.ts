@@ -5,11 +5,16 @@ import * as S from "effect/Schema"
 
 import { MergeStrategy } from "@beep/config-file/MergeStrategy"
 
+import { $I } from "../src/internal/identity.ts"
 import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 const Scalar = S.Union([S.String, S.Boolean, S.Int, S.Null])
-const Sample = S.Struct({ local: Scalar, middle: Scalar, base: Scalar, fallback: S.Json })
+class Sample extends S.Opaque<Sample, { readonly brand: unique symbol }>()(
+  S.Struct({ local: Scalar, middle: Scalar, base: Scalar, fallback: S.Json }).pipe(
+    $I.annotate("MergeSample", { description: "Three scalars by priority and a JSON fallback." })
+  )
+) {}
 class Settings extends S.Class<Settings, { readonly brand: unique symbol }>("MergeStrategy.property/Settings")({
   port: S.Int,
   host: S.String

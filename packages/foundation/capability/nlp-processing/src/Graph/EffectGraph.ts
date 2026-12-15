@@ -440,7 +440,7 @@ export const singleton = Effect.fn("singleton")(function* <A>(data: A): Effect.f
  *
  * const graph = Effect.runSync(singleton("root"))
  * const root = O.fromUndefinedOr(getRoots(graph)[0])
- * O.isSome(O.flatMap(root, (node) => getNode(graph, node.id)))
+ * root.pipe(O.flatMap((node) => getNode(graph, node.id)), O.isSome)
  * // => true
  * ```
  *

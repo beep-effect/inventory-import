@@ -13,39 +13,66 @@ import type { NonEmptySources } from "@beep/config-file/MergeStrategy"
 import { MergeStrategy } from "@beep/config-file/MergeStrategy"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { $I } from "../src/internal/identity.ts"
 import { fcRuns } from "./support/fcRuns.ts"
 
-const OwnFields = S.Struct({ constructor: S.String, prototype: S.String })
-type OwnFields = typeof OwnFields.Type
-const OwnDocument = S.Struct({ constructor: S.String, prototype: S.String, port: S.Finite, section: OwnFields })
-type OwnDocument = typeof OwnDocument.Type
+class OwnFields extends S.Opaque<OwnFields, { readonly brand: unique symbol }>()(
+  S.Struct({ constructor: S.String, prototype: S.String }).pipe(
+    $I.annotate("MergeOwnFields", { description: "Own constructor and prototype fields." })
+  )
+) {}
+class OwnDocument extends S.Opaque<OwnDocument, { readonly brand: unique symbol }>()(
+  S.Struct({ constructor: S.String, prototype: S.String, port: S.Finite, section: OwnFields }).pipe(
+    $I.annotate("MergeOwnDocument", { description: "A document with own constructor and prototype fields." })
+  )
+) {
+  static readonly decodeEffect = S.decodeEffect(OwnDocument)
+  static readonly is = S.is(OwnDocument)
+}
 
 const required: unique symbol = Symbol("required")
 const higherOnly: unique symbol = Symbol("higher only")
 const lowerOnly: unique symbol = Symbol("lower only")
 const nested: unique symbol = Symbol("nested")
 
-const NestedPriority = S.Struct({
-  priority: S.String,
-  local: S.optionalKey(S.String),
-  fallback: S.optionalKey(S.String)
-})
-type NestedPriority = typeof NestedPriority.Type
-const SymbolSection = S.Struct({ [nested]: NestedPriority })
-type SymbolSection = typeof SymbolSection.Type
-const SymbolDocument = S.Struct({
-  [required]: S.String,
-  [higherOnly]: S.optionalKey(S.String),
-  [lowerOnly]: S.optionalKey(S.String),
-  port: S.Int,
-  section: SymbolSection
-})
-type SymbolDocument = typeof SymbolDocument.Type
+class NestedPriority extends S.Opaque<NestedPriority, { readonly brand: unique symbol }>()(
+  S.Struct({
+    priority: S.String,
+    local: S.optionalKey(S.String),
+    fallback: S.optionalKey(S.String)
+  }).pipe($I.annotate("MergeNestedPriority", { description: "A priority with optional local and fallback values." }))
+) {}
+class SymbolSection extends S.Opaque<SymbolSection, { readonly brand: unique symbol }>()(
+  S.Struct({ [nested]: NestedPriority }).pipe(
+    $I.annotate("MergeSymbolSection", { description: "A section keyed by a symbol." })
+  )
+) {}
+class SymbolDocument extends S.Opaque<SymbolDocument, { readonly brand: unique symbol }>()(
+  S.Struct({
+    [required]: S.String,
+    [higherOnly]: S.optionalKey(S.String),
+    [lowerOnly]: S.optionalKey(S.String),
+    port: S.Int,
+    section: SymbolSection
+  }).pipe($I.annotate("MergeSymbolDocument", { description: "A document with symbol keys." }))
+) {
+  static readonly decodeEffect = S.decodeEffect(SymbolDocument)
+  static readonly is = S.is(SymbolDocument)
+}
 
-const LayeredSection = S.Struct({ name: S.String, retries: S.Finite })
-type LayeredSection = typeof LayeredSection.Type
-const LayeredDocument = S.Struct({ host: S.String, port: S.Finite, section: LayeredSection })
-type LayeredDocument = typeof LayeredDocument.Type
+class LayeredSection extends S.Opaque<LayeredSection, { readonly brand: unique symbol }>()(
+  S.Struct({ name: S.String, retries: S.Finite }).pipe(
+    $I.annotate("MergeLayeredSection", { description: "A named section with a retry count." })
+  )
+) {}
+class LayeredDocument extends S.Opaque<LayeredDocument, { readonly brand: unique symbol }>()(
+  S.Struct({ host: S.String, port: S.Finite, section: LayeredSection }).pipe(
+    $I.annotate("MergeLayeredDocument", { description: "A host, a port and a section to merge in layers." })
+  )
+) {
+  static readonly decodeEffect = S.decodeEffect(LayeredDocument)
+  static readonly equivalence = S.toEquivalence(LayeredDocument)
+}
 
 describe("MergeStrategy.firstMatch", () => {
   it.effect(
@@ -109,13 +136,13 @@ describe("MergeStrategy.layeredMerge", () => {
   it.effect(
     "preserves validated own constructor and prototype fields, including nested fields",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, never> {
-      const higher = yield* S.decodeEffect(OwnDocument)({
+      const higher = yield* OwnDocument.decodeEffect({
         constructor: "higher constructor",
         prototype: "higher prototype",
         port: 3,
         section: { constructor: "higher nested constructor", prototype: "higher nested prototype" }
       })
-      const lower = yield* S.decodeEffect(OwnDocument)({
+      const lower = yield* OwnDocument.decodeEffect({
         constructor: "lower constructor",
         prototype: "lower prototype",
         port: 9,
@@ -126,7 +153,7 @@ describe("MergeStrategy.layeredMerge", () => {
         { path: "/a", resolver: "walk", value: higher },
         { path: "/etc", resolver: "system", value: lower }
       ])
-      assert.isTrue(S.is(OwnDocument)(value))
+      assert.isTrue(OwnDocument.is(value))
       assert.deepStrictEqual(value, higher)
       assert.isTrue(R.has(value, "constructor"))
       assert.isTrue(R.has(value, "prototype"))
@@ -150,7 +177,7 @@ describe("MergeStrategy.layeredMerge", () => {
         { path: "/a", resolver: "walk", value: higher },
         { path: "/etc", resolver: "system", value: lower }
       ])
-      if (!S.is(OwnDocument)(value)) return assert.fail("merged fields must be schema-valid")
+      if (!OwnDocument.is(value)) return assert.fail("merged fields must be schema-valid")
       assert.deepStrictEqual(value, {
         constructor: "lower constructor",
         prototype: "lower prototype",
@@ -234,13 +261,13 @@ describe("MergeStrategy.layeredMerge", () => {
   it.effect(
     "preserves schema-decoded symbols from both sources, priority and nested plain records",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, never> {
-      const higher = yield* S.decodeEffect(SymbolDocument)({
+      const higher = yield* SymbolDocument.decodeEffect({
         [required]: "higher",
         [higherOnly]: "local",
         port: 1,
         section: { [nested]: { priority: "higher", local: "local" } }
       })
-      const lower = yield* S.decodeEffect(SymbolDocument)({
+      const lower = yield* SymbolDocument.decodeEffect({
         [required]: "lower",
         [lowerOnly]: "base",
         port: 2,
@@ -250,7 +277,7 @@ describe("MergeStrategy.layeredMerge", () => {
         { path: "/a", resolver: "walk", value: higher },
         { path: "/etc", resolver: "system", value: lower }
       ])
-      assert.isTrue(S.is(SymbolDocument)(value))
+      assert.isTrue(SymbolDocument.is(value))
       assert.deepStrictEqual(value, {
         [required]: "higher",
         [higherOnly]: "local",
@@ -503,8 +530,8 @@ describe("MergeStrategy schema properties", () => {
         { path: "/etc", resolver: "system", value: lower }
       ]
       const merged = yield* MergeStrategy.layeredMerge<LayeredDocument>().resolve(sources)
-      assert.isTrue(S.toEquivalence(LayeredDocument)(merged, higher))
-      const value1 = yield* S.decodeEffect(LayeredDocument)(merged)
+      assert.isTrue(LayeredDocument.equivalence(merged, higher))
+      const value1 = yield* LayeredDocument.decodeEffect(merged)
       assert.deepStrictEqual(value1, merged)
       const resolved = yield* MergeStrategy.firstMatch<LayeredDocument>().resolve(sources)
       assert.strictEqual(resolved, higher)

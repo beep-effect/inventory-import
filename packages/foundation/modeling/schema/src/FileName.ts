@@ -134,7 +134,9 @@ const FileNameChecks = S.makeFilterGroup(
  * @category validation
  * @since 0.0.0
  */
-const FileNameSchema = S.String.check(FileNameChecks).pipe(
+const FileNameSchema = S.String.pipe(
+  S.refine((value: string): value is `${string}.${string}` => Str.includes(".")(value))
+).check(FileNameChecks).pipe(
   $I.annotate("FileName", {
     description: "A portable file name in the format basename.ext.",
     documentation:
@@ -158,10 +160,7 @@ const FileNameSchema = S.String.check(FileNameChecks).pipe(
  * @category validation
  * @since 0.0.0
  */
-export const FileName: S.Codec<`${string}.${string}`, `${string}.${string}`> = FileNameSchema as unknown as S.Codec<
-  `${string}.${string}`,
-  `${string}.${string}`
->;
+export const FileName: S.Codec<`${string}.${string}`, `${string}.${string}`> = S.toType(FileNameSchema);
 
 /**
  * Type for {@link FileName}.

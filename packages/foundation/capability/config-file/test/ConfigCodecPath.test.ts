@@ -12,13 +12,17 @@ import { JsonCodec } from "@beep/config-file/JsonCodec"
 import { MergeStrategy } from "@beep/config-file/MergeStrategy"
 import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 
+import { $I } from "../src/internal/identity.ts"
 import { TestFailure } from "./support/TestFailure.ts"
 
 const platform = (files: MemoryFileSystem.Seed): Layer.Layer<FileSystem.FileSystem | Path.Path> =>
   Layer.mergeAll(MemoryFileSystem.layerWith(files), Path.layer)
 
-const Doc = S.Struct({ from: S.String })
-type Doc = typeof Doc.Type
+class Doc extends S.Opaque<Doc, { readonly brand: unique symbol }>()(
+  S.Struct({ from: S.String }).pipe(
+    $I.annotate("CodecPathDoc", { description: "A document naming where it came from." })
+  )
+) {}
 
 class DocConfig extends ConfigFile.Service<DocConfig, Doc>()("test/CodecPathConfig") {}
 
@@ -109,7 +113,7 @@ describe("ConfigCodecError.path", () => {
       "names the target a stringify failure was headed for",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, WriteConfig> {
         const config = yield* WriteConfig
-        const error = yield* Effect.flip(config.write({ from: "ok" }, "/repo/written.json"))
+        const error = yield* Effect.flip(config.write(Doc.make({ from: "ok" }), "/repo/written.json"))
         assert.instanceOf(error, ConfigCodecError)
         assert.isTrue(ConfigCodecError.is(error))
         assert.strictEqual(error.path, "/repo/written.json")

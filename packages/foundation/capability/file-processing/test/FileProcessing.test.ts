@@ -211,7 +211,7 @@ describe("@beep/file-processing", () => {
 
   it.effect(
     "rejects invalid TextSpan offsets at decode",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, TextSpan> {
       const negative = yield* Effect.flip(TextSpan.decodeUnknownEffect({ endOffset: 1, startOffset: -1, text: "bad" }))
       const inverted = yield* Effect.flip(TextSpan.decodeUnknownEffect({ endOffset: 1, startOffset: 2, text: "bad" }))
 

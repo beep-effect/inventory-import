@@ -27,6 +27,7 @@ import { JsonCodec } from "@beep/config-file/JsonCodec"
 import { MergeStrategy } from "@beep/config-file/MergeStrategy"
 import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 
+import { $I } from "../src/internal/identity.ts"
 import { eventName } from "./support/eventName.ts"
 
 class AppShape extends S.Class<AppShape, { readonly brand: unique symbol }>("AppShape")({ port: S.Finite }) {}
@@ -239,20 +240,33 @@ describe("ConfigFile.load", () => {
   })
 })
 
-const ExclusiveFields = S.Struct({ a: S.optionalKey(S.Int), b: S.optionalKey(S.Int) }).check(
-  S.makeFilter((value) => !(P.hasProperty(value, "a") && P.hasProperty(value, "b")), {
-    identifier: "ExclusiveFields",
-    title: "Mutually exclusive fields",
-    description: "A document may contain a or b, but not both."
-  })
-)
-type ExclusiveFields = typeof ExclusiveFields.Type
+class ExclusiveFields extends S.Opaque<ExclusiveFields, { readonly brand: unique symbol }>()(
+  S.Struct({ a: S.optionalKey(S.Int), b: S.optionalKey(S.Int) })
+    .check(
+      S.makeFilter((value) => !(P.hasProperty(value, "a") && P.hasProperty(value, "b")), {
+        identifier: "ExclusiveFields",
+        title: "Mutually exclusive fields",
+        description: "A document may contain a or b, but not both."
+      })
+    )
+    .pipe($I.annotate("ExclusiveFields", { description: "A document holding a or b, never both." }))
+) {
+  static readonly is = S.is(ExclusiveFields)
+}
 
-const Transformed = S.Struct({ port: S.FiniteFromString, host: S.optionalKey(S.String) })
-type Transformed = typeof Transformed.Type
+class Transformed extends S.Opaque<Transformed, { readonly brand: unique symbol }>()(
+  S.Struct({ port: S.FiniteFromString, host: S.optionalKey(S.String) }).pipe(
+    $I.annotate("TransformedDocument", { description: "A port read from text and an optional host." })
+  )
+) {}
 
-const Cyclic = S.Struct({ self: S.Unknown })
-type Cyclic = typeof Cyclic.Type
+class Cyclic extends S.Opaque<Cyclic, { readonly brand: unique symbol }>()(
+  S.Struct({ self: S.Unknown }).pipe(
+    $I.annotate("CyclicDocument", { description: "A document that may refer to itself." })
+  )
+) {
+  static readonly is = S.is(Cyclic)
+}
 
 describe("ConfigFile merged schema validation", () => {
   class ExclusiveConfig extends ConfigFile.Service<ExclusiveConfig, ExclusiveFields>()("test/ExclusiveConfig") {}
@@ -273,13 +287,13 @@ describe("ConfigFile merged schema validation", () => {
       it.effect(
         `${method} rejects a merged cross-field violation with no path and no Loaded event`,
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | ExclusiveConfig | Scope.Scope> {
-          assert.isTrue(S.is(ExclusiveFields)({ a: 1 }))
-          assert.isTrue(S.is(ExclusiveFields)({ b: 2 }))
-          assert.isFalse(S.is(ExclusiveFields)({ a: 1, b: 2 }))
+          assert.isTrue(ExclusiveFields.is({ a: 1 }))
+          assert.isTrue(ExclusiveFields.is({ b: 2 }))
+          assert.isFalse(ExclusiveFields.is({ a: 1, b: 2 }))
           const hub = yield* ConfigEvents
           const sub = yield* PubSub.subscribe(hub.events)
           const cfg = yield* ExclusiveConfig
-          const error = yield* Effect.flip(method === "load" ? cfg.load : cfg.loadOrDefault({}))
+          const error = yield* Effect.flip(method === "load" ? cfg.load : cfg.loadOrDefault(ExclusiveFields.make({})))
           assert.instanceOf(error, ConfigValidationError)
           assertNone(error.path)
           assert.isTrue(P.isObjectKeyword(error.issue))
@@ -299,8 +313,8 @@ describe("ConfigFile merged schema validation", () => {
       "loadOrDefault preserves an empty-source default without schema validation",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ConfigEvents | ExclusiveConfig> {
         const cfg = yield* ExclusiveConfig
-        const defaultValue = { a: 1, b: 2 }
-        assert.isFalse(S.is(ExclusiveFields)(defaultValue))
+        const defaultValue = ExclusiveFields.make({ a: 1, b: 2 }, { disableChecks: true })
+        assert.isFalse(ExclusiveFields.is(defaultValue))
         const loadedOrDefault = yield* cfg.loadOrDefault(defaultValue)
         assert.strictEqual(loadedOrDefault, defaultValue)
       })
@@ -330,7 +344,7 @@ describe("ConfigFile merged schema validation", () => {
         const cfg = yield* TransformedConfig
         const loaded = yield* cfg.load
         assert.deepStrictEqual(loaded, { port: 8080, host: "base" })
-        const loadedOrDefault1 = yield* cfg.loadOrDefault({ port: 1 })
+        const loadedOrDefault1 = yield* cfg.loadOrDefault(Transformed.make({ port: 1 }))
         assert.deepStrictEqual(loadedOrDefault1, { port: 8080, host: "base" })
       })
     )
@@ -371,12 +385,12 @@ describe("ConfigFile cyclic codec documents", () => {
         const cfg = yield* CyclicConfig
         const sources = yield* cfg.discover
         assert.lengthOf(sources, 2)
-        assert.isTrue(A.every(sources, (source) => S.is(Cyclic)(source.value)))
+        assert.isTrue(A.every(sources, (source) => Cyclic.is(source.value)))
         const hub = yield* ConfigEvents
         const sub = yield* PubSub.subscribe(hub.events)
         const value = yield* cfg.load
-        assert.isTrue(S.is(Cyclic)(value))
-        if (!S.is(Cyclic)(value.self)) return assert.fail("expected the merged cyclic record")
+        assert.isTrue(Cyclic.is(value))
+        if (!Cyclic.is(value.self)) return assert.fail("expected the merged cyclic record")
         assert.strictEqual(value.self.self, value.self)
         const events = yield* PubSub.takeAll(sub)
         assert.deepStrictEqual(

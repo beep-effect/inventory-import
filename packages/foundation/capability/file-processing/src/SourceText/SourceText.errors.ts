@@ -162,7 +162,7 @@ export declare namespace SourceTextResolverError {
    */
   export interface Encoded {
     readonly _tag: "SourceTextResolverError"
-    readonly cause?: unknown
+    readonly cause?: S.Json
     readonly message: string
     readonly reason: SourceTextResolverErrorReason.Encoded
   }

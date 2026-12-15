@@ -5,6 +5,7 @@
  */
 
 import { identity } from "effect/Function"
+import * as Num from "effect/Number"
 import * as S from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
 import * as SchemaTransformation from "effect/SchemaTransformation"
@@ -159,7 +160,9 @@ class SourceTextPageStruct extends S.Opaque<SourceTextPageStruct, { readonly bra
 
 const SourceTextPageFieldsSchema = SourceTextPageStruct.mapFields(identity)
 
-const SourceTextPageChecks = S.makeFilterGroup([
+type SourceTextPageFieldsSchema = typeof SourceTextPageFieldsSchema.Type
+
+const SourceTextPageChecks = S.makeFilterGroup<SourceTextPageFieldsSchema>([
   S.makeFilter(
     ({ pageCount, pageIndex }: { readonly pageCount: number; readonly pageIndex: number }) =>
       pageIndex < pageCount ? undefined : "Expected pageIndex to be less than pageCount.",
@@ -178,7 +181,7 @@ const SourceTextPageChecks = S.makeFilterGroup([
       readonly startOffset: number
       readonly totalCodeUnits: number
     }) =>
-      startOffset <= endOffset && endOffset <= totalCodeUnits
+      Num.between(endOffset, { minimum: startOffset, maximum: totalCodeUnits })
         ? undefined
         : "Expected startOffset <= endOffset <= totalCodeUnits.",
     {

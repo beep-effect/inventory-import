@@ -151,7 +151,8 @@ export const layerConfigProvider: {
    *   resolvers: [],
    *   strategy: MergeStrategy.firstMatch<typeof AppShape.Type>()
    * })
-   * Layer.isLayer(layerConfigProvider({ asPrimary: true })(AppConfig).pipe(Layer.provide(AppConfigLive))) // => true
+   * const provided = AppConfig.pipe(layerConfigProvider({ asPrimary: true }), Layer.provide(AppConfigLive))
+   * Layer.isLayer(provided) // => true
    * ```
    */
   (
@@ -179,7 +180,8 @@ export const layerConfigProvider: {
    *   resolvers: [],
    *   strategy: MergeStrategy.firstMatch<typeof AppShape.Type>()
    * })
-   * Layer.isLayer(layerConfigProvider(AppConfig).pipe(Layer.provide(AppConfigLive))) // => true
+   * const provided = layerConfigProvider(AppConfig, { asPrimary: false }).pipe(Layer.provide(AppConfigLive))
+   * Layer.isLayer(provided) // => true
    * ```
    */
   <Self, A>(

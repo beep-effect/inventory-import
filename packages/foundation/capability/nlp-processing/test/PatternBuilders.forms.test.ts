@@ -33,7 +33,7 @@ describe("pattern element builders", () => {
 
   it("generalizeLiterals replaces every literal with a fixed element", () => {
     const generalized = generalizeLiterals(make("specific", [literal("agreement")]), pos("NOUN"))
-    assertTrue(O.exists(head(generalized), isPOSElement))
+    assertTrue(head(generalized).pipe(O.exists(isPOSElement)))
   })
 
   it("extractBracketContent requires both brackets", () => {

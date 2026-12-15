@@ -1321,7 +1321,7 @@ export interface McpNdjsonTransport {
  *
  * const encoder = new TextEncoder()
  * const lines = decodeLines(Stream.make(encoder.encode('{"a":'), encoder.encode("1}\n")))
- * Effect.runSync(Stream.runCollect(lines)) // => ['{"a":1}']
+ * Effect.runSync(lines.pipe(Stream.runCollect)) // => ['{"a":1}']
  * ```
  *
  * @category converting

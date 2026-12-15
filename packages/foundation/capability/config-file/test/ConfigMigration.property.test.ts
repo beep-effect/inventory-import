@@ -9,36 +9,31 @@ import { ConfigMigrationError } from "@beep/config-file/ConfigMigration"
 import { ConfigMigration } from "@beep/config-file/ConfigMigration"
 import { JsonCodec } from "@beep/config-file/JsonCodec"
 
+import { $I } from "../src/internal/identity.ts"
 import { fcRuns } from "./support/fcRuns.ts"
+import { roundTrips } from "./support/roundTrips.ts"
 
 const runs = { arbitrary: fcRuns(100) }
-
-interface RoundTrip<T, E> {
-  readonly name: string
-  readonly schema: S.Codec<T, E>
-}
-
-const roundTrips = <T, E>({ name, schema }: RoundTrip<T, E>): void => {
-  it.effect.prop(
-    `${name}: decoding an encoded value succeeds and recovers the value`,
-    [Arbitrary.schema(schema)],
-    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, unknown, never> {
-      const encoded = yield* S.encodeEffect(schema)(value)
-      const decoded = yield* S.decodeEffect(schema)(encoded)
-      assert.isTrue(S.toEquivalence(schema)(decoded, value))
-      const value1 = yield* S.encodeEffect(schema)(decoded)
-      assert.deepStrictEqual(value1, encoded)
-    }),
-    runs
-  )
-}
 
 describe("ConfigMigration schema properties", () => {
   roundTrips({ name: "ConfigMigrationError", schema: ConfigMigrationError })
 })
 
-const Latest = S.Struct({ version: S.tag(2), payload: S.Json })
-const Previous = S.Struct({ version: S.tag(1), payload: S.Json })
+class Latest extends S.Opaque<Latest, { readonly brand: unique symbol }>()(
+  S.Struct({ version: S.tag(2), payload: S.Json }).pipe(
+    $I.annotate("MigrationLatest", { description: "A document at the latest version." })
+  )
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(Latest)
+  static readonly equivalence = S.toEquivalence(Latest)
+}
+class Previous extends S.Opaque<Previous, { readonly brand: unique symbol }>()(
+  S.Struct({ version: S.tag(1), payload: S.Json }).pipe(
+    $I.annotate("MigrationPrevious", { description: "A document at the version before the latest." })
+  )
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(Previous)
+}
 const migrating = ConfigMigration.make({
   codec: JsonCodec,
   migrations: [{ version: 2, name: "upgrade", up: Effect.succeed }]
@@ -49,10 +44,9 @@ it.effect.prop(
   [Arbitrary.schema(Latest)],
   Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, unknown, never> {
     const encoded = yield* migrating.stringify(value)
-    const argument = S.decodeUnknownEffect(Latest)
     const parsed1 = yield* migrating.parse(encoded)
-    const decoded = yield* argument(parsed1)
-    assert.isTrue(S.toEquivalence(Latest)(decoded, value))
+    const decoded = yield* Latest.decodeUnknownEffect(parsed1)
+    assert.isTrue(Latest.equivalence(decoded, value))
     const parsed7 = yield* migrating.parse(encoded)
     const stringify2 = yield* migrating.stringify(parsed7)
     assert.strictEqual(stringify2, encoded)
@@ -65,9 +59,8 @@ it.effect.prop(
   [Arbitrary.schema(S.Json)],
   Effect.fnUntraced(function* ([payload]): Effect.fn.Return<void, unknown, never> {
     const old = yield* JsonCodec.stringify({ version: 1, payload })
-    const argument1 = S.decodeUnknownEffect(Previous)
     const parsed2 = yield* JsonCodec.parse(old)
-    const previous = yield* argument1(parsed2)
+    const previous = yield* Previous.decodeUnknownEffect(parsed2)
     const parsed = yield* migrating.parse(old)
     assert.deepStrictEqual(
       parsed,

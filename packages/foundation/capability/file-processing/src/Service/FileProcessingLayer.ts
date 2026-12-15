@@ -272,16 +272,16 @@ const makeService = Effect.fnUntraced(function* (
  * ```ts
  * import * as Digest from "effect/crypto/Digest"
  * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
  * import { makeFileProcessingServiceLayer } from "@beep/file-processing/Service/FileProcessingLayer"
  * import { FileProcessingService } from "@beep/file-processing/Service/FileProcessingService"
  * import { TestFileProcessingEngine } from "@beep/file-processing/test"
  *
- * const program = FileProcessingService.pipe(
- *   Effect.map((service) => typeof service.detect),
- *   Effect.provide(makeFileProcessingServiceLayer([TestFileProcessingEngine])),
- *   Effect.provide(Digest.layerWebCrypto)
+ * const program = FileProcessingService.pipe(Effect.map((service) => typeof service.detect))
+ * const layer = makeFileProcessingServiceLayer([TestFileProcessingEngine]).pipe(
+ *   Layer.provideMerge(Digest.layerWebCrypto)
  * )
- * await Effect.runPromise(program) // => "function"
+ * await Effect.runPromise(program.pipe(Effect.provide(layer))) // => "function"
  * ```
  *
  * @category layers

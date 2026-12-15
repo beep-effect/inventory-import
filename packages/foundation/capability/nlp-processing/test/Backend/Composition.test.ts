@@ -13,6 +13,7 @@ import * as Composition from "@beep/nlp-processing/Backend/Composition"
 import * as Backend from "@beep/nlp-processing/Backend/NLPBackend"
 
 import { fcRuns } from "../support/fcRuns.ts"
+import { stubBackend } from "../support/stubBackend.ts"
 
 const baseCapabilities = Backend.BackendCapabilities.make({
   constituencyParsing: false,
@@ -26,34 +27,16 @@ const baseCapabilities = Backend.BackendCapabilities.make({
   tokenization: false
 })
 
-interface StubParts {
-  readonly capabilities: Backend.BackendCapabilities
-  readonly name: string
-  readonly tokenize: Backend.NLPBackendShape["tokenize"]
-}
-
-const stub = (parts: StubParts): Backend.NLPBackendShape => ({
-  capabilities: parts.capabilities,
-  extractEntities: () => Effect.succeed([]),
-  extractRelations: () => Effect.succeed([]),
-  lemmatize: () => Effect.succeed([]),
-  name: parts.name,
-  parseDependencies: () => Effect.succeed([]),
-  posTag: () => Effect.succeed([]),
-  sentencize: () => Effect.succeed([]),
-  tokenize: parts.tokenize
-})
-
 describe("withFallback", () => {
   it.effect(
     "uses the secondary backend when the primary fails",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Backend.NLPBackendError> {
-      const primary = stub({
+      const primary = stubBackend({
         capabilities: Backend.BackendCapabilities.make(Struct.assign(baseCapabilities, { tokenization: true })),
         name: "primary",
         tokenize: () => Effect.fail(Backend.operationError("primary", "tokenize", { reason: "boom" }))
       })
-      const secondary = stub({
+      const secondary = stubBackend({
         capabilities: Backend.BackendCapabilities.make(Struct.assign(baseCapabilities, { ner: true })),
         name: "secondary",
         tokenize: () => Effect.succeed(["fallback"])
@@ -70,12 +53,12 @@ describe("withFallback", () => {
   it.effect(
     "keeps the primary result when it succeeds",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Backend.NLPBackendError> {
-      const primary = stub({
+      const primary = stubBackend({
         capabilities: baseCapabilities,
         name: "primary",
         tokenize: () => Effect.succeed(["primary"])
       })
-      const secondary = stub({
+      const secondary = stubBackend({
         capabilities: baseCapabilities,
         name: "secondary",
         tokenize: () => Effect.succeed(["secondary"])
@@ -109,7 +92,7 @@ describe("withCaching", () => {
     "memoizes a lookup so the backend runs once per key",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Backend.NLPBackendError> {
       const calls = yield* Ref.make(0)
-      const backend = stub({
+      const backend = stubBackend({
         capabilities: Backend.BackendCapabilities.make(Struct.assign(baseCapabilities, { tokenization: true })),
         name: "counting",
         tokenize: (text) => calls.pipe(Ref.update(Num.increment), Effect.as([text]))
@@ -128,8 +111,8 @@ describe("withCaching", () => {
 
 describe("selectByCapability", () => {
   it("picks the first backend that supports the capability", () => {
-    const a = stub({ capabilities: baseCapabilities, name: "a", tokenize: () => Effect.succeed([]) })
-    const b = stub({
+    const a = stubBackend({ capabilities: baseCapabilities, name: "a", tokenize: () => Effect.succeed([]) })
+    const b = stubBackend({
       capabilities: Backend.BackendCapabilities.make(Struct.assign(baseCapabilities, { ner: true })),
       name: "b",
       tokenize: () => Effect.succeed([])
@@ -141,7 +124,7 @@ describe("selectByCapability", () => {
   })
 
   it("returns none when no backend supports the capability", () => {
-    const a = stub({ capabilities: baseCapabilities, name: "a", tokenize: () => Effect.succeed([]) })
+    const a = stubBackend({ capabilities: baseCapabilities, name: "a", tokenize: () => Effect.succeed([]) })
     assertNone(Composition.selectByCapability("ner")([a]))
   })
 })

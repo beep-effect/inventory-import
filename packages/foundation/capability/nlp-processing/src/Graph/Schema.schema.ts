@@ -119,7 +119,7 @@ const textNodeFields = {
  * import * as S from "effect/Schema"
  * import { TextNode } from "@beep/nlp-processing/Graph/Schema"
  *
- * const node = Effect.runSync(S.decodeUnknownEffect(TextNode)({ text: "Hello world.", type: "Sentence", timestamp: 0 }))
+ * const node = Effect.runSync(S.decodeEffect(TextNode)({ text: "Hello world.", type: "Sentence", timestamp: 0 }))
  * node.type
  * // => "Sentence"
  * ```
@@ -263,7 +263,7 @@ const textEdgeFields = {
  * import * as S from "effect/Schema"
  * import { TextEdge } from "@beep/nlp-processing/Graph/Schema"
  *
- * const edge = Effect.runSync(S.decodeUnknownEffect(TextEdge)({ relation: "Contains", weight: 1 }))
+ * const edge = Effect.runSync(S.decodeEffect(TextEdge)({ relation: "Contains", weight: 1 }))
  * edge.relation
  * // => "Contains"
  * ```

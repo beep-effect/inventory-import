@@ -150,7 +150,7 @@ export const singleton: {
    * import * as Effect from "effect/Effect"
    * import { nodeCount, singleton } from "@beep/nlp-processing/Graph/TextGraph"
    *
-   * nodeCount(Effect.runSync(singleton("Sentence")("Hello.")))
+   * singleton("Sentence")("Hello.").pipe(Effect.runSync, nodeCount)
    * // => 1
    * ```
    */
@@ -164,7 +164,7 @@ export const singleton: {
    * import * as Effect from "effect/Effect"
    * import { nodeCount, singleton } from "@beep/nlp-processing/Graph/TextGraph"
    *
-   * nodeCount(Effect.runSync(singleton("Hello.", "Document")))
+   * singleton("Hello.", "Document").pipe(Effect.runSync, nodeCount)
    * // => 1
    * ```
    */
@@ -263,7 +263,7 @@ export const addChildren: {
    *   singleton("Hello.", "Sentence"),
    *   addChildren({ children: [child], parentIndex: 0, relation: "Contains" })
    * )
-   * nodeCount(Effect.runSync(program))
+   * program.pipe(Effect.runSync, nodeCount)
    * // => 2
    * ```
    */
@@ -282,7 +282,7 @@ export const addChildren: {
    * const program = Effect.flatMap(singleton("Hello.", "Sentence"), (graph) =>
    *   addChildren(graph, { children: [child], parentIndex: 0, relation: "Contains" })
    * )
-   * edgeCount(Effect.runSync(program))
+   * program.pipe(Effect.runSync, edgeCount)
    * // => 1
    * ```
    */
@@ -402,11 +402,13 @@ export const mapNodes: {
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Str from "effect/String"
    * import { mapNodes, singleton, toArray } from "@beep/nlp-processing/Graph/TextGraph"
    * import { TextNode } from "@beep/nlp-processing/Graph/Schema"
    *
    * const graph = Effect.runSync(singleton("hi", "Token"))
-   * toArray(mapNodes((node: TextNode) => ({ ...node, text: node.text.toUpperCase() }))(graph))[0]?.text
+   * const upper = mapNodes((node: TextNode) => ({ ...node, text: Str.toUpperCase(node.text) }))
+   * graph.pipe(upper, toArray)[0]?.text
    * // => "HI"
    * ```
    */
@@ -418,10 +420,12 @@ export const mapNodes: {
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Str from "effect/String"
    * import { mapNodes, singleton, toArray } from "@beep/nlp-processing/Graph/TextGraph"
    *
    * const graph = Effect.runSync(singleton("hi", "Token"))
-   * toArray(mapNodes(graph, (node) => ({ ...node, text: node.text.toUpperCase() })))[0]?.text
+   * const mapped = mapNodes(graph, (node) => ({ ...node, text: Str.toUpperCase(node.text) }))
+   * toArray(mapped)[0]?.text
    * // => "HI"
    * ```
    */
@@ -447,7 +451,7 @@ export const filterNodes: {
    * import { TextNode } from "@beep/nlp-processing/Graph/Schema"
    *
    * const graph = Effect.runSync(singleton("hi", "Token"))
-   * nodeCount(filterNodes((node: TextNode) => !TextNode.guards.Token(node))(graph))
+   * graph.pipe(filterNodes((node: TextNode) => !TextNode.guards.Token(node)), nodeCount)
    * // => 0
    * ```
    */
@@ -463,7 +467,8 @@ export const filterNodes: {
    * import { TextNode } from "@beep/nlp-processing/Graph/Schema"
    *
    * const graph = Effect.runSync(singleton("hi", "Token"))
-   * nodeCount(filterNodes(graph, TextNode.guards.Token))
+   * const tokens = filterNodes(graph, TextNode.guards.Token)
+   * nodeCount(tokens)
    * // => 1
    * ```
    */
@@ -506,7 +511,8 @@ export const dfs: {
    * import { dfs, singleton } from "@beep/nlp-processing/Graph/TextGraph"
    *
    * const graph = Effect.runSync(singleton("Hello.", "Document"))
-   * Array.from(Graph.indices(dfs([0])(graph)))
+   * const walker = graph.pipe(dfs([0]))
+   * Array.from(Graph.indices(walker))
    * // => [0]
    * ```
    */
@@ -522,7 +528,8 @@ export const dfs: {
    * import { dfs, singleton } from "@beep/nlp-processing/Graph/TextGraph"
    *
    * const graph = Effect.runSync(singleton("Hello.", "Document"))
-   * Array.from(Graph.indices(dfs(graph, [0])))
+   * const walker = dfs(graph, [0])
+   * Array.from(Graph.indices(walker))
    * // => [0]
    * ```
    */
@@ -550,7 +557,8 @@ export const bfs: {
    * import { bfs, singleton } from "@beep/nlp-processing/Graph/TextGraph"
    *
    * const graph = Effect.runSync(singleton("Hello.", "Document"))
-   * Array.from(Graph.indices(bfs([0])(graph)))
+   * const walker = graph.pipe(bfs([0]))
+   * Array.from(Graph.indices(walker))
    * // => [0]
    * ```
    */
@@ -566,7 +574,8 @@ export const bfs: {
    * import { bfs, singleton } from "@beep/nlp-processing/Graph/TextGraph"
    *
    * const graph = Effect.runSync(singleton("Hello.", "Document"))
-   * Array.from(Graph.indices(bfs(graph, [0])))
+   * const walker = bfs(graph, [0])
+   * Array.from(Graph.indices(walker))
    * // => [0]
    * ```
    */
@@ -583,7 +592,8 @@ export const bfs: {
  * import * as Graph from "effect/Graph"
  * import { singleton, topo } from "@beep/nlp-processing/Graph/TextGraph"
  *
- * Array.from(Graph.indices(topo(Effect.runSync(singleton("Hello.", "Document")))))
+ * const walker = singleton("Hello.", "Document").pipe(Effect.runSync, topo)
+ * Array.from(Graph.indices(walker))
  * // => [0]
  * ```
  *
@@ -600,7 +610,7 @@ export const topo = (graph: TextGraph): TextWalker => Graph.topo(graph)
  * import * as Effect from "effect/Effect"
  * import { singleton, toArray } from "@beep/nlp-processing/Graph/TextGraph"
  *
- * toArray(Effect.runSync(singleton("Hello.", "Document"))).length
+ * singleton("Hello.", "Document").pipe(Effect.runSync, toArray).length
  * // => 1
  * ```
  *
@@ -656,7 +666,7 @@ export const findNodesByType: {
    * import * as Effect from "effect/Effect"
    * import { findNodesByType, singleton } from "@beep/nlp-processing/Graph/TextGraph"
    *
-   * findNodesByType("Sentence")(Effect.runSync(singleton("Hello.", "Sentence")))
+   * singleton("Hello.", "Sentence").pipe(Effect.runSync, findNodesByType("Sentence"))
    * // => [0]
    * ```
    */
@@ -670,7 +680,8 @@ export const findNodesByType: {
    * import * as Effect from "effect/Effect"
    * import { findNodesByType, singleton } from "@beep/nlp-processing/Graph/TextGraph"
    *
-   * findNodesByType(Effect.runSync(singleton("Hello.", "Sentence")), "Token")
+   * const graph = Effect.runSync(singleton("Hello.", "Sentence"))
+   * findNodesByType(graph, "Token")
    * // => []
    * ```
    */
@@ -688,7 +699,7 @@ export const findNodesByType: {
  * import * as Effect from "effect/Effect"
  * import { getRoots, singleton } from "@beep/nlp-processing/Graph/TextGraph"
  *
- * getRoots(Effect.runSync(singleton("Hello.", "Document")))
+ * singleton("Hello.", "Document").pipe(Effect.runSync, getRoots)
  * // => [0]
  * ```
  *
@@ -706,7 +717,7 @@ export const getRoots = (graph: TextGraph): ReadonlyArray<Graph.NodeIndex> =>
  * import * as Effect from "effect/Effect"
  * import { getLeaves, singleton } from "@beep/nlp-processing/Graph/TextGraph"
  *
- * getLeaves(Effect.runSync(singleton("Hello.", "Document")))
+ * singleton("Hello.", "Document").pipe(Effect.runSync, getLeaves)
  * // => [0]
  * ```
  *
@@ -730,7 +741,7 @@ export const getChildren: {
    * import * as Effect from "effect/Effect"
    * import { getChildren, singleton } from "@beep/nlp-processing/Graph/TextGraph"
    *
-   * getChildren(0)(Effect.runSync(singleton("Hello.", "Document")))
+   * singleton("Hello.", "Document").pipe(Effect.runSync, getChildren(0))
    * // => []
    * ```
    */
@@ -744,7 +755,8 @@ export const getChildren: {
    * import * as Effect from "effect/Effect"
    * import { getChildren, singleton } from "@beep/nlp-processing/Graph/TextGraph"
    *
-   * getChildren(Effect.runSync(singleton("Hello.", "Document")), 0)
+   * const graph = Effect.runSync(singleton("Hello.", "Document"))
+   * getChildren(graph, 0)
    * // => []
    * ```
    */
@@ -760,9 +772,10 @@ export const getChildren: {
  *
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import * as Str from "effect/String"
  * import { singleton, toGraphViz } from "@beep/nlp-processing/Graph/TextGraph"
  *
- * toGraphViz(Effect.runSync(singleton("Hello.", "Document"))).includes("TextProcessingGraph")
+ * singleton("Hello.", "Document").pipe(Effect.runSync, toGraphViz, Str.includes("TextProcessingGraph"))
  * // => true
  * ```
  *
@@ -782,9 +795,10 @@ export const toGraphViz = (graph: TextGraph): string =>
  *
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import * as Str from "effect/String"
  * import { singleton, toMermaid } from "@beep/nlp-processing/Graph/TextGraph"
  *
- * toMermaid(Effect.runSync(singleton("Hello.", "Document"))).startsWith("flowchart TB")
+ * singleton("Hello.", "Document").pipe(Effect.runSync, toMermaid, Str.startsWith("flowchart TB"))
  * // => true
  * ```
  *
@@ -819,7 +833,7 @@ interface ShowStep {
  * import * as Effect from "effect/Effect"
  * import { show, singleton } from "@beep/nlp-processing/Graph/TextGraph"
  *
- * show(Effect.runSync(singleton("Hello.", "Document")))
+ * singleton("Hello.", "Document").pipe(Effect.runSync, show)
  * // => "[node] Document: Hello."
  * ```
  *
@@ -876,7 +890,7 @@ export const isAcyclic = (graph: TextGraph): boolean => Graph.isAcyclic(graph)
  * import * as Effect from "effect/Effect"
  * import { singleton, stronglyConnectedComponents } from "@beep/nlp-processing/Graph/TextGraph"
  *
- * stronglyConnectedComponents(Effect.runSync(singleton("Hello.", "Document")))
+ * singleton("Hello.", "Document").pipe(Effect.runSync, stronglyConnectedComponents)
  * // => [[0]]
  * ```
  *

@@ -515,13 +515,13 @@ export interface ConfigFileShape<A> {
      * import * as Effect from "effect/Effect"
      * import * as S from "effect/Schema"
      *
-     * import { ConfigFile } from "@beep/config-file/ConfigFile"
+     * import { ConfigFile, type ConfigFileShape } from "@beep/config-file/ConfigFile"
      *
      * const AppShape = S.Struct({ port: S.Finite })
      * class AppConfig extends ConfigFile.Service<AppConfig, typeof AppShape.Type>()("app/Config") {}
      *
      * const program = Effect.gen(function* () {
-     *   const config = yield* AppConfig
+     *   const config: ConfigFileShape<typeof AppShape.Type> = yield* AppConfig
      *   return yield* config.encode({ port: 8080 }, {})
      * })
      * Effect.isEffect(program) // => true
@@ -537,13 +537,13 @@ export interface ConfigFileShape<A> {
      * import * as Effect from "effect/Effect"
      * import * as S from "effect/Schema"
      *
-     * import { ConfigFile } from "@beep/config-file/ConfigFile"
+     * import { ConfigFile, type ConfigFileShape } from "@beep/config-file/ConfigFile"
      *
      * const AppShape = S.Struct({ port: S.Finite })
      * class AppConfig extends ConfigFile.Service<AppConfig, typeof AppShape.Type>()("app/Config") {}
      *
      * const program = Effect.gen(function* () {
-     *   const config = yield* AppConfig
+     *   const config: ConfigFileShape<typeof AppShape.Type> = yield* AppConfig
      *   return yield* config.encode({ header: "# app" })({ port: 8080 })
      * })
      * Effect.isEffect(program) // => true
@@ -573,13 +573,13 @@ export interface ConfigFileShape<A> {
      * import * as Effect from "effect/Effect"
      * import * as S from "effect/Schema"
      *
-     * import { ConfigFile } from "@beep/config-file/ConfigFile"
+     * import { ConfigFile, type ConfigFileShape } from "@beep/config-file/ConfigFile"
      *
      * const AppShape = S.Struct({ port: S.Finite })
      * class AppConfig extends ConfigFile.Service<AppConfig, typeof AppShape.Type>()("app/Config") {}
      *
      * const program = Effect.gen(function* () {
-     *   const config = yield* AppConfig
+     *   const config: ConfigFileShape<typeof AppShape.Type> = yield* AppConfig
      *   return yield* config.update((current) => ({ port: current.port + 1 }), { port: 8080 })
      * })
      * Effect.isEffect(program) // => true
@@ -595,13 +595,13 @@ export interface ConfigFileShape<A> {
      * import * as Effect from "effect/Effect"
      * import * as S from "effect/Schema"
      *
-     * import { ConfigFile } from "@beep/config-file/ConfigFile"
+     * import { ConfigFile, type ConfigFileShape } from "@beep/config-file/ConfigFile"
      *
      * const AppShape = S.Struct({ port: S.Finite })
      * class AppConfig extends ConfigFile.Service<AppConfig, typeof AppShape.Type>()("app/Config") {}
      *
      * const program = Effect.gen(function* () {
-     *   const config = yield* AppConfig
+     *   const config: ConfigFileShape<typeof AppShape.Type> = yield* AppConfig
      *   return yield* config.update({ port: 8080 })((current) => ({ port: current.port + 1 }))
      * })
      * Effect.isEffect(program) // => true
@@ -628,13 +628,13 @@ export interface ConfigFileShape<A> {
      * import * as Effect from "effect/Effect"
      * import * as S from "effect/Schema"
      *
-     * import { ConfigFile } from "@beep/config-file/ConfigFile"
+     * import { ConfigFile, type ConfigFileShape } from "@beep/config-file/ConfigFile"
      *
      * const AppShape = S.Struct({ port: S.Finite })
      * class AppConfig extends ConfigFile.Service<AppConfig, typeof AppShape.Type>()("app/Config") {}
      *
      * const program = Effect.gen(function* () {
-     *   const config = yield* AppConfig
+     *   const config: ConfigFileShape<typeof AppShape.Type> = yield* AppConfig
      *   return yield* config.write({ port: 8080 }, "./app.config.json", {})
      * })
      * Effect.isEffect(program) // => true
@@ -650,13 +650,13 @@ export interface ConfigFileShape<A> {
      * import * as Effect from "effect/Effect"
      * import * as S from "effect/Schema"
      *
-     * import { ConfigFile } from "@beep/config-file/ConfigFile"
+     * import { ConfigFile, type ConfigFileShape } from "@beep/config-file/ConfigFile"
      *
      * const AppShape = S.Struct({ port: S.Finite })
      * class AppConfig extends ConfigFile.Service<AppConfig, typeof AppShape.Type>()("app/Config") {}
      *
      * const program = Effect.gen(function* () {
-     *   const config = yield* AppConfig
+     *   const config: ConfigFileShape<typeof AppShape.Type> = yield* AppConfig
      *   return yield* config.write("./app.config.json", {})({ port: 8080 })
      * })
      * Effect.isEffect(program) // => true
@@ -1056,18 +1056,17 @@ const makeImpl = <A, I, RR>(request: ImplRequest<A, I, RR>): ConfigFileShape<A> 
     return target
   })
 
-  const writeNow = Effect.fn("ConfigFile.write")(function* (
-    value: A,
-    target: string,
-    encodeOptions?: ConfigEncodeOptions.Encoded
+  const writeTo = Effect.fn("ConfigFile.write")(function* (
+    writeRequest: WriteRequest<A>
   ): Effect.fn.Return<void, ConfigWriteError> {
-    yield* encodeAndWrite({ value, target, header: headerOf(encodeOptions) })
-    yield* emit(ConfigEventPayload.cases.Written.make({ path: target }))
+    yield* encodeAndWrite(writeRequest)
+    yield* emit(ConfigEventPayload.cases.Written.make({ path: writeRequest.target }))
   })
 
   const write: ConfigFileShape<A>["write"] = dual(
     (args) => P.isString(args[1]),
-    (value: A, target: string, encodeOptions?: ConfigEncodeOptions.Encoded) => writeNow(value, target, encodeOptions)
+    (value: A, target: string, encodeOptions?: ConfigEncodeOptions.Encoded) =>
+      writeTo({ value, target, header: headerOf(encodeOptions) })
   )
 
   const save: ConfigFileShape<A>["save"] = Effect.fn("ConfigFile.save")(function* (
@@ -1088,16 +1087,15 @@ const makeImpl = <A, I, RR>(request: ImplRequest<A, I, RR>): ConfigFileShape<A> 
     return updated
   })
 
-  const updateNow = Effect.fn("ConfigFile.update")(function* (
-    fn: (current: A) => A,
-    defaultValue?: A
+  const updateLocked = Effect.fn("ConfigFile.update")(function* (
+    step: UpdateStep<A>
   ): Effect.fn.Return<A, ConfigUpdateError> {
-    return yield* updateOnce({ fn, defaultValue: O.fromUndefinedOr(defaultValue) }).pipe(updateLock.withPermits(1))
+    return yield* updateOnce(step).pipe(updateLock.withPermits(1))
   })
 
   const update: ConfigFileShape<A>["update"] = dual(
     (args) => P.isFunction(args[0]),
-    (fn: (current: A) => A, defaultValue?: A) => updateNow(fn, defaultValue)
+    (fn: (current: A) => A, defaultValue?: A) => updateLocked({ fn, defaultValue: O.fromUndefinedOr(defaultValue) })
   )
 
   const load: ConfigFileShape<A>["load"] = loadNow()

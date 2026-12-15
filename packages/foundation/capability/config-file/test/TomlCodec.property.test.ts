@@ -6,25 +6,36 @@ import * as S from "effect/Schema"
 import type { ConfigCodecError } from "@beep/config-file/ConfigCodec"
 import { TomlCodec } from "@beep/config-file/TomlCodec"
 
+import { $I } from "../src/internal/identity.ts"
 import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 const Integer = S.Int.check(S.isBetween({ minimum: -1_000_000, maximum: 1_000_000 }))
 
-const Section = S.Struct({ label: S.String, count: Integer, enabled: S.Boolean })
-type Section = typeof Section.Type
+class Section extends S.Opaque<Section, { readonly brand: unique symbol }>()(
+  S.Struct({ label: S.String, count: Integer, enabled: S.Boolean }).pipe(
+    $I.annotate("TomlSection", { description: "A TOML table with a label, a count and a flag." })
+  )
+) {}
 
-const NullFreeTomlDocument = S.Struct({
-  title: S.String,
-  count: Integer,
-  enabled: S.Boolean,
-  tags: S.Array(S.String),
-  numbers: S.Array(Integer),
-  section: Section,
-  workers: S.Array(Section)
-})
-
-const equivalent = S.toEquivalence(NullFreeTomlDocument)
+class NullFreeTomlDocument extends S.Opaque<NullFreeTomlDocument, { readonly brand: unique symbol }>()(
+  S.Struct({
+    title: S.String,
+    count: Integer,
+    enabled: S.Boolean,
+    tags: S.Array(S.String),
+    numbers: S.Array(Integer),
+    section: Section,
+    workers: S.Array(Section)
+  }).pipe(
+    $I.annotate("NullFreeTomlDocument", {
+      description: "A TOML document of tables, scalar arrays and arrays of tables."
+    })
+  )
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(NullFreeTomlDocument)
+  static readonly equivalence = S.toEquivalence(NullFreeTomlDocument)
+}
 
 describe("TomlCodec property floor", () => {
   it.effect.prop(
@@ -33,9 +44,9 @@ describe("TomlCodec property floor", () => {
     Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, ConfigCodecError | S.SchemaError> {
       const encoded = yield* TomlCodec.stringify(value)
       const parsed = yield* TomlCodec.parse(encoded)
-      const decoded = yield* S.decodeUnknownEffect(NullFreeTomlDocument)(parsed)
+      const decoded = yield* NullFreeTomlDocument.decodeUnknownEffect(parsed)
       assert.isTrue(
-        equivalent(decoded, value),
+        NullFreeTomlDocument.equivalence(decoded, value),
         "TOML has no null, so the domain is tables, scalar arrays and arrays of tables"
       )
     }),
@@ -53,8 +64,8 @@ describe("TomlCodec property floor", () => {
       assert.deepStrictEqual(reparsed, parsed)
       const again = yield* TomlCodec.stringify(reparsed)
       assert.strictEqual(again, formatted)
-      const value2 = yield* S.decodeUnknownEffect(NullFreeTomlDocument)(reparsed)
-      assert.isTrue(equivalent(value2, value))
+      const value2 = yield* NullFreeTomlDocument.decodeUnknownEffect(reparsed)
+      assert.isTrue(NullFreeTomlDocument.equivalence(value2, value))
     }),
     runs
   )

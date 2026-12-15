@@ -20,9 +20,11 @@ import catalog from "mime-db/db.json" with { type: "json" }
 
 import { extensionSupplement, registeredSupplement } from "./mimeTypes.supplement.ts"
 
-/** What `mime-db` records of one media type and what is read of it: its source, when named, and its extensions. */
+/** What `mime-db` records of one media type, any part of it absent; its source and extensions are what is read. */
 type CatalogEntry = {
   readonly source?: string
+  readonly charset?: string
+  readonly compressible?: boolean
   readonly extensions?: ReadonlyArray<string>
 }
 
@@ -69,7 +71,7 @@ const notIn: {
 /** The extension table of one group: `mime-db`'s, with the supplement's media types and extensions merged in. */
 const tableOf = (group: string): Readonly<Record<string, TableEntry>> => {
   const fromCatalog = R.filter(withExtensions, (_, mediaType) => groupOf(mediaType) === group)
-  const extra = toTable(O.getOrElse(R.get(extensionSupplement, group), () => R.empty<string, CatalogEntry>()))
+  const extra = toTable(R.get(extensionSupplement, group).pipe(O.getOrElse(() => R.empty<string, CatalogEntry>())))
   return R.union(fromCatalog, extra, (entry, more) => {
     const added = notIn(more.extensions, entry.extensions)
     return { source: entry.source, extensions: A.appendAll(entry.extensions, added) }
@@ -81,7 +83,7 @@ const registered = R.filter(entries, ({ source }) => source === "iana")
 
 /** The supplement's registered media types of one group. */
 const registeredSupplementOf = (group: string): ReadonlyArray<string> =>
-  O.getOrElse(R.get(registeredSupplement, group), () => A.empty<string>())
+  R.get(registeredSupplement, group).pipe(O.getOrElse(() => A.empty<string>()))
 
 /** `mime-db`'s registered media types of one group, then the supplement's it lacks. */
 const registeredIn = (group: string): A.NonEmptyReadonlyArray<string> => {

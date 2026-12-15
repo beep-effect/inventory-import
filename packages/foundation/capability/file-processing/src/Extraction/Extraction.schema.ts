@@ -145,7 +145,7 @@ export declare namespace TextArtifactReference {
  * import { TextSpan } from "@beep/file-processing/Extraction/Extraction"
  *
  * const reversed = { endOffset: 4, startOffset: 12, text: "claim 1" }
- * Exit.isFailure(Effect.runSyncExit(TextSpan.decodeUnknownEffect(reversed))) // => true
+ * TextSpan.decodeUnknownEffect(reversed).pipe(Effect.runSyncExit, Exit.isFailure) // => true
  * TextSpan.make({ endOffset: 5, startOffset: 0, text: "hello" }).text // => "hello"
  * ```
  *

@@ -214,7 +214,7 @@ export declare namespace PathSafetyError {
   export interface Encoded {
     readonly _tag: "PathSafetyError"
     readonly candidate: string
-    readonly cause?: unknown
+    readonly cause?: S.Json
     readonly message: string
     readonly reason: PathSafetyViolationReason.Encoded
     readonly resolved?: string

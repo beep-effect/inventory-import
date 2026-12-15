@@ -95,10 +95,13 @@ const incrementCount: {
 
 const countsInBankOrder = (counts: CategoryCounts): ReadonlyArray<SecretCategoryCount> =>
   A.filterMap(Bank.CredentialCategory.literals, (category) =>
-    O.match(HashMap.get(counts, category), {
-      onNone: () => Result.failVoid,
-      onSome: (count) => Result.succeed(SecretCategoryCount.make({ category, count }))
-    })
+    counts.pipe(
+      HashMap.get(category),
+      O.match({
+        onNone: () => Result.failVoid,
+        onSome: (count) => Result.succeed(SecretCategoryCount.make({ category, count }))
+      })
+    )
   )
 
 const evidenceOf = (input: {

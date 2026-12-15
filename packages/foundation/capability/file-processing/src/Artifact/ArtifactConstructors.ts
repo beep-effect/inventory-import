@@ -30,11 +30,12 @@ const artifactIdTextEncoder = new TextEncoder()
  * import { deriveArtifactId } from "@beep/file-processing/Artifact/ArtifactConstructors"
  * import * as Digest from "effect/crypto/Digest"
  * import * as Effect from "effect/Effect"
+ * import * as Str from "effect/String"
  *
  * const id = await Effect.runPromise(
  *   deriveArtifactId(["artifact:parent", "children/message.txt"]).pipe(Effect.provide(Digest.layerWebCrypto))
  * )
- * id.startsWith("artifact:") // => true
+ * Str.startsWith("artifact:")(id) // => true
  * ```
  *
  * @category constructors

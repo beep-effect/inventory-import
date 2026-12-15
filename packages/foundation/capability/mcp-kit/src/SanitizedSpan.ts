@@ -185,7 +185,8 @@ export const withSanitizedToolSpan: {
    * import { withSanitizedToolSpan } from "@beep/mcp-kit/SanitizedSpan"
    *
    * const work = Effect.succeed("done")
-   * Effect.runSync(withSanitizedToolSpan(work, "mcp.tool.call")) // => "done"
+   * const traced = withSanitizedToolSpan(work, "mcp.tool.call")
+   * Effect.runSync(traced) // => "done"
    * ```
    */
   <A, E, R>(effect: Effect.Effect<A, E, R>, spanName: string): Effect.Effect<A, E, R>
@@ -457,7 +458,8 @@ const projectToolResult =
           O.match({
             onNone: () => plainToolResult(result),
             onSome: Effect.succeed
-          })
+          }),
+          Effect.catchCause(classify)
         )
 
 const makeInternalToolError =
@@ -474,7 +476,7 @@ const makeInternalToolError =
 const reportInternalToolError =
   (services: Context.Context<never>) =>
   (cause: Cause.Cause<unknown>): Effect.Effect<McpSchema.CallToolResult> =>
-    Effect.logError(cause).pipe(
+    Effect.logError("An MCP tool handler failed unexpectedly", cause).pipe(
       Effect.andThen(ErrorReporter.report(cause).pipe(Effect.provideContext(services))),
       Effect.as(boundaryFailureResult)
     )
@@ -645,8 +647,12 @@ const registerSanitizedToolkit = Effect.fnUntraced(function* <Tools extends Reco
           Stream.unwrap,
           Stream.runLast,
           Effect.flatMap(Effect.fromOption),
-          Effect.flatMap(projectToolResult(classifyToolFailure)),
-          Effect.catchCause(classifyToolFailure),
+          // A failure the projection classified (InvalidParams) is final: classifying it again would report it as an
+          // internal error, so the stream's own failures and the projection are folded apart.
+          Effect.matchCauseEffect({
+            onFailure: classifyToolFailure,
+            onSuccess: projectToolResult(classifyToolFailure)
+          }),
           Effect.provideContext(requestServices)
         )
       })

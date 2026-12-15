@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import { constTrue } from "effect/Function"
 import * as Logger from "effect/Logger"
 import * as MutableRef from "effect/MutableRef"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import type * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -44,8 +45,7 @@ import { canaryBuilders, secretScrubFixtures } from "./fixtures/SecretScrub.fixt
 import { countCanaries } from "./support/CanaryScan.ts"
 
 const evidenceStaysNonSecret = (input: { readonly evidence: SecretEvidence; readonly text: string }): boolean =>
-  input.evidence.start <= input.evidence.end &&
-  input.evidence.end <= Str.length(input.text) &&
+  Num.between(input.evidence.end, { minimum: input.evidence.start, maximum: Str.length(input.text) }) &&
   input.evidence.mask === "[REDACTED]" &&
   input.evidence.ruleVersion === "v1" &&
   SecretRetentionClass.is.ScrubProof(input.evidence.retention.retentionClass) &&

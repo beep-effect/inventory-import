@@ -283,7 +283,7 @@ const optionsOnly = (args: IArguments): boolean => args.length === 1 && P.hasPro
 const seedFirst = (args: IArguments): boolean => !optionsOnly(args)
 
 /** Whether a call of `layerWith` is data-first: one that gives a seed, which a call of no value does not. */
-const seedGiven = (args: IArguments): boolean => args.length > 0 && !optionsOnly(args)
+const seedGiven = (args: IArguments): boolean => A.isReadonlyArrayNonEmpty(A.fromIterable(args)) && !optionsOnly(args)
 
 /**
  * A volume built now from a seed, with the faults the options name.
@@ -371,7 +371,7 @@ export const layerWith: {
    *   const fs = yield* FileSystem.FileSystem
    *   return yield* fs.readDirectory("/locked")
    * })
-   * program.pipe(Effect.provide(locked), Effect.flip, Effect.runSync).message
+   * program.pipe(Effect.flip, Effect.provide(locked), Effect.runSync).message
    * // => "PermissionDenied: FileSystem.readDirectory (/locked)"
    * ```
    */

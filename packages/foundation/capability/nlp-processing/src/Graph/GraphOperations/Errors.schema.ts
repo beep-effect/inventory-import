@@ -311,6 +311,47 @@ export declare namespace ExecutionError {
 }
 
 /**
+ * A broken invariant of a catalog string operation: its own schema refused a string, which no string can make it do.
+ *
+ * **Details**
+ *
+ * Raised only as a defect, where right code rules the failure out. `operation` names the operation that broke; it
+ * never carries the text.
+ *
+ * **Example** (Name the operation that broke)
+ *
+ * ```ts
+ * import { CatalogInvariant } from "@beep/nlp-processing/Graph/GraphOperations/Errors"
+ *
+ * CatalogInvariant.make({ operation: "Catalog.trim" }).operation // => "Catalog.trim"
+ * ```
+ *
+ * @category errors
+ */
+export class CatalogInvariant extends S.TaggedError<CatalogInvariant, { readonly brand: unique symbol }>(
+  $I.id("CatalogInvariant")
+)(
+  "CatalogInvariant",
+  { operation: S.String.annotateKey({ description: "The catalog operation whose own schema refused a string." }) },
+  {
+    description:
+      "A broken invariant of a catalog string operation: its own schema refused a string, which no string can make it do."
+  }
+) {}
+
+export declare namespace CatalogInvariant {
+  /**
+   * Encoded representation of {@link CatalogInvariant}.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "CatalogInvariant"
+    readonly operation: string
+  }
+}
+
+/**
  * Union of all graph-operation failures.
  *
  * **Example** (Check a failure)

@@ -15,17 +15,18 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Struct from "effect/Struct"
 
 import { iri } from "@beep/rdf/Registry"
 import { TermIri } from "@beep/rdf/Term"
 
 import * as Backend from "../../Backend/NLPBackend.ts"
-import { $I } from "../../internal/identity.ts"
 import type { GraphNode } from "../EffectGraph.ts"
 import { makeNode } from "../EffectGraph.ts"
 import type { DependencyNode, EntityNode, LemmaNode, POSNode, RelationNode } from "../Schema.schema.ts"
+import { CatalogInvariant } from "./Errors.schema.ts"
 import * as Op from "./Operation.ts"
 import { OperationCategory } from "./Types.ts"
 
@@ -64,6 +65,34 @@ const backendStep = <B>(step: {
       })
     }
   })
+
+// A string transformation run by decoding through a schema that owns it. The schema decodes every string, so a refusal
+// is a broken invariant, raised as a defect: the operation keeps no error channel.
+const schemaStep = (step: {
+  readonly name: TermIri
+  readonly label: string
+  readonly schema: S.Codec<string, string>
+}): Op.GraphOperation<string, string> => {
+  const decode = S.decodeEffect(step.schema)
+  return Op.make({
+    category: OperationCategory.Enum.Transformation,
+    operation: {
+      name: step.name,
+      run: Effect.fnUntraced(function* (node: GraphNode<string>): Effect.fn.Return<ReadonlyArray<GraphNode<string>>> {
+        const value = yield* decode(node.data).pipe(
+          Effect.catch(() => Effect.die(CatalogInvariant.make({ operation: step.label })))
+        )
+        return yield* Effect.forEach(
+          A.of(value),
+          makeNode({ operation: O.some(step.name), parentId: O.some(node.id) }),
+          {
+            concurrency: 1
+          }
+        )
+      })
+    }
+  })
+}
 
 /**
  * Backend-backed operation that splits document text into sentence children.
@@ -260,9 +289,10 @@ export const extractRelations: Op.GraphOperation<string, RelationNode, Backend.N
  *
  * @category constants
  */
-export const toLowerCase: Op.GraphOperation<string, string> = Op.transform({
-  f: (text: string): string => Str.toLowerCase(text),
-  name: toLowerCaseTerm
+export const toLowerCase: Op.GraphOperation<string, string> = schemaStep({
+  name: toLowerCaseTerm,
+  label: "Catalog.toLowerCase",
+  schema: S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase()))
 })
 
 /**
@@ -279,9 +309,10 @@ export const toLowerCase: Op.GraphOperation<string, string> = Op.transform({
  *
  * @category constants
  */
-export const toUpperCase: Op.GraphOperation<string, string> = Op.transform({
-  f: (text: string): string => Str.toUpperCase(text),
-  name: toUpperCaseTerm
+export const toUpperCase: Op.GraphOperation<string, string> = schemaStep({
+  name: toUpperCaseTerm,
+  label: "Catalog.toUpperCase",
+  schema: S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toUpperCase()))
 })
 
 /**
@@ -298,9 +329,10 @@ export const toUpperCase: Op.GraphOperation<string, string> = Op.transform({
  *
  * @category constants
  */
-export const trim: Op.GraphOperation<string, string> = Op.transform({
-  f: (text: string): string => Str.trim(text),
-  name: trimTerm
+export const trim: Op.GraphOperation<string, string> = schemaStep({
+  name: trimTerm,
+  label: "Catalog.trim",
+  schema: S.String.pipe(S.decodeTo(S.String, SchemaTransformation.trim()))
 })
 
 /**

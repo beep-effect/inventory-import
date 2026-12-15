@@ -14,7 +14,7 @@
 
 import * as A from "effect/Array"
 import * as Chunk from "effect/Chunk"
-import { dual, identity, pipe } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -61,15 +61,12 @@ const withElements = ({
 
 const isElementList = (part: MakePart): part is ReadonlyArray<PatternElement> => !P.isString(part)
 
-// The identifier and the elements may come in either order; a missing identifier is refused by `Pattern.Id`.
-const makeFromParts = (first: MakePart, second: MakePart): Pattern =>
+// The identifier and the elements may come in either order, since `dual` hands a data-last call its values reversed.
+// A missing identifier joins to the empty text, which `Pattern.Id` refuses.
+const makeFromParts = (parts: readonly [MakePart, MakePart]): Pattern =>
   makePattern({
-    elements: pipe([first, second], A.findFirst(isElementList), O.getOrElse(A.empty<PatternElement>)),
-    id: pipe(
-      [first, second],
-      A.findFirst(P.isString),
-      O.getOrElse(() => Str.empty)
-    )
+    elements: A.flatten(A.filter(parts, isElementList)),
+    id: A.join(A.filter(parts, P.isString), Str.empty)
   })
 
 /**
@@ -224,7 +221,7 @@ export const make: {
   (id: string): (elements: ReadonlyArray<PatternElement>) => Pattern
 } = dual(
   (args) => Num.isGreaterThanOrEqualTo(args.length, 2),
-  (first: MakePart, second: MakePart): Pattern => makeFromParts(first, second)
+  (first: MakePart, second: MakePart): Pattern => makeFromParts([first, second])
 )
 
 /**

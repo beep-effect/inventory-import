@@ -169,6 +169,10 @@ const utilsSubpathReason = (file: string): string =>
 const credentialBankImportReason =
   "The test imports the bank from @beep/schema's root, which is not vendored here; the CredentialPatternBank subpath holds the same module, the namespace the root re-exports. Unnecessary once beep-effect's test imports the subpath itself."
 
+// The reason the patches give that type FileName without a cast.
+const fileNameCodecReason =
+  "FileName was its String schema cast through unknown to a codec of file-name template strings, which the assertions law refuses. A guard that the name holds a dot types the schema, and toType gives its encoded side the same type, so no cast is needed. Every name the checks accept holds a dot, so the names accepted are unchanged. Unnecessary once beep-effect types FileName without the cast."
+
 // The reason every patch gives that takes MimeType.test.ts off @beep/data.
 const mimeTestReason =
   "The test compares the kinds with @beep/data's generated IANA tables, which are not vendored. Here the kinds are mime-db's IANA entries merged with the local supplement of what upstream accepted (Benjamin, 2026-12-14: explorations/ideal-architecture/decisions/2026-12-14-file-processing-mime-sets-come-from-mime-db), so the test checks that each of those is accepted, and in its kind, instead of an equality with tables that are not here. Its other imports move off the package roots, which are not vendored. Unnecessary once beep-effect builds these schemas from mime-db itself."
@@ -216,6 +220,20 @@ const listed: ReadonlyArray<SourcePatch.Encoded> = [
   ...A.flatMap(identityEdits, ({ pkg, file, reason, edits }) =>
     A.map(edits, ({ from, to }) => ({ pkg, file, reason, from, to }))
   ),
+  {
+    pkg: "@beep/schema",
+    file: "src/FileName.ts",
+    from: "const FileNameSchema = S.String.check(FileNameChecks).pipe(\n",
+    to: 'const FileNameSchema = S.String.pipe(\n  S.refine((value: string): value is `${string}.${string}` => Str.includes(".")(value))\n).check(FileNameChecks).pipe(\n',
+    reason: fileNameCodecReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/FileName.ts",
+    from: "export const FileName: S.Codec<`${string}.${string}`, `${string}.${string}`> = FileNameSchema as unknown as S.Codec<\n  `${string}.${string}`,\n  `${string}.${string}`\n>;\n",
+    to: "export const FileName: S.Codec<`${string}.${string}`, `${string}.${string}`> = S.toType(FileNameSchema);\n",
+    reason: fileNameCodecReason
+  },
   {
     pkg: "@beep/schema",
     file: "src/internal/email.ts",
@@ -855,7 +873,17 @@ ${statement} { registeredSupplement } from "../src/internal/mimeTypes.supplement
     expect(MimeType.kinds.Misc.literals).toEqual(Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.misc));
   });`,
     to: `  it("accepts every media type upstream registered, each in its kind: mime-db's IANA entries and the supplement", () => {
-    const entries: Readonly<Record<string, { readonly source?: string }>> = catalog;
+    const entries: Readonly<
+      Record<
+        string,
+        {
+          readonly source?: string;
+          readonly charset?: string;
+          readonly compressible?: boolean;
+          readonly extensions?: ReadonlyArray<string>;
+        }
+      >
+    > = catalog;
     const registered = R.filter(entries, ({ source }) => source === "iana");
     const fromCatalog = R.keys(registered);
     const supplemented = R.values(registeredSupplement);

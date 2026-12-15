@@ -19,28 +19,9 @@ import { MergeStrategy } from "@beep/config-file/MergeStrategy"
 import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 
 import { fcRuns } from "./support/fcRuns.ts"
+import { roundTrips } from "./support/roundTrips.ts"
 
 const runs = { arbitrary: fcRuns(100) }
-
-interface RoundTrip<T, E> {
-  readonly name: string
-  readonly schema: S.Codec<T, E>
-}
-
-const roundTrips = <T, E>({ name, schema }: RoundTrip<T, E>): void => {
-  it.effect.prop(
-    `${name}: decoding an encoded value succeeds and recovers the value`,
-    [Arbitrary.schema(schema)],
-    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, unknown, never> {
-      const encoded = yield* S.encodeEffect(schema)(value)
-      const decoded = yield* S.decodeEffect(schema)(encoded)
-      assert.isTrue(S.toEquivalence(schema)(decoded, value))
-      const value1 = yield* S.encodeEffect(schema)(decoded)
-      assert.deepStrictEqual(value1, encoded)
-    }),
-    runs
-  )
-}
 
 describe("ConfigFile schema properties", () => {
   roundTrips({ name: "ConfigFileNotFoundError", schema: ConfigFileNotFoundError })

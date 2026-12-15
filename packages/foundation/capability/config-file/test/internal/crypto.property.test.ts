@@ -14,12 +14,17 @@ import {
   toArrayBufferView,
   toBase64
 } from "../../src/internal/crypto.ts"
+import { $I } from "../../src/internal/identity.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 const Byte = S.Int.check(S.isBetween({ minimum: 0, maximum: 255 }))
 
-const Envelope = S.Struct({ iv: S.Array(Byte).check(S.isBetweenLength(IV_LENGTH, IV_LENGTH)), payload: S.Array(Byte) })
+class Envelope extends S.Opaque<Envelope, { readonly brand: unique symbol }>()(
+  S.Struct({ iv: S.Array(Byte).check(S.isBetweenLength(IV_LENGTH, IV_LENGTH)), payload: S.Array(Byte) }).pipe(
+    $I.annotate("CryptoEnvelope", { description: "An initialisation vector and the payload bytes after it." })
+  )
+) {}
 
 /** A copy of the bytes after the IV, in storage of their own. */
 const tailBuffer = (bytes: Uint8Array): ArrayBuffer => toArrayBufferView(bytes.subarray(IV_LENGTH)).buffer

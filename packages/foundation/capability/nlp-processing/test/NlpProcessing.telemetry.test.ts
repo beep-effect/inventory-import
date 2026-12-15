@@ -20,7 +20,7 @@ import type { PreimageMintError } from "@beep/jsonc/Mint"
 import type { LoggedFailure } from "@beep/nlp-processing/Activity"
 import { ActivityFacts, withActivity } from "@beep/nlp-processing/Activity"
 import { withCaching, withFallback } from "@beep/nlp-processing/Backend/Composition"
-import type { NLPBackendError, NLPBackendShape } from "@beep/nlp-processing/Backend/NLPBackend"
+import type { NLPBackendError } from "@beep/nlp-processing/Backend/NLPBackend"
 import { BackendCapabilities, operationError } from "@beep/nlp-processing/Backend/NLPBackend"
 import {
   ActivityGeneratedCountAttribute,
@@ -37,6 +37,7 @@ import { MetricLabel, SpanKey } from "@beep/observability/Keys"
 import type { Entities } from "./support/PipelineDescriptor.ts"
 import { StepFailure, mintInputs, stepTerm } from "./support/PipelineDescriptor.ts"
 import { attributesNamed, recordSpans } from "./support/SpanRecorder.ts"
+import { stubBackend } from "./support/stubBackend.ts"
 
 type RunError = JsoncCanonicalizeError | LoggedFailure<StepFailure | PreimageMintError>
 
@@ -51,32 +52,6 @@ const tokenizingOnly = BackendCapabilities.make({
   sentencization: false,
   tokenization: true
 })
-
-const backendNamed = (backend: {
-  readonly name: string
-  readonly tokenize: (text: string) => Effect.Effect<ReadonlyArray<string>, NLPBackendError>
-}): NLPBackendShape => {
-  const capabilities: NLPBackendShape["capabilities"] = tokenizingOnly
-  const extractEntities: NLPBackendShape["extractEntities"] = () => Effect.succeed([])
-  const extractRelations: NLPBackendShape["extractRelations"] = () => Effect.succeed([])
-  const lemmatize: NLPBackendShape["lemmatize"] = () => Effect.succeed([])
-  const name: NLPBackendShape["name"] = backend.name
-  const parseDependencies: NLPBackendShape["parseDependencies"] = () => Effect.succeed([])
-  const posTag: NLPBackendShape["posTag"] = () => Effect.succeed([])
-  const sentencize: NLPBackendShape["sentencize"] = () => Effect.succeed([])
-  const tokenize: NLPBackendShape["tokenize"] = backend.tokenize
-  return {
-    capabilities,
-    extractEntities,
-    extractRelations,
-    lemmatize,
-    name,
-    parseDependencies,
-    posTag,
-    sentencize,
-    tokenize
-  }
-}
 
 const attributed = (fails: boolean) =>
   withActivity<Entities, Entities>({
@@ -147,7 +122,7 @@ describe("NlpProcessing telemetry", () => {
     "notes each cache lookup's result on its span",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, NLPBackendError> {
       const cached = yield* withCaching(
-        backendNamed({ name: "primary", tokenize: (text) => Effect.succeed([text]) }),
+        stubBackend({ capabilities: tokenizingOnly, name: "primary", tokenize: (text) => Effect.succeed([text]) }),
         {}
       )
       const recorded = yield* recordSpans(cached.tokenize("same").pipe(Effect.andThen(cached.tokenize("same"))))
@@ -166,8 +141,12 @@ describe("NlpProcessing telemetry", () => {
     "notes a backend fallback on its span",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, NLPBackendError> {
       const composed = withFallback(
-        backendNamed({ name: "primary", tokenize: () => Effect.fail(operationError("primary", "tokenize", {})) }),
-        backendNamed({ name: "secondary", tokenize: (text) => Effect.succeed([text]) })
+        stubBackend({
+          capabilities: tokenizingOnly,
+          name: "primary",
+          tokenize: () => Effect.fail(operationError("primary", "tokenize", {}))
+        }),
+        stubBackend({ capabilities: tokenizingOnly, name: "secondary", tokenize: (text) => Effect.succeed([text]) })
       )
       const recorded = yield* recordSpans(composed.tokenize("fallback"))
       const tokens = yield* recorded.exit
