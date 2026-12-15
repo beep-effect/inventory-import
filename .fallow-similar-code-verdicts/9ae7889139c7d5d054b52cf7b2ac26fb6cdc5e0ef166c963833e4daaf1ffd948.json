@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9ae7889139c7d5d054b52cf7b2ac26fb6cdc5e0ef166c963833e4daaf1ffd948",
+  "review_key": "similar-code:review:v1:57518e6eb7c4f727799c02e7c5d130827d62fe031c820e77a70cac7a32210c74",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "laws configures a 30-minute law runner that stops on failure, uses full property runs, and reads runs; packageChecks configures 15-minute package checks with continued failures and shorter property runs while no cache is shared."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2d570702eb6ee5106cef4765f060e055161cc8de78e94e706925ab7f0c7d805a",
+  "review_key": "similar-code:review:v1:9e72335b0344252868d97bd499fdd1531c30878d40f6ae325118571cc08bb9f5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "modelPart builds an hour-long unforced model runner with caller-chosen property runs and no run reads; laws builds a 30-minute forced root-laws runner with one test worker, full property runs, and ledger run reads."
+}
