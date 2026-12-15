@@ -5,7 +5,7 @@
  *
  * **Details**
  *
- * It answers the question `GET /items/facets` answers today, with the same answer.
+ * It took the place of `GET /items/facets`, with the same answer.
  *
  * @packageDocumentation
  */

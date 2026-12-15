@@ -6,8 +6,8 @@
  *
  * **Details**
  *
- * It answers the question `GET /items/page` answers today, with the same input and the same answer, so a screen can
- * move to it without changing what the person reads. Asked with an `EditItem` receipt as `atLeast`, it waits until
+ * It took the place of `GET /items/page`, with the same input and the same answer, so the screen moved to it without
+ * changing what the person reads. Asked with an `EditItem` receipt as `atLeast`, it waits until
  * `ItemRows` has written that edit.
  *
  * @packageDocumentation
