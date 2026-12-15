@@ -153,31 +153,31 @@ const listItemsCall = ({
     jsonBody: call(id)
   })
 
+const checkList = (body: unknown, fixture: "empty" | keyof typeof rows, label: string) => {
+  const expected = fixture === "empty" ? [] : rows[fixture]
+  const items = McpListResult.decode(body).pipe(
+    O.flatMap((reply) => A.head(reply.result.content)),
+    O.flatMap((block) => JsonArray.decodeOption(block.text))
+  )
+  expect(items, label).toMatchObject(O.some(expected))
+  expect(O.map(items, A.length), label).toEqual(O.some(expected.length))
+}
+
 const checkReply = Effect.fnUntraced(function* (
   response: Response,
   id: string,
   fixture: "empty" | keyof typeof rows | keyof typeof refusals
 ): Effect.fn.Return<void, S.SchemaError> {
-  expect(response.status, diagnostic(trials[0].revision, fixture)).toBe(
-    fixture === "revoked" || fixture === "removed" ? 403 : 200
-  )
+  const denied = fixture === "revoked" || fixture === "removed"
+  for (const trial of trials) {
+    expect(response.status, diagnostic(trial.revision, fixture)).toBe(denied ? 403 : 200)
+  }
   const body = yield* readJson({ schema: S.Unknown, response })
   for (const trial of trials) {
     const label = diagnostic(trial.revision, fixture)
     expect(body, label).toMatchObject({ jsonrpc: "2.0", id })
-    if (fixture === "revoked" || fixture === "removed") {
-      expect(response.status, label).toBe(403)
-      expect(McpErrorResponse.decode(body), label).toEqual(O.some({ error: refusals[fixture] }))
-    } else {
-      expect(response.status, label).toBe(200)
-      const answer = McpListResult.decode(body)
-      const items = answer.pipe(
-        O.flatMap((reply) => A.head(reply.result.content)),
-        O.flatMap((block) => JsonArray.decodeOption(block.text))
-      )
-      expect(items, label).toMatchObject(O.some(fixture === "empty" ? [] : rows[fixture]))
-      expect(O.map(items, A.length), label).toEqual(O.some(fixture === "empty" ? 0 : 1))
-    }
+    if (denied) expect(McpErrorResponse.decode(body), label).toEqual(O.some({ error: refusals[fixture] }))
+    else checkList(body, fixture, label)
   }
 })
 

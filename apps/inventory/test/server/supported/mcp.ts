@@ -36,23 +36,19 @@ export const inventory = {
   listed: { name: "list_items", inputSchema: { type: "object", properties: {} } }
 } as const
 
+const TextBlock = S.Struct({
+  // literal-case: MCP content blocks use the lowercase wire spelling.
+  type: S.Literal("text"),
+  text: S.String
+})
+
 /**
  * The list result read by the hosted caller.
  *
  * @category models
  */
 export class McpListResult extends S.Opaque<McpListResult, { readonly brand: unique symbol }>()(
-  S.Struct({
-    result: S.Struct({
-      content: S.Array(
-        S.Struct({
-          // literal-case: MCP content blocks use the lowercase wire spelling.
-          type: S.Literal("text"),
-          text: S.String
-        })
-      )
-    })
-  })
+  S.Struct({ result: S.Struct({ content: S.Array(TextBlock) }) })
 ) {
   static readonly decode = S.decodeUnknownOption(this)
 }

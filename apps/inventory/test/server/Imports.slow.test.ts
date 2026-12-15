@@ -66,6 +66,9 @@ import { pageIdOf, storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 import { BrowserPage, previews, requests } from "./supported/page.ts"
 
+const pageValues = (data: ItemPage["data"]) =>
+  A.map(data, (item) => [item.sku, digits(item.unitCost), item.description, item.aisleLabel])
+
 layer(TypedApp)("an import of items", (it) => {
   it.effect(
     "is confirmed, counted from what is stored, loaded again without creating anything twice, and taken back",
@@ -208,11 +211,13 @@ layer(TypedApp)("an import of items", (it) => {
       yield* Effect.scoped(
         Effect.gen(function* () {
           const member = yield* (yield* Models).catalogMember
-          for (const [name, request, who] of [
-            ["initial", requests.initial, "mem_marcus"],
-            ["sorted", requests.sorted, "mem_marcus"],
-            ["empty", requests.empty, "mem_marcus"],
-            ["foreign", requests.initial, "mem_tom"]
+          const initial = { data: A.take(stored, 10), total: 155, pageCount: 16 }
+          const empty = { data: [], total: 0, pageCount: 0 }
+          for (const [name, request, who, expected] of [
+            ["initial", requests.initial, "mem_marcus", initial],
+            ["sorted", requests.sorted, "mem_marcus", page],
+            ["empty", requests.empty, "mem_marcus", empty],
+            ["foreign", requests.initial, "mem_tom", empty]
           ] as const) {
             const input = yield* ItemQuery.decodeUnknownEffect(request.input)
             const result = yield* member
@@ -228,20 +233,8 @@ layer(TypedApp)("an import of items", (it) => {
               const decoded = BrowserPage.decode(wire)
               assertTrue(O.isSome(decoded), label)
               const read = decoded.value
-              if (name === "empty" || name === "foreign") {
-                expect(wire, label).toEqual({ data: [], pageCount: 0, total: 0 })
-              } else {
-                const expected = name === "sorted" ? page.data : A.take(stored, 10)
-                expect([read.total, read.pageCount], label).toEqual(
-                  name === "sorted" ? [page.total, page.pageCount] : [155, 16]
-                )
-                expect(
-                  A.map(read.data, (item) => [item.sku, digits(item.unitCost), item.description, item.aisleLabel]),
-                  label
-                ).toEqual(
-                  A.map(expected, (item) => [item.sku, digits(item.unitCost), item.description, item.aisleLabel])
-                )
-              }
+              expect([read.total, read.pageCount], label).toEqual([expected.total, expected.pageCount])
+              expect(pageValues(read.data), label).toEqual(pageValues(expected.data))
             }
           }
         })
