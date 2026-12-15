@@ -9,6 +9,7 @@
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Scope from "effect/Scope"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
@@ -43,7 +44,8 @@ const DurableObjects = DomainCloudflare.layerDurableObjects({
  * **Details**
  *
  * Alchemy runs this once at plan time, where it discovers every class and cron trigger the deploy uploads, and once
- * per isolate on the Worker's first event.
+ * per isolate on the Worker's first event. Its scope is never closed: each model's Api runs its RPC dispatcher in it,
+ * and a closed scope would leave every later request waiting on a stopped dispatcher.
  *
  * @category programs
  */
@@ -56,4 +58,4 @@ export const modelRuntime = Effect.gen(function* () {
     startScheduledConfirmPlanSweep(controller).pipe(Effect.provideContext(sweepContext))
   ).pipe(Effect.provideContext(cron))
   return yield* modelsWorker.pipe(Effect.provideContext(services))
-}).pipe(Effect.scoped)
+}).pipe(Effect.provideServiceEffect(Scope.Scope, Scope.make()))

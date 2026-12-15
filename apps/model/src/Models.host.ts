@@ -136,8 +136,8 @@ export const modelsWorker = Effect.gen(function* () {
 /**
  * The Worker's answer on its host's `platform`, `sessions` and `catalogStores`, with its `telemetry` exporter: what
  * `Effect.provide(Layer.merge(modelsOn(host), telemetry))` does, the library's own form
- * (`DomainCloudflare.layerDurableObjects`'s example), written out: the models and the exporter built in a scope of the
- * Worker's start, and its `fetch` given their services. The type-check reserves `Effect.provide` with a Layer for an
+ * (`DomainCloudflare.layerDurableObjects`'s example), written out: the models, the exporter and each Api's RPC dispatcher held
+ * by the caller's scope, which must outlive every request, and its `fetch` given their services. The type-check reserves `Effect.provide` with a Layer for an
  * entry point it cannot tell this is. The exporter is the Worker's (`Telemetry.layer.ts`), or none in a test, which records
  * its spans with a tracer of its own.
  *
@@ -161,6 +161,5 @@ export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4>(host: {
 }) =>
   Layer.merge(modelsOn(host), host.telemetry).pipe(
     Layer.build,
-    Effect.flatMap((services) => Effect.provideContext(modelsWorker, services)),
-    Effect.scoped
+    Effect.flatMap((services) => Effect.provideContext(modelsWorker, services))
   )
