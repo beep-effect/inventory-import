@@ -45,6 +45,14 @@ const validTab = S.is(
     })
   })
 )
+const validFolder = S.is(
+  S.Struct({
+    id: S.NonEmptyString,
+    mimeType: S.NonEmptyString,
+    trashed: S.Boolean,
+    driveId: S.optionalKey(S.NonEmptyString)
+  })
+)
 const validMetadata = S.is(
   S.Struct({
     id: S.NonEmptyString,
@@ -90,31 +98,61 @@ export const reader = ({ scope, client }: { readonly scope: Scope; readonly clie
     const result = yield* visible(api.folder(folder))
     if (O.isNone(result)) return false
     const file = result.value
-    if (file?.id !== folder || !present(file.mimeType) || typeof file.trashed !== "boolean") return yield* malformed
+    if (!validFolder(file) || file.id !== folder) return yield* malformed
     return file.mimeType === "application/vnd.google-apps.folder" && !file.trashed && P.isUndefined(file.driveId)
   })
-  const hydrate = Effect.fnUntraced(function* (id: string): Effect.fn.Return<O.Option<Revision>, ReadFailed> {
+  const candidate = Effect.fnUntraced(function* (id: string): Effect.fn.Return<O.Option<Drive.File>, ReadFailed> {
     const before = yield* visible(api.file(id))
-    if (O.isNone(before)) return O.none<Revision>()
+    if (O.isNone(before)) return before
     if (!validMetadata(before.value) || before.value.id !== id) return yield* malformed
-    if (!eligible(before.value)) return O.none<Revision>()
+    if (!eligible(before.value)) return O.none()
     if (!present(before.value.version)) return yield* malformed
+    return before
+  })
+  const snapshot = Effect.fnUntraced(function* ({
+    before,
+    body,
+    file
+  }: {
+    readonly before: Drive.File
+    readonly body: Docs.Document
+    readonly file: Drive.File
+  }): Effect.fn.Return<Revision, ReadFailed> {
+    const id = before.id
+    if (!validMetadata(file) || file.id !== id || body.documentId !== id || !A.isArray(body.tabs))
+      return yield* malformed
+    if (!eligible(file) || file.version !== before.version) return yield* uncertain
+    return yield* Revision.decodeUnknownEffect({
+      id,
+      version: file.version,
+      link: file.webViewLink,
+      tabs: tabText(body.tabs),
+      permissions: O.fromNullishOr(file.permissions)
+    }).pipe(Effect.mapError(() => malformed))
+  })
+  const hydrate = Effect.fnUntraced(function* (id: string): Effect.fn.Return<O.Option<Revision>, ReadFailed> {
+    const before = yield* candidate(id)
+    if (O.isNone(before)) return O.none()
     const body = yield* visible(api.body(id))
     if (O.isNone(body)) return O.none<Revision>()
     const after = yield* visible(api.file(id))
     if (O.isNone(after)) return O.none<Revision>()
-    const file = after.value
-    if (!validMetadata(file) || file.id !== id || body.value.documentId !== id || !A.isArray(body.value.tabs))
-      return yield* malformed
-    if (!eligible(file) || file.version !== before.value.version) return yield* uncertain
-    const revision = yield* Revision.decodeUnknownEffect({
-      id,
-      version: file.version,
-      link: file.webViewLink,
-      tabs: tabText(body.value.tabs),
-      permissions: O.fromNullishOr(file.permissions)
-    }).pipe(Effect.mapError(() => malformed))
+    const revision = yield* snapshot({ before: before.value, body: body.value, file: after.value })
     return O.some(revision)
+  })
+  const validListingFile = (file: Drive.File): file is Drive.File & { readonly id: string } =>
+    validMetadata(file) && validId(file.id)
+  const listingIds = Effect.fnUntraced(function* (
+    page: Drive.FileList
+  ): Effect.fn.Return<ReadonlyArray<string>, ReadFailed> {
+    if ((P.isNotUndefined(page.incompleteSearch) && page.incompleteSearch !== false) || !A.isArray(page.files))
+      return yield* uncertain
+    const ids = A.empty<string>()
+    for (const file of page.files) {
+      if (!validListingFile(file)) return yield* malformed
+      if (eligible(file)) ids.push(file.id)
+    }
+    return A.dedupe(ids)
   })
   return Effect.fnUntraced(function* (
     position: O.Option<Redacted.Redacted<Progress>>
@@ -157,14 +195,8 @@ export const reader = ({ scope, client }: { readonly scope: Scope; readonly clie
         folder,
         pageToken: O.match(scan, { onNone: () => undefined, onSome: (s) => Redacted.value(s.page) })
       })
-      if ((P.isNotUndefined(page.incompleteSearch) && page.incompleteSearch !== false) || !A.isArray(page.files))
-        return yield* uncertain
-      const ids = A.empty<string>()
-      for (const file of page.files) {
-        if (!validMetadata(file) || !validId(file.id)) return yield* malformed
-        if (eligible(file)) ids.push(file.id)
-      }
-      const hydrated = yield* Effect.forEach(A.dedupe(ids), hydrate, { concurrency: 1 })
+      const ids = yield* listingIds(page)
+      const hydrated = yield* Effect.forEach(ids, hydrate, { concurrency: 1 })
       const documents = A.getSomes(hydrated)
       const pending = O.match(scan, { onNone: () => known, onSome: (s) => s.unseen })
       const unseen = A.difference(
@@ -188,25 +220,33 @@ export const reader = ({ scope, client }: { readonly scope: Scope; readonly clie
     }).pipe(Effect.mapError(() => uncertain))
     if (O.isNone(previous)) return yield* restart
     const { watermark, scan } = previous.value
+    const isDriveEvent = (change: Drive.Change) => P.isUndefined(change.fileId) && P.isUndefined(change.file)
+    const validChange = (change: Drive.Change) => {
+      if (P.isUndefined(change.file)) return true
+      if (change.file?.id !== change.fileId) return false
+      return change.removed === true || validMetadata(change.file)
+    }
+    const relevant = Effect.fnUntraced(function* (
+      changes: Drive.ChangeList_
+    ): Effect.fn.Return<MutableHashMap.MutableHashMap<string, Drive.Change>, ReadFailed> {
+      const latest = MutableHashMap.empty<string, Drive.Change>()
+      const included = (id: string) => A.contains(known, id) || MutableHashMap.has(latest, id)
+      const matches = (change: Drive.Change) => P.isNotUndefined(change.file) && eligible(change.file)
+      for (const change of changes) {
+        const id = change.fileId
+        if (isDriveEvent(change)) continue
+        if (!validId(id) || !validChange(change)) return yield* malformed
+        if (included(id) || matches(change)) MutableHashMap.set(latest, id, change)
+      }
+      return latest
+    })
+    const changeCursor = (page: Drive.ChangeList) =>
+      P.isUndefined(page.nextPageToken) ? page.newStartPageToken : page.nextPageToken
     const delta = Effect.gen(function* () {
       const page = yield* api.changes(Redacted.value(watermark))
-      const cursor = P.isUndefined(page.nextPageToken) ? page.newStartPageToken : page.nextPageToken
+      const cursor = changeCursor(page)
       if (!present(cursor) || !A.isArray(page.changes)) return yield* malformed
-      const latest = MutableHashMap.empty<string, Drive.Change>()
-      for (const change of page.changes) {
-        const id = change.fileId
-        if (P.isUndefined(id) && P.isUndefined(change.file)) continue
-        if (!validId(id)) return yield* malformed
-        if (P.isNotUndefined(change.file) && change.file?.id !== id) return yield* malformed
-        if (change.removed !== true && P.isNotUndefined(change.file) && !validMetadata(change.file))
-          return yield* malformed
-        if (
-          A.contains(known, id) ||
-          MutableHashMap.has(latest, id) ||
-          (P.isNotUndefined(change.file) && eligible(change.file))
-        )
-          MutableHashMap.set(latest, id, change)
-      }
+      const latest = yield* relevant(page.changes)
       const documents = A.empty<Revision>()
       const unavailable = A.empty<string>()
       for (const [id, change] of latest) {
