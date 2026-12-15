@@ -77,7 +77,7 @@ const REQUIRED_PASSING = ["pass", "skipping"]
  * requiredStateOf("cancel") // => "Red"
  * ```
  *
- * @category getters
+ * @category converting
  */
 export const requiredStateOf = (bucket: string): JobState =>
   bucket === "pending" ? "Running" : A.contains(REQUIRED_PASSING, bucket) ? "Passed" : "Red"

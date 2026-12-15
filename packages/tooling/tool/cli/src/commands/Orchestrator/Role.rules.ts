@@ -32,7 +32,7 @@ import { RoleFinding, RoleHolder, RoleRecord, defaultSweepMinutes } from "./Role
 /**
  * When a record's lease lapses: twice the sweep's interval after its last renewal.
  *
- * @category combinators
+ * @category getters
  */
 export const lapsesAt = (record: RoleRecord): DateTime.Utc =>
   DateTime.add(record.renewedAt, { minutes: 2 * record.sweepMinutes })
@@ -79,7 +79,7 @@ export const isIdentified = (holder: RoleHolder): boolean => O.isSome(keyOf(hold
 /**
  * What `who` says of the record at `now`.
  *
- * @category combinators
+ * @category getters
  */
 export const whoHolds: {
   /**
@@ -186,7 +186,7 @@ export const isDelegatedThread = Str.startsWith("thread:delegated-task:")
  * What a claim writes, or why it is refused. The holder's own claim renews its generation and refreshes what the
  * record says of it, which is how a successor named by a handover fills in its title, harness, model and machine.
  *
- * @category combinators
+ * @category constructors
  */
 export const claim = (ask: Ask): Result.Result<RoleRecord, RoleFinding> => {
   if (O.exists(ask.me.session.threadId, isDelegatedThread))
@@ -282,7 +282,7 @@ export const successor = (named: { readonly thread: string; readonly machine: st
  * What a handover writes, or why it is refused: only the current generation's holder hands the role over, and the
  * successor holds the next generation from now, with the sweep's interval and the register unchanged.
  *
- * @category combinators
+ * @category constructors
  */
 export const handover = (ask: {
   readonly current: O.Option<RoleRecord>
@@ -359,7 +359,7 @@ const stampWords = (me: SessionNamed): string =>
  * Whether the session asking may merge a pull request it does not own: only while it holds the current generation of
  * the orchestrator role. The leave is that generation; a refusal names the pull request's owners and the role's holder.
  *
- * @category combinators
+ * @category getters
  */
 export const mergeLeave = (ask: {
   readonly number: number

@@ -57,8 +57,6 @@ export declare namespace PrHookInput {
  * A ref reserved for the repository owner: `main`, a release branch, or a tag (`refs/tags/…`, or a name such as `v1.2.0`).
  * Nothing is pushed to one, and no pull request comes from one.
  *
- * A ref reserved for the repository owner.
- *
  * @category models
  */
 export const KeptRef = S.TaggedUnion({
@@ -170,7 +168,7 @@ export declare namespace KeptRef {
  * keptRef("release/1.2") // => O.some(KeptRef.cases.ReleaseBranch.make({ branch: "release/1.2" }))
  * ```
  *
- * @category getters
+ * @category constructors
  */
 export const keptRef = (name: string): O.Option<KeptRef> => {
   const branch = Str.startsWith("refs/heads/")(name) ? Str.slice(Str.length("refs/heads/"))(name) : name

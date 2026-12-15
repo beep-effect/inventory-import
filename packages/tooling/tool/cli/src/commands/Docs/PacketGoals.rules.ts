@@ -75,7 +75,7 @@ export const packetGoals = (input: { readonly graph: DocumentGraph; readonly ide
 /**
  * A multiline search restricted to the opening YAML mapping.
  *
- * @category getters
+ * @category formatting
  */
 export const goalsSearch = (packet: string): string =>
   String.raw`\A\x{FEFF}?---\h*\R(?:(?!^---\h*\r?$).*\n)*?^[\x22\x27]?from[\x22\x27]?\h*:\h*[\x22\x27]?` +
@@ -167,7 +167,7 @@ export const goalTables = (text: string): ReadonlyArray<GoalTable> => {
 /**
  * The repository records behind the original prose-only opening cells.
  *
- * @category getters
+ * @category constants
  */
 export const openingSource: Readonly<Record<string, { readonly fact: string; readonly source: string }>> = {
   "workspace-and-strictness": {

@@ -109,7 +109,7 @@ const fromRegister = (ask: {
  * Who owns a pull request, and how to reach each owner: the sessions its provenance footer names, or, when it names
  * none, the register's units whose `owns` names `#<number>`; the first line says which source it was.
  *
- * @category combinators
+ * @category getters
  */
 export const routeOf = (ask: {
   readonly number: PrNumber

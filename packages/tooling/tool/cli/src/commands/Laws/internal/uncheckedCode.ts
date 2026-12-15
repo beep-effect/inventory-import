@@ -132,7 +132,7 @@ const byLine: Order.Order<number> = Order.Number
  * readUnchecked({ file: "src/a.ts", source: "X.make(v, { disableChecks: true })" }).found // => [1]
  * ```
  *
- * @category converting
+ * @category getters
  */
 export const readUnchecked = (input: { readonly file: string; readonly source: string }): UncheckedRead => {
   const { file, source } = input
