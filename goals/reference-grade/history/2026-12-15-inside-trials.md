@@ -1,0 +1,96 @@
+---
+type: History
+title: "Three changes in fresh clones at f462562d19"
+description: "Assignments, command transcripts and hosted check results for the Warehouse context, Shelf code and a unit proposal."
+---
+
+# Three changes in fresh clones at f462562d19
+
+The [four original assignments](2026-12-15-trial-assignments.txt) include the
+[generated app trial](2026-12-15-fresh-trials.md). The three inside agents worked independently.
+Each clone shared the same base with the reference, `f462562d19cf75495017ac468a536a57eb4403bb`.
+Each hosted workflow checked out the source commit below before the frozen install and
+`bun run check`. The workflow itself lived on a separate commit. Terminal formatting and
+trailing whitespace were removed from the transcripts and personal paths were redacted.
+
+## Warehouse
+
+The [context transcript](2026-12-15-context-fresh.txt) records four successful
+`create-package` calls. [4d4b869c](https://github.com/beep-effect/inventory-import/commit/4d4b869c5d33e057fb767c9076363dbb33df8062)
+adds contract, domain, host and web packages. The scaffold includes smoke tests and workspace
+registration. It has no warehouse business logic. The generated lint configuration also picked
+up the existing Google Workspace dependency restriction.
+
+The [first check](https://github.com/beep-effect/inventory-import/actions/runs/49572668010/job/152642147512)
+reported two repository paths in generated comments before GitHub lost contact with the runner.
+The law named both locations and suggested identifiers or documentation links instead.
+The [second check](https://github.com/beep-effect/inventory-import/actions/runs/49576634008/job/152656394250)
+was cancelled when the agent supplied a new commit. The agent received the diagnostics verbatim
+and rewrote both comments in [ae7469b5](https://github.com/beep-effect/inventory-import/commit/ae7469b56cb56b2d038d0b5ff7c843d41eb7b128).
+The [third check](https://github.com/beep-effect/inventory-import/actions/runs/49577873723/job/152660805163)
+uses two concurrent Turbo tasks and one Vitest worker per task. The separate
+[generator fix](https://github.com/beep-effect/inventory-import/pull/1891) was never applied to the trial clone.
+
+The third run found a missing `@category` on the exported module name and an exact UI folder
+list that omitted Warehouse. The agent added both in [897d46f7](https://github.com/beep-effect/inventory-import/commit/897d46f7b4103b50e7c67d89da917c519ec2a360).
+The [fourth run](https://github.com/beep-effect/inventory-import/actions/runs/49590763609/job/152707213367)
+installed ripgrep for the CLI search test. GitHub lost contact with that runner and returned an empty log archive.
+The [fifth run](https://github.com/beep-effect/inventory-import/actions/runs/49603560557) keeps the same source
+and check with one Turbo task and one Vitest worker. The [template and test change](https://github.com/beep-effect/inventory-import/pull/1896)
+for future contexts is separate from the agent's solution.
+
+## Shelf code
+
+The [field transcript](2026-12-15-field-fresh.txt) records an absent dependency directory and
+searches with no matches. The agent amended the column order and the model's edit predicate
+before validation finished. The first two runs were cancelled when their commits were superseded.
+[3cf5f2b7](https://github.com/beep-effect/inventory-import/commit/3cf5f2b7a1a63f3ff6400a7a8dc8b3dccf87c960)
+adds the optional field through storage, API, editor and Items table. Five SQLite assertions
+covered the migration. The agent did not inspect the UI in a browser.
+
+GitHub marked the [field check step](https://github.com/beep-effect/inventory-import/actions/runs/49573749497/job/152646014523)
+cancelled after 19 minutes and 35 seconds. GitHub later reported loss of contact with the runner.
+The run archive contained no logs. The [next run](https://github.com/beep-effect/inventory-import/actions/runs/49579104934/job/152665243664)
+kept the source and check command unchanged with two concurrent Turbo tasks and one Vitest worker per task.
+
+The check finished with 16 failed tasks. The [diagnostic excerpts](2026-12-15-field-refusals.txt)
+show the schema defaults, props name, annotation leads, import order and missing ontology placements.
+The log also identifies a row encoding mismatch, missing fixture fields, invalid example fences and
+form failures. The CLI search test could not launch `rg`. This was a runner setup error. The
+temporary workflow omitted the ripgrep installation that the main CI job performs. The original
+agent received the job log with timestamps and terminal formatting removed.
+
+The agent revised the schema, fixtures, ontology annotation, form tests and examples in
+[fba2e675](https://github.com/beep-effect/inventory-import/commit/fba2e675592e1a19251f1df1cad67f786e45faa1).
+The [fifth run](https://github.com/beep-effect/inventory-import/actions/runs/49591137991)
+included ripgrep. GitHub lost contact with the runner. Its check step stopped after 18 minutes and 13 seconds. The
+[sixth run](https://github.com/beep-effect/inventory-import/actions/runs/49596102593)
+uses the same commit and command with one Turbo task and one Vitest worker.
+
+The ontology refusal named P3, P13 and the field but omitted both required edits. The agent
+looked up the rules independently. The [diagnostic change](https://github.com/beep-effect/inventory-import/pull/1899)
+adds the annotation and placement instructions. Repeat the field trial once the reference
+includes the change. This run alone cannot establish that the new message helps.
+
+## Unit proposal
+
+The [rule transcript](2026-12-15-rule-fresh.txt) includes the shell trace where the terminal
+shortened long input lines. The local formatter shim named the missing version and supplied
+`mise x oxfmt@0.50.0 -- oxfmt` for a single run.
+[43ffbff8](https://github.com/beep-effect/inventory-import/commit/43ffbff836ec813b6cde6c8c68fc9b4ee59a7273)
+proposes EA for “ecah” in production review. The regression covers the original value while
+the decision is pending and EA after acceptance.
+
+[Hosted rule check](https://github.com/beep-effect/inventory-import/actions/runs/49572835511/job/152642738063)
+
+GitHub lost contact with the first rule runner. Its log archive was empty.
+The [replacement run](https://github.com/beep-effect/inventory-import/actions/runs/49586554274)
+kept the same source and command with two concurrent Turbo tasks and one Vitest worker per task.
+
+GitHub lost contact with the runner after it reported a hand-built tag at line 43 of the regression test.
+The law named the case constructor or its `.make` method. The queued
+[third attempt](https://github.com/beep-effect/inventory-import/actions/runs/49591148158)
+was cancelled when that diagnostic became available. The agent switched to
+`ProposalReading.cases.Likely.make({})` in [40fbe1ee](https://github.com/beep-effect/inventory-import/commit/40fbe1ee3ad287bf45a9d19058f42806700f21dd).
+The [fourth run](https://github.com/beep-effect/inventory-import/actions/runs/49591439745)
+installs ripgrep and runs one Turbo task at a time with one Vitest worker.
