@@ -72,7 +72,14 @@ describe("companion link callers", () => {
             code: "missing-companion-link",
             direction: "schema-to-encoded",
             expected: "@fixture/docs/Account.Account.Encoded",
-            actual: [{ resolution: { _tag: "Resolved", apiFqn: "@fixture/docs/Target.Input.Encoded" } }]
+            actual: [
+              {
+                resolution: {
+                  apiId: "NamespaceDeclaration:Type:@fixture/docs/Target.Input.Encoded",
+                  apiFqn: "@fixture/docs/Target.Input.Encoded"
+                }
+              }
+            ]
           }
         ])
         yield* repo.write(repo.join(repo.root, target), "export { Account as Input } from './Account'")
