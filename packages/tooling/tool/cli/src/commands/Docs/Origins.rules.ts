@@ -24,7 +24,7 @@ export const sweepHistory = "goals/documents-graph/history/2026-12-03-step-6-ori
 /**
  * The only frozen file whose origin migration was ruled.
  *
- * @category getters
+ * @category constants
  */
 export const verdictsOrigin = {
   path: "goals/defaults-at-boundaries/VERDICTS.md",

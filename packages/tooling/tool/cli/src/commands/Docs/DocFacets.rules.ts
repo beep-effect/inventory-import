@@ -86,7 +86,7 @@ interface Imported {
 export type Imports = MutableHashMap.MutableHashMap<string, Imported>
 
 /**
- * The names a file binds by its imports: a namespace import to its module, a named import to its module and the name
+ * The names a file binds by its imports: a default import to its module and the name `default`, a namespace import to its module, a named import to its module and the name
  * it imports.
  *
  * @category getters
