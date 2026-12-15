@@ -10,6 +10,7 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 
 import type { DocApi, DocLink } from "@beep/doc-model/DocModel.schema"
@@ -36,13 +37,13 @@ const readTags = (apis: ReadonlyArray<DocApi.Encoded>) => {
 }
 
 const incomplete =
-  (files: HashSet.HashSet<string>, modules: HashMap.HashMap<string, string>) => (api: DocApi.Encoded) =>
+  (files: HashSet.HashSet<string>) => (modules: HashMap.HashMap<string, string>) => (api: DocApi.Encoded) =>
     A.some(api.see, (tag) =>
       O.exists(A.head(tag.links), (link) =>
         link.symbol !== null
           ? !HashSet.has(files, link.symbol.file)
           : !DocLinkResolution.guards.Resolved(link.resolution) ||
-            !O.contains(HashMap.get(modules, link.resolution.apiId), api.moduleName)
+            !modules.pipe(HashMap.get(link.resolution.apiId), O.contains(api.moduleName))
       )
     )
 
@@ -59,7 +60,7 @@ const affectedIds = (files: Batches[number]["files"]) => {
   )
 }
 
-const compare = (batches: Batches, changed: Scope) => {
+const compare = ({ batches, changed }: { readonly batches: Batches; readonly changed: Scope }) => {
   const files = A.flatMap(batches, (batch) => batch.files)
   const indexed = HashSet.fromIterable(A.map(files, (entry) => entry.file))
   const apis = readTags(A.flatMap(files, (entry) => entry.apis))
@@ -69,15 +70,15 @@ const compare = (batches: Batches, changed: Scope) => {
     ([from, to]) => O.isNone(changed) || HashSet.has(affected, from) || HashSet.has(affected, to)
   )
   const modules = HashMap.fromIterable(A.map(apis, (api) => [api.id, api.moduleName] as const))
-  const partial = O.isSome(changed) ? A.filter(apis, incomplete(indexed, modules)) : []
+  const partial = O.isSome(changed) ? A.filter(apis, incomplete(indexed)(modules)) : []
   const unknown = HashSet.fromIterable(A.map(partial, (api) => api.id))
   const result = companionLinks({
     apis,
     directions: A.filter(directions, ([from]) => !HashSet.has(unknown, from))
   })
-  const absent = A.filter(
-    O.getOrElse(changed, () => A.empty<string>()),
-    (file) => !HashSet.has(indexed, file)
+  const absent = changed.pipe(
+    O.getOrElse(A.empty<string>),
+    A.filter((file) => !HashSet.has(indexed, file))
   )
   return {
     ...result,
@@ -97,9 +98,11 @@ const compare = (batches: Batches, changed: Scope) => {
  * @category programs
  */
 export const checkCompanions = (changed: Scope) =>
-  companionBatches(changed).pipe(
-    Effect.provide(DocExtractorLive),
-    Effect.map((batches) => compare(batches, changed))
+  DocExtractorLive.pipe(
+    Layer.build,
+    Effect.flatMap((services) => Effect.provideContext(companionBatches(changed), services)),
+    Effect.map((batches) => compare({ batches, changed })),
+    Effect.scoped
   )
 
 type Findings = ReturnType<typeof compare>

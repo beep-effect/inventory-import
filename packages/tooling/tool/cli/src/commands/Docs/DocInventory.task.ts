@@ -319,8 +319,10 @@ const population = Effect.fn("Docs.population")(function* (input: {
     owner
   )
   const owners = O.map(changed, (paths) => HashSet.fromIterable(A.map(paths, owner)))
-  const pathsChanged = HashSet.fromIterable(
-    A.map(O.getOrElse(changed, A.empty<string>), (file) => repo.join(repo.root, file))
+  const pathsChanged = changed.pipe(
+    O.getOrElse(A.empty<string>),
+    A.map((file) => repo.join(repo.root, file)),
+    HashSet.fromIterable
   )
   const batches = yield* Effect.forEach(
     A.filter(R.toEntries(groups), ([dir]) => O.isNone(owners) || HashSet.has(owners.value, dir)),

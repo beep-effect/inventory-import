@@ -69,7 +69,8 @@ describe("companion link callers", () => {
         const focused = checkCompanions(O.some([target]))
         const full = checkCompanions(O.none())
         const before = yield* focused
-        expect(before).toEqual(yield* full)
+        const beforeFull = yield* full
+        expect(before).toEqual(beforeFull)
         expect(before.missing).toMatchObject([
           {
             file: reader,
@@ -88,7 +89,8 @@ describe("companion link callers", () => {
         ])
         yield* repo.write(repo.join(repo.root, target), "export { Account as Input } from './Account'")
         const after = yield* focused
-        expect(after).toEqual(yield* full)
+        const afterFull = yield* full
+        expect(after).toEqual(afterFull)
         expect(after.missing).toEqual([])
         expect(after.deferred).toEqual([])
       })
@@ -126,7 +128,8 @@ layer(TestConsole.layer)("companion diagnostics through the commands", (it) => {
       },
       Effect.gen(function* () {
         yield* documentationLedgers({ law: O.some("doc-links"), list: false })
-        expect(A.some(yield* TestConsole.warnLines, containsText("doc-links companions unavailable"))).toBe(true)
+        const warnings = yield* TestConsole.warnLines
+        expect(A.some(warnings, containsText("doc-links companions unavailable"))).toBe(true)
       })
     )
   )
@@ -158,7 +161,8 @@ layer(TestConsole.layer)("companion diagnostics through the commands", (it) => {
               expect(local).toHaveLength(1)
               expect(local[0]).toContain("schema-to-encoded")
               yield* documentationLaw("doc-links")({ local: false, list: true })
-              expect(yield* lines).toEqual([...local, ...local])
+              const combined = yield* lines
+              expect(combined).toEqual([...local, ...local])
             }),
           () =>
             Effect.sync(() => {
