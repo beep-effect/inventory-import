@@ -19,4 +19,4 @@ Benjamin started this goal on 2026-12-04. [Start decision](../../explorations/ag
 | 2 | Inventory Import | Bootstrap Cloudflare's token-minting credential and prove scoped, expiring tokens with readback. | 1 | done [history](history/2026-12-05-step-2-cloudflare-minter.md) |
 | 3 | Inventory Import | Move GitHub environments, repo and queue rulesets, branch settings and cache configuration to code. Run the cache probes. | 1 | doing [history](history/2026-12-15-github.md) |
 | 4 | Inventory Import | Move preview Access, signup allowlist and HTTPS redirect to Alchemy where supported. Verify the preview and staging acceptance paths, rotation and the dedicated stage. | 2 | doing [history](history/2026-12-05-step-4-preview-access.md) |
-| 5 | Inventory Import | Close the doc-site deploy and hosted Alchemy move holds as their dependencies are ready. Record proofs and remaining conditional holds against report 02. | 3, 4 | todo |
+| 5 | Inventory Import | Close the doc-site deploy and hosted Alchemy move holds as their dependencies are ready. Record proofs and remaining conditional holds against report 02. | 3, 4 | doing [history](history/2026-12-15-report-02.md) |
