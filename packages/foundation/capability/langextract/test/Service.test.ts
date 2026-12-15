@@ -235,13 +235,8 @@ describe("LangExtractService", () => {
 
   it.layer(
     LangExtractLayer.pipe(
-      Layer.provideMerge(
-        Layer.mergeAll(
-          allowRemoteExtractionPolicyLayer,
-          stalledLanguageModel,
-          Layer.sync(LangExtractGenerationTimeout, () => Duration.minutes(10))
-        )
-      )
+      Layer.updateService(LangExtractGenerationTimeout, () => Duration.minutes(10)),
+      Layer.provideMerge(Layer.mergeAll(allowRemoteExtractionPolicyLayer, stalledLanguageModel))
     ),
     { timeout: "10 seconds" }
   )("with a stalled fake language model and a provided generation timeout", (it) => {
