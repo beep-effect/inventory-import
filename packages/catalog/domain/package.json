@@ -56,7 +56,7 @@
     "@inventory/kernel": "workspace:*",
     "alchemy": "2.0.0-beta.88-f01970b",
     "effect": "catalog:",
-    "jsonc-parser": "3.3.1"
+    "jsonc-parser": "catalog:"
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",
