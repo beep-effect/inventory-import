@@ -150,20 +150,20 @@ layer(TestConsole.layer)("companion diagnostics through the commands", (it) => {
         expect((yield* repo.run("chmod", ["+x", repo.join(bin, "turbo")])).code).toBe(0)
         const path = yield* Config.String("PATH")
         const lines = Effect.map(TestConsole.logLines, A.filter(containsText("missing-companion-link")))
+        const compareCommands = Effect.gen(function* () {
+          yield* checkChanged({ base: O.none(), stage: "first", args: [] })
+          const local = yield* lines
+          expect(local).toHaveLength(1)
+          expect(local[0]).toContain("schema-to-encoded")
+          yield* documentationLaw("doc-links")({ local: false, list: true })
+          const combined = yield* lines
+          expect(combined).toEqual([...local, ...local])
+        })
         yield* Effect.acquireUseRelease(
           Effect.sync(() => {
             vi.stubEnv("PATH", `${bin}:${path}`)
           }),
-          () =>
-            Effect.gen(function* () {
-              yield* checkChanged({ base: O.none(), stage: "first", args: [] })
-              const local = yield* lines
-              expect(local).toHaveLength(1)
-              expect(local[0]).toContain("schema-to-encoded")
-              yield* documentationLaw("doc-links")({ local: false, list: true })
-              const combined = yield* lines
-              expect(combined).toEqual([...local, ...local])
-            }),
+          () => compareCommands,
           () =>
             Effect.sync(() => {
               vi.unstubAllEnvs()
