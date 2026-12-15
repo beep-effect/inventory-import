@@ -470,3 +470,49 @@ it("prints a working annotation line with the existing description", () => {
   expect(A.map(read.findings, (hit) => hit.instead)).toEqual([replacement])
   expect(rulesOf([fileIn("A.ts")(composer + replacement)])).toEqual([])
 })
+
+describe("service key ownership", () => {
+  const domain = composer + 'import * as D from "@alchemy.run/domain"\n'
+  const actor =
+    'class CurrentActor extends D.RequestContext<CurrentActor>()($I.requestContext("Actor", "CurrentActor"), S.String) {}'
+  it("uses both segments for uniqueness and reserves the method for request keys", () => {
+    expect(rulesOf([fileIn("A.ts")(domain + actor)])).toEqual([])
+    const curried = Str.replace('("Actor", "CurrentActor")', '("CurrentActor")("Actor")')(actor)
+    expect(rulesOf([fileIn("A.ts")(domain + curried)])).toEqual([])
+    expect(rulesOf([fileIn("A.ts")(domain + actor), fileIn("B.ts")(domain + actor)])).toContain("R4")
+    expect(
+      rulesOf([fileIn("A.ts")(domain + actor), fileIn("B.ts")(domain + Str.replace('"Actor"', '"Other"')(actor))])
+    ).toEqual([])
+    expect(rulesOf([fileIn("A.ts")(composer + 'const X = $I.requestContext("Actor", "X")')])).toContain("R7")
+  })
+
+  it("checks both pinned segments even when the key is otherwise well formed", () => {
+    for (const name of ["@inventory/catalog-domain", "@inventory/usage-domain"]) {
+      const files = [identityFile, fileIn("A.ts")(domain + Str.replace('"Actor"', '"Other"')(actor))]
+      const read = readPackage({ package: { ...pkg, name }, files })
+      expect(A.map(read.findings, (hit) => hit.rule)).toContain("R5")
+    }
+  })
+
+  it("checks the bound API in direct, curried, imported and aliased calls", () => {
+    for (const source of [
+      'const Gate = Context.Service<Gate>("Gate")',
+      'const bag = { service: Context.Service<Gate>("Gate") }',
+      'class Holder { static Gate = Context.Service<Gate>()("Gate") }',
+      'const build = Context.Service<Gate>(); const Gate = build("Gate")',
+      'const Gate = Context["Service"]<Gate>()("Gate")',
+      'const Gate = Context.Service<Gate>()("Gate")',
+      'const { Service: make } = Context; const Gate = make<Gate>()("Gate")',
+      'import { Service as make } from "effect/Context"; class Gate extends make<Gate>()("Gate") {}',
+      'const make = Context.Reference; const Gate = make("Gate", {})',
+      'import * as M from "effect/http-api/HttpApiMiddleware"; class Gate extends M.Service<Gate>()("Gate", {}) {}',
+      'import * as M from "effect/rpc/RpcMiddleware"; const Gate = M.Service<Gate>()("Gate", {})',
+      'import { Journal as J } from "@beep/jsonl/Journal"; class Gate extends J.Service<Gate>()("Gate", {}) {}',
+      'const Gate = D.RequestContext<Gate>()("@inventory/probe/User/Gate", S.String)',
+      'class Gate extends D.RequestContext<Gate>()($I.requestContext("Actor", "Other"), S.String) {}'
+    ])
+      expect(rulesOf([fileIn("A.ts")(domain + source)]), source).toContain("R5")
+    expect(rulesOf([fileIn("A.ts")(composer + 'const Gate = Context.Service<Gate>()($I.id("Gate"))')])).toEqual([])
+    expect(rulesOf([fileIn("A.ts")('import * as Other from "other"; const Gate = Other.Service("Gate")')])).toEqual([])
+  })
+})

@@ -1205,6 +1205,45 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     })
   }
 
+  const keyRepair = ({
+    key,
+    name,
+    scope,
+    persisted
+  }: {
+    readonly key: Node
+    readonly name: string
+    readonly scope: Scope
+    readonly persisted: boolean
+  }): Finding | undefined => {
+    // A legacy tag or call may have embedded a module segment. The general legacy rewrite cannot prove equality.
+    if (O.exists(rootOf(key), isOld)) {
+      MutableHashSet.add(taken, key.start)
+      return leave({ node: key, reason: "Verify the old composer’s full service key before replacing it" })
+    }
+    const text = textOf(key)
+    if (O.isNone(text)) return
+    const leaf = Str.capitalize(name)
+    const prefix = input.package.name + "/"
+    const group = Str.slice(prefix.length, -leaf.length - 1)(text.value)
+    const pinned =
+      leaf === "CurrentActor" &&
+      A.contains(["@inventory/catalog-domain", "@inventory/usage-domain"], input.package.name)
+    const exact = persisted
+      ? text.value === prefix + group + "/" + leaf &&
+        /^[A-Z][A-Za-z0-9]{0,99}$/.test(group) &&
+        (!pinned || group === "Actor")
+      : text.value === prefix + leaf
+    if (scope.inFunction || !exact || !/^[A-Z][A-Za-z0-9]{0,99}$/.test(leaf))
+      return leave({
+        node: key,
+        reason: `Verify the stored key for ${name} before composing it. Keep every segment unchanged.`
+      })
+    MutableHashSet.add(taken, key.start)
+    const call = persisted ? `$I.requestContext(${quoted(group)}, ${quoted(leaf)})` : `$I.id(${quoted(leaf)})`
+    return rewrite({ node: key, what: persisted ? "$I.requestContext" : "$I.id", edits: [replace(key, call)] })
+  }
+
   function* namedClassFactory({
     node,
     scope,
@@ -1232,25 +1271,14 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       return
     }
 
-    if (property !== "Service" || !isModule({ name: object, modules: [contextModule, ...middlewareModules] })) return
-    yield* A.head(argumentsOf(outer)).pipe(
-      O.match({
-        onNone: () => undefined,
-        onSome: (key) => {
-          const text = textOf(key)
-          if (O.isNone(text)) return
-          if (scope.inFunction)
-            return leave({ node: key, reason: `${className} is built inside a function: a person decides its key` })
-          MutableHashSet.add(taken, key.start)
-          return rewrite({
-            node: key,
-            what: `$I.id`,
-            edits: [replace(key, `$I.id(${quoted(lastSegment(text.value))})`)]
-          })
-        }
-      }),
-      A.fromNullishOr
+    const persisted = property === "RequestContext" && isModule({ name: object, modules: domainModules })
+    if (
+      !persisted &&
+      (property !== "Service" || !isModule({ name: object, modules: [contextModule, ...middlewareModules] }))
     )
+      return
+    const key = A.head(argumentsOf(outer))
+    if (O.isSome(key)) yield* A.fromNullishOr(keyRepair({ key: key.value, name: className, scope, persisted }))
   }
 
   /** A class: a schema class, an `S.Opaque`, a service, a middleware or a request context. */
@@ -1285,23 +1313,13 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     if (
       O.exists(
         member,
-        ({ object, property }) => isModule({ name: object, modules: [contextModule] }) && property === "Reference"
+        ({ object, property }) =>
+          isModule({ name: object, modules: [contextModule] }) && (property === "Reference" || property === "Service")
       )
     ) {
       return O.match(A.head(argumentsOf(init)), {
         onNone: () => undefined,
-        onSome: (key) => {
-          const text = textOf(key)
-          if (O.isNone(text)) return
-          if (scope.inFunction)
-            return leave({ node: key, reason: `${name} is built inside a function: a person decides its key` })
-          MutableHashSet.add(taken, key.start)
-          return rewrite({
-            node: key,
-            what: "$I.id",
-            edits: [replace(key, `$I.id(${quoted(lastSegment(text.value))})`)]
-          })
-        }
+        onSome: (key) => keyRepair({ key, name, scope, persisted: false })
       })
     }
     if (!at.exported || !scope.top || scope.inFunction) return

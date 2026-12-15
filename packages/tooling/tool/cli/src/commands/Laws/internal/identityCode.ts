@@ -508,7 +508,12 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       const noName = O.isNone(expected)
       const needsDescription = !hasRequiredDescription()
       const why = namingReason(slot.naming)
-      const decided = namingProblem({ noName, differs, needsDescription })
+      const changedKey =
+        A.contains(["Service", "Reference", "Middleware"], declaration.kind) &&
+        !argumentAt(at.node, 0).pipe(O.flatMap(textOf), O.contains(input.package.name + "/" + name))
+      const decided = changedKey
+        ? "; verify the original key before replacing it"
+        : namingProblem({ noName, differs, needsDescription })
       const annotate = (): O.Option<{ readonly node: Node; readonly with: string }> => {
         const schema = DeclarationKind.is.Opaque(declaration.kind)
           ? O.getOrElse(argumentAt(at.node, 0), () => at.node)
@@ -563,8 +568,10 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
           rule: "R5",
           message: `${declarationLabel[declaration.kind]} ${name || "(no name)"} ${why}: it takes its name from the composer${decided}`,
           ...(noName ? {} : { proposedName: name }),
-          replace: noName ? O.none() : { annotate, named, id: identifier }[at.verb](),
-          instead: namingSuggestion(noName),
+          replace: noName || changedKey ? O.none() : { annotate, named, id: identifier }[at.verb](),
+          instead: changedKey
+            ? "Keep the existing key bytes and verify who owns this declaration"
+            : namingSuggestion(noName),
           mechanical: Str.isEmpty(decided)
         })
       )
@@ -596,12 +603,15 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       onNone: () => [],
       onSome: (heritage) => {
         if (heritage.type !== "CallExpression") return []
-        const inner = O.filter(bareAt(heritage, "callee"), (callee) => callee.type === "CallExpression")
+        const inner = bareAt(heritage, "callee").pipe(
+          O.map(resolve),
+          O.filter((callee) => callee.type === "CallExpression")
+        )
         return O.match(inner, {
           onNone: () => [],
           onSome: (first) => {
             const maker = O.flatMap(bareAt(first, "callee"), (callee) =>
-              O.orElse(bindings.member(callee), () => memberNames(callee))
+              O.orElse(serviceMember(callee), () => memberNames(callee))
             )
             return O.match(maker, {
               onNone: () => [],
@@ -681,39 +691,46 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     })
   }
 
-  /** Whether a request context's key is this package's, a segment and the class's own name. */
-  const holdsPersistedKey = ({
-    key,
-    name
-  }: {
-    readonly key: O.Option<string>
-    readonly name: O.Option<string>
-  }): boolean => {
-    const parts = O.map(key, (literal) => Str.split(Str.slice(input.package.name.length + 1)(literal), "/"))
-    return (
-      O.exists(key, Str.startsWith(input.package.name + "/")) &&
-      O.exists(
-        parts,
-        (segments) =>
-          segments.length === 2 && O.exists(A.head(segments), Str.isNonEmpty) && O.contains(name, segments[1] ?? "")
-      )
+  // A persisted key participates in R4 by its full suffix, independently of a flat service name.
+  let requestKeys = HashMap.empty<Node, string>()
+  let serviceCalls = HashSet.empty<Node>()
+  const requestCall = (node: Node): boolean =>
+    node.type === "CallExpression" &&
+    bareAt(node, "callee").pipe(
+      O.flatMap(memberNames),
+      O.exists(({ object, property }) => property === "requestContext" && isComposer(object, context))
     )
-  }
 
-  /**
-   * A request context is a service key too: `Domain.RequestContext<X>()(key, schema)`, its key the persisted
-   * three-part literal.
-   */
-  const requestContextSeen = ({ node, heritage, base, name }: ClassRead): Seen => {
-    const key = O.flatMap(argumentAt(heritage, 0), textOf)
-    const valid = holdsPersistedKey({ key, name })
+  const requestContextSeen = ({
+    node,
+    heritage,
+    base,
+    name
+  }: Pick<ClassRead, "node" | "heritage" | "base" | "name">): Seen => {
+    serviceCalls = HashSet.add(serviceCalls, heritage)
+    const outer = O.filter(argumentAt(heritage, 0), (value) => value.type === "CallExpression")
+    const direct = O.filter(outer, requestCall)
+    const inner = outer.pipe(O.flatMap(bareAt("callee")), O.filter(requestCall))
+    const key = O.orElse(direct, () => inner)
+    const group = outer.pipe(O.flatMap(argumentAt(0)), O.flatMap(textOf))
+    const leaf = key.pipe(O.flatMap(argumentAt(O.isSome(inner) ? 0 : 1)), O.flatMap(textOf))
+    if (O.isSome(key) && O.isSome(group) && O.isSome(leaf))
+      requestKeys = HashMap.set(requestKeys, key.value, group.value + "/" + leaf.value)
+    const pinned =
+      A.contains(["@inventory/catalog-domain", "@inventory/usage-domain"], input.package.name) &&
+      O.contains(name, "CurrentActor")
+    const valid =
+      (O.exists(direct, (call) => argumentsOf(call).length === 2) ||
+        (O.exists(inner, (call) => argumentsOf(call).length === 1) &&
+          O.exists(outer, (call) => argumentsOf(call).length === 1))) &&
+      O.exists(group, (value) => /^[A-Z][A-Za-z0-9]{0,99}$/.test(value) && (!pinned || value === "Actor")) &&
+      O.exists(leaf, (value) => /^[A-Z][A-Za-z0-9]{0,99}$/.test(value) && O.contains(name, value))
     return Seen.Declared({
       declaration: {
         ...base,
         kind: "RequestContext",
-        given: key,
-        naming: O.isSome(key) ? "Literal" : "None",
-        persistedKey: valid,
+        given: leaf,
+        naming: valid ? "Composer" : argumentAt(heritage, 0).pipe(O.flatMap(textOf), O.isSome) ? "Literal" : "None",
         described: "Missing",
         line: placed(node.start).line
       },
@@ -723,14 +740,48 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
             finding({
               node: heritage,
               rule: "R5",
-              message: "a request context keeps its three-part literal key",
+              message: "a request context requires its stable segment and declaration name from the package composer",
               replace: O.none(),
-              instead: `Choose the persisted segment: ⟪quoted ${input.package.name}/SEGMENT/${O.getOrElse(name, () => "CLASS")} key⟫`,
+              instead: `$I.requestContext("${pinned ? "Actor" : "⟪persisted segment⟫"}", "${O.getOrElse(name, () => "CLASS")}")`,
               mechanical: false
             })
           ]
     })
   }
+
+  const serviceModule: {
+    (modules: ReadonlyArray<string>): (object: string) => boolean
+    (object: string, modules: ReadonlyArray<string>): boolean
+  } = dual(2, (object: string, modules: ReadonlyArray<string>): boolean =>
+    imports.pipe(
+      HashMap.get(object),
+      O.exists((entry) => A.contains(modules, entry.module))
+    )
+  )
+
+  const serviceMember = (callee: Node): ConstRead["member"] => {
+    const value = resolve(callee)
+    const target =
+      value.type === "CallExpression" && A.isReadonlyArrayEmpty(argumentsOf(value))
+        ? O.getOrElse(bareAt(value, "callee"), () => value)
+        : value
+    return O.orElse(bindings.member(target), () =>
+      O.flatMap(bindings.unboundName(target), (object) =>
+        imports.pipe(
+          HashMap.get(object),
+          O.flatMap((entry) => entry.imported),
+          O.map((property) => ({ object, property }))
+        )
+      )
+    )
+  }
+
+  const ordinaryService = (object: string): boolean =>
+    serviceModule(object, [contextModule]) ||
+    imports.pipe(
+      HashMap.get(object),
+      O.exists((entry) => entry.module === "@beep/jsonl/Journal" && O.contains(entry.imported, "Journal"))
+    )
 
   /** R8: a middleware Service that does not take its own class as its first type argument. */
   const middlewareFindings = ({ first, object, name }: ClassRead): ReadonlyArray<IdentityFinding> =>
@@ -762,18 +813,17 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
   /** Context.Service<X, S>()(key), a middleware's Service<X>()(key, options). */
   const serviceSeen = ({
     read,
-    service,
-    middleware
+    kind
   }: {
     readonly read: ClassRead
-    readonly service: boolean
-    readonly middleware: boolean
+    readonly kind: Extract<Declaration["kind"], "Service" | "Middleware">
   }): Seen => {
     const { node, heritage, base } = read
+    serviceCalls = HashSet.add(serviceCalls, heritage)
     const slot = O.match(argumentAt(heritage, 0), { onNone: () => unnamed, onSome: slotOf(context) })
     const declaration: Declaration = {
       ...base,
-      kind: service ? "Service" : "Middleware",
+      kind,
       given: slot.given,
       naming: slot.naming,
       described: "Missing",
@@ -783,16 +833,16 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       declaration,
       findings: A.appendAll(
         judged({ declaration, slot, node: heritage, verb: "id", tag: O.none() }),
-        middleware ? middlewareFindings(read) : []
+        kind === "Middleware" ? middlewareFindings(read) : []
       )
     })
   }
 
   /** A service or a middleware's Service, when the maker is one. */
   const serviceRule = (read: ClassRead): O.Option<Seen> => {
-    const service = isModule(read.object, [contextModule], context) && read.property === "Service"
-    const middleware = isModule(read.object, middlewareModules, context) && read.property === "Service"
-    return service || middleware ? O.some(serviceSeen({ read, service, middleware })) : O.none()
+    if (read.property !== "Service") return O.none()
+    if (ordinaryService(read.object)) return O.some(serviceSeen({ read, kind: "Service" }))
+    return serviceModule(read.object, middlewareModules) ? O.some(serviceSeen({ read, kind: "Middleware" })) : O.none()
   }
 
   /** The kinds of class a heritage makes, in the order they are tried. */
@@ -803,7 +853,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
         ? O.some(opaqueSeen(read))
         : O.none(),
     (read) =>
-      isModule(read.object, domainModules, context) && read.property === "RequestContext"
+      serviceModule(read.object, domainModules) && read.property === "RequestContext"
         ? O.some(requestContextSeen(read))
         : O.none(),
     serviceRule
@@ -965,7 +1015,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     }
     const call = init.type === "CallExpression" ? O.some(init) : O.none()
     const callee = O.flatMap(call, bareAt("callee"))
-    const member = O.flatMap(callee, memberNames)
+    const member = O.flatMap(callee, (target) => O.orElse(serviceMember(target), () => memberNames(target)))
     return { init, name, isExported, base, call, callee, member }
   }
 
@@ -974,7 +1024,8 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     O.exists(
       member,
       ({ object, property }) =>
-        isModule(object, [contextModule], context) && (property === "Reference" || property === "Service")
+        (serviceModule(object, [contextModule]) && property === "Reference") ||
+        ((ordinaryService(object) || serviceModule(object, middlewareModules)) && property === "Service")
     )
 
   /** A reference or a service key, named in its first argument. */
@@ -1091,7 +1142,34 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     readonly name: string
   }): ReadonlyArray<Seen> => {
     const read = constRead(at)
-    if (isReferenceMaker(read.member)) return [referenceSeen(read)]
+    if (
+      A.isReadonlyArrayNonEmpty(argumentsOf(read.init)) &&
+      O.exists(
+        read.member,
+        ({ object, property }) => serviceModule(object, domainModules) && property === "RequestContext"
+      )
+    )
+      return [
+        requestContextSeen({
+          node: read.init,
+          heritage: read.init,
+          base: { ...read.base, covered: true },
+          name: read.base.name
+        })
+      ]
+    if (isReferenceMaker(read.member)) {
+      serviceCalls = HashSet.add(serviceCalls, read.init)
+      if (A.isReadonlyArrayEmpty(argumentsOf(read.init))) return []
+      // The journal constructor forwards its caller's key. Check the supplied value at Journal.Service sites.
+      if (
+        file === "packages/foundation/modeling/jsonl/src/Journal.ts" &&
+        read.name === "Journal" &&
+        read.base.inFunction &&
+        argumentAt(read.init, 0).pipe(O.flatMap(identifierName), O.contains("id"))
+      )
+        return []
+      return [referenceSeen(read)]
+    }
     if (isCheck(read.member)) return [checkSeen(read)]
     if (handsComposer(read.call)) return [factorySeen(read)]
     if (!isSchemaValue(read.init, context) && !fromSchemaHelper(read)) return []
@@ -1287,6 +1365,32 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     yield* A.fromNullishOr(uncalledComposerVerb())
 
     if (node.type === "ObjectExpression") rememberIdentifier(node)
+    // Refuse anonymous key creation, including calls nested in objects, returns and static fields.
+    if (
+      node.type === "CallExpression" &&
+      !HashSet.has(serviceCalls, node) &&
+      A.isReadonlyArrayNonEmpty(argumentsOf(node))
+    ) {
+      const member = O.flatMap(bareAt(node, "callee"), serviceMember)
+      if (
+        isReferenceMaker(member) ||
+        O.exists(
+          member,
+          ({ object, property }) => property === "RequestContext" && serviceModule(object, domainModules)
+        )
+      )
+        yield refuse(
+          "R5",
+          "a service key needs a named declaration",
+          "Extract a named class or const and compose its key"
+        )
+    }
+    if (requestCall(node)) {
+      const suffix = HashMap.get(requestKeys, node)
+      if (O.isNone(suffix))
+        yield refuse("R7", "$I.requestContext belongs in a request context key", "Use $I.id for ordinary service keys")
+      else yield Seen.Name({ literal: node, given: { name: suffix.value, line: placed(node.start).line } })
+    }
     const verb = composerVerb(node, context)
     const description = (): Seen | undefined => {
       if (O.isSome(verb) && verb.value !== "id") {
@@ -1497,7 +1601,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
           if (above.type === "MemberExpression")
             return (
               above["computed"] !== true &&
-              O.exists(memberProperty(above), (p) => A.contains(["id", "annotate", "named"], p))
+              O.exists(memberProperty(above), (p) => A.contains(["id", "annotate", "named", "requestContext"], p))
             )
           if (above.type === "CallExpression")
             return (
@@ -1512,7 +1616,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
               node,
               rule: "R1",
               message:
-                "the composer is used as $I.id, $I.annotate, $I.named or a factory's first argument, never aliased, destructured, indexed or piped",
+                "the composer is used as $I.id, $I.requestContext, $I.annotate, $I.named or a factory's first argument, never aliased, destructured, indexed or piped",
               instead: composerImportLine,
               replace: O.none(),
               mechanical: false
