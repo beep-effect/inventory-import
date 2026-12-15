@@ -195,6 +195,26 @@ export const catalogGraph = Effect.fn("catalogGraph")(function* (
     const reorderPoint = O.fromNullishOr(row.reorderPoint)
     if (O.isSome(reorderPoint)) quantity(item, "reorderPoint", reorderPoint.value, base)
   })
+  const writeOffer = Effect.fn("writeOffer")(function* ({
+    item,
+    index,
+    offer
+  }: {
+    readonly item: Node
+    readonly index: number
+    readonly offer: StoredItem.Encoded["vendors"][number]
+  }): Effect.fn.Return<void, S.SchemaError> {
+    const vendor = child(item, "offer/" + index, "VendorItem")
+    link(vendor, "offeredItem", item)
+    value(vendor, "vendorName", offer.vendorName)
+    const vendorSku = O.fromNullishOr(offer.vendorSku)
+    if (O.isSome(vendorSku)) identifier(vendor, vendorSku.value, "vendorSku")
+    const price = yield* UnitCost.decodeEffect(offer.unitCost)
+    money(vendor, "unitPrice", price)
+    const leadTimeDays = O.fromNullishOr(offer.leadTimeDays)
+    if (O.isSome(leadTimeDays)) quantity(vendor, "leadTime", leadTimeDays.value, inv("day"))
+    value(vendor, "isPreferred", offer.isPreferred)
+  })
   for (const row of read.items) {
     const item = target(read.organizationId, row.id)
     graph.addQuad(item, type, inv("InventoryItemSpecification"))
@@ -209,18 +229,7 @@ export const catalogGraph = Effect.fn("catalogGraph")(function* (
     link(item, "trackingMethod", inv("TrackingMethodScheme-" + (row.lotTracked ? "lot" : "untracked")))
     link(item, "lifecycleState", inv("ItemLifecycleScheme-" + lifecycle[row.stocking.kind]))
     describeStock(item, row, base)
-    for (const [index, offer] of row.vendors.entries()) {
-      const vendor = child(item, "offer/" + index, "VendorItem")
-      link(vendor, "offeredItem", item)
-      value(vendor, "vendorName", offer.vendorName)
-      const vendorSku = O.fromNullishOr(offer.vendorSku)
-      if (O.isSome(vendorSku)) identifier(vendor, vendorSku.value, "vendorSku")
-      const price = yield* UnitCost.decodeEffect(offer.unitCost)
-      money(vendor, "unitPrice", price)
-      const leadTimeDays = O.fromNullishOr(offer.leadTimeDays)
-      if (O.isSome(leadTimeDays)) quantity(vendor, "leadTime", leadTimeDays.value, inv("day"))
-      value(vendor, "isPreferred", offer.isPreferred)
-    }
+    for (const [index, offer] of row.vendors.entries()) yield* writeOffer({ item, index, offer })
     const cost = child(item, "cost/" + encode(read.batchId), "CostObservation")
     link(cost, "costOf", item)
     link(cost, "costBasis", inv("CostBasisScheme-stated"))

@@ -6,6 +6,7 @@
 
 import { expect, it } from "@effect/vitest"
 import { assertFailure, assertNone } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import type * as S from "effect/Schema"
@@ -92,6 +93,34 @@ it.effect(
     expect(result1).toMatchObject({ controls: ["name", "unknown"], violations: 0 })
     const result2 = yield* Effect.result(validateCatalog({ read, shapes, expectedCount: 155 }))
     assertFailure(result2, Invariant.make({ message: "Stored item target mismatch" }))
+  })
+)
+it.effect(
+  "keeps each offer's price, vendor SKU and lead time on its own node",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Cause.NoSuchElementError> {
+    const acme = { ...offer, vendorName: "Acme Industrial", vendorSku: "AC-42", unitCost: "3.35", leadTimeDays: null }
+    const graph = yield* fixture({ vendors: [acme, offer] }).pipe(Effect.flatMap(catalogGraph))
+    const inv = (key: string) => DataFactory.namedNode(vocabulary.namespace + key)
+    for (const [supplier, digits, skus, days] of [
+      [acme, "33500", ["AC-42"], []],
+      [offer, "38700", [], ["43"]]
+    ] as const) {
+      const subjects = graph.getSubjects(inv("vendorName"), DataFactory.literal(supplier.vendorName), null)
+      expect(subjects).toHaveLength(1)
+      const vendor = yield* Effect.fromOption(A.head(subjects))
+      const prices = graph.getObjects(vendor, inv("unitPrice"), null)
+      expect(prices).toHaveLength(1)
+      const price = yield* Effect.fromOption(A.head(prices))
+      expect(A.map(graph.getObjects(price, inv("minorUnits"), null), (v) => v.value)).toEqual([digits])
+      const identifiers = graph.getObjects(vendor, inv("identifiedBy"), null)
+      const leads = graph.getObjects(vendor, inv("leadTime"), null)
+      expect(
+        A.flatMap(identifiers, (id) => A.map(graph.getObjects(id, inv("identifierText"), null), (v) => v.value))
+      ).toEqual(skus)
+      expect(
+        A.flatMap(leads, (lead) => A.map(graph.getObjects(lead, inv("numericValue"), null), (v) => v.value))
+      ).toEqual(days)
+    }
   })
 )
 it.effect(
