@@ -279,6 +279,7 @@ const drafts = DraftStoreMemory.pipe(Layer.provideMerge(DraftRowsMemory.layer))
 const staged = Effect.gen(function* () {
   const host = yield* hostedOn(drafts)
   const asAna = yield* host.clientsAs(sessionAs(ana))
+  yield* asAna.server.BeginUpload({ uploadId: importId, rows: 20, pieces: 1 }).pipe(Effect.orDie)
   const receipt = yield* asAna.server.StageImport({
     importId,
     fileName: "items.csv",
@@ -327,7 +328,7 @@ describe("StageImport through CatalogServerApi", () => {
   const finish = { commandId: importId }
 
   it.effect(
-    "the same command id returns the original receipt and records one staging event",
+    "the same command id returns the original receipt and records one staging",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | Effect.Error<ReturnType<Clients["server"]["StageImport"]>>
@@ -337,6 +338,7 @@ describe("StageImport through CatalogServerApi", () => {
       const host = yield* hostedOn(drafts)
       const { member, server } = yield* host.clientsAs(sessionAs(ana))
       const withPadding = { ...upload, fileName: `  ${upload.fileName}  ` }
+      yield* server.BeginUpload({ uploadId: importId, rows: upload.rows, pieces: 1 }).pipe(Effect.orDie)
       const first = yield* server.StageImport(withPadding, { ...finish, consistency: "strong" })
       const again = yield* server.StageImport(withPadding, finish)
       expect(again).toEqual(first)
@@ -350,7 +352,8 @@ describe("StageImport through CatalogServerApi", () => {
           by: ana.memberId
         })
       ])
-      expect(host.commits()).toBe(1)
+      // The upload's beginning, then its finish and the staging, recorded together.
+      expect(host.commits()).toBe(3)
     }, Effect.scoped)
   )
 
@@ -379,10 +382,12 @@ describe("StageImport through CatalogServerApi", () => {
     > {
       const host = yield* hostedOn(drafts)
       const { server } = yield* host.clientsAs(sessionAs(ana))
+      yield* server.BeginUpload({ uploadId: importId, rows: upload.rows, pieces: 1 }).pipe(Effect.orDie)
       yield* server.StageImport(upload, finish)
       const refused = yield* Effect.flip(server.StageImport(upload, { commandId: "second-finish" }))
       expect(refused).toEqual(AlreadyStaged.make({}))
-      expect(host.commits()).toBe(1)
+      // The upload's beginning, then its finish and the staging, recorded together.
+      expect(host.commits()).toBe(3)
     }, Effect.scoped)
   )
 
@@ -395,6 +400,7 @@ describe("StageImport through CatalogServerApi", () => {
     > {
       const host = yield* hostedOn(drafts)
       const { member, server } = yield* host.clientsAs(sessionAs(ana))
+      yield* server.BeginUpload({ uploadId: importId, rows: upload.rows, pieces: 1 }).pipe(Effect.orDie)
       const receipt = yield* server.StageImport(upload, finish)
       const read = yield* member.ImportReview({ importId }, { atLeast: receipt.commits })
       expect(read.place).toEqual(DraftPlace.make({ standing: "Open", change: 0 }))
@@ -652,6 +658,7 @@ describe("ImportReview, on an import the twin holds no file for", () => {
       Scope.Scope
     > {
       const { asAna } = yield* staged
+      yield* asAna.server.BeginUpload({ uploadId: noFileStaged, rows: 2, pieces: 1 }).pipe(Effect.orDie)
       const receipt = yield* asAna.server.StageImport({
         importId: noFileStaged,
         fileName: "items.csv",
@@ -770,6 +777,7 @@ describe("ImportReview, when the rows do not come", () => {
     > {
       const host = yield* hostedOn(stalled)
       const asAna = yield* host.clientsAs(sessionAs(ana))
+      yield* asAna.server.BeginUpload({ uploadId: importId, rows: 20, pieces: 1 }).pipe(Effect.orDie)
       const receipt = yield* asAna.server.StageImport({
         importId,
         fileName: "items.csv",

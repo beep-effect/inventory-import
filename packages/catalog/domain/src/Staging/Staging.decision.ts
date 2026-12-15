@@ -37,8 +37,10 @@ import {
 export class Staging extends Domain.Decision(
   StageImport.Command,
   {
-    reads: { upload: Upload, life: Import },
-    keyOf: (cmd: StageImport.Command) => ({ upload: cmd.importId, life: cmd.importId }),
+    // The import is read first, so a staging's receipt names the import's stream first, as it did as the import's own
+    // command: a caller that waits on `receipt.stream` waits on the import.
+    reads: { life: Import, upload: Upload },
+    keyOf: (cmd: StageImport.Command) => ({ life: cmd.importId, upload: cmd.importId }),
     decide: StageImport.decide,
     transitions: {
       AnImportIsStagedOnlyFromAnUploadOnItsWay,

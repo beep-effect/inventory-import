@@ -43,6 +43,8 @@ import { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageIm
 import { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import { CreatedOn } from "@inventory/catalog-domain/Item/values/CreatedOn.value"
 import { NotYourStep } from "@inventory/catalog-domain/Review/Review.rejection"
+import { NotUploading } from "@inventory/catalog-domain/Upload/Upload.rejection"
+import { AlreadyBegun } from "@inventory/catalog-domain/Upload/commands/BeginUpload.command"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -233,6 +235,18 @@ const itemCases: Readonly<Record<string, (client: Client) => Effect.Effect<unkno
   RemoveItem: (client) => answer(client.RemoveItem({ ...bolt, after: "v1", importId }))
 }
 
+/** An upload `ana` began and nobody finished: what the upload's own two cases are sent on. */
+const pending = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c77")
+
+/** The two commands of an upload a person sends, on the upload `ana` began. */
+const uploadCases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>> = {
+  BeginUpload: (client) => answer(client.BeginUpload({ uploadId: pending, rows: 3, pieces: 1 })),
+  DiscardUpload: (client) => answer(client.DiscardUpload({ uploadId: pending }))
+}
+
+/** The command an upload's deadline sends: no person's, so it has no case of who sends it. */
+const deadlineCommand = "ExpireUpload"
+
 /** The name of an entry an Api serves: a command's tag, a view's, stream's or query's name. */
 const nameOf = Match.type<Api.Servable>().pipe(
   Match.discriminatorsExhaustive("kind")({
@@ -275,6 +289,7 @@ const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>): Ef
 > {
   const { clientAs, control } = yield* hosted
   const asAna = yield* clientAs(sessionAs(ana))
+  yield* asAna.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
   yield* asAna.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
   const staged = control.commits.length
   const client = yield* clientAs(caller)
@@ -339,7 +354,10 @@ const readsHeldElsewhere = [
 describe("CatalogApi, served in process through Session", () => {
   it("has a case for every entry it serves, and no case for one it does not", () => {
     expect(A.sort(A.map(CatalogApi.serves, nameOf), Order.String)).toEqual(
-      A.sort([...R.keys(cases), ...R.keys(itemCases), ...readsHeldElsewhere], Order.String)
+      A.sort(
+        [...R.keys(cases), ...R.keys(uploadCases), deadlineCommand, ...R.keys(itemCases), ...readsHeldElsewhere],
+        Order.String
+      )
     )
   })
 
@@ -352,8 +370,52 @@ describe("CatalogApi, served in process through Session", () => {
     > {
       const { clientAs, control } = yield* hosted
       const client = yield* clientAs(sessionAs(ana))
+      yield* client.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
       yield* client.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
-      expect(control.commits).toEqual([{ aggregate: "Import", id: importId, index: 0 }])
+      // The upload's beginning, then its finish and the import's staging, recorded together.
+      expect(A.filter(control.commits, (commit) => commit.aggregate === "Import")).toEqual([
+        { aggregate: "Import", id: importId, index: 0 }
+      ])
+      expect(A.filter(control.commits, (commit) => commit.aggregate === "Upload")).toEqual([
+        { aggregate: "Upload", id: importId, index: 0 },
+        { aggregate: "Upload", id: importId, index: 1 }
+      ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "an upload's begin and cancel are refused to nobody, a viewer and anyone but its starter; its deadline asks no one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { clientAs, control } = yield* hosted
+      const asAna = yield* clientAs(sessionAs(ana))
+      yield* asAna.BeginUpload({ uploadId: pending, rows: 3, pieces: 1 }).pipe(Effect.orDie)
+      const begun = control.commits.length
+      const saidTo = Effect.fnUntraced(function* (
+        caller: Layer.Layer<Session>
+      ): Effect.fn.Return<Record<string, unknown>, never, Scope.Scope> {
+        const client = yield* clientAs(caller)
+        const said = yield* Effect.forEach(
+          R.toEntries(uploadCases),
+          ([name, send]) => Effect.map(send(client), (answered) => [name, answered] as const),
+          { concurrency: 1 }
+        )
+        return R.fromEntries(said)
+      })
+      expect(yield* saidTo(noSession)).toEqual(R.map(uploadCases, () => ({ refused: "NotSignedIn" })))
+      expect(yield* saidTo(sessionAs(priya))).toEqual(
+        R.map(uploadCases, () => ({ refused: "NotPermitted", required: "editor" }))
+      )
+      // Another organization's admin learns nothing of it: the id is taken, and no upload of theirs is on its way.
+      expect(yield* saidTo(sessionAs(elena))).toEqual({
+        BeginUpload: AlreadyBegun.make({}),
+        DiscardUpload: NotUploading.make({})
+      })
+      expect(control.commits.length).toBe(begun)
+      // The deadline's command checks no permission and names no one, which is why no hosted Api serves it.
+      const nobody = yield* clientAs(noSession)
+      yield* nobody.ExpireUpload({ uploadId: pending }).pipe(Effect.orDie)
+      expect(control.commits.length).toBe(begun + 1)
+      expect(yield* answer(asAna.DiscardUpload({ uploadId: pending }))).toEqual(NotUploading.make({}))
     }, Effect.scoped)
   )
 

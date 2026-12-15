@@ -187,6 +187,7 @@ const hosted = Effect.gen(function* () {
 const stagedAndMatched = Effect.gen(function* () {
   const host = yield* hosted
   const asAna = yield* host.clientsAs(sessionAs(ana))
+  yield* asAna.server.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
   const staged = yield* asAna.server.StageImport(
     { importId, fileName: "items.csv", rows: 3, columns: columnsByHeading },
     { consistency: "strong" }
@@ -249,6 +250,7 @@ describe("ImportActs, read in process through Session", () => {
         expect(replies).toEqual(A.makeBy(4, () => refusal))
       })
 
+      yield* server.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
       yield* server
         .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
         .pipe(Effect.flatMap(draftsApplied))

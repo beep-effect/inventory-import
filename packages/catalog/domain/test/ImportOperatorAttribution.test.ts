@@ -276,12 +276,15 @@ const runOperatorLifecycle = Effect.fnUntraced(function* (): Effect.fn.Return<{
   const { initialColumns, matchedColumns } = yield* columnFixtures()
 
   const unstaged = ImportState.Unstaged.make({})
-  const stagedEvent = yield* decideOne(
-    StageImport.decide(
-      unstaged,
-      StageImport.Command.make({ importId, fileName: "items.csv", rows: 1, columns: initialColumns })
-    )
-  )
+  // A staging is decided across the upload and the import (`Staging`): what it records on the import is built here.
+  const staging = StageImport.Command.make({ importId, fileName: "items.csv", rows: 1, columns: initialColumns })
+  const stagedEvent = ImportStaged.Event.make({
+    organizationId: actorWithOperator.organizationId,
+    fileName: staging.fileName,
+    rows: staging.rows,
+    columns: staging.columns,
+    by: actorWithOperator.memberId
+  })
   const stagedState = ImportStaged.evolve(unstaged, stagedEvent)
 
   const matchedEvent = yield* decideOne(

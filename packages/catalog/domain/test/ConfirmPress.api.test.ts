@@ -185,6 +185,7 @@ const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Retur
   })
   const imports = Context.get(model, Import)
   const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf(unstocked.mapping))
+  yield* server.BeginUpload({ uploadId: importId, rows: 4, pieces: 1 }).pipe(Effect.orDie)
   yield* server.StageImport({ importId, fileName: confirmTable.fileName, rows: 4, columns }).pipe(Effect.orDie)
   yield* memory.control.drain
   yield* member

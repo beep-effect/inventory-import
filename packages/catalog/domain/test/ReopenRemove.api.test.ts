@@ -105,6 +105,7 @@ const staged = Effect.gen(function* () {
   const server = Context.get(serverClient, CatalogServerApi.Client)
   const applied = (receipt: { readonly stream: string; readonly version: number }) =>
     DraftRows.caughtUp(receipt).pipe(Effect.provideContext(model))
+  yield* server.BeginUpload({ uploadId: importId, rows: table.rows.length, pieces: 1 }).pipe(Effect.orDie)
   const receipt = yield* server.StageImport({
     importId,
     fileName: table.fileName,

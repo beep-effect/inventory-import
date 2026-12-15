@@ -44,6 +44,9 @@ import { ItemsStillBeingWritten } from "@inventory/catalog-domain/Import/command
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
+import { NotUploading } from "@inventory/catalog-domain/Upload/Upload.rejection"
+import { AlreadyBegun } from "@inventory/catalog-domain/Upload/commands/BeginUpload.command"
+import { Command as ExpireUpload } from "@inventory/catalog-domain/Upload/commands/ExpireUpload.command"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -206,6 +209,15 @@ const serverItemCases: Readonly<Record<string, (client: Server) => Effect.Effect
     )
 }
 
+/** An upload `ana` began and nobody finished: what the upload's own two cases are sent on. */
+const pending = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c77")
+
+/** The two commands of an upload the server sends as the person, on the upload `ana` began. */
+const serverUploadCases: Readonly<Record<string, (client: Server) => Effect.Effect<unknown>>> = {
+  BeginUpload: (client) => answer(client.BeginUpload({ uploadId: pending, rows: 3, pieces: 1 })),
+  DiscardUpload: (client) => answer(client.DiscardUpload({ uploadId: pending }))
+}
+
 /** The tags of the commands an Api or the model holds, in one order. */
 const tagsOf = (commands: ReadonlyArray<{ readonly tag: string }>): ReadonlyArray<string> =>
   A.sort(
@@ -257,6 +269,7 @@ const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>): Ef
 > {
   const { clientsAs, control } = yield* hosted
   const asAna = yield* clientsAs(sessionAs(ana))
+  yield* asAna.server.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
   yield* asAna.server.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
   const staged = control.commits.length
   const { member, server } = yield* clientsAs(caller)
@@ -308,6 +321,7 @@ const stageForWrite = Effect.fnUntraced(function* (): Effect.fn.Return<
 > {
   const { clientsAs, control } = yield* hosted
   const clients = yield* clientsAs(sessionAs(ana))
+  yield* clients.server.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
   yield* clients.server.StageImport(
     { importId, fileName: "items.csv", rows: 3, columns: columnsByHeading },
     { consistency: "strong" }
@@ -319,7 +333,7 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
   it("each command of the model but three of the item's is on exactly one of the two, and only a member's serves a read", () => {
     expect(tagsOf(CatalogMemberApi.commands)).toEqual(A.sort(R.keys(memberCases), Order.String))
     expect(tagsOf(CatalogServerApi.commands)).toEqual(
-      A.sort([...R.keys(serverCases), ...R.keys(serverItemCases)], Order.String)
+      A.sort([...R.keys(serverCases), ...R.keys(serverUploadCases), ...R.keys(serverItemCases)], Order.String)
     )
     expect(A.intersection(tagsOf(CatalogMemberApi.commands), tagsOf(CatalogServerApi.commands))).toEqual([])
     // Of the item's commands only the edit and the removal are served, by the server's Api, and none by a member's:
@@ -328,13 +342,16 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
     expect(A.intersection(served, tagsOf(Item.definition.commands))).toEqual(R.keys(serverItemCases))
     expect(A.intersection(tagsOf(CatalogMemberApi.commands), tagsOf(Item.definition.commands))).toEqual([])
     expect(served).not.toContain(AuthorizePlanExpiry.tag)
+    // An upload's deadline is no person's to send: its command checks no permission, so no Api of a client holds it.
+    expect(served).not.toContain(ExpireUpload.tag)
     expect(
       A.dedupe(
         tagsOf([
           ...CatalogMemberApi.commands,
           ...CatalogServerApi.commands,
           ...Item.definition.commands,
-          AuthorizePlanExpiry
+          AuthorizePlanExpiry,
+          ExpireUpload
         ])
       )
     ).toEqual(tagsOf(Catalog.commands))
@@ -381,12 +398,52 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       expect(member.EditItem).toBeUndefined()
       expect(A.filter(R.keys(serverItemCases), (name) => name in member)).toEqual([])
       // Through the server's Api the staging is taken, and the session names who acts.
+      yield* server.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
       yield* server.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
-      expect(control.commits).toEqual([{ aggregate: "Import", id: importId, index: 0 }])
+      expect(A.filter(control.commits, (commit) => commit.aggregate === "Import")).toEqual([
+        { aggregate: "Import", id: importId, index: 0 }
+      ])
+      // The upload's beginning, then its finish and the import's staging, recorded together.
+      expect(control.commits.length).toBe(3)
       // And a member's own call reaches the same import: the match is taken.
       const matched = yield* answer(member.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 }))
       expect(matched).toBe("accepted")
-      expect(control.commits.length).toBe(2)
+      expect(control.commits.length).toBe(4)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "an upload's begin and cancel are refused to nobody signed in, a viewer and anyone but its starter",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { clientsAs, control } = yield* hosted
+      const asAna = yield* clientsAs(sessionAs(ana))
+      yield* asAna.server.BeginUpload({ uploadId: pending, rows: 3, pieces: 1 }).pipe(Effect.orDie)
+      const begun = control.commits.length
+      const saidTo = Effect.fnUntraced(function* (
+        caller: Layer.Layer<Session>
+      ): Effect.fn.Return<Record<string, unknown>, never, Scope.Scope> {
+        const { server } = yield* clientsAs(caller)
+        const said = yield* Effect.forEach(
+          R.toEntries(serverUploadCases),
+          ([name, send]) => Effect.map(send(server), (answered) => [name, answered] as const),
+          { concurrency: 1 }
+        )
+        return R.fromEntries(said)
+      })
+      expect(yield* saidTo(noSession)).toEqual(R.map(serverUploadCases, () => ({ refused: "NotSignedIn" })))
+      expect(yield* saidTo(sessionAs(priya))).toEqual(
+        R.map(serverUploadCases, () => ({ refused: "NotPermitted", required: "editor" }))
+      )
+      // Another organization's admin learns nothing of it: the id is taken, and no upload of theirs is on its way.
+      expect(yield* saidTo(sessionAs(elena))).toEqual({
+        BeginUpload: AlreadyBegun.make({}),
+        DiscardUpload: NotUploading.make({})
+      })
+      expect(control.commits.length).toBe(begun)
+      // Its starter cancels it, once.
+      expect(yield* answer(asAna.server.DiscardUpload({ uploadId: pending }))).toBe("accepted")
+      expect(control.commits.length).toBe(begun + 1)
+      expect(yield* answer(asAna.server.DiscardUpload({ uploadId: pending }))).toEqual(NotUploading.make({}))
     }, Effect.scoped)
   )
 

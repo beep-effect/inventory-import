@@ -881,6 +881,7 @@ describe("DraftRows on the memory host, from the review's own commands", () => {
       Scope.Scope
     > {
       const { client, sent } = yield* hosted
+      yield* client.BeginUpload({ uploadId: id, rows: 20, pieces: 1 }).pipe(Effect.orDie)
       yield* sent(
         client.StageImport({
           importId: id,

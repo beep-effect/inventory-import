@@ -4,7 +4,8 @@
  * does with the same send: the same events at the same numbers and the state after them, or the same rejection. A
  * screen shows a press's change from `predict` (`makeModelAtoms`' `predicted`), so a prediction that differs from the
  * host shows the person something that will not happen. Said plainly: a property test over generated runs, not a
- * proof.
+ * proof. The staging itself is not predicted: it is decided across the upload and the import (`Staging`), and a
+ * decision's command has no `predict`, so each run starts from an import Ana staged.
  *
  * @packageDocumentation
  */
@@ -47,7 +48,6 @@ import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchCol
 import * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
 import * as RemoveImport from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
 import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
-import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -99,7 +99,6 @@ const Small = S.Int.check(S.isBetween({ minimum: 0, maximum: 3 }))
 
 /** One act of the run, with what its command is made from. */
 const Step = S.TaggedUnion({
-  Stage: { who: Sender, rows: Small },
   Match: { who: Sender, inB: S.Boolean, saw: Off, opening: Off },
   Suggest: { who: Sender },
   Confirm: {
@@ -120,7 +119,7 @@ const Step = S.TaggedUnion({
 })
 type Step = typeof Step.Type
 
-/** The acts after Ana stages the file: up to eight, anyone's, in any order. */
+/** The acts after Ana staged the file: up to eight, anyone's, in any order. */
 const Rest = S.Array(Step).check(S.isMaxLength(8))
 
 type Clients = {
@@ -191,13 +190,6 @@ const actOf: {
   const { changes, confirms, matching, rows } = numbersOf(state)
   const last = (off: number): number => changes + offOf(off)
   return Step.match(step, {
-    Stage: ({ rows }): Act => {
-      const input = { importId, fileName: "items.csv", rows, columns: columnsByHeading }
-      return {
-        command: StageImport.Command.make(input),
-        send: dual(2, (c: Clients, o: SendOptions) => c.server.StageImport(input, o))
-      }
-    },
     Match: ({ inB, opening, saw }): Act => {
       const input = {
         importId,
@@ -332,107 +324,121 @@ const walkRecorded = Effect.fnUntraced(function* (member: Clients["member"]): Ef
 })
 
 /**
- * Every act of a run, each predicted from what Ana's screen holds and then sent: what the host does is what was
- * predicted. Answers how many acts were taken.
+ * Every act of a run on a file of `rows` rows Ana uploaded and staged, each predicted from what Ana's screen holds and
+ * then sent: what the host does is what was predicted. Answers how many acts were taken.
  */
-const sameAsTheHost = Effect.fnUntraced(function* (
-  steps: ReadonlyArray<Step>
-): Effect.fn.Return<number, ReadFailed, Scope.Scope> {
-  const clients = yield* hosted
-  const ana = clients.ana.member
-  const initial: { readonly last: O.Option<Sent["commits"]>; readonly accepted: number } = {
-    last: O.none(),
-    accepted: 0
-  }
-  const { accepted } = yield* Effect.reduce(
-    steps,
-    () => initial,
-    Effect.fnUntraced(function* (state, step, index): Effect.fn.Return<typeof initial, ReadFailed> {
-      // What Ana's screen holds: the view's state and cursor once it has every write so far.
-      const held = yield* O.match(state.last, {
-        onNone: () => Effect.succeed({ state: Import.definition.initial, cursor: 0 }),
-        onSome: (commits) => {
-          const read = ana.ImportStatus.snapshot(importId, { atLeast: commits }).pipe(
-            Effect.flatMap(({ cursor, state }) =>
-              O.fromNullOr(state).pipe(
-                Effect.fromOption,
-                Effect.map((state) => ({ state, cursor }))
+const sameAsTheHost: {
+  (rows: number): (steps: ReadonlyArray<Step>) => Effect.Effect<number, ReadFailed, Scope.Scope>
+  (steps: ReadonlyArray<Step>, rows: number): Effect.Effect<number, ReadFailed, Scope.Scope>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (
+    steps: ReadonlyArray<Step>,
+    rows: number
+  ): Effect.fn.Return<number, ReadFailed, Scope.Scope> {
+    const clients = yield* hosted
+    const ana = clients.ana.member
+    yield* clients.ana.server.BeginUpload({ uploadId: importId, rows, pieces: 1 }).pipe(Effect.orDie)
+    const staging = yield* clients.ana.server
+      .StageImport(
+        { importId, fileName: "items.csv", rows, columns: columnsByHeading },
+        { commandId: "staging", consistency: "strong" }
+      )
+      .pipe(Effect.orDie)
+    const initial: { readonly last: O.Option<Sent["commits"]>; readonly accepted: number } = {
+      last: O.some(staging.commits),
+      accepted: 0
+    }
+    const { accepted } = yield* Effect.reduce(
+      steps,
+      () => initial,
+      Effect.fnUntraced(function* (state, step, index): Effect.fn.Return<typeof initial, ReadFailed> {
+        // What Ana's screen holds: the view's state and cursor once it has every write so far.
+        const held = yield* O.match(state.last, {
+          onNone: () => Effect.succeed({ state: Import.definition.initial, cursor: 0 }),
+          onSome: (commits) => {
+            const read = ana.ImportStatus.snapshot(importId, { atLeast: commits }).pipe(
+              Effect.flatMap(({ cursor, state }) =>
+                O.fromNullOr(state).pipe(
+                  Effect.fromOption,
+                  Effect.map((state) => ({ state, cursor }))
+                )
               )
             )
-          )
-          // A take-back's walk records `ItemsTakenBack` on its own, some time after the press. The screen waits for
-          // it before predicting, as the slow tests' `itemsTakenBack` does: a walk landing between this read and the
-          // send would answer an act predicted from a state it has since changed. A walk not recorded within a minute
-          // of real time is a broken walk, and dies saying so.
-          const walked = ana.ImportStatus.watch(importId).pipe(
-            Stream.filter(({ state }) => P.isNotNull(state) && !ImportState.itemsBeingTakenBack(state)),
-            Stream.runHead,
-            Effect.orDie,
-            Effect.timeoutOrElse({
-              duration: "60 seconds",
-              orElse: () =>
-                Effect.die(Invariant.make({ message: "The take-back's walk was not recorded within 60 seconds" }))
-            }),
-            TestClock.withLive
-          )
-          return Effect.filterOrElse(
-            read,
-            (first) => !ImportState.itemsBeingTakenBack(first.state),
-            () => Effect.andThen(walked, read)
-          )
+            // A take-back's walk records `ItemsTakenBack` on its own, some time after the press. The screen waits for
+            // it before predicting, as the slow tests' `itemsTakenBack` does: a walk landing between this read and the
+            // send would answer an act predicted from a state it has since changed. A walk not recorded within a minute
+            // of real time is a broken walk, and dies saying so.
+            const walked = ana.ImportStatus.watch(importId).pipe(
+              Stream.filter(({ state }) => P.isNotNull(state) && !ImportState.itemsBeingTakenBack(state)),
+              Stream.runHead,
+              Effect.orDie,
+              Effect.timeoutOrElse({
+                duration: "60 seconds",
+                orElse: () =>
+                  Effect.die(Invariant.make({ message: "The take-back's walk was not recorded within 60 seconds" }))
+              }),
+              TestClock.withLive
+            )
+            return Effect.filterOrElse(
+              read,
+              (first) => !ImportState.itemsBeingTakenBack(first.state),
+              () => Effect.andThen(walked, read)
+            )
+          }
+        })
+        const act = actOf(step, held.state)
+        const commandId = `step-${index}`
+        const now = yield* DateTime.now
+        const prediction = Import.predict(held.state, act.command, {
+          now,
+          version: held.cursor,
+          commandId,
+          context: Context.make(CurrentActor, actors[whoOf(step.who)])
+        })
+        const sent = yield* Effect.result(act.send(clients[whoOf(step.who)], { commandId, consistency: "strong" }))
+        if ("rejection" in prediction) {
+          expect(sent).toEqual(Result.fail(prediction.rejection))
+          return state
         }
+        // A prediction the model cannot make here is a failure too: every `decide` of an import runs synchronously.
+        expect("events" in prediction ? "Accepted" : prediction).toBe("Accepted")
+        if (!("events" in prediction)) return state
+        const receipt = yield* Result.match(sent, {
+          onFailure: (refused) => Effect.die(refused),
+          onSuccess: Effect.succeed
+        })
+        // An act that leaves a walk to do (a take-back) is followed until the walk is recorded, so the next act is
+        // predicted from what the host then holds.
+        if (ImportState.itemsBeingTakenBack(prediction.state)) yield* walkRecorded(ana)
+        const recorded = yield* ana.ImportStatus.list(importId, { atLeast: receipt.commits, after: held.cursor })
+        // What the act itself recorded; a take-back's walk records `ItemsTakenBack` after it under its own id, which no
+        // prediction of the screen's act holds: it is folded onto the prediction.
+        const own = A.filter(recorded.entries, ({ envelope }) => envelope.commandId === commandId)
+        const after = A.filter(recorded.entries, ({ envelope }) => envelope.commandId !== commandId)
+        expect(A.map(own, ({ event }) => event)).toEqual(prediction.events)
+        expect(A.map(own, ({ envelope }) => [envelope.seq, envelope.commandId])).toEqual(
+          A.map(prediction.envelopes, (envelope) => [envelope.seq, envelope.commandId])
+        )
+        const walks = A.filter(after, ({ event }) => ImportEvent.guards.ItemsTakenBack(event))
+        expect(A.map(after, ({ envelope }) => envelope.commandId)).toEqual(
+          A.map(walks, ({ envelope }) => envelope.commandId)
+        )
+        const expected = A.reduce(walks, prediction.state, (held, { event }) =>
+          ImportEvent.guards.ItemsTakenBack(event) ? ItemsTakenBack.evolve(held, event) : held
+        )
+        const status = yield* ana.ImportStatus.get(importId, { atLeast: receipt.commits })
+        expect(status).toEqual(expected)
+        return { last: O.some(receipt.commits), accepted: state.accepted + 1 }
       })
-      const act = actOf(step, held.state)
-      const commandId = `step-${index}`
-      const now = yield* DateTime.now
-      const prediction = Import.predict(held.state, act.command, {
-        now,
-        version: held.cursor,
-        commandId,
-        context: Context.make(CurrentActor, actors[whoOf(step.who)])
-      })
-      const sent = yield* Effect.result(act.send(clients[whoOf(step.who)], { commandId, consistency: "strong" }))
-      if ("rejection" in prediction) {
-        expect(sent).toEqual(Result.fail(prediction.rejection))
-        return state
-      }
-      // A prediction the model cannot make here is a failure too: every `decide` of an import runs synchronously.
-      expect("events" in prediction ? "Accepted" : prediction).toBe("Accepted")
-      if (!("events" in prediction)) return state
-      const receipt = yield* Result.match(sent, {
-        onFailure: (refused) => Effect.die(refused),
-        onSuccess: Effect.succeed
-      })
-      // An act that leaves a walk to do (a take-back) is followed until the walk is recorded, so the next act is
-      // predicted from what the host then holds.
-      if (ImportState.itemsBeingTakenBack(prediction.state)) yield* walkRecorded(ana)
-      const recorded = yield* ana.ImportStatus.list(importId, { atLeast: receipt.commits, after: held.cursor })
-      // What the act itself recorded; a take-back's walk records `ItemsTakenBack` after it under its own id, which no
-      // prediction of the screen's act holds: it is folded onto the prediction.
-      const own = A.filter(recorded.entries, ({ envelope }) => envelope.commandId === commandId)
-      const after = A.filter(recorded.entries, ({ envelope }) => envelope.commandId !== commandId)
-      expect(A.map(own, ({ event }) => event)).toEqual(prediction.events)
-      expect(A.map(own, ({ envelope }) => [envelope.seq, envelope.commandId])).toEqual(
-        A.map(prediction.envelopes, (envelope) => [envelope.seq, envelope.commandId])
-      )
-      const walks = A.filter(after, ({ event }) => ImportEvent.guards.ItemsTakenBack(event))
-      expect(A.map(after, ({ envelope }) => envelope.commandId)).toEqual(
-        A.map(walks, ({ envelope }) => envelope.commandId)
-      )
-      const expected = A.reduce(walks, prediction.state, (held, { event }) =>
-        ImportEvent.guards.ItemsTakenBack(event) ? ItemsTakenBack.evolve(held, event) : held
-      )
-      const status = yield* ana.ImportStatus.get(importId, { atLeast: receipt.commits })
-      expect(status).toEqual(expected)
-      return { last: O.some(receipt.commits), accepted: state.accepted + 1 }
-    })
-  )
-  return accepted
-})
+    )
+    return accepted
+  })
+)
 
 describe("Import.predict, against the memory host", () => {
   it.effect(
-    "an import staged, matched, confirmed, taken back, opened again and removed: each as predicted",
+    "a staged import matched, confirmed, taken back, opened again and removed: each as predicted",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | ConsistencyTimeout
@@ -444,8 +450,7 @@ describe("Import.predict, against the memory host", () => {
       | StorageUnavailable,
       Scope.Scope
     > {
-      const accepted = yield* sameAsTheHost([
-        Step.cases.Stage.make({ who: 0, rows: 3 }),
+      const accepted = yield* sameAsTheHost(3)([
         Step.cases.Match.make({ who: 0, inB: false, saw: 2, opening: 2 }),
         // The same columns again: taken, with nothing recorded.
         Step.cases.Match.make({ who: 0, inB: false, saw: 2, opening: 2 }),
@@ -468,7 +473,7 @@ describe("Import.predict, against the memory host", () => {
         Step.cases.Reopen.make({ who: 0, seen: 2 }),
         Step.cases.Remove.make({ who: 0, seen: 2 })
       ])
-      expect(accepted).toBe(9)
+      expect(accepted).toBe(8)
     }, Effect.scoped)
   )
 
@@ -489,9 +494,9 @@ describe("Import.predict, against the memory host", () => {
       | StorageUnavailable,
       Scope.Scope
     > {
-      const accepted = yield* sameAsTheHost([Step.cases.Stage.make({ who: 0, rows }), ...rest])
-      // Ana's staging is always taken, so every run compares at least one accepted act.
-      expect(accepted).toBeGreaterThan(0)
+      const accepted = yield* sameAsTheHost(rest, rows)
+      // Every act of the run was compared; one refused as predicted is not counted.
+      expect(accepted).toBeLessThanOrEqual(rest.length)
     }, Effect.scoped),
     { arbitrary: { runs: 60 } }
   )
