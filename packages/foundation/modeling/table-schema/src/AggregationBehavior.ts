@@ -236,7 +236,7 @@ const placeMetric: {
  * facts // => [O.some(12), O.some([O.some(91000), O.some(140000)]), { headcount: 12 }]
  * ```
  *
- * @category combinators
+ * @category converting
  */
 export const regroupMetrics = (row: AggregationRow): MetricLookup =>
   A.reduce(row.metrics, MetricLookup.make({}), (lookup, { name, value }) =>
