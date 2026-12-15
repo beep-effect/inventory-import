@@ -165,6 +165,70 @@ const duration = (description: string) =>
   S.DurationFromMillis.pipe(S.annotateKey({ description }), S.OptionFromOptionalKey)
 
 /**
+ * One response per refused edit, or one unlinked CI failure
+ *
+ * **Details**
+ *
+ * The first useful law in reply order wins. For a generic or unclassified reply the first refusing
+ * law gives the group, with no claim that it gave a correction.
+ *
+ * @category models
+ */
+export class FirstDiagnostic extends S.Opaque<FirstDiagnostic, { readonly brand: unique symbol }>()(
+  S.Struct({
+    refusal: Refusal.pipe(S.annotateKey({ description: "The selected law or unlinked job" })),
+    useful: S.Boolean.pipe(
+      S.annotateKey({
+        description: "True for a mistake with a correction, false for a generic refusal, absent when unknown"
+      }),
+      S.OptionFromOptionalKey
+    )
+  }).pipe($I.annotate("FirstDiagnostic", { description: "One response per refused edit, or one unlinked CI failure" }))
+) {}
+
+export declare namespace FirstDiagnostic {
+  /**
+   * A reply without any of the edited text.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly refusal: Refusal.Encoded
+    readonly useful?: boolean
+  }
+}
+
+/**
+ * Times of useful replies and the excluded observations
+ *
+ * @category models
+ */
+export class DiagnosticTiming extends S.Opaque<DiagnosticTiming, { readonly brand: unique symbol }>()(
+  S.Struct({
+    samples: Count0.pipe(S.annotateKey({ description: "Useful replies with a measured delay" })),
+    generic: Count0.pipe(S.annotateKey({ description: "Refusals with no actionable finding" })),
+    unknown: Count0.pipe(S.annotateKey({ description: "Refusals without enough evidence to measure" })),
+    median: duration("Nearest-rank median in milliseconds, absent for an empty sample"),
+    p90: duration("Nearest-rank 90th percentile in milliseconds, absent for an empty sample")
+  }).pipe($I.annotate("DiagnosticTiming", { description: "Times of useful replies and the excluded observations" }))
+) {}
+
+export declare namespace DiagnosticTiming {
+  /**
+   * Durations in milliseconds for one population.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly samples: number
+    readonly generic: number
+    readonly unknown: number
+    readonly median?: number
+    readonly p90?: number
+  }
+}
+
+/**
  * The refusals of one window, and the late checks' median and 90th percentile
  *
  * **Details**
@@ -178,6 +242,18 @@ const duration = (description: string) =>
  */
 export class PressureReport extends S.Opaque<PressureReport, { readonly brand: unique symbol }>()(
   S.Struct({
+    diagnostics: S.Array(FirstDiagnostic).pipe(
+      S.annotateKey({ description: "One response per refused edit and each unlinked CI failure" })
+    ),
+    useful: DiagnosticTiming.pipe(S.annotateKey({ description: "All first useful replies" })),
+    lateUseful: DiagnosticTiming.pipe(S.annotateKey({ description: "First replies for checks on the late list" })),
+    byCheck: S.Array(
+      S.Struct({
+        check: S.NonEmptyString.pipe(S.annotateKey({ description: "The first useful law or fallback check" })),
+        harness: S.NonEmptyString.pipe(S.annotateKey({ description: "The harness, unknown or ci" })),
+        timing: DiagnosticTiming.pipe(S.annotateKey({ description: "The group's useful replies and exclusions" }))
+      })
+    ).pipe(S.annotateKey({ description: "Samples and times by check and harness" })),
     refusals: S.Array(Refusal).pipe(S.annotateKey({ description: "Each refusal in the window, oldest first" })),
     lateComplete: Count0.pipe(
       S.annotateKey({ description: "Late refusals with both a write and a read, the ones the median is taken over" })
@@ -212,6 +288,14 @@ export declare namespace PressureReport {
    * @category models
    */
   export interface Encoded {
+    readonly diagnostics: ReadonlyArray<FirstDiagnostic.Encoded>
+    readonly useful: DiagnosticTiming.Encoded
+    readonly lateUseful: DiagnosticTiming.Encoded
+    readonly byCheck: ReadonlyArray<{
+      readonly check: string
+      readonly harness: string
+      readonly timing: DiagnosticTiming.Encoded
+    }>
     readonly refusals: ReadonlyArray<Refusal.Encoded>
     readonly lateComplete: number
     readonly lateIncomplete: number

@@ -32,7 +32,15 @@ import { EditOutcome } from "../Hook/EditOnce.schema.ts"
 import { staticLateJobs } from "../Laws/LateChecks.check.ts"
 import type { ToldEntry } from "../Orchestrator/Tell.schema.ts"
 import { ToldOutcome } from "../Orchestrator/Tell.schema.ts"
-import { PressureReport, PressureShare, PressureStage, PressureTake, Refusal } from "./Pressure.schema.ts"
+import {
+  DiagnosticTiming,
+  FirstDiagnostic,
+  PressureReport,
+  PressureShare,
+  PressureStage,
+  PressureTake,
+  Refusal
+} from "./Pressure.schema.ts"
 
 /**
  * The names a refusal is late under: the committed late checks, the partition names GitHub shows for matrix jobs, and
@@ -163,6 +171,58 @@ const refusalOfJob =
 
 const byRefused: Order.Order<Refusal> = Order.mapInput(DateTime.Order, (refusal) => refusal.refused)
 
+const harnessWord = (refusal: Refusal): string =>
+  PressureStage.is.ci(refusal.stage) ? "ci" : O.getOrElse(refusal.harness, () => "unknown")
+
+const unknownReply = (refusal: Refusal) => FirstDiagnostic.make({ refusal, useful: O.none() })
+
+// An edit may refuse several laws at once. All arrive in the same reply, in display order.
+// Keep the original per-law breakdown alongside this one-per-edit measure.
+const firstOf = (input: {
+  readonly record: EditRecord
+  readonly refusals: ReadonlyArray<Refusal>
+}): O.Option<FirstDiagnostic> => {
+  const { record, refusals } = input
+  const first = A.head(refusals)
+  if (O.isNone(first)) return O.none()
+  const measurement = record.diagnostic
+  if (O.isNone(measurement)) return O.some(unknownReply(first.value))
+  const { written, delivered, first: law } = measurement.value
+  if (DateTime.isLessThan(delivered, written)) return O.some(unknownReply(first.value))
+  const selected = O.match(law, {
+    onNone: () => first,
+    onSome: (name) => A.findFirst(refusals, (refusal) => refusal.check === name)
+  })
+  if (O.isNone(selected)) return O.some(unknownReply(first.value))
+  return O.some(
+    FirstDiagnostic.make({
+      refusal: Refusal.make({ ...selected.value, written: O.some(written), read: O.some(delivered) }),
+      useful: O.some(O.isSome(law))
+    })
+  )
+}
+
+const timingOf = (observations: ReadonlyArray<FirstDiagnostic>): DiagnosticTiming => {
+  const measured = A.filter(observations, (one) => O.contains(one.useful, true))
+  const durations = A.getSomes(A.map(measured, (one) => spanOf(one.refusal)))
+  const generic = A.filter(observations, (one) => O.contains(one.useful, false)).length
+  return DiagnosticTiming.make({
+    samples: durations.length,
+    generic,
+    unknown: observations.length - durations.length - generic,
+    median: ranked({ durations, percentile: 50 }),
+    p90: ranked({ durations, percentile: 90 })
+  })
+}
+
+const groupedTiming = (observations: ReadonlyArray<FirstDiagnostic>) => {
+  const groups = A.groupBy(observations, ({ refusal }) => `${harnessWord(refusal)} ${refusal.check}`)
+  return A.map(R.values(groups), (group) => {
+    const { refusal } = A.headNonEmpty(group)
+    return { check: refusal.check, harness: harnessWord(refusal), timing: timingOf(group) }
+  })
+}
+
 /**
  * The report of edit lines and CI jobs already chosen for the window.
  *
@@ -175,13 +235,23 @@ export const reportOf = (input: {
   readonly late: (check: string) => boolean
 }): PressureReport => {
   const ofJob = refusalOfJob(toldReads(input.told))
+  const edits = A.map(input.records, (record) => ({ record, refusals: refusalsOfRecord(record) }))
+  const jobs = A.getSomes(A.map(input.jobs, ofJob))
   const refusals = A.sort(
-    A.appendAll(A.flatMap(input.records, refusalsOfRecord), A.getSomes(A.map(input.jobs, ofJob))),
+    A.appendAll(
+      A.flatMap(edits, (edit) => edit.refusals),
+      jobs
+    ),
     byRefused
   )
+  const diagnostics = A.appendAll(A.getSomes(A.map(edits, firstOf)), A.map(jobs, unknownReply))
   const late = A.filter(refusals, (one) => input.late(one.check))
   const complete = A.getSomes(A.map(late, spanOf))
   return PressureReport.make({
+    diagnostics,
+    useful: timingOf(diagnostics),
+    lateUseful: timingOf(A.filter(diagnostics, (one) => input.late(one.refusal.check))),
+    byCheck: groupedTiming(diagnostics),
     refusals,
     lateComplete: complete.length,
     lateIncomplete: late.length - complete.length,
@@ -200,9 +270,6 @@ export const reportOf = (input: {
 const shown = (duration: O.Option<Duration.Duration>): string =>
   O.match(duration, { onNone: () => "none", onSome: Duration.format })
 
-const harnessWord = (refusal: Refusal): string =>
-  PressureStage.is.ci(refusal.stage) ? "ci" : O.getOrElse(refusal.harness, () => "unknown")
-
 const unknownWhy = (refusal: Refusal): string => {
   const write = O.isNone(refusal.written)
   const read = O.isNone(refusal.read)
@@ -213,6 +280,9 @@ const unknownWhy = (refusal: Refusal): string => {
 
 const timeWord = (refusal: Refusal): string =>
   O.match(spanOf(refusal), { onNone: () => unknownWhy(refusal), onSome: Duration.format })
+
+const timingLine = (timing: DiagnosticTiming): string =>
+  `useful ${timing.samples}  generic ${timing.generic}  unknown ${timing.unknown}  median ${shown(timing.median)}  p90 ${shown(timing.p90)}`
 
 /**
  * The lines `check pressure` prints for one take.
@@ -232,6 +302,9 @@ export const pressureLines = (take: PressureTake): ReadonlyArray<string> => {
   })
   const medianLines = take.complete
     ? [
+        `first diagnostic  ${timingLine(report.useful)}`,
+        `first diagnostic, late checks  ${timingLine(report.lateUseful)}`,
+        ...A.map(report.byCheck, (row) => `${row.check}  ${row.harness}  ${timingLine(row.timing)}`),
         `late with both ends: ${report.lateComplete}`,
         `late median: ${shown(report.lateMedian)}`,
         `late 90th: ${shown(report.lateP90)}`,

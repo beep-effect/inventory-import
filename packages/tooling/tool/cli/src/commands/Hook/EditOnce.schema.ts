@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -153,6 +154,7 @@ export declare namespace LawFixed {
 export class LawRefused extends S.Opaque<LawRefused, { readonly brand: unique symbol }>()(
   S.Struct({
     law: S.NonEmptyString.pipe(S.annotateKey({ description: "The law, as `bun run beep laws <name>` names it" })),
+    useful: S.Boolean.pipe(S.annotateKey({ description: "A finding names the mistake and its correction" })),
     lines: FromOne.pipe(
       S.annotateKey({ description: "The lines of its refusal: one a place it names, with any heading it writes" })
     )
@@ -167,6 +169,7 @@ export declare namespace LawRefused {
    */
   export interface Encoded {
     readonly law: string
+    readonly useful: boolean
     readonly lines: number
   }
 }
@@ -325,6 +328,24 @@ export class EditRecord extends S.Opaque<EditRecord, { readonly brand: unique sy
     laws: S.Array(LawCount).pipe(
       S.annotateKey({ description: "Each law that fixed or refused something, with its counts" })
     ),
+    diagnostic: S.Struct({
+      written: S.DateTimeUtcFromString.pipe(
+        S.annotateKey({ description: "When the post-edit payload arrived, shared by files in a batch" })
+      ),
+      delivered: S.DateTimeUtcFromString.pipe(
+        S.annotateKey({ description: "When the hook emitted its reply for the batch" })
+      ),
+      first: S.NonEmptyString.pipe(
+        S.annotateKey({
+          description: "First law in reply order to name a mistake and a correction, absent for generic refusals"
+        }),
+        S.OptionFromOptionalKey
+      )
+    }).pipe(
+      S.annotateKey({ description: "Delivery measured for a local refusal, absent on old or forwarded records" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeed(O.none()))
+    ),
     ms: EditTimes.pipe(S.annotateKey({ description: "How long the call took" })),
     harness: PressureHarness.pipe(
       S.annotateKey({
@@ -364,6 +385,7 @@ export declare namespace EditRecord {
     readonly deferred: number
     readonly failed: ReadonlyArray<string>
     readonly laws: ReadonlyArray<LawCount.Encoded>
+    readonly diagnostic?: { readonly written: string; readonly delivered: string; readonly first?: string }
     readonly ms: EditTimes.Encoded
     readonly harness?: PressureHarness.Encoded
     readonly peak?: number
@@ -458,7 +480,7 @@ const linesOf = countOf((refused: LawRefused) => refused.lines)
  *
  * const counts = lawCountsOf({
  *   fixed: [LawFixed.make({ law: "hazards", places: 2 })],
- *   refused: [LawRefused.make({ law: "shapes", lines: 3 })]
+ *   refused: [LawRefused.make({ law: "shapes", useful: true, lines: 3 })]
  * })
  * A.map(counts, ({ law, fixed, refusedLines }) => [law, fixed, refusedLines])
  * // => [["hazards", 2, 0], ["shapes", 0, 3]]

@@ -81,7 +81,11 @@ const makePressure = Effect.fn("Pressure.make")(function* (): Effect.fn.Return<
     const read = yield* runsWithJobs({ query, choose: (listed) => listed, budget: options.budget })
     const lines = yield* records.read
     const kept = A.filter(lines, (record) =>
-      inSpan({ at: record.at, since: query.span.since, until: query.span.until })
+      inSpan({
+        at: O.match(record.diagnostic, { onNone: () => record.at, onSome: (observed) => observed.written }),
+        since: query.span.since,
+        until: query.span.until
+      })
     )
     const told = yield* toldRecord.read
     const workflow = yield* repo.text(repo.join(repo.root, workflowFile))
