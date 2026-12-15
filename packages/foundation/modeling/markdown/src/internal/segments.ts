@@ -28,7 +28,7 @@ import type { RawInlineSegment } from "./blockTypes.ts"
  * An index that falls between segments resolves to the end of the segment
  * before it, which is the closest real source position there is.
  *
- * @category combinators
+ * @category getters
  */
 export const sourceOffsetAt: {
   /**

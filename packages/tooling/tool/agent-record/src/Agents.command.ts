@@ -241,7 +241,7 @@ const rebuildMachine = Effect.fn("agents.rebuildMachine")(function* (args: {
   readonly enrollment: O.Option<string>
   readonly worker: O.Option<string>
 }): Effect.fn.Return<
-  { readonly file: string; readonly enrollment: LocalEnrollment; readonly url: string },
+  { readonly file: string; readonly data: string; readonly enrollment: LocalEnrollment; readonly url: string },
   Config.ConfigError | EnrollmentUnreadable | TransferStopped,
   FileSystem.FileSystem | Path.Path
 > {
@@ -249,7 +249,7 @@ const rebuildMachine = Effect.fn("agents.rebuildMachine")(function* (args: {
   const enrollment = yield* readEnrollment(where.enrollment)
   const origin = O.getOrUndefined(args.worker) ?? enrollment.worker ?? (yield* Config.String("AGENT_RECORD_WORKER"))
   const url = yield* urlOf(origin)
-  return { file: where.enrollment, enrollment, url }
+  return { file: where.enrollment, data: where.data, enrollment, url }
 })
 
 const outcomesCommand = Command.make(
@@ -299,9 +299,10 @@ const buildBriefingsCommand = Command.make(
     | Digest.Digest
     | SecureRandom.SecureRandom
   > {
-    const { file, enrollment, url } = yield* rebuildMachine(args)
+    const { file, data: directory, enrollment, url } = yield* rebuildMachine(args)
     const publication = yield* publishSharedRebuild({
       url,
+      local: { directory, repositories: A.map(enrollment.repositories, (row) => row.repository) },
       build: ({ data, unread, publish }) =>
         Effect.forEach(
           enrollment.repositories,

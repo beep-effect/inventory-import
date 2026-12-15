@@ -1244,7 +1244,7 @@ const emit = ({ run, text }: { readonly run: InlineRun; readonly text: string })
  * import { inlineOutput } from "./stringify.ts";
  * inlineOutput.tail("abc") // => "bc"
  * ```
- * @category constructors
+ * @category constants
  */
 export const inlineOutput = { tail: Str.slice(-2) }
 

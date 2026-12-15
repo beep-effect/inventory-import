@@ -65,7 +65,7 @@ export const introspectionEndpoint = ({
 /**
  * Build the schema a kept introspection answer describes, without any request.
  *
- * @category getters
+ * @category converting
  */
 export const clientSchema = (data: unknown): Result.Result<G.GraphQLSchema, string> =>
   isIntrospection(data)

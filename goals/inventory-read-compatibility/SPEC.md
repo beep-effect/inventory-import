@@ -1,41 +1,42 @@
 ---
 type: Goal
 title: "inventory-read-compatibility"
-description: Protect GET /api/v1/items/page (items.page) and POST /mcp (list_items) with explicit supported baselines, directional caller/server checks, and a required CI compatibility gate.
+description: Protect the Items browser query and MCP list_items through deployment skew with supported callers and a required CI comparison.
 status: active
 from: explorations/versioning
 ---
 
-# `inventory-read-compatibility`
-
-Graduated on 2026-12-15 from the [versioning brief](../../explorations/versioning/BRIEF.md). Read [report 01](../../explorations/versioning/research/01-surface-inventory.md) and [the HTTP target update](../../explorations/versioning/decisions/2026-12-15-update-http-target-to-items-page-and-graduate.md) for the baseline surface and compatibility contract.
+# Inventory read compatibility
 
 ## Objective
 
-Pin explicit supported baselines for the two independent item read contracts—[items.page](../../packages/catalog/contract/src/Catalog.contract.ts) (`GET /api/v1/items/page`) and [POST /mcp](../../packages/access/host/src/McpItems.http.ts) (`list_items`)—with their oldest supported and immediately previous deployed revisions, real old caller decoders, synthetic credential-stripped fixtures, and a required CI comparison that passes compatible additions for tolerant callers while refusing breaking changes in PR and merge-queue runs.
+Protect [CatalogMemberApi.ItemsPage](../../packages/catalog/domain/src/Item/ItemsPage.query.ts) and
+[POST /mcp](../../packages/access/host/src/McpItems.http.ts) across independent caller and server deployments.
+[Benjamin's target decision](../../explorations/versioning/decisions/2026-12-15-protect-catalog-member-items-page.md)
+follows the browser after Move 4.
 
 ## Non-goals
 
-- Protecting `GET /api/v1/items` (`items.list`), which was removed in PR #1788.
-- Protecting `Witness` RPC, `Model` RPC, CLI output revisions, or durable reader matrices (deferred follow-up slices in the brief).
-- Silent baseline retirement or requiring coordinated lockstep upgrades across callers and servers.
+- Neither retired HTTP route (`GET /api/v1/items` and `GET /api/v1/items/page`) returns.
+- Other model queries, Witness, CLI output revisions and durable reader matrices remain separate work.
+- No silent retirement or coordinated upgrades.
 
 ## Constraints
 
-- Track compatibility identity per machine surface (`items.page` HTTP major/contract vs `list_items` MCP server/tool revision separate from negotiated MCP protocol `2025-06-18`).
-- Check caller-server compatibility directionally (`old caller -> candidate server`, plus reverse `newer caller -> older server` rollback pairing where deployment skew permits), preserving exact cost digits, nulls, tenant isolation, and refusal codes (`401`/`503` on HTTP; `403` and JSON-RPC `-32001` with preserved request id on MCP).
-- Load approved baselines independently of candidate PR edits so snapshot rewrites inside the same PR cannot mask a breaking change.
-- Hold implementation launch until PR #1805 (`alchemy-domain-uptake` Move 4 Items screens) merges to `main`.
+Keep the release separate from each contract revision and MCP protocol negotiation. Protect exact decimal digits,
+nulls, session and storage refusals, consistency receipts, grant revocation and tenant boundaries. Load approved
+baselines independently of candidate edits and exercise additions too.
 
 ## Acceptance
 
-- [ ] A support register records the oldest supported and immediately previous deployed contracts (release, revision, caller decoder, inventory generator output, and request/reply/refusal synthetic credential-stripped fixtures) for `GET /api/v1/items/page` and `POST /mcp` (`list_items`), reusing [Imports.slow.test.ts](../../apps/inventory/test/server/Imports.slow.test.ts) and [TrialMcp.slow.test.ts](../../apps/inventory/test/server/TrialMcp.slow.test.ts).
-- [ ] Directional compatibility tests feed every supported old input (including omitted optional `search` on `ItemQueryParams`, empty-result queries, and JSON-RPC `initialize` / `tools/list` / `tools/call`) into old decoders, verify reverse rollback pairings where applicable, and prove cross-tenant isolation.
-- [ ] Controls demonstrate an optional reply field passing only for a tolerant decoder while a strict decoder and planted breaking probes (requiring `search`, wrapping/renaming `ItemPage`, renaming `list_items`, returning raw array instead of `result.content` text) fail with surface, operation, direction, baseline revision, and fixture diagnostics.
-- [ ] Required PR and merge-queue CI checks fail on breaking changes, missing baselines, or missing generators, and cannot be bypassed by editing baseline snapshots in the candidate PR.
+- [ ] The support register pins the oldest supported and previous deployed revisions of both reads, release, generators, old decoders and synthetic credential-free requests, replies, refusals and isolation examples.
+- [ ] Exercise both caller directions, including rollback, empty search, sorted and filtered pages, empty results, omitted and supplied receipts, typed model refusals, MCP discovery and calls, and HTTP 403 with JSON-RPC -32001 and the original id.
+- [ ] Prove optional additions with tolerant and strict callers. Reject required receipts, wrapped or renamed pages, a renamed tool and raw arrays with surface, operation, direction, revision and fixture diagnostics.
+- [ ] Required PR and merge-queue checks reject missing baselines, missing generators and same-PR snapshot tampering.
 
 ## Decisions
 
+- [Follow the member query after Move 4](../../explorations/versioning/decisions/2026-12-15-protect-catalog-member-items-page.md)
 - [Versions use release identity plus per-surface compatibility identities](../../explorations/versioning/decisions/2026-12-15-release-identity-plus-per-surface-compatibility-identities.md)
 - [Judge breaking changes by caller direction and deployment skew](../../explorations/versioning/decisions/2026-12-15-breaking-changes-judged-by-caller-direction-and-deployment-skew.md)
 - [Refuse breaking changes with a required CI comparison against explicit supported baselines](../../explorations/versioning/decisions/2026-12-15-required-ci-comparison-against-explicit-supported-baselines.md)

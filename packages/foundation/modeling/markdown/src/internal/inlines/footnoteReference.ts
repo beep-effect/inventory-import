@@ -77,7 +77,7 @@ const looksLikeFootnote: {
  * cmark-gfm's footnote branch: form a reference, or leave the whole span as
  * the literal text upstream's post-pass would have rewritten it to.
  *
- * @category converting
+ * @category programs
  */
 export const footnoteReferenceFallback: {
   /**
@@ -175,7 +175,7 @@ export const footnoteReferenceFallback: {
  * void (gfmLinkCloseConstruct.triggers)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const gfmLinkCloseConstruct = makeLinkCloseConstruct(footnoteReferenceFallback)
 
@@ -197,6 +197,6 @@ export const gfmLinkCloseConstruct = makeLinkCloseConstruct(footnoteReferenceFal
  * void (gfmImageOpenConstruct.triggers)
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const gfmImageOpenConstruct = makeImageOpenConstruct(false)

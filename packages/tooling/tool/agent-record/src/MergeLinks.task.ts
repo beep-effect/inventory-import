@@ -41,6 +41,7 @@ export const mergeLinkEvidence = Effect.fn("agents.mergeLinkEvidence")(function*
 }): Effect.fn.Return<
   {
     readonly enrolled: EnrolledRepository
+    readonly tables: string
     readonly tip: Merge["merge"]
     readonly sessions: ReadonlyArray<WitnessSession>
     readonly report: ReturnType<typeof sessionMergeLinks>
@@ -96,7 +97,7 @@ export const mergeLinkEvidence = Effect.fn("agents.mergeLinkEvidence")(function*
   const current = yield* fs.realPath(pointer)
   if (current !== tables)
     return yield* TransferStopped.make({ reason: "Witness generation changed during the read. Retry the command." })
-  return { enrolled: enrolled.value, tip, sessions, report: sessionMergeLinks({ observations, sessions }) }
+  return { enrolled: enrolled.value, tables, tip, sessions, report: sessionMergeLinks({ observations, sessions }) }
 })
 
 /**

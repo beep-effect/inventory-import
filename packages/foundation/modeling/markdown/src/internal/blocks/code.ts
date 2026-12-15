@@ -163,7 +163,7 @@ const continueIndented = (scanner: BlockScanner): BlockContinueResult => {
  * void (codeConstruct.canContain("paragraph"))
  * ```
  *
- * @category converting
+ * @category constants
  */
 export const codeConstruct = new BlockConstruct("code", true, {
   canContain: containsNothing,
