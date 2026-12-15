@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:47be9ac59a99c015aa6f12853bf36af96b9832d56dced2687a2cabd2fef12ee6",
+  "review_key": "similar-code:review:v1:df19a5a11f635b6badda61f79592e895c5025b0eb652b6670288affb9aff2889",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "alignPreparedCandidate finds the best match and falls back to Unaligned; groundAligned turns an already found match into the grounded case of its tier. Caller and callee."
+}

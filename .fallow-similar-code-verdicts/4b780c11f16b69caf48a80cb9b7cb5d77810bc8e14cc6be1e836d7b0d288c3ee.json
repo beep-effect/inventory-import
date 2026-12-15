@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4b780c11f16b69caf48a80cb9b7cb5d77810bc8e14cc6be1e836d7b0d288c3ee",
+  "review_key": "similar-code:review:v1:5d46ef76ef0764236cb8cf8dfb9d1af24eab9097d32a6fbde52d0d4e2df674f9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The test's makeSentence builds a fresh Sentence with every optional field empty; rebuildSentence keeps the original sentence's index, sentiment and flags around new tokens and wraps it in a Result. A fixture and a production rebuild."
+}

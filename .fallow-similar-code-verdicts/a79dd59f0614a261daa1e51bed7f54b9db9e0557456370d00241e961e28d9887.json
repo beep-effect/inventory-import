@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a79dd59f0614a261daa1e51bed7f54b9db9e0557456370d00241e961e28d9887",
+  "review_key": "similar-code:review:v1:2deb7c5dceb7cbe6622908c6ec2306d50a072c3205294c8800bcbe401bee6bb2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "findRawMatches tries exactRawMatches and then adds normalized matches that the exact ones do not cover; exactRawMatches is only the first step. Caller and callee."
+}

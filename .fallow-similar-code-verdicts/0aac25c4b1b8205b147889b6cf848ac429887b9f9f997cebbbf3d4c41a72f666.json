@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0aac25c4b1b8205b147889b6cf848ac429887b9f9f997cebbbf3d4c41a72f666",
+  "review_key": "similar-code:review:v1:c48969338268c496fbeff30c0a8183e4ca15b8121f7417a5274e7f28b9d66cfa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "toGraphViz renders a DOT graph with 30-character labels; toMermaid renders a Mermaid flowchart with 20-character labels and a node shape per text node type. Two output formats over Effect's Graph renderers."
+}

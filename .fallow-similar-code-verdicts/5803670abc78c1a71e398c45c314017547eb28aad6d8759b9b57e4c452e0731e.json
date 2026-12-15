@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5803670abc78c1a71e398c45c314017547eb28aad6d8759b9b57e4c452e0731e",
+  "review_key": "similar-code:review:v1:9b7834bbfb32075687e35155969af752b1c5ef6e3092eef86ccf8fc059439327",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unflooredCompose chains two logged steps and combines their activity logs; successOnly keeps only completed activities in one step's failure. Two different counterexamples for the activity laws."
+}

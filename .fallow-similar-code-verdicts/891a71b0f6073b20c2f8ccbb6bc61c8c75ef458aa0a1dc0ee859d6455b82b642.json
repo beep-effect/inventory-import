@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:891a71b0f6073b20c2f8ccbb6bc61c8c75ef458aa0a1dc0ee859d6455b82b642",
+  "review_key": "similar-code:review:v1:8e10d3e21d1d0927ab6b1e0e9c618749df48a041e338286912ceb581b6727ef4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "findExact matches the raw query; findLesser matches the lower-cased query and maps it back through source offsets. Two alignment tiers over the shared findUniqueMatch."
+}

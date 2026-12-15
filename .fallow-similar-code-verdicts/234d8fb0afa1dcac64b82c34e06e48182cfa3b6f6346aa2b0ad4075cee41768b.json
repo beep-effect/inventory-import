@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:234d8fb0afa1dcac64b82c34e06e48182cfa3b6f6346aa2b0ad4075cee41768b",
+  "review_key": "similar-code:review:v1:2cac607a2fe93f62b8338115428468ef062ae9cbec83699955634880a874813f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two deliberately wrong compositions used as law counterexamples: reorderedCompose runs the second operation before the first, effectDroppingCompose discards the first operation's trace; each breaks a different law."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0cb8942327fb00e0d5048f4963f82919ed4f08e38628af2f12ba5ff43031f8c2",
+  "review_key": "similar-code:review:v1:11547c10ed75cde2d9757795439802d8b65ee0f2842e4db2a84d11e3db66df2f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fileNameStem takes the text before the last dot and fileNameExtension the text after it; the two halves of one split, both already sharing fileNameLastDotIndex."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c614917a010b87c09aacf1a59c641833eb1d0abca63de5ffa7b9bdb4effd2a26",
+  "review_key": "similar-code:review:v1:a5770ff6eacbb31fef4e6c8d97dc8a5952599e19cfbe6412bc889eb89035cbfa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "transform is defined through pure: it wraps a one-to-one function as one-to-many with the Transformation category. Wrapper and base."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:93446ebad0d8a695f76b2ed2eeb4e431bb6f259c0e0366fd072916ad7e9632b7",
+  "review_key": "similar-code:review:v1:5a7b842a7b9dac2589e04fad27418437b1220d5118500f96cfe8da7677b39aff",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "expectRefused and expectDispatched assert opposite cases of a dispatch result and return different parts of it."
+}
