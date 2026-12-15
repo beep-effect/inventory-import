@@ -25,21 +25,23 @@ const personal = A.getSomes([
 ])
 
 /** Whether a field's schema is one of the personal ones, by its identifier. */
-const isPersonal = (schema: S.Top): boolean =>
+const isPersonal = (schema: S.Constraint): boolean =>
   O.exists(O.fromUndefinedOr(SchemaAST.resolveIdentifier(schema.ast)), (identifier) => A.contains(personal, identifier))
+
+/** One event class as this test reads it: its tag, and its fields' schemas by name. */
+type Recorded = { readonly tag: string; readonly fields: S.Struct.Fields }
+
+/** The fields of one event whose schema is a personal one, each as `<tag>.<field>`. */
+const personalFieldsOf = (event: Recorded): ReadonlyArray<string> =>
+  A.map(
+    A.filter(R.toEntries<string, S.Constraint>(event.fields), ([, schema]) => isPersonal(schema)),
+    ([field]) => `${event.tag}.${field}`
+  )
 
 it("no event of the access model carries a person's name or email", () => {
   // An event class is a schema class, so it carries its fields' schemas, each read here by its identifier.
-  const events: ReadonlyArray<{ readonly tag: string; readonly fields: R.ReadonlyRecord<string, S.Top> }> = A.flatMap(
-    Access.aggregates,
-    (aggregate) => aggregate.definition.events
-  )
-  const carried = A.flatMap(events, (event) =>
-    A.map(
-      A.filter(R.toEntries(event.fields), ([, schema]) => isPersonal(schema)),
-      ([field]) => `${event.tag}.${field}`
-    )
-  )
+  const events = A.flatMap(Access.aggregates, (aggregate): ReadonlyArray<Recorded> => aggregate.definition.events)
+  const carried = A.flatMap(events, personalFieldsOf)
   // Both identifiers were found, and there are events to read: the test would otherwise pass on nothing.
   expect(personal).toHaveLength(2)
   expect(A.isReadonlyArrayNonEmpty(events)).toBe(true)

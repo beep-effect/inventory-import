@@ -48,7 +48,7 @@ export class Event extends Domain.Event(
  * MemberRemoved.Event.make({})._tag // => "MemberRemoved"
  * const removed = MemberRemoved.evolve(editor)
  *
- * MemberState.guards.Removed(removed) && removed.memberId // => "m2"
+ * MemberState.guards.Removed(removed) && removed.memberId // => MemberId.make("m2")
  * ```
  *
  * @category combinators
