@@ -20,6 +20,7 @@ import * as Result from "effect/Result";
 import * as S from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 import * as SchemaParser from "effect/SchemaParser";
+import { unsafeAssert } from "@beep/unsafe-assert";
 import { $I } from "../internal/identity.ts";
 import * as SchemaUtils from "../SchemaUtils/index.ts";
 import { alwaysEquivalent } from "../SchemaUtils/toEquivalence.ts";
@@ -33,7 +34,10 @@ const isVoidKeyword = P.isTagged("Void");
 const isFunctionValue = <A>(value: unknown): value is A => P.isFunction(value);
 const schemaIssueToError = (cause: S.SchemaError["issue"]): S.SchemaError => new S.SchemaError(cause);
 const withNeverEquivalence = <Schema extends S.Top>(schema: Schema): Schema =>
-  isNeverKeyword(schema.ast) ? (schema.pipe(S.overrideToEquivalence(alwaysEquivalent)) as Schema) : schema;
+  isNeverKeyword(schema.ast) ? unsafeAssert<Schema>(
+        schema.pipe(S.overrideToEquivalence(alwaysEquivalent)),
+        "S.overrideToEquivalence gives back a schema of a wider type; it is the same schema, whose values of Never are all equal."
+      ) : schema;
 
 const validateOutputEffect = <Output extends S.Top>(
   outputSchema: Output,
@@ -359,7 +363,10 @@ const makeNoArgStatics = <Input extends NoArgInputSchema, Output extends S.Top, 
   return {
     errorSchema,
     implement,
-    implementEffect: implementEffect as FnSchemaNoArg<Input, Output, Error>["implementEffect"],
+    implementEffect: unsafeAssert<FnSchemaNoArg<Input, Output, Error>["implementEffect"]>(
+      implementEffect,
+      "implementEffect is one of two no-argument handler signatures, picked by whether the error schema is Never; FnSchemaNoArg names the two as one member."
+    ),
     implementSync,
     inputSchema,
     outputSchema,
@@ -427,7 +434,10 @@ const makeUnaryStatics = <Input extends S.Top, Output extends S.Top, Error exten
   return {
     errorSchema,
     implement,
-    implementEffect: implementEffect as FnSchemaUnary<Input, Output, Error>["implementEffect"],
+    implementEffect: unsafeAssert<FnSchemaUnary<Input, Output, Error>["implementEffect"]>(
+      implementEffect,
+      "implementEffect is one of two unary handler signatures, picked by whether the error schema is Never; FnSchemaUnary names the two as one member."
+    ),
     implementSync,
     inputSchema,
     outputSchema,

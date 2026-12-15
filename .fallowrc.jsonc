@@ -348,6 +348,10 @@
       "dup:8955b48f:2", // Predicate.ts, the nine-step refinement chain
       "dup:b380b84c:2", // Predicate.ts, the ten-step refinement chain
       "dup:d394b90e:2", // Str.ts, replaceWith and replaceAllWith, whose bodies pick different search flags
+      // Vendored from beep-effect unchanged but for its identity (modeling/schema/vendor.json): the no-argument and the
+      // unary function schema each wrap a handler the same way over a different input arity.
+      "dup:9572e307:2", // Fn.schema.ts, implementEffect of makeNoArgStatics and makeUnaryStatics
+      "dup:fe689eaa:2", // Fn.schema.ts, the two branches of the unary implementEffect
       // The review test oracle (catalog/web reviewModelFold.ts) classifies a group act on its own: if it called the
       // production rule (review Act.rules.ts, isGroupAct), one classification error would move both sides of the
       // comparison together.

@@ -197,12 +197,52 @@ const profileFolderPatch: SourcePatch.Encoded = {
   reason: profileFolderReason
 }
 
+// The reasons Fn.schema.ts's three casts give as unsafeAssert calls, and the reason the patches give for spelling them
+// so. Each claim is upstream's own; the assertions law admits one only as an unsafeAssert whose reason an answered
+// decision quotes.
+const fnNeverEquivalenceReason =
+  "S.overrideToEquivalence gives back a schema of a wider type; it is the same schema, whose values of Never are all equal."
+const fnNoArgEffectReason =
+  "implementEffect is one of two no-argument handler signatures, picked by whether the error schema is Never; FnSchemaNoArg names the two as one member."
+const fnUnaryEffectReason =
+  "implementEffect is one of two unary handler signatures, picked by whether the error schema is Never; FnSchemaUnary names the two as one member."
+const fnCastReason =
+  "Fn.schema.ts writes three casts, which the assertions law refuses; each is spelled as an unsafeAssert call with its reason (Benjamin, 2026-12-15: explorations/ideal-architecture/decisions/2026-12-15-fn-keeps-three-unsafe-asserts). Unnecessary once beep-effect's Fn.schema.ts types these without a cast."
+
 /** The patches as written, each file's in the order they apply. */
 // The reason the patches give that name renderAssignmentUnion's mask call once.
 const maskedReason =
   "renderAssignmentUnion masked a selected match in two places with the same call; one local function masks it, so the clones law finds no copy. Unnecessary once beep-effect names the call itself."
 
 const listed: ReadonlyArray<SourcePatch.Encoded> = [
+  {
+    pkg: "@beep/schema",
+    file: "src/Fn/Fn.schema.ts",
+    from: `${statement} * as SchemaParser from "effect/SchemaParser";\n`,
+    to: `${statement} * as SchemaParser from "effect/SchemaParser";\n${statement} { unsafeAssert } from "@beep/unsafe-assert";\n`,
+    reason: fnCastReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/Fn/Fn.schema.ts",
+    from: "(schema.pipe(S.overrideToEquivalence(alwaysEquivalent)) as Schema)",
+    to: `unsafeAssert<Schema>(\n        schema.pipe(S.overrideToEquivalence(alwaysEquivalent)),\n        ${JSON.stringify(fnNeverEquivalenceReason)}\n      )`,
+    reason: fnCastReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/Fn/Fn.schema.ts",
+    from: 'implementEffect: implementEffect as FnSchemaNoArg<Input, Output, Error>["implementEffect"],',
+    to: `implementEffect: unsafeAssert<FnSchemaNoArg<Input, Output, Error>["implementEffect"]>(\n      implementEffect,\n      ${JSON.stringify(fnNoArgEffectReason)}\n    ),`,
+    reason: fnCastReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/Fn/Fn.schema.ts",
+    from: 'implementEffect: implementEffect as FnSchemaUnary<Input, Output, Error>["implementEffect"],',
+    to: `implementEffect: unsafeAssert<FnSchemaUnary<Input, Output, Error>["implementEffect"]>(\n      implementEffect,\n      ${JSON.stringify(fnUnaryEffectReason)}\n    ),`,
+    reason: fnCastReason
+  },
   {
     pkg: "@beep/schema",
     file: "src/CredentialPatternBank/CredentialPatternBank.policy.ts",
@@ -951,6 +991,7 @@ export const npmDependencies: ReadonlyArray<string> = ["mime-db", "type-fest"]
 export const allowedOutside: Readonly<Record<string, "External" | "Workspace">> = {
   "type-fest": "External",
   "@beep/identity/Identity": "Workspace",
+  "@beep/unsafe-assert": "Workspace",
   "@beep/utils/Defect": "Workspace"
 }
 

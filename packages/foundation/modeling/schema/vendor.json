@@ -942,9 +942,25 @@
     {
       "path": "src/Fn/Fn.schema.ts",
       "sourceSha256": "903a31f02996b8a35114f495d55771671b5f865b5c2449a61e07d52d97e2b0e2",
-      "sha256": "4014399a044f81d9ec68a9dfda115ccc964d1bfdfa6e537247ce8197015aaab5",
+      "sha256": "fc556223d739363c71af0c88fc5fdbe9a42d202ec2537b7322fdb40965a15c2a",
       "rewrites": [],
       "patches": [
+        {
+          "change": "import * as SchemaParser from \"effect/SchemaParser\";\n -> import * as SchemaParser from \"effect/SchemaParser\";\nimport { unsafeAssert } from \"@beep/unsafe-assert\";\n",
+          "reason": "Fn.schema.ts writes three casts, which the assertions law refuses; each is spelled as an unsafeAssert call with its reason (Benjamin, 2026-12-15: explorations/ideal-architecture/decisions/2026-12-15-fn-keeps-three-unsafe-asserts). Unnecessary once beep-effect's Fn.schema.ts types these without a cast."
+        },
+        {
+          "change": "(schema.pipe(S.overrideToEquivalence(alwaysEquivalent)) as Schema) -> unsafeAssert<Schema>(\n        schema.pipe(S.overrideToEquivalence(alwaysEquivalent)),\n        \"S.overrideToEquivalence gives back a schema of a wider type; it is the same schema, whose values of Never are all equal.\"\n      )",
+          "reason": "Fn.schema.ts writes three casts, which the assertions law refuses; each is spelled as an unsafeAssert call with its reason (Benjamin, 2026-12-15: explorations/ideal-architecture/decisions/2026-12-15-fn-keeps-three-unsafe-asserts). Unnecessary once beep-effect's Fn.schema.ts types these without a cast."
+        },
+        {
+          "change": "implementEffect: implementEffect as FnSchemaNoArg<Input, Output, Error>[\"implementEffect\"], -> implementEffect: unsafeAssert<FnSchemaNoArg<Input, Output, Error>[\"implementEffect\"]>(\n      implementEffect,\n      \"implementEffect is one of two no-argument handler signatures, picked by whether the error schema is Never; FnSchemaNoArg names the two as one member.\"\n    ),",
+          "reason": "Fn.schema.ts writes three casts, which the assertions law refuses; each is spelled as an unsafeAssert call with its reason (Benjamin, 2026-12-15: explorations/ideal-architecture/decisions/2026-12-15-fn-keeps-three-unsafe-asserts). Unnecessary once beep-effect's Fn.schema.ts types these without a cast."
+        },
+        {
+          "change": "implementEffect: implementEffect as FnSchemaUnary<Input, Output, Error>[\"implementEffect\"], -> implementEffect: unsafeAssert<FnSchemaUnary<Input, Output, Error>[\"implementEffect\"]>(\n      implementEffect,\n      \"implementEffect is one of two unary handler signatures, picked by whether the error schema is Never; FnSchemaUnary names the two as one member.\"\n    ),",
+          "reason": "Fn.schema.ts writes three casts, which the assertions law refuses; each is spelled as an unsafeAssert call with its reason (Benjamin, 2026-12-15: explorations/ideal-architecture/decisions/2026-12-15-fn-keeps-three-unsafe-asserts). Unnecessary once beep-effect's Fn.schema.ts types these without a cast."
+        },
         {
           "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
           "reason": "Use the package composer for this module’s schema and service names."

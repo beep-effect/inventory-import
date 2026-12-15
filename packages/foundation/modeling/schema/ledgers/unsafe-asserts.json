@@ -1,0 +1,16 @@
+{
+  "packages/foundation/modeling/schema/src/Fn/Fn.schema.ts": {
+    "S.overrideToEquivalence gives back a schema of a wider type; it is the same schema, whose values of Never are all equal.": {
+      "count": 1,
+      "decision": "explorations/ideal-architecture/decisions/2026-12-15-fn-keeps-three-unsafe-asserts.md"
+    },
+    "implementEffect is one of two no-argument handler signatures, picked by whether the error schema is Never; FnSchemaNoArg names the two as one member.": {
+      "count": 1,
+      "decision": "explorations/ideal-architecture/decisions/2026-12-15-fn-keeps-three-unsafe-asserts.md"
+    },
+    "implementEffect is one of two unary handler signatures, picked by whether the error schema is Never; FnSchemaUnary names the two as one member.": {
+      "count": 1,
+      "decision": "explorations/ideal-architecture/decisions/2026-12-15-fn-keeps-three-unsafe-asserts.md"
+    }
+  }
+}

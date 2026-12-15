@@ -30,11 +30,11 @@
     "@inventory/kernel": "workspace:*",
     "@inventory/usage-contract": "workspace:*",
     "effect": "catalog:",
-    "n3": "^2.13.12"
+    "n3": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
-    "@types/n3": "^1.26.6",
+    "@types/n3": "catalog:",
     "@types/node": "catalog:",
     "oxigraph": "^0.5.14",
     "vitest": "catalog:"
