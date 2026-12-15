@@ -398,7 +398,7 @@ const editWrite = (input: {
 /**
  * Applies one action. Unknown rows and rows the action does not fit are skipped, never guessed at.
  *
- * @category getters
+ * @category combinators
  */
 export function act(input: ActInput): Outcome {
   const { state } = input

@@ -21,8 +21,8 @@ import { ReviewDecision } from "./ReviewDecision.value.ts"
  *
  * A decision read from and written to its stored flags: the codec a saved draft uses.
  *
- * A decision.
- * `ReviewDecisionFromFlags` as it is stored: the decision's flags.
+ * Decoding reads `DecisionFlags` into a `ReviewDecision`. Encoding fails with a typed error when the flags refuse the
+ * decision.
  *
  * @category models
  */

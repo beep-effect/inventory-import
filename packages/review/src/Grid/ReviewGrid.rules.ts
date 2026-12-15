@@ -20,7 +20,7 @@ export type Opened = Data.TaggedEnum<{ readonly Detail: { readonly view: RowView
  *
  * A row's detail, drawn under it when the row is opened.
  *
- * @category models
+ * @category constructors
  */
 export const Opened = Data.taggedEnum<Opened>()
 const isOpenedDetail = Opened.$is("Detail")
@@ -44,7 +44,7 @@ type LineCases<R> = {
 /**
  * Every kind of line the grid draws, named: a new kind cannot be drawn without each pass saying what it does with it.
  *
- * @category predicates
+ * @category combinators
  */
 export const lineMatch: {
   /**

@@ -84,6 +84,7 @@ import type {
   TakeBackRefused
 } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.port"
+import type { ImportListStore } from "@inventory/catalog-domain/Import/ImportListStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { StageUploadShape } from "@inventory/catalog-domain/Import/StageUpload.port"
 import { StageUpload } from "@inventory/catalog-domain/Import/StageUpload.port"
@@ -282,7 +283,8 @@ type MemoryHost<A, E, R, E2, R2> = {
     | ImportResultStore
     | TakeBackPreviewStore
     | SuggestionStore
-    | Context.Service.Identifier<typeof Suggester>,
+    | Context.Service.Identifier<typeof Suggester>
+    | ImportListStore,
     E2,
     R2
   >

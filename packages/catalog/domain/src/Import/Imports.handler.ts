@@ -32,13 +32,7 @@ import * as Meter from "@beep/observability/Meter"
 import * as Span from "@beep/observability/Span"
 
 import { ConfirmRequest, rowId } from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  ImportView,
-  OpenImports,
-  PastImports,
-  openImportsShown,
-  pastImportsShown
-} from "@inventory/catalog-contract/Import/Import.read"
+import { ImportView, OpenImports, openImportsShown } from "@inventory/catalog-contract/Import/Import.read"
 import {
   AcceptsTakenBack,
   AlreadyImported,
@@ -59,7 +53,6 @@ import type {
 } from "@inventory/catalog-contract/Import/Press.payload"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { CatalogStamp, stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
-import type { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import type { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
@@ -1300,17 +1293,6 @@ export const importsEndpoints = Effect.gen(function* () {
     return OpenImports.make({ views, older: Math.max(0, total - views.length) })
   })
 
-  const past = Effect.fn("imports.past")(function* (): Effect.fn.Return<PastImports, StorageUnavailable, CurrentActor> {
-    const actor = yield* CurrentActor
-    const { imports: listed, total } = yield* imports.listPast(
-      PastImportListQuery.make({
-        organizationId: actor.organizationId,
-        limit: O.some(pastImportsShown)
-      })
-    )
-    return PastImports.make({ imports: listed, older: Math.max(0, total - listed.length) })
-  })
-
   const confirmed = Effect.fn("imports.confirmed")(function* (): Effect.fn.Return<
     ReadonlyArray<PastImport>,
     StorageUnavailable,
@@ -1321,15 +1303,6 @@ export const importsEndpoints = Effect.gen(function* () {
       PastImportListQuery.make({ organizationId: actor.organizationId, limit: O.none() })
     )
     return list.imports
-  })
-
-  const changes = Effect.fn("imports.changes")(function* (): Effect.fn.Return<
-    ReadonlyArray<ChangeRecord>,
-    StorageUnavailable,
-    CurrentActor
-  > {
-    const actor = yield* CurrentActor
-    return yield* imports.changes(actor.organizationId)
   })
 
   // The model's `NotPermitted`: the role check passed here, and the model read the person's role since it changed.
@@ -1723,9 +1696,7 @@ export const importsEndpoints = Effect.gen(function* () {
     get,
     table,
     open,
-    past,
     confirmed,
-    changes,
     commit,
     takeBack,
     reopen,

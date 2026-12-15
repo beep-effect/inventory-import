@@ -25,7 +25,7 @@ import { Identity } from "@inventory/kernel/Identity"
 import { ViewRequest } from "./Assistant/View.payload.ts"
 import { ViewOutcome } from "./Assistant/View.read.ts"
 import { ConfirmRequest } from "./Import/Decision.payload.ts"
-import { ImportView, OpenImports, PastImports } from "./Import/Import.read.ts"
+import { ImportView, OpenImports } from "./Import/Import.read.ts"
 import {
   CommitRejection,
   DraftBusy,
@@ -37,7 +37,6 @@ import {
   UploadRejection
 } from "./Import/Import.rejection.ts"
 import { DownloadRequest, RemoveRequest, ReviewDownloadRequest, TakeBackRequest } from "./Import/Press.payload.ts"
-import { ChangeRecord } from "./Import/values/ChangeRecord.value.ts"
 import { PastImport } from "./Import/values/PastImport.value.ts"
 import { ItemEdit } from "./Item/Item.read.ts"
 import { ItemQuery } from "./Item/values/ItemQuery.value.ts"
@@ -76,29 +75,11 @@ export class ImportsApi extends HttpApiGroup.make("imports")
         "Every import that is still open, each as its own file, so a person who loaded two files (a .csv and an .xlsx of the same list) can continue either or remove either. The newest are sent in full; `older` counts the rest. Any member may read it."
       ),
     // literal-case: HttpApi accessor name
-    HttpApiEndpoint.get("past", "/past", { success: PastImports })
-      .annotate(OpenApi.Summary, "The imports that were confirmed")
-      .annotate(
-        OpenApi.Description,
-        "The newest confirmed imports and a count of older imports, last confirmed first, so a person can open its result again: what it imported, the rows it left out and the take-back. Counts are read from the stored items. Any member may read it."
-      ),
-    // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("confirmed", "/confirmed", {
       success: PastImport.annotateKey({ description: "One import confirmed at least once" })
         .pipe(S.Opaque<PastImport>(), S.Array)
         .annotate({ description: "Every confirmed import of this organization, last confirmed first" })
     }).annotate(OpenApi.Summary, "The complete confirmed-import history for Activity"),
-    // literal-case: HttpApi accessor name
-    HttpApiEndpoint.get("changes", "/changes", {
-      success: S.Array(ChangeRecord).annotate({
-        description: "Every value the organization's imports wrote that differs from its file, newest first"
-      })
-    })
-      .annotate(OpenApi.Summary, "Every value an import wrote that differs from its file")
-      .annotate(
-        OpenApi.Description,
-        "Every changed value the organization's imports wrote, newest first: what the file said, what was stored, and who decided it. Any member may read it."
-      ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.post("beginUpload", "/uploads", {
       payload: UploadStart,

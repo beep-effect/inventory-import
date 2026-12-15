@@ -228,15 +228,15 @@ export declare namespace OpenImports {
 export const pastImportsShown = 50
 
 /**
- * The organization's confirmed imports, newest first
+ * The organization's confirmed imports, newest first, and how many older ones were left out
  *
  * **Details**
  *
- * The organization's confirmed imports, newest first, and how many older ones were left out.
+ * What the catalog model's `PastImports` query answers: the newest confirmed imports and a count of the rest.
  *
  * @category models
  */
-export class PastImports extends S.Opaque<PastImports, { readonly brand: unique symbol }>()(
+export class PastImportList extends S.Opaque<PastImportList, { readonly brand: unique symbol }>()(
   S.Struct({
     imports: S.Array(PastImport)
       .check(S.isMaxLength(pastImportsShown))
@@ -244,13 +244,17 @@ export class PastImports extends S.Opaque<PastImports, { readonly brand: unique 
         description: `The confirmed imports, last confirmed first, at most ${pastImportsShown}`
       }),
     older: S.Natural.annotateKey({ description: "How many more there are, older than those listed. Zero when all are" })
-  }).pipe($I.annotate("PastImports", { description: "The organization's confirmed imports, newest first" }))
+  }).pipe(
+    $I.annotate("PastImportList", {
+      description: "The organization's confirmed imports, newest first, and how many older ones were left out"
+    })
+  )
 ) {
   static readonly decodeEffect = S.decodeEffect(this)
 }
-export declare namespace PastImports {
+export declare namespace PastImportList {
   /**
-   * `PastImports` on the wire.
+   * `PastImportList` on the wire.
    *
    * @category models
    */

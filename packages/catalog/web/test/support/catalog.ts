@@ -81,7 +81,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { unsafeAssert } from "@beep/unsafe-assert"
 
 import { ItemChanged, ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
-import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportView, PastImportList } from "@inventory/catalog-contract/Import/Import.read"
 import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
@@ -128,9 +128,7 @@ export const catalogClientWith = (endpoints: EndpointStandIns): CatalogApiClient
     {
       imports: {
         open: unused,
-        past: unused,
         confirmed: unused,
-        changes: unused,
         beginUpload: unused,
         putChunk: unused,
         finishUpload: unused,
@@ -153,21 +151,28 @@ export const catalogClientWith = (endpoints: EndpointStandIns): CatalogApiClient
   )
 }
 
-/** What the Items page asks the catalog's model, and the import's status a confirm or a take-back follows. */
+/**
+ * What the Items page asks the catalog's model, the import's status a confirm or a take-back follows, and the lists of
+ * confirmed imports and of the values imports wrote.
+ */
 type ItemsReads = {
   readonly page: MemberClient["ItemsPage"]
   readonly facets: MemberClient["ItemFacets"]
   readonly status: MemberClient["ImportStatus"]["watch"]
+  readonly past: MemberClient["PastImports"]
+  readonly changes: MemberClient["ImportChanges"]
 }
 
 /**
  * The reads of a model no test asked anything of: the page dies as never provided, the filters offer what an empty
- * organization has, and an import's status never says anything.
+ * organization has, an import's status never says anything, and no import was confirmed or changed a value.
  */
 export const itemsModelStart: ItemsReads = {
   page: () => Effect.die(Invariant.make({ message: "The test asked ItemsPage, which it did not provide" })),
   facets: () => Effect.succeed(emptyFacets),
-  status: () => Stream.never
+  status: () => Stream.never,
+  past: () => Effect.succeed(PastImportList.make({ imports: [], older: 0 })),
+  changes: () => Effect.succeed([])
 }
 
 /** The member the stand-in model's client is signed in as. */
@@ -180,8 +185,8 @@ const modelOwner = Member.make({
 })
 
 /**
- * A member client of the catalog's model that answers the Items page's two reads and the import status a confirm or a
- * take-back follows with `reads`; every other read and command is the model's own, over an empty import.
+ * A member client of the catalog's model that answers the Items page's two reads, the two lists of imports and the
+ * import status a confirm or a take-back follows with `reads`; every other read and command is the model's own, over an empty import.
  */
 export const itemsModelWith = Effect.fnUntraced(function* (
   reads: ItemsReads
@@ -192,6 +197,8 @@ export const itemsModelWith = Effect.fnUntraced(function* (
     ...member,
     ItemsPage: reads.page,
     ItemFacets: reads.facets,
+    PastImports: reads.past,
+    ImportChanges: reads.changes,
     ImportStatus: { ...member.ImportStatus, watch: reads.status }
   }
   return client

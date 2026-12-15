@@ -290,7 +290,7 @@ export const variantsText: {
  * A value from the file as the person can tell it apart: "empty" for nothing, and quotation marks around a value
  * with spaces at its ends, because `Foot ` beside `Foot` otherwise reads as no change at all.
  *
- * @category getters
+ * @category formatting
  */
 export const spellingOf = (from: string): string =>
   Str.isEmpty(from) ? "empty" : from !== ReviewText.comparison(from) ? `“${from}”` : from

@@ -24,7 +24,7 @@ export const cellTextMax = 32767
  *
  * A value the person typed, as text: at most a spreadsheet cell's 32,767 characters.
  *
- * `CellText` as it is stored.
+ *
  *
  * @category models
  */

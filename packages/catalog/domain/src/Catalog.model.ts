@@ -72,7 +72,10 @@ import { MyStepUnder, MyStepUnderLive } from "./Draft/MyStepUnder.query.ts"
 import { MySteps, MyStepsLive } from "./Draft/MySteps.query.ts"
 import { Group } from "./Group/Group.aggregate.ts"
 import { Import } from "./Import/Import.aggregate.ts"
+import { ImportChanges, ImportChangesLive } from "./Import/ImportChanges.query.ts"
+import type { ImportListStore } from "./Import/ImportListStore.port.ts"
 import { ImportStatus, ImportStatusLive } from "./Import/ImportStatus.view.ts"
+import { PastImports, PastImportsLive } from "./Import/PastImports.query.ts"
 import { TakeBackPreview, TakeBackPreviewLive } from "./Import/TakeBackPreview.query.ts"
 import type { TakeBackPreviewStore } from "./Import/TakeBackPreviewStore.port.ts"
 import { CreateItems, CreateItemsLive } from "./Item/CreateItems.saga.ts"
@@ -131,7 +134,9 @@ export class Catalog extends Domain.Model(
       TakeBackPreview,
       ItemsPage,
       ItemFacets,
-      ItemsBySku
+      ItemsBySku,
+      PastImports,
+      ImportChanges
     ],
     relations: {
       ARowBelongsToItsImportsOrganization: Domain.Relation({
@@ -187,10 +192,11 @@ export class Catalog extends Domain.Model(
  * what each confirm and take-back did, which `ImportBatches` writes (`ImportBatchStore`) and the Result step's two
  * queries read (`ImportResultStore`), and what a take-back would do now, which `TakeBackPreview` reads
  * (`TakeBackPreviewStore`), and the Items page's reads of the rows `ItemRows` writes, which `ItemsPage`, `ItemFacets`
- * and `ItemsBySku` ask (`ItemPages`), and what a suggestion pass calls: where suggestions are kept (`SuggestionStore`),
- * the model that suggests (`Suggester`) and the day's allowance of calls (`CallAllowance`), the last two declared as
- * external systems. A host gives these; the model gives the rest (its aggregates, views and streams)
- * itself.
+ * and `ItemsBySku` ask (`ItemPages`), the lists of confirmed imports and of the values imports wrote, which
+ * `PastImports` and `ImportChanges` read (`ImportListStore`), and what a suggestion pass calls: where suggestions are
+ * kept (`SuggestionStore`), the model that suggests (`Suggester`) and the day's allowance of calls (`CallAllowance`),
+ * the last two declared as external systems. A host gives these; the model gives the rest (its aggregates, views and
+ * streams) itself.
  * The HTTP handlers that stay have their own ports, `CatalogPorts` in `Catalog.ports.ts`, checked by `handlersOf`.
  *
  * @category services
@@ -205,6 +211,7 @@ export type CatalogModelPorts =
   | ImportResultStore
   | TakeBackPreviewStore
   | ItemPages
+  | ImportListStore
   | SuggestionStore
   | Context.Service.Identifier<typeof Suggester>
   | Context.Service.Identifier<typeof CallAllowance>
@@ -255,6 +262,8 @@ export const CatalogHandlers: Layer.Layer<CatalogHandled, never, CatalogModelPor
     ItemsPageLive,
     ItemFacetsLive,
     ItemsBySkuLive,
+    PastImportsLive,
+    ImportChangesLive,
     CreateItemsLive,
     WriteOnConfirmLive,
     TakeBackItemsLive,

@@ -110,7 +110,7 @@ export const sameColumnPlan: {
  * // => ["note"]
  * ```
  *
- * @category getters
+ * @category constructors
  */
 export function planColumns(input: {
   readonly columns: ReadonlyArray<SizedColumnInput>
