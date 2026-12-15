@@ -56,11 +56,11 @@ interface ReviewFields {
 interface RecordedFields extends ReviewFields {
   readonly organizationId: OrganizationId.Encoded
   readonly item: WorkItemRef.Encoded
-  readonly versions: readonly [Version.Encoded, ...Version.Encoded[]]
+  readonly versions: readonly [Version.Encoded, ...ReadonlyArray<Version.Encoded>]
 }
 
 /**
- * The first submission supplies the key before any ruling has published a version.
+ * No version accepted yet.
  *
  * @category models
  */
@@ -87,7 +87,7 @@ export declare namespace Unpublished {
 }
 
 /**
- * At least one proposal has been accepted.
+ * A step with accepted history.
  *
  * @category models
  */
@@ -107,7 +107,7 @@ export declare namespace Published {
 }
 
 /**
- * The history remains available to reviewers after the final ruling.
+ * No later command can change this step.
  *
  * @category models
  */
@@ -129,7 +129,7 @@ export declare namespace Withdrawn {
 }
 
 /**
- * The review and publication state of one step in one organization.
+ * One step throughout its publication history.
  *
  * @category models
  */

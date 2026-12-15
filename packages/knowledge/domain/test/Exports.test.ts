@@ -15,8 +15,9 @@ import * as Tuple from "effect/Tuple"
 
 import manifest from "../package.json" with { type: "json" }
 
-it.effect("1. opens each declared public domain kind and keeps implementation files private", () =>
-  Effect.gen(function* () {
+it.effect(
+  "1. opens each declared public domain kind and keeps implementation files private",
+  Effect.fnUntraced(function* () {
     const publicKinds = [
       "aggregate",
       "api",
@@ -44,5 +45,5 @@ it.effect("1. opens each declared public domain kind and keeps implementation fi
     })
     expect(manifest.exports).not.toHaveProperty(["./*.query"])
     expect(manifest.exports).not.toHaveProperty(["./*.projection"])
-  }).pipe(Effect.provide(NodeFileSystem.layer))
+  }, Effect.provide(NodeFileSystem.layer))
 )

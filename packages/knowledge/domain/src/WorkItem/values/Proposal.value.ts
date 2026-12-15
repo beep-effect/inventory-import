@@ -66,7 +66,7 @@ export declare namespace Proposal {
     readonly reason: Reason.Encoded
     readonly validFrom: string
     readonly correction?: Correction.Encoded
-    readonly support: readonly [EvidenceRef.Encoded, ...EvidenceRef.Encoded[]]
+    readonly support: readonly [EvidenceRef.Encoded, ...ReadonlyArray<EvidenceRef.Encoded>]
     readonly probes: ReadonlyArray<ProbeResult.Encoded>
     readonly proposer: Proposer.Encoded
     readonly head: Revision.Encoded

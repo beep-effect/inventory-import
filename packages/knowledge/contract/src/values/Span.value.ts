@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
 import * as Iterable from "effect/Iterable"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -21,14 +22,18 @@ export class Span extends S.Opaque<Span, { readonly brand: unique symbol }>()(
     start: S.Natural.annotateKey({ description: "First included offset." }),
     end: S.Natural.annotateKey({ description: "First excluded offset." })
   })
-    .check(S.makeFilter(({ start, end }) => end > start || "The end must follow the start."))
+    .check(S.makeFilter(({ start, end }) => end > start, { expected: "a span ending after its start" }))
     .pipe($I.annotate("Span", { description: "A half-open evidence range measured in lines or Unicode code points." }))
 ) {
   /** Count positions in the same units as the evidence reader.
    * @category utilities
    */
-  static readonly lengthOf = (text: string, unit: Span["unit"]): number =>
+  static readonly lengthOf: {
+    (text: string, unit: Span["unit"]): number
+    (unit: Span["unit"]): (text: string) => number
+  } = dual(2, (text: string, unit: Span["unit"]): number =>
     unit === "CodePoint" ? Iterable.size(text) : Iterable.size(Str.linesIterator(text))
+  )
 }
 export declare namespace Span {
   /**

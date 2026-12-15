@@ -47,8 +47,9 @@ import { Withdrawal } from "../src/WorkItem/values/Withdrawal.value.ts"
 const item = "goals/ui-grammar#12"
 const instant = "2026-12-02T12:00:00.000Z"
 
-it.effect("2. identifies a numbered step of a goal", () =>
-  Effect.gen(function* () {
+it.effect(
+  "2. identifies a numbered step of a goal",
+  Effect.fnUntraced(function* () {
     const decode = S.decodeUnknownEffect(WorkItemRef)
     expect(yield* decode(item)).toBe(item)
     for (const invalid of ["T-17", "goals/ui-grammar", "goals/ui-grammar#0"]) {
@@ -57,8 +58,9 @@ it.effect("2. identifies a numbered step of a goal", () =>
   })
 )
 
-it.effect("3. requires support and keeps claims open ended with only two claimable states", () =>
-  Effect.gen(function* () {
+it.effect(
+  "3. requires support and keeps claims open ended with only two claimable states",
+  Effect.fnUntraced(function* () {
     const decode = Proposal.decodeUnknownEffect
     const claim = {
       proposalId: "p1",
@@ -87,8 +89,9 @@ it.effect("3. requires support and keeps claims open ended with only two claimab
   })
 )
 
-it.effect("4. admits at most 2,000 characters in a review note", () =>
-  Effect.gen(function* () {
+it.effect(
+  "4. admits at most 2,000 characters in a review note",
+  Effect.fnUntraced(function* () {
     const decode = S.decodeUnknownEffect(Note)
     yield* decode(Str.repeat("a", 2000))
     yield* decode(Str.repeat("😀", 2000))
@@ -96,10 +99,12 @@ it.effect("4. admits at most 2,000 characters in a review note", () =>
   })
 )
 
-it.effect("5. counts Unicode code points and requires a forward span", () =>
-  Effect.gen(function* () {
+it.effect(
+  "5. counts Unicode code points and requires a forward span",
+  Effect.fnUntraced(function* () {
     const end = Span.lengthOf("A😀B", "CodePoint")
     expect(end).toBe(3)
+    expect(Span.lengthOf("Line")("one\ntwo")).toBe(2)
     const decode = S.decodeUnknownEffect(Span)
     yield* decode({ unit: "CodePoint", start: 0, end })
     for (const start of [3, 4]) {
@@ -108,8 +113,9 @@ it.effect("5. counts Unicode code points and requires a forward span", () =>
   })
 )
 
-it.effect("6. generates and round-trips the public values and refuses unknown reasons", () =>
-  Effect.gen(function* () {
+it.effect(
+  "6. generates and round-trips the public values and refuses unknown reasons",
+  Effect.fnUntraced(function* () {
     yield* Effect.flip(S.decodeUnknownEffect(S.fromJsonString(Reason))('{"_tag":"SomethingElse"}'))
     expect(Unpublished.make({}).head).toBe(0)
     const schemas = [
@@ -153,8 +159,9 @@ it.effect("6. generates and round-trips the public values and refuses unknown re
   })
 )
 
-it.effect("7. requires both valid time and knowledge time on each historical read", () =>
-  Effect.gen(function* () {
+it.effect(
+  "7. requires both valid time and knowledge time on each historical read",
+  Effect.fnUntraced(function* () {
     for (const schema of [GetWorkItemInput, ListOpenBlockersInput, GetPulseInput]) {
       const fields = schema === GetWorkItemInput ? { item } : {}
       const decode = S.decodeUnknownEffect(schema)

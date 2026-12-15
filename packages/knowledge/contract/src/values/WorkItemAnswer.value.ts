@@ -61,7 +61,7 @@ export declare namespace WorkItemAnswer {
       readonly validFrom: string
       readonly recordedAt: string
       readonly correction?: Correction.Encoded
-      readonly pointers: readonly [Pointer.Encoded, ...Pointer.Encoded[]]
+      readonly pointers: readonly [Pointer.Encoded, ...ReadonlyArray<Pointer.Encoded>]
       readonly sentence: string
     }
   }
