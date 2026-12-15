@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import type { AbortSignal as WorkerSignal, ArtifactsRepo, Fetcher, WorkerLoader } from "@cloudflare/workers-types"
+import type { ArtifactsRepo, Fetcher, WorkerLoader, AbortSignal as WorkerSignal } from "@cloudflare/workers-types"
 
 import { HistoryUnavailable } from "../AppHistory.schema.ts"
 import type { SandboxExecutor } from "../AppLoader.service.ts"
