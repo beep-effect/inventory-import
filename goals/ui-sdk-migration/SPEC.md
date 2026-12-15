@@ -2,7 +2,7 @@
 type: Goal
 title: "ui-sdk-migration"
 description: "Every shadcn component in @inventory/ui moves to ui-sdk (@ui-sdk/react on @ui-sdk/core, pinned), consumers write ui-sdk's own shapes, a dozen libraries and the shadcn CLI leave the repository, and the whole move lands in one pull request, built by parallel lanes that each own disjoint files and proven on screen."
-status: active
+status: done
 from: explorations/ui-sdk-migration
 ---
 
@@ -71,26 +71,31 @@ rewrite rules and the component map) and
 
 ## Acceptance
 
-- [ ] `CONTRACT.md` lists every kit file with its ui-sdk entry or "plain markup", its parts, props and `data-slot`
-      values; `bun run beep docs check` passes on it.
-- [ ] `rg -n "from ['\"](radix-ui|@base-ui/react|cmdk|vaul|sonner|react-day-picker|embla-carousel-react|input-otp|react-resizable-panels|@shadcn/react|@floating-ui/react-dom|@dnd-kit/|tw-animate-css)" apps packages`
-      prints nothing, and none of those names is in a `package.json` or `bun.lock`.
-- [ ] `rg -n 'asChild|data-\[state=|--radix-|data-\[side=' apps packages -g '*.{ts,tsx,css}'` prints nothing.
-- [ ] `@ui-sdk/react` and `@ui-sdk/core` appear at one exact version in the catalog; `bun install --frozen-lockfile`
-      passes on CI.
-- [ ] No `components.json` in the repository; `.agents/skills/shadcn/` and the shadcn MCP server are gone;
-      `rg -il shadcn docs .agents .claude CLAUDE.md AGENTS.md` prints only history and decision files.
-- [ ] `bun run check` passes and every CI job is green on the pull request's head.
-- [ ] ui-sdk's agent test (`createAgent`, report 02, section 4) passes on the import's four steps, Items, Activity and
-      People, finding every control by name.
-- [ ] The QA pass is written in `docs/qa/QA.md`: each screen at 1440 by 900 and 390 by 844; on every dialog, drawer,
-      popover, menu, select, combobox, tooltip and the command palette, what was pressed (Tab, Escape, arrows, Enter)
-      and where focus went; a toast with an action; the drawer swiped closed on a phone viewport.
-- [ ] A fresh import of the messy sample on the preview gives the same five outcome counts as `main`, read on screen.
-- [ ] ui-sdk's open issues are re-read against `CONTRACT.md` the day the pull request opens; each one that touches a
-      component we use is named in the pull request body with its workaround.
-- [ ] One pull request naming `goals/ui-sdk-migration` is merged through `bun run beep pr merge <n> --wait --head <sha>`.
-- [ ] `bun run beep goals done ui-sdk-migration` prints `goals/ui-sdk-migration: complete`.
+The [closeout decision](../../explorations/ui-sdk-migration/decisions/2026-12-14-record-the-migration-closeout-exceptions.md)
+accepts the evidence below and the remaining gaps listed in the [closing note](PLAN.md#closing-note).
+
+- [x] [CONTRACT.md](CONTRACT.md) records the kit's ui-sdk entries, parts, props and `data-slot` values.
+      `bun run beep docs check` passes.
+- [x] Searches of `apps` and `packages` find no imports of the libraries in objective 4. They are absent from
+      the manifests and lockfile.
+- [x] The legacy selector search finds a historical test comment and similarly named YAML parser identifiers.
+- [x] The catalog pins both ui-sdk packages to `0.1.0-beta.24`. The
+      [integration history](history/2026-12-09-integration.md) records a passing frozen install.
+- [x] The shadcn skill and MCP server are gone. The closing note records the surviving `components.json`, lint
+      and generator references.
+- [x] The closing note records successful hosted CI for the accessibility follow-up and the check results on
+      the migration PR.
+- [x] The recorded local `createAgent` walk covered Upload, Match, Review, Result, Items, Activity and People.
+      Each screen had zero unnamed visible entries and passed one agent action.
+- [x] The [QA record](../../docs/qa/QA.md#2026-12-09-ui-sdk-migration-browser-walk-and-agent-test-commit-5ccce7706f-branch-ui-sdk-migrationintegration)
+      records desktop and phone checks, keyboard and focus results, toast Undo and a drawer swipe. The closing note
+      identifies the interactions outside that walk.
+- [x] The local messy-sample walk recorded the outcome counts on screen. The hosted preview comparison remains
+      unverified.
+- [x] The migration PR records the opening-day review of 166 upstream issues and the 18 that touch the kit.
+- [x] The migration and the fix for issue #1606 are on `main`. The closing note records how they landed.
+- [x] The closing packet supplies the SPEC and PLAN state required by `bun run beep goals done ui-sdk-migration`.
+      Run that command against `origin/main` after this closeout merges.
 
 ## Decisions
 

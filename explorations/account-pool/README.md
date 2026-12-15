@@ -4,7 +4,7 @@ title: An account pool for every machine
 description: How each Claude plan, Console credit pool and ChatGPT plan becomes its own signed-in T3 Code instance on every machine, with a spent thread moved to the next account.
 status: graduated
 stage: graduated
-next: Nothing here; the goal account-pool is being built.
+next: The account pool is built. Agent routing awaits a separate implementation launch.
 ---
 
 # An account pool for every machine
@@ -33,7 +33,7 @@ Each Claude plan and credit pool is [also a command](decisions/2026-12-09-each-c
 A spent pool [waits for the earliest reset](decisions/2026-12-09-a-spent-pool-waits-for-the-earliest-reset.md).
 Benjamin [approved the brief](decisions/2026-12-09-the-account-pool-brief-matches.md).
 
-The goal is [account-pool](../../goals/account-pool/SPEC.md).
+The [account pool](../../goals/account-pool/SPEC.md) is built. [Agent routing](../../goals/agent-routing/SPEC.md) governs new launches once implemented.
 
 ## Trail
 

@@ -8,7 +8,8 @@
  * Must not break: only the machine the role's holder runs on tells, so one red job reaches its owner once however
  * many machines run the timer; this machine's name is the one `ThreadStart` starts threads on. The owner is found by `routeOf`, the rule `orchestrator route` and the sweep use, and
  * reached by `ThreadSend`, the send the sweep's delivery uses: there is one way to reach an owner. A pass makes one
- * GraphQL query, reads the quota (no call) and at most `TELL_LOG_READS` logs.
+ * GraphQL query, reads the quota (no call) and at most `TELL_LOG_READS` logs, and for each log whose refusal names no
+ * file, that job's annotations: one more call.
  *
  * @packageDocumentation
  */
@@ -26,8 +27,17 @@ import type { RoleRecord } from "./Role.schema.ts"
 import { RoleStore } from "./RoleStore.service.ts"
 import { routeOf } from "./Route.rules.ts"
 import { ownerWords } from "./Sweep.rules.ts"
-import { newJobs, reachedThreads, readsAllowed, recordAfter, tellMessage, toldJobOf } from "./Tell.rules.ts"
-import type { FailedJob, TellPull, ToldJob } from "./Tell.schema.ts"
+import {
+  namesNoPlace,
+  newJobs,
+  reachedThreads,
+  readsAllowed,
+  recordAfter,
+  refusalLines,
+  tellMessage,
+  toldJobOf
+} from "./Tell.rules.ts"
+import type { FailedJob, JobAnnotation, TellPull, ToldJob } from "./Tell.schema.ts"
 import { OrchestratorTell, TellDelivery } from "./Tell.schema.ts"
 import { TellGitHub } from "./TellGitHub.service.ts"
 import { ThreadSend } from "./ThreadSend.service.ts"
@@ -37,18 +47,19 @@ import { ThreadPost } from "./Wake.schema.ts"
 
 /**
  * One job's log read and cut; a log that cannot be read is none, never a failure of the pass: the job is neither told
- * nor recorded, so a later pass within the window reads it again.
+ * nor recorded, so a later pass within the window reads it again. When the cut names no file, the job's annotations
+ * are read for the files; annotations that cannot be read add nothing.
  */
 const toldJob = Effect.fn("Orchestrator.toldJob")(function* (
   job: FailedJob
 ): Effect.fn.Return<O.Option<ToldJob>, never, TellGitHub> {
   const github = yield* TellGitHub
-  return yield* github.jobLog(job.jobId).pipe(
-    Effect.match({
-      onFailure: () => O.none(),
-      onSuccess: (log) => O.some(toldJobOf({ job, log }))
-    })
-  )
+  const log = yield* Effect.option(github.jobLog(job.jobId))
+  if (O.isNone(log)) return O.none()
+  const annotations = namesNoPlace(refusalLines(log.value))
+    ? yield* github.jobAnnotations(job.jobId).pipe(Effect.orElseSucceed(() => A.empty<JobAnnotation>()))
+    : A.empty<JobAnnotation>()
+  return O.some(toldJobOf({ job, log: log.value, annotations }))
 })
 
 /** The messages about one pull request's new red jobs: one to each thread its route finds, or that none was found. */

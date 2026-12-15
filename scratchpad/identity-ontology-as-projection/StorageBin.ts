@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { aboutClass, aboutProperty } from "./StockVocabulary.ts"
 import { $I } from "./internal/identity.ts"
 
 export const Units = S.Natural.pipe($I.annotate("Units", { description: "A whole number of units, including zero" }))
@@ -18,9 +19,15 @@ export declare namespace Units {
   export type Encoded = number
 }
 
+const StorageBinId = S.NonEmptyString.pipe(
+  $I.annotate("StorageBinId", { description: "The key of a storage bin", ...aboutClass("stock:Shelf") })
+)
+
 const count = {
-  shelf: S.NonEmptyString.pipe(S.annotateKey({ description: "The shelf being counted" })),
-  units: Units.pipe(S.annotateKey({ description: "Units on the shelf at the latest count" }))
+  shelf: StorageBinId.pipe(S.annotateKey({ description: "The shelf being counted" })),
+  units: Units.pipe(
+    S.annotateKey({ description: "Units on the shelf at the latest count", ...aboutProperty("stock:unitsOnHand") })
+  )
 }
 
 export class ShelfCounted extends Domain.Event(
@@ -35,8 +42,8 @@ export class CountShelf extends Domain.Command(
   $I.named("CountShelf", { description: "Record the current count for one shelf" })
 ) {}
 
-export class Shelf extends Domain.Aggregate(
-  "Shelf",
+export class StorageBin extends Domain.Aggregate(
+  "StorageBin",
   {
     id: count.shelf,
     state: S.OptionFromNullOr(Units),
@@ -50,5 +57,5 @@ export class Shelf extends Domain.Aggregate(
       ShelfCounted: (_, event) => O.some(event.units)
     }
   },
-  $I.named("Shelf", { description: "A storage location whose stock can be counted" })
+  $I.named("StorageBin", { description: "A storage location whose stock can be counted" })
 ) {}
