@@ -144,11 +144,7 @@ export const ItemsBeforeTheModelD1: Layer.Layer<ItemsBeforeTheModel, never, D1Cl
       Result: heldItemRows.created,
       execute: () =>
         query((db) =>
-          db
-            .select(createdColumns)
-            .from(itemRow)
-            .where(seededAndGone)
-            .orderBy(itemRow.organizationId, itemRow.item)
+          db.select(createdColumns).from(itemRow).where(seededAndGone).orderBy(itemRow.organizationId, itemRow.item)
         )
     })
 

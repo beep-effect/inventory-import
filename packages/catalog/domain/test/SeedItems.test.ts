@@ -147,9 +147,7 @@ const hosted = Effect.fn("test.hosted")(function* (
     // The seed's copies, as `ItemRows` wrote them, of the items the records lost.
     seededGone: Effect.gen(function* () {
       const gone = yield* Ref.get(lost)
-      const held = yield* Effect.forEach(listed, ([organizationId]) =>
-        heldItems.ofImport({ organizationId, importId })
-      )
+      const held = yield* Effect.forEach(listed, ([organizationId]) => heldItems.ofImport({ organizationId, importId }))
       return A.filter(
         A.flatMap(held, (one) => one.created),
         (row) => HashSet.has(gone, row.item)
@@ -162,10 +160,7 @@ const hosted = Effect.fn("test.hosted")(function* (
     Context.add(ItemPages, Context.get(rows, ItemPages)),
     Context.add(HeldItems, heldItems)
   )
-  const quiet = Effect.yieldNow.pipe(
-    Effect.andThen(memory.control.idle),
-    Effect.repeat({ until: (idle) => idle })
-  )
+  const quiet = Effect.yieldNow.pipe(Effect.andThen(memory.control.idle), Effect.repeat({ until: (idle) => idle }))
   const unstore = (instance: string): Effect.Effect<void> => Ref.update(lost, HashSet.add(instance))
   return { context, quiet, unstore }
 })

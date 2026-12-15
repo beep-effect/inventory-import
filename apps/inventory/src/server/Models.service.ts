@@ -365,7 +365,8 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
    * pair, which a request Effect's web adapter does not give it. The Match step waits on one, so its column selects
    * and its Review button stay disabled under plain Vite; an import's Match and Review are run under `bun run dev`.
    */
-  static readonly inMemoryOn = <A, E, R, E2, R2>(host: MemoryHost<A, E, R, E2, R2>) => Models.overHosted().pipe(Layer.provide(Models.hostedInMemory(host)))
+  static readonly inMemoryOn = <A, E, R, E2, R2>(host: MemoryHost<A, E, R, E2, R2>) =>
+    Models.overHosted().pipe(Layer.provide(Models.hostedInMemory(host)))
 
   /**
    * The models `inMemoryOn` hosts, on a memory host `platform` and the catalog's `catalogStores`: the model Worker's own
@@ -819,37 +820,34 @@ export const ImportCommandsOverCatalog = Layer.effect(
     // Whether an import the model holds is still writing one of `items`, which `ItemRows` holds no row of: a confirm
     // that would replace one is refused until it is written. An item stored before the model is of no import it holds.
     // decision: 2026-12-15-a-confirm-waits-for-the-items-still-being-written
-    const stillWriting = Effect.fnUntraced(
-      function* ({
-        organizationId,
-        items,
-        headers
-      }: {
-        readonly organizationId: Member["organizationId"]
-        readonly items: ReadonlyArray<ItemInstance>
-        readonly headers: Headers.Headers
-      }): Effect.fn.Return<boolean, StorageUnavailable, Scope.Scope> {
-        const origins = yield* itemOrigins.heldImports({ organizationId, items })
-        if (A.isReadonlyArrayEmpty(origins)) return false
-        const member = yield* models.catalogMember
-        const states = yield* Effect.forEach(
-          A.dedupe(A.map(origins, (origin) => origin.importId)),
-          (importId) =>
-            member.ImportStatus.get(importId, { headers, atLeast: [] }).pipe(
-              Effect.map(O.fromNullOr),
-              // An import the person cannot read is not one this confirm waits for.
-              Effect.catchIf(
-                NotFoundOrNotPermitted.is,
-                () => Effect.succeedNone,
-                workerFailed({ step: "ImportCommands.stillWriting", during: "Read" })
-              )
-            ),
-          { concurrency: 1 }
-        )
-        return A.some(A.getSomes(states), ImportState.itemsBeingWritten)
-      },
-      Effect.scoped
-    )
+    const stillWriting = Effect.fnUntraced(function* ({
+      organizationId,
+      items,
+      headers
+    }: {
+      readonly organizationId: Member["organizationId"]
+      readonly items: ReadonlyArray<ItemInstance>
+      readonly headers: Headers.Headers
+    }): Effect.fn.Return<boolean, StorageUnavailable, Scope.Scope> {
+      const origins = yield* itemOrigins.heldImports({ organizationId, items })
+      if (A.isReadonlyArrayEmpty(origins)) return false
+      const member = yield* models.catalogMember
+      const states = yield* Effect.forEach(
+        A.dedupe(A.map(origins, (origin) => origin.importId)),
+        (importId) =>
+          member.ImportStatus.get(importId, { headers, atLeast: [] }).pipe(
+            Effect.map(O.fromNullOr),
+            // An import the person cannot read is not one this confirm waits for.
+            Effect.catchIf(
+              NotFoundOrNotPermitted.is,
+              () => Effect.succeedNone,
+              workerFailed({ step: "ImportCommands.stillWriting", during: "Read" })
+            )
+          ),
+        { concurrency: 1 }
+      )
+      return A.some(A.getSomes(states), ImportState.itemsBeingWritten)
+    }, Effect.scoped)
 
     // The import as the model holds it now, for a bridge that compares it with D1; none if the model has no record or the read fails.
     const heldNow = Effect.fnUntraced(function* ({

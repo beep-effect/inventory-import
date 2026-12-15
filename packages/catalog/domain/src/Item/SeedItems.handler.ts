@@ -138,11 +138,9 @@ const seedOrSkip = Effect.fn("SeedItems.itemOrSkip")(function* (input: {
 // who confirmed its import. The id names the item and that version, so the same removal sent again is answered with
 // its first receipt, and a later copy of the same SKU (a new version) is never answered by it. An item changed since
 // is kept: the removal answers `Kept`, and the row stays until its own change is read.
-const repairOne = Effect.fn("SeedItems.repair")(function* (row: ItemRow): Effect.fn.Return<
-  boolean,
-  never,
-  Identifier<typeof Item>
-> {
+const repairOne = Effect.fn("SeedItems.repair")(function* (
+  row: ItemRow
+): Effect.fn.Return<boolean, never, Identifier<typeof Item>> {
   const commandId = `seed-repair/${row.item}/${row.version}`
   const instance = ItemInstanceId.decodeOption(row.item)
   if (O.isNone(instance)) {
@@ -166,7 +164,9 @@ const repairOne = Effect.fn("SeedItems.repair")(function* (row: ItemRow): Effect
       Effect.map((receipt) => RemoveItem.Outcome.is.Removed(receipt.reply.outcome)),
       // An editor in their own organization, on the item's own key: a refusal is logged, and the next run sends again.
       Effect.catch((error) =>
-        Effect.logWarning("The item seed could not remove a copy no stored record holds; the next run sends again").pipe(
+        Effect.logWarning(
+          "The item seed could not remove a copy no stored record holds; the next run sends again"
+        ).pipe(
           Effect.annotateLogs({
             "app.step": "SeedItems.repair",
             "domain.correlation_id": commandId,

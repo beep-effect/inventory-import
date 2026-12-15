@@ -250,7 +250,13 @@ layer(TypedApp)("an import of items", (it) => {
       const replaced = yield* client.imports
         .commit({
           params: { id: third.id },
-          payload: ConfirmRequest.make({ ...pressed(chosen), revision: chosen.revision, madeOn: {}, set: {}, clear: [] })
+          payload: ConfirmRequest.make({
+            ...pressed(chosen),
+            revision: chosen.revision,
+            madeOn: {},
+            set: {},
+            clear: []
+          })
         })
         .pipe(marcus)
       const replacedResultOption = replaced.result

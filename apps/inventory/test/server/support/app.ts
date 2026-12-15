@@ -227,10 +227,7 @@ export const ModelsSeeding = Layer.unwrap(
   Effect.clockWith((clock) => {
     const memory = InMemoryPlatform.make({ now: () => clock.currentTimeMillisUnsafe() })
     // Every delivery the seed queued has run: `ItemRows` has written each item it created.
-    const quiet = Effect.yieldNow.pipe(
-      Effect.andThen(memory.control.idle),
-      Effect.repeat({ until: (idle) => idle })
-    )
+    const quiet = Effect.yieldNow.pipe(Effect.andThen(memory.control.idle), Effect.repeat({ until: (idle) => idle }))
     const kept = Layer.effectDiscard(
       Effect.gen(function* () {
         const { catalog } = yield* HostedModels
