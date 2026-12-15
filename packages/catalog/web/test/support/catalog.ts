@@ -92,8 +92,8 @@ import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
-import { heldAisle } from "@inventory/catalog-domain/Item/ItemText.schema"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import type { CatalogApiClient, CatalogClientShape } from "@inventory/catalog-web/Catalog.runtime"
 import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog.runtime"
 import { withEdit } from "@inventory/catalog-web/Items/ItemEditor.rules"
@@ -280,9 +280,9 @@ export const itemOnTheModel = Effect.fn("test.itemOnTheModel")(function* (
     if (O.isNone(held) || held.value.id !== params.id) return yield* missing
     const edited = withEdit(held.value, payload)
     const text = yield* fieldsText(edited)
-    const { aisle } = yield* S.decodeEffect(S.Struct(heldAisle()))(R.getSomes({ aisle: edited.aisleLabel })).pipe(
-      Effect.orDie
-    )
+    const { aisle } = yield* S.decodeEffect(S.Struct({ aisle: ItemRow.fields.aisle }))(
+      R.getSomes({ aisle: edited.aisleLabel })
+    ).pipe(Effect.orDie)
     // Each send is its own command: a refused edit made on a revision is never answered as another one's receipt.
     const sent = yield* sends.pipe(Ref.getAndUpdate((n) => n + 1))
     yield* world.server
