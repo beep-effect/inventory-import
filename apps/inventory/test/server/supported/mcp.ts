@@ -94,6 +94,15 @@ export const JsonArray = S.Unknown.pipe(
   S.fromJsonString,
   withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
 )
+export type JsonArray = typeof JsonArray.Type
+export declare namespace JsonArray {
+  /**
+   * The JSON text carried by the MCP content block.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
 
 const item = {
   id: "369e5ca6-467f-4b1a-8715-15bfba120002",
