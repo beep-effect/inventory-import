@@ -35,7 +35,7 @@ import { CallAllowanceOverUsage } from "./CallAllowance.adapter.ts"
 import { CatalogHosted } from "./Catalog.host.ts"
 import type { HostedApis } from "./Model.route.ts"
 import { routeByModel } from "./Model.route.ts"
-import { CatalogServerSession, CatalogSession, UsageSession } from "./Session.layer.ts"
+import { CatalogSession, UsageSession } from "./Session.layer.ts"
 import { UsageHosted, usageServed } from "./Usage.host.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -67,11 +67,6 @@ export interface HostedModelsShape {
   readonly usage: Context.Context<Layer.Success<typeof usageModel> | Domain.ReceiptKey>
   /** The catalog's model, its session and its internals. */
   readonly catalog: Context.Context<Layer.Success<typeof catalogModel> | Domain.ReceiptKey>
-  /**
-   * The same catalog model behind the server Api's session (`CatalogServerSession`), which reads the agent the site's
-   * Worker names: what the server Api is resolved in, and what an in-process client of it is given.
-   */
-  readonly catalogServer: Context.Context<Layer.Success<typeof catalogModel> | Domain.ReceiptKey>
 }
 
 /**
@@ -126,12 +121,9 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4>(host: {
         Effect.provideContext(Context.merge(shared, allowance))
       )
       const catalog: HostedModelsShape["catalog"] = Context.merge(catalogBuilt, receipts)
-      // The built model, with the server Api's session in place of the member's: one model, two sessions.
-      const serverSession = yield* Layer.build(CatalogServerSession).pipe(Effect.provideContext(shared))
-      const catalogServer: HostedModelsShape["catalogServer"] = Context.merge(catalog, serverSession)
       const usernamesBuilt = yield* Layer.build(usernameModel).pipe(Effect.provideContext(shared))
       const usernames: HostedModelsShape["usernames"] = Context.merge(usernamesBuilt, receipts)
-      return HostedModels.of({ usage, catalog, catalogServer, usernames })
+      return HostedModels.of({ usage, catalog, usernames })
     })
   )
 
@@ -149,7 +141,7 @@ export const modelsWorker = Effect.gen(function* () {
     usage: yield* Effect.provideContext(usageServed, models.usage),
     catalog: {
       member: yield* Effect.provideContext(CatalogMemberApi, models.catalog),
-      server: yield* Effect.provideContext(CatalogServerApi, models.catalogServer)
+      server: yield* Effect.provideContext(CatalogServerApi, models.catalog)
     }
   }
   return { fetch: routeByModel(hosted) }

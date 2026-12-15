@@ -414,7 +414,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
         )
         // Behind the server Api's session, as the model's Worker serves it: the agent a send names is read there.
         const catalogServer: ModelsShape["catalogServer"] = CatalogServerApi.clientInProcess.pipe(
-          Effect.provideContext(hosted.catalogServer)
+          Effect.provideContext(hosted.catalog)
         )
         const catalogMember: ModelsShape["catalogMember"] = CatalogMemberApi.clientInProcess.pipe(
           Effect.provideContext(hosted.catalog)

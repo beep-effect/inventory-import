@@ -14,7 +14,6 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as Struct from "effect/Struct"
 
 import type { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
@@ -33,7 +32,6 @@ import { ActivityId } from "@inventory/kernel/Ids"
 import { ownValue } from "@inventory/kernel/Invariant"
 import type { DisplayName } from "@inventory/kernel/Text"
 
-import { Actor } from "../Actor/Actor.context.ts"
 import type { ModelAnswered } from "../Answer/Answerer.port.ts"
 import { Answerer } from "../Answer/Answerer.port.ts"
 import { AllowanceAnswer } from "../Answer/values/AllowanceAnswer.value.ts"
@@ -50,15 +48,6 @@ import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
  * @category constructors
  */
 export const suggester = AgentRun.make({ agent: "Suggestions", maxRole: "editor" })
-
-/**
- * Who `RecordSuggestion` is sent as: the person, with `suggester` acting for them, as the model's `CurrentActor`. The
- * code that sends the command provides it where today's code runs the model call inside `asAgent(suggester)`, so the
- * import's `decide` holds the agent to its cap and its event names it.
- *
- * @category combinators
- */
-export const asSuggester = (actor: Actor): Actor => Actor.make(Struct.assign(actor, { agent: O.some(suggester) }))
 
 /**
  * Suggestions worked out before storage.
