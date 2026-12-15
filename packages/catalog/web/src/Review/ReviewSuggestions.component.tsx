@@ -46,13 +46,11 @@ export type ReviewSuggestionsProps = {
   readonly onMatch: (input: { readonly field: Field; readonly column: O.Option<number> }) => void
 }
 
-const stillRunning = RecordSuggestion.SuggestionsStillRunning.is
-
 /** The words of a press refused because a pass on the import still runs; any other refusal reads as an import's does. */
 const askRefusalFor =
   (reader: WordsShape) =>
   (error: unknown): O.Option<RefusalWords> =>
-    stillRunning(error)
+    RecordSuggestion.SuggestionsStillRunning.is(error)
       ? O.some({
           title: reader.say(ReviewScreen.cases.ImportRefused.make({}), reviewScreen),
           sentence: reader.say(ReviewScreen.cases.SuggestionsRunning.make({}), reviewScreen)
