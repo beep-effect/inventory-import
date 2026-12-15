@@ -147,8 +147,8 @@ export const takeBackKeptCommand = Command.make("take-back-kept", {}, () =>
       BrowserMissing: (error) => failed(noBrowser(error.places)),
       StepThrew: (error) => failed(Formatter.format(error.thrown)),
       JourneyFailed: (error) => failed(error.message),
-      ServerStopped: (error) => failed(stoppedWords(error)),
-      ServerLate: (error) => failed(lateWords(error))
+      ServerStopped: (error) => error.pipe(stoppedWords, failed),
+      ServerLate: (error) => error.pipe(lateWords, failed)
     })
   )
 ).pipe(
