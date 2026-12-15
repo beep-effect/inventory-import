@@ -525,7 +525,9 @@ export const orphanedDerivations: {
    * import * as HashMap from "effect/HashMap"
    * import * as HashSet from "effect/HashSet"
    *
-   * HashSet.size(orphanedDerivations(HashMap.empty(), HashSet.empty())) // => 0
+   * const orphans = orphanedDerivations(HashMap.empty(), HashSet.empty())
+   *
+   * orphans.pipe(HashSet.size) // => 0
    * ```
    */
   (self: HashMap.HashMap<ClaimId, HashSet.HashSet<ClaimId>>, other: HashSet.HashSet<ClaimId>): HashSet.HashSet<ClaimId>

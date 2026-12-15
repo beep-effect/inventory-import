@@ -83,18 +83,6 @@ export declare namespace ClaimCoreInvalid {
   }
 }
 
-class ClaimGoldenAgent extends S.Opaque<ClaimGoldenAgent, { readonly brand: unique symbol }>()(
-  S.TaggedStruct("Person", { principal: S.String }).pipe(
-    $I.annotate("ClaimGoldenAgent", { description: "The fixture agent of the golden preimage." })
-  )
-) {}
-declare namespace ClaimGoldenAgent {
-  export interface Encoded {
-    readonly _tag: "Person"
-    readonly principal: string
-  }
-}
-
 /**
  * The declared one-core claim/v1 canonical JSON preimage and its independent golden vector.
  *
@@ -123,7 +111,7 @@ export const ClaimPreimage = definePreimage({
         supportAtCreation: [],
         derivedFrom: [],
         generatedBy: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        assertedBy: ClaimGoldenAgent.make({ principal: "fixture" }),
+        assertedBy: S.TaggedStruct("Person", { principal: S.String }).make({ principal: "fixture" }),
         valid: ValidTime.cases.Unknown.make({}),
         knowledgeStart: 1000,
         scope: "fixture"

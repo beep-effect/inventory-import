@@ -173,18 +173,6 @@ export const NanopubPreimage = definePreimage({
   }
 })
 
-class NanopubGoldenAgent extends S.Opaque<NanopubGoldenAgent, { readonly brand: unique symbol }>()(
-  S.TaggedStruct("Person", { principal: S.String }).pipe(
-    $I.annotate("NanopubGoldenAgent", { description: "The fixture agent of the golden preimage." })
-  )
-) {}
-declare namespace NanopubGoldenAgent {
-  export interface Encoded {
-    readonly _tag: "Person"
-    readonly principal: string
-  }
-}
-
 /**
  * The `nanopub-agent/v1` preimage over one encoded asserting agent: the provenance graph names the agent by the
  * instance IRI of this hash.
@@ -203,7 +191,7 @@ export const NanopubAgentPreimage = definePreimage({
   domainTag: DomainTag.make("nanopub-agent/v1"),
   schema: S.Tuple([S.Json]),
   golden: {
-    preimage: [NanopubGoldenAgent.make({ principal: "fixture" })],
+    preimage: [S.TaggedStruct("Person", { principal: S.String }).make({ principal: "fixture" })],
     hash: ContentHash.make("sha256:1b83e19ee6c45de593bd100226e92600e4b95eb14e1d652d36df79758ae81afe")
   }
 })
