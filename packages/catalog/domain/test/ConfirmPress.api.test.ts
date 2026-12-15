@@ -440,7 +440,7 @@ describe("preparing a confirm press on the memory host", () => {
     "a replacement of an item an earlier import is still writing is refused, and staged on its version once written",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      PrepareFailure | NoPlan | Effect.Error<ConfirmEffect> | Effect.Error<ItemCreate>,
+      PrepareFailure | NoPlan | Effect.Error<ConfirmEffect> | Effect.Error<ItemCreate> | Effect.Success<Prepared>,
       Scope.Scope
     > {
       const host = yield* hosted(false)
@@ -451,7 +451,7 @@ describe("preparing a confirm press on the memory host", () => {
       const shown = yield* digestOf(confirmPicture({ rows: current.rows, storedItems: confirmStock }))
       // The earlier import that stored the bolt is still writing it: `ItemRows` holds no row of it yet.
       const asked = yield* Ref.make<ReadonlyArray<ReadonlyArray<string>>>([])
-      const writing = (items: ReadonlyArray<string>) => Effect.as(Ref.update(asked, A.append(items)), true)
+      const writing = (items: ReadonlyArray<string>) => Ref.update(asked, A.append(items)).pipe(Effect.as(true))
       const refused = yield* prepare({ ...press(host), shown, readWriting: writing }, host).pipe(Effect.flip)
       expect(refused).toEqual(ItemsStillBeingWritten.make({}))
       const askedAbout = yield* Ref.get(asked)

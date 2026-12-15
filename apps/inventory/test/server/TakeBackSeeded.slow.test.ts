@@ -40,24 +40,22 @@ import { pageIdOf, storedItems } from "./support/stored.ts"
 import { stagedBeforeTheModel } from "./support/upload.ts"
 
 // Every item of Prairie's on one page of the Items page, by SKU, as Marcus reads it.
-const itemsPage = Effect.fnUntraced(function* (): Effect.fn.Return<
-  ReadonlyArray<string>,
-  unknown,
-  Models | Scope.Scope
-> {
+const itemsPage = Effect.fnUntraced(function* (): Effect.fn.Return<ReadonlyArray<string>, never, Models | Scope.Scope> {
   const models = yield* Models
   const member = yield* models.catalogMember
-  const page = yield* member.ItemsPage(
-    ItemQuery.make({
-      page: 1,
-      perPage: 50,
-      sorting: [],
-      filters: [],
-      joinOperator: "and",
-      search: ""
-    }),
-    { headers: { [actingAsHeader]: "mem_marcus" }, atLeast: [] }
-  )
+  const page = yield* member
+    .ItemsPage(
+      ItemQuery.make({
+        page: 1,
+        perPage: 50,
+        sorting: [],
+        filters: [],
+        joinOperator: "and",
+        search: ""
+      }),
+      { headers: { [actingAsHeader]: "mem_marcus" }, atLeast: [] }
+    )
+    .pipe(Effect.orDie)
   return A.sort(
     A.map(page.data, (item) => item.sku),
     Str.Order
@@ -125,11 +123,14 @@ layer(testAppOn(ModelsSeeding))("a take-back of an import staged before the mode
       // page still lists it, until the next seed run removes it from the model.
       const sql = yield* SqlClient.SqlClient
       yield* sql`DELETE FROM item WHERE organizationId = 'org_prairie' AND sku = ${edited.value.sku}`
-      expect(yield* storedItems("org_prairie")).toEqual([])
-      expect(yield* itemsPage()).toEqual([edited.value.sku])
+      const storedAfter = yield* storedItems("org_prairie")
+      expect(storedAfter).toEqual([])
+      const listedBeforeRepair = yield* itemsPage()
+      expect(listedBeforeRepair).toEqual([edited.value.sku])
       const repaired = yield* seedNow
       expect([repaired.removed, repaired.created]).toEqual([1, 0])
-      expect(yield* itemsPage()).toEqual([])
+      const listedAfterRepair = yield* itemsPage()
+      expect(listedAfterRepair).toEqual([])
     })
   )
 })

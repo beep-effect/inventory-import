@@ -147,7 +147,13 @@ const hosted = Effect.fn("test.hosted")(function* (
     // The seed's copies, as `ItemRows` wrote them, of the items the records lost.
     seededGone: Effect.gen(function* () {
       const gone = yield* Ref.get(lost)
-      const held = yield* Effect.forEach(listed, ([organizationId]) => heldItems.ofImport({ organizationId, importId }))
+      const held = yield* Effect.forEach(
+        listed,
+        ([organizationId]) => heldItems.ofImport({ organizationId, importId }),
+        {
+          concurrency: 1
+        }
+      )
       return A.filter(
         A.flatMap(held, (one) => one.created),
         (row) => HashSet.has(gone, row.item)
@@ -343,25 +349,23 @@ describe("The seed of the items stored before the model", () => {
         agent: O.none()
       })
       const sent = yield* Ref.make<ReadonlyArray<string>>([])
-      const remove = ({
+      const remove = Effect.fn("SeedItems.test.remove")(function* ({
         command,
         commandId
       }: {
         readonly command: RemoveItem.Command
         readonly commandId: string
-      }): Effect.Effect<SeededRemoval> =>
-        Effect.gen(function* () {
-          yield* Ref.update(sent, (all) => A.append(all, commandId))
-          const items = yield* Item
-          const receipt = yield* items.send(command, { commandId })
-          return RemoveItem.Outcome.is.Removed(receipt.reply.outcome)
-            ? SeededRemoval.Enum.Removed
-            : SeededRemoval.Enum.Kept
-        }).pipe(
-          Effect.catch(() => Effect.succeed(SeededRemoval.Enum.Refused)),
-          Effect.provideService(CurrentActor, dana),
-          Effect.provideContext(context)
+      }): Effect.fn.Return<SeededRemoval, never, Identifier<typeof Item>> {
+        yield* Ref.update(sent, (all) => A.append(all, commandId))
+        const items = yield* Item
+        return yield* items.send(command, { commandId }).pipe(
+          Effect.map((receipt) =>
+            RemoveItem.Outcome.is.Removed(receipt.reply.outcome) ? SeededRemoval.Enum.Removed : SeededRemoval.Enum.Kept
+          ),
+          Effect.orElseSucceed(() => SeededRemoval.Enum.Refused),
+          Effect.provideService(CurrentActor, dana)
         )
+      }, Effect.provideContext(context))
       // The stored records hold the nut still: a changed record the take-back kept.
       const takenBack = takeBackSeeded({
         organizationId: OrganizationId.make("org_prairie"),
@@ -374,7 +378,8 @@ describe("The seed of the items stored before the model", () => {
       const first = yield* takenBack
       expect(first).toEqual(SeededTakeBack.make({ removed: 1, kept: 0, refused: 0, stillStored: 1 }))
       // The bolt is removed on the version its row holds, the edit that gave it its aisle label.
-      expect(yield* Ref.get(sent)).toEqual(["takeback-seeded/take-back-1/org_prairie/BLT-0011"])
+      const sentFirst = yield* Ref.get(sent)
+      expect(sentFirst).toEqual(["takeback-seeded/take-back-1/org_prairie/BLT-0011"])
       const states = yield* Effect.gen(function* () {
         const items = yield* Item
         return [yield* items.get("org_prairie/BLT-0011"), yield* items.get("org_prairie/NUT-0012")] as const
@@ -385,7 +390,8 @@ describe("The seed of the items stored before the model", () => {
       yield* quiet
       const second = yield* takenBack
       expect(second).toEqual(SeededTakeBack.make({ removed: 0, kept: 0, refused: 0, stillStored: 1 }))
-      expect(yield* Ref.get(sent)).toHaveLength(1)
+      const sentSecond = yield* Ref.get(sent)
+      expect(sentSecond).toHaveLength(1)
     }, Effect.scoped)
   )
 
@@ -417,7 +423,8 @@ describe("The seed of the items stored before the model", () => {
       // A take-back took the bolt out of the stored records, and its removal from the model was missed: the Items
       // page, which reads the model, lists it still.
       yield* unstore("org_prairie/BLT-0021")
-      expect(yield* listed).toEqual(["BLT-0021", "NUT-0022"])
+      const listedBefore = yield* listed
+      expect(listedBefore).toEqual(["BLT-0021", "NUT-0022"])
 
       // The next run removes it, on the version its row holds (the edit that gave it its aisle label), and keeps the
       // nut, which the records hold.
@@ -429,7 +436,8 @@ describe("The seed of the items stored before the model", () => {
       }).pipe(Effect.provideContext(context))
       expect(A.map(states, (state) => state.status)).toEqual(["Removed", "Stored"])
       yield* quiet
-      expect(yield* listed).toEqual(["NUT-0022"])
+      const listedAfter = yield* listed
+      expect(listedAfter).toEqual(["NUT-0022"])
 
       // Once `ItemRows` has written the removal, a run finds nothing more to remove.
       const third = yield* seedItems().pipe(Effect.provideContext(context))

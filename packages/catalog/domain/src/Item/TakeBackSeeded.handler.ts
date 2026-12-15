@@ -86,7 +86,8 @@ export const takeBackSeeded = Effect.fn("TakeBackSeeded.run")(function* ({
   const rows = A.getSomes(A.map(reached.created, withSku))
   // The model holds none of the import's items: nothing to compare, and nothing is sent.
   if (A.isReadonlyArrayEmpty(rows)) return nothingTakenBack
-  const storedKeys = HashSet.fromIterable(yield* stored(A.dedupe(A.map(rows, ([, sku]) => sku))))
+  const storedSkus = yield* stored(A.dedupe(A.map(rows, ([, sku]) => sku)))
+  const storedKeys = HashSet.fromIterable(storedSkus)
   const gone = A.filter(rows, ([, sku]) => !HashSet.has(storedKeys, sku))
   const answers = yield* Effect.forEach(
     gone,

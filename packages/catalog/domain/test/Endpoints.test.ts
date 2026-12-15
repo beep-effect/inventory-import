@@ -503,6 +503,7 @@ describe("an import, over the twins", () => {
         | Effect.Error<ReturnType<typeof stage>>
         | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
         | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["get"]>>
+        | ImportView
         | StorageUnavailable,
         Effect.Services<typeof importsEndpoints | typeof stage> | CatalogMemoryRef | ImportStore
       > {

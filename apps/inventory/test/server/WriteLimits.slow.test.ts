@@ -337,11 +337,14 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
       const typed = RowDecision.fromFlags({ edits: { description } })
       const replacing = RowDecision.fromFlags({ stored: "Replace", edits: { description } })
       const sql = yield* SqlClient.SqlClient
-      const json = yield* Effect.all({
-        replacing: decisionJson(replacing),
-        typed: decisionJson(typed),
-        out: decisionJson(out)
-      })
+      const json = yield* Effect.all(
+        {
+          replacing: decisionJson(replacing),
+          typed: decisionJson(typed),
+          out: decisionJson(out)
+        },
+        { concurrency: 1 }
+      )
       yield* sql`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${maxStagedRows})
         INSERT INTO importDecision (organizationId, importId, rowId, decisionJson, decidedById, decidedByName, updatedAt)
         SELECT ${org}, ${id}, 'row-' || (i + 2),

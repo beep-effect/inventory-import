@@ -241,7 +241,8 @@ export const ModelsSeeding = Layer.unwrap(
       })
     ).pipe(Layer.provide(ItemsBeforeTheModelD1))
     return Effect.succeed(
-      Layer.merge(Models.overHosted(), kept).pipe(
+      Models.overHosted().pipe(
+        Layer.merge(kept),
         Layer.provide(Models.hostedInMemory({ platform: memory.layer, catalogStores: CatalogStoresD1 }))
       )
     )
@@ -255,10 +256,13 @@ export const ModelsSeeding = Layer.unwrap(
  * @category programs
  */
 export const seedNow: Effect.Effect<SeedTotals, StorageUnavailable> = Effect.suspend(() =>
-  O.match(MutableRef.get(seeding), {
-    onNone: () => Effect.die(Invariant.make({ message: "seedNow runs only in an app built with ModelsSeeding" })),
-    onSome: identity
-  })
+  seeding.pipe(
+    MutableRef.get,
+    O.match({
+      onNone: () => Effect.die(Invariant.make({ message: "seedNow runs only in an app built with ModelsSeeding" })),
+      onSome: identity
+    })
+  )
 )
 
 /** The whole app on a fresh test database, as the Worker composes it, with the header identity naming the actor. */
