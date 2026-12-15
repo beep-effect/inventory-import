@@ -206,13 +206,14 @@ const recordsTable = createDataTableConfig({
   defaultSorting: [{ id: "code", desc: false }], enableGlobalFilter: true
 })
 // 2. The question for the server is an atom read from the address (`location` from `@inventory/ui/Route.atoms`), the same
-//    address the table writes its state to; the page is a read whose question comes from it. Both at module level.
+//    address the table writes its state to; the page is a model query whose question comes from it, asked with the
+//    receipts it owes (`atLeast`). Both at module level.
 const recordsQuestion = Atom.map(location, ({ params }) => recordsTable.parse(params.toString()))
-const recordsPage = catalogApi.query((api, get) => {
+const recordsPage = catalogModel.queried((client, get, atLeast) => {
   const query = get(recordsQuestion)
-  return api.items.page({ query: { page: query.page, perPage: query.perPage,
-    sort: query.sorting, filters: query.filters, joinOperator: query.joinOperator, search: query.globalFilter } })
-}, { reactivityKeys: catalogKeys.items })
+  return client.ItemsPage({ page: query.page, perPage: query.perPage, sorting: query.sorting,
+    filters: query.filters, joinOperator: query.joinOperator, search: query.globalFilter }, { atLeast })
+}, { keep: "Unwatched", reactivityKeys: catalogKeys.items })
 // 3. In the screen: the read, and the table, told how many pages there are. `urlState` keeps page, order and filters
 //    in the address. While the next page is fetched the read keeps the last one, marked waiting. The page is an
 //    Option until the first one comes, and the table is handed it at the screen's last step: before then, `noPage`
