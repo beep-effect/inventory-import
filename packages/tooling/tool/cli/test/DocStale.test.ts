@@ -258,6 +258,77 @@ it.effect(
 )
 
 it.effect(
+  "keeps simplified merge history accurate across unrelated and two-sided merges",
+  () =>
+    inTree(
+      fixture,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const file = repo.join(repo.root, first)
+        const otherFile = repo.join(repo.root, second)
+        const runGit = Effect.fnUntraced(function* (args: ReadonlyArray<string>): Effect.fn.Return<void, RepoError> {
+          const result = yield* repo.run("git", args)
+          expect(result.code, result.stderr).toBe(0)
+        })
+        const mergeNoFf = (branchName: string) =>
+          runGit([
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.test",
+            "-c",
+            "commit.gpgsign=false",
+            "merge",
+            "--no-ff",
+            "--no-edit",
+            branchName
+          ])
+
+        yield* onMain()
+        yield* stale(["--seed"])
+        yield* commitAll("Review ledger")
+
+        yield* runGit(["checkout", "-qb", "unrelated"])
+        yield* repo.write(otherFile, "/** Reads another value. */\nexport const other = 50\n")
+        yield* commitAll("Change another file cleanly")
+        yield* runGit(["checkout", "-q", "work"])
+        yield* mergeNoFf("unrelated")
+
+        yield* runGit(["checkout", "-qb", "side"])
+        const revised = Str.replace(
+          "return value + 1",
+          "return value + 2"
+        )(Str.replace("Reads one.", "Reads two.")(original))
+        yield* repo.write(file, revised)
+        yield* commitAll("Revise export one and its block")
+        yield* repo.write(file, Str.replace("return value + 2", "return value + 3")(revised))
+        yield* commitAll("Edit export one body only")
+
+        yield* runGit(["checkout", "-q", "work"])
+        yield* repo.write(
+          file,
+          Str.replace(
+            "two = 2",
+            "two = 20"
+          )(Str.replace("Reads grouped values.", "Reads paired grouped values.")(original))
+        )
+        yield* commitAll("Revise export two and its block on mainline")
+        yield* mergeNoFf("side")
+
+        const expected = [`${first}:2  ${oneId}`, `${second}:2  ${secondId}`]
+        const beforeReview = yield* queueLines(readQueues)
+        expect(beforeReview).toEqual(expected)
+
+        yield* stale(["--package", "@fixture/first", "--write", "--reviewed", oneId])
+        yield* stale(["--package", "@fixture/second", "--write", "--reviewed", secondId])
+        const afterReview = yield* queueLines(readQueues)
+        expect(afterReview).toEqual([emptyQueue])
+      })
+    ),
+  60_000
+)
+
+it.effect(
   "matches an inferred type re-export by its written alias across historical snapshots",
   () =>
     inTree(
