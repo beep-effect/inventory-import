@@ -24,6 +24,10 @@ const StripeRun = S.String.check(S.isPattern(/^[1-9][0-9]*-[1-9][0-9]*$/)).pipe(
   $I.annotate("StripeRun", { description: "The GitHub run and attempt that own the Stripe trial" })
 )
 
+const TrialWebhookSecret = S.Redacted(S.String.check(S.isPattern(/^whsec_\S+$/))).pipe(
+  $I.annotate("TrialWebhookSecret", { description: "The signing secret returned by the trial Stripe webhook endpoint" })
+)
+
 const stripeKey = Effect.gen(function* () {
   const key = yield* Config.Redacted("STRIPE_API_KEY")
   if (!/^(?:sk|rk)_test_[A-Za-z0-9]+$/.test(Redacted.value(key)))
@@ -103,9 +107,9 @@ export const trialStripe = Effect.gen(function* () {
     bindings: {
       STRIPE_SECRET_KEY: key,
       STRIPE_WEBHOOK_SECRET: Output.mapEffect((secret: Redacted.Redacted<string> | undefined) =>
-        secret === undefined
-          ? Effect.die(new Error("Stripe did not return the trial webhook signing secret."))
-          : Effect.succeed(secret)
+        S.decodeUnknownEffect(TrialWebhookSecret)(secret).pipe(
+          Effect.catch(() => Effect.die(new Error("Stripe did not return a valid trial webhook signing secret.")))
+        )
       )(endpoint.secret),
       AUTH_INTEGRATION_STRIPE_PRICE: price.id
     },
