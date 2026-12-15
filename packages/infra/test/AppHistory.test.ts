@@ -9,6 +9,7 @@ import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
@@ -17,6 +18,7 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { AppBranch, AppId, HistoryUnavailable } from "@beep/infra/AppHistory"
+import { repositoryPreview } from "@beep/infra/AppPreview"
 import { AppRepository } from "@beep/infra/AppRepository"
 import { type ArtifactsAccess, definitionsLayer, repositoryLayer } from "@beep/infra/ArtifactsRepository"
 import { WorkflowCatalog } from "@beep/workflow/WorkflowCatalog"
@@ -73,7 +75,7 @@ const localAccess = Effect.gen(function* () {
 const previewAccess = Effect.gen(function* () {
   const account = yield* Config.String("HISTORY_PREVIEW_ACCOUNT")
   const credential = yield* Config.Redacted("HISTORY_PREVIEW_TOKEN")
-  const tokens = new Map<AppId, Redacted.Redacted<string>>()
+  const tokens = MutableHashMap.empty<AppId, Redacted.Redacted<string>>()
   const namespace = "inventory-history-test"
   return {
     create: Effect.fn("Preview.create")(function* (app: AppId) {
@@ -91,13 +93,27 @@ const previewAccess = Effect.gen(function* () {
       const created = yield* S.decodeUnknownEffect(
         S.Struct({ result: S.Struct({ token: S.RedactedFromValue(S.String) }) })
       )(body).pipe(Effect.mapError(failed))
-      tokens.set(app, Redacted.make(`Authorization: Bearer ${Redacted.value(created.result.token)}`))
+      MutableHashMap.set(tokens, app, Redacted.make(`Authorization: Bearer ${Redacted.value(created.result.token)}`))
     }),
     remote: (app: AppId) =>
       Effect.succeed(new URL(`https://${account}.artifacts.cloudflare.net/git/${namespace}/${app}.git`)),
     authorization: (app: AppId) =>
-      Effect.fromOption(O.fromUndefinedOr(tokens.get(app)), () => HistoryUnavailable.make({ app }))
+      Effect.fromOption(MutableHashMap.get(tokens, app), () => HistoryUnavailable.make({ app }))
   } satisfies ArtifactsAccess
+})
+
+const checkPreview = Effect.fn("Test.preview")(function* (
+  app: AppId,
+  branch: AppBranch,
+  hash: string,
+  expected: WorkflowDefinition
+) {
+  const response = yield* repositoryPreview(app, branch)
+  expect(response.headers.get("Content-Location")).toBe(`/apps/${app}/preview/${branch}`)
+  expect(response.headers.get("ETag")).toBe(`"${hash}"`)
+  const json = yield* Effect.promise(() => response.text())
+  const actual = yield* S.decodeEffect(S.fromJsonString(WorkflowDefinition))(json)
+  expect(actual).toEqual(expected)
 })
 
 const walk = Effect.gen(function* () {
@@ -117,11 +133,11 @@ const walk = Effect.gen(function* () {
     expect((yield* Effect.flip(repo.lookup(app, first.id, 2)))._tag).toBe("DefinitionNotFound")
     yield* repo.draft(app, draft)
     const next = yield* repo.commit(app, draft, second)
-    expect(yield* repo.head(app, draft)).toBe(next)
+    yield* checkPreview(app, draft, next, second)
     expect(yield* repo.read(app, next)).toEqual(second)
-    expect(yield* repo.head(app, main)).toBe(original)
+    yield* checkPreview(app, main, original, first)
     expect(yield* repo.publish(app, draft)).toBe(next)
-    expect(yield* repo.head(app, main)).toBe(next)
+    yield* checkPreview(app, main, next, second)
     const restored = yield* Effect.gen(function* () {
       const runner = yield* WorkflowRunner
       const older = yield* runner.start(first.id, 1)
@@ -135,12 +151,12 @@ const walk = Effect.gen(function* () {
     }).pipe(
       Effect.provide(WorkflowRunner.layerMemory.pipe(Layer.provide(definitionsLayer(app)), Layer.provide(catalog)))
     )
-    expect(yield* repo.read(app, restored)).toEqual(first)
+    yield* checkPreview(app, main, restored, first)
     expect(yield* repo.lookup(app, first.id, 2)).toEqual(second)
     expect((yield* Effect.flip(repo.publish(app, draft)))._tag).toBe("HistoryUnavailable")
-    if (O.isSome(run)) {
-      const target = yield* Config.String("HISTORY_TEST_MIRROR")
-      const mirror = new URL(target)
+    const target = yield* Config.option(Config.String("HISTORY_TEST_MIRROR"))
+    if (O.isSome(run) && O.isSome(target)) {
+      const mirror = new URL(target.value)
       yield* repo.exportHistory(app, mirror)
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
       const refs = yield* spawner.string(ChildProcess.make("git", ["ls-remote", mirror.href]))
