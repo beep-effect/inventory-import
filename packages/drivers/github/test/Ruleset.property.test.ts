@@ -1,0 +1,10 @@
+import { describe } from "@effect/vitest"
+
+import { RulesetInfo, RulesetPayload } from "@beep/github/Ruleset"
+
+import { roundTrips } from "./support/roundTrips.ts"
+
+describe("Ruleset schema property floor", () => {
+  roundTrips({ name: "RulesetInfo", schema: RulesetInfo })
+  roundTrips({ name: "RulesetPayload", schema: RulesetPayload })
+})
