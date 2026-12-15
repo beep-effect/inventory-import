@@ -1,5 +1,5 @@
 {
-  "base": "6ca181a23b0825ad23ce48d5a1cd833aad415d74",
+  "base": "0081c432fbf4b3e99c4cf6ff0e57145c989cc870",
   "exports": {
     "NamespaceDeclaration:Type:@beep/google-workspace/Errors.ReadFailed.Encoded": "4460e420dc57db8fb00a3be8b031fc3c557b842f5b4d389fffdbebf6424e6bae:1eac7c8facb49fa524b498fdc8ff9ccd1abecb8766509568463519786c89dca4",
     "NamespaceDeclaration:Type:@beep/google-workspace/Model.Page.Encoded": "16dba1c2232a07ad32739f11bb86faff1983ce199db18b3781d80cef06ecb0a9:d69e7693214dec7ef03f19463e4925947d7cf05ef1ac7e4d91e637fe645e7fa8",
@@ -24,8 +24,8 @@
     "RootDeclaration:Value:@beep/google-workspace/internal/transport.docType": "0155991cfad1e0fc93a4030253da2b0f8fc25e7e878c75d41a3e667f448082c6:8450baaf93acf1141698071d0b22cf0d934c25ae5be1e76d63e1410494440483",
     "RootDeclaration:Value:@beep/google-workspace/internal/transport.expired": "4a953cbcdfba4182c51e9a7469194b4d2fa65374a1e73765b86d80b01cacb0b8:10dd360edb5bf02326d33b0a1a10bd4d7fc169e16e037a0b07351a6015e5426b",
     "RootDeclaration:Value:@beep/google-workspace/internal/transport.inaccessible": "083c00c383333416b4cb07b91c0e70015ca2b93bc6dc0f339417d4fec3aded41:34f9e92b7e4e82b1d4b3b58051a4ac113d310917bcfc198eed4cf16e015f7f32",
-    "RootDeclaration:Value:@beep/google-workspace/internal/transport.malformed": "e076d4e249ffbc78815ee60806a83074c18f33fc8105208e2d6730fb0b4a5c11:08657048afa40b9f4a076028d5ff33c3ceb62fb84d47fc63c09494c999d52e68",
+    "RootDeclaration:Value:@beep/google-workspace/internal/transport.malformed": "e076d4e249ffbc78815ee60806a83074c18f33fc8105208e2d6730fb0b4a5c11:866f79678f258e6a041c1017582ba2e93b67a174a2f161f92af918016a5ece4f",
     "RootDeclaration:Value:@beep/google-workspace/internal/transport.transport": "6881430ecb2dd2758d5497cda840dad236c1304ebbcf773aecbf0b794d660233:cb8d775ddc50a352f6aeb2730e462b6fce66cae169182dbd78ca20afd95db5c7",
-    "RootDeclaration:Value:@beep/google-workspace/internal/transport.uncertain": "6c607ae5fcbcbae1a81177818848b4523d377c0c753e6dae4c12255c9d6c2cab:094c876c4698c85db976f23c8f4f0b55bd7371f56115df83730b57f85bab3c8f"
+    "RootDeclaration:Value:@beep/google-workspace/internal/transport.uncertain": "6c607ae5fcbcbae1a81177818848b4523d377c0c753e6dae4c12255c9d6c2cab:d9e8eb4256b03f8f6fe7ac144758cf95b8364c2182bb0915a44283bf4ad1d7ab"
   }
 }
