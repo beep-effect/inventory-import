@@ -113,7 +113,7 @@ export const makeStore = (): Store => {
 /**
  * The segments of a path that name something: empty and `.` segments dropped, `..` kept.
  *
- * @category getters
+ * @category converting
  */
 export const segmentsOf = (path: string): ReadonlyArray<string> =>
   pipe(
@@ -124,7 +124,7 @@ export const segmentsOf = (path: string): ReadonlyArray<string> =>
 /**
  * A path as its segments spell it from the root, so a trailing `/` or a `.` names the same thing.
  *
- * @category getters
+ * @category converting
  */
 export const normalPath = (path: string): string => `/${A.join(segmentsOf(path), "/")}`
 
@@ -142,7 +142,7 @@ export const parentOf = (path: string): string =>
 /**
  * The real path of a name inside a real folder.
  *
- * @category getters
+ * @category constructors
  */
 export const childOf =
   (folder: string): ((name: string) => string) =>

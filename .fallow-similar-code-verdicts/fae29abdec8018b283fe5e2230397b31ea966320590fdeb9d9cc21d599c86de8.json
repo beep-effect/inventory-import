@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fae29abdec8018b283fe5e2230397b31ea966320590fdeb9d9cc21d599c86de8",
+  "review_key": "similar-code:review:v1:cc25310ea3db870986b461765e4ba8c0e22e6352c4da8e063e3aa57a99f1e9e2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both compute a POSIX parent path by slicing before the last slash; store.ts is internal to @beep/memory-file-system while jsonl's test/support/memoryFileSystem.ts stays self-contained test support rather than importing another package's internal module."
+}
