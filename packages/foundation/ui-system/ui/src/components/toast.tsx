@@ -4,6 +4,9 @@ import type { ToastOptions as ToastOptionsOf } from "@ui-sdk/react/toast"
 import { Toast, ToastAction, ToastClose, ToastDescription, ToastRegion, ToastTitle, toast } from "@ui-sdk/react/toast"
 import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon, XIcon } from "lucide-react"
 
+import { kitActions } from "@inventory/ui/KitActions.data"
+import { popupParts } from "@inventory/ui/components/PopupParts.data"
+
 // What one toast says and does, its title and description being anything React draws.
 type ToastOptions = ToastOptionsOf<React.ReactNode>
 
@@ -33,11 +36,7 @@ function keepPress(element: HTMLElement | null) {
 
 function Toaster() {
   return (
-    <ToastRegion
-      side="top"
-      align="center"
-      className="top-16 h-(--toast-front-height) w-[min(356px,calc(100vw-2rem))] transition-[height] data-expanded:h-[calc(var(--toast-stack-height)+(var(--toast-count)-1)*12px)]"
-    >
+    <ToastRegion side="top" align="center" className={popupParts.Toaster.className}>
       {(shown) => (
         <Toast className="group/toast absolute inset-x-0 top-0 z-[calc(100-var(--toast-index))] flex h-(--toast-height) items-start gap-2 overflow-hidden rounded-(--radius) border border-border bg-popover p-4 text-sm text-popover-foreground shadow-lg transition-[translate,scale,opacity,height] duration-400 select-none [--y:calc(var(--toast-index)*12px)] [translate:var(--toast-swipe-x,0px)_calc(var(--y)+var(--toast-swipe-y,0px))] [scale:calc(1-var(--toast-index)*0.05)] not-data-front:not-data-expanded:h-(--toast-front-height) data-ending-style:opacity-0 data-expanded:[--y:calc(var(--toast-offset)+var(--toast-index)*12px)] data-expanded:[scale:1] data-starting-style:opacity-0 data-starting-style:transition-none data-swiping:transition-none data-[type=error]:border-destructive/50 data-[type=success]:border-success data-[type=warning]:border-warning motion-reduce:transition-opacity">
           <CircleCheckIcon
@@ -76,7 +75,7 @@ function Toaster() {
           />
           <ToastClose
             ref={keepPress}
-            aria-label="Close"
+            aria-label={kitActions.CloseToast.label}
             className="-mt-1 -mr-1 inline-flex size-6 shrink-0 items-center justify-center rounded-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             <XIcon className="size-4" aria-hidden="true" />

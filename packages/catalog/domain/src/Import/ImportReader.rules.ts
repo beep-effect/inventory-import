@@ -24,7 +24,7 @@ import * as ImportState from "./Import.state.ts"
 /**
  * What anybody outside the import's organization reads, and whoever names an import that was never staged.
  *
- * @category constructors
+ * @category constants
  */
 export const notThere = ImportNotFound.make({ reason: NoImportThere })
 
@@ -98,7 +98,7 @@ export const mayRead = Effect.fn("ImportReader.mayRead")(function* (read: {
  * The actor, read from `CurrentActor`, when they may read the import: anybody else is answered as for an import that
  * is not there.
  *
- * @category predicates
+ * @category programs
  */
 export const requireReader = Effect.fn("ImportReader.requireReader")(function* (read: {
   readonly state: ImportState.State

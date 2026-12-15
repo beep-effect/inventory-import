@@ -13,7 +13,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * What kind of thing a Note reports. The screen may group or filter by it.
+ * `NotesNotKept` is written when a file is staged, not by the reader: more notes than a staged file keeps.
  *
  * @category models
  */

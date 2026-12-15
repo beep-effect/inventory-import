@@ -517,8 +517,12 @@ const runOfStep = Effect.all(
   { concurrency: 1 }
 )
 
-/** Comments on the open issue with the label, passing over a pull request the list holds, or opens the issue. */
-const commentOrOpen = Effect.fn("Ci.commentOrOpen")(function* (input: {
+/**
+ * Comments on the open issue with the label, passing over a pull request the list holds, or opens the issue.
+ *
+ * @category programs
+ */
+export const commentOrOpen = Effect.fn("Ci.commentOrOpen")(function* (input: {
   readonly repository: string
   readonly label: string
   readonly title: string

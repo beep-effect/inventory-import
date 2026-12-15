@@ -55,7 +55,7 @@ export const modelIsOn = (status: ModelStatus): boolean => ModelStatus.guards.On
 /**
  * Who answered, in the contract's words.
  *
- * @category getters
+ * @category converting
  */
 export const answeredByModel = (answered: ModelAnswered): AiAnswer<unknown>["answeredBy"] =>
   AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: answered.model, fallback: answered.fallback })

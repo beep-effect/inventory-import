@@ -49,7 +49,7 @@ import { SpreadsheetTable } from "../values/SpreadsheetTable.value.ts"
  * stageTable({ table }).notes.length === maxNotes // => true
  * ```
  *
- * @category getters
+ * @category converting
  */
 export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedTable => {
   const { table } = input

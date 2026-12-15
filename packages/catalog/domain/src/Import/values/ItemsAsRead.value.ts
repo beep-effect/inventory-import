@@ -114,7 +114,7 @@ class PerformedComparison extends S.Opaque<PerformedComparison, { readonly brand
  * What a judgement read from the file's review for a match, save or confirm. The store checks a performed
  * comparison against current stock, earlier confirms and suggestions before writing the judgement.
  *
- * `ItemsAsRead.cases.performed.make({ keys, items, created, suggestions })`
+ * `ItemsAsRead.cases.Performed.make({ keys, items, created, suggestions })`
  *
  * **Example** (Keep the item revision a comparison read)
  *
@@ -172,7 +172,7 @@ export declare namespace ItemsAsRead {
 /**
  * A judgement that did not ask the file's review: it read nothing, so nothing can overtake it.
  *
- * @category constructors
+ * @category constants
  */
 export const noItemsRead: ItemsAsRead = ItemsAsRead.cases.Skipped.make({
   keys: [],

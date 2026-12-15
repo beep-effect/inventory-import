@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2aed17b8c96d2e9ae5eb6edc043336b2a61e7e3538edc407e6ec2feb3408357c",
+  "review_key": "similar-code:review:v1:63aaf2a61ea2a5fca8efeb97005a4ea2df29e5fb8395aa44dde51e74d0efd946",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The factory test throws synchronously on invalid input. Streaming returns an Effect with a typed SchemaError."
+}

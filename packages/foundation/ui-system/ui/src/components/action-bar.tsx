@@ -29,6 +29,7 @@ import * as ReactDOM from "react-dom"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { navigationParts } from "@inventory/ui/components/NavigationParts.data"
 import { Button } from "@inventory/ui/components/button"
 import type { Direction } from "@inventory/ui/components/direction"
 import { useDirection } from "@inventory/ui/components/direction"
@@ -157,7 +158,7 @@ function ActionBar(props: ActionBarProps) {
           {...rootProps}
           className={cn(
             // Local patch: this project's radius, and on a phone the bar wraps inside the screen instead of running off it.
-            "fixed z-50 max-w-[calc(100vw-1rem)] rounded-lg border bg-card outline-none transition-[opacity,translate] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] starting:opacity-0 motion-reduce:transition-none",
+            navigationParts.ActionBar.className,
             side === "bottom" ? "starting:translate-y-4" : "starting:-translate-y-4",
             align === "center" && "left-1/2 -translate-x-1/2",
             orientation === "horizontal"
@@ -178,7 +179,7 @@ function ActionBarSelection({ className, ...props }: React.ComponentProps<"div">
     <div
       data-slot="action-bar-selection"
       {...props}
-      className={cn("flex items-center gap-1 rounded-sm border px-2 py-1 text-sm font-medium tabular-nums", className)}
+      className={cn(navigationParts.ActionBarSelection.className, className)}
     />
   )
 }
@@ -191,7 +192,7 @@ function ActionBarGroup({
   return (
     <ToolbarGroupPart
       className={cn(
-        "flex gap-2 outline-none",
+        navigationParts.ActionBarGroup.className,
         orientation === "horizontal" ? "flex-wrap items-center justify-center" : "w-full flex-col items-start",
         className
       )}
@@ -232,7 +233,7 @@ function ActionBarClose(props: Omit<ActionBarItemProps, "variant" | "size">) {
   return (
     <ToolbarButtonPart
       render={<Button variant="ghost" size="icon-xs" />}
-      className={cn("opacity-70 hover:opacity-100 [&_svg:not([class*='size-'])]:size-3.5", className)}
+      className={cn(navigationParts.ActionBarClose.className, className)}
       {...closeProps}
       onClick={(event) => {
         onClickProp?.(event)
@@ -251,7 +252,7 @@ function ActionBarSeparator({
   return (
     <ToolbarSeparatorPart
       className={cn(
-        "bg-border in-data-[slot=action-bar-selection]:ms-0.5 in-data-[slot=action-bar-selection]:h-4 in-data-[slot=action-bar-selection]:w-px",
+        navigationParts.ActionBarSeparator.className,
         orientation === "horizontal" ? "h-6 w-px" : "h-px w-full",
         className
       )}

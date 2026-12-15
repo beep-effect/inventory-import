@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1007cafb01db0ffca5c447152649bc1758f18aab8b5b23c0fe31d68033a4ebed",
+  "review_key": "similar-code:review:v1:29a14c71b3e8f05c896888e5fd17317bb4e284433ce32c195262077a5773e44c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The store maps a top-level file to root. posixDirname slices before the leading slash and returns an empty string."
+}

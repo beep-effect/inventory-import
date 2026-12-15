@@ -455,7 +455,7 @@ const eachLabelOnce = (parts: ReadonlyArray<string>): boolean => {
  * // => true
  * ```
  *
- * @category constants
+ * @category converting
  */
 export const pastReasonShortened = (reason: string): string => {
   const paired = readWith(reason, quotedValue)

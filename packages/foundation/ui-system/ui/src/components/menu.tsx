@@ -24,6 +24,11 @@ import { cva } from "class-variance-authority"
 import { cn } from "cn"
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
 
+import { kitChoices } from "@inventory/ui/KitChoices.data"
+import { nativeParts } from "@inventory/ui/NativeParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { popupParts } from "@inventory/ui/components/PopupParts.data"
+
 // ui-sdk's Menu: one component for the dropdown (a `MenuTrigger`) and the context menu (a `MenuContextTrigger`). The
 // content opens in the browser's top layer, in place in the tree (no portal), and keeps the browser's popover box, so
 // our `border`, `bg-popover` and `p-1` override it. Each part writes its own `data-slot` (`menu-content`, `menu-item`,
@@ -42,29 +47,27 @@ const itemClasses =
 // left; one menu has one placement, and the right one is kept.
 const indicatorClasses = "pointer-events-none absolute right-2 flex size-3.5 items-center justify-center"
 
-function Menu({ ...props }: React.ComponentProps<typeof MenuPart>) {
-  return <MenuPart {...props} />
-}
+const Menu = nativeParts.Menu.bind({ Menu: MenuPart })
 
 // Local addition: a trigger that fills a table cell (@inventory/data-table): `heading` is a column's heading, its icons
 // quiet; `total` a totals cell's calculation, in figures that line up. Both draw the hover, the open menu and the
 // focus ring inside the cell. With no variant the trigger draws nothing of its own, as before.
 const menuTriggerVariants = cva("", {
   variants: {
-    variant: {
+    variant: kitChoices.menuTriggerVariant.bind({
       default: "",
       heading:
         "gap-1.5 px-2 hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset data-open:bg-accent [&_svg]:text-muted-foreground",
       total:
         "px-2 py-2 tabular-nums hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset data-open:bg-accent"
-    }
+    })
   },
-  defaultVariants: { variant: "default" }
+  defaultVariants: { variant: kitChoices.menuTriggerVariant.initial }
 })
 
 function MenuTrigger({
   className,
-  variant = "default",
+  variant = kitChoices.menuTriggerVariant.initial,
   ...props
 }: Omit<React.ComponentProps<typeof MenuTriggerPart>, "className"> &
   VariantProps<typeof menuTriggerVariants> & { readonly className?: string }) {
@@ -74,9 +77,7 @@ function MenuTrigger({
 
 // A context menu's area: a right-click, a long press, Shift+F10 or the menu key opens the menu at the pointer. Give it
 // `tabIndex={0}` so the keyboard can reach it.
-function MenuContextTrigger({ ...props }: React.ComponentProps<typeof MenuContextTriggerPart>) {
-  return <MenuContextTriggerPart {...props} />
-}
+const MenuContextTrigger = nativeParts.MenuContextTrigger.bind({ MenuContextTrigger: MenuContextTriggerPart })
 
 function MenuContent({
   className,
@@ -86,15 +87,13 @@ function MenuContent({
   return (
     <MenuContentPart
       sideOffset={sideOffset}
-      className={cn("max-h-(--available-height) shadow-md", contentClasses, className)}
+      className={cn(popupParts.MenuContent.className, contentClasses, className)}
       {...props}
     />
   )
 }
 
-function MenuGroup({ ...props }: React.ComponentProps<typeof MenuGroupPart>) {
-  return <MenuGroupPart {...props} />
-}
+const MenuGroup = nativeParts.MenuGroup.bind({ MenuGroup: MenuGroupPart })
 
 function MenuGroupLabel({
   className,
@@ -107,7 +106,7 @@ function MenuGroupLabel({
   return (
     <MenuGroupLabelPart
       data-inset={inset === true ? "" : undefined}
-      className={cn("px-2 py-1.5 text-sm font-medium data-inset:pl-8", className)}
+      className={cn(popupParts.MenuGroupLabel.className, className)}
       {...props}
     />
   )
@@ -129,11 +128,7 @@ function MenuItem({
       destructive={variant === "destructive" || destructive === true}
       data-inset={inset === true ? "" : undefined}
       data-variant={variant}
-      className={cn(
-        itemClasses,
-        "data-inset:pl-8 data-[variant=destructive]:text-destructive data-[variant=destructive]:data-highlighted:bg-destructive/10 data-[variant=destructive]:data-highlighted:text-destructive dark:data-[variant=destructive]:data-highlighted:bg-destructive/20 [&_svg:not([class*='text-'])]:text-muted-foreground data-[variant=destructive]:*:[svg]:text-destructive!",
-        className
-      )}
+      className={cn(itemClasses, popupParts.MenuItem.className, className)}
       {...props}
     />
   )
@@ -141,14 +136,19 @@ function MenuItem({
 
 // Local addition: `icons="muted"` draws the item's icons quiet, as a sub-menu's trigger draws its own.
 const menuCheckboxItemVariants = cva("", {
-  variants: { icons: { default: "", muted: "[&_svg:not([class*='text-'])]:text-muted-foreground" } },
-  defaultVariants: { icons: "default" }
+  variants: {
+    icons: kitChoices.menuCheckboxItemIcons.bind({
+      default: "",
+      muted: "[&_svg:not([class*='text-'])]:text-muted-foreground"
+    })
+  },
+  defaultVariants: { icons: kitChoices.menuCheckboxItemIcons.initial }
 })
 
 function MenuCheckboxItem({
   className,
   children,
-  icons = "default",
+  icons = kitChoices.menuCheckboxItemIcons.initial,
   ...props
 }: Omit<React.ComponentProps<typeof MenuCheckboxItemPart>, "className" | "children"> &
   VariantProps<typeof menuCheckboxItemVariants> & {
@@ -157,7 +157,7 @@ function MenuCheckboxItem({
   }) {
   return (
     <MenuCheckboxItemPart
-      className={cn(itemClasses, "pr-8", menuCheckboxItemVariants({ icons }), className)}
+      className={cn(itemClasses, popupParts.MenuCheckboxItem.className, menuCheckboxItemVariants({ icons }), className)}
       {...props}
     >
       <MenuItemIndicatorPart className={indicatorClasses}>
@@ -168,9 +168,7 @@ function MenuCheckboxItem({
   )
 }
 
-function MenuRadioGroup({ ...props }: React.ComponentProps<typeof MenuRadioGroupPart>) {
-  return <MenuRadioGroupPart {...props} />
-}
+const MenuRadioGroup = nativeParts.MenuRadioGroup.bind({ MenuRadioGroup: MenuRadioGroupPart })
 
 function MenuRadioItem({
   className,
@@ -181,7 +179,7 @@ function MenuRadioItem({
   readonly children?: React.ReactNode
 }) {
   return (
-    <MenuRadioItemPart className={cn(itemClasses, "pr-8", className)} {...props}>
+    <MenuRadioItemPart className={cn(itemClasses, popupParts.MenuRadioItem.className, className)} {...props}>
       <MenuItemIndicatorPart className={indicatorClasses}>
         <CircleIcon className="size-2 fill-current" aria-hidden="true" />
       </MenuItemIndicatorPart>
@@ -190,41 +188,17 @@ function MenuRadioItem({
   )
 }
 
-function MenuItemIndicator({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof MenuItemIndicatorPart>, "className"> & { readonly className?: string }) {
-  return <MenuItemIndicatorPart className={cn("flex items-center justify-center", className)} {...props} />
-}
+const MenuItemIndicator = styledPart(MenuItemIndicatorPart)(popupParts.MenuItemIndicator)
 
-function MenuItemIcon({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof MenuItemIconPart>, "className"> & { readonly className?: string }) {
-  return <MenuItemIconPart className={cn("flex shrink-0 items-center justify-center", className)} {...props} />
-}
+const MenuItemIcon = styledPart(MenuItemIconPart)(popupParts.MenuItemIcon)
 
-function MenuSeparator({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof MenuSeparatorPart>, "className"> & { readonly className?: string }) {
-  return <MenuSeparatorPart className={cn("-mx-1 my-1 h-px bg-border", className)} {...props} />
-}
+const MenuSeparator = styledPart(MenuSeparatorPart)(popupParts.MenuSeparator)
 
 // The part ui-sdk draws for an item's `shortcut` prop, which is the preferred way to show one: it prints the keys for
 // the platform and sets `aria-keyshortcuts`. Placed by hand, it shows its children.
-function MenuShortcut({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof MenuShortcutPart>, "className"> & { readonly className?: string }) {
-  return (
-    <MenuShortcutPart className={cn("ml-auto text-xs tracking-widest text-muted-foreground", className)} {...props} />
-  )
-}
+const MenuShortcut = styledPart(MenuShortcutPart)(popupParts.MenuShortcut)
 
-function MenuSub({ ...props }: React.ComponentProps<typeof MenuSubPart>) {
-  return <MenuSubPart {...props} />
-}
+const MenuSub = nativeParts.MenuSub.bind({ MenuSub: MenuSubPart })
 
 function MenuSubTrigger({
   className,
@@ -239,11 +213,7 @@ function MenuSubTrigger({
   return (
     <MenuSubTriggerPart
       data-inset={inset === true ? "" : undefined}
-      className={cn(
-        itemClasses,
-        "data-inset:pl-8 data-open:bg-accent data-open:text-accent-foreground [&_svg:not([class*='text-'])]:text-muted-foreground",
-        className
-      )}
+      className={cn(itemClasses, popupParts.MenuSubTrigger.className, className)}
       {...props}
     >
       {children}
@@ -256,7 +226,9 @@ function MenuSubContent({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof MenuSubContentPart>, "className"> & { readonly className?: string }) {
-  return <MenuSubContentPart className={cn("shadow-lg", contentClasses, className)} {...props} />
+  return (
+    <MenuSubContentPart className={cn(popupParts.MenuSubContent.className, contentClasses, className)} {...props} />
+  )
 }
 
 export {

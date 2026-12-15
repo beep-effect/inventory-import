@@ -13,7 +13,7 @@ import { $I } from "../../internal/identity.ts"
 import { RowPart } from "./RowPart.value.ts"
 
 /**
- * The review's RowItem record.
+ * One item held by a row of the file.
  *
  * **Details**
  *
@@ -26,7 +26,7 @@ export class RowItem extends S.Opaque<RowItem, { readonly brand: unique symbol }
   S.Struct({
     part: S.Option(RowPart),
     file: S.Record(Field, S.String)
-  }).pipe($I.annotate("RowItem", { description: "The review's RowItem record." }))
+  }).pipe($I.annotate("RowItem", { description: "One item held by a row of the file." }))
 ) {}
 export declare namespace RowItem {
   /**

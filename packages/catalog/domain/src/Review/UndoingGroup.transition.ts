@@ -115,7 +115,7 @@ export const AGroupsUndoDoesNotReachPastAConfirm: Rule = ({ before }) =>
   && before.group.change > before.life.confirmedAt
 
 /**
- * It is one change, whatever the number of rows, and the group says when.
+ * It is one change, whatever the number of rows.
  *
  * @category properties
  */

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b5f1a74268040ef567b01aa38aaf8fe31e978b09c20d0d9978b4905757d0dfb0",
+  "review_key": "similar-code:review:v1:582ed96f190f2c2825b24b974c47cfb6d4a25b60f21adb68aed6f5539bd72d6e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The handoff fixture fixes test.txt and raw/1. capture derives the locator and source reference from a name and sets normalization version 1."
+}

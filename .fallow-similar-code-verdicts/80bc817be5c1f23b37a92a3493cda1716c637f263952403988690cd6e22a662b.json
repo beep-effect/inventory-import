@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:80bc817be5c1f23b37a92a3493cda1716c637f263952403988690cd6e22a662b",
+  "review_key": "similar-code:review:v1:4f0fb36b0e62283c78e08b5302525cef88e5f1893c19b4c200d8292294de5d93",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "walkModule can enter package targets through a callback. walk records package names and only follows relative imports."
+}

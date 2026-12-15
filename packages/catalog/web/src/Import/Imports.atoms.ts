@@ -50,6 +50,7 @@ import { importTableOf, importViewOf, openWorkbookOf } from "./ImportView.atoms.
 import { viewWith } from "./ImportView.rules.ts"
 import { afterImportChange } from "./Imports.data.ts"
 import { changeView, putView } from "./Imports.runtime.ts"
+import { askedWhenRefused } from "./ReaderRefused.runtime.ts"
 
 /** What an import's request can fail with: the endpoint's refusals, and a write not sent after a switch of organization. */
 type ImportEndpointError<K extends keyof Client["imports"]> =
@@ -159,8 +160,8 @@ const MatchPrediction = Data.taggedEnum<MatchPrediction>()
  * @category constants
  */
 export const importMatching = catalogModel.predicted({
-  watch: dual(2, (client: MemberClient, id: ImportId) => client.ImportStatus.watch(id)),
-  events: dual(2, (client: MemberClient, id: ImportId) => client.ImportStatus.events(id)),
+  watch: dual(2, (client: MemberClient, id: ImportId) => client.ImportStatus.watch(id).pipe(askedWhenRefused)),
+  events: dual(2, (client: MemberClient, id: ImportId) => client.ImportStatus.events(id).pipe(askedWhenRefused)),
   fold: dual(4, (id: ImportId, state: StatusState, event: ColumnMatched.Event, envelope: StatusEntry["envelope"]) =>
     ImportStatus.evolve(state, { name: "Import", event, source: Import.ref(id), envelope })
   )

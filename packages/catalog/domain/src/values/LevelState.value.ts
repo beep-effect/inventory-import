@@ -22,7 +22,7 @@ import { Level, letGo, noLevel } from "./Level.value.ts"
  *
  * **Details**
  *
- * What lies under a row's decision.
+ *
  *
  * @category models
  */
@@ -249,7 +249,7 @@ declare namespace KeptFields {
  * **Details**
  *
  * A level as a row keeps it, read as what lies under the decision, and written back as the same fields: `noLevel` is
- * nothing, `LetGo` a level let go, and a level whose change is from 1 a decision kept in full. Any other level (a
+ * nothing, `letGo` a level let go, and a level whose change is from 1 a decision kept in full. Any other level (a
  * change of 0 or -1 with texts, a change below -1) is refused.
  *
  * The stored and sent level keeps its fields. The model's lock reads `under.change` as 0, -1 or a change as written:

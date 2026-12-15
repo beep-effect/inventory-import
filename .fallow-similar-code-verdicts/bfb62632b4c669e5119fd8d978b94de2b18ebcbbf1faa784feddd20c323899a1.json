@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bfb62632b4c669e5119fd8d978b94de2b18ebcbbf1faa784feddd20c323899a1",
+  "review_key": "similar-code:review:v1:e2691630c1302864ea0875ccf1b4d547c3d4abd0f630ec301ef7ef62edf0d2f4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Config-file generates values from the codec itself. npm-spec accepts a separate generation schema to constrain samples."
+}

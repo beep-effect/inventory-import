@@ -78,7 +78,7 @@ export class ItemRows extends Domain.Projection(
  *
  * A wait that runs out fails with `ConsistencyTimeout`, which a saga's step tries again on its schedule.
  *
- * @category combinators
+ * @category programs
  */
 export const pieceCaughtUp = (options: {
   readonly progress: Projection.Progress
@@ -112,7 +112,7 @@ export type ItemRowsInput = Projection.InputOf<typeof ItemRows>
  * when a created item was created, which the Items page shows and sorts by: the date its create carries, or else the
  * commit's time from the envelope.
  *
- * @category getters
+ * @category converting
  */
 export const writeOf = (input: ItemRowsInput): ItemRowWrite => {
   const item = input.source.id

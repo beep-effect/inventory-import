@@ -8,6 +8,7 @@
 import * as O from "effect/Option"
 
 import { Code } from "./Code.component.tsx"
+import { screenParts } from "./ScreenParts.data.ts"
 
 /**
  * What `ReferenceLine` takes: the failure's reference, when it has one.
@@ -30,7 +31,7 @@ export function ReferenceLine(props: ReferenceLineProps) {
   return O.match(props.reference, {
     onNone: () => null,
     onSome: (reference) => (
-      <span className="block">
+      <span className={screenParts.ReferenceLine.className}>
         Reference <Code>{reference}</Code>
       </span>
     )

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f4b28ae4b2221cbf9fab16cb58a0de17b8a7436e61cfbeabfa6311d48476786f",
+  "review_key": "similar-code:review:v1:a192699a5e0b4bd59e3996f31085e736fa534185d837c1790ec6a9ff50251d33",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "issueHeaderLines builds only the opening window, run link, and rehearsal lines; relevanceIssueBody assembles the entire Markdown issue body from header, metrics, causes, jobs, tasks, unmapped root files, and advisory footer."
+}

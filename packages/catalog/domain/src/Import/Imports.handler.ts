@@ -322,8 +322,8 @@ const withUnsaved: {
 )
 
 /**
- * What each endpoint of the imports group does: staging, reading and confirming an import. The ports are resolved once,
- * when the group is built; an endpoint then needs only the actor.
+ * What each endpoint of the imports group does: staging, reading, suggesting for, confirming, taking back, reopening and removing an import, and its downloads. The ports are resolved once,
+ * when the group is built; an endpoint then needs only the actor, and the download, review-download and confirm endpoints also the reader's locale.
  *
  * @category programs
  */

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:17c86247341cd24e5e041f193669c47073922cc086a380709315622a8bcf029e",
+  "review_key": "similar-code:review:v1:621f9fd160a10caa6a992159af8c52045ddd3946709487346662f13c6dd30ba1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Lockfiles generates from a separately supplied schema with defaultRuns. Config-file samples its codec with fcRuns(100)."
+}

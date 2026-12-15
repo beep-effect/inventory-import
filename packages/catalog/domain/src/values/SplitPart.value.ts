@@ -86,7 +86,7 @@ export const splitPartOf: (part: number) => O.Option<number> = O.liftPredicate(S
  * Effect.runSync(read(2)) // => O.some(2)
  * ```
  *
- * @category converting
+ * @category combinators
  */
 export const optionalPart = (part: S.Codec<number, number>) =>
   S.Union([

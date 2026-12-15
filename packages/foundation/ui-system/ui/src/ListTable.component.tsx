@@ -27,6 +27,7 @@ import { ListScope } from "./ListTable.atoms.ts"
 import { maxSearch, pageSizes } from "./ListTable.data.ts"
 import type { ListColumn, ListDrawing, ListInput } from "./ListTable.runtime.ts"
 import { ListTableCell, ListTableCellHeader } from "./ListTableCell.component.tsx"
+import { screenParts } from "./ScreenParts.data.ts"
 import { TableSearch } from "./TableSearch.component.tsx"
 import { Button } from "./components/button.tsx"
 import { DataTableCards } from "./components/data-table/data-table-cards.tsx"
@@ -164,7 +165,7 @@ function ListBody<Row extends RowData>(props: ListTableProps<Row>) {
   }
   // The gutters are the page's; the table fills what is left and scrolls inside its own frame.
   return (
-    <div className="flex min-h-0 flex-1 flex-col px-4 pb-3 sm:px-9">
+    <div className={screenParts.ListBody.className}>
       <DataTable
         table={table}
         stickyHeader
@@ -246,7 +247,7 @@ function ListCards<Row extends RowData>(props: {
   const { table } = props
   const blanks = R.fromEntries(A.map(props.columns, (column) => [column.id, column.blank]))
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className={screenParts.ListCards.className}>
       {props.hasRows ? <div className="px-3 pb-2">{props.toolbar}</div> : null}
       <DataTableCards
         table={table}

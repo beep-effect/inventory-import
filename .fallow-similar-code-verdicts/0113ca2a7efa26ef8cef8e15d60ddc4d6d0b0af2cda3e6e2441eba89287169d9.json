@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0113ca2a7efa26ef8cef8e15d60ddc4d6d0b0af2cda3e6e2441eba89287169d9",
+  "review_key": "similar-code:review:v1:67f92d75996dee0f8aca4ae022fa15e6ade54b14b5d33b7d8eda089a8dddae71",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DateFilterValue updates one identified rule and takes external open state. The date filter manages a column's single date or range and reset."
+}

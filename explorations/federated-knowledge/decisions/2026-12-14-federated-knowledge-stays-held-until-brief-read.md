@@ -2,7 +2,7 @@
 type: Decision
 title: "Federated knowledge stays held until Benjamin reads the brief"
 date: 2026-12-14
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -12,6 +12,8 @@ options:
   - "Drill into choices first"
 recommended: "Keep it held"
 answer: "Keep it held"
+superseded_by:
+  - "explorations/federated-knowledge/decisions/2026-12-15-benjamin-confirms-the-twelve-choices-and-the-packet-graduates"
 ---
 
 # Federated knowledge stays held until Benjamin reads the brief

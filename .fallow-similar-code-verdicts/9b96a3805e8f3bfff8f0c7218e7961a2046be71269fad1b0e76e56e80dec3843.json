@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9b96a3805e8f3bfff8f0c7218e7961a2046be71269fad1b0e76e56e80dec3843",
+  "review_key": "similar-code:review:v1:fd1b3d595c2d72446d70b70e093fb3395e74c5c47ae4b1db19fb094786709b37",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "InputGroup creates the group and its invalid treatment. InputGroupInput supplies the editable input and passes its own field variant."
+}

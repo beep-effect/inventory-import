@@ -54,7 +54,7 @@ export class ItemNotFound extends Domain.Rejection(
  * A viewer is refused `NotPermitted`; a member of another organization is answered `ItemNotFound`, as for an item
  * that is not there.
  *
- * @category predicates
+ * @category programs
  */
 export const requireItemEditor = Effect.fn("Item.requireItemEditor")(function* (
   organizationId: string
@@ -68,7 +68,7 @@ export const requireItemEditor = Effect.fn("Item.requireItemEditor")(function* (
 /**
  * The sender, as `requireItemEditor` reads them, when the item is absent or their organization's.
  *
- * @category predicates
+ * @category programs
  */
 export const openItem = Effect.fn("Item.openItem")(function* ({
   state,
@@ -92,7 +92,7 @@ export const openItem = Effect.fn("Item.openItem")(function* ({
  * An item that is not stored (never created, or removed by a take-back), and one another organization holds, are
  * both answered `ItemNotFound`. A replace and an edit open the item through it.
  *
- * @category predicates
+ * @category programs
  */
 export const openStoredItem = Effect.fn("Item.openStoredItem")(function* ({
   state,

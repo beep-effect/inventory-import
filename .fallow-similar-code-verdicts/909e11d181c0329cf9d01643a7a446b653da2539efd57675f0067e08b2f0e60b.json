@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:909e11d181c0329cf9d01643a7a446b653da2539efd57675f0067e08b2f0e60b",
+  "review_key": "similar-code:review:v1:9d5fe31edbd5ff9b1f5601df783074e4a4f878765a11ac839b260a9da3764849",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SidebarSeparator adds sidebar data attributes and insets around the shared Separator. Separator owns the orientation and decorative behaviour."
+}

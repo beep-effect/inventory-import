@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:81ab2859a5c4a08ee9ac04e2f1e28ddb1e4670f087b44029a24a4f6f1bba7a72",
+  "review_key": "similar-code:review:v1:5b74777fc17b06567a07122f718b782d9d0d3a41414a2b29e13c6dcd54d00831",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "availableNames uses commas and returns \"none\" for empty input. listed uses a final \"and\" and returns an empty string."
+}

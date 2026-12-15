@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b951858e060d106751ac5b01857d0e7ec792611d66cfde989f0da5d2ff32f727",
+  "review_key": "similar-code:review:v1:f0bc145aae188ce90f32f90b36716315ffec25e611080cce76caf8e9b474fec5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both functions use linkResolver. modelOf deduplicates published module names and API IDs, marks name collisions and diagnoses unresolved references. After barrel diagnostics moved to the shared inventory reader, reportOf still preserves each physical file, block and declaration span and reports missing companion directions. Sharing publication deduplication would drop review sites that the inventory must count."
+}

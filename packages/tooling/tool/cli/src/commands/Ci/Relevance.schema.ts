@@ -30,11 +30,47 @@ const minutes = (description: string) =>
 /** A point of a run's time: whole milliseconds since 1970, as turbo writes one. */
 const instant = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
 
+/**
+ * Irrelevant minutes attributed to one job or task
+ *
+ * @category models
+ */
+export class NamedMinutes extends S.Opaque<NamedMinutes, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String.pipe(S.annotateKey({ description: "The job name or turbo task id" })),
+    minutes: minutes("Billed minutes the change could not fail attributed to this job or task")
+  }).pipe($I.annotate("NamedMinutes", { description: "Irrelevant minutes attributed to one job or task" }))
+) {}
+
+export declare namespace NamedMinutes {
+  /**
+   * `NamedMinutes` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly name: string
+    readonly minutes: number
+  }
+}
+
 /** Root-level files outside workspaces not listed in alwaysRun, isDocument or rootSettings. */
 const unmappedRootFilesField = S.Array(S.String).pipe(
   S.annotateKey({
     description: "Root-level files outside workspaces listed in neither alwaysRun, isDocument nor rootSettings"
   }),
+  S.withConstructorDefault(Effect.succeed([]))
+)
+
+/** Irrelevant minutes attributed to jobs, ordered largest first. */
+const irrelevantJobsField = S.Array(NamedMinutes).pipe(
+  S.annotateKey({ description: "Jobs with irrelevant minutes, largest first" }),
+  S.withConstructorDefault(Effect.succeed([]))
+)
+
+/** Irrelevant minutes attributed to tasks inside reached jobs, ordered largest first. */
+const irrelevantTasksField = S.Array(NamedMinutes).pipe(
+  S.annotateKey({ description: "Tasks inside reached jobs with irrelevant minutes, largest first" }),
   S.withConstructorDefault(Effect.succeed([]))
 )
 
@@ -513,7 +549,9 @@ export class PullRelevance extends S.Opaque<PullRelevance, { readonly brand: uni
       S.annotateKey({ description: "Job names the partition table does not hold, counted as reached" })
     ),
     timesUnread: count("Reached jobs whose kept times were not found, counted as reached"),
-    unmappedRootFiles: unmappedRootFilesField
+    unmappedRootFiles: unmappedRootFilesField,
+    irrelevantJobs: irrelevantJobsField,
+    irrelevantTasks: irrelevantTasksField
   }).pipe(
     $I.annotate("PullRelevance", {
       description: "One merged pull request's billed minutes and the part its change could not fail"
@@ -536,6 +574,8 @@ export declare namespace PullRelevance {
     readonly jobsUnmapped: ReadonlyArray<string>
     readonly timesUnread: number
     readonly unmappedRootFiles: ReadonlyArray<string>
+    readonly irrelevantJobs: ReadonlyArray<NamedMinutes.Encoded>
+    readonly irrelevantTasks: ReadonlyArray<NamedMinutes.Encoded>
   }
 }
 
@@ -899,7 +939,9 @@ export class RelevanceReport extends S.Opaque<RelevanceReport, { readonly brand:
     totals: RelevanceTotals,
     documents: DocumentsCost,
     local: LocalRelevance,
-    unmappedRootFiles: unmappedRootFilesField
+    unmappedRootFiles: unmappedRootFilesField,
+    irrelevantJobs: irrelevantJobsField,
+    irrelevantTasks: irrelevantTasksField
   }).pipe(
     $I.annotate("RelevanceReport", {
       description: "The relevance of a window's merged pull requests and of this host's local check runs"
@@ -924,5 +966,7 @@ export declare namespace RelevanceReport {
     readonly documents: DocumentsCost.Encoded
     readonly local: LocalRelevance.Encoded
     readonly unmappedRootFiles: ReadonlyArray<string>
+    readonly irrelevantJobs: ReadonlyArray<NamedMinutes.Encoded>
+    readonly irrelevantTasks: ReadonlyArray<NamedMinutes.Encoded>
   }
 }

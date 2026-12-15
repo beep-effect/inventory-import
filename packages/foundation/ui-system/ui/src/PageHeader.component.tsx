@@ -12,6 +12,7 @@ import { useAtomValue } from "@effect/atom-react"
 import type * as React from "react"
 
 import { isNarrow } from "./ContentWidth.atoms.ts"
+import { screenParts } from "./ScreenParts.data.ts"
 import { Skeleton } from "./components/skeleton.tsx"
 
 /**
@@ -30,7 +31,7 @@ export type PageHeaderProps = { readonly children: React.ReactNode }
  */
 export function PageHeader(props: PageHeaderProps) {
   return (
-    <div data-slot="page-header" className="flex flex-wrap items-start justify-between gap-4 px-4 pt-5 pb-3 sm:px-9">
+    <div data-slot="page-header" className={screenParts.PageHeader.className}>
       {props.children}
     </div>
   )
@@ -50,7 +51,7 @@ export type PageHeaderContentProps = { readonly children: React.ReactNode }
  */
 export function PageHeaderContent(props: PageHeaderContentProps) {
   return (
-    <div data-slot="page-header-content" className="min-w-0 flex-1 basis-60">
+    <div data-slot="page-header-content" className={screenParts.PageHeaderContent.className}>
       {props.children}
     </div>
   )
@@ -70,7 +71,7 @@ export type PageHeaderTitleProps = { readonly children: React.ReactNode }
  */
 export function PageHeaderTitle(props: PageHeaderTitleProps) {
   return (
-    <h1 data-slot="page-header-title" className="truncate text-xl font-semibold tracking-tight">
+    <h1 data-slot="page-header-title" className={screenParts.PageHeaderTitle.className}>
       {props.children}
     </h1>
   )
@@ -95,7 +96,7 @@ export function PageHeaderLine({ children, loading = false }: PageHeaderLineProp
   const narrow = useAtomValue(isNarrow)
   if (loading) {
     return (
-      <div data-slot="page-header-line" className="mt-0.5 flex h-5 items-center">
+      <div data-slot="page-header-line" className={screenParts.PageHeaderLine.className}>
         <Skeleton className="h-3.5 w-24" />
       </div>
     )
@@ -125,7 +126,7 @@ export type PageHeaderActionsProps = { readonly children: React.ReactNode }
  */
 export function PageHeaderActions(props: PageHeaderActionsProps) {
   return (
-    <div data-slot="page-header-actions" className="flex flex-wrap items-center gap-2">
+    <div data-slot="page-header-actions" className={screenParts.PageHeaderActions.className}>
       {props.children}
     </div>
   )
@@ -153,7 +154,7 @@ export function PageHeaderSkeleton(props: PageHeaderSkeletonProps) {
     <PageHeader>
       <PageHeaderContent>
         {props.title === undefined ? (
-          <div className="flex h-7 items-center">
+          <div className={screenParts.PageHeaderSkeleton.className}>
             <Skeleton className="h-5 w-56" />
           </div>
         ) : (

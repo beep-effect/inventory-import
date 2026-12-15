@@ -21,12 +21,21 @@ import * as Digest from "effect/crypto/Digest"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
 import { touchedSince } from "../src/commands/Check/CheckChange.task.ts"
 import { wholeReason } from "../src/commands/Check/LawsByFile.rules.ts"
 import { ByFileLaw, FileLaw, LawComparisons, lawComparisonsFile } from "../src/commands/Check/LawsByFile.schema.ts"
-import { optionIdentitySpec } from "../src/commands/Laws/LoopLaws.check.ts"
-import { ListedFinding, listedLaw, listedLawByFile } from "../src/commands/Laws/internal/listed.ts"
-import { committed, inTree, json, onMain } from "./support/tree.ts"
+import { commentPathsSpec } from "../src/commands/Laws/Comments.check.ts"
+import { optionIdentitySpec, testAssertsSpec } from "../src/commands/Laws/LoopLaws.check.ts"
+import type { ListedSpec } from "../src/commands/Laws/internal/listed.ts"
+import {
+  ListedFinding,
+  listedLaw,
+  listedLawByFile,
+  listedLawOf,
+  listedSentence
+} from "../src/commands/Laws/internal/listed.ts"
+import { committed, inGitTree, inTree, json, onMain, printed } from "./support/tree.ts"
 
 /** How many merges a law's comparison covers before it may join the list. */
 const mergesOfProof = 50
@@ -107,6 +116,71 @@ describe("a listed law run by file", () => {
         bothWays({ "packages/tooling/x/src/new.ts": O.some(matched(0)) })
       )
       expect(verdicts).toEqual({ whole: false, byFile: true })
+    })
+  )
+})
+
+const replayRefusal = Effect.fn("replayRefusal")(function* (input: {
+  readonly spec: ListedSpec
+  readonly file: string
+  readonly broken: string
+  readonly repaired: string
+  readonly lines: ReadonlyArray<number>
+}): Effect.fn.Return<void, RepoError, Repo> {
+  const repo = yield* Repo
+  const { file, spec } = input
+  const target = repo.join(repo.root, file)
+  const edit = listedLawOf({ spec, only: [file] })
+  yield* repo.write(target, input.broken)
+  const early = yield* edit
+  const whole = yield* listedLaw(spec)
+  expect(early).toEqual(whole)
+  const replies = printed(render(listedSentence(spec))(early))
+  for (const line of input.lines) {
+    expect(replies).toContain(`err: ${file}:${line}  ${spec.instead}`)
+  }
+  yield* repo.write(target, input.repaired)
+  const corrected = yield* edit
+  const checked = yield* listedLaw(spec)
+  expect(corrected).toEqual([ListedFinding.cases.Clean.make({})])
+  expect(checked).toEqual(corrected)
+})
+
+describe("a correction before the next push", () => {
+  it.effect(
+    "names both offending comments with the same remedy as the full check",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const file = "packages/tooling/tool/cli/src/commands/Check/Verification.schema.ts"
+      yield* inGitTree(
+        { "ledgers/comment-paths.json": json({}), [file]: "" },
+        replayRefusal({
+          file,
+          spec: commentPathsSpec,
+          broken:
+            "/** The package's test/verification.json. */\n/** The folders as listed in verification/domains.json. */",
+          repaired: "/** The package's verification declaration. */\n/** The enrolled workspace folders. */",
+          lines: [1, 2]
+        })
+      )
+    })
+  )
+
+  it.effect(
+    "refuses the same new assertion as the full check and accepts its repair with one old assertion left",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const file = "packages/tooling/tool/cli/test/CreatePackage.test.ts"
+      const held =
+        'expect(Result.isFailure(targetOf(requestOf({ name: "apps", family: "drivers", module: "X" })))).toBe(true)\n'
+      yield* inGitTree(
+        { "ledgers/test-asserts.json": json({ [file]: 1 }), [file]: held },
+        replayRefusal({
+          file,
+          spec: testAssertsSpec,
+          broken: held + "expect(Result.isFailure(missed)).toBe(true)",
+          repaired: held + 'expect(missed.message).toContain("mutant drop-price")',
+          lines: [2]
+        })
+      )
     })
   )
 })

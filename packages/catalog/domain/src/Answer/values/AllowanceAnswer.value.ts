@@ -17,7 +17,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * The three answers to taking a call.
+ *
  *
  * @category models
  */

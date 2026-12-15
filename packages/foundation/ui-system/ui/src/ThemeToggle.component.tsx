@@ -9,6 +9,7 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react"
 
 import { MoonIcon, SunIcon } from "lucide-react"
 
+import { screenParts } from "./ScreenParts.data.ts"
 import { resolvedTheme, theme } from "./Theme.atoms.ts"
 import { themeWords } from "./Theme.data.ts"
 import { Button } from "./components/button.tsx"
@@ -35,7 +36,7 @@ export function ThemeToggle() {
           />
         }
       >
-        <SunIcon className="hidden dark:block" />
+        <SunIcon className={screenParts.ThemeToggle.className} />
         <MoonIcon className="dark:hidden" />
       </TooltipTrigger>
       <TooltipContent>Switch to {themeWords[next]} theme</TooltipContent>

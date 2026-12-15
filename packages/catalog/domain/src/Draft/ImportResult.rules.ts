@@ -105,7 +105,7 @@ export const outcomesPageOf = (asked: {
 /**
  * What the result says of one stored outcome: a part of 0 is a row that is one item, which the answer leaves out.
  *
- * @category getters
+ * @category converting
  */
 export const rowOutcomeOf = (row: BatchOutcome): RowOutcome =>
   outcomeOf({

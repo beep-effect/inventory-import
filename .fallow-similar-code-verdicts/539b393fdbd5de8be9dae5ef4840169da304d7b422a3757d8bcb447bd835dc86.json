@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:539b393fdbd5de8be9dae5ef4840169da304d7b422a3757d8bcb447bd835dc86",
+  "review_key": "similar-code:review:v1:8b5df3fef0c51aea5cddda1eb72d0fd62df884316981872076ce331013ab7cae",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The attachment defaults to icon media and uses attachment sizing. ItemMedia has its own item variants and a different slot for descendant selectors."
+}

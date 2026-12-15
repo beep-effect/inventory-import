@@ -13,7 +13,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * What the catalog takes a model call for: reading a table request, or suggesting for an import.
+ *
  *
  * @category models
  */

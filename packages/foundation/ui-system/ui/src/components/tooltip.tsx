@@ -6,25 +6,24 @@ import {
 } from "@ui-sdk/react/tooltip"
 import { cn } from "cn"
 
+import { nativeParts } from "@inventory/ui/NativeParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { popupParts } from "@inventory/ui/components/PopupParts.data"
+
+const TooltipHost = nativeParts.Tooltip.bind({ Tooltip: TooltipPart })
+
 // ui-sdk's Tooltip: no provider. Tooltips group on their own (the next one within 400 ms opens at once, with
 // `data-instant`, and skips its animation), and the delay is set here once: 0 ms, as the sidebar's provider gave every
 // workspace screen. A tooltip that wants a delay passes `delay`. The content is in the page from the start, hidden,
 // so it names or describes its trigger before focus reaches it; the trigger gets no state attributes.
 
 function Tooltip({ delay = 0, ...props }: React.ComponentProps<typeof TooltipPart>) {
-  return <TooltipPart delay={delay} {...props} />
+  return <TooltipHost delay={delay} {...props} />
 }
 
-function TooltipTrigger({ ...props }: React.ComponentProps<typeof TooltipTriggerPart>) {
-  return <TooltipTriggerPart {...props} />
-}
+const TooltipTrigger = nativeParts.TooltipTrigger.bind({ TooltipTrigger: TooltipTriggerPart })
 
-function TooltipArrow({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof TooltipArrowPart>, "className"> & { readonly className?: string }) {
-  return <TooltipArrowPart className={cn("size-2.5 rotate-45 rounded-[2px] bg-foreground", className)} {...props} />
-}
+const TooltipArrow = styledPart(TooltipArrowPart)(popupParts.TooltipArrow)
 
 function TooltipContent({
   className,
@@ -38,10 +37,7 @@ function TooltipContent({
   return (
     <TooltipContentPart
       sideOffset={sideOffset}
-      className={cn(
-        "w-fit origin-(--transform-origin) rounded-md bg-foreground px-3 py-1.5 text-xs text-balance text-background transition-[opacity,scale] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-instant:transition-none data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
-        className
-      )}
+      className={cn(popupParts.TooltipContent.className, className)}
       {...props}
     >
       {children}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fd6693a695ba180d109e76f790592aeb1a16b957ea49a4d4f1fc46654dfeae51",
+  "review_key": "similar-code:review:v1:051c0f1e0aaf9462ba1b025a33acaf3aab809f7b659b016fcbc936b1730e37bc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "killed sends the requested signal and returns the process API result. isAlive only probes existence and treats a nonthrowing call as success."
+}

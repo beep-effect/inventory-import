@@ -307,7 +307,7 @@ export const countsOf: {
  * // => "Created 2 items and replaced 1 from items.csv"
  * ```
  *
- * @category formatting
+ * @category constructors
  */
 export const importedLine = (input: {
   readonly created: number
@@ -350,7 +350,7 @@ export const keptChangedSince = (sku: string): string =>
  * // => "items.csv: removed 2 items, restored 1 item it had replaced, kept 1 that had changed since"
  * ```
  *
- * @category formatting
+ * @category constructors
  */
 export const takenBackLine = (input: {
   readonly removed: number

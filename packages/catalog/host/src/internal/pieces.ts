@@ -61,7 +61,7 @@ export const utf8Bytes = (text: string): number => encoder.encode(text).length
  * // => '[{"sku":"AAT-7076"}]'
  * ```
  *
- * @category converting
+ * @category combinators
  */
 export const piece = <Value, Wire>(of: S.Codec<Value, Wire>) => of.pipe(S.NonEmptyArray, S.fromJsonString)
 
@@ -89,7 +89,7 @@ const emptyWeight = 2
  * Cuts a list into the pieces it travels in, in order: at most `most` values and `pieceBytes` bytes of JSON each (a
  * value longer on its own goes alone), measured on the text each value is encoded as.
  *
- * @category getters
+ * @category converting
  */
 export const jsonPieces: {
   /**

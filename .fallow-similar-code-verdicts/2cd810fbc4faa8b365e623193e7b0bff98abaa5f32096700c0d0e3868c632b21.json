@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2cd810fbc4faa8b365e623193e7b0bff98abaa5f32096700c0d0e3868c632b21",
+  "review_key": "similar-code:review:v1:df08504fe7a3a74ada311325c8dd3f4dcbc6abd3209941a14ec133af7788fed4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TableSkeleton selects cards for narrow screens and maps columns for the wide layout. It already delegates that layout to DataTableFrameSkeleton, which renders the status region and fixed table."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d27fec9e1622db50bef44bf0d1a96a2874461d78113cfebacf89e71e2ccf4b02",
+  "review_key": "similar-code:review:v1:85b6abb5bd721785330c21b3175afd3bb95449c36351a3609be926d5ede231c6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "inBuildOf scopes a closed layer around the test. given requires the CLI caller to supply the build scope."
+}

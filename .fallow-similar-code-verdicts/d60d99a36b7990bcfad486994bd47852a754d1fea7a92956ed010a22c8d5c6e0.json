@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d60d99a36b7990bcfad486994bd47852a754d1fea7a92956ed010a22c8d5c6e0",
+  "review_key": "similar-code:review:v1:34c9d078bae0178955681e856adb40209b48eb333156ee2f0075f66e9ffefb5a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The application selector changes the draft by filterKey and builds defaultDraft. The kit selector takes TanStack columns and updates a filter by its filterId."
+}
