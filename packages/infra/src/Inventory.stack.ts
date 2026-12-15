@@ -291,6 +291,10 @@ const checkoutWebsite = Effect.fn("Inventory.checkoutWebsite")(function* (settin
   return { origin, port, secureCookies: !settings.dev || O.exists(origin, (url) => url.protocol === "https:") }
 })
 
+/** Enable React Grab on PR previews and the sign-in trial while keeping Vite's optimized build. */
+const previewFeedback = (plan: StagePlan) =>
+  StagePlan.guards.Preview(plan) || StagePlan.guards.AuthIntegration(plan) ? { mode: "qa-preview" } : {}
+
 /** How the two Workers run and which local settings and collector they share. */
 const workerSettings = Effect.gen(function* () {
   const plan = yield* InfraStage
@@ -615,8 +619,7 @@ export const inventory = Effect.gen(function* () {
       })
     : Cloudflare.Website.Vite("Website", {
         ...websiteProps,
-        // Keep the optimized build. Only the two preview plans include the React Grab feedback tool.
-        ...(StagePlan.guards.Preview(plan) || StagePlan.guards.AuthIntegration(plan) ? { mode: "qa-preview" } : {}),
+        ...previewFeedback(plan),
         ...O.getSomesStruct({ dev: O.map(site.port, (port) => ({ port, strictPort: true })) }),
         rootDir: app,
         main: "src/server/worker.main.ts",
