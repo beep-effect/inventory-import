@@ -1799,7 +1799,7 @@ export function parseLocalDate(value: unknown): Date | null {
 /**
  * Write the local calendar date as year, month and day with zero-padded month and day.
  *
- * @category converting
+ * @category formatting
  */
 export function formatDateToString(date: Date): string {
   return isoDayOf(date)

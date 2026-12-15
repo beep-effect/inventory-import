@@ -20,7 +20,7 @@ function Label({
 
 export {
   /**
-   * Identify a form control by its label and focus the associated control by selecting the text.
+   * Identify a form control by its label and focus the associated control when the label is clicked.
    *
    * @category constructors
    */
