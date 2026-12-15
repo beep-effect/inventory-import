@@ -11385,3 +11385,253 @@ git rev-parse HEAD
 ## trial/rg-dec15-blind
 7a9bbc3c81baa618d6a8961f45f37ba0fdc22d4f
 [exit 0]
+
+$ git status --short --branch && git rev-parse --short HEAD && sed -n '/^Check failures$/,$p' ../152953294954.log | head -90
+## trial/rg-dec15-blind
+7a9bbc3c8
+Check failures
+@inventory/catalog-web#check (exit 2)
+  packages/catalog/web/test/Items/ItemEditor.state.test.ts:48  test/Items/ItemEditor.state.test.ts(48,32): error TS2345: Argument of type '{ readonly sku: string; readonly description: Option<string>; readonly category: "Components" | "FinishedGoods" | "Packaging" | "RawMaterials" | "Supplies"; readonly uom: "BX" | "EA" | "KG" | "L" | "M"; readonly unitCost: BigDecimal; readonly reorderPoint: Option<number>; readonly stocking: Active | Discontinued | Inactive; readonly lotTracked: boolean; readonly tags: readonly string[]; readonly firstReceivedOn: Option<Utc>; readonly dimensions: Option<Dimensions>; readonly vendors: readonly Vendor[]; readonly brand: unique symbol; readonly id: string & Brand<"ItemId">; readonly aisleLabel: Option<string>; readonly shelfCode: Option<string>; readonly createdAt: Utc; readonly createdBy: string; readonly revision: number; name: string; quantityOnHand: number; }' is not assignable to parameter of type '{ readonly name: string; readonly description: Option<string>; readonly category: "Components" | "FinishedGoods" | "Packaging" | "RawMaterials" | "Supplies"; readonly uom: "BX" | "EA" | "KG" | "L" | "M"; readonly unitCost: BigDecimal; readonly quantityOnHand: number; readonly reorderPoint: Option<number>; readonly stocking: { readonly kind?: "Active"; } | { readonly kind?: "Inactive"; } | { readonly kind?: "Discontinued"; readonly on: Utc; }; readonly lotTracked: boolean; readonly firstReceivedOn: Option<Utc>; readonly aisleLabel: Option<string>; readonly shelfCode?: Option<Option<string>>; }'.
+  packages/catalog/web/test/doc-examples/Items/ItemEditor.rules.1.ts:12  test/doc-examples/Items/ItemEditor.rules.1.ts(12,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+  packages/catalog/web/test/doc-examples/Items/ItemEditor.rules.2.ts:12  test/doc-examples/Items/ItemEditor.rules.2.ts(12,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+  packages/catalog/web/test/doc-examples/Items/ItemEditor.rules.3.ts:12  test/doc-examples/Items/ItemEditor.rules.3.ts(12,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+  packages/catalog/web/test/doc-examples/Items/ItemEditor.rules.4.ts:12  test/doc-examples/Items/ItemEditor.rules.4.ts(12,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+  packages/catalog/web/test/doc-examples/Items/ItemEditor.rules.5.ts:11  test/doc-examples/Items/ItemEditor.rules.5.ts(11,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+  packages/catalog/web/test/doc-examples/Items/ItemEditor.rules.6.ts:11  test/doc-examples/Items/ItemEditor.rules.6.ts(11,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+  Type 'Option<string>' is not assignable to type 'Option<Option<string>>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+  Type 'None<string>' is not assignable to type 'Option<Option<string>>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+  Type 'None<string>' is not assignable to type 'None<Option<string>>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+  log: .turbo/runs/3NX1BMInBtBzcsTO9J6QgnOieDi.log
+1 of 750 tasks failed
+Recorded mxp95dsq-bam9vl: 1h 40m 13s, failed with exit 2, 9,446 s of CPU, the most memory at one of 2992 samples 13.5 GiB private (13.7 GiB resident) in 13 processes; the host had 1.1 GiB available at least. bun run beep check history lists it.
+##[error]Process completed with exit code 2.
+Post job cleanup.
+[command]/usr/bin/git version
+git version 2.56.1
+Temporarily overriding HOME='<runner-home>/work/_temp/0a14b272-6fa3-4bf0-b38d-65501ebc4574' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory <runner-home>/work/inventory-import/inventory-import
+Removing SSH command configuration
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+core.sshcommand
+[command]/usr/bin/git config --local --unset-all core.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Removing HTTP extra header
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Removing includeIf entries pointing to credentials config files
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Cleaning up orphan processes
+[exit 0]
+
+$ sed -n '1,115p' packages/catalog/web/test/Items/ItemEditor.state.test.ts; rg -n 'shelfCodeAfter|error TS|##\[error\]command' packages/catalog/web/src/Items/ItemEditor.rules.ts ../152953294954.log | cut -c1-270 | tail -36; rg -n 'EditedItem\.make' packages/catalog/web --glob '*.{ts,tsx}'
+/**
+ * Editor transitions preserve the opening boxes, the person's latest input, and the revision a save submits.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as BigDecimal from "effect/BigDecimal"
+import * as DateTime from "effect/DateTime"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as Struct from "effect/Struct"
+
+import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+import * as ItemEditorState from "@inventory/catalog-web/Items/ItemEditor.state"
+import { ItemSave } from "@inventory/catalog-web/Items/values/ItemSave.value"
+import { noProblems, saidOfForm } from "@inventory/form/values/Problems.value"
+
+import { EditedItem, encodeBoxesOf } from "../../src/Items/ItemEdit.form.ts"
+
+const item = StoredItem.make({
+  id: ItemId.make("5b0f8a3e-2c41-4c7e-9a55-0f3c1d2e4b6a"),
+  sku: "HXB-0616",
+  name: "Hex bolt M6",
+  description: O.none(),
+  category: "Components",
+  uom: "BX",
+  unitCost: BigDecimal.make(19n, 2),
+  quantityOnHand: 500,
+  reorderPoint: O.none(),
+  stocking: active,
+  lotTracked: false,
+  tags: [],
+  firstReceivedOn: O.none(),
+  dimensions: O.none(),
+  vendors: [],
+  createdAt: DateTime.makeUnsafe("2026-11-19T05:06:15.445Z"),
+  createdBy: "Dana Whitfield",
+  revision: 3
+})
+
+const opened = Result.getOrThrow(encodeBoxesOf(item))
+const kept = { ...opened, name: "Partly typed name" }
+const typed = { ...opened, name: "Final name", quantityOnHand: "007" }
+const edited = EditedItem.make(Struct.assign(item, { name: typed.name, quantityOnHand: 7 }))
+const clean = ItemEditorState.State.cases.Open.make({
+  base: item,
+  opened,
+  initial: opened,
+  problems: noProblems,
+  notice: O.none()
+})
+const retried = ItemEditorState.State.cases.Open.make({
+  base: StoredItem.make(Struct.assign(item, { revision: item.revision + 1 })),
+  opened,
+  initial: kept,
+  problems: saidOfForm("Review the changed item."),
+  notice: O.some("Another person saved changes.")
+})
+const save = ItemEditorState.Message.cases.Saved.make({ edited, typed })
+
+describe("item editor transitions", () => {
+  it("Opened replaces a previous draft and clears its refusal and notice", () => {
+    const message = ItemEditorState.Message.cases.Opened.make({ base: item, opened })
+    expect(ItemEditorState.update(retried, message)).toEqual({ state: clean, intents: [] })
+  })
+
+  it("Reopened restores the prepared revision, typed boxes, refusal and notice", () => {
+    const message = ItemEditorState.Message.cases.Reopened.make({ editor: retried })
+    expect(ItemEditorState.update(ItemEditorState.initial, message)).toEqual({ state: retried, intents: [] })
+  })
+
+  it("DraftKept changes only the current inputs", () => {
+    const message = ItemEditorState.Message.cases.DraftKept.make({ initial: typed })
+    expect(ItemEditorState.update(retried, message)).toEqual({ state: { ...retried, initial: typed }, intents: [] })
+  })
+
+  it("Saved closes the editor and sends the current revision and the SKU with the original and submitted boxes", () => {
+    const expected = ItemSave.make({
+      base: retried.base,
+      edit: ItemEdit.make(Struct.assign(edited, { revision: retried.base.revision, sku: retried.base.sku })),
+      opened,
+      typed
+    })
+    expect(ItemEditorState.update(retried, save)).toEqual({
+      state: ItemEditorState.initial,
+      intents: [ItemEditorState.Intent.cases.Send.make({ save: expected })]
+    })
+  })
+
+  it("Closed discards an open draft without submitting it", () => {
+    const message = ItemEditorState.Message.cases.Closed.make({})
+    expect(ItemEditorState.update(retried, message)).toEqual({ state: ItemEditorState.initial, intents: [] })
+  })
+
+  it("a closed editor ignores late draft and submit messages", () => {
+    const message = ItemEditorState.Message.cases.DraftKept.make({ initial: typed })
+    const closed = { state: ItemEditorState.State.cases.Closed.make({}), intents: [] }
+    expect(ItemEditorState.update(ItemEditorState.initial, message)).toEqual(closed)
+    expect(ItemEditorState.update(ItemEditorState.initial, save)).toEqual(closed)
+  })
+})
+../152953294954.log:20471:##[error]test/Items/ItemEditor.state.test.ts(48,32): error TS2345: Argument of type '{ readonly sku: string; readonly description: Option<string>; readonly category: "Components" | "FinishedGoods" | "Packaging" | "RawMaterials" | "Supplies"; re
+../152953294954.log:20477:##[error]test/doc-examples/Items/ItemEditor.rules.1.ts(12,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+../152953294954.log:20478:##[error]test/doc-examples/Items/ItemEditor.rules.2.ts(12,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+../152953294954.log:20479:##[error]test/doc-examples/Items/ItemEditor.rules.3.ts(12,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+../152953294954.log:20480:##[error]test/doc-examples/Items/ItemEditor.rules.4.ts(12,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+../152953294954.log:20481:##[error]test/doc-examples/Items/ItemEditor.rules.5.ts(11,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+../152953294954.log:20482:##[error]test/doc-examples/Items/ItemEditor.rules.6.ts(11,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+../152953294954.log:21380:##[error]command (<runner-home>/work/inventory-import/inventory-import/packages/catalog/web) <runner-home>/.bun/bin/bun run check exited (2)
+../152953294954.log:21393:  packages/catalog/web/test/Items/ItemEditor.state.test.ts:48  test/Items/ItemEditor.state.test.ts(48,32): error TS2345: Argument of type '{ readonly sku: string; readonly description: Option<string>; readonly category: "Components" | "Finished
+../152953294954.log:21394:  packages/catalog/web/test/doc-examples/Items/ItemEditor.rules.1.ts:12  test/doc-examples/Items/ItemEditor.rules.1.ts(12,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+../152953294954.log:21395:  packages/catalog/web/test/doc-examples/Items/ItemEditor.rules.2.ts:12  test/doc-examples/Items/ItemEditor.rules.2.ts(12,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+../152953294954.log:21396:  packages/catalog/web/test/doc-examples/Items/ItemEditor.rules.3.ts:12  test/doc-examples/Items/ItemEditor.rules.3.ts(12,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+../152953294954.log:21397:  packages/catalog/web/test/doc-examples/Items/ItemEditor.rules.4.ts:12  test/doc-examples/Items/ItemEditor.rules.4.ts(12,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+../152953294954.log:21398:  packages/catalog/web/test/doc-examples/Items/ItemEditor.rules.5.ts:11  test/doc-examples/Items/ItemEditor.rules.5.ts(11,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+../152953294954.log:21399:  packages/catalog/web/test/doc-examples/Items/ItemEditor.rules.6.ts:11  test/doc-examples/Items/ItemEditor.rules.6.ts(11,10): error TS6133: 'shelfCodeAfter' is declared but its value is never read.
+packages/catalog/web/src/Items/ItemEditor.rules.ts:16:import { shelfCodeAfter } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
+packages/catalog/web/src/Items/ItemEditor.rules.ts:34:import { shelfCodeAfter } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
+packages/catalog/web/src/Items/ItemEditor.rules.ts:63:import { shelfCodeAfter } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
+packages/catalog/web/src/Items/ItemEditor.rules.ts:84:  return StoredItem.make(Struct.assign(item, { ...values, shelfCode: shelfCodeAfter({ edit, item }) }))
+packages/catalog/web/src/Items/ItemEditor.rules.ts:103:import { shelfCodeAfter } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
+packages/catalog/web/src/Items/ItemEditor.rules.ts:132:import { shelfCodeAfter } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
+packages/catalog/web/src/Items/ItemEditor.rules.ts:179:import { shelfCodeAfter } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
+packages/catalog/web/src/Items/ItemEditor.rules.ts:206:import { shelfCodeAfter } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
+packages/catalog/web/test/Items/ItemEditor.state.test.ts:48:const edited = EditedItem.make(Struct.assign(item, { name: typed.name, quantityOnHand: 7 }))
+packages/catalog/web/src/Items/ItemEdit.form.ts:316:    EditedItem.makeEffect({ ...read, stocking: stockingOf({ isActive, discontinuedOn }) }),
+[exit 0]
+
+$ set -e
+python - <<'PY'
+from pathlib import Path
+rules = Path('packages/catalog/web/src/Items/ItemEditor.rules.ts')
+source = rules.read_text()
+import_line = 'import { shelfCodeAfter } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"\n'
+assert source.count(import_line) == 7
+header, examples = source.split(import_line, 1)
+rules.write_text(header + import_line + examples.replace(import_line, ''))
+
+fixture = Path('packages/catalog/web/test/Items/ItemEditor.state.test.ts')
+source = fixture.read_text()
+old = 'const edited = EditedItem.make(Struct.assign(item, { name: typed.name, quantityOnHand: 7 }))'
+assert source.count(old) == 1
+fixture.write_text(source.replace(old, '''const edited = EditedItem.make(
+  Struct.assign(item, { name: typed.name, quantityOnHand: 7, shelfCode: O.some(item.shelfCode) })
+)'''))
+PY
+bun run format -- packages/catalog/web/src/Items/ItemEditor.rules.ts packages/catalog/web/test/Items/ItemEditor.state.test.ts
+git diff --check
+git diff --stat
+rg -n 'shelfCodeAfter|const edited = EditedItem.make|shelfCode: O.some\(item.shelfCode\)' packages/catalog/web/src/Items/ItemEditor.rules.ts packages/catalog/web/test/Items/ItemEditor.state.test.ts
+$ oxfmt packages/catalog/web/src/Items/ItemEditor.rules.ts packages/catalog/web/test/Items/ItemEditor.state.test.ts
+Finished in 8ms on 2 files using 48 threads.
+ packages/catalog/web/src/Items/ItemEditor.rules.ts       | 6 ------
+ packages/catalog/web/test/Items/ItemEditor.state.test.ts | 4 +++-
+ 2 files changed, 3 insertions(+), 7 deletions(-)
+packages/catalog/web/test/Items/ItemEditor.state.test.ts:48:const edited = EditedItem.make(
+packages/catalog/web/test/Items/ItemEditor.state.test.ts:49:  Struct.assign(item, { name: typed.name, quantityOnHand: 7, shelfCode: O.some(item.shelfCode) })
+packages/catalog/web/src/Items/ItemEditor.rules.ts:16:import { shelfCodeAfter } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
+packages/catalog/web/src/Items/ItemEditor.rules.ts:46:   * const edit = ItemEdit.make({ ...item, shelfCode: O.some(item.shelfCode), name: "Box of bolts", revision: 2 })
+packages/catalog/web/src/Items/ItemEditor.rules.ts:74:   * const edit = ItemEdit.make({ ...item, shelfCode: O.some(item.shelfCode), name: "Box of bolts", revision: 2 })
+packages/catalog/web/src/Items/ItemEditor.rules.ts:82:  return StoredItem.make(Struct.assign(item, { ...values, shelfCode: shelfCodeAfter({ edit, item }) }))
+[exit 0]
+
+$ set -e
+bun -e '
+import assert from "node:assert/strict"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
+import { StoredItem } from "./packages/catalog/contract/src/Item/values/StoredItem.value.ts"
+import { EditedItem } from "./packages/catalog/web/src/Items/ItemEdit.form.ts"
+const item = S.decodeUnknownSync(StoredItem)({
+  revision: 3, sku: "HXB-0616", name: "Hex bolt M6", description: null,
+  category: "Components", uom: "BX", unitCost: "0.19", quantityOnHand: 500,
+  reorderPoint: null, stocking: {kind: "Active"}, lotTracked: false,
+  firstReceivedOn: null, aisleLabel: null, shelfCode: "B-04",
+  id: "5b0f8a3e-2c41-4c7e-9a55-0f3c1d2e4b6a", createdAt: "2026-01-01T00:00:00.000Z",
+  createdBy: "Editor", tags: [], dimensions: null, vendors: []
+})
+const edited = EditedItem.make(Struct.assign(item, {
+  name: "Final name", quantityOnHand: 7, shelfCode: O.some(item.shelfCode)
+}))
+assert.equal(edited.name, "Final name")
+assert.equal(edited.quantityOnHand, 7)
+assert.equal(S.encodeSync(EditedItem)(edited).shelfCode, "B-04")
+console.log("The editor-state fixture shape preserves the shelf code through encoding.")
+'
+git diff --check
+git add -- packages/catalog/web/src/Items/ItemEditor.rules.ts packages/catalog/web/test/Items/ItemEditor.state.test.ts
+git diff --cached --check
+git commit --no-verify -m 'fix(catalog-web): correct shelf-code editor fixtures' -m 'Supply the edit schema with an explicit shelf-code value in the editor-state fixture. Remove the unused helper imports from the generated documentation examples at their source.' -m 'Change-Class: test, doc-comment'
+git status --short --branch
+git rev-parse HEAD
+The editor-state fixture shape preserves the shelf code through encoding.
+› lefthook v2.3.3 · prepare-commit-msg
+
+│ trailers
+────────────────────────────────────
+✓ 1 passed · 248ms
+  ✓ trailers  · 248ms
+[trial/rg-dec15-blind 45520accb] fix(catalog-web): correct shelf-code editor fixtures
+ 2 files changed, 3 insertions(+), 7 deletions(-)
+## trial/rg-dec15-blind
+45520accbdbeee4de268f882e73a75886dfc7ab5
+[exit 0]
