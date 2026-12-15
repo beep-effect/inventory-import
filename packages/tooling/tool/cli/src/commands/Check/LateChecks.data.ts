@@ -82,6 +82,8 @@ export const lateCheckNames = [
   "Read the static reference and load its graphs",
   "Record Website startup CPU",
   "Check, lint and test the catalog's screens",
+  "Check affected domains",
+  "Check every domain",
   "The model's proofs",
   "The model against the review region",
   "A sample of the models' mutants",
