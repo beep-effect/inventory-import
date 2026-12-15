@@ -116,7 +116,7 @@ const reviewPage = Effect.fnUntraced(function* (input: {
   yield* settle
   const ends = MutableRef.make<ReadonlyArray<Exit.Exit<unknown, unknown>>>([])
   const ask = () => askSuggestions({ registry, importId, ended: (exit) => MutableRef.update(ends, A.append(exit)) })
-  const refusals = () => A.filterMap(MutableRef.get(ends), Filter.fromPredicateOption(Exit.findErrorOption))
+  const refusals = () => ends.pipe(MutableRef.get, A.filterMap(Filter.fromPredicateOption(Exit.findErrorOption)))
   const running = () => O.map(registry.get(suggestionPassOf(importId)), (pass) => pass.running)
   return { client, registry, sent, ask, refusals, running, drain: world.drain }
 })
