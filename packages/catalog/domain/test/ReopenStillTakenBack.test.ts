@@ -43,6 +43,7 @@ import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.p
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
 import { TakeBackHeld } from "@inventory/catalog-domain/Import/values/TakeBackHeld.value"
+import { nothingTakenBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -53,12 +54,22 @@ import { as, confirmPress, fiveLines, marcus, stage, tableOf, takeBackPress } fr
 const press: ImportCommandsShape["press"] = () => Effect.succeedNone
 const confirm: ImportCommandsShape["confirm"] = () => Effect.succeed(LineKept.Enum.ByTheModel)
 const takeBack: ImportCommandsShape["takeBack"] = () => Effect.void
+const takeBackSeeded: ImportCommandsShape["takeBackSeeded"] = () => Effect.succeed(nothingTakenBack)
 // Still walking, with D1's take-back written by the twins: a reopen has nothing to finish first.
 const heldTakenBack: ImportCommandsShape["heldTakenBack"] = () => Effect.succeed(TakeBackHeld.Enum.NotHeld)
 const reopen: ImportCommandsShape["reopen"] = () => Effect.fail(StillBeingTakenBack.make({}))
 const remove: ImportCommandsShape["remove"] = () => Effect.void
 const recordSuggestion: ImportCommandsShape["recordSuggestion"] = () => Effect.void
-const stillWalking = ImportCommands.of({ press, confirm, takeBack, heldTakenBack, reopen, remove, recordSuggestion })
+const stillWalking = ImportCommands.of({
+  press,
+  confirm,
+  takeBack,
+  takeBackSeeded,
+  heldTakenBack,
+  reopen,
+  remove,
+  recordSuggestion
+})
 
 /**
  * The model after a take-back cut off between its write and D1's, its view a step behind its own walk: the view reads
@@ -71,6 +82,7 @@ const viewBehind = (reopens: Ref.Ref<number>) => {
     press,
     confirm,
     takeBack,
+    takeBackSeeded,
     heldTakenBack: heldWalking,
     reopen: counted,
     remove,
