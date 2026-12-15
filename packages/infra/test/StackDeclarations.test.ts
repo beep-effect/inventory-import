@@ -27,6 +27,7 @@ import * as TestConsole from "effect/testing/TestConsole"
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as GitHub from "@alchemy.run/github"
 import * as Neon from "@alchemy.run/neon"
+import * as Stripe from "@alchemy.run/stripe"
 import * as Alchemy from "alchemy"
 import { LoggingCli, formatPlanLines } from "alchemy/Cli/LoggingCli"
 import * as Output from "alchemy/Output"
@@ -89,6 +90,7 @@ const declarationLayer = ({ stage, env }: { readonly stage: string; readonly env
     ),
     Layer.succeed(Cloudflare.Providers, collections),
     Layer.succeed(Neon.Providers, collections),
+    Layer.succeed(Stripe.Providers, collections),
     Layer.succeed(GitHub.Providers, collections),
     Layer.mock(randomProvider, { Type: Alchemy.Random.Type }),
     Layer.mock(workerProvider, {}),

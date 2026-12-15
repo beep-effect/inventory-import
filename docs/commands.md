@@ -792,6 +792,7 @@ Sign-in's tables
 | `bun run beep app auth trial-removed` | Verify removal of the integration stage's Cloudflare and Neon resources. |
 | `bun run beep app auth trial-social` | Check step 9's Google, Microsoft, and One Tap routes, headers, and screens on the stage |
 | `bun run beep app auth trial-sso` | Check step 13's SSO, SAML replay/provisioning, and Prairie removal rows on the stage |
+| `bun run beep app auth trial-stripe` | Check, exercise, or verify teardown of the hosted Stripe test checkout. |
 | `bun run beep app auth trial-tokens` | Check step 15's JWT and MCP rows that need no client grant on the integration stage |
 
 ### `bun run beep app api`
