@@ -22,6 +22,7 @@ import { $I } from "../internal/identity.ts"
 import { Category } from "../values/Category.value.ts"
 import { maxAisleLabelLength } from "./values/AisleLabel.value.ts"
 import { ItemFields } from "./values/ItemFields.value.ts"
+import { maxShelfCodeLength } from "./values/ShelfCode.value.ts"
 import { Stocking } from "./values/Stocking.value.ts"
 import { Uom } from "./values/Uom.value.ts"
 
@@ -101,6 +102,14 @@ export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol
           "Where on the floor the item is kept, 1 to 64 characters; spaces round it are trimmed; null for none",
         messageMissingKey: "Give the aisle label, or null for none."
       })
+    ),
+    shelfCode: S.String.pipe(
+      S.decodeTo(
+        S.String.check(S.isMinLength(1), S.isMaxLength(maxShelfCodeLength), S.isTrimmed()),
+        SchemaTransformation.trim()
+      ),
+      nullAsNone({ description: "The shelf identifier; null to clear it, omitted to keep it" }),
+      S.optionalKey
     )
   }).pipe(
     $I.annotate("ItemEdit", {
@@ -138,5 +147,6 @@ export declare namespace ItemEdit {
     readonly lotTracked: boolean
     readonly firstReceivedOn: string | null
     readonly aisleLabel: string | null
+    readonly shelfCode?: string | null
   }
 }

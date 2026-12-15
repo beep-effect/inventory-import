@@ -154,7 +154,14 @@ export const writeOf = (input: ItemRowsInput): ItemRowWrite => {
       ItemRowWrite.cases.Restored.make({ place, item, importId: e.importId, fields: e.fields, version: e.version }),
     ItemRemoved: () => ItemRowWrite.cases.Removed.make({ place, item }),
     ItemEdited: (e) =>
-      ItemRowWrite.cases.Edited.make({ place, item, fields: e.fields, aisle: e.aisle, version: e.version })
+      ItemRowWrite.cases.Edited.make({
+        place,
+        item,
+        fields: e.fields,
+        aisle: e.aisle,
+        shelfCode: e.shelfCode,
+        version: e.version
+      })
   })
 }
 

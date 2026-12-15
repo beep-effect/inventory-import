@@ -13,7 +13,8 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
-import { Aisle, Fields, Version } from "../ItemText.schema.ts"
+import type { Shelf } from "../ItemText.schema.ts"
+import { Aisle, Fields, Version, heldShelf } from "../ItemText.schema.ts"
 import { ItemInstance, organizationOfItem } from "./ItemInstance.value.ts"
 import { ItemRow } from "./ItemRow.value.ts"
 import { ReplacedCopy } from "./ReplacedCopy.value.ts"
@@ -71,6 +72,7 @@ export const ItemRowWrite = S.TaggedUnion({
     item: ItemInstance.pipe(S.annotateKey({ description: "The item edited" })),
     fields: Fields.pipe(S.annotateKey({ description: "The record the item holds now, as one text" })),
     aisle: Aisle.pipe(S.annotateKey({ description: "Where on the floor it is kept now; empty for nowhere said" })),
+    ...heldShelf(),
     version: Version.pipe(S.annotateKey({ description: "The version the edit made" }))
   }
 }).pipe(
@@ -202,6 +204,7 @@ export declare namespace ItemRowWrite {
       readonly item: ItemInstance.Encoded
       readonly fields: Fields.Encoded
       readonly aisle: Aisle.Encoded
+      readonly shelfCode?: Shelf.Encoded
       readonly version: Version.Encoded
     }
   }

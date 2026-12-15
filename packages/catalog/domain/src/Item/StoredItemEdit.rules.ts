@@ -79,7 +79,9 @@ export const sameAsEdit: {
    * ```
    */
   (edit: ItemEdit): (item: StoredItem) => boolean
-} = dual(2, sameEditableFields)
+} = dual(2, (item: StoredItem, edit: ItemEdit): boolean =>
+  sameEditableFields(item, Struct.assign(edit, { shelfCode: edit.shelfCode ?? item.shelfCode }))
+)
 
 /**
  * Whether two stored items say the same in every field an edit can change.

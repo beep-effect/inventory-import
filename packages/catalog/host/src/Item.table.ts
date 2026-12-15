@@ -41,6 +41,7 @@ export const item = sqliteTable(
     dimensions: text("dimensions"),
     vendors: text("vendors").notNull().default("[]"),
     aisleLabel: text("aisleLabel"),
+    shelfCode: text("shelfCode"),
     importId: text("importId").notNull(),
     batchId: text("batchId").notNull(),
     sourceRow: integer("sourceRow").notNull(),
@@ -86,6 +87,10 @@ export const item = sqliteTable(
     check(
       "item_aisleLabel_trimmed",
       sql`${t.aisleLabel} IS NULL OR ${t.aisleLabel} = trim(${t.aisleLabel}, ${sql.raw(trimmedCharacters)})`
+    ),
+    check(
+      "item_shelfCode_trimmed",
+      sql`${t.shelfCode} IS NULL OR ${t.shelfCode} = trim(${t.shelfCode}, ${sql.raw(trimmedCharacters)})`
     )
   ]
 )

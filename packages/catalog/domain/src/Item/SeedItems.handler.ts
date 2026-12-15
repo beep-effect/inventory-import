@@ -93,7 +93,7 @@ const seedOne = Effect.fn("SeedItems.item")(function* ({
       Effect.provideService(CurrentActor, actor)
     )
   if (!CreateItem.Outcome.is.Created(created.reply.outcome)) return kept
-  if (O.isNone(item.aisleLabel)) return { created: true, placed: false }
+  if (O.isNone(item.aisleLabel) && O.isNone(item.shelfCode)) return { created: true, placed: false }
   const placing = `${commandId}/aisle`
   const placed = yield* items
     .send(
@@ -102,7 +102,8 @@ const seedOne = Effect.fn("SeedItems.item")(function* ({
         sku,
         expect: version,
         fields,
-        aisle: item.aisleLabel.value,
+        aisle: O.getOrElse(item.aisleLabel, () => ""),
+        shelfCode: O.getOrElse(item.shelfCode, () => ""),
         version: placing
       }),
       { commandId: placing }

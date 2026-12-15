@@ -147,13 +147,14 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
         at: WriteAt,
         fields: ItemRow.fields.fields,
         aisle: ItemRow.fields.aisle,
+        shelfCode: ItemRow.fields.shelfCode,
         version: ItemRow.fields.version
       }),
       Result: NoRows,
-      build: ({ request: { at, fields, aisle, version }, db }) =>
+      build: ({ request: { at, fields, aisle, shelfCode, version }, db }) =>
         db
           .update(itemRow)
-          .set({ fields, aisle, version, revision: sql`${itemRow.revision} + 1` })
+          .set({ fields, aisle, shelfCode, version, revision: sql`${itemRow.revision} + 1` })
           .where(and(item(at), fresh({ db, at })))
     })
     // A create starts the row at revision 1, created when the create was committed.
@@ -177,7 +178,8 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
                 version: sql`${row.version}`.as("version"),
                 aisle: sql`${row.aisle}`.as("aisle"),
                 createdAt: sql`${createdAt}`.as("createdAt"),
-                revision: sql`1`.as("revision")
+                revision: sql`1`.as("revision"),
+                shelfCode: sql`${row.shelfCode}`.as("shelfCode")
               })
               .from(sql`(SELECT 1)`)
               .where(fresh({ db, at }))
@@ -193,6 +195,7 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
               fields: sql`excluded.fields`,
               version: sql`excluded.version`,
               aisle: sql`excluded.aisle`,
+              shelfCode: sql`excluded.shelfCode`,
               createdAt: sql`excluded.createdAt`,
               revision: sql`excluded.revision`
             }
@@ -275,7 +278,7 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
             record({ at, fields, version })
           ],
           Removed: () => [remove(at)],
-          Edited: ({ fields, aisle, version }) => [edit({ at, fields, aisle, version })]
+          Edited: ({ fields, aisle, shelfCode, version }) => [edit({ at, fields, aisle, shelfCode, version })]
         })
         return [...made, mark(at)]
       }

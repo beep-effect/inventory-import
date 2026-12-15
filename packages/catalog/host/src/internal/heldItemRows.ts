@@ -23,7 +23,8 @@ class CreatedRow extends S.Opaque<CreatedRow, { readonly brand: unique symbol }>
     sourcePart: ItemRow.fields.part,
     fields: ItemRow.fields.fields,
     version: ItemRow.fields.version,
-    aisle: ItemRow.fields.aisle
+    aisle: ItemRow.fields.aisle,
+    shelfCode: ItemRow.fields.shelfCode
   }).pipe(
     $I.annotate("CreatedRow", {
       description: "An item's row as itemRow stores it: its origin under the table's column names"

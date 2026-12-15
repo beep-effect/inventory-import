@@ -144,9 +144,14 @@ function ItemEditorDialog({ base, initial, problems, notice }: ItemEditorState.S
               {(field) => <field.TextField label="Discontinued" type="date" />}
             </form.AppField>
           </div>
-          <form.AppField name="aisleLabel">
-            {(field) => <field.TextField label="Aisle label" placeholder="Not set" />}
-          </form.AppField>
+          <div className="grid grid-cols-2 gap-4">
+            <form.AppField name="aisleLabel">
+              {(field) => <field.TextField label="Aisle label" placeholder="Not set" />}
+            </form.AppField>
+            <form.AppField name="shelfCode">
+              {(field) => <field.TextField label="Shelf code" placeholder="Not set" />}
+            </form.AppField>
+          </div>
           <div className="grid grid-cols-2 gap-4">
             <form.AppField name="isActive">{(field) => <field.SwitchField label="Active" />}</form.AppField>
             <form.AppField name="lotTracked">{(field) => <field.SwitchField label="Lot tracked" />}</form.AppField>

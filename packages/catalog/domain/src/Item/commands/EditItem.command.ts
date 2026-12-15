@@ -19,7 +19,7 @@ import { NotPermitted } from "../../Import/Import.rejection.ts"
 import { $I } from "../../internal/identity.ts"
 import { ItemNotFound, openStoredItem } from "../Item.rejection.ts"
 import type * as ItemState from "../Item.state.ts"
-import { Aisle, Fields, OrganizationKey, SkuKey, Version } from "../ItemText.schema.ts"
+import { Aisle, Fields, OrganizationKey, SkuKey, Version, heldShelf } from "../ItemText.schema.ts"
 import * as ItemEdited from "../events/ItemEdited.event.ts"
 
 /**
@@ -37,6 +37,7 @@ export class ItemChanged extends Domain.Rejection(
   {
     fields: Fields.pipe(S.annotateKey({ description: "The record the item holds now, as one text" })),
     aisle: Aisle.pipe(S.annotateKey({ description: "Where on the floor it is kept now; empty for nowhere said" })),
+    ...heldShelf(),
     version: Version.pipe(S.annotateKey({ description: "The version the item has now" }))
   },
   $I.named("ItemChanged", {
@@ -78,6 +79,7 @@ export class Command extends Domain.Command(
       expect: Version.pipe(S.annotateKey({ description: "The version the edit was made on" })),
       fields: Fields.pipe(S.annotateKey({ description: "The record to store, as one text" })),
       aisle: Aisle.pipe(S.annotateKey({ description: "Where on the floor it is kept; empty for nowhere said" })),
+      ...heldShelf(),
       version: Version.pipe(S.annotateKey({ description: "The id of this edit" }))
     },
     events: [ItemEdited.Event],
@@ -161,14 +163,20 @@ export const decide: {
   ): Effect.fn.Return<ReadonlyArray<ItemEdited.Event>, NotPermitted | ItemNotFound | ItemChanged, CurrentActor> {
     const { actor, item } = yield* openStoredItem({ state: s, organizationId: cmd.organizationId })
     // The item already says what the edit says: the same edit sent again, which writes nothing.
-    if (item.fields === cmd.fields && item.aisle === cmd.aisle) return []
+    if (item.fields === cmd.fields && item.aisle === cmd.aisle && item.shelfCode === cmd.shelfCode) return []
     if (item.version !== cmd.expect) {
-      return yield* ItemChanged.make({ fields: item.fields, aisle: item.aisle, version: item.version })
+      return yield* ItemChanged.make({
+        fields: item.fields,
+        aisle: item.aisle,
+        shelfCode: item.shelfCode,
+        version: item.version
+      })
     }
     return [
       ItemEdited.Event.make({
         fields: cmd.fields,
         aisle: cmd.aisle,
+        shelfCode: cmd.shelfCode,
         version: cmd.version,
         by: actor.memberId
       })

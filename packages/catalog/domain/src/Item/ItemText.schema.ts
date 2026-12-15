@@ -12,6 +12,8 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { maxShelfCodeLength } from "@inventory/catalog-contract/Item/values/ShelfCode.value"
+
 import { $I } from "../internal/identity.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 
@@ -179,6 +181,37 @@ export declare namespace Aisle {
 export const heldAisle = () => ({
   aisle: Aisle.pipe(
     S.annotateKey({ description: "Where on the floor it is kept, as an edit gave it; empty when none did" }),
+    S.withConstructorDefault(Effect.succeed("")),
+    S.withDecodingDefaultTypeKey(Effect.succeed(""))
+  )
+})
+
+/**
+ * The shelf identifier in the item model, with empty text for an unset shelf.
+ *
+ * @category models
+ */
+export const Shelf = S.String.check(S.isMaxLength(maxShelfCodeLength)).pipe(
+  $I.annotate("Shelf", { description: "The shelf identifier in the item model, with empty text for an unset shelf" })
+)
+export type Shelf = typeof Shelf.Type
+export declare namespace Shelf {
+  /**
+   * The shelf value encoded in the model.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
+
+/**
+ * Shelf data on item state, rows and edit messages. Older records and edits read as unset.
+ *
+ * @category models
+ */
+export const heldShelf = () => ({
+  shelfCode: Shelf.pipe(
+    S.annotateKey({ description: "The shelf identifier; empty when unset" }),
     S.withConstructorDefault(Effect.succeed("")),
     S.withDecodingDefaultTypeKey(Effect.succeed(""))
   )

@@ -350,6 +350,7 @@ export const storedItemOf = Effect.fn("ItemPage.storedItemOf")(function* (read: 
     Struct.assign(fields, {
       id: itemIdOf(read.row.item),
       aisleLabel: O.liftPredicate(read.row.aisle, Str.isNonEmpty),
+      shelfCode: O.liftPredicate(read.row.shelfCode, Str.isNonEmpty),
       createdAt: read.createdAt,
       createdBy: read.createdBy,
       revision: read.revision

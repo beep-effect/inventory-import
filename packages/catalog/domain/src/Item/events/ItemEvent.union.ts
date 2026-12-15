@@ -7,7 +7,7 @@
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
-import type { Aisle, ConfirmKey, Fields, SourcePart, SourceRow, Version } from "../ItemText.schema.ts"
+import type { Aisle, ConfirmKey, Fields, Shelf, SourcePart, SourceRow, Version } from "../ItemText.schema.ts"
 import type { CreatedOn } from "../values/CreatedOn.value.ts"
 import * as ItemCreated from "./ItemCreated.event.ts"
 import * as ItemEdited from "./ItemEdited.event.ts"
@@ -75,6 +75,7 @@ export declare namespace ItemEvent {
         readonly _tag: "ItemEdited"
         readonly fields: Fields.Encoded
         readonly aisle: Aisle.Encoded
+        readonly shelfCode?: Shelf.Encoded
         readonly version: Version.Encoded
         readonly by: string
       }

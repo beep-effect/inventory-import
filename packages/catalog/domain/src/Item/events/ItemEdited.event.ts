@@ -11,7 +11,7 @@ import * as Domain from "@alchemy.run/domain"
 import { evolveBy } from "../../internal/evolveBy.ts"
 import { $I } from "../../internal/identity.ts"
 import * as ItemState from "../Item.state.ts"
-import { Aisle, Fields, Version } from "../ItemText.schema.ts"
+import { Aisle, Fields, Version, heldShelf } from "../ItemText.schema.ts"
 
 /**
  * A person changed the stored item by hand
@@ -30,6 +30,7 @@ export class Event extends Domain.Event(
   {
     fields: Fields.pipe(S.annotateKey({ description: "The record the item holds now, as one text" })),
     aisle: Aisle.pipe(S.annotateKey({ description: "Where on the floor it is kept now; empty for nowhere said" })),
+    ...heldShelf(),
     version: Version.pipe(S.annotateKey({ description: "The id of this edit, which the record's version becomes" })),
     by: S.String.pipe(S.annotateKey({ description: "The member who made the edit" }))
   },

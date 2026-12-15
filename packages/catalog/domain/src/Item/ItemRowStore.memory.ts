@@ -203,7 +203,9 @@ const applied: {
     Edited: (w) =>
       Struct.assign(state, {
         rows: HashMap.modify(state.rows, w.item, (row) =>
-          ItemRow.make(Struct.assign(row, { fields: w.fields, aisle: w.aisle, version: w.version }))
+          ItemRow.make(
+            Struct.assign(row, { fields: w.fields, aisle: w.aisle, shelfCode: w.shelfCode, version: w.version })
+          )
         ),
         standing: changedOnce(state.standing, w.item)
       })

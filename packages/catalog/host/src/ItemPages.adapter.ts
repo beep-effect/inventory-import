@@ -90,6 +90,7 @@ const itemRowSelection = {
   dimensions: recorded("dimensions").as("dimensions"),
   vendors: recorded("vendors").as("vendors"),
   aisleLabel: sql`NULLIF(${itemRow.aisle}, '')`.as("aisleLabel"),
+  shelfCode: sql`NULLIF(${itemRow.shelfCode}, '')`.as("shelfCode"),
   createdAt: itemRow.createdAt,
   // The creator by the name the member record holds now; a removed member keeps their record and their name.
   createdBy: sql`COALESCE((SELECT ${member.name} FROM ${member}

@@ -39,6 +39,7 @@ import {
   ItemCellName,
   ItemCellQuantity,
   ItemCellReorderPoint,
+  ItemCellShelfCode,
   ItemCellSku,
   ItemCellTags,
   ItemCellUnitCost,
@@ -180,6 +181,12 @@ export const itemsCatalog = (facets: O.Option<ItemFacets>): ColumnCatalog => [
     filterable: false,
     values: []
   }),
+  catalogColumn("shelfCode", "Shelf code", "Text", {
+    sortable: false,
+    hideable: true,
+    filterable: false,
+    values: []
+  }),
   catalogColumn("isActive", "Active", "Text", { sortable: false, hideable: true, filterable: false, values: [] }),
   catalogColumn("lotTracked", "Lot tracked", "Text", {
     sortable: false,
@@ -288,6 +295,13 @@ export const buildColumns = (canImport: boolean) => {
       cell: ItemCellAisleLabel,
       meta: { label: labels.aisleLabel },
       size: widths.aisleLabel[0]
+    }),
+    col.accessor("shelfCode", {
+      id: "shelfCode",
+      header: labels.shelfCode,
+      cell: ItemCellShelfCode,
+      meta: { label: labels.shelfCode },
+      size: widths.shelfCode[0]
     }),
     col.accessor((item) => isActive(item.stocking), {
       id: "isActive",

@@ -69,7 +69,7 @@ export class SeedTotals extends S.Opaque<SeedTotals, { readonly brand: unique sy
   S.Struct({
     created: S.Natural.annotateKey({ description: "Items the seed created in the model" }),
     alreadyThere: S.Natural.annotateKey({ description: "Items the model held already" }),
-    placed: S.Natural.annotateKey({ description: "Created items the seed then gave their aisle label" }),
+    placed: S.Natural.annotateKey({ description: "Created items the seed then gave a location" }),
     removed: S.Natural.annotateKey({ description: "Seeded items removed because no stored item holds their SKU" })
   }).pipe(
     $I.annotate("SeedTotals", {

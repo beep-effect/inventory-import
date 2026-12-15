@@ -370,7 +370,8 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
             stocking: crate.stocking,
             lotTracked: crate.lotTracked,
             firstReceivedOn: crate.firstReceivedOn,
-            aisleLabel: crate.aisleLabel
+            aisleLabel: crate.aisleLabel,
+            shelfCode: O.some("C-02")
           })
         })
         .pipe(marcus)
@@ -380,6 +381,7 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
         2,
         ["fragile"]
       ])
+      expect(edited.shelfCode).toEqual(O.some("C-02"))
       const before = yield* client.imports.get({ query: { row: [] }, params: { id: first.id } }).pipe(marcus)
       expect([before.takeBack.removable, before.takeBack.changedCount]).toEqual([24, 1])
       const taken = yield* client.imports

@@ -74,7 +74,10 @@ for (const preview of previews) {
       for (const [name, reply] of R.toEntries(replies)) {
         const page = yield* S.decodeUnknownEffect(rpc.successSchema)(reply)
         const encoded = yield* S.encodeEffect(ItemPage)(page)
-        expect(encoded, reverse + " " + name).toEqual(reply)
+        expect(encoded, reverse + " " + name).toEqual({
+          ...reply,
+          data: A.map(reply.data, (item) => ({ ...item, shelfCode: null }))
+        })
         expect(A.map(page.data, (item) => digits(item.unitCost))).toEqual(A.map(reply.data, (item) => item.unitCost))
       }
       const refusal = yield* NotSignedIn.decodeUnknownEffect(failures.signedOut)

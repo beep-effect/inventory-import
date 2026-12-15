@@ -74,6 +74,13 @@ const good: ItemBoxes.Encoded = itemEditForm.blank({
 })
 
 describe("the boxes kept after another save", () => {
+  it("keeps a cleared shelf code and refreshes an untouched one", () => {
+    const opened = { ...good, shelfCode: "A-12" }
+    const latest = { ...good, shelfCode: "B-04" }
+    expect(keepChangedBoxes({ ...opened, shelfCode: "" }, opened, latest).shelfCode).toBe("")
+    expect(keepChangedBoxes(opened, opened, latest).shelfCode).toBe("B-04")
+  })
+
   it("keeps exactly what was typed, even if the edit codec reads it as the same amount", () => {
     expect(keepChangedBoxes({ ...good, unitCost: "15.470" }, good, { ...good, unitCost: "16" })).toEqual({
       ...good,
@@ -166,7 +173,7 @@ describe("the item form against the recorded reader verdicts", () => {
               // own (the SKU here, as given; the aisle label below).
               ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(edited, { revision, sku }))).pipe(
                 Effect.tap((wire) => Effect.sync(() => expect(wire.sku).toBe(sku))),
-                Effect.map((wire) => ["edit", Struct.omit(wire, ["aisleLabel", "sku"])])
+                Effect.map((wire) => ["edit", Struct.omit(wire, ["aisleLabel", "shelfCode", "sku"])])
               )
           })
         }),
@@ -245,7 +252,7 @@ describe("a stored item's boxes against formOf", () => {
         Effect.fnUntraced(function* (item): Effect.fn.Return<unknown, S.SchemaError> {
           const boxes = yield* boxesOf(item)
           // The aisle label box came after the fingerprint: it is left out of it and asserted on its own below.
-          return A.sort(R.toEntries(Struct.omit(boxes, ["aisleLabel"])), byField)
+          return A.sort(R.toEntries(Struct.omit(boxes, ["aisleLabel", "shelfCode"])), byField)
         }),
         { concurrency: 1 }
       )

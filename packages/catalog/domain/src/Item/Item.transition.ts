@@ -96,8 +96,8 @@ export const AnEditIsOnlyOfAStoredItemOnTheVersionItNames: Rule = ({ before, aft
     : after.status === before.status)
 
 /**
- * After an edit of a stored item, the item holds exactly the record and the aisle label the edit brings when the edit
- * was made on the version it names, and the record and the aisle label it had on any other version.
+ * After an edit of a stored item, the item holds exactly the record and location the edit brings when the edit
+ * was made on the version it names, and the record and location it had on any other version.
  *
  * @category predicates
  */
@@ -106,8 +106,8 @@ export const AnEditHoldsWhatItSaysOnlyOnTheVersionItNames: Rule = ({ before, aft
   || !ItemState.guards.Stored(before)
   || !ItemState.guards.Stored(after)
   || (before.version === command.expect
-    ? after.fields === command.fields && after.aisle === command.aisle
-    : after.fields === before.fields && after.aisle === before.aisle)
+    ? after.fields === command.fields && after.aisle === command.aisle && after.shelfCode === command.shelfCode
+    : after.fields === before.fields && after.aisle === before.aisle && after.shelfCode === before.shelfCode)
 
 /**
  * The same edit sent again writes nothing: an edit that says what the item already says records no event.
@@ -119,18 +119,19 @@ export const AnEditThatChangesNothingRecordsNothing: Rule = ({ before, command, 
   || !ItemState.guards.Stored(before)
   || before.fields !== command.fields
   || before.aisle !== command.aisle
+  || before.shelfCode !== command.shelfCode
   || A.isReadonlyArrayEmpty(events)
 
 /**
- * Only an edit changes where an item is kept: an import's replace and a take-back's restore leave the aisle label as
- * it was.
+ * Only an edit changes where an item is kept: an import's replace and a take-back's restore preserve both
+ * the aisle label and the shelf code.
  *
  * @category predicates
  */
 export const OnlyAnEditChangesTheAisleLabel: Rule = ({ before, after, command }) =>
   !ItemState.guards.Stored(before)
   || !ItemState.guards.Stored(after)
-  || after.aisle === before.aisle
+  || (after.aisle === before.aisle && after.shelfCode === before.shelfCode)
   || ItemCommand.guards.EditItem(command)
 
 /**

@@ -12,6 +12,7 @@ import type {
   ConfirmKey,
   Fields,
   OrganizationKey,
+  Shelf,
   SkuKey,
   SourcePart,
   SourceRow,
@@ -94,6 +95,7 @@ export declare namespace ItemCommand {
         readonly expect: Version.Encoded
         readonly fields: Fields.Encoded
         readonly aisle: Aisle.Encoded
+        readonly shelfCode?: Shelf.Encoded
         readonly version: Version.Encoded
       }
 }
