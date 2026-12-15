@@ -60,6 +60,12 @@ const checked = Effect.fn("Docs.loopProcess")(function* (call: {
 const git = (args: ReadonlyArray<string>) => checked({ command: "git", args })
 const head = git(["rev-parse", "--verify", "HEAD"]).pipe(Effect.map(Str.trim))
 
+/**
+ * Whether a worktree-relative file falls inside the package's selected `--under` paths (or anywhere when none is
+ * given).
+ *
+ * @category predicates
+ */
 export const matchesUnder = (input: {
   readonly pkg: DocPackage
   readonly under: ReadonlyArray<string>
@@ -721,6 +727,17 @@ const publishSaved = Effect.fn("Docs.continueLoopPublication")(function* (input:
   return outcomeLines(result)
 })
 
+const sameReviewOptions = ({
+  saved,
+  expected
+}: {
+  readonly saved: ReviewReceipt
+  readonly expected: ReviewReceipt
+}): boolean =>
+  saved.applyOnly === expected.applyOnly &&
+  saved.writtenCategories === expected.writtenCategories &&
+  samePaths({ expected: expected.under, actual: saved.under })
+
 /** Whether a receipt read from disk is still the review this run expects, its files within the package's own. */
 const sameReview = ({
   saved,
@@ -735,9 +752,7 @@ const sameReview = ({
 }): boolean =>
   saved.branch === expected.branch &&
   saved.base === expected.base &&
-  saved.applyOnly === expected.applyOnly &&
-  saved.writtenCategories === expected.writtenCategories &&
-  samePaths({ expected: expected.under, actual: saved.under }) &&
+  sameReviewOptions({ saved, expected }) &&
   saved.dir === pkg.dir &&
   A.every(saved.files, (row) => A.contains(allowed, row.file)) &&
   A.dedupe(A.map(saved.files, (row) => row.file)).length === saved.files.length

@@ -353,6 +353,9 @@ const staleTargets = Effect.fn("Docs.staleReviewTargets")(function* (input: {
   return R.map(docsById, (target) => ({ ...target, code: O.getOrElse(R.get(chunksById, target.id), () => "") }))
 })
 
+const isPackageSourcePath = (path: string): boolean =>
+  Str.isNonEmpty(path) && (path === "src" || Str.startsWith("src/")(path))
+
 const normalizeUnder = Effect.fn("Docs.normalizeUnder")(function* (input: {
   readonly pkg: DocPackage
   readonly under: ReadonlyArray<string>
@@ -362,14 +365,9 @@ const normalizeUnder = Effect.fn("Docs.normalizeUnder")(function* (input: {
     input.under,
     Effect.fnUntraced(function* (raw): Effect.fn.Return<string, RepoError> {
       const trimmed = Str.replace(/\/+$/, "")(Str.trim(raw))
-      const normalized = Str.isEmpty(trimmed) ? "" : repo.normalize(trimmed)
-      if (
-        Str.isEmpty(normalized) ||
-        Str.startsWith("/")(normalized) ||
-        normalized === ".." ||
-        Str.startsWith("../")(normalized) ||
-        (normalized !== "src" && !Str.startsWith("src/")(normalized))
-      )
+      if (Str.isEmpty(trimmed)) return yield* refused({ path: raw, message: "Name a package-relative path under src/" })
+      const normalized = repo.normalize(trimmed)
+      if (!isPackageSourcePath(normalized))
         return yield* refused({ path: raw, message: "Name a package-relative path under src/" })
       if (!A.some(input.pkg.files, (file) => matchesUnder({ pkg: input.pkg, under: [normalized], file })))
         return yield* refused({ path: normalized, message: "No source files in this package match that path" })

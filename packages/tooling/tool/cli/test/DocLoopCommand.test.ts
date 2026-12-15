@@ -469,7 +469,7 @@ fixtures("docs loop through public command", (spec) => {
     () => {
       const sliceAlpha = "packages/sliced/src/alpha/Alpha.rules.ts"
       const sliceBeta = "packages/sliced/src/beta/Beta.rules.ts"
-      const makeSource = (kind: string, bodyExpr: string) => `/**
+      const makeSource = ({ kind, bodyExpr }: { readonly kind: string; readonly bodyExpr: string }) => `/**
  * Computes the ${kind} reading.
  *
  * @category getters
@@ -483,8 +483,8 @@ export const ${kind}Stable = true
         {
           "packages/sliced/package.json": json({ name: "@fixture/sliced" }),
           "packages/sliced/tsconfig.json": json({ include: ["src"] }),
-          [sliceAlpha]: makeSource("Alpha", "value + 1"),
-          [sliceBeta]: makeSource("Beta", "value + 1")
+          [sliceAlpha]: makeSource({ kind: "Alpha", bodyExpr: "value + 1" }),
+          [sliceBeta]: makeSource({ kind: "Beta", bodyExpr: "value + 1" })
         },
         Effect.gen(function* () {
           const repo = yield* Repo
@@ -501,8 +501,8 @@ export const ${kind}Stable = true
           const packages = yield* extractor.packages
           const pkg = yield* Effect.fromOption(A.findFirst(packages, (entry) => entry.name === "@fixture/sliced"))
           yield* stalePackage({ pkg, seed: true, write: false, reviewed: [] }).pipe(Effect.provideContext(read))
-          yield* repo.write(repo.join(repo.root, sliceAlpha), makeSource("Alpha", "value + 2"))
-          yield* repo.write(repo.join(repo.root, sliceBeta), makeSource("Beta", "value + 2"))
+          yield* repo.write(repo.join(repo.root, sliceAlpha), makeSource({ kind: "Alpha", bodyExpr: "value + 2" }))
+          yield* repo.write(repo.join(repo.root, sliceBeta), makeSource({ kind: "Beta", bodyExpr: "value + 2" }))
           yield* git("add", "--all")
           yield* git("commit", "-qm", "change bodies after seeding")
 
@@ -589,12 +589,16 @@ export const ${kind}Stable = true
             const failure = yield* Effect.flip(sliceLoop("--under", bad))
             expect(failure, bad).toBeInstanceOf(Error)
           }
-          expect(yield* Ref.get(calls)).toBe(0)
+          const callsBeforeInvalid = yield* Ref.get(calls)
+          expect(callsBeforeInvalid).toBe(0)
 
           yield* sliceLoop("--under", "src/alpha")
-          expect(yield* Ref.get(seenTargets)).toEqual([sliceAlpha, sliceAlpha])
-          expect(yield* repo.text(repo.join(repo.root, sliceAlpha))).toContain("@category converting")
-          expect(yield* repo.text(repo.join(repo.root, sliceBeta))).toContain("@category getters")
+          const seenAfterAlpha = yield* Ref.get(seenTargets)
+          expect(seenAfterAlpha).toEqual([sliceAlpha, sliceAlpha])
+          const alphaAfterAlpha = yield* repo.text(repo.join(repo.root, sliceAlpha))
+          expect(alphaAfterAlpha).toContain("@category converting")
+          const betaAfterAlpha = yield* repo.text(repo.join(repo.root, sliceBeta))
+          expect(betaAfterAlpha).toContain("@category getters")
 
           const staleAfterAlpha = yield* stalePackage({ pkg, seed: false, write: false, reviewed: [] }).pipe(
             Effect.provideContext(read)
@@ -602,46 +606,54 @@ export const ${kind}Stable = true
           expect(A.map(staleAfterAlpha.candidates, (candidate) => candidate.file)).toEqual([sliceBeta])
 
           const decodeHashes = S.decodeUnknownEffect(S.fromJsonString(S.Array(S.String)))
-          const proseAfterAlpha = yield* decodeHashes(
-            yield* repo.text(repo.join(repo.root, "packages/sliced/ledgers/docs-prose-reviewed.json"))
+          const proseAlphaJson = yield* repo.text(
+            repo.join(repo.root, "packages/sliced/ledgers/docs-prose-reviewed.json")
           )
-          const catAfterAlpha = yield* decodeHashes(
-            yield* repo.text(repo.join(repo.root, "packages/sliced/ledgers/docs-categories-reviewed.json"))
+          const proseAfterAlpha = yield* decodeHashes(proseAlphaJson)
+          const catAlphaJson = yield* repo.text(
+            repo.join(repo.root, "packages/sliced/ledgers/docs-categories-reviewed.json")
           )
+          const catAfterAlpha = yield* decodeHashes(catAlphaJson)
           expect(proseAfterAlpha).toHaveLength(1)
           expect(catAfterAlpha).toHaveLength(1)
 
           const callsAfterAlpha = yield* Ref.get(calls)
           yield* sliceLoop("--under", "src/alpha")
-          expect(yield* Ref.get(calls)).toBe(callsAfterAlpha)
+          const callsAfterAlphaRepeat = yield* Ref.get(calls)
+          expect(callsAfterAlphaRepeat).toBe(callsAfterAlpha)
 
           yield* git("add", "--all")
           yield* git("commit", "-qm", "land alpha slice review")
 
           yield* Ref.set(seenTargets, [])
           yield* sliceLoop()
-          expect(yield* Ref.get(seenTargets)).toEqual([sliceBeta, sliceBeta])
-          expect(yield* repo.text(repo.join(repo.root, sliceBeta))).toContain("@category converting")
+          const seenAfterBeta = yield* Ref.get(seenTargets)
+          expect(seenAfterBeta).toEqual([sliceBeta, sliceBeta])
+          const betaAfterBeta = yield* repo.text(repo.join(repo.root, sliceBeta))
+          expect(betaAfterBeta).toContain("@category converting")
 
           const staleAfterBeta = yield* stalePackage({ pkg, seed: false, write: false, reviewed: [] }).pipe(
             Effect.provideContext(read)
           )
           expect(staleAfterBeta.candidates).toEqual([])
 
-          const proseAfterBeta = yield* decodeHashes(
-            yield* repo.text(repo.join(repo.root, "packages/sliced/ledgers/docs-prose-reviewed.json"))
+          const proseBetaJson = yield* repo.text(
+            repo.join(repo.root, "packages/sliced/ledgers/docs-prose-reviewed.json")
           )
-          const catAfterBeta = yield* decodeHashes(
-            yield* repo.text(repo.join(repo.root, "packages/sliced/ledgers/docs-categories-reviewed.json"))
+          const proseAfterBeta = yield* decodeHashes(proseBetaJson)
+          const catBetaJson = yield* repo.text(
+            repo.join(repo.root, "packages/sliced/ledgers/docs-categories-reviewed.json")
           )
-          expect(proseAfterBeta).toEqual(expect.arrayContaining(proseAfterAlpha))
-          expect(catAfterBeta).toEqual(expect.arrayContaining(catAfterAlpha))
+          const catAfterBeta = yield* decodeHashes(catBetaJson)
+          expect(proseAfterBeta).toEqual(expect.arrayContaining([...proseAfterAlpha]))
+          expect(catAfterBeta).toEqual(expect.arrayContaining([...catAfterAlpha]))
           expect(proseAfterBeta).toHaveLength(2)
           expect(catAfterBeta).toHaveLength(2)
 
           const callsAfterBeta = yield* Ref.get(calls)
           yield* sliceLoop()
-          expect(yield* Ref.get(calls)).toBe(callsAfterBeta)
+          const callsAfterBetaRepeat = yield* Ref.get(calls)
+          expect(callsAfterBetaRepeat).toBe(callsAfterBeta)
         })
       )
     },
