@@ -648,6 +648,27 @@
         "vitest": "catalog:",
       },
     },
+    "packages/foundation/capability/langextract": {
+      "name": "@beep/langextract",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/annotation": "workspace:*",
+        "@beep/identity": "workspace:*",
+        "@beep/iri": "workspace:*",
+        "@beep/jsonc": "workspace:*",
+        "@beep/observability": "workspace:*",
+        "@beep/rdf": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "@beep/text": "workspace:*",
+        "@beep/utils": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/foundation/capability/mcp-kit": {
       "name": "@beep/mcp-kit",
       "version": "0.0.0",
@@ -1927,6 +1948,8 @@
     "@beep/jsonc": ["@beep/jsonc@workspace:packages/foundation/modeling/jsonc"],
 
     "@beep/jsonl": ["@beep/jsonl@workspace:packages/foundation/modeling/jsonl"],
+
+    "@beep/langextract": ["@beep/langextract@workspace:packages/foundation/capability/langextract"],
 
     "@beep/locale": ["@beep/locale@workspace:packages/foundation/primitive/locale"],
 

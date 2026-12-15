@@ -7,10 +7,16 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
+    "./Absolute": "./src/Absolute.ts",
+    "./AppDirs": "./src/AppDirs.ts",
+    "./NativeDirs": "./src/NativeDirs.schema.ts",
+    "./Xdg": "./src/Xdg.ts",
+    "./XdgBase": "./src/XdgBase.schema.ts",
+    "./XdgConfig": "./src/XdgConfig.data.ts",
     "./package.json": "./package.json"
   },
   "scripts": {
-    "check": "tsrs -p tsconfig.test.json",
+    "check": "tsrs -p tsconfig.test.json && tsrs -p tsconfig.json",
     "doc-findings": "beep-cli laws doc-findings",
     "doc-inputs": "beep-cli docs model --package . --inputs-only --use-prepared-inputs",
     "docs:model": "beep-cli docs model --package . --force --use-prepared-inputs",
@@ -20,10 +26,15 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@beep/config-file": "workspace:*",
     "@beep/identity": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/utils": "workspace:*",
+    "@beep/walker": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@beep/memory-file-system": "workspace:*",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "vitest": "catalog:"

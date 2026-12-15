@@ -146,6 +146,8 @@
       "packages/foundation/capability/file-processing/tsconfig.json",
       "packages/foundation/capability/file-processing/tsconfig.test.json",
       "packages/foundation/capability/file-processing/test/fixtures/tsconfig.json",
+      "packages/foundation/capability/langextract/tsconfig.json",
+      "packages/foundation/capability/langextract/tsconfig.test.json",
       "packages/foundation/capability/mcp-kit/tsconfig.json",
       "packages/foundation/capability/mcp-kit/tsconfig.test.json",
       "packages/foundation/capability/mcp-kit/test/fixtures/tsconfig.json",

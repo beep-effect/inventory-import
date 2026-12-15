@@ -85,6 +85,7 @@
     { "path": "./packages/foundation/capability/xdg/tsconfig.test.json" },
     { "path": "./packages/foundation/testing/memory-file-system/tsconfig.test.json" },
     { "path": "./packages/foundation/modeling/epistemics/tsconfig.test.json" },
-    { "path": "./packages/foundation/testing/import-graph/tsconfig.test.json" }
+    { "path": "./packages/foundation/testing/import-graph/tsconfig.test.json" },
+    { "path": "./packages/foundation/capability/langextract/tsconfig.test.json" }
   ]
 }

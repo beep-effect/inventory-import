@@ -468,7 +468,7 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         import it, and it imports only `@beep/identity` and `effect`. capability/ holds technical
                         capabilities with behaviour at run time, made with `create-package --kind capability`: the
                         knowledge substrate's @beep/file-processing, @beep/mcp-kit, @beep/walker, @beep/semantic-web,
-                        @beep/nlp-processing, @beep/config-file and @beep/xdg, with no caller yet. One may run in any
+                        @beep/nlp-processing, @beep/config-file, @beep/xdg and @beep/langextract, with no caller yet. One may run in any
                         runtime, and one whose code uses Node is never imported by
                         Worker or browser code. Each vendored package's vendor.json
                         records its beep-effect commit, file hashes and local patches. Apply those patches through
