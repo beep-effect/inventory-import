@@ -75,6 +75,13 @@
     { "path": "./packages/foundation/ui-system/data-table/tsconfig.test.json" },
     { "path": "./packages/drivers/quickbooks-online/tsconfig.test.json" },
     { "path": "./packages/foundation/modeling/workflow/tsconfig.test.json" },
-    { "path": "./packages/foundation/modeling/annotation/tsconfig.test.json" }
+    { "path": "./packages/foundation/modeling/annotation/tsconfig.test.json" },
+    { "path": "./packages/foundation/capability/file-processing/tsconfig.test.json" },
+    { "path": "./packages/foundation/capability/mcp-kit/tsconfig.test.json" },
+    { "path": "./packages/foundation/capability/walker/tsconfig.test.json" },
+    { "path": "./packages/foundation/capability/semantic-web/tsconfig.test.json" },
+    { "path": "./packages/foundation/capability/nlp-processing/tsconfig.test.json" },
+    { "path": "./packages/foundation/capability/config-file/tsconfig.test.json" },
+    { "path": "./packages/foundation/capability/xdg/tsconfig.test.json" }
   ]
 }

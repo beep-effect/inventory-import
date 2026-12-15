@@ -607,6 +607,97 @@
         "vitest": "catalog:",
       },
     },
+    "packages/foundation/capability/config-file": {
+      "name": "@beep/config-file",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/capability/file-processing": {
+      "name": "@beep/file-processing",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/capability/mcp-kit": {
+      "name": "@beep/mcp-kit",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/capability/nlp-processing": {
+      "name": "@beep/nlp-processing",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/capability/semantic-web": {
+      "name": "@beep/semantic-web",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/capability/walker": {
+      "name": "@beep/walker",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/capability/xdg": {
+      "name": "@beep/xdg",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/foundation/modeling/agent-record-model": {
       "name": "@beep/agent-record-model",
       "version": "0.0.0",
@@ -1712,6 +1803,8 @@
 
     "@beep/cli-help": ["@beep/cli-help@workspace:packages/foundation/primitive/cli-help"],
 
+    "@beep/config-file": ["@beep/config-file@workspace:packages/foundation/capability/config-file"],
+
     "@beep/csv": ["@beep/csv@workspace:packages/foundation/modeling/csv"],
 
     "@beep/d1": ["@beep/d1@workspace:packages/drivers/d1"],
@@ -1719,6 +1812,8 @@
     "@beep/doc-model": ["@beep/doc-model@workspace:packages/tooling/tool/doc-model"],
 
     "@beep/duckdb": ["@beep/duckdb@workspace:packages/drivers/duckdb"],
+
+    "@beep/file-processing": ["@beep/file-processing@workspace:packages/foundation/capability/file-processing"],
 
     "@beep/github-commands": ["@beep/github-commands@workspace:packages/foundation/modeling/github-commands"],
 
@@ -1746,6 +1841,10 @@
 
     "@beep/markdown": ["@beep/markdown@workspace:packages/foundation/modeling/markdown"],
 
+    "@beep/mcp-kit": ["@beep/mcp-kit@workspace:packages/foundation/capability/mcp-kit"],
+
+    "@beep/nlp-processing": ["@beep/nlp-processing@workspace:packages/foundation/capability/nlp-processing"],
+
     "@beep/npm-spec": ["@beep/npm-spec@workspace:packages/foundation/modeling/npm-spec"],
 
     "@beep/observability": ["@beep/observability@workspace:packages/foundation/primitive/observability"],
@@ -1765,6 +1864,8 @@
     "@beep/sbom": ["@beep/sbom@workspace:packages/foundation/modeling/sbom"],
 
     "@beep/schema": ["@beep/schema@workspace:packages/foundation/modeling/schema"],
+
+    "@beep/semantic-web": ["@beep/semantic-web@workspace:packages/foundation/capability/semantic-web"],
 
     "@beep/semver": ["@beep/semver@workspace:packages/foundation/modeling/semver"],
 
@@ -1790,7 +1891,11 @@
 
     "@beep/vocabulary": ["@beep/vocabulary@workspace:packages/foundation/modeling/vocabulary"],
 
+    "@beep/walker": ["@beep/walker@workspace:packages/foundation/capability/walker"],
+
     "@beep/workflow": ["@beep/workflow@workspace:packages/foundation/modeling/workflow"],
+
+    "@beep/xdg": ["@beep/xdg@workspace:packages/foundation/capability/xdg"],
 
     "@beep/xlsx": ["@beep/xlsx@workspace:packages/foundation/modeling/xlsx"],
 

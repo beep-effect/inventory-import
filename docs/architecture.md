@@ -463,8 +463,10 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         `@beep/browser` (browser/browser): the browser's APIs as calls that answer an Option or an
                         Effect, the page's one runtime and `perKey` (goals/ui-grammar, step 7); every family may
                         import it, and it imports only `@beep/identity` and `effect`. capability/ holds technical
-                        capabilities with behaviour at run time, made with `create-package --kind capability`; none
-                        is made yet. One may run in any runtime, and one whose code uses Node is never imported by
+                        capabilities with behaviour at run time, made with `create-package --kind capability`: the
+                        knowledge substrate's @beep/file-processing, @beep/mcp-kit, @beep/walker, @beep/semantic-web,
+                        @beep/nlp-processing, @beep/config-file and @beep/xdg, with no caller yet. One may run in any
+                        runtime, and one whose code uses Node is never imported by
                         Worker or browser code. Each vendored package's vendor.json
                         records its beep-effect commit, file hashes and local patches. Apply those patches through
                         `bun run beep vendor sync` and check them with `bun run beep vendor check`.
