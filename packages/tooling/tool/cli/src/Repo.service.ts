@@ -31,6 +31,8 @@ import * as Digest from "effect/crypto/Digest"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { FileType } from "@beep/schema/FileType"
+
 import { RepoError } from "./Cli.errors.ts"
 import { Manifest } from "./Repo.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -458,7 +460,7 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
               const full = path.join(dir, name)
               return fs.stat(full).pipe(
                 RepoError.mapReadError({ path: full, root: displayRoot }),
-                Effect.map((info) => Entry.make({ name, path: full, directory: info.type === "Directory" }))
+                Effect.map((info) => Entry.make({ name, path: full, directory: FileType.is.Directory(info.type) }))
               )
             },
             { concurrency: 1 }

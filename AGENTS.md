@@ -1,5 +1,11 @@
 # Agent instructions
 
+**Start in a dedicated worktree.** For every new session, thread, goal or exploration, including packet-only
+work, use a worktree assigned to that task before switching branches, editing files or staging changes. Reuse
+the task’s existing worktree when continuing it. Otherwise create one under `.claude/worktrees/<lane>` from
+a freshly fetched `origin/main` or the requested base. Leave the primary clone on its current branch with its
+index and working files intact. Work in the primary clone only when the user explicitly asks for it.
+
 Read `CLAUDE.md`. It is the index of standing context for any coding agent in this repo, and links the rest under `docs/`. Before writing or
 changing any Effect Schema, read `docs/standards/schema-first.md`. Every Effect import follows
 `docs/standards/effect-imports.md`: each module whole from its own path under its one name, never from `"effect"`;

@@ -10,6 +10,8 @@ options:
   - "Start with internal automation (Inventory help-tree and api document JSON)"
 recommended: "Protect one live independent caller first (Inventory v1 items read + list_items MCP read)"
 answer: "Protect one live independent caller first (Inventory v1 items read + list_items MCP read)"
+superseded_by:
+  - "explorations/versioning/decisions/2026-12-15-update-http-target-to-items-page-and-graduate#HTTP items.list target replaced by GET /api/v1/items/page after PR #1788"
 ---
 
 # First baseline protects Inventory v1 items read and list_items MCP read

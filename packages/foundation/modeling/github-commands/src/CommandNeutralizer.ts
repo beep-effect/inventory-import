@@ -68,7 +68,7 @@ const neutralize = (line: string): string => {
  * safe === "note\n\u200b::add-mask::secret\nprefix ##\u200b[error]x" // => true
  * ```
  *
- * @category combinators
+ * @category formatting
  */
 export class CommandNeutralizer {
   private constructor() {}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:84ff6223c496f5d0c707a2dbac035f63274278630d565512fa41264cc712222f",
+  "review_key": "similar-code:review:v1:bd2409fd6c3074cc2beb0ae8ca31e9badffb79c7f41956569d0704a38c86691f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "xdg's recordingFs records makeDirectory calls and can deny one path; config-file's hostileFs fails every write with EROFS and makes makeDirectory a defect. Different faults in different packages."
+}

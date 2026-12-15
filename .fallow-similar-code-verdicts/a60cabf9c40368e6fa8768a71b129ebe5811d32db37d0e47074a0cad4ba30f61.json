@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a60cabf9c40368e6fa8768a71b129ebe5811d32db37d0e47074a0cad4ba30f61",
+  "review_key": "similar-code:review:v1:2449a5c98e411accfde3f06cee22b976a4a3044be74fd617b8a2d2cd41294099",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "walker's quoteJson encodes a string as a JSON string and falls back to the raw text; the scratchpad Lake's jsonText encodes any value through its JsonText schema and falls back to null. Different input types and fallbacks, and the scratchpad experiment is not package code."
+}

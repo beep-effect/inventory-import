@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f3f8347914a13c16389002e969ea1d6542f173974f7f5bf5f7529f05a2ede960",
+  "review_key": "similar-code:review:v1:c11252da772c041bb549fa97e76388e81b377768d5b1982907668ff4c64ac866",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "toml's private isPlainObject and config-file's exported isPlainObject have the same body (non-array, non-function object with Object.prototype or null prototype); they sit in two packages with no dependency between them, so sharing would need a new export in a common package such as @beep/utils."
+}

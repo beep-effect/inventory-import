@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:aec53b5b7f3fa4cba04ae38da9504575d163acc261a73db6988f8228a52c6c09",
+  "review_key": "similar-code:review:v1:eb6ef10b091c2898f19156fc405e7e0ca9cffe87cf72059a7867fbfa238f6f52",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "semantic-web's and nlp-processing's expectDeclaredEquivalence are the same tagged-error equivalence assertion, each in its own package's tests; packages do not share test support, so each keeps its copy."
+}

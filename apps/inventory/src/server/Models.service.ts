@@ -37,6 +37,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 
 import type { ApiServer, ClientOf } from "@alchemy.run/domain/Api"
+import { CommandIdReused } from "@alchemy.run/domain/Command"
 import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
 import type * as Query from "@alchemy.run/domain/Query"
 
@@ -115,6 +116,7 @@ import { sameAsEdit } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
 import { takeBackSeeded as removeSeeded } from "@inventory/catalog-domain/Item/TakeBackSeeded.handler"
 import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import * as RemoveItem from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
+import { EditTaken } from "@inventory/catalog-domain/Item/values/EditTaken.value"
 import type { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import { itemInstanceOf } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
@@ -1207,8 +1209,11 @@ export const ImportCommandsOverCatalog = Layer.effect(
   })
 )
 
-/** The refusals an item's edit is answered with by the model; anything else is a fault of its Worker. */
-const EditRefusal = S.Union([EditItem.ItemChanged, ItemNotFound, NotPermitted]).pipe(
+/**
+ * The refusals an item's edit is answered with by the model, with another edit on the same revision that took its
+ * command id first; anything else is a fault of its Worker.
+ */
+const EditRefusal = S.Union([EditItem.ItemChanged, ItemNotFound, NotPermitted, CommandIdReused]).pipe(
   S.toTaggedUnion("_tag"),
   withStatics((schema) => ({ is: S.is(schema) }))
 )
@@ -1230,17 +1235,19 @@ const editedOf = (input: { readonly item: StoredItem; readonly edit: ItemEdit })
 
 /**
  * Sends a person's edit of one item to the catalog's model as `EditItem`, as the person making the request, and answers
- * the item as the Items page reads it after the edit.
+ * the item as the Items page reads it after the edit, with the item it was made on.
  *
  * **Details**
  *
- * The item is read as the Items page reads it (`ItemsPage`, its SKU exactly) with the version `ItemRows` last wrote
- * for it. An edit that says what the item already says answers it as it is: the same edit sent again after it was
- * taken records nothing. An edit made on another revision is refused with the item as it is. Otherwise `EditItem` is
+ * The version `ItemRows` last wrote for the item is read first, then the item as the Items page reads it (`ItemsPage`,
+ * its SKU exactly), so the item is never older than the version the edit is sent on. An edit that says what the item
+ * already says answers it as it is: the same edit sent again after it was taken records nothing. An edit made on
+ * another revision is refused with the item as it is. Otherwise `EditItem` is
  * sent on that version, under a command id made from the item and that version, so the same edit sent again is
  * answered with the first receipt; the answer waits until `ItemRows` has written it (`atLeast`), so the page read next
  * shows it and a second edit is made on the revision this one gave. A refusal of the model (another edit took the
- * version first, or a take-back removed the item) is said as the endpoint says it, with the item read again.
+ * version first, a take-back removed the item, or another edit on the same revision took its command id) is said as
+ * the endpoint says it, with the item read again.
  *
  * **Gotchas**
  *
@@ -1259,7 +1266,7 @@ export const ItemCommandsOverCatalog = Layer.effect(
       id,
       edit,
       actor
-    }): Effect.fn.Return<StoredItem, ContractItemChanged | ContractItemNotFound | StorageUnavailable, Scope.Scope> {
+    }): Effect.fn.Return<EditTaken, ContractItemChanged | ContractItemNotFound | StorageUnavailable, Scope.Scope> {
       const { organizationId } = actor
       const sku = skuKey(edit)
       const key = itemInstanceOf({ organizationId, sku })
@@ -1279,12 +1286,15 @@ export const ItemCommandsOverCatalog = Layer.effect(
           Effect.map((page) => A.findFirst(page.data, (item) => item.id === id)),
           Effect.catch(workerFailed({ step: "ItemCommands.edit", during: "Read" }))
         )
+      // The version first, then the item at least as late: a change that lands between the two reads gives the item a
+      // revision past the one the person saw, so the edit is refused here, and one that lands after both is refused by
+      // the model on the version. Never an item older than the version it is sent on.
+      const versions = yield* itemRows.versions([key], organizationId)
       const held = yield* readItem([])
       if (O.isNone(held)) return yield* missing
       const now = held.value
-      if (sameAsEdit(now, edit)) return now
+      if (sameAsEdit(now, edit)) return EditTaken.make({ before: now, item: now })
       if (now.revision !== edit.revision) return yield* changedTo(now)
-      const versions = yield* itemRows.versions([key], organizationId)
       const version = HashMap.get(versions, key)
       if (O.isNone(version)) return yield* missing
       const after = editedOf({ item: now, edit })
@@ -1319,12 +1329,12 @@ export const ItemCommandsOverCatalog = Layer.effect(
           { commandId, headers }
         )
         .pipe(
-          // Another edit took the version first, or the item was removed: said with the item as it is now.
-          Effect.catchTag("CommandIdReused", () => refused),
+          // Another edit took the version first, the item was removed, or another edit on the same revision took its
+          // command id: said once, with the item as it is now. Anything else is a fault of the Worker.
           Effect.catchIf(EditRefusal.is, () => refused, workerFailed({ step: "ItemCommands.edit", during: "Write" }))
         )
       // The item as ItemRows wrote it; when its row has not caught up, the item the edit gives, one revision on.
-      return yield* readItem(receipt.commits).pipe(
+      const item = yield* readItem(receipt.commits).pipe(
         Effect.flatMap(Effect.fromOption),
         Effect.catch(() =>
           Effect.as(
@@ -1333,6 +1343,7 @@ export const ItemCommandsOverCatalog = Layer.effect(
           )
         )
       )
+      return EditTaken.make({ before: now, item })
     }, Effect.scoped)
 
     return ItemCommands.of({ edit })

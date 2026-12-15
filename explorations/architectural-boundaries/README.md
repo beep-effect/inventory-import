@@ -2,9 +2,9 @@
 type: Exploration
 title: Architectural boundaries
 description: Which workspace import boundaries Oxlint can express and which need the repository's dependency checks.
-status: active
-stage: shape
-next: Draft BRIEF.md from the three answered pilot decisions for Benjamin's confirmation.
+status: graduated
+stage: graduated
+next: Build goals/catalog-boundary-diagnostics from the confirmed brief.
 ---
 
 # Architectural boundaries
@@ -22,6 +22,7 @@ Settled via dialog on 2026-12-15:
 - [Pilot generated named-import Oxlint overrides in catalog domain](decisions/2026-12-15-pilot-generated-oxlint-overrides-in-catalog-domain.md) (boundary law remains CI authority).
 - [Refresh generated Oxlint overrides at workspace setup and manifest changes with LSP notification](decisions/2026-12-15-refresh-overrides-on-setup-and-manifest-changes-with-lsp-notify.md).
 - [Pilot covers denied named package edges from the boundary law table](decisions/2026-12-15-pilot-covers-denied-named-package-edges-only.md).
+- [Confirm architectural-boundaries brief, graduate, and start catalog-boundary-diagnostics](decisions/2026-12-15-brief-matches-graduate-catalog-boundary-diagnostics.md).
 
 ## Trail
 
@@ -29,3 +30,8 @@ Settled via dialog on 2026-12-15:
 - 2026-12-03 — Compared the law with handwritten and generated Oxlint patterns, exercised the language server, and tried Fallow zones on named and relative imports.
 - 2026-12-14 — Measured catalog domain package lint and live language-server diagnostics through a dependency rename, then framed the pilot questions.
 - 2026-12-15 — Settled all three pilot questions via dialog and moved to drafting `BRIEF.md`.
+- 2026-12-15 — [BRIEF.md](BRIEF.md) confirmed by Benjamin; exploration graduated to [catalog-boundary-diagnostics](../../goals/catalog-boundary-diagnostics/SPEC.md).
+
+## Goals
+
+List this packet’s goals and their status with `bun run beep docs links explorations/architectural-boundaries`.

@@ -1,0 +1,20 @@
+---
+type: Plan
+title: doc-link-sweep plan
+description: Sequence, dependencies and progress for doc-link-sweep.
+---
+
+# doc-link-sweep
+
+The [specification](SPEC.md) gives the proof for each step in order.
+
+| # | Step | Waits on | Status |
+| --- | --- | --- | --- |
+| 1 | Add full-inventory input and resumable receipts | doc-link-law | todo |
+| 2 | Pilot on the access domain | 1 | todo |
+| 3 | Review all package and root batches | 2 | todo |
+| 4 | Retire the transition | 3 | todo |
+
+## Current blocker
+
+Wait for [doc-link-law](../doc-link-law/SPEC.md) to meet its acceptance criteria.

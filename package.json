@@ -141,7 +141,9 @@
     "fallow-similar-code": "3.58.0",
     "fallow-type-aware": "3.58.0",
     "jsdom": "31.3.0",
+    "jsonc-parser": "3.3.1",
     "lucide-react": "^1.91.0",
+    "mime-db": "1.54.0",
     "oxfmt": "0.83.0",
     "oxlint": "1.95.0",
     "oxlint-tsgolint": "7.0.2009",
@@ -151,6 +153,7 @@
     "react-dom": "^19.3.1",
     "recharts": "^3.11.3",
     "samlify": "2.15.1",
+    "smol-toml": "1.9.1",
     "stripe": "23.3.0",
     "tailwindcss": "^4.3.5",
     "tsrs": "7.1.0-beta.tsrs9",
@@ -158,7 +161,8 @@
     "traits": "0.5.17",
     "typescript": "~7.0.2",
     "vitest": "^5.1.2",
-    "wrangler": "^4.173.1"
+    "wrangler": "^4.173.1",
+    "yaml": "2.9.1"
   },
   "patchedDependencies": {
     "@effect/platform-node-shared@4.2.1": "packages/patches/platform-node-shared.patch",

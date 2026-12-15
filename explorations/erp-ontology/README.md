@@ -4,7 +4,7 @@ title: ERP ontology
 description: A taxonomy and ontology for an operations ERP and WMS such as Sutton, built from published ontologies and what is public about Sutton, and tied to this repository's domain model.
 status: graduated
 stage: graduated
-next: Prepare the catalog and SHACL goal from report 19, starting with the stored record and test boundary.
+next: Build goals/catalog-and-shacl from report 19, starting with the stored record and test boundary placement and Slice 2 open decisions.
 ---
 
 # ERP ontology
@@ -141,6 +141,7 @@ first class list, a decision log and a product model read from public sources).
   so.
 
 - 2026-12-15 — [Report 19](research/19-catalog-and-shacl.md) follows the December 14 order and identifies the first stored examples for Slice 2.
+- 2026-12-15 — Benjamin answered [the next-wave decision](../../decisions/2026-12-15-start-app-sandbox-and-catalog-and-shacl.md) to seed and start [catalog-and-shacl](../../goals/catalog-and-shacl/SPEC.md).
 
 ## Goals
 

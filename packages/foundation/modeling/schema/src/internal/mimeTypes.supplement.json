@@ -1,0 +1,341 @@
+{
+  "extensions": {
+    "application": {
+      "application/ecmascript": {
+        "source": "iana",
+        "extensions": [
+          "es"
+        ]
+      },
+      "application/javascript": {
+        "source": "iana",
+        "extensions": [
+          "mjs"
+        ]
+      },
+      "application/octet-stream": {
+        "source": "iana",
+        "extensions": [
+          "app",
+          "data",
+          "dat",
+          "db",
+          "dylib",
+          "idx",
+          "lockb",
+          "max",
+          "node",
+          "rlib",
+          "sketch",
+          "xd"
+        ]
+      },
+      "application/vnd.dtg.local.flash": {
+        "source": "iana",
+        "extensions": [
+          "fla"
+        ]
+      },
+      "application/vnd.microsoft.portable-executable": {
+        "source": "iana",
+        "extensions": [
+          "lib"
+        ]
+      },
+      "application/vnd.sqlite3": {
+        "source": "iana",
+        "extensions": [
+          "sqlite",
+          "sqlite3"
+        ]
+      },
+      "application/x-archive": {
+        "source": "apache",
+        "extensions": [
+          "a"
+        ]
+      },
+      "application/x-blender": {
+        "source": "apache",
+        "extensions": [
+          "blend"
+        ]
+      },
+      "application/x-compress": {
+        "source": "apache",
+        "extensions": [
+          "z"
+        ]
+      },
+      "application/x-compressed-tar": {
+        "source": "apache",
+        "extensions": [
+          "tgz"
+        ]
+      },
+      "application/x-object": {
+        "source": "apache",
+        "extensions": [
+          "o"
+        ]
+      },
+      "application/x-python-bytecode": {
+        "source": "apache",
+        "extensions": [
+          "pyc",
+          "pyo"
+        ]
+      },
+      "application/yaml": {
+        "source": "iana",
+        "extensions": [
+          "yaml",
+          "yml"
+        ]
+      }
+    },
+    "audio": {
+      "audio/x-gsm": {
+        "source": "apache",
+        "extensions": [
+          "gsm"
+        ]
+      }
+    },
+    "image": {
+      "image/hsj2": {
+        "source": "iana",
+        "extensions": [
+          "hsj2"
+        ]
+      },
+      "image/jpeg": {
+        "source": "iana",
+        "extensions": [
+          "jfif",
+          "pjpeg",
+          "pjp"
+        ]
+      }
+    },
+    "misc": {
+      "model/step": {
+        "source": "iana",
+        "extensions": [
+          ".p21",
+          ".stp",
+          ".step",
+          ".stpnc",
+          ".210"
+        ]
+      }
+    }
+  },
+  "registered": {
+    "application": [
+      "application/3gpp-mbs-object-manifest+json",
+      "application/3gpp-mbs-user-service-descriptions+json",
+      "application/3gpp-media-delivery-metrics-report+json",
+      "application/aas+zip",
+      "application/asyncapi+json",
+      "application/asyncapi+yaml",
+      "application/cid",
+      "application/client-authentication+jwt",
+      "application/cloudevents+json",
+      "application/cloudevents-batch+json",
+      "application/cmcd",
+      "application/cmw+cbor",
+      "application/cmw+cose",
+      "application/cmw+json",
+      "application/cmw+jws",
+      "application/did",
+      "application/ecmascript (obsoleted in favor of text/javascript)",
+      "application/example",
+      "application/explicit-registration-response+jwt",
+      "application/font-sfnt - deprecated in favor of font/sfnt",
+      "application/font-woff - deprecated in favor of font/woff",
+      "application/geofeed+csv",
+      "application/javascript (obsoleted in favor of text/javascript)",
+      "application/json-patch-query+json",
+      "application/jumbf",
+      "application/kb+jwt",
+      "application/kbl+xml",
+      "application/measured-component+cbor",
+      "application/measured-component+json",
+      "application/protobuf",
+      "application/protobuf+json",
+      "application/prs.bwtc32key",
+      "application/prs.sclt",
+      "application/remote-printing (obsolete)",
+      "application/roughtime-malfeasance+json",
+      "application/roughtime-server+json",
+      "application/rpki-ccr",
+      "application/rpki-ccr+gzip",
+      "application/rpki-ghostbusters (deprecated)",
+      "application/rs-metadata+xml",
+      "application/scitt-receipt+cose",
+      "application/scitt-statement+cose",
+      "application/sd-jwt",
+      "application/sd-jwt+json",
+      "application/sdf+json",
+      "application/smil (obsoleted in favor of application/smil+xml)",
+      "application/spdx3+json",
+      "application/statuslist+cwt",
+      "application/statuslist+jwt",
+      "application/suit-envelope+cose",
+      "application/suit-report+cose",
+      "application/syslog-msg",
+      "application/teep+cbor",
+      "application/texinfo",
+      "application/trust-mark-status-response+jwt",
+      "application/v3c",
+      "application/vc+sd-jwt",
+      "application/vec+xml",
+      "application/vec-package+gzip",
+      "application/vec-package+zip",
+      "application/vnd.3gpp.mcs-location-user-config+xml",
+      "application/vnd.3gpp.mcvideo-affiliation-info+xml (obsoleted in favor of application/vnd.3gpp.mcvideo-info+xml)",
+      "application/vnd.3gpp.seal-app-comm-requirements-info+xml",
+      "application/vnd.3gpp.seal-data-delivery-info+cbor",
+      "application/vnd.3gpp.seal-data-delivery-info+xml",
+      "application/vnd.3gpp.seal-location-info+cbor",
+      "application/vnd.3gpp.seal-mbs-usage-info+xml",
+      "application/vnd.3gpp.seal-network-resource-info+cbor",
+      "application/vnd.abdalsecuritygroup.lockbox",
+      "application/vnd.agtp.identity+json",
+      "application/vnd.agtp.identity+yaml",
+      "application/vnd.ah-barcode",
+      "application/vnd.aia",
+      "application/vnd.apple.steering-list",
+      "application/vnd.arastra.swi (obsoleted in favor of application/vnd.aristanetworks.swi)",
+      "application/vnd.as207960.vas.config+jer",
+      "application/vnd.as207960.vas.config+uper",
+      "application/vnd.as207960.vas.tap+jer",
+      "application/vnd.as207960.vas.tap+uper",
+      "application/vnd.aumtrix.aum",
+      "application/vnd.blockfact.facts",
+      "application/vnd.cel",
+      "application/vnd.cmmf-configuration-information+json",
+      "application/vnd.cmmf-efd+xml",
+      "application/vnd.cmmf-encoder-configuration+json",
+      "application/vnd.cxtf",
+      "application/vnd.cxzip",
+      "application/vnd.deut+json",
+      "application/vnd.dgl",
+      "application/vnd.digitalstack.document+zip",
+      "application/vnd.edulith.edux+json",
+      "application/vnd.faf+yaml",
+      "application/vnd.fafa+yaml",
+      "application/vnd.fafm+yaml",
+      "application/vnd.fgb",
+      "application/vnd.foritech.container",
+      "application/vnd.frogans.fnc (obsolete)",
+      "application/vnd.frogans.ltf (obsolete)",
+      "application/vnd.g3pix.g3fc",
+      "application/vnd.geo+json (obsoleted byin favor of application/geo+json)",
+      "application/vnd.geocube+xml (obsoleted by request)",
+      "application/vnd.gmx - deprecated",
+      "application/vnd.gov.sk.e-form+xml (obsoleted by request)",
+      "application/vnd.gp3",
+      "application/vnd.hdfgroup.hdf4",
+      "application/vnd.hdfgroup.hdf5",
+      "application/vnd.ibm.afplinedata (obsoleted in favor of vnd.afpc.afplinedata)",
+      "application/vnd.ibm.modcap (obsoleted in favor of application/vnd.afpc.modca)",
+      "application/vnd.informix-visionary (obsoleted in favor of application/vnd.visionary)",
+      "application/vnd.lukuid.package+zip",
+      "application/vnd.majikah.bundle",
+      "application/vnd.maml",
+      "application/vnd.mohnetic",
+      "application/vnd.nila.protobuf-bundle+zip",
+      "application/vnd.nokia.n-gage.symbian.install (obsolete; no replacement given)",
+      "application/vnd.nubaltec.nudoku-game",
+      "application/vnd.oasis.opendocument.database (obsoleted in favor of application/vnd.oasis.opendocument.base)",
+      "application/vnd.oma.bcast.drm-trigger+xml",
+      "application/vnd.oma.bcast.smartcard-trigger+xml",
+      "application/vnd.oms.cellular-cose-content+cbor",
+      "application/vnd.openprinttag",
+      "application/vnd.pasti-stx-disk-image",
+      "application/vnd.phbk+xml",
+      "application/vnd.pmtiles",
+      "application/vnd.portableweb+zip",
+      "application/vnd.pp.systemverify+xml",
+      "application/vnd.project-graph",
+      "application/vnd.pyon+json",
+      "application/vnd.r74n.sandboxels+json",
+      "application/vnd.rego",
+      "application/vnd.sirtx.vmv0",
+      "application/vnd.softpres-ipf-disk-image",
+      "application/vnd.sri",
+      "application/vnd.supercard-pro-disk-image",
+      "application/vnd.superfile.super",
+      "application/vnd.svr.receipt+json",
+      "application/vnd.uic.dosipas.v1",
+      "application/vnd.uic.dosipas.v2",
+      "application/vnd.uic.tlb-fcb",
+      "application/vnd.veraison.nvidia-gpu-evidence+json",
+      "application/vnd.verifier-attestation+jwt",
+      "application/vnd.vertifile.pvf",
+      "application/vnd.vimina.vma",
+      "application/vnd.vuq",
+      "application/vnd.wantverse",
+      "application/vnd.wmap",
+      "application/vnd.xcdn",
+      "application/vnd.youtube.yt (obsoleted in favor of video/vnd.youtube.yt)",
+      "application/vnd.zoho-document.writer",
+      "application/vnd.zoho-presentation.show",
+      "application/vnd.zoho.spreadsheetml.sheet",
+      "application/vp+sd-jwt"
+    ],
+    "audio": [
+      "audio/example",
+      "audio/prs.aaud",
+      "audio/soundfont",
+      "audio/vnd.blockfact.facta",
+      "audio/vnd.qcelp - deprecated in favor of audio/qcelp"
+    ],
+    "image": [
+      "image/example",
+      "image/hsj2 (obsolete)",
+      "image/prs.aimg",
+      "image/vnd.blockfact.facti",
+      "image/vnd.sld",
+      "image/x-emf - deprecated in favor of image/emf",
+      "image/x-wmf - deprecated in favor of image/wmf"
+    ],
+    "misc": [
+      "haptics/hjif",
+      "haptics/hmpg",
+      "haptics/ivs",
+      "message/example",
+      "message/news (obsoleted by)",
+      "message/ohttp-chunked-req",
+      "message/ohttp-chunked-res",
+      "message/s-http (obsolete)",
+      "message/vnd.si.simp (obsoleted by request)",
+      "model/example",
+      "model/vnd.gs-gdl",
+      "multipart/example"
+    ],
+    "text": [
+      "text/directory - deprecated by rfc6350",
+      "text/ecmascript (obsoleted in favor of text/javascript)",
+      "text/example",
+      "text/org",
+      "text/vnd.bovnar",
+      "text/vnd.gist.mx",
+      "text/vnd.hekaya",
+      "text/vnd.longform",
+      "text/vnd.si.uricatalogue (obsoleted by request)",
+      "text/vnd.tps",
+      "text/vnd.typst",
+      "text/vnd.vri"
+    ],
+    "video": [
+      "video/example",
+      "video/jpeg2000-scl",
+      "video/prs.avid",
+      "video/vnd.blockfact.factv",
+      "video/vnd.radgamettools.smacker"
+    ]
+  }
+}

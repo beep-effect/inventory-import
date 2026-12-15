@@ -9,6 +9,8 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { CatalogName } from "./CatalogName.schema.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -121,6 +123,9 @@ export class WorkflowDefinition extends S.Class<WorkflowDefinition, { readonly b
   },
   { description: "A workflow a customer defines" }
 ) {
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
+  )
   static readonly decodeOption = S.decodeOption(this)
   static readonly decodeUnknownOption = S.decodeUnknownOption(this)
 }

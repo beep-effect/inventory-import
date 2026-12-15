@@ -24,6 +24,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { ImportStore } from "../Import/ImportStore.port.ts"
 import { ItemCommands } from "./ItemCommands.port.ts"
 import { ItemStore } from "./ItemStore.port.ts"
+import { sameAsEdit, sameEditable } from "./StoredItemEdit.rules.ts"
 import { EditOutcome } from "./values/EditOutcome.value.ts"
 
 /** What the person is told when the item is not in their organization any more. */
@@ -57,18 +58,26 @@ export const itemsEndpoints = Effect.gen(function* () {
     })
   })
 
-  // D1's `item` row follows an edit the model took: the row of the same SKU, on the revision D1 holds now, with the
-  // line in the audit trail. The person's edit stands in the model whatever D1 answers, so a row D1 does not hold, or
-  // one D1 cannot write, is logged and never said.
+  // D1's `item` row follows an edit the model took, with the line in the audit trail, only while it still holds the
+  // item the edit was made on: D1 counts its own revisions, so the row is matched on what it says, and the edit is
+  // then written on the revision D1 gave that row, which D1 checks as it writes. A row that already says what the edit
+  // says was followed. A row that says something else was changed since (another edit followed first, or an import
+  // replaced it), and writing this edit would undo that: it is left to the follow of the change after it. The person's
+  // edit stands in the model whatever D1 answers, so a row D1 does not hold, one it holds otherwise, or one it cannot
+  // write, is logged and never said.
   const followInD1 = Effect.fn("items.followInD1")(function* (input: {
     readonly actor: Member
     readonly payload: ItemEdit
+    readonly before: StoredItem
   }): Effect.fn.Return<void> {
-    const { actor, payload } = input
+    const { actor, payload, before } = input
     const written = Effect.gen(function* () {
       const stored = yield* imports.storedAmong([skuKey(payload)], actor.organizationId)
       const held = A.head(stored)
       if (O.isNone(held)) return yield* Effect.logWarning("D1 holds no item of an edited SKU: the model's edit stands")
+      if (sameAsEdit(held.value, payload)) return
+      if (!sameEditable(held.value, before))
+        return yield* Effect.logWarning("D1 did not follow an item's edit the model took: the model's edit stands")
       const done = yield* items.edit(
         held.value.id,
         actor,
@@ -97,7 +106,10 @@ export const itemsEndpoints = Effect.gen(function* () {
     return yield* O.match(commands, {
       onNone: () => inD1({ id: params.id, actor, payload }),
       onSome: (model) =>
-        model.edit({ id: params.id, edit: payload, actor }).pipe(Effect.tap(() => followInD1({ actor, payload })))
+        model.edit({ id: params.id, edit: payload, actor }).pipe(
+          Effect.tap(({ before }) => followInD1({ actor, payload, before })),
+          Effect.map(({ item }) => item)
+        )
     })
   })
   return { edit }

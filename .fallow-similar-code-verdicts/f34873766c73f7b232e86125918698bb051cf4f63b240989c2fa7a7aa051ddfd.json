@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f34873766c73f7b232e86125918698bb051cf4f63b240989c2fa7a7aa051ddfd",
+  "review_key": "similar-code:review:v1:ef6b45fe8d3e57fcaf83ab41f803c14223c16d67f2b489fa69f7a8fa1af5d796",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "literal drops empty words and keeps the rest; optionalLiteral prepends the empty choice so the element may match nothing. Two public builders with different results."
+}

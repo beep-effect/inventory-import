@@ -1,0 +1,50 @@
+{
+  "name": "@beep/mcp-kit",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Reusable MCP host-construction kit: credential-keyed toolkit composition, api_key_required envelope, tier-gate dispatch, progressive field-tier projection, span hygiene, and the 2026-07-28 stateless client",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./ApiKeyRequired": "./src/ApiKeyRequired.ts",
+    "./FieldTier": "./src/FieldTier.ts",
+    "./McpCaller": "./src/McpCaller.ts",
+    "./SanitizedSpan": "./src/SanitizedSpan.ts",
+    "./SourceAuth": "./src/SourceAuth.ts",
+    "./TierGate": "./src/TierGate.ts",
+    "./ToolAnnotations": "./src/ToolAnnotations.ts",
+    "./ToolkitComposition": "./src/ToolkitComposition.ts",
+    "./Version": "./src/Version.data.ts",
+    "./client": "./src/client.ts",
+    "./clientNode": "./src/clientNode.ts",
+    "./test/ConformanceTestKit": "./src/test/ConformanceTestKit.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "check": "tsrs -p tsconfig.test.json",
+    "doc-findings": "beep-cli laws doc-findings",
+    "doc-inputs": "beep-cli docs model --package . --inputs-only --use-prepared-inputs",
+    "docs:model": "beep-cli docs model --package . --force --use-prepared-inputs",
+    "encoded:write": "beep-cli laws encoded --write --package .",
+    "examples:write": "beep-cli docs examples --write --package .",
+    "lint": "oxlint --quiet src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@beep/identity": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/unsafe-assert": "workspace:*",
+    "@effect/vitest": "catalog:",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  },
+  "beep": {
+    "family": "foundation",
+    "kind": "capability"
+  }
+}

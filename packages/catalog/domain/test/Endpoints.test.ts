@@ -78,6 +78,7 @@ import type { ItemCommandsShape } from "@inventory/catalog-domain/Item/ItemComma
 import { ItemCommands } from "@inventory/catalog-domain/Item/ItemCommands.port"
 import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
+import { EditTaken } from "@inventory/catalog-domain/Item/values/EditTaken.value"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
@@ -948,7 +949,7 @@ layer(App)("an item's edit, sent to the catalog's model", (it) => {
           id,
           edit,
           actor
-        }: Parameters<ItemCommandsShape["edit"]>[0]): Effect.fn.Return<StoredItem, ItemChanged> {
+        }: Parameters<ItemCommandsShape["edit"]>[0]): Effect.fn.Return<EditTaken, ItemChanged> {
           yield* Ref.update(sent, A.append([id, edit.name, edit.revision, actor.name] as const))
           const current = yield* Ref.get(held)
           if (edit.revision !== current.revision) {
@@ -956,7 +957,7 @@ layer(App)("an item's edit, sent to the catalog's model", (it) => {
           }
           const next = StoredItem.make(Struct.assign(current, { name: edit.name, revision: current.revision + 1 }))
           yield* Ref.set(held, next)
-          return next
+          return EditTaken.make({ before: current, item: next })
         })
       })
       const items = yield* itemsEndpoints.pipe(Effect.provideService(ItemCommands, model))
@@ -984,6 +985,23 @@ layer(App)("an item's edit, sent to the catalog's model", (it) => {
       expect(late).toMatchObject({ item: { name: "Oak Crate, told", revision: crate.revision + 1 } })
       const kept = yield* d1Row
       expect([kept.name, kept.revision]).toEqual(["Oak Crate, told", crate.revision + 1])
+      // An edit the model took on the item before the one D1 now holds, whose follow reaches D1 after the later
+      // edit's: D1 keeps the later edit and does not write this one over it.
+      const stale = ItemCommands.of({
+        edit: Effect.fn("ItemCommands.edit")(function* ({ edit }): Effect.fn.Return<EditTaken> {
+          return EditTaken.make({
+            before: crate,
+            item: StoredItem.make(Struct.assign(crate, { name: edit.name, revision: crate.revision + 1 }))
+          })
+        })
+      })
+      const lateItems = yield* itemsEndpoints.pipe(Effect.provideService(ItemCommands, stale))
+      const answered = yield* lateItems
+        .edit({ params, payload: ItemEdit.make(Struct.assign(payload, { name: "Oak Crate, overtaken" })) })
+        .pipe(as(dana))
+      expect(answered.name).toBe("Oak Crate, overtaken")
+      const overtaken = yield* d1Row
+      expect([overtaken.name, overtaken.revision]).toEqual(["Oak Crate, told", crate.revision + 1])
     })
   )
 })

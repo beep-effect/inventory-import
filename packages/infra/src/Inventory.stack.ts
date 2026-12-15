@@ -241,6 +241,16 @@ const integrationSite = (switches: boolean) =>
       }
     : { pinnedName: O.none<string>(), bindings: {}, outputs: {} }
 
+/** Only a pull request preview can reach its own app history namespace. */
+const previewHistory = Effect.gen(function* () {
+  const plan = yield* InfraStage
+  if (!StagePlan.guards.Preview(plan)) return {}
+  const namespace = yield* Cloudflare.Artifacts.Namespace("AppHistory", {
+    namespace: `inventory-history-${plan.stage}`
+  })
+  return { APP_HISTORY: namespace }
+})
+
 /** Refuse a stage other than the integration stage whose site bindings carry its switches. */
 const refuseSwitches = (input: Parameters<typeof integrationSwitchRefusal>[0]) =>
   O.match(integrationSwitchRefusal(input), {
@@ -474,6 +484,7 @@ export const inventory = Effect.gen(function* () {
 
   // decision: 2026-12-09-pin-the-integration-worker-name
   const websiteName = O.orElse(integration.pinnedName, () => named("website"))
+  const history = yield* previewHistory
   const websiteProps = {
     ...O.match(websiteName, { onNone: () => ({}), onSome: (name) => ({ name }) }),
     // Written out: `enable_request_signal` exposes client disconnects through `Request.signal`. Better Auth's password hashing needs `nodejs_compat`, and Alchemy does not add it for this date.
@@ -510,6 +521,7 @@ export const inventory = Effect.gen(function* () {
       })
     }),
     env: {
+      ...history,
       DB: database,
       // The site forwards member requests and allowance commands through this binding to the model Worker.
       // Standalone Vite development uses in-memory models when the binding is absent.

@@ -216,8 +216,10 @@ export class SourcePatch extends S.Opaque<SourcePatch, { readonly brand: unique 
     const start: Result.Result<string, SourcePatch> = Result.succeed(text)
     return A.reduce(patches, start, (so, patch) => {
       const { from: replaced, to: written } = patch
+      // A `$` in the written text is literal: String.prototype.replace would read "$`" and "$'" as the text around the match.
+      const literal = Str.replaceAll("$", "$$$$")(written)
       return Result.flatMap(so, (now) =>
-        Str.includes(replaced)(now) ? Result.succeed(Str.replace(replaced, written)(now)) : Result.fail(patch)
+        Str.includes(replaced)(now) ? Result.succeed(Str.replace(replaced, literal)(now)) : Result.fail(patch)
       )
     })
   })

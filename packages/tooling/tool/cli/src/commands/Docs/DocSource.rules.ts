@@ -53,6 +53,7 @@ import { DocCategory, DocLinkResolution } from "@beep/doc-model/DocModel.schema"
 import { memberOverloads } from "../Laws/DocOverloads.check.ts"
 import type { BlockProblem } from "./DocBlock.rules.ts"
 import { fenceStretches, readScopedBlock } from "./DocBlock.rules.ts"
+import { companionInventory } from "./DocCompanions.rules.ts"
 import type { Imports } from "./DocFacets.rules.ts"
 import {
   annotationsOf,
@@ -91,6 +92,8 @@ export interface SourceReading {
   readonly apis: ReadonlyArray<DocApi.Encoded>
   readonly diagnostics: ReadonlyArray<DocDiagnostic.Encoded>
   readonly fingerprintSources: ReadonlyArray<FingerprintSource>
+  readonly companionDirections: ReadonlyArray<readonly [string, string]>
+  readonly companionDiagnostics: ReturnType<typeof companionInventory>["diagnostics"]
 }
 
 /**
@@ -948,6 +951,7 @@ export const readSource = (input: {
   readonly context: SourceContext
   readonly sourceFile: ts.SourceFile
   readonly captureFingerprints?: boolean
+  readonly captureCompanions?: boolean
 }): SourceReading => {
   const { context, sourceFile } = input
   const link: LinkContext = { context, sourceFile }
@@ -1323,9 +1327,15 @@ export const readSource = (input: {
     twinCandidates: Chunk.toReadonlyArray(twinCandidates),
     checker: context.checker
   })
+  const companions =
+    input.captureCompanions === true
+      ? companionInventory({ checker: context.checker, sources: [{ sourceFile, apis: merged }] })
+      : { directions: [], diagnostics: [] }
   return {
     module: { ...moduleParts, signatureLinks: Chunk.toReadonlyArray(signatureLinks) },
     apis: merged,
+    companionDirections: companions.directions,
+    companionDiagnostics: companions.diagnostics,
     fingerprintSources:
       input.captureFingerprints === true
         ? A.filterMap(

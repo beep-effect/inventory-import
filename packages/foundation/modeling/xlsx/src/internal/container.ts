@@ -22,6 +22,8 @@ import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Zip from "effect/encoding/Zip"
 
+import { FileType } from "@beep/schema/FileType"
+
 import type { XlsxContainer } from "../XlsxDiagnostic.schema.ts"
 import { DamagedArchive, DuplicatePart, LimitExceeded, XlsxFatal } from "../XlsxDiagnostic.schema.ts"
 import type { XlsxReadOptions } from "../XlsxOptions.schema.ts"
@@ -103,7 +105,7 @@ export const census = Effect.fnUntraced(function* (input: {
   let inflated = 0
   const parts = yield* entriesOf(input.bytes).pipe(
     Stream.mapError(damaged),
-    Stream.filter((entry) => entry.header.type !== "Directory"),
+    Stream.filter((entry) => !FileType.is.Directory(entry.header.type)),
     Stream.mapEffect((entry) => {
       const path = entry.header.path
       if (MutableHashSet.has(seen, path))
@@ -151,7 +153,7 @@ export const collect = Effect.fnUntraced(function* (input: {
   return yield* entriesOf(input.bytes).pipe(
     Stream.mapError(damaged),
     Stream.mapEffect((entry) => {
-      if (entry.header.type === "Directory" || !input.wanted(entry.header.path)) return Effect.succeedNone
+      if (FileType.is.Directory(entry.header.type) || !input.wanted(entry.header.path)) return Effect.succeedNone
       return entry.body.pipe(
         Stream.mapError(damaged),
         Stream.runCollect,
@@ -177,6 +179,6 @@ export const collect = Effect.fnUntraced(function* (input: {
 export const bodiesOf = (input: { readonly bytes: Uint8Array; readonly wanted: (path: string) => boolean }) =>
   entriesOf(input.bytes).pipe(
     Stream.mapError(damaged),
-    Stream.filter((entry) => entry.header.type === "File" && input.wanted(entry.header.path)),
+    Stream.filter((entry) => FileType.is.File(entry.header.type) && input.wanted(entry.header.path)),
     Stream.map((entry) => ({ path: entry.header.path, body: Stream.mapError(entry.body, damaged) }))
   )
