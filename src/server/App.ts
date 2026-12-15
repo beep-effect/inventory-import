@@ -6,13 +6,13 @@ import type { Identity } from "../api/v1/Identity.ts"
 import type { SqlClient } from "effect/sql"
 import { Api, docsPath, openApiPath } from "../api/v1/Api.ts"
 import { sessionCookieScheme } from "../api/v1/Document.ts"
+import { UsageLive } from "@outside-grade/usage-host/Usage.host"
 import { Activities } from "./Activities.ts"
 import { Ai } from "./Ai.ts"
 import { type Auth, AuthRoute } from "./Auth.ts"
 import { Handlers } from "./handlers.ts"
 import { Imports } from "./Imports.ts"
 import { Members } from "./Members.ts"
-import { ModelCalls } from "./ModelCalls.ts"
 import * as Observability from "./Observability.ts"
 import { RequestTelemetry } from "./RequestTelemetry.ts"
 import { SameOriginLive } from "./SameOrigin.ts"
@@ -90,7 +90,7 @@ export const servicesWith = <E, R>(ai: Layer.Layer<Ai, E, R>) => {
     Imports.layer,
     Records.layer,
     People.layer,
-    ModelCalls.layer,
+    UsageLive,
     ai
   )
   // The table assistant uses the model and the day's allowance; everything else uses storage only.

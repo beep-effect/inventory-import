@@ -1,0 +1,25 @@
+{
+  "name": "@outside-grade/usage-domain",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Apply the rolling daily model-call allowance to an organization.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./package.json": "./package.json",
+    "./*.handler": "./src/*.handler.ts",
+    "./*.port": "./src/*.port.ts",
+    "./*.value": "./src/*.value.ts",
+    "./internal/*": null
+  },
+  "dependencies": {
+    "@outside-grade/usage-contract": "0.0.0",
+    "effect": "4.1.4"
+  },
+  "beep": {
+    "family": "context",
+    "context": "usage",
+    "layer": "domain"
+  }
+}

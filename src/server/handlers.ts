@@ -1,14 +1,15 @@
 import { Clock, Effect, Layer, Schema } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
-import { AiCheck, Api, ModelCallsUsedUp, SystemStatus } from "../api/v1/Api.ts"
+import { ModelCalls } from "@outside-grade/usage-contract/Allowance/ModelCalls.port"
+import { ModelCallsUsedUp, usedUpWords } from "@outside-grade/usage-contract/Allowance/ModelCallsUsedUp.rejection"
+import { AiCheck, Api, SystemStatus } from "../api/v1/Api.ts"
 import { CurrentActor } from "../api/v1/Identity.ts"
 import { Activities } from "./Activities.ts"
 import { Ai } from "./Ai.ts"
 import { requireRole } from "./Identity.ts"
 import { ImportHandlers, RecordHandlers } from "./ImportHandlers.ts"
 import { Members } from "./Members.ts"
-import { ModelCalls, usedUpWords } from "./ModelCalls.ts"
 import { People } from "./People.ts"
 import { Sessions } from "./SessionIdentity.ts"
 import { TableAssistant } from "./TableAssistant.ts"
@@ -32,7 +33,10 @@ const SystemHandlers = HttpApiBuilder.group(
       checkAi: Effect.fn("system.checkAi")(function* () {
         // It spends the key: an editor or above, like any write, and one of the day's model calls.
         const actor = yield* requireRole("editor")
-        if (ai.status.available && !(yield* calls.take(actor, "check"))) {
+        if (
+          ai.status.available &&
+          !(yield* calls.take({ organizationId: actor.organizationId, memberId: actor.id, purpose: "Check" }))
+        ) {
           return yield* ModelCallsUsedUp.make({ reason: `${usedUpWords}. They come back over the next day.` })
         }
         const started = yield* Clock.currentTimeMillis

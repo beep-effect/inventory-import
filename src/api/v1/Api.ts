@@ -1,5 +1,6 @@
 import { Effect, Schema } from "effect"
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, OpenApi } from "effect/http-api"
+import { ModelCallsUsedUp } from "@outside-grade/usage-contract/Allowance/ModelCallsUsedUp.rejection"
 import { Activity } from "../../domain/Activity.ts"
 import { instant, personName, reasonForPerson } from "../../domain/Described.ts"
 import { StagingOutcome } from "../../domain/FileProblem.ts"
@@ -159,16 +160,6 @@ export class AiUnavailable extends Schema.TaggedError<AiUnavailable, { readonly 
  */
 export const aiUnavailable = (input: { readonly kind: AiTrouble; readonly retryable: boolean }): AiUnavailable =>
   AiUnavailable.make({ reason: modelSentences[input.kind], kind: input.kind, retryable: input.retryable })
-
-/**
- * The organization has used the day's model calls (src/server/ModelCalls.ts): nothing was asked. Every model feature
- * draws on the same allowance; a feature with a non-AI path answers by its rules instead of failing with this.
- */
-export class ModelCallsUsedUp extends Schema.TaggedError<ModelCallsUsedUp, { readonly brand: unique symbol }>()(
-  "ModelCallsUsedUp",
-  { reason: Schema.String.annotate({ description: "What happened, in words for the person." }) },
-  { httpApiStatus: 429, description: "The day's model calls are used: the model was not asked." }
-) {}
 
 /** Liveness and configuration. Both endpoints name the actor: the count is tenant data and the check spends the key. */
 export class SystemApi extends HttpApiGroup.make("system")

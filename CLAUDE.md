@@ -56,9 +56,10 @@ by hand (`bun run dev` writes the sign-in secret into `.dev.vars` the first time
   it, and the audit trail of uploads, imports, take-backs and changes of role.
 - **People** (`src/web/pages/PeoplePage.tsx`): who is in the organization; an admin adds a person by the email they
   signed up with, changes a role or removes someone, and the organization always keeps an admin.
-- **One model service** (`src/server/Ai.ts`) with **one daily allowance** (`src/server/ModelCalls.ts`, 40 calls a
-  day per organization, taken before each call): every model feature draws on it, and when it is used up the feature
-  says so in plain words and its rules answer. `GET /api/v1/system/status` says whether a model is on.
+- **One model service** (`src/server/Ai.ts`) with [one daily allowance](packages/usage/contract/README.md) shared by
+  every model feature. Each organization gets 40 calls in a rolling day. The app reserves each call before asking
+  the model. When the allowance is used up, the feature says so and its rules answer. `GET /api/v1/system/status`
+  says whether a model is on.
 
 ### Your first job: Record becomes your app's thing
 
@@ -490,9 +491,10 @@ AI SDK 7 names models get wrong, what to send a small model, tool loops and mode
 to `AI_MODEL` in `wrangler.jsonc`, and `AI_MODEL` in `.dev.vars` can override it, so read it from
 `/api/v1/system/status`; do not hardcode a model name. One retry policy, in `Ai.ts`: never add another; end every AI
 feature with `answeredByRules(...)` and show `answeredBy` on screen. **Every model call takes one call from the day's
-allowance first** (`ModelCalls.take(actor, kind)` in `src/server/ModelCalls.ts`, before the call): a new model feature
-adds its kind there and in the `modelCall` table's check, and when the allowance is used up it says so and its rules
-answer, as the table assistant does (`src/server/TableAssistant.ts`).
+allowance first.** Pass the authenticated organization and member IDs with the call's purpose to `ModelCalls.take`.
+A new model feature adds its purpose to the [usage contract](packages/usage/contract/README.md), the host's mapping
+and the `modelCall` table's check. When the allowance is used up, the table assistant says so and answers by its rules
+(`src/server/TableAssistant.ts`).
 
 ## UI
 

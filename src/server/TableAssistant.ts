@@ -2,19 +2,20 @@
 // model is asked through `Ai` (one retry policy, the fallback chain, the five model-trouble sentences); with no key or
 // a model in trouble, the fixed rules read the plain cases. Whoever answers, the answer is checked against the
 // request's own catalog (`checkCommand`) before the screen sees it. A model call is taken from the organization's
-// daily allowance first (ModelCalls.ts), the one every model feature draws on; when it is used up the rules answer
+// daily allowance first (the usage context), the one every model feature draws on; when it is used up the rules answer
 // and say so. The one thing not to break: nothing here writes anything but that count and the audit line of a
 // model's answer, so it never needs more than the viewer role.
 import { Array as Arr, Context, DateTime, Effect, Layer, Result, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { SqlClient } from "effect/sql"
+import { ModelCalls } from "@outside-grade/usage-contract/Allowance/ModelCalls.port"
+import { usedUpWords } from "@outside-grade/usage-contract/Allowance/ModelCallsUsedUp.rejection"
 import type { ViewRequest } from "../api/v1/Assistant.ts"
 import { AgentRun } from "../domain/Agent.ts"
 import { Member } from "../domain/Identity.ts"
 import { checkCommand, readByRules, type ViewChange, ViewCommand, type ViewOutcome } from "../domain/TableView.ts"
 import { asAgent } from "./Agent.ts"
 import { Ai } from "./Ai.ts"
-import { ModelCalls, usedUpWords } from "./ModelCalls.ts"
 import { NoRows, run, statement } from "./Sql.ts"
 
 /** What an answer says when there is no key; the panel says once what the rules read (`rulesRead`). */
@@ -122,7 +123,7 @@ export class TableAssistant extends Context.Service<
           return answerByRules({ request, why: noKey })
         }
         // One call from the day's allowance, taken before the call is made, so a call that fails still counts.
-        if (!(yield* calls.take(actor, "view"))) {
+        if (!(yield* calls.take({ organizationId: actor.organizationId, memberId: actor.id, purpose: "View" }))) {
           return answerByRules({ request, why: usedUp })
         }
         const catalog = yield* toJson({

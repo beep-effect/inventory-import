@@ -1,0 +1,24 @@
+{
+  "name": "@outside-grade/usage-contract",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Share the allowance types and service with features that call a model.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./package.json": "./package.json",
+    "./*.port": "./src/*.port.ts",
+    "./*.rejection": "./src/*.rejection.ts",
+    "./*.value": "./src/*.value.ts",
+    "./internal/*": null
+  },
+  "dependencies": {
+    "effect": "4.1.4"
+  },
+  "beep": {
+    "family": "context",
+    "context": "usage",
+    "layer": "contract"
+  }
+}

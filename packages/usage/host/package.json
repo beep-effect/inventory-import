@@ -1,0 +1,24 @@
+{
+  "name": "@outside-grade/usage-host",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Run the model-call allowance against the app’s D1 database.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./package.json": "./package.json",
+    "./*.host": "./src/*.host.ts",
+    "./internal/*": null
+  },
+  "dependencies": {
+    "@outside-grade/usage-contract": "0.0.0",
+    "@outside-grade/usage-domain": "0.0.0",
+    "effect": "4.1.4"
+  },
+  "beep": {
+    "family": "context",
+    "context": "usage",
+    "layer": "host"
+  }
+}
