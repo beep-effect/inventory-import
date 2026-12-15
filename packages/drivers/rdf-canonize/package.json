@@ -7,6 +7,7 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
+    "./adapters/canonicalization": "./src/adapters/canonicalization.service.ts",
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -21,7 +22,11 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
-    "effect": "catalog:"
+    "@beep/rdf": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/semantic-web": "workspace:*",
+    "effect": "catalog:",
+    "rdf-canonize": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",

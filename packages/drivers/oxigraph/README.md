@@ -4,16 +4,20 @@ Run SPARQL queries over RDF datasets with the Oxigraph WebAssembly store
 
 ## Use
 
-There is no public API yet. Run `bun run test` here to exercise the package identity.
+```ts
+import { OxigraphSparqlQueryServiceLive } from "@beep/oxigraph/OxigraphSparql"
+```
 
 ## Boundaries
 
-Only package metadata is exported. Keep imports out of `src/internal`.
+Answers the `SparqlQueryService` contract of `@beep/semantic-web` for SELECT, ASK and CONSTRUCT queries; the engine is
+imported on the first query. Keep imports out of `src/internal`.
 
 ## Verify
 
-Run `bun run check` here to type-check the source and tests.
+Run `bun run check` here to type-check the source and tests. Run `bun run test` for the local test suite.
 
 ## Related docs
 
+- [Entry point](./src/OxigraphSparql.service.ts)
 - [Package conventions](../../../docs/standards/new-packages.md)

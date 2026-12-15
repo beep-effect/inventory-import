@@ -7,6 +7,8 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
+    "./Shacl": "./src/Shacl.errors.ts",
+    "./ShaclValidation": "./src/ShaclValidation.service.ts",
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -21,7 +23,14 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
-    "effect": "catalog:"
+    "@beep/rdf": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/semantic-web": "workspace:*",
+    "@beep/utils": "workspace:*",
+    "@rdfjs/data-model": "catalog:",
+    "@rdfjs/dataset": "catalog:",
+    "effect": "catalog:",
+    "shacl-engine": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",

@@ -7,6 +7,8 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
+    "./Oxigraph": "./src/Oxigraph.errors.ts",
+    "./OxigraphSparql": "./src/OxigraphSparql.service.ts",
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -21,7 +23,11 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
-    "effect": "catalog:"
+    "@beep/rdf": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/semantic-web": "workspace:*",
+    "effect": "catalog:",
+    "oxigraph": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
