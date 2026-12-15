@@ -2,9 +2,9 @@
 type: Exploration
 title: Federated knowledge
 description: A knowledge domain where a person or an agent proposes an evidence-backed claim about a work item, a reviewer publishes it for a team, and a correction keeps both what was true and what was known.
-status: active
-stage: shape
-next: "BRIEF.md is written and no design question is open; graduation waits for Benjamin to read the brief and confirm it with the twelve delegated choices (decisions/2026-12-10-graduation-waits-for-benjamin-to-read-the-brief.md)."
+status: graduated
+stage: graduated
+next: "Benjamin confirmed the twelve choices on 2026-12-15. Implementation of goals/knowledge-domain waits for an active goal slot."
 ---
 
 # Federated knowledge
@@ -53,8 +53,8 @@ every statement about a library comes from reading its installed source.
 
 ## Decisions
 
-Thirty-two, printed by `bun run beep decisions list explorations/federated-knowledge`: twenty answered by Benjamin
-by dialog on 2026-12-09 and twelve settled by the orchestrator under Benjamin's overnight delegation on 2026-12-09:
+Of the thirty-two design choices made on 2026-12-09, Benjamin answered twenty by dialog and delegated twelve
+to the orchestrator overnight. He confirmed all twelve on 2026-12-15.
 
 - [A correction is Changed or Refuted, on versions with a start and no end](decisions/2026-12-09-a-correction-is-changed-or-refuted-on-open-ended-versions.md).
 - [A passkey touch signs each decision](decisions/2026-12-09-a-passkey-touch-signs-each-decision.md).
@@ -133,3 +133,6 @@ who rules in code, passkey storage in goal 2, and two passkeys from the start) a
 - 2026-12-09: `BRIEF.md` written and all four remaining goal-2/3 questions (screen words, admin ruling authority,
   PostgreSQL passkey store, two passkeys from the start) settled by the orchestrator under overnight delegation
   and recorded with `chose: orchestrator` and `asked: delegated`.
+- On 2026-12-15 Benjamin [confirmed all twelve choices and approved graduation](decisions/2026-12-15-benjamin-confirms-the-twelve-choices-and-the-packet-graduates.md).
+  The [first goal](../../goals/knowledge-domain/SPEC.md) has a [plan](../../goals/knowledge-domain/PLAN.md).
+  Implementation waits for an active goal slot under the [brief](BRIEF.md#no-gos).
