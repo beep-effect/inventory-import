@@ -158,6 +158,15 @@ const historicalBaseline = (input: {
   const { pkg, repo, head, commits } = input
   const graphs = MutableHashMap.empty<string, ReadonlyArray<ReadonlyArray<string>>>()
   const snapshots = MutableHashMap.empty<string, ReadonlyArray<FingerprintSource>>()
+  const parsedByText = MutableHashMap.empty<string, ReadonlyArray<FingerprintSource>>()
+  let activeFile = ""
+  const clearFileCache = (file: string): void => {
+    if (file === activeFile) return
+    activeFile = file
+    MutableHashMap.clear(graphs)
+    MutableHashMap.clear(snapshots)
+    MutableHashMap.clear(parsedByText)
+  }
   const readGraph = Effect.fn("Docs.readFileHistory")(function* (location: {
     readonly start: string
     readonly file: string
@@ -166,11 +175,33 @@ const historicalBaseline = (input: {
     const key = `${start}:${file}`
     const cached = MutableHashMap.get(graphs, key)
     if (O.isSome(cached)) return cached.value
-    const answer = yield* repo.run("git", ["rev-list", "--parents", "--full-history", start, "--", file])
+    const answer = yield* repo.run("git", [
+      "rev-list",
+      "--parents",
+      "--full-history",
+      "--simplify-merges",
+      start,
+      "--",
+      file
+    ])
     if (answer.code !== 0) return yield* RepoError.make({ path: file, message: answer.stderr })
     const graph = A.map(linesOf(answer.stdout), Str.split(" "))
     MutableHashMap.set(graphs, key, graph)
     return graph
+  })
+  const parseSnapshot = Effect.fnUntraced(function* (input: {
+    readonly key: string
+    readonly current: string
+    readonly text: string
+  }): Effect.fn.Return<ReadonlyArray<FingerprintSource>, RepoError> {
+    const reused = MutableHashMap.get(parsedByText, input.text)
+    if (O.isSome(reused)) return reused.value
+    const parsed = yield* Effect.try({
+      try: () => historicalFingerprints({ pkg, root: repo.root, file: input.current, text: input.text }),
+      catch: (cause) => RepoError.make({ path: input.key, message: Formatter.format(cause) })
+    })
+    MutableHashMap.set(parsedByText, input.text, parsed)
+    return parsed
   })
   const readSnapshot = Effect.fn("Docs.readFingerprintSnapshot")(function* (input: {
     readonly commit: string
@@ -182,11 +213,10 @@ const historicalBaseline = (input: {
     const cached = MutableHashMap.get(snapshots, cacheKey)
     if (O.isSome(cached)) return cached.value
     const answer = yield* repo.run("git", ["show", key])
-    if (answer.code !== 0) return []
-    const parsed = yield* Effect.try({
-      try: () => historicalFingerprints({ pkg, root: repo.root, file: input.current, text: answer.stdout }),
-      catch: (cause) => RepoError.make({ path: key, message: Formatter.format(cause) })
-    })
+    const parsed =
+      answer.code === 0
+        ? yield* parseSnapshot({ key, current: input.current, text: answer.stdout })
+        : A.empty<FingerprintSource>()
     MutableHashMap.set(snapshots, cacheKey, parsed)
     return parsed
   })
@@ -282,6 +312,7 @@ const historicalBaseline = (input: {
   }): Effect.fn.Return<O.Option<string>, RepoError> {
     const { source, savedAt } = input
     if (O.isNone(source.block)) return O.none()
+    clearFileCache(source.file)
     const blockText = source.block.value.text
     let file = yield* fileAtHead(source.file)
     let graph = yield* readGraph({ start: head, file })
