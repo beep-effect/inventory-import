@@ -48,27 +48,36 @@ const walk = Effect.gen(function* () {
     })
   const agent =
     (body: string) =>
-    (output: string, status = 200) =>
+    ({ output, status }: { readonly output: string; readonly status: number }) =>
       check({ path: "/agent", input: `export default { async fetch(r,env) { ${body} } }`, status, output })
   const first = published("a2736ad3640784a1b534b65820be15dc500342b6")
   yield* first("first")
   yield* published("3986db6e95bcc755ee6f732218559e93dd2ff315")("second")
   yield* first("first")
-  yield* agent('return new Response(Object.keys(env).join(","))')("CATALOGUE")
-  yield* agent('return new Response(String(r.headers.has("Authorization")))')("false")
-  yield* agent('return env.DB.fetch("https://catalogue.test/read")')("Refused", 422)
-  yield* agent('return env.CATALOGUE.fetch("https://catalogue.test/read")')("Test item")
+  yield* agent('return new Response(Object.keys(env).join(","))')({ output: "CATALOGUE", status: 200 })
+  yield* agent('return new Response(String(r.headers.has("Authorization")))')({ output: "false", status: 200 })
+  yield* agent('return env.DB.fetch("https://catalogue.test/read")')({ output: "Refused", status: 422 })
+  yield* agent('return env.CATALOGUE.fetch("https://catalogue.test/read")')({ output: "Test item", status: 200 })
   yield* agent(
     'return new Response(String((await env.CATALOGUE.fetch("https://catalogue.test/read",{method:"POST"})).status))'
-  )("403")
+  )({ output: "403", status: 200 })
   yield* agent(`try { await fetch("https://example.com"); return new Response("allowed") }
-    catch (error) { return new Response(String(error.message.includes("not permitted"))) }`)("true")
+    catch (error) { return new Response(String(error.message.includes("not permitted"))) }`)({
+    output: "true",
+    status: 200
+  })
   yield* agent(`let n=0
     try { for (;n<4;n++) await env.CATALOGUE.fetch("https://catalogue.test/read") }
     catch (error) { return new Response(n+" "+error.message.includes("Too many subrequests")) }
-    return new Response("allowed")`)("2 true")
-  yield* agent("let n=0; for(let i=0;i<2000000000;i++) n+=Math.sqrt(i); return new Response(String(n))")("Refused", 422)
-  yield* agent('await new Promise(r=>setTimeout(r,5000)); return new Response("late")')("Refused", 422)
+    return new Response("allowed")`)({ output: "2 true", status: 200 })
+  yield* agent("let n=0; for(let i=0;i<2000000000;i++) n+=Math.sqrt(i); return new Response(String(n))")({
+    output: "Refused",
+    status: 422
+  })
+  yield* agent('await new Promise(r=>setTimeout(r,5000)); return new Response("late")')({
+    output: "Refused",
+    status: 422
+  })
 })
 
 layer(FetchHttpClient.layer, { excludeTestServices: true })((it) => {

@@ -5,6 +5,7 @@
  */
 
 import { expect, it, layer } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -20,16 +21,17 @@ const one = PublishedApp.make({ app, version: AppVersion.make(Str.repeat("a", 40
 const two = PublishedApp.make({ app, version: AppVersion.make(Str.repeat("b", 40)) })
 const limits = SandboxLimits.make({ cpuMs: 10, subRequests: 2, timeMs: 500 })
 
-it.effect("round trips pins and limits and refuses mutable refs and invalid budgets", () =>
-  Effect.gen(function* () {
+it.effect(
+  "round trips pins and limits and refuses mutable refs and invalid budgets",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const pin = yield* S.encodeEffect(PublishedApp)(one).pipe(Effect.flatMap(S.decodeEffect(PublishedApp)))
     expect(pin).toEqual(one)
     const policy = yield* S.encodeEffect(SandboxLimits)(limits).pipe(Effect.flatMap(S.decodeEffect(SandboxLimits)))
     expect(policy).toEqual(limits)
-    expect(S.is(PublishedApp)({ app, version: "main" })).toBe(false)
-    expect(S.is(SandboxLimits)({ cpuMs: 0, subRequests: 1, timeMs: 1 })).toBe(false)
-    expect(S.is(SandboxLimits)({ cpuMs: 1, subRequests: 11, timeMs: 1 })).toBe(false)
-    expect(S.is(SandboxLimits)({ cpuMs: 1, subRequests: 1, timeMs: 0.5 })).toBe(false)
+    assertNone(S.decodeOption(PublishedApp)({ app, version: "main" }))
+    assertNone(S.decodeOption(SandboxLimits)({ cpuMs: 0, subRequests: 1, timeMs: 1 }))
+    assertNone(S.decodeOption(SandboxLimits)({ cpuMs: 1, subRequests: 11, timeMs: 1 }))
+    assertNone(S.decodeOption(SandboxLimits)({ cpuMs: 1, subRequests: 1, timeMs: 0.5 }))
   })
 )
 
@@ -37,7 +39,7 @@ const executor: SandboxExecutor = {
   execute: (input) => {
     expect(input.limits).toEqual(limits)
     if (input.source === "wait") return Effect.never
-    return Effect.succeed(`${input.key ?? "fresh"}/${input.source}`)
+    return Effect.succeed(`${input.key}/${input.source}`)
   }
 }
 const contract = Effect.gen(function* () {
@@ -50,7 +52,7 @@ const contract = Effect.gen(function* () {
   const absent = yield* Effect.flip(loader.published(missing))
   expect(SandboxRefused.is(absent)).toBe(true)
   const agent = yield* loader.agent("first")
-  expect(agent).toBe("fresh/first")
+  expect(agent).toBe("null/first")
   const empty = yield* Effect.flip(loader.agent(""))
   expect(SandboxRefused.is(empty)).toBe(true)
   yield* TestClock.adjust(501).pipe(Effect.forkChild)

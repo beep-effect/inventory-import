@@ -249,11 +249,11 @@ const previewHistory = Effect.gen(function* () {
     namespace: `inventory-history-${plan.stage}`
   })
   const catalogue = yield* Cloudflare.Worker("TestCatalogue", {
-    main: "./packages/infra/src/TestCatalogue.main.ts",
+    main: "./packages/infra/src/internal/testCatalogue.ts",
     workersDev: false
   })
   const loader = yield* Cloudflare.Worker("AppLoader", {
-    main: "./packages/infra/src/AppLoader.main.ts",
+    main: "./packages/infra/src/internal/appLoader.ts",
     workersDev: false,
     compatibility: { date: "2026-11-01", flags: ["enable_request_signal"] },
     env: { APP_HISTORY: namespace, LOADER: Cloudflare.WorkerLoader("LOADER"), CATALOGUE: catalogue }

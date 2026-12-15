@@ -75,7 +75,12 @@ export class AppLoader extends Context.Service<AppLoader, AppLoaderShape>()($I.i
   }
 
   static readonly layer = (options: Parameters<typeof AppLoader.make>[0]) =>
-    Layer.succeed(AppLoader, AppLoader.make(options))
+    Layer.sync(AppLoader, () => {
+      const loader = AppLoader.make(options)
+      const published: AppLoaderShape["published"] = loader.published
+      const agent: AppLoaderShape["agent"] = loader.agent
+      return AppLoader.of({ published, agent })
+    })
 
   /** Resolve fixture commits without evaluating untrusted JavaScript on the host. */
   static readonly layerMemory = ({

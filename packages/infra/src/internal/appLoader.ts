@@ -9,40 +9,25 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import type {
-  ArtifactsRepo,
-  Fetcher,
-  WorkerLoaderWorkerCode,
-  WorkerStubEntrypointOptions
-} from "@cloudflare/workers-types"
+import type { AbortSignal as WorkerSignal, ArtifactsRepo, Fetcher, WorkerLoader } from "@cloudflare/workers-types"
 
-import { HistoryUnavailable } from "./AppHistory.schema.ts"
-import type { SandboxExecutor } from "./AppLoader.service.ts"
-import { AppLoader } from "./AppLoader.service.ts"
-import type { AppRepositoryShape } from "./AppRepository.service.ts"
-import { PublishedApp, SandboxLimits, SandboxRefused } from "./AppSandbox.schema.ts"
+import { HistoryUnavailable } from "../AppHistory.schema.ts"
+import type { SandboxExecutor } from "../AppLoader.service.ts"
+import { AppLoader } from "../AppLoader.service.ts"
+import type { AppRepositoryShape } from "../AppRepository.service.ts"
+import { PublishedApp, SandboxLimits, SandboxRefused } from "../AppSandbox.schema.ts"
 
 interface Bindings {
   readonly APP_HISTORY: { readonly get: (name: string) => Promise<ArtifactsRepo & Disposable> }
-  readonly LOADER: {
-    readonly get: (
-      key: string | null,
-      code: () => WorkerLoaderWorkerCode
-    ) => {
-      readonly getEntrypoint: (
-        name: undefined,
-        options: WorkerStubEntrypointOptions
-      ) => Pick<typeof globalThis, "fetch">
-    }
-  }
+  readonly LOADER: WorkerLoader
   readonly CATALOGUE: Fetcher
 }
 
 const limits = SandboxLimits.make({ cpuMs: 10, subRequests: 2, timeMs: 3000 })
 
 // A draft commit is not a publication. Traverse from main, then read only by immutable hash.
-const repositoryFor = (namespace: Bindings["APP_HISTORY"]): Pick<AppRepositoryShape, "source"> => ({
-  source: ({ app, version }) =>
+const repositoryFor = (namespace: Bindings["APP_HISTORY"]): Pick<AppRepositoryShape, "source"> => {
+  const source: AppRepositoryShape["source"] = ({ app, version }) =>
     Effect.scoped(
       Effect.gen(function* () {
         const unavailable = () => HistoryUnavailable.make({ app })
@@ -67,27 +52,38 @@ const repositoryFor = (namespace: Bindings["APP_HISTORY"]): Pick<AppRepositorySh
         return yield* Effect.tryPromise({ try: () => content.text(), catch: unavailable })
       })
     )
-})
+  return { source }
+}
+
+// Workers and Node declare different listener signatures for the same platform signal.
+const isWorkerSignal = (value: unknown): value is WorkerSignal => value instanceof AbortSignal
 
 const executorFor = ({ LOADER, CATALOGUE }: Bindings): SandboxExecutor => ({
   execute: ({ key, source, limits }) =>
-    Effect.tryPromise({
-      try: (signal) => {
-        const worker = LOADER.get(key, () => ({
-          compatibilityDate: "2026-11-01",
-          limits: { cpuMs: limits.cpuMs, subRequests: limits.subRequests },
-          mainModule: "app.mjs",
-          modules: { "app.mjs": { js: source } },
-          globalOutbound: null,
-          env: { CATALOGUE }
-        }))
-        const guest = worker.getEntrypoint(undefined, {
-          limits: { cpuMs: limits.cpuMs, subRequests: limits.subRequests }
+    Effect.scoped(
+      Effect.gen(function* () {
+        const signal = yield* Effect.abortSignal
+        if (!isWorkerSignal(signal)) return yield* SandboxRefused.make({})
+        const result = yield* Effect.tryPromise({
+          try: () => {
+            const worker = LOADER.get(key, () => ({
+              compatibilityDate: "2026-11-01",
+              limits: { cpuMs: limits.cpuMs, subRequests: limits.subRequests },
+              mainModule: "app.mjs",
+              modules: { "app.mjs": { js: source } },
+              globalOutbound: null,
+              env: { CATALOGUE }
+            }))
+            const guest = worker.getEntrypoint(undefined, {
+              limits: { cpuMs: limits.cpuMs, subRequests: limits.subRequests }
+            })
+            return guest.fetch("https://sandbox.test/", { signal })
+          },
+          catch: () => SandboxRefused.make({})
         })
-        return guest.fetch("https://sandbox.test/", { signal }).then((result) => result.text())
-      },
-      catch: () => SandboxRefused.make({})
-    })
+        return yield* Effect.tryPromise({ try: () => result.text(), catch: () => SandboxRefused.make({}) })
+      })
+    )
 })
 
 const handle = Effect.fn("AppLoader.handle")(function* (
