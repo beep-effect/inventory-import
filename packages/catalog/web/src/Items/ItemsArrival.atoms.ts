@@ -43,7 +43,8 @@ const reReadWhen = (watch: typeof arrived) =>
       get.subscribe(
         watch(id),
         (read) => {
-          if (AsyncResult.isSuccess(read)) invalidate([...catalogKeys.items, ...catalogKeys.itemFacets])
+          // The followed status ends after its one settled frame: asked once, when that frame is final.
+          if (AsyncResult.isSuccess(read) && !read.waiting) invalidate([...catalogKeys.items, ...catalogKeys.itemFacets])
         },
         { immediate: true }
       )
@@ -53,7 +54,7 @@ const reReadOnArrival = reReadWhen(arrived)
 const reReadOnLeaving = reReadWhen(left)
 
 /** What each followed import's follow is stopped with, so a second confirm of it follows from the start again. */
-const following = Atom.make(HashMap.empty<string, () => void>()).pipe(Atom.keepAlive)
+const following = Atom.make(HashMap.empty<ImportId, () => void>()).pipe(Atom.keepAlive)
 
 const follow = (input: {
   readonly registry: AtomRegistry.AtomRegistry
@@ -64,7 +65,7 @@ const follow = (input: {
   const { registry, view, watch, follower } = input
   // An import staged before the model has no status to follow: D1 wrote its items in one batch, already read.
   if (view.legacyReview) return
-  O.map(HashMap.get(registry.get(following), view.id), (stop) => stop())
+  registry.get(following).pipe(HashMap.get(view.id), O.map((stop) => stop()))
   registry.refresh(watch(view.id))
   const stop = registry.mount(follower(view.id))
   registry.update(following, HashMap.set(view.id, stop))
