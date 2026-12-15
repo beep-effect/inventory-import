@@ -79,3 +79,26 @@ At 18:34 UTC two reads of the December 15 hour above with `--budget 5 --json` le
 none. The second read used 41 cached runs and three GitHub calls. It returned `complete: true` and
 `weekly: DifferentDuration`, with 43 unknowns and no measured replies. The focused pressure tests
 also exercised a future cutoff, a short week, an incomplete census and empty samples.
+
+## First candidate week
+
+[PR 1913](https://github.com/beep-effect/inventory-import/pull/1913) merged at 19:38:36 UTC on
+December 15. The [merge queue job](https://github.com/beep-effect/inventory-import/actions/runs/49625871614/job/152834649056)
+passed eight pressure tests, eight by-file tests and 27 hook-command tests on
+`bbf0b92391b217e4ebc871987e62ba993c969ab3`, tree `51e70e5165cf77cc238c32ba16c04a460abd47c7`.
+
+At 19:40 UTC the DankStation clone's local record held 2,259 calls dated December 15, ending
+at 19:36:24 UTC. Claude Code accounted for 375 refusals and Codex for two. None of those
+377 refusals contained the new timing fields. A checkout that still runs the previous hook can
+add more unknowns after the merge. This reading covers only the worktrees of this clone.
+
+Use the first seven UTC days starting after the merge as the candidate baseline. Run
+`bun run beep check pressure --since 2026-12-16T00:00:00Z --until 2026-12-23T00:00:00Z --json`
+after the cutoff and account for runs still in flight. Preserve the counts even if the sample
+cannot qualify. The [original back-pressure week](../../back-pressure/PLAN.md) still ends on
+December 17 and measures the earlier refusal counts and cost.
+
+Keep the check placement fixed within each week. If the baseline lacks usable observations,
+report which measurements are missing. Do not assign zero latency to an unknown CI write,
+replace an ordinary edit with a replay or pool the two weeks. Start the comparison week after
+the selected check reaches the edit hook and record the revision and harness coverage again.
