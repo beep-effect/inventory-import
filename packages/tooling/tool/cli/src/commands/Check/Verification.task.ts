@@ -122,17 +122,19 @@ const runCases = Effect.fn("Verification.runCases")(function* (
         problem(requirement)(`no Vitest report. Run bun ${A.join(args, " ")}. ${Str.slice(-500)(answer.stderr)}`)
       )
     )
-  const file = A.findFirst(report.testResults, (entry) => entry.name === repo.join(repo.root, obligation.test))
+  const files = A.filter(report.testResults, (entry) => entry.name === repo.join(repo.root, obligation.test))
+  const results = A.flatMap(files, (entry) => entry.assertionResults)
   for (const check of checks) {
-    const ran = O.exists(
-      file,
-      (entry) =>
-        FileStatus.is.passed(entry.status) &&
-        A.some(
-          entry.assertionResults,
-          (test) => test.title === check.obligation.title && TestStatus.is.passed(test.status)
-        )
-    )
+    const { title } = check.obligation
+    const matches = A.filter(results, (test) => test.title === title)
+    if (matches.length > 1) {
+      return yield* problem(check.requirement)(
+        `give "${title}" a unique title in ${obligation.test} and update test/verification.json`
+      )
+    }
+    const ran =
+      A.every(files, (entry) => FileStatus.is.passed(entry.status)) &&
+      O.exists(A.head(matches), (test) => TestStatus.is.passed(test.status))
     if (answer.code !== 0 || !ran) {
       return yield* problem(check.requirement)(
         `restore and pass "${check.obligation.title}" in ${obligation.test}. Run bun ${A.join(args, " ")}`

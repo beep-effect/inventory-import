@@ -167,7 +167,8 @@ broken behavior and passes on the unchanged implementation.
 The command prints the package, requirement, example, command and title before running the cases.
 The test workspace must provide `test`, `prove` for a `.prove.test.ts` file, or `test:slow` for a
 `.slow.test.ts` file. An absent case or a skipped one cannot pass on the strength of another test
-in that file. A changed title needs a matching declaration.
+in that file. The title must appear exactly once across all suites in the file. If you rename a
+case, update its declaration too.
 
 For a pull request, CI passes `--base HEAD^1` on the prospective merge. It inventories every
 package, rejects lost enrollment, and selects cases when their package, test workspace, dependency,
