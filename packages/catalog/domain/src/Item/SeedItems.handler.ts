@@ -142,7 +142,7 @@ const repairOne = Effect.fn("SeedItems.repair")(function* (
   row: ItemRow
 ): Effect.fn.Return<boolean, never, Identifier<typeof Item>> {
   const commandId = `seed-repair/${row.item}/${row.version}`
-  const instance = ItemInstanceId.decodeOption(row.item)
+  const instance = ItemInstanceId.decodeUnknownOption(row.item)
   if (O.isNone(instance)) {
     yield* Effect.logWarning("A copy the seed made does not name an item: it is not removed").pipe(
       Effect.annotateLogs({ "app.step": "SeedItems.repair", "domain.correlation_id": commandId })

@@ -10,7 +10,6 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
 
-import { itemRow } from "../ItemRow.table.ts"
 import { $I } from "./identity.ts"
 
 class CreatedRow extends S.Opaque<CreatedRow, { readonly brand: unique symbol }>()(
@@ -86,21 +85,3 @@ export const copyFields = CopyRow.fields
  * @category constants
  */
 export const heldItemRows = { created: ItemRowFromCreated, copy: ReplacedCopyFromRow }
-
-/**
- * The `itemRow` columns an item's row is read from, under the names `heldItemRows.created` decodes.
- *
- * @category constants
- */
-export const createdColumns = {
-  item: itemRow.item,
-  organizationId: itemRow.organizationId,
-  createdBy: itemRow.createdBy,
-  importId: itemRow.importId,
-  confirm: itemRow.confirm,
-  sourceRow: itemRow.sourceRow,
-  sourcePart: itemRow.sourcePart,
-  fields: itemRow.fields,
-  version: itemRow.version,
-  aisle: itemRow.aisle
-}

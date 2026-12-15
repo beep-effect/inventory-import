@@ -29,7 +29,8 @@ import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 
 import { itemRow } from "./ItemRow.table.ts"
 import { itemRowCopy } from "./ItemRowCopy.table.ts"
-import { createdColumns, heldItemRows } from "./internal/heldItemRows.ts"
+import { createdColumns } from "./internal/createdColumns.ts"
+import { heldItemRows } from "./internal/heldItemRows.ts"
 import { $I } from "./internal/identity.ts"
 import { storageRefused } from "./internal/storage.ts"
 
