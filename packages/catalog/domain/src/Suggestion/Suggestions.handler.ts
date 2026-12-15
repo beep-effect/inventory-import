@@ -23,7 +23,6 @@ import { suggestedByModel, suggestedByRule } from "@inventory/catalog-contract/S
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
-import { CurrentActor } from "@inventory/kernel/Actor"
 import { asAgent } from "@inventory/kernel/Agent"
 /** The agent that suggests. It only proposes, and the most it may do is what an editor may do. */
 import { AgentRun } from "@inventory/kernel/AgentRun"

@@ -15,6 +15,7 @@ import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
 
 import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
+import { SuggestDigest } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
 import { suggestQuestion } from "@inventory/catalog-domain/Suggestion/SuggestQuestion.rules"
 import { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
 import { SuggesterOff } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
@@ -40,7 +41,7 @@ export const SuggesterViaAnswerer = Suggester.toLayer(
     return {
       status: () => Effect.succeed({ availability: answerer.status }),
       suggest: (asked) =>
-        suggestQuestion(asked).pipe(
+        suggestQuestion({ fileName: asked.fileName, asked: SuggestDigest.make(asked.asked) }).pipe(
           ownValue("Suggester.suggest: the question to the model did not encode"),
           Effect.flatMap((question) => answerer.ask(question, SuggestAnswer))
         )

@@ -44,6 +44,7 @@ import { Suggester } from "./Suggester.external.ts"
 import { SuggestionStore } from "./SuggestionStore.port.ts"
 import { proposeWith, suggestionsWrite } from "./Suggestions.handler.ts"
 import { PassOutcome, PassOutcomeText } from "./values/PassOutcome.value.ts"
+import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
 
 // A step that did not reach the store is tried three times more, 2 s, 4 s and 8 s apart: the person is watching
 // "Suggesting fixes", so the pass gives up and says so well before a confirm's item writes would.
@@ -165,7 +166,12 @@ export const SuggestionPassLive = SuggestionPass.toLayer(
           source: { table: compared.table.value, review: current, suggestions: compared.suggestions },
           status: status.availability,
           take: allowance.take({ organizationId, memberId: by, role, purpose: "Suggest", key: `suggest/${key}` }),
-          ask: (asked) => model.suggest({ fileName, asked })
+          // The declared system answers the plain shape of its schema: the answer is made `SuggestAnswer` again here.
+          ask: (asked) =>
+            Effect.map(model.suggest({ fileName, asked }), (answered) => ({
+              value: SuggestAnswer.make(answered.value),
+              answeredBy: answered.answeredBy
+            }))
         })
         const suggestions = yield* Effect.forEach(
           proposed.suggestions,

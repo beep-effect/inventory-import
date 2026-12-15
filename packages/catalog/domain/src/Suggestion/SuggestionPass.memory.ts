@@ -22,11 +22,13 @@ import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/S
 import { suggestionPlace } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import type { OrganizationId } from "@inventory/kernel/Ids"
 
 import type { ModelAnswered } from "../Answer/Answerer.port.ts"
 import { ScriptedAnswer } from "../Answer/Answerer.port.ts"
 import { CallAllowance } from "../Answer/CallAllowance.external.ts"
 import { AllowanceAnswer } from "../Answer/values/AllowanceAnswer.value.ts"
+import type { DraftRowsState } from "../Draft/DraftStore.memory.ts"
 import { DraftRowsMemory } from "../Draft/DraftStore.memory.ts"
 import { Suggester } from "./Suggester.external.ts"
 import type { SuggestionStoreShape } from "./SuggestionStore.port.ts"
@@ -108,7 +110,10 @@ export const SuggestionStoreOnDrafts: Layer.Layer<SuggestionStore, never, DraftR
     const { ref } = yield* DraftRowsMemory
     const list: SuggestionStoreShape["list"] = dual(
       2,
-      Effect.fnUntraced(function* (self: ImportId): Effect.fn.Return<ReadonlyArray<Suggestion>> {
+      Effect.fnUntraced(function* (
+        self: ImportId,
+        _organizationId: OrganizationId
+      ): Effect.fn.Return<ReadonlyArray<Suggestion>> {
         const state = yield* Ref.get(ref)
         return state.compared.pipe(
           HashMap.get(self),
@@ -119,7 +124,7 @@ export const SuggestionStoreOnDrafts: Layer.Layer<SuggestionStore, never, DraftR
     const store: SuggestionStoreShape["store"] = Effect.fnUntraced(function* (
       write: StoreSuggestions
     ): Effect.fn.Return<ReadonlyArray<Suggestion>> {
-      return yield* Ref.modify(ref, (state): readonly [ReadonlyArray<Suggestion>, typeof state] => {
+      return yield* Ref.modify(ref, (state): readonly [ReadonlyArray<Suggestion>, DraftRowsState] => {
         const held = HashMap.get(state.compared, write.draft)
         if (O.isNone(held)) return [[], state]
         const kept = held.value.suggestions
