@@ -295,6 +295,9 @@ const checkoutWebsite = Effect.fn("Inventory.checkoutWebsite")(function* (settin
 const previewFeedback = (plan: StagePlan) =>
   StagePlan.guards.Preview(plan) || StagePlan.guards.AuthIntegration(plan) ? { mode: "qa-preview" } : {}
 
+/** A Worker upload replaces the dashboard CPU limit. Keep the verified staging budget on every Website upload. */
+const websiteLimits = (plan: StagePlan) => (StagePlan.guards.Staging(plan) ? { limits: { cpuMs: 30_000 } } : {})
+
 /** How the two Workers run and which local settings and collector they share. */
 const workerSettings = Effect.gen(function* () {
   const plan = yield* InfraStage
@@ -506,6 +509,7 @@ export const inventory = Effect.gen(function* () {
   const websiteName = O.orElse(integration.pinnedName, () => named("website"))
   const history = yield* previewHistory
   const websiteProps = {
+    ...websiteLimits(plan),
     ...O.match(websiteName, { onNone: () => ({}), onSome: (name) => ({ name }) }),
     // Written out: `enable_request_signal` exposes client disconnects through `Request.signal`. Better Auth's password hashing needs `nodejs_compat`, and Alchemy does not add it for this date.
     compatibility: { date: "2026-11-01", flags: ["nodejs_compat" as const, "enable_request_signal" as const] },
