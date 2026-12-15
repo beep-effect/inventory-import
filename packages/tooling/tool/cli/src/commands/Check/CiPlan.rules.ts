@@ -55,15 +55,21 @@ import { workspaceTaskReached } from "./TaskInputs.schema.ts"
  *
  * @category getters
  */
+const inAnyFolder = (dir: string, folders: ReadonlyArray<string>): boolean =>
+  A.some(folders, (folder) => dir === folder || Str.startsWith(`${folder}/`)(dir))
+
+const selectionTakesPackage = (pkg: ProfilePackage): ((selection: PackageSelection) => boolean) =>
+  PackageSelection.match({
+    All: () => true,
+    Named: ({ packages: names }) => A.contains(names, pkg.name),
+    Under: ({ folders, except }) => inAnyFolder(pkg.dir, folders) && !A.contains(except, pkg.name),
+    AllBut: ({ packages: excluded, folders }) => !A.contains(excluded, pkg.name) && !inAnyFolder(pkg.dir, folders)
+  })
+
 export const partitionWorkspaces = (input: {
   readonly packages: ReadonlyArray<ProfilePackage>
   readonly selection: PackageSelection
-}): ReadonlyArray<ProfilePackage> =>
-  PackageSelection.match({
-    All: () => input.packages,
-    Named: ({ packages: names }) => A.filter(input.packages, (pkg) => A.contains(names, pkg.name)),
-    AllBut: ({ packages: excluded }) => A.filter(input.packages, (pkg) => !A.contains(excluded, pkg.name))
-  })(input.selection)
+}): ReadonlyArray<ProfilePackage> => A.filter(input.packages, (pkg) => selectionTakesPackage(pkg)(input.selection))
 
 const partitionExtraTargets: ReadonlyArray<{
   readonly partitionId: PartitionId
@@ -277,8 +283,10 @@ const selectionHitsTouchForTask = (input: {
     PackageSelection.match({
       All: () => true,
       Named: ({ packages: names }) => A.contains(names, workspace),
-      AllBut: ({ packages: excluded }) =>
-        !A.contains(excluded, workspace) && A.some(input.packages, (pkg) => pkg.name === workspace)
+      Under: () =>
+        A.some(input.packages, (pkg) => pkg.name === workspace && selectionTakesPackage(pkg)(input.selection)),
+      AllBut: () =>
+        A.some(input.packages, (pkg) => pkg.name === workspace && selectionTakesPackage(pkg)(input.selection))
     })(input.selection)
   return A.some(
     input.touches,
@@ -781,10 +789,19 @@ export const skippedFor = (input: {
  *
  * @category getters
  */
+const folderFilter = (folder: string): string => `./${folder}/**`
+
 export const packageFilters: (selection: PackageSelection) => ReadonlyArray<string> = PackageSelection.match({
   All: (): ReadonlyArray<string> => [],
   Named: ({ packages }): ReadonlyArray<string> => A.map(packages, (name) => `--filter=${name}`),
-  AllBut: ({ packages }): ReadonlyArray<string> => A.map(packages, (name) => `--filter=!${name}`)
+  Under: ({ folders, except }): ReadonlyArray<string> => [
+    ...A.map(folders, (folder) => `--filter=${folderFilter(folder)}`),
+    ...A.map(except, (name) => `--filter=!${name}`)
+  ],
+  AllBut: ({ packages, folders }): ReadonlyArray<string> => [
+    ...A.map(packages, (name) => `--filter=!${name}`),
+    ...A.map(folders, (folder) => `--filter=!${folderFilter(folder)}`)
+  ]
 })
 
 /**

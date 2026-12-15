@@ -91,7 +91,22 @@ const planWith = Effect.fn("planWith")(function* ({
   const ids = A.map(partitions, (partition) => partition.id)
   const plan = yield* planLine({
     allocated: documents
-      ? A.filter(ids, (id) => !A.contains(["rest-longest", "rest-others", "rest-docs", "rest-app"], id))
+      ? A.filter(
+          ids,
+          (id) =>
+            !A.contains(
+              [
+                "rest-longest",
+                "rest-drivers",
+                "rest-modeling-heavy",
+                "rest-modeling",
+                "rest-others",
+                "rest-docs",
+                "rest-app"
+              ],
+              id
+            )
+        )
       : ids,
     reason: LeftOutReason.cases.DocumentsOnly.make({ files: 1 })
   })
@@ -231,6 +246,49 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
             env: { VITEST_MAX_WORKERS: "1" }
           },
           {
+            name: "CI packages (drivers)",
+            args: beep("check", "packages", "--", "--filter=./packages/drivers/**", ...packageOptions),
+            env: { VITEST_MAX_WORKERS: "1" }
+          },
+          {
+            name: "CI packages (heaviest modeling packages)",
+            args: beep(
+              "check",
+              "packages",
+              "--",
+              "--filter=@beep/yaml",
+              "--filter=@beep/markdown",
+              "--filter=@beep/glob",
+              "--filter=@beep/annotation",
+              "--filter=@beep/rdf",
+              "--filter=@beep/lockfiles",
+              "--filter=@beep/toml",
+              "--filter=@beep/epistemics",
+              ...packageOptions
+            ),
+            env: { VITEST_MAX_WORKERS: "1" }
+          },
+          {
+            name: "CI packages (modeling packages)",
+            args: beep(
+              "check",
+              "packages",
+              "--",
+              "--filter=./packages/foundation/modeling/**",
+              "--filter=!@beep/vocabulary",
+              "--filter=!@beep/yaml",
+              "--filter=!@beep/markdown",
+              "--filter=!@beep/glob",
+              "--filter=!@beep/annotation",
+              "--filter=!@beep/rdf",
+              "--filter=!@beep/lockfiles",
+              "--filter=!@beep/toml",
+              "--filter=!@beep/epistemics",
+              ...packageOptions
+            ),
+            env: { VITEST_MAX_WORKERS: "1" }
+          },
+          {
             name: "CI packages (other workspaces)",
             args: beep(
               "check",
@@ -248,6 +306,8 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=!@inventory/client",
               "--filter=!@beep/vocabulary",
               "--filter=!@inventory/catalog-contract",
+              "--filter=!./packages/drivers/**",
+              "--filter=!./packages/foundation/modeling/**",
               ...packageOptions
             ),
             env: { VITEST_MAX_WORKERS: "1" }
@@ -333,6 +393,9 @@ const todaysWidths: Readonly<Record<string, readonly [number, number | undefined
   "CI CLI tests (second set)": [2, 1],
   "CI packages (the app and the longest tests)": [2, 1],
   "CI packages (documentation site)": [2, 1],
+  "CI packages (drivers)": [2, 1],
+  "CI packages (heaviest modeling packages)": [2, 1],
+  "CI packages (modeling packages)": [2, 1],
   "CI packages (other workspaces)": [2, 1],
   "CI catalog web": [2, 1],
   "CI slow tests (1/2)": [2, 2],
@@ -536,13 +599,16 @@ describe("the push's plan", () => {
       )
       const [logs] = yield* linesSince(mark)
       const printed = A.flatMap(logs, (line) => Str.split("\n")(String(line)))
-      expect(printed).toContain("ci plan (pull_request): 13 of 23 partitions allocated")
+      expect(printed).toContain("ci plan (pull_request): 16 of 26 partitions allocated")
       expect(A.map(first, checked)).toEqual(A.map(todaysLaws, checked))
       expect(A.filter(printed, Str.startsWith("CI ONLY: "))).toEqual([
         "CI ONLY: CI packages (CLI and catalog domain)",
         "CI ONLY: CI CLI tests (second set)",
         "CI ONLY: CI packages (the app and the longest tests)",
         "CI ONLY: CI packages (documentation site)",
+        "CI ONLY: CI packages (drivers)",
+        "CI ONLY: CI packages (heaviest modeling packages)",
+        "CI ONLY: CI packages (modeling packages)",
         "CI ONLY: CI packages (other workspaces)",
         "CI ONLY: CI static reference",
         "CI ONLY: Workstation check for catalog web",
@@ -1019,6 +1085,9 @@ describe("the draft path", () => {
         "CI CLI tests (second set)",
         "CI packages (the app and the longest tests)",
         "CI packages (documentation site)",
+        "CI packages (drivers)",
+        "CI packages (heaviest modeling packages)",
+        "CI packages (modeling packages)",
         "CI packages (other workspaces)"
       ])
     })
@@ -1158,6 +1227,9 @@ describe("the push's widths on this host's budget", () => {
         ["CI CLI tests (second set)", "2x1", "2x1"],
         ["CI packages (the app and the longest tests)", "2x1", "2x1"],
         ["CI packages (documentation site)", "2x1", "2x1"],
+        ["CI packages (drivers)", "2x1", "2x1"],
+        ["CI packages (heaviest modeling packages)", "2x1", "2x1"],
+        ["CI packages (modeling packages)", "2x1", "2x1"],
         ["CI packages (other workspaces)", "2x1", "2x1"],
         ["CI static reference", "no turbo", "no turbo"],
         ["CI catalog web", "2x1", "2x1"],
@@ -1190,6 +1262,9 @@ describe("the push's widths on this host's budget", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
       const lintIds: ReadonlyArray<(typeof partitions)[number]["id"]> = [
         "rest-longest",
+        "rest-drivers",
+        "rest-modeling-heavy",
+        "rest-modeling",
         "rest-others",
         "rest-docs",
         "rest-app",
@@ -1205,7 +1280,19 @@ describe("the push's widths on this host's budget", () => {
           Allocation.make({
             partition,
             why: "lint only",
-            tasks: A.contains(["rest-longest", "rest-others", "rest-docs", "rest-app", "web"], partition)
+            tasks: A.contains(
+              [
+                "rest-longest",
+                "rest-drivers",
+                "rest-modeling-heavy",
+                "rest-modeling",
+                "rest-others",
+                "rest-docs",
+                "rest-app",
+                "web"
+              ],
+              partition
+            )
               ? O.some(["lint"])
               : O.none()
           })
