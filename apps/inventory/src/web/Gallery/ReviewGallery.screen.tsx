@@ -70,7 +70,7 @@ export default function ReviewGallery() {
               onValueChange={(next) => O.map(GalleryState.decodeUnknownOption(next), choose)}
             >
               {A.map(GalleryState.literals, (id) => (
-                // Choosing a state closes the menu, as it did before: the page behind it changes.
+                // Choosing a state closes the menu: the page behind it changes.
                 <MenuRadioItem key={id} value={id} closeOnSelect>
                   {stateLabel(id)}
                 </MenuRadioItem>

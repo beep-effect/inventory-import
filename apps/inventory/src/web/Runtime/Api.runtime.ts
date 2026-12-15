@@ -92,7 +92,7 @@ class ApiClient extends Context.Service<ApiClient, ApiClientShape>()($I.id("ApiC
  * restoring progress and canceling an operation all use that runtime. In development, enabling
  * `VITE_EFFECT_DEVTOOLS` connects DevTools once for all of them.
  *
- * @category constructors
+ * @category constants
  */
 export const appRuntime = ManagedRuntime.make(
   Layer.mergeAll(
