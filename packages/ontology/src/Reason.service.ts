@@ -46,6 +46,8 @@ import tenancyFixture from "../../../explorations/erp-ontology/assets/requiremen
 import bareTypeFixture from "../../../explorations/erp-ontology/assets/requirements/cq/bare-type.fixture.ttl?raw"
 import modelCallFixture from "../../../explorations/erp-ontology/assets/requirements/cq/model-call.ttl?raw"
 import suttonPartyFixture from "../../../explorations/erp-ontology/assets/requirements/cq/sutton-party.ttl?raw"
+import catalogFixture from "../fixtures/cq/catalog.fixture.ttl?raw"
+import currencyAsUnit from "../fixtures/reason/currency-is-stock-unit.ttl?raw"
 import entryIsPerson from "../fixtures/reason/entry-is-person.ttl?raw"
 import entryIsTenant from "../fixtures/reason/entry-is-tenant.ttl?raw"
 import entryNamesMember from "../fixtures/reason/entry-names-member.ttl?raw"
@@ -958,7 +960,7 @@ export const packetFolder = "explorations/erp-ontology/assets/requirements/cq/"
  * that must not, each the generated ontology and the thread's graph, the three refusals and one near miss with one
  * file more. Then the eleven party checks: each hand-written fixture with the generated ontology and
  * nothing else, the closure decision 28 names, CQ-P05's beside CQ-P04's as its question reads it; and decision 34's
- * refusal, a tenant's record also typed an organization, beside CQ-P01's fixture, whose own run is its near miss.
+ * refusal, a tenant's record also typed an organization, beside CQ-P01's fixture, whose own run is its near miss. The last two runs check the catalog fixture and reject USD as a stock unit.
  *
  * @category constants
  */
@@ -1057,6 +1059,18 @@ export const runs: ReadonlyArray<Run> = [
     name: "fixtures/reason/record-is-organization.ttl",
     ban: "decision 34, refused: a tenant's record of an organization is that organization",
     files: [ontology, tradingFixture, recordIsOrganization],
+    must: "Inconsistent"
+  }),
+  Run.make({
+    name: "fixtures/cq/catalog.fixture.ttl",
+    ban: "Slice 2 catalog, stock and value fixture",
+    files: [ontology, catalogFixture],
+    must: "Consistent"
+  }),
+  Run.make({
+    name: "fixtures/reason/currency-is-stock-unit.ttl",
+    ban: "Decision 62 forbids using USD as a stock unit",
+    files: [ontology, catalogFixture, currencyAsUnit],
     must: "Inconsistent"
   })
 ]

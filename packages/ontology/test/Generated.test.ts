@@ -17,6 +17,7 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -50,7 +51,9 @@ import subclass from "../fixtures/negative/gate3-subclass.ttl?raw"
 import restriction from "../fixtures/negative/gate3-type.ttl?raw"
 import committedGraph from "../generated/fixtures/CQ-P06.graph.ttl?raw"
 import committedOwl from "../generated/inventory.owl.ttl?raw"
+import committedShapes from "../generated/inventory.shacl.ttl?raw"
 import committedSkos from "../generated/inventory.skos.ttl?raw"
+import { catalogShapes } from "../src/CatalogShapes.rules.ts"
 import type { FileKind } from "../src/Constructs.rules.ts"
 import {
   ConstructFinding,
@@ -151,9 +154,10 @@ const recordingWrites = Layer.effectContext(
 
 layer(Layer.mergeAll(recordingWrites, Path.layer))("the write command", (it) => {
   it.effect(
-    "writes all three committed texts at the package destinations and reports their triple counts",
+    "writes all four committed texts at the package destinations and reports their triple counts",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
+      | Cause.NoSuchElementError
       | PlatformError.PlatformError
       | PlatformError.BadArgument
       | S.SchemaError
@@ -169,7 +173,10 @@ layer(Layer.mergeAll(recordingWrites, Path.layer))("the write command", (it) => 
       yield* write()
       const entries = R.toEntries(committed)
       const recorded = yield* Ref.get(writes)
-      expect(recorded).toStrictEqual(A.map(entries, ([destination, file]) => [path.join(root, destination), file.text]))
+      expect(recorded).toStrictEqual([
+        ...A.map(entries, ([destination, file]) => [path.join(root, destination), file.text]),
+        [path.join(root, "generated/inventory.shacl.ttl"), committedShapes]
+      ])
       const { vocabulary } = yield* threadContext
       const reported = yield* Effect.forEach(
         entries,
@@ -180,8 +187,12 @@ layer(Layer.mergeAll(recordingWrites, Path.layer))("the write command", (it) => 
           ),
         { concurrency: 1 }
       )
+      const projected = yield* catalogShapes
       const logs = yield* TestConsole.logLines
-      expect(A.drop(logs, start)).toStrictEqual(reported)
+      expect(A.drop(logs, start)).toStrictEqual([
+        ...reported,
+        `wrote packages/ontology/generated/inventory.shacl.ttl: ${projected.triples.length} triples`
+      ])
     })
   )
 })
@@ -481,6 +492,10 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
     "Gate 3 refuses a foreign datatype on a definition of a known vocabulary term",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const { vocabulary } = yield* threadContext
+      const declaration = (iri: Iri) => `<${iri}> a <${term("rdfs", "Datatype")}> .`
+      expect(committedOwl).toContain("xsd:date a rdfs:Datatype")
+      const other = yield* refusedIn("Owl", declaration(term("xsd", "string")), vocabulary)
+      expect(other).toContainEqual(["Namespace", term("xsd", "string")])
       const datatype = "https://example.org/ontology/custom"
       const statement = (iri: Iri): string =>
         `<${vocabulary.namespace}Member> <${term("skos", "definition")}> "A member"^^<${iri}> .`

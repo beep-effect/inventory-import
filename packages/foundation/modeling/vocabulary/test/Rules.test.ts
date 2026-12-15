@@ -1373,6 +1373,32 @@ describe("a property under a gist property", () => {
   )
 
   it.effect(
+    "C9: an external range must equal or descend from a declared gist range",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const check = (key: string) =>
+        findingsOf({
+          ...valid,
+          gist: {
+            ...gistWithProperties,
+            classes: { ...gistWithProperties.classes, Edition: { parent: "Content" } }
+          },
+          objectProperties: {
+            ...valid.objectProperties,
+            loanOf: { ...loanOf, ...gistParent("categorizedAs"), range: { kind: "External", key } }
+          }
+        })
+      for (const key of ["Content", "Edition"]) {
+        const found = yield* check(key)
+        expect(found).toEqual([])
+      }
+      for (const key of ["Organization", "Unspecified"]) {
+        const found = yield* check(key)
+        expect(found).toEqual([["C9", "ObjectProperty", "loanOf"]])
+      }
+    })
+  )
+
+  it.effect(
     "C9: a datatype property whose domain does not fall under its gist attribute's",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const found = yield* findingsOf(
