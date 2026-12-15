@@ -30,7 +30,13 @@ import { categoryLedgerFile, categoryReviewTargets, readCategoryLedger } from ".
 import type { ConfirmedCommentEdit, LoopComment } from "./DocLoopFix.rules.ts"
 import { fixLoopComments, loopComments } from "./DocLoopFix.rules.ts"
 import { proposeDocFixes } from "./DocLoopFix.task.ts"
-import { checkDocLoopWrites, docLoopBase, publishDocLoop, resumeDocLoop } from "./DocLoopPublication.task.ts"
+import {
+  checkDocLoopWrites,
+  docLoopBase,
+  matchesUnder,
+  publishDocLoop,
+  resumeDocLoop
+} from "./DocLoopPublication.task.ts"
 import type { DocFinding, DocReviewTarget, DocVerdict } from "./DocLoopReview.schema.ts"
 import { DocFindingKind } from "./DocLoopReview.schema.ts"
 import { docLoopWorkstation, reviewDocTargets, verifyDocFindings } from "./DocLoopReview.task.ts"
@@ -226,6 +232,7 @@ const markdown = (text: string) =>
 
 const pullRequestBody = (input: {
   readonly pkg: string
+  readonly under: ReadonlyArray<string>
   readonly targets: number
   readonly verdicts: ReadonlyArray<FindingWithVerdict>
   readonly applyOnly: boolean
@@ -236,9 +243,15 @@ const pullRequestBody = (input: {
     ({ target, finding, verdict, model }) =>
       `- \`${markdown(target.file)}:${target.line}\` (${finding.kind}) · **${verdict.decision}** by \`${model}\`. ${markdown(verdict.reason)} Quoted evidence: ${markdown(finding.evidence)}`
   )
+  const scope = A.isReadonlyArrayNonEmpty(input.under)
+    ? ` under ${A.join(
+        A.map(input.under, (path) => `\`${markdown(path)}\``),
+        ", "
+      )}`
+    : ""
   return A.join(
     [
-      `Reviewed ${input.targets} documentation targets in \`${markdown(input.pkg)}\` and recorded their fingerprints.`,
+      `Reviewed ${input.targets} documentation targets in \`${markdown(input.pkg)}\`${scope} and recorded their fingerprints.`,
       "The fixer applied only confirmed replacements to their source comments.",
       ...(input.missingCategoryBlocks > 0
         ? [
@@ -340,10 +353,36 @@ const staleTargets = Effect.fn("Docs.staleReviewTargets")(function* (input: {
   return R.map(docsById, (target) => ({ ...target, code: O.getOrElse(R.get(chunksById, target.id), () => "") }))
 })
 
+const isPackageSourcePath = (path: string): boolean =>
+  Str.isNonEmpty(path) && (path === "src" || Str.startsWith("src/")(path))
+
+const normalizeUnder = Effect.fn("Docs.normalizeUnder")(function* (input: {
+  readonly pkg: DocPackage
+  readonly under: ReadonlyArray<string>
+}): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const validated = yield* Effect.forEach(
+    input.under,
+    Effect.fnUntraced(function* (raw): Effect.fn.Return<string, RepoError> {
+      const trimmed = Str.replace(/\/+$/, "")(Str.trim(raw))
+      if (Str.isEmpty(trimmed)) return yield* refused({ path: raw, message: "Name a package-relative path under src/" })
+      const normalized = repo.normalize(trimmed)
+      if (!isPackageSourcePath(normalized))
+        return yield* refused({ path: raw, message: "Name a package-relative path under src/" })
+      if (!A.some(input.pkg.files, (file) => matchesUnder({ pkg: input.pkg, under: [normalized], file })))
+        return yield* refused({ path: normalized, message: "No source files in this package match that path" })
+      return normalized
+    }),
+    { concurrency: 1 }
+  )
+  return A.sort(A.dedupe(validated), Order.String)
+})
+
 const addCategoryTargets = Effect.fn("Docs.addCategoryTargets")(function* (input: {
   readonly pkg: DocPackage
   readonly sources: Readonly<Record<string, SourceReview>>
   readonly docsById: Readonly<Record<string, DocReviewTarget>>
+  readonly under: ReadonlyArray<string>
 }): Effect.fn.Return<
   {
     readonly docs: ReadonlyArray<DocReviewTarget>
@@ -353,10 +392,13 @@ const addCategoryTargets = Effect.fn("Docs.addCategoryTargets")(function* (input
   RepoError,
   Repo | DocExtractor
 > {
-  const { pkg, sources, docsById } = input
+  const { pkg, sources, docsById, under } = input
   const { hashes } = yield* readCategoryLedger(categoryLedgerFile(pkg))
   const categories = yield* categoryReviewTargets(pkg)
-  const pending = A.filter(categories.rows, ({ hash }) => !A.contains(hashes, hash))
+  const pending = A.filter(
+    categories.rows,
+    ({ target, hash }) => matchesUnder({ pkg, under, file: target.file }) && !A.contains(hashes, hash)
+  )
   const byId = A.groupBy(pending, ({ target }) => target.id)
   const docs = A.map(R.values(docsById), (doc) =>
     O.match(R.get(byId, doc.id), {
@@ -421,6 +463,36 @@ const proseLedgerEdits = ({
     ? [{ file, before: existed ? original : null, content }]
     : []
 
+const nextProseHashes = Effect.fn("Docs.nextProseHashes")(function* (input: {
+  readonly pkg: DocPackage
+  readonly under: ReadonlyArray<string>
+  readonly modules: ReadonlyArray<SourceReview>
+  readonly changed: Readonly<Record<string, string>>
+  readonly prose: ReadonlyArray<DocReviewTarget>
+  readonly already: ReadonlyArray<string>
+}): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const { pkg, under, modules, changed, prose, already } = input
+  const inScope = (file: string) => matchesUnder({ pkg, under, file })
+  const nextProse = yield* Effect.forEach(
+    A.filter(modules, (module) => inScope(module.file)),
+    Effect.fnUntraced(function* (module): Effect.fn.Return<ReadonlyArray<DocReviewTarget>, RepoError, Repo> {
+      const next = R.get(changed, module.file)
+      if (O.isNone(next)) return A.filter(prose, (target) => target.file === module.file)
+      const comments = loopComments({ file: module.file, source: next.value })
+      if (O.isNone(comments))
+        return yield* refused({ path: module.file, message: "Cannot fingerprint the edited source" })
+      return yield* proseTargets({ file: module.file, source: next.value, comments: comments.value })
+    }),
+    { concurrency: 4 }
+  )
+  const retained = A.map(
+    A.filter(prose, (target) => !inScope(target.file) && A.contains(already, target.id)),
+    (target) => target.id
+  )
+  const reviewed = A.map(A.flatten(nextProse), (target) => target.id)
+  return A.sort(A.dedupe([...retained, ...reviewed]), Order.String)
+})
+
 /**
  * Runs one workstation review of a package's documentation and opens its pull request when the tree changes.
  *
@@ -430,6 +502,7 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
   readonly asked: string
   readonly applyOnly: boolean
   readonly writtenCategories: boolean
+  readonly under: ReadonlyArray<string>
 }): Effect.fn.Return<
   ReadonlyArray<string>,
   RepoError | Config.ConfigError,
@@ -439,9 +512,10 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
   const { asked, applyOnly, writtenCategories } = input
   const repo = yield* Repo
   const pkg = yield* packageFor(asked)
+  const under = yield* normalizeUnder({ pkg, under: input.under })
   const proseFile = `${pkg.dir}/ledgers/docs-prose-reviewed.json`
   const codeFile = `${pkg.dir}/ledgers/docs-reviewed.json`
-  const resumed = yield* resumeDocLoop({ pkg, applyOnly, writtenCategories })
+  const resumed = yield* resumeDocLoop({ pkg, applyOnly, writtenCategories, under })
   if (O.isSome(resumed)) return resumed.value
   const categoryFile = categoryLedgerFile(pkg)
   yield* checkDocLoopWrites({
@@ -461,12 +535,16 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
   const sources = R.fromEntries(A.map(modules, (module) => [module.file, module] as const))
   const proseByFile = yield* Effect.forEach(modules, proseTargets, { concurrency: 4 })
   const prose = A.flatten(proseByFile)
-  const docsById = yield* staleTargets({ pkg, sources, candidates: stale.candidates })
+  const scopedCandidates = A.filter(stale.candidates, (candidate) => matchesUnder({ pkg, under, file: candidate.file }))
+  const docsById = yield* staleTargets({ pkg, sources, candidates: scopedCandidates })
   const categories = writtenCategories
-    ? yield* addCategoryTargets({ pkg, sources, docsById })
+    ? yield* addCategoryTargets({ pkg, sources, docsById, under })
     : { docs: R.values(docsById), targets: [], missing: 0 }
   const missingCategoryBlocks = categories.missing
-  const generalTargets = [...categories.docs, ...A.filter(prose, (target) => !A.contains(already, target.id))]
+  const generalTargets = [
+    ...categories.docs,
+    ...A.filter(prose, (target) => matchesUnder({ pkg, under, file: target.file }) && !A.contains(already, target.id))
+  ]
   const targets = generalTargets.length + categories.targets.length
   if (targets === 0) {
     return [
@@ -499,19 +577,7 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
     { concurrency: 1 }
   )
   const changed = R.fromEntries(A.map(edits, ({ file, next }) => [file, next] as const))
-  const nextProse = yield* Effect.forEach(
-    modules,
-    Effect.fnUntraced(function* (module): Effect.fn.Return<ReadonlyArray<DocReviewTarget>, RepoError, Repo> {
-      const next = R.get(changed, module.file)
-      if (O.isNone(next)) return A.filter(prose, (target) => target.file === module.file)
-      const comments = loopComments({ file: module.file, source: next.value })
-      if (O.isNone(comments))
-        return yield* refused({ path: module.file, message: "Cannot fingerprint the edited source" })
-      return yield* proseTargets({ file: module.file, source: next.value, comments: comments.value })
-    }),
-    { concurrency: 4 }
-  )
-  const hashes = A.sort(A.dedupe(A.map(A.flatten(nextProse), (target) => target.id)), Order.String)
+  const hashes = yield* nextProseHashes({ pkg, under, modules, changed, prose, already })
   const encoded = yield* proseLedger
     .encodeEffect(hashes)
     .pipe(Effect.mapError((error) => refused({ path: proseFile, message: error.message })))
@@ -536,8 +602,9 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
     pkg,
     applyOnly,
     writtenCategories,
+    under,
     base,
-    reviewed: A.map(stale.candidates, (candidate) => candidate.id),
+    reviewed: A.map(scopedCandidates, (candidate) => candidate.id),
     ledgerBefore,
     edits: [
       ...sourceEdits,
@@ -546,6 +613,7 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
     title: `docs: review ${pkg.name}`,
     body: pullRequestBody({
       pkg: pkg.name,
+      under,
       targets,
       verdicts: A.flatten(batches),
       applyOnly,
