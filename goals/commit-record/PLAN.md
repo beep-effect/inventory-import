@@ -20,11 +20,12 @@ writes what it measured in `history/<date>-<lane>.md` and links it from its stat
 | 6 | `beep commits query` as JSON lines, old history through the same table | the history for the knowledge base | step 1 | done |
 | 7 | The check enforces; `docs/commands.md` and `CLAUDE.md`'s commit rule; the closing note | the goal's proof | steps 3 to 6 | todo |
 
-## Report week
+## Blocker
 
-[PR 1536](https://github.com/beep-effect/inventory-import/pull/1536) put the report in the
-[plan job](../../explorations/change-taxonomy/decisions/2026-12-09-the-commit-report-runs-in-the-plan-job.md)
-on December 9 at 22:41:31 UTC. The week ends December 16 at 22:41:31 UTC. Through December 15 at 06:27 UTC,
-a [local replay](history/2026-12-15-report.md) found 1,308 of 1,320 non-merge commits missing a class.
-Keep reporting. At the end of the week record the hosted findings and check fresh commits after the hook fix
-before switching on enforcement. Verify the merge record separately against the Step 5 acceptance criterion.
+None. Step 0 is in `main`.
+
+## Open, to settle in the step that meets it
+
+- Step 5: whether GitHub's merge queue puts the pull request's body in the merge commit. If not, the record's home is
+  Benjamin's choice (the body plus `git notes`, or another).
+- Step 3: whether the report runs in the plan's first stage (check-selection step 2) or in its own job.
