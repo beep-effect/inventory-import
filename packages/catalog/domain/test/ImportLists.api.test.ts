@@ -127,10 +127,15 @@ const stored = Effect.fnUntraced(function* (host: Hosted): Effect.fn.Return<{
   readonly changes: unknown
 }> {
   const store = Context.get(host.twins, ImportStore)
-  const { imports, total } = yield* store
-    .listPast(PastImportListQuery.make({ organizationId: marcus.organizationId, limit: O.some(pastImportsShown) }))
-    .pipe(Effect.orDie)
-  const changes = yield* store.changes(marcus.organizationId).pipe(Effect.orDie)
+  const [{ imports, total }, changes] = yield* Effect.all(
+    [
+      store.listPast(
+        PastImportListQuery.make({ organizationId: marcus.organizationId, limit: O.some(pastImportsShown) })
+      ),
+      store.changes(marcus.organizationId)
+    ],
+    { concurrency: 1 }
+  ).pipe(Effect.orDie)
   return { past: { imports, older: total - imports.length }, changes }
 })
 
