@@ -49,5 +49,9 @@ These are tests, not proofs; no rule or lock entry changed.
 - A take-back of an import the model does not hold (staged before it) leaves that import's seeded items in the model:
   the Items page would still list them. Not settled here.
 - Only this tab's confirm or take-back is followed. Another person's import appears at the page's next read.
+- A confirm that carries its own decisions (`set` in the commit's payload, which the screen no longer sends: it sends
+  each act to the model first) has them saved by D1's write alone, after the model staged its plan without them. A
+  Replace sent that way is written in D1 and not in the model, whose item then refuses every edit on the Items page as
+  changed by someone else. The take-back tests choose Replace as the screen does; the payload's `set` is not closed.
 - `ItemsWritten` is recorded when the last item's create commits. `ItemRows` writes its row after that, so the
   re-read can still miss the last rows by a moment.

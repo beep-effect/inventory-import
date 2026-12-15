@@ -59,8 +59,10 @@ import { digits } from "../support/cost.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { TypedApp, as, logMark, loggedSince } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import * as Members from "./support/members.ts"
 import { itemsTakenBack, itemsWritten, recorded } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
+import { savedBy } from "./support/saved.ts"
 import { pageIdOf, storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
@@ -241,6 +243,8 @@ const importWithReplacement = Effect.fn("test.importWithReplacement")(function* 
   Replacement,
   | Effect.Error<ReturnType<typeof upload>>
   | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
+  | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
+  | SchemaError
   | StorageUnavailable,
   // literal-case: HttpApi group names.
   TestApiNeeds<"imports" | "items" | "activity"> | Models | ImportStore
@@ -265,16 +269,16 @@ const importWithReplacement = Effect.fn("test.importWithReplacement")(function* 
   )(source)
   expect(copy).not.toBe(source)
   const second = yield* upload({ client, table: yield* stage(new File([copy], "items_changed.csv")) }).pipe(marcus)
+  // Replace is chosen as the screen chooses it, an act sent to the model before the press, and the press names the
+  // review that act made. A choice sent only with the confirm (`set`) is saved by D1's write alone, after the model has
+  // staged its plan without it: D1 then replaces the item and the model keeps the first import's, so the Items page
+  // refuses every edit of it as changed by someone else.
+  yield* savedBy({ who: Members.marcus, id: second.id, set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) } })
+  const chosen = yield* client.imports.get({ query: { row: [] }, params: { id: second.id } }).pipe(marcus)
   const replaced = yield* client.imports
     .commit({
       params: { id: second.id },
-      payload: ConfirmRequest.make({
-        ...pressed(second),
-        revision: second.revision,
-        madeOn: { "row-2": second.revision },
-        set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) },
-        clear: []
-      })
+      payload: ConfirmRequest.make({ ...pressed(chosen), revision: chosen.revision, madeOn: {}, set: {}, clear: [] })
     })
     .pipe(marcus)
   const replacedResultOption = replaced.result
