@@ -10,7 +10,7 @@ The [specification](SPEC.md) defines acceptance. Implementation has not started.
 
 | # | Step | Status |
 | --- | --- | --- |
-| 1 | Scaffold the driver. Inventory the exact Drive and Docs operations, resolved dependencies and synthetic wire fixtures. Record compatibility findings in goal history. | todo |
+| 1 | Scaffold the driver. Inventory the exact Drive and Docs operations, resolved dependencies and synthetic wire fixtures. Record compatibility findings in goal history. | done |
 | 2 | Define schemas for identity, scope, revisions, eligibility, checkpoints and errors. Define the service and injectable transport. | todo |
 | 3 | Exercise the resolved SDK against fixtures. Wrap compatible reads and isolate any evidenced fallback. Test paging, retry delays and redaction. | todo |
 | 4 | Implement the scoped scan and tab-aware read. Test exclusions and changes during hydration. | todo |
