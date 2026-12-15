@@ -3,7 +3,7 @@
  *
  * **Details**
  *
- * The owner deploys this stack from a workstation. A workflow that could change its own approval rules could
+ * Deploy this stack from a workstation. A workflow that could change its own approval rules could
  * bypass them. Production needs a run from main and a reviewer’s approval. Preview and staging jobs receive
  * neither the production account token nor its model key.
  *
@@ -13,7 +13,8 @@
  *
  * decision: 2026-11-26-repository-stack-writes-access-lists
  *
- * Staging uses a dedicated account, token and password. Deployment stays disabled until the owner verifies data continuity.
+ * Staging uses a dedicated account, token and password. The cutover operator manages its sign-up list, auth store
+ * and deployment switch separately. Applying this stack must leave those settings alone.
  *
  * @packageDocumentation
  */
@@ -471,7 +472,7 @@ export const github = Effect.gen(function* () {
 }).pipe(Effect.withSpan("GitHub.stack"))
 
 /**
- * The repository settings stack is deployed from the owner’s workstation.
+ * The repository settings stack runs from a workstation. A full apply also changes production credentials.
  *
  * @category programs
  */
