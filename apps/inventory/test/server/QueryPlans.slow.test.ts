@@ -41,4 +41,27 @@ layer(TestDatabase, { timeout: "60 seconds" })("the planner on the migrations", 
       }
     })
   )
+
+  it.effect(
+    "the model's item rows are read by SKU off itemRow_org_sku, either way, with no sort",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SqlError.SqlError, SqlClient.SqlClient> {
+      const sku = "json_extract(fields, '$.sku')"
+      // The Items page in its default order, both ways, as `ItemPagesD1` asks it of the model's rows.
+      for (const direction of ["ASC", "DESC"]) {
+        const page = yield* planOf(
+          `SELECT item, fields FROM itemRow WHERE organizationId = 'org' ORDER BY ${sku} COLLATE NOCASE ${direction}, item ${direction} LIMIT 10 OFFSET 20`,
+          []
+        )
+        expect(page, direction).toContain("USING INDEX itemRow_org_sku")
+        expect(page, direction).not.toContain("TEMP B-TREE")
+      }
+      // `ItemsBySku`: the next page after a SKU, walked off the same index.
+      const next = yield* planOf(
+        `SELECT item, fields FROM itemRow WHERE organizationId = 'org' AND (NULL IS NULL OR ${sku} COLLATE NOCASE > 'BLT-0042') ORDER BY ${sku} COLLATE NOCASE, item LIMIT 51`,
+        []
+      )
+      expect(next).toContain("USING INDEX itemRow_org_sku")
+      expect(next).not.toContain("TEMP B-TREE")
+    })
+  )
 })

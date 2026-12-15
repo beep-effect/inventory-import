@@ -13,17 +13,25 @@
  * @packageDocumentation
  */
 
-import { it } from "@effect/vitest"
+import { expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 
 import { Story } from "@alchemy.run/domain/Story"
 
+import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
+import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
+import { ItemFacets } from "@inventory/catalog-domain/Item/ItemFacets.query"
+import { ItemsBySku } from "@inventory/catalog-domain/Item/ItemsBySku.query"
+import { ItemsPage } from "@inventory/catalog-domain/Item/ItemsPage.query"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
 import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import { ItemChanged } from "@inventory/catalog-domain/Item/commands/EditItem.command"
@@ -662,5 +670,149 @@ it.effect("a later import's replace of an edited item, and its take-back, leave 
     Story.then(bolt, ItemRestored.Event.make({ importId: second, fields: asEdited, version: "e1" })),
     Story.replied({ outcome: "Restored" } as const),
     Story.state(bolt, storedAsEdited)
+  )
+)
+
+/**
+ * An item's whole record as a create carries it, the text the Items page's queries read back: a component counted in
+ * each, at the given cost.
+ */
+const recordOf = (input: { readonly sku: string; readonly name: string; readonly unitCost: string }): string => {
+  const fields: ItemFields.Encoded = {
+    sku: input.sku,
+    name: input.name,
+    description: null,
+    category: "Components",
+    uom: "EA",
+    unitCost: input.unitCost,
+    quantityOnHand: 10,
+    reorderPoint: null,
+    stocking: { kind: "Active" },
+    lotTracked: false,
+    tags: [],
+    firstReceivedOn: null,
+    dimensions: null,
+    vendors: []
+  }
+  return JSON.stringify(fields)
+}
+
+/** A create of a whole record for the Items page's stories, and the event it records when `by` sends it. */
+const pageItem = (input: {
+  readonly organizationId: string
+  readonly sku: string
+  readonly name: string
+  readonly unitCost: string
+  readonly row: number
+}) => {
+  const fields = recordOf(input)
+  const version = `confirm-q/${input.row}/0`
+  return {
+    ref: Item.ref(itemKeyOf(input)),
+    command: CreateItem.Command.make({
+      organizationId: input.organizationId,
+      sku: input.sku,
+      fields,
+      version,
+      importId: first,
+      confirm: "confirm-q",
+      row: input.row,
+      part: 0
+    }),
+    created: (by: Actor) =>
+      ItemCreated.Event.make({
+        organizationId: input.organizationId,
+        createdBy: by.memberId,
+        importId: first,
+        confirm: "confirm-q",
+        row: input.row,
+        part: 0,
+        fields,
+        version
+      })
+  }
+}
+
+const steelBolt = pageItem({
+  organizationId: "org_prairie",
+  sku: "BLT-0042",
+  name: "Steel Bolt",
+  unitCost: "3.25",
+  row: 2
+})
+const hexNut = pageItem({ organizationId: "org_prairie", sku: "NUT-0007", name: "Hex Nut", unitCost: "0.40", row: 3 })
+const dowelPin = pageItem({
+  organizationId: "org_northline",
+  sku: "PIN-0004",
+  name: "Dowel Pin",
+  unitCost: "1.10",
+  row: 2
+})
+
+/** The first page of ten, sorted by name, narrowed by `filters`. */
+const byName = (filters: ReadonlyArray<ItemFilter>): ItemQuery =>
+  ItemQuery.make({
+    page: 1,
+    perPage: 10,
+    sorting: [ItemSort.make({ id: "name", desc: false })],
+    filters,
+    joinOperator: "and",
+    search: ""
+  })
+
+it.effect("the Items page's queries answer the signed-in organization's items, from the rows ItemRows wrote", () =>
+  story(
+    Story.provide(CurrentActor, ana),
+    Story.when(steelBolt.command),
+    Story.then(steelBolt.ref, steelBolt.created(ana)),
+    Story.replied({ outcome: "Created" } as const),
+    Story.when(hexNut.command),
+    Story.then(hexNut.ref, hexNut.created(ana)),
+    Story.replied({ outcome: "Created" } as const),
+    Story.provide(CurrentActor, elena),
+    Story.when(dowelPin.command),
+    Story.then(dowelPin.ref, dowelPin.created(elena)),
+    Story.replied({ outcome: "Created" } as const),
+    Story.provide(CurrentActor, ana),
+    // By name, Hex Nut first; the other organization's pin is in no answer of Ana's.
+    Story.query(ItemsPage, byName([]), (page) => {
+      expect([A.map(page.data, (item) => item.sku), page.total, page.pageCount]).toEqual([
+        ["NUT-0007", "BLT-0042"],
+        2,
+        1
+      ])
+    }),
+    // A filter on the cost: only the bolt costs more than a dollar.
+    Story.query(
+      ItemsPage,
+      byName([ItemFilter.make({ id: "unitCost", value: "1", variant: "number", operator: "gt" })]),
+      (page) => {
+        expect([A.map(page.data, (item) => item.sku), page.total]).toEqual([["BLT-0042"], 1])
+      }
+    ),
+    Story.query(ItemFacets, {}, (facets) => {
+      expect([facets.total, facets.uom]).toEqual([2, [{ value: "EA", count: 2 }]])
+    }),
+    // By SKU, a page of one at a time: the cursor is the last SKU of the page.
+    Story.query(
+      ItemsBySku,
+      {},
+      (page) => {
+        expect([A.map(page.entries, (item) => item.sku), page.cursor]).toEqual([["BLT-0042"], "BLT-0042"])
+      },
+      { take: 1 }
+    ),
+    Story.query(
+      ItemsBySku,
+      {},
+      (page) => {
+        expect([A.map(page.entries, (item) => item.sku), page.cursor]).toEqual([["NUT-0007"], null])
+      },
+      { take: 1, after: "BLT-0042" }
+    ),
+    Story.provide(CurrentActor, elena),
+    Story.query(ItemsBySku, {}, (page) => {
+      expect(A.map(page.entries, (item) => item.sku)).toEqual(["PIN-0004"])
+    })
   )
 )
