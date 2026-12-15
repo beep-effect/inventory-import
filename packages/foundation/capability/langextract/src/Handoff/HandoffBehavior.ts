@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableList from "effect/MutableList"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -37,8 +38,8 @@ import type { SourceTextIdentity } from "@beep/text/SourceTextIdentity"
 import { TextAnchor } from "@beep/text/TextAnchor"
 import type { VerifiedSourceText } from "@beep/text/VerifiedTextAnchor"
 import {
-  toTextAnchorVerificationReceipt,
   VerifyTextAnchorAgainstVerifiedSourceInput,
+  toTextAnchorVerificationReceipt,
   verifyTextAnchorAgainstVerifiedSource
 } from "@beep/text/VerifiedTextAnchor"
 
@@ -58,9 +59,9 @@ import {
   ExtractionActivity,
   ExtractionHandoff,
   ExtractionReading,
-  extractionDocumentCodec,
   ResidualCandidate,
-  ResidualReason
+  ResidualReason,
+  extractionDocumentCodec
 } from "./HandoffModel.schema.ts"
 
 type ExtractionAnnotation = Annotation<typeof ExtractionKinds>
@@ -93,13 +94,13 @@ interface PendingRelation {
 
 // The run's tables, filled in candidate order and read once when the document is assembled.
 interface HandoffState {
-  readonly anchors: Array<Anchored>
-  readonly annotations: Array<ExtractionAnnotation>
+  readonly anchors: MutableList.MutableList<Anchored>
+  readonly annotations: MutableList.MutableList<ExtractionAnnotation>
   readonly annotationRows: MutableHashMap.MutableHashMap<AnnotationId, ExtractionAnnotation>
   readonly readings: MutableHashMap.MutableHashMap<AnnotationId, A.NonEmptyReadonlyArray<ExtractionReading>>
-  readonly residual: Array<ResidualCandidate>
+  readonly residual: MutableList.MutableList<ResidualCandidate>
   readonly clusters: MutableHashMap.MutableHashMap<string, HashSet.HashSet<AnnotationId>>
-  readonly relations: Array<PendingRelation>
+  readonly relations: MutableList.MutableList<PendingRelation>
 }
 
 interface HandoffInput {
@@ -197,7 +198,7 @@ const addAnnotation = Effect.fnUntraced(function* (input: {
   const id = yield* mintAnnotation(input.annotation).pipe(
     Effect.catch(() => Effect.die(ExtractionInvariant.make({ step: "annotation mint" })))
   )
-  input.state.annotations.push(input.annotation)
+  MutableList.append(input.state.annotations, input.annotation)
   MutableHashMap.set(input.state.annotationRows, id, input.annotation)
   return id
 })
@@ -207,7 +208,7 @@ const addMention = Effect.fnUntraced(function* (input: {
   readonly anchored: Anchored
   readonly classIri: TermIri
 }): Effect.fn.Return<AnnotationId, never, Digest.Digest> {
-  input.state.anchors.push(input.anchored)
+  MutableList.append(input.state.anchors, input.anchored)
   const target = yield* mintOccurrence(input.anchored)
   return yield* addAnnotation({
     state: input.state,
@@ -248,7 +249,8 @@ const refuse = (input: {
   readonly reason: ResidualReason
 }): void => {
   const extraction = input.extraction
-  input.state.residual.push(
+  MutableList.append(
+    input.state.residual,
     ResidualCandidate.make({
       candidate: S.Natural.make(input.candidate),
       label: extraction.label,
@@ -309,7 +311,7 @@ const readCandidate = Effect.fnUntraced(function* (
     Mention: (declaration) => readMention({ ...step, extraction, anchored: anchored.value, declaration }),
     Relation: (declaration) =>
       Effect.sync(() => {
-        state.relations.push({ candidate, extraction, declaration, evidence: anchored.value })
+        MutableList.append(state.relations, { candidate, extraction, declaration, evidence: anchored.value })
       })
   })
 })
@@ -357,7 +359,7 @@ const readRelation = Effect.fnUntraced(function* (step: {
   }
   const subjectId = yield* addMention({ state, anchored: endpoints.value.subject, classIri: declaration.endpoint })
   const objectId = yield* addMention({ state, anchored: endpoints.value.object, classIri: declaration.endpoint })
-  state.anchors.push(evidence)
+  MutableList.append(state.anchors, evidence)
   const target = yield* mintOccurrence(evidence)
   const id = yield* addAnnotation({
     state,
@@ -373,27 +375,34 @@ const corefTargets = (cluster: {
   readonly state: HandoffState
   readonly members: HashSet.HashSet<AnnotationId>
 }): HashSet.HashSet<OccurrenceId> =>
-  A.reduce(A.fromIterable(cluster.members), HashSet.empty<OccurrenceId>(), (targets, member) =>
-    MutableHashMap.get(cluster.state.annotationRows, member).pipe(
-      O.match({
-        onNone: () => targets,
-        onSome: (row) => HashSet.union(targets, row.targets)
-      })
+  cluster.members.pipe(
+    A.fromIterable,
+    A.reduce(HashSet.empty<OccurrenceId>(), (targets, member) =>
+      MutableHashMap.get(cluster.state.annotationRows, member).pipe(
+        O.match({
+          onNone: () => targets,
+          onSome: (row) => HashSet.union(targets, row.targets)
+        })
+      )
     )
   )
 
 const addCorefCandidates = (state: HandoffState): Effect.Effect<void, never, Digest.Digest> =>
-  Effect.forEach(
-    A.filter(A.fromIterable(MutableHashMap.values(state.clusters)), (members) => HashSet.size(members) >= 2),
-    (members) =>
-      addAnnotation({
-        state,
-        annotation: ExtractionKinds.CorefCandidate.case.make({
-          targets: corefTargets({ state, members }),
-          body: CorefCandidate.make({ members })
-        })
-      }),
-    { concurrency: 1, discard: true }
+  state.clusters.pipe(
+    MutableHashMap.values,
+    A.fromIterable,
+    A.filter((members) => HashSet.size(members) >= 2),
+    Effect.forEach(
+      (members) =>
+        addAnnotation({
+          state,
+          annotation: ExtractionKinds.CorefCandidate.case.make({
+            targets: corefTargets({ state, members }),
+            body: CorefCandidate.make({ members })
+          })
+        }),
+      { concurrency: 1, discard: true }
+    )
   )
 
 const overCapResidual = (skipped: {
@@ -435,31 +444,34 @@ export const handoff = Effect.fn("LangExtract.handoff")(function* (
   input: HandoffInput
 ): Effect.fn.Return<ExtractionHandoff, never, Digest.Digest> {
   const state: HandoffState = {
-    anchors: [],
-    annotations: [],
+    anchors: MutableList.make(),
+    annotations: MutableList.make(),
     annotationRows: MutableHashMap.empty(),
     readings: MutableHashMap.empty(),
-    residual: [],
+    residual: MutableList.make(),
     clusters: MutableHashMap.empty(),
-    relations: []
+    relations: MutableList.make()
   }
   yield* Effect.forEach(
     input.candidates,
     (extraction, candidate) => readCandidate({ state, input, candidate, extraction }),
     { concurrency: 1, discard: true }
   )
-  yield* Effect.forEach(state.relations, (relation) => readRelation({ state, input, relation }), {
+  yield* Effect.forEach(MutableList.toArray(state.relations), (relation) => readRelation({ state, input, relation }), {
     concurrency: 1,
     discard: true
   })
   yield* addCorefCandidates(state)
   const overCap = O.fromUndefinedOr(input.overCap).pipe(A.fromOption, A.flatten)
-  const residual = A.appendAll(state.residual, overCapResidual({ firstIndex: input.candidates.length, overCap }))
+  const residual = A.appendAll(
+    MutableList.toArray(state.residual),
+    overCapResidual({ firstIndex: input.candidates.length, overCap })
+  )
   const document = yield* extractionDocumentCodec
     .assemble({
       text: input.verified.source,
-      anchors: state.anchors,
-      annotations: state.annotations,
+      anchors: MutableList.toArray(state.anchors),
+      annotations: MutableList.toArray(state.annotations),
       generation: { activity: input.activity.id, at: O.some(input.at) }
     })
     .pipe(Effect.catch(() => Effect.die(ExtractionInvariant.make({ step: "document assembly" }))))

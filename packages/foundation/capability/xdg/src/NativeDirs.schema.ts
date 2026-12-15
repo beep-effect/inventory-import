@@ -73,13 +73,13 @@ export class NativeDirs extends S.Opaque<NativeDirs, { readonly brand: unique sy
    * import { NativeDirs } from "@beep/xdg/NativeDirs"
    * import { XdgPaths } from "@beep/xdg/Xdg"
    *
-   * const paths = XdgPaths.make({ home: "/home/ada", configDirs: [], dataDirs: [] })
-   * const native = Effect.runSync(
-   *   Effect.map(Path.Path, (path) => NativeDirs.resolve({ platform: "darwin", namespace: "myapp", paths, path })).pipe(
-   *     Effect.provide(Path.layer)
-   *   )
+   * const paths = XdgPaths.make({ home: "/srv/ada", configDirs: [], dataDirs: [] })
+   * const native = Path.Path.pipe(
+   *   Effect.map((path) => NativeDirs.resolve({ platform: "darwin", namespace: "myapp", paths, path })),
+   *   Effect.provide(Path.layer),
+   *   Effect.runSync
    * )
-   * O.map(native, (dirs) => dirs.config) // => O.some("/home/ada/Library/Application Support/myapp")
+   * O.map(native, (dirs) => dirs.config) // => O.some("/srv/ada/Library/Application Support/myapp")
    * ```
    *
    * @category constructors

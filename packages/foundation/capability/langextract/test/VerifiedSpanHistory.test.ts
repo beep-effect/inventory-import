@@ -1,9 +1,10 @@
-import { it, expect } from "@effect/vitest"
+import { expect, it } from "@effect/vitest"
 import { assertEquals, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
+import * as Num from "effect/Number"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
@@ -28,6 +29,7 @@ import {
   VerifiedSpanHistory
 } from "@beep/langextract/VerifiedSpan/VerifiedSpanModel"
 import { PosixPath } from "@beep/schema/PosixPath"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import { Sha256HexFromBytes } from "@beep/schema/Sha256"
 import { SourceTextDigest, SourceTextExtractor, SourceTextIdentity } from "@beep/text/SourceTextIdentity"
 
@@ -41,9 +43,9 @@ const encodeUnknownVerifiedSpanAttemptFailureResult = S.encodeUnknownResult(Veri
 const utf8Encoder = new TextEncoder()
 const decodeSha256HexFromBytes = S.decodeUnknownEffect(Sha256HexFromBytes)
 const historyEquivalence = S.toEquivalence(VerifiedSpanHistory)
-const HistoryJson = S.fromJsonString(VerifiedSpanHistory)
-const decodeHistoryJson = S.decodeEffect(HistoryJson)
-const encodeHistoryJson = S.encodeEffect(HistoryJson)
+const HistoryJson = S.fromJsonString(VerifiedSpanHistory).pipe(
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
+)
 const engine = VerifiedSpanEngine.make({ name: "fixture-extractor", version: "1" })
 
 const TestCrypto = Digest.layerWebCrypto
@@ -149,8 +151,8 @@ const historyAttemptAt = Effect.fnUntraced(function* ({
 const persistAndReload = Effect.fnUntraced(function* (
   history: VerifiedSpanHistory
 ): Effect.fn.Return<VerifiedSpanHistory, S.SchemaError> {
-  const persisted = yield* encodeHistoryJson(history)
-  return yield* decodeHistoryJson(persisted)
+  const persisted = yield* HistoryJson.encodeEffect(history)
+  return yield* HistoryJson.decodeEffect(persisted)
 })
 
 it.layer(TestCrypto)("verified-span persistence and re-anchor history", (it) => {
@@ -365,7 +367,7 @@ it.layer(TestCrypto)("verified-span persistence and re-anchor history", (it) => 
       const countingDigest = Digest.Digest.of({
         ...digest,
         digest: Effect.fn("VerifiedSpanHistoryTest.countingDigest")((algorithm, data) =>
-          Ref.update(digestCalls, (count) => count + 1).pipe(Effect.andThen(digest.digest(algorithm, data)))
+          digestCalls.pipe(Ref.update(Num.increment), Effect.andThen(digest.digest(algorithm, data)))
         )
       })
       const history = yield* beginVerifiedSpanHistory(

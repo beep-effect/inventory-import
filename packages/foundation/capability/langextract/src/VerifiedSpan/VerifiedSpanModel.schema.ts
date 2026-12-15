@@ -278,8 +278,7 @@ export class VerifiedSpanAttemptFailure extends S.Opaque<
     .check(
       S.makeFilter(hasConsistentFailureStage, {
         title: "Verified Span Attempt Failure Stage",
-        description: "Checks that each persisted failure reason belongs to its source, locator or anchor stage.",
-        message: "Expected the verified-span failure reason to match its recorded stage."
+        description: "Checks that each persisted failure reason belongs to its source, locator or anchor stage."
       })
     )
     .pipe(
@@ -408,7 +407,7 @@ interface VerifiedOutcomeEncoded {
   readonly status: "Verified"
   readonly anchors: readonly [
     VerifiedSpanCandidateAnchorReceipt.Encoded,
-    ...Array<VerifiedSpanCandidateAnchorReceipt.Encoded>
+    ...ReadonlyArray<VerifiedSpanCandidateAnchorReceipt.Encoded>
   ]
 }
 
@@ -431,7 +430,7 @@ export declare namespace VerifiedSpanAttemptOutcome {
 }
 
 const IsoDateTimeString = S.Trim.check(
-  S.isNonEmpty({ message: "String must not be empty" }),
+  S.isNonEmpty(),
   S.makeFilter((value: string) => O.isSome(DateTime.make(value)), {
     title: "ISO DateTime String",
     description: "Accepts any string DateTime.make parses; generation stays inside a constructive ISO 8601 UTC shape.",
@@ -454,8 +453,7 @@ const IsoDateTimeString = S.Trim.check(
 const GroundedExtractionBatch = S.Array(GroundedExtraction).check(
   S.isMaxLength(MAX_EXTRACTION_CANDIDATES, {
     title: "Verified Span Attempt Candidate Limit",
-    description: "Checks that a persisted raw candidate batch stays within the extraction capability bound.",
-    message: `Verified span attempts must retain at most ${MAX_EXTRACTION_CANDIDATES} candidates.`
+    description: "Checks that a persisted raw candidate batch stays within the extraction capability bound."
   })
 )
 
@@ -597,21 +595,17 @@ export class VerifiedSpanAttemptRecord extends S.Opaque<VerifiedSpanAttemptRecor
       S.makeFilter(hasConsistentAttemptLink, {
         title: "Verified Span Attempt Link",
         description:
-          "Checks that every re-anchor attempt identifies its immediate predecessor and makes its newly proven source explicit.",
-        message:
-          "Expected a re-anchor attempt to carry previousAttemptId and matching expected and resolved source identities."
+          "Checks that every re-anchor attempt identifies its immediate predecessor and makes its newly proven source explicit."
       }),
       S.makeFilter(hasConsistentAttemptSource, {
         title: "Verified Span Attempt Source",
         description:
-          "Checks matter, source and normalization authority while keeping only evidence-matched source-stage failures.",
-        message: "Expected source authority and any source-stage failure reason to agree with the retained identities."
+          "Checks matter, source and normalization authority while keeping only evidence-matched source-stage failures."
       }),
       S.makeFilter(hasConsistentAttemptOutcome, {
         title: "Verified Span Attempt Outcome",
         description:
-          "Checks that negative attempts have no candidates and successful attempts retain one source-matched anchor per candidate.",
-        message: "Expected candidate and anchor fields to agree with the terminal attempt outcome."
+          "Checks that negative attempts have no candidates and successful attempts retain one source-matched anchor per candidate."
       })
     )
     .pipe(
@@ -714,8 +708,7 @@ export class VerifiedSpanHistory extends S.Opaque<VerifiedSpanHistory, { readonl
       S.makeFilter(hasLinkedAttemptHistory, {
         title: "Verified Span Attempt History",
         description:
-          "Checks unique attempt ids, one initial verification, permitted verification and re-anchor transitions, same-matter continuity and immediate predecessor links.",
-        message: "Expected a uniquely identified, validly transitioned, same-matter verified-span history."
+          "Checks unique attempt ids, one initial verification, permitted verification and re-anchor transitions, same-matter continuity and immediate predecessor links."
       })
     )
     .pipe(
@@ -733,7 +726,7 @@ export declare namespace VerifiedSpanHistory {
    * @category models
    */
   export interface Encoded {
-    readonly attempts: readonly [VerifiedSpanAttemptRecord.Encoded, ...Array<VerifiedSpanAttemptRecord.Encoded>]
+    readonly attempts: readonly [VerifiedSpanAttemptRecord.Encoded, ...ReadonlyArray<VerifiedSpanAttemptRecord.Encoded>]
   }
 }
 

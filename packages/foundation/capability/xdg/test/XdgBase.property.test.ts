@@ -28,7 +28,8 @@ describe("XdgBase laws", () => {
     [Kind],
     Effect.fnUntraced(function* ([kind]): Effect.fn.Return<void, S.SchemaError> {
       const encoded = yield* S.encodeEffect(XdgBaseKind)(kind)
-      assert.strictEqual(yield* S.decodeEffect(XdgBaseKind)(encoded), kind)
+      const decoded = yield* S.decodeEffect(XdgBaseKind)(encoded)
+      assert.strictEqual(decoded, kind)
     }),
     runs
   )
@@ -53,7 +54,7 @@ describe("XdgBase laws", () => {
       Effect.sync(() => {
         const relative = Str.startsWith("/")(value) ? `.${value}` : value
         const resolved = XdgBase.resolve(kind, XdgBaseEnv.make({ value: O.some(relative), home: O.some(`/${home}`) }))
-        assertFalse(O.exists(resolved, (dir) => dir === relative || !Str.startsWith("/")(dir)))
+        assertFalse(resolved.pipe(O.exists((dir) => dir === relative || !Str.startsWith("/")(dir))))
       }),
     runs
   )

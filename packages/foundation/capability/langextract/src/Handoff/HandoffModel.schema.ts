@@ -295,7 +295,7 @@ export declare namespace ExtractionHandoff {
     readonly candidateCount: number
     readonly readings: HashMap.HashMap<
       AnnotationId.Encoded,
-      readonly [ExtractionReading.Encoded, ...Array<ExtractionReading.Encoded>]
+      readonly [ExtractionReading.Encoded, ...ReadonlyArray<ExtractionReading.Encoded>]
     >
     readonly residual: ReadonlyArray<ResidualCandidate.Encoded>
   }

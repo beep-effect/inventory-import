@@ -1,4 +1,4 @@
-import { describe, it, expect } from "@effect/vitest"
+import { describe, expect, it } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
@@ -341,7 +341,7 @@ describe("alignCandidate", () => {
     "honors maxExtractions for schema-derived candidates",
     {
       candidates: Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 0, maximum: 32 }))).pipe(
-        Arbitrary.flatMap((count) => Arbitrary.all(A.replicate(ExtractionCandidateArbitrary, count)))
+        Arbitrary.flatMap((count) => ExtractionCandidateArbitrary.pipe(A.replicate(count), Arbitrary.all))
       ),
       maxExtractions: Arbitrary.schema(S.Int.check(S.isGreaterThanOrEqualTo(0), S.isLessThanOrEqualTo(32)))
     },
@@ -411,7 +411,7 @@ describe("SpanFromMatch", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const error = yield* decodeSpanFromMatch([4, ""]).pipe(Effect.flip)
 
-      expect(error._tag).toBe("SchemaError")
+      expect(error).toBeInstanceOf(S.SchemaError)
     })
   )
 })
@@ -431,7 +431,7 @@ describe("MatchedTextFromScored", () => {
       const match = yield* decodeMatchedTextFromScored([0, "Acme.", 0.8])
       const error = yield* encodeMatchedTextFromScored(match).pipe(Effect.flip)
 
-      expect(error._tag).toBe("SchemaError")
+      expect(error).toBeInstanceOf(S.SchemaError)
     })
   )
 })

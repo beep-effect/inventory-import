@@ -1,4 +1,4 @@
-import { describe, it, expect } from "@effect/vitest"
+import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
@@ -394,7 +394,11 @@ describe("verified-span hostile-text contract", () => {
       source: "A😀B"
     })
 
-    const reasonOf = (result: typeof emptySource) => O.map(Result.getFailure(result), (refused) => refused.reason)
+    const reasonOf = (result: typeof emptySource) =>
+      result.pipe(
+        Result.getFailure,
+        O.map((refused) => refused.reason)
+      )
     assertSome(reasonOf(emptySource), "OutOfRange")
     expect(Result.getOrThrow(utf16Range)).toMatchObject({ end: 3, start: 1 })
     assertSome(reasonOf(splitSurrogate), "SplitBoundary")

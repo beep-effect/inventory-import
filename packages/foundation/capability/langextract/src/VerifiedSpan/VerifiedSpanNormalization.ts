@@ -7,6 +7,8 @@
 import * as A from "effect/Array"
 import { flow } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableList from "effect/MutableList"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -16,16 +18,14 @@ import { $I } from "../internal/identity.ts"
 const MarkLeadingText = S.String.check(
   S.isPattern(/^\p{M}/u, {
     title: "Mark-Leading Text",
-    description: "Checks for text whose first code point is a Unicode combining mark.",
-    message: "Expected text that starts with a Unicode combining-mark code point."
+    description: "Checks for text whose first code point is a Unicode combining mark."
   })
 ).pipe($I.annotate("MarkLeadingText", { description: "Text whose first code point is a Unicode combining mark." }))
 
 const WhitespaceCodePoint = S.String.check(
   S.isPattern(/^\s$/u, {
     title: "Whitespace Code Point",
-    description: "Checks for one Unicode whitespace code point.",
-    message: "Expected one Unicode whitespace code point."
+    description: "Checks for one Unicode whitespace code point."
   })
 ).pipe($I.annotate("WhitespaceCodePoint", { description: "One Unicode whitespace code point." }))
 
@@ -109,16 +109,27 @@ const clusterForm = (rawCluster: string): ClusterForm => {
   return [normalized, A.map(A.fromIterable(straightenQuotes(normalized)), (point) => [point, isWhitespace(point)])]
 }
 
+// The end of an open whitespace run waits here until the run closes, so a run of any length gives one entry.
 interface NormalizationScan {
-  readonly starts: Array<number>
-  readonly ends: Array<number>
-  readonly points: Array<string>
+  readonly starts: MutableList.MutableList<number>
+  readonly ends: MutableList.MutableList<number>
+  readonly points: MutableList.MutableList<string>
   readonly leadingMarks: Memo<boolean>
   readonly clusterForms: Memo<ClusterForm>
   readonly joins: Memo<boolean>
-  clusterStart: number
-  clusterEnd: number
-  lastPointIsSpace: boolean
+  readonly clusterStart: MutableRef.MutableRef<number>
+  readonly clusterEnd: MutableRef.MutableRef<number>
+  readonly openSpaceEnd: MutableRef.MutableRef<O.Option<number>>
+}
+
+const rawCluster = ({ scan, source }: { readonly scan: NormalizationScan; readonly source: string }): string =>
+  Str.slice(MutableRef.get(scan.clusterStart), MutableRef.get(scan.clusterEnd))(source)
+
+const closeSpace = (scan: NormalizationScan): void => {
+  const open = MutableRef.get(scan.openSpaceEnd)
+  if (O.isNone(open)) return
+  MutableList.append(scan.ends, open.value)
+  MutableRef.set(scan.openSpaceEnd, O.none())
 }
 
 interface ScanText {
@@ -153,46 +164,45 @@ const appendNormalizedPoint = ({
   readonly scan: NormalizationScan
   readonly emitted: EmittedPoint
 }): void => {
-  const { clusterEnd, clusterStart, ends, points, starts } = scan
-  if (!whitespace) {
-    for (let unit = 0; unit < point.length; unit++) {
-      starts.push(clusterStart)
-      ends.push(clusterEnd)
+  const clusterStart = MutableRef.get(scan.clusterStart)
+  const clusterEnd = MutableRef.get(scan.clusterEnd)
+  if (whitespace) {
+    if (O.isNone(MutableRef.get(scan.openSpaceEnd))) {
+      MutableList.append(scan.starts, clusterStart)
+      MutableList.append(scan.points, " ")
     }
-    points.push(point)
-    scan.lastPointIsSpace = false
+    MutableRef.set(scan.openSpaceEnd, O.some(clusterEnd))
     return
   }
-  if (scan.lastPointIsSpace) {
-    ends[ends.length - 1] = clusterEnd
-    return
+  closeSpace(scan)
+  for (let unit = 0; unit < point.length; unit++) {
+    MutableList.append(scan.starts, clusterStart)
+    MutableList.append(scan.ends, clusterEnd)
   }
-  starts.push(clusterStart)
-  ends.push(clusterEnd)
-  points.push(" ")
-  scan.lastPointIsSpace = true
+  MutableList.append(scan.points, point)
 }
 
 const emitCluster = ({ scan, source }: { readonly scan: NormalizationScan; readonly source: string }): void => {
-  const [, emitted] = formOf({ scan, text: Str.slice(scan.clusterStart, scan.clusterEnd)(source) })
+  const [, emitted] = formOf({ scan, text: rawCluster({ scan, source }) })
   for (const point of emitted) {
     appendNormalizedPoint({ scan, emitted: point })
   }
 }
 
 const scanPoint = ({ point, scan, source }: ScanPoint): void => {
-  const pointEnd = scan.clusterEnd + point.length
-  const rawCluster = Str.slice(scan.clusterStart, scan.clusterEnd)(source)
+  const clusterEnd = MutableRef.get(scan.clusterEnd)
+  const pointEnd = clusterEnd + point.length
+  const cluster = rawCluster({ scan, source })
   if (
     nfkcFormStartsWithMark({ scan, text: point }) ||
-    scan.joins({ key: rawCluster + point, compute: () => joinsCluster({ scan, rawCluster, point }) })
+    scan.joins({ key: cluster + point, compute: () => joinsCluster({ scan, rawCluster: cluster, point }) })
   ) {
-    scan.clusterEnd = pointEnd
+    MutableRef.set(scan.clusterEnd, pointEnd)
     return
   }
   emitCluster({ scan, source })
-  scan.clusterStart = scan.clusterEnd
-  scan.clusterEnd = pointEnd
+  MutableRef.set(scan.clusterStart, clusterEnd)
+  MutableRef.set(scan.clusterEnd, pointEnd)
 }
 
 /**
@@ -218,25 +228,26 @@ const scanPoint = ({ point, scan, source }: ScanPoint): void => {
  */
 export const normalizeWithRawOffsets = (source: string): NormalizedTextWithRawOffsets => {
   const scan: NormalizationScan = {
-    clusterEnd: 0,
+    clusterEnd: MutableRef.make(0),
     clusterForms: memo(),
-    clusterStart: 0,
-    ends: [],
+    clusterStart: MutableRef.make(0),
+    ends: MutableList.make(),
     joins: memo(),
-    lastPointIsSpace: false,
     leadingMarks: memo(),
-    points: [],
-    starts: []
+    openSpaceEnd: MutableRef.make<O.Option<number>>(O.none()),
+    points: MutableList.make(),
+    starts: MutableList.make()
   }
   for (const point of source) {
     scanPoint({ scan, source, point })
   }
   emitCluster({ scan, source })
+  closeSpace(scan)
 
   return NormalizedTextWithRawOffsets.make({
-    ends: scan.ends,
-    starts: scan.starts,
-    text: A.join(scan.points, "")
+    ends: MutableList.toArray(scan.ends),
+    starts: MutableList.toArray(scan.starts),
+    text: A.join(MutableList.toArray(scan.points), "")
   })
 }
 

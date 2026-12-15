@@ -14,10 +14,10 @@ import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
-import * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import type { ConfigLoadError, ConfigSaveError } from "@beep/config-file/ConfigFile"
 import { ConfigFile } from "@beep/config-file/ConfigFile"
 import { JsonCodec } from "@beep/config-file/JsonCodec"
 import { MergeStrategy } from "@beep/config-file/MergeStrategy"
@@ -29,9 +29,11 @@ import type { XdgPlatform } from "@beep/xdg/Xdg"
 import { Xdg, XdgPaths } from "@beep/xdg/Xdg"
 import { XdgConfig } from "@beep/xdg/XdgConfig"
 
+import { providedBy } from "./support/layers.ts"
+
 const paths = XdgPaths.make({
-  home: "/home/ada",
-  configHome: O.some("/home/ada/.config"),
+  home: "/srv/ada",
+  configHome: O.some("/srv/ada/.config"),
   configDirs: ["/etc/xdg", "/opt/xdg"],
   dataDirs: ["/usr/share"]
 })
@@ -60,14 +62,7 @@ const harness = (fixture: Fixture) => {
           Effect.andThen(
             Effect.sync(() => MutableRef.update(probed, A.append(target))),
             A.contains(fixture.denied, target)
-              ? Effect.fail(
-                  PlatformError.systemError({
-                    _tag: "PermissionDenied",
-                    module: "FileSystem",
-                    method: "exists",
-                    pathOrDescriptor: target
-                  })
-                )
+              ? Effect.fail(MemoryFileSystem.failure("PermissionDenied", { method: "exists", path: target }))
               : unfaulted.exists(target)
           )
         return { exists }
@@ -91,20 +86,18 @@ describe("XdgConfig.resolver", () => {
   it.effect(
     "finds the file in the app's own config directory",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const found = yield* Effect.provide(
-        xdgResolver.resolve,
-        harness({ ...nothing, present: ["/home/ada/.config/myapp/rc.json"] }).layer
+      const found = yield* xdgResolver.resolve.pipe(
+        providedBy(harness({ ...nothing, present: ["/srv/ada/.config/myapp/rc.json"] }).layer)
       )
-      assertSome(found, "/home/ada/.config/myapp/rc.json")
+      assertSome(found, "/srv/ada/.config/myapp/rc.json")
     })
   )
 
   it.effect(
     "falls through to a system config dir",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const found = yield* Effect.provide(
-        xdgResolver.resolve,
-        harness({ ...nothing, present: ["/etc/xdg/myapp/rc.json"] }).layer
+      const found = yield* xdgResolver.resolve.pipe(
+        providedBy(harness({ ...nothing, present: ["/etc/xdg/myapp/rc.json"] }).layer)
       )
       assertSome(found, "/etc/xdg/myapp/rc.json")
     })
@@ -113,9 +106,8 @@ describe("XdgConfig.resolver", () => {
   it.effect(
     "finds a file present only in the last system dir",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const found = yield* Effect.provide(
-        xdgResolver.resolve,
-        harness({ ...nothing, present: ["/opt/xdg/myapp/rc.json"] }).layer
+      const found = yield* xdgResolver.resolve.pipe(
+        providedBy(harness({ ...nothing, present: ["/opt/xdg/myapp/rc.json"] }).layer)
       )
       assertSome(found, "/opt/xdg/myapp/rc.json")
     })
@@ -124,9 +116,8 @@ describe("XdgConfig.resolver", () => {
   it.effect(
     "earlier entries in XDG_CONFIG_DIRS win over later ones",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const found = yield* Effect.provide(
-        xdgResolver.resolve,
-        harness({ ...nothing, present: ["/etc/xdg/myapp/rc.json", "/opt/xdg/myapp/rc.json"] }).layer
+      const found = yield* xdgResolver.resolve.pipe(
+        providedBy(harness({ ...nothing, present: ["/etc/xdg/myapp/rc.json", "/opt/xdg/myapp/rc.json"] }).layer)
       )
       assertSome(found, "/etc/xdg/myapp/rc.json")
     })
@@ -135,32 +126,34 @@ describe("XdgConfig.resolver", () => {
   it.effect(
     "the app's own directory beats every system dir",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const found = yield* Effect.provide(
-        xdgResolver.resolve,
-        harness({
-          ...nothing,
-          present: ["/home/ada/.config/myapp/rc.json", "/etc/xdg/myapp/rc.json", "/opt/xdg/myapp/rc.json"]
-        }).layer
+      const found = yield* xdgResolver.resolve.pipe(
+        providedBy(
+          harness({
+            ...nothing,
+            present: ["/srv/ada/.config/myapp/rc.json", "/etc/xdg/myapp/rc.json", "/opt/xdg/myapp/rc.json"]
+          }).layer
+        )
       )
-      assertSome(found, "/home/ada/.config/myapp/rc.json")
+      assertSome(found, "/srv/ada/.config/myapp/rc.json")
     })
   )
 
   it.effect(
     "short-circuits: candidates after the first hit are never probed",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const { probed, layer } = harness({ ...nothing, present: ["/home/ada/.config/myapp/rc.json"] })
-      yield* Effect.provide(xdgResolver.resolve, layer)
-      assert.deepStrictEqual(MutableRef.get(probed), ["/home/ada/.config/myapp/rc.json"])
+      const { probed, layer } = harness({ ...nothing, present: ["/srv/ada/.config/myapp/rc.json"] })
+      yield* xdgResolver.resolve.pipe(providedBy(layer))
+      assert.deepStrictEqual(MutableRef.get(probed), ["/srv/ada/.config/myapp/rc.json"])
     })
   )
 
   it.effect(
     "an unreadable candidate does not hide a readable one behind it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const found = yield* Effect.provide(
-        xdgResolver.resolve,
-        harness({ ...nothing, denied: ["/home/ada/.config/myapp/rc.json"], present: ["/etc/xdg/myapp/rc.json"] }).layer
+      const found = yield* xdgResolver.resolve.pipe(
+        providedBy(
+          harness({ ...nothing, denied: ["/srv/ada/.config/myapp/rc.json"], present: ["/etc/xdg/myapp/rc.json"] }).layer
+        )
       )
       assertSome(found, "/etc/xdg/myapp/rc.json")
     })
@@ -169,7 +162,8 @@ describe("XdgConfig.resolver", () => {
   it.effect(
     "is none when the file is nowhere on the search path",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      assertNone(yield* Effect.provide(xdgResolver.resolve, harness(nothing).layer))
+      const found = yield* xdgResolver.resolve.pipe(providedBy(harness(nothing).layer))
+      assertNone(found)
     })
   )
 })
@@ -178,12 +172,13 @@ describe("XdgConfig.nativeResolver", () => {
   it.effect(
     "probes the macOS Application Support directory",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const found = yield* Effect.provide(
-        nativeResolver.resolve,
-        harness({ ...nothing, present: ["/home/ada/Library/Application Support/myapp/rc.json"], platform: "darwin" })
-          .layer
+      const found = yield* nativeResolver.resolve.pipe(
+        providedBy(
+          harness({ ...nothing, present: ["/srv/ada/Library/Application Support/myapp/rc.json"], platform: "darwin" })
+            .layer
+        )
       )
-      assertSome(found, "/home/ada/Library/Application Support/myapp/rc.json")
+      assertSome(found, "/srv/ada/Library/Application Support/myapp/rc.json")
     })
   )
 
@@ -191,7 +186,8 @@ describe("XdgConfig.nativeResolver", () => {
     "returns none on linux without probing: XDG already owns ~/.config there",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const { probed, layer } = harness(nothing)
-      assertNone(yield* Effect.provide(nativeResolver.resolve, layer))
+      const found = yield* nativeResolver.resolve.pipe(providedBy(layer))
+      assertNone(found)
       assert.deepStrictEqual(MutableRef.get(probed), [])
     })
   )
@@ -199,17 +195,24 @@ describe("XdgConfig.nativeResolver", () => {
   it.effect(
     "absorbs an unreadable native config file into none, even though the denied file is present",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const found = yield* Effect.provide(
-        nativeResolver.resolve,
-        harness({ ...nothing, denied: ["/home/ada/Library/Application Support/myapp/rc.json"], platform: "darwin" })
-          .layer
+      const found = yield* nativeResolver.resolve.pipe(
+        providedBy(
+          harness({ ...nothing, denied: ["/srv/ada/Library/Application Support/myapp/rc.json"], platform: "darwin" })
+            .layer
+        )
       )
       assertNone(found)
     })
   )
 })
 
-class AppShape extends S.Opaque<AppShape, { readonly brand: unique symbol }>()(S.Struct({ port: S.Finite })) {}
+class AppShape extends S.Class<AppShape, { readonly brand: unique symbol }>("AppShape")({ port: S.Finite }) {}
+
+declare namespace AppShape {
+  interface Encoded {
+    readonly port: number
+  }
+}
 
 class AppConfig extends ConfigFile.Service<AppConfig, AppShape>()("test/AppConfig") {}
 
@@ -217,16 +220,14 @@ describe("XdgConfig.savePath", () => {
   it.effect(
     "joins the filename onto the app's config directory",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      assert.strictEqual(
-        yield* Effect.provide(XdgConfig.savePath("rc.json"), harness(nothing).layer),
-        "/home/ada/.config/myapp/rc.json"
-      )
+      const target = yield* XdgConfig.savePath("rc.json").pipe(providedBy(harness(nothing).layer))
+      assert.strictEqual(target, "/srv/ada/.config/myapp/rc.json")
     })
   )
 
   it.effect(
     "drops into ConfigFile's defaultPath, whose slot demands a never channel",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ConfigLoadError | ConfigSaveError> {
       const configLayer = ConfigFile.layer(AppConfig, {
         schema: AppShape,
         codec: JsonCodec,
@@ -236,22 +237,19 @@ describe("XdgConfig.savePath", () => {
       })
       const { layer } = harness({
         ...nothing,
-        present: ["/home/ada/.config/myapp/rc.json"],
-        files: { "/home/ada/.config/myapp/rc.json": `{"port":4242}` }
+        present: ["/srv/ada/.config/myapp/rc.json"],
+        files: { "/srv/ada/.config/myapp/rc.json": `{"port":4242}` }
       })
-      const saved = yield* Effect.provide(
-        Effect.gen(function* () {
-          const config = yield* AppConfig
-          const loaded = yield* config.load
-          assert.strictEqual(loaded.port, 4242)
-          const target = yield* config.save(AppShape.make({ port: 8080 }))
-          const volume = yield* MemoryFileSystem.Volume
-          assertSome(O.flatMap(volume.text(target), UnknownValue.FromJson.decodeOption), { port: 8080 })
-          return target
-        }),
-        Layer.provideMerge(configLayer, layer)
-      )
-      assert.strictEqual(saved, "/home/ada/.config/myapp/rc.json")
+      const saved = yield* Effect.gen(function* () {
+        const config = yield* AppConfig
+        const loaded = yield* config.load
+        assert.strictEqual(loaded.port, 4242)
+        const target = yield* config.save(AppShape.make({ port: 8080 }))
+        const volume = yield* MemoryFileSystem.Volume
+        assertSome(O.flatMap(volume.text(target), UnknownValue.FromJson.decodeOption), { port: 8080 })
+        return target
+      }).pipe(providedBy(Layer.provideMerge(configLayer, layer)))
+      assert.strictEqual(saved, "/srv/ada/.config/myapp/rc.json")
     })
   )
 })

@@ -21,8 +21,7 @@ import { ExtractionCandidate } from "./ExtractionModel.schema.ts"
 const ModelOutputCandidates = S.Array(ExtractionCandidate)
   .check(
     S.isMaxLength(MAX_EXTRACTION_CANDIDATES, {
-      description: "Checks that one language-model response stays within the bounded extraction-candidate limit.",
-      message: `Language model output must contain at most ${MAX_EXTRACTION_CANDIDATES} extraction candidates.`
+      description: "Checks that one language-model response stays within the bounded extraction-candidate limit."
     })
   )
   .pipe(
@@ -90,16 +89,14 @@ export const parseModelOutput: (text: string) => Effect.Effect<ReadonlyArray<Ext
     UnknownValue.FromJson.decodeEffect,
     Effect.mapError(() =>
       LangExtractError.fromReason("ModelOutputParseFailed", {
-        details: { cause: "json-parse-failed" },
-        message: "Language model output was not valid JSON."
+        details: { cause: "json-parse-failed" }
       })
     ),
     Effect.flatMap(ModelOutput.decodeUnknownEffect),
     Effect.catchTag("SchemaError", () =>
       Effect.fail(
         LangExtractError.fromReason("ModelOutputSchemaInvalid", {
-          details: { cause: "schema-decode-failed" },
-          message: "Language model output did not match the LangExtract response schema."
+          details: { cause: "schema-decode-failed" }
         })
       )
     ),

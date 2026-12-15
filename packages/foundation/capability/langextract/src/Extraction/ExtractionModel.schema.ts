@@ -24,12 +24,10 @@ import {
 const nonBlankBounded = (noun: string) =>
   S.NonEmptyString.check(
     S.isPattern(/\S/u, {
-      description: `Checks that an extraction candidate ${noun} contains at least one non-whitespace character.`,
-      message: `Extraction candidate ${noun} cannot be blank.`
+      description: `Checks that an extraction candidate ${noun} contains at least one non-whitespace character.`
     }),
     S.isMaxLength(MAX_CANDIDATE_TEXT_LENGTH, {
-      description: `Checks that an extraction candidate ${noun} stays within the bounded model-output length.`,
-      message: `Extraction candidate ${noun} must be ${MAX_CANDIDATE_TEXT_LENGTH} characters or fewer.`
+      description: `Checks that an extraction candidate ${noun} stays within the bounded model-output length.`
     })
   )
 
@@ -156,8 +154,7 @@ export class ExtractionCandidate extends S.Opaque<ExtractionCandidate, { readonl
     attributes: S.Record(S.String, S.String).pipe(
       S.check(
         S.isMaxProperties(MAX_CANDIDATE_ATTRIBUTES, {
-          description: "Checks that one extraction candidate stays within the bounded attribute count.",
-          message: `Extraction candidate attributes must have at most ${MAX_CANDIDATE_ATTRIBUTES} entries.`
+          description: "Checks that one extraction candidate stays within the bounded attribute count."
         })
       ),
       S.annotateKey({ description: "The attribute values the model gave, when it gave any." }),
@@ -535,7 +532,7 @@ export class LangExtractRequest extends S.Opaque<LangExtractRequest, { readonly 
     examples: S.Array(ExtractionExample).pipe(
       S.check(
         S.isMaxLength(MAX_REQUEST_EXAMPLES, {
-          message: `LangExtract request must include at most ${MAX_REQUEST_EXAMPLES} examples.`
+          description: "Checks that one request stays within the bounded few-shot example count."
         })
       ),
       S.annotateKey({ description: "The few-shot examples the prompt shows the model." }),
@@ -550,7 +547,7 @@ export class LangExtractRequest extends S.Opaque<LangExtractRequest, { readonly 
     targets: S.NonEmptyArray(ExtractionTarget),
     text: S.String.check(
       S.isMaxLength(MAX_REQUEST_TEXT_LENGTH, {
-        message: `LangExtract request text must be ${MAX_REQUEST_TEXT_LENGTH} characters or fewer.`
+        description: "Checks that the request text stays within the bounded source length."
       })
     )
   }).pipe(
@@ -570,7 +567,7 @@ export declare namespace LangExtractRequest {
     readonly source: SourceTextIdentity.Encoded
     readonly examples?: ReadonlyArray<ExtractionExample.Encoded>
     readonly options?: LangExtractOptions.Encoded
-    readonly targets: readonly [ExtractionTarget.Encoded, ...Array<ExtractionTarget.Encoded>]
+    readonly targets: readonly [ExtractionTarget.Encoded, ...ReadonlyArray<ExtractionTarget.Encoded>]
     readonly text: string
   }
 }

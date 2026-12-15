@@ -1,4 +1,4 @@
-import { describe, it, expect } from "@effect/vitest"
+import { describe, expect, it } from "@effect/vitest"
 import * as S from "effect/Schema"
 
 import { LangExtractError } from "@beep/langextract/Extraction/Extraction"

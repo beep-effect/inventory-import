@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 
 import { TermIri } from "@beep/rdf/Term"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { $I } from "../internal/identity.ts"
 
@@ -92,7 +93,8 @@ export const TargetAnnotation = S.TaggedUnion({
 }).pipe(
   $I.annotate("TargetAnnotation", {
     description: "What an extraction target's label annotates: a Mention class or a typed relation."
-  })
+  }),
+  withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
 )
 
 export type TargetAnnotation = typeof TargetAnnotation.Type

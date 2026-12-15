@@ -308,17 +308,11 @@ const minimalFoldTransitions = (step: {
   return transitions
 }
 
-const enqueueMinimalFoldTransitions = (step: {
-  readonly pending: Array<MinimalFoldState>
+// Spends the budget one transition at a time and keeps the transitions it paid for, in order.
+const affordableTransitions = (step: {
   readonly transitions: ReadonlyArray<MinimalFoldState>
   readonly budget: MinimalFoldBudget
-}): boolean => {
-  for (const transition of step.transitions) {
-    if (!spendMinimalFoldTransition(step.budget)) return false
-    step.pending.push(transition)
-  }
-  return true
-}
+}): ReadonlyArray<MinimalFoldState> => A.takeWhile(step.transitions, () => spendMinimalFoldTransition(step.budget))
 
 interface MinimalFoldStartSearch {
   readonly exhausted: boolean
@@ -363,20 +357,29 @@ const findMinimalFoldAtStart = (search: MinimalFoldQuery & { readonly start: num
       sourceToken: A.get(normalizedSource.tokens, sourceIndex),
       allOptional
     })
-    if (!enqueueMinimalFoldTransitions({ pending, transitions, budget })) return { exhausted: true, matches }
+    const affordable = affordableTransitions({ transitions, budget })
+    pending.push(...affordable)
+    if (A.length(affordable) < A.length(transitions)) return { exhausted: true, matches }
   }
   return { exhausted: false, matches }
 }
 
+interface MinimalFoldMerge {
+  readonly ambiguous: boolean
+  readonly exhausted: boolean
+  readonly matches: ReadonlyArray<MatchedText>
+}
+
 const mergeMinimalFoldStartMatches = (merge: {
-  readonly matches: Array<MatchedText>
+  readonly matches: ReadonlyArray<MatchedText>
   readonly startSearch: MinimalFoldStartSearch
-}): Pick<MinimalFoldMatchSearch, "ambiguous" | "exhausted"> => {
-  for (const match of merge.startSearch.matches) {
-    merge.matches.push(match)
-    if (A.length(merge.matches) > 1) return { ambiguous: true, exhausted: false }
-  }
-  return { ambiguous: false, exhausted: merge.startSearch.exhausted }
+}): MinimalFoldMerge => {
+  const matches = A.isReadonlyArrayEmpty(merge.startSearch.matches)
+    ? merge.matches
+    : A.appendAll(merge.matches, merge.startSearch.matches)
+  return A.length(matches) > 1
+    ? { ambiguous: true, exhausted: false, matches }
+    : { ambiguous: false, exhausted: merge.startSearch.exhausted, matches }
 }
 
 const findMinimalFold = (search: {
@@ -395,14 +398,18 @@ const findMinimalFold = (search: {
     allOptional,
     budget: search.budget
   }
-  const matches: Array<MatchedText> = []
+  const matches = MutableRef.make<ReadonlyArray<MatchedText>>([])
   const sourceLength = A.length(search.normalizedSource.tokens)
   for (let start = 0; start < sourceLength; start = Num.increment(start)) {
-    const merged = mergeMinimalFoldStartMatches({ matches, startSearch: findMinimalFoldAtStart({ ...query, start }) })
+    const merged = mergeMinimalFoldStartMatches({
+      matches: MutableRef.get(matches),
+      startSearch: findMinimalFoldAtStart({ ...query, start })
+    })
     if (merged.exhausted) return { ...noMatch, exhausted: true }
     if (merged.ambiguous) return { ambiguous: true, exhausted: false, match: O.none() }
+    MutableRef.set(matches, merged.matches)
   }
-  return { ambiguous: false, exhausted: false, match: A.head(matches) }
+  return { ambiguous: false, exhausted: false, match: A.head(MutableRef.get(matches)) }
 }
 
 const toCodePoints = A.fromIterable<string>
@@ -543,8 +550,11 @@ const alignPreparedCandidate = (alignment: {
  */
 export const alignCandidate: {
   /**
-   * Data-last: the source first, giving a function over the candidate, so a batch maps as
-   * `A.map(candidates, alignCandidate(source))`.
+   * Data-last: the source first, giving a function over the candidate.
+   *
+   * **Details**
+   *
+   * A batch maps as `A.map(candidates, alignCandidate(source))`.
    *
    * **Example** (Align a candidate in a pipe)
    *

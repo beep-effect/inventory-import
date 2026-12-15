@@ -82,7 +82,7 @@ const packagesUnder: {
   (found: Closure, prefix: string): ReadonlyArray<string>
   (prefix: string): (found: Closure) => ReadonlyArray<string>
 } = dual(2, (found: Closure, prefix: string): ReadonlyArray<string> =>
-  A.filter(A.fromIterable(found.packages), Str.startsWith(prefix))
+  found.packages.pipe(A.fromIterable, A.filter(Str.startsWith(prefix)))
 )
 
 describe("@beep/xdg import closure walker", () => {
@@ -98,7 +98,7 @@ describe("@beep/xdg import closure walker", () => {
 
   it.effect("records a resolved edge that names no src module", () =>
     Effect.sync(() => {
-      assertTrue(HashSet.has(closure("missing.ts").missing, "missing.ts"))
+      assertTrue(closure("missing.ts").missing.pipe(HashSet.has("missing.ts")))
     })
   )
 })
@@ -110,8 +110,8 @@ describe("@beep/xdg import closure", () => {
       assertTrue(A.contains(modules, "XdgBase.schema.ts"))
       for (const module of modules) {
         const found = closure(module)
-        assertTrue(HashSet.isEmpty(found.missing))
-        assertFalse(HashSet.has(found.modules, "XdgConfig.data.ts"))
+        assertTrue(found.missing.pipe(HashSet.isEmpty))
+        assertFalse(found.modules.pipe(HashSet.has("XdgConfig.data.ts")))
         assert.deepStrictEqual(packagesUnder(found, "@beep/config-file"), [])
         assert.deepStrictEqual(packagesUnder(found, "@beep/walker"), [])
       }
@@ -121,8 +121,8 @@ describe("@beep/xdg import closure", () => {
   it.effect("XdgConfig is where walker enters, and it imports config-file for types only", () =>
     Effect.sync(() => {
       const found = closure("XdgConfig.data.ts")
-      assertTrue(HashSet.isEmpty(found.missing))
-      assertTrue(HashSet.has(found.packages, "@beep/walker/Walker"))
+      assertTrue(found.missing.pipe(HashSet.isEmpty))
+      assertTrue(found.packages.pipe(HashSet.has("@beep/walker/Walker")))
       assert.deepStrictEqual(packagesUnder(found, "@beep/config-file"), [])
     })
   )

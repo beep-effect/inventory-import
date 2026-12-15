@@ -17,7 +17,7 @@ import { Walker } from "@beep/walker/Walker"
 
 import { AppDirs } from "./AppDirs.ts"
 import { NativeDirs } from "./NativeDirs.schema.ts"
-import { currentPlatform, Xdg } from "./Xdg.ts"
+import { Xdg, currentPlatform } from "./Xdg.ts"
 
 const resolver = (options: {
   readonly filename: string

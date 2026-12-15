@@ -19,8 +19,13 @@ import { UnitInterval } from "@beep/schema/UnitInterval"
 import { TextAnchor } from "@beep/text/TextAnchor"
 import { getSomesStruct } from "@beep/utils/Option"
 
-import type { LangExtractOptions, LangExtractRequest } from "../Extraction/ExtractionModel.schema.ts"
-import { AlignmentStatus, ExtractionCandidate, GroundedExtraction } from "../Extraction/ExtractionModel.schema.ts"
+import type { LangExtractRequest } from "../Extraction/ExtractionModel.schema.ts"
+import {
+  AlignmentStatus,
+  ExtractionCandidate,
+  GroundedExtraction,
+  LangExtractOptions
+} from "../Extraction/ExtractionModel.schema.ts"
 import { $I } from "../internal/identity.ts"
 import { alignCandidate, alignCandidates } from "./AlignmentBehavior.ts"
 import { DEFAULT_FUZZY_THRESHOLD, DEFAULT_MAX_EXTRACTIONS } from "./AlignmentConfig.schema.ts"
@@ -268,7 +273,7 @@ export class AlignmentSource extends S.Opaque<AlignmentSource, { readonly brand:
    * @category constructors
    */
   static readonly fromRequest = (request: LangExtractRequest): AlignmentSource =>
-    AlignmentSource.fromOptions(request.text, request.options)
+    AlignmentSource.fromOptions(request.text, LangExtractOptions.make(request.options))
 }
 
 export declare namespace AlignmentSource {
@@ -416,6 +421,10 @@ export declare namespace MatchedTextFromScored {
 /**
  * Bidirectional codec between matched text and one alignment tier.
  *
+ * **Details**
+ *
+ * The codec it returns has no name of its own: a caller that keeps one names it in its own declaration.
+ *
  * **Example** (Tag a matched slice)
  *
  * ```ts
@@ -436,9 +445,6 @@ export const AlignedMatchFromMatchedText = (status: AlignedStatus) =>
         S.Natural.make(start),
         text
       ])
-    }),
-    $I.annotate("AlignedMatchFromMatchedText", {
-      description: `Bidirectional codec between matched text and the ${status} alignment tier.`
     }),
     withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
   )
@@ -526,13 +532,13 @@ export declare namespace GroundedExtractionFromCandidate {
  * const program = GroundedExtractionsFromCandidates.decodeEffect([{ label: "person", text: "Ada Lovelace" }]).pipe(
  *   Effect.provideService(CurrentAlignmentSource, AlignmentSource.make({ sourceText: "Ada Lovelace wrote notes." }))
  * )
- * A.length(Effect.runSync(program)) // => 1
+ * program.pipe(Effect.runSync, A.length) // => 1
  * ```
  *
  * @category models
  */
 export const GroundedExtractionsFromCandidates = S.Array(ExtractionCandidate).pipe(
-  S.decodeTo(S.Array(S.toType(GroundedExtraction)), {
+  S.decodeTo(GroundedExtraction.pipe(S.toType, S.Array), {
     decode: SchemaGetter.transformEffect((candidates: ReadonlyArray<ExtractionCandidate>) =>
       CurrentAlignmentSource.useSync((source) => alignCandidates(candidates, source))
     ),

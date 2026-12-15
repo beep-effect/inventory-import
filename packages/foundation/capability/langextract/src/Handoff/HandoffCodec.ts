@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
@@ -18,7 +19,7 @@ import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { $I } from "../internal/identity.ts"
 import type { ExtractionReading } from "./HandoffModel.schema.ts"
-import { ExtractionHandoff, extractionDocumentCodec, HandoffRefused } from "./HandoffModel.schema.ts"
+import { ExtractionHandoff, HandoffRefused, extractionDocumentCodec } from "./HandoffModel.schema.ts"
 
 class HandoffEnvelope extends S.Opaque<HandoffEnvelope, { readonly brand: unique symbol }>()(
   S.Struct({ document: S.Unknown, readings: S.Array(S.Tuple([S.String, S.Unknown])) }).pipe(
@@ -55,9 +56,14 @@ export interface ExtractionHandoffWire extends Omit<ExtractionHandoff.Encoded, "
  * ```ts
  * import * as Digest from "effect/crypto/Digest"
  * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
  * import { decodeExtractionHandoff } from "@beep/langextract/Handoff/HandoffCodec"
  *
- * const readWire = (input: unknown) => decodeExtractionHandoff(input).pipe(Effect.provide(Digest.layerWebCrypto))
+ * const readWire = (input: unknown) =>
+ *   Layer.build(Digest.layerWebCrypto).pipe(
+ *     Effect.flatMap((context) => decodeExtractionHandoff(input).pipe(Effect.provideContext(context))),
+ *     Effect.scoped
+ *   )
  * typeof readWire // => "function"
  * ```
  *

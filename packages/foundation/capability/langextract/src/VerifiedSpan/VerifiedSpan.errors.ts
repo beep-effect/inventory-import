@@ -22,7 +22,7 @@ import { $I } from "../internal/identity.ts"
  * VerifiedSpanErrorReason.is.Ambiguous("Ambiguous") // => true
  * ```
  *
- * @category errors
+ * @category models
  */
 export const VerifiedSpanErrorReason = LiteralKit([
   "AbsentText",

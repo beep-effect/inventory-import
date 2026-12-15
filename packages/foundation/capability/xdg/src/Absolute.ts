@@ -39,8 +39,8 @@ const win32Absolute = /^(?:[A-Za-z]:[\\/]|[\\/]{2})/
  * ```ts
  * import { isAbsolutePosix } from "@beep/xdg/Absolute"
  *
- * isAbsolutePosix("/home/ada") // => true
- * isAbsolutePosix(" /home/ada") // => false
+ * isAbsolutePosix("/srv/ada") // => true
+ * isAbsolutePosix(" /srv/ada") // => false
  * ```
  *
  * @category predicates
@@ -85,7 +85,7 @@ export const isAbsoluteWin32 = (value: string): boolean => win32Absolute.test(va
  * ```ts
  * import { absolutePathPattern } from "@beep/xdg/Absolute"
  *
- * absolutePathPattern.test("/home/ada") // => true
+ * absolutePathPattern.test("/srv/ada") // => true
  * absolutePathPattern.test("D:/data") // => true
  * absolutePathPattern.test("relative") // => false
  * ```
@@ -148,7 +148,7 @@ export declare namespace AbsolutePosixPath {
  * ```ts
  * import { AbsolutePath } from "@beep/xdg/Absolute"
  *
- * AbsolutePath.is("/home/ada") // => true
+ * AbsolutePath.is("/srv/ada") // => true
  * AbsolutePath.is("\\\\server\\share") // => true
  * AbsolutePath.is("relative") // => false
  * ```

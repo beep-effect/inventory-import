@@ -9,6 +9,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -17,22 +18,24 @@ import type { XdgShape } from "@beep/xdg/Xdg"
 import { Xdg, XdgEnvError, XdgPaths, XdgPlatform } from "@beep/xdg/Xdg"
 
 import { fcRuns } from "./support/fcRuns.ts"
+import { providedBy } from "./support/layers.ts"
 import { roundTrips } from "./support/roundTrips.ts"
 
 const parse = Effect.fnUntraced(function* (text: string): Effect.fn.Return<XdgShape, XdgEnvError> {
-  return yield* Effect.provide(
-    Xdg,
-    Xdg.layer.pipe(
-      Layer.provide(
-        ConfigProvider.layer(
-          ConfigProvider.fromUnknown({ HOME: "/home/test", XDG_CONFIG_DIRS: text, XDG_DATA_DIRS: text })
+  return yield* Xdg.useSync(identity).pipe(
+    providedBy(
+      Xdg.layer.pipe(
+        Layer.provide(
+          ConfigProvider.layer(
+            ConfigProvider.fromUnknown({ HOME: "/srv/test", XDG_CONFIG_DIRS: text, XDG_DATA_DIRS: text })
+          )
         )
       )
     )
   )
 })
 
-const Parts = Arbitrary.schema(S.Array(S.Struct({ absolute: S.Boolean, body: S.String })))
+const Parts = S.Struct({ absolute: S.Boolean, body: S.String }).pipe(S.Array, Arbitrary.schema)
 
 describe("Xdg schema laws", () => {
   roundTrips({ name: "XdgPlatform", schema: XdgPlatform })

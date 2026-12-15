@@ -24,7 +24,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 import { AbsolutePath } from "./Absolute.ts"
 import { NativeDirs } from "./NativeDirs.schema.ts"
 import type { XdgPlatform, XdgShape } from "./Xdg.ts"
-import { currentPlatform, Xdg } from "./Xdg.ts"
+import { Xdg, currentPlatform } from "./Xdg.ts"
 import { $I } from "./internal/identity.ts"
 
 const quoted = (text: string): string =>
@@ -518,9 +518,9 @@ const resolveAll = (input: {
     data,
     cache: forKind("cache"),
     state: forKind("state"),
-    runtime: O.orElse(
-      O.flatMap(overrides, (dirs) => O.fromUndefinedOr(dirs.runtime)),
-      () => O.map(paths.runtimeDir, (dir) => path.join(dir, namespace))
+    runtime: overrides.pipe(
+      O.flatMap((dirs) => O.fromUndefinedOr(dirs.runtime)),
+      O.orElse(() => O.map(paths.runtimeDir, (dir) => path.join(dir, namespace)))
     ),
     configSearchPath: searchPath({ own: config, systemDirs: paths.configDirs, namespace, path }),
     dataSearchPath: searchPath({ own: data, systemDirs: paths.dataDirs, namespace, path })
@@ -616,11 +616,11 @@ export interface AppDirsShape {
  * import { AppDirs } from "@beep/xdg/AppDirs"
  * import { Xdg, XdgPaths } from "@beep/xdg/Xdg"
  *
- * const xdg = Xdg.layerFrom(XdgPaths.make({ home: "/home/ada", configDirs: ["/etc/xdg"], dataDirs: [] }))
+ * const xdg = Xdg.layerFrom(XdgPaths.make({ home: "/srv/ada", configDirs: ["/etc/xdg"], dataDirs: [] }))
  * const live = AppDirs.layer({ namespace: "myapp" }).pipe(
  *   Layer.provide(Layer.mergeAll(xdg, FileSystem.layerNoop({}), Path.layer))
  * )
- * Effect.runSync(Effect.map(AppDirs, (appDirs) => appDirs.dirs.configSearchPath).pipe(Effect.provide(live))) // => ["/home/ada/.myapp", "/etc/xdg/myapp"]
+ * AppDirs.pipe(Effect.map((appDirs) => appDirs.dirs.configSearchPath), Effect.provide(live), Effect.runSync) // => ["/srv/ada/.myapp", "/etc/xdg/myapp"]
  * ```
  *
  * @category services
@@ -654,12 +654,12 @@ export class AppDirs extends Context.Service<AppDirs, AppDirsShape>()($I.id("App
     return Layer.effect(
       AppDirs,
       Effect.gen(function* () {
-        yield* O.match(
-          O.orElse(badNamespace(options.namespace), () => badOverride(O.fromUndefinedOr(options.dirs))),
-          {
+        yield* badNamespace(options.namespace).pipe(
+          O.orElse(() => badOverride(O.fromUndefinedOr(options.dirs))),
+          O.match({
             onNone: () => Effect.void,
             onSome: (invalid) => Effect.die(invalid)
-          }
+          })
         )
 
         const paths = yield* Xdg

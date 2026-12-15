@@ -59,7 +59,7 @@ export declare namespace XdgBaseKind {
  *
  * import { XdgBaseEnv } from "@beep/xdg/XdgBase"
  *
- * XdgBaseEnv.make({ home: O.some("/home/ada") }).value // => O.none()
+ * XdgBaseEnv.make({ home: O.some("/srv/ada") }).value // => O.none()
  * ```
  *
  * @category models
@@ -131,11 +131,41 @@ const underHome: {
 const absolute = O.filter(isAbsolutePosix)
 
 const resolve: {
+  /**
+   * Data-first: the kind and its environment in one call.
+   *
+   * **Example** (Resolve the config directory directly)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   *
+   * import { XdgBase, XdgBaseEnv } from "@beep/xdg/XdgBase"
+   *
+   * XdgBase.resolve("Config", XdgBaseEnv.make({ home: O.some("/srv/ada"), value: O.none() })) // => O.some("/srv/ada/.config")
+   * ```
+   */
   (kind: XdgBaseKind, env: XdgBaseEnv): O.Option<string>
+  /**
+   * Data-last: the environment first, giving a function over the kind.
+   *
+   * **Example** (Resolve the cache directory from one environment)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   *
+   * import { XdgBase, XdgBaseEnv } from "@beep/xdg/XdgBase"
+   *
+   * const inHome = XdgBase.resolve(XdgBaseEnv.make({ home: O.some("/srv/ada"), value: O.none() }))
+   * inHome("Cache") // => O.some("/srv/ada/.cache")
+   * ```
+   */
   (env: XdgBaseEnv): (kind: XdgBaseKind) => O.Option<string>
 } = dual(2, (kind: XdgBaseKind, env: XdgBaseEnv): O.Option<string> =>
-  O.orElse(absolute(env.value), () =>
-    O.flatMap(defaultUnderHome(kind), (suffix) => O.map(absolute(env.home), underHome(suffix)))
+  env.value.pipe(
+    absolute,
+    O.orElse(() =>
+      defaultUnderHome(kind).pipe(O.flatMap((suffix) => env.home.pipe(absolute, O.map(underHome(suffix)))))
+    )
   )
 )
 
@@ -190,7 +220,7 @@ const require = (kind: XdgBaseKind): Config.Config<string> =>
  *
  * import { XdgBase, XdgBaseEnv } from "@beep/xdg/XdgBase"
  *
- * XdgBase.resolve("State", XdgBaseEnv.make({ home: O.some("/home/ada"), value: O.some("relative/state") })) // => O.some("/home/ada/.local/state")
+ * XdgBase.resolve("State", XdgBaseEnv.make({ home: O.some("/srv/ada"), value: O.some("relative/state") })) // => O.some("/srv/ada/.local/state")
  * ```
  *
  * @category getters
@@ -227,10 +257,11 @@ export abstract class XdgBase {
    * ```ts
    * import * as O from "effect/Option"
    *
-   * import { XdgBase } from "@beep/xdg/XdgBase"
+   * import { XdgBase, XdgBaseEnv } from "@beep/xdg/XdgBase"
    *
-   * XdgBase.resolve("Config", { home: O.some("/home/ada"), value: O.none() }) // => O.some("/home/ada/.config")
-   * XdgBase.resolve("Runtime", { home: O.some("/home/ada"), value: O.none() }) // => O.none()
+   * const env = XdgBaseEnv.make({ home: O.some("/srv/ada"), value: O.none() })
+   * XdgBase.resolve("Config", env) // => O.some("/srv/ada/.config")
+   * XdgBase.resolve("Runtime", env) // => O.none()
    * ```
    *
    * @category getters
@@ -255,8 +286,8 @@ export abstract class XdgBase {
    *
    * import { XdgBase } from "@beep/xdg/XdgBase"
    *
-   * const provider = ConfigProvider.fromUnknown({ HOME: "/home/ada" })
-   * Effect.runSync(XdgBase.dir("Data").parse(provider)) // => O.some("/home/ada/.local/share")
+   * const provider = ConfigProvider.fromUnknown({ HOME: "/srv/ada" })
+   * Effect.runSync(XdgBase.dir("Data").parse(provider)) // => O.some("/srv/ada/.local/share")
    * ```
    *
    * @category constructors

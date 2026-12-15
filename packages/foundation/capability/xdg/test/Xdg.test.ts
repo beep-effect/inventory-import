@@ -23,12 +23,16 @@ import { UnknownValue } from "@beep/schema/Wire"
 import { Xdg, XdgEnvError, XdgPaths, XdgPlatform } from "@beep/xdg/Xdg"
 
 import { FixtureFailure } from "./support/causes.ts"
+import { providedBy } from "./support/layers.ts"
 
 const quoted = (text: string): string =>
   Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(text), identity)
 
 const env = (vars: Readonly<Record<string, string>>): Layer.Layer<Xdg, XdgEnvError> =>
   Layer.provide(Xdg.layer, ConfigProvider.layer(ConfigProvider.fromUnknown(vars)))
+
+const built = (vars: Readonly<Record<string, string>>): Effect.Effect<void, XdgEnvError> =>
+  Layer.build(env(vars)).pipe(Effect.asVoid, Effect.scoped)
 
 describe("Xdg", () => {
   describe("layer", () => {
@@ -37,22 +41,22 @@ describe("Xdg", () => {
       Effect.fnUntraced(
         function* (): Effect.fn.Return<void, never, Xdg> {
           const paths = yield* Xdg
-          assert.strictEqual(paths.home, "/home/ada")
-          assertSome(paths.configHome, "/home/ada/.config")
-          assertSome(paths.dataHome, "/home/ada/.local/share")
-          assertSome(paths.cacheHome, "/home/ada/.cache")
-          assertSome(paths.stateHome, "/home/ada/.local/state")
+          assert.strictEqual(paths.home, "/srv/ada")
+          assertSome(paths.configHome, "/srv/ada/.config")
+          assertSome(paths.dataHome, "/srv/ada/.local/share")
+          assertSome(paths.cacheHome, "/srv/ada/.cache")
+          assertSome(paths.stateHome, "/srv/ada/.local/state")
           assertSome(paths.runtimeDir, "/run/user/1000")
           assertSome(paths.appData, "C:\\Users\\ada\\AppData\\Roaming")
           assertSome(paths.localAppData, "C:\\Users\\ada\\AppData\\Local")
         },
-        Effect.provide(
+        providedBy(
           env({
-            HOME: "/home/ada",
-            XDG_CONFIG_HOME: "/home/ada/.config",
-            XDG_DATA_HOME: "/home/ada/.local/share",
-            XDG_CACHE_HOME: "/home/ada/.cache",
-            XDG_STATE_HOME: "/home/ada/.local/state",
+            HOME: "/srv/ada",
+            XDG_CONFIG_HOME: "/srv/ada/.config",
+            XDG_DATA_HOME: "/srv/ada/.local/share",
+            XDG_CACHE_HOME: "/srv/ada/.cache",
+            XDG_STATE_HOME: "/srv/ada/.local/state",
             XDG_RUNTIME_DIR: "/run/user/1000",
             APPDATA: "C:\\Users\\ada\\AppData\\Roaming",
             LOCALAPPDATA: "C:\\Users\\ada\\AppData\\Local"
@@ -69,14 +73,14 @@ describe("Xdg", () => {
           assertNone(paths.configHome)
           assertNone(paths.runtimeDir)
         },
-        Effect.provide(env({ HOME: "/home/ada" }))
+        providedBy(env({ HOME: "/srv/ada" }))
       )
     )
 
     it.effect(
       "fails with XdgEnvError, not a raw ConfigError, when HOME is unset",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-        const error = yield* Effect.flip(Effect.provide(Effect.void, env({})))
+        const error = yield* built({}).pipe(Effect.flip, Effect.orDie)
         assert.instanceOf(error, XdgEnvError)
         assert.strictEqual(error.variable, "HOME")
         assert.include(error.message, "HOME")
@@ -84,11 +88,11 @@ describe("Xdg", () => {
       })
     )
 
-    for (const home of ["relative/home", "./home", " /home/ada", "~/ada", "C:relative"]) {
+    for (const home of ["relative/home", "./home", " /srv/ada", "~/ada", "C:relative"]) {
       it.effect(
         `rejects a relative HOME ${quoted(home)} with XdgEnvError`,
         Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-          const error = yield* Effect.flip(Effect.provide(Effect.void, env({ HOME: home })))
+          const error = yield* built({ HOME: home }).pipe(Effect.flip, Effect.orDie)
           assert.instanceOf(error, XdgEnvError)
           assert.strictEqual(error.variable, "HOME")
           assert.strictEqual(error.message, "The HOME environment variable is not set to an absolute path")
@@ -97,7 +101,7 @@ describe("Xdg", () => {
       )
     }
 
-    for (const home of ["/home/ada", "C:\\Users\\ada", "D:/Users/ada", "\\\\server\\home"]) {
+    for (const home of ["/srv/ada", "C:\\Users\\ada", "D:/Profiles/ada", "\\\\server\\home"]) {
       it.effect(
         `keeps an absolute HOME ${quoted(home)} verbatim`,
         Effect.fnUntraced(
@@ -105,7 +109,7 @@ describe("Xdg", () => {
             const paths = yield* Xdg
             assert.strictEqual(paths.home, home)
           },
-          Effect.provide(env({ HOME: home }))
+          providedBy(env({ HOME: home }))
         )
       )
     }
@@ -113,7 +117,7 @@ describe("Xdg", () => {
     it.effect(
       "HOME being unset is a typed failure, never a defect",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-        const cause = yield* Effect.flip(Effect.sandbox(Effect.provide(Effect.void, env({}))))
+        const cause = yield* built({}).pipe(Effect.sandbox, Effect.flip, Effect.orDie)
         assertTrue(A.some(cause.reasons, Cause.isFailReason))
         assertFalse(A.some(cause.reasons, Cause.isDieReason))
       })
@@ -138,7 +142,7 @@ describe("Xdg", () => {
               const paths = yield* Xdg
               assertNone(paths[field])
             },
-            Effect.provide(env({ HOME: "/home/ada", [variable]: value }))
+            providedBy(env({ HOME: "/srv/ada", [variable]: value }))
           )
         )
       }
@@ -147,15 +151,13 @@ describe("Xdg", () => {
     it.effect(
       "keeps a Windows APPDATA and LOCALAPPDATA only when they are absolute",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, XdgEnvError> {
-        const absolute = yield* Effect.provide(
-          Xdg,
-          env({ HOME: "/home/ada", APPDATA: "\\\\server\\share", LOCALAPPDATA: "D:/Local" })
+        const absolute = yield* Xdg.useSync(identity).pipe(
+          providedBy(env({ HOME: "/srv/ada", APPDATA: "\\\\server\\share", LOCALAPPDATA: "D:/Local" }))
         )
         assertSome(absolute.appData, "\\\\server\\share")
         assertSome(absolute.localAppData, "D:/Local")
-        const relative = yield* Effect.provide(
-          Xdg,
-          env({ HOME: "/home/ada", APPDATA: "AppData\\Roaming", LOCALAPPDATA: "/usr/local" })
+        const relative = yield* Xdg.useSync(identity).pipe(
+          providedBy(env({ HOME: "/srv/ada", APPDATA: "AppData\\Roaming", LOCALAPPDATA: "/usr/local" }))
         )
         assertNone(relative.appData)
         assertNone(relative.localAppData)
@@ -165,9 +167,8 @@ describe("Xdg", () => {
     it.effect(
       "drops relative search-path entries and defaults when none is left",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, XdgEnvError> {
-        const mixed = yield* Effect.provide(
-          Xdg,
-          env({ HOME: "/home/ada", XDG_CONFIG_DIRS: "/a:relative:/b", XDG_DATA_DIRS: "share: /x" })
+        const mixed = yield* Xdg.useSync(identity).pipe(
+          providedBy(env({ HOME: "/srv/ada", XDG_CONFIG_DIRS: "/a:relative:/b", XDG_DATA_DIRS: "share: /x" }))
         )
         assert.deepStrictEqual(mixed.configDirs, ["/a", "/b"])
         assert.deepStrictEqual(mixed.dataDirs, ["/usr/local/share", "/usr/share"])
@@ -194,7 +195,7 @@ describe("Xdg", () => {
             const paths = yield* Xdg
             assertNone(paths[field])
           },
-          Effect.provide(env({ HOME: "/home/ada", [variable]: "" }))
+          providedBy(env({ HOME: "/srv/ada", [variable]: "" }))
         )
       )
     }
@@ -202,7 +203,7 @@ describe("Xdg", () => {
     it.effect(
       "an empty HOME is a typed XdgEnvError, never a defect",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-        const cause = yield* Effect.flip(Effect.sandbox(Effect.provide(Effect.void, env({ HOME: "" }))))
+        const cause = yield* built({ HOME: "" }).pipe(Effect.sandbox, Effect.flip, Effect.orDie)
         assertFalse(A.some(cause.reasons, Cause.isDieReason))
         const failure = A.findFirst(cause.reasons, Cause.isFailReason)
         assertSome(
@@ -213,7 +214,7 @@ describe("Xdg", () => {
           O.map(failure, (reason) => reason.error.message),
           "The HOME environment variable is not set to an absolute path"
         )
-        assertTrue(O.exists(failure, (reason) => reason.error.cause instanceof Config.ConfigError))
+        assertTrue(failure.pipe(O.exists((reason) => reason.error.cause instanceof Config.ConfigError)))
       })
     )
   })
@@ -251,7 +252,7 @@ describe("Xdg", () => {
   it.effect(
     "preserves the XdgEnvError cause stack across encoding and decoding",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const cause = new FixtureFailure({ detail: "missing HOME" })
+      const cause = FixtureFailure.make({ detail: "missing HOME" })
       const error = XdgEnvError.make({ variable: "HOME", cause })
       assert.strictEqual(error.cause, cause)
       const encoded = yield* XdgEnvError.encodeEffect(error)
@@ -275,8 +276,8 @@ describe("Xdg", () => {
           assert.deepStrictEqual(paths.configDirs, ["/etc/xdg", "/opt/xdg"])
           assert.deepStrictEqual(paths.dataDirs, ["/opt/share", "/usr/share"])
         },
-        Effect.provide(
-          env({ HOME: "/home/ada", XDG_CONFIG_DIRS: "/etc/xdg:/opt/xdg", XDG_DATA_DIRS: "/opt/share:/usr/share" })
+        providedBy(
+          env({ HOME: "/srv/ada", XDG_CONFIG_DIRS: "/etc/xdg:/opt/xdg", XDG_DATA_DIRS: "/opt/share:/usr/share" })
         )
       )
     )
@@ -289,7 +290,7 @@ describe("Xdg", () => {
           assert.deepStrictEqual(paths.configDirs, ["/etc/xdg"])
           assert.deepStrictEqual(paths.dataDirs, ["/usr/local/share", "/usr/share"])
         },
-        Effect.provide(env({ HOME: "/home/ada" }))
+        providedBy(env({ HOME: "/srv/ada" }))
       )
     )
 
@@ -300,7 +301,7 @@ describe("Xdg", () => {
           const paths = yield* Xdg
           assert.deepStrictEqual(paths.configDirs, ["/etc/xdg"])
         },
-        Effect.provide(env({ HOME: "/home/ada", XDG_CONFIG_DIRS: "" }))
+        providedBy(env({ HOME: "/srv/ada", XDG_CONFIG_DIRS: "" }))
       )
     )
 
@@ -311,7 +312,7 @@ describe("Xdg", () => {
           const paths = yield* Xdg
           assert.deepStrictEqual(paths.configDirs, ["/a", "/b"])
         },
-        Effect.provide(env({ HOME: "/home/ada", XDG_CONFIG_DIRS: "/a::/b:" }))
+        providedBy(env({ HOME: "/srv/ada", XDG_CONFIG_DIRS: "/a::/b:" }))
       )
     )
   })
@@ -326,7 +327,7 @@ describe("Xdg", () => {
           assertSome(paths.configHome, "")
           assertSome(paths.runtimeDir, "")
         },
-        Effect.provide(
+        providedBy(
           Xdg.layerFrom(
             XdgPaths.make({
               home: "",
@@ -348,7 +349,7 @@ describe("Xdg", () => {
           assert.strictEqual(paths.home, "/fixture")
           assert.deepStrictEqual(paths.configDirs, ["/etc/xdg"])
         },
-        Effect.provide(
+        providedBy(
           Xdg.layerFrom(XdgPaths.make({ home: "/fixture", configDirs: ["/etc/xdg"], dataDirs: ["/usr/share"] }))
         )
       )

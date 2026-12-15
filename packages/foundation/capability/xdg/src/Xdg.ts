@@ -187,7 +187,7 @@ export declare namespace XdgEnvError {
  *
  * import { XdgPaths } from "@beep/xdg/Xdg"
  *
- * const paths = XdgPaths.make({ home: "/home/ada", configDirs: ["/etc/xdg"], dataDirs: ["/usr/share"] })
+ * const paths = XdgPaths.make({ home: "/srv/ada", configDirs: ["/etc/xdg"], dataDirs: ["/usr/share"] })
  * paths.configDirs // => ["/etc/xdg"]
  * O.isNone(paths.configHome) // => true
  * ```
@@ -290,7 +290,7 @@ const readValid: {
   (variable: string, valid: P.Predicate<string>): Effect.Effect<O.Option<string>, XdgEnvError>
   (valid: P.Predicate<string>): (variable: string) => Effect.Effect<O.Option<string>, XdgEnvError>
 } = dual(2, (variable: string, valid: P.Predicate<string>): Effect.Effect<O.Option<string>, XdgEnvError> =>
-  asEnvError(Config.option(Config.String(variable)).pipe(Config.map(O.filter(valid))), variable)
+  Config.String(variable).pipe(Config.option, Config.map(O.filter(valid)), asEnvError(variable))
 )
 
 /**
@@ -342,8 +342,8 @@ export interface XdgShape {
  *
  * import { Xdg, XdgPaths } from "@beep/xdg/Xdg"
  *
- * const fixed = Xdg.layerFrom(XdgPaths.make({ home: "/home/test", configDirs: ["/etc/xdg"], dataDirs: [] }))
- * Effect.runSync(Effect.map(Xdg, (paths) => paths.home).pipe(Effect.provide(fixed))) // => "/home/test"
+ * const fixed = Xdg.layerFrom(XdgPaths.make({ home: "/srv/test", configDirs: ["/etc/xdg"], dataDirs: [] }))
+ * Xdg.pipe(Effect.map((paths) => paths.home), Effect.provide(fixed), Effect.runSync) // => "/srv/test"
  * ```
  *
  * @category services
@@ -384,9 +384,9 @@ export class Xdg extends Context.Service<Xdg, XdgShape>()($I.id("Xdg")) {
    *
    * import { Xdg } from "@beep/xdg/Xdg"
    *
-   * const provider = ConfigProvider.layer(ConfigProvider.fromUnknown({ HOME: "/home/ada", XDG_CONFIG_DIRS: "etc:share" }))
+   * const provider = ConfigProvider.layer(ConfigProvider.fromUnknown({ HOME: "/srv/ada", XDG_CONFIG_DIRS: "etc:share" }))
    * const live = Xdg.layer.pipe(Layer.provide(provider))
-   * Effect.runSync(Effect.map(Xdg, (paths) => paths.configDirs).pipe(Effect.provide(live))) // => ["/etc/xdg"]
+   * Xdg.pipe(Effect.map((paths) => paths.configDirs), Effect.provide(live), Effect.runSync) // => ["/etc/xdg"]
    * ```
    *
    * @category layers
@@ -402,14 +402,10 @@ export class Xdg extends Context.Service<Xdg, XdgShape>()($I.id("Xdg")) {
       const runtimeDir: XdgShape["runtimeDir"] = yield* readValid("XDG_RUNTIME_DIR", isAbsolutePosix)
       const appData: XdgShape["appData"] = yield* readValid("APPDATA", isAbsoluteWin32)
       const localAppData: XdgShape["localAppData"] = yield* readValid("LOCALAPPDATA", isAbsoluteWin32)
-      const configDirs: XdgShape["configDirs"] = splitDirs(
-        yield* readValid("XDG_CONFIG_DIRS", Str.isNonEmpty),
-        defaultConfigDirs
-      )
-      const dataDirs: XdgShape["dataDirs"] = splitDirs(
-        yield* readValid("XDG_DATA_DIRS", Str.isNonEmpty),
-        defaultDataDirs
-      )
+      const rawConfigDirs = yield* readValid("XDG_CONFIG_DIRS", Str.isNonEmpty)
+      const rawDataDirs = yield* readValid("XDG_DATA_DIRS", Str.isNonEmpty)
+      const configDirs: XdgShape["configDirs"] = splitDirs(rawConfigDirs, defaultConfigDirs)
+      const dataDirs: XdgShape["dataDirs"] = splitDirs(rawDataDirs, defaultDataDirs)
       return Xdg.of({
         home,
         configHome,
@@ -440,8 +436,8 @@ export class Xdg extends Context.Service<Xdg, XdgShape>()($I.id("Xdg")) {
    *
    * import { Xdg, XdgPaths } from "@beep/xdg/Xdg"
    *
-   * const fixed = Xdg.layerFrom(XdgPaths.make({ home: "/home/test", configDirs: ["/etc/xdg"], dataDirs: [] }))
-   * Effect.runSync(Effect.map(Xdg, (paths) => paths.configDirs).pipe(Effect.provide(fixed))) // => ["/etc/xdg"]
+   * const fixed = Xdg.layerFrom(XdgPaths.make({ home: "/srv/test", configDirs: ["/etc/xdg"], dataDirs: [] }))
+   * Xdg.pipe(Effect.map((paths) => paths.configDirs), Effect.provide(fixed), Effect.runSync) // => ["/etc/xdg"]
    * ```
    *
    * @category layers

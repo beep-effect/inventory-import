@@ -31,7 +31,7 @@ export const sourceModules: Readonly<Record<string, string>> = R.fromEntries(
 )
 
 /**
- * The text of one fixture file under `test/fixtures/`, when it exists.
+ * The text of one fixture file, read by its name, when it exists.
  *
  * @category getters
  */

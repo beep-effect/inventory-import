@@ -24,10 +24,10 @@ import { $I } from "../internal/identity.ts"
  * import * as Layer from "effect/Layer"
  * import { LangExtractService } from "@beep/langextract/Service/ServiceService"
  *
- * const unavailable = Layer.succeed(
- *   LangExtractService,
- *   LangExtractService.of({ extract: () => Effect.die("No model configured") })
- * )
+ * const extract = Effect.fnUntraced(function* (): Effect.fn.Return<never> {
+ *   return yield* Effect.die("No model configured")
+ * })
+ * const unavailable = Layer.succeed(LangExtractService, LangExtractService.of({ extract }))
  * Layer.isLayer(unavailable) // => true
  * ```
  *
@@ -66,10 +66,10 @@ export interface LangExtractRemotePolicyShape {
  * import * as Layer from "effect/Layer"
  * import { LangExtractService } from "@beep/langextract/Service/ServiceService"
  *
- * const unavailable = Layer.succeed(
- *   LangExtractService,
- *   LangExtractService.of({ extract: () => Effect.die("No model configured") })
- * )
+ * const extract = Effect.fnUntraced(function* (): Effect.fn.Return<never> {
+ *   return yield* Effect.die("No model configured")
+ * })
+ * const unavailable = Layer.succeed(LangExtractService, LangExtractService.of({ extract }))
  * Layer.isLayer(unavailable) // => true
  * ```
  *

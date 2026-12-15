@@ -14,7 +14,7 @@ import { NativeDirs } from "@beep/xdg/NativeDirs"
 import type { XdgPlatform } from "@beep/xdg/Xdg"
 import { XdgPaths } from "@beep/xdg/Xdg"
 
-const plain = XdgPaths.make({ home: "/home/ada", configDirs: ["/etc/xdg"], dataDirs: ["/usr/share"] })
+const plain = XdgPaths.make({ home: "/srv/ada", configDirs: ["/etc/xdg"], dataDirs: ["/usr/share"] })
 
 const resolve = Effect.fnUntraced(function* (input: {
   readonly platform: XdgPlatform
@@ -29,13 +29,14 @@ describe("NativeDirs.resolve", () => {
     it.effect(
       "maps darwin onto Application Support and Caches; cache alone does not collapse",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
+        const resolved = yield* resolve({ platform: "darwin", paths: plain })
         assertSome(
-          yield* resolve({ platform: "darwin", paths: plain }),
+          resolved,
           NativeDirs.make({
-            config: "/home/ada/Library/Application Support/myapp",
-            data: "/home/ada/Library/Application Support/myapp",
-            state: "/home/ada/Library/Application Support/myapp",
-            cache: "/home/ada/Library/Caches/myapp"
+            config: "/srv/ada/Library/Application Support/myapp",
+            data: "/srv/ada/Library/Application Support/myapp",
+            state: "/srv/ada/Library/Application Support/myapp",
+            cache: "/srv/ada/Library/Caches/myapp"
           })
         )
       })
@@ -45,14 +46,15 @@ describe("NativeDirs.resolve", () => {
       "maps win32 onto APPDATA and LOCALAPPDATA when both are set",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
         const paths = XdgPaths.make({
-          home: "/home/ada",
+          home: "/srv/ada",
           appData: O.some("/R"),
           localAppData: O.some("/L"),
           configDirs: ["/etc/xdg"],
           dataDirs: ["/usr/share"]
         })
+        const resolved = yield* resolve({ platform: "win32", paths })
         assertSome(
-          yield* resolve({ platform: "win32", paths }),
+          resolved,
           NativeDirs.make({ config: "/R/myapp", data: "/R/myapp", cache: "/L/myapp/Cache", state: "/L/myapp" })
         )
       })
@@ -61,13 +63,14 @@ describe("NativeDirs.resolve", () => {
     it.effect(
       "falls back to AppData/Roaming and AppData/Local when neither variable is set",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
+        const resolved = yield* resolve({ platform: "win32", paths: plain })
         assertSome(
-          yield* resolve({ platform: "win32", paths: plain }),
+          resolved,
           NativeDirs.make({
-            config: "/home/ada/AppData/Roaming/myapp",
-            data: "/home/ada/AppData/Roaming/myapp",
-            cache: "/home/ada/AppData/Local/myapp/Cache",
-            state: "/home/ada/AppData/Local/myapp"
+            config: "/srv/ada/AppData/Roaming/myapp",
+            data: "/srv/ada/AppData/Roaming/myapp",
+            cache: "/srv/ada/AppData/Local/myapp/Cache",
+            state: "/srv/ada/AppData/Local/myapp"
           })
         )
       })
@@ -77,16 +80,17 @@ describe("NativeDirs.resolve", () => {
       "falls back per variable: LOCALAPPDATA alone does not switch off the roaming fallback",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
         const paths = XdgPaths.make({
-          home: "/home/ada",
+          home: "/srv/ada",
           localAppData: O.some("/L"),
           configDirs: ["/etc/xdg"],
           dataDirs: ["/usr/share"]
         })
+        const resolved = yield* resolve({ platform: "win32", paths })
         assertSome(
-          yield* resolve({ platform: "win32", paths }),
+          resolved,
           NativeDirs.make({
-            config: "/home/ada/AppData/Roaming/myapp",
-            data: "/home/ada/AppData/Roaming/myapp",
+            config: "/srv/ada/AppData/Roaming/myapp",
+            data: "/srv/ada/AppData/Roaming/myapp",
             cache: "/L/myapp/Cache",
             state: "/L/myapp"
           })
@@ -97,16 +101,20 @@ describe("NativeDirs.resolve", () => {
     it.effect(
       "has no native mapping on linux, where XDG is the native convention",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
-        assertNone(yield* resolve({ platform: "linux", paths: plain }))
+        const linux = yield* resolve({ platform: "linux", paths: plain })
+        assertNone(linux)
       })
     )
 
     it.effect(
       "has no native mapping on other unix platforms",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
-        assertNone(yield* resolve({ platform: "freebsd", paths: plain }))
-        assertNone(yield* resolve({ platform: "openbsd", paths: plain }))
-        assertNone(yield* resolve({ platform: "sunos", paths: plain }))
+        const freebsd = yield* resolve({ platform: "freebsd", paths: plain })
+        assertNone(freebsd)
+        const openbsd = yield* resolve({ platform: "openbsd", paths: plain })
+        assertNone(openbsd)
+        const sunos = yield* resolve({ platform: "sunos", paths: plain })
+        assertNone(sunos)
       })
     )
   })

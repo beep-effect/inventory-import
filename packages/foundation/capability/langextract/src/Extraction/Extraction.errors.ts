@@ -25,7 +25,7 @@ import { $I } from "../internal/identity.ts"
  * LangExtractErrorReason.is.ModelOutputParseFailed("ModelOutputParseFailed") // => true
  * ```
  *
- * @category errors
+ * @category models
  */
 export const LangExtractErrorReason = LiteralKit([
   "RemotePolicyDenied",

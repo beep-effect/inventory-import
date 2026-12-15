@@ -1,9 +1,10 @@
-import { describe, it, expect } from "@effect/vitest"
+import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -15,6 +16,9 @@ import {
   GroundedExtraction,
   LangExtractRequest
 } from "@beep/langextract/Extraction/ExtractionModel"
+import { TargetAnnotation } from "@beep/langextract/Target/TargetModel"
+import { TermIri } from "@beep/rdf/Term"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import { UnitInterval } from "@beep/schema/UnitInterval"
 import { TextAnchor } from "@beep/text/TextAnchor"
 
@@ -27,10 +31,15 @@ const decodeLangExtractRequest = S.decodeEffect(LangExtractRequest)
 const decodeUnknownGroundedExtraction = S.decodeUnknownEffect(GroundedExtraction)
 const decodeUnknownLangExtractRequest = S.decodeUnknownEffect(LangExtractRequest)
 
-const ExtractionCandidates = S.Array(ExtractionCandidate)
+const ExtractionCandidates = S.Array(ExtractionCandidate).pipe(
+  withStatics((schema) => ({
+    equivalence: S.toEquivalence(schema),
+    FromJson: S.fromJsonString(schema).pipe(
+      withStatics((json) => ({ encodeUnknownEffect: S.encodeUnknownEffect(json) }))
+    )
+  }))
+)
 const ExtractionCandidatesArbitrary = Arbitrary.schema(ExtractionCandidates)
-const ExtractionCandidatesEquivalence = S.toEquivalence(ExtractionCandidates)
-const encodeCandidateArrayJson = S.encodeUnknownEffect(S.fromJsonString(ExtractionCandidates))
 const encodeCandidateEnvelopeJson = S.encodeUnknownEffect(
   S.fromJsonString(S.Struct({ extractions: ExtractionCandidates }))
 )
@@ -75,13 +84,13 @@ describe("parseModelOutput", () => {
     }: {
       readonly candidates: ReadonlyArray<ExtractionCandidate>
     }): Effect.fn.Return<void, unknown> {
-      const arrayJson = yield* encodeCandidateArrayJson(candidates)
+      const arrayJson = yield* ExtractionCandidates.FromJson.encodeUnknownEffect(candidates)
       const fromArray = yield* parseModelOutput(arrayJson)
       const envelopeJson = yield* encodeCandidateEnvelopeJson({ extractions: candidates })
       const fromEnvelope = yield* parseModelOutput(envelopeJson)
 
-      expect(ExtractionCandidatesEquivalence(fromArray, candidates)).toBe(true)
-      expect(ExtractionCandidatesEquivalence(fromEnvelope, candidates)).toBe(true)
+      expect(ExtractionCandidates.equivalence(fromArray, candidates)).toBe(true)
+      expect(ExtractionCandidates.equivalence(fromEnvelope, candidates)).toBe(true)
     }),
     { arbitrary: fcRuns(50) }
   )
@@ -138,9 +147,9 @@ describe("parseModelOutput", () => {
         text: "Ada Lovelace"
       }).pipe(Effect.flip)
 
-      expect(missingAnchor._tag).toBe("SchemaError")
-      expect(emptyAnchor._tag).toBe("SchemaError")
-      expect(widthMismatch._tag).toBe("SchemaError")
+      expect(missingAnchor).toBeInstanceOf(S.SchemaError)
+      expect(emptyAnchor).toBeInstanceOf(S.SchemaError)
+      expect(widthMismatch).toBeInstanceOf(S.SchemaError)
     })
   )
 
@@ -154,7 +163,7 @@ describe("parseModelOutput", () => {
         text: oversizedText
       }).pipe(Effect.flip)
 
-      expect(error._tag).toBe("SchemaError")
+      expect(error).toBeInstanceOf(S.SchemaError)
     })
   )
 
@@ -166,7 +175,7 @@ describe("parseModelOutput", () => {
         text: "   \n"
       }).pipe(Effect.flip)
 
-      expect(error._tag).toBe("SchemaError")
+      expect(error).toBeInstanceOf(S.SchemaError)
     })
   )
 
@@ -201,15 +210,18 @@ describe("parseModelOutput", () => {
         text: "Alice founded Acme."
       }).pipe(Effect.flip)
 
-      expect(error._tag).toBe("SchemaError")
+      expect(error).toBeInstanceOf(S.SchemaError)
 
+      const annotates = TargetAnnotation.cases.Mention.make({ class: TermIri.make("https://example.org/person") })
+      const annotatesWire = yield* TargetAnnotation.encodeEffect(annotates)
+      expect(annotatesWire).toMatchObject({ class: "https://example.org/person" })
+      expect(P.hasProperty(annotatesWire, "coreference")).toBe(false)
       const request = yield* decodeLangExtractRequest({
         source: sourceForText(""),
-        targets: [
-          { annotates: { _tag: "Mention", class: "https://example.org/person" }, kind: "Entity", name: "person" }
-        ],
+        targets: [{ annotates: annotatesWire, kind: "Entity", name: "person" }],
         text: "Alice founded Acme."
       })
+      expect(request.targets[0].annotates).toEqual(annotates)
 
       expect(request.targets).toHaveLength(1)
       expect(request.targets[0].attributes).toEqual([])
@@ -225,7 +237,7 @@ describe("parseModelOutput", () => {
         options: {},
         targets: [
           {
-            annotates: { _tag: "Mention", class: "https://example.org/person" },
+            annotates: annotatesWire,
             attributes: [],
             kind: "Entity",
             name: "person"

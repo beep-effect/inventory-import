@@ -43,8 +43,8 @@ describe("XdgBase", () => {
         for (const windows of ["C:/x", "C:\\Users\\ada", "\\\\server\\share"]) {
           assertNone(XdgBase.resolve("State", home(windows)))
           assertSome(
-            XdgBase.resolve("State", XdgBaseEnv.make({ value: O.some(windows), home: O.some("/home/ada") })),
-            "/home/ada/.local/state"
+            XdgBase.resolve("State", XdgBaseEnv.make({ value: O.some(windows), home: O.some("/srv/ada") })),
+            "/srv/ada/.local/state"
           )
         }
       })
@@ -53,7 +53,7 @@ describe("XdgBase", () => {
     it.effect("uses an absolute value verbatim", () =>
       Effect.sync(() => {
         assertSome(
-          XdgBase.resolve("Config", XdgBaseEnv.make({ value: O.some("/x//y/"), home: O.some("/home/ada") })),
+          XdgBase.resolve("Config", XdgBaseEnv.make({ value: O.some("/x//y/"), home: O.some("/srv/ada") })),
           "/x//y/"
         )
         assertSome(
@@ -69,11 +69,11 @@ describe("XdgBase", () => {
 
     it.effect("falls back to the spec default under HOME", () =>
       Effect.sync(() => {
-        const env = home("/home/ada")
-        assertSome(XdgBase.resolve("Config", env), "/home/ada/.config")
-        assertSome(XdgBase.resolve("Data", env), "/home/ada/.local/share")
-        assertSome(XdgBase.resolve("Cache", env), "/home/ada/.cache")
-        assertSome(XdgBase.resolve("State", env), "/home/ada/.local/state")
+        const env = home("/srv/ada")
+        assertSome(XdgBase.resolve("Config", env), "/srv/ada/.config")
+        assertSome(XdgBase.resolve("Data", env), "/srv/ada/.local/share")
+        assertSome(XdgBase.resolve("Cache", env), "/srv/ada/.cache")
+        assertSome(XdgBase.resolve("State", env), "/srv/ada/.local/state")
         assertNone(XdgBase.resolve("Runtime", env))
       })
     )
@@ -82,12 +82,12 @@ describe("XdgBase", () => {
       "normalizes HOME the way systemd-path does, keeping inner `..` and trailing spaces, before appending the default",
       () =>
         Effect.sync(() => {
-          assertSome(XdgBase.resolve("Config", home("/home/ada//")), "/home/ada/.config")
+          assertSome(XdgBase.resolve("Config", home("/srv/ada//")), "/srv/ada/.config")
           assertSome(XdgBase.resolve("Config", home("/a/./b")), "/a/b/.config")
           assertSome(XdgBase.resolve("Config", home("/")), "/.config")
           assertSome(XdgBase.resolve("Config", home("/..")), "/.config")
           assertSome(XdgBase.resolve("Config", home("/a/../b")), "/a/../b/.config")
-          assertSome(XdgBase.resolve("Config", home("/home/ada ")), "/home/ada /.config")
+          assertSome(XdgBase.resolve("Config", home("/srv/ada ")), "/srv/ada /.config")
         })
     )
 
@@ -95,10 +95,10 @@ describe("XdgBase", () => {
       Effect.sync(() => {
         for (const value of ["", " ", "relative", "~/state", " /leading-space"]) {
           assertSome(
-            XdgBase.resolve("State", XdgBaseEnv.make({ value: O.some(value), home: O.some("/home/ada") })),
-            "/home/ada/.local/state"
+            XdgBase.resolve("State", XdgBaseEnv.make({ value: O.some(value), home: O.some("/srv/ada") })),
+            "/srv/ada/.local/state"
           )
-          assertNone(XdgBase.resolve("Runtime", XdgBaseEnv.make({ value: O.some(value), home: O.some("/home/ada") })))
+          assertNone(XdgBase.resolve("Runtime", XdgBaseEnv.make({ value: O.some(value), home: O.some("/srv/ada") })))
         }
       })
     )
@@ -117,23 +117,24 @@ describe("XdgBase", () => {
     it.effect(
       "reads the variable and HOME from the provider",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
-        assertSome(yield* XdgBase.dir("Data").parse(ConfigProvider.fromUnknown({ XDG_DATA_HOME: "/data" })), "/data")
-        assertSome(
-          yield* XdgBase.dir("Data").parse(ConfigProvider.fromUnknown({ HOME: "/home/ada" })),
-          "/home/ada/.local/share"
+        const fromVariable = yield* XdgBase.dir("Data").parse(ConfigProvider.fromUnknown({ XDG_DATA_HOME: "/data" }))
+        assertSome(fromVariable, "/data")
+        const fromHome = yield* XdgBase.dir("Data").parse(ConfigProvider.fromUnknown({ HOME: "/srv/ada" }))
+        assertSome(fromHome, "/srv/ada/.local/share")
+        const relativeVariable = yield* XdgBase.dir("Data").parse(
+          ConfigProvider.fromUnknown({ HOME: "/srv/ada", XDG_DATA_HOME: "data" })
         )
-        assertSome(
-          yield* XdgBase.dir("Data").parse(ConfigProvider.fromUnknown({ HOME: "/home/ada", XDG_DATA_HOME: "data" })),
-          "/home/ada/.local/share"
-        )
+        assertSome(relativeVariable, "/srv/ada/.local/share")
       })
     )
 
     it.effect(
       "answers none instead of failing when nothing resolves",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
-        assertNone(yield* XdgBase.dir("State").parse(ConfigProvider.fromUnknown({})))
-        assertNone(yield* XdgBase.dir("Runtime").parse(ConfigProvider.fromUnknown({ HOME: "/home/ada" })))
+        const state = yield* XdgBase.dir("State").parse(ConfigProvider.fromUnknown({}))
+        assertNone(state)
+        const runtime = yield* XdgBase.dir("Runtime").parse(ConfigProvider.fromUnknown({ HOME: "/srv/ada" }))
+        assertNone(runtime)
       })
     )
   })
@@ -142,26 +143,26 @@ describe("XdgBase", () => {
     it.effect(
       "succeeds with the same answer as dir",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
-        assert.strictEqual(
-          yield* XdgBase.require("State").parse(ConfigProvider.fromUnknown({ HOME: "/h" })),
-          "/h/.local/state"
+        const state = yield* XdgBase.require("State").parse(ConfigProvider.fromUnknown({ HOME: "/h" }))
+        assert.strictEqual(state, "/h/.local/state")
+        const runtime = yield* XdgBase.require("Runtime").parse(
+          ConfigProvider.fromUnknown({ XDG_RUNTIME_DIR: "/run/x" })
         )
-        assert.strictEqual(
-          yield* XdgBase.require("Runtime").parse(ConfigProvider.fromUnknown({ XDG_RUNTIME_DIR: "/run/x" })),
-          "/run/x"
-        )
+        assert.strictEqual(runtime, "/run/x")
       })
     )
 
     it.effect(
       "fails with a ConfigError naming HOME when no default can be built",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-        const missing = yield* Effect.flip(XdgBase.require("State").parse(ConfigProvider.fromUnknown({})))
+        const missing = yield* XdgBase.require("State")
+          .parse(ConfigProvider.fromUnknown({}))
+          .pipe(Effect.flip, Effect.orDie)
         assertTrue(missing instanceof Config.ConfigError)
         assert.include(missing.message, "HOME")
-        const relative = yield* Effect.flip(
-          XdgBase.require("Cache").parse(ConfigProvider.fromUnknown({ HOME: "home/ada" }))
-        )
+        const relative = yield* XdgBase.require("Cache")
+          .parse(ConfigProvider.fromUnknown({ HOME: "home/ada" }))
+          .pipe(Effect.flip, Effect.orDie)
         assert.include(relative.message, "Expected an absolute path")
       })
     )
@@ -169,13 +170,13 @@ describe("XdgBase", () => {
     it.effect(
       "fails with a ConfigError naming XDG_RUNTIME_DIR for the runtime directory",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-        const missing = yield* Effect.flip(
-          XdgBase.require("Runtime").parse(ConfigProvider.fromUnknown({ HOME: "/home/ada" }))
-        )
+        const missing = yield* XdgBase.require("Runtime")
+          .parse(ConfigProvider.fromUnknown({ HOME: "/srv/ada" }))
+          .pipe(Effect.flip, Effect.orDie)
         assert.include(missing.message, "XDG_RUNTIME_DIR")
-        const relative = yield* Effect.flip(
-          XdgBase.require("Runtime").parse(ConfigProvider.fromUnknown({ XDG_RUNTIME_DIR: "run" }))
-        )
+        const relative = yield* XdgBase.require("Runtime")
+          .parse(ConfigProvider.fromUnknown({ XDG_RUNTIME_DIR: "run" }))
+          .pipe(Effect.flip, Effect.orDie)
         assert.include(relative.message, "Expected an absolute path")
       })
     )

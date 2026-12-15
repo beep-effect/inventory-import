@@ -11,6 +11,7 @@ import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import type * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
@@ -37,12 +38,13 @@ import type { XdgEnvError } from "@beep/xdg/Xdg"
 import { Xdg, XdgPaths } from "@beep/xdg/Xdg"
 
 import { FixtureFailure } from "./support/causes.ts"
+import { providedBy } from "./support/layers.ts"
 
 const xdgPaths = (
   homes: Pick<XdgPaths.Encoded, "configHome" | "dataHome" | "cacheHome" | "stateHome" | "runtimeDir">
 ): XdgPaths =>
   XdgPaths.make({
-    home: "/home/ada",
+    home: "/srv/ada",
     configHome: O.fromUndefinedOr(homes.configHome),
     dataHome: O.fromUndefinedOr(homes.dataHome),
     cacheHome: O.fromUndefinedOr(homes.cacheHome),
@@ -63,24 +65,17 @@ const recordingFs = (recorder: {
     {
       faults: (unfaulted) => {
         const makeDirectory: FileSystem.FileSystem["makeDirectory"] = (dir, options) =>
-          O.match(
-            O.filter(recorder.failOn, (denied) => denied === dir),
-            {
+          recorder.failOn.pipe(
+            O.filter((denied) => denied === dir),
+            O.match({
               onNone: () =>
                 Effect.andThen(
                   Effect.sync(() => MutableRef.update(recorder.made, A.append(dir))),
                   unfaulted.makeDirectory(dir, options)
                 ),
               onSome: () =>
-                Effect.fail(
-                  PlatformError.systemError({
-                    _tag: "PermissionDenied",
-                    module: "FileSystem",
-                    method: "makeDirectory",
-                    pathOrDescriptor: dir
-                  })
-                )
-            }
+                Effect.fail(MemoryFileSystem.failure("PermissionDenied", { method: "makeDirectory", path: dir }))
+            })
           )
         return { makeDirectory }
       }
@@ -104,19 +99,29 @@ const resolved = (input: {
   readonly paths: XdgPaths
   readonly platform: XdgPlatform
 }): Effect.Effect<ResolvedAppDirs> =>
-  Effect.map(AppDirs, (appDirs) => appDirs.dirs).pipe(
-    Effect.provide(appLayer({ options: input.options, paths: input.paths, fileSystem: MemoryFileSystem.layer })),
+  AppDirs.useSync((appDirs) => appDirs.dirs).pipe(
+    providedBy(appLayer({ options: input.options, paths: input.paths, fileSystem: MemoryFileSystem.layer })),
     Effect.provideService(HostProcessPlatform, input.platform)
   )
 
 const build = (options: AppDirsOptions.Encoded): Effect.Effect<AppDirsShape> =>
-  Effect.provide(AppDirs, appLayer({ options, paths: plain, fileSystem: MemoryFileSystem.layer }))
+  AppDirs.useSync((appDirs) => appDirs).pipe(
+    providedBy(appLayer({ options, paths: plain, fileSystem: MemoryFileSystem.layer }))
+  )
 
-const defectOf = (effect: Effect.Effect<unknown>): Effect.Effect<O.Option<unknown>, unknown> =>
-  Effect.map(Effect.flip(Effect.sandbox(effect)), (cause) => {
-    assertFalse(A.some(cause.reasons, Cause.isFailReason), "a guard is a defect, never a typed error in E")
-    return O.map(A.findFirst(cause.reasons, Cause.isDieReason), (die) => die.defect)
-  })
+const defectOf = <A>(effect: Effect.Effect<A>): Effect.Effect<O.Option<unknown>> =>
+  effect.pipe(
+    Effect.exit,
+    Effect.map(
+      Exit.match({
+        onSuccess: () => O.none(),
+        onFailure: (cause) => {
+          assertFalse(A.some(cause.reasons, Cause.isFailReason), "a guard is a defect, never a typed error in E")
+          return A.findFirst(cause.reasons, Cause.isDieReason).pipe(O.map((die) => die.defect))
+        }
+      })
+    )
+  )
 
 describe("AppDirs", () => {
   it.effect("keeps the annotated AppDirKind literal kit surface", () =>
@@ -155,7 +160,7 @@ describe("AppDirs", () => {
         assertNone(options.fallbackDir)
         assertNone(options.dirs)
         const dirs = yield* resolved({ options: { namespace: "myapp" }, paths: plain, platform: "linux" })
-        assert.strictEqual(dirs.config, "/home/ada/.myapp")
+        assert.strictEqual(dirs.config, "/srv/ada/.myapp")
       })
     )
 
@@ -168,30 +173,38 @@ describe("AppDirs", () => {
           fallbackDir: ".fallback",
           dirs: { config: "/c", data: "/d", cache: "/ca", state: "/s", runtime: "/r" }
         }
-        assert.deepStrictEqual(yield* AppDirsOptions.encodeEffect(yield* AppDirsOptions.decodeEffect(input)), input)
-        assert.deepStrictEqual(
-          yield* AppDirOverrides.encodeEffect(yield* AppDirOverrides.decodeEffect(input.dirs)),
-          input.dirs
-        )
+        const options = yield* AppDirsOptions.decodeEffect(input)
+        const optionsWire = yield* AppDirsOptions.encodeEffect(options)
+        assert.deepStrictEqual(optionsWire, input)
+        const overrides = yield* AppDirOverrides.decodeEffect(input.dirs)
+        const overridesWire = yield* AppDirOverrides.encodeEffect(overrides)
+        assert.deepStrictEqual(overridesWire, input.dirs)
       })
     )
 
     it.effect(
       "owns field types while namespace rejection stays at layer construction",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-        assertTrue(yield* Effect.isFailure(AppDirsOptions.decodeUnknownEffect({})))
-        assertTrue(yield* Effect.isFailure(AppDirsOptions.decodeUnknownEffect({ namespace: 1 })))
-        assertTrue(yield* Effect.isFailure(AppDirsOptions.decodeUnknownEffect({ namespace: "myapp", native: "true" })))
-        assertTrue(yield* Effect.isFailure(AppDirsOptions.decodeUnknownEffect({ namespace: "myapp", fallbackDir: 1 })))
-        assertTrue(
-          yield* Effect.isFailure(AppDirsOptions.decodeUnknownEffect({ namespace: "myapp", dirs: { config: 1 } }))
-        )
-        for (const kind of AppDirKind.literals) {
-          assertTrue(yield* Effect.isFailure(AppDirOverrides.decodeUnknownEffect({ [kind]: 1 })))
+        const optionsRefused = (input: unknown): Effect.Effect<boolean> =>
+          AppDirsOptions.decodeUnknownEffect(input).pipe(Effect.isFailure)
+        for (const input of [
+          {},
+          { namespace: 1 },
+          { namespace: "myapp", native: "true" },
+          { namespace: "myapp", fallbackDir: 1 },
+          { namespace: "myapp", dirs: { config: 1 } }
+        ]) {
+          const refused = yield* optionsRefused(input)
+          assertTrue(refused)
         }
-        assertFalse(yield* Effect.isFailure(AppDirsOptions.decodeUnknownEffect({ namespace: "" })))
-        assertFalse(yield* Effect.isFailure(AppDirsOptions.decodeUnknownEffect({ namespace: "my/app" })))
-        assertFalse(yield* Effect.isFailure(AppDirsOptions.decodeUnknownEffect({ namespace: "myapp", native: false })))
+        for (const kind of AppDirKind.literals) {
+          const refused = yield* AppDirOverrides.decodeUnknownEffect({ [kind]: 1 }).pipe(Effect.isFailure)
+          assertTrue(refused)
+        }
+        for (const input of [{ namespace: "" }, { namespace: "my/app" }, { namespace: "myapp", native: false }]) {
+          const refused = yield* optionsRefused(input)
+          assertFalse(refused)
+        }
       })
     )
 
@@ -200,12 +213,13 @@ describe("AppDirs", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         for (const kind of AppDirKind.literals) {
           for (const path of ["relative", "./dir", "", " /padded", "~/dir", "C:relative"]) {
-            assertTrue(yield* Effect.isFailure(AppDirOverrides.decodeUnknownEffect({ [kind]: path })))
-            assertTrue(
-              yield* Effect.isFailure(
-                AppDirsOptions.decodeUnknownEffect({ namespace: "myapp", dirs: { [kind]: path } })
-              )
-            )
+            const overrideRefused = yield* AppDirOverrides.decodeUnknownEffect({ [kind]: path }).pipe(Effect.isFailure)
+            assertTrue(overrideRefused)
+            const optionsRefused = yield* AppDirsOptions.decodeUnknownEffect({
+              namespace: "myapp",
+              dirs: { [kind]: path }
+            }).pipe(Effect.isFailure)
+            assertTrue(optionsRefused)
           }
           for (const path of ["/abs", "C:\\Users\\ada", "D:/data", "\\\\server\\share"]) {
             const overrides = yield* AppDirOverrides.decodeUnknownEffect({ [kind]: path })
@@ -223,7 +237,7 @@ describe("AppDirs", () => {
         Xdg.layer,
         ConfigProvider.layer(
           ConfigProvider.fromUnknown({
-            HOME: "/home/ada",
+            HOME: "/srv/ada",
             XDG_CONFIG_HOME: "",
             XDG_DATA_HOME: "",
             XDG_CACHE_HOME: "",
@@ -238,21 +252,21 @@ describe("AppDirs", () => {
         readonly options: AppDirsOptions.Encoded
         readonly platform: XdgPlatform
       }): Effect.Effect<ResolvedAppDirs, XdgEnvError> =>
-        Effect.map(AppDirs, (app) => app.dirs).pipe(
-          Effect.provide(Layer.provide(AppDirs.layer(input.options), Layer.mergeAll(environment, base))),
+        AppDirs.useSync((app) => app.dirs).pipe(
+          providedBy(Layer.provide(AppDirs.layer(input.options), Layer.mergeAll(environment, base))),
           Effect.provideService(HostProcessPlatform, input.platform)
         )
       const dirs = yield* dirsFor({ options: { namespace: "myapp" }, platform: "linux" })
-      assert.strictEqual(dirs.config, "/home/ada/.myapp")
-      assert.strictEqual(dirs.data, "/home/ada/.myapp")
-      assert.strictEqual(dirs.cache, "/home/ada/.myapp")
-      assert.strictEqual(dirs.state, "/home/ada/.myapp")
+      assert.strictEqual(dirs.config, "/srv/ada/.myapp")
+      assert.strictEqual(dirs.data, "/srv/ada/.myapp")
+      assert.strictEqual(dirs.cache, "/srv/ada/.myapp")
+      assert.strictEqual(dirs.state, "/srv/ada/.myapp")
       assertNone(dirs.runtime)
-      assert.deepStrictEqual(dirs.configSearchPath, ["/home/ada/.myapp", "/etc/xdg/myapp"])
-      assert.deepStrictEqual(dirs.dataSearchPath, ["/home/ada/.myapp", "/usr/local/share/myapp", "/usr/share/myapp"])
+      assert.deepStrictEqual(dirs.configSearchPath, ["/srv/ada/.myapp", "/etc/xdg/myapp"])
+      assert.deepStrictEqual(dirs.dataSearchPath, ["/srv/ada/.myapp", "/usr/local/share/myapp", "/usr/share/myapp"])
       const nativeDirs = yield* dirsFor({ options: { namespace: "myapp", native: true }, platform: "darwin" })
-      assert.strictEqual(nativeDirs.config, "/home/ada/Library/Application Support/myapp")
-      assert.strictEqual(nativeDirs.cache, "/home/ada/Library/Caches/myapp")
+      assert.strictEqual(nativeDirs.config, "/srv/ada/Library/Application Support/myapp")
+      assert.strictEqual(nativeDirs.cache, "/srv/ada/Library/Caches/myapp")
       assertNone(nativeDirs.runtime)
     })
   )
@@ -260,7 +274,7 @@ describe("AppDirs", () => {
   it.effect(
     "preserves the AppDirsError cause stack across encoding and decoding",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const cause = new FixtureFailure({ detail: "mkdir denied" })
+      const cause = FixtureFailure.make({ detail: "mkdir denied" })
       const error = AppDirsError.make({ directory: "cache", path: "/denied", cause })
       assert.strictEqual(error.cause, cause)
       const encoded = yield* AppDirsError.encodeEffect(error)
@@ -310,8 +324,8 @@ describe("AppDirs", () => {
           paths: plain,
           platform: "darwin"
         })
-        assert.strictEqual(dirs.config, "/home/ada/Library/Application Support/myapp")
-        assert.strictEqual(dirs.cache, "/home/ada/Library/Caches/myapp")
+        assert.strictEqual(dirs.config, "/srv/ada/Library/Application Support/myapp")
+        assert.strictEqual(dirs.cache, "/srv/ada/Library/Caches/myapp")
       })
     )
 
@@ -323,7 +337,7 @@ describe("AppDirs", () => {
           paths: plain,
           platform: "darwin"
         })
-        assert.strictEqual(dirs.config, "/home/ada/.myapp")
+        assert.strictEqual(dirs.config, "/srv/ada/.myapp")
       })
     )
 
@@ -335,7 +349,7 @@ describe("AppDirs", () => {
           paths: plain,
           platform: "linux"
         })
-        assert.strictEqual(dirs.config, "/home/ada/.myapp")
+        assert.strictEqual(dirs.config, "/srv/ada/.myapp")
       })
     )
 
@@ -347,10 +361,10 @@ describe("AppDirs", () => {
           paths: plain,
           platform: "linux"
         })
-        assert.strictEqual(dirs.config, "/home/ada/.fallback")
-        assert.strictEqual(dirs.data, "/home/ada/.fallback")
-        assert.strictEqual(dirs.cache, "/home/ada/.fallback")
-        assert.strictEqual(dirs.state, "/home/ada/.fallback")
+        assert.strictEqual(dirs.config, "/srv/ada/.fallback")
+        assert.strictEqual(dirs.data, "/srv/ada/.fallback")
+        assert.strictEqual(dirs.cache, "/srv/ada/.fallback")
+        assert.strictEqual(dirs.state, "/srv/ada/.fallback")
       })
     )
 
@@ -358,8 +372,8 @@ describe("AppDirs", () => {
       "5. $HOME/.<namespace> is the floor",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const dirs = yield* resolved({ options: { namespace: "myapp" }, paths: plain, platform: "linux" })
-        assert.strictEqual(dirs.config, "/home/ada/.myapp")
-        assert.strictEqual(dirs.state, "/home/ada/.myapp")
+        assert.strictEqual(dirs.config, "/srv/ada/.myapp")
+        assert.strictEqual(dirs.state, "/srv/ada/.myapp")
       })
     )
 
@@ -422,16 +436,16 @@ describe("AppDirs", () => {
       "puts the app's own directory first, then each system dir namespaced",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const paths = XdgPaths.make({
-          home: "/home/ada",
-          configHome: O.some("/home/ada/.config"),
+          home: "/srv/ada",
+          configHome: O.some("/srv/ada/.config"),
           configDirs: ["/a", "/b"],
           dataDirs: ["/da", "/db"]
         })
         const dirs = yield* resolved({ options: { namespace: "myapp" }, paths, platform: "linux" })
-        assert.deepStrictEqual(dirs.configSearchPath, ["/home/ada/.config/myapp", "/a/myapp", "/b/myapp"])
+        assert.deepStrictEqual(dirs.configSearchPath, ["/srv/ada/.config/myapp", "/a/myapp", "/b/myapp"])
         assert.deepStrictEqual(
           dirs.dataSearchPath,
-          ["/home/ada/.myapp", "/da/myapp", "/db/myapp"],
+          ["/srv/ada/.myapp", "/da/myapp", "/db/myapp"],
           "without XDG_DATA_HOME the data search path still leads with the dot-dir floor"
         )
       })
@@ -458,31 +472,25 @@ describe("AppDirs", () => {
 
     it.effect(
       "creates the config directory and returns it, and nothing is made before it runs",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, AppDirsError> {
         const recorder = recorded(O.none())
         const live = appLayer({ options: { namespace: "myapp" }, paths: plain, fileSystem: recordingFs(recorder) })
-        const created = yield* Effect.provide(
-          Effect.flatMap(AppDirs, (appDirs) => appDirs.ensureConfig),
-          live
-        )
-        assert.strictEqual(created, "/home/ada/.myapp")
-        assert.deepStrictEqual(MutableRef.get(recorder.made), ["/home/ada/.myapp"])
+        const created = yield* AppDirs.use((appDirs) => appDirs.ensureConfig).pipe(providedBy(live))
+        assert.strictEqual(created, "/srv/ada/.myapp")
+        assert.deepStrictEqual(MutableRef.get(recorder.made), ["/srv/ada/.myapp"])
       })
     )
 
     it.effect(
       "ensure creates every resolved directory, and skips the absent runtime dir",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, AppDirsError> {
         const recorder = recorded(O.none())
         const live = appLayer({
           options: { namespace: "myapp", dirs: { config: "/c", data: "/d", cache: "/ca", state: "/s" } },
           paths: plain,
           fileSystem: recordingFs(recorder)
         })
-        const dirs = yield* Effect.provide(
-          Effect.flatMap(AppDirs, (appDirs) => appDirs.ensure),
-          live
-        )
+        const dirs = yield* AppDirs.use((appDirs) => appDirs.ensure).pipe(providedBy(live))
         assert.deepStrictEqual(MutableRef.get(recorder.made), ["/c", "/d", "/ca", "/s"])
         assert.strictEqual(dirs.config, "/c")
       })
@@ -490,30 +498,24 @@ describe("AppDirs", () => {
 
     it.effect(
       "ensure creates the runtime directory when there is one",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, AppDirsError> {
         const recorder = recorded(O.none())
         const live = appLayer({
           options: { namespace: "myapp" },
           paths: xdgPaths({ runtimeDir: "/run" }),
           fileSystem: recordingFs(recorder)
         })
-        yield* Effect.provide(
-          Effect.flatMap(AppDirs, (appDirs) => appDirs.ensure),
-          live
-        )
-        assertTrue(A.contains(MutableRef.get(recorder.made), "/run/myapp"))
+        yield* AppDirs.use((appDirs) => appDirs.ensure).pipe(providedBy(live))
+        assertTrue(MutableRef.get(recorder.made).pipe(A.contains("/run/myapp")))
       })
     )
 
     it.effect(
       "ensureRuntime is none, and creates nothing, when there is no runtime dir",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, AppDirsError> {
         const recorder = recorded(O.none())
         const live = appLayer({ options: { namespace: "myapp" }, paths: plain, fileSystem: recordingFs(recorder) })
-        const runtime = yield* Effect.provide(
-          Effect.flatMap(AppDirs, (appDirs) => appDirs.ensureRuntime),
-          live
-        )
+        const runtime = yield* AppDirs.use((appDirs) => appDirs.ensureRuntime).pipe(providedBy(live))
         assertNone(runtime)
         assert.deepStrictEqual(MutableRef.get(recorder.made), [])
       })
@@ -521,18 +523,13 @@ describe("AppDirs", () => {
 
     it.effect(
       "maps a mkdir failure to AppDirsError with the right kind and path",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const live = appLayer({
           options: { namespace: "myapp", dirs: { cache: "/denied" } },
           paths: plain,
           fileSystem: recordingFs(recorded(O.some("/denied")))
         })
-        const error = yield* Effect.flip(
-          Effect.provide(
-            Effect.flatMap(AppDirs, (appDirs) => appDirs.ensureCache),
-            live
-          )
-        )
+        const error = yield* AppDirs.use((appDirs) => appDirs.ensureCache).pipe(providedBy(live), Effect.flip)
         assert.instanceOf(error, AppDirsError)
         assert.strictEqual(error.directory, "cache")
         assert.strictEqual(error.path, "/denied")
@@ -545,7 +542,7 @@ describe("AppDirs", () => {
     const dies = (input: { readonly name: string; readonly namespace: string }) =>
       it.effect(
         input.name,
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void> {
           const defect = yield* defectOf(build({ namespace: input.namespace }))
           assertTrue(O.exists(defect, AppDirsNamespaceError.is))
         })
@@ -559,15 +556,21 @@ describe("AppDirs", () => {
 
     it.effect(
       "keeps the namespace messages and the control-character boundaries",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const empty = yield* defectOf(build({ namespace: "" }))
         assertSome(
-          O.map(O.filter(empty, AppDirsNamespaceError.is), (error) => error.message),
+          empty.pipe(
+            O.filter(AppDirsNamespaceError.is),
+            O.map((error) => error.message)
+          ),
           "AppDirs.layer: `namespace` must not be empty"
         )
         const component = yield* defectOf(build({ namespace: "my\\app" }))
         assertSome(
-          O.map(O.filter(component, AppDirsNamespaceError.is), (error) => error.message),
+          component.pipe(
+            O.filter(AppDirsNamespaceError.is),
+            O.map((error) => error.message)
+          ),
           'AppDirs.layer: `namespace` must be a single path component, received "my\\\\app"'
         )
         for (const namespace of [" ", ".\n", "..\n"]) {
@@ -582,7 +585,7 @@ describe("AppDirs", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const appDirs = yield* build({ namespace: "my-app.v2" })
         assert.strictEqual(appDirs.namespace, "my-app.v2")
-        assert.strictEqual(appDirs.dirs.config, "/home/ada/.my-app.v2")
+        assert.strictEqual(appDirs.dirs.config, "/srv/ada/.my-app.v2")
       })
     )
   })
@@ -591,11 +594,9 @@ describe("AppDirs", () => {
     for (const kind of AppDirKind.literals) {
       it.effect(
         `a relative ${kind} override dies with AppDirsOverrideError`,
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
-          const defect = O.filter(
-            yield* defectOf(build({ namespace: "myapp", dirs: { [kind]: "relative/dir" } })),
-            AppDirsOverrideError.is
-          )
+        Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+          const died = yield* defectOf(build({ namespace: "myapp", dirs: { [kind]: "relative/dir" } }))
+          const defect = O.filter(died, AppDirsOverrideError.is)
           assertSome(
             O.map(defect, (error) => error.directory),
             kind
@@ -614,12 +615,15 @@ describe("AppDirs", () => {
 
     it.effect(
       "the first relative override in kind order is the one reported",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const defect = yield* defectOf(
           build({ namespace: "myapp", dirs: { config: "/abs", cache: "cache", state: "state" } })
         )
         assertSome(
-          O.map(O.filter(defect, AppDirsOverrideError.is), (error) => error.directory),
+          defect.pipe(
+            O.filter(AppDirsOverrideError.is),
+            O.map((error) => error.directory)
+          ),
           "cache"
         )
       })

@@ -101,16 +101,10 @@ const firstAcceptedMatches = <Match>(search: {
   let matchedLength = 0
   for (let index = 0; index < textLength && accepted.length < MATCHES_THAT_PROVE_AMBIGUITY; index++) {
     matchedLength = nextMatchedLength({ locator, table, matchedLength, unit: text[index] })
-    if (matchedLength === locatorLength) {
-      matchedLength = retainedLength
-      const start = index - locatorLength + 1
-      if (admits(start)) {
-        const found = anchor(start)
-        if (O.isSome(found)) {
-          accepted.push(found.value)
-        }
-      }
-    }
+    if (matchedLength !== locatorLength) continue
+    matchedLength = retainedLength
+    const found = O.flatMap(O.liftPredicate(index - locatorLength + 1, admits), anchor)
+    if (O.isSome(found)) accepted.push(found.value)
   }
   return accepted
 }
@@ -323,7 +317,7 @@ export const reconstructSourceText = Effect.fn("VerifiedSpan.reconstructSourceTe
   }
   const [, parts] = yield* Effect.reduce(
     chunks,
-    reconstructionInitial(),
+    reconstructionInitial,
     ([expectedStart, collected], chunk): Effect.Effect<ReconstructionState, VerifiedSpanError> => {
       if (!Eq.equals(chunk.startChar, expectedStart) || Str.isEmpty(chunk.text)) {
         return Effect.fail(VerifiedSpanError.fromReason("MalformedSource"))

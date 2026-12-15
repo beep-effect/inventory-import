@@ -1,4 +1,4 @@
-import { describe, it, expect } from "@effect/vitest"
+import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
@@ -80,21 +80,25 @@ class GenerationCalls extends Context.Service<GenerationCalls, GenerationCallsSh
   "@beep/langextract/test/Service.test/GenerationCalls"
 ) {}
 
-const RecordedLanguageModelTest = Layer.unwrap(
-  Effect.map(GenerationCalls, (calls) =>
-    makeLanguageModelLayerFromEffect(Ref.update(calls, Num.increment).pipe(Effect.as({ text: `{"extractions":[]}` })))
-  )
-).pipe(Layer.provideMerge(Layer.effect(GenerationCalls, Ref.make(0))))
+const RecordedLanguageModelTest = GenerationCalls.pipe(
+  Effect.map((calls) =>
+    calls.pipe(Ref.update(Num.increment), Effect.as({ text: `{"extractions":[]}` }), makeLanguageModelLayerFromEffect)
+  ),
+  Layer.unwrap,
+  Layer.provideMerge(Layer.effect(GenerationCalls, Ref.make(0)))
+)
 
 interface GenerationStartedShape extends Deferred.Deferred<void> {}
 class GenerationStarted extends Context.Service<GenerationStarted, GenerationStartedShape>()(
   "@beep/langextract/test/Service.test/GenerationStarted"
 ) {}
-const stalledLanguageModel = Layer.unwrap(
-  Effect.map(GenerationStarted, (started) =>
-    makeLanguageModelLayerFromEffect(Deferred.succeed(started, undefined).pipe(Effect.andThen(Effect.never)))
-  )
-).pipe(Layer.provideMerge(Layer.effect(GenerationStarted, Deferred.make<void>())))
+const stalledLanguageModel = GenerationStarted.pipe(
+  Effect.map((started) =>
+    started.pipe(Deferred.succeed<void>(undefined), Effect.andThen(Effect.never), makeLanguageModelLayerFromEffect)
+  ),
+  Layer.unwrap,
+  Layer.provideMerge(Layer.effect(GenerationStarted, Deferred.make<void>()))
+)
 
 describe("buildPrompt", () => {
   it.effect(
@@ -235,7 +239,7 @@ describe("LangExtractService", () => {
         Layer.mergeAll(
           allowRemoteExtractionPolicyLayer,
           stalledLanguageModel,
-          Layer.sync(LangExtractGenerationTimeout, () => Duration.minutes(10))
+          Layer.succeed(LangExtractGenerationTimeout, Duration.minutes(10))
         )
       )
     ),

@@ -21,7 +21,7 @@ import {
 import { fcRuns } from "./support/fcRuns.ts"
 
 const samples = [
-  "/home/ada",
+  "/srv/ada",
   "/",
   " /padded",
   "relative",
@@ -58,14 +58,14 @@ describe("Absolute", () => {
   it.effect("AbsolutePath admits either platform, AbsolutePosixPath only POSIX", () =>
     Effect.sync(() => {
       assert.deepStrictEqual(A.filter(samples, AbsolutePath.is), [
-        "/home/ada",
+        "/srv/ada",
         "/",
         "C:\\Users\\ada",
         "D:/data",
         "\\\\server\\share",
         "//server/share"
       ])
-      assert.deepStrictEqual(A.filter(samples, AbsolutePosixPath.is), ["/home/ada", "/", "//server/share"])
+      assert.deepStrictEqual(A.filter(samples, AbsolutePosixPath.is), ["/srv/ada", "/", "//server/share"])
     })
   )
 })
