@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { UploadEvent } from "@inventory/catalog-domain/Upload/events/UploadEvent.union"
+import { UploadEvent } from "../src/Upload/events/UploadEvent.union.ts"
 
 /** One stored form of each of the four events an upload folds, as the event log keeps them. */
 const stored: ReadonlyArray<UploadEvent.Encoded> = [
