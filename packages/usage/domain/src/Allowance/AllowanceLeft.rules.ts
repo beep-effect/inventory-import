@@ -126,5 +126,5 @@ export const usedOn: {
    */
   (state: AllowanceTodayState, today: DateTime.Utc): number
 } = dual(2, (state: AllowanceTodayState, today: DateTime.Utc): number =>
-  DateTime.isGreaterThanOrEqualTo(state.day, today) ? state.taken : 0
+  DateTime.isLessThan(state.day, today) ? 0 : state.taken
 )
