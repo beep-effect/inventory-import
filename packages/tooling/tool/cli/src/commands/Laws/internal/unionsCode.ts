@@ -212,7 +212,7 @@ const byLine: Order.Order<UnionsPlace> = Order.mapInput(Order.Number, (place: Un
  * readUnions({ file: "src/a.ts", source: "if (x.kind === \"a\") {}" }).found // => [{ line: 1, form: "Compare", words: ["a"] }]
  * ```
  *
- * @category converting
+ * @category getters
  */
 export const readUnions = (input: { readonly file: string; readonly source: string }): UnionsRead => {
   const { file, source } = input

@@ -1925,7 +1925,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
 }
 
 /**
- * R1 on the package composer: imports, then `export const $I = Identity.make("<the package.json name>")`, and
+ * R1 on the package composer: the one `import * as Identity` namespace import, then `export const $I = Identity.make("<the package.json name>")`, and
  * nothing else.
  *
  *

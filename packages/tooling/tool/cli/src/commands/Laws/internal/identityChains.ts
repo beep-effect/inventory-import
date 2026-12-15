@@ -38,7 +38,7 @@ import { child as field, identifierName, memberProperty, syntaxNodeTypes, textOf
 export const isKeySegment = (value: string): boolean => /^[A-Z][A-Za-z0-9]{0,99}$/.test(value)
 
 /** Keep the stored Actor segment in both domains that restore CurrentActor.
- * @category predicates
+ * @category constructors
  */
 export const requestGroupRule = ({ packageName, name }: { readonly packageName: string; readonly name: string }) => {
   const pinned =
@@ -58,7 +58,7 @@ const keepsName = ({ verb, module }: { readonly verb: string; readonly module: s
 }
 
 /**
- * Resolves the operation that follows a naming annotation to its defining module.
+ * True when the step that follows a naming annotation is an imported operation that keeps the name; false when the step has no callee or no import behind it.
  *
  * @category predicates
  */
@@ -848,7 +848,7 @@ export interface Step {
 }
 
 /**
- * The name of a step's callee: `brand` of `S.brand("X")`, `withStatics` of `withStatics(...)`, `annoteSchema`.
+ * The name of a step's callee: `brand` of `S.brand("X")`, `withStatics` of `withStatics(...)`, the node type for a step that is not a call (`Identifier` of `annoteSchema`), and `call` when the callee has no name.
  *
  * @category getters
  */
