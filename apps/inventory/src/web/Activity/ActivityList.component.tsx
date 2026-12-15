@@ -17,10 +17,8 @@ import { importDecisionColumns } from "@inventory/catalog-web/Activity/ImportDec
 import { PastImports } from "@inventory/catalog-web/Activity/PastImports.component"
 import { pastImportColumns, pastImportsCaption } from "@inventory/catalog-web/Activity/PastImports.data"
 import { sayError } from "@inventory/client/SayError.rules"
-import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
+import { ReadFailed } from "@inventory/ui/ReadFailed.component"
 import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
-import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
-import { Button } from "@inventory/ui/components/button"
 
 import { readerDecisionColumns } from "./ActivityPage.atoms.ts"
 import { ActivityView } from "./values/ActivityView.value.ts"
@@ -84,17 +82,11 @@ export type ActivityListFailedProps = { readonly failed: unknown; readonly refet
  */
 export function ActivityListFailed({ failed, refetch }: ActivityListFailedProps) {
   return (
-    <div className="px-4 sm:px-9">
-      <Alert variant="destructive">
-        <AlertTitle>The activity could not be loaded</AlertTitle>
-        <AlertDescription>
-          {sayError(failed, { fields: {} }).sentence}
-          <ReferenceLine reference={sayError(failed, { fields: {} }).reference} />
-          <Button variant="outline" size="sm" onClick={() => refetch()}>
-            Try again
-          </Button>
-        </AlertDescription>
-      </Alert>
-    </div>
+    <ReadFailed
+      title="The activity could not be loaded"
+      sentence={sayError(failed, { fields: {} }).sentence}
+      reference={sayError(failed, { fields: {} }).reference}
+      onRetry={() => refetch()}
+    />
   )
 }

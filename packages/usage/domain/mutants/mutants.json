@@ -11,7 +11,7 @@
     },
     {
       "key": "evolve-newday-organization",
-      "why": "field, rule: a new day taking the event's organization; AnAllowanceNeverChangesOrganization breaks, and no story sees it"
+      "why": "field, rule: a new day, opened from the closed one, taking the event's organization; AnAllowanceNeverChangesOrganization breaks, and no story sees it"
     },
     {
       "key": "takecall-first-nothing",
@@ -308,8 +308,8 @@
       "file": "src/Allowance/commands/TakeCall.command.ts",
       "anchors": ["Effect.fn(\"Allowance.TakeCall\")", "DateTime.isGreaterThan(today, s.day)) {"],
       "until": "if (s.taken >= dailyModelCalls)",
-      "old": "    return [",
-      "new": "    return []\n    return [",
+      "old": "    return A.appendAll(",
+      "new": "    return []\n    return A.appendAll(",
       "proof": "test/Allowance.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
@@ -512,8 +512,8 @@
       "target": "evolve",
       "kind": "Field",
       "file": "src/Allowance/events/CallTaken.event.ts",
-      "anchors": ["export const evolve", ": AllowanceState.Counting.make({"],
-      "old": "organizationId: counting.organizationId,",
+      "anchors": ["export const evolve", "Closed: (closed) =>"],
+      "old": "organizationId: closed.organizationId,",
       "new": "organizationId: e.organizationId,",
       "proof": "test/Allowance.prove.test.ts",
       "expect": "Rule",

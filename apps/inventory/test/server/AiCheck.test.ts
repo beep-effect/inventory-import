@@ -9,6 +9,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
+import * as Latch from "effect/Latch"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as S from "effect/Schema"
@@ -33,12 +34,16 @@ const scripted = OpenRouterTest.scripted([{ text: '{"greeting":"Hello from the t
   policy: ModelPolicy.default
 })
 
+// Opened once the model is asked: the day's allowance is taken first, and the clock may move only once the model's
+// wait has begun, or the wait would start after the clock moved and never end.
+const asked = Latch.makeUnsafe()
+
 const slowModel = OpenRouter.pipe(
   Effect.map((model) => {
     const generateObject: OpenRouterShape["generateObject"] = dual(
       2,
       <Sc extends AnswerSchema>(prompt: ModelPrompt, schema: Sc) =>
-        model.generateObject(prompt, schema).pipe(Effect.delay("1200 millis"))
+        Latch.open(asked).pipe(Effect.andThen(model.generateObject(prompt, schema).pipe(Effect.delay("1200 millis"))))
     )
     return OpenRouter.of({ ...model, generateObject })
   }),
@@ -53,6 +58,8 @@ layer(inMemoryHandlers({ member: editor, ai: slowModel }))("checking the AI mode
       const client = yield* HttpApiTest.groups(Api, ["system"])
       yield* TestClock.setTime(10_000)
       const check = yield* client.system.checkAi().pipe(Effect.forkChild({ startImmediately: true }))
+      yield* Latch.await(asked)
+      yield* Effect.yieldNow
       yield* TestClock.adjust("1200 millis")
       const answer = yield* Fiber.join(check)
       expect(Duration.toMillis(answer.millis)).toBe(1200)

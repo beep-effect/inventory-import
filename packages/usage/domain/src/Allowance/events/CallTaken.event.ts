@@ -1,5 +1,6 @@
 /**
- * The one event of an allowance, and what it makes of an allowance.
+ * The event of a call taken from an allowance, and what it makes of an allowance. The one thing not to break: a call
+ * counts against the day its event names, and a new day starts at one.
  *
  * @packageDocumentation
  */
@@ -78,6 +79,9 @@ export class Event extends Domain.Event(
  *
  * **Details**
  *
+ * A closed day is left behind the same way: the event's later day starts at one, and a call that still names the
+ * closed day counts one more than the day closed with.
+ *
  * A new day keeps the organization it holds: the key is the organization, and trial 9's prover found a command for
  * another organization changing it from a state no real run reaches when the event's was taken.
  *
@@ -106,7 +110,7 @@ export const evolve: {
    * const applyEvent = evolve(event)
    * const current = applyEvent(Fresh.make({}))
    *
-   * State.match(current, { Fresh: () => 0, Counting: (counting) => counting.taken })
+   * State.match(current, { Fresh: () => 0, Counting: (counting) => counting.taken, Closed: () => 0 })
    * // => 1
    * ```
    */
@@ -133,7 +137,7 @@ export const evolve: {
    * const current = Counting.make({ organizationId, day, taken: 3 })
    * const next = evolve(current, event)
    *
-   * State.match(next, { Fresh: () => 0, Counting: (counting) => counting.taken })
+   * State.match(next, { Fresh: () => 0, Counting: (counting) => counting.taken, Closed: () => 0 })
    * // => 4
    * ```
    */
@@ -152,6 +156,13 @@ export const evolve: {
             organizationId: counting.organizationId,
             day: e.day,
             taken: 1
-          })
+          }),
+    // A call on the closed day itself (a clock behind it) opens it again, one more than it closed with.
+    Closed: (closed) =>
+      AllowanceState.Counting.make({
+        organizationId: closed.organizationId,
+        taken: DateTime.Equivalence(closed.day, e.day) ? closed.taken + 1 : 1,
+        day: e.day
+      })
   })
 )
