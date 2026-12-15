@@ -25,6 +25,7 @@ import { ItemsBeforeTheModel } from "./ItemsBeforeTheModel.port.ts"
 import * as CreateItem from "./commands/CreateItem.command.ts"
 import * as EditItem from "./commands/EditItem.command.ts"
 import { CreateVersion } from "./values/CreateVersion.value.ts"
+import { CreatedOn } from "./values/CreatedOn.value.ts"
 import type { ItemBeforeTheModel } from "./values/ItemBeforeTheModel.value.ts"
 import { SeedTotals } from "./values/ItemBeforeTheModel.value.ts"
 
@@ -73,7 +74,9 @@ const seedOne = Effect.fn("SeedItems.item")(function* ({
         importId: source.importId,
         confirm: source.confirm,
         row: source.row,
-        part: source.part
+        part: source.part,
+        // The date the item was stored on, which the Items page has shown since (decision of 2026-12-15).
+        createdOn: CreatedOn.cases.On.make({ at: item.createdAt })
       }),
       { commandId }
     )
@@ -126,14 +129,15 @@ const seedOrSkip = Effect.fn("SeedItems.itemOrSkip")(function* (input: {
  * **Details**
  *
  * The item is created as the member who confirmed its import, with the import, confirm, row and part that import's
- * confirm named, under the version that confirm's create would have given it; an item with an aisle label is then
+ * confirm named and the date it was stored on, under the version that confirm's create would have given it; an item
+ * with an aisle label is then
  * edited to hold it. Run again, it reads only the items `ItemRows` has not written yet, and their commands are
  * answered with their first receipts.
  *
  * **Gotchas**
  *
- * The model stamps the create with the time the seed sends it, so a seeded item reads "Added" on the seed's day and at
- * revision 1.
+ * The create carries the date the item was stored on, so the Items page keeps showing it; the item's revision starts
+ * again at 1, whatever edits it had before.
  *
  * @category combinators
  */

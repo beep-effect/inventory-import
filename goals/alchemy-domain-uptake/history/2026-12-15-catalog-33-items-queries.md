@@ -30,6 +30,13 @@ The second pull request of move 4. Nothing was run on the workstation (no local 
   confirmed its import, under the version that confirm's create would have given it, then `EditItem` for its aisle
   label. The command ids are made from the item's own id, so a second run changes nothing. It is not wired to a
   trigger yet.
+- **A seeded item keeps its stored date** ([decision](../../../decisions/2026-12-15-a-seeded-item-keeps-its-stored-date.md)).
+  `CreateItem` and `ItemCreated` gain `createdOn`, a tagged union `CreatedOn` (`AtCommit`, or `On` with a date) in
+  `Item/values/CreatedOn.value.ts`. Under decision 35's rule it is an optional key on the wire: an event stored without
+  it decodes as `AtCommit`, and every create but the seed's leaves it out. Only the seed sends `On`, with the stored
+  item's `createdAt`. `ItemRows` writes the row's `createdAt` with `createdAt(createdOn, commit time)`, a match on the
+  union in the schema's own file, so a rebuild of the rows from the events writes the same date. No migration change:
+  `itemRow.createdAt` already holds whichever date the write carries.
 
 ## Checked by
 
@@ -43,10 +50,22 @@ The second pull request of move 4. Nothing was run on the workstation (no local 
 - `QueryPlans.slow.test.ts`: the default order both ways and the walk by SKU read off `itemRow_org_sku` with no sort.
 - `SeedItems.test.ts`: the seed on the memory host, with one item the model already held, then a second run.
 - `Annotations.test.ts` and `CatalogApi.api.test.ts` count the three queries.
+- The stored date: a story (`Item.story.test.ts`) in which a create carrying a date records it and `ItemsPage` shows
+  it; `ItemRows.test.ts`, where such a create writes that date and not its commit's, and a rebuild on an empty store
+  writes it again; `SeedItems.test.ts`, where the seeded nut's row reads the date it was stored on. One new mutant,
+  `item-create-itemcreated-createdon` (the field left out of the event), kept as held by that story: written, not run.
 
-These are tests, not proofs: a query has no rule the prover reads, and no rule, lock or mutant changed.
+These are tests, not proofs: a query has no rule the prover reads. No rule or lock entry changed; the item's proof
+counts (`CreateItem 19` paths) are expected to stay, since the new field is copied and never branched on, but were
+not run.
 
 ## Waits
+
+- **Revision 1 for a seeded item.** The page showed an item's revision as the `item` table counted it: 1 as created,
+  one more for each edit. A seeded item starts again at revision 1 in the model, whatever edits it had, because the seed
+  sends one create (and, with an aisle label, one edit, so 2). Once the screens read the model (web-29, web-31), a page
+  opened on such an item shows a lower revision than before, and an edit made from a page opened before the switch
+  names the old count. Not settled here; the fix is not chosen.
 
 - The facets over the messy sample adding to 155, and a page asked with an `EditItem` receipt on D1: both need the
   model hosted on D1, and are not written.

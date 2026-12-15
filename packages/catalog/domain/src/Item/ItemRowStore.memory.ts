@@ -61,7 +61,9 @@ import { WritePlace } from "./values/WritePlace.value.ts"
  */
 export class RowStanding extends S.Opaque<RowStanding, { readonly brand: unique symbol }>()(
   S.Struct({
-    createdAt: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the create was committed" })),
+    createdAt: S.DateTimeUtc.pipe(
+      S.annotateKey({ description: "When the item was created: the date its create carries, or else its commit" })
+    ),
     revision: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
       S.annotateKey({ description: "1 as the create made it, one more for each replace, restore and edit since" })
     )

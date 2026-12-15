@@ -34,6 +34,7 @@ import { ItemEvent } from "./events/ItemEvent.union.ts"
 import * as ItemRemoved from "./events/ItemRemoved.event.ts"
 import * as ItemReplaced from "./events/ItemReplaced.event.ts"
 import * as ItemRestored from "./events/ItemRestored.event.ts"
+import { createdAt } from "./values/CreatedOn.value.ts"
 import { organizationOfItem } from "./values/ItemInstance.value.ts"
 import { ItemRow } from "./values/ItemRow.value.ts"
 import { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
@@ -130,7 +131,7 @@ export const writeOf = (input: ItemRowsInput): ItemRowWrite => {
           fields: e.fields,
           version: e.version
         }),
-        at: input.envelope.at
+        at: createdAt(e.createdOn, input.envelope.at)
       }),
     ItemReplaced: (e) =>
       ItemRowWrite.cases.Replaced.make({

@@ -23,6 +23,7 @@ import * as ItemState from "../Item.state.ts"
 import { replyOf } from "../ItemReply.rules.ts"
 import { ConfirmKey, Fields, OrganizationKey, SkuKey, SourcePart, SourceRow, Version } from "../ItemText.schema.ts"
 import * as ItemCreated from "../events/ItemCreated.event.ts"
+import { createdOnField } from "../values/CreatedOn.value.ts"
 
 /**
  * Whether the create made the item, or one was stored already
@@ -55,7 +56,8 @@ export declare namespace Outcome {
  *
  * The organization and the SKU's key are inputs so the command finds its instance: `decide` refuses an organization
  * that is not the sender's. `version` is the id of this create, new for it. A create of a stored SKU is accepted and
- * changes nothing, so a second import of the same file adds nothing; the reply says which happened.
+ * changes nothing, so a second import of the same file adds nothing; the reply says which happened. `createdOn` is
+ * left out by every create but the seed's of an item stored before the model, which gives the date it was stored on.
  *
  * @category models
  */
@@ -71,7 +73,8 @@ export class Command extends Domain.Command(
       importId: ImportKey.pipe(S.annotateKey({ description: "The import whose confirm creates it" })),
       confirm: ConfirmKey.pipe(S.annotateKey({ description: "That confirm, as its sender names it" })),
       row: SourceRow.pipe(S.annotateKey({ description: "The number of the file's row it comes from" })),
-      part: SourcePart.pipe(S.annotateKey({ description: "Which item of that row it is; 0 when the row holds one" }))
+      part: SourcePart.pipe(S.annotateKey({ description: "Which item of that row it is; 0 when the row holds one" })),
+      ...createdOnField()
     },
     events: [ItemCreated.Event],
     rejects: [NotPermitted, ItemNotFound],
@@ -164,7 +167,8 @@ export const decide: {
         row: cmd.row,
         part: cmd.part,
         fields: cmd.fields,
-        version: cmd.version
+        version: cmd.version,
+        createdOn: cmd.createdOn
       })
     ]
   })

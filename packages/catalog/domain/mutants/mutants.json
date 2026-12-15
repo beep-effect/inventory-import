@@ -4429,6 +4429,20 @@
       ]
     },
     {
+      "key": "item-create-itemcreated-createdon",
+      "target": "item",
+      "kind": "Field",
+      "file": "src/Item/commands/CreateItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.CreateItem\")", "ItemCreated.Event.make({"],
+      "until": "})",
+      "old": "createdOn: cmd.createdOn",
+      "new": "",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["Item: a seeded create keeps the date its item was stored on, and the Items page shows it"]
+    },
+    {
       "key": "item-create-itemcreated-importid",
       "target": "item",
       "kind": "Field",

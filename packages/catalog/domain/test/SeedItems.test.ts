@@ -10,6 +10,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
@@ -18,6 +19,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 
 import type { Identifier } from "@alchemy.run/domain/Aggregate"
+import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -29,13 +31,17 @@ import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResul
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
+import { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemsBeforeTheModel } from "@inventory/catalog-domain/Item/ItemsBeforeTheModel.port"
 import { seedItems } from "@inventory/catalog-domain/Item/SeedItems.handler"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+import { CreatedOn } from "@inventory/catalog-domain/Item/values/CreatedOn.value"
 import { ItemBeforeTheModel, SeedTotals } from "@inventory/catalog-domain/Item/values/ItemBeforeTheModel.value"
+import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { ItemRows } from "../src/Item/ItemRows.projection.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { EveryoneStillIn } from "./session.ts"
 
@@ -84,7 +90,7 @@ type Model = Layer.Success<ReturnType<typeof Catalog.layer>>
 /** The model on a memory host of its own, with the store of items before it answering `listed` for each organization. */
 const hosted = Effect.fn("test.hosted")(function* (
   listed: ReadonlyArray<readonly [string, ReadonlyArray<ItemBeforeTheModel>]>
-): Effect.fn.Return<Context.Context<Model | ItemsBeforeTheModel>, never, Scope.Scope> {
+): Effect.fn.Return<Context.Context<Model | ItemsBeforeTheModel | ItemPages>, never, Scope.Scope> {
   const rows = yield* HeldItemsMemory.pipe(Layer.provideMerge(itemRowsMemory), Layer.build)
   const memory = yield* memoryOnTestClock
   const model = yield* Layer.build(
@@ -102,13 +108,18 @@ const hosted = Effect.fn("test.hosted")(function* (
     ofOrganization: (organizationId) =>
       Effect.succeed(A.flatten(O.toArray(HashMap.get(byOrganization, organizationId))))
   })
-  return Context.add(model, ItemsBeforeTheModel, store)
+  // The pages the twin answers from the rows `ItemRows` writes, to read what the seed stored as the Items page does.
+  return Context.add(Context.add(model, ItemsBeforeTheModel, store), ItemPages, Context.get(rows, ItemPages))
 })
 
 describe("The seed of the items stored before the model", () => {
   it.effect(
     "creates each listed item as its import's confirm would have, gives its aisle label, and changes nothing when run again",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | StorageUnavailable, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | StorageUnavailable | ConsistencyTimeout,
+      Scope.Scope
+    > {
       const bolt = yield* before({
         id: "00000000-0000-4000-8000-000000000001",
         sku: "BLT-0001",
@@ -198,6 +209,47 @@ describe("The seed of the items stored before the model", () => {
         "org_northline",
         "batch-1/2/0"
       ])
+
+      // The nut's row, once `ItemRows` has written its create, keeps the date the nut was stored on: the receipt is the
+      // seed's own, answered again for the same command under the same id.
+      const dana = Actor.make({
+        organizationId: "org_prairie",
+        memberId: "mem_dana",
+        name: "Dana Whitfield",
+        role: "editor",
+        agent: O.none()
+      })
+      const nutFields = yield* ItemFields.WriteFromJson.encodeEffect(fieldsOf(nut.item))
+      const nutReceipt = yield* Effect.gen(function* () {
+        const items = yield* Item
+        return yield* items.send(
+          CreateItem.Command.make({
+            organizationId: "org_prairie",
+            sku: "NUT-0002",
+            fields: nutFields,
+            version: "batch-1/3/0",
+            importId,
+            confirm: "batch-1",
+            row: 3,
+            part: 0,
+            createdOn: CreatedOn.cases.On.make({ at: nut.item.createdAt })
+          }),
+          { commandId: `seed/${nut.item.id}` }
+        )
+      }).pipe(Effect.orDie, Effect.provideService(CurrentActor, dana), Effect.provideContext(context))
+      yield* ItemRows.caughtUp(nutReceipt).pipe(Effect.provideContext(context))
+      const pages = Context.get(context, ItemPages)
+      const listed = yield* pages.bySku({
+        organizationId: OrganizationId.make("org_prairie"),
+        after: O.none(),
+        take: 10
+      })
+      expect(
+        A.map(
+          A.filter(listed, (item) => item.sku === "NUT-0002"),
+          (item) => [DateTime.formatIso(item.createdAt), item.revision]
+        )
+      ).toEqual([["2026-01-05T09:00:00.000Z", 1]])
 
       // Run again over the same list: each command is answered with its first receipt, and no item changes.
       const second = yield* seedItems().pipe(Effect.provideContext(context))

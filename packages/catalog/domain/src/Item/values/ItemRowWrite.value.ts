@@ -43,7 +43,9 @@ export const ItemRowWrite = S.TaggedUnion({
   Created: {
     place: WritePlace,
     row: ItemRow,
-    at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the create was committed: the item's creation time" }))
+    at: S.DateTimeUtc.pipe(
+      S.annotateKey({ description: "When the item was created: the date its create carries, or else its commit" })
+    )
   },
   Replaced: {
     place: WritePlace,

@@ -17,6 +17,7 @@ import type {
   SourceRow,
   Version
 } from "../ItemText.schema.ts"
+import type { CreatedOn } from "../values/CreatedOn.value.ts"
 import * as CreateItem from "./CreateItem.command.ts"
 import * as EditItem from "./EditItem.command.ts"
 import * as RemoveItem from "./RemoveItem.command.ts"
@@ -58,6 +59,7 @@ export declare namespace ItemCommand {
         readonly confirm: ConfirmKey.Encoded
         readonly row: SourceRow.Encoded
         readonly part: SourcePart.Encoded
+        readonly createdOn?: CreatedOn.Encoded
       }
     | {
         readonly _tag: "ReplaceItem"

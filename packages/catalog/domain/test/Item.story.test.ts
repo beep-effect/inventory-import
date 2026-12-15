@@ -15,6 +15,7 @@
 
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 
 import { Story } from "@alchemy.run/domain/Story"
@@ -29,9 +30,6 @@ import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
-import { ItemFacets } from "@inventory/catalog-domain/Item/ItemFacets.query"
-import { ItemsBySku } from "@inventory/catalog-domain/Item/ItemsBySku.query"
-import { ItemsPage } from "@inventory/catalog-domain/Item/ItemsPage.query"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
 import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import { ItemChanged } from "@inventory/catalog-domain/Item/commands/EditItem.command"
@@ -44,8 +42,12 @@ import * as ItemEdited from "@inventory/catalog-domain/Item/events/ItemEdited.ev
 import * as ItemRemoved from "@inventory/catalog-domain/Item/events/ItemRemoved.event"
 import * as ItemReplaced from "@inventory/catalog-domain/Item/events/ItemReplaced.event"
 import * as ItemRestored from "@inventory/catalog-domain/Item/events/ItemRestored.event"
+import { CreatedOn } from "@inventory/catalog-domain/Item/values/CreatedOn.value"
 
+import { ItemFacets } from "../src/Item/ItemFacets.query.ts"
 import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
+import { ItemsBySku } from "../src/Item/ItemsBySku.query.ts"
+import { ItemsPage } from "../src/Item/ItemsPage.query.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
 
 const story = Story.make(Catalog, { layer: CatalogHandlersAnyone })
@@ -813,6 +815,48 @@ it.effect("the Items page's queries answer the signed-in organization's items, f
     Story.provide(CurrentActor, elena),
     Story.query(ItemsBySku, {}, (page) => {
       expect(A.map(page.entries, (item) => item.sku)).toEqual(["PIN-0004"])
+    })
+  )
+)
+
+/** The date the seed's bolt was stored on before the model held items. */
+const storedOn = DateTime.makeUnsafe("2026-01-05T09:00:00Z")
+/** The seed's create of a bolt stored before the model, carrying that date. */
+const seededBolt = CreateItem.Command.make({
+  organizationId: steelBolt.command.organizationId,
+  sku: steelBolt.command.sku,
+  fields: steelBolt.command.fields,
+  version: steelBolt.command.version,
+  importId: first,
+  confirm: "confirm-q",
+  row: 2,
+  part: 0,
+  createdOn: CreatedOn.cases.On.make({ at: storedOn })
+})
+
+it.effect("a seeded create keeps the date its item was stored on, and the Items page shows it", () =>
+  story(
+    Story.provide(CurrentActor, ana),
+    Story.when(seededBolt),
+    Story.then(
+      steelBolt.ref,
+      ItemCreated.Event.make({
+        organizationId: "org_prairie",
+        createdBy: "ana",
+        importId: first,
+        confirm: "confirm-q",
+        row: 2,
+        part: 0,
+        fields: steelBolt.command.fields,
+        version: steelBolt.command.version,
+        createdOn: CreatedOn.cases.On.make({ at: storedOn })
+      })
+    ),
+    Story.replied({ outcome: "Created" } as const),
+    Story.query(ItemsPage, byName([]), (page) => {
+      expect(A.map(page.data, (item) => [item.sku, DateTime.formatIso(item.createdAt), item.revision])).toEqual([
+        ["BLT-0042", "2026-01-05T09:00:00.000Z", 1]
+      ])
     })
   )
 )
