@@ -1,0 +1,282 @@
+/**
+ * Read the review population from Git and the checked declarations from package programs.
+ * Write one deterministic report only after every selected path has been accounted for.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
+
+import { Project, ts } from "ts-morph"
+
+import type { DocLink } from "@beep/doc-model/DocModel.schema"
+import { DocLinkResolution } from "@beep/doc-model/DocModel.schema"
+import { UnknownValue } from "@beep/schema/Wire"
+
+import { RepoError } from "../../Cli.errors.ts"
+import { Repo } from "../../Repo.service.ts"
+import { readEntries } from "../../Text.schema.ts"
+import { shapesLeftOut } from "../Laws/Shapes.check.ts"
+import { isSourceModule } from "../Laws/internal/idiomsCode.ts"
+import { hashedKitFiles } from "../Laws/internal/kit.ts"
+import { companionInventory } from "./DocCompanions.rules.ts"
+import type { DocPackage } from "./DocExtract.service.ts"
+import { DocExtractor } from "./DocExtract.service.ts"
+import { exclusion, inventoryOwner, inventoryProblems, isInventoryFile, reviewBlocks } from "./DocInventory.rules.ts"
+import { linkResolver } from "./DocLinks.rules.ts"
+import { moduleOf, readSource } from "./DocSource.rules.ts"
+
+const encode = UnknownValue.FromJson.encodeEffect
+const refuse = (path: string) => (message: string) => RepoError.make({ path, message })
+
+const gitFiles = Effect.fn("Docs.inventoryFiles")(function* (): Effect.fn.Return<
+  ReadonlyArray<string>,
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
+  if (git.code !== 0) return yield* refuse("git ls-files")(git.stderr)
+  const entries = yield* readEntries(git.stdout)
+  return A.sort(A.filter(entries, isInventoryFile), Order.String)
+})
+
+const compiler = Effect.fn("Docs.inventoryCompiler")(function* (input: {
+  readonly dir: string
+  readonly files: ReadonlyArray<string>
+}): Effect.fn.Return<ts.Program, RepoError, Repo> {
+  const repo = yield* Repo
+  const folder = repo.join(repo.root, input.dir)
+  const tests = repo.join(folder, "tsconfig.test.json")
+  const config =
+    input.dir === "."
+      ? repo.join(repo.root, "tsconfig.config.json")
+      : (yield* repo.exists(tests))
+        ? tests
+        : repo.join(folder, "tsconfig.json")
+  if (!(yield* repo.exists(config))) return yield* refuse(config)("Cannot read the compiler configuration.")
+  const project = new Project({
+    tsConfigFilePath: config,
+    skipAddingFilesFromTsConfig: true,
+    compilerOptions: { allowJs: true, noEmit: true }
+  })
+  for (const file of input.files) project.addSourceFileAtPathIfExists(repo.join(repo.root, file))
+  return project.getProgram().compilerObject
+})
+
+interface Group {
+  readonly dir: string
+  readonly files: ReadonlyArray<string>
+  readonly pkg: O.Option<DocPackage>
+}
+
+// Keep the defining spans of re-exports, including names forwarded by wildcard barrels.
+const forwarded = (checker: ts.TypeChecker) => (root: string) => (source: ts.SourceFile) => {
+  const symbol = checker.getSymbolAtLocation(source)
+  if (symbol === undefined) return []
+  return A.flatMap(checker.getExportsOfModule(symbol), (item) => {
+    const alias = (item.flags & ts.SymbolFlags.Alias) !== 0
+    const target = alias ? checker.getAliasedSymbol(item) : item
+    const declarations = A.flatMap(target.declarations ?? [], (node) => {
+      const file = node.getSourceFile()
+      if (!alias && file === source) return []
+      if (!Str.startsWith(`${root}/`)(file.fileName) || Str.includes("/node_modules/")(file.fileName)) return []
+      return [{ file: Str.slice(root.length + 1)(file.fileName), range: [node.getStart(), node.end] }]
+    })
+    return A.isReadonlyArrayEmpty(declarations) ? [] : [{ name: item.name, declarations }]
+  })
+}
+
+interface Reading extends Pick<ReturnType<typeof readSource>, "apis" | "module"> {
+  readonly file: string
+  readonly sourceFile: ts.SourceFile
+  readonly moduleName: string
+  readonly required: boolean
+  readonly blocks: ReturnType<typeof reviewBlocks>["blocks"]
+  readonly forwards: ReturnType<ReturnType<ReturnType<typeof forwarded>>>
+}
+
+interface Batch extends ReturnType<typeof companionInventory> {
+  readonly files: ReadonlyArray<Omit<Reading, "sourceFile"> & { readonly owner: string }>
+}
+
+const readGroup = Effect.fn("Docs.inventoryGroup")(function* (group: Group): Effect.fn.Return<Batch, RepoError, Repo> {
+  const repo = yield* Repo
+  const program = yield* compiler(group)
+  const checker = program.getTypeChecker()
+  const read = yield* Effect.forEach(
+    group.files,
+    Effect.fnUntraced(function* (file): Effect.fn.Return<Reading, RepoError> {
+      const sourceFile = program.getSourceFile(repo.join(repo.root, file))
+      if (sourceFile === undefined) return yield* refuse(file)("No readable source in the compiler program.")
+      const failure = A.head(program.getSyntacticDiagnostics(sourceFile))
+      if (O.isSome(failure)) return yield* refuse(file)(ts.flattenDiagnosticMessageText(failure.value.messageText, " "))
+      const reference = O.filter(group.pkg, (pkg) => A.contains(pkg.files, file))
+      const named = O.match(reference, {
+        onNone: () => ({ moduleName: `review/${file}`, exported: false }),
+        onSome: (pkg) =>
+          moduleOf({ packageName: pkg.name, exports: pkg.exports, underSrc: Str.slice(`${pkg.dir}/src/`.length)(file) })
+      })
+      const context = { ...named, root: repo.root, file, checker, program }
+      const { apis, module } = readSource({ context, sourceFile })
+      const { blocks, errors } = reviewBlocks({ source: sourceFile, checker, file, apis })
+      if (A.isReadonlyArrayNonEmpty(errors)) return yield* refuse(file)(A.join(errors, "\n"))
+      return {
+        sourceFile,
+        apis,
+        file,
+        module,
+        blocks,
+        forwards: forwarded(checker)(repo.root)(sourceFile),
+        moduleName: named.moduleName,
+        required: O.isSome(reference)
+      }
+    }),
+    { concurrency: 1 }
+  )
+  const companions = companionInventory({ checker, sources: read })
+  return {
+    directions: companions.directions,
+    diagnostics: A.map(companions.diagnostics, (item) => ({ ...item, file: repo.relative(item.file, repo.root) })),
+    files: A.map(read, ({ sourceFile: _sourceFile, ...entry }) => ({ ...entry, owner: group.dir }))
+  }
+})
+
+const reportOf = (batches: ReadonlyArray<Batch>) => {
+  const files = A.sort(
+    A.flatMap(batches, (batch) => batch.files),
+    Order.mapInput(Order.String, (item: Batch["files"][number]) => item.file)
+  )
+  const apis = A.flatMap(files, (file) => file.apis)
+  const resolve = linkResolver(apis)
+  const required = A.groupBy(
+    A.flatMap(batches, (batch) => batch.directions),
+    ([from]) => from
+  )
+  const records = A.map(files, ({ file, owner, moduleName, required: inModel, module, blocks, forwards, apis }) => {
+    const linksOf =
+      (place: { readonly moduleName: string; readonly namespacePath: ReadonlyArray<string> }) =>
+      (link: DocLink.Encoded) => ({ target: link.target, range: link.range, resolution: resolve(place)(link) })
+    const here = linksOf({ moduleName, namespacePath: [] })
+    return {
+      file,
+      owner,
+      moduleName,
+      inModel,
+      forwards,
+      blocks,
+      header: A.some(blocks, (block) => Str.Equivalence(block.kind, "Header"))
+        ? "Present"
+        : isSourceModule(file) && !A.some(shapesLeftOut, (prefix) => Str.startsWith(prefix)(file))
+          ? "Required"
+          : "Exempt",
+      links: A.map(
+        [...module.links, ...(module.signatureLinks ?? []), ...A.flatMap(module.see, (tag) => tag.links)],
+        here
+      ),
+      exports: A.map(apis, (api) => {
+        const read = linksOf(api)
+        const see = A.map(
+          A.flatMap(api.see, (tag) => tag.links),
+          read
+        )
+        const expected = A.map(required[api.id] ?? [], ([, target]) => target)
+        const missing = A.filter(
+          expected,
+          (target) =>
+            !A.some(
+              see,
+              ({ resolution }) => DocLinkResolution.guards.Resolved(resolution) && resolution.apiId === target
+            )
+        )
+        return {
+          id: api.id,
+          range: api.source.range,
+          block: api.description.lead !== null ? "Present" : inModel ? "Required" : "Exempt",
+          twins: A.map(api.twins, (twin) => ({ range: twin.source.range, block: "Exempt" })),
+          overloads: A.map(api.overloads, (item) => item.range),
+          inline: A.map(api.links, read),
+          see,
+          expected,
+          missing
+        }
+      })
+    }
+  })
+  // A barrel program can see a foreign schema without owning its records. Only its exact
+  // declaration in the defining program can settle that diagnostic.
+  const paired = HashSet.fromIterable(
+    A.flatMap(records, ({ file, exports }) =>
+      A.flatMap(exports, ({ range, expected }) => (A.length(expected) === 1 ? [`${file}:${range[0]}:${range[1]}`] : []))
+    )
+  )
+  const diagnostics = A.flatMap(batches, (batch) =>
+    A.filter(
+      batch.diagnostics,
+      ({ code, file, range }) => code !== "companion-record" || !HashSet.has(paired, `${file}:${range[0]}:${range[1]}`)
+    )
+  )
+  return { files: records, diagnostics }
+}
+
+/**
+ * Inventory every owned module or one requested package. Missing links remain review data.
+ *
+ * @category programs
+ */
+export const linkInventory = Effect.fn("Docs.linkInventory")(function* (
+  asked: O.Option<string>
+): Effect.fn.Return<string, RepoError, Repo | DocExtractor> {
+  const repo = yield* Repo
+  const packages = yield* (yield* DocExtractor).packages
+  const workspaces = yield* repo.workspaces
+  const folders = A.dedupe([
+    ...A.map(packages, (pkg) => pkg.dir),
+    ...A.map(workspaces, (ws) => repo.relative(ws.dir, repo.root))
+  ])
+  const owner = inventoryOwner(folders)
+  const selected = O.flatMap(asked, (name) => A.findFirst(packages, (pkg) => pkg.dir === name || pkg.name === name))
+  if (O.isSome(asked) && O.isNone(selected)) return yield* refuse(asked.value)("Unknown documentation package.")
+  const listed = yield* gitFiles()
+  const files = A.filter(listed, (file) => O.isNone(selected) || owner(file) === selected.value.dir)
+  const kit = yield* hashedKitFiles()
+  const skip = exclusion(HashSet.fromIterable(kit))
+  const excluded = A.flatMap(files, (file) =>
+    skip(file).pipe(
+      O.map((reason) => ({ file, owner: owner(file), reason })),
+      O.toArray
+    )
+  )
+  const groups = A.groupBy(
+    A.filter(files, (file) => O.isNone(skip(file))),
+    owner
+  )
+  const batches = yield* Effect.forEach(
+    R.toEntries(groups),
+    ([dir, paths]) => readGroup({ dir, files: paths, pkg: A.findFirst(packages, (pkg) => pkg.dir === dir) }),
+    { concurrency: 1 }
+  )
+  const report = reportOf(batches)
+  const model = A.flatMap(packages, (pkg) => (O.isNone(selected) || pkg.dir === selected.value.dir ? pkg.files : []))
+  const problems = [
+    ...inventoryProblems({ listed: files, entries: [...report.files, ...excluded] }),
+    ...inventoryProblems({
+      listed: A.filter(model, (file) => O.isNone(skip(file))),
+      entries: A.filter(report.files, (entry) => entry.inModel)
+    })
+  ]
+  if (A.isReadonlyArrayNonEmpty(problems)) return yield* refuse("link-inventory")(A.join(problems, "\n"))
+  const output = O.match(selected, {
+    onNone: () => ".data/docs/link-inventory.json",
+    onSome: (pkg) => `.data/docs/link-inventory/${pkg.dir}.json`
+  })
+  const json = yield* encode({ version: 1, ...report, excluded }).pipe(Effect.mapError(RepoError.fromPathError(output)))
+  yield* repo.write(repo.join(repo.root, output), `${json}\n`)
+  return `${output}  ${A.length(report.files)} modules, ${A.length(excluded)} exclusions, ${A.length(report.diagnostics)} diagnostics`
+})

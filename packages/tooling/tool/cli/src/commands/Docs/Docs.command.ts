@@ -35,6 +35,7 @@ import { commandsPage, commandsPageSentence } from "./CommandsPage.check.ts"
 import { CorpusFinding, corpusCheck } from "./Corpus.check.ts"
 import { Corpus, CorpusLive } from "./Corpus.service.ts"
 import { decisionOutcomes } from "./DecisionOutcomes.task.ts"
+import { linkInventoryCommand } from "./DocInventory.command.ts"
 import { docsLoopCommand } from "./DocLoop.command.ts"
 import { docsFixCommand } from "./DocMaintenance.command.ts"
 import { docsStaleCommand } from "./DocStale.command.ts"
@@ -573,6 +574,7 @@ export const docsCommand = (root: () => Command.Command.Any) =>
       docsCommandsCommand(root),
       docsExamplesCommand,
       docsFixCommand,
+      linkInventoryCommand,
       docsLoopCommand,
       docsGraphCommand,
       glossaryCommand,
