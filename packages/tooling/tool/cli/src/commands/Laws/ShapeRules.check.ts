@@ -359,6 +359,11 @@ export const secretFieldsSpec: ListedSpec = {
       reason: "GitHub's public bot no-reply address is published commit metadata, not a credential"
     },
     {
+      file: "packages/drivers/git/src/GitModels.schema.ts",
+      places: 2,
+      reason: "git's commit author and committer emails are published commit metadata, not a credential"
+    },
+    {
       file: "packages/foundation/modeling/package-json/src/Person.schema.ts",
       places: 2,
       reason: "public package.json author and contributor email metadata is published text, not a credential"
