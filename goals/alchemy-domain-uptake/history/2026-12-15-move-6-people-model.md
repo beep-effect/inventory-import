@@ -49,3 +49,10 @@ description: The access model's organizations and members as aggregates, the fou
 - Decided by the rule, for him to overrule: two admins demoting each other at once refuse the second `NotPermitted`
   (the record now holds them as an editor), not `LastAdmin`; the people commands carry no `seen` mark, each naming its
   whole outcome.
+
+## Items of move 6 closed without building
+
+His answers of 2026-12-15 and earlier closed these, each with its decision beside the item in
+[INVENTORY.md](../INVENTORY.md): `host-28`, `host-29`, `host-30`, `tests-33`, `tests-34`, `access-19`, `access-21`,
+`access-12`, `web-39` and `access-20`. Closed in part: `ops-02` (the shred), `access-18` and `web-40` (erasure),
+`access-14` (the cursor) and `access-15` (part 3).
