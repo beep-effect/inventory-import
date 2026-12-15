@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -12,6 +13,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 
 import { WorkerEnvironment } from "@alchemy.run/cloudflare"
+import * as Domain from "@alchemy.run/domain"
 
 import { trialDirectory } from "@inventory/access-host/DirectoryHandoff"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
@@ -20,7 +22,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
-import { boundDatabase } from "./Bindings.rules.ts"
+import { boundDatabase, receiptKeyBinding } from "./Bindings.rules.ts"
 import { CatalogStoresD1 } from "./Catalog.host.ts"
 import { modelD1 } from "./Database.layer.ts"
 import { modelsOn } from "./Models.host.ts"
@@ -77,7 +79,13 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
           return SessionLookup.of({ verdictOf, memberNow })
         })
       ).pipe(Layer.provide(ModelLogging))
-      const models = modelsOn({ platform, sessions, catalogStores: CatalogStoresD1 })
+      const models = modelsOn({
+        platform,
+        sessions,
+        catalogStores: CatalogStoresD1,
+        // Every isolate of the Worker signs with the stack's one secret, so a receipt one signs, another checks.
+        receipts: Domain.SecretReceiptKey(Config.Redacted(receiptKeyBinding))
+      })
       return Layer.mergeAll(models, CatalogStoresD1, ModelObservability).pipe(Layer.provide(sql))
     })
   )

@@ -47,7 +47,7 @@ import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { addressedMemberHeader } from "@inventory/model-app/HostedModel"
-import { modelsOn, modelsWorker } from "@inventory/model-app/Models"
+import { modelsOn, modelsWorker, processReceiptKey } from "@inventory/model-app/Models"
 import {
   ModelAllowanceGateway,
   uncountedSentence,
@@ -124,7 +124,12 @@ const bindingTo = Effect.fnUntraced(function* (
   seen: MutableRef.MutableRef<ReadonlyArray<Seen>>
 ): Effect.fn.Return<ModelBinding, never, Scope.Scope> {
   const hosted = yield* Layer.build(
-    modelsOn({ platform: Domain.InMemory, sessions: lookupSeeing(seen), catalogStores: CatalogTwins })
+    modelsOn({
+      platform: Domain.InMemory,
+      sessions: lookupSeeing(seen),
+      catalogStores: CatalogTwins,
+      receipts: processReceiptKey
+    })
   )
   const worker = yield* Effect.provideContext(modelsWorker, hosted)
   return answeredBy(worker.fetch)

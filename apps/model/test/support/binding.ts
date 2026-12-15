@@ -41,7 +41,7 @@ import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
-import { workerOn } from "@inventory/model-app/Models"
+import { processReceiptKey, workerOn } from "@inventory/model-app/Models"
 import { Actor } from "@inventory/usage-domain/Actor/Actor.context"
 
 import { sessionsOver } from "../../src/SignIn.layer.ts"
@@ -164,6 +164,7 @@ export const signedInWorker = Effect.fnUntraced(function* ({
       secureCookies: false
     }),
     catalogStores: CatalogTwins,
+    receipts: processReceiptKey,
     telemetry: Layer.empty
   })
   const scope = yield* Effect.scope

@@ -340,6 +340,8 @@ export const inventory = Effect.gen(function* () {
   }).pipe(Alchemy.RemovalPolicy.protect(staging))
 
   const signInSecret = yield* workerSignInSecret
+  // Minted once and kept in Alchemy's state, like the sign-in secret: the key the model Worker signs its receipts with.
+  const receiptKey = (yield* Alchemy.Random("ReceiptKey", { bytes: 32 })).text
   // Decision "infra, a missing model key": a stage whose plan names a key stops without one, unless the flag
   // says it is meant. A stage whose plan names none never reads the variable.
   const given = yield* secretFrom(plan.modelKey)
@@ -450,6 +452,7 @@ export const inventory = Effect.gen(function* () {
       modelWorkerEnv({
         database,
         secret: signInSecret,
+        receiptKey,
         secureCookies: site.secureCookies,
         ...O.getSomesStruct({
           authDatabase: trial.pipe(

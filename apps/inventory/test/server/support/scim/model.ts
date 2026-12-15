@@ -10,7 +10,7 @@ import type { D1 } from "@beep/d1/D1"
 
 import type { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
-import { workerOn } from "@inventory/model-app/Models"
+import { processReceiptKey, workerOn } from "@inventory/model-app/Models"
 import { sessionsOver } from "@inventory/model-app/SignIn"
 import { throughBinding } from "@inventory/model-app/TestBinding"
 
@@ -27,6 +27,7 @@ export const modelTransport = Effect.fn("test.modelTransport")(function* (stores
   const model = yield* workerOn({
     platform: InMemoryPlatform.make().layer,
     catalogStores: CatalogStoresD1,
+    receipts: processReceiptKey,
     telemetry: Layer.empty,
     sessions: sessionsOver({ auth: stores.auth, directory: stores.directory, secureCookies: false })
   }).pipe(Effect.provideContext(modelEnv), Effect.orDie)

@@ -38,7 +38,7 @@ import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { CatalogHosted } from "@inventory/model-app/CatalogHost"
-import { HostedModels, modelsOn } from "@inventory/model-app/Models"
+import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
 import { AllowanceTodayLive } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
@@ -192,7 +192,12 @@ describe("the model's Worker, put together in memory", () => {
     "builds every model it hosts and serves each of their Apis",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const exit = yield* servedOn(
-        modelsOn({ platform: Domain.InMemory, sessions: PeopleStillIn, catalogStores: CatalogTwins })
+        modelsOn({
+          platform: Domain.InMemory,
+          sessions: PeopleStillIn,
+          catalogStores: CatalogTwins,
+          receipts: processReceiptKey
+        })
       ).pipe(Effect.exit)
       expect(whyOf(exit)).toBe("built")
     })

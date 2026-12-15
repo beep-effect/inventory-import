@@ -40,6 +40,14 @@ export const databaseBinding = "DB"
 export const secretBinding = "BETTER_AUTH_SECRET"
 
 /**
+ * The setting the key that signs the models' receipts is under: a secret the stack makes on the first deploy and keeps
+ * in its state, so a member's read can wait for a write the server's Api took.
+ *
+ * @category constants
+ */
+export const receiptKeyBinding = "RECEIPT_KEY"
+
+/**
  * The setting that says whether the site's cookie is a Secure one: `"true"` or `"false"`.
  *
  * @category constants
@@ -55,7 +63,7 @@ export const secureCookiesBinding = "BETTER_AUTH_SECURE_COOKIES"
  * ```ts
  * import { modelWorkerEnv } from "./Bindings.rules.ts"
  *
- * const env = modelWorkerEnv({ database: "inventory", secret: "example", secureCookies: true })
+ * const env = modelWorkerEnv({ database: "inventory", secret: "example", receiptKey: "example", secureCookies: true })
  * env.BETTER_AUTH_SECURE_COOKIES // => "true"
  * ```
  *
@@ -64,6 +72,7 @@ export const secureCookiesBinding = "BETTER_AUTH_SECURE_COOKIES"
 export const modelWorkerEnv = (bound: {
   readonly database: Cloudflare.WorkerBindingResource
   readonly secret: Cloudflare.WorkerBindingResource
+  readonly receiptKey: Cloudflare.WorkerBindingResource
   readonly secureCookies: boolean
   readonly authDatabase?: Cloudflare.Hyperdrive.Connection
   readonly localTelemetry?: {
@@ -82,6 +91,7 @@ export const modelWorkerEnv = (bound: {
   }),
   [databaseBinding]: bound.database,
   [secretBinding]: bound.secret,
+  [receiptKeyBinding]: bound.receiptKey,
   [secureCookiesBinding]: bound.secureCookies ? "true" : "false"
 })
 

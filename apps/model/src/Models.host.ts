@@ -9,6 +9,11 @@
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Redacted from "effect/Redacted"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as Base64Url from "effect/encoding/Base64Url"
+
+import * as Domain from "@alchemy.run/domain"
 
 import { UsernameReads, Usernames } from "@inventory/access-domain/Username/Username.model"
 import { UsernameServerApi } from "@inventory/access-domain/Username/UsernameServer.api"
@@ -53,16 +58,16 @@ const catalogModel = Layer.merge(CatalogSession, CatalogHosted)
  */
 export interface HostedModelsShape {
   /** The private username registry for this deployment. */
-  readonly usernames: Context.Context<Layer.Success<typeof usernameModel>>
+  readonly usernames: Context.Context<Layer.Success<typeof usernameModel> | Domain.ReceiptKey>
   /** The usage model, its session and its internals. */
-  readonly usage: Context.Context<Layer.Success<typeof usageModel>>
+  readonly usage: Context.Context<Layer.Success<typeof usageModel> | Domain.ReceiptKey>
   /** The catalog's model, its session and its internals. */
-  readonly catalog: Context.Context<Layer.Success<typeof catalogModel>>
+  readonly catalog: Context.Context<Layer.Success<typeof catalogModel> | Domain.ReceiptKey>
   /**
    * The same catalog model behind the server Api's session (`CatalogServerSession`), which reads the agent the site's
    * Worker names: what the server Api is resolved in, and what an in-process client of it is given.
    */
-  readonly catalogServer: Context.Context<Layer.Success<typeof catalogModel>>
+  readonly catalogServer: Context.Context<Layer.Success<typeof catalogModel> | Domain.ReceiptKey>
 }
 
 /**
@@ -78,11 +83,14 @@ export class HostedModels extends Context.Service<HostedModels, HostedModelsShap
  * at move 6. The platform, the lookup and the stores are built once and each model is built over them, so they share
  * one platform and one workflow engine, and each keeps its own context. The catalog's projections and queries write
  * and read `catalogStores`: the Worker's D1 stores (`CatalogStoresD1`), on a test database or their twins
- * in a test. This is what the Worker exports apart from its platform, so a test builds it whole on the memory host.
+ * in a test. Every model's Apis sign their receipts with the one key `receipts` builds, so a member's read waits for a
+ * write the server's Api took (`Domain.ReceiptKey`): without it, a read sent with the receipt of a write it may not yet
+ * see is refused at once. This is what the Worker exports apart from its platform, so a test builds it whole on the
+ * memory host.
  *
  * @category constructors
  */
-export const modelsOn = <A, E, R, E2, R2, E3, R3>(host: {
+export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4>(host: {
   readonly platform: Layer.Layer<A, E, R>
   readonly sessions: Layer.Layer<SessionLookup, E2, R2>
   readonly catalogStores: Layer.Layer<
@@ -96,18 +104,27 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3>(host: {
     E3,
     R3
   >
+  readonly receipts: Layer.Layer<Domain.ReceiptKey, E4, R4>
 }) =>
   Layer.effect(
     HostedModels,
     Effect.gen(function* () {
       const shared = yield* Layer.build(Layer.mergeAll(host.platform, host.sessions, host.catalogStores))
-      const usage: HostedModelsShape["usage"] = yield* Layer.build(usageModel).pipe(Effect.provideContext(shared))
-      const catalog: HostedModelsShape["catalog"] = yield* Layer.build(catalogModel).pipe(Effect.provideContext(shared))
+      const receipts = yield* Layer.build(host.receipts)
+      const usage: HostedModelsShape["usage"] = Context.merge(
+        yield* Layer.build(usageModel).pipe(Effect.provideContext(shared)),
+        receipts
+      )
+      const catalog: HostedModelsShape["catalog"] = Context.merge(
+        yield* Layer.build(catalogModel).pipe(Effect.provideContext(shared)),
+        receipts
+      )
       // The built model, with the server Api's session in place of the member's: one model, two sessions.
       const serverSession = yield* Layer.build(CatalogServerSession).pipe(Effect.provideContext(shared))
       const catalogServer: HostedModelsShape["catalogServer"] = Context.merge(catalog, serverSession)
-      const usernames: HostedModelsShape["usernames"] = yield* Layer.build(usernameModel).pipe(
-        Effect.provideContext(shared)
+      const usernames: HostedModelsShape["usernames"] = Context.merge(
+        yield* Layer.build(usernameModel).pipe(Effect.provideContext(shared)),
+        receipts
       )
       return HostedModels.of({ usage, catalog, catalogServer, usernames })
     })
@@ -143,7 +160,7 @@ export const modelsWorker = Effect.gen(function* () {
  *
  * @category programs
  */
-export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4>(host: {
+export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5>(host: {
   readonly platform: Layer.Layer<A, E, R>
   readonly sessions: Layer.Layer<SessionLookup, E2, R2>
   readonly catalogStores: Layer.Layer<
@@ -157,9 +174,24 @@ export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4>(host: {
     E4,
     R4
   >
+  readonly receipts: Layer.Layer<Domain.ReceiptKey, E5, R5>
   readonly telemetry: Layer.Layer<never, E3, R3>
 }) =>
   Layer.merge(modelsOn(host), host.telemetry).pipe(
     Layer.build,
     Effect.flatMap((services) => Effect.provideContext(modelsWorker, services))
   )
+
+/**
+ * A receipt key made at random when it is built, for a host whose every Api runs in this one process: a test, or the
+ * site's in-process models. A Worker's isolates each build their own, so the deployed model Worker signs with the
+ * stack's secret instead (`ModelServices.layer.ts`).
+ *
+ * @category layers
+ */
+export const processReceiptKey: Layer.Layer<Domain.ReceiptKey> = Layer.unwrap(
+  Effect.gen(function* () {
+    const bytes = yield* SecureRandom.SecureRandom.use((random) => random.randomBytes(32))
+    return Domain.SecretReceiptKey(Redacted.make(Base64Url.encode(bytes)))
+  })
+).pipe(Layer.provide(SecureRandom.layerWebCrypto))
