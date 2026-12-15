@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ab4d8eb1c4e3e6268a851c000ae7d9e1b039c2a2bcf63034d97b2f1a02d14913",
+  "review_key": "similar-code:review:v1:767eacb2a3df4907c553ecc433d1d87761951f00d6fe92b3566c629f2f2a2f2c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "attributesNamed (nlp-processing test support) returns the attributes of every span with the name; lastOf (the app's WhenLeft slow test) returns only the last one, as an Option that is none when no span was made. Test helpers of two packages, neither of which may import the other's test support."
+}
