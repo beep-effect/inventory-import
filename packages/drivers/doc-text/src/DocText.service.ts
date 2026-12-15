@@ -15,6 +15,8 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
+import * as MutableRef from "effect/MutableRef"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -33,9 +35,9 @@ import type { ExtractFileOperation } from "@beep/file-processing/Operation/Opera
 import { DetectionResult } from "@beep/file-processing/Operation/OperationSchema"
 import type { FileProcessingEngineShape } from "@beep/file-processing/Service/FileProcessingService"
 import {
-  classifyFormatFromExtension,
   FileFormatFamily,
-  FileProcessingEngineDescriptor
+  FileProcessingEngineDescriptor,
+  classifyFormatFromExtension
 } from "@beep/file-processing/Strategy/Strategy"
 import { getSomesStruct } from "@beep/utils/Option"
 
@@ -191,27 +193,26 @@ interface DocxScan {
   readonly members: MutableHashMap.MutableHashMap<string, UnzipFile>
   readonly names: MutableHashSet.MutableHashSet<string>
   readonly relationships: MutableHashMap.MutableHashMap<string, Readonly<Record<string, string>>>
-  entries: number
-  expanded: number
-  failure: O.Option<DocTextErrorReason>
-  nodes: number
-  parts: ReadonlyArray<readonly [string, Uint8Array]>
+  readonly entries: MutableRef.MutableRef<number>
+  readonly expanded: MutableRef.MutableRef<number>
+  readonly failure: MutableRef.MutableRef<O.Option<DocTextErrorReason>>
+  readonly nodes: MutableRef.MutableRef<number>
+  readonly parts: MutableRef.MutableRef<ReadonlyArray<readonly [string, Uint8Array]>>
 }
 
-const failed = (scan: DocxScan): boolean => O.isSome(scan.failure)
+const failed = (scan: DocxScan): boolean => O.isSome(MutableRef.get(scan.failure))
 
 /** Record the first limit the read broke; later ones are ignored, so the reported reason is the first. */
 const refuse =
   (scan: DocxScan) =>
   (reason: DocTextErrorReason): void => {
     if (!failed(scan)) {
-      scan.failure = O.some(reason)
+      MutableRef.set(scan.failure, O.some(reason))
     }
   }
 
 const chargeNode = (scan: DocxScan): void => {
-  scan.nodes = scan.nodes + 1
-  if (scan.nodes > scan.maxNodes) {
+  if (MutableRef.incrementAndGet(scan.nodes) > scan.maxNodes) {
     refuse(scan)("InputLimit")
   }
 }
@@ -228,8 +229,7 @@ const admitEntry =
     if (failed(scan)) {
       return
     }
-    scan.entries = scan.entries + 1
-    if (scan.entries > DOCX_MAX_ENTRIES) {
+    if (MutableRef.incrementAndGet(scan.entries) > DOCX_MAX_ENTRIES) {
       return refuse(scan)("InputLimit")
     }
     if (MutableHashSet.has(scan.names, file.name) || unsafeEntryName(file.name)) {
@@ -271,7 +271,7 @@ const concatChunks = (chunks: ReadonlyArray<Uint8Array>): Uint8Array => {
 const exceedsRemainingBudget =
   (scan: DocxScan) =>
   (file: UnzipFile): boolean =>
-    O.exists(O.fromUndefinedOr(file.originalSize), (size) => size > scan.maxBytes - scan.expanded)
+    O.exists(O.fromUndefinedOr(file.originalSize), (size) => size > scan.maxBytes - MutableRef.get(scan.expanded))
 
 /** Inflate one archive member within the expanded-bytes budget; none when it broke a limit or did not finish. */
 const inflateMember =
@@ -287,8 +287,7 @@ const inflateMember =
       if (P.isNotNull(error)) {
         return refuse(scan)("Extraction")
       }
-      scan.expanded = scan.expanded + data.byteLength
-      if (scan.expanded > scan.maxBytes) {
+      if (MutableRef.updateAndGet(scan.expanded, (expanded) => expanded + data.byteLength) > scan.maxBytes) {
         return refuse(scan)("InputLimit")
       }
       chunks = A.append(chunks, data)
@@ -395,7 +394,7 @@ const loadPart =
     if (O.isNone(content)) {
       return {}
     }
-    scan.parts = A.append(scan.parts, [part.name, content.value] as const)
+    MutableRef.update(scan.parts, A.append([part.name, content.value] as const))
     const text = decodeXmlText(content.value)
     if (O.isNone(text)) {
       refuse(scan)("Extraction")
@@ -425,11 +424,10 @@ const readPart =
 const selectPart =
   (scan: DocxScan) =>
   (selection: { readonly fallback: string; readonly name: string; readonly type: string }): string =>
-    A.headNonEmpty(
-      A.append(
-        A.fromOption(R.get(readPart(scan)(selection.name), `${OFFICE_RELATIONSHIP_TYPE}${selection.type}`)),
-        selection.fallback
-      )
+    R.get(readPart(scan)(selection.name), `${OFFICE_RELATIONSHIP_TYPE}${selection.type}`).pipe(
+      A.fromOption,
+      A.append(selection.fallback),
+      A.headNonEmpty
     )
 
 const relationshipsPartOf = (name: string): string => Str.replace(/(^|\/)([^/]*)$/u, "$1_rels/$2.rels")(name)
@@ -457,24 +455,27 @@ const scanDocx = (input: {
     return Result.fail("InputLimit")
   }
   const scan: DocxScan = {
-    entries: 0,
-    expanded: 0,
-    failure: O.none(),
+    entries: MutableRef.make(0),
+    expanded: MutableRef.make(0),
+    failure: MutableRef.make(O.none<DocTextErrorReason>()),
     maxBytes: input.maxBytes,
-    maxNodes: Math.max(1, Math.min(DOCX_MAX_XML_NODES, Math.floor(input.maxBytes / DOCX_XML_BYTES_PER_NODE))),
+    maxNodes: Num.clamp(Math.floor(input.maxBytes / DOCX_XML_BYTES_PER_NODE), {
+      maximum: DOCX_MAX_XML_NODES,
+      minimum: 1
+    }),
     members: MutableHashMap.empty(),
     names: MutableHashSet.empty(),
-    nodes: 0,
-    parts: [],
+    nodes: MutableRef.make(0),
+    parts: MutableRef.make<ReadonlyArray<readonly [string, Uint8Array]>>([]),
     relationships: MutableHashMap.empty()
   }
   feedArchive(scan)(input.bytes)
-  if (scan.entries === 0) {
+  if (MutableRef.get(scan.entries) === 0) {
     refuse(scan)("Extraction")
   }
   collectMammothParts(scan)
-  return O.match(scan.failure, {
-    onNone: () => Result.succeed(zipSync(R.fromEntries(scan.parts), { level: 0 })),
+  return O.match(MutableRef.get(scan.failure), {
+    onNone: () => Result.succeed(zipSync(R.fromEntries(MutableRef.get(scan.parts)), { level: 0 })),
     onSome: (reason) => Result.fail(reason)
   })
 }

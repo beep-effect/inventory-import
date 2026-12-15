@@ -23,6 +23,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
+import * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { ArtifactLocator, SourceArtifact } from "@beep/file-processing/Artifact/Artifact"
@@ -32,11 +33,19 @@ import type { FileFormatFamily } from "@beep/file-processing/Strategy/Strategy"
 import { decodeTestOperationIdentifiers } from "@beep/file-processing/test"
 import { PosixPath } from "@beep/schema/PosixPath"
 import { TikaContentText } from "@beep/tika/TikaResponse"
-import { makeTikaAppFileProcessingEngine, TikaAppEngineConfig } from "@beep/tika/TikaTikaapp"
+import { TikaAppEngineConfig, makeTikaAppFileProcessingEngine } from "@beep/tika/TikaTikaapp"
 
 import { fcRuns } from "./support/fcRuns.ts"
 
-type TestRequirements = ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path | Scope.Scope
+type TestRequirements =
+  | ChildProcessSpawner.ChildProcessSpawner
+  | Digest.Digest
+  | FileSystem.FileSystem
+  | Path.Path
+  | Scope.Scope
+
+/** The platform, and the digest an archive export names its children with. */
+const AppLayer = Layer.merge(NodeServices.layer, Digest.layerWebCrypto)
 
 const jarPath = "/opt/tika/tika-app.jar"
 
@@ -145,7 +154,7 @@ describe("TikaAppEngineConfig", () => {
 })
 
 describe("makeTikaAppFileProcessingEngine", () => {
-  it.layer(NodeServices.layer, { excludeTestServices: true })("with a bash stand-in for java", (it) => {
+  it.layer(AppLayer, { excludeTestServices: true })("with a bash stand-in for java", (it) => {
     it.effect(
       "refuses extraction when the caller omits source bytes",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, TestRequirements> {
@@ -193,7 +202,7 @@ describe("makeTikaAppFileProcessingEngine", () => {
         strictEqual(result.text, "hello corpus world")
         strictEqual(result.metadata["Content-Type"], "application/pdf")
         strictEqual(result.metadata["dc:title"], "Probe Title")
-        assertTrue(O.exists(O.fromUndefinedOr(result.metadata["X-TIKA:Parsed-By"]), Str.includes("PDFParser")))
+        assertTrue(O.fromUndefinedOr(result.metadata["X-TIKA:Parsed-By"]).pipe(O.exists(Str.includes("PDFParser"))))
         assertNone(O.fromUndefinedOr(result.metadata["X-TIKA:content"]))
       })
     )

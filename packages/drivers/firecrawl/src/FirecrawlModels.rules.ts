@@ -123,7 +123,7 @@ class ScrapeEnvelope extends S.Opaque<ScrapeEnvelope, { readonly brand: unique s
     success: S.Boolean.pipe(S.optionalKey),
     error: S.String.pipe(S.optionalKey),
     data: S.Unknown.pipe(S.optionalKey)
-  }).pipe($I.annotate("FirecrawlScrapeEnvelope", { description: "Top-level Firecrawl scrape response body." }))
+  }).pipe($I.annotate("ScrapeEnvelope", { description: "Top-level Firecrawl scrape response body." }))
 ) {
   static readonly FromJson = S.fromJsonString(this).pipe(
     withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))

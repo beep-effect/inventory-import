@@ -58,7 +58,7 @@ const resultCases = Arbitrary.all({ canonicalText: Arbitrary.schema(S.String), d
 const requests = Arbitrary.all({
   algorithm: Arbitrary.schema(CanonicalizationAlgorithm),
   dataset: smallDatasets,
-  workLimit: Arbitrary.schema(S.Option(S.Int.check(S.isBetween({ minimum: 0, maximum: 64 }))))
+  workLimit: S.Int.check(S.isBetween({ minimum: 0, maximum: 64 })).pipe(S.Option, Arbitrary.schema)
 }).pipe(Arbitrary.map((fields) => CanonicalizeDatasetRequest.make(fields)))
 
 const roundTripsResult = Effect.fnUntraced(function* (value: ResultCase): Effect.fn.Return<void, S.SchemaError> {

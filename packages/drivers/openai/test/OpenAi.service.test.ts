@@ -30,11 +30,11 @@ import type * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import {
+  OpenAiLanguageModelLive,
+  OpenAiLive,
   makeOpenAiEmbeddingModelLayer,
   makeOpenAiEmbeddingModelLive,
-  makeOpenAiLanguageModelLayer,
-  OpenAiLanguageModelLive,
-  OpenAiLive
+  makeOpenAiLanguageModelLayer
 } from "@beep/openai/OpenAi"
 import {
   OPENAI_API_KEY_ENV,
@@ -304,7 +304,11 @@ describe("OpenAI model Layers", () => {
   it.layer(malformedFixture, { timeout: "5 seconds" })("embedding model over a malformed answer", (it) => {
     it.effect(
       "retains malformed provider output as AiError",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, EmbeddingModel.EmbeddingModel> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        EmbeddingModel.EmbedManyResponse,
+        EmbeddingModel.EmbeddingModel
+      > {
         const error = yield* EmbeddingModel.EmbeddingModel.pipe(
           Effect.flatMap((model) => model.embedMany(["input"])),
           Effect.flip
@@ -344,7 +348,11 @@ describe("OpenAI model Layers", () => {
   it.layer(blankMetadataFixture, { timeout: "5 seconds" })("live layers with blank models set", (it) => {
     it.effect(
       "fails acquisition when the API key is missing and defaults blank model overrides",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ModelMetadata | Scope.Scope> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Context.Context<OpenAiClient.OpenAiClient>,
+        ModelMetadata | Scope.Scope
+      > {
         const metadata = yield* ModelMetadata
         const missingKeyError = yield* Layer.build(OpenAiLive.pipe(Layer.provide(configFrom({})))).pipe(Effect.flip)
 
@@ -356,17 +364,20 @@ describe("OpenAI model Layers", () => {
   })
 })
 
+/** An embedding layer asked for zero dimensions, with a key and a blank model set. */
+const zeroDimensionsLayer = makeOpenAiEmbeddingModelLive(0).pipe(
+  Layer.provide(configFrom({ [OPENAI_API_KEY_ENV]: "fixture", [OPENAI_EMBEDDING_MODEL_ENV]: "" }))
+)
+
 describe("makeOpenAiEmbeddingModelLive boundary", () => {
   it.effect(
     "fails the Layer with a SchemaError instead of a defect when dimensions is not a positive integer",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError, Scope.Scope> {
-      const layer = makeOpenAiEmbeddingModelLive(0).pipe(
-        Layer.provide(configFrom({ [OPENAI_API_KEY_ENV]: "fixture", [OPENAI_EMBEDDING_MODEL_ENV]: "" }))
-      )
-      const failure = yield* Layer.build(layer).pipe(
-        Effect.flip,
-        Effect.flatMap((error) => (error instanceof S.SchemaError ? Effect.succeed(error) : Effect.fail(error)))
-      )
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Context.Context<Layer.Success<typeof zeroDimensionsLayer>>,
+      Scope.Scope
+    > {
+      const failure = yield* Layer.build(zeroDimensionsLayer).pipe(Effect.flip)
 
       assertInstanceOf(failure, S.SchemaError)
       assertInclude(failure.message, "Expected a positive integer")

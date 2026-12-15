@@ -12,15 +12,16 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import type { FileProcessingOperationErrorReason } from "@beep/file-processing/Operation/Operation"
 import { TIKA_ENGINE_NAME } from "@beep/tika/TikaConfig"
-import { makeTikaError, TikaError, TikaErrorOptions, TikaErrorReason } from "@beep/tika/TikaError"
+import { TikaError, TikaErrorOptions, TikaErrorReason, makeTikaError } from "@beep/tika/TikaError"
 import {
   TIKA_ENGINE_UNAVAILABLE_MESSAGE,
   TIKA_SCAFFOLD_ENGINE_UNAVAILABLE_MESSAGE,
-  tikaOperationError,
-  TikaOperationErrorWording
+  TikaOperationErrorWording,
+  tikaOperationError
 } from "@beep/tika/TikaErrorTranslation"
 
 import { extractOperation } from "./fixtures.ts"
@@ -54,12 +55,15 @@ describe("TikaErrorReason", () => {
         "Timeout",
         "Transport"
       ])
-      const budget = yield* TikaError.encodeEffect(makeTikaError("OutputBudget", noContext))
-      deepStrictEqual(budget, { _tag: "TikaError", reason: "OutputBudget" })
-      const status = yield* TikaError.encodeEffect(
-        makeTikaError("ResponseStatus", TikaErrorOptions.make({ statusCode: S.Natural.make(415) }))
-      )
-      deepStrictEqual(status, { _tag: "TikaError", reason: "ResponseStatus", statusCode: 415 })
+      const budgetError = makeTikaError("OutputBudget", noContext)
+      const budget = yield* TikaError.encodeEffect(budgetError)
+      // The tag is checked by decoding it back; the fields by their encoded values.
+      assertTrue(TikaError.equivalence(yield* TikaError.decodeUnknownEffect(budget), budgetError))
+      deepStrictEqual(Struct.omit(budget, ["_tag"]), { reason: "OutputBudget" })
+      const statusError = makeTikaError("ResponseStatus", TikaErrorOptions.make({ statusCode: S.Natural.make(415) }))
+      const status = yield* TikaError.encodeEffect(statusError)
+      assertTrue(TikaError.equivalence(yield* TikaError.decodeUnknownEffect(status), statusError))
+      deepStrictEqual(Struct.omit(status, ["_tag"]), { reason: "ResponseStatus", statusCode: 415 })
     })
   )
 

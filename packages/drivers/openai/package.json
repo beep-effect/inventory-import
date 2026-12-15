@@ -10,7 +10,8 @@
     "./package.json": "./package.json",
     "./OpenAi": "./src/OpenAi.service.ts",
     "./OpenAiConfig": "./src/OpenAi.config.ts",
-    "./OpenAiError": "./src/OpenAi.errors.ts"
+    "./OpenAiError": "./src/OpenAi.errors.ts",
+    "./PosInt": "./src/PosInt.schema.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",

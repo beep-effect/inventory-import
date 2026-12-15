@@ -8,7 +8,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, it } from "@effect/vitest"
-import { assertInclude, assertNone, assertTrue, strictEqual } from "@effect/vitest/utils"
+import { assertDefined, assertInclude, assertNone, assertTrue, strictEqual } from "@effect/vitest/utils"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -37,8 +37,8 @@ import { makeTikaServerFileProcessingEngine } from "@beep/tika/TikaServer"
 
 import {
   liveHtml,
-  liveMarker,
   liveMarkdown,
+  liveMarker,
   livePlainText,
   liveRtf,
   liveXhtml,
@@ -55,6 +55,8 @@ const LiveLayer = Layer.merge(FetchHttpClient.layer, NodeServices.layer)
 
 type LiveRequirements = FileSystem.FileSystem | HttpClient.HttpClient | Path.Path | Scope.Scope
 
+type LiveError = Config.ConfigError | FileProcessingOperationError | PlatformError.PlatformError | S.SchemaError
+
 interface LiveFixture {
   readonly bytes: Uint8Array
   readonly extension: string
@@ -65,16 +67,18 @@ const liveTikaUrl = Config.String(BEEP_TEST_TIKA_URL_ENV).pipe(Config.option, Ef
 
 /** Runs a live case against the configured server, and skips it when none is configured. */
 const whenConfigured = Effect.fnUntraced(function* (live: {
-  readonly body: (engine: FileProcessingEngineShape) => Effect.Effect<void, unknown, LiveRequirements>
+  readonly body: (engine: FileProcessingEngineShape) => Effect.Effect<void, LiveError, LiveRequirements>
   readonly context: TestContext
-}): Effect.fn.Return<void, unknown, LiveRequirements> {
+}): Effect.fn.Return<void, LiveError, LiveRequirements> {
   const baseUrl = yield* liveTikaUrl
-  if (O.isNone(baseUrl)) {
-    return yield* Effect.sync(() => live.context.skip(SKIP_MESSAGE))
-  }
-  const config = yield* TikaServerEngineConfig.decodeEffect({ baseUrl: baseUrl.value, timeoutMillis: 30_000 })
-  const engine = yield* makeTikaServerFileProcessingEngine(config)
-  return yield* live.body(engine)
+  return yield* O.match(baseUrl, {
+    onNone: () => Effect.sync(() => live.context.skip(SKIP_MESSAGE)),
+    onSome: Effect.fnUntraced(function* (url: string): Effect.fn.Return<void, LiveError, LiveRequirements> {
+      const config = yield* TikaServerEngineConfig.decodeEffect({ baseUrl: url, timeoutMillis: 30_000 })
+      const engine = yield* makeTikaServerFileProcessingEngine(config)
+      return yield* live.body(engine)
+    })
+  })
 })
 
 const liveOperation = Effect.fnUntraced(function* (
@@ -127,11 +131,11 @@ describe("@beep/tika live Tika Server", () => {
   it.layer(LiveLayer, { excludeTestServices: true, timeout: "60 seconds" })("with a real Tika Server", (it) => {
     it.effect(
       "reports a runtime Apache Tika version from the live server",
-      Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, unknown, LiveRequirements> {
+      Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, LiveError, LiveRequirements> {
         yield* whenConfigured({
           body: (engine) =>
             Effect.sync(() => {
-              assertTrue(O.exists(O.fromUndefinedOr(engine.descriptor.version), Str.includes("Tika")))
+              assertTrue(O.fromUndefinedOr(engine.descriptor.version).pipe(O.exists(Str.includes("Tika"))))
             }),
           context
         })
@@ -141,16 +145,16 @@ describe("@beep/tika live Tika Server", () => {
     for (const fixture of textFixtures) {
       it.effect(
         `extracts live text and metadata for ${fixture.format}`,
-        Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, unknown, LiveRequirements> {
+        Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, LiveError, LiveRequirements> {
           yield* whenConfigured({
-            body: Effect.fnUntraced(function* (engine): Effect.fn.Return<void, unknown, LiveRequirements> {
+            body: Effect.fnUntraced(function* (engine): Effect.fn.Return<void, LiveError, LiveRequirements> {
               const operation = yield* liveOperation(fixture)
               const result = yield* engine.extract(operation)
 
               strictEqual(result.engine, "apache-tika")
               // Word extraction fails silently (HTTP 200, empty text), so the marker is what proves extraction.
               assertInclude(result.text, liveMarker)
-              assertTrue(O.isSome(O.fromUndefinedOr(result.metadata["Content-Type"])))
+              assertDefined(result.metadata["Content-Type"])
             }),
             context
           })
@@ -160,9 +164,9 @@ describe("@beep/tika live Tika Server", () => {
 
     it.effect(
       "extracts live text-layer content from a generated PDF",
-      Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, unknown, LiveRequirements> {
+      Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, LiveError, LiveRequirements> {
         yield* whenConfigured({
-          body: Effect.fnUntraced(function* (engine): Effect.fn.Return<void, unknown, LiveRequirements> {
+          body: Effect.fnUntraced(function* (engine): Effect.fn.Return<void, LiveError, LiveRequirements> {
             const operation = yield* liveOperation({ bytes: makeLivePdf(), extension: "pdf", format: "PdfTextLayer" })
             const result = yield* engine.extract(operation)
 
@@ -176,9 +180,9 @@ describe("@beep/tika live Tika Server", () => {
 
     it.effect(
       "returns live metadata only for a generated PNG",
-      Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, unknown, LiveRequirements> {
+      Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, LiveError, LiveRequirements> {
         yield* whenConfigured({
-          body: Effect.fnUntraced(function* (engine): Effect.fn.Return<void, unknown, LiveRequirements> {
+          body: Effect.fnUntraced(function* (engine): Effect.fn.Return<void, LiveError, LiveRequirements> {
             const operation = yield* liveOperation({ bytes: makeLivePng(), extension: "png", format: "ImageMetadata" })
             const result = yield* engine.extract(operation)
 
@@ -192,9 +196,9 @@ describe("@beep/tika live Tika Server", () => {
 
     it.effect(
       "keeps an unparseable live payload inside the operation error contract",
-      Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, unknown, LiveRequirements> {
+      Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, LiveError, LiveRequirements> {
         yield* whenConfigured({
-          body: Effect.fnUntraced(function* (engine): Effect.fn.Return<void, unknown, LiveRequirements> {
+          body: Effect.fnUntraced(function* (engine): Effect.fn.Return<void, LiveError, LiveRequirements> {
             const operation = yield* liveOperation({
               bytes: new Uint8Array([0x00, 0x01, 0x02, 0x03, 0x04]),
               extension: "doc",

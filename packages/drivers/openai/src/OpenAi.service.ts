@@ -67,10 +67,12 @@ export const OpenAiLive: Layer.Layer<OpenAiClient.OpenAiClient, Config.ConfigErr
  * **Example** (A layer for the default model)
  *
  * ```ts
+ * import * as Layer from "effect/Layer"
  * import { makeOpenAiLanguageModelLayer } from "@beep/openai/OpenAi"
  * import { OpenAiLanguageModelOptions } from "@beep/openai/OpenAiConfig"
  *
  * const layer = makeOpenAiLanguageModelLayer(OpenAiLanguageModelOptions.make({}))
+ * Layer.isLayer(layer) // => true
  * ```
  *
  * @category layers
@@ -90,10 +92,12 @@ export const makeOpenAiLanguageModelLayer = (
  * **Example** (A layer for 1536-long vectors)
  *
  * ```ts
+ * import * as Layer from "effect/Layer"
  * import { makeOpenAiEmbeddingModelLayer } from "@beep/openai/OpenAi"
  * import { OpenAiEmbeddingModelOptions } from "@beep/openai/OpenAiConfig"
  *
  * const layer = makeOpenAiEmbeddingModelLayer(OpenAiEmbeddingModelOptions.make({ dimensions: 1536 }))
+ * Layer.isLayer(layer) // => true
  * ```
  *
  * @category layers
@@ -149,9 +153,11 @@ const configuredEmbeddingModel = Effect.fnUntraced(function* (
  * **Example** (A live layer for 1536-long vectors)
  *
  * ```ts
+ * import * as Layer from "effect/Layer"
  * import { makeOpenAiEmbeddingModelLive } from "@beep/openai/OpenAi"
  *
  * const layer = makeOpenAiEmbeddingModelLive(1536)
+ * Layer.isLayer(layer) // => true
  * ```
  *
  * @category layers

@@ -24,6 +24,7 @@ import type * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as TestClock from "effect/testing/TestClock"
 
+import type { ExtractionResult } from "@beep/file-processing/Extraction/Extraction"
 import { PosInt } from "@beep/file-processing/PosInt/PosInt"
 import type { FileProcessingEngineShape } from "@beep/file-processing/Service/FileProcessingService"
 import { URLStr } from "@beep/schema/URL"
@@ -126,7 +127,7 @@ const expectRoundTrip = Effect.fnUntraced(function* (
 const failureReason = Effect.fnUntraced(function* (setup: {
   readonly config: TikaServerEngineConfig
   readonly respond: Respond
-}): Effect.fn.Return<string, S.SchemaError> {
+}): Effect.fn.Return<string, ExtractionResult | S.SchemaError> {
   const engine = yield* serverEngine(setup)
   const operation = yield* extractOperation({ format: "PlainText" })
   const error = yield* engine.extract(operation).pipe(Effect.flip)
@@ -249,7 +250,7 @@ describe("makeTikaServerFileProcessingEngine", () => {
 
   it.effect(
     "constructs without a version and fails extraction as EngineUnavailable when the server is down",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ExtractionResult | S.SchemaError> {
       const engine = yield* serverEngine({
         config: TikaServerEngineConfig.make({}),
         respond: stub({ rmeta: transportFailure, version: transportFailure })
@@ -279,7 +280,7 @@ describe("makeTikaServerFileProcessingEngine", () => {
         strictEqual(result.format, format)
         strictEqual(result.text, fixtureText(format))
         strictEqual(result.metadata["dc:title"], `${format} fixture`)
-        assertTrue(O.exists(O.fromUndefinedOr(result.metadata["X-TIKA:Parsed-By"]), Str.includes("DefaultParser")))
+        assertTrue(O.fromUndefinedOr(result.metadata["X-TIKA:Parsed-By"]).pipe(O.exists(Str.includes("DefaultParser"))))
         assertNone(O.fromUndefinedOr(result.metadata["X-TIKA:content"]))
       })
     )
@@ -303,7 +304,7 @@ describe("makeTikaServerFileProcessingEngine", () => {
   for (const format of classifiedOnlyFormats) {
     it.effect(
       `classifies ${format} without extracting it`,
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ExtractionResult | S.SchemaError> {
         const engine = yield* serverEngine({
           config: TikaServerEngineConfig.make({}),
           respond: serving(rmetaFor(format))
@@ -318,7 +319,7 @@ describe("makeTikaServerFileProcessingEngine", () => {
 
   it.effect(
     "fails with FileExtractionFailed when the source carries no readable content",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ExtractionResult | S.SchemaError> {
       const engine = yield* serverEngine({
         config: TikaServerEngineConfig.make({}),
         respond: serving(rmetaFor("PlainText"))
@@ -346,7 +347,7 @@ describe("makeTikaServerFileProcessingEngine output budgets", () => {
 
   it.effect(
     "lets a tighter per-operation budget win over the driver budget",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ExtractionResult | S.SchemaError> {
       const engine = yield* serverEngine({
         config: TikaServerEngineConfig.make({ maxOutputBytes: O.some(PosInt.make(4_096)) }),
         respond: serving(rmetaFor("PlainText"))
@@ -360,7 +361,7 @@ describe("makeTikaServerFileProcessingEngine output budgets", () => {
 
   it.effect(
     "lets a tighter driver budget win over the per-operation budget",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ExtractionResult | S.SchemaError> {
       const engine = yield* serverEngine({
         config: TikaServerEngineConfig.make({ maxOutputBytes: O.some(PosInt.make(4)) }),
         respond: serving(rmetaFor("PlainText"))
@@ -471,7 +472,7 @@ describe("makeTikaServerFileProcessingEngine error boundary", () => {
 
   it.effect(
     "maps a slow Tika Server to OperationTimedOut",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ExtractionResult | S.SchemaError> {
       const started = yield* Deferred.make<void>()
       const engine = yield* serverEngine({
         config: TikaServerEngineConfig.make({ timeoutMillis: PosInt.make(5) }),
@@ -520,7 +521,7 @@ describe("makeTikaServerFileProcessingEngineFromEnv", () => {
 
   it.effect(
     "fails with a Config error when BEEP_TIKA_* values are undecodable",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProcessingEngineShape> {
       const error = yield* makeTikaServerFileProcessingEngineFromEnv().pipe(
         Effect.provideService(HttpClient.HttpClient, clientFor(serving(rmetaFor("PlainText")))),
         Effect.provideService(

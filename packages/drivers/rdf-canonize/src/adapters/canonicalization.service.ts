@@ -110,10 +110,11 @@ const semanticResult = (
   dataset: Dataset
 ): Effect.Effect<CanonicalDatasetResult, CanonicalizationError, Digest.Digest> =>
   canonicalForm(dataset).pipe(
-    Effect.mapError(refusedAtBound),
-    Effect.map((form) =>
-      CanonicalDatasetResult.make({ canonicalText: trimTrailing(form.nquads), dataset: form.dataset })
-    )
+    Effect.mapBoth({
+      onFailure: refusedAtBound,
+      onSuccess: (form) =>
+        CanonicalDatasetResult.make({ canonicalText: trimTrailing(form.nquads), dataset: form.dataset })
+    })
   )
 
 const canonicalDataset = (
@@ -167,6 +168,7 @@ const fingerprintRefused = (): CanonicalizationError =>
  *
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
  *
  * import { CanonicalizationServiceLive } from "@beep/rdf-canonize/adapters/canonicalization"
  * import { makeDataset } from "@beep/rdf/Rdf"
@@ -176,10 +178,10 @@ const fingerprintRefused = (): CanonicalizationError =>
  * } from "@beep/semantic-web/services/canonicalization"
  *
  * const request = FingerprintDatasetRequest.make({ algorithm: "rdfc-1.0", dataset: makeDataset([]) })
- * const program = CanonicalizationService.use((service) => service.fingerprint(request)).pipe(
- *   Effect.provide(CanonicalizationServiceLive)
- * )
+ * const program = CanonicalizationService.use((service) => service.fingerprint(request))
  * Effect.isEffect(program) // => true
+ * // The application provides the layer once, where it runs the program.
+ * Layer.isLayer(CanonicalizationServiceLive) // => true
  * ```
  *
  * @category layers

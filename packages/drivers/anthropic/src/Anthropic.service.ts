@@ -59,10 +59,12 @@ export const AnthropicLive: Layer.Layer<AnthropicClient.AnthropicClient, Config.
  * **Example** (Building a layer with a smaller budget)
  *
  * ```ts
+ * import * as Layer from "effect/Layer"
  * import { AnthropicLanguageModelOptions } from "@beep/anthropic/AnthropicConfig"
  * import { makeAnthropicLanguageModelLayer } from "@beep/anthropic/Anthropic"
  *
  * const layer = makeAnthropicLanguageModelLayer(AnthropicLanguageModelOptions.make({ maxTokens: 1024 }))
+ * Layer.isLayer(layer) // => true
  * ```
  *
  * @category layers
@@ -91,9 +93,11 @@ export const makeAnthropicLanguageModelLayer = (
  * **Example** (A deterministic live model)
  *
  * ```ts
+ * import * as Layer from "effect/Layer"
  * import { makeAnthropicLanguageModelLiveLayer } from "@beep/anthropic/Anthropic"
  *
  * const layer = makeAnthropicLanguageModelLiveLayer({ temperature: 0 })
+ * Layer.isLayer(layer) // => true
  * ```
  *
  * @category layers

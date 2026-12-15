@@ -68,7 +68,7 @@ describe("Anthropic repair helpers", () => {
 
   it.effect(
     "fails with a typed repair error when provider usage metadata is absent",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AnthropicToolJsonResponse> {
       const error = yield* collectToolParamsJsonWithUsage(
         Stream.make(Response.makePart("tool-params-delta", { delta: '{"repairs":[]}', id: "repair" }))
       ).pipe(Effect.flip)

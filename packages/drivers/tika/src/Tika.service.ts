@@ -20,19 +20,19 @@ import type { ExtractFileOperation } from "@beep/file-processing/Operation/Opera
 import { DetectionResult } from "@beep/file-processing/Operation/OperationSchema"
 import type { FileProcessingEngineShape } from "@beep/file-processing/Service/FileProcessingService"
 import {
-  classifySourceFormat,
   FileFormatFamily,
-  FileProcessingEngineDescriptor
+  FileProcessingEngineDescriptor,
+  classifySourceFormat
 } from "@beep/file-processing/Strategy/Strategy"
 import { getSomesStruct } from "@beep/utils/Option"
 
 import { TIKA_ENGINE_NAME, TIKA_TEXT_SCAFFOLD_VERSION } from "./Tika.config.ts"
 import type { TikaError } from "./Tika.errors.ts"
-import { makeTikaError, TikaErrorOptions } from "./Tika.errors.ts"
+import { TikaErrorOptions, makeTikaError } from "./Tika.errors.ts"
 import {
   TIKA_SCAFFOLD_ENGINE_UNAVAILABLE_MESSAGE,
-  tikaOperationError,
-  TikaOperationErrorWording
+  TikaOperationErrorWording,
+  tikaOperationError
 } from "./TikaErrorTranslation.rules.ts"
 import { unsupported } from "./internal/unsupported.ts"
 

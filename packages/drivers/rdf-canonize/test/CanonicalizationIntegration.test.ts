@@ -62,7 +62,7 @@ it.layer(CanonicalizationServiceLive, { timeout: "10 seconds" })("the canonicali
       CanonicalizationService
     > {
       const forward = yield* semanticFingerprint(generated)
-      const backward = yield* semanticFingerprint(makeDataset(A.reverse(A.fromIterable(generated.quads))))
+      const backward = yield* semanticFingerprint(makeDataset(generated.quads.pipe(A.fromIterable, A.reverse)))
       deepStrictEqual(backward, forward)
     }),
     { arbitrary: fcRuns(5) }

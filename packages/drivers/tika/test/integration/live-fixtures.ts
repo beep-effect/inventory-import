@@ -79,11 +79,14 @@ const pdfObjects = (content: string): ReadonlyArray<string> => [
 /** A structurally valid one-page PDF whose text layer carries the marker, with a computed cross-reference table. */
 export const makeLivePdf = (): Uint8Array => {
   const objects = pdfObjects(`BT /F1 24 Tf 20 100 Td (${liveMarker}) Tj ET\n`)
+  const header: readonly [string, ReadonlyArray<number>] = ["%PDF-1.4\n", A.empty<number>()]
   const [body, offsets] = A.reduce(
     objects,
-    ["%PDF-1.4\n", A.empty<number>()] as const,
-    ([pdf, seen], object, index) =>
-      [`${pdf}${index + 1} 0 obj\n${object}\nendobj\n`, A.append(seen, textEncoder.encode(pdf).length)] as const
+    header,
+    ([pdf, seen], object, index): readonly [string, ReadonlyArray<number>] => [
+      `${pdf}${index + 1} 0 obj\n${object}\nendobj\n`,
+      A.append(seen, textEncoder.encode(pdf).length)
+    ]
   )
   const entries = A.join(
     A.map(offsets, (offset) => `${pipe(`${offset}`, Str.padStart(10, "0"))} 00000 n \n`),

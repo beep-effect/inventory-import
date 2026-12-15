@@ -284,18 +284,21 @@ const loadStore = Effect.fn("Oxigraph.loadStore")(function* (
 const storeFor =
   (stores: Stores) =>
   (dataset: Rdf.Dataset): Effect.Effect<Oxigraph.Store, OxigraphSparqlError> =>
-    O.match(MutableHashMap.get(stores, dataset), {
-      onSome: Effect.succeed,
-      onNone: () =>
-        loadStore(dataset).pipe(
-          Effect.tap((store) =>
-            Effect.sync(() => {
-              MutableHashMap.clear(stores)
-              MutableHashMap.set(stores, dataset, store)
-            })
+    stores.pipe(
+      MutableHashMap.get(dataset),
+      O.match({
+        onSome: Effect.succeed,
+        onNone: () =>
+          loadStore(dataset).pipe(
+            Effect.tap((store) =>
+              Effect.sync(() => {
+                MutableHashMap.clear(stores)
+                MutableHashMap.set(stores, dataset, store)
+              })
+            )
           )
-        )
-    })
+      })
+    )
 
 const runQuery =
   (stores: Stores) =>
@@ -337,6 +340,7 @@ const runQuery =
  *
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
  *
  * import { OxigraphSparqlQueryServiceLive } from "@beep/oxigraph/OxigraphSparql"
  * import { makeDataset, makeLiteral, makeNamedNode, makeQuad } from "@beep/rdf/Rdf"
@@ -345,10 +349,10 @@ const runQuery =
  * const alice = makeNamedNode("https://example.test/alice")
  * const dataset = makeDataset([makeQuad(alice, makeNamedNode("https://example.test/name"), makeLiteral("Alice"))])
  * const request = SparqlQueryRequest.make({ query: "ASK { ?s ?p ?o }", profile: "Ask", dataset })
- * const program = SparqlQueryService.use((service) => service.execute(request)).pipe(
- *   Effect.provide(OxigraphSparqlQueryServiceLive)
- * )
+ * const program = SparqlQueryService.use((service) => service.execute(request))
  * Effect.isEffect(program) // => true
+ * // The application provides the layer once, where it runs the program.
+ * Layer.isLayer(OxigraphSparqlQueryServiceLive) // => true
  * ```
  *
  * @category layers

@@ -41,20 +41,19 @@ import {
   TikaServerEngineConfig
 } from "./Tika.config.ts"
 import type { TikaError } from "./Tika.errors.ts"
-import { makeTikaError, TikaErrorOptions } from "./Tika.errors.ts"
+import { TikaErrorOptions, makeTikaError } from "./Tika.errors.ts"
 import { TikaFileProcessingEngine, TikaFileProcessingEngineDescriptor } from "./Tika.service.ts"
-import { tikaOperationError, TikaOperationErrorWording } from "./TikaErrorTranslation.rules.ts"
+import { TikaOperationErrorWording, tikaOperationError } from "./TikaErrorTranslation.rules.ts"
 import {
+  TikaContentText,
   decodeTikaResponseRecord,
   readTikaContentText,
-  stringifyTikaMetadata,
-  TikaContentText
+  stringifyTikaMetadata
 } from "./TikaResponse.rules.ts"
 import { unsupported } from "./internal/unsupported.ts"
 
 const versionPath = "/version"
 const rmetaPath = "/rmeta/text"
-const defaultMediaType = "application/octet-stream"
 const headerUnsafePattern = /["\r\n]/g
 const textEncoder = new TextEncoder()
 const liveWording = TikaOperationErrorWording.make({})
@@ -213,14 +212,11 @@ export const makeTikaServerFileProcessingEngine = Effect.fn("Tika.makeTikaServer
     readonly bytes: Uint8Array
     readonly operation: ExtractFileOperation
   }): Effect.fn.Return<string, TikaError> {
-    const mediaType = O.match(O.fromUndefinedOr(input.operation.source.mediaType), {
-      onNone: () => defaultMediaType,
-      onSome: (present): string => present
-    })
+    // Without a media type the body goes as application/octet-stream, the HTTP body's own default.
     const request = HttpClientRequest.put(`${config.baseUrl}${rmetaPath}`, {
       acceptJson: true,
       headers: { "content-disposition": contentDisposition(input.operation.source.name) }
-    }).pipe(HttpClientRequest.bodyUint8Array(input.bytes, mediaType))
+    }).pipe(HttpClientRequest.bodyUint8Array(input.bytes, input.operation.source.mediaType))
 
     const response = yield* client
       .execute(request)

@@ -17,7 +17,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { Document, Packer, Paragraph, TextRun } from "docx"
-import { strToU8, Zip, ZipDeflate, ZipPassThrough, zipSync } from "fflate"
+import { Zip, ZipDeflate, ZipPassThrough, strToU8, zipSync } from "fflate"
 import { PDFDocument, StandardFonts } from "pdf-lib"
 
 import { DOC_TEXT_ENGINE_VERSION, DocTextFileProcessingEngine } from "@beep/doc-text/DocText"
@@ -87,7 +87,7 @@ const extractDocument = Effect.fnUntraced(function* (
 
 const refuseDocument = Effect.fnUntraced(function* (
   fixture: DocumentFixture
-): Effect.fn.Return<FileProcessingOperationError, S.SchemaError> {
+): Effect.fn.Return<FileProcessingOperationError, ExtractionResult | S.SchemaError> {
   const operation = yield* documentOperation(fixture)
   return yield* Effect.flip(DocTextFileProcessingEngine.extract(operation))
 })
@@ -237,10 +237,10 @@ const utf16WithBom = (text: string): Uint8Array =>
   new Uint8Array(
     A.appendAll(
       [0xff, 0xfe],
-      A.flatMap(
-        A.makeBy(text.length, (index) => text.charCodeAt(index)),
-        (unit) => [unit & 0xff, unit >> 8]
-      )
+      A.flatMap(A.getSomes(A.makeBy(Str.length(text), (index) => Str.charCodeAt(text, index))), (unit) => [
+        unit & 0xff,
+        unit >> 8
+      ])
     )
   )
 
@@ -515,7 +515,7 @@ describe("@beep/doc-text DOCX text", () => {
     "extracts $name",
     Effect.fnUntraced(function* (row): Effect.fn.Return<void, Failure> {
       const text = yield* docxText({ bytes: row.archive() })
-      assertTrue(O.exists(text, Str.includes(row.expected)))
+      assertTrue(text.pipe(O.exists(Str.includes(row.expected))))
     })
   )
 
@@ -531,8 +531,8 @@ describe("@beep/doc-text DOCX text", () => {
         })
       })
       // Parts Mammoth never reads must not consume the XML budget or be inflated.
-      assertTrue(O.exists(text, Str.includes("ordinary contract text")))
-      assertTrue(O.exists(text, (value) => Str.length(value) > pages * 5_000))
+      assertTrue(text.pipe(O.exists(Str.includes("ordinary contract text"))))
+      assertTrue(text.pipe(O.exists((value) => Str.length(value) > pages * 5_000)))
     })
   )
 
@@ -548,7 +548,7 @@ describe("@beep/doc-text DOCX text", () => {
       })
       const original = new Uint8Array(bytes)
       const text = yield* docxText({ bytes })
-      assertTrue(O.exists(text, Str.includes("custom document text")))
+      assertTrue(text.pipe(O.exists(Str.includes("custom document text"))))
       deepStrictEqual(bytes, original)
     })
   )
@@ -627,7 +627,7 @@ describe("@beep/doc-text tolerant namespace resolution", () => {
         })
       })
       const expected = row.selected ? "selected custom text" : "conventional fallback text"
-      assertTrue(O.exists(text, Str.includes(expected)))
+      assertTrue(text.pipe(O.exists(Str.includes(expected))))
     })
   )
 })
@@ -651,7 +651,7 @@ describe("@beep/doc-text", () => {
       const bytes = yield* makePdf(["PDF fixture text"])
       const result = yield* extractDocument({ bytes, extension: "pdf", format: "PdfTextLayer" })
 
-      assertTrue(O.exists(O.fromUndefinedOr(result.text), Str.includes("PDF fixture text")))
+      assertTrue(O.fromUndefinedOr(result.text).pipe(O.exists(Str.includes("PDF fixture text"))))
       deepStrictEqual(result.metadata, { "pdf.totalPages": "1" })
       strictEqual(result.engine, "doc-text-js")
       strictEqual(result.engineVersion, DOC_TEXT_ENGINE_VERSION)
@@ -677,7 +677,7 @@ describe("@beep/doc-text", () => {
       const bytes = yield* makeDocx("DOCX fixture text")
       const result = yield* extractDocument({ bytes, extension: "docx", format: "Docx" })
 
-      assertTrue(O.exists(O.fromUndefinedOr(result.text), Str.includes("DOCX fixture text")))
+      assertTrue(O.fromUndefinedOr(result.text).pipe(O.exists(Str.includes("DOCX fixture text"))))
       strictEqual(result.engine, "doc-text-js")
       strictEqual(result.engineVersion, DOC_TEXT_ENGINE_VERSION)
     })

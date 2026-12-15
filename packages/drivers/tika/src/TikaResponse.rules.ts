@@ -21,7 +21,7 @@ import * as S from "effect/Schema"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import type { TikaError } from "./Tika.errors.ts"
-import { makeTikaError, TikaErrorOptions } from "./Tika.errors.ts"
+import { TikaErrorOptions, makeTikaError } from "./Tika.errors.ts"
 import { $I } from "./internal/identity.ts"
 
 const tikaContentKey = "X-TIKA:content"
@@ -60,7 +60,9 @@ export declare namespace TikaContentText {
   export type Encoded = string
 }
 
-const TikaJsonRows = S.fromJsonString(S.Array(S.Record(S.String, S.Unknown))).pipe(
+const TikaJsonRows = S.Record(S.String, S.Unknown).pipe(
+  S.Array,
+  S.fromJsonString,
   $I.annotate("TikaJsonRows", {
     description: "The JSON text of a Tika metadata array: one record for the source, then one per embedded document."
   }),

@@ -6,12 +6,14 @@
  */
 
 import { describe, it } from "@effect/vitest"
-import { deepStrictEqual, strictEqual } from "@effect/vitest/utils"
+import { assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { ArtifactLocator, SourceArtifact } from "@beep/file-processing/Artifact/Artifact"
+import type { ExtractionResult } from "@beep/file-processing/Extraction/Extraction"
 import type { FileProcessingOperationError } from "@beep/file-processing/Operation/Operation"
 import { ExtractFileOperation } from "@beep/file-processing/Operation/OperationSchema"
 import type { FileFormatFamily } from "@beep/file-processing/Strategy/Strategy"
@@ -78,15 +80,18 @@ describe("@beep/tika", () => {
       deepStrictEqual(empty, {})
       const withStatus = yield* encodeTikaErrorOptions(TikaErrorOptions.make({ statusCode: S.Natural.make(503) }))
       deepStrictEqual(withStatus, { statusCode: 503 })
-      const timeout = yield* TikaError.encodeEffect(TikaError.fromReason("Timeout", TikaErrorOptions.make({})))
-      deepStrictEqual(timeout, { _tag: "TikaError", reason: "Timeout" })
-      const status = yield* TikaError.encodeEffect(
-        TikaError.fromReason(
-          "ResponseStatus",
-          TikaErrorOptions.make({ cause: "exit 1", statusCode: S.Natural.make(503) })
-        )
+      const timeoutError = TikaError.fromReason("Timeout", TikaErrorOptions.make({}))
+      const timeout = yield* TikaError.encodeEffect(timeoutError)
+      // The tag is checked by decoding it back; the fields by their encoded values.
+      assertTrue(TikaError.equivalence(yield* TikaError.decodeUnknownEffect(timeout), timeoutError))
+      deepStrictEqual(Struct.omit(timeout, ["_tag"]), { reason: "Timeout" })
+      const statusError = TikaError.fromReason(
+        "ResponseStatus",
+        TikaErrorOptions.make({ cause: "exit 1", statusCode: S.Natural.make(503) })
       )
-      deepStrictEqual(status, { _tag: "TikaError", cause: "exit 1", reason: "ResponseStatus", statusCode: 503 })
+      const status = yield* TikaError.encodeEffect(statusError)
+      assertTrue(TikaError.equivalence(yield* TikaError.decodeUnknownEffect(status), statusError))
+      deepStrictEqual(Struct.omit(status, ["_tag"]), { cause: "exit 1", reason: "ResponseStatus", statusCode: 503 })
     })
   )
 
@@ -138,7 +143,7 @@ describe("@beep/tika", () => {
 
   it.effect(
     "defers DOCX extraction behind an operation-level error",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ExtractionResult | S.SchemaError> {
       const operation = yield* textOperation({ extension: "docx", format: "Docx" })
       const error = yield* TikaFileProcessingEngine.extract(operation).pipe(Effect.flip)
 

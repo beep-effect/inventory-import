@@ -33,9 +33,9 @@ import { FileFormatFamily } from "@beep/file-processing/Strategy/Strategy"
 import { getSomesStruct } from "@beep/utils/Option"
 
 import type { TikaError } from "./Tika.errors.ts"
-import { makeTikaError, TikaErrorOptions } from "./Tika.errors.ts"
+import { TikaErrorOptions, makeTikaError } from "./Tika.errors.ts"
 import { TikaFileProcessingEngine, TikaFileProcessingEngineDescriptor } from "./Tika.service.ts"
-import { tikaOperationError, TikaOperationErrorWording } from "./TikaErrorTranslation.rules.ts"
+import { TikaOperationErrorWording, tikaOperationError } from "./TikaErrorTranslation.rules.ts"
 import { decodeTikaResponseRecord, readTikaContentText, stringifyTikaMetadata } from "./TikaResponse.rules.ts"
 import { $I } from "./internal/identity.ts"
 

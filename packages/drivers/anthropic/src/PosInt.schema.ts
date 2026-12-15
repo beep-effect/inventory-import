@@ -11,7 +11,7 @@
 
 import * as S from "effect/Schema"
 
-import { $I } from "./identity.ts"
+import { $I } from "./internal/identity.ts"
 
 /**
  * An integer above zero, for a token budget.
@@ -20,6 +20,14 @@ import { $I } from "./identity.ts"
  *
  * Decoding and `PosInt.make` refuse zero, negatives and non-integers, saying "Expected a positive integer". The
  * decoded type is `number`; no brand is attached.
+ *
+ * **Example** (Build a positive integer)
+ *
+ * ```ts
+ * import { PosInt } from "@beep/anthropic/PosInt"
+ *
+ * PosInt.make(4096) // => 4096
+ * ```
  *
  * @category models
  */

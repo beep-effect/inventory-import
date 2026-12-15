@@ -11,7 +11,7 @@
 
 import * as S from "effect/Schema"
 
-import { $I } from "./identity.ts"
+import { $I } from "./internal/identity.ts"
 
 /**
  * An integer above zero, for the size of an embedding vector.
@@ -20,6 +20,14 @@ import { $I } from "./identity.ts"
  *
  * Zero, a negative and a fraction are refused with "Expected a positive integer", by decoding and by `PosInt.make`
  * alike. The decoded type is a plain `number`.
+ *
+ * **Example** (Build a positive integer)
+ *
+ * ```ts
+ * import { PosInt } from "@beep/openai/PosInt"
+ *
+ * PosInt.make(1536) // => 1536
+ * ```
  *
  * @category models
  */

@@ -43,9 +43,11 @@ describe("@beep/anthropic", () => {
 
   it("builds live layers and the acquisition retry plan", () => {
     assertTrue(Layer.isLayer(AnthropicLanguageModelLive))
-    assertTrue(Layer.isLayer(makeAnthropicLanguageModelLayer(AnthropicLanguageModelOptions.make({}))))
-    assertTrue(Layer.isLayer(makeAnthropicLanguageModelLayer(AnthropicLanguageModelOptions.make({ temperature: 0 }))))
-    assertTrue(Layer.isLayer(makeAnthropicLanguageModelLiveLayer({ temperature: 0 })))
+    assertTrue(makeAnthropicLanguageModelLayer(AnthropicLanguageModelOptions.make({})).pipe(Layer.isLayer))
+    assertTrue(
+      makeAnthropicLanguageModelLayer(AnthropicLanguageModelOptions.make({ temperature: 0 })).pipe(Layer.isLayer)
+    )
+    assertTrue(makeAnthropicLanguageModelLiveLayer({ temperature: 0 }).pipe(Layer.isLayer))
     assertTrue(ExecutionPlan.isExecutionPlan(AnthropicTurnPlan))
   })
 
@@ -97,7 +99,7 @@ describe("@beep/anthropic live model with request settings", () => {
       "acquires the configured model without calling the provider, and retries only retryable provider errors",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Config.ConfigError,
+        Config.ConfigError | string,
         LanguageModel.LanguageModel | Model.ModelName | Model.ProviderName
       > {
         yield* LanguageModel.LanguageModel

@@ -35,7 +35,7 @@ import {
 import type { FirecrawlErrorReason } from "@beep/firecrawl/FirecrawlError"
 import { FirecrawlError } from "@beep/firecrawl/FirecrawlError"
 import type { FirecrawlScrapeResult } from "@beep/firecrawl/FirecrawlModels"
-import { decodeFirecrawlScrapeBody, FirecrawlScrapeRequest } from "@beep/firecrawl/FirecrawlModels"
+import { FirecrawlScrapeRequest, decodeFirecrawlScrapeBody } from "@beep/firecrawl/FirecrawlModels"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { $T } from "./support/identity.ts"
@@ -136,14 +136,14 @@ const recordingHttp = Effect.fnUntraced(function* (): Effect.fn.Return<Layer.Lay
     const body = bodyText(request.body)
     const entry: Seen = { url: request.url, authorization: O.fromUndefinedOr(request.headers.authorization), body }
     return Ref.update(seen, A.append(entry)).pipe(
-      Effect.as(HttpClientResponse.fromWeb(request, respondTo(requestedPage(body))))
+      Effect.as(HttpClientResponse.fromWeb(request, body.pipe(requestedPage, respondTo)))
     )
   })
   const requests = Layer.sync(Requests, () => {
     const last: RequestsShape["last"] = Ref.get(seen).pipe(Effect.flatMap((all) => Effect.fromOption(A.last(all))))
     return Requests.of({ last })
   })
-  return Layer.merge(Layer.succeed(HttpClient.HttpClient, double), requests)
+  return double.pipe(Layer.succeed(HttpClient.HttpClient), Layer.merge(requests))
 })
 
 /** The live service with a held key and the given bound, over the double. */
@@ -292,7 +292,7 @@ describe("Firecrawl", () => {
   layer(ConfigProvider.layer(ConfigProvider.fromUnknown({})), { timeout: "30 seconds" })((it) => {
     it.effect(
       "fails the live layer with a config reason when no key is set",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Context.Context<Firecrawl>, Scope.Scope> {
         const failure = yield* Layer.build(Firecrawl.layer).pipe(Effect.flip)
 
         strictEqual(failure.reason, "Config")

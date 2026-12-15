@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -22,9 +23,9 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { AnthropicLanguageModelOptions } from "./Anthropic.config.ts"
 import { RepairError } from "./Anthropic.errors.ts"
 import { makeAnthropicLanguageModelLayer } from "./Anthropic.service.ts"
+import { PosInt } from "./PosInt.schema.ts"
 import { $I } from "./internal/identity.ts"
 import { retryablePlan } from "./internal/plan.ts"
-import { PosInt } from "./internal/posInt.ts"
 
 /**
  * The small Claude model a repair call asks.
@@ -107,10 +108,12 @@ const repairModelOptions = AnthropicLanguageModelOptions.make({
  * **Example** (A repair plan on the default model)
  *
  * ```ts
+ * import * as ExecutionPlan from "effect/ExecutionPlan"
  * import { AnthropicLanguageModelOptions } from "@beep/anthropic/AnthropicConfig"
  * import { makeAnthropicRepairPlan } from "@beep/anthropic/AnthropicRepair"
  *
  * const plan = makeAnthropicRepairPlan(AnthropicLanguageModelOptions.make({}))
+ * ExecutionPlan.isExecutionPlan(plan) // => true
  * ```
  *
  * @category constructors
@@ -165,12 +168,11 @@ export const collectToolParamsJson = <Tools extends Record<string, Tool.Any>, E,
  * **Example** (Reading the JSON of a response)
  *
  * ```ts
- * import * as Response from "effect/ai/Response"
  * import { AnthropicToolJsonResponse } from "@beep/anthropic/AnthropicRepair"
  *
  * const response = AnthropicToolJsonResponse.make({
  *   paramsJson: '{"repairs":[]}',
- *   usage: Response.Usage.make({ inputTokens: { total: 7 }, outputTokens: { total: 3 } })
+ *   usage: { inputTokens: { total: 7 }, outputTokens: { total: 3 } }
  * })
  * response.paramsJson
  * // => '{"repairs":[]}'
@@ -181,13 +183,28 @@ export const collectToolParamsJson = <Tools extends Record<string, Tool.Any>, E,
 export class AnthropicToolJsonResponse extends S.Opaque<AnthropicToolJsonResponse, { readonly brand: unique symbol }>()(
   S.Struct({
     paramsJson: S.String.pipe(S.annotateKey({ description: "The JSON text the forced tool call's parameters spell" })),
-    usage: Response.Usage.annotateKey({ description: "The token usage the provider reported for the call" })
+    // The provider's own Usage allows a key set to undefined, which JSON cannot carry; here a count is present or absent.
+    usage: S.Struct({
+      inputTokens: S.Struct({
+        uncached: S.Int.pipe(S.optionalKey),
+        total: S.Int.pipe(S.optionalKey),
+        cacheRead: S.Int.pipe(S.optionalKey),
+        cacheWrite: S.Int.pipe(S.optionalKey)
+      }),
+      outputTokens: S.Struct({
+        total: S.Int.pipe(S.optionalKey),
+        text: S.Int.pipe(S.optionalKey),
+        reasoning: S.Int.pipe(S.optionalKey)
+      })
+    }).pipe(S.annotateKey({ description: "The token usage the provider reported for the call" }))
   }).pipe(
     $I.annotate("AnthropicToolJsonResponse", {
       description: "Collected forced-tool parameter JSON and provider usage for one Anthropic repair call."
     })
   )
 ) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+
   static readonly FromJson = S.fromJsonString(this).pipe(
     withStatics((schema) => ({
       decodeEffect: S.decodeEffect(schema),
@@ -208,19 +225,23 @@ export declare namespace AnthropicToolJsonResponse {
     readonly paramsJson: string
     readonly usage: {
       readonly inputTokens: {
-        readonly uncached?: number | undefined
-        readonly total?: number | undefined
-        readonly cacheRead?: number | undefined
-        readonly cacheWrite?: number | undefined
+        readonly uncached?: number
+        readonly total?: number
+        readonly cacheRead?: number
+        readonly cacheWrite?: number
       }
       readonly outputTokens: {
-        readonly total?: number | undefined
-        readonly text?: number | undefined
-        readonly reasoning?: number | undefined
+        readonly total?: number
+        readonly text?: number
+        readonly reasoning?: number
       }
     }
   }
 }
+
+/** The counts a provider reported, without the keys it set to undefined. */
+const reportedCounts = (counts: Readonly<Record<string, number | undefined>>): Readonly<Record<string, number>> =>
+  R.getSomes(R.map(counts, O.fromUndefinedOr))
 
 const isFinishPart = <Tools extends Record<string, Tool.Any>, ParametersMode extends Response.ToolParametersMode>(
   part: Response.StreamPart<Tools, ParametersMode>
@@ -270,7 +291,18 @@ export const collectToolParamsJsonWithUsage = Effect.fn("AnthropicRepair.collect
       operation: "generate_tool_json"
     })
   }
-  return AnthropicToolJsonResponse.make({ paramsJson, usage: finish.value.usage })
+  const usage = finish.value.usage
+  return yield* AnthropicToolJsonResponse.decodeUnknownEffect({
+    paramsJson,
+    usage: { inputTokens: reportedCounts(usage.inputTokens), outputTokens: reportedCounts(usage.outputTokens) }
+  }).pipe(
+    Effect.mapError(() =>
+      RepairError.make({
+        message: "Anthropic repair call reported token usage that is not whole counts",
+        operation: "generate_tool_json"
+      })
+    )
+  )
 })
 
 /**

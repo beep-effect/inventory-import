@@ -385,11 +385,17 @@ const propertyShapeQuads = (place: {
   return [
     Rdf.makeQuad(place.node, SH_PROPERTY, propertyNode),
     Rdf.makeQuad(propertyNode, SH_PATH, propertyShape.path),
-    ...O.toArray(O.map(propertyShape.minCount, (count) => constraint(SH_MIN_COUNT)(integerLiteral(count)))),
-    ...O.toArray(O.map(propertyShape.maxCount, (count) => constraint(SH_MAX_COUNT)(integerLiteral(count)))),
-    ...O.toArray(O.map(propertyShape.datatype, constraint(SH_DATATYPE))),
-    ...O.toArray(O.map(propertyShape.class, constraint(SH_CLASS))),
-    ...O.toArray(O.map(propertyShape.hasValue, constraint(SH_HAS_VALUE)))
+    ...propertyShape.minCount.pipe(
+      O.map((count) => constraint(SH_MIN_COUNT)(integerLiteral(count))),
+      O.toArray
+    ),
+    ...propertyShape.maxCount.pipe(
+      O.map((count) => constraint(SH_MAX_COUNT)(integerLiteral(count))),
+      O.toArray
+    ),
+    ...propertyShape.datatype.pipe(O.map(constraint(SH_DATATYPE)), O.toArray),
+    ...propertyShape.class.pipe(O.map(constraint(SH_CLASS)), O.toArray),
+    ...propertyShape.hasValue.pipe(O.map(constraint(SH_HAS_VALUE)), O.toArray)
   ]
 }
 
@@ -397,8 +403,14 @@ const nodeShapeQuads =
   (shape: { readonly shape: ShaclNodeShape; readonly shapeIndex: number }) =>
   (node: Rdf.Subject): ReadonlyArray<Rdf.Quad> => [
     Rdf.makeQuad(node, RDF_TYPE, SH_NODE_SHAPE),
-    ...O.toArray(O.map(shape.shape.targetClass, (targetClass) => Rdf.makeQuad(node, SH_TARGET_CLASS, targetClass))),
-    ...O.toArray(O.map(shape.shape.targetNode, (targetNode) => Rdf.makeQuad(node, SH_TARGET_NODE, targetNode))),
+    ...shape.shape.targetClass.pipe(
+      O.map((targetClass) => Rdf.makeQuad(node, SH_TARGET_CLASS, targetClass)),
+      O.toArray
+    ),
+    ...shape.shape.targetNode.pipe(
+      O.map((targetNode) => Rdf.makeQuad(node, SH_TARGET_NODE, targetNode)),
+      O.toArray
+    ),
     ...A.flatMap(shape.shape.properties, (propertyShape, propertyIndex) =>
       propertyShapeQuads({ node, propertyShape, shapeIndex: shape.shapeIndex, propertyIndex })
     )
@@ -473,16 +485,17 @@ const validateShacl = Effect.fn("Shacl.validate")(function* (
  *
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
  *
  * import { makeDataset } from "@beep/rdf/Rdf"
  * import { ShaclValidationRequest, ShaclValidationService } from "@beep/semantic-web/services/shacl-validation"
  * import { ShaclValidationServiceLive } from "@beep/shacl/ShaclValidation"
  *
  * const request = ShaclValidationRequest.make({ dataset: makeDataset([]), shapes: [] })
- * const program = ShaclValidationService.use((service) => service.validate(request)).pipe(
- *   Effect.provide(ShaclValidationServiceLive)
- * )
+ * const program = ShaclValidationService.use((service) => service.validate(request))
  * Effect.isEffect(program) // => true
+ * // The application provides the layer once, where it runs the program.
+ * Layer.isLayer(ShaclValidationServiceLive) // => true
  * ```
  *
  * @category layers

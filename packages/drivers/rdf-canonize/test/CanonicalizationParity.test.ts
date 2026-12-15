@@ -53,7 +53,8 @@ const blanks = A.map(["x0", "x1", "x2", "x3"], (label) => makeBlankNode(label))
 const literals: ReadonlyArray<Literal> = [
   makeLiteral("plain"),
   Literal.typed("1", "http://www.w3.org/2001/XMLSchema#integer"),
-  Literal.langTagged("hello", "en-gb"),
+  // An RDF language tag with a variant subtag, as data the canonical form carries.
+  Literal.langTagged("hello", "de-1996"),
   makeLiteral('tab\tquote"backslash\\'),
   makeLiteral("é中")
 ]
@@ -86,7 +87,7 @@ const datasets = Arbitrary.array(quads, { maxLength: 12 }).pipe(Arbitrary.map((g
 const oracle = (target: Dataset): Effect.Effect<Result.Result<string, string>> =>
   Effect.tryPromise({
     try: () =>
-      canonize(A.join(A.map(A.fromIterable(target.quads), serializeQuad), "\n"), {
+      canonize(target.quads.pipe(A.fromIterable, A.map(serializeQuad), A.join("\n")), {
         algorithm: "RDFC-1.0",
         inputFormat: "application/n-quads",
         maxDeepIterations: CanonicalWorkBound

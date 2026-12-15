@@ -8,8 +8,8 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { PosInt } from "./PosInt.schema.ts"
 import { $I } from "./internal/identity.ts"
-import { PosInt } from "./internal/posInt.ts"
 
 /**
  * The environment name the live client reads its redacted API key from.

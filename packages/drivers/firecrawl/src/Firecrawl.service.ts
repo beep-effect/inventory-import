@@ -51,7 +51,7 @@ class ScrapeRequestBody extends S.Opaque<ScrapeRequestBody, { readonly brand: un
     // literal-case: Firecrawl's v2 API names its scrape formats in camel case
     formats: S.Array(S.Literals(["markdown", "rawHtml"])),
     onlyMainContent: S.Boolean
-  }).pipe($I.annotate("FirecrawlScrapeRequestBody", { description: "Firecrawl v2 scrape request body." }))
+  }).pipe($I.annotate("ScrapeRequestBody", { description: "Firecrawl v2 scrape request body." }))
 ) {
   static readonly FromJson = S.fromJsonString(this).pipe(
     withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
@@ -227,11 +227,13 @@ export class Firecrawl extends Context.Service<Firecrawl, FirecrawlShape>()($I.i
    * **Example** (A layer from a held key)
    *
    * ```ts
+   * import * as Layer from "effect/Layer"
    * import * as Redacted from "effect/Redacted"
    * import { Firecrawl } from "@beep/firecrawl/Firecrawl"
    * import { FirecrawlConfigInput } from "@beep/firecrawl/FirecrawlConfig"
    *
    * const layer = Firecrawl.makeLayer(FirecrawlConfigInput.make({ apiKey: Redacted.make("a key") }))
+   * Layer.isLayer(layer) // => true
    * ```
    *
    * @category layers
@@ -253,6 +255,7 @@ export class Firecrawl extends Context.Service<Firecrawl, FirecrawlShape>()($I.i
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
    * import * as Redacted from "effect/Redacted"
    * import { Firecrawl } from "@beep/firecrawl/Firecrawl"
    * import { FirecrawlOptions } from "@beep/firecrawl/FirecrawlConfig"
@@ -261,6 +264,7 @@ export class Firecrawl extends Context.Service<Firecrawl, FirecrawlShape>()($I.i
    *   apiKey: Effect.sync(() => Redacted.make("a key")),
    *   options: FirecrawlOptions.make({})
    * })
+   * Layer.isLayer(layer) // => true
    * ```
    *
    * @category layers
@@ -291,12 +295,14 @@ export class Firecrawl extends Context.Service<Firecrawl, FirecrawlShape>()($I.i
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
    * import { Firecrawl } from "@beep/firecrawl/Firecrawl"
    * import { FirecrawlError } from "@beep/firecrawl/FirecrawlError"
    *
    * const layer = Firecrawl.makeTestLayer(() =>
    *   Effect.fail(FirecrawlError.make({ reason: "Transport", message: "offline" }))
    * )
+   * Layer.isLayer(layer) // => true
    * ```
    *
    * @category layers

@@ -11,7 +11,8 @@
     "./Anthropic": "./src/Anthropic.service.ts",
     "./AnthropicConfig": "./src/Anthropic.config.ts",
     "./AnthropicError": "./src/Anthropic.errors.ts",
-    "./AnthropicRepair": "./src/AnthropicRepair.rules.ts"
+    "./AnthropicRepair": "./src/AnthropicRepair.rules.ts",
+    "./PosInt": "./src/PosInt.schema.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
