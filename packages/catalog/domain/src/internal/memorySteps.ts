@@ -104,8 +104,7 @@ const trailAfter = (press: {
  *   const store = yield* ImportStore
  *   const memory = yield* CatalogMemoryRef
  *   const before = yield* Ref.get(memory)
- *   const [result, next] = commitStep(before, write, [])
- *   yield* Ref.set(memory, next)
+ *   const result = yield* store.commit(write)
  *   const after = yield* Ref.get(memory)
  *   return { kind: result.kind, unchanged: before === after }
  * }).pipe(Effect.provide(catalogMemory), Effect.runSync)
@@ -610,8 +609,7 @@ const takeBackAction = (finishedLate: boolean): string =>
  *   const store = yield* ImportStore
  *   const memory = yield* CatalogMemoryRef
  *   const before = yield* Ref.get(memory)
- *   const [result, next] = takeBackStep(before, write)
- *   yield* Ref.set(memory, next)
+ *   const result = yield* store.takeBack(write)
  *   const after = yield* Ref.get(memory)
  *   return { kind: result.kind, unchanged: before === after }
  * }).pipe(Effect.provide(catalogMemory), Effect.runSync)

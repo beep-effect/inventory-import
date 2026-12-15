@@ -42,9 +42,6 @@ import * as TakeBackImport from "./TakeBackImport.command.ts"
  * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
  * const command = RecordSuggestion.Command.make({ importId })
  *
- * import { ImportCommand } from "@inventory/catalog-domain/Import/commands/ImportCommand.union"
- *
- * ImportCommand.guards[command._tag](command) // => true
  * A.some(Import.definition.commands, (candidate) => candidate.tag === command._tag) // => true
  * Import.definition.keyOf?.(command) // => importId
  * ```
