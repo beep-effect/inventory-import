@@ -169,6 +169,4 @@ const faultedDerived = (request: { readonly made: FileSystem.FileSystem; readonl
 export const faultDerived = (request: {
   readonly made: FileSystem.FileSystem
   readonly faults: Faults
-}): FileSystem.FileSystem => {
-  return FileSystem.FileSystem.of({ ...request.made, ...faultedDerived(request) })
-}
+}): FileSystem.FileSystem => FileSystem.FileSystem.of({ ...request.made, ...faultedDerived(request) })

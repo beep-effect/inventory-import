@@ -165,8 +165,8 @@ describe("deepMerge structural properties", () => {
       const nested = deepMerge({ section: higher }, { section: lower })
       assert.strictEqual(nested.section, higher)
       assert.strictEqual(nested.section.secret, "ready")
-      assert.deepStrictEqual({ port: higher.port, host: higher.host }, higherFields)
-      assert.deepStrictEqual({ port: lower.port, host: lower.host }, lowerFields)
+      assert.deepStrictEqual(SettingsFields.make({ port: higher.port, host: higher.host }), higherFields)
+      assert.deepStrictEqual(SettingsFields.make({ port: lower.port, host: lower.host }), lowerFields)
       assert.strictEqual(lower.secret, "ready")
     }),
     runs
@@ -196,24 +196,27 @@ describe("deepMerge structural properties", () => {
       const source = yield* Symbols.decodeEffect(lowerFieldsWithSymbols)
       const actual = deepMerge(source)(target)
       assert.isTrue(Symbols.is(actual))
-      assert.deepStrictEqual(actual, {
-        [required]: higherFields.constructor,
-        [higherOnly]: higherFields.prototype,
-        [lowerOnly]: lowerFields.prototype,
-        [protoLabel]: "safe",
-        constructor: higherFields.constructor,
-        prototype: higherFields.prototype,
-        section: {
-          [nested]: {
-            priority: higherFields.constructor,
-            local: higherFields.prototype,
-            fallback: lowerFields.prototype
+      assert.deepStrictEqual(
+        actual,
+        Symbols.make({
+          [required]: higherFields.constructor,
+          [higherOnly]: higherFields.prototype,
+          [lowerOnly]: lowerFields.prototype,
+          [protoLabel]: "safe",
+          constructor: higherFields.constructor,
+          prototype: higherFields.prototype,
+          section: {
+            [nested]: {
+              priority: higherFields.constructor,
+              local: higherFields.prototype,
+              fallback: lowerFields.prototype
+            }
           }
-        }
-      })
+        })
+      )
       assert.deepStrictEqual(deepMerge(target, source), actual)
-      assert.deepStrictEqual(target, higherFieldsWithSymbols)
-      assert.deepStrictEqual(source, lowerFieldsWithSymbols)
+      assert.deepStrictEqual(target, Symbols.make(higherFieldsWithSymbols))
+      assert.deepStrictEqual(source, Symbols.make(lowerFieldsWithSymbols))
       assert.deepStrictEqual(Object.getOwnPropertyDescriptor(actual, required), {
         value: higherFields.constructor,
         writable: true,

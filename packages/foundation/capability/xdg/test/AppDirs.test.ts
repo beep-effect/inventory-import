@@ -506,7 +506,7 @@ describe("AppDirs", () => {
           fileSystem: recordingFs(recorder)
         })
         yield* AppDirs.use((appDirs) => appDirs.ensure).pipe(providedBy(live))
-        assertTrue(MutableRef.get(recorder.made).pipe(A.contains("/run/myapp")))
+        assertTrue(recorder.made.pipe(MutableRef.get, A.contains("/run/myapp")))
       })
     )
 
@@ -523,11 +523,11 @@ describe("AppDirs", () => {
 
     it.effect(
       "maps a mkdir failure to AppDirsError with the right kind and path",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, string> {
         const live = appLayer({
           options: { namespace: "myapp", dirs: { cache: "/denied" } },
           paths: plain,
-          fileSystem: recordingFs(recorded(O.some("/denied")))
+          fileSystem: O.some("/denied").pipe(recorded, recordingFs)
         })
         const error = yield* AppDirs.use((appDirs) => appDirs.ensureCache).pipe(providedBy(live), Effect.flip)
         assert.instanceOf(error, AppDirsError)

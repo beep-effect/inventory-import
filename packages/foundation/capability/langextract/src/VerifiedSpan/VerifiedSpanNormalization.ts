@@ -167,7 +167,7 @@ const appendNormalizedPoint = ({
   const clusterStart = MutableRef.get(scan.clusterStart)
   const clusterEnd = MutableRef.get(scan.clusterEnd)
   if (whitespace) {
-    if (O.isNone(MutableRef.get(scan.openSpaceEnd))) {
+    if (scan.openSpaceEnd.pipe(MutableRef.get, O.isNone)) {
       MutableList.append(scan.starts, clusterStart)
       MutableList.append(scan.points, " ")
     }

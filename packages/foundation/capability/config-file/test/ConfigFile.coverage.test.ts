@@ -32,15 +32,15 @@ import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 
 import { $I } from "../src/internal/identity.ts"
 
-class Document extends S.Opaque<Document, { readonly brand: unique symbol }>()(
-  S.Struct({ port: S.Finite }).pipe($I.annotate("CoverageDocument", { description: "A document holding one port." }))
+class Document extends S.Class<Document, { readonly brand: unique symbol }>($I.id("CoverageDocument"))(
+  { port: S.Finite },
+  { description: "A document holding one port." }
 ) {}
-class PositiveDocument extends S.Opaque<PositiveDocument, { readonly brand: unique symbol }>()(
-  S.Struct({ port: S.Finite.check(S.isGreaterThan(0)) }).pipe(
-    $I.annotate("CoveragePositiveDocument", { description: "A document holding one port above zero." })
-  )
-) {}
+class PositiveDocument extends S.Class<PositiveDocument, { readonly brand: unique symbol }>(
+  $I.id("CoveragePositiveDocument")
+)({ port: S.Finite.check(S.isGreaterThan(0)) }, { description: "A document holding one port above zero." }) {}
 class Service extends ConfigFile.Service<Service, Document>()("coverage/ConfigFile") {}
+class PositiveService extends ConfigFile.Service<PositiveService, PositiveDocument>()("coverage/PositiveConfigFile") {}
 const platform = Layer.mergeAll(MemoryFileSystem.layer, Path.layer)
 
 const countingLayer = (validations: Ref.Ref<number>) =>
@@ -76,7 +76,7 @@ const loadSeeded = Effect.fnUntraced(function* ({
   const exists = yield* fs.exists(source.path)
   assert.isTrue(exists)
   const loaded = yield* config.load
-  assert.deepStrictEqual(loaded, { port: 4242 })
+  assert.deepStrictEqual(loaded, Document.make({ port: 4242 }))
   const count = yield* Ref.get(validations)
   assert.strictEqual(count, 2)
   return source.path
@@ -164,7 +164,7 @@ it.layer(
       yield* fs.makeDirectory("/app")
       yield* config.write(Document.make({ port: 3 }), "/app/config.json")
       const read = yield* ConfigFile.read("/app/config.json", { schema: Document, codec: JsonCodec })
-      assert.deepStrictEqual(read, { port: 3 })
+      assert.deepStrictEqual(read, Document.make({ port: 3 }))
     })
   )
 })
@@ -216,14 +216,14 @@ it.layer(
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Service> {
       const config = yield* Service
       const loadedOrDefault = yield* config.loadOrDefault(Document.make({ port: 99 }))
-      assert.deepStrictEqual(loadedOrDefault, { port: 7 })
+      assert.deepStrictEqual(loadedOrDefault, Document.make({ port: 7 }))
       const sources = yield* config.discover
       assert.deepStrictEqual(sources, [
         {
           path: "/matched.json",
           resolver: "match-only",
           match: ConfigMatch.make({ path: "/matched.json", dir: "/" }),
-          value: { port: 7 }
+          value: Document.make({ port: 7 })
         }
       ])
     })
@@ -254,7 +254,7 @@ it.layer(MemoryFileSystem.layerWith({ "/input": "bad" }), { timeout: "30 seconds
 })
 
 it.layer(
-  ConfigFile.layer(Service, {
+  ConfigFile.layer(PositiveService, {
     schema: PositiveDocument,
     codec: JsonCodec,
     strategy: MergeStrategy.firstMatch(),
@@ -264,8 +264,8 @@ it.layer(
 )((it) => {
   it.effect(
     "write reports schema encode rejection as validation rather than codec failure",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Service> {
-      const config = yield* Service
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, PositiveService> {
+      const config = yield* PositiveService
       const error = yield* Effect.flip(
         config.write(PositiveDocument.make({ port: 0 }, { disableChecks: true }), "/unwritten")
       )

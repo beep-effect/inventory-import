@@ -22,6 +22,7 @@ import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -812,21 +813,19 @@ const classifyEntry = Effect.fnUntraced(function* (
   return O.none<string | DescendFrame>()
 })
 
-/** Where a walk's outcomes go: the files it matched and the frames still to visit. */
+/** What one listing yields: the files it matched and the frames still to visit. */
 interface Collected {
-  readonly results: Array<string>
-  readonly frames: Array<DescendFrame>
+  readonly results: ReadonlyArray<string>
+  readonly frames: ReadonlyArray<DescendFrame>
 }
 
-/** The outcomes of one listing put where they belong: files into the results, frames onto the worklist. */
-const collectOutcomes =
-  (collected: Collected) =>
-  (outcomes: ReadonlyArray<O.Option<string | DescendFrame>>): void => {
-    for (const outcome of A.getSomes(outcomes)) {
-      if (P.isString(outcome)) collected.results.push(outcome)
-      else collected.frames.push(outcome)
-    }
-  }
+/** The outcomes of one listing split by where they belong: files to the results, frames to the worklist. */
+const collectOutcomes = (outcomes: ReadonlyArray<O.Option<string | DescendFrame>>): Collected => {
+  const [results, frames] = A.partition(A.getSomes(outcomes), (outcome): Result.Result<string, DescendFrame> =>
+    P.isString(outcome) ? Result.succeed(outcome) : Result.fail(outcome)
+  )
+  return { results, frames }
+}
 
 /**
  * Expand a compiled glob pattern against the filesystem, returning matching file paths relative to `cwd` (POSIX
@@ -979,7 +978,9 @@ export const descend: {
       const outcomes = yield* Effect.forEach(entries.value, (entry) => classifyEntry({ settings, frame, entry }), {
         concurrency: ENTRY_CONCURRENCY
       })
-      collectOutcomes({ results, frames })(outcomes)
+      const collected = collectOutcomes(outcomes)
+      for (const file of collected.results) results.push(file)
+      for (const child of collected.frames) frames.push(child)
     }
     return finish(settings)(A.sort(results, Order.String))
   })

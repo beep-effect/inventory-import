@@ -178,12 +178,15 @@ describe("MergeStrategy.layeredMerge", () => {
         { path: "/etc", resolver: "system", value: lower }
       ])
       if (!OwnDocument.is(value)) return assert.fail("merged fields must be schema-valid")
-      assert.deepStrictEqual(value, {
-        constructor: "lower constructor",
-        prototype: "lower prototype",
-        port: 3,
-        section: { constructor: "higher", prototype: "lower" }
-      })
+      assert.deepStrictEqual(
+        value,
+        OwnDocument.make({
+          constructor: "lower constructor",
+          prototype: "lower prototype",
+          port: 3,
+          section: { constructor: "higher", prototype: "lower" }
+        })
+      )
       assert.isTrue(R.has(value, "constructor"))
       assert.isTrue(R.has(value, "prototype"))
       assert.isTrue(R.has(value.section, "constructor"))
@@ -278,25 +281,34 @@ describe("MergeStrategy.layeredMerge", () => {
         { path: "/etc", resolver: "system", value: lower }
       ])
       assert.isTrue(SymbolDocument.is(value))
-      assert.deepStrictEqual(value, {
-        [required]: "higher",
-        [higherOnly]: "local",
-        [lowerOnly]: "base",
-        port: 1,
-        section: { [nested]: { priority: "higher", local: "local", fallback: "base" } }
-      })
-      assert.deepStrictEqual(higher, {
-        [required]: "higher",
-        [higherOnly]: "local",
-        port: 1,
-        section: { [nested]: { priority: "higher", local: "local" } }
-      })
-      assert.deepStrictEqual(lower, {
-        [required]: "lower",
-        [lowerOnly]: "base",
-        port: 2,
-        section: { [nested]: { priority: "lower", fallback: "base" } }
-      })
+      assert.deepStrictEqual(
+        value,
+        SymbolDocument.make({
+          [required]: "higher",
+          [higherOnly]: "local",
+          [lowerOnly]: "base",
+          port: 1,
+          section: { [nested]: { priority: "higher", local: "local", fallback: "base" } }
+        })
+      )
+      assert.deepStrictEqual(
+        higher,
+        SymbolDocument.make({
+          [required]: "higher",
+          [higherOnly]: "local",
+          port: 1,
+          section: { [nested]: { priority: "higher", local: "local" } }
+        })
+      )
+      assert.deepStrictEqual(
+        lower,
+        SymbolDocument.make({
+          [required]: "lower",
+          [lowerOnly]: "base",
+          port: 2,
+          section: { [nested]: { priority: "lower", fallback: "base" } }
+        })
+      )
     })
   )
 

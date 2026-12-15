@@ -12,34 +12,24 @@ import * as S from "effect/Schema"
 
 import { fcRuns } from "./fcRuns.ts"
 
-interface Codec<T, E> {
-  readonly encode: (value: T) => Effect.Effect<E, S.SchemaError>
-  readonly decode: (encoded: E) => Effect.Effect<T, S.SchemaError>
-  readonly equivalent: (left: T, right: T) => boolean
-}
-
-const codecOf = <T, E>(schema: S.Codec<T, E>): Codec<T, E> => ({
-  encode: S.encodeEffect(schema),
-  decode: S.decodeEffect(schema),
-  equivalent: S.toEquivalence(schema)
-})
-
 /**
  * Registers a property test: encoding then decoding any value of `schema` gives
  * back an equivalent value, decoding never fails, and encoding is stable.
  *
  * @category constructors
  */
-export const roundTrips = <T, E>({ name, schema }: { readonly name: string; readonly schema: S.Codec<T, E> }): void => {
-  const codec = codecOf(schema)
+export const roundTrips = <T, E>(subject: { readonly name: string; readonly schema: S.Codec<T, E> }): void => {
+  const encode = S.encodeEffect(subject.schema)
+  const decode = S.decodeEffect(subject.schema)
+  const equivalent = S.toEquivalence(subject.schema)
   it.effect.prop(
-    `${name}: decode(encode(x)) equals x and decoding never fails`,
-    { value: Arbitrary.schema(schema) },
+    `${subject.name}: decode(encode(x)) equals x and decoding never fails`,
+    { value: Arbitrary.schema(subject.schema) },
     Effect.fnUntraced(function* ({ value }): Effect.fn.Return<void, S.SchemaError> {
-      const encoded = yield* codec.encode(value)
-      const decoded = yield* codec.decode(encoded)
-      assertTrue(codec.equivalent(decoded, value))
-      const reencoded = yield* codec.encode(decoded)
+      const encoded = yield* encode(value)
+      const decoded = yield* decode(encoded)
+      assertTrue(equivalent(decoded, value))
+      const reencoded = yield* encode(decoded)
       assert.deepStrictEqual(reencoded, encoded)
     }),
     { arbitrary: fcRuns(100) }

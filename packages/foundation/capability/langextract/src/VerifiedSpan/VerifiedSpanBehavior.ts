@@ -328,7 +328,7 @@ export const reconstructSourceText = Effect.fn("VerifiedSpan.reconstructSourceTe
         : Effect.succeed([nextStart, Chunk.append(collected, chunk.text)])
     }
   )
-  return A.join(Chunk.toReadonlyArray(parts), "")
+  return parts.pipe(Chunk.toReadonlyArray, A.join(""))
 })
 
 /**

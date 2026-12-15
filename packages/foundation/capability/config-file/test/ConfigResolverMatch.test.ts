@@ -20,10 +20,9 @@ import { matchOf, probeOf } from "./support/probes.ts"
 const platform = (files: MemoryFileSystem.Seed): Layer.Layer<FileSystem.FileSystem | Path.Path> =>
   Layer.mergeAll(MemoryFileSystem.layerWith(files), Path.layer)
 
-class Doc extends S.Opaque<Doc, { readonly brand: unique symbol }>()(
-  S.Struct({ from: S.String }).pipe(
-    $I.annotate("ResolverMatchDoc", { description: "A document naming where it came from." })
-  )
+class Doc extends S.Class<Doc, { readonly brand: unique symbol }>($I.id("ResolverMatchDoc"))(
+  { from: S.String },
+  { description: "A document naming where it came from." }
 ) {}
 
 class DocConfig extends ConfigFile.Service<DocConfig, Doc>()("test/DocConfig") {}

@@ -6,7 +6,6 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
@@ -112,10 +111,11 @@ export const encodeExtractionHandoff = Effect.fn("LangExtract.encodeExtractionHa
 ): Effect.fn.Return<ExtractionHandoffWire, S.SchemaError> {
   const encoded = yield* ExtractionHandoff.encodeEffect(handoff)
   const document = yield* extractionDocumentCodec.encode(handoff.document)
-  const readings = A.map(
-    A.sort(encoded.readings, byKey),
-    ([key, entries]): readonly [string, ReadonlyArray<ExtractionReading.Encoded>] => [key, A.sort(entries, byCandidate)]
-  )
+  const sorted = A.sort(encoded.readings, byKey)
+  const readings = A.map(sorted, ([key, entries]): readonly [string, ReadonlyArray<ExtractionReading.Encoded>] => [
+    key,
+    A.sort(entries, byCandidate)
+  ])
   return {
     activity: encoded.activity,
     candidateCount: encoded.candidateCount,

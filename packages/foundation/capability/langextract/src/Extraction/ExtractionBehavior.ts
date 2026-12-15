@@ -89,14 +89,16 @@ export const parseModelOutput: (text: string) => Effect.Effect<ReadonlyArray<Ext
     UnknownValue.FromJson.decodeEffect,
     Effect.mapError(() =>
       LangExtractError.fromReason("ModelOutputParseFailed", {
-        details: { cause: "json-parse-failed" }
+        details: { cause: "json-parse-failed" },
+        message: "Language model output was not valid JSON."
       })
     ),
     Effect.flatMap(ModelOutput.decodeUnknownEffect),
     Effect.catchTag("SchemaError", () =>
       Effect.fail(
         LangExtractError.fromReason("ModelOutputSchemaInvalid", {
-          details: { cause: "schema-decode-failed" }
+          details: { cause: "schema-decode-failed" },
+          message: "Language model output did not match the LangExtract response schema."
         })
       )
     ),

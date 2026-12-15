@@ -154,31 +154,29 @@ describe("XdgBase", () => {
 
     it.effect(
       "fails with a ConfigError naming HOME when no default can be built",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-        const missing = yield* XdgBase.require("State")
-          .parse(ConfigProvider.fromUnknown({}))
-          .pipe(Effect.flip, Effect.orDie)
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, string> {
+        const missing = yield* XdgBase.require("State").parse(ConfigProvider.fromUnknown({})).pipe(Effect.flip)
         assertTrue(missing instanceof Config.ConfigError)
         assert.include(missing.message, "HOME")
         const relative = yield* XdgBase.require("Cache")
           .parse(ConfigProvider.fromUnknown({ HOME: "home/ada" }))
-          .pipe(Effect.flip, Effect.orDie)
+          .pipe(Effect.flip)
         assert.include(relative.message, "Expected an absolute path")
-      })
+      }, Effect.orDie)
     )
 
     it.effect(
       "fails with a ConfigError naming XDG_RUNTIME_DIR for the runtime directory",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, string> {
         const missing = yield* XdgBase.require("Runtime")
           .parse(ConfigProvider.fromUnknown({ HOME: "/srv/ada" }))
-          .pipe(Effect.flip, Effect.orDie)
+          .pipe(Effect.flip)
         assert.include(missing.message, "XDG_RUNTIME_DIR")
         const relative = yield* XdgBase.require("Runtime")
           .parse(ConfigProvider.fromUnknown({ XDG_RUNTIME_DIR: "run" }))
-          .pipe(Effect.flip, Effect.orDie)
+          .pipe(Effect.flip)
         assert.include(relative.message, "Expected an absolute path")
-      })
+      }, Effect.orDie)
     )
   })
 })

@@ -321,10 +321,10 @@ export declare namespace GroundedExtractionMatchLesser {
  * const term = GroundedExtractionMatchMinimalFold.make({
  *   label: "component",
  *   text: "end effector",
- *   anchor: TextAnchor.make({ startChar: S.Natural.make(240), endChar: S.Natural.make(255), quote: "end ef-\nfector" })
+ *   anchor: TextAnchor.make({ startChar: S.Natural.make(240), endChar: S.Natural.make(254), quote: "end ef-\nfector" })
  * })
  *
- * term.anchor.endChar - term.anchor.startChar // => 15
+ * term.anchor.endChar - term.anchor.startChar // => 14
  * ```
  *
  * @category models

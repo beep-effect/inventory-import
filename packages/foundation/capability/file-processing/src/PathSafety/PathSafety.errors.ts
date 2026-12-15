@@ -203,6 +203,22 @@ export class PathSafetyError extends S.TaggedError<PathSafetyError, { readonly b
       resolved: O.none(),
       root: options.root
     })
+
+  /**
+   * Tell whether a value is a `PathSafetyError`.
+   *
+   * **Example** (Recognise a refused path)
+   *
+   * ```ts
+   * import { PathSafetyError } from "@beep/file-processing/PathSafety/PathSafety"
+   *
+   * PathSafetyError.is(PathSafetyError.escapesRoot({ root: "/srv", candidate: "../x", resolved: "/x" })) // => true
+   * PathSafetyError.is("EscapesRoot") // => false
+   * ```
+   *
+   * @category predicates
+   */
+  static readonly is = S.is(PathSafetyError)
 }
 
 export declare namespace PathSafetyError {

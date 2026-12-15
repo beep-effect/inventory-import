@@ -268,8 +268,25 @@ class Cyclic extends S.Opaque<Cyclic, { readonly brand: unique symbol }>()(
   static readonly is = S.is(Cyclic)
 }
 
+/**
+ * The plain records the layered tests load. A layered merge folds plain records key by key, so each of these
+ * services holds the struct an Opaque schema decodes to, not the Opaque type, which the schema's rebuild cannot
+ * produce.
+ */
+interface ExclusiveValue {
+  readonly a?: number
+  readonly b?: number
+}
+interface TransformedValue {
+  readonly port: number
+  readonly host?: string
+}
+interface CyclicValue {
+  readonly self: unknown
+}
+
 describe("ConfigFile merged schema validation", () => {
-  class ExclusiveConfig extends ConfigFile.Service<ExclusiveConfig, ExclusiveFields>()("test/ExclusiveConfig") {}
+  class ExclusiveConfig extends ConfigFile.Service<ExclusiveConfig, ExclusiveValue>()("test/ExclusiveConfig") {}
   const exclusiveLayer = (files: MemoryFileSystem.Seed) =>
     Layer.mergeAll(
       ConfigEvents.layer,
@@ -277,7 +294,7 @@ describe("ConfigFile merged schema validation", () => {
         schema: ExclusiveFields,
         codec: JsonCodec,
         resolvers: [ConfigResolver.explicitPath("/higher"), ConfigResolver.explicitPath("/lower")],
-        strategy: MergeStrategy.layeredMerge<ExclusiveFields>(),
+        strategy: MergeStrategy.layeredMerge<ExclusiveValue>(),
         events: ConfigEvents
       }).pipe(Layer.provide(Layer.mergeAll(MemoryFileSystem.layerWith(files), Path.layer)))
     )
@@ -321,13 +338,13 @@ describe("ConfigFile merged schema validation", () => {
     )
   })
 
-  class TransformedConfig extends ConfigFile.Service<TransformedConfig, Transformed>()("test/TransformedConfig") {}
+  class TransformedConfig extends ConfigFile.Service<TransformedConfig, TransformedValue>()("test/TransformedConfig") {}
   it.layer(
     ConfigFile.layer(TransformedConfig, {
       schema: Transformed,
       codec: JsonCodec,
       resolvers: [ConfigResolver.explicitPath("/higher"), ConfigResolver.explicitPath("/lower")],
-      strategy: MergeStrategy.layeredMerge<Transformed>()
+      strategy: MergeStrategy.layeredMerge<TransformedValue>()
     }).pipe(
       Layer.provide(
         Layer.mergeAll(
@@ -352,7 +369,7 @@ describe("ConfigFile merged schema validation", () => {
 })
 
 describe("ConfigFile cyclic codec documents", () => {
-  class CyclicConfig extends ConfigFile.Service<CyclicConfig, Cyclic>()("test/CyclicConfig") {}
+  class CyclicConfig extends ConfigFile.Service<CyclicConfig, CyclicValue>()("test/CyclicConfig") {}
   const codec: ConfigCodec = {
     name: "cyclic",
     parse: Effect.fnUntraced(function* (_raw: string): Effect.fn.Return<Record<string, unknown>> {
@@ -369,7 +386,7 @@ describe("ConfigFile cyclic codec documents", () => {
         schema: Cyclic,
         codec,
         resolvers: [ConfigResolver.explicitPath("/higher"), ConfigResolver.explicitPath("/lower")],
-        strategy: MergeStrategy.layeredMerge<Cyclic>(),
+        strategy: MergeStrategy.layeredMerge<CyclicValue>(),
         events: ConfigEvents
       }).pipe(
         Layer.provide(

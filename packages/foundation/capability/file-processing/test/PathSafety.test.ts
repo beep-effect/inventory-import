@@ -17,7 +17,6 @@ import * as Num from "effect/Number"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
 
@@ -241,7 +240,7 @@ it.layer(PathSafetyTestLayer)("@beep/file-processing PathSafety — native files
 
       assertTrue(PathSafetyViolationReason.is.CanonicalRootNotAbsolute(resolveError.reason))
       assertTrue(
-        S.is(PathSafetyError)(writeError) && PathSafetyViolationReason.is.CanonicalRootNotAbsolute(writeError.reason)
+        PathSafetyError.is(writeError) && PathSafetyViolationReason.is.CanonicalRootNotAbsolute(writeError.reason)
       )
     })
   )

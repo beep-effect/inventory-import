@@ -409,7 +409,7 @@ const findMinimalFold = (search: {
     if (merged.ambiguous) return { ambiguous: true, exhausted: false, match: O.none() }
     MutableRef.set(matches, merged.matches)
   }
-  return { ambiguous: false, exhausted: false, match: A.head(MutableRef.get(matches)) }
+  return { ambiguous: false, exhausted: false, match: matches.pipe(MutableRef.get, A.head) }
 }
 
 const toCodePoints = A.fromIterable<string>
