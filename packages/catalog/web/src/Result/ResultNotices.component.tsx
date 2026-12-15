@@ -10,6 +10,7 @@ import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
@@ -21,10 +22,13 @@ import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/al
 
 import { ReviewScreen, reviewScreen } from "../Review/ReviewScreen.catalog.ts"
 import { ChangedList } from "./ChangedList.component.tsx"
-import type { takeBackAvailability } from "./ResultStep.rules.ts"
+import { importHistoryOf } from "./ResultStep.atoms.ts"
+import type { HistoryEntry, HistoryLine, takeBackAvailability } from "./ResultStep.rules.ts"
 import {
   eventLine,
   finishedLateSentence,
+  historyLines,
+  historyShown,
   items,
   noLongerTakenBack,
   omittedSentence,
@@ -146,28 +150,57 @@ function KeptItems(props: KeptItemsProps) {
 }
 
 /**
- * The import whose confirms and take-backs are listed.
+ * The lines of an import's history, oldest first; nothing is drawn for fewer than two.
  *
  * @category models
  */
-type HistoryProps = { readonly view: ImportView }
+type HistoryProps = { readonly lines: ReadonlyArray<HistoryLine> }
 
 function History(props: HistoryProps) {
-  const registry = useAtomValue(registryOf)
-  const showEvent = eventLine(apiNow(registry))
+  if (!historyShown(props.lines)) return null
   return (
     <ol
       aria-label="History of this import"
       className="flex flex-wrap gap-x-4 gap-y-0.5 px-4 pb-2 text-sm text-muted-foreground sm:px-9"
     >
-      {A.map(props.view.history, (event, index) => (
-        <li key={`${event.batchId}:${event._tag}`} className="tabular-nums">
+      {A.map(props.lines, (line, index) => (
+        <li key={line.key} className="tabular-nums">
           {index === 0 ? "" : "Then: "}
-          {showEvent(event)}
+          {line.text}
         </li>
       ))}
     </ol>
   )
+}
+
+/**
+ * The import whose history is listed.
+ *
+ * @category models
+ */
+type HistoryOfProps = { readonly view: ImportView }
+
+/** The history of an import on the model: the lines its history stream holds, followed while the step is open. Nothing is drawn until it has answered. */
+function ModelHistory(props: HistoryOfProps) {
+  const registry = useAtomValue(registryOf)
+  const read = useAtomValue(importHistoryOf(props.view.id))
+  const entries = AsyncResult.match(read, {
+    onInitial: (): ReadonlyArray<HistoryEntry> => [],
+    onFailure: (): ReadonlyArray<HistoryEntry> => [],
+    onSuccess: (success): ReadonlyArray<HistoryEntry> => success.value
+  })
+  return <History lines={historyLines({ entries, now: apiNow(registry) })} />
+}
+
+/** The history of an import staged before the model, which holds no stream: read from what its confirms stored. */
+function StoredHistory(props: HistoryOfProps) {
+  const registry = useAtomValue(registryOf)
+  const showEvent = eventLine(apiNow(registry))
+  const lines = A.map(props.view.history, (event) => ({
+    key: `${event.batchId}:${event._tag}`,
+    text: showEvent(event)
+  }))
+  return <History lines={lines} />
 }
 
 /**
@@ -185,7 +218,7 @@ export function ResultNotices(props: ResultNoticesProps) {
       <ChangedSince view={view} />
       <KeptItems view={view} />
       {Str.isEmpty(omitted) ? null : <p className="px-4 pb-2 text-sm text-muted-foreground sm:px-9">{omitted}</p>}
-      {view.history.length > 1 ? <History view={view} /> : null}
+      {view.legacyReview ? <StoredHistory view={view} /> : <ModelHistory view={view} />}
     </>
   )
 }

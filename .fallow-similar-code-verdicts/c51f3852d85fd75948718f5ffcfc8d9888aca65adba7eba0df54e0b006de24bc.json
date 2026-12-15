@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c51f3852d85fd75948718f5ffcfc8d9888aca65adba7eba0df54e0b006de24bc",
+  "review_key": "similar-code:review:v1:fe7d053fa35e698648fad2fed2108736a9b9156d9465efbf18e36a781d57f268",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "importedWords says a confirm's line (Imported N items, updated M) and tookBackWords a take-back's line (Took back N, restored M, kept K): different sentences over different counts, each read by its own case of the history line. They share only the closing 'who, when'."
+}
