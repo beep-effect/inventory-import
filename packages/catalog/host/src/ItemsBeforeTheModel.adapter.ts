@@ -1,7 +1,10 @@
 /**
- * `ItemsBeforeTheModel` on D1: the `item` rows whose SKU has no row of `ItemRows` in their organization, read with the
- * confirm that stored each. An item's instance in the model is its organization's id and its SKU's key with a `/`
- * between, which is the `item` column of `itemRow`, so one `NOT EXISTS` on that table's key finds them.
+ * `ItemsBeforeTheModel` on D1: the `item` rows whose SKU has no row of `ItemRows` in their organization, of an import
+ * the model has no record of, read with the confirm that stored each. An item's instance in the model is its
+ * organization's id and its SKU's key with a `/` between, which is the `item` column of `itemRow`, so one `NOT EXISTS`
+ * on that table's key finds them. The one thing not to break: an item of an import the model holds is never read, since
+ * that import's confirm creates it in the model itself (`CreateItems`), and a seed run while it is being written would
+ * take its create's place and count it as already there.
  *
  * @packageDocumentation
  */
@@ -28,6 +31,7 @@ import { ItemsBeforeTheModel } from "@inventory/catalog-domain/Item/ItemsBeforeT
 import { ItemBeforeTheModel } from "@inventory/catalog-domain/Item/values/ItemBeforeTheModel.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
 
+import { importDraftFact } from "./ImportDraftFact.table.ts"
 import { item } from "./Item.table.ts"
 import { itemRow } from "./ItemRow.table.ts"
 import { $I } from "./internal/identity.ts"
@@ -35,10 +39,14 @@ import { itemReadFields } from "./internal/itemRow.ts"
 import { itemSelection } from "./internal/itemSelection.ts"
 import { storageRefused } from "./internal/storage.ts"
 
-// True while `ItemRows` holds no row of the item's SKU in its organization.
+// True while `ItemRows` holds no row of the item's SKU in its organization, and the model has recorded nothing of the
+// import that stored it: `DraftRows` writes a fact of every import the model holds, from its staging on.
 const beforeTheModel: SQL = sql`NOT EXISTS (SELECT 1 FROM ${itemRow}
   WHERE ${itemRow.organizationId} = ${item.organizationId}
-    AND ${itemRow.item} = ${item.organizationId} || '/' || ${item.skuKey})`
+    AND ${itemRow.item} = ${item.organizationId} || '/' || ${item.skuKey})
+  AND NOT EXISTS (SELECT 1 FROM ${importDraftFact}
+  WHERE ${importDraftFact.organizationId} = ${item.organizationId}
+    AND ${importDraftFact.importId} = ${item.importId})`
 
 const { item: _item, ...source } = ItemBeforeTheModel.fields
 
