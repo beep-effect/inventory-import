@@ -98,7 +98,14 @@ after the cutoff and account for runs still in flight. Preserve the counts even 
 cannot qualify. The [original back-pressure week](../../back-pressure/PLAN.md) still ends on
 December 17 and measures the earlier refusal counts and cost.
 
-Keep the check placement fixed within each week. If the baseline lacks usable observations,
+[Benjamin's hold](../../../decisions/2026-12-15-hold-back-pressure-commit-record-and-alchemy-off-the-pin.md)
+keeps the edit checks in place until that week ends. The
+[December 17 decision](../../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md)
+lets the local work proceed after the reading and ceiling decision, independently of the hosted
+CI week. If check placement changes during December 16–23, report coverage on each side of that
+change. A week spanning the rollout cannot serve as either comparison window.
+
+Keep the check placement fixed within each comparison week. If the baseline lacks usable observations,
 report which measurements are missing. Do not assign zero latency to an unknown CI write,
 replace an ordinary edit with a replay or pool the two weeks. Start the comparison week after
 the selected check reaches the edit hook and record the revision and harness coverage again.
@@ -117,7 +124,7 @@ and repairs with the full check, then move it earlier and hold the new placement
 Keep the common checks separate from newly measurable ones in the comparison. A change in the
 mix of checks alone cannot show that the same mistake reached an agent sooner.
 
-[PR 1936](https://github.com/beep-effect/inventory-import/pull/1936) addresses a delivery gap.
+[PR 1936](https://github.com/beep-effect/inventory-import/pull/1936) closed a delivery gap.
 At `c555055522` Cursor could receive only the first 10,000 characters of a batch, yet all refused
 files contributed timings. The regression places a long hint between two refusals. Only the
 first refusal should have a delivery time. Count the second as unknown, preserving both refusals.
@@ -137,3 +144,15 @@ That tree matches the head of PR 1936 at `b889339476`.
   passed 28 hook cases and eight pressure cases. In the three-file regression the recorded outcomes
   were refused, passed and refused. Only the first record had a diagnostic. The test used the CLI
   with captured output. It cannot establish when a live agent read the message.
+
+## What reached main
+
+The [merge commit](https://github.com/beep-effect/inventory-import/commit/e0a05e6fff9ae0580a730fb5778e837f8c35b44f)
+has tree `18343de98f41c718863560e3824fbe34c947b9d0`. The hook sources and both changed tests
+match the PR head. The queue ran the tests on the merged tree. The push to main replayed the
+same two Turbo tasks from the cache. Count each suite once.
+
+| Cases | Queue execution | Push replay | Task hash |
+| --- | --- | --- | --- |
+| 11 payload cases | [First CLI group](https://github.com/beep-effect/inventory-import/actions/runs/49650995010/job/152924574144) | [First CLI group on main](https://github.com/beep-effect/inventory-import/actions/runs/49653727529/job/152933733963) | `9655a42d2b22c923` |
+| 28 hook and 8 pressure cases | [Second CLI group](https://github.com/beep-effect/inventory-import/actions/runs/49650995010/job/152924574319) | [Second CLI group on main](https://github.com/beep-effect/inventory-import/actions/runs/49653727529/job/152933733981) | `108e69f42ed5e090` |
