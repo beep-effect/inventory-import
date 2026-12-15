@@ -28,6 +28,7 @@ confirms:
 supersedes:
   - "explorations/federated-knowledge/decisions/2026-12-10-graduation-waits-for-benjamin-to-read-the-brief"
   - "explorations/federated-knowledge/decisions/2026-12-14-federated-knowledge-stays-held-until-brief-read"
+  - "decisions/2026-12-15-launch-agent-loop-step-3-and-hold-federated-knowledge#federated-knowledge held until Benjamin reads BRIEF.md"
 ---
 
 # Benjamin confirms the twelve delegated choices and the packet graduates
@@ -35,9 +36,11 @@ supersedes:
 ## Question
 
 [BRIEF.md](../BRIEF.md) is complete with no open design question, and twelve choices were made for Benjamin while he
-was away from 2026-12-10 to 2026-12-14. Graduation was held twice until he had read the brief
+was away from 2026-12-10 to 2026-12-14. Graduation was held three times until he had read the brief
 ([December 10](2026-12-10-graduation-waits-for-benjamin-to-read-the-brief.md),
-[December 14](2026-12-14-federated-knowledge-stays-held-until-brief-read.md)). On 2026-12-15 he was shown a digest of
+[December 14](2026-12-14-federated-knowledge-stays-held-until-brief-read.md), and earlier on
+[December 15](../../../decisions/2026-12-15-launch-agent-loop-step-3-and-hold-federated-knowledge.md), whose launch of
+agent-loop step 3 stands). Later on 2026-12-15 he was shown a digest of
 the brief (the problem, the three goals, what the pilot leaves out) and each of the twelve choices in one line, with a
 link to the brief, and was asked whether he confirms the twelve and lets the packet graduate.
 
@@ -72,7 +75,7 @@ of the twelve choices is narrow and can be reversed by a new decision before the
 - **Rejected: Confirm 12, hold graduation.** It would have left the packet an exploration with nothing left to
   decide.
 - **Rejected: Change some choices.** He named none to change.
-- **Rejected: Keep it held.** The two holds waited for him to look at the brief, and he has now answered on it.
+- **Rejected: Keep it held.** The three holds waited for him to look at the brief, and he has now answered on it.
 
 ## How to reverse
 
