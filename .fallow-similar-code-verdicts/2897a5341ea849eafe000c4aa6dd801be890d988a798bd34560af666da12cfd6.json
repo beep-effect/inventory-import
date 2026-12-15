@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2897a5341ea849eafe000c4aa6dd801be890d988a798bd34560af666da12cfd6",
+  "review_key": "similar-code:review:v1:22cb4802b534ed730e231e3039e2470918b1496bdca71a89e5e982c4d23fd49a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnEditIsOnlyOfAStoredItemOnTheVersionItNames and AReplaceIsOnlyOfAStoredItemOnTheVersionItNames are separate rules of the catalog's model: each says one thing of one command (or of one kind of act), the prover proves each on its own and the lock names each, so a failing one names what broke. They share the guard shape every rule of the model has (the command's guard, then the state's), not a behaviour."
+}

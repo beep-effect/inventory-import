@@ -83,3 +83,30 @@ export const openItem = Effect.fn("Item.openItem")(function* ({
   }
   return actor
 })
+
+/**
+ * The sender, as `requireItemEditor` reads them, and the item, when it is stored and their organization's.
+ *
+ * **Details**
+ *
+ * An item that is not stored (never created, or removed by a take-back), and one another organization holds, are
+ * both answered `ItemNotFound`. A replace and an edit open the item through it.
+ *
+ * @category predicates
+ */
+export const openStoredItem = Effect.fn("Item.openStoredItem")(function* ({
+  state,
+  organizationId
+}: {
+  readonly state: ItemState.State
+  readonly organizationId: string
+}): Effect.fn.Return<
+  { readonly actor: Actor; readonly item: ItemState.Stored },
+  NotPermitted | ItemNotFound,
+  CurrentActor
+> {
+  const actor = yield* requireItemEditor(organizationId)
+  if (!ItemState.guards.Stored(state)) return yield* ItemNotFound.make({})
+  if (actor.organizationId !== state.organizationId) return yield* ItemNotFound.make({})
+  return { actor, item: state }
+})

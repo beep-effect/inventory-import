@@ -36,24 +36,19 @@ import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.conte
 import type { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
-import {
-  ImportNotFound,
-  MatchedSince,
-  NoImportThere,
-  NotPermitted,
-  ReviewMovedOn
-} from "@inventory/catalog-domain/Import/Import.rejection"
+import type { ImportNotFound, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import { MatchedSince, NoImportThere, ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import { NotClosed } from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
 import { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
-import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import { NotYourStep } from "@inventory/catalog-domain/Review/Review.rejection"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { columnsByHeading, skuInA } from "./columnTexts.ts"
 import { memoryOnTestClock } from "./memory.ts"
+import { told } from "./refusals.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
 
 it("keeps the catalog request context key", () => {
@@ -87,16 +82,6 @@ const elena: Actor = Actor.make({
 
 /** The client of `CatalogApi`, as a caller holds it. */
 type Client = Context.Service.Shape<typeof CatalogApi.Client>
-
-/** What a refusal says, as plain data a test compares; anything else is left as it came, so a diff shows it whole. */
-const told = (refusal: unknown): unknown =>
-  NotPermitted.is(refusal)
-    ? { refused: refusal._tag, required: refusal.required }
-    : ImportNotFound.is(refusal)
-      ? { refused: refusal._tag, reason: refusal.reason }
-      : NotSignedIn.is(refusal) || ItemNotFound.is(refusal)
-        ? { refused: refusal._tag }
-        : refusal
 
 /** A call's answer as data: what it was refused with, or that it was taken. */
 const answer = <A, E>(call: Effect.Effect<A, E>): Effect.Effect<unknown> =>
@@ -213,7 +198,8 @@ const bolt = { organizationId: "org_prairie", sku: "BLT-0042" }
 /**
  * One call of each command of the item, sent in this order after the import's cases. From an editor of Prairie each
  * is taken: the create makes version `v1`, the replace names it and makes `v2`, the restore names `v2` and puts `v1`
- * back, and the removal names `v1`.
+ * back, the edit names `v1` and makes `e1`, and the removal names `v1`, which the item is no longer on, so it is
+ * accepted and keeps the item.
  */
 const itemCases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>> = {
   CreateItem: (client) =>
@@ -232,6 +218,8 @@ const itemCases: Readonly<Record<string, (client: Client) => Effect.Effect<unkno
       })
     ),
   RestoreItem: (client) => answer(client.RestoreItem({ ...bolt, after: "v2", fields: "{}", version: "v1", importId })),
+  EditItem: (client) =>
+    answer(client.EditItem({ ...bolt, expect: "v1", fields: '{"name":"Bolt, zinc"}', aisle: "A-12", version: "e1" })),
   RemoveItem: (client) => answer(client.RemoveItem({ ...bolt, after: "v1", importId }))
 }
 
@@ -372,7 +360,7 @@ describe("CatalogApi, served in process through Session", () => {
       | CommandIdReused
     > {
       const { answers, items } = yield* answersOf(sessionAs(ana))
-      // Each of the item's four is taken, in turn: created, replaced, restored, removed.
+      // Each of the item's five is taken, in turn: created, replaced, restored, edited, and a removal that keeps it.
       expect(R.map(items, named)).toEqual(R.map(itemCases, () => "accepted"))
       expect(R.map(answers, named)).toEqual({
         StageImport: "AlreadyStaged",

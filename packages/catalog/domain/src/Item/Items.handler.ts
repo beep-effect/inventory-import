@@ -1,11 +1,12 @@
 /**
  * The items an organization has, as its endpoints answer for them: the organization is always the actor's, never one
- * named in the request.
+ * named in the request. An edit is written to D1 and then told to the catalog's model, where the server runs one.
  *
  * @packageDocumentation
  */
 
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 
 import { ItemChanged, ItemNotFound, ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
@@ -18,6 +19,7 @@ import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { ImportStore } from "../Import/ImportStore.port.ts"
+import { ItemCommands } from "./ItemCommands.port.ts"
 import { ItemStore } from "./ItemStore.port.ts"
 import { EditOutcome } from "./values/EditOutcome.value.ts"
 
@@ -30,6 +32,8 @@ import { EditOutcome } from "./values/EditOutcome.value.ts"
 export const itemsEndpoints = Effect.gen(function* () {
   const imports = yield* ImportStore
   const items = yield* ItemStore
+  // An edit is told to the catalog's model where the server runs one; without one it writes only what D1 holds.
+  const commands = yield* Effect.serviceOption(ItemCommands)
   const list = Effect.fn("items.list")(function* (): Effect.fn.Return<
     ReadonlyArray<StoredItem>,
     StorageUnavailable,
@@ -75,7 +79,12 @@ export const itemsEndpoints = Effect.gen(function* () {
     const actor = yield* requireRole("editor")
     const done = yield* items.edit(params.id, actor, payload)
     return yield* EditOutcome.match(done, {
-      Edited: ({ item }) => Effect.succeed(item),
+      // D1 holds the edit: the model is told after, and nothing it answers changes what the person is told.
+      Edited: ({ item }) =>
+        O.match(commands, {
+          onNone: () => Effect.succeed(item),
+          onSome: (model) => Effect.as(model.edited({ item, actor }), item)
+        }),
       Same: ({ item }) => Effect.succeed(item),
       Changed: ({ item }) =>
         Effect.fail(

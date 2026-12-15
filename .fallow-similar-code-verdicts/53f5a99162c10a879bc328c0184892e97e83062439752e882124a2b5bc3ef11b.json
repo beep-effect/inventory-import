@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:53f5a99162c10a879bc328c0184892e97e83062439752e882124a2b5bc3ef11b",
+  "review_key": "similar-code:review:v1:1465bb49cf55ad9a0076ddb7820ab2fae6613299ba464ca0e59342a2053d2fe6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnEditHoldsWhatItSaysOnlyOnTheVersionItNames and AndGetsTheNextNumber are separate rules of the catalog's model: each says one thing of one command (or of one kind of act), the prover proves each on its own and the lock names each, so a failing one names what broke. They share the guard shape every rule of the model has (the command's guard, then the state's), not a behaviour."
+}

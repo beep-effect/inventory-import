@@ -678,9 +678,29 @@
         "kind": "sometimes",
         "source": "(all) => recorded(all.Item, ItemEvent.guards.ItemRemoved)"
       },
+      "Catalog.AnItemCanBeEdited": {
+        "kind": "sometimes",
+        "source": "(all) => recorded(all.Item, ItemEvent.guards.ItemEdited)"
+      },
       "Item.OnlyACreateRecordsOnAnItemNotStored": {
         "kind": "transition",
         "source": "({ before, command, events }) =>\n  ItemState.guards.Stored(before) || ItemCommand.guards.CreateItem(command) || A.isReadonlyArrayEmpty(events)"
+      },
+      "Item.AnEditIsOnlyOfAStoredItemOnTheVersionItNames": {
+        "kind": "transition",
+        "source": "({ before, after, command }) =>\n  !ItemCommand.guards.EditItem(command)\n  || (ItemState.guards.Stored(before)\n    ? ItemState.guards.Stored(after)\n      && (after.version === before.version || (before.version === command.expect && after.version === command.version))\n    : after.status === before.status)"
+      },
+      "Item.AnEditHoldsWhatItSaysOnlyOnTheVersionItNames": {
+        "kind": "transition",
+        "source": "({ before, after, command }) =>\n  !ItemCommand.guards.EditItem(command)\n  || !ItemState.guards.Stored(before)\n  || !ItemState.guards.Stored(after)\n  || (before.version === command.expect\n    ? after.fields === command.fields && after.aisle === command.aisle\n    : after.fields === before.fields && after.aisle === before.aisle)"
+      },
+      "Item.AnEditThatChangesNothingRecordsNothing": {
+        "kind": "transition",
+        "source": "({ before, command, events }) =>\n  !ItemCommand.guards.EditItem(command)\n  || !ItemState.guards.Stored(before)\n  || before.fields !== command.fields\n  || before.aisle !== command.aisle\n  || A.isReadonlyArrayEmpty(events)"
+      },
+      "Item.OnlyAnEditChangesTheAisleLabel": {
+        "kind": "transition",
+        "source": "({ before, after, command }) =>\n  !ItemState.guards.Stored(before)\n  || !ItemState.guards.Stored(after)\n  || after.aisle === before.aisle\n  || ItemCommand.guards.EditItem(command)"
       },
       "Import.AnAgentAsksNoHigherThanItsRole": {
         "kind": "transition",

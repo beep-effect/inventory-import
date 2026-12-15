@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7cce4a18d8b50b947101e219958295650c4afbf39bd386280c5c540c79b7f918",
+  "review_key": "similar-code:review:v1:ccf91ee3786714473f3c957b359755cfe0e15bd1dddfa980bcf55ef6cc3dbc7a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnEditHoldsWhatItSaysOnlyOnTheVersionItNames and ARemovalIsOnlyOfAnUnchangedItem are separate rules of the catalog's model: each says one thing of one command (or of one kind of act), the prover proves each on its own and the lock names each, so a failing one names what broke. They share the guard shape every rule of the model has (the command's guard, then the state's), not a behaviour."
+}

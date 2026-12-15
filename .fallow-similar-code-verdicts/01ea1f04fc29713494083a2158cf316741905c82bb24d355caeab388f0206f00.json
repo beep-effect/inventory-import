@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:01ea1f04fc29713494083a2158cf316741905c82bb24d355caeab388f0206f00",
+  "review_key": "similar-code:review:v1:07814f0973d1f3d9181af4d472902efb38b55e555d7c744a123dcdd92bb132d3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "HeldItems.slow.test itemOf is a test fixture that builds one item's writes for the D1 store; ItemRows.projection writeOf maps an Item event the host hands the projection to the write it makes. They share only the ItemRowWrite cases they construct."
+}

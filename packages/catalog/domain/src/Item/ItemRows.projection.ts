@@ -1,11 +1,12 @@
 /**
  * The stored rows of items, written from each item's own events: its row on a create, the new record and the copy of
- * what was there on a replace, the record put back on a restore, and the row deleted on a removal. Keyed by the
+ * what was there on a replace, the record put back on a restore, the row deleted on a removal, and the record and
+ * the aisle label a person's edit made. Keyed by the
  * organization the item's instance names, so a first import's new items reach one key, not one new key each, and the
  * handler is given up to 100 of an organization's events at once: several items, each item's events in their order.
  * Delivery is at least once, so every write carries its event's place and the store writes each place once. It writes
- * no audit line: an import's confirm and take-back keep their one line each, and the edit, with its own line, joins at
- * move 4. A projection never sends a command, so running it again over the history (a new `version`) acts on nothing
+ * no audit line: an import's confirm and take-back keep their one line each, and an edit's line is written with the
+ * `item` table's row by the endpoint that sends the edit, until the Items page reads these rows. A projection never sends a command, so running it again over the history (a new `version`) acts on nothing
  * but the store.
  *
  * @packageDocumentation
@@ -28,6 +29,7 @@ import { Item } from "./Item.aggregate.ts"
 import { ItemRowStore } from "./ItemRowStore.port.ts"
 import { OrganizationKey } from "./ItemText.schema.ts"
 import * as ItemCreated from "./events/ItemCreated.event.ts"
+import * as ItemEdited from "./events/ItemEdited.event.ts"
 import { ItemEvent } from "./events/ItemEvent.union.ts"
 import * as ItemRemoved from "./events/ItemRemoved.event.ts"
 import * as ItemReplaced from "./events/ItemReplaced.event.ts"
@@ -43,7 +45,8 @@ import { WritePlace } from "./values/WritePlace.value.ts"
  *
  * **Details**
  *
- * Every item's row, its replaced copies and its removal, from the item's four events, one organization at a time.
+ * Every item's row, its replaced copies, its removal and its edits, from the item's five events, one organization at
+ * a time.
  *
  * **Gotchas**
  *
@@ -59,7 +62,7 @@ export class ItemRows extends Domain.Projection(
     from: [Item],
     key: OrganizationKey,
     keyOf: { Item: ({ source }) => organizationOfItem(source.id) },
-    on: [ItemCreated.Event, ItemReplaced.Event, ItemRestored.Event, ItemRemoved.Event]
+    on: [ItemCreated.Event, ItemReplaced.Event, ItemRestored.Event, ItemRemoved.Event, ItemEdited.Event]
   },
   $I.named("ItemRows", {
     description: "Every item's stored row and the copies its replaces put aside, written from the item's events"
@@ -145,7 +148,9 @@ export const writeOf = (input: ItemRowsInput): ItemRowWrite => {
       }),
     ItemRestored: (e) =>
       ItemRowWrite.cases.Restored.make({ place, item, importId: e.importId, fields: e.fields, version: e.version }),
-    ItemRemoved: () => ItemRowWrite.cases.Removed.make({ place, item })
+    ItemRemoved: () => ItemRowWrite.cases.Removed.make({ place, item }),
+    ItemEdited: (e) =>
+      ItemRowWrite.cases.Edited.make({ place, item, fields: e.fields, aisle: e.aisle, version: e.version })
   })
 }
 
