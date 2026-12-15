@@ -45,13 +45,15 @@ const DurableObjects = DomainCloudflare.layerDurableObjects({
  *
  * Alchemy runs this once at plan time, where it discovers every class and cron trigger the deploy uploads, and once
  * per isolate on the Worker's first event. Its scope is never closed: each model's Api runs its RPC dispatcher in it,
- * and a closed scope would leave every later request waiting on a stopped dispatcher.
+ * and a closed scope would leave every later request waiting on a stopped dispatcher. Since the scope stays open, the
+ * cron source is built fresh: a memoized one would outlive the run that built it and attach this run's trigger to an
+ * earlier run's Worker.
  *
  * @category programs
  */
 export const modelRuntime = Effect.gen(function* () {
   const services = yield* modelServices(DurableObjects).pipe(Layer.build)
-  const cron = yield* Layer.build(Cloudflare.Workers.CronEventSourceLive)
+  const cron = yield* Cloudflare.Workers.CronEventSourceLive.pipe(Layer.fresh, Layer.build)
   const sweep = yield* ConfirmPlanSweep.pipe(Effect.provideContext(services))
   const sweepContext = Context.add(services, ConfirmPlanSweepLauncher, confirmPlanSweepLauncher(sweep))
   yield* Cloudflare.Workers.cron(confirmPlanSweepCron, (controller) =>
