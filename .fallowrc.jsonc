@@ -36,6 +36,8 @@
     "oxfmt.scratchpad.config.ts",
     // The app's cloudflare.config.ts names the Worker's entry by path, which fallow's Wrangler plugin does not read.
     "apps/inventory/src/server/worker.main.ts",
+    // Imports.slow.test.ts passes the confirmed read to this Bun entry point over stdin.
+    "packages/ontology/src/catalog.main.ts",
     // Wrangler loads these four files by path only for the isolated-staging rehearsal.
     "apps/model/src/internal/rehearsalSource.ts",
     "apps/model/src/internal/rehearsalDestination.ts",
@@ -138,6 +140,8 @@
       "packages/drivers/d1/tsconfig.test.json",
       "packages/drivers/duckdb/tsconfig.json",
       "packages/drivers/duckdb/tsconfig.test.json",
+      "packages/drivers/google-workspace/tsconfig.json",
+      "packages/drivers/google-workspace/tsconfig.test.json",
       "packages/drivers/openrouter/tsconfig.json",
       "packages/drivers/openrouter/tsconfig.test.json",
       "packages/drivers/quickbooks-online/tsconfig.json",

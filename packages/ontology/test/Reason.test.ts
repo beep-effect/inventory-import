@@ -31,7 +31,9 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 
 import { Invariant } from "@inventory/kernel/Invariant"
+import { vocabulary } from "@inventory/kernel/Terms"
 
+import days from "../fixtures/cq/catalog-days.fixture.ttl?raw"
 import entryIsPerson from "../fixtures/reason/entry-is-person.ttl?raw"
 import entryIsTenant from "../fixtures/reason/entry-is-tenant.ttl?raw"
 import entryNamesMember from "../fixtures/reason/entry-names-member.ttl?raw"
@@ -137,7 +139,8 @@ const refusedFiles = [
   "test_Ravi> a inv:Tenant",
   "inv:AuditEntry , inv:Person",
   "inv:AuditEntry , inv:Tenant",
-  "test_WorksCoPacker> a inv:Organization"
+  "test_WorksCoPacker> a inv:Organization",
+  "inv:USD a inv:UnitOfMeasure"
 ]
 const honest: {
   (command: RobotCommand): (document: string) => RobotResult
@@ -341,7 +344,9 @@ const expectedLines = (pin: RobotLock): ReadonlyArray<string> => [
   "slice 1, CQ-P07's fixture: a tenant with an active admin, one whose only admin is revoked, one with no members: explorations/erp-ontology/assets/requirements/cq/CQ-P07.fixture.ttl is in the DL profile and consistent",
   "slice 1, CQ-P03's fixture: contacts at two accounts, each for its purpose: explorations/erp-ontology/assets/requirements/cq/CQ-P03.fixture.ttl is in the DL profile and consistent",
   "slice 1, sutton-party.ttl: one record of each Sutton type the coverage table places: explorations/erp-ontology/assets/requirements/cq/sutton-party.ttl is in the DL profile and consistent",
-  "decision 34, refused: a tenant's record of an organization is that organization: fixtures/reason/record-is-organization.ttl is in the DL profile and reported inconsistent"
+  "decision 34, refused: a tenant's record of an organization is that organization: fixtures/reason/record-is-organization.ttl is in the DL profile and reported inconsistent",
+  "Slice 2 catalog, stock and value fixture: fixtures/cq/catalog.fixture.ttl is in the DL profile and consistent",
+  "Decision 62 forbids using USD as a stock unit: fixtures/reason/currency-is-stock-unit.ttl is in the DL profile and reported inconsistent"
 ]
 
 layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
@@ -860,7 +865,9 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
       ["explorations/erp-ontology/assets/requirements/cq/CQ-P07.fixture.ttl", "Consistent", 2],
       ["explorations/erp-ontology/assets/requirements/cq/CQ-P03.fixture.ttl", "Consistent", 2],
       ["explorations/erp-ontology/assets/requirements/cq/sutton-party.ttl", "Consistent", 2],
-      ["fixtures/reason/record-is-organization.ttl", "Inconsistent", 3]
+      ["fixtures/reason/record-is-organization.ttl", "Inconsistent", 3],
+      ["fixtures/cq/catalog.fixture.ttl", "Consistent", 2],
+      ["fixtures/reason/currency-is-stock-unit.ttl", "Inconsistent", 3]
     ])
     expect(A.every(runs, (run) => O.exists(A.head(run.files), Str.includes("inv:Tenant a owl:Class")))).toBe(true)
   })
@@ -934,11 +941,17 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
   })
 
   it.effect(
-    "every hand-written fixture is held consistent by a run of its own, the thread's by its graph",
+    "every DL fixture has its own consistent run, with only the exact calendar day outside DL",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, TurtleRefused> {
       const base = "https://example.invalid/unused/"
       // The thread's hand-written text is not a file of its own: the thread's graph, the lift beside it, holds it.
-      expect(unrun(runs)).toStrictEqual(["CQ-P06.fixture.ttl"])
+      // The profile accepts the declared range, but no literal whose datatype is outside the OWL 2 map.
+      const day = `<${vocabulary.base}/fixture/catalog/crate> <${vocabulary.namespace}discontinuedOn> "2025-02-26"^^<http://www.w3.org/2001/XMLSchema#date> .`
+      const calendar = yield* Effect.map(readTurtle(base, days), linesOf)
+      const expected = yield* Effect.map(readTurtle(base, day), linesOf)
+      expect(calendar).toStrictEqual(expected)
+      const calendarFile = "catalog-days.fixture.ttl"
+      expect(unrun(runs)).toStrictEqual(["CQ-P06.fixture.ttl", calendarFile])
       const thread = yield* Effect.map(readTurtle(base, threadGraph), linesOf)
       const written = yield* Effect.map(readTurtle(base, threadHandWritten), linesOf)
       expect(written.length).toBeGreaterThan(0)
@@ -946,15 +959,23 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
       expect(O.exists(A.head(runs), (run) => A.contains(run.files, threadGraph))).toBe(true)
       const without = (name: string) => A.filter(runs, (run) => run.name !== name)
       // Planted: with CQ-P03's run left out, its fixture is reasoned over by no run, and the check names it.
-      expect(unrun(without(inPacket("CQ-P03.fixture.ttl")))).toStrictEqual(["CQ-P06.fixture.ttl", "CQ-P03.fixture.ttl"])
+      expect(unrun(without(inPacket("CQ-P03.fixture.ttl")))).toStrictEqual([
+        "CQ-P06.fixture.ttl",
+        "CQ-P03.fixture.ttl",
+        calendarFile
+      ])
       // Planted: CQ-P01's run left out, its text is still a file of the refused run, which must be inconsistent.
-      expect(unrun(without(nearMissName))).toStrictEqual(["CQ-P06.fixture.ttl", "CQ-P01.fixture.ttl"])
+      expect(unrun(without(nearMissName))).toStrictEqual(["CQ-P06.fixture.ttl", "CQ-P01.fixture.ttl", calendarFile])
       // Planted: CQ-P04's run left out, its text is still a file of CQ-P05's run, which holds CQ-P05's consistent.
-      expect(unrun(without(inPacket("CQ-P04.fixture.ttl")))).toStrictEqual(["CQ-P06.fixture.ttl", "CQ-P04.fixture.ttl"])
+      expect(unrun(without(inPacket("CQ-P04.fixture.ttl")))).toStrictEqual([
+        "CQ-P06.fixture.ttl",
+        "CQ-P04.fixture.ttl",
+        calendarFile
+      ])
       // Planted: CQ-P01's own run made one that must be inconsistent holds it consistent no more.
       expect(
         unrun(withRun(runs, nearMissName, (run) => Run.make(Struct.assign(run, { must: "Inconsistent" } as const))))
-      ).toStrictEqual(["CQ-P06.fixture.ttl", "CQ-P01.fixture.ttl"])
+      ).toStrictEqual(["CQ-P06.fixture.ttl", "CQ-P01.fixture.ttl", calendarFile])
     })
   )
 })

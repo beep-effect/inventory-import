@@ -192,6 +192,7 @@ const conceptOf = Effect.fnUntraced(function* (input: {
     return yield* refused(at, `the field's value is no notation of ${scheme}`)
   }
   const fits = RangeTarget.match(property.range, {
+    External: () => false,
     Scheme: (range) => range.key === scheme,
     Class: (range) => O.isSome(concept.value.alsoInstanceOf) && concept.value.alsoInstanceOf.value === range.key
   })

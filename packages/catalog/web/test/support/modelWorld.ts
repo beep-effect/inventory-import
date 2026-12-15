@@ -17,6 +17,7 @@ import * as Struct from "effect/Struct"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
+import type { Identifier } from "@alchemy.run/domain/Aggregate"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -31,7 +32,9 @@ import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draf
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
+import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
 import { provideApi } from "@inventory/client/Api.runtime"
 import { provideMember } from "@inventory/client/Member.runtime"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
@@ -51,21 +54,28 @@ interface ModelWorld {
     readonly client: MemberClient
   }) => Effect.Effect<AtomRegistry.AtomRegistry, never, Scope.Scope>
   readonly drain: Effect.Effect<void>
+  /**
+   * Sends `CreateItem` to the model's `Item` as the owner, under the create's own version as its command id, as a
+   * confirm's writer sends it; its row is written at the next `drain`.
+   */
+  readonly createItem: (command: CreateItem.Command) => Effect.Effect<void>
 }
+
+/** The actor a member acts as in the model. */
+const actorOf = (who: Member): Actor =>
+  Actor.make({
+    organizationId: who.organizationId,
+    memberId: who.id,
+    name: who.name,
+    role: who.role,
+    agent: O.none()
+  })
 
 const sessionBy = (who: Member): Context.Service.Shape<typeof Session> =>
   Session.of((effect) =>
-    Effect.provideService(
-      effect,
-      CurrentActor,
-      Actor.make({
-        organizationId: who.organizationId,
-        memberId: who.id,
-        name: who.name,
-        role: who.role,
-        agent: O.none()
-      })
-    ).pipe(Effect.annotateLogs("session", "session given by a test, with no sign-in"))
+    Effect.provideService(effect, CurrentActor, actorOf(who)).pipe(
+      Effect.annotateLogs("session", "session given by a test, with no sign-in")
+    )
   )
 
 /** Open one hosted import with the file's rows available to the real review query. */
@@ -118,6 +128,14 @@ export const modelWorld = Effect.fn("ModelWorld.make")(function* (input: {
     Effect.provideService(Session, sessionBy(input.owner)),
     Effect.provideContext(model)
   )
+  const createItem: ModelWorld["createItem"] = Effect.fn("ModelWorld.createItem")(function* (
+    command: CreateItem.Command
+  ): Effect.fn.Return<void, never, Identifier<typeof Item>> {
+    const items = yield* Item
+    yield* items
+      .send(command, { commandId: command.version })
+      .pipe(Effect.orDie, Effect.provideService(CurrentActor, actorOf(input.owner)))
+  }, Effect.provideContext(model))
   const registryOver: ModelWorld["registryOver"] = Effect.fn("ModelWorld.registryOver")(function* ({
     who,
     client
@@ -145,5 +163,5 @@ export const modelWorld = Effect.fn("ModelWorld.make")(function* (input: {
     })
     .pipe(Effect.orDie)
   yield* memory.control.drain
-  return { server, memberAs, registryAs, registryOver, drain: memory.control.drain }
+  return { server, memberAs, registryAs, registryOver, drain: memory.control.drain, createItem }
 })

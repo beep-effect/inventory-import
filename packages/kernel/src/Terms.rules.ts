@@ -67,4 +67,4 @@ export const aboutPath = pathFor<Curie<InvClassVocab>, Curie<InvPropertyVocab>, 
  *
  * @category constructors
  */
-export const noTerm = noTermFor<"party">()
+export const noTerm = noTermFor<"party" | "warehouse">()

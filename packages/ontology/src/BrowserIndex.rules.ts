@@ -78,9 +78,13 @@ const project = (source: Vocabulary): ReadonlyArray<Term.Encoded> => {
       kind: "ObjectProperty",
       relations: [
         ...propertyRelations(term),
-        RangeTarget.match(term.range, {
-          Class: ({ key }): Relation.Encoded<"Range"> => ({ kind: "Range", target: local(key) }),
-          Scheme: ({ key }): Relation.Encoded<"ValueScheme"> => ({ kind: "ValueScheme", target: local(key) })
+        ...RangeTarget.match(term.range, {
+          External: ({ key }): ReadonlyArray<Relation.Encoded<"Range">> =>
+            key === "Unspecified" ? [] : [{ kind: "Range", target: external(key) }],
+          Class: ({ key }): ReadonlyArray<Relation.Encoded<"Range">> => [{ kind: "Range", target: local(key) }],
+          Scheme: ({ key }): ReadonlyArray<Relation.Encoded<"ValueScheme">> => [
+            { kind: "ValueScheme", target: local(key) }
+          ]
         })
       ]
     })),
