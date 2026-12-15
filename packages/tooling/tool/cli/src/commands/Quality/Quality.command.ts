@@ -36,7 +36,7 @@ const all = Flag.Boolean("all").pipe(
 )
 
 /**
- * `quality strict <ceiling file>`: the package in the current folder still has exactly its recorded findings.
+ * `quality strict <ceiling file> [--all]`: the package in the current folder has the root's plugin options and exactly the style findings its ceiling records. `--all` lists every finding instead of three of each rule.
  *
  * @category programs
  */

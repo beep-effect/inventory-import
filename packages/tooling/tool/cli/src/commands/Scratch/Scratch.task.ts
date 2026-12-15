@@ -986,7 +986,7 @@ export declare namespace ScratchFinding {
 }
 
 /**
- * An ended experiment as its line of the log, and back.
+ * An ended experiment as its line of the log.
  *
  * @category converting
  */
@@ -1106,7 +1106,7 @@ export const readNote = (text: string): O.Option<Note> => {
 /**
  * A new experiment's `NOTE.md`.
  *
- * @category converting
+ * @category formatting
  */
 export const noteText = (options: { readonly name: string; readonly note: Note; readonly question: string }): string =>
   A.join(
@@ -1567,7 +1567,7 @@ export const scratchList = Effect.fn("Scratch.scratchList")(function* (): Effect
 
 /**
  * `scratch check`: no install inside an experiment, a note for each, every dependency accounted for, and then the
- * type-checker with the Effect diagnostics over every experiment. An empty scratchpad has nothing to type-check.
+ * type-checker with the Effect diagnostics over every experiment. The type-checker runs on an empty scratchpad too.
  *
  * @category programs
  */
