@@ -47,9 +47,9 @@ import { captureDirectoryIntent, directoryPlugins } from "./DirectoryHandoff.ada
 import { McpItemSource } from "./McpItems.http.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
 import {
-  trialDirectoryDatabase,
   postgresDatabaseOver,
   trialBrowserDatabase,
+  trialDirectoryDatabase,
   trialBrowserDatabaseLayer
 } from "./TrialPostgres.config.ts"
 import { authStartup } from "./internal/authStartup.ts"

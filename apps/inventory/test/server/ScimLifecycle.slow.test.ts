@@ -26,6 +26,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { DirectoryChangeRefused } from "@inventory/access-contract/People/HeldDirectoryChange.rejection"
+import { PeopleWritePath } from "@inventory/access-contract/People/PeopleWritePath.read"
 import {
   HeldDirectoryChange,
   HeldDirectoryKey
@@ -577,7 +578,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         })
         expect(writePath.status).toBe(200)
         const path = yield* Effect.promise(() => writePath.json())
-        expect(path).toMatchObject({ _tag: "Stored" })
+        expect(path).toEqual(PeopleWritePath.cases.Stored.make({}))
         const confirmMarcus = Effect.fnUntraced(function* (
           kind: HeldDirectoryChange["kind"]
         ): Effect.fn.Return<void, S.SchemaError> {

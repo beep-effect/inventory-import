@@ -41,9 +41,9 @@ import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { signIn } from "@inventory/access-host/SignIn"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import {
-  trialDirectoryDatabase,
   postgresDatabaseOver,
   trialBrowserDatabase,
+  trialDirectoryDatabase,
   trialDatabase
 } from "@inventory/access-host/TrialPostgres"
 import * as schema from "@inventory/access-host/TrialSchema"

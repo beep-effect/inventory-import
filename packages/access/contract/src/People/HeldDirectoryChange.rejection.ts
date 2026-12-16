@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import * as ErrorReporter from "effect/ErrorReporter"
+import type * as LogLevel from "effect/LogLevel"
 import * as S from "effect/Schema"
 
 import { Sentence } from "@inventory/kernel/Text"
@@ -23,6 +25,11 @@ export class DirectoryChangeRefused extends S.TaggedError<DirectoryChangeRefused
   { description: "A directory review action was refused", httpApiStatus: 409 }
 ) {
   static readonly is = S.is(this)
+
+  /** A refusal: one Info line naming what was refused, with no stack. */
+  override get [ErrorReporter.severity](): LogLevel.Severity {
+    return "Info"
+  }
 }
 
 export declare namespace DirectoryChangeRefused {

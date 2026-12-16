@@ -14,7 +14,6 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type * as SecureRandom from "effect/crypto/SecureRandom"
 
-import type * as Query from "@alchemy.run/domain/Query"
 import { integer, pgTable, primaryKey, text } from "drizzle-orm/pg-core"
 import type { Pool, PoolClient } from "pg"
 
@@ -45,6 +44,9 @@ import { Sentence } from "@inventory/kernel/Text"
 
 import type { Link } from "./DirectoryHandoff.adapter.ts"
 import { $I } from "./internal/identity.ts"
+
+/** The model's read position after a committed command, as the member commands port answers it. */
+type AtLeast = Parameters<MemberCommandsShape["people"]>[0]
 
 const HeldDirectoryState = LiteralKit(["Held", "Confirmed", "Dismissed", "Superseded"]).pipe(
   $I.annotate("HeldDirectoryState", { description: "The review state of a stored directory revision" })
@@ -196,7 +198,7 @@ const send = Effect.fn("HeldDirectoryChanges.send")(function* ({
   readonly change: HeldDirectoryChange
   readonly actor: Member
   readonly model: MemberCommandsShape
-}): Effect.fn.Return<Query.AtLeastInput, DirectoryChangeRefused | StorageUnavailable> {
+}): Effect.fn.Return<AtLeast, DirectoryChangeRefused | StorageUnavailable> {
   const commandId = `directory/${change.key.linkId}/${change.key.revision}`
   const actorInput = { organizationId: actor.organizationId, by: actor.id }
   const act = HeldDirectoryChange.match(change, {
@@ -238,9 +240,9 @@ const writeStored = (change: HeldDirectoryChange) =>
       ),
     ViewerGrant: ({ memberId, role }) => accessHandlers.changeStoredRole({ member: memberId, role }).pipe(Effect.asVoid)
   }).pipe(
-    Effect.mapError((error) => {
-      if (error._tag === "LastAdmin" || error._tag === "PersonNotFound") return refused(error.reason)
-      return error
+    Effect.catchTags({
+      LastAdmin: (error) => Effect.fail(refused(error.reason)),
+      PersonNotFound: (error) => Effect.fail(refused(error.reason))
     })
   )
 
@@ -248,7 +250,7 @@ const apply = Effect.fn("HeldDirectoryChanges.apply")(function* (input: {
   readonly change: HeldDirectoryChange
   readonly actor: Member
 }): Effect.fn.Return<
-  O.Option<Query.AtLeastInput>,
+  O.Option<AtLeast>,
   DirectoryChangeRefused | Forbidden | StorageUnavailable,
   CurrentActor | MemberCommands | PeopleStore | SecureRandom.SecureRandom
 > {
@@ -346,65 +348,59 @@ const dismissHeld = ({ scope }: HeldReview) =>
  * @category layers
  */
 export const heldDirectoryChanges = (connection: Effect.Effect<Pool, never, Scope.Scope>) =>
-  Layer.succeed(
-    HeldDirectoryChanges,
-    HeldDirectoryChanges.of({
-      hold: (change) =>
-        Effect.scoped(
-          connection.pipe(
-            Effect.flatMap((pool) =>
-              lockedDirectoryLink({
-                pool,
-                organizationId: change.organizationId,
-                bindingId: change.key.linkId,
-                use: ({ client, link }) =>
-                  link.revision === change.key.revision ? holdDirectoryChange({ client, change }) : Effect.void
-              })
-            )
+  Layer.sync(HeldDirectoryChanges, () => {
+    const hold: HeldDirectoryChangesShape["hold"] = (change) =>
+      Effect.scoped(
+        connection.pipe(
+          Effect.flatMap((pool) =>
+            lockedDirectoryLink({
+              pool,
+              organizationId: change.organizationId,
+              bindingId: change.key.linkId,
+              use: ({ client, link }) =>
+                link.revision === change.key.revision ? holdDirectoryChange({ client, change }) : Effect.void
+            })
           )
-        ).pipe(Effect.asVoid),
-      list: Effect.scoped(
-        Effect.gen(function* () {
-          // Only an admin reads held changes; anyone else reads none, so the list is never refused.
-          const admin = yield* Effect.option(requireRole("admin"))
-          if (O.isNone(admin)) return []
-          const actor = admin.value
-          const pool = yield* connection
-          const rows = yield* Effect.tryPromise({
-            try: () =>
-              pool.query<{ readonly payload: string }>(
-                'SELECT payload FROM "heldDirectoryChange" WHERE "organizationId"=$1 AND state=$2 ORDER BY "linkId",revision',
-                [actor.organizationId, HeldDirectoryState.Enum.Held]
-              ),
-            catch: readFailed
-          })
-          return yield* Effect.forEach(rows.rows, ({ payload }) => decodeChange(payload), { concurrency: 1 })
+        )
+      ).pipe(Effect.asVoid)
+    const list: HeldDirectoryChangesShape["list"] = Effect.scoped(
+      Effect.gen(function* () {
+        // Only an admin reads held changes; anyone else reads none, so the list is never refused.
+        const admin = yield* Effect.option(requireRole("admin"))
+        if (O.isNone(admin)) return []
+        const actor = admin.value
+        const pool = yield* connection
+        const rows = yield* Effect.tryPromise({
+          try: () =>
+            pool.query<{ readonly payload: string }>(
+              'SELECT payload FROM "heldDirectoryChange" WHERE "organizationId"=$1 AND state=$2 ORDER BY "linkId",revision',
+              [actor.organizationId, HeldDirectoryState.Enum.Held]
+            ),
+          catch: readFailed
         })
-      ),
-      confirm: (key) =>
-        Effect.scoped(
-          Effect.gen(function* () {
-            const receipt = yield* reviewHeld({
-              connection,
-              key,
-              act: confirmHeld
-            })
-            // Wait outside the link lock so other reviews can proceed. A committed command still settles if the
-            // roster read is behind or the admin removed their own membership.
-            const model = yield* MemberCommands
-            yield* O.match(receipt.pipe(O.flatten, O.flatten), {
-              onNone: () => Effect.void,
-              onSome: (commits) => model.people(commits).pipe(Effect.asVoid, Effect.ignore)
-            })
+        return yield* Effect.forEach(rows.rows, ({ payload }) => decodeChange(payload), { concurrency: 1 })
+      })
+    )
+    const confirm: HeldDirectoryChangesShape["confirm"] = (key) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const receipt = yield* reviewHeld({ connection, key, act: confirmHeld })
+          // Wait outside the link lock so other reviews can proceed. A committed command still settles if the
+          // roster read is behind or the admin removed their own membership.
+          const model = yield* MemberCommands
+          yield* O.match(receipt.pipe(O.flatten, O.flatten), {
+            onNone: () => Effect.void,
+            onSome: (commits) =>
+              model
+                .people(commits)
+                .pipe(
+                  Effect.asVoid,
+                  Effect.ignore({ log: "Debug", message: "The roster read had not caught up after a confirm" })
+                )
           })
-        ),
-      dismiss: (key) =>
-        Effect.scoped(
-          reviewHeld({
-            connection,
-            key,
-            act: dismissHeld
-          })
-        ).pipe(Effect.asVoid)
-    } satisfies HeldDirectoryChangesShape)
-  )
+        })
+      )
+    const dismiss: HeldDirectoryChangesShape["dismiss"] = (key) =>
+      Effect.scoped(reviewHeld({ connection, key, act: dismissHeld })).pipe(Effect.asVoid)
+    return HeldDirectoryChanges.of({ hold, list, confirm, dismiss })
+  })
