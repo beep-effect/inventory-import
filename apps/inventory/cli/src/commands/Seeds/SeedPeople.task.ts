@@ -38,7 +38,8 @@ import {
   send,
   signInWithPassword
 } from "../Auth/TrialSite.task.ts"
-import { SeedFoundingReceipt, type SeedOperator, type SeedSecret } from "./Seed.schema.ts"
+import type { SeedOperator, SeedSecret } from "./Seed.schema.ts"
+import { SeedFoundingReceipt } from "./Seed.schema.ts"
 
 type StoredPerson = {
   readonly memberId: string
