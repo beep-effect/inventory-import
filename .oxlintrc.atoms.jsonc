@@ -8,7 +8,9 @@
   // which `laws imports` holds), so the hooks are refused where they are used: `React.useEffect`, and a hook taken out
   // of `React` by destructuring (decision "import organization, round seven", 2026-11-29).
   "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
+  "jsPlugins": ["./packages/tooling/tool/cli/src/commands/Laws/internal/atomWaits.ts"],
   "rules": {
+    "beep/no-manual-atom-wait": "error",
     "no-restricted-imports": [
       "error",
       {

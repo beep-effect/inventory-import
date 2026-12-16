@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b536f494c7362d01ce78755cb337064ce85eca78d9b9ffd4628ec649d31142ce",
+  "review_key": "similar-code:review:v1:d4b98bb9953aa919633110fe6bd974f60ac924528cdd7a3bc497ed074956409b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Oxigraph validates a binding and rejects quads and variables in a Result. RDF serialization renders encoded terms as strings including an empty default graph."
+}

@@ -30,7 +30,7 @@ import { $I } from "../../internal/identity.ts"
  * The workspace that holds every patch, from the root: a folder for each patched package, the file bun reads beside
  * each folder, and the tests under `test`.
  *
- * @category models
+ * @category constants
  */
 export const patchesFolder = "packages/patches"
 
@@ -38,7 +38,7 @@ export const patchesFolder = "packages/patches"
  * What `Upstream` says when the defect has not been reported yet. Anything else there is the address of the issue or
  * pull request.
  *
- * @category models
+ * @category constants
  */
 export const notYetReported = "not yet reported"
 
@@ -50,7 +50,7 @@ const HeaderField = LiteralKit(["Package", "Applies-to", "Upstream", "Why", "Rem
 /**
  * The fields every patch's header has, in the order they are written.
  *
- * @category models
+ * @category constants
  */
 export const headerFields = HeaderField.literals
 

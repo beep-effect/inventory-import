@@ -115,8 +115,8 @@ const fail = (message: string): Line => err(`deprecated:check FAIL  ${message}`)
  *
  * **Details**
  *
- * The decoded value of `DeprecatedApisFinding`.
- * The encoded value of `DeprecatedApisFinding`, written out, and each of its cases.
+ * `Clean` reports that no deprecated API is used, and `Refused` heads the uses, each an `At` with its place and what its note says to use.
+ * `Unowned` names a code file no tsconfig includes, and the typed-rule cases report why the rule could not be trusted, such as a comment that turns it off.
  *
  * @category models
  */

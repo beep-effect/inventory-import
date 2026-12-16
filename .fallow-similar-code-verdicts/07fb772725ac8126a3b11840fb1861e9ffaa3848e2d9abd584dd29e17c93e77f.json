@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:07fb772725ac8126a3b11840fb1861e9ffaa3848e2d9abd584dd29e17c93e77f",
+  "review_key": "similar-code:review:v1:e4420fe2b39c4de00cb54a71dce454408323e71471f9d5f5dee4da0bfa9b32fb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The Git fixture takes streams, kill behavior and exit effects from its caller. SecretCapture encodes a diagnostic and can leave both exit effects pending."
+}

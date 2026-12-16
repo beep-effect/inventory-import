@@ -106,6 +106,7 @@ const worldStart = {
   idleTTL: O.none<number>(),
   readAgainAfterRefusal: false,
   handlesRefusal: true,
+  disposeOnAnswer: false,
   trackSettled: false
 }
 const dependentKeys = ["editor:dependent"] as const
@@ -226,6 +227,7 @@ const world = Effect.fnUntraced(function* (
     failed: () => "The item was not saved.",
     onAnswer: dual(3, (answer: Item, input: Edit, registry: AtomRegistry.AtomRegistry): void => {
       answered.push([answer, input, registry])
+      if (options.disposeOnAnswer) registry.dispose()
     }),
     onRefused: dual(
       3,
@@ -308,6 +310,35 @@ const world = Effect.fnUntraced(function* (
     retried,
     answered,
     refused
+  }
+})
+
+describe("a successful write whose refreshed read has no value", () => {
+  for (const result of [
+    AsyncResult.initial<Item, Refused>(),
+    AsyncResult.fail(Refused.make({ reason: "Unavailable" }))
+  ]) {
+    it.effect(
+      `clears the pending edit and leaves ${result._tag} on the read`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+        const { registry } = yield* world({})
+        const read = shown(Atom.make<AsyncResult.AsyncResult<Item, Refused>>(result))
+        const save = optimisticWrite({
+          send: (input: Edit) => Effect.succeed(input),
+          changes: [optimisticChange<Item, Refused, Edit>(read, Item.applyEdit)],
+          failed: () => "The item was not saved.",
+          settled: O.none()
+        })
+        registry.mount(save)
+        registry.set(save, Edit.make({ name: O.some("Hex bolt") }))
+        yield* settle
+        expect(AsyncResult.isSuccess(registry.get(save))).toBe(true)
+        expect(registry.get(save).waiting).toBe(false)
+        expect(registry.get(read.pending)).toEqual([])
+        expect(registry.get(read)).toBe(result)
+        expect(toast).not.toHaveBeenCalled()
+      })
+    )
   }
 })
 
@@ -621,6 +652,22 @@ it.effect("decodes omitted edit fields as absent", () =>
     ],
     { concurrency: 1 }
   )
+)
+
+it.effect(
+  "skips reconciliation when the answer callback closes the registry",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const t = yield* world({ disposeOnAnswer: true })
+    yield* settle
+    t.press(Edit.make({ name: O.some("Hex bolt") }))
+    yield* settle
+    const get = vi.spyOn(t.registry, "get")
+    yield* t.answer(0, O.none())
+    yield* settle
+    expect(t.answered).toHaveLength(1)
+    expect(get.mock.results).not.toContainEqual(expect.objectContaining({ type: "throw" }))
+    expect(t.reads()).toBe(1)
+  })
 )
 
 it.effect(

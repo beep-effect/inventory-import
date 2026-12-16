@@ -58,7 +58,7 @@ export const library = "https://github.com/alchemy-run/alchemy"
  * The packages a move starts from; every package they need comes with them. Why each is one is in the script's
  * comment in the vendored package documentation.
  *
- * @category getters
+ * @category constants
  */
 export const roots: ReadonlyArray<string> = [
   "alchemy",
@@ -169,7 +169,7 @@ const replacedEach = ({
 /**
  * The SHA-256 an address of the registry names, when the text is one.
  *
- * **Example** (The SHA-256 an address of the registry names, when the text is one)
+ * **Example** (Reading the hash from a registry archive address)
  *
  * ```ts
  * import * as O from "effect/Option"
@@ -262,7 +262,7 @@ export const needs = (manifest: unknown): ReadonlyArray<readonly [string, string
  * pinnedFile("@alchemy.run/domain", "449ba5c") // => "alchemy.run-domain-449ba5c.tgz"
  * ```
  *
- * @category getters
+ * @category formatting
  */
 export const pinnedFile: {
   /**
@@ -390,6 +390,21 @@ export interface ManifestEdit {
  * everywhere it stands and counted once a key it changed; then, when anything was replaced, the notice added as the
  * last key. `versionOf` gives a sibling's version (the library's own for an optional peer that was not fetched). A
  * sibling still named by the registry's address afterwards is the sentence that stops the move.
+ *
+ * **Example** (Replacing a sibling's registry address with its pinned version)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import * as Str from "effect/String"
+ * import { manifestEdit } from "./AlchemyPin.rules.ts"
+ *
+ * const hash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+ * const raw = `{"dependencies":{"alchemy":"https://pkg.alchemy.run/alchemy/-/${hash}.tgz"}}\n`
+ * const change = Result.getOrThrow(manifestEdit({ name: "demo", raw, commit: "abc1234", versionOf: () => "2.0.0" }))
+ * change.rewritten // => 1
+ * Str.includes('"alchemy":"2.0.0-abc1234"')(change.raw) // => true
+ * Str.includes('"//"')(change.raw) // => true
+ * ```
  *
  * **Example** (Keeping the original manifest bytes when no dependency needs rewriting)
  *

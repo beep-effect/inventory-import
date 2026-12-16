@@ -15,7 +15,7 @@ to the rows in the file.
 ## How to get to it (user POV)
 
 - Open the app; the Import page is the first screen. Under **Sample files**, press **Use items_messy.csv**.
-- Or choose a file with **Choose file** (not driven here).
+- Or choose a file with **Choose file** with `--repeatable`.
 
 ## Driving it with the import-sample journey
 
@@ -37,3 +37,11 @@ Preconditions:
 - Run it once per stack: a second run finds Already there 155 and stops with a sentence that says so.
 - The numbers above are the messy sample's on 2026-12-09. When the sample or a rule changes them, the journey still
   judges by agreement between the steps, not by these numbers; update this file.
+
+## Repeat on a populated preview
+
+Run `bun run beep app journey import-sample --origin <preview-origin> --preview --repeatable` with the preview
+credentials. Keep other writers idle. Each run uploads a uniquely named CSV with fresh SKUs and leaves 155 new
+items in inventory. The journey compares the Items count before and after and saves both screenshots alongside
+the file and verdict. A subsequent run starts from that new count. Use the default journey on a fresh site to
+exercise the built-in sample button, or use `journey take-back` when the inventory must return to its starting count.

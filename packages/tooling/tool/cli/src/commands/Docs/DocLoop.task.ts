@@ -39,7 +39,7 @@ import {
 } from "./DocLoopPublication.task.ts"
 import type { DocFinding, DocReviewTarget, DocVerdict } from "./DocLoopReview.schema.ts"
 import { DocFindingKind } from "./DocLoopReview.schema.ts"
-import { docLoopWorkstation, reviewDocTargets, verifyDocFindings } from "./DocLoopReview.task.ts"
+import { docLoopWorkstation, reviewDocTargets, reviewSource, verifyDocFindings } from "./DocLoopReview.task.ts"
 import type { FingerprintSource } from "./DocSource.rules.ts"
 import { stalePackage } from "./DocStale.task.ts"
 
@@ -89,14 +89,7 @@ const packageFor = Effect.fn("Docs.loopPackageFor")(function* (
 const sourceReview = Effect.fn("Docs.loopSourceReview")(function* (
   file: string
 ): Effect.fn.Return<SourceReview, RepoError, Repo | FileSystem.FileSystem> {
-  const repo = yield* Repo
-  const fs = yield* FileSystem.FileSystem
-  const path = repo.join(repo.root, file)
-  const physical = yield* fs
-    .realPath(path)
-    .pipe(Effect.mapError((error) => refused({ path: file, message: error.message })))
-  if (physical !== path) return yield* refused({ path: file, message: "Review source must be a regular worktree path" })
-  const source = yield* repo.text(path)
+  const source = yield* reviewSource(file)
   const comments = loopComments({ file, source })
   if (O.isNone(comments)) return yield* refused({ path: file, message: "Cannot read the package's source comments" })
   return { file, source, comments: comments.value }

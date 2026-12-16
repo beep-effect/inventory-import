@@ -50,7 +50,7 @@ const standard = "docs/standards/schema-first.md"
 /**
  * The folders the law reads, from the root, each with its closing slash.
  *
- * @category predicates
+ * @category constants
  */
 export const literalCaseRead: ReadonlyArray<string> = ["apps/", "packages/", "scratchpad/"]
 

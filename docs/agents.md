@@ -126,6 +126,23 @@ blocks were written or reviewed. This command reads source and Git history witho
 `--package` to inspect the whole workspace. For a newly added package, initialize its export fingerprints with
 `bun run beep docs stale --seed --package <package>`.
 
+For the first pass over links, start at a checked commit in a clean dedicated worktree.
+Run `bun run beep docs loop @inventory/access-domain --full-inventory` with the desired workspace
+name or folder. Use `.` for modules outside workspaces. This mode reviews every existing JSDoc
+and uncovered export, including unchanged ones. It cannot be combined with the stale loop's flags.
+
+Two separate tool-free sessions receive the same evidence. Each returns one of Edit, Keep,
+Standalone or Exempt for each item with its reasons. The command writes only to
+`.data/docs/link-sweep/`. Keep the worktree between runs. The printed report path identifies
+the owner's results. A pending report cannot certify coverage. Rerun after interruption to reuse
+each valid response, including a first response saved before the second reader finished.
+
+An edit, a missing companion direction or a disagreement keeps the review open. Assign each file
+to one fixer, preserve protected prose and commit only documentation changes. Rerun at the next
+checked commit. Changed source or target evidence requires both readers again. Stop and escalate
+items marked unresolved for three rounds. Archive the final report and check results with the
+package evidence before removing the worktree. This review mode never opens a pull request.
+
 To review a package, fetch `origin/main` and start in a clean worktree at that commit. Run
 `bun run beep docs loop <package>` on the workstation with its Claude Code subscription. The
 documentation lens reads the queued blocks and the package’s unreviewed prose comments. A separate tool-free

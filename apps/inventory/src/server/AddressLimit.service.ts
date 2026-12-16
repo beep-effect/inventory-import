@@ -114,12 +114,18 @@ export class AddressLimit extends Context.Service<AddressLimit, AddressLimitShap
   static readonly open = AddressLimit.counting(() => Effect.succeed(true))
 }
 
-const countedPaths = [/^\/api\/auth\/sign-in\//, /^\/api\/auth\/sign-up\//, /^\/api\/v1\/assistant\/view$/]
+const countedPaths = [
+  /^\/api\/auth\/sign-in\//,
+  /^\/api\/auth\/sign-up\//,
+  /^\/api\/v1\/assistant\/view$/,
+  /^\/api\/purchasing\/confirmed\//,
+  /^\/purchasing\/api\/(?:lineage\/ask|knowledge\/ingest|live\/purchase|demo\/(?:new|example))$/
+]
 
 /**
- * Whether a request counts towards the limit: a POST to sign-in, sign-up or the endpoint that asks a
- * model. Reads, and every other write, never do. A test holds each path against the API's own document, so a
- * renamed endpoint fails there.
+ * Counts sign-in, sign-up and the model endpoints, opening or resetting a purchasing exercise, and
+ * submitting a graph question, kickoff note or delegated attempt. The desk read can start a fresh
+ * exercise. Reading the graph or following its revision stream does not start one.
  *
  * **Example** (Counting sign-in attempts separately from imports)
  *
@@ -133,7 +139,8 @@ const countedPaths = [/^\/api\/auth\/sign-in\//, /^\/api\/auth\/sign-up\//, /^\/
  * @category predicates
  */
 export const counted = (request: { readonly method: string; readonly path: string }): boolean =>
-  request.method === "POST" && A.some(countedPaths, (pattern) => pattern.test(request.path))
+  (request.method === "GET" && request.path === "/purchasing/api/desk") ||
+  (request.method === "POST" && A.some(countedPaths, (pattern) => pattern.test(request.path)))
 
 /** The 429 the limit answers with, encoded by the error's own schema as the app's other refusals are. */
 const refused = HttpServerResponse.schemaJson(TooManyRequests)(TooManyRequests.make({}), {

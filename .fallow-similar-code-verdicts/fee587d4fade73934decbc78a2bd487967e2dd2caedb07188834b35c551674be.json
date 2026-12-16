@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fee587d4fade73934decbc78a2bd487967e2dd2caedb07188834b35c551674be",
+  "review_key": "similar-code:review:v1:88ae078cac018109a114d3ce1d9b68290fb18a0a30b569b08c95456dc34a0722",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Git expects a folded word and returns optional booleans. Cell reading trims and lowercases input and returns optional canonical strings."
+}

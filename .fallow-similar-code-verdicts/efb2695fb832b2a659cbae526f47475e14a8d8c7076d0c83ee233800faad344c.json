@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:efb2695fb832b2a659cbae526f47475e14a8d8c7076d0c83ee233800faad344c",
+  "review_key": "similar-code:review:v1:c6d61bfab080f2c8b5b523fca1b57148e63222bf7801ab058da6d15428b50bc4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding a group saves the open import's previous top group. A continuously held account claim must retain its member ID."
+}

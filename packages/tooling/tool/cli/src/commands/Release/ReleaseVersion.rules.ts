@@ -113,6 +113,7 @@ const ReleaseTag = S.Trim.pipe(
  * import { versionOf } from "./ReleaseVersion.rules.ts"
  *
  * versionOf("v0.7.1") // => O.some({ major: 0, minor: 7, patch: 1 })
+ * versionOf("0.7.1") // => O.some({ major: 0, minor: 7, patch: 1 })
  * versionOf("0.7") // => O.none()
  * ```
  *
@@ -142,7 +143,7 @@ const TagVersion = S.String.check(S.isPattern(/^v/, { expected: "a tag that star
  * tagVersionOf("0.7.1") // => O.none()
  * ```
  *
- * @category getters
+ * @category converting
  */
 export const tagVersionOf = (tag: string): O.Option<Version> => TagVersion.decodeOption(tag)
 
@@ -191,7 +192,7 @@ const ReleaseBranch = S.String.pipe(
  * releaseLineOf("main") // => O.none()
  * ```
  *
- * @category getters
+ * @category converting
  */
 export const releaseLineOf = (branch: string): O.Option<ReleaseLine> => ReleaseBranch.decodeOption(branch)
 
@@ -314,7 +315,7 @@ export const notesOf = (request: (typeof NotesRequest)["~type.make.in"]): string
 /**
  * The lines of git's answer, none for an empty one.
  *
- * @category getters
+ * @category converting
  */
 export const linesOf = (text: string) => A.filter(Str.split("\n")(text), Str.isNonEmpty)
 

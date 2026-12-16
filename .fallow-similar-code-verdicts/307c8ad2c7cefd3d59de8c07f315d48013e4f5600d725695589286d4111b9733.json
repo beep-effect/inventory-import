@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:307c8ad2c7cefd3d59de8c07f315d48013e4f5600d725695589286d4111b9733",
+  "review_key": "similar-code:review:v1:37a4ca2e1eb08c4ce973542be7f082b6b9a43849bd66d876ed6b9dd7c669233a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "A held claim preserves its member ID. A counting allowance preserves its organization ID across allowance transitions."
+}

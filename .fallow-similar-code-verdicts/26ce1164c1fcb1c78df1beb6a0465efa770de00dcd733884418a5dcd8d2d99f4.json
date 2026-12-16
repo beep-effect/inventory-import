@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:26ce1164c1fcb1c78df1beb6a0465efa770de00dcd733884418a5dcd8d2d99f4",
+  "review_key": "similar-code:review:v1:172fe9e9fa91b584db45075ea856c922ef594376a68c44387323aa29853937c6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The test filesystem synthesizes modes and sizes from memory nodes. toFileInfo preserves real stat fields including ownership and timestamps."
+}

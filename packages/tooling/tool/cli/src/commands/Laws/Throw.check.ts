@@ -85,8 +85,6 @@ const silences = silencedBy(/(?:^|\/)(?:no-restricted-syntax|no-throw[\w-]*|only
  *
  * What `laws throw` finds: nothing, or a refusal and each `throw` statement; and what keeps it from being sure.
  *
- * The encoded side of `ThrowFinding`, written out.
- *
  * @category models
  */
 export const ThrowFinding = S.TaggedUnion({
@@ -154,7 +152,7 @@ const instead =
 /**
  * Reads every code file git would commit, from the repository's root, but what `throwLeftOut` names.
  *
- * @category getters
+ * @category programs
  */
 export const throwStatements = statementLawOf<ThrowFinding, ThrowForm>({
   name: "Throw.throwStatements",

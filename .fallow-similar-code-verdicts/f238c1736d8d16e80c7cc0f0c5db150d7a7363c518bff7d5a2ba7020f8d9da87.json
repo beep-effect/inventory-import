@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f238c1736d8d16e80c7cc0f0c5db150d7a7363c518bff7d5a2ba7020f8d9da87",
+  "review_key": "similar-code:review:v1:f87c362136e83458524eef6d6841ac91e8878d80f80de6a3827c7e4062ae9480",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sweepRowOf classifies one pull request and assigns its owner. sweepOf calls it for each head and aggregates stale units, goal counts and missing inputs."
+}

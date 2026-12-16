@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b596a310700d501eb7b333013a84e42b57a87eebed081f8527df2376d04e12ad",
+  "review_key": "similar-code:review:v1:baf8ccc4ab010f0d1fd35a43e09beb8caca4fb0decf76832dad9475a9c82c194",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "modelPart takes a property-run policy and a 60-minute timeout. laws forces full properties, sets one worker and reads prior runs."
+}

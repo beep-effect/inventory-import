@@ -18,7 +18,7 @@ import * as TestClock from "effect/testing/TestClock"
 import { runEvidence } from "../src/commands/Journey/ImportSample.command.ts"
 import type { StepThrew } from "../src/commands/Journey/Journey.errors.ts"
 import { JourneyFailed } from "../src/commands/Journey/Journey.errors.ts"
-import { settledItems } from "../src/commands/Journey/TakeBack.command.ts"
+import { settledItems } from "../src/commands/Journey/Sample.task.ts"
 import { prepareSample } from "../src/commands/Journey/TakeBackSample.task.ts"
 import { built } from "./support/folder.ts"
 
