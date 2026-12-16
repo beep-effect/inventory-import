@@ -191,6 +191,30 @@ const presetLiteral = (
     ? { name: node.name.text, input: node.initializer }
     : undefined
 
+const isConst = (declaration: ts.VariableDeclaration): boolean => (declaration.parent.flags & ts.NodeFlags.Const) !== 0
+
+const possibleAliasOrPreset = (node: ts.VariableDeclaration): boolean => {
+  if (!isConst(node) || P.isUndefined(node.initializer)) return false
+  if (P.isNotUndefined(memberAccess(unwrapped(node.initializer)))) return true
+  return P.isNotUndefined(presetType(node.type)) && P.isNotUndefined(presetLiteral(node))
+}
+
+const hasOperationSite = (node: ts.Node): boolean => {
+  if (ts.isCallExpression(node)) return true
+  if (ts.isVariableDeclaration(node) && possibleAliasOrPreset(node)) return true
+  return ts.forEachChild(node, (child) => (hasOperationSite(child) ? true : undefined)) === true
+}
+
+/**
+ * Decide whether edit advice needs a type checker before loading the file's imports. Any call can
+ * use a renamed factory, including a preset constructor. The other findings require a constant
+ * holding a member or a typed preset literal. Imports alone need no symbol resolution.
+ *
+ * @category predicates
+ */
+export const mayReadSchemaOperations = (input: { readonly file: string; readonly source: string }): boolean =>
+  hasOperationSite(ts.createSourceFile(input.file, input.source, ts.ScriptTarget.Latest, true))
+
 const declaredName = (owner: ts.Declaration | undefined): ts.Identifier | undefined =>
   P.isNotUndefined(owner) &&
   (ts.isVariableDeclaration(owner) || ts.isClassDeclaration(owner)) &&
@@ -236,9 +260,6 @@ const reader = ({
     const symbol = checker.getSymbolAtLocation(at)
     return P.isUndefined(symbol) && P.isNotUndefined(member) ? memberSymbol(member) : resolved(symbol)
   }
-
-  const isConst = (declaration: ts.VariableDeclaration): boolean =>
-    (declaration.parent.flags & ts.NodeFlags.Const) !== 0
 
   /** The initializer of a `const` declaration. */
   const constInitializer = (declaration: ts.Declaration | undefined): ts.Expression | undefined =>
