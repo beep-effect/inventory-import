@@ -163,7 +163,7 @@ The guard knows the database by the stack's name for it, `Database`
 (`packages/infra/src/Inventory.stack.ts`), and the model's Worker by its own, `ModelWorker`
 (`apps/model/src/ModelWorker.main.ts`); its test reads both files, so a rename there fails `bun run check`. Not seen: what
 a real stage's printed plan says of a Worker whose objects would be lost; the lines the test holds are the renderer's
-shape with the Worker's name in them. A printed Worker update can contain a class removal. Staging also applies Alchemy removal protection to the model Worker and D1 database. The provider checks class deletion during an in-place Worker update.
+shape with the Worker's name in them. A printed Worker update can contain a class removal. Staging and production also apply Alchemy removal protection to the model Worker and D1 database: a plan that would replace or delete either is refused before anything is applied, and the provider refuses to delete a Durable Object class during an in-place Worker update, unless a declared retirement emptied it first. Production holds four classes, `Access.Domain`, `Catalog.Domain`, `Usage.Domain` and `Usernames.Domain`, and a release that drops one stops there. The protection is recorded on each resource at the next deploy of each stage. To delete the database or a class on purpose, a reviewed change lifts the protection first. Only staging's deploy also passes `--retain-protected-resource`, which compares the saved identities with Cloudflare; production's `alchemy deploy --stage prod --yes` does not.
 
 ### The repository's own plan
 
