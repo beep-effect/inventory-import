@@ -28,6 +28,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { AddressLimit, CounterFailed } from "./AddressLimit.service.ts"
 import { makeApp, toTracedServe } from "./App.layer.ts"
+import { demoMailbox } from "./DemoMail.layer.ts"
 import { liveReadsOn } from "./MemberSocket.layer.ts"
 import { Models, inMemoryHost } from "./Models.service.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
@@ -98,18 +99,28 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
     onFailure: () => false,
     onSuccess: ({ testKeys, pluginRoutes }) => !testKeys && !pluginRoutes
   })
+  const mailbox = demoMailbox(env)
+  const demoEnabled = O.isSome(mailbox)
+  const regularAuth = HttpClient.HttpClient.pipe(
+    Effect.map((http) =>
+      signIn({
+        database: env.DB,
+        production: import.meta.env.PROD,
+        backgroundTasks: O.some(waitUntil),
+        rateLimit: true,
+        signInCodes: O.none(),
+        demo: O.map(mailbox, (open) => open(http)),
+        // Better Auth's OpenAPI document is available only beside the development reference page.
+        configureReference: import.meta.env.DEV ? withAuthReference : identity
+      })
+    ),
+    Layer.unwrap,
+    Layer.provide(FetchHttpClient.layer)
+  )
   const auth = O.match(trial, {
     onNone: () =>
       ordinarySite
-        ? signIn({
-            database: env.DB,
-            production: import.meta.env.PROD,
-            backgroundTasks: O.some(waitUntil),
-            rateLimit: true,
-            signInCodes: O.none(),
-            // Better Auth's OpenAPI document, beside the API reference page: where that page is, in development only.
-            configureReference: import.meta.env.DEV ? withAuthReference : identity
-          })
+        ? regularAuth
         : Invariant.make({
             message: "Only the integration stage's trial may carry its test keys or plugin routes."
           }).pipe(Effect.die, Layer.effect(BetterAuth)),
@@ -124,7 +135,7 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
   const app = makeApp({
     access: (build) =>
       O.match(trial, {
-        onNone: () => AccessLive(build),
+        onNone: () => AccessLive({ ...build, demoLinks: demoEnabled, passkey: demoEnabled }),
         onSome: (site) =>
           site.pipe(
             Effect.map(({ access }) => access(build)),

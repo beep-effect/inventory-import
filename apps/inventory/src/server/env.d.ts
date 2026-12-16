@@ -30,6 +30,8 @@ interface Env {
   readonly AUTH_RESEND_KEY?: string
   /** The only address the trial site may send to through Resend. */
   readonly AUTH_RESEND_TO?: string
+  /** Optional server-only sender, key, issuing origin and exact recipients for individual demo workspaces. */
+  readonly DEMO_MAIL?: string
   readonly DB: D1Database
   /** The coarse limit's counter: 30 in 60 seconds for each key (AddressLimit.service.ts). */
   readonly ABUSE_LIMIT: RateLimit

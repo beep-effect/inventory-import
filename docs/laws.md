@@ -303,13 +303,15 @@ copied tests included, with no override.
   `apikey` through Drizzle (`.insert`, `.update`, `.delete`, across imported, aliased, namespaced and local table
   bindings) or raw SQL (`INSERT INTO`, `REPLACE INTO`, `UPDATE ... SET`, `DELETE FROM`, `TRUNCATE`, across literals,
   templates, `sql` tagged templates and static concatenations). Reads, writes to application-owned tables (`activity`,
-  `directoryLink`, `accountRecovery`), Better Auth adapter calls and prose strings pass. No ledger. Four files hold
+  `directoryLink`, `accountRecovery`), Better Auth adapter calls and prose strings pass. No ledger. Six files hold
   named exceptions at exact place counts: `PeopleStore.adapter.ts` (1, soft unlink in `remove`;
   `goals/better-auth-api/decisions/2026-12-09-removing-a-member-stays-our-own-write.md`), `GroupStore.adapter.ts` (1,
   custom `member.definedRole` in `grant`/`revoke`), `DirectoryHandoff.adapter.ts` (2, `relinkRemoved` and
-  `grantDirectoryViewer`; `goals/better-auth-api/decisions/2026-12-10-directory-handoff-role-grant-stays-ours.md`) and
+  `grantDirectoryViewer`; `goals/better-auth-api/decisions/2026-12-10-directory-handoff-role-grant-stays-ours.md`),
   `internal/recoveryActivity.ts` (1, atomic operator two-factor recovery CTE;
-  `goals/better-auth-api/decisions/2026-12-11-account-recovery-user-write-stays-ours.md`).
+  `goals/better-auth-api/decisions/2026-12-11-account-recovery-user-write-stays-ours.md`),
+  `MemberRowStore.adapter.ts` (5, projecting organization events) and `internal/demoAccount.ts`
+  (1, [creating the first verified account with the claim](../explorations/better-auth/decisions/2026-12-16-the-first-demo-claim-and-account-commit-together.md)).
 - **Comments carry the why, never who, when or where** (the documentation exploration's decisions "a comment
   carries no provenance", "no path in a comment", "a path into other people's code is a path", "a decision lists what
   it governs" and "the hazard form";

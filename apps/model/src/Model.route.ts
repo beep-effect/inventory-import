@@ -8,7 +8,8 @@
  * member address never reaches an Api that serves a command a browser may not send, and a name that is not hosted
  * reaches no Api at all. The access model is served at three fixed addresses of its own: `/access/member`,
  * `/access/server`, and `/access/admin`, what a named operator's own session may send, which the site forwards only
- * for a session the operator list names.
+ * for a session the operator list names. The private demo founding operation has its own binding path under
+ * `/access/server`, guarded by the completed claim ledger.
  *
  * @packageDocumentation
  */
@@ -24,6 +25,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import type { ApiServer } from "@alchemy.run/domain/Api"
 
+import { demoFoundingPath } from "@inventory/access-domain/AccessServer.api"
 import { usernameServerPath } from "@inventory/access-domain/Username/UsernameServer.api"
 
 import type { HostedModel } from "./HostedModel.schema.ts"
@@ -39,7 +41,7 @@ import { serveMemberRequest, serveMemberRequestAt } from "./Session.layer.ts"
 export type ServedApis = R.ReadonlyRecord<ApiSegment, ApiServer>
 
 /**
- * The two APIs for each hosted model, the private API for the username registry, and the access model's three.
+ * The APIs for the hosted models and the private operations for usernames and demo founding.
  *
  * @category models
  */
@@ -48,6 +50,11 @@ export type HostedApis = R.ReadonlyRecord<HostedModel, ServedApis> & {
   readonly accessMember: ApiServer
   readonly accessServer: ApiServer
   readonly accessAdmin: ApiServer
+  readonly demoFounding: Effect.Effect<
+    HttpServerResponse.HttpServerResponse,
+    never,
+    HttpServerRequest.HttpServerRequest
+  >
 }
 
 /**
@@ -92,6 +99,7 @@ export const routeByModel = Effect.fnUntraced(function* (
   if (at(usernameServerPath)) return yield* hosted.usernameServer.fetch
   if (at(accessMemberPath))
     return yield* serveMemberRequestAt({ path: accessMemberPath, fetch: hosted.accessMember.fetch })
+  if (at(demoFoundingPath)) return yield* hosted.demoFounding
   if (at(accessServerPath)) return yield* hosted.accessServer.fetch
   if (at(accessAdminPath)) return yield* hosted.accessAdmin.fetch
   const served = O.flatMap(url, (url) => ModelAddress.decodeOption(url.pathname))

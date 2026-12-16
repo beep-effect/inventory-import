@@ -14,12 +14,14 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { DemoEntry } from "@inventory/access-contract/Session/values/DemoEntry.value"
 import { DemoMailbox } from "@inventory/access-contract/Session/values/DemoMailbox.value"
+import { DemoSession } from "@inventory/access-contract/Session/values/DemoSession.value"
 import { DemoTicket } from "@inventory/access-contract/Session/values/DemoTicket.value"
 
 it("generates only valid proofs and mailboxes", () => {
   new TestSchema.Asserts(DemoTicket).arbitrary().verifyGeneration()
   new TestSchema.Asserts(DemoEntry).arbitrary().verifyGeneration()
   new TestSchema.Asserts(DemoMailbox).arbitrary().verifyGeneration()
+  new TestSchema.Asserts(DemoSession).arbitrary().verifyGeneration()
 })
 
 it.effect(

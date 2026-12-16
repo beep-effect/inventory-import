@@ -6,11 +6,12 @@
  *
  * **Details**
  *
- * Five files hold named exceptions with exact place counts: `PeopleStore.remove` (soft unlink preserving foreign
+ * Six files hold named exceptions with exact place counts: `PeopleStore.remove` (soft unlink preserving foreign
  * keys), `GroupStore.grant`/`revoke` (custom `member.definedRole`), `DirectoryHandoff.relinkRemoved` and
  * `grantDirectoryViewer` (tombstone relink and headerless SCIM directory actor), `AccountRecovery.reset`
- * (atomic single-statement PostgreSQL CTE for operator two-factor recovery), and `MemberRowStore.write` (the
- * projection that writes an organization's events to its member rows and its anchor).
+ * (atomic single-statement PostgreSQL CTE for operator two-factor recovery), `MemberRowStore.write` (the
+ * projection that writes an organization's events to its member rows and its anchor) and the first demo claim
+ * (one verified account inserted together with spending a private invitation).
  *
  * decision: account-recovery-user-write-stays-ours
  *
@@ -65,6 +66,12 @@ export const authTableWritesSpec: ListedSpec = {
       places: 1,
       reason:
         'AccountRecovery.reset clears user.twoFactorEnabled inside one atomic PostgreSQL CTE that verifies operator authority, guards idempotency, deletes the verified factor, revokes sessions and challenges, and records accountRecovery; Better Auth\'s twoFactor plugin has no operator-initiated recovery endpoint (decision "2026-12-11-account-recovery-user-write-stays-ours")'
+    },
+    {
+      file: "packages/access/host/src/internal/demoAccount.ts",
+      places: 1,
+      reason:
+        'A first demo claim inserts a new verified user from the addressed invitation in the same D1 batch that spends its proof. The Better Auth D1 adapter cannot join the ledger batch (decision "2026-12-16-the-first-demo-claim-and-account-commit-together").'
     },
     {
       file: "packages/access/host/src/MemberRowStore.adapter.ts",

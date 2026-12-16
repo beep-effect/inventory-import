@@ -21,6 +21,7 @@ import { location } from "@inventory/ui/Route.atoms"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 
 import { AppShell } from "./AppShell.component.tsx"
+import { openedFromDemoLink } from "./DemoLaunch.browser.ts"
 import { workspace } from "./Preload.browser.ts"
 import { SignedIn } from "./SignedIn.component.tsx"
 import { StalePage } from "./StalePage.component.tsx"
@@ -30,6 +31,8 @@ import { StalePage } from "./StalePage.component.tsx"
 // workspace's chunk, fetched once someone is signed in.
 // A workspace whose code did not load (a deploy replaced it) reads "A newer version is out" in its place.
 const workspaceScreen = loadChunk(workspace).pipe(Effect.map((module) => module.default))
+
+const DemoEntryScreen = React.lazy(() => import("./DemoEntry.component.tsx"))
 
 const pageTitle = ({ consent, device }: { readonly consent: boolean; readonly device: boolean }): string => {
   if (consent) return "Allow access"
@@ -77,27 +80,42 @@ export default function App() {
   const consent = path === "/consent"
   const device = path === "/device"
   const title = pageTitle({ consent, device })
+  const signedIn = (
+    <SignedIn title={title}>
+      {consent ? (
+        <Consent />
+      ) : device ? (
+        <Device />
+      ) : (
+        <React.Suspense
+          fallback={
+            // The workspace's code is on its way: the shell's frame with a page-sized placeholder, nothing that moves.
+            <AppShell title="Inventory import">
+              <Skeleton aria-label="Loading" className="mx-4 mt-6 h-80 sm:mx-9" />
+            </AppShell>
+          }
+        >
+          <LazyScreen screen={workspaceScreen} props={{}} />
+        </React.Suspense>
+      )}
+    </SignedIn>
+  )
   return (
     <>
       <StalePage />
-      <SignedIn title={title}>
-        {consent ? (
-          <Consent />
-        ) : device ? (
-          <Device />
-        ) : (
-          <React.Suspense
-            fallback={
-              // The workspace's code is on its way: the shell's frame with a page-sized placeholder, nothing that moves.
-              <AppShell title="Inventory import">
-                <Skeleton aria-label="Loading" className="mx-4 mt-6 h-80 sm:mx-9" />
-              </AppShell>
-            }
-          >
-            <LazyScreen screen={workspaceScreen} props={{}} />
-          </React.Suspense>
-        )}
-      </SignedIn>
+      {openedFromDemoLink ? (
+        <React.Suspense
+          fallback={
+            <AppShell title={title}>
+              <Skeleton aria-label="Loading" className="mx-auto h-48 w-full max-w-sm" />
+            </AppShell>
+          }
+        >
+          <DemoEntryScreen>{signedIn}</DemoEntryScreen>
+        </React.Suspense>
+      ) : (
+        signedIn
+      )}
     </>
   )
 }

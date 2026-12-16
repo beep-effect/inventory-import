@@ -19,6 +19,7 @@ import { member } from "./Member.table.ts"
 import { operatorActivity } from "./OperatorActivity.table.ts"
 import { organization } from "./Organization.table.ts"
 import { organizationRole } from "./OrganizationRole.table.ts"
+import { passkey } from "./Passkey.table.ts"
 import { rateLimit } from "./RateLimit.table.ts"
 import { session } from "./Session.table.ts"
 import { team } from "./Team.table.ts"
@@ -52,8 +53,9 @@ export const authTables = {
  *
  * @category models
  */
-export const authRelations = defineRelations(authTables, (r) => ({
+export const authRelations = defineRelations({ ...authTables, passkey }, (r) => ({
   user: {
+    passkeys: r.many.passkey({ from: r.user.id, to: r.passkey.userId }),
     sessions: r.many.session({ from: r.user.id, to: r.session.userId }),
     accounts: r.many.account({ from: r.user.id, to: r.account.userId }),
     members: r.many.member({ from: r.user.id, to: r.member.userId }),
@@ -61,6 +63,9 @@ export const authRelations = defineRelations(authTables, (r) => ({
   },
   session: {
     user: r.one.user({ from: r.session.userId, to: r.user.id })
+  },
+  passkey: {
+    user: r.one.user({ from: r.passkey.userId, to: r.user.id })
   },
   account: {
     user: r.one.user({ from: r.account.userId, to: r.user.id })

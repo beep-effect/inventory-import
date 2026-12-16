@@ -10,6 +10,8 @@ import * as A from "effect/Array"
 import { purchasingAvailable } from "@inventory/client/Purchasing.atoms"
 import { Button } from "@inventory/ui/components/button"
 
+import { demoSample } from "./DemoSample.data.ts"
+
 /**
  * One of the app's sample files.
  *
@@ -21,7 +23,7 @@ const samples: ReadonlyArray<UploadSample> = [
   { name: "items_messy.csv", href: "/samples/items_messy.csv" },
   { name: "items_clean.csv", href: "/samples/items_clean.csv" }
 ]
-const withFood = A.append(samples, { name: "food_suppliers.csv", href: "/samples/food_suppliers.csv" })
+const withFood = A.append(samples, demoSample)
 
 /**
  * Whether the reader only looks, whether a file can be taken now, and what taking a sample does.

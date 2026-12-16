@@ -16,6 +16,7 @@ import { oauthClientResource } from "./OauthClientResource.table.ts"
 import { oauthConsent } from "./OauthConsent.table.ts"
 import { oauthRefreshToken } from "./OauthRefreshToken.table.ts"
 import { oauthResource } from "./OauthResource.table.ts"
+import { passkey } from "./Passkey.table.ts"
 import { subscription } from "./Subscription.table.ts"
 
 /**
@@ -28,6 +29,7 @@ export const authAdapterOptions = {
   camelCase: true,
   schema: {
     ...authTables,
+    passkey,
     jwks,
     oauthClient,
     oauthResource,

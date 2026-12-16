@@ -9,6 +9,7 @@
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Base64Url from "effect/encoding/Base64Url"
@@ -19,6 +20,10 @@ import type { AccessModelPorts } from "@inventory/access-domain/Access.model"
 import { AccessAdminApi } from "@inventory/access-domain/AccessAdmin.api"
 import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
 import { AccessServerApi } from "@inventory/access-domain/AccessServer.api"
+import { demoFoundingOn } from "@inventory/access-domain/People/DemoFounding.handler"
+import type { DemoClaimsShape, DemoFoundingShape } from "@inventory/access-domain/Session/DemoInvitations.port"
+import { DemoEntryRefused } from "@inventory/access-domain/Session/DemoInvitations.port"
+import type { DemoGrant } from "@inventory/access-domain/Session/values/DemoGrant.value"
 import { UsernameReads, Usernames } from "@inventory/access-domain/Username/Username.model"
 import { UsernameServerApi } from "@inventory/access-domain/Username/UsernameServer.api"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
@@ -35,11 +40,12 @@ import type { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.p
 import type { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
 import type { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
-import type { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
 import { AccessHosted } from "./Access.host.ts"
 import { CallAllowanceOverUsage } from "./CallAllowance.layer.ts"
 import { CatalogHosted } from "./Catalog.host.ts"
+import { serveDemoFounding } from "./DemoFounding.host.ts"
 import type { HostedApis } from "./Model.route.ts"
 import { routeByModel } from "./Model.route.ts"
 import { AccessAdminSession, AccessSession, CatalogSession, UsageSession } from "./Session.layer.ts"
@@ -86,6 +92,8 @@ export interface HostedModelsShape {
   readonly catalog: Context.Context<Layer.Success<typeof catalogModel> | Domain.ReceiptKey>
   /** The access model, its session and its internals. */
   readonly access: Context.Context<Layer.Success<typeof accessModel> | Domain.ReceiptKey>
+  /** The access model's private operation for verified demo claims. */
+  readonly demoFounding: DemoFoundingShape
 }
 
 /**
@@ -131,6 +139,7 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5>(host: {
   >
   readonly accessStores: Layer.Layer<AccessModelPorts, E5, R5>
   readonly receipts: Layer.Layer<Domain.ReceiptKey, E4, R4>
+  readonly demoClaims?: DemoClaimsShape
 }) =>
   Layer.effect(
     HostedModels,
@@ -151,7 +160,16 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5>(host: {
       const usernames: HostedModelsShape["usernames"] = Context.merge(usernamesBuilt, receipts)
       const accessBuilt = yield* Layer.build(accessModel).pipe(Effect.provideContext(shared))
       const access: HostedModelsShape["access"] = Context.merge(accessBuilt, receipts)
-      return HostedModels.of({ usage, catalog, usernames, access })
+      const sessions = Context.get(shared, SessionLookup)
+      const found: DemoFoundingShape["found"] = O.match(O.fromUndefinedOr(host.demoClaims), {
+        onNone: () => () => Effect.fail(DemoEntryRefused.make({})),
+        onSome: (claims) => {
+          const open = demoFoundingOn({ claims, sessions })
+          return (grant: DemoGrant) => open(grant).pipe(Effect.provideContext(access))
+        }
+      })
+      const demoFounding: HostedModelsShape["demoFounding"] = { found }
+      return HostedModels.of({ usage, catalog, usernames, access, demoFounding })
     })
   )
 
@@ -173,7 +191,8 @@ export const modelsWorker = Effect.gen(function* () {
     },
     accessMember: yield* Effect.provideContext(AccessMemberApi, models.access),
     accessServer: yield* Effect.provideContext(AccessServerApi, models.access),
-    accessAdmin: yield* Effect.provideContext(AccessAdminApi, models.access)
+    accessAdmin: yield* Effect.provideContext(AccessAdminApi, models.access),
+    demoFounding: serveDemoFounding(models.demoFounding.found)
   }
   return { fetch: routeByModel(hosted) }
 })
