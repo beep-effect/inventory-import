@@ -75,6 +75,7 @@ import {
   integrationSiteWorker,
   integrationSwitchRefusal,
   integrationSwitches,
+  seedOperatorEmailVariable,
   stageOperators,
   trialEmail,
   trialResend
@@ -676,6 +677,9 @@ export const inventory = Effect.gen(function* () {
   return {
     stage: plan.stage,
     url: website.url,
+    ...(staging || StagePlan.guards.Preview(plan)
+      ? { seedSiteWorker: website.workerName, seedRosterId: database.databaseId, seedAuthStore: standing.phase }
+      : {}),
     ...O.match(docs, { onNone: () => ({}), onSome: ({ url }) => ({ docs: url }) }),
     ...integration.outputs,
     ...O.match(stripe, { onNone: () => ({}), onSome: ({ outputs }) => outputs }),
@@ -782,12 +786,17 @@ export default Alchemy.Stack(
                   ...secretNamesOf(plan),
                   ...providerSecretNames,
                   ...stagingAuthStoreSecretNames,
+                  seedOperatorEmailVariable,
                   stagingAccountVariable,
                   stagingTokenVariable,
                   previewAccountVariable,
                   productionAccountVariable
                 ]
-              : [...secretNamesOf(plan), ...providerSecretNames]
+              : [
+                  ...secretNamesOf(plan),
+                  ...providerSecretNames,
+                  ...(StagePlan.guards.Preview(plan) ? [seedOperatorEmailVariable] : [])
+                ]
         })
       )
     ]

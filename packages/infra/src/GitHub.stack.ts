@@ -12,6 +12,7 @@
  * the public workflow logs.
  *
  * decision: 2026-11-26-repository-stack-writes-access-lists
+ * decision: 2026-12-16-preview-and-staging-get-one-operator-kept-in-1password
  *
  * Staging uses a dedicated account, token and password. The cutover operator manages its sign-up list, auth store
  * and deployment switch separately. Applying this stack must leave those settings alone.
@@ -20,6 +21,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as Layer from "effect/Layer"
@@ -61,6 +63,7 @@ import {
   cacheWriteEnvironment,
   cacheWriteTokenVariable
 } from "./TurboCache.rules.ts"
+import { seedOperatorEmailVariable } from "./internal/authIntegration.ts"
 import {
   exactTrueOf,
   exactTrueText,
@@ -90,6 +93,10 @@ const cloudflareTokenName = "CLOUDFLARE_API_TOKEN"
 /** The variable each deploy job's environment holds its Cloudflare account id in, as the deploy workflow reads it. */
 const cloudflareAccountName = "CLOUDFLARE_ACCOUNT_ID"
 
+const seedOperatorPasswordVariable = "SEED_OPERATOR_PASSWORD"
+const previewAgentClientIdVariable = "PREVIEW_AGENT_CLIENT_ID"
+const previewAgentClientSecretVariable = "PREVIEW_AGENT_CLIENT_SECRET"
+
 /**
  * The 1Password settings read by this stack for GitHub's protected environments and the shared cache.
  */
@@ -98,6 +105,10 @@ const repositorySecrets: ReadonlyArray<string> = [
   previewPasswordVariable,
   previewAccessVariable,
   previewAgentTokenVariable,
+  previewAgentClientIdVariable,
+  previewAgentClientSecretVariable,
+  seedOperatorEmailVariable,
+  seedOperatorPasswordVariable,
   previewTokenVariable,
   previewAccountVariable,
   stagingPasswordVariable,
@@ -223,6 +234,10 @@ export const github = Effect.gen(function* () {
   const previewAccess = yield* givenAccess.pipe(givenPreviewAccess, Effect.fromResult)
   // The id of the Access service token agents open a preview with; absent, previews keep the email policy alone.
   const previewAgentToken = yield* secretOf(previewAgentTokenVariable)
+  const seedOperatorEmail = yield* Config.Redacted(seedOperatorEmailVariable)
+  const seedOperatorPassword = yield* Config.Redacted(seedOperatorPasswordVariable)
+  const previewAgentClientId = yield* Config.Redacted(previewAgentClientIdVariable)
+  const previewAgentClientSecret = yield* Config.Redacted(previewAgentClientSecretVariable)
 
   // Production deploys after CI passed on a release branch whose head carries its tag (decisions "releases and
   // deploys"). The deploy workflow is started for that by CI's completed run, which GitHub runs from main: this
@@ -295,6 +310,30 @@ export const github = Effect.gen(function* () {
     name: previewPasswordVariable,
     value: previewPassword
   })
+  yield* GitHub.Secret("PreviewSeedOperatorEmail", {
+    ...repository,
+    environment: preview,
+    name: seedOperatorEmailVariable,
+    value: seedOperatorEmail
+  })
+  yield* GitHub.Secret("PreviewSeedOperatorPassword", {
+    ...repository,
+    environment: preview,
+    name: seedOperatorPasswordVariable,
+    value: seedOperatorPassword
+  })
+  yield* GitHub.Secret("PreviewAgentClientId", {
+    ...repository,
+    environment: preview,
+    name: previewAgentClientIdVariable,
+    value: previewAgentClientId
+  })
+  yield* GitHub.Secret("PreviewAgentClientSecret", {
+    ...repository,
+    environment: preview,
+    name: previewAgentClientSecretVariable,
+    value: previewAgentClientSecret
+  })
   yield* GitHub.Secret("PreviewAccess", {
     ...repository,
     environment: preview,
@@ -332,6 +371,18 @@ export const github = Effect.gen(function* () {
     environment: staging,
     name: stagingPasswordVariable,
     value: stagingPassword
+  })
+  yield* GitHub.Secret("StagingSeedOperatorEmail", {
+    ...repository,
+    environment: staging,
+    name: seedOperatorEmailVariable,
+    value: seedOperatorEmail
+  })
+  yield* GitHub.Secret("StagingSeedOperatorPassword", {
+    ...repository,
+    environment: staging,
+    name: seedOperatorPasswordVariable,
+    value: seedOperatorPassword
   })
   yield* GitHub.Variable("StagingCloudflareAccount", {
     ...repository,

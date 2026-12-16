@@ -81,6 +81,8 @@ import { Runner } from "./Runner.service.ts"
 /**
  * Registers deploy allowlist entries with the Actions runner before a plan or deploy can print them.
  *
+ * decision: 2026-12-16-preview-and-staging-get-one-operator-kept-in-1password
+ *
  * @category programs
  */
 export const maskDeployEmails = Effect.fn("Ci.maskDeployEmails")(function* (): Effect.fn.Return<
@@ -91,7 +93,8 @@ export const maskDeployEmails = Effect.fn("Ci.maskDeployEmails")(function* (): E
   if (!actions) return
   const settings = yield* Config.all([
     Config.option(Config.Redacted("PREVIEW_ACCESS")),
-    Config.option(Config.Redacted("SIGN_UP"))
+    Config.option(Config.Redacted("SIGN_UP")),
+    Config.option(Config.Redacted("SEED_OPERATOR_EMAIL"))
   ])
   const validEmail = S.decodeOption(Email)
   const addresses = A.flatMap(A.getSomes(settings), (setting) =>

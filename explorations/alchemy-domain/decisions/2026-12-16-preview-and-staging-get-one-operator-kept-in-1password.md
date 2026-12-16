@@ -7,8 +7,12 @@ chose: benjamin
 asked: dialog
 decides: goals/alchemy-domain-uptake#6
 governs:
+  - apps/inventory/cli/src/commands/Seeds/Seed.command.ts
+  - apps/inventory/cli/src/commands/Seeds/SeedProvisioning.service.ts
+  - packages/infra/src/GitHub.stack.ts
   - packages/infra/src/internal/authIntegration.ts
   - packages/infra/src/Inventory.stack.ts
+  - packages/tooling/tool/cli/src/commands/Ci/Ci.task.ts
 options:
   - "One 1Password operator"
   - "Seed the trial's two accounts"
