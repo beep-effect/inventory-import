@@ -113,7 +113,9 @@ export class SigV4Credentials extends S.Opaque<SigV4Credentials, { readonly bran
     secretAccessKey: S.Redacted(S.String).pipe(
       S.annotateKey({ description: "The signing secret, opened once by the caller through Secret.forSigning." })
     ),
-    sessionToken: S.optionalKey(S.Redacted(S.String)).pipe(
+    sessionToken: S.String.pipe(
+      S.Redacted,
+      S.optionalKey,
       S.annotateKey({ description: "A temporary session token, absent otherwise." })
     ),
     region: S.String.pipe(S.annotateKey({ description: "The signing region." })),
@@ -185,6 +187,7 @@ export interface OpenedCredentials {
  * **Example** (Validate SigV4Request input)
  *
  * ```ts
+ * import * as DateTime from "effect/DateTime"
  * import * as S from "effect/Schema"
  *
  * import { SigV4Request } from "./sigv4.ts"
@@ -195,7 +198,7 @@ export interface OpenedCredentials {
  *   host: "example.s3.amazonaws.com",
  *   headers: {},
  *   body: new Uint8Array(),
- *   now: new Date("2013-05-24T00:00:00Z")
+ *   now: DateTime.makeUnsafe("2013-05-24T00:00:00Z").pipe(DateTime.toDateUtc)
  * }
  * S.is(SigV4Request)(input) // => true
  * ```
@@ -291,6 +294,8 @@ export const canonicalize: {
    * **Example** (Inspect canonical signing headers)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
+   *
    * import { canonicalize } from "./sigv4.ts"
    *
    * const request = {
@@ -299,7 +304,7 @@ export const canonicalize: {
    *   host: "example.s3.amazonaws.com",
    *   headers: {},
    *   body: new Uint8Array(),
-   *   now: new Date("2013-05-24T00:00:00Z")
+   *   now: DateTime.makeUnsafe("2013-05-24T00:00:00Z").pipe(DateTime.toDateUtc)
    * }
    * const credentials = {
    *   accessKeyId: "example-access-key",
@@ -318,6 +323,8 @@ export const canonicalize: {
    * **Example** (Canonicalize requests with one set of credentials)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
+   *
    * import { canonicalize } from "./sigv4.ts"
    *
    * const credentials = {
@@ -332,7 +339,7 @@ export const canonicalize: {
    *   host: "example.s3.amazonaws.com",
    *   headers: {},
    *   body: new Uint8Array(),
-   *   now: new Date("2013-05-24T00:00:00Z")
+   *   now: DateTime.makeUnsafe("2013-05-24T00:00:00Z").pipe(DateTime.toDateUtc)
    * }
    *
    * canonicalize(credentials)(request).amzDate // => "20130524T000000Z"
@@ -455,6 +462,8 @@ export const sign: {
    * **Example** (Sign a reproducible S3 request)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
+   *
    * import { sign } from "./sigv4.ts"
    *
    * const request = {
@@ -463,7 +472,7 @@ export const sign: {
    *   host: "example.s3.amazonaws.com",
    *   headers: {},
    *   body: new Uint8Array(),
-   *   now: new Date("2013-05-24T00:00:00Z")
+   *   now: DateTime.makeUnsafe("2013-05-24T00:00:00Z").pipe(DateTime.toDateUtc)
    * }
    * const credentials = {
    *   accessKeyId: "example-access-key",
@@ -482,6 +491,8 @@ export const sign: {
    * **Example** (Sign requests with one set of credentials)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
+   *
    * import { sign } from "./sigv4.ts"
    *
    * const credentials = {
@@ -496,7 +507,7 @@ export const sign: {
    *   host: "example.s3.amazonaws.com",
    *   headers: {},
    *   body: new Uint8Array(),
-   *   now: new Date("2013-05-24T00:00:00Z")
+   *   now: DateTime.makeUnsafe("2013-05-24T00:00:00Z").pipe(DateTime.toDateUtc)
    * }
    *
    * sign(credentials)(request).host // => "example.s3.amazonaws.com"

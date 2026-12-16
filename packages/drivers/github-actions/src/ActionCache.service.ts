@@ -864,9 +864,9 @@ export class ActionCache extends Context.Service<ActionCache, ActionCacheShape>(
    * import { ActionCache } from "@beep/github-actions/ActionCache"
    *
    * const cache = ActionCache.makeTest({
-   *   restore: dual(2, (_paths: ReadonlyArray<string>, _key: CacheTarget) => Effect.succeed(O.none()))
+   *   restore: dual(2, (_paths: ReadonlyArray<string>, _key: CacheTarget) => Effect.succeedNone)
    * })
-   * O.isNone(Effect.runSync(cache.restore(["dist"], "build-v1"))) // => true
+   * cache.restore(["dist"], "build-v1").pipe(Effect.runSync, O.isNone) // => true
    * ```
    *
    * @category constructors
@@ -884,6 +884,7 @@ export class ActionCache extends Context.Service<ActionCache, ActionCacheShape>(
    * ```ts
    * import * as Effect from "effect/Effect"
    * import { dual } from "effect/Function"
+   * import * as Layer from "effect/Layer"
    * import * as O from "effect/Option"
    *
    * import type { CacheTarget } from "@beep/github-actions/ActionCache"
@@ -891,9 +892,13 @@ export class ActionCache extends Context.Service<ActionCache, ActionCacheShape>(
    *
    * const program = Effect.flatMap(ActionCache, (cache) => cache.restore(["dist"], "build-v1"))
    * const testLayer = ActionCache.layerTest({
-   *   restore: dual(2, (_paths: ReadonlyArray<string>, _key: CacheTarget) => Effect.succeed(O.none()))
+   *   restore: dual(2, (_paths: ReadonlyArray<string>, _key: CacheTarget) => Effect.succeedNone)
    * })
-   * O.isNone(Effect.runSync(Effect.provide(program, testLayer))) // => true
+   * const task = Effect.gen(function* () {
+   *   const services = yield* Layer.build(testLayer)
+   *   return yield* program.pipe(Effect.provideContext(services))
+   * }).pipe(Effect.scoped)
+   * task.pipe(Effect.runSync, O.isNone) // => true
    * ```
    *
    * @category layers

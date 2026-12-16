@@ -139,7 +139,7 @@ export const reserveUpload: {
    *   call: dual(2, (_method: string, _body: Record<string, unknown>) => Effect.succeed(CONFLICT)),
    *   refused: (detail: string) => detail
    * }
-   * O.isNone(Effect.runSync(reserveUpload(client, "tool", "v1"))) // => true
+   * reserveUpload(client, "tool", "v1").pipe(Effect.runSync, O.isNone) // => true
    * ```
    */
   <E>(client: CacheServiceClient<E>, key: string, version: string): Effect.Effect<O.Option<string>, E>
@@ -160,7 +160,7 @@ export const reserveUpload: {
    *   call: dual(2, (_method: string, _body: Record<string, unknown>) => Effect.succeed(CONFLICT)),
    *   refused: (detail: string) => detail
    * }
-   * O.isNone(Effect.runSync(reserveUpload("tool", "v1")(client))) // => true
+   * reserveUpload("tool", "v1")(client).pipe(Effect.runSync, O.isNone) // => true
    * ```
    */
   (key: string, version: string): <E>(client: CacheServiceClient<E>) => Effect.Effect<O.Option<string>, E>
@@ -311,7 +311,7 @@ export const lookupDownload: {
    *   call: dual(2, (_method: string, _body: Record<string, unknown>) => Effect.succeed(CONFLICT)),
    *   refused: (detail: string) => detail
    * }
-   * O.isNone(Effect.runSync(lookupDownload(client, "tool", ["fallback"], "v1"))) // => true
+   * lookupDownload(client, "tool", ["fallback"], "v1").pipe(Effect.runSync, O.isNone) // => true
    * ```
    */
   <E>(
@@ -337,7 +337,7 @@ export const lookupDownload: {
    *   call: dual(2, (_method: string, _body: Record<string, unknown>) => Effect.succeed(CONFLICT)),
    *   refused: (detail: string) => detail
    * }
-   * O.isNone(Effect.runSync(lookupDownload("tool", [], "v1")(client))) // => true
+   * lookupDownload("tool", [], "v1")(client).pipe(Effect.runSync, O.isNone) // => true
    * ```
    */
   (

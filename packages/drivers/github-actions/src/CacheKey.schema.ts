@@ -711,12 +711,10 @@ export class CacheKey extends S.Class<CacheKey, { readonly brand: unique symbol 
     const literals = yield* literalMatches({ fs, path, workspace, literals: set.literals })
     const wildcards = yield* wildcardMatches({ path, workspace, wildcards: set.wildcards })
     const candidates = A.appendAll(literals, wildcards)
-    return A.map(
-      A.sort(
-        A.filter(MutableHashSet.fromIterable(candidates), (candidate) => set.matches(candidate)),
-        Order.String
-      ),
-      (candidate) => path.join(workspace, candidate)
+    return MutableHashSet.fromIterable(candidates).pipe(
+      A.filter((candidate: string) => set.matches(candidate)),
+      A.sort(Order.String),
+      A.map((candidate) => path.join(workspace, candidate))
     )
   })
 

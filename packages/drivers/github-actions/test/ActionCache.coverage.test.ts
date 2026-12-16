@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
-import type * as O from "effect/Option"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
@@ -58,7 +58,12 @@ const fakeTar = Effect.fnUntraced(function* (input: {
 })
 
 const isArchiveCreate = (command: ChildProcess.Command): command is ChildProcess.StandardCommand =>
-  ChildProcess.isStandardCommand(command) && A.some(A.take(commandArgs(command), 1), (flag) => flag === "czPf")
+  ChildProcess.isStandardCommand(command) &&
+  command.pipe(
+    commandArgs,
+    A.take(1),
+    A.some((flag) => flag === "czPf")
+  )
 
 const fixture = (options: Options) => {
   const rpc = twirpFetch({
@@ -80,9 +85,8 @@ const fixture = (options: Options) => {
     })
   ).pipe(Layer.provide(MemoryFileSystem.layer))
   const exitCode = ChildProcessSpawner.ExitCode(P.isUndefined(options.code) ? 0 : options.code)
-  const spawner = Layer.effect(
-    ChildProcessSpawner.ChildProcessSpawner,
-    Effect.map(FileSystem.FileSystem, (fs) =>
+  const spawner = FileSystem.FileSystem.pipe(
+    Effect.map((fs) =>
       ChildProcessSpawner.make(
         Effect.fnUntraced(function* (
           command: ChildProcess.Command
@@ -107,8 +111,10 @@ const fixture = (options: Options) => {
           })
         })
       )
-    )
-  ).pipe(Layer.provide(fsLayer))
+    ),
+    Layer.effect(ChildProcessSpawner.ChildProcessSpawner),
+    Layer.provide(fsLayer)
+  )
   const transfer: FileBlobTransfer = {
     uploadFile: dual(2, (_url: string, _file: string) => Effect.void),
     downloadToFile: dual(2, (_url: string, _file: string) => Effect.void)
@@ -138,8 +144,9 @@ const failed = (call: FailingCall): void => {
   it.layer(fixture(call.options), { timeout: "30 seconds" })((it) => {
     it.effect(
       call.name,
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ActionCache> {
-        const error = yield* Effect.flip(call.operation(yield* ActionCache))
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionCache> {
+        const cache = yield* ActionCache
+        const error = yield* call.operation(cache).pipe(Effect.flip)
         assert.strictEqual(error.reason, call.reason)
         assert.strictEqual(error.key, "key")
       })
@@ -150,13 +157,23 @@ const failed = (call: FailingCall): void => {
 const save = (cache: ActionCache["Service"]) => cache.save(["a.txt"], "key")
 const restore = (cache: ActionCache["Service"]) => cache.restore(["a.txt"], "key")
 
+// The members a fixture may replace.
+type Replaceable = Pick<FileSystem.FileSystem, "makeTempDirectory" | "readDirectory" | "stat" | "writeFileString">
+
 // The memory file system with the given members replaced.
 const withMember =
-  <Replaced extends Partial<FileSystem.FileSystem>>(
-    replace: (fs: FileSystem.FileSystem) => Replaced
+  (
+    replace: (fs: FileSystem.FileSystem) => Partial<Replaceable>
   ): ((fs: FileSystem.FileSystem) => FileSystem.FileSystem) =>
-  (fs) =>
-    Struct.assign(fs, replace(fs))
+  (fs) => {
+    const replaced = replace(fs)
+    return Struct.assign(fs, {
+      makeTempDirectory: O.fromUndefinedOr(replaced.makeTempDirectory).pipe(O.getOrElse(() => fs.makeTempDirectory)),
+      readDirectory: O.fromUndefinedOr(replaced.readDirectory).pipe(O.getOrElse(() => fs.readDirectory)),
+      stat: O.fromUndefinedOr(replaced.stat).pipe(O.getOrElse(() => fs.stat)),
+      writeFileString: O.fromUndefinedOr(replaced.writeFileString).pipe(O.getOrElse(() => fs.writeFileString))
+    })
+  }
 
 describe("cache supplemental failure paths", () => {
   failed({
@@ -236,14 +253,14 @@ describe("cache supplemental failure paths", () => {
   it.layer(fixture({ azure: true }), { timeout: "30 seconds" })((it) => {
     it.effect(
       "Azure failures retain typed transfer errors",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ActionCache> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionCache> {
         const upload = vi.spyOn(BlockBlobClient.prototype, "uploadFile").mockRejectedValue(new Error("upload refused"))
         const download = vi
           .spyOn(BlobClient.prototype, "downloadToFile")
           .mockRejectedValue(new Error("download refused"))
         yield* Effect.acquireUseRelease(
           Effect.void,
-          Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ActionCache> {
+          Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionCache> {
             const cache = yield* ActionCache
             for (const operation of [save(cache), restore(cache)]) {
               const error = yield* Effect.flip(operation)
@@ -266,7 +283,9 @@ describe("cache supplemental failure paths", () => {
     it.effect(
       "Windows extraction tolerates warnings and returns primary key",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, ActionCacheError, ActionCache> {
-        assertSome(yield* restore(yield* ActionCache), "key")
+        const cache = yield* ActionCache
+        const restored = yield* restore(cache)
+        assertSome(restored, "key")
       })
     )
   })
@@ -294,8 +313,8 @@ it("error messages retain every reason and optional context", () => {
 
 it.effect(
   "unstubbed saves die and identify their missing override",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    const cause = yield* Effect.flip(Effect.sandbox(ActionCache.makeTest().save([], "key")))
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+    const cause = yield* ActionCache.makeTest().save([], "key").pipe(Effect.sandbox, Effect.flip)
     const defect = Cause.squash(cause)
     assert.instanceOf(defect, UnstubbedMemberError)
     assert.include(defect.message, "save")
@@ -308,7 +327,8 @@ it.layer(fixture({}), { timeout: "30 seconds" })((it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ActionCacheError, ActionCache> {
       const cache = yield* ActionCache
       yield* cache.save(["/*", "/work", "/work/*", "/work/*.txt"], "key")
-      assertSome(yield* restore(cache), "key")
+      const restored = yield* restore(cache)
+      assertSome(restored, "key")
     })
   )
 })
@@ -319,7 +339,8 @@ it.layer(fixture({ env: { GITHUB_WORKSPACE: "" } }), { timeout: "30 seconds" })(
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ActionCacheError, ActionCache> {
       const cache = yield* ActionCache
       yield* cache.save(["/work/a.txt"], "key")
-      assertSome(yield* restore(cache), "key")
+      const restored = yield* restore(cache)
+      assertSome(restored, "key")
     })
   )
 })
@@ -330,7 +351,8 @@ it.layer(fixture({ expectedPath: "/work" }), { timeout: "30 seconds" })((it) => 
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ActionCacheError, ActionCache> {
       const cache = yield* ActionCache
       yield* cache.save(["/work", "/work/sub/*.txt"], "key")
-      assertSome(yield* restore(cache), "key")
+      const restored = yield* restore(cache)
+      assertSome(restored, "key")
     })
   )
 })
@@ -341,7 +363,8 @@ it.layer(fixture({ expectedPath: "/" }), { timeout: "30 seconds" })((it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ActionCacheError, ActionCache> {
       const cache = yield* ActionCache
       yield* cache.save(["/", "/work", "/work/a.txt"], "key")
-      assertSome(yield* restore(cache), "key")
+      const restored = yield* restore(cache)
+      assertSome(restored, "key")
     })
   )
 })

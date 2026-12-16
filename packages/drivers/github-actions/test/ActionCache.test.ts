@@ -94,9 +94,8 @@ describe("ActionCache", () => {
     const manifestWrites = MutableRef.make(0)
     const archives = MutableRef.make(0)
     const uploads = MutableRef.make(0)
-    const fsLayer = Layer.effect(
-      FileSystem.FileSystem,
-      Effect.map(FileSystem.FileSystem, (fs) =>
+    const fsLayer = FileSystem.FileSystem.pipe(
+      Effect.map((fs) =>
         Struct.assign(fs, {
           writeFileString: Effect.fnUntraced(function* (
             ...args: Parameters<typeof fs.writeFileString>
@@ -105,8 +104,10 @@ describe("ActionCache", () => {
             return yield* fs.writeFileString(...args)
           })
         })
-      )
-    ).pipe(Layer.provide(MemoryFileSystem.layer))
+      ),
+      Layer.effect(FileSystem.FileSystem),
+      Layer.provide(MemoryFileSystem.layer)
+    )
     const spawner = Layer.mock(ChildProcessSpawner.ChildProcessSpawner, {
       spawn: Effect.fnUntraced(function* (): Effect.fn.Return<ChildProcessSpawner.ChildProcessHandle> {
         MutableRef.increment(archives)
@@ -182,9 +183,16 @@ describe("ActionCache", () => {
       "@beep/github-actions/test/ActionCache.test/Fixture1"
     ) {}
     const fixtureLayer = Layer.effect(Fixture1, setup).pipe(Layer.provideMerge(nativePlatform))
-    it.layer(Layer.unwrap(Effect.map(Fixture1, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-      timeout: "30 seconds"
-    })((it) => {
+    it.layer(
+      Fixture1.pipe(
+        Effect.map((fixture) => fixture.layer),
+        Layer.unwrap,
+        Layer.provideMerge(fixtureLayer)
+      ),
+      {
+        timeout: "30 seconds"
+      }
+    )((it) => {
       it.effect(
         "round-trips real files through a real archive",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture1>> {
@@ -199,7 +207,10 @@ describe("ActionCache", () => {
           assert.strictEqual(MutableHashMap.size(blobs), 1)
           // gzip's magic: what was uploaded is an archive, not a description of one.
           assertSome(
-            O.map(MutableHashMap.get(blobs, url), (bytes) => A.take(bytes, 2)),
+            blobs.pipe(
+              MutableHashMap.get(url),
+              O.map((bytes) => A.take(bytes, 2))
+            ),
             [0x1f, 0x8b]
           )
           const readFileString1 = yield* fs.readFileString(file)
@@ -232,9 +243,16 @@ describe("ActionCache", () => {
       "@beep/github-actions/test/ActionCache.test/Fixture2"
     ) {}
     const fixtureLayer = Layer.effect(Fixture2, setup).pipe(Layer.provideMerge(nativePlatform))
-    it.layer(Layer.unwrap(Effect.map(Fixture2, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-      timeout: "30 seconds"
-    })((it) => {
+    it.layer(
+      Fixture2.pipe(
+        Effect.map((fixture) => fixture.layer),
+        Layer.unwrap,
+        Layer.provideMerge(fixtureLayer)
+      ),
+      {
+        timeout: "30 seconds"
+      }
+    )((it) => {
       it.effect(
         "restores a file the save archived and the caller then deleted",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture2>> {
@@ -268,9 +286,16 @@ describe("ActionCache", () => {
       "@beep/github-actions/test/ActionCache.test/Fixture3"
     ) {}
     const fixtureLayer = Layer.effect(Fixture3, setup).pipe(Layer.provideMerge(nativePlatform))
-    it.layer(Layer.unwrap(Effect.map(Fixture3, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-      timeout: "30 seconds"
-    })((it) => {
+    it.layer(
+      Fixture3.pipe(
+        Effect.map((fixture) => fixture.layer),
+        Layer.unwrap,
+        Layer.provideMerge(fixtureLayer)
+      ),
+      {
+        timeout: "30 seconds"
+      }
+    )((it) => {
       it.effect(
         "derives the entry version from the paths, in the order given",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture3>> {
@@ -279,8 +304,8 @@ describe("ActionCache", () => {
           yield* Effect.flatMap(ActionCache, (cache) => cache.restore(["b", "a"], "k"))
           // Sorting the paths would be the obvious tidy-up and would compute a version no other cache step in the
           // workflow agrees with: the entry a sibling actions/cache step wrote would simply never be found.
-          assertSome(bodyField({ calls, index: 0, name: "version" }), yield* versionOf(["b", "a"]))
           const versionOf3 = yield* versionOf(["b", "a"])
+          assertSome(bodyField({ calls, index: 0, name: "version" }), versionOf3)
           const versionOf14 = yield* versionOf(["a", "b"])
           assert.notStrictEqual(versionOf3, versionOf14)
         })
@@ -302,9 +327,16 @@ describe("ActionCache", () => {
       "@beep/github-actions/test/ActionCache.test/Fixture4"
     ) {}
     const fixtureLayer = Layer.effect(Fixture4, setup).pipe(Layer.provideMerge(nativePlatform))
-    it.layer(Layer.unwrap(Effect.map(Fixture4, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-      timeout: "30 seconds"
-    })((it) => {
+    it.layer(
+      Fixture4.pipe(
+        Effect.map((fixture) => fixture.layer),
+        Layer.unwrap,
+        Layer.provideMerge(fixtureLayer)
+      ),
+      {
+        timeout: "30 seconds"
+      }
+    )((it) => {
       it.effect(
         "sends a CacheKey's own restore-key ladder",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture4>> {
@@ -336,9 +368,16 @@ describe("ActionCache", () => {
       "@beep/github-actions/test/ActionCache.test/Fixture5"
     ) {}
     const fixtureLayer = Layer.effect(Fixture5, setup).pipe(Layer.provideMerge(nativePlatform))
-    it.layer(Layer.unwrap(Effect.map(Fixture5, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-      timeout: "30 seconds"
-    })((it) => {
+    it.layer(
+      Fixture5.pipe(
+        Effect.map((fixture) => fixture.layer),
+        Layer.unwrap,
+        Layer.provideMerge(fixtureLayer)
+      ),
+      {
+        timeout: "30 seconds"
+      }
+    )((it) => {
       it.effect(
         "hands a policy-carrying key's EXACT ladder through, not the derived prefixes",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture5>> {
@@ -370,9 +409,16 @@ describe("ActionCache", () => {
       "@beep/github-actions/test/ActionCache.test/Fixture6"
     ) {}
     const fixtureLayer = Layer.effect(Fixture6, setup).pipe(Layer.provideMerge(nativePlatform))
-    it.layer(Layer.unwrap(Effect.map(Fixture6, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-      timeout: "30 seconds"
-    })((it) => {
+    it.layer(
+      Fixture6.pipe(
+        Effect.map((fixture) => fixture.layer),
+        Layer.unwrap,
+        Layer.provideMerge(fixtureLayer)
+      ),
+      {
+        timeout: "30 seconds"
+      }
+    )((it) => {
       it.effect(
         "sends ZERO restore keys for an exact-match-only key",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture6>> {
@@ -403,9 +449,16 @@ describe("ActionCache", () => {
       "@beep/github-actions/test/ActionCache.test/Fixture7"
     ) {}
     const fixtureLayer = Layer.effect(Fixture7, setup).pipe(Layer.provideMerge(nativePlatform))
-    it.layer(Layer.unwrap(Effect.map(Fixture7, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-      timeout: "30 seconds"
-    })((it) => {
+    it.layer(
+      Fixture7.pipe(
+        Effect.map((fixture) => fixture.layer),
+        Layer.unwrap,
+        Layer.provideMerge(fixtureLayer)
+      ),
+      {
+        timeout: "30 seconds"
+      }
+    )((it) => {
       it.effect(
         "reports a miss as nothing",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture7>> {
@@ -439,9 +492,16 @@ describe("ActionCache", () => {
       "@beep/github-actions/test/ActionCache.test/Fixture8"
     ) {}
     const fixtureLayer = Layer.effect(Fixture8, setup).pipe(Layer.provideMerge(nativePlatform))
-    it.layer(Layer.unwrap(Effect.map(Fixture8, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-      timeout: "30 seconds"
-    })((it) => {
+    it.layer(
+      Fixture8.pipe(
+        Effect.map((fixture) => fixture.layer),
+        Layer.unwrap,
+        Layer.provideMerge(fixtureLayer)
+      ),
+      {
+        timeout: "30 seconds"
+      }
+    )((it) => {
       it.effect(
         "returns a partial-hit key for re-saving and warming the primary entry",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture8>> {
@@ -470,15 +530,25 @@ describe("ActionCache", () => {
       "@beep/github-actions/test/ActionCache.test/Fixture9"
     ) {}
     const fixtureLayer = Layer.effect(Fixture9, setup).pipe(Layer.provideMerge(nativePlatform))
-    it.layer(Layer.unwrap(Effect.map(Fixture9, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-      timeout: "30 seconds"
-    })((it) => {
+    it.layer(
+      Fixture9.pipe(
+        Effect.map((fixture) => fixture.layer),
+        Layer.unwrap,
+        Layer.provideMerge(fixtureLayer)
+      ),
+      {
+        timeout: "30 seconds"
+      }
+    )((it) => {
       it.effect(
         "refuses to save nothing, without asking the backend",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture9>> {
           const { calls } = yield* Fixture9
 
-          const error = yield* Effect.flip(Effect.flatMap(ActionCache, (cache) => cache.save([], "k")))
+          const error = yield* ActionCache.pipe(
+            Effect.flatMap((cache) => cache.save([], "k")),
+            Effect.flip
+          )
           assert.instanceOf(error, ActionCacheError)
           assert.strictEqual(error.reason, "ArchiveFailed")
           assert.lengthOf(
@@ -513,13 +583,23 @@ describe("ActionCache", () => {
       "@beep/github-actions/test/ActionCache.test/Fixture10"
     ) {}
     const fixtureLayer = Layer.effect(Fixture10, setup).pipe(Layer.provideMerge(nativePlatform))
-    it.layer(Layer.unwrap(Effect.map(Fixture10, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-      timeout: "30 seconds"
-    })((it) => {
+    it.layer(
+      Fixture10.pipe(
+        Effect.map((fixture) => fixture.layer),
+        Layer.unwrap,
+        Layer.provideMerge(fixtureLayer)
+      ),
+      {
+        timeout: "30 seconds"
+      }
+    )((it) => {
       it.effect(
         "fails with tar's own complaint when the archive cannot be extracted",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture10>> {
-          const error = yield* Effect.flip(Effect.flatMap(ActionCache, (cache) => cache.restore(["x"], "k")))
+          const error = yield* ActionCache.pipe(
+            Effect.flatMap((cache) => cache.restore(["x"], "k")),
+            Effect.flip
+          )
           assert.strictEqual(
             error.reason,
             "ArchiveFailed",
@@ -553,9 +633,16 @@ describe("ActionCache", () => {
       "@beep/github-actions/test/ActionCache.test/Fixture11"
     ) {}
     const fixtureLayer = Layer.effect(Fixture11, setup).pipe(Layer.provideMerge(nativePlatform))
-    it.layer(Layer.unwrap(Effect.map(Fixture11, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-      timeout: "30 seconds"
-    })((it) => {
+    it.layer(
+      Fixture11.pipe(
+        Effect.map((fixture) => fixture.layer),
+        Layer.unwrap,
+        Layer.provideMerge(fixtureLayer)
+      ),
+      {
+        timeout: "30 seconds"
+      }
+    )((it) => {
       it.effect(
         "treats a create conflict as a save that already happened",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture11>> {
@@ -591,15 +678,25 @@ describe("ActionCache", () => {
       "@beep/github-actions/test/ActionCache.test/Fixture12"
     ) {}
     const fixtureLayer = Layer.effect(Fixture12, setup).pipe(Layer.provideMerge(nativePlatform))
-    it.layer(Layer.unwrap(Effect.map(Fixture12, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-      timeout: "30 seconds"
-    })((it) => {
+    it.layer(
+      Fixture12.pipe(
+        Effect.map((fixture) => fixture.layer),
+        Layer.unwrap,
+        Layer.provideMerge(fixtureLayer)
+      ),
+      {
+        timeout: "30 seconds"
+      }
+    )((it) => {
       it.effect(
         "fails when the upload is never finalized, even though every byte arrived",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture12>> {
           const { file, blobs } = yield* Fixture12
 
-          const error = yield* Effect.flip(Effect.flatMap(ActionCache, (cache) => cache.save([file], "k")))
+          const error = yield* ActionCache.pipe(
+            Effect.flatMap((cache) => cache.save([file], "k")),
+            Effect.flip
+          )
           assert.strictEqual(MutableHashMap.size(blobs), 1, "the archive did arrive")
           assert.strictEqual(error.reason, "Refused")
           assert.include(error.message, "FinalizeCacheEntryUpload")
@@ -635,15 +732,25 @@ describe("ActionCache", () => {
       "@beep/github-actions/test/ActionCache.test/Fixture13"
     ) {}
     const fixtureLayer = Layer.effect(Fixture13, setup).pipe(Layer.provideMerge(nativePlatform))
-    it.layer(Layer.unwrap(Effect.map(Fixture13, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-      timeout: "30 seconds"
-    })((it) => {
+    it.layer(
+      Fixture13.pipe(
+        Effect.map((fixture) => fixture.layer),
+        Layer.unwrap,
+        Layer.provideMerge(fixtureLayer)
+      ),
+      {
+        timeout: "30 seconds"
+      }
+    )((it) => {
       it.effect(
         "distinguishes a transfer failure from a protocol failure",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture13>> {
           const { file } = yield* Fixture13
 
-          const error = yield* Effect.flip(Effect.flatMap(ActionCache, (cache) => cache.save([file], "k")))
+          const error = yield* ActionCache.pipe(
+            Effect.flatMap((cache) => cache.save([file], "k")),
+            Effect.flip
+          )
           assert.strictEqual(error.reason, "TransferFailed")
         })
       )
@@ -663,13 +770,23 @@ describe("ActionCache", () => {
       "@beep/github-actions/test/ActionCache.test/Fixture14"
     ) {}
     const fixtureLayer = Layer.effect(Fixture14, setup).pipe(Layer.provideMerge(nativePlatform))
-    it.layer(Layer.unwrap(Effect.map(Fixture14, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-      timeout: "30 seconds"
-    })((it) => {
+    it.layer(
+      Fixture14.pipe(
+        Effect.map((fixture) => fixture.layer),
+        Layer.unwrap,
+        Layer.provideMerge(fixtureLayer)
+      ),
+      {
+        timeout: "30 seconds"
+      }
+    )((it) => {
       it.effect(
         "names the variable that is missing outside a `uses:` step",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture14>> {
-          const error = yield* Effect.flip(Effect.flatMap(ActionCache, (cache) => cache.restore(["x"], "k")))
+          const error = yield* ActionCache.pipe(
+            Effect.flatMap((cache) => cache.restore(["x"], "k")),
+            Effect.flip
+          )
           assert.strictEqual(error.reason, "Misconfigured")
           assert.include(error.message, "ACTIONS_RESULTS_URL")
         })
@@ -721,9 +838,16 @@ describe("ActionCache", () => {
         "@beep/github-actions/test/ActionCache.test/Fixture15"
       ) {}
       const fixtureLayer = Layer.effect(Fixture15, setup).pipe(Layer.provideMerge(nativePlatform))
-      it.layer(Layer.unwrap(Effect.map(Fixture15, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-        timeout: "30 seconds"
-      })((it) => {
+      it.layer(
+        Fixture15.pipe(
+          Effect.map((fixture) => fixture.layer),
+          Layer.unwrap,
+          Layer.provideMerge(fixtureLayer)
+        ),
+        {
+          timeout: "30 seconds"
+        }
+      )((it) => {
         it.effect(
           "resolves `**/` patterns to real directories and archives them recursively",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture15>> {
@@ -769,9 +893,16 @@ describe("ActionCache", () => {
         "@beep/github-actions/test/ActionCache.test/Fixture16"
       ) {}
       const fixtureLayer = Layer.effect(Fixture16, setup).pipe(Layer.provideMerge(nativePlatform))
-      it.layer(Layer.unwrap(Effect.map(Fixture16, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-        timeout: "30 seconds"
-      })((it) => {
+      it.layer(
+        Fixture16.pipe(
+          Effect.map((fixture) => fixture.layer),
+          Layer.unwrap,
+          Layer.provideMerge(fixtureLayer)
+        ),
+        {
+          timeout: "30 seconds"
+        }
+      )((it) => {
         it.effect(
           "hashes the LITERAL pattern list into the version, on save AND restore",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture16>> {
@@ -809,9 +940,16 @@ describe("ActionCache", () => {
         "@beep/github-actions/test/ActionCache.test/Fixture17"
       ) {}
       const fixtureLayer = Layer.effect(Fixture17, setup).pipe(Layer.provideMerge(nativePlatform))
-      it.layer(Layer.unwrap(Effect.map(Fixture17, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-        timeout: "30 seconds"
-      })((it) => {
+      it.layer(
+        Fixture17.pipe(
+          Effect.map((fixture) => fixture.layer),
+          Layer.unwrap,
+          Layer.provideMerge(fixtureLayer)
+        ),
+        {
+          timeout: "30 seconds"
+        }
+      )((it) => {
         it.effect(
           "drops a pattern that matches nothing and saves the rest",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture17>> {
@@ -846,16 +984,24 @@ describe("ActionCache", () => {
         "@beep/github-actions/test/ActionCache.test/Fixture18"
       ) {}
       const fixtureLayer = Layer.effect(Fixture18, setup).pipe(Layer.provideMerge(nativePlatform))
-      it.layer(Layer.unwrap(Effect.map(Fixture18, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-        timeout: "30 seconds"
-      })((it) => {
+      it.layer(
+        Fixture18.pipe(
+          Effect.map((fixture) => fixture.layer),
+          Layer.unwrap,
+          Layer.provideMerge(fixtureLayer)
+        ),
+        {
+          timeout: "30 seconds"
+        }
+      )((it) => {
         it.effect(
           "fails typed, before the backend, when nothing at all matches",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture18>> {
             const { root, calls } = yield* Fixture18
 
-            const error = yield* Effect.flip(
-              Effect.flatMap(ActionCache, (cache) => cache.save([`${root}/nothing-*`], "k"))
+            const error = yield* ActionCache.pipe(
+              Effect.flatMap((cache) => cache.save([`${root}/nothing-*`], "k")),
+              Effect.flip
             )
             assert.strictEqual(error.reason, "ArchiveFailed")
             assert.include(error.detail, "matched")
@@ -886,9 +1032,16 @@ describe("ActionCache", () => {
         "@beep/github-actions/test/ActionCache.test/Fixture19"
       ) {}
       const fixtureLayer = Layer.effect(Fixture19, setup).pipe(Layer.provideMerge(nativePlatform))
-      it.layer(Layer.unwrap(Effect.map(Fixture19, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-        timeout: "30 seconds"
-      })((it) => {
+      it.layer(
+        Fixture19.pipe(
+          Effect.map((fixture) => fixture.layer),
+          Layer.unwrap,
+          Layer.provideMerge(fixtureLayer)
+        ),
+        {
+          timeout: "30 seconds"
+        }
+      )((it) => {
         it.effect(
           "roots a relative pattern at GITHUB_WORKSPACE",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture19>> {
@@ -925,9 +1078,16 @@ describe("ActionCache", () => {
         "@beep/github-actions/test/ActionCache.test/Fixture20"
       ) {}
       const fixtureLayer = Layer.effect(Fixture20, setup).pipe(Layer.provideMerge(nativePlatform))
-      it.layer(Layer.unwrap(Effect.map(Fixture20, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-        timeout: "30 seconds"
-      })((it) => {
+      it.layer(
+        Fixture20.pipe(
+          Effect.map((fixture) => fixture.layer),
+          Layer.unwrap,
+          Layer.provideMerge(fixtureLayer)
+        ),
+        {
+          timeout: "30 seconds"
+        }
+      )((it) => {
         it.effect(
           "expands a leading ~ against HOME",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture20>> {
@@ -958,9 +1118,16 @@ describe("ActionCache", () => {
         "@beep/github-actions/test/ActionCache.test/Fixture21"
       ) {}
       const fixtureLayer = Layer.effect(Fixture21, setup).pipe(Layer.provideMerge(nativePlatform))
-      it.layer(Layer.unwrap(Effect.map(Fixture21, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-        timeout: "30 seconds"
-      })((it) => {
+      it.layer(
+        Fixture21.pipe(
+          Effect.map((fixture) => fixture.layer),
+          Layer.unwrap,
+          Layer.provideMerge(fixtureLayer)
+        ),
+        {
+          timeout: "30 seconds"
+        }
+      )((it) => {
         it.effect(
           "a `!` exclusion filters what the includes matched",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture21>> {
@@ -1006,7 +1173,7 @@ describe("ActionCache", () => {
                   (flag) => A.get(args, flag + 1)
                 )
                 const manifest = yield* O.match(manifestPath, {
-                  onNone: () => Effect.succeed(undefined),
+                  onNone: () => Effect.undefined,
                   onSome: (path) => fs.readFileString(path)
                 })
                 MutableRef.update(spawns, (seen) => A.append(seen, { args, manifest }))
@@ -1057,9 +1224,16 @@ describe("ActionCache", () => {
         "@beep/github-actions/test/ActionCache.test/Fixture25"
       ) {}
       const fixtureLayer = Layer.effect(Fixture25, setup).pipe(Layer.provideMerge(nativePlatform))
-      it.layer(Layer.unwrap(Effect.map(Fixture25, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-        timeout: "30 seconds"
-      })((it) => {
+      it.layer(
+        Fixture25.pipe(
+          Effect.map((fixture) => fixture.layer),
+          Layer.unwrap,
+          Layer.provideMerge(fixtureLayer)
+        ),
+        {
+          timeout: "30 seconds"
+        }
+      )((it) => {
         it.effect(
           "rejects LF and CR in resolved filenames before tar or upload",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture25>> {
@@ -1132,9 +1306,16 @@ describe("ActionCache", () => {
         "@beep/github-actions/test/ActionCache.test/Fixture26"
       ) {}
       const fixtureLayer = Layer.effect(Fixture26, setup).pipe(Layer.provideMerge(nativePlatform))
-      it.layer(Layer.unwrap(Effect.map(Fixture26, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-        timeout: "30 seconds"
-      })((it) => {
+      it.layer(
+        Fixture26.pipe(
+          Effect.map((fixture) => fixture.layer),
+          Layer.unwrap,
+          Layer.provideMerge(fixtureLayer)
+        ),
+        {
+          timeout: "30 seconds"
+        }
+      )((it) => {
         it.effect(
           "archives covered files once and keeps explicit directory-symlink descendants",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture26>> {
@@ -1158,7 +1339,8 @@ describe("ActionCache", () => {
               O.map(create, (spawn) => spawn.manifest),
               `${other}\n${directory}\n${alias}\n${alias}/linked.txt\n`
             )
-            assertSome(bodyField({ calls, index: 0, name: "version" }), yield* versionOf(patterns))
+            const version = yield* versionOf(patterns)
+            assertSome(bodyField({ calls, index: 0, name: "version" }), version)
           })
         )
       })
@@ -1167,17 +1349,18 @@ describe("ActionCache", () => {
     // The host's file system, counting directory listings.
     const countingFileSystem = () => {
       const reads = MutableRef.make(0)
-      const layer = Layer.effect(
-        FileSystem.FileSystem,
-        Effect.map(FileSystem.FileSystem, (real) =>
+      const layer = FileSystem.FileSystem.pipe(
+        Effect.map((real) =>
           Struct.assign(real, {
             readDirectory: (...readArgs: Parameters<typeof real.readDirectory>) => {
               MutableRef.increment(reads)
               return real.readDirectory(...readArgs)
             }
           })
-        )
-      ).pipe(Layer.provide(nativePlatform))
+        ),
+        Layer.effect(FileSystem.FileSystem),
+        Layer.provide(nativePlatform)
+      )
       return { layer, reads: () => MutableRef.get(reads) }
     }
 
@@ -1193,7 +1376,10 @@ describe("ActionCache", () => {
         const files = A.makeBy(2800, (index) =>
           join(deep, `file-${Str.padStart(4, "0")(String(index))}-${Str.repeat(180)("y")}.txt`)
         )
-        yield* Effect.forEach(files, (file, index) => fs.writeFileString(file, `payload ${index}`), { discard: true })
+        yield* Effect.forEach(files, (file, index) => fs.writeFileString(file, `payload ${index}`), {
+          concurrency: 1,
+          discard: true
+        })
         assert.isAbove(
           A.reduce(files, 0, (total, file) => total + file.length + 1),
           2_500_000,
@@ -1222,9 +1408,16 @@ describe("ActionCache", () => {
         "@beep/github-actions/test/ActionCache.test/Fixture22"
       ) {}
       const fixtureLayer = Layer.effect(Fixture22, setup).pipe(Layer.provideMerge(nativePlatform))
-      it.layer(Layer.unwrap(Effect.map(Fixture22, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-        timeout: "30 seconds"
-      })((it) => {
+      it.layer(
+        Fixture22.pipe(
+          Effect.map((fixture) => fixture.layer),
+          Layer.unwrap,
+          Layer.provideMerge(fixtureLayer)
+        ),
+        {
+          timeout: "30 seconds"
+        }
+      )((it) => {
         it.effect(
           "a resolution too large for argv reaches tar through a manifest file",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture22>> {
@@ -1288,9 +1481,16 @@ describe("ActionCache", () => {
         "@beep/github-actions/test/ActionCache.test/Fixture23"
       ) {}
       const fixtureLayer = Layer.effect(Fixture23, setup).pipe(Layer.provideMerge(nativePlatform))
-      it.layer(Layer.unwrap(Effect.map(Fixture23, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-        timeout: "30 seconds"
-      })((it) => {
+      it.layer(
+        Fixture23.pipe(
+          Effect.map((fixture) => fixture.layer),
+          Layer.unwrap,
+          Layer.provideMerge(fixtureLayer)
+        ),
+        {
+          timeout: "30 seconds"
+        }
+      )((it) => {
         it.effect(
           "stat-and-admits a literal directory without enumerating it",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture23>> {
@@ -1334,16 +1534,24 @@ describe("ActionCache", () => {
         "@beep/github-actions/test/ActionCache.test/Fixture24"
       ) {}
       const fixtureLayer = Layer.effect(Fixture24, setup).pipe(Layer.provideMerge(nativePlatform))
-      it.layer(Layer.unwrap(Effect.map(Fixture24, (fixture) => fixture.layer)).pipe(Layer.provideMerge(fixtureLayer)), {
-        timeout: "30 seconds"
-      })((it) => {
+      it.layer(
+        Fixture24.pipe(
+          Effect.map((fixture) => fixture.layer),
+          Layer.unwrap,
+          Layer.provideMerge(fixtureLayer)
+        ),
+        {
+          timeout: "30 seconds"
+        }
+      )((it) => {
         it.effect(
           "an uncompilable pattern fails typed, naming it",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Env<Fixture24>> {
             const { root, calls } = yield* Fixture24
 
-            const error = yield* Effect.flip(
-              Effect.flatMap(ActionCache, (cache) => cache.save([`${root}/${Str.repeat(70_000)("a")}`], "k"))
+            const error = yield* ActionCache.pipe(
+              Effect.flatMap((cache) => cache.save([`${root}/${Str.repeat(70_000)("a")}`], "k")),
+              Effect.flip
             )
             assert.strictEqual(
               error.reason,
@@ -1362,7 +1570,10 @@ describe("ActionCache", () => {
     it.effect(
       "an unstubbed member dies rather than reporting a miss",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionCache> {
-        const exit = yield* Effect.exit(Effect.flatMap(ActionCache, (cache) => cache.restore(["x"], "k")))
+        const exit = yield* ActionCache.pipe(
+          Effect.flatMap((cache) => cache.restore(["x"], "k")),
+          Effect.exit
+        )
         assertExitFailure(
           exit,
           Cause.die(

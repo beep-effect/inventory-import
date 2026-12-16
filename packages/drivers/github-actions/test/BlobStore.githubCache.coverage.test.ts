@@ -3,6 +3,7 @@ import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
@@ -11,7 +12,9 @@ import { toCompatResponse } from "@azure/core-http-compat"
 import { createHttpHeaders, createPipelineRequest } from "@azure/core-rest-pipeline"
 import { BlobClient, BlockBlobClient } from "@azure/storage-blob"
 
+import type { BlobEnvelopeError } from "@beep/github-actions/BlobEnvelope"
 import { BlobEnvelope } from "@beep/github-actions/BlobEnvelope"
+import type { StoredBlob } from "@beep/github-actions/BlobStore"
 import { BlobStore, BlobStoreError } from "@beep/github-actions/BlobStore"
 import { GitHubCacheBlobStore } from "@beep/github-actions/BlobStoreGithubCache"
 
@@ -53,7 +56,11 @@ describe("Azure cache transport", () => {
         const download = vi
           .spyOn(BlobClient.prototype, "downloadToBuffer")
           .mockResolvedValue(padded.subarray(1, padded.length - 1))
-        const exercise = Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, BlobStore> {
+        const exercise = Effect.fnUntraced(function* (): Effect.fn.Return<
+          void,
+          BlobStoreError | BlobEnvelopeError,
+          BlobStore
+        > {
           const store = yield* BlobStore
           yield* store.put("key", { metadata: "metadata", body: new Uint8Array([7, 8]) }, S.String)
           assert.deepStrictEqual(upload.mock.calls[0]?.[0], frame)
@@ -76,7 +83,11 @@ describe("Azure cache transport", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, BlobStore> {
         const upload = vi.spyOn(BlockBlobClient.prototype, "uploadData").mockRejectedValue("upload unavailable")
         const download = vi.spyOn(BlobClient.prototype, "downloadToBuffer").mockRejectedValue("download unavailable")
-        const exercise = Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, BlobStore> {
+        const exercise = Effect.fnUntraced(function* (): Effect.fn.Return<
+          void,
+          void | O.Option<StoredBlob<string>>,
+          BlobStore
+        > {
           const store = yield* BlobStore
           const putError = yield* Effect.flip(store.put("key", { metadata: "m", body: new Uint8Array() }, S.String))
           const getError = yield* Effect.flip(store.get("key", S.String))

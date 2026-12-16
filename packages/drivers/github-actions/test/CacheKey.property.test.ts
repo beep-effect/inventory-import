@@ -34,8 +34,10 @@ it.effect.prop(
   Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
     const formatted = value.key
     assert.strictEqual(CacheKey.of(formatted).key, formatted)
-    const parsed = yield* CacheKeyCodec.decodeEffect(yield* CacheKeyCodec.encodeEffect(value))
-    const reparsed = yield* CacheKeyCodec.decodeEffect(yield* CacheKeyCodec.encodeEffect(parsed))
+    const encoded = yield* CacheKeyCodec.encodeEffect(value)
+    const parsed = yield* CacheKeyCodec.decodeEffect(encoded)
+    const reencoded = yield* CacheKeyCodec.encodeEffect(parsed)
+    const reparsed = yield* CacheKeyCodec.decodeEffect(reencoded)
     assert.strictEqual(parsed.key, formatted)
     assert.deepStrictEqual(parsed.restoreKeys, value.restoreKeys)
     assert.strictEqual(reparsed.key, parsed.key)

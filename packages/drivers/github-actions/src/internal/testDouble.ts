@@ -66,7 +66,7 @@ export declare namespace UnstubbedMemberError {
  * import { unstubbed } from "./testDouble.ts"
  *
  * const dies = unstubbed("ActionState.makeTest")
- * Exit.isFailure(Effect.runSyncExit(dies("get"))) // => true
+ * dies("get").pipe(Effect.runSyncExit, Exit.isFailure) // => true
  * ```
  *
  * @category constructors

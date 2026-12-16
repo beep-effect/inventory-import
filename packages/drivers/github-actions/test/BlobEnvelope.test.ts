@@ -32,7 +32,7 @@ const listed = (value: Uint8Array): ReadonlyArray<number> => A.fromIterable(valu
 
 const success = <A, E>(result: Result.Result<A, E>): A => Result.getOrThrowWith(result, identity)
 
-const failed = <A, E>(result: Result.Result<A, E>): E => Result.getOrThrowWith(Result.flip(result), identity)
+const failed = <A, E>(result: Result.Result<A, E>): E => result.pipe(Result.flip, Result.getOrThrowWith(identity))
 
 const encoded = (frame: {
   readonly metadata: { readonly tag: string; readonly durationMs: number }
@@ -152,7 +152,7 @@ describe("BlobEnvelope", () => {
       const codec = S.OptionFromNullOr(S.String)
       for (const metadata of [O.some("hello"), O.none<string>()]) {
         const frame = success(BlobEnvelope.encodeResult(metadata, bytes(42), codec))
-        const text = success(S.encodeResult(S.fromJsonString(codec))(metadata))
+        const text = metadata.pipe(S.encodeResult(S.fromJsonString(codec)), success)
         const metaBytes = new TextEncoder().encode(text)
         assert.deepStrictEqual(listed(frame), [
           0x45,

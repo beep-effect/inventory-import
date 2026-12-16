@@ -481,7 +481,8 @@ export class BlobEnvelope {
      * import { BlobEnvelope } from "@beep/github-actions/BlobEnvelope"
      *
      * const framed = BlobEnvelope.encodeResult("v1", new Uint8Array([1, 2, 3]), S.String)
-     * Result.isSuccess(Result.flatMap(framed, (bytes) => BlobEnvelope.decodeResult(bytes, S.String))) // => true
+     * const decoded = Result.flatMap(framed, (bytes) => BlobEnvelope.decodeResult(bytes, S.String))
+     * Result.isSuccess(decoded) // => true
      * ```
      */
     <A, I>(bytes: Uint8Array, schema: S.Codec<A, I>): Result.Result<UnframedBlob<A>, BlobEnvelopeError>
@@ -497,7 +498,7 @@ export class BlobEnvelope {
      * import { BlobEnvelope } from "@beep/github-actions/BlobEnvelope"
      *
      * const framed = BlobEnvelope.encodeResult("v1", new Uint8Array([1, 2, 3]), S.String)
-     * Result.isSuccess(Result.flatMap(framed, BlobEnvelope.decodeResult(S.String))) // => true
+     * framed.pipe(Result.flatMap(BlobEnvelope.decodeResult(S.String)), Result.isSuccess) // => true
      * ```
      */
     <A, I>(schema: S.Codec<A, I>): (bytes: Uint8Array) => Result.Result<UnframedBlob<A>, BlobEnvelopeError>

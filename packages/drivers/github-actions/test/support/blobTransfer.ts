@@ -40,14 +40,19 @@ export const memoryFileTransfer = (): {
     ),
     downloadToFile: dual(2, (url: string, file: string) =>
       Effect.suspend(() =>
-        O.match(MutableHashMap.get(blobs, url), {
-          onNone: () =>
-            Effect.fail(BlobTransferError.make({ reason: "DownloadFailed", cause: `nothing was uploaded to ${url}` })),
-          onSome: (found) =>
-            fs
-              .writeFile(file, found)
-              .pipe(Effect.mapError((cause) => BlobTransferError.make({ reason: "DownloadFailed", cause })))
-        })
+        blobs.pipe(
+          MutableHashMap.get(url),
+          O.match({
+            onNone: () =>
+              Effect.fail(
+                BlobTransferError.make({ reason: "DownloadFailed", cause: `nothing was uploaded to ${url}` })
+              ),
+            onSome: (found) =>
+              fs
+                .writeFile(file, found)
+                .pipe(Effect.mapError((cause) => BlobTransferError.make({ reason: "DownloadFailed", cause })))
+          })
+        )
       )
     )
   })

@@ -50,7 +50,7 @@ it.layer(
 )((it) => {
   it.effect(
     "a failed wildcard walk reports the directory that could not be read",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, FileSystem.FileSystem | Path.Path> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<string>, FileSystem.FileSystem | Path.Path> {
       const error = yield* Effect.flip(CacheKey.matchingFiles({ workspace: "/ws", patterns: ["**/*.txt"] }))
       assert.instanceOf(error, CacheKeyReadError)
       assert.strictEqual(error.path, "/ws")

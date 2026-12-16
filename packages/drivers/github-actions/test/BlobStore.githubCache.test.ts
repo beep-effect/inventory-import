@@ -47,10 +47,10 @@ const memoryTransfer = (): MemoryTransfer => {
     ),
     downloadToBuffer: (url) =>
       Effect.suspend(() =>
-        O.match(MutableHashMap.get(blobs, url), {
-          onNone: () => Effect.fail(BlobTransferError.make({ reason: "DownloadFailed" })),
-          onSome: (found) => Effect.succeed(found)
-        })
+        blobs.pipe(
+          MutableHashMap.get(url),
+          Effect.fromOption(() => BlobTransferError.make({ reason: "DownloadFailed" }))
+        )
       )
   }
   return { blobs, transfer }
@@ -79,7 +79,7 @@ describe("GitHubCacheBlobStore", () => {
       it.effect(
         "names the missing variable rather than failing anonymously",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, BlobStore> {
-          const error = yield* Effect.flip(Effect.flatMap(BlobStore, (blobs) => blobs.has("k")))
+          const error = yield* BlobStore.pipe(Effect.flatMap((blobs) => blobs.has("k")), Effect.flip)
           assert.instanceOf(error, BlobStoreError)
           assert.strictEqual(error.reason, "Misconfigured")
           assert.include(
@@ -137,7 +137,7 @@ describe("GitHubCacheBlobStore", () => {
       it.effect(
         "a missing runtime token is named too, and no request is made",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, BlobStore> {
-          const error = yield* Effect.flip(Effect.flatMap(BlobStore, (blobs) => blobs.has("k")))
+          const error = yield* BlobStore.pipe(Effect.flatMap((blobs) => blobs.has("k")), Effect.flip)
           assert.include(error.message, "ACTIONS_RUNTIME_TOKEN")
           assert.lengthOf(calls, 0)
         })
@@ -161,9 +161,9 @@ describe("GitHubCacheBlobStore", () => {
               "the fixture URL has no trailing slash; unjoined, the path is …/twirpbasetwirp/… and every RPC 404s"
             )
             assert.isTrue(
-              O.exists(
-                O.flatMap(A.get(calls, 0), (call) => O.fromNullishOr(call.authorization)),
-                Str.includes("Bearer ")
+              A.get(calls, 0).pipe(
+                O.flatMap((call) => O.fromNullishOr(call.authorization)),
+                O.exists(Str.includes("Bearer "))
               )
             )
           })
@@ -259,14 +259,15 @@ describe("GitHubCacheBlobStore", () => {
         it.effect(
           "fails typed when the create returns no upload url",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, BlobStore> {
-            const error = yield* Effect.flip(
-              Effect.flatMap(BlobStore, (blobStore) =>
+            const error = yield* BlobStore.pipe(
+              Effect.flatMap((blobStore) =>
                 blobStore.put(
                   "k",
                   { metadata: Meta.make({ tag: "x", durationMs: 1 }), body: new Uint8Array([1]) },
                   Meta
                 )
-              )
+              ),
+              Effect.flip
             )
             assert.strictEqual(error._tag, "BlobStoreError")
             assert.include(error.message, "CreateCacheEntry")
@@ -287,10 +288,11 @@ describe("GitHubCacheBlobStore", () => {
       it.effect(
         "fails when the upload is never finalized, even though every byte arrived",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, BlobStore> {
-          const error = yield* Effect.flip(
-            Effect.flatMap(BlobStore, (blobStore) =>
+          const error = yield* BlobStore.pipe(
+            Effect.flatMap((blobStore) =>
               blobStore.put("k", { metadata: Meta.make({ tag: "x", durationMs: 1 }), body: new Uint8Array([1]) }, Meta)
-            )
+            ),
+            Effect.flip
           )
           assert.strictEqual(MutableHashMap.size(blobs), 1)
           assert.include(
@@ -325,7 +327,7 @@ describe("GitHubCacheBlobStore", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, BlobStore | AlternateBlobStore> {
           const flatMap2 = yield* Effect.flatMap(BlobStore, (blobStore) => blobStore.get("absent", Meta))
           assertNone(flatMap2)
-          const error = yield* Effect.flip(Effect.flatMap(AlternateBlobStore, (blobStore) => blobStore.get("k", Meta)))
+          const error = yield* AlternateBlobStore.pipe(Effect.flatMap((blobStore) => blobStore.get("k", Meta)), Effect.flip)
           assert.strictEqual(
             error._tag,
             "BlobStoreError",
@@ -364,7 +366,7 @@ describe("GitHubCacheBlobStore", () => {
           it.effect(
             "does not retry a 400",
             Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, BlobStore> {
-              const error = yield* Effect.flip(Effect.flatMap(BlobStore, (blobStore) => blobStore.has("k")))
+              const error = yield* BlobStore.pipe(Effect.flatMap((blobStore) => blobStore.has("k")), Effect.flip)
               assert.lengthOf(
                 calls,
                 1,

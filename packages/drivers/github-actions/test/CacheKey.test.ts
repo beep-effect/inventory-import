@@ -3,6 +3,7 @@ import { assertNone, assertSome, assertSuccess } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import type * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
@@ -10,6 +11,7 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -51,7 +53,7 @@ const digest8 = (input: string): string => Result.getOrThrow(CacheKey.digest(inp
 // Every object and array inside a JSON Schema document, the document first.
 const nodesIn = (value: unknown): ReadonlyArray<unknown> => {
   if (A.isArray(value)) return A.flatMap(value, nodesIn)
-  return P.isObject(value) ? A.prepend(A.flatMap(Object.values(value), nodesIn), value) : []
+  return P.isObject(value) ? pipe(value, R.values, A.flatMap(nodesIn), A.prepend(value)) : []
 }
 
 // What a pattern-set test runs against.
@@ -245,9 +247,9 @@ describe("CacheKey", () => {
 
   describe("digest — the string-segment digest", () => {
     it("is sha256, lowercase hex, truncated to the length asked for", () => {
-      assertSuccess(
+      assert.deepStrictEqual(
         CacheKey.digest("", 8),
-        "e3b0c442",
+        Result.succeed("e3b0c442"),
         "the empty-string sha256 vector catches a swapped algorithm or uppercase hex"
       )
       assert.deepStrictEqual(CacheKey.digest("main", 8), CacheKey.digest("main", 8))
@@ -280,7 +282,7 @@ describe("CacheKey", () => {
 
     it("fails with InvalidDigestLengthError outside 1..64 or on a fraction, never answering a shorter digest", () => {
       for (const bad of [0, -1, 1.5, 65, Number.NaN]) {
-        assert.instanceOf(Result.getOrThrow(Result.flip(CacheKey.digest("main", bad))), InvalidDigestLengthError)
+        assert.instanceOf(CacheKey.digest("main", bad).pipe(Result.flip, Result.getOrThrow), InvalidDigestLengthError)
       }
     })
   })
@@ -375,7 +377,7 @@ describe("CacheKey", () => {
     it.layer(files, { timeout: "30 seconds" })((it) => {
       it.effect(
         "fails typed, naming the file, when one cannot be read",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, CacheKeyError, FileSystem.FileSystem> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, O.Option<string>, FileSystem.FileSystem> {
           const error = yield* Effect.flip(CacheKey.hashFiles(["/w/alpha.txt", "/w/gone.txt"]))
           assert.instanceOf(error, CacheKeyReadError)
           assert.strictEqual(error.path, "/w/gone.txt")
@@ -457,7 +459,7 @@ describe("CacheKey", () => {
     it.layer(Layer.mergeAll(MemoryFileSystem.layerWith(TREE), Path.layer), { timeout: "30 seconds" })((it) => {
       it.effect(
         "fails typed, naming the pattern, when one will not compile",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, CacheKeyError, Requirements> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<string>, Requirements> {
           const root = WORKSPACE
           const hostile = Str.repeat(70_000)("x")
           const error = yield* Effect.flip(CacheKey.matchingFiles({ workspace: root, patterns: [hostile] }))
@@ -550,7 +552,7 @@ describe("CacheKey", () => {
     )((it) => {
       it.effect(
         "reads an absent literal as a miss but an unreadable one as a typed failure",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, CacheKeyError, Requirements> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, CacheKeyError | ReadonlyArray<string>, Requirements> {
           const root = WORKSPACE
           const absent = yield* CacheKey.matchingFiles({ workspace: root, patterns: ["not-here.lock"] })
           assert.deepStrictEqual(absent, [], "an absent literal is a miss, as the walk never reported it")
@@ -570,7 +572,7 @@ describe("CacheKey", () => {
     it.layer(Layer.mergeAll(MemoryFileSystem.layerWith(TREE), Path.layer), { timeout: "30 seconds" })((it) => {
       it.effect(
         "fails typed, naming the workspace, when it cannot be walked",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, CacheKeyError, Requirements> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<string>, Requirements> {
           const root = WORKSPACE
           const absent = `${root}/not-here`
           const error = yield* Effect.flip(CacheKey.matchingFiles({ workspace: absent, patterns: ["**"] }))
@@ -655,7 +657,7 @@ describe("CacheKey", () => {
 
     it("each segment exports its pattern", () => {
       // The checks carry no identifier, so the JSON Schema writes each one in place rather than as a definition.
-      const nodes = nodesIn(S.toJsonSchemaDocument(CacheKey))
+      const nodes = CacheKey.pipe(S.toJsonSchemaDocument, nodesIn)
       assert.isTrue(
         A.some(nodes, (node) => P.hasProperty(node, "pattern") && node.pattern === String.raw`^[^,\n\r]+$`),
         "the segment grammar reaches the exported document"
@@ -663,7 +665,7 @@ describe("CacheKey", () => {
     })
 
     it("keeps the restore-depth bounds and rejection message", () => {
-      const nodes = nodesIn(S.toJsonSchemaDocument(CacheKey))
+      const nodes = CacheKey.pipe(S.toJsonSchemaDocument, nodesIn)
       assert.isTrue(A.some(nodes, (node) => P.hasProperty(node, "type") && node.type === "integer"))
       assert.isTrue(
         A.some(
@@ -675,8 +677,9 @@ describe("CacheKey", () => {
             node.maximum === Number.MAX_SAFE_INTEGER
         )
       )
-      const error = Result.getOrThrow(
-        Result.flip(CacheKeyCodec.decodeResult({ segments: ["a", "b", "c"], restoreDepths: [3] }))
+      const error = CacheKeyCodec.decodeResult({ segments: ["a", "b", "c"], restoreDepths: [3] }).pipe(
+        Result.flip,
+        Result.getOrThrow
       )
       assert.strictEqual(
         error.message,
@@ -692,7 +695,8 @@ describe("CacheKey codec property", () => {
     [Arbitrary.schema(CacheKey)],
     Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
       const encoded = yield* CacheKeyCodec.encodeEffect(value)
-      assert.deepStrictEqual(yield* CacheKeyCodec.decodeEffect(encoded), value)
+      const decoded = yield* CacheKeyCodec.decodeEffect(encoded)
+      assert.deepStrictEqual(decoded, value)
     }),
     { arbitrary: fcRuns(100) }
   )

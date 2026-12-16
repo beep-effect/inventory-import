@@ -26,7 +26,6 @@ import * as O from "@beep/utils/Option"
 
 import type { ActionOutputs } from "./ActionOutputs.service.ts"
 import type { BlobEnvelopeError } from "./BlobEnvelope.rules.ts"
-import { BlobEnvelope } from "./BlobEnvelope.rules.ts"
 import { Secret } from "./Secret.rules.ts"
 import { $I } from "./internal/identity.ts"
 import { detailText, framed, statusText } from "./internal/messageText.ts"
@@ -212,7 +211,8 @@ export interface BlobStoreShape {
      * import { BlobStore } from "@beep/github-actions/BlobStore"
      *
      * const program = Effect.flatMap(BlobStore, (store) => store.get("build/1", S.String))
-     * O.isNone(Effect.runSync(Effect.provide(program, BlobStore.layerMemory))) // => true
+     * const task = Effect.provide(program, BlobStore.layerMemory)
+     * task.pipe(Effect.runSync, O.isNone) // => true
      * ```
      */
     <A, I>(
@@ -232,7 +232,8 @@ export interface BlobStoreShape {
      * import { BlobStore } from "@beep/github-actions/BlobStore"
      *
      * const program = Effect.flatMap(BlobStore, (store) => store.get(S.String)("build/1"))
-     * O.isNone(Effect.runSync(Effect.provide(program, BlobStore.layerMemory))) // => true
+     * const task = Effect.provide(program, BlobStore.layerMemory)
+     * task.pipe(Effect.runSync, O.isNone) // => true
      * ```
      */
     <A, I>(
@@ -265,7 +266,8 @@ export interface BlobStoreShape {
      *   yield* store.put("build/1", { metadata: "tag", body: new Uint8Array([1]) }, S.String)
      *   return yield* store.has("build/1")
      * })
-     * Effect.runSync(Effect.provide(program, BlobStore.layerMemory)) // => true
+     * const task = Effect.provide(program, BlobStore.layerMemory)
+     * Effect.runSync(task) // => true
      * ```
      */
     <A, I>(
@@ -289,7 +291,8 @@ export interface BlobStoreShape {
      *   yield* store.put({ metadata: "tag", body: new Uint8Array([1]) }, S.String)("build/1")
      *   return yield* store.has("build/1")
      * })
-     * Effect.runSync(Effect.provide(program, BlobStore.layerMemory)) // => true
+     * const task = Effect.provide(program, BlobStore.layerMemory)
+     * Effect.runSync(task) // => true
      * ```
      */
     <A, I>(
@@ -418,7 +421,8 @@ const unstubbedMembers: BlobStoreShape = {
  *   const stored = yield* store.get("build/1", S.String)
  *   return O.isSome(stored)
  * })
- * Effect.runSync(Effect.provide(program, BlobStore.layerMemory)) // => true
+ * const task = Effect.provide(program, BlobStore.layerMemory)
+ * Effect.runSync(task) // => true
  * ```
  *
  * @category services
@@ -493,7 +497,8 @@ export class BlobStore extends Context.Service<BlobStore, BlobStoreShape>()($I.i
    *
    * const layer = BlobStore.layerTest({ has: () => Effect.succeed(false) })
    * const program = Effect.flatMap(BlobStore, (store) => store.has("build/1"))
-   * Effect.runSync(Effect.provide(program, layer)) // => false
+   * const task = Effect.provide(program, layer)
+   * Effect.runSync(task) // => false
    * ```
    *
    * @category layers
@@ -531,7 +536,8 @@ export class BlobStore extends Context.Service<BlobStore, BlobStoreShape>()($I.i
    *   const stored = yield* store.get("build/1", S.String)
    *   return O.map(stored, (blob) => blob.metadata)
    * })
-   * Effect.runSync(Effect.provide(program, BlobStore.layerMemory)) // => O.some("x")
+   * const task = Effect.provide(program, BlobStore.layerMemory)
+   * Effect.runSync(task) // => O.some("x")
    * ```
    *
    * @category layers
@@ -601,7 +607,7 @@ const makeS3 = Effect.fn("makeS3")(function* (
   // Opened once, here, through the package's secret seam, which masks each value with the runner's log filter
   // first. Opening it per request would emit a workflow command per object; the signer only reads the opened values.
   const secretAccessKey = yield* Secret.forSigning(config.secretAccessKey)
-  const sessionToken = yield* Effect.transposeOption(O.map(O.fromUndefinedOr(config.sessionToken), Secret.forSigning))
+  const sessionToken = yield* O.fromUndefinedOr(config.sessionToken).pipe(O.map(Secret.forSigning), Effect.transposeOption)
 
   const objectPath = (key: string): string =>
     A.join([config.bucket, ...O.toArray(O.fromUndefinedOr(config.prefix)), key], "/")

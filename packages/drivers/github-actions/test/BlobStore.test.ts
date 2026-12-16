@@ -568,10 +568,13 @@ describe("BlobStore", () => {
               return new Response(null, { status: 200 })
             })
           }
-          return O.match(MutableHashMap.get(stored, url), {
-            onNone: () => new Response(null, { status: 404 }),
-            onSome: (bytes) => new Response(bytes, { status: 200 })
-          })
+          return stored.pipe(
+            MutableHashMap.get(url),
+            O.match({
+              onNone: () => new Response(null, { status: 404 }),
+              onSome: (bytes) => new Response(bytes, { status: 200 })
+            })
+          )
         }
       )
 
@@ -695,7 +698,7 @@ describe("BlobStore", () => {
         it.effect(
           "fails typed, carrying the status, when the store refuses",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, BlobStore> {
-            const error = yield* Effect.flip(Effect.flatMap(BlobStore, (store) => store.get("k", Meta)))
+            const error = yield* BlobStore.pipe(Effect.flatMap((store) => store.get("k", Meta)), Effect.flip)
             assert.instanceOf(error, BlobStoreError)
             if (BlobStoreError.is(error)) {
               assert.strictEqual(error.reason, "Refused")
@@ -718,10 +721,13 @@ describe("BlobStore", () => {
               return new Response(null, { status: 200 })
             })
           }
-          return O.match(MutableHashMap.get(stored, key), {
-            onNone: () => new Response(null, { status: 404 }),
-            onSome: (found) => new Response(found, { status: 200 })
-          })
+          return stored.pipe(
+            MutableHashMap.get(key),
+            O.match({
+              onNone: () => new Response(null, { status: 404 }),
+              onSome: (found) => new Response(found, { status: 200 })
+            })
+          )
         }
       )
 
@@ -761,7 +767,7 @@ describe("BlobStore", () => {
         it.effect(
           "reports an unframed legacy blob as a typed miss, not as garbage metadata",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, BlobStore> {
-            const error = yield* Effect.flip(Effect.flatMap(BlobStore, (store) => store.get("legacy", Meta)))
+            const error = yield* BlobStore.pipe(Effect.flatMap((store) => store.get("legacy", Meta)), Effect.flip)
             assert.instanceOf(
               error,
               NotABlobEnvelopeError,
@@ -828,8 +834,8 @@ describe("BlobStore", () => {
   })
 
   describe("test double", () => {
-    const unstubbedHas = Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, BlobStore> {
-      const exit = yield* Effect.exit(Effect.flatMap(BlobStore, (store) => store.has("k")))
+    const unstubbedHas = Effect.fnUntraced(function* (): Effect.fn.Return<void, never, BlobStore> {
+      const exit = yield* BlobStore.pipe(Effect.flatMap((store) => store.has("k")), Effect.exit)
       assertExitFailure(
         exit,
         Cause.die(

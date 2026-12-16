@@ -27,7 +27,7 @@ import type { BlobStoreError, BlobStoreShape, StoredBlob } from "../BlobStore.se
  * import { framedGet } from "./storedBlob.ts"
  *
  * const get = framedGet(() => Effect.succeedNone)
- * O.isNone(Effect.runSync(get("key", S.String))) // => true
+ * get("key", S.String).pipe(Effect.runSync, O.isNone) // => true
  * ```
  *
  * @category constructors
@@ -76,7 +76,7 @@ export interface FramedEntry {
  * import { framedPut } from "./storedBlob.ts"
  *
  * const put = framedPut(() => Effect.void)
- * Exit.isSuccess(Effect.runSyncExit(put("key", { metadata: "m", body: new Uint8Array([1]) }, S.String))) // => true
+ * put("key", { metadata: "m", body: new Uint8Array([1]) }, S.String).pipe(Effect.runSyncExit, Exit.isSuccess) // => true
  * ```
  *
  * @category constructors
