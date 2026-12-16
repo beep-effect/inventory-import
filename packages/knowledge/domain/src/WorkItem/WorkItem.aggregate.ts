@@ -267,7 +267,9 @@ const settle = (state: WorkItemState) => (event: Accepted.Event | Rejected.Event
 }
 
 /**
- * Review claims in one organization and step, preserving the envelope time of each committed event.
+ * Review and publish claims about one numbered step.
+ *
+ * Each organization keeps its own history with the envelope time of each committed event.
  *
  * @category models
  */

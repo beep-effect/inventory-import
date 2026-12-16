@@ -15,7 +15,7 @@ import { Role } from "@inventory/kernel/Role"
 import { $I } from "../internal/identity.ts"
 
 /**
- * Organization membership and the role cap presented by a trusted session.
+ * The member acting on a knowledge item.
  *
  * @see {@link Actor.Encoded} for the session fields and optional delegation.
  * @category models

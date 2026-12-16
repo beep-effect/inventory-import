@@ -9,7 +9,7 @@ import { WorkItem } from "./WorkItem/WorkItem.aggregate.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * Host the work item aggregate for each organization and goal step.
+ * Publication histories for numbered goal steps.
  *
  * @category models
  */
