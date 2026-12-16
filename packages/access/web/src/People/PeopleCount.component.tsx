@@ -9,23 +9,13 @@ import * as O from "effect/Option"
 
 import { PageHeaderLine } from "@inventory/ui/PageHeader.component"
 
-/** The line under the title once the list is read: the organization and how many people it has. */
-const headerLine = (input: {
-  readonly who: O.Option<{ readonly organizationName: string }>
-  readonly data: O.Option<ReadonlyArray<unknown>>
-}) =>
-  O.all({ actor: input.who, data: input.data }).pipe(
-    O.map(({ actor, data }) => `${actor.organizationName} · ${data.length} ${data.length === 1 ? "person" : "people"}`)
-  )
-
 /**
- * What the header's line is read from: the signed-in member, the list once read, and its read's failure.
+ * What the header's line is drawn from: the line once the list is read, and the read's failure.
  *
  * @category models
  */
 export interface PeopleCountProps {
-  readonly who: O.Option<{ readonly organizationName: string }>
-  readonly data: O.Option<ReadonlyArray<unknown>>
+  readonly line: O.Option<string>
   readonly error: O.Option<unknown>
 }
 
@@ -34,9 +24,9 @@ export interface PeopleCountProps {
  *
  * @category constructors
  */
-export function PeopleCount({ who, data, error }: PeopleCountProps) {
-  return O.match(headerLine({ who, data }), {
-    onSome: (line) => <PageHeaderLine>{line}</PageHeaderLine>,
+export function PeopleCount({ line, error }: PeopleCountProps) {
+  return O.match(line, {
+    onSome: (said) => <PageHeaderLine>{said}</PageHeaderLine>,
     onNone: () => O.match(error, { onSome: () => null, onNone: () => <PageHeaderLine loading /> })
   })
 }

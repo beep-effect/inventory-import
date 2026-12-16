@@ -23,6 +23,15 @@ import { readFailure } from "./People.rules.ts"
 import { PeopleCount } from "./PeopleCount.component.tsx"
 import { PeopleList } from "./PeopleList.component.tsx"
 
+/** The line under the title once the list is read: the organization and how many people it has. */
+const headerLine = (input: {
+  readonly who: O.Option<{ readonly organizationName: string }>
+  readonly data: O.Option<ReadonlyArray<unknown>>
+}) =>
+  O.all({ actor: input.who, data: input.data }).pipe(
+    O.map(({ actor, data }) => `${actor.organizationName} · ${data.length} ${data.length === 1 ? "person" : "people"}`)
+  )
+
 /** Who is in the organization and with what role. An admin adds people, changes roles and removes members here.
  *
  * @category constructors
@@ -45,7 +54,7 @@ export function PeoplePage() {
       <PageHeader>
         <PageHeaderContent>
           <PageHeaderTitle>People</PageHeaderTitle>
-          <PeopleCount who={who} data={data} error={error} />
+          <PeopleCount line={headerLine({ who, data })} error={error} />
         </PageHeaderContent>
         {canAdd ? (
           <PageHeaderActions>
