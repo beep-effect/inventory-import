@@ -135,6 +135,33 @@ const storedMember = (input: {
     A.findFirst((member) => member.memberId === input.memberId)
   )
 
+/** How often the founding route is asked while a deployment made moments ago does not answer it yet. */
+const foundingAsks = 30
+
+/**
+ * Ask the founding route, again every two seconds while it answers "not found": the model Worker of a preview made
+ * in the same job takes a few seconds to answer its routes, and the seed runs straight after the deploy.
+ */
+const askFounding = Effect.fnUntraced(function* (input: {
+  readonly connection: SiteConnection
+  readonly cookies: Cookies.Cookies
+  readonly organization: SeedOrganization
+  readonly what: string
+}): Effect.fn.Return<HttpClientResponse.HttpClientResponse, CommandFailed, HttpClient.HttpClient> {
+  for (let remaining = foundingAsks - 1; ; remaining -= 1) {
+    const response = yield* exchange({
+      ...input.connection,
+      what: input.what,
+      cookies: input.cookies,
+      method: "POST",
+      path: "/api/model/access/admin",
+      body: { organizationId: input.organization.id, idempotencyKey: input.organization.foundingKey }
+    })
+    if (response.status !== 404 || remaining === 0) return response
+    yield* Effect.sleep("2 seconds")
+  }
+})
+
 /** Open the stored organization or accept its decoded already-founded response. */
 const foundOrganization = Effect.fnUntraced(function* (input: {
   readonly connection: SiteConnection
@@ -143,14 +170,7 @@ const foundOrganization = Effect.fnUntraced(function* (input: {
 }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
   const { organization } = input
   const what = `Founding ${organization.name}`
-  const response = yield* exchange({
-    ...input.connection,
-    what,
-    cookies: input.cookies,
-    method: "POST",
-    path: "/api/model/access/admin",
-    body: { organizationId: organization.id, idempotencyKey: organization.foundingKey }
-  })
+  const response = yield* askFounding({ ...input, what })
   if (response.status === 409) {
     yield* decoded({ response, schema: AlreadyFounded, what })
     return
