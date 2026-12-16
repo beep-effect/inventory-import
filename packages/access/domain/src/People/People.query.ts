@@ -33,8 +33,8 @@ import { PeopleList } from "./PeopleList.port.ts"
  *
  * **Details**
  *
- * Asked with a command's receipt as `atLeast`, it waits until `MemberRows` has written that command's events, and fails
- * `ConsistencyTimeout` after 10 seconds when it has not, with the command still committed.
+ * Asked with the commits of a command's receipt as `atLeast`, it waits until `MemberRows` has written that command's
+ * events, and fails `ConsistencyTimeout` after 10 seconds when it has not, with the command still committed.
  *
  * @category models
  */
