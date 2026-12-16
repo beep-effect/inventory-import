@@ -11,6 +11,7 @@ import * as Domain from "@alchemy.run/domain"
 import { ProposalId } from "@inventory/knowledge-contract/values/ProposalId.id"
 
 import { $I } from "../../internal/identity.ts"
+import { settle } from "../Ruling.rules.ts"
 import { Ruler } from "../values/Ruler.value.ts"
 
 /**
@@ -27,3 +28,10 @@ export class Event extends Domain.Event(
   },
   $I.named("ProposalAccepted", { description: "An administrator accepted a pending claim." })
 ) {}
+
+/**
+ * Settle the accepted proposal before publishing its version.
+ *
+ * @category combinators
+ */
+export const evolve = settle

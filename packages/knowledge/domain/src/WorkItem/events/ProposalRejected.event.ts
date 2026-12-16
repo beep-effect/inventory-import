@@ -12,6 +12,7 @@ import { ProposalId } from "@inventory/knowledge-contract/values/ProposalId.id"
 import { ReturnReason } from "@inventory/knowledge-contract/values/ReturnReason.value"
 
 import { $I } from "../../internal/identity.ts"
+import { settle } from "../Ruling.rules.ts"
 import { Ruler } from "../values/Ruler.value.ts"
 
 /**
@@ -29,3 +30,10 @@ export class Event extends Domain.Event(
   },
   $I.named("ProposalRejected", { description: "An administrator returned a pending claim." })
 ) {}
+
+/**
+ * Reserve the rejected identifier and drop the pending claim.
+ *
+ * @category combinators
+ */
+export const evolve = settle

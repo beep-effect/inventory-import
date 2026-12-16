@@ -4,12 +4,19 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+import type * as DateTime from "effect/DateTime"
+import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
+
 import * as Domain from "@alchemy.run/domain"
 
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.value"
 
 import { $I } from "../../internal/identity.ts"
+import { recorded } from "../Ruling.rules.ts"
+import { Published, WorkItemState } from "../WorkItem.state.ts"
 import { Version } from "../values/Version.value.ts"
 
 /**
@@ -26,3 +33,32 @@ export class Event extends Domain.Event(
   },
   $I.named("PublicationVersionPublished", { description: "A signed claim became a publication revision." })
 ) {}
+
+/**
+ * Append the accepted version using the recorded event time.
+ *
+ * @category combinators
+ */
+export const evolve = ({
+  state,
+  event,
+  envelope
+}: {
+  readonly state: WorkItemState
+  readonly event: Event
+  readonly envelope: { readonly at: DateTime.Utc }
+}): WorkItemState => {
+  if (WorkItemState.guards.Withdrawn(state)) return state
+  const recordedAt = recorded(state)(envelope.at)
+  const version = Version.make(Struct.assign(event.version, { recordedAt }))
+  return Published.make({
+    organizationId: event.organizationId,
+    item: event.item,
+    head: version.revision,
+    pending: state.pending,
+    ruled: state.ruled,
+    challenges: state.challenges,
+    lastRecordedAt: O.some(recordedAt),
+    versions: WorkItemState.guards.Published(state) ? A.append(state.versions, version) : [version]
+  })
+}

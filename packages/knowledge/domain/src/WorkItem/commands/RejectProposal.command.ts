@@ -4,7 +4,10 @@
  * @packageDocumentation
  */
 
+import type * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -12,9 +15,12 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import { ReturnReason } from "@inventory/knowledge-contract/values/ReturnReason.value"
 import { Revision } from "@inventory/knowledge-contract/values/Revision.value"
 
+import type { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { $I } from "../../internal/identity.ts"
+import { review } from "../Ruling.rules.ts"
 import * as Rejection from "../WorkItem.rejection.ts"
+import type { WorkItemState } from "../WorkItem.state.ts"
 import * as ProposalRejected from "../events/ProposalRejected.event.ts"
 import { Proposal } from "../values/Proposal.value.ts"
 import { Ruler } from "../values/Ruler.value.ts"
@@ -52,3 +58,25 @@ export class Command extends Domain.Command(
   },
   $I.named("RejectProposal", { description: "Return a reviewed proposal with a reason." })
 ) {}
+
+/**
+ * Return the reviewed claim without changing the published history.
+ *
+ * @category combinators
+ */
+export const decide = Effect.fn("WorkItem.RejectProposal")(function* ({
+  state,
+  cmd,
+  ctx
+}: {
+  readonly state: WorkItemState
+  readonly cmd: Command
+  readonly ctx: { readonly commandId: string; readonly now: DateTime.Utc }
+}): Effect.fn.Return<
+  ReadonlyArray<ProposalRejected.Event>,
+  InstanceType<(typeof Command.rejects)[number]>,
+  CurrentActor
+> {
+  yield* review({ state, cmd, commandId: ctx.commandId })
+  return [ProposalRejected.Event.make(Struct.pick(cmd, ["proposalId", "ruler", "openedAt", "returnReason"]))]
+})
