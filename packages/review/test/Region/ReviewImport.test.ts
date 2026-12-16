@@ -22,6 +22,7 @@ const h = React.createElement
 
 const action = {
   main: Primary.Import({ label: "Import ready rows" }),
+  needsConfirmation: true,
   ready: 3,
   held: 2,
   importing: false,
@@ -35,6 +36,15 @@ const action = {
 
 it("shows both the ready and excluded row counts on the import button", () => {
   expect(draw(h(ReviewImportAction, action))).toContain("Import 3, skip 2")
+})
+
+it("requires a person for a direct import and leaves a dialog opener available for inspection", () => {
+  const ready = { ...action, needsConfirmation: false, held: 0 }
+  expect(draw(h(ReviewImportAction, ready))).toContain('data-agent-confirm="Import ready rows"')
+  expect(draw(h(ReviewImportAction, { ...ready, narrow: true }))).toContain('data-agent-confirm="Import ready rows"')
+  expect(draw(h(ReviewImportAction, action))).not.toContain("data-agent-confirm")
+  const blocked = Primary.Blocked({ label: "Match a column", columnId: "name" })
+  expect(draw(h(ReviewImportAction, { ...ready, main: blocked }))).not.toContain("data-agent-confirm")
 })
 
 it("disables the button and keeps the in-progress count visible while the import is being written", () => {

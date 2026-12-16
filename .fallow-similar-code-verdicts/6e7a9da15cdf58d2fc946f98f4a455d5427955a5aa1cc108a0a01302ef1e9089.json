@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6e7a9da15cdf58d2fc946f98f4a455d5427955a5aa1cc108a0a01302ef1e9089",
+  "review_key": "similar-code:review:v1:9cdd63de4aca7e5d6737c4048b4c01e19dde2eb735fd4f66ecf2ade35de50cfb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The outbox's optionalText trims a setting and fails with an OutboxConfigError message; the m365 driver's fails with an M365EnvError reason and decodes through PresentText. Each package's settings reader with its own error type."
+}

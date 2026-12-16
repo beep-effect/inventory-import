@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:30009416e79e7aa62c850167130f0340f7d64d14b22ae43a40b8f48b3b448443",
+  "review_key": "similar-code:review:v1:e809f208c35c70e683b5d70a839aa828c18471b0ca84040ae466cc5ea5ed0765",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The base configuration test's load reads exactly the environment a case gives; the XDG test's load lays that environment over a fixed set of outbox credentials so each case names only its HOME and XDG variables. Each file's cases need its own input."
+}

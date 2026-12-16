@@ -64,7 +64,12 @@ export const authorize = Effect.fn("WorkItem.authorize")(function* ({
   const digest = yield* Effect.fromResult(
     rulingDigest(
       "digest" in cmd
-        ? { ...context, ruling: "returnReason" in cmd ? "Reject" : "Accept", proposalDigest: cmd.digest }
+        ? {
+            ...context,
+            ruling: "returnReason" in cmd ? "Reject" : "Accept",
+            proposalId: cmd.proposalId,
+            proposalDigest: cmd.digest
+          }
         : { ...context, ruling: "Withdraw", item: cmd.item }
     )
   ).pipe(Effect.mapError(() => Refusal.NotSigned.make({})))

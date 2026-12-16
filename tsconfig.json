@@ -110,6 +110,15 @@
     { "path": "./packages/drivers/openai/tsconfig.test.json" },
     { "path": "./packages/knowledge/contract/tsconfig.test.json" },
     { "path": "./packages/knowledge/domain/tsconfig.test.json" },
-    { "path": "./packages/drivers/github-actions/tsconfig.test.json" }
+    { "path": "./packages/drivers/github-actions/tsconfig.test.json" },
+    { "path": "./packages/drivers/tesseract/tsconfig.test.json" },
+    { "path": "./packages/drivers/poppler/tsconfig.test.json" },
+    { "path": "./packages/drivers/pdf-tools/tsconfig.test.json" },
+    { "path": "./packages/drivers/ffmpeg/tsconfig.test.json" },
+    { "path": "./packages/drivers/m365/tsconfig.test.json" },
+    { "path": "./packages/drivers/m365-mcp/tsconfig.test.json" },
+    { "path": "./packages/drivers/hubspot/tsconfig.test.json" },
+    { "path": "./packages/drivers/box/tsconfig.test.json" },
+    { "path": "./packages/drivers/phoenix/tsconfig.test.json" }
   ]
 }

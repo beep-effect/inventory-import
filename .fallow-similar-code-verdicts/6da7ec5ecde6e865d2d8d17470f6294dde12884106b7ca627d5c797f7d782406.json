@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6da7ec5ecde6e865d2d8d17470f6294dde12884106b7ca627d5c797f7d782406",
+  "review_key": "similar-code:review:v1:6a682d82cd5cc5021edf1ae4227047710677c5fcd65bc142ff0c41093050bcb8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OutboxCheckDrafts.test draft builds a stored draft with categories and a folder; OutboxBasis.test message builds a received message whose sender and time may be absent. Fixtures for different tests."
+}

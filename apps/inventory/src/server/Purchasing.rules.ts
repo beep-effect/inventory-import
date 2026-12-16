@@ -16,22 +16,75 @@ const prefix = "/purchasing/"
 const service = "https://purchasing.internal"
 const sessionHeader = "X-Purchasing-Session"
 const principalHeader = "X-Purchasing-Principal"
-// Count every named occurrence before accepting a value. A malformed second cookie must not disappear.
-const sessionOf = (request: Request) => {
-  const cookies = A.flatMap(O.toArray(O.fromNullishOr(request.headers.get("cookie"))), (header) =>
-    A.flatMap(Str.split(header, ";"), (part) =>
-      Str.match(part, /^\s*__Secure-purchase=(.*)$/u).pipe(
-        O.flatMap((match) => A.get(match, 1)),
-        O.toArray
-      )
+
+/**
+ * A protected read keeps the saved exercise available to its original member.
+ *
+ * @category constants
+ */
+export const savedSampleSignIn = "Sign in again to open this saved sample."
+
+const isMember = (cookie: O.Option<string>) => O.exists(cookie, Str.startsWith("m."))
+
+// Count every occurrence, including malformed values beside a valid one.
+const exerciseCookie = (parts: ReadonlyArray<string>) => (name: RegExp) => {
+  const values = A.flatMap(parts, (part) =>
+    Str.match(part, name).pipe(
+      O.flatMap((match) => A.get(match, 1)),
+      O.toArray
     )
   )
-  const cookie = O.filter(A.head(cookies), (value) => /^[gm]\.[0-9a-f-]{36}\.[0-9a-f-]{36}$/u.test(value))
-  const invalid = A.length(cookies) > 1 || (O.isNone(cookie) && A.isReadonlyArrayNonEmpty(cookies))
-  return { cookie, invalid }
+  return { value: A.head(values), duplicate: A.length(values) > 1 }
 }
-const isMember = (cookie: O.Option<string>) => O.exists(cookie, Str.startsWith("m."))
+
+// The first UUID names the exercise. Only the service knows whether the second UUID authenticates it.
+const selectionOf = (cookie: O.Option<string>) =>
+  cookie.pipe(O.filter(Str.startsWith("m.")), O.match({ onSome: Str.slice(2, 38), onNone: () => "none" }))
+
+const sessionOf = (request: Request) => {
+  const read = exerciseCookie(A.flatMap(O.toArray(O.fromNullishOr(request.headers.get("cookie"))), Str.split(";")))
+  const primary = read(/^\s*__Secure-purchase=(.*)$/u)
+  const guest = read(/^\s*__Secure-purchase-guest=(.*)$/u)
+  const saved = O.filter(primary.value, (value) => /^[gm]\.[0-9a-f-]{36}\.[0-9a-f-]{36}$/u.test(value))
+  const choice = O.filter(guest.value, (value) =>
+    /^(?:none|[0-9a-f-]{36})\.g\.[0-9a-f-]{36}\.[0-9a-f-]{36}$/u.test(value)
+  )
+  const invalid =
+    primary.duplicate ||
+    guest.duplicate ||
+    O.isSome(primary.value) !== O.isSome(saved) ||
+    O.isSome(guest.value) !== O.isSome(choice)
+  const selection = selectionOf(saved)
+  const active = O.filter(choice, (value) => !isMember(saved) || Str.startsWith(value, selection + "."))
+  const cookie = O.match(active, {
+    onNone: () => saved,
+    onSome: (value) => O.some(Str.replace(value, /^[^.]+\./u, ""))
+  })
+  return { cookie, invalid, selection, usesGuest: O.isSome(active) }
+}
+
+/**
+ * A guest response can replace only the exercise that was selected when its request started.
+ * Keep it in a separate HttpOnly cookie so even a late response cannot overwrite a newer member
+ * credential. The selection stays on the website and never accompanies the guest service request.
+ *
+ * @category constructors
+ */
+export const purchasingResponse = (request: Request) => (response: Response) => {
+  const issued = O.fromNullishOr(response.headers.get("set-cookie"))
+  if (O.isNone(issued)) return response
+  const { selection, usesGuest } = sessionOf(request)
+  const opening = Str.startsWith(issued.value, "__Secure-purchase=g.")
+  const clearing = usesGuest && Str.startsWith(issued.value, "__Secure-purchase=;")
+  if (!opening && !clearing) return response
+  const replacement = opening ? "__Secure-purchase-guest=" + selection + "." : "__Secure-purchase-guest="
+  const scoped = new Response(response.body, response)
+  scoped.headers.set("Set-Cookie", Str.replace(issued.value, /^__Secure-purchase=/u, replacement))
+  return scoped
+}
 const api = (path: string) => Str.startsWith(path, prefix + "api/")
+const choosingGuest = (request: Request) =>
+  request.method === "POST" && new URL(request.url).pathname === prefix + "api/guest"
 
 /**
  * Data from a confirmed import always requires the member who opened that exercise.
@@ -39,7 +92,7 @@ const api = (path: string) => Str.startsWith(path, prefix + "api/")
  * @category predicates
  */
 export const needsPurchasingMember = (request: Request) =>
-  api(new URL(request.url).pathname) && isMember(sessionOf(request).cookie)
+  !choosingGuest(request) && api(new URL(request.url).pathname) && isMember(sessionOf(request).cookie)
 
 /**
  * The session lookup supplies both identifiers. Only their joint digest is bound to the session.
@@ -102,6 +155,17 @@ const writes = [
 ]
 const missing = () => deny(404)("Unknown purchasing page.")
 
+// A visitor can leave a saved exercise, but cannot turn its credentials into a guest read.
+// Only a successful response can select a separate fictional exercise.
+const fictionalExample = (request: Request) => {
+  if (!purchasingWrite(request) || request.headers.get("X-Purchasing-Client") !== "desk")
+    return deny(403)("Start the example from Purchasing.")
+  const { cookie, invalid } = sessionOf(request)
+  if (invalid) return deny(400)("Use a single exercise session.")
+  if (O.isSome(cookie) && !isMember(cookie)) return deny(409)("The exercise changed. Refresh the page to open it.")
+  return new Request(service + "/api/desk", { redirect: "manual", signal: request.signal })
+}
+
 interface Target {
   readonly request: Request
   readonly path: string
@@ -137,7 +201,7 @@ const sessionHeaders = Effect.fnUntraced(function* ({
   const headers = new Headers()
   if (O.isSome(cookie)) headers.set(sessionHeader, cookie.value)
   if (!isMember(cookie)) return headers
-  if (O.isNone(member)) return deny(401)("Sign in again to reopen this saved sample.")
+  if (O.isNone(member)) return deny(401)(savedSampleSignIn)
   const identity = yield* principal(member.value)
   headers.set(principalHeader, identity)
   return headers
@@ -176,6 +240,7 @@ export const purchasingRequest = Effect.fnUntraced(function* ({
 }): Effect.fn.Return<Request | Response, S.SchemaError, Digest.Digest> {
   const url = new URL(request.url)
   if (Str.isNonEmpty(url.search) || !Str.startsWith(url.pathname, prefix)) return missing()
+  if (choosingGuest(request)) return fictionalExample(request)
   const path = Str.slice(url.pathname, prefix.length - 1)
   const headers = api(url.pathname)
     ? yield* apiHeaders({ request, path, member: O.fromNullishOr(member) })

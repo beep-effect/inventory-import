@@ -457,8 +457,23 @@ const quotedStream = (streams: {
     O.orElse(() => O.filter(O.fromUndefinedOr(streams.stdout), hasText))
   )
 
-/** Whether a platform failure says the executable was not found. */
-const isNotFound = (error: PlatformError.PlatformError): boolean =>
+/**
+ * Whether a platform failure says the executable was not found.
+ *
+ * **Example** (Tell a missing executable from another failure)
+ *
+ * ```ts
+ * import * as PlatformError from "effect/PlatformError"
+ *
+ * import { isNotFound } from "@beep/commands/Run"
+ *
+ * isNotFound(PlatformError.systemError({ _tag: "NotFound", module: "ChildProcess", method: "spawn" }))
+ * // => true
+ * ```
+ *
+ * @category predicates
+ */
+export const isNotFound = (error: PlatformError.PlatformError): boolean =>
   Match.value(error.reason).pipe(
     Match.tag("NotFound", () => true),
     Match.orElse(() => false)

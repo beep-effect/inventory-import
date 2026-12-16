@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:04d4cec360dceab509e406439ef05cb30cd0e55bc375cd50eb150f3a36ecc9b6",
+  "review_key": "similar-code:review:v1:12428f6c43aca0a3c37622b654b39f1d569caa49ac5a173def7d51e5b4b8edfc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Server-side host access includes every model app location, even when the caller gives only its workspace. Loading table definitions requires a concrete Drizzle location. The two checks share drizzleInApp but deliberately use different exception lists."
+}

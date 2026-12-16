@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3d1aa85ef3b6ace0888ee64148ee0b06ab9ccbe5ab20ce1dcbf5b8e35290bf86",
+  "review_key": "similar-code:review:v1:20d62ebaa39381692f382708601bfab546bc6f6846c0c7dca5ff95308dce3b28",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The test world's recipients builds Graph recipients from addresses; storedRecipientAddresses reads the addresses back out of a stored draft's optional recipients, blank where one is missing. Inverse directions."
+}

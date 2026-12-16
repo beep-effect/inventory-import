@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e7172cd2896715ae87eac2ed19aa832465b39a0fbd2451db2085f5bbf21162c1",
+  "review_key": "similar-code:review:v1:8a452004ba6c17b6ed153b6c2c8540d44e87bab01afed335d1681a27f336663d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "markRowRun fills a horizontal run of the dilation output in one contiguous fill; markColumnRun marks a vertical run pixel by pixel down a column. The two axes of a separable dilation, with different memory layouts."
+}

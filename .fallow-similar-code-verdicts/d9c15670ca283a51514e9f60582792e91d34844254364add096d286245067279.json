@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d9c15670ca283a51514e9f60582792e91d34844254364add096d286245067279",
+  "review_key": "similar-code:review:v1:b60c10a7c942d871bf3327ddc5165dff4eb0b93ecc711f6b369f89395ee0d6bb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The CLI assembles and deduplicates the documentation model and resolves symbol links. The docs app consumes a module page and produces JSON-LD breadcrumbs and identifiers for a URL. Neither operation can substitute for the other."
+}

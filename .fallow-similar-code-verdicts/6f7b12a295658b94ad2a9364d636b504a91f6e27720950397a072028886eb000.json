@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6f7b12a295658b94ad2a9364d636b504a91f6e27720950397a072028886eb000",
+  "review_key": "similar-code:review:v1:0be2a491b2b30759e84d46e5056d40cfecf333e097d1b93e2e190026633fa615",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "signatureFor can omit the signature or sign a deliberately different proposal, digest or ruling. Its caller ruling builds the command using the requested values. The substitution test signs p1 while submitting the ruling for p2. Sharing the selection of those fields would make the signature and command agree and defeat that test."
+}

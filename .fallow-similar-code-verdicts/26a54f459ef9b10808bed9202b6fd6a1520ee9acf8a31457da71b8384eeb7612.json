@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:26a54f459ef9b10808bed9202b6fd6a1520ee9acf8a31457da71b8384eeb7612",
+  "review_key": "similar-code:review:v1:e324c1634e804193d6063a05296b6054c22fe3513acd2e82ea24a575aa2a7d21",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The live outbox test's resolvedSetting keeps a setting that is non-empty and not an unresolved 1Password reference; the census cache's folderVariable keeps a variable naming an absolute folder and treats a read failure as absent. Different filters for different settings, in unrelated packages."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6d3b75468bed3ee1e02756375c0d66bb3f7250abe1ff44be52a9e72bfa029b28",
+  "review_key": "similar-code:review:v1:467e3f4e3b016488907e346c2bbfa45b5bc105a8b52df4bae86929f98226596a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "resolveDictIn resolves a value to a PDF dictionary; textIn resolves a value to decoded text from a PDF string. Different object types read from the document."
+}

@@ -806,7 +806,9 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
       assertFailure(reply.ended, HookRefused.make({}))
       expect([reply.err, reply.out]).toEqual([["refused in child"], ""])
       const { lines } = yield* recordsIn(record)
-      expect(A.map(lines, (line) => [line.outcome, line.diagnostic])).toEqual([["Refused", O.none()]])
+      expect(A.map(lines, (line) => [line.outcome, line.diagnostic, line.hookDigest])).toEqual([
+        ["Refused", O.none(), O.none()]
+      ])
     }, Effect.scoped)
   )
 
@@ -831,6 +833,7 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
       assertSuccess(ran.ended, undefined)
       expect([ran.err, hintOf(ran.out), text]).toEqual([[], hazardNotice, expected])
       const said = yield* recordsIn(record)
+      expect(A.getSomes(A.map(said.lines, (line) => line.hookDigest))).toHaveLength(1)
       expect(A.map(said.lines, (line) => [line.outcome, line.fixEnd, line.ending, countsOf(line)])).toEqual([
         ["Passed", "Settled", O.some("ts"), [["hazards", 1, 0]]]
       ])

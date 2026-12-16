@@ -198,8 +198,11 @@ by convention here. The passkey is the one control an agent cannot produce ([D16
 
 The signing page asks for one WebAuthn assertion per ruling. Its challenge field carries the ruling digest:
 
-- for an accept or a reject, the digest of `{ organizationId, proposalDigest, head, ruling, commandId }`;
+- for an accept or a reject, the digest of `{ organizationId, proposalId, proposalDigest, head, ruling, commandId }`;
 - for a withdrawal, the digest of `{ organizationId, item, head, ruling, commandId }`.
+
+Two submissions of the same claim can share a proposal digest. Signing `proposalId` binds the reviewer’s choice
+to the submission whose provenance will appear in the publication.
 
 The proposal digest is the JCS (RFC 8785) form of the proposal's claim fields, with support and probes sorted by the
 profile itself, since JCS has no sets and keeps Unicode as it is ([astra-30]). Including `organizationId` prevents
@@ -216,7 +219,7 @@ sequenceDiagram
   participant K as Passkey verifier (packages/access)
   participant W as WorkItem instance
   B->>P: opens proposal, reviews digest at head
-  P->>P: ruling digest = digest(org, proposalDigest, head, Accept, commandId)
+  P->>P: ruling digest = digest(org, proposalId, proposalDigest, head, Accept, commandId)
   P->>B: passkey prompt
   B->>P: touch
   P->>R: assertion, proposalId, digest, head, commandId
@@ -307,7 +310,7 @@ Probe answers come from GitHub, git and the goal files. A probe is a read; it ne
 | Threat | Control | Test that proves it |
 | --- | --- | --- |
 | A session sends an accept under Benjamin's credential | `decide` checks `rulingDigest` and `CurrentActor`; `EveryRulingIsSigned`; host verifies passkey | goal 2: an accept without a valid assertion is refused |
-| A signed assertion is replayed for another proposal | ruling digest binds org, proposalDigest, head, ruling, commandId | goal 1: `NotSigned` on a mismatched or stale digest |
+| A signed assertion is replayed for another proposal | ruling digest binds org, proposalId, proposalDigest, head, ruling, commandId | goal 1: `NotSigned` on a mismatched or stale digest |
 | A proposal changes between review and accept | `DigestChanged` and `HeadMoved` | goal 1: `WorkItem.story.test.ts` |
 | A reused command id returns another principal's receipt | actor in every input; one instance per item | goal 1: resend with another `ruler` fails `CommandIdReused` |
 | An instruction rides in a published sentence | fields and a closed reason only; notes on the queue only | goal 1: a note's unique token is in no other read |

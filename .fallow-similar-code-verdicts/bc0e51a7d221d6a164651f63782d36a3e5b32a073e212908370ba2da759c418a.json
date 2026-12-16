@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bc0e51a7d221d6a164651f63782d36a3e5b32a073e212908370ba2da759c418a",
+  "review_key": "similar-code:review:v1:4c3b5498a47570f74efbbda6830571635e393b891b09ec663458d3496ca5b6ad",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "m365's makeRecordingTracer and the model app's recordInto both push each native span into a list; one owns its list, the other is handed it. Test helpers of unrelated packages, and the shared span-tests tracer records attributes, not spans."
+}

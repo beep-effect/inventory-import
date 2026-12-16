@@ -60,6 +60,7 @@ export class Command extends Domain.Command(
       Rejection.NothingToCorrect,
       Rejection.CorrectionMissing,
       Rejection.StartsTooEarly,
+      Rejection.StartsInTheFuture,
       Rejection.RefutesUnknownVersion,
       Rejection.NeedsProbe,
       Rejection.ProbeNotForThisBlocker,
@@ -185,6 +186,7 @@ export const decide = Effect.fn("WorkItem.SubmitProposal")(function* ({
   readonly now: DateTime.Utc
 }): Effect.fn.Return<ReadonlyArray<ProposalSubmitted.Event>, SubmissionFailure, CurrentActor> {
   yield* checkSubmission({ state, cmd })
+  if (DateTime.isGreaterThan(cmd.validFrom, now)) return yield* Rejection.StartsInTheFuture.make({})
   const current = yield* checkCorrection({ state, cmd })
   yield* checkProbes({ cmd, current })
   const who = cmd.proposer

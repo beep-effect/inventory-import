@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b7d7d08a00ae40adf3a039a3fa32b688fcadb9057591c3f4083b42268607c336",
+  "review_key": "similar-code:review:v1:1309635c0b74d271981a2028a93e8863f196137ddf08b0176fc294179adc31f8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "git's handleOf builds a process from a chosen exit code, streams and kill effect; pdf-tools' handleWith is a fixed exit-0 process over one stdout stream. Two packages' test doubles with different inputs."
+}
