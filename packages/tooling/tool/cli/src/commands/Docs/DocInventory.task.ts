@@ -398,7 +398,7 @@ export const reviewInventory = Effect.fn("Docs.reviewInventory")(function* (aske
   {
     readonly report: ReturnType<typeof reportOf> & Pick<Population, "excluded">
     readonly selected: Population["selected"]
-    readonly imports: Readonly<Record<string, ReadonlyArray<string>>>
+    readonly imports: R.ReadonlyRecord<string, ReadonlyArray<string>>
   },
   RepoError,
   Repo | DocExtractor
@@ -413,8 +413,9 @@ export const reviewInventory = Effect.fn("Docs.reviewInventory")(function* (aske
     })
   ]
   if (A.isReadonlyArrayNonEmpty(problems)) return yield* refuse("link-inventory")(A.join(problems, "\n"))
-  const imports = R.fromEntries(
-    A.flatMap(batches, (batch) => A.map(batch.files, (entry) => [entry.file, entry.imports] as const))
+  const imports = R.fromIterableWith(
+    A.flatMap(batches, (batch) => batch.files),
+    (entry) => [entry.file, entry.imports]
   )
   return { report: { ...report, excluded }, selected, imports }
 })

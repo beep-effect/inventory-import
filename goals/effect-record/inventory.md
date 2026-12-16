@@ -50,6 +50,9 @@ The [rescan ledger](rescan.tsv) and [integration proof](history/2026-12-15-resca
 add REC-4568 through REC-4619. The three rows for REC-1533, REC-1839 and
 REC-2366 supersede their original review decisions. Count each lead once.
 
+The [merge rescan](history/2026-12-16-merge.md) adds REC-4620 through REC-4624
+to the same ledger for the documentation review commands.
+
 Keep the baseline ID across moves. Assign new IDs outside the original range
 after checking for an existing lead. Track reviews through resolution. Record a
 migration, evidence of prior resolution, or a justified exclusion for each lead.
