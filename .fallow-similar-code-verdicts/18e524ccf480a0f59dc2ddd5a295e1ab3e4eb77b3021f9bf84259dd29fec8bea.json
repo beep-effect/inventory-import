@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:18e524ccf480a0f59dc2ddd5a295e1ab3e4eb77b3021f9bf84259dd29fec8bea",
+  "review_key": "similar-code:review:v1:c9d4f7d6c4355ed467ca17c5cd43ab069645ca9a86e33270938f848ef7680654",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "BlobStore.test answering hands its handler a Sent record with the request body read as bytes and converts the web Response it returns; twirp.coverage answering hands the request to a function that already builds the HttpClientResponse. The first serves the S3 suite's body and signature checks, the second the Twirp status and malformed-body cases."
+}

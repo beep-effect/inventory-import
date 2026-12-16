@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7c91e21a41101e5f52f967e8f0f5dbde4ec21a8b69964598532bd6e12161573b",
+  "review_key": "similar-code:review:v1:069df92f9c289068ca5b57172382d3493714fc86d682a2160eb2d11bc3a5f218",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ActionCache.coverage fixture seeds /work with files, fakes tar with a configurable exit code and a stderr complaint, and uses a transfer that always succeeds; Artifact.coverage fixture optionally mutates an empty memory filesystem, fakes zip by writing the archive, and uses a transfer that can fail and that downloads by writing archive bytes. Each builds its own service's runner for its own failure cases."
+}

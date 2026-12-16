@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c52c86c1828ad2ed050d49118295e47bf57d9786ede0bc980a48aba629416808",
+  "review_key": "similar-code:review:v1:385e5b8526360abf7ffde90da8e2fae506d9227857c9e088ff2eb98adb8fa95d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Tika's clientFor takes an effectful responder that answers a web Response or fails, and converts it with fromWeb; twirp.coverage answering takes a pure function that already builds the HttpClientResponse and never fails. Different handler contracts in two packages' tests."
+}

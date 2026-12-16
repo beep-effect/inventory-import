@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b428d93618753c0071f12384fe4bc0ede74fefb2276d6bb2667e3f7907ac3de0",
+  "review_key": "similar-code:review:v1:6b68f8d7f9fd58d521c6c5f26ee3b76563ae93a6c80dde3337975f6abb85ff42",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "markdown's roundTrips also asserts the decoded value is equivalent to the original before checking the re-encode; github-actions' roundTripsInWireForm checks only the re-encode, because its Defect payloads lose stacks and non-JSON values in the wire form. Different assertions in two packages that share no test support."
+}
