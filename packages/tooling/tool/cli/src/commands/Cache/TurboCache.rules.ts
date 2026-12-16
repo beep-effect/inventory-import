@@ -263,7 +263,7 @@ export const unreadWhy: (reading: TokenReading) => string = TokenReading.match({
  * The rules, in order, are the module's. A plan that writes the remote cache is never off the pins: off them the
  * runner's mode reads only (`local:rw,remote:r`), and a caller's mode that writes is given no credentials.
  *
- * @category programs
+ * @category constructors
  */
 export const cachePlanOf = (inputs: CacheInputs): CachePlan => {
   const { environment, args } = inputs
@@ -320,7 +320,7 @@ export const versionOf = (text: string): O.Option<string> =>
 /**
  * Node's pin in a `.tool-versions` file: the version on its `node` (or `nodejs`) line.
  *
- * @category converting
+ * @category getters
  */
 export const nodePinOf = (toolVersions: string): O.Option<string> =>
   A.findFirst(Str.split("\n")(toolVersions), (line) => {

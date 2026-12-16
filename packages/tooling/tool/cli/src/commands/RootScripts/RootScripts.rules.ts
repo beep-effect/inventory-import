@@ -56,7 +56,7 @@ const byItsName = (script: RemovedScript): readonly [string, RemovedScript] => [
  *
  * **Details**
  *
- * `options.text` — The text.
+ * `options.text` — The text that may mention removed scripts, such as `bun run docs:check`.
  *
  * `options.removed` — The scripts that go.
  *
@@ -73,7 +73,7 @@ const byItsName = (script: RemovedScript): readonly [string, RemovedScript] => [
  * // => "bun run beep docs check and bun run docs:checked"
  * ```
  *
- * @category getters
+ * @category converting
  */
 export const rewriteMentions = (options: {
   readonly text: string

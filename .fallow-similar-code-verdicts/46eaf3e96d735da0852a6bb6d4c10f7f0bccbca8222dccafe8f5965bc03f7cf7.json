@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:46eaf3e96d735da0852a6bb6d4c10f7f0bccbca8222dccafe8f5965bc03f7cf7",
+  "review_key": "similar-code:review:v1:f6f9551893ca562f5ae345b89306b8b719b7da450934f2794881447546bde5b0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The agent fixture encodes a finished command with fixed output and status. Git accepts live streams and caller-defined running and kill behavior."
+}

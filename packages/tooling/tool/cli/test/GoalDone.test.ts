@@ -25,7 +25,7 @@ import { goalsDone } from "../src/commands/Goals/GoalDone.task.ts"
 import { GitHub } from "../src/commands/Pr/GitHub.service.ts"
 import { OpenPullRequest } from "../src/commands/Pr/Sources.schema.ts"
 import { GitHubFixture, githubFixtureLayer } from "./support/pr.ts"
-import { inTree, printed, repoRunLayer } from "./support/tree.ts"
+import { inTree, json, printed, repoRunLayer } from "./support/tree.ts"
 
 const spec = (status: string) => (acceptance: ReadonlyArray<string>) =>
   A.join(
@@ -169,9 +169,26 @@ const gitOf = (fetch: number) =>
     const answer = (said: { readonly code: number; readonly stdout: string; readonly stderr: string }) =>
       Effect.succeed(toolAnswer({ ...said, bytes: new TextEncoder().encode(said.stdout) }))
     if (args[0] === "fetch") return answer({ code: fetch, stdout: "", stderr: "fatal: unable to access the remote" })
-    if (args[1] === "origin/main:goals/forms/SPEC.md")
+    const main = "0123456789012345678901234567890123456789"
+    if (args[0] === "rev-parse") return answer({ code: 0, stdout: main, stderr: "" })
+    if (args[1] === `${main}:verification/criteria.json`)
+      return answer({
+        code: 0,
+        stdout: json([
+          {
+            slug: "another",
+            id: "another",
+            acceptance: "Works",
+            folder: "packages/domain",
+            test: "test.ts",
+            title: "works"
+          }
+        ]),
+        stderr: ""
+      })
+    if (args[1] === `${main}:goals/forms/SPEC.md`)
       return answer({ code: 0, stdout: spec("done")(["- [x] Ships"]), stderr: "" })
-    if (args[1] === "origin/main:goals/forms/PLAN.md") return answer({ code: 0, stdout: plan(["done"]), stderr: "" })
+    if (args[1] === `${main}:goals/forms/PLAN.md`) return answer({ code: 0, stdout: plan(["done"]), stderr: "" })
     return answer({ code: 128, stdout: "", stderr: "fatal: path does not exist" })
   })
 

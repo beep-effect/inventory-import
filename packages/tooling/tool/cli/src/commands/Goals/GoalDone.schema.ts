@@ -75,6 +75,7 @@ export const GoalDoneFinding = S.TaggedUnion({
     title: S.String.pipe(S.annotateKey({ description: "Its title" })),
     url: S.String.pipe(S.annotateKey({ description: "Its address" }))
   },
+  EvidenceInvalid: { said: saidKey },
   GitHubUnreachable: { said: saidKey },
   Complete: {},
   NotComplete: {}
@@ -101,6 +102,7 @@ export declare namespace GoalDoneFinding {
     | { readonly _tag: "NoPlan" }
     | { readonly _tag: "StepOpen"; readonly line: number; readonly step: string; readonly status: string }
     | { readonly _tag: "OpenPullRequest"; readonly number: number; readonly title: string; readonly url: string }
+    | { readonly _tag: "EvidenceInvalid"; readonly said: string }
     | { readonly _tag: "GitHubUnreachable"; readonly said: string }
     | { readonly _tag: "Complete" }
     | { readonly _tag: "NotComplete" }

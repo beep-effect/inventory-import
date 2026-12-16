@@ -327,7 +327,7 @@ const advancesRefusals = (input: {
  * trailer beside the classes its paths give it, and its `Advances` trailer beside the goals and their plans. None
  * when the commit passes.
  *
- * @category predicates
+ * @category getters
  */
 export const refusalsOf = (input: {
   readonly commit: MessagedCommit

@@ -62,6 +62,7 @@ Judged: Benjamin, as he approves each trait (TR-5)
 | [`match-async-results`](../../.agents/traits/match-async-results.md) | a chain of guards or `if` statements over two or more states of one `AsyncResult`, where `AsyncResult.match` names them all | — |
 | [`let-typed-failures-carry-exit-codes`](../../.agents/traits/let-typed-failures-carry-exit-codes.md) | whether a custom exit-code mapping needs the whole Effect exit | — |
 | [`decode-the-active-form-submission`](../../.agents/traits/decode-the-active-form-submission.md) | whether a managed form or an active native step owns the action’s complete payload | — |
+| [`compose-effect-reactivity-primitives`](../../.agents/traits/compose-effect-reactivity-primitives.md) | whether installed Effect primitives preserve the timing, cancellation and rollback behavior of custom atom coordination | — |
 | [`compose-installed-ui-primitives`](../../.agents/traits/compose-installed-ui-primitives.md) | whether a feature reimplements an installed UI control or display component | — |
 
 Rung 2 (reuse the schema `effect/Schema` ships) is not a trait: a classifier matches what the trait shows it and does

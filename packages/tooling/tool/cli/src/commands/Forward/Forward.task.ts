@@ -27,7 +27,8 @@ type ForwardCall = { readonly cli: Forwarded; readonly args: ReadonlyArray<strin
  *
  * **Details**
  *
- * Forwarding `db reset` runs those arguments through the inventory app’s CLI in its workspace.
+ * Forwarding to `map` runs its entry from the repository root. Every other CLI runs in its own folder: forwarding
+ * `db reset` runs those arguments through the inventory app’s CLI in its workspace.
  *
  * @category programs
  */

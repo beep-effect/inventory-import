@@ -162,7 +162,7 @@ class TsConfig extends S.Opaque<TsConfig, { readonly brand: unique symbol }>()(
  *
  * **Details**
  *
- * A rule of report 14 section 6.7 that refuses a place.
+ * The rules a finding can name are 1, 1b, 3, 4, 5, 6 and 7; `ruleWords` gives each the number a finding line prints.
  *
  * @category models
  */
@@ -198,7 +198,8 @@ export declare namespace OntologyRule {
  *
  * **Details**
  *
- * What `laws ontology-terms` finds: nothing, or a refusal and each place a rule refuses.
+ * What `laws ontology-terms` finds: nothing; a refusal and each place a rule refuses; that git could not list the
+ * files, so none was checked; and a file the law stopped in, with why.
  *
  * @category models
  */

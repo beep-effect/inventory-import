@@ -129,7 +129,7 @@ const wireSlice = (encoded: string): O.Option<SchemaIndexSlice> =>
  * Returns the slice that lists it.
  *
  *
- * @category formatting
+ * @category getters
  */
 export const sliceOfEntry = (entry: SchemaIndexEntry): O.Option<SchemaIndexSlice> =>
   SchemaIndexEntry.match(entry, {

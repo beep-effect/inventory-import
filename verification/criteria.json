@@ -1,0 +1,23 @@
+[
+  {
+    "slug": "workflow-table",
+    "id": "workflow-action-journal",
+    "acceptance": "On the engine's test layer, a workflow whose action fails once and succeeds on resume runs that action's effect once: the activity's result is journaled, not run twice. The test names what it found if not.",
+    "folder": "packages/foundation/modeling/workflow",
+    "test": "packages/foundation/modeling/workflow/test/EngineRunner.test.ts",
+    "title": "journals a failed action: resume replays the stored exit, the effect runs once, and the run does not succeed"
+  },
+  {
+    "slug": "take-back-agreement",
+    "id": "take-back-split",
+    "acceptance": "A slow test cuts the take-back's request off between the model's write and D1's and reads both stores; it is seen failing on the code before this goal and passing after.",
+    "folder": "packages/catalog/domain",
+    "test": "apps/inventory/test/server/TakeBackCutOff.slow.test.ts",
+    "title": "the read keeps the edited item, names it, and logs it by SKU",
+    "manual": {
+      "observer": "Codex, 2026-12-15",
+      "scope": "Read the original edited-item failure at c20799c501f1a32a18c49ea8695c5e60daeab419. D1 still held 155 items after recovery. The test expected one.",
+      "reference": "https://github.com/beep-effect/inventory-import/actions/runs/48668151513/job/149587118702"
+    }
+  }
+]

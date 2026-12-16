@@ -73,7 +73,7 @@ export const orDieRead: ReadonlyArray<string> = ["apps/", "packages/", "scratchp
  *
  * **Details**
  *
- * What `laws unchecked` finds: nothing; a refusal and each place; a listed file whose number moved; what the ledger
+ * What `laws or-die` finds: nothing; a refusal and each place; a listed file whose number moved; what the ledger
  * says; and a file it could not read.
  *
  * @category models

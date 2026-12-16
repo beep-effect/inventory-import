@@ -244,7 +244,9 @@ const madeAndChecked = Effect.fnUntraced(function* (): Effect.fn.Return<Readonly
   yield* Effect.forEach(
     copied,
     Effect.fnUntraced(function* (file): Effect.fn.Return<void, RepoError> {
-      const text = yield* repo.text(repo.join(here, file))
+      const source = yield* repo.text(repo.join(here, file))
+      // This temporary repository has no CLI sources. Load the same plugin as the real checkout.
+      const text = file === ".oxlintrc.atoms.jsonc" ? Str.replace(source, '"./packages/', `"${here}packages/`) : source
       yield* repo.write(repo.join(repo.root, file), file === assertionLists ? withoutListedFiles(text) : text)
     }),
     { concurrency: 1, discard: true }

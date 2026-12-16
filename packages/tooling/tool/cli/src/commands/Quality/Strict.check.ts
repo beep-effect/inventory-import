@@ -48,7 +48,7 @@ import { Seconds, stopwatch } from "../../internal/time.ts"
  *
  * **Details**
  *
- * One finding of the type-checker's Effect diagnostics.
+ * The file path is absolute, and the line and column count from 1. `Finding.equivalence` compares two findings field by field.
  *
  * @category models
  */

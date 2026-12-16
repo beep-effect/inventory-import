@@ -179,7 +179,7 @@ export declare namespace DecisionId {
  *
  * **Details**
  *
- * The distinct whole decisions named by a confirmation.
+ * The array is never empty and names no decision twice.
  *
  * @category models
  */
@@ -1309,7 +1309,8 @@ const comparedWithMain = {
  * **Details**
  *
  * What the freeze finds of a decision `main` holds as answered (or superseded): its body changed, a value of its
- * frontmatter changed or its frontmatter no longer read, the file gone; or why nothing was compared; or every such
+ * frontmatter changed or its frontmatter no longer read, a confirmation or a choice field added, the file gone; or why
+ * nothing was compared; or every such
  * decision held.
  *
  * @category models

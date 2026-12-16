@@ -79,7 +79,7 @@ import { versionSyncPlan } from "../VersionSync/VersionSync.task.ts"
  * // => "bun run beep vendor alchemy repin main"
  * ```
  *
- * @category getters
+ * @category converting
  */
 export const heldBecause = (label: string): { readonly reason: string; readonly move: O.Option<string> } => {
   const parts = Str.split(" To move: ")(label)
@@ -250,7 +250,7 @@ const DependencyVersion = VersionText.pipe(
 /**
  * Dependency version codecs for comparable parts and the text accepted in manifests.
  *
- * @category getters
+ * @category constants
  */
 export const dependencyVersion = { parts: Version, fromString: DependencyVersion }
 
@@ -371,7 +371,8 @@ const count = S.Int.pipe(S.annotateKey({ description: "In how many package.json 
  *
  * **Details**
  *
- * What `deps update` says about a dependency: it moves, it is held, it cannot be compared, or its family cannot
+ * What `deps update` says: a summary of the run; a dependency that moves, is held, or cannot be compared; patches that
+ * stop the run; whether the install ran or failed; a line version-sync printed; or a family that cannot
  * move together.
  *
  * @category models
@@ -901,7 +902,7 @@ const Judgement = Data.taggedEnum<Judgement>()
 /**
  * What moves and what does not, from the files' text, the held list and the registry's answers.
  *
- * @category getters
+ * @category constructors
  */
 export const depsPlan = (request: Parameters<typeof DepsInput.make>[0]): DepsPlan => {
   const input = DepsInput.make(request)
@@ -1104,8 +1105,8 @@ export const bun: PackageManager = {
 }
 
 /**
- * `deps update`: reads every package.json and the held list, asks the registry, and in `write` mode rewrites the
- * versions, installs, and brings the places that repeat a version along.
+ * `deps update`: reads every package.json and the held list, asks the registry, and in `"Write"` mode rewrites the
+ * versions, brings the places that repeat a version along, then installs once; a failed install puts every file back.
  *
  * @category programs
  */

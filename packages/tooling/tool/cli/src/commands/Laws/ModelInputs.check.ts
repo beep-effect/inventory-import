@@ -109,7 +109,8 @@ const reached = {
  * **Details**
  *
  * What `laws model-inputs` finds: every file a model reaches in the inputs of each task that reads it, or each one that
- * is not (missing, or taken out by a `!` glob), and each relative import that names no file.
+ * is not (missing, taken out by a `!` glob, or outside the package of a task that names no inputs), each relative
+ * import that names no file, and each path a mutants file names that is no file of its package.
  *
  * @category models
  */

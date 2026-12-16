@@ -63,8 +63,10 @@ const fail = (message: string): Line => err(`misused-spread:check FAIL  ${messag
  *
  * **Details**
  *
- * The decoded value of `MisusedSpreadFinding`.
- * The encoded value of `MisusedSpreadFinding`, written out, and each of its cases.
+ * `Clean` when no spread loses what it copies, `Refused` ahead of the findings, and `At` for each spread that does,
+ * with its place and what oxlint says it loses.
+ * The typed-rule cases come with them, among them `Loosened` when the profile is not the one rule alone and
+ * `Silenced` when a comment turns the rule off.
  *
  * @category models
  */

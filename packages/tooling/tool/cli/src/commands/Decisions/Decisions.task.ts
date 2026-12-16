@@ -163,7 +163,7 @@ const reportsDelegation = (text: string): boolean => {
 }
 
 /**
- * Print delegated answers with the decisions that confirm them, including confirmations outside the requested packets.
+ * Return report lines of delegated answers with the decisions that confirm them, including confirmations outside the requested packets.
  *
  * @category programs
  */

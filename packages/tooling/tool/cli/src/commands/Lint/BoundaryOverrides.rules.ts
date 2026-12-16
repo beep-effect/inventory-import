@@ -185,7 +185,7 @@ export const snapshotChanged = (input: {
 /**
  * Encodes one JSON-RPC payload as an LSP `Content-Length`-framed UTF-8 byte buffer.
  *
- * @category formatting
+ * @category converting
  */
 export const encodeLspMessage = (payload: unknown): Uint8Array => {
   const jsonText = O.getOrElse(UnknownValue.FromJson.encodeUnknownOption(payload), () => "{}")
@@ -264,7 +264,7 @@ export const extractLspFrames = (
 /**
  * Extracts the decoded JSON payload of an LSP frame, returning `None` for malformed headers or JSON.
  *
- * @category getters
+ * @category converting
  */
 export const decodeLspFrameJson = (frame: Uint8Array): O.Option<unknown> => {
   const boundary = findHeaderBoundary(frame)

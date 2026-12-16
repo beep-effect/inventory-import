@@ -28,7 +28,7 @@ import type { SourceFile } from "./internal/identityPackage.ts"
 import { readPackage } from "./internal/identityPackage.ts"
 
 /**
- * Checks declarations across every owned workspace and counts how they are named.
+ * Checks declarations across every owned workspace and reports identity rule findings. With the write or tests flag it rewrites fixable sources and formats the edited files; with the census flag it counts how declarations are named instead.
  *
  * @category programs
  */

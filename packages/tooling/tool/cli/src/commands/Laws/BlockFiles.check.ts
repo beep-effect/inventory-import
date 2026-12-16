@@ -1677,7 +1677,8 @@ export const heldToLedger: {
 )
 
 /**
- * Reads every file of the domain and contract packages and holds each block to its file's ending.
+ * Reads the source files of every package that has a layer, and the tests of the domain and web packages, and holds
+ * their endings, blocks, state imports and exports to the ledger.
  *
  * @category programs
  */

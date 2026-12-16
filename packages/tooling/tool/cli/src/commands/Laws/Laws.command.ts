@@ -1338,7 +1338,7 @@ export const refCallbacksCommand = Command.make("ref-callbacks", {}, () =>
 )
 
 /**
- * `laws registry-order`: the root's scripts and turbo.json's tasks are in name order.
+ * `laws registry-order`: the scripts and turbo.json tasks of the root and of the tooling package are each in name order.
  *
  * @category programs
  */

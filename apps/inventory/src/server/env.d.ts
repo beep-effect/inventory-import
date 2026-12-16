@@ -38,6 +38,8 @@ interface Env {
    * `bun run beep infra dev` and deployed. Under standalone Vite the binding is absent and the models run in memory.
    */
   readonly MODEL?: Fetcher
+  /** Isolated one-hour exercises. Only the website can address this Worker. */
+  readonly PURCHASING?: Fetcher
   readonly AI_MODEL: string
   readonly AI_FALLBACK_MODELS?: string
   readonly AI_ENABLED?: string

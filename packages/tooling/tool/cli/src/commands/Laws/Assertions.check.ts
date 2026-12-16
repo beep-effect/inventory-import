@@ -272,7 +272,7 @@ export type UnsafeCall = Data.TaggedEnum<{
  * One use of the unsafe helper: a direct call with a nonempty string-literal reason, or an indirect use (an alias, a
  * value handed on, a re-export, a reason that is not a literal) that names no reason the ledger can count.
  *
- * @category models
+ * @category constructors
  */
 export const UnsafeCall = Data.taggedEnum<UnsafeCall>()
 const indirectCall: UnsafeCall = UnsafeCall.Indirect()
@@ -661,7 +661,7 @@ export const holdsAssertion = (input: { readonly file: string; readonly source: 
 /**
  * How many type assertions `source` holds: `x as T` with any type but `const`, and `<T>x`.
  *
- * **Example** (How many type assertions source holds: x as T with any type but const, and <T>x)
+ * **Example** (Counting two nested `as` assertions)
  *
  * ```ts
  * import { countAssertions } from "./Assertions.check.ts"

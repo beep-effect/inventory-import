@@ -101,8 +101,7 @@ const silences = silencedBy(new RegExp(`(?:^|/)(?:${A.join(A.map(typedLintRules,
  *
  * **Details**
  *
- * The decoded value of `TypedLintFinding`.
- * The encoded value of `TypedLintFinding`, written out, and each of its cases.
+ * What `laws typed-lint` finds: nothing, or a refusal and each site a typed rule finds; and what keeps it from being sure.
  *
  * @category models
  */
@@ -325,7 +324,7 @@ export declare namespace TypedLintFinding {
 const fail = (message: string): Line => err(`typed-lint:check FAIL  ${message}`)
 
 /**
- * Reads every code file git would commit, from the repository's root.
+ * Runs the typed lint rules over the code files git would commit, leaving out `.agents/` and the one file that is not read for one rule.
  *
  * @category programs
  */

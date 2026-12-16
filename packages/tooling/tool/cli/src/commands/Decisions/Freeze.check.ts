@@ -268,7 +268,9 @@ const confirmationAdded = (input: {
     : []
 
 /**
- * One decision as `main` holds it against the decision now: nothing when `main` does not hold it as answered;
+ * One decision as `main` holds it against the decision now: nothing when main's frontmatter cannot be read. A confirmation added
+ * is found wherever both read, and a choice field added where `main` holds the decision as answered. Where `main` does
+ * not hold it, nothing else is found; where the branch's frontmatter no longer reads, only that it is lost;
  * otherwise each value of main's frontmatter that the branch changed beyond the marks, and the first line of the body
  * that differs beyond a link's destination.
  *
