@@ -133,3 +133,10 @@ A later reading superseded the partial batch for `AccessState.memory.ts`. The la
 batches for `MemberRowStore.memory.ts` (23 items) and `AccessAdmin.api.ts` (two items)
 each have one reader. Resume the full inventory so that changed sources and destinations
 receive fresh pairs. Historical counts cannot establish coverage of the final revision.
+
+## Access verification
+
+[The companion law](../../doc-link-law/SPEC.md) has met its acceptance criteria.
+[PR #2064](https://github.com/beep-effect/inventory-import/pull/2064) follows up on the merged pilot.
+Before starting step 3, reconcile the final inventory with both readers' verdicts on every item,
+including decisions to leave documentation unchanged.
