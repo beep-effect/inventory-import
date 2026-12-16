@@ -371,6 +371,8 @@ const seedOutputs = (input: {
 export const inventory = Effect.gen(function* () {
   const plan = yield* InfraStage
   const staging = StagePlan.guards.Staging(plan)
+  // Staging and production keep their database and the models' Durable Object classes: neither is deleted by a deploy.
+  const keepsStorage = staging || StagePlan.guards.Production(plan)
   const path = yield* Path.Path
   const app = path.resolve(import.meta.dirname, "../../../apps/inventory")
 
@@ -381,7 +383,7 @@ export const inventory = Effect.gen(function* () {
   const database = yield* Cloudflare.D1.Database("Database", {
     migrations: path.join(app, "migrations"),
     importFiles: A.map(plan.seeds, (seed) => path.join(app, "seeds", `${seed}.sql`))
-  }).pipe(Alchemy.RemovalPolicy.protect(staging))
+  }).pipe(Alchemy.RemovalPolicy.protect(keepsStorage))
 
   const signInSecret = yield* workerSignInSecret
   // Minted once and kept in Alchemy's state, like the sign-in secret: the key the model Worker signs its receipts with.
@@ -489,7 +491,7 @@ export const inventory = Effect.gen(function* () {
   })
   const models = yield* ModelWorker.pipe(
     // The Worker provider also uses this policy to refuse in-place deletion of a Durable Object class.
-    Alchemy.RemovalPolicy.protect(staging),
+    Alchemy.RemovalPolicy.protect(keepsStorage),
     Effect.provideService(ModelWorkerName, named("model")),
     Effect.provideService(
       ModelWorkerEnv,
