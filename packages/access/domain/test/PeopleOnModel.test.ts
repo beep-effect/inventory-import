@@ -19,7 +19,6 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -225,13 +224,13 @@ describe("people on the access model", () => {
         expect(answer.reason).toBe("Sam Okafor was added. The list will show the change in a moment.")
         expect(answer.reason).toBe(addedBeforeTheList(sam))
         expect(answer.person.userId).toEqual(O.some(command.userId))
-        const wire = yield* S.encodeEffect(ListBehind)(answer)
+        const wire = yield* ListBehind.encodeEffect(answer)
         expect(wire.person.userId).toBe(command.userId)
         expect(wire.commits).toEqual(Query.receiptsOf(committed))
         const legacyWire: ListBehind.Encoded = Struct.assign(Struct.omit(wire, ["commits"]), {
           person: Struct.omit(wire.person, ["userId"])
         })
-        const legacy = yield* S.decodeEffect(ListBehind)(legacyWire)
+        const legacy = yield* ListBehind.decodeEffect(legacyWire)
         expect(legacy.commits).toEqual(O.none())
         expect(legacy.person.userId).toEqual(O.none())
         expect([answer.person.memberId, answer.person.name, answer.person.role]).toEqual([
