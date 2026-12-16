@@ -26,7 +26,6 @@ import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPe
 import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AuthRefusalCode } from "@inventory/access-contract/Session/values/AuthRefusalCode.value"
-import { AlreadyFounded } from "@inventory/access-domain/People/commands/FoundOrganization.command"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
 import { readSeedDeployment } from "../src/commands/Seeds/Seed.command.ts"
@@ -108,10 +107,8 @@ const success = (person: Person.Encoded) =>
     Effect.orDie
   )
 /** Encode the refusal a rerun receives when the organization is already founded. */
-const conflict = S.encodeEffect(AlreadyFounded)(AlreadyFounded.make({})).pipe(
-  Effect.map((body) => Response.json(body, { status: 409 })),
-  Effect.orDie
-)
+// The wire body as the site sends it: a fresh answer each time, since a response is read once.
+const conflict = Effect.sync(() => Response.json({ _tag: "AlreadyFounded" }, { status: 409 }))
 /** Encode an add refusal that asks the CLI to confirm the listed member. */
 const alreadyMember = S.encodeEffect(AddPersonOutcome)(
   Result.fail(
@@ -253,7 +250,7 @@ const addMarcus = add({
 
 const listBehind = Person.decodeEffect(tom).pipe(
   Effect.map((person) => ListBehind.make({ person, reason: "Tom was added. The list will catch up." })),
-  Effect.flatMap(S.encodeEffect(ListBehind)),
+  Effect.flatMap(ListBehind.encodeEffect),
   Effect.map((body) => Response.json(body, { status: 202 })),
   Effect.orDie
 )
