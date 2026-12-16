@@ -211,21 +211,18 @@ type TopologyFixture = {
   readonly versionBindings: ReadonlyArray<unknown>
 }
 
-const repeatedRead = <A>(value: A): TopologyRead<A> => ({
-  initial: value,
-  later: value,
-  firstAfterPut: value,
-  laggingReads: 1,
-  afterPut: value,
-  terminal: value
-})
-
+/** What each read answers: `before` until the upload, `after` from the first read after it. */
 const afterUploadRead = <A>({ before, after }: { readonly before: A; readonly after: A }): TopologyRead<A> => ({
-  ...repeatedRead(before),
+  initial: before,
+  later: before,
   firstAfterPut: after,
+  laggingReads: 1,
   afterPut: after,
   terminal: after
 })
+
+/** The same answer to every read. */
+const repeatedRead = <A>(value: A): TopologyRead<A> => afterUploadRead({ before: value, after: value })
 
 const topologyPut = `PUT ${scriptPath}/${workerName}`
 const topologyDeployments = `GET ${scriptPath}/${workerName}/deployments`
