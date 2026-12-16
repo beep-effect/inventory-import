@@ -110,8 +110,9 @@ const checkCorrection = Effect.fn("WorkItem.checkCorrection")(function* ({
   const current = currentClaim(state.versions)
   const change = cmd.correction.value
   if (Correction.guards.Changed(change)) {
-    if (startsTooEarly(current, cmd.validFrom)) return yield* Rejection.StartsTooEarly.make({})
-  } else if (!canRefute(state.versions, change.refutes)) return yield* Rejection.RefutesUnknownVersion.make({})
+    if (startsTooEarly({ current, start: cmd.validFrom })) return yield* Rejection.StartsTooEarly.make({})
+  } else if (!canRefute({ versions: state.versions, revision: change.refutes }))
+    return yield* Rejection.RefutesUnknownVersion.make({})
   return current
 })
 
@@ -130,7 +131,7 @@ const checkProbes = Effect.fn("WorkItem.checkProbes")(function* ({
   if (
     cmd.state === BlockerState.Enum.Cleared &&
     A.isReadonlyArrayNonEmpty(cmd.probes) &&
-    !A.some(cmd.probes, (p) => targetsBlocker(current, p.probe))
+    !A.some(cmd.probes, (p) => targetsBlocker({ current, probe: p.probe }))
   )
     return yield* Rejection.ProbeNotForThisBlocker.make({})
   if (A.some(cmd.probes, (p) => p.answer !== "Holds")) return yield* Rejection.ProbeDoesNotHold.make({})
@@ -161,15 +162,28 @@ const challengesClaim = (cmd: Command) => (who: Proposer.Recheck) => (v: Publish
  *
  * @category predicates
  */
-export const challengesCurrent = (current: CurrentClaim, cmd: Command, who: Proposer.Recheck) =>
-  O.exists(current, challengesClaim(cmd)(who))
+export const challengesCurrent = ({
+  current,
+  cmd,
+  who
+}: {
+  readonly current: CurrentClaim
+  readonly cmd: Command
+  readonly who: Proposer.Recheck
+}): boolean => O.exists(current, challengesClaim(cmd)(who))
 
 /**
  * Remember a recheck even after the reviewer settles its proposal.
  *
  * @category predicates
  */
-export const alreadyChallenged = (challenges: WorkItemState["challenges"], who: Proposer.Recheck) =>
+export const alreadyChallenged = ({
+  challenges,
+  who
+}: {
+  readonly challenges: WorkItemState["challenges"]
+  readonly who: Proposer.Recheck
+}): boolean =>
   A.some(
     challenges,
     (c) =>
@@ -196,8 +210,8 @@ export const decide = Effect.fn("WorkItem.SubmitProposal")(function* ({
   yield* checkProbes({ cmd, current })
   const who = cmd.proposer
   if (Proposer.guards.Recheck(who)) {
-    if (alreadyChallenged(state.challenges, who)) return yield* Rejection.AlreadyChallenged.make({})
-    if (!challengesCurrent(current, cmd, who)) return yield* Rejection.ProbeNotForThisBlocker.make({})
+    if (alreadyChallenged({ challenges: state.challenges, who })) return yield* Rejection.AlreadyChallenged.make({})
+    if (!challengesCurrent({ current, cmd, who })) return yield* Rejection.ProbeNotForThisBlocker.make({})
   }
   const digest = validatedProposalDigest(cmd)
   const proposal = Proposal.make({

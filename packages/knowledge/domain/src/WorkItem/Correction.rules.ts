@@ -55,7 +55,13 @@ export const currentClaim = (versions: Published["versions"]) =>
  *
  * @category predicates
  */
-export const targetsBlocker = (current: O.Option<Recorded>, probe: Probe) =>
+export const targetsBlocker = ({
+  current,
+  probe
+}: {
+  readonly current: O.Option<Recorded>
+  readonly probe: Probe
+}): boolean =>
   O.isNone(current)
   || current.value.state !== BlockerState.Enum.Blocked
   || matchesDependency(current.value.reason)(probe)
@@ -65,13 +71,23 @@ export const targetsBlocker = (current: O.Option<Recorded>, probe: Probe) =>
  *
  * @category predicates
  */
-export const startsTooEarly = (current: O.Option<Recorded>, start: DateTime.Utc) =>
-  O.exists(current, (v) => DateTime.isLessThanOrEqualTo(start, v.validFrom))
+export const startsTooEarly = ({
+  current,
+  start
+}: {
+  readonly current: O.Option<Recorded>
+  readonly start: DateTime.Utc
+}): boolean => O.exists(current, (v) => DateTime.isLessThanOrEqualTo(start, v.validFrom))
 
 /**
  * Only a live revision may be refuted.
  *
  * @category predicates
  */
-export const canRefute = (versions: Published["versions"], revision: Recorded["revision"]) =>
-  A.some(unrefuted(versions), (v) => v.revision === revision)
+export const canRefute = ({
+  versions,
+  revision
+}: {
+  readonly versions: Published["versions"]
+  readonly revision: Recorded["revision"]
+}): boolean => A.some(unrefuted(versions), (v) => v.revision === revision)

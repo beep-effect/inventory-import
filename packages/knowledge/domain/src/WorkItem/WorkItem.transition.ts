@@ -126,7 +126,7 @@ const forAgentSubmissions =
 export const AnAgentsClearedCarriesItsProbe: Rule = forAgentSubmissions((claim, before) => {
   if (claim.state !== BlockerState.Enum.Cleared) return true
   const current = WorkItemState.guards.Published(before) ? currentClaim(before.versions) : O.none()
-  return A.some(claim.probes, (p) => p.answer === "Holds" && targetsBlocker(current, p.probe))
+  return A.some(claim.probes, (p) => p.answer === "Holds" && targetsBlocker({ current, probe: p.probe }))
 })
 
 /**

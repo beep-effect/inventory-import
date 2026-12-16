@@ -76,7 +76,13 @@ const matchingClaims = (proposal: Proposal) => (candidate: Proposal) =>
  *
  * @category predicates
  */
-export const probesStillHold = (submitted: Proposal["probes"], fresh: Command["probes"]) =>
+export const probesStillHold = ({
+  submitted,
+  fresh
+}: {
+  readonly submitted: Proposal["probes"]
+  readonly fresh: Command["probes"]
+}): boolean =>
   A.every(fresh, (p) => p.answer === "Holds" && A.some(submitted, (original) => Eq.equals(p.probe, original.probe))) &&
   A.every(submitted, (p) => A.some(fresh, (q) => Eq.equals(p.probe, q.probe)))
 
@@ -99,7 +105,8 @@ export const decide = Effect.fn("WorkItem.AcceptProposal")(function* ({
   CurrentActor
 > {
   const { keyId, proposal } = yield* review({ state, cmd, commandId: ctx.commandId })
-  if (!probesStillHold(proposal.probes, cmd.probes)) return yield* Rejection.ProbeDoesNotHold.make({})
+  if (!probesStillHold({ submitted: proposal.probes, fresh: cmd.probes }))
+    return yield* Rejection.ProbeDoesNotHold.make({})
   const version = Version.make({
     ...Struct.pick(proposal, ["proposalId", "state", "reason", "validFrom", "correction", "support", "proposer"]),
     probes: cmd.probes,

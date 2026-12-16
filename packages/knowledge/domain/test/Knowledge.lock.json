@@ -28,7 +28,7 @@
       },
       "WorkItem.AnAgentsClearedCarriesItsProbe": {
         "kind": "transition",
-        "source": "forAgentSubmissions((claim, before) => {\n  if (claim.state !== BlockerState.Enum.Cleared) return true\n  const current = WorkItemState.guards.Published(before) ? currentClaim(before.versions) : O.none()\n  return A.some(claim.probes, (p) => p.answer === \"Holds\" && targetsBlocker(current, p.probe))\n})"
+        "source": "forAgentSubmissions((claim, before) => {\n  if (claim.state !== BlockerState.Enum.Cleared) return true\n  const current = WorkItemState.guards.Published(before) ? currentClaim(before.versions) : O.none()\n  return A.some(claim.probes, (p) => p.answer === \"Holds\" && targetsBlocker({ current, probe: p.probe }))\n})"
       },
       "WorkItem.AnAgentsRefutedCarriesAProbe": {
         "kind": "transition",
