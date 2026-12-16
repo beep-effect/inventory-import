@@ -840,9 +840,17 @@ const reachableBreaks = ({ inside, ways, at }: FileContext): ReadonlyArray<Break
       )
     : []
 
-/** A public file of an exact library that no key opens. */
+/** A file a package runs and nothing imports: its CLI's entry or one of its commands. */
+const isProgramFile = (within: string): boolean => /\.(?:main|command)\.ts$/.test(within)
+
+/** A public file of an exact library that no key opens, other than the CLI it runs. */
 const unexportedBreaks = ({ pkg, file, inside, ways, at }: FileContext): ReadonlyArray<Break> =>
-  !inside && file.code && !FileClass.is.Generated(file.is) && exactLibrary(pkg) && A.isReadonlyArrayEmpty(ways)
+  !inside &&
+  file.code &&
+  !FileClass.is.Generated(file.is) &&
+  !isProgramFile(file.within) &&
+  exactLibrary(pkg) &&
+  A.isReadonlyArrayEmpty(ways)
     ? [at({ rule: "unexported-public", line: 1, detail: "outside internal/, and no key opens it" })]
     : []
 
