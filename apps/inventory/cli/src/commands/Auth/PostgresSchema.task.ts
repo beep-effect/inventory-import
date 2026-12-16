@@ -27,6 +27,7 @@ import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
 import { directoryLink, directoryPlugins } from "@inventory/access-host/DirectoryHandoff"
+import { heldDirectoryChange } from "@inventory/access-host/HeldDirectoryChanges"
 import * as schema from "@inventory/access-host/TrialSchema"
 
 import { App } from "../../App.service.ts"
@@ -79,7 +80,7 @@ export const checkPostgresSchema = Effect.fn("auth.checkPostgresSchema")(functio
       CommandFailed.mapOperationError(`Read the PostgreSQL snapshot for ${latest}`)
     )
   const declared = yield* Effect.tryPromise({
-    try: () => generateDrizzleJson({ ...schema, directoryLink }),
+    try: () => generateDrizzleJson({ ...schema, directoryLink, heldDirectoryChange }),
     catch: CommandFailed.fromOperationError("Read the PostgreSQL table declarations")
   })
   const drift = yield* Effect.tryPromise({

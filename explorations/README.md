@@ -49,6 +49,7 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
 
 - [Effect diagnostics](effect-diagnostics/README.md) graduated on 2026-12-15. The [first goal](../goals/discarded-nested-effect/SPEC.md) catches lost Effect work. Six further checks are mapped in the brief.
 - [Using effect/Record](effect-record/README.md) graduated on 2026-12-15 to [effect-record](../goals/effect-record/SPEC.md) for migration, typed checks and agent guidance.
+- [Auth screens](auth-screens/README.md) graduated on 2026-12-16 to [auth-screens](../goals/auth-screens/SPEC.md): one settings page, a sign-in card that carries every step, mail on D1 previews and the organization screens, ported from better-auth-ui.
 - [Verifying the UI with ui-sdk](ui-sdk-verification/README.md) graduated on 2026-12-15. The [first goal](../goals/ui-sdk-verification/SPEC.md) covers required name, keyboard and agent refusal checks plus advisory geometry.
 - [Knowledge source drivers](knowledge-source-drivers/README.md) (graduated) maps nine sources for existing prose. Its [first goal](../goals/google-workspace-driver/SPEC.md) covers Google Drive and Docs offline.
 - [Repository and package READMEs](readme-standards/README.md) graduated to [README standards](../goals/readme-standards/SPEC.md) on 2026-12-15. The goal covers generation, checks and migration for the root and every workspace.

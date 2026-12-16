@@ -19,7 +19,6 @@ import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Base64 from "effect/encoding/Base64"
 
-import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
 import type { D1Database } from "@cloudflare/workers-types"
 import type { Pool } from "pg"
 
@@ -29,13 +28,11 @@ import type { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
 import { BetterAuthError, BetterAuthOperation } from "@beep/better-auth/BetterAuthError"
 import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
 import { AuthSecret, resolveAuthSecret } from "@beep/better-auth/BetterAuthSession"
-import type { D1Binding } from "@beep/d1/D1"
 import { D1 } from "@beep/d1/D1"
 
-import type { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
-import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { passwordToVerify } from "@inventory/access-domain/Session/StagePassword.rules"
+import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { AccessAdaptersD1 } from "./Access.host.ts"
@@ -46,15 +43,14 @@ import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authRules } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
 import { withAuthReference } from "./AuthReference.config.ts"
-import { applyDirectoryIntent, directoryPlugins } from "./DirectoryHandoff.adapter.ts"
+import { captureDirectoryIntent, directoryPlugins } from "./DirectoryHandoff.adapter.ts"
 import { McpItemSource } from "./McpItems.http.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
 import {
-  directoryAdapterOptions,
   postgresDatabaseOver,
   trialBrowserDatabase,
   trialBrowserDatabaseLayer,
-  trialDatabase
+  trialDirectoryDatabase
 } from "./TrialPostgres.config.ts"
 import { authStartup } from "./internal/authStartup.ts"
 
@@ -259,7 +255,7 @@ export const trialSignIn = (input: {
       })
       /** The directory driver: the Postgres directory tables and the SCIM plugin alone. */
       const directoryParts = (pool: Pool) => ({
-        database: drizzleAdapter(trialDatabase(pool), directoryAdapterOptions),
+        database: trialDirectoryDatabase(pool),
         outbound: O.none(),
         plugins: {
           passkeySite: O.none(),
@@ -402,15 +398,9 @@ export const trialSignIn = (input: {
         verify: dual(2, (request: Request, options: BearerOptions) => verifyMcp({ request, options })),
         consentStands
       }
-      /** Apply the directory's pending writes through D1 Access; `true` when every one was applied. */
-      const directoryApplied = Effect.fn("Trial.directoryApplied")(
-        function* (
-          pool: Pool
-        ): Effect.fn.Return<
-          boolean,
-          never,
-          BetterAuth | D1Binding | MemberDirectory | PeopleStore | SecureRandom.SecureRandom | Scope.Scope
-        > {
+      /** Capture the directory revisions for admin review before acknowledging a write. */
+      const directoryCaptured = Effect.fn("Trial.directoryCaptured")(
+        function* (pool: Pool): Effect.fn.Return<boolean, never, BetterAuth | SecureRandom.SecureRandom> {
           const pending = yield* Effect.promise(() =>
             pool.query<{ readonly id: string }>(
               `SELECT id FROM "directoryLink" WHERE "connectionId"=$1 AND "organizationId"=$2
@@ -420,7 +410,10 @@ export const trialSignIn = (input: {
           )
           const receipts = yield* Effect.forEach(
             pending.rows,
-            ({ id }) => Effect.exit(applyDirectoryIntent({ pool, bindingId: id })),
+            ({ id }) =>
+              Effect.exit(
+                captureDirectoryIntent({ pool, bindingId: id, organizationId: OrganizationId.make("org_prairie") })
+              ),
             { concurrency: 1 }
           )
           return A.every(receipts, Exit.isSuccess)
@@ -429,7 +422,7 @@ export const trialSignIn = (input: {
         Effect.exit,
         Effect.map((exit) => Exit.isSuccess(exit) && exit.value)
       )
-      /** A directory write is answered only once D1 Access holds it; anything else is answered as it is. */
+      /** A directory write is answered once its revision has been captured. */
       const settled = (input: {
         readonly pool: Pool
         readonly directory: boolean
@@ -437,7 +430,7 @@ export const trialSignIn = (input: {
         readonly response: Response
       }) =>
         input.directory && isDirectoryWrite(input)
-          ? Effect.map(directoryApplied(input.pool), (applied) => (applied ? input.response : retryShortly()))
+          ? Effect.map(directoryCaptured(input.pool), (captured) => (captured ? input.response : retryShortly()))
           : Effect.succeed(input.response)
       const handle: BetterAuthShape["handle"] = Effect.fn("Trial.handle")(function* (
         request: Request

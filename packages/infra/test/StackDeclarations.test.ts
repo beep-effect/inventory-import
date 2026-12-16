@@ -1171,6 +1171,21 @@ layer(
       })
     })
   )
+
+  it.effect(
+    "protects the database and model Worker from removal",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RenderError,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack | State
+    > {
+      yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      expect(stack.resources.Database).toHaveProperty("RemovalPolicy", "protect")
+      expect(stack.resources.ModelWorker).toHaveProperty("RemovalPolicy", "protect")
+      expect(stack.resources.Website).toHaveProperty("RemovalPolicy", "destroy")
+    })
+  )
 })
 
 layer(declarationLayer({ stage: "prod", env: R.singleton("DEPLOY_WITHOUT_MODEL_KEY", "true") }))(
