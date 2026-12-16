@@ -5,7 +5,7 @@
     "build": {
       "dependsOn": ["transit"],
       "cache": false,
-      "env": ["DOCS_PUBLIC_HOSTNAME"],
+      "env": ["DOCS_WORKERS_DEV_HOSTNAME"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!test/**",

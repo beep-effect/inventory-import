@@ -1109,7 +1109,7 @@ const tagProblems = ({
 }
 
 /**
- * Reads a block with the module header's tag allowance.
+ * Reads a block's description, examples, tags, see links and problems, applying the module header's tag allowance only when `moduleHeader` is set.
  *
  * @category converting
  */

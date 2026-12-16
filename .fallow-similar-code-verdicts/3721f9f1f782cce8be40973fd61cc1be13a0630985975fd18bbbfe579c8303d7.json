@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3721f9f1f782cce8be40973fd61cc1be13a0630985975fd18bbbfe579c8303d7",
+  "review_key": "similar-code:review:v1:c1bd9deb70a256c7fc5de723d64f1c33efca70081fbf18faa75c321f90097536",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TheFounderIsTheOneAdmin requires the founded organization to count one admin and the founder to be an admin who is in; TheFounderIsTheAccountNamed requires the founder to be in under the organization, member id and account the command names. Two rules of Founding, each proved and reported by its own name."
+}

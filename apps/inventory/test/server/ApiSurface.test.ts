@@ -39,7 +39,6 @@ const written = {
   "imports.download": "POST /api/v1/imports/:id/not-imported",
   "imports.recordReviewDownload": "POST /api/v1/imports/:id/review-download",
   "imports.table": "GET /api/v1/imports/:id/table",
-  "imports.suggest": "POST /api/v1/imports/:id/suggest",
   "imports.commit": "POST /api/v1/imports/:id/commit",
   "imports.takeBack": "POST /api/v1/imports/:id/take-back",
   "imports.reopen": "POST /api/v1/imports/:id/reopen",

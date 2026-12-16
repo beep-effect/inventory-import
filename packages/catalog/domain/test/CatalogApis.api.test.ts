@@ -39,6 +39,8 @@ import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { ImportNotFound, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import { NoImportThere } from "@inventory/catalog-domain/Import/Import.rejection"
 import { Command as AuthorizePlanExpiry } from "@inventory/catalog-domain/Import/commands/AuthorizeConfirmPlanExpiry.command"
+import { Command as EndSuggestionPass } from "@inventory/catalog-domain/Import/commands/EndSuggestionPass.command"
+import { Command as ExpireSuggestionPass } from "@inventory/catalog-domain/Import/commands/ExpireSuggestionPass.command"
 import type { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { ItemsStillBeingWritten } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
@@ -91,6 +93,7 @@ const answer = <A, E>(call: Effect.Effect<A, E>): Effect.Effect<unknown> =>
 
 /** One call of each command a member's browser may send, on the import `ana` staged. */
 const memberCases: Readonly<Record<string, (client: Member) => Effect.Effect<unknown>>> = {
+  RecordSuggestion: (client) => answer(client.RecordSuggestion({ importId })),
   MatchColumn: (client) => answer(client.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 })),
   ReopenImport: (client) => answer(client.ReopenImport({ importId, seen: 0 })),
   DecideRow: (client) =>
@@ -181,8 +184,7 @@ const serverCases: Readonly<Record<string, (client: Server) => Effect.Effect<unk
         keptRows: []
       })
     ),
-  RemoveImport: (client) => answer(client.RemoveImport({ importId, seen: 0 })),
-  RecordSuggestion: (client) => answer(client.RecordSuggestion({ importId }))
+  RemoveImport: (client) => answer(client.RemoveImport({ importId, seen: 0 }))
 }
 
 /** The commands of an item the server sends, on an item of Prairie's: a person's edit, and a take-back's removal. */
@@ -343,6 +345,10 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
     expect(A.intersection(served, tagsOf(Item.definition.commands))).toEqual(R.keys(serverItemCases))
     expect(A.intersection(tagsOf(CatalogMemberApi.commands), tagsOf(Item.definition.commands))).toEqual([])
     expect(served).not.toContain(AuthorizePlanExpiry.tag)
+    // The end of a suggestion pass is the pass's own to send, from inside the model: neither Api serves it.
+    expect(served).not.toContain(EndSuggestionPass.tag)
+    // Nor the deadline of one: the model schedules it for itself, and it refuses nobody.
+    expect(served).not.toContain(ExpireSuggestionPass.tag)
     // An upload's deadline is no person's to send: its command checks no permission, so no Api of a client holds it.
     expect(served).not.toContain(ExpireUpload.tag)
     expect(
@@ -352,6 +358,8 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
           ...CatalogServerApi.commands,
           ...Item.definition.commands,
           AuthorizePlanExpiry,
+          EndSuggestionPass,
+          ExpireSuggestionPass,
           ExpireUpload
         ])
       )
@@ -394,8 +402,6 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       expect(member.RemoveImport).toBeUndefined()
       // @ts-expect-error and a staging
       expect(member.StageImport).toBeUndefined()
-      // @ts-expect-error and a suggestion
-      expect(member.RecordSuggestion).toBeUndefined()
       // @ts-expect-error and an item's edit, which the endpoint sends after D1 holds it
       expect(member.EditItem).toBeUndefined()
       expect(A.filter(R.keys(serverItemCases), (name) => name in member)).toEqual([])

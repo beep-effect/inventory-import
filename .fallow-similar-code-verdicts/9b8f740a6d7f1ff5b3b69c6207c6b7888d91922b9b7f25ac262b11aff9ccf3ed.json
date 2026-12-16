@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9b8f740a6d7f1ff5b3b69c6207c6b7888d91922b9b7f25ac262b11aff9ccf3ed",
+  "review_key": "similar-code:review:v1:bd98d2420d528a6319272c9c03abf2156e9cbdb74e7bc55472425a0730940745",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "theAdminCountFollowsTheMember (a rule of the change of a role and the removal) requires the count of admins to move with one member's adminship; TheFounderIsTheOneAdmin (a rule of Founding) requires a new organization to count exactly one admin, the founder. Different decisions, different rules."
+}

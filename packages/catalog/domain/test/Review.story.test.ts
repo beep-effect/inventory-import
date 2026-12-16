@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
@@ -21,6 +22,8 @@ import * as Struct from "effect/Struct"
 // nothing a command does goes unseen. Keep every accepted step followed by a `then` for each instance it touches.
 import { Story } from "@alchemy.run/domain/Story"
 
+import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
+import { SuggestionLine } from "@inventory/catalog-contract/Import/values/SuggestionLine.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
@@ -45,10 +48,13 @@ import {
   NotWhatWasShown,
   PlanBehind
 } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import * as EndSuggestionPass from "@inventory/catalog-domain/Import/commands/EndSuggestionPass.command"
+import * as ExpireSuggestionPass from "@inventory/catalog-domain/Import/commands/ExpireSuggestionPass.command"
 import * as MarkItemsTakenBack from "@inventory/catalog-domain/Import/commands/MarkItemsTakenBack.command"
 import * as MarkItemsWritten from "@inventory/catalog-domain/Import/commands/MarkItemsWritten.command"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
+import { SuggestionsStillRunning } from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
 import * as RemoveImport from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
 import { HasItemsInForce } from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
 import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
@@ -71,6 +77,7 @@ import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportSta
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
 import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
+import * as SuggestionPassEnded from "@inventory/catalog-domain/Import/events/SuggestionPassEnded.event"
 import * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/SuggestionRecorded.event"
 import { ItemKept } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
 import { DecidedBeforeTheConfirm, NotYourStep, UndoneSince } from "@inventory/catalog-domain/Review/Review.rejection"
@@ -83,6 +90,7 @@ import { HistoryEnds, NotWhatWasUnder } from "@inventory/catalog-domain/Review/c
 import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
 import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
 import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
+import { PassOutcome, PassOutcomeText } from "@inventory/catalog-domain/Suggestion/values/PassOutcome.value"
 import { Upload } from "@inventory/catalog-domain/Upload/Upload.aggregate"
 import * as UploadBegun from "@inventory/catalog-domain/Upload/events/UploadBegun.event"
 import * as UploadFinished from "@inventory/catalog-domain/Upload/events/UploadFinished.event"
@@ -150,6 +158,32 @@ const staged = ImportStaged.Event.make({
   columns: columnsByHeading,
   by: "ana"
 })
+// What a pass ends with when no file is held for the import: nothing to ask about, said in one line by the rules.
+const nothingToAsk = O.getOrThrow(
+  S.encodeOption(PassOutcomeText)(
+    PassOutcome.cases.Done.make({
+      made: 0,
+      answeredBy: SuggestionAnswer.cases.Rules.make({ cause: SuggestionFallback.cases.NoQuestions.make({}) }),
+      lines: [SuggestionLine.cases.NoQuestions.make({})]
+    })
+  )
+)
+/** Dana's press of Suggest fixes on an import never confirmed, as an editor: who acted for her, and which pass. */
+const suggestionAsked = (asked: {
+  readonly agent: O.Option<"Suggestions">
+  readonly pass: number
+}): SuggestionRecorded.Event =>
+  SuggestionRecorded.Event.make({
+    by: "dana",
+    agent: asked.agent,
+    byName: O.some("Dana"),
+    role: O.some("editor"),
+    pass: asked.pass,
+    opening: 0
+  })
+/** The end of Dana's pass, recorded by the pass as her. */
+const passEnded = (pass: number): SuggestionPassEnded.Event =>
+  SuggestionPassEnded.Event.make({ pass, by: "dana", outcome: nothingToAsk })
 const leftOut = '{"out":true}'
 const kept = '{"kept":true}'
 const typed = '{"edits":{"name":"Hex bolt M8"}}'
@@ -448,7 +482,8 @@ it.effect("a suggestion is recorded as its asker's and changes no number; a view
     Story.given(life, staged),
     Story.provide(CurrentActor, dana),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
-    Story.then(life, SuggestionRecorded.Event.make({ by: "dana", agent: O.none() })),
+    // The press starts its pass, which ends at once: no file is held for this import, so there is nothing to ask.
+    Story.then(life, suggestionAsked({ agent: O.none(), pass: 1 }), passEnded(1)),
     // The next change is still number 1.
     Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
     Story.then(
@@ -460,6 +495,29 @@ it.effect("a suggestion is recorded as its asker's and changes no number; a view
     Story.rejected(NotPermitted.make({ required: "editor" }))
   )
 )
+// A pass that has not ended, as history: the press is recorded and nothing has reported back.
+it.effect("a press while a pass runs is refused; the pass's own end frees the next press", () =>
+  story(
+    Story.given(life, staged, suggestionAsked({ agent: O.none(), pass: 1 })),
+    Story.provide(CurrentActor, dana),
+    Story.when(RecordSuggestion.Command.make({ importId: id })),
+    Story.rejected(SuggestionsStillRunning.make({})),
+    Story.when(EndSuggestionPass.Command.make({ importId: id, pass: 1, opening: 0, outcome: nothingToAsk })),
+    Story.then(life, passEnded(1)),
+    Story.when(RecordSuggestion.Command.make({ importId: id })),
+    Story.then(life, suggestionAsked({ agent: O.none(), pass: 2 }), passEnded(2))
+  )
+)
+it.effect("the deadline's command ends the pass it was set for, and the next press is taken", () =>
+  story(
+    Story.given(life, staged, suggestionAsked({ agent: O.none(), pass: 1 })),
+    Story.provide(CurrentActor, dana),
+    Story.when(ExpireSuggestionPass.Command.make({ importId: id, pass: 1, outcome: nothingToAsk })),
+    Story.then(life, passEnded(1)),
+    Story.when(RecordSuggestion.Command.make({ importId: id })),
+    Story.then(life, suggestionAsked({ agent: O.none(), pass: 2 }), passEnded(2))
+  )
+)
 // The Suggestions agent as the suggestions' handler runs it (`suggester` in `Suggestions`).
 const suggestions = AgentRun.make({ agent: "Suggestions", maxRole: "editor" })
 // An agent acts for the person: the suggestion is recorded as theirs and names the agent, a person's own ask names
@@ -469,10 +527,10 @@ it.effect("a suggestion the Suggestions agent asks for names it beside the perso
     Story.given(life, staged),
     Story.provide(CurrentActor, Struct.assign(dana, { agent: O.some(suggestions) })),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
-    Story.then(life, SuggestionRecorded.Event.make({ by: "dana", agent: O.some("Suggestions") })),
+    Story.then(life, suggestionAsked({ agent: O.some("Suggestions"), pass: 1 }), passEnded(1)),
     Story.provide(CurrentActor, dana),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
-    Story.then(life, SuggestionRecorded.Event.make({ by: "dana", agent: O.none() }))
+    Story.then(life, suggestionAsked({ agent: O.none(), pass: 2 }), passEnded(2))
   )
 )
 it.effect("an agent held at viewer asks for no suggestion, though the person it acts for is an editor", () =>

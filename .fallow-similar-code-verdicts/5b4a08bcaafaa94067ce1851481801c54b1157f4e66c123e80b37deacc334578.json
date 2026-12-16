@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5b4a08bcaafaa94067ce1851481801c54b1157f4e66c123e80b37deacc334578",
+  "review_key": "similar-code:review:v1:c7fd359a8cbd7b80bf3ffda071fe78c8adf2a90d088dd8062298f7887c082aee",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Header entries invoke supplied heading actions such as onHide. The TanStack menu calculates a new sorting order with multi-sort limits."
+}

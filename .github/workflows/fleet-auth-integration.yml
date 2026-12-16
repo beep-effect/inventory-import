@@ -1,0 +1,273 @@
+name: Authentication integration trial
+
+on:
+  workflow_call:
+    inputs:
+      proof:
+        description: Trial to run on the preview account
+        required: false
+        default: providers
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  providers:
+    name: Verify trial provider accounts
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    environment: auth-integration
+    runs-on: beep-fleet-overflow
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: bun run beep app auth trial-providers
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          AUTH_INTEGRATION_NEON_ORG: ${{ vars.AUTH_INTEGRATION_NEON_ORG }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+
+  stage:
+    name: Apply the integration stage and run its plugin checks
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.proof == 'plugin-checks' || inputs.proof == 'stripe')
+    needs: providers
+    environment: auth-integration
+    runs-on: beep-fleet-overflow
+    timeout-minutes: 80
+    outputs:
+      started: ${{ steps.start.outputs.started }}
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      AUTH_INTEGRATION_NEON_ORG: ${{ vars.AUTH_INTEGRATION_NEON_ORG }}
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      AUTH_INTEGRATION_RESEND_FROM: ${{ secrets.AUTH_INTEGRATION_RESEND_FROM }}
+      AUTH_INTEGRATION_MAILBOX: ${{ secrets.AUTH_INTEGRATION_MAILBOX }}
+      AUTH_INTEGRATION_RESEND_SEND_KEY: ${{ secrets.AUTH_INTEGRATION_RESEND_SEND_KEY }}
+      # The deploy binds the Google and Microsoft clients to the trial's site Worker, as it does on every stage.
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      MICROSOFT_CLIENT_ID: ${{ secrets.MICROSOFT_CLIENT_ID }}
+      MICROSOFT_CLIENT_SECRET: ${{ secrets.MICROSOFT_CLIENT_SECRET }}
+      # The stage's named operators, seeded accounts; the deploy binds them as AUTH_OPERATOR_EMAILS.
+      AUTH_INTEGRATION_OPERATOR_EMAILS: operator@inventory-trial.invalid,operator-two@inventory-trial.invalid
+      NO_COLOR: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: Install Chromium for browser steps
+        if: inputs.proof == 'stripe' || inputs.proof == 'plugin-checks'
+        uses: ./.github/actions/setup-fleet-tools
+        with:
+          chrome: "true"
+      - name: Require the scoped sender and an unused stage
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${AUTH_INTEGRATION_RESEND_FROM:?Missing trial sender}" "${AUTH_INTEGRATION_MAILBOX:?Missing trial mailbox}" "${AUTH_INTEGRATION_RESEND_SEND_KEY:?Missing restricted sending key}"
+          bun run --silent beep app auth trial-removed --help >/dev/null
+          bunx --no-install alchemy state list inventory > "$RUNNER_TEMP/stages"
+          bun run --silent beep app auth trial-available --file "$RUNNER_TEMP/stages"
+      - name: Verify the Stripe test key and the absence of a matching Prairie customer
+        if: inputs.proof == 'stripe'
+        run: bun run --silent beep app auth trial-stripe --phase available
+        env:
+          STRIPE_API_KEY: ${{ secrets.AUTH_INTEGRATION_STRIPE_TEST_KEY }}
+      - name: Reserve teardown for this run and mask the trial token
+        id: start
+        shell: bash
+        run: |
+          set -euo pipefail
+          scim=$(openssl rand -hex 32)
+          printf '::add-mask::%s\n' "$scim"
+          printf 'AUTH_INTEGRATION_SCIM_TOKEN=%s\n' "$scim" >> "$GITHUB_ENV"
+          echo "started=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - name: Identify this Stripe run for Alchemy and the proof
+        if: inputs.proof == 'stripe'
+        run: echo "AUTH_INTEGRATION_STRIPE_RUN=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
+      - name: Mask the seeded reviewer, operator and Northline passwords
+        shell: bash
+        run: |
+          set -euo pipefail
+          reviewer=$(openssl rand -hex 24) operator=$(openssl rand -hex 24) operator_two=$(openssl rand -hex 24) northline=$(openssl rand -hex 24)
+          printf '::add-mask::%s\n' "$reviewer" "$operator" "$operator_two" "$northline"
+          printf 'AUTH_INTEGRATION_REVIEWER_PASSWORD=%s\nAUTH_INTEGRATION_OPERATOR_PASSWORD=%s\nAUTH_INTEGRATION_OPERATOR_TWO_PASSWORD=%s\nAUTH_INTEGRATION_NORTHLINE_PASSWORD=%s\n' "$reviewer" "$operator" "$operator_two" "$northline" >> "$GITHUB_ENV"
+      - name: Create the isolated stores and the pinned workers.dev site
+        timeout-minutes: 40
+        env:
+          STRIPE_API_KEY: ${{ inputs.proof == 'stripe' && secrets.AUTH_INTEGRATION_STRIPE_TEST_KEY || '' }}
+        run: |
+          bunx --no-install alchemy deploy --stage auth-integration --yes
+          ALCHEMY_LOG_LEVEL=error bunx --no-install alchemy state read inventory/auth-integration/output > "$RUNNER_TEMP/outputs.json"
+          mkdir "$RUNNER_TEMP/trial-receipt"
+          bun run --silent beep app auth trial-outputs --file "$RUNNER_TEMP/outputs.json" > "$RUNNER_TEMP/trial-receipt/ids.env"
+          cat "$RUNNER_TEMP/trial-receipt/ids.env" >> "$GITHUB_ENV"
+      - name: Retain Stripe provider IDs for teardown
+        if: inputs.proof == 'stripe'
+        run: |
+          jq -er '[.authStripeProduct, .authStripePrice, .authStripeCustomer, .authStripeEndpoint] | select(all(type == "string" and test("^(prod|price|cus|we)_[A-Za-z0-9]+$"))) | @tsv' "$RUNNER_TEMP/outputs.json" > "$RUNNER_TEMP/stripe-ids"
+          IFS=$'\t' read -r product price customer endpoint < "$RUNNER_TEMP/stripe-ids"
+          printf 'AUTH_INTEGRATION_STRIPE_PRODUCT=%s\nAUTH_INTEGRATION_STRIPE_PRICE=%s\nAUTH_INTEGRATION_STRIPE_CUSTOMER=%s\nAUTH_INTEGRATION_STRIPE_ENDPOINT=%s\n' "$product" "$price" "$customer" "$endpoint" > "$RUNNER_TEMP/trial-receipt/stripe.env"
+          cat "$RUNNER_TEMP/trial-receipt/stripe.env" >> "$GITHUB_ENV"
+      - name: Verify provider ownership and retain the observed deployment
+        run: |
+          bun run --silent beep app auth trial --record-removal > "$RUNNER_TEMP/live-readback"
+          sed -n 's/^removalRecord=//p' "$RUNNER_TEMP/live-readback" > "$RUNNER_TEMP/trial-receipt/removal.json"
+          jq -es 'length == 1 and (.[0].identifiers.stage == "auth-integration")' "$RUNNER_TEMP/trial-receipt/removal.json" >/dev/null
+          sed '/^removalRecord=/d' "$RUNNER_TEMP/live-readback"
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.start.outputs.started != ''
+        with:
+          name: trial-readback-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/trial-receipt/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Prepare the synthetic roster, the hand-signed members and the Prairie directory binding
+        run: bun run --silent beep app auth trial --prepare
+        env:
+          AUTH_INTEGRATION_GOOGLE_MEMBER: ${{ secrets.AUTH_INTEGRATION_GOOGLE_MEMBER }}
+          AUTH_INTEGRATION_ENTRA_MEMBER: ${{ secrets.AUTH_INTEGRATION_ENTRA_MEMBER }}
+      - name: Prove card-free Stripe Checkout, webhook delivery, duplicate and cross-organization refusal
+        if: inputs.proof == 'stripe'
+        timeout-minutes: 12
+        run: bun run --silent beep app auth trial-stripe --phase proof
+        env:
+          STRIPE_API_KEY: ${{ secrets.AUTH_INTEGRATION_STRIPE_TEST_KEY }}
+      - name: Verify the hosted password and email-code routes require a challenge
+        if: inputs.proof == 'plugin-checks'
+        run: bun run --silent beep app auth trial-challenge
+      - name: Register Prairie's Entra OIDC and SAML providers and read where each sign-in starts (step 13)
+        if: inputs.proof == 'plugin-checks'
+        run: bun run --silent beep app auth trial --sso
+        env:
+          # Held by this step alone; the command prints none of them.
+          AUTH_INTEGRATION_ENTRA_TENANT_ID: ${{ secrets.AUTH_INTEGRATION_ENTRA_TENANT_ID }}
+          AUTH_INTEGRATION_ENTRA_OIDC_CLIENT_ID: ${{ secrets.AUTH_INTEGRATION_ENTRA_OIDC_CLIENT_ID }}
+          AUTH_INTEGRATION_ENTRA_OIDC_CLIENT_SECRET: ${{ secrets.AUTH_INTEGRATION_ENTRA_OIDC_CLIENT_SECRET }}
+          AUTH_INTEGRATION_ENTRA_SAML_METADATA_URL: ${{ secrets.AUTH_INTEGRATION_ENTRA_SAML_METADATA_URL }}
+          AUTH_INTEGRATION_ENTRA_DOMAIN: ${{ secrets.AUTH_INTEGRATION_ENTRA_DOMAIN }}
+      - name: Prove SSO domain refusals, WorkAccountSignIn, SAML replay/provisioning and Prairie removal (step 13)
+        if: inputs.proof == 'plugin-checks'
+        timeout-minutes: 10
+        run: bun run --silent beep app auth trial-sso
+      - name: Verify Google/Microsoft OAuth redirects, One Tap GIS headers, and social refusals (step 9)
+        if: inputs.proof == 'plugin-checks'
+        timeout-minutes: 10
+        run: bun run --silent beep app auth trial-social
+      - name: Run the directory lifecycle and read the roster back (step 14)
+        if: inputs.proof == 'plugin-checks'
+        run: bun run --silent beep app auth trial-directory
+      - name: Read the reference documents, the refusal languages and the last login mark (step 2)
+        if: inputs.proof == 'plugin-checks'
+        run: bun run --silent beep app auth trial-reference
+      - name: Read the JWT key set, the closed token route and the MCP metadata (step 15)
+        if: inputs.proof == 'plugin-checks'
+        run: bun run --silent beep app auth trial-tokens
+      - name: Register an MCP client, verify PKCE consent, /mcp reads, revocation and member removal (step 15)
+        if: inputs.proof == 'plugin-checks'
+        run: bun run --silent beep app auth trial-mcp
+      - name: Approve, deny and exchange an OAuth device code against /mcp (step 16)
+        if: inputs.proof == 'plugin-checks'
+        run: bun run --silent beep app auth trial-device
+      - name: Issue, read back and remove a Prairie organization key (step 17)
+        if: inputs.proof == 'plugin-checks'
+        run: bun run --silent beep app auth trial-keys
+      - name: Grant, execute, expire and revoke a delegated Prairie agent (step 17)
+        if: inputs.proof == 'plugin-checks'
+        run: bun run --silent beep app auth trial-agent
+      - name: Refuse an organization admin and record the operator's sign-in as Dana (step 12)
+        if: inputs.proof == 'plugin-checks'
+        run: bun run --silent beep app auth trial-operators
+      - name: Rename Prairie, read it back, refuse a non-admin and keep delete closed (step 10)
+        if: inputs.proof == 'plugin-checks'
+        run: bun run --silent beep app auth trial-organization
+      - name: Verify teams, team permissions and defined roles on Prairie and Northline (step 11)
+        if: inputs.proof == 'plugin-checks'
+        run: bun run --silent beep app auth trial-groups
+      - name: Add, use and remove a passkey through a virtual authenticator (step 8)
+        if: inputs.proof == 'plugin-checks'
+        run: bun run --silent beep app auth trial-passkey
+      - name: Verify usernames, two-factor recovery, multi-session and browser handoff (step 6)
+        if: inputs.proof == 'plugin-checks'
+        timeout-minutes: 10
+        run: bun run --silent beep app auth trial-accounts --screens
+      - name: Redeem, reuse and expire email codes read back from Resend (step 7)
+        if: inputs.proof == 'plugin-checks'
+        timeout-minutes: 15
+        run: bun run --silent beep app auth trial-email-code
+        env:
+          # Full access, held by this step alone: the Worker keeps its sending key.
+          RESEND_READ_API_KEY: ${{ secrets.RESEND_READ_API_KEY }}
+
+  remove-stage:
+    name: Remove the dedicated stage and verify its resource IDs
+    if: always() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.stage.outputs.started == format('{0}-{1}', github.run_id, github.run_attempt)
+    needs: stage
+    environment: auth-integration
+    runs-on: beep-fleet-overflow
+    timeout-minutes: 45
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      AUTH_INTEGRATION_NEON_ORG: ${{ vars.AUTH_INTEGRATION_NEON_ORG }}
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: trial-readback-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/trial-receipt
+      - name: Load the Stripe run ID and provider IDs
+        if: always() && inputs.proof == 'stripe'
+        run: |
+          echo "AUTH_INTEGRATION_STRIPE_RUN=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
+          cat "$RUNNER_TEMP/trial-receipt/stripe.env" >> "$GITHUB_ENV"
+      - name: Expire open Checkout sessions and cancel the Stripe test subscription
+        if: always() && inputs.proof == 'stripe' && env.AUTH_INTEGRATION_STRIPE_CUSTOMER != ''
+        run: bun run --silent beep app auth trial-stripe --phase expire
+        env:
+          STRIPE_API_KEY: ${{ secrets.AUTH_INTEGRATION_STRIPE_TEST_KEY }}
+      - name: Destroy the stage reserved by this run
+        if: always()
+        run: bunx --no-install alchemy destroy --stage auth-integration --yes
+        env:
+          STRIPE_API_KEY: ${{ inputs.proof == 'stripe' && secrets.AUTH_INTEGRATION_STRIPE_TEST_KEY || '' }}
+      - name: Verify the Stripe trial resources were retired
+        if: always() && inputs.proof == 'stripe' && env.AUTH_INTEGRATION_STRIPE_CUSTOMER != ''
+        run: bun run --silent beep app auth trial-stripe --phase removed
+        env:
+          STRIPE_API_KEY: ${{ secrets.AUTH_INTEGRATION_STRIPE_TEST_KEY }}
+      - name: Verify removal against the live provider readback from this run
+        if: always()
+        run: |
+          cat "$RUNNER_TEMP/trial-receipt/ids.env" >> "$GITHUB_ENV"
+          jq -ce '.' "$RUNNER_TEMP/trial-receipt/removal.json" | sed 's/^/AUTH_INTEGRATION_REMOVAL_RECORD=/' >> "$GITHUB_ENV"
+      - run: bun run --silent beep app auth trial-removed
+        if: always() && env.AUTH_INTEGRATION_REMOVAL_RECORD != ''

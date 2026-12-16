@@ -8,7 +8,7 @@ import * as Effect from "effect/Effect"
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
+import { PassOutcome } from "@inventory/catalog-domain/Suggestion/values/PassOutcome.value"
 import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 
 import { $I } from "../../internal/identity.ts"
@@ -36,7 +36,7 @@ const HeldReviewState = ReviewState.pipe(
 export class ReviewLocal extends S.Opaque<ReviewLocal, { readonly brand: unique symbol }>()(
   S.Struct({
     state: S.Option(HeldReviewState).pipe(S.withConstructorDefault(Effect.succeedNone)),
-    suggested: S.Option(SuggestOutcome).pipe(S.withConstructorDefault(Effect.succeedNone))
+    suggested: S.Option(PassOutcome).pipe(S.withConstructorDefault(Effect.succeedNone))
   }).pipe($I.annotate("ReviewLocal", { description: "The review's local history and the last suggestions" }))
 ) {}
 export declare namespace ReviewLocal {
@@ -47,6 +47,6 @@ export declare namespace ReviewLocal {
    */
   export interface Encoded {
     readonly state: O.Option<ReviewState.Encoded>
-    readonly suggested: O.Option<SuggestOutcome.Encoded>
+    readonly suggested: O.Option<PassOutcome.Encoded>
   }
 }

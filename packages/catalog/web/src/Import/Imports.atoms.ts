@@ -1,8 +1,8 @@
 /**
  * The imports as atoms: the open and past imports, removing one, its column match and the review the model projects,
- * and the requests that change an import (reopen, take back, suggestions). The rule this file protects: what one screen
- * learned (a card's view, a request's answer) is put in place for the next screen, which then does not wait on a
- * request; and nothing of a removed import is kept in the tab.
+ * and the requests that change an import (reopen, take back, the ask for suggestions). The rule this file protects:
+ * what one screen learned (a card's view, a request's answer) is put in place for the next screen, which then does
+ * not wait on a request; and nothing of a removed import is kept in the tab.
  *
  * @packageDocumentation
  */
@@ -21,7 +21,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { perKey } from "@beep/browser/PerKey"
 
-import type { ImportView, OpenImports, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
+import type { ImportView, OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import { RemoveRequest, TakeBackRequest, pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
@@ -30,7 +30,10 @@ import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import { Open } from "@inventory/catalog-domain/Import/Import.state"
 import { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
 import type * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
+import type * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
 import type * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
+import type { PassOutcome } from "@inventory/catalog-domain/Suggestion/values/PassOutcome.value"
+import { PassOutcomeText } from "@inventory/catalog-domain/Suggestion/values/PassOutcome.value"
 import { apiRuntime, invalidate, outlivesThePage } from "@inventory/client/Api.runtime"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import type { Prediction } from "@inventory/client/Model.runtime"
@@ -47,9 +50,8 @@ import { catalogApi, catalogModel } from "../Catalog.runtime.ts"
 import { forgetDraft } from "../Draft/Draft.runtime.ts"
 import { followItemsLeaving } from "../Items/ItemsArrival.atoms.ts"
 import { importTableOf, importViewOf, openWorkbookOf } from "./ImportView.atoms.ts"
-import { viewWith } from "./ImportView.rules.ts"
 import { afterImportChange } from "./Imports.data.ts"
-import { changeView, putView } from "./Imports.runtime.ts"
+import { putView } from "./Imports.runtime.ts"
 import { askedWhenRefused } from "./ReaderRefused.runtime.ts"
 
 /** What an import's request can fail with: the endpoint's refusals, and a write not sent after a switch of organization. */
@@ -327,24 +329,36 @@ export const takeBackImport = apiRuntime.fn<ImportView>()(
 )
 
 /**
- * Asks for suggestions where the rules have none. Nothing it returns changes a row: each waits for the person. The
- * suggestions are put into the model's read of the import as it is held when they arrive, where the review reads them,
- * and into the import's view: decisions saved and a column matched while the model worked stay. Suggestions carry no
- * change of the import, so no act brings the read again by itself.
+ * Sends the press of Suggest fixes: the model records it and starts one pass for the import, or refuses it while a
+ * pass on that import still runs. Nothing the pass makes changes a row: each suggestion waits for the person. The
+ * press names no read: what a pass made arrives when the pass ends, which the import's status says.
  *
  * @category programs
  */
-export const suggestFixes = apiRuntime.fn<ImportId>()(
-  Effect.fnUntraced(function* (
-    id: ImportId
-  ): Effect.fn.Return<SuggestOutcome, ImportEndpointError<"suggest">, AtomRegistry.AtomRegistry | CatalogClient> {
-    const outcome = yield* catalogApi.ask((api) => api.imports.suggest({ params: { id } }))
-    const registry = yield* AtomRegistry.AtomRegistry
-    const read = importReviewOf(id)
-    // Looked at without asking: with no read held there is nothing to change, and the next look asks the model.
-    O.map(read.peek(registry), (held) => registry.set(read, Struct.assign(held, { suggestions: outcome.suggestions })))
-    changeView({ registry, id, change: viewWith({ suggestions: outcome.suggestions }) })
-    return outcome
-  }),
-  { concurrent: true }
+export const sendSuggestionAskOf = perKey((_id: ImportId) =>
+  catalogModel.command<RecordSuggestion.Command>()(
+    (client, command, sent) => outlivesThePage(client.RecordSuggestion(command, sent)),
+    { reactivityKeys: O.none(), shows: O.none() }
+  )
+)
+
+/**
+ * What the page's watch of one import shows of its suggestion passes: whether one runs now, how many were asked for,
+ * and what the last one that ended did. None until the watch has shown an open import.
+ *
+ * @category constructors
+ */
+export const suggestionPassOf = perKey((id: ImportId) =>
+  Atom.readable(
+    (get): O.Option<{ readonly running: boolean; readonly asked: number; readonly last: O.Option<PassOutcome> }> =>
+      get(importMatching.shown(id)).pipe(
+        AsyncResult.value,
+        O.flatMap(({ state }) => O.liftPredicate(state, Open.is)),
+        O.map((open) => ({
+          running: open.passAt !== 0,
+          asked: open.suggestions,
+          last: PassOutcomeText.decodeOption(open.lastPass)
+        }))
+      )
+  )
 )

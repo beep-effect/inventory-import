@@ -69,7 +69,7 @@ export const pushBranchRefusal: {
 /**
  * Builds one unforced branch-to-branch push and disables implicit tag and submodule pushes.
  *
- * @category converting
+ * @category constructors
  */
 export const featurePushArgs: {
   /**

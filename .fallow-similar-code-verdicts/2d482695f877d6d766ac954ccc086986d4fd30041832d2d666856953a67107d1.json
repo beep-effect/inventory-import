@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2d482695f877d6d766ac954ccc086986d4fd30041832d2d666856953a67107d1",
+  "review_key": "similar-code:review:v1:82dcd1a747df62e09bd51afa93041db3c6e592e9587fd56afba6fb98ed48110c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "noOperatorActs builds the rule that the acting member has no operator at the keyboard; noAgentActs builds the rule that no agent's run acts for them. Each reads a different part of the request context and backs its own named rule of the people decisions (NoOperatorChangesAMember, NoAgentChangesAMember), which the proofs report by name."
+}

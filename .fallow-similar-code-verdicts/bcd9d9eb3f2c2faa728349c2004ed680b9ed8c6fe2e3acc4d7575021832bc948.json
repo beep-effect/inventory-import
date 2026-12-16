@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bcd9d9eb3f2c2faa728349c2004ed680b9ed8c6fe2e3acc4d7575021832bc948",
+  "review_key": "similar-code:review:v1:2370ddc03cce417b560e0cc82a57f70deb9ad677f29715f287cb2461ede104a9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sessionOf builds a member's own session with the role given and no agent; agentFor builds an admin's session with an agent's run acting for them. Different sessions the stories tell apart."
+}

@@ -1,0 +1,28 @@
+{
+  "invariant": {
+    "example": "A reopen records while the take-back walk is unfinished.",
+    "test": "packages/catalog/domain/test/Import.prove.test.ts",
+    "title": "each of its commands keeps every rule, for every state and every input",
+    "inputs": [
+      "packages/catalog/domain/src/Import/Import.aggregate.ts",
+      "packages/catalog/domain/src/Import/commands/ReopenImport.command.ts"
+    ]
+  },
+  "refusal": {
+    "example": "A busy import accepts a reopen and changes the draft.",
+    "test": "packages/catalog/domain/test/ReopenStillTakenBack.test.ts",
+    "title": "is refused DraftBusy saying the import is still being taken back, and the import stays as it was",
+    "inputs": ["packages/catalog/domain/src/Import/Imports.handler.ts"]
+  },
+  "recovery": {
+    "example": "Finishing an interrupted take-back deletes a SKU edited between writes.",
+    "test": "apps/inventory/test/server/TakeBackCutOff.slow.test.ts",
+    "title": "the read keeps the edited item, names it, and logs it by SKU",
+    "inputs": [
+      "apps/inventory/src/server/Models.service.ts",
+      "packages/catalog/host/src/internal/importTakeBack.ts",
+      "apps/inventory/public/samples/items_messy.csv"
+    ]
+  },
+  "mutant": "reopen-still-taken-back"
+}

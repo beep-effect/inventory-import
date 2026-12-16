@@ -31,7 +31,7 @@ import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values
 import type { ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemChanged, ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ImportView, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { pastImportsShown } from "@inventory/catalog-contract/Import/Import.read"
 import type { ImportKept, UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import {
@@ -44,17 +44,13 @@ import {
   RevisionAhead
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { RemoveRequest, pressOf } from "@inventory/catalog-contract/Import/Press.payload"
-import { englishSuggestionLine } from "@inventory/catalog-contract/Import/Suggestion.catalog"
-import { ProposalReading } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { SuggestionAnswer } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import type { AnswerSchema, AnswererShape, ModelAnswered } from "@inventory/catalog-domain/Answer/Answerer.port"
@@ -665,120 +661,6 @@ layer(Layer.provideMerge(instrumentedImports, App))("sparse import details", (it
       expect(busyReads).toBe(4 + draftTries)
     })
   )
-})
-
-describe("suggestions, over the twins", () => {
-  layer(
-    withCrypto(
-      catalogMemoryWith({
-        answerer: Answerer.scripted({
-          model: "twin/model",
-          answers: [
-            ScriptedAnswer.cases.Answer.make({
-              value: { names: [{ rowNumber: 5, name: "Copper Sheet" }], categories: [], columns: [] }
-            })
-          ]
-        }),
-        calls: 1
-      })
-    )
-  )("with one model call", (it) => {
-    it.effect(
-      "stores one model proposal and its provenance and leaves the same proposal on a second request",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        | FileProblem
-        | Forbidden
-        | UploadNotFound
-        | AlreadyImported
-        | DraftBusy
-        | ImportNotFound
-        | SuggestOutcome
-        | Cause.NoSuchElementError
-        | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
-      > {
-        const imports = yield* importsEndpoints.pipe(as(elena))
-        const view = yield* stage(tableOf({ fileName: "model.csv", lines: fiveLines })).pipe(as(marcus))
-        const params = { id: view.id }
-        const ask = imports.suggest({ params }).pipe(as(marcus))
-        const first = yield* ask
-        expect(first.answeredBy).toEqual(
-          AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: "twin/model", fallback: false })
-        )
-        expect(A.map(first.lines, englishSuggestionLine)).toEqual(["Suggested 1 name"])
-        expect(first.made).toMatchObject([
-          {
-            rowId: "row-5",
-            kind: "Name",
-            to: "Copper Sheet",
-            by: { kind: "Model", model: "twin/model" }
-          }
-        ])
-        const second = yield* ask
-        expect(second.made).toEqual([])
-        expect(second.suggestions).toEqual(first.made)
-        const after = yield* imports.get({ query: { row: [RowId.make("row-5")] }, params }).pipe(as(marcus))
-        expect(after.suggestions).toEqual(first.made)
-        const forRow = O.getOrThrow(A.head(first.made))
-        assertTrue(ProposalEvidence.guards.NameOtherWords(forRow.basis))
-        expect(forRow.basis.row).toBe(5)
-        expect(after.rowDetails).toMatchObject([
-          {
-            id: "row-5",
-            proposals: [
-              {
-                reading: ProposalReading.cases.Suggested.make({
-                  suggestionId: forRow.id,
-                  confidence: forRow.confidence
-                }),
-                basis: forRow.basis
-              }
-            ]
-          }
-        ])
-        expect(after.progress.ready).toBe(view.progress.ready)
-        const activity = yield* said("Asked for suggestions")
-        expect(activity).toEqual([
-          "Marcus Oyelaran: Asked for suggestions: model.csv: 1 suggestion for the review, answered by twin/model; nothing was changed"
-        ])
-      })
-    )
-  })
-
-  layer(App)("with no model", (it) => {
-    it.effect(
-      "the rules suggest a name from the description, once, with one audit line, and change no row",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        | FileProblem
-        | Forbidden
-        | UploadNotFound
-        | AlreadyImported
-        | ImportNotFound
-        | SuggestOutcome
-        | Cause.NoSuchElementError
-        | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
-      > {
-        const imports = yield* importsEndpoints
-        const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
-        const params = { id: view.id }
-        yield* refusedAs(imports.suggest({ params }).pipe(as(priya)), Forbidden)
-        const first = yield* imports.suggest({ params }).pipe(as(marcus))
-        expect(SuggestionAnswer.guards.Rules(first.answeredBy)).toBe(true)
-        expect(
-          A.map(first.made, (s) => (Suggestion.guards.Column(s) ? [] : [s.rowId, s.kind, s.to, s.by.kind]))
-        ).toEqual([["row-5", "Name", "Copper Plate", "Rule"]])
-        const second = yield* imports.suggest({ params }).pipe(as(marcus))
-        expect([second.made.length, second.suggestions.length]).toEqual([0, 1])
-        const after = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
-        expect([after.progress.ready, after.suggestions.length]).toEqual([3, 1])
-        const got5 = yield* said("Asked for suggestions")
-        expect(got5.length).toBe(1)
-      })
-    )
-  })
 })
 
 const columns: ColumnCatalog = [

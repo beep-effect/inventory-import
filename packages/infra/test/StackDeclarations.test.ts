@@ -27,6 +27,7 @@ import * as TestConsole from "effect/testing/TestConsole"
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as GitHub from "@alchemy.run/github"
 import * as Neon from "@alchemy.run/neon"
+import * as Stripe from "@alchemy.run/stripe"
 import * as Alchemy from "alchemy"
 import { LoggingCli, formatPlanLines } from "alchemy/Cli/LoggingCli"
 import * as Output from "alchemy/Output"
@@ -49,6 +50,8 @@ import {
 import { IncompleteCacheSettings } from "@beep/infra/TurboCache"
 
 import ciWorkflow from "../../../.github/workflows/ci.yml?raw"
+import fleetCiWorkflow from "../../../.github/workflows/fleet-ci.yml?raw"
+import fleetHoldWorkflow from "../../../.github/workflows/fleet-hold.yml?raw"
 import holdWorkflow from "../../../.github/workflows/hold.yml?raw"
 import {
   integrationSiteWorker,
@@ -77,6 +80,7 @@ const workerProvider = Context.Service<Alchemy.Provider<Alchemy.ResourceLike>, P
 const declarationLayer = ({ stage, env }: { readonly stage: string; readonly env: Readonly<Record<string, string>> }) =>
   Layer.mergeAll(
     Layer.succeed(Alchemy.Stage, stage),
+    Layer.succeed(Alchemy.AlchemyContext, { dev: false, dotAlchemy: ".alchemy", adopt: false }),
     Layer.effect(
       Alchemy.Stack,
       Effect.sync(() => ({
@@ -89,6 +93,7 @@ const declarationLayer = ({ stage, env }: { readonly stage: string; readonly env
     ),
     Layer.succeed(Cloudflare.Providers, collections),
     Layer.succeed(Neon.Providers, collections),
+    Layer.succeed(Stripe.Providers, collections),
     Layer.succeed(GitHub.Providers, collections),
     Layer.mock(randomProvider, { Type: Alchemy.Random.Type }),
     Layer.mock(workerProvider, {}),
@@ -277,25 +282,35 @@ layer(
     "requires the CI jobs on main and protects release tags and branches",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError, Effect.Services<typeof declarations>> {
       const stack = yield* declarations
-      const matched = Str.match(/^  check:\r?\n    name: ([^\r\n]+)[\s\S]*?^  proofs:\r?\n    name: ([^\r\n]+)/m)(
-        ciWorkflow
-      )
-      const checkName = "Check, test and build"
-      const proofsName = "Proofs and search of the model"
+      const ciCaller = Str.match(/^  fleet:\r?\n    name: ([^\r\n]+)/m)(ciWorkflow)
       assertSome(
-        O.map(matched, ([, check, proofs]) => [check, proofs]),
+        O.map(ciCaller, ([, caller]) => caller),
+        "Fleet"
+      )
+      const holdCaller = Str.match(/^  fleet:\r?\n    name: ([^\r\n]+)/m)(holdWorkflow)
+      assertSome(
+        O.map(holdCaller, ([, caller]) => caller),
+        "Fleet"
+      )
+      const matched = Str.match(/^  check:\r?\n    name: ([^\r\n]+)[\s\S]*?^  proofs:\r?\n    name: ([^\r\n]+)/m)(
+        fleetCiWorkflow
+      )
+      const checkName = "Fleet / Check, test and build"
+      const proofsName = "Fleet / Proofs and search of the model"
+      assertSome(
+        O.map(matched, ([, check, proofs]) => [`Fleet / ${check}`, `Fleet / ${proofs}`]),
         [checkName, proofsName]
       )
-      const holdName = "Not held"
-      const holdJob = Str.match(/^  not-held:\r?\n    name: ([^\r\n]+)/m)(holdWorkflow)
+      const holdName = "Fleet / Not held"
+      const holdJob = Str.match(/^  not-held:\r?\n    name: ([^\r\n]+)/m)(fleetHoldWorkflow)
       assertSome(
-        O.map(holdJob, ([, name]) => name),
+        O.map(holdJob, ([, name]) => `Fleet / ${name}`),
         holdName
       )
-      const reviewName = "Fallow similar code review"
-      const reviewJob = Str.match(/^  similar-code-review:\r?\n    name: ([^\r\n]+)/m)(ciWorkflow)
+      const reviewName = "Fleet / Fallow similar code review"
+      const reviewJob = Str.match(/^  similar-code-review:\r?\n    name: ([^\r\n]+)/m)(fleetCiWorkflow)
       assertSome(
-        O.map(reviewJob, ([, name]) => name),
+        O.map(reviewJob, ([, name]) => `Fleet / ${name}`),
         reviewName
       )
       expect(resourceProps(stack, "Main")).toMatchObject({
@@ -1001,6 +1016,7 @@ layer(declarationLayer({ stage: "prod", env: { OPENROUTER_API_KEY: modelKeyValue
         const result = yield* inventoryForStage
         const stack = yield* Alchemy.Stack
         expect(resourceProps(stack, "Database")).toMatchObject({ importFiles: [] })
+        expect(stack.resources).not.toHaveProperty("Documentation")
         expect(websiteEnv(stack)).not.toHaveProperty("APP_HISTORY")
         expect(resourceProps(stack, "Website")).toMatchObject({
           workersDev: false,
@@ -1076,6 +1092,7 @@ layer(
       expect(stack.resources).not.toHaveProperty("AuthTrialProject")
       expect(stack.resources).not.toHaveProperty("AuthDatabase")
       expect(stack.resources).not.toHaveProperty("HttpsRedirect")
+      expect(stack.resources).not.toHaveProperty("Documentation")
       expect(websiteEnv(stack)).not.toHaveProperty("SIGN_UP")
       expect(stack.resources).not.toHaveProperty("AuthSender")
       expect(websiteEnv(stack)).not.toHaveProperty("AUTH_DATABASE")
@@ -1260,6 +1277,26 @@ layer(
     env: { STAGING_TEST_ACCOUNT_PASSWORD: repoSettings.STAGING_TEST_ACCOUNT_PASSWORD }
   })
 )("staging inventory without a collector", (it) => {
+  it.effect(
+    "serves the static reference only on the isolated staging workers.dev address",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Config.ConfigError,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack
+    > {
+      const result = yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      const docs = resourceProps(stack, "Documentation")
+      expect(docs).toMatchObject({
+        name: "inventory-docs-staging",
+        workersDev: true,
+        env: { DOCS_WORKERS_DEV_HOSTNAME: "inventory-docs-staging.inventory-import-staging.workers.dev" }
+      })
+      expect(docs).not.toHaveProperty("domain")
+      expect(result).toHaveProperty("docs")
+    })
+  )
+
   it.effect(
     "protects the database and model Worker from removal",
     Effect.fnUntraced(function* (): Effect.fn.Return<

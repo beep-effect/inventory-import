@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
+import type * as Path from "effect/Path"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -40,6 +41,7 @@ const extractFindings = Effect.fn("DocMaintenanceTest.extractFindings")(function
   | Repo
   | DocExtractor
   | FileSystem.FileSystem
+  | Path.Path
   | HostBudget
   | TurboCache
   | Scope.Scope

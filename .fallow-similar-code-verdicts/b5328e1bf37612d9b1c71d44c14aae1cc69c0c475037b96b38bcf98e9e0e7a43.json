@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b5328e1bf37612d9b1c71d44c14aae1cc69c0c475037b96b38bcf98e9e0e7a43",
+  "review_key": "similar-code:review:v1:d2d260f0feb951f2b44124b9f9b1df7814589f52a6f3c8906c09596378c52817",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "notProved lists each rule of a decision's report whose verdict is not Proved. decisionFailures lists what the same report says is wrong beside its rules: the states it leaves, a decide that dies, too many paths, checks not read or not kept, and paths where the code differs. A proof test asserts each on its own, so a failure names which kind it is."
+}

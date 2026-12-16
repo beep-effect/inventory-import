@@ -87,7 +87,7 @@ export declare namespace ScriptsKind {
  *
  * A script file, by its ending: a program for an interpreter, or a type file written for one.
  *
- * **Example** (A program for an interpreter, or a type file written for one)
+ * **Example** (Accepting an `.mjs` program)
  *
  * ```ts
  * import * as S from "effect/Schema"

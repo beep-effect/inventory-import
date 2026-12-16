@@ -19,4 +19,4 @@ define the scope and test design.
 
 ## Current blocker
 
-None for Step 1; Step 2 waits on Benjamin's dialog approval of Step 1's Slice 2 open decisions and term proposal before modifying `Terms.vocab.ts`.
+None.

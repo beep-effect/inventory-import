@@ -60,7 +60,6 @@ const takeBackSeeded: ImportCommandsShape["takeBackSeeded"] = () => Effect.succe
 const heldTakenBack: ImportCommandsShape["heldTakenBack"] = () => Effect.succeed(TakeBackHeld.Enum.NotHeld)
 const reopen: ImportCommandsShape["reopen"] = () => Effect.fail(StillBeingTakenBack.make({}))
 const remove: ImportCommandsShape["remove"] = () => Effect.void
-const recordSuggestion: ImportCommandsShape["recordSuggestion"] = () => Effect.void
 const stillWalking = ImportCommands.of({
   press,
   confirm,
@@ -68,8 +67,7 @@ const stillWalking = ImportCommands.of({
   takeBackSeeded,
   heldTakenBack,
   reopen,
-  remove,
-  recordSuggestion
+  remove
 })
 
 /**
@@ -86,8 +84,7 @@ const viewBehind = (reopens: Ref.Ref<number>) => {
     takeBackSeeded,
     heldTakenBack: heldWalking,
     reopen: counted,
-    remove,
-    recordSuggestion
+    remove
   })
 }
 

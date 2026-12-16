@@ -1,6 +1,6 @@
 {
   "commit": "f01970b",
-  "pinnedOn": "2026-12-14",
+  "pinnedOn": "2026-12-15",
   "packages": [
     {
       "package": "@alchemy.run/1password",
@@ -135,6 +135,17 @@
       "addressesRewritten": 1
     },
     {
+      "package": "@alchemy.run/stripe",
+      "version": "2.0.0-beta.88",
+      "license": "Apache-2.0",
+      "file": "alchemy.run-stripe-f01970b.tgz",
+      "bytes": 523023,
+      "sha256": "3373d895ab9b00e846dc62b65633eb7e3a71798796775244fe3d377c0af563ae",
+      "registryAddress": "https://pkg.alchemy.run/@alchemy.run/stripe/-/fe391f370c3f9e3063bbe64dccece007d5188c9e4b0607424000feb4e8df4770.tgz",
+      "registryBytes": 517613,
+      "addressesRewritten": 4
+    },
+    {
       "package": "@distilled.cloud/acme",
       "version": "1.0.0-rc.23",
       "license": "Apache-2.0",
@@ -232,6 +243,17 @@
       "registryAddress": "https://pkg.alchemy.run/@distilled.cloud/s3/-/d1f6ab4f7d5956cc9553b87f853abc5089dd9d4ae6c52c7811d1f6643f08b389.tgz",
       "registryBytes": 483066,
       "addressesRewritten": 3
+    },
+    {
+      "package": "@distilled.cloud/stripe",
+      "version": "1.0.0-rc.23",
+      "license": "Apache-2.0",
+      "file": "distilled.cloud-stripe-f01970b.tgz",
+      "bytes": 2452603,
+      "sha256": "75fcc9d93f15d9ed04cf0ebedc97850aa19fd657caa2c9c3d59aae87772672d0",
+      "registryAddress": "https://pkg.alchemy.run/@distilled.cloud/stripe/-/abd9674692a032222f609c8457da757acd1a82e79797963caa952d790c1535b5.tgz",
+      "registryBytes": 2412940,
+      "addressesRewritten": 1
     },
     {
       "package": "@distilled.cloud/upload",

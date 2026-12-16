@@ -50,6 +50,7 @@ import * as RemoveImport from "@inventory/catalog-domain/Import/commands/RemoveI
 import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
+import * as SuggestionPassEnded from "@inventory/catalog-domain/Import/events/SuggestionPassEnded.event"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -131,7 +132,7 @@ type Clients = {
 type Refused =
   | Effect.Error<ReturnType<Clients["server"]["StageImport"]>>
   | Effect.Error<ReturnType<Clients["member"]["MatchColumn"]>>
-  | Effect.Error<ReturnType<Clients["server"]["RecordSuggestion"]>>
+  | Effect.Error<ReturnType<Clients["member"]["RecordSuggestion"]>>
   | Effect.Error<ReturnType<Clients["server"]["ConfirmImport"]>>
   | Effect.Error<ReturnType<Clients["server"]["MarkItemsWritten"]>>
   | Effect.Error<ReturnType<Clients["server"]["TakeBackImport"]>>
@@ -206,7 +207,7 @@ const actOf: {
       const input = { importId }
       return {
         command: RecordSuggestion.Command.make(input),
-        send: dual(2, (c: Clients, o: SendOptions) => c.server.RecordSuggestion(input, o))
+        send: dual(2, (c: Clients, o: SendOptions) => c.member.RecordSuggestion(input, o))
       }
     },
     Confirm: ({ addsUp, already, asShown, created, planAt, seen, updated }): Act => {
@@ -305,18 +306,26 @@ const hosted: Effect.Effect<Readonly<Record<Who, Clients>>, never, Scope.Scope> 
  * under its own command id. Unwaited, it can land after the screen's snapshot and before the next act's send: that act
  * is then predicted from a state the host no longer holds (CI run 46574806047: the step that marks the walk was
  * predicted to record it, and the host, the walk already recorded, recorded nothing). The walk runs in memory, on no
- * clock; one not recorded within a minute of real time is a broken walk, and dies saying so.
+ * clock; one not recorded within a minute of real time is a broken walk, and dies saying so. A press of Suggest fixes
+ * starts its pass the same way (`SuggestOnAsk`), which records `SuggestionPassEnded` under its own id: it is waited for
+ * here too.
  */
 const walkRecorded = Effect.fnUntraced(function* (member: Clients["member"]): Effect.fn.Return<void> {
   yield* member.ImportStatus.watch(importId).pipe(
     Stream.map(({ state }) => state),
-    Stream.filter((state) => P.isNotNull(state) && !ImportState.itemsBeingTakenBack(state)),
+    Stream.filter(
+      (state) => P.isNotNull(state) && !ImportState.itemsBeingTakenBack(state) && !ImportState.suggesting(state)
+    ),
     Stream.runHead,
     Effect.orDie,
     Effect.timeoutOrElse({
       duration: "60 seconds",
       orElse: () =>
-        Effect.die(Invariant.make({ message: "The model did not record the take-back's walk within 60 seconds" }))
+        Effect.die(
+          Invariant.make({
+            message: "The model did not record the take-back's walk or the pass's end within 60 seconds"
+          })
+        )
     }),
     TestClock.withLive,
     Effect.scoped
@@ -410,7 +419,9 @@ const sameAsTheHost: {
         })
         // An act that leaves a walk to do (a take-back) is followed until the walk is recorded, so the next act is
         // predicted from what the host then holds.
-        if (ImportState.itemsBeingTakenBack(prediction.state)) yield* walkRecorded(ana)
+        if (ImportState.itemsBeingTakenBack(prediction.state) || ImportState.suggesting(prediction.state)) {
+          yield* walkRecorded(ana)
+        }
         const recorded = yield* ana.ImportStatus.list(importId, { atLeast: receipt.commits, after: held.cursor })
         // What the act itself recorded; a take-back's walk records `ItemsTakenBack` after it under its own id, which no
         // prediction of the screen's act holds: it is folded onto the prediction.
@@ -420,12 +431,19 @@ const sameAsTheHost: {
         expect(A.map(own, ({ envelope }) => [envelope.seq, envelope.commandId])).toEqual(
           A.map(prediction.envelopes, (envelope) => [envelope.seq, envelope.commandId])
         )
-        const walks = A.filter(after, ({ event }) => ImportEvent.guards.ItemsTakenBack(event))
+        const walks = A.filter(
+          after,
+          ({ event }) => ImportEvent.guards.ItemsTakenBack(event) || ImportEvent.guards.SuggestionPassEnded(event)
+        )
         expect(A.map(after, ({ envelope }) => envelope.commandId)).toEqual(
           A.map(walks, ({ envelope }) => envelope.commandId)
         )
         const expected = A.reduce(walks, prediction.state, (held, { event }) =>
-          ImportEvent.guards.ItemsTakenBack(event) ? ItemsTakenBack.evolve(held, event) : held
+          ImportEvent.guards.ItemsTakenBack(event)
+            ? ItemsTakenBack.evolve(held, event)
+            : ImportEvent.guards.SuggestionPassEnded(event)
+              ? SuggestionPassEnded.evolve(held, event)
+              : held
         )
         const status = yield* ana.ImportStatus.get(importId, { atLeast: receipt.commits })
         expect(status).toEqual(expected)

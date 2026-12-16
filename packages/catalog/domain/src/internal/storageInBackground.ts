@@ -39,6 +39,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
  * import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
  * import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
  * import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+ * import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
  * import { Invariant } from "@inventory/kernel/Invariant"
  * import { SessionLookup } from "@inventory/kernel/SessionLookup"
  * import { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -57,6 +58,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
  * }))
  * const catalog = Catalog.layer(CatalogHandlers).pipe(
  *   Layer.provide(draftRowsMemory),
+ *   Layer.provide(suggestionPassTwins),
  *   Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
  *   Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
  *   Layer.provide(sessions),

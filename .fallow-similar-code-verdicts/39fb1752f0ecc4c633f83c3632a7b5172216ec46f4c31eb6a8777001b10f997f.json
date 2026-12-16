@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:39fb1752f0ecc4c633f83c3632a7b5172216ec46f4c31eb6a8777001b10f997f",
+  "review_key": "similar-code:review:v1:accdf1f91e576749cdce9003afec8e9f450002858f35c4085c2a777770fdc8bf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyOnePassRunsAtATime and TheMatchingMovesOnlyOnAnOpenImport are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

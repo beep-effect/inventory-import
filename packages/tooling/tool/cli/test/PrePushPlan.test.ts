@@ -187,6 +187,7 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
   )
   return [
     ...todaysLaws,
+    { name: "CI domain verification", args: beep("check", "verification", "--base", "0123abc") },
     ...(documents
       ? []
       : [
@@ -539,6 +540,7 @@ describe("the push's plan", () => {
       expect(printed).toContain("ci plan (pull_request): 13 of 23 partitions allocated")
       expect(A.map(first, checked)).toEqual(A.map(todaysLaws, checked))
       expect(A.filter(printed, Str.startsWith("CI ONLY: "))).toEqual([
+        "CI ONLY: CI domain verification",
         "CI ONLY: CI packages (CLI and catalog domain)",
         "CI ONLY: CI CLI tests (second set)",
         "CI ONLY: CI packages (the app and the longest tests)",
@@ -1154,6 +1156,7 @@ describe("the push's widths on this host's budget", () => {
         ["CI documentation laws", "2x1", "2x1"],
         // Each of its two turbo runs: 10x1 each before, whatever ran beside it.
         ["CI root laws", "3x1", "2x1"],
+        ["CI domain verification", "no turbo", "no turbo"],
         ["CI packages (CLI and catalog domain)", "2x1", "2x1"],
         ["CI CLI tests (second set)", "2x1", "2x1"],
         ["CI packages (the app and the longest tests)", "2x1", "2x1"],
