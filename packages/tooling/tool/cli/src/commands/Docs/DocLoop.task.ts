@@ -42,7 +42,6 @@ import { DocFindingKind } from "./DocLoopReview.schema.ts"
 import { docLoopWorkstation, reviewDocTargets, verifyDocFindings } from "./DocLoopReview.task.ts"
 import type { FingerprintSource } from "./DocSource.rules.ts"
 import { stalePackage } from "./DocStale.task.ts"
-import { sweepLinks } from "./DocSweep.task.ts"
 
 const proseLedger = S.String.check(S.isPattern(/^[a-f0-9]{64}$/)).pipe(
   S.Array,
@@ -495,12 +494,11 @@ const nextProseHashes = Effect.fn("Docs.nextProseHashes")(function* (input: {
 })
 
 /**
- * Runs a read-only inventory sweep or reviews stale documentation for publication.
+ * Runs one workstation review of a package's documentation and opens its pull request when the tree changes.
  *
  * @category programs
  */
 export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
-  readonly fullInventory?: boolean
   readonly asked: string
   readonly applyOnly: boolean
   readonly writtenCategories: boolean
@@ -512,14 +510,6 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
 > {
   yield* docLoopWorkstation
   const { asked, applyOnly, writtenCategories } = input
-  if (input.fullInventory === true) {
-    if (applyOnly || writtenCategories || input.under.length > 0)
-      return yield* refused({
-        path: "docs loop",
-        message: "Use --full-inventory alone to review a complete owner without publishing."
-      })
-    return yield* sweepLinks({ asked })
-  }
   const repo = yield* Repo
   const pkg = yield* packageFor(asked)
   const under = yield* normalizeUnder({ pkg, under: input.under })

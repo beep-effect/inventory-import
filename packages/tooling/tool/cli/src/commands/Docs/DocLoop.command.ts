@@ -13,9 +13,26 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
+import { RepoError } from "../../Cli.errors.ts"
 import { examples } from "../../Door.data.ts"
 import { DocExtractorLive } from "./DocExtract.service.ts"
 import { runDocLoop } from "./DocLoop.task.ts"
+import { docLoopWorkstation } from "./DocLoopReview.task.ts"
+import { sweepLinks } from "./DocSweep.task.ts"
+
+const review = (
+  input: Parameters<typeof runDocLoop>[0] & { readonly fullInventory: boolean }
+): ReturnType<typeof runDocLoop> => {
+  if (!input.fullInventory) return runDocLoop(input)
+  if (input.applyOnly || input.writtenCategories || input.under.length > 0)
+    return Effect.fail(
+      RepoError.make({
+        path: "docs loop",
+        message: "Use --full-inventory alone to review a complete owner without publishing."
+      })
+    )
+  return docLoopWorkstation.pipe(Effect.andThen(sweepLinks({ asked: input.asked })))
+}
 
 /**
  * Reviews one owner's complete link inventory or a package's stale documentation for publication.
@@ -47,7 +64,7 @@ export const docsLoopCommand = Command.make(
     )
   },
   ({ package: pkg, fullInventory, applyOnly, writtenCategories, under }) =>
-    runDocLoop({
+    review({
       asked: pkg,
       fullInventory,
       applyOnly,

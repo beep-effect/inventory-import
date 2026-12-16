@@ -139,12 +139,17 @@ interface Reading extends Pick<ReturnType<typeof readSource>, "apis" | "module">
   readonly moduleName: string
   readonly required: boolean
   readonly blocks: ReturnType<typeof reviewBlocks>["blocks"]
-  readonly imports: ReadonlyArray<string>
   readonly forwards: ReturnType<ReturnType<ReturnType<typeof forwarded>>>
 }
 
 interface Batch extends ReturnType<typeof companionInventory> {
-  readonly files: ReadonlyArray<Omit<Reading, "sourceFile"> & { readonly owner: string; readonly affected: boolean }>
+  readonly files: ReadonlyArray<
+    Omit<Reading, "sourceFile"> & {
+      readonly owner: string
+      readonly affected: boolean
+      readonly imports: ReadonlyArray<string>
+    }
+  >
 }
 
 const readGroup = Effect.fn("Docs.inventoryGroup")(function* (group: Group): Effect.fn.Return<Batch, RepoError, Repo> {
@@ -171,9 +176,6 @@ const readGroup = Effect.fn("Docs.inventoryGroup")(function* (group: Group): Eff
         : { blocks: [], errors: [] }
       if (A.isReadonlyArrayNonEmpty(errors)) return yield* refuse(file)(A.join(errors, "\n"))
       return {
-        imports: group.review
-          ? A.map(dependencies(checker)(sourceFile), ({ target }) => repo.relative(target, repo.root))
-          : [],
         forwards:
           group.review || HashSet.has(group.changed, sourceFile.fileName)
             ? forwarded(checker)(repo.root)(sourceFile)
@@ -196,6 +198,9 @@ const readGroup = Effect.fn("Docs.inventoryGroup")(function* (group: Group): Eff
     diagnostics: A.map(companions.diagnostics, (item) => ({ ...item, file: repo.relative(item.file, repo.root) })),
     files: A.map(read, ({ sourceFile, ...entry }) => ({
       ...entry,
+      imports: group.review
+        ? A.map(dependencies(checker)(sourceFile), ({ target }) => repo.relative(target, repo.root))
+        : [],
       owner: group.dir,
       affected: HashSet.has(affected, sourceFile.fileName)
     }))
@@ -232,15 +237,13 @@ const reportOf = (batches: ReadonlyArray<Batch>) => {
     A.flatMap(batches, (batch) => batch.files),
     Order.mapInput(Order.String, (item: Batch["files"][number]) => item.file)
   )
-  const paths = HashSet.fromIterable(A.map(files, (entry) => entry.file))
   const apis = A.flatMap(files, (file) => file.apis)
   const resolve = linkResolver(apis)
   const required = A.groupBy(
     A.flatMap(batches, (batch) => batch.directions),
     ([from]) => from
   )
-  const records = A.map(files, (entry) => {
-    const { file, owner, moduleName, required: inModel, module, blocks, forwards, imports, apis } = entry
+  const records = A.map(files, ({ file, owner, moduleName, required: inModel, module, blocks, forwards, apis }) => {
     const linksOf =
       (place: { readonly moduleName: string; readonly namespacePath: ReadonlyArray<string> }) =>
       (link: DocLink.Encoded) => ({ target: link.target, range: link.range, resolution: resolve(place)(link) })
@@ -251,7 +254,6 @@ const reportOf = (batches: ReadonlyArray<Batch>) => {
       moduleName,
       inModel,
       forwards,
-      imports: A.filter(imports, (path) => HashSet.has(paths, path)),
       blocks,
       header: A.some(blocks, (block) => Str.Equivalence(block.kind, "Header"))
         ? "Present"
@@ -375,10 +377,12 @@ export const companionBatches = (changed: O.Option<ReadonlyArray<string>>) =>
  *
  * @category programs
  */
-export const reviewInventory = Effect.fn("Docs.reviewInventory")(function* (
-  asked: O.Option<string>
-): Effect.fn.Return<
-  ReturnType<typeof reportOf> & Pick<Population, "excluded" | "selected">,
+export const reviewInventory = Effect.fn("Docs.reviewInventory")(function* (asked: O.Option<string>): Effect.fn.Return<
+  {
+    readonly report: ReturnType<typeof reportOf> & Pick<Population, "excluded">
+    readonly selected: Population["selected"]
+    readonly imports: Readonly<Record<string, ReadonlyArray<string>>>
+  },
   RepoError,
   Repo | DocExtractor
 > {
@@ -392,7 +396,10 @@ export const reviewInventory = Effect.fn("Docs.reviewInventory")(function* (
     })
   ]
   if (A.isReadonlyArrayNonEmpty(problems)) return yield* refuse("link-inventory")(A.join(problems, "\n"))
-  return { ...report, excluded, selected }
+  const imports = R.fromEntries(
+    A.flatMap(batches, (batch) => A.map(batch.files, (entry) => [entry.file, entry.imports] as const))
+  )
+  return { report: { ...report, excluded }, selected, imports }
 })
 
 /**
@@ -404,7 +411,7 @@ export const linkInventory = Effect.fn("Docs.linkInventory")(function* (
   asked: O.Option<string>
 ): Effect.fn.Return<string, RepoError, Repo | DocExtractor> {
   const repo = yield* Repo
-  const { selected, ...report } = yield* reviewInventory(asked)
+  const { selected, report } = yield* reviewInventory(asked)
   const output = O.match(selected, {
     onNone: () => ".data/docs/link-inventory.json",
     onSome: (pkg) => `.data/docs/link-inventory/${pkg.dir}.json`

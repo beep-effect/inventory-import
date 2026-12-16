@@ -76,7 +76,7 @@ const history = S.Array(Reading).pipe(
   }))
 )
 
-type Module = Effect.Success<ReturnType<typeof reviewInventory>>["files"][number]
+type Module = Effect.Success<ReturnType<typeof reviewInventory>>["report"]["files"][number]
 type Services = Repo | FileSystem.FileSystem | ChildProcessSpawner.ChildProcessSpawner
 type Failure = RepoError | Config.ConfigError
 const fail = (message: string) => RepoError.make({ path: "docs loop --full-inventory", message })
@@ -130,7 +130,6 @@ const targetFiles = (byId: Readonly<Record<string, ReadonlyArray<string>>>) => (
   ]
   return A.sort(
     A.dedupe([
-      ...entry.imports,
       ...A.flatMap(entry.forwards, (alias) => A.map(alias.declarations, (decl) => decl.file)),
       ...A.flatMap(ids, (id) => byId[id] ?? [])
     ]),
@@ -360,10 +359,10 @@ const reviewModule = Effect.fn("Docs.reviewLinkModule")(function* (input: {
 const reviewTargets = (input: {
   readonly entry: Module
   readonly byFile: Readonly<Record<string, Module>>
-  readonly neighbors: (entry: Module) => ReadonlyArray<string>
+  readonly paths: ReadonlyArray<string>
 }) => {
   const lookup = (file: string) => O.toArray(R.get(input.byFile, file))
-  const direct = A.flatMap(input.neighbors(input.entry), lookup)
+  const direct = A.flatMap(input.paths, lookup)
   const forwarded = A.flatMap(direct, (entry) =>
     A.flatMap(entry.forwards, (alias) => A.flatMap(alias.declarations, (decl) => lookup(decl.file)))
   )
@@ -405,7 +404,7 @@ export const sweepLinks = Effect.fn("Docs.sweepLinks")(function* (input: {
   const path = repo.join(folder, "report.json")
   const pending = yield* encode({ revision, owner, complete: false })
   yield* writeEvidence({ path, text: pending })
-  const report = yield* reviewInventory(O.none())
+  const { report, imports } = yield* reviewInventory(O.none())
   const files = A.filter(report.files, (entry) => entry.owner === owner)
   const excluded = A.filter(report.excluded, (entry) => entry.owner === owner)
   if (files.length + excluded.length === 0) return yield* fail(`No inventory files for ${input.asked}`)
@@ -425,7 +424,7 @@ export const sweepLinks = Effect.fn("Docs.sweepLinks")(function* (input: {
         revision,
         folder,
         review: input.review ?? read,
-        targets: reviewTargets({ entry, byFile, neighbors })
+        targets: reviewTargets({ entry, byFile, paths: [...(imports[entry.file] ?? []), ...neighbors(entry)] })
       }),
     { concurrency: 1 }
   )
