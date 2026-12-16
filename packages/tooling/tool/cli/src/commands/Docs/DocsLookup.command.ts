@@ -17,7 +17,11 @@ import { emit } from "../../Report.schema.ts"
 import { DocExtractorLive } from "./DocExtract.service.ts"
 import { lookupJson, lookupText, packageLookup } from "./PackageLookup.task.ts"
 
-/** Find caller-appropriate public imports in a workspace package. */
+/**
+ * Find caller-appropriate public imports in a workspace package.
+ *
+ * @category programs
+ */
 export const docsLookupCommand = Command.make(
   "lookup",
   {

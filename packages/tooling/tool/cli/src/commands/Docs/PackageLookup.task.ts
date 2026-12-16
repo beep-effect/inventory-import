@@ -21,6 +21,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
+import { relativePath } from "../CreatePackage/PublicModule.rules.ts"
 import { consumerResolver } from "../CreatePackage/PublicModuleVerification.task.ts"
 import { isInternalPath, matchingExport, waysInto } from "../Laws/internal/internalsCode.ts"
 import { DocExtractor } from "./DocExtract.service.ts"
@@ -28,7 +29,11 @@ import { lookupModel } from "./DocModel.task.ts"
 import type { LookupAccess, LookupWorkspace } from "./LookupPolicy.rules.ts"
 import { accessFor } from "./LookupPolicy.rules.ts"
 
-/** Arguments shared by text and JSON lookup. */
+/**
+ * Arguments shared by text and JSON lookup.
+ *
+ * @category models
+ */
 export interface LookupOptions {
   readonly query: string
   readonly package: string
@@ -59,7 +64,11 @@ interface LookupMatch {
   readonly caller: LookupAccess
 }
 
-/** The same ordered matches and count in either output format. */
+/**
+ * The same ordered matches and count in either output format.
+ *
+ * @category models
+ */
 export interface LookupResult {
   readonly version: 1
   readonly query: string
@@ -71,17 +80,7 @@ export interface LookupResult {
   readonly results: ReadonlyArray<LookupMatch>
 }
 
-const safePath = (path: string): boolean =>
-  !isInternalPath(path) &&
-  A.every(
-    Str.split("/")(path),
-    (part) =>
-      Str.isNonEmpty(part) &&
-      part !== "." &&
-      part !== ".." &&
-      Str.toLowerCase(part) !== "node_modules" &&
-      !/[%\\*?#:\s\p{Cc}]/u.test(part)
-  )
+const safePath = (path: string): boolean => relativePath(path) && !isInternalPath(path)
 
 // Read the active ESM branch. Require a single source path for both runtime and the compiler's types.
 const runtimeTarget = (value: unknown): O.Option<string> => {
@@ -146,6 +145,57 @@ const namedPath = (input: PublicPath & { readonly query: string; readonly packag
 const rank = (match: LookupMatch["matchedBy"]): number =>
   A.findFirstIndex(["path", "symbol", "member", "prose"], (kind) => kind === match).pipe(O.getOrElse(() => 4))
 
+const proseScore = ({
+  path,
+  purpose,
+  apis,
+  query,
+  target
+}: {
+  readonly path: PublicPath
+  readonly purpose: string | null
+  readonly apis: DocModel.Encoded["apis"]
+  readonly query: string
+  readonly target: LookupWorkspace
+}): number => {
+  const searchable = A.dedupe(
+    terms(
+      A.join(
+        [
+          path.specifier,
+          path.source,
+          purpose ?? "",
+          ...A.map(
+            apis,
+            ({ apiName, description }) => `${apiName} ${description.whenToUse ?? ""} ${description.lead ?? ""}`
+          )
+        ],
+        " "
+      )
+    )
+  )
+  const words = A.filter(
+    A.dedupe(terms(query)),
+    (word) => !A.contains(["a", "an", "for", "the", "to", "in", "with", "and"], word)
+  )
+  const focused = A.dedupe(terms(`${Str.slice(target.name.length)(path.specifier)} ${purpose ?? ""}`))
+  return A.reduce(
+    words,
+    0,
+    (score, word) => score + (A.contains(focused, word) ? 3 : A.contains(searchable, word) ? 1 : 0)
+  )
+}
+
+const matchKind = (input: {
+  readonly path: boolean
+  readonly symbol: boolean
+  readonly member: boolean
+}): LookupMatch["matchedBy"] => {
+  if (input.path) return "path"
+  if (input.symbol) return "symbol"
+  return input.member ? "member" : "prose"
+}
+
 const matches = (input: {
   readonly path: PublicPath
   readonly model: DocModel.Encoded
@@ -181,39 +231,12 @@ const matches = (input: {
     ),
     O.getOrNull
   )
-  const searchable = A.dedupe(
-    terms(
-      A.join(
-        [
-          path.specifier,
-          path.source,
-          purpose ?? "",
-          ...A.map(
-            apis,
-            ({ apiName, description }) => `${apiName} ${description.whenToUse ?? ""} ${description.lead ?? ""}`
-          )
-        ],
-        " "
-      )
-    )
-  )
-  const words = A.filter(
-    A.dedupe(terms(query)),
-    (word) => !A.contains(["a", "an", "for", "the", "to", "in", "with", "and"], word)
-  )
-  const focused = A.dedupe(terms(`${Str.slice(target.name.length)(path.specifier)} ${purpose ?? ""}`))
-  const relevance = A.reduce(
-    words,
-    0,
-    (score, word) => score + (A.contains(focused, word) ? 3 : A.contains(searchable, word) ? 1 : 0)
-  )
-  const matchedBy = namedPath({ ...path, query, package: target.name })
-    ? "path"
-    : A.isReadonlyArrayNonEmpty(exact)
-      ? "symbol"
-      : A.isReadonlyArrayNonEmpty(members)
-        ? "member"
-        : "prose"
+  const relevance = proseScore({ path, purpose, apis, query, target })
+  const matchedBy = matchKind({
+    path: namedPath({ ...path, query, package: target.name }),
+    symbol: A.isReadonlyArrayNonEmpty(exact),
+    member: A.isReadonlyArrayNonEmpty(members)
+  })
   if (matchedBy === "prose" && (relevance === 0 || Str.includes("/")(query))) return O.none()
   const caller = accessFor({ caller: input.caller, asked: input.asked, file: input.from, target, ...path })
   const visible = A.contains(["allowed", "caller-unspecified", "missing-dependency"], caller.status)
@@ -240,7 +263,41 @@ const matches = (input: {
   })
 }
 
-/** Read the current repository, verify concrete paths, and return the best matches. */
+const callerFile = ({
+  options,
+  repo,
+  caller,
+  workspaces
+}: {
+  readonly options: LookupOptions
+  readonly repo: Repo["Service"]
+  readonly caller: O.Option<LookupWorkspace>
+  readonly workspaces: ReadonlyArray<LookupWorkspace>
+}): Effect.Effect<O.Option<string>, RepoError> => {
+  if (O.isSome(options.from) && O.isNone(options.caller))
+    return RepoError.make({ path: options.from.value, message: "--from requires --caller." })
+  const from = O.map(options.from, (file) => repo.relative(repo.resolve(repo.root, file), repo.root))
+  if (
+    O.isSome(from) &&
+    O.isSome(caller) &&
+    (!Str.startsWith(`${caller.value.directory}/`)(from.value) ||
+      A.some(
+        workspaces,
+        (other) =>
+          other.directory !== caller.value.directory &&
+          Str.startsWith(`${caller.value.directory}/`)(other.directory) &&
+          Str.startsWith(`${other.directory}/`)(from.value)
+      ))
+  )
+    return RepoError.make({ path: from.value, message: "--from must name a file in the caller workspace." })
+  return Effect.succeed(from)
+}
+
+/**
+ * Read the current repository, verify concrete paths, and return the best matches.
+ *
+ * @category programs
+ */
 export const packageLookup = Effect.fn("Docs.packageLookup")(function* (
   options: LookupOptions
 ): Effect.fn.Return<LookupResult, RepoError, Repo | DocExtractor | FileSystem.FileSystem> {
@@ -271,22 +328,7 @@ export const packageLookup = Effect.fn("Docs.packageLookup")(function* (
       message: "Lookup needs a package with a TypeScript documentation model."
     })
   const caller = O.flatMap(options.caller, workspaceNamed)
-  if (O.isSome(options.from) && O.isNone(options.caller))
-    return yield* RepoError.make({ path: options.from.value, message: "--from requires --caller." })
-  const from = O.map(options.from, (file) => repo.relative(repo.resolve(repo.root, file), repo.root))
-  if (
-    O.isSome(from) &&
-    O.isSome(caller) &&
-    (!Str.startsWith(`${caller.value.directory}/`)(from.value) ||
-      A.some(
-        workspaces,
-        (other) =>
-          other.directory !== caller.value.directory &&
-          Str.startsWith(`${caller.value.directory}/`)(other.directory) &&
-          Str.startsWith(`${other.directory}/`)(from.value)
-      ))
-  )
-    return yield* RepoError.make({ path: from.value, message: "--from must name a file in the caller workspace." })
+  const from = yield* callerFile({ options, repo, caller, workspaces })
   const paths = yield* Effect.try({
     try: () => publicPaths({ repo, target: target.value, files: chosen.value.files }),
     catch: () =>
@@ -345,7 +387,11 @@ export const packageLookup = Effect.fn("Docs.packageLookup")(function* (
   }
 })
 
-/** Render the lookup result in concise text, with the same data and order as JSON. */
+/**
+ * Render the lookup result in concise text, with the same data and order as JSON.
+ *
+ * @category rendering
+ */
 export const lookupText = (result: LookupResult): ReadonlyArray<Line> => {
   const header = `${A.length(result.results)} of ${result.total} matches in ${result.package}${result.ambiguous ? " (ambiguous)" : ""}`
   return [
@@ -373,7 +419,11 @@ export const lookupText = (result: LookupResult): ReadonlyArray<Line> => {
   ]
 }
 
-/** Encode the versioned output for JSON consumers. */
+/**
+ * Encode the versioned output for JSON consumers.
+ *
+ * @category rendering
+ */
 export const lookupJson = (result: LookupResult): Effect.Effect<ReadonlyArray<Line>, RepoError> =>
   UnknownValue.FromJson.encodeUnknownEffect(result).pipe(
     Effect.mapBoth({

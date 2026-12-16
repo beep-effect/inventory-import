@@ -1489,7 +1489,11 @@ class ImportsMap extends S.Opaque<ImportsMap, { readonly brand: unique symbol }>
 const unread = (name: string): boolean =>
   name === "node_modules" || name === "dist" || name === "coverage" || Str.startsWith(".")(name)
 
-/** Where in an app Drizzle may be imported, from the app's folder: its server, its CLI, and drizzle-kit's file. */
+/**
+ * Where in an app Drizzle may be imported, from the app's folder: its server, its CLI, and drizzle-kit's file.
+ *
+ * @category predicates
+ */
 export const drizzleInApp = (path: string): boolean =>
   Str.startsWith("src/server/")(path) || Str.startsWith("cli/")(path) || path === "drizzle.config.ts"
 
@@ -1517,7 +1521,11 @@ export const drizzleAppPlaces: ReadonlyArray<string> = ["apps/inventory/test/ser
  */
 export const hostAppPlaces: ReadonlyArray<string> = ["apps/inventory/test/server/", "apps/model/"]
 
-/** Whether a workspace is a context's host. */
+/**
+ * Whether a workspace is a context's host.
+ *
+ * @category predicates
+ */
 export const isHost = (kind: WorkspaceKind): boolean =>
   WorkspaceKind.guards.Context(kind) && ContextLayer.is.host(kind.layer)
 

@@ -29,14 +29,22 @@ import {
 } from "../Laws/Boundaries.check.ts"
 import { endingOf } from "../Laws/Kinds.schema.ts"
 
-/** A workspace with the names used in dependency declarations and caller diagnostics. */
+/**
+ * A workspace with the names used in dependency declarations and caller diagnostics.
+ *
+ * @category models
+ */
 export interface LookupWorkspace {
   readonly workspace: Workspace
   readonly name: string
   readonly directory: string
 }
 
-/** The result of checking the caller's permission and declaration. */
+/**
+ * The result of checking the caller's permission and declaration.
+ *
+ * @category models
+ */
 export interface LookupAccess {
   readonly status: "allowed" | "missing-dependency" | "forbidden" | "unknown-caller" | "caller-unspecified"
   readonly reason: string
@@ -44,7 +52,99 @@ export interface LookupAccess {
 
 const forbid = (reason: string): LookupAccess => ({ status: "forbidden", reason })
 
-/** Check the boundary row, entry restrictions and the dependency declaration for this import. */
+interface ImportSite {
+  readonly from: WorkspaceKind
+  readonly to: WorkspaceKind
+  readonly caller: LookupWorkspace
+  readonly target: LookupWorkspace
+  readonly source: string
+  readonly specifier: string
+  readonly file: O.Option<string>
+  readonly relativeFile: O.Option<string>
+  readonly test: boolean
+  readonly codeDependency: boolean
+}
+
+const stackTestEntry = ({ from, to, target, test, specifier, codeDependency }: ImportSite): boolean =>
+  WorkspaceKind.guards.App(from) &&
+  test &&
+  !codeDependency &&
+  WorkspaceKind.familyOf(to) === "infra" &&
+  specifier === `${target.name}/${localStackEntry}`
+
+const stackWorkerEntry = ({ from, target, specifier }: ImportSite): boolean =>
+  WorkspaceKind.familyOf(from) === "infra" && target.name === modelApp && specifier === `${target.name}/${workerEntry}`
+
+const permittedDependency = (site: ImportSite): boolean =>
+  stackTestEntry(site) ||
+  stackWorkerEntry(site) ||
+  allowedDependency({ from: site.from, to: site.to, caller: site.caller.name, target: site.target.name })
+
+const serverSide = ({ file, relativeFile, caller }: ImportSite): boolean =>
+  O.exists(relativeFile, drizzleInApp) ||
+  O.exists(file, (path) => A.some(hostAppPlaces, (place) => Str.startsWith(place)(path))) ||
+  Str.startsWith("apps/model/")(`${caller.directory}/`)
+
+const drizzleLocation = ({ file, relativeFile }: ImportSite): boolean =>
+  O.exists(relativeFile, drizzleInApp) ||
+  O.exists(file, (path) => A.some(drizzleAppPlaces, (place) => Str.startsWith(place)(path)))
+
+const serverDriver = ({ target, specifier }: ImportSite): boolean =>
+  A.contains(drizzleDrivers, target.name) && !A.contains(webDriverEntries, specifier)
+
+const checkAppEntry = (site: ImportSite): LookupAccess | undefined => {
+  const host = isHost(site.to)
+  if ((host || serverDriver(site)) && !serverSide(site))
+    return forbid("This entry is server-only. Pass --from with an eligible server file if applicable.")
+  const stored = O.exists(endingOf(site.source), (ending) => A.contains([tablesOnly, "relations"], ending))
+  if (host && stored && !drizzleLocation(site))
+    return forbid("This host table or relation requires a caller file in a Drizzle-enabled location.")
+  return undefined
+}
+
+const checkContextEntry = (site: ImportSite): LookupAccess | undefined => {
+  if (!WorkspaceKind.guards.Context(site.from)) return
+  if (site.from.layer === "web" && serverDriver(site))
+    return forbid("A web workspace can import only the browser entries of this driver.")
+  if (isHost(site.to) && isHost(site.from) && !O.contains(endingOf(site.source), tablesOnly))
+    return forbid("A host can import only table entries from another host.")
+  return undefined
+}
+
+const checkKind = ({ from, to, test, source }: ImportSite): LookupAccess | undefined => {
+  const closed =
+    WorkspaceKind.guards.Context(to) && !test
+      ? O.flatMap(WorkspaceKind.importerOf(from), (from) => closedTo({ from, target: source }))
+      : O.none()
+  if (O.isSome(closed)) return forbid(`The module kind .${closed.value.ending} is closed to this caller.`)
+  return undefined
+}
+
+const checkDeclaration = ({ caller, target, test, codeDependency }: ImportSite): LookupAccess => {
+  const { name, directory, workspace } = caller
+  const devDependency = R.has(workspace.manifest.devDependencies, target.name)
+  if (!codeDependency && devDependency && !test)
+    return forbid(`${target.name} is declared only for tests. Pass --from with an eligible test file if applicable.`)
+  if (!codeDependency && !(test && devDependency))
+    return {
+      status: "missing-dependency",
+      reason: `${directory}/package.json does not declare ${target.name}. Check dependency cycles before adding it.`
+    }
+  return { status: "allowed", reason: `${name} declares the dependency and the boundary allows this entry.` }
+}
+
+const accessAt = (site: ImportSite): LookupAccess => {
+  if (!permittedDependency(site))
+    return forbid(`The workspace boundary does not let ${site.caller.name} depend on ${site.target.name}.`)
+  const refusal = WorkspaceKind.guards.App(site.from) ? checkAppEntry(site) : checkContextEntry(site)
+  return refusal ?? checkKind(site) ?? checkDeclaration(site)
+}
+
+/**
+ * Check the boundary row, entry restrictions and the dependency declaration for this import.
+ *
+ * @category getters
+ */
 export const accessFor = (input: {
   readonly caller: O.Option<LookupWorkspace>
   readonly asked: O.Option<string>
@@ -64,60 +164,21 @@ export const accessFor = (input: {
   if (O.isNone(from)) return { status: "unknown-caller", reason: `${name} has no recognized boundary row.` }
   if (O.isNone(to)) return forbid(`${target.name} has no recognized boundary row.`)
 
-  const app = WorkspaceKind.guards.App(from.value)
-  const host = isHost(to.value)
-  const driver = A.contains(drizzleDrivers, target.name) && !A.contains(webDriverEntries, specifier)
   const relativeFile = O.map(file, Str.slice(directory.length + 1))
   const test = O.exists(relativeFile, Str.startsWith("test/"))
-  const server =
-    O.exists(relativeFile, drizzleInApp) ||
-    O.exists(file, (path) => A.some(hostAppPlaces, (place) => Str.startsWith(place)(path))) ||
-    Str.startsWith("apps/model/")(`${directory}/`)
   const codeDependency =
     R.has(workspace.manifest.dependencies, target.name) || R.has(workspace.manifest.peerDependencies, target.name)
-  const devDependency = R.has(workspace.manifest.devDependencies, target.name)
-  const stackTest =
-    app &&
-    test &&
-    !codeDependency &&
-    WorkspaceKind.familyOf(to.value) === "infra" &&
-    specifier === `${target.name}/${localStackEntry}`
-  const stackWorker =
-    WorkspaceKind.familyOf(from.value) === "infra" &&
-    target.name === modelApp &&
-    specifier === `${target.name}/${workerEntry}`
-  if (
-    !stackTest &&
-    !stackWorker &&
-    !allowedDependency({ from: from.value, to: to.value, caller: name, target: target.name })
-  )
-    return forbid(`The workspace boundary does not let ${name} depend on ${target.name}.`)
-
-  const ending = endingOf(source)
-  const table = O.contains(ending, tablesOnly)
-  const drizzleHere =
-    O.exists(relativeFile, drizzleInApp) ||
-    O.exists(file, (path) => A.some(drizzleAppPlaces, (place) => Str.startsWith(place)(path)))
-  if (app && (host || driver) && !server) {
-    return forbid("This entry is server-only. Pass --from with an eligible server file if applicable.")
+  const site = {
+    caller: caller.value,
+    from: from.value,
+    to: to.value,
+    target,
+    specifier,
+    source,
+    file,
+    relativeFile,
+    test,
+    codeDependency
   }
-  if (app && host && (table || O.contains(ending, "relations")) && !drizzleHere)
-    return forbid("This host table or relation requires a caller file in a Drizzle-enabled location.")
-  if (WorkspaceKind.guards.Context(from.value) && from.value.layer === "web" && driver)
-    return forbid("A web workspace can import only the browser entries of this driver.")
-  if (host && isHost(from.value) && !table) return forbid("A host can import only table entries from another host.")
-
-  const closed =
-    WorkspaceKind.guards.Context(to.value) && !test
-      ? O.flatMap(WorkspaceKind.importerOf(from.value), (from) => closedTo({ from, target: source }))
-      : O.none()
-  if (O.isSome(closed)) return forbid(`The module kind .${closed.value.ending} is closed to this caller.`)
-  if (!codeDependency && devDependency && !test)
-    return forbid(`${target.name} is declared only for tests. Pass --from with an eligible test file if applicable.`)
-  if (!codeDependency && !(test && devDependency))
-    return {
-      status: "missing-dependency",
-      reason: `${directory}/package.json does not declare ${target.name}. Check dependency cycles before adding it.`
-    }
-  return { status: "allowed", reason: `${name} declares the dependency and the boundary allows this entry.` }
+  return accessAt(site)
 }
