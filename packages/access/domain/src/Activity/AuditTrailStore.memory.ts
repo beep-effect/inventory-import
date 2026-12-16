@@ -21,6 +21,7 @@ import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 
 import * as English from "@beep/locale/English"
+import type { WordsShape } from "@beep/locale/Words"
 
 import { Activity } from "@inventory/kernel/Activity"
 import { activityActionCode, sayActivity } from "@inventory/kernel/ActivityCatalog"
@@ -33,9 +34,9 @@ import { AuditTrailStore } from "./AuditTrailStore.port.ts"
 
 const newestFirst = Order.flip(Order.mapInput(DateTime.Order, (line: Activity) => line.createdAt))
 
-/** A people line as the reader reads it, worded in English as the D1 store words a fact with no reader's words. */
-const activityOf = (line: PeopleLine): Activity => {
-  const { action: actionLabel, detail } = sayActivity(English.words)(line.fact)
+/** A people line as the reader reads it, in the reader's words. */
+const activityOf = (words: WordsShape, line: PeopleLine): Activity => {
+  const { action: actionLabel, detail } = sayActivity(words)(line.fact)
   return Activity.make({
     id: line.id,
     organizationId: line.organizationId,
@@ -70,10 +71,17 @@ export const AuditTrailStoreOverMemberRows: Layer.Layer<AuditTrailStore, never, 
     const recent: AuditTrailStoreShape["recent"] = Effect.fn("AuditTrail.recent")(function* (
       query: Parameters<AuditTrailStoreShape["recent"]>[0]
     ): Effect.fn.Return<ReadonlyArray<Activity>> {
-      const organization = typeof query === "string" ? query : query.organization
+      // English where the query names no reader's words, as the D1 store words it.
+      const { organization, words } = typeof query === "string" ? { organization: query, words: English.words } : query
       const lines = yield* linesOf(organization)
       // Newest first by the line's own time; a tie puts the later-written line first, as the people twin does.
-      return A.take(A.sort(A.map(A.reverse(lines), activityOf), newestFirst), 500)
+      return A.take(
+        A.sort(
+          A.map(A.reverse(lines), (line) => activityOf(words, line)),
+          newestFirst
+        ),
+        500
+      )
     })
     const count: AuditTrailStoreShape["count"] = Effect.fn("AuditTrail.count")(function* (
       organization: OrganizationId
