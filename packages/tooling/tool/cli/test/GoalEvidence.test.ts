@@ -79,26 +79,34 @@ const jobPages = (input: ReturnType<typeof hosted>) => {
   return A.map(pages, (jobs) => json({ total_count: total, jobs }))
 }
 
+const githubOutput = (input: ReturnType<typeof hosted>) => {
+  const workflow = {
+    id: 7,
+    head_sha: input.source,
+    run_attempt: 2,
+    head_branch: "main",
+    event: "push",
+    path: ".github/workflows/ci.yml"
+  }
+  return (args: ReadonlyArray<string>) => {
+    if (A.contains(args, "repos/{owner}/{repo}/actions/runs/7/attempts/2/jobs?per_page=100")) {
+      const pages = jobPages(input)
+      return A.join(A.contains(args, "--paginate") ? pages : A.take(pages, 1), "\n")
+    }
+    if (A.contains(args, "repos/{owner}/{repo}/actions/runs/7/attempts/2"))
+      return json({ ...workflow, referenced_workflows: input.workflows })
+    return json({ workflow_runs: [workflow] })
+  }
+}
+
 const main = (input: ReturnType<typeof hosted>) =>
   Effect.flatMap(Repo, (repo) => {
+    const output = githubOutput(input)
     const runner = repoRunLayer((command, args, options) => {
       if (command === "git" && args[0] === "fetch")
         return repo.run("git", ["update-ref", "refs/remotes/origin/main", "HEAD"])
       if (command !== "gh") return repo.run(command, args, options)
-      const workflow = {
-        id: 7,
-        head_sha: input.source,
-        run_attempt: 2,
-        head_branch: "main",
-        event: "push",
-        path: ".github/workflows/ci.yml"
-      }
-      const pages = jobPages(input)
-      const stdout = A.contains(args, "repos/{owner}/{repo}/actions/runs/7/attempts/2/jobs?per_page=100")
-        ? A.join(A.contains(args, "--paginate") ? pages : A.take(pages, 1), "\n")
-        : A.contains(args, "repos/{owner}/{repo}/actions/runs/7/attempts/2")
-          ? json({ ...workflow, referenced_workflows: input.workflows })
-          : json({ workflow_runs: [workflow] })
+      const stdout = output(args)
       return Effect.succeed(
         toolAnswer({
           code: input.available ? 0 : 1,
