@@ -125,7 +125,8 @@ Each of the three deploys (a preview, in `.github/workflows/ci.yml`; staging and
 2. **Check that the plan retains data** with `bun run beep infra plan-check <file>`. It refuses a plan in which
    `[Database]` is `replace`, `delete` or `orphaned`, one in which `[ModelWorker]` is (the model's Worker: its
    Durable Objects hold every hosted model's records and go with it; a model's backfill run, `<Model>.DomainBackfillRun`,
-   is not guarded), and a text it cannot read as a plan (no `Plan:` line, or changes with no resource named), so a
+   is not guarded), and a text it cannot read as a plan (no `Plan:` line, changes with no resource named, or a summary that counts
+   more resources replaced, deleted or orphaned than the lines below it name), so a
    change in what the tool prints stops a deploy instead of passing it.
 
 On staging the workflow passes `--require-existing-data` when checking the saved dry-run plan. The database and
@@ -150,6 +151,47 @@ The guard knows the database by the stack's name for it, `Database`
 (`apps/model/src/ModelWorker.main.ts`); its test reads both files, so a rename there fails `bun run check`. Not seen: what
 a real stage's printed plan says of a Worker whose objects would be lost; the lines the test holds are the renderer's
 shape with the Worker's name in them. A printed Worker update can contain a class removal. Staging also applies Alchemy removal protection to the model Worker and D1 database. The provider checks class deletion during an in-place Worker update.
+
+### The repository's own plan
+
+The stack that holds GitHub's settings (`packages/infra/src/GitHub.stack.ts`) is deployed from a workstation, as is
+the hosted trials' (`packages/infra/src/AuthTrialWorkflow.stack.ts`), and no workflow checks their plans. Before any
+deploy of either, save its plan to a file and read it with the same guard. For the first:
+
+```bash
+bunx alchemy plan --adopt --stage prod --profile inventory-production packages/infra/src/GitHub.stack.ts > plan.txt 2>&1
+bun run beep infra plan-check plan.txt
+```
+
+The guard reads the saved plan, and a deploy does not apply that file: it plans again, and the records or the
+declarations may have changed since. So deploy straight after the check and without `--yes`, which makes Alchemy show
+the plan it is about to apply and wait. Approve it only if each resource named below stands there as it did in the
+checked file; otherwise cancel, save a new plan and check that.
+
+The guard refuses `replace`, `delete` or `orphaned` on `[Repository]`, `[Production]`, `[Preview]`, `[Staging]`,
+`[TurboCacheWrite]` and the trials' `[AuthIntegration]`. `bun run beep infra setup` shows the first stack's plan at the
+terminal and asks before deploying, without running the guard. Not seen: the guard on a saved plan of either real
+stack.
+
+**`[Repository] replace` with no property changed** is a replacement that stopped half way: an earlier deploy changed
+the owner, recorded the new one and never finished with the old. Alchemy plans `replace` until the old record is
+gone, and finishing means deleting what that record names, unless it is retained. GitHub sends a moved repository's
+old address on to the live repository, so the delete would reach the live setting.
+
+- Read the resource's record first: its status is `replacing` or `replaced`, and its `old` part names the former
+  owner. Print only those two, since a record can hold a credential ("State", below).
+- Do not deploy to finish it. Twelve such records were removed once with `alchemy state rm`, and the live resources
+  were adopted again. That changes the production state, so it is asked of Benjamin each time
+  ([the decision](../explorations/agent-autonomy/decisions/2026-12-06-stale-github-stack-records-are-removed-and-re-adopted.md)).
+
+The stacks retain the repository and the environments: they stay on GitHub when their record is replaced, when their
+declaration is dropped, or when a stack is destroyed. A replacement follows the policy in the code. A dropped
+declaration and a destroy follow the one stored in the record, and a record last applied before the policy was
+declared still says to delete. So apply a stack once with the policy before dropping an environment or destroying it. An environment the stack stops declaring keeps its settings and any secret or variable
+the stack does not hold, until a person removes it. The secrets, the variables and the cache's read token are not
+retained, so dropping one removes it from GitHub, and a change of owner still sends the delete of the cache's two
+variables and its read token to the old address. The guard refuses that plan when it also replaces `[Repository]`. A
+plan narrowed to those three passes it.
 
 ## Who may open a preview
 

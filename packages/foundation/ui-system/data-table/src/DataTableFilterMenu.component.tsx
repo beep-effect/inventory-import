@@ -495,6 +495,7 @@ function FilterFieldSelector({
       }}
     >
       <FacetedTrigger
+        aria-label={`${column.label} filter field`}
         render={
           <Button
             aria-controls={listboxId}

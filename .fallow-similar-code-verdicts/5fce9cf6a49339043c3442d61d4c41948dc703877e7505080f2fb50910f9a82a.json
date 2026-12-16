@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5fce9cf6a49339043c3442d61d4c41948dc703877e7505080f2fb50910f9a82a",
+  "review_key": "similar-code:review:v1:bbece51e0a5c6e9b134f1f28886df53c1acdf45dd33c57c8f4fcdcb4e97bd9eb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's FilterFieldSelector reads TanStack columns, names one without a label by its id and starts a kit filter; @inventory/data-table's reads FilterMenuColumn, whose label is always there, and starts a row draft with the column's first operator and no text. Vendored kit and schema-driven table, two filter models."
+}

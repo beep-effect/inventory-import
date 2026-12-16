@@ -285,6 +285,7 @@ function DataTableSortItem({ sort, label, sortItemId, columns, onSortUpdate, onS
         onValueChange={onFieldPicked((columnId) => onSortUpdate(sort.id, { id: columnId }))}
       >
         <FacetedTrigger
+          aria-label={`${label} sort field`}
           render={
             <Button
               id={fieldTriggerId}

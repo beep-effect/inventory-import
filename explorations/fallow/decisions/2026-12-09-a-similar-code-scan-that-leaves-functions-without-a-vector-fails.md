@@ -16,6 +16,8 @@ supersedes:
 decides: "goals/fallow-burndown#10"
 governs:
   - packages/tooling/tool/cli/src/commands/Ci/SimilarCode.task.ts
+superseded_by:
+  - "explorations/fallow/decisions/2026-12-16-a-change-s-similar-code-scan-is-split-when-it-reaches-the-comparison-limit#the comparison cap still only warns"
 ---
 
 # A similar-code scan that leaves functions without a vector fails

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e8987feb04bf9d18e1e9797f0e1343eaac89964525e4b0c0558ac6204ad1c81c",
+  "review_key": "similar-code:review:v1:dd1ff177abdbc87e55a20197c3e69902cba38822becd7ba689e07d427c9ed399",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "@inventory/data-table's DataTableFacetedFilter is handed its options and chosen values and always takes several; the kit's reads and sets a TanStack column's filter value, takes one or several and draws option icons. A controlled component and one bound to TanStack's state."
+}

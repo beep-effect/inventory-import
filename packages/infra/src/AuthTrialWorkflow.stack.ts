@@ -48,6 +48,60 @@ const optionalSecrets = [
 ] as const
 
 /**
+ * The GitHub environment the hosted trials run in, with the credentials its jobs are given.
+ *
+ * @category programs
+ */
+export const authTrialWorkflow = Effect.gen(function* () {
+  const accountId = yield* accountIdOf(previewAccountVariable)
+  const token = yield* Config.Redacted(previewTokenVariable)
+  const orgId = yield* Config.NonEmptyString(organization)
+  const apiKey = yield* Config.Redacted(neonKey)
+  // hazard: retained, since GitHub sends a moved repository's old address on to the live one, so deleting what a
+  // replacement left behind would delete the live environment. It stands between trials, whose own stage is what each
+  // run removes. Destroying this stack removes its credentials and leaves the environment for a person to remove, once
+  // an apply has stored this policy: a destroy reads the policy in the record, and an older record says to delete.
+  const environment = yield* GitHub.Environment("AuthIntegration", {
+    ...repository,
+    name: "auth-integration",
+    deploymentBranchPolicy: { customBranchPolicies: ["main"] }
+  }).pipe(Alchemy.RemovalPolicy.retain())
+  const target = { ...repository, environment }
+  yield* GitHub.Variable("PreviewAccount", { ...target, name: "CLOUDFLARE_ACCOUNT_ID", value: accountId })
+  yield* GitHub.Variable("NeonOrganization", { ...target, name: organization, value: orgId })
+  yield* GitHub.Secret("PreviewCloudflareToken", { ...target, name: "CLOUDFLARE_API_TOKEN", value: token })
+  yield* GitHub.Secret("NeonApiKey", { ...target, name: neonKey, value: apiKey })
+  // The operator supplies a fresh domain-scoped key for one proof. Applying without it retires these three secrets.
+  const sendKeyName = "AUTH_INTEGRATION_RESEND_SEND_KEY"
+  const sendKey = yield* Config.Redacted(sendKeyName).pipe(Config.option)
+  if (O.isSome(sendKey)) {
+    const senderName = "AUTH_INTEGRATION_RESEND_FROM"
+    const mailboxName = "AUTH_INTEGRATION_MAILBOX"
+    const sender = yield* Config.schema(Email, senderName)
+    const mailbox = yield* Config.schema(Email, mailboxName)
+    yield* GitHub.Secret("TrialSender", { ...target, name: senderName, value: sender })
+    yield* GitHub.Secret("TrialMailbox", { ...target, name: mailboxName, value: mailbox })
+    yield* GitHub.Secret("TrialSendingKey", { ...target, name: sendKeyName, value: sendKey.value })
+  }
+  // Set in this environment from 1Password: an apply that is given them keeps them, one without them retires them.
+  yield* Effect.forEach(
+    optionalSecrets,
+    ({ resource, name }) =>
+      Config.Redacted(name).pipe(
+        Config.option,
+        Effect.flatMap(
+          O.match({
+            onNone: () => Effect.void,
+            onSome: (value) => GitHub.Secret(resource, { ...target, name, value }).pipe(Effect.asVoid)
+          })
+        )
+      ),
+    { concurrency: 1 }
+  )
+  return { environment: "auth-integration" }
+})
+
+/**
  * Configure the dedicated auth-integration environment from the preview profile.
  *
  * @category programs
@@ -62,48 +116,5 @@ export default Alchemy.Stack(
       opEnvReferences(() => [previewAccountVariable, previewTokenVariable, organization, neonKey])
     ]
   },
-  Effect.gen(function* () {
-    const accountId = yield* accountIdOf(previewAccountVariable)
-    const token = yield* Config.Redacted(previewTokenVariable)
-    const orgId = yield* Config.NonEmptyString(organization)
-    const apiKey = yield* Config.Redacted(neonKey)
-    const environment = yield* GitHub.Environment("AuthIntegration", {
-      ...repository,
-      name: "auth-integration",
-      deploymentBranchPolicy: { customBranchPolicies: ["main"] }
-    })
-    const target = { ...repository, environment }
-    yield* GitHub.Variable("PreviewAccount", { ...target, name: "CLOUDFLARE_ACCOUNT_ID", value: accountId })
-    yield* GitHub.Variable("NeonOrganization", { ...target, name: organization, value: orgId })
-    yield* GitHub.Secret("PreviewCloudflareToken", { ...target, name: "CLOUDFLARE_API_TOKEN", value: token })
-    yield* GitHub.Secret("NeonApiKey", { ...target, name: neonKey, value: apiKey })
-    // The operator supplies a fresh domain-scoped key for one proof. Applying without it retires these three secrets.
-    const sendKeyName = "AUTH_INTEGRATION_RESEND_SEND_KEY"
-    const sendKey = yield* Config.Redacted(sendKeyName).pipe(Config.option)
-    if (O.isSome(sendKey)) {
-      const senderName = "AUTH_INTEGRATION_RESEND_FROM"
-      const mailboxName = "AUTH_INTEGRATION_MAILBOX"
-      const sender = yield* Config.schema(Email, senderName)
-      const mailbox = yield* Config.schema(Email, mailboxName)
-      yield* GitHub.Secret("TrialSender", { ...target, name: senderName, value: sender })
-      yield* GitHub.Secret("TrialMailbox", { ...target, name: mailboxName, value: mailbox })
-      yield* GitHub.Secret("TrialSendingKey", { ...target, name: sendKeyName, value: sendKey.value })
-    }
-    // Set in this environment from 1Password: an apply that is given them keeps them, one without them retires them.
-    yield* Effect.forEach(
-      optionalSecrets,
-      ({ resource, name }) =>
-        Config.Redacted(name).pipe(
-          Config.option,
-          Effect.flatMap(
-            O.match({
-              onNone: () => Effect.void,
-              onSome: (value) => GitHub.Secret(resource, { ...target, name, value }).pipe(Effect.asVoid)
-            })
-          )
-        ),
-      { concurrency: 1 }
-    )
-    return { environment: "auth-integration" }
-  })
+  authTrialWorkflow
 )

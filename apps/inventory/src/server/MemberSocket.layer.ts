@@ -1,0 +1,38 @@
+/**
+ * The models with their live reads served on sockets the site Worker makes itself.
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+
+import type { SocketEnds } from "./MemberSocket.rules.ts"
+import { served } from "./MemberSocket.rules.ts"
+import type { ModelsShape } from "./Models.service.ts"
+import { Models } from "./Models.service.ts"
+
+/**
+ * The models with every live read served on a socket made by `ends`. Calls pass as they are.
+ *
+ * @category layers
+ */
+export const liveReadsOn = (ends: () => SocketEnds) =>
+  Layer.effect(
+    Models,
+    Effect.gen(function* () {
+      const models = yield* Models
+      const usageServer: ModelsShape["usageServer"] = models.usageServer
+      const catalogServer: ModelsShape["catalogServer"] = models.catalogServer
+      const catalogMember: ModelsShape["catalogMember"] = models.catalogMember
+      const member: ModelsShape["member"] = (call) =>
+        O.isNone(call.addressedMember)
+          ? models.member(call)
+          : Effect.flatMap(served({ call, member: models.member, ends }), ({ answer }) => answer)
+      const accessServer: ModelsShape["accessServer"] = models.accessServer
+      const accessMember: ModelsShape["accessMember"] = models.accessMember
+      const found: ModelsShape["found"] = models.found
+      return Models.of({ usageServer, catalogServer, catalogMember, member, accessServer, accessMember, found })
+    })
+  )

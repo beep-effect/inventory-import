@@ -20,10 +20,14 @@ import {
   SlowShard
 } from "./CiPartition.schema.ts"
 
-/** The halves of the package checks and the catalog's screens: two tasks at a time, one test worker each. */
+/**
+ * The halves of the package checks and the catalog's screens: two tasks at a time, one test worker each. Thirty
+ * minutes: the documentation site alone takes about thirteen on a two-core runner, and a limit close to a job's own
+ * time cancels it on a slow day.
+ */
 const packageChecks = (times: string) =>
   RunnerSettings.make({
-    timeoutMinutes: 15,
+    timeoutMinutes: 30,
     concurrency: O.some(2),
     vitestWorkers: O.some(1),
     forced: true,

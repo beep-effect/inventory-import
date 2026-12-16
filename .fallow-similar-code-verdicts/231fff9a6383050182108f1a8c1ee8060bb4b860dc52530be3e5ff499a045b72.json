@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:231fff9a6383050182108f1a8c1ee8060bb4b860dc52530be3e5ff499a045b72",
+  "review_key": "similar-code:review:v1:94d6f41581a23285968a515dfbff306b333e4a27f5ec8a4500009988d083f1d5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "GroupItem picks the one column a grouping row groups by; DataTableSortItem picks a sort key's field and its direction. What they share, the field list and the remove key, is already shared (FieldList, onFieldPicked, getIsRemoveKey)."
+}

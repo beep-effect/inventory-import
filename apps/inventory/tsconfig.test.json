@@ -9,5 +9,5 @@
   },
   // Browser and Worker entry tests use their own platform types.
   "include": ["test"],
-  "exclude": ["test/web", "test/server/WebsiteStartup.test.ts"]
+  "exclude": ["test/web", "test/server/WebsiteStartup.test.ts", "test/server/fixtures"]
 }

@@ -450,6 +450,7 @@ function FilterFieldSelector<TData extends RowData>({
   onFilterUpdate
 }: FilterFieldSelectorProps<TData>) {
   const dir = useDirection()
+  const label = column.columnDef.meta?.label ?? column.id
   return (
     <Faceted
       open={open}
@@ -464,6 +465,7 @@ function FilterFieldSelector<TData extends RowData>({
       }}
     >
       <FacetedTrigger
+        aria-label={`${label} filter field`}
         render={
           <Button
             variant="outline"
@@ -472,7 +474,7 @@ function FilterFieldSelector<TData extends RowData>({
           />
         }
       >
-        <bdi className="truncate">{column.columnDef.meta?.label ?? "Select field"}</bdi>
+        <bdi className="truncate">{label}</bdi>
         <ChevronsUpDown className="opacity-50" />
       </FacetedTrigger>
       <FacetedContent dir={dir} className="w-auto max-w-80 min-w-40">

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c8c08d512e456fdaa8c6991b2f5e1dfcb3512785258954df6ff5004ef5c739c3",
+  "review_key": "similar-code:review:v1:3602f8c7824e016cefe044759a74ffd2b2813921f27575cd49d1d0ae6314a234",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "socketEnds makes a real pair of sockets on workerd with the 101 that carries the client's end; runtimeSocket is a test's stand-in on Node that records what the server sent and lets the client leave. The real socket and its double."
+}

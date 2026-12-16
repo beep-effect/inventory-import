@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1da8f1de563459878ca2505530424034afff8c91255b732ae773c9d50b6e0b56",
+  "review_key": "similar-code:review:v1:c5b75ab7b5c56cc6d1a2360deb3cbb86a05cb55ffaf26e18ab7718025f9edfae",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "@inventory/data-table's DataTableSortMenu is a whole sort popover over the query's keys; the kit's DataTableSortItem is one row of the kit's own popover. A menu and one row, in two packages."
+}

@@ -22,7 +22,9 @@ introduces fails the same audit, and `bun run beep laws clones` (part of `bun ru
 clone group `fallow dupes` finds in the repository: consolidate it, or, where a trace shows the copies must stay apart,
 give it a reasoned `duplicates.ignore` entry in `.fallowrc.jsonc`. The pull request's similar-code job fails on any
 candidate with no verdict in `.fallow-similar-code-verdicts/`, one file for each verdict named by its review key
-(`bun run beep ci similar-code`); a discovery fallow left partial at its fixed run limits is reported as a warning. CRAP scores remain review findings. The
+(`bun run beep ci similar-code`). A change with more pairs than fallow compares in one run is scanned again in halves
+of its files, so every pair it touches is compared unless one file alone reaches the limit; that, and what else
+fallow's fixed run limits leave undone, is reported as a warning. CRAP scores remain review findings. The
 [Fallow goal](../goals/fallow-burndown/SPEC.md) records the thresholds and exceptions.
 
 ## What the type-check enforces
@@ -34,7 +36,8 @@ sources inherits the profile with its diagnostics enabled and its override list 
 
 `bun run beep laws configs` type-checks the root configuration, scratchpad and agent skill projects and runs
 Effect diagnostics for the whole repository. It compares the files each project actually checked with the TypeScript paths visible to Git, including
-scratch experiments, agent skill scripts, tests and new packages. The CI root laws run it on every change, including
+scratch experiments, agent skill scripts, tests and new packages. It also keeps the browser's DOM library out of the
+Workers' projects ("A Worker's project loads no DOM library it does not declare", below). The CI root laws run it on every change, including
 a change to a project file alone. Add a project with a relative `extends` path to the shared profile or an existing
 project that already inherits it when adding TypeScript in a new folder.
 
@@ -223,6 +226,14 @@ copied tests included, with no override.
   header of `Laws/internal/unionsCode.ts`. Its ledger (`ledgers/unions.json`, in each package) held 229 places in 88
   files on 2026-12-01, and 164 in 75 once step 4 had cleared review's. It is compared with main's as the bans' ledgers are, and only falls: each package's lane takes its
   lines off. A hidden sum and a sentinel are no parser's: the census of goals/schema-and-unions holds them.
+- **A Worker's project loads no DOM library it does not declare** (`configs:check`, `bun run beep laws configs`). A
+  dependency's typing that opens with `/// <reference lib="dom" />` gives the whole project the browser's globals,
+  whatever its `lib` says, so `document` passes the type-check and fails when the Worker runs. The law lists what each
+  project compiles: one that reads `@cloudflare/workers-types` and loads `lib.dom.d.ts` is refused, with the project and
+  the file that asks for it, unless its own `lib` declares DOM (the app's CLI and web tests do). A new Worker needs no
+  registration. A test runner's `vitest.config.ts` brings the DOM in through jsdom's typings, so a Worker's is compiled by
+  `tsconfig.config.json`, the one project exempted by name: Node runs its files and no Worker is bundled from them. A
+  project that never reads the Workers' typings is not judged, a package's own included, until a Worker compiles it.
 - **Absence, starting values and clean-ups are a schema's, never the code's** (`docs/standards/schema-first.md`, SF-3
   to SF-5). A value that may be missing is an `Option`, decoded where it enters (`S.OptionFromOptionalKey`,
   `S.OptionFromNullOr`, `S.OptionFromNullishOr`); a starting value is on the field (`S.withConstructorDefault`,
