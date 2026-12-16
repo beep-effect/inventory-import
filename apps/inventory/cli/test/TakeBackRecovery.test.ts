@@ -11,6 +11,8 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
+import type * as PlatformError from "effect/PlatformError"
+import type * as Scope from "effect/Scope"
 import * as TestClock from "effect/testing/TestClock"
 
 import type { StepThrew } from "../src/commands/Journey/Journey.errors.ts"
@@ -71,8 +73,13 @@ const pending = Effect.gen(function* () {
   }
 })
 
-it.effect("refuses a wrong site, identity or unsafe import without a write and keeps the same receipt", () =>
-  Effect.gen(function* () {
+it.effect(
+  "refuses a wrong site, identity or unsafe import without a write and keeps the same receipt",
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    PlatformError.PlatformError | JourneyFailed | StepThrew,
+    FileSystem.FileSystem | Scope.Scope
+  > {
     const { site, view, writes, unchanged } = yield* pending
     const read = () => Effect.die(JourneyFailed.make({ message: "Read on a foreign site" }))
     const foreign = yield* Effect.result(prepareSample({ ...site, origin: "https://other.example.test", read }))
@@ -98,22 +105,32 @@ it.effect("refuses a wrong site, identity or unsafe import without a write and k
     expect(writes()).toBe(0)
     const kept = yield* unchanged
     expect(kept).toBe(true)
-  }).pipe(built(NodeServices.layer))
+  }, built(NodeServices.layer))
 )
 
-it.effect("retains the receipt when a successful response leaves the import standing", () =>
-  Effect.gen(function* () {
+it.effect(
+  "retains the receipt when a successful response leaves the import standing",
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    PlatformError.PlatformError | JourneyFailed | StepThrew,
+    FileSystem.FileSystem | Scope.Scope
+  > {
     const { site, view, writes, unchanged } = yield* pending
     const result = yield* Effect.result(prepareSample({ ...site, read: () => Effect.succeed(view) }))
     assertFailure(result, unfinished)
     expect(writes()).toBe(1)
     const kept = yield* unchanged
     expect(kept).toBe(true)
-  }).pipe(built(NodeServices.layer))
+  }, built(NodeServices.layer))
 )
 
-it.effect("clears an unconfirmed draft without reversing it", () =>
-  Effect.gen(function* () {
+it.effect(
+  "clears an unconfirmed draft without reversing it",
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    PlatformError.PlatformError | JourneyFailed | StepThrew,
+    FileSystem.FileSystem | Scope.Scope
+  > {
     const { site, view, writes, exists } = yield* pending
     yield* prepareSample({
       ...site,
@@ -128,11 +145,16 @@ it.effect("clears an unconfirmed draft without reversing it", () =>
     expect(writes()).toBe(0)
     const kept = yield* exists
     expect(kept).toBe(false)
-  }).pipe(built(NodeServices.layer))
+  }, built(NodeServices.layer))
 )
 
-it.effect("retains a failed reversal and checks its result and saved count before clearing on a later retry", () =>
-  Effect.gen(function* () {
+it.effect(
+  "retains a failed reversal and checks its result and saved count before clearing on a later retry",
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    PlatformError.PlatformError | JourneyFailed | StepThrew,
+    FileSystem.FileSystem | Scope.Scope
+  > {
     const { site, view, writes, unchanged, exists } = yield* pending
     const read = (url: string) =>
       Effect.sync(() => {
@@ -158,7 +180,7 @@ it.effect("retains a failed reversal and checks its result and saved count befor
     expect(writes()).toBe(1)
     const kept = yield* exists
     expect(kept).toBe(false)
-  }).pipe(built(NodeServices.layer))
+  }, built(NodeServices.layer))
 )
 
 it.effect(
