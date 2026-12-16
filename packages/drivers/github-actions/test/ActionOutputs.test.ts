@@ -24,15 +24,28 @@ import {
 import { Secret } from "@beep/github-actions/Secret"
 import { deliberatelyInvalid } from "@beep/schema-tests/DeliberatelyInvalid"
 
+import { $I } from "../src/internal/identity.ts"
 import { UnstubbedMemberError } from "../src/internal/testDouble.ts"
 import { quoted } from "./support/quoted.ts"
 import { runnerFiles } from "./support/runnerFiles.ts"
 
-const Payload = S.Struct({ count: S.Finite, tag: S.String })
+class ActionOutputsTestPayload extends S.Opaque<ActionOutputsTestPayload, { readonly brand: unique symbol }>()(
+  S.Struct({ count: S.Finite, tag: S.String }).pipe(
+    $I.annotate("ActionOutputsTestPayload", { description: "A payload with a count and a tag." })
+  )
+) {}
 
-const Report = S.Struct({ count: S.Int })
+class ActionOutputsTestReport extends S.Opaque<ActionOutputsTestReport, { readonly brand: unique symbol }>()(
+  S.Struct({ count: S.Int }).pipe(
+    $I.annotate("ActionOutputsTestReport", { description: "A report with a whole count." })
+  )
+) {}
 
-const Stamped = S.Struct({ at: S.DateFromString })
+class ActionOutputsTestStamped extends S.Opaque<ActionOutputsTestStamped, { readonly brand: unique symbol }>()(
+  S.Struct({ at: S.DateFromString }).pipe(
+    $I.annotate("ActionOutputsTestStamped", { description: "A value stamped with a date." })
+  )
+) {}
 
 const FILES = {
   GITHUB_OUTPUT: "/rf/output",
@@ -208,7 +221,11 @@ describe("ActionOutputs", () => {
         it.effect(
           "encodes setJson through the schema",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionOutputs> {
-            yield* (yield* ActionOutputs).setJson("result", { count: 2, tag: "x" }, Payload)
+            yield* (yield* ActionOutputs).setJson(
+              "result",
+              ActionOutputsTestPayload.make({ count: 2, tag: "x" }),
+              ActionOutputsTestPayload
+            )
             const body = yield* writtenText(files, FILES.GITHUB_OUTPUT)
             assert.include(body, '{"count":2,"tag":"x"}')
           })
@@ -447,7 +464,7 @@ describe("ActionOutputs", () => {
     })
 
     describe("setJson always encodes first (#636)", () => {
-      const drifted = { count: deliberatelyInvalid<number>("3") }
+      const drifted = deliberatelyInvalid<ActionOutputsTestReport>({ count: "3" })
       it.layer(
         ActionOutputs.layerTest({
           setJson: dual(3, <A, I>(_name: string, _value: A, schema: S.Codec<A, I>) =>
@@ -461,7 +478,7 @@ describe("ActionOutputs", () => {
         it.effect(
           "the #636 trap: an override that ignores `schema` can no longer hide a drift",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionOutputs> {
-            const error = yield* Effect.flip((yield* ActionOutputs).setJson("result", drifted, Report))
+            const error = yield* Effect.flip((yield* ActionOutputs).setJson("result", drifted, ActionOutputsTestReport))
             assert.instanceOf(
               error,
               OutputEncodeError,
@@ -476,7 +493,7 @@ describe("ActionOutputs", () => {
         "a valid value reaches the override with the ORIGINAL name, value and schema",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
           let seen: ReadonlyArray<{ readonly name: string; readonly value: unknown; readonly schema: unknown }> = []
-          const value = { count: 3 }
+          const value = ActionOutputsTestReport.make({ count: 3 })
           const outputs = ActionOutputs.makeTest({
             setJson: dual(3, <A, I>(name: string, value: A, schema: S.Codec<A, I>) =>
               Effect.sync(() => {
@@ -484,19 +501,25 @@ describe("ActionOutputs", () => {
               })
             )
           })
-          yield* outputs.setJson("result", value, Report)
+          yield* outputs.setJson("result", value, ActionOutputsTestReport)
           assert.strictEqual(seen.length, 1)
           const first = yield* Effect.fromOption(A.head(seen))
           assert.strictEqual(first.name, "result")
           assert.strictEqual(first.value, value, "the override receives the decoded value, not the encoded one")
-          assert.strictEqual(first.schema, Report)
+          assert.strictEqual(first.schema, ActionOutputsTestReport)
         })
       )
       it.layer(ActionOutputs.layerTest(), { timeout: "30 seconds" })((it) => {
         it.effect(
           "no override + a valid value still dies unimplemented",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionOutputs> {
-            const exit = yield* Effect.exit((yield* ActionOutputs).setJson("result", { count: 3 }, Report))
+            const exit = yield* Effect.exit(
+              (yield* ActionOutputs).setJson(
+                "result",
+                ActionOutputsTestReport.make({ count: 3 }),
+                ActionOutputsTestReport
+              )
+            )
             assertExitFailure(
               exit,
               Cause.die(
@@ -514,7 +537,7 @@ describe("ActionOutputs", () => {
         it.effect(
           "no override + an invalid value fails typed — the encode runs before the die",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionOutputs> {
-            const error = yield* Effect.flip((yield* ActionOutputs).setJson("result", drifted, Report))
+            const error = yield* Effect.flip((yield* ActionOutputs).setJson("result", drifted, ActionOutputsTestReport))
             assert.instanceOf(error, OutputEncodeError)
             assert.strictEqual(error.outputName, "result")
           })
@@ -555,7 +578,11 @@ describe("ActionOutputs", () => {
           "setJson records the ENCODED JSON string, not the decoded value",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionOutputs> {
             const at = DateTime.toDateUtc(DateTime.makeUnsafe("2026-09-13T00:00:00.000Z"))
-            yield* (yield* ActionOutputs).setJson("result", { at }, Stamped)
+            yield* (yield* ActionOutputs).setJson(
+              "result",
+              ActionOutputsTestStamped.make({ at }),
+              ActionOutputsTestStamped
+            )
             const entries = recorder.entries()
             assert.strictEqual(entries.length, 1)
             const entry = yield* Effect.fromOption(A.head(entries))

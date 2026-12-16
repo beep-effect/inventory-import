@@ -418,7 +418,7 @@ const unstubbedMembers: BlobStoreShape = {
  *
  * **Details**
  *
- * `get`/`put`/`has` over `Uint8Array` **plus the caller's own metadata**, framed by {@link BlobEnvelope}. The metadata
+ * `get`/`put`/`has` over `Uint8Array` **plus the caller's own metadata**, framed by `BlobEnvelope`. The metadata
  * channel is the reason this exists: fields like a cache tag or a duration travel as schema-typed metadata, and a
  * format revision is detected in the blob rather than by prefixing keys.
  *
@@ -547,7 +547,7 @@ export class BlobStore extends Context.Service<BlobStore, BlobStoreShape>()($I.i
    *
    * **Details**
    *
-   * Not a stub: it runs the real {@link BlobEnvelope} framing, so a round trip through it exercises encode and decode
+   * Not a stub: it runs the real `BlobEnvelope` framing, so a round trip through it exercises encode and decode
    * exactly as a network backend would. A test that wants to prove its metadata survives storage should use this
    * rather than a double whose `get` returns whatever its `put` was handed.
    *

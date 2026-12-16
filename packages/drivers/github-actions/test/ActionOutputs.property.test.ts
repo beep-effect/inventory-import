@@ -21,6 +21,7 @@ import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 import { roundTrips } from "@beep/schema-tests/RoundTrips"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
+import { $I } from "../src/internal/identity.ts"
 import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
@@ -73,7 +74,11 @@ describe("ActionOutputs schema fidelity", () => {
   roundTrips({ name: "RecordedOutput", schema: RecordedOutput })
 })
 
-const OutputPayload = S.Struct({ text: S.String, count: S.Int })
+class OutputPayload extends S.Opaque<OutputPayload, { readonly brand: unique symbol }>()(
+  S.Struct({ text: S.String, count: S.Int }).pipe(
+    $I.annotate("OutputPayload", { description: "A payload with a text and a whole count." })
+  )
+) {}
 
 const OutputJson = S.fromJsonString(OutputPayload).pipe(
   withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))

@@ -13,6 +13,7 @@ import { ActionState, ActionStateError, InvalidActionStateNameError } from "@bee
 import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
+import { $I } from "../src/internal/identity.ts"
 import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
@@ -64,7 +65,11 @@ describe("ActionState schema fidelity", () => {
 })
 
 // A phase payload with a text and a whole count.
-const StatePayload = S.Struct({ text: S.String, count: S.Int })
+class StatePayload extends S.Opaque<StatePayload, { readonly brand: unique symbol }>()(
+  S.Struct({ text: S.String, count: S.Int }).pipe(
+    $I.annotate("StatePayload", { description: "A phase payload with a text and a whole count." })
+  )
+) {}
 
 const StateJson = S.fromJsonString(StatePayload).pipe(
   withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))

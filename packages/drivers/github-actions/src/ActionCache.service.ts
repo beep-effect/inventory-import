@@ -101,21 +101,21 @@ export declare namespace ActionCacheReason {
  * @see {@link BackendFailureFields.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
-export const BackendFailureFields = S.Struct({
-  status: S.optionalKey(S.Finite).pipe(S.annotateKey({ description: "The HTTP status, when the backend answered." })),
-  detail: S.optionalKey(S.String).pipe(
-    S.annotateKey({ description: "What went wrong, when the reason alone does not say." })
-  ),
-  cause: S.optionalKey(S.Defect()).pipe(
-    S.annotateKey({ description: "The underlying failure, preserved structurally." })
+export class BackendFailureFields extends S.Opaque<BackendFailureFields, { readonly brand: unique symbol }>()(
+  S.Struct({
+    status: S.optionalKey(S.Finite).pipe(S.annotateKey({ description: "The HTTP status, when the backend answered." })),
+    detail: S.optionalKey(S.String).pipe(
+      S.annotateKey({ description: "What went wrong, when the reason alone does not say." })
+    ),
+    cause: S.optionalKey(S.Defect()).pipe(
+      S.annotateKey({ description: "The underlying failure, preserved structurally." })
+    )
+  }).pipe(
+    $I.annotate("BackendFailureFields", {
+      description: "The status, detail and cause a results-backend failure records beside its reason."
+    })
   )
-}).pipe(
-  $I.annotate("BackendFailureFields", {
-    description: "The status, detail and cause a results-backend failure records beside its reason."
-  })
-)
-
-export type BackendFailureFields = typeof BackendFailureFields.Type
+) {}
 
 export declare namespace BackendFailureFields {
   /**
