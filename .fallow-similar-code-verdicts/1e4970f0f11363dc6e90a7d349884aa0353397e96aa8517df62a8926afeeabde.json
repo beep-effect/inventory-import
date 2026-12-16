@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1e4970f0f11363dc6e90a7d349884aa0353397e96aa8517df62a8926afeeabde",
+  "review_key": "similar-code:review:v1:bd0315d4e28c2b5106e68468b2e0d38c588747eea2497ef2e65c1f48c470eba3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Tika classifies a known platform error into NotFound or Unavailable for the engine diagnostic. The Exiftool live test accepts an unknown cause and returns a boolean so only a missing executable skips the case. The input checks and outputs differ."
+}

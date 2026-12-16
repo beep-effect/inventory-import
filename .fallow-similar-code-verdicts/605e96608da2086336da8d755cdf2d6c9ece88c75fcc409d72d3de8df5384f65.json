@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:605e96608da2086336da8d755cdf2d6c9ece88c75fcc409d72d3de8df5384f65",
+  "review_key": "similar-code:review:v1:d6f06e0cfdf4f2e37bd733c4aad71729b15065fb00bf417140d98f38e56918c0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Tika provides a concrete HttpClient directly to its engine. QuickBooks exposes a Layer for composition with credentials and retry policy. Both adapt Web Responses with the same Effect API, but sharing the adapter across these independent drivers would introduce a test dependency for a single conversion."
+}

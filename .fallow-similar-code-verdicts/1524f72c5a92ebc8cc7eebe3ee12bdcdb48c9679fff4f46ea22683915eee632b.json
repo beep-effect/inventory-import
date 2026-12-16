@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1524f72c5a92ebc8cc7eebe3ee12bdcdb48c9679fff4f46ea22683915eee632b",
+  "review_key": "similar-code:review:v1:c68c317200e9a57a901f3973b542d2ff755019b81cfb695dbeb4048e8588fdad",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AClaimChangesHolderOnlyThroughFree is an invariant of the MemberAccount aggregate between two of its states; TheFounderIsTheAccountNamed is a rule of the Founding decision. One is compared with its locked form as an aggregate invariant, the other proved on a decision's step. Each is a rule the prover and Verify read as written, from the file and line the lock names; the lock holds each rule's own text, so a shared helper would change what is locked and what a failure names."
+}

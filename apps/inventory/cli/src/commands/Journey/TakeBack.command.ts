@@ -25,7 +25,7 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import type { Page } from "playwright-core"
+import type { BrowserContext, Page } from "playwright-core"
 
 import { $I } from "../../../../src/internal/identity.ts"
 import { examples } from "../../Door.data.ts"
@@ -157,6 +157,23 @@ const cutThenReload = Effect.fn("journey.takeBack.cutThenReload")(function* (inp
     if (heading === `Took back ${input.name}`) return read
   }
   return read
+})
+
+/**
+ * Open the second tab in the same browser session and collect its page errors alongside the import's.
+ *
+ * @category programs
+ */
+export const openItemsTab = Effect.fn("journey.takeBack.openItemsTab")(function* (input: {
+  readonly pages: BrowserContext
+  readonly problems: MutableRef.MutableRef<ReadonlyArray<string>>
+  readonly origin: string
+}): Effect.fn.Return<Page, StepThrew> {
+  const { pages, problems, origin } = input
+  const other = yield* step(() => pages.newPage())
+  other.on("pageerror", (error) => MutableRef.update(problems, A.append(threwLine(error))))
+  yield* step(() => other.goto(origin))
+  return other
 })
 
 /**
@@ -298,9 +315,7 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
     return yield* JourneyFailed.make({
       message: `the import disagreed before the take-back: ${A.join(importWrong, "; ")}`
     })
-  const other = yield* step(() => pages.newPage())
-  other.on("pageerror", (error) => MutableRef.update(problems, A.append(threwLine(error))))
-  yield* step(() => other.goto(input.origin))
+  const other = yield* openItemsTab({ pages, problems, origin: input.origin })
   const itemsBefore = yield* itemsLine({ page: other, expected: upload.baseline + upload.expected })
   yield* shot({ page: other, folder, name: "05-items-before.png" })
 

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:13aac1a8687cc9c5ab05825467b50f86ba09f17ba9896c435dfb4323eed82936",
+  "review_key": "similar-code:review:v1:2bcd0f5993e7805aa804197013e82848f4db6b899096fe2d9138382bd6a5c433",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TheCountsAreTheMembers checks each founded organization's exact admin total. TheClaimsAreTheMembers checks both directions of the account-to-member mapping. A stale claim can violate the second while every count remains correct. Verify searches and locks these invariants separately."
+}
