@@ -225,7 +225,14 @@ export const decide: {
       return yield* AlreadyFounded.make({})
     }
     return [
-      organization.record(OrganizationFounded.Event.make({ name: cmd.name, by: operator.userId })),
+      organization.record(
+        OrganizationFounded.Event.make({
+          name: cmd.name,
+          founder: cmd.memberId,
+          account: cmd.userId,
+          by: operator.userId
+        })
+      ),
       founder.record(
         MemberJoined.Event.make({
           organizationId: cmd.organizationId,

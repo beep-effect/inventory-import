@@ -50,6 +50,7 @@ import {
   harbor,
   harborHistory,
   memberRef,
+  memberRowsInMemory,
   operatorAs,
   prairie,
   prairieHistory,
@@ -58,7 +59,7 @@ import {
   sessionOf
 } from "./people.ts"
 
-const story = Story.make(Access)
+const story = Story.make(Access, { layer: memberRowsInMemory })
 
 const prairieRef = Organization.ref(prairie)
 const harborRef = Organization.ref(harbor)

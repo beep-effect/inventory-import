@@ -19,6 +19,7 @@
     "./AccessError": "./src/AccessError.errors.ts",
     "./Invariant": "./src/Invariant.errors.ts",
     "./Storage": "./src/Storage.errors.ts",
+    "./EventPlace": "./src/EventPlace.schema.ts",
     "./Actor": "./src/Actor.context.ts",
     "./Agent": "./src/Agent.context.ts",
     "./Identity": "./src/Identity.middleware.ts",

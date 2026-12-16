@@ -45,7 +45,7 @@ export const heldIn: {
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
    * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
-   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+   * import { WritePlace } from "@inventory/kernel/EventPlace"
    * import { heldIn } from "@inventory/catalog-domain/Item/HeldItems.memory"
    *
    * const item = "org-1/BOLT"
@@ -78,7 +78,7 @@ export const heldIn: {
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
    * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
-   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+   * import { WritePlace } from "@inventory/kernel/EventPlace"
    * import { heldIn } from "@inventory/catalog-domain/Item/HeldItems.memory"
    *
    * const item = "org-1/BOLT"

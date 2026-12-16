@@ -1,5 +1,6 @@
 /**
- * Where an event is in its item's stream. The one thing not to break: a write is made once for each place.
+ * The mark a catalog write leaves, as its marker row is keyed: its event's stream and number, as one text. The one
+ * thing not to break: the mark reads back into the place it was written from.
  *
  * @packageDocumentation
  */
@@ -10,40 +11,9 @@ import * as Tuple from "effect/Tuple"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
-import { $I } from "../../internal/identity.ts"
+import { WritePlace } from "@inventory/kernel/EventPlace"
 
-/**
- * Where an event is in its item's stream: what makes each write happen once
- *
- * **Details**
- *
- * Where an event is in its item's stream: the stream and the event's number in it. A write is made once for each.
- *
- * @category models
- */
-export class WritePlace extends S.Opaque<WritePlace, { readonly brand: unique symbol }>()(
-  S.Struct({
-    stream: S.String.check(S.isMinLength(1)).pipe(S.annotateKey({ description: "The item's stream" })),
-    seq: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
-      S.annotateKey({ description: "The event's number in that stream, from 1" })
-    )
-  }).pipe(
-    $I.annotate("WritePlace", {
-      description: "Where an event is in its item's stream: what makes each write happen once"
-    })
-  )
-) {}
-export declare namespace WritePlace {
-  /**
-   * The `WritePlace` shape as it is encoded.
-   *
-   * @category models
-   */
-  export interface Encoded {
-    readonly stream: string
-    readonly seq: number
-  }
-}
+import { $I } from "../../internal/identity.ts"
 
 /**
  * The mark a write leaves: its event's stream and number
@@ -52,6 +22,8 @@ export declare namespace WritePlace {
  *
  * The mark a write leaves, as the marker row is keyed: its event's stream, a `:` and the event's number. Read into the
  * place it names, and written back as the same text; a stream may hold a `:` of its own (a SKU's key can).
+ *
+ * @see {@link WriteMark.Encoded} for the marker text it is supplied as.
  *
  * @category models
  */
@@ -76,6 +48,8 @@ export type WriteMark = typeof WriteMark.Type
 export declare namespace WriteMark {
   /**
    * The `WriteMark` shape as it is encoded.
+   *
+   * @see {@link WriteMark} for the schema that reads this input.
    *
    * @category models
    */

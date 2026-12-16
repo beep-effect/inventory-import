@@ -18,11 +18,11 @@ import * as Domain from "@alchemy.run/domain"
 import type * as Projection from "@alchemy.run/domain/Projection"
 
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { storageInBackground } from "@inventory/kernel/Storage"
 
 import { DraftStore } from "../Draft/DraftStore.port.ts"
 import { InputPlace } from "../Draft/values/InputPlace.value.ts"
 import { $I } from "../internal/identity.ts"
-import { storageInBackground } from "../internal/storageInBackground.ts"
 import { Upload } from "./Upload.aggregate.ts"
 import * as UploadExpired from "./events/UploadExpired.event.ts"
 

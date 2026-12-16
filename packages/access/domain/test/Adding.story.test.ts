@@ -49,6 +49,7 @@ import {
   harborHistory,
   joined,
   memberRef,
+  memberRowsInMemory,
   prairie,
   prairieHistory,
   released,
@@ -58,7 +59,7 @@ import {
   unfounded
 } from "./people.ts"
 
-const story = Story.make(Access)
+const story = Story.make(Access, { layer: memberRowsInMemory })
 
 const prairieRef = Organization.ref(prairie)
 
@@ -70,7 +71,10 @@ it.effect(
       Story.provide(CurrentActor, sessionOf({ who: ana, role: "admin" })),
       Story.when(addOf({ who: eve, role: "editor", by: ana })),
       Story.then(memberRef(eve), joined({ who: eve, role: "editor" })),
-      Story.then(prairieRef, JoinCounted.Event.make({ memberId: eve.memberId, role: "editor", by: ana.memberId })),
+      Story.then(
+        prairieRef,
+        JoinCounted.Event.make({ memberId: eve.memberId, userId: eve.userId, role: "editor", by: ana.memberId })
+      ),
       Story.then(claimRef(eve), claimed(eve)),
       Story.state(
         memberRef(eve),
@@ -87,7 +91,10 @@ it.effect("an admin adds an admin: the organization counts one admin more", () =
     Story.provide(CurrentActor, sessionOf({ who: cy, role: "admin" })),
     Story.when(addOf({ who: eve, role: "admin", by: cy })),
     Story.then(memberRef(eve), joined({ who: eve, role: "admin" })),
-    Story.then(prairieRef, JoinCounted.Event.make({ memberId: eve.memberId, role: "admin", by: cy.memberId })),
+    Story.then(
+      prairieRef,
+      JoinCounted.Event.make({ memberId: eve.memberId, userId: eve.userId, role: "admin", by: cy.memberId })
+    ),
     Story.then(claimRef(eve), claimed(eve)),
     Story.state(prairieRef, OrganizationState.Founded.make({ admins: 3 }))
   )
@@ -142,7 +149,10 @@ it.effect(
       Story.provide(CurrentActor, sessionOf({ who: ana, role: "admin" })),
       Story.when(addOf({ who: eve, role: "editor", by: ana })),
       Story.then(memberRef(eve), joined({ who: eve, role: "editor" })),
-      Story.then(prairieRef, JoinCounted.Event.make({ memberId: eve.memberId, role: "editor", by: ana.memberId })),
+      Story.then(
+        prairieRef,
+        JoinCounted.Event.make({ memberId: eve.memberId, userId: eve.userId, role: "editor", by: ana.memberId })
+      ),
       Story.then(claimRef(eve), claimed(eve)),
       // cy's screen made its own member id for eve before ana's add landed.
       Story.provide(CurrentActor, sessionOf({ who: cy, role: "admin" })),
@@ -169,7 +179,10 @@ it.effect(
       Story.provide(CurrentActor, sessionOf({ who: ana, role: "admin" })),
       Story.when(addOf({ who: eve, role: "editor", by: ana })),
       Story.then(memberRef(eve), joined({ who: eve, role: "editor" })),
-      Story.then(prairieRef, JoinCounted.Event.make({ memberId: eve.memberId, role: "editor", by: ana.memberId })),
+      Story.then(
+        prairieRef,
+        JoinCounted.Event.make({ memberId: eve.memberId, userId: eve.userId, role: "editor", by: ana.memberId })
+      ),
       Story.then(claimRef(eve), claimed(eve)),
       Story.provide(CurrentActor, sessionOf({ who: cy, role: "admin" })),
       Story.when(addOf({ who: { ...eve, memberId: MemberId.make("eve-by-cy") }, role: "editor", by: cy })),
@@ -191,7 +204,12 @@ it.effect(
       ),
       Story.then(
         prairieRef,
-        JoinCounted.Event.make({ memberId: MemberId.make("eve-by-cy-2"), role: "editor", by: cy.memberId })
+        JoinCounted.Event.make({
+          memberId: MemberId.make("eve-by-cy-2"),
+          userId: eve.userId,
+          role: "editor",
+          by: cy.memberId
+        })
       ),
       Story.then(claimRef(eve), claimed({ memberId: MemberId.make("eve-by-cy-2") })),
       Story.then(memberRef({ ...eve, memberId: MemberId.make("eve-by-cy") })),
@@ -211,7 +229,12 @@ it.effect("a person removed is added again under a new member id: they join, and
     ),
     Story.then(
       prairieRef,
-      JoinCounted.Event.make({ memberId: MemberId.make("dee-again"), role: "viewer", by: ana.memberId })
+      JoinCounted.Event.make({
+        memberId: MemberId.make("dee-again"),
+        userId: dee.userId,
+        role: "viewer",
+        by: ana.memberId
+      })
     ),
     Story.then(claimRef(dee), claimed({ memberId: MemberId.make("dee-again") })),
     Story.then(memberRef(dee)),
@@ -230,7 +253,10 @@ it.effect("one account is added to two organizations, each apart", () =>
       memberRef({ ...hal, organizationId: prairie }),
       joined({ who: { ...hal, organizationId: prairie }, role: "editor" })
     ),
-    Story.then(prairieRef, JoinCounted.Event.make({ memberId: hal.memberId, role: "editor", by: ana.memberId })),
+    Story.then(
+      prairieRef,
+      JoinCounted.Event.make({ memberId: hal.memberId, userId: hal.userId, role: "editor", by: ana.memberId })
+    ),
     Story.then(claimRef({ ...hal, organizationId: prairie }), claimed(hal)),
     Story.then(claimRef(hal)),
     Story.state(claimRef(hal), MemberAccountState.Held.make({ memberId: hal.memberId }))

@@ -80,6 +80,7 @@ layer(TestDatabase)("tenancy in the database", (it) => {
       })(undefined)
       const tenant = A.filter(tables, (table) => !A.contains(notTenantData, table.name))
       expect(A.map(tenant, (table) => table.name)).toEqual([
+        "accessProjectionMarker",
         "activity",
         "confirmPlan",
         "confirmPlanPiece",

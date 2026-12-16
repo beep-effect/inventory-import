@@ -35,6 +35,7 @@ import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
 import { AccessServerApi } from "@inventory/access-domain/AccessServer.api"
 
 import lock from "./Access.lock.json" with { type: "json" }
+import { memberRowsInMemory } from "./people.ts"
 
 // literal-case: the rule kinds Verify proves, as its lock file names them.
 const ProvedKind = LiteralKit(["invariant", "transition", "relation"]).annotate({
@@ -53,8 +54,8 @@ const mustStayProved = A.map(
  */
 const DEPTH = 3
 
-/** Every sequence the search finds, run on the model in memory as a story. */
-const story = Story.make(Access)
+/** Every sequence the search finds, run on the model in memory as a story, its people's rows written to the twin. */
+const story = Story.make(Access, { layer: memberRowsInMemory })
 
 /** The decision line Verify adds to its assumptions for a model with decisions: their commit is taken for granted. */
 const decisionsCommitTogether =
@@ -67,10 +68,10 @@ layer(NodeServices.layer)("Access", (it) => {
   it.effect(
     "the lock's proved rules stay proved, its invariants hold in every sequence of up to three commands, and every act can be taken",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Verify.VerifyError, FileSystem.FileSystem | Path.Path> {
-      // An empty list would require nothing; the count moves with the lock, on purpose: four aggregate rules, thirty
-      // of the four decisions and the relation.
+      // An empty list would require nothing; the count moves with the lock, on purpose: four aggregate rules,
+      // thirty-two of the four decisions and the relation.
       expect(A.isReadonlyArrayNonEmpty(mustStayProved)).toBe(true)
-      expect(mustStayProved).toHaveLength(35)
+      expect(mustStayProved).toHaveLength(37)
       const report = yield* Verify.report(Access, {
         apis: [AccessMemberApi, AccessServerApi, AccessAdminApi],
         story,

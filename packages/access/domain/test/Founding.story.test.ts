@@ -35,11 +35,12 @@ import {
   harborHistory,
   joined,
   memberRef,
+  memberRowsInMemory,
   operator,
   sessionOf
 } from "./people.ts"
 
-const story = Story.make(Access)
+const story = Story.make(Access, { layer: memberRowsInMemory })
 
 const meadow = OrganizationId.make("org-meadow")
 const founder = { organizationId: meadow, memberId: MemberId.make("mo"), userId: UserId.make("u-mo") }
@@ -65,7 +66,12 @@ it.effect(
       ),
       Story.then(
         Organization.ref(meadow),
-        OrganizationFounded.Event.make({ name: "Meadow Supply", by: operator.userId })
+        OrganizationFounded.Event.make({
+          name: "Meadow Supply",
+          founder: founder.memberId,
+          account: founder.userId,
+          by: operator.userId
+        })
       ),
       Story.then(
         memberRef(founder),
@@ -177,7 +183,12 @@ it.effect("the same founding pressed twice is answered as the first, and nothing
     Story.when(foundMeadow, { commandId: "found-meadow" }),
     Story.then(
       Organization.ref(meadow),
-      OrganizationFounded.Event.make({ name: "Meadow Supply", by: operator.userId })
+      OrganizationFounded.Event.make({
+        name: "Meadow Supply",
+        founder: founder.memberId,
+        account: founder.userId,
+        by: operator.userId
+      })
     ),
     Story.then(memberRef(founder), joined({ who: founder, role: "admin" })),
     Story.then(claimRef(founder), claimed(founder)),
@@ -195,7 +206,12 @@ it.effect("the founder added again by themselves, as they stand, is answered wit
     Story.when(foundMeadow),
     Story.then(
       Organization.ref(meadow),
-      OrganizationFounded.Event.make({ name: "Meadow Supply", by: operator.userId })
+      OrganizationFounded.Event.make({
+        name: "Meadow Supply",
+        founder: founder.memberId,
+        account: founder.userId,
+        by: operator.userId
+      })
     ),
     Story.then(memberRef(founder), joined({ who: founder, role: "admin" })),
     Story.then(claimRef(founder), claimed(founder)),

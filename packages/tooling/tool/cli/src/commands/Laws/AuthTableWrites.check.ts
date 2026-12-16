@@ -6,10 +6,11 @@
  *
  * **Details**
  *
- * Four files hold named exceptions with exact place counts: `PeopleStore.remove` (soft unlink preserving foreign
+ * Five files hold named exceptions with exact place counts: `PeopleStore.remove` (soft unlink preserving foreign
  * keys), `GroupStore.grant`/`revoke` (custom `member.definedRole`), `DirectoryHandoff.relinkRemoved` and
- * `grantDirectoryViewer` (tombstone relink and headerless SCIM directory actor), and `AccountRecovery.reset`
- * (atomic single-statement PostgreSQL CTE for operator two-factor recovery).
+ * `grantDirectoryViewer` (tombstone relink and headerless SCIM directory actor), `AccountRecovery.reset`
+ * (atomic single-statement PostgreSQL CTE for operator two-factor recovery), and `MemberRowStore.write` (the
+ * projection that writes an organization's events to its member rows and its anchor).
  *
  * decision: account-recovery-user-write-stays-ours
  *
@@ -64,6 +65,12 @@ export const authTableWritesSpec: ListedSpec = {
       places: 1,
       reason:
         'AccountRecovery.reset clears user.twoFactorEnabled inside one atomic PostgreSQL CTE that verifies operator authority, guards idempotency, deletes the verified factor, revokes sessions and challenges, and records accountRecovery; Better Auth\'s twoFactor plugin has no operator-initiated recovery endpoint (decision "2026-12-11-account-recovery-user-write-stays-ours")'
+    },
+    {
+      file: "packages/access/host/src/MemberRowStore.adapter.ts",
+      places: 5,
+      reason:
+        'MemberRowStore.write is the MemberRows projection: the Organization aggregate decides a founding, a join, a change of role and a removal, and its events are written to the organization row, the member row and its activity line in one D1 batch guarded by the projection marker, so a redelivered event writes once; Better Auth\'s api would run its hooks and permission checks a second time for a fact already decided (decision "2026-12-15-member-rows-writes-the-member-its-line-and-the-anchor"); the update that adopts a member row already stored under the added member\'s id (decision "2026-12-16-a-stored-member-row-is-adopted-with-no-new-line")'
     }
   ]
 }

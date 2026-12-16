@@ -29,11 +29,11 @@ import type * as Projection from "@alchemy.run/domain/Projection"
 
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { storageInBackground } from "@inventory/kernel/Storage"
 
 import { formerMember } from "../Draft/ImportBatches.rules.ts"
 import { $I } from "../internal/identity.ts"
 import { memberNow } from "../internal/memberNow.ts"
-import { storageInBackground } from "../internal/storageInBackground.ts"
 import { Import } from "./Import.aggregate.ts"
 import { ConfirmPressed, Confirmed, ImportHistory, TakeBackPressed, TakenBack } from "./ImportHistory.stream.ts"
 import { organizationOf } from "./ImportReader.rules.ts"
