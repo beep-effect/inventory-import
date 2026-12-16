@@ -190,7 +190,9 @@ const awaitFile = Effect.fnUntraced(function* (
   }
 })
 
-const sleepingStub = `#!/usr/bin/env bash
+// Keep both ends open so the read blocks until TERM, even when the runner pauses after seeing ready.
+// Bash can handle TERM in its own read immediately. A foreground sleep delays the trap until sleep exits.
+const blockedStub = `#!/usr/bin/env bash
 ${stubVersionBanner}
 target=""
 prev=""
@@ -198,9 +200,11 @@ for arg in "$@"; do
   if [ "$prev" = "-t" ]; then target="$arg"; fi
   prev="$arg"
 done
+mkfifo "$target.wait" || exit 1
+exec 3<> "$target.wait"
 trap 'printf terminated > "$target.cancelled"; exit 143' TERM
 printf ready > "$target.ready"
-sleep 1
+read -r -t 30 <&3
 printf 'late write' > "$target.late"
 `
 
@@ -1160,7 +1164,7 @@ exec "$mapped_command" "\${mapped[@]}"`
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, TestRequirements> {
           const fs = yield* FileSystem.FileSystem
           const path = yield* Path.Path
-          const { exportRoot, operation, stubPath } = yield* fixture(sleepingStub)
+          const { exportRoot, operation, stubPath } = yield* fixture(blockedStub)
           const config = yield* decodePffexportEngineConfig({
             exportRoot,
             pffexportPath: stubPath,
@@ -1170,13 +1174,17 @@ exec "$mapped_command" "\${mapped[@]}"`
 
           const exporting = yield* engine.exportArchive(operation).pipe(Effect.flip, Effect.forkChild)
           yield* awaitFile(path.join(exportRoot, `${operation.source.id}.ready`))
-          yield* TestClock.adjust("250 millis")
+          const cancellation = path.join(exportRoot, `${operation.source.id}.cancelled`)
+          yield* TestClock.adjust("249 millis")
+          const cancelledEarly = yield* fs.exists(cancellation)
+          assertFalse(cancelledEarly)
+          yield* TestClock.adjust("1 milli")
           const error = yield* Fiber.join(exporting)
 
           strictEqual(error.reason, "OperationTimedOut")
           const ready = yield* fs.readFileString(path.join(exportRoot, `${operation.source.id}.ready`))
           strictEqual(ready, "ready", "the child observed the export start")
-          const cancelled = yield* fs.readFileString(path.join(exportRoot, `${operation.source.id}.cancelled`))
+          const cancelled = yield* fs.readFileString(cancellation)
           strictEqual(cancelled, "terminated", "the child observed the cancellation")
           const late = yield* fs.exists(path.join(exportRoot, `${operation.source.id}.late`))
           assertFalse(late)

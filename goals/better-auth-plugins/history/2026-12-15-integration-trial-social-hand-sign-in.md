@@ -39,8 +39,8 @@ child `br-green-bread-aqd2f8zn`), D1 `422cbba1-234d-4f03-a661-95741a98965d` and 
 `8a6eb51dc651468d9be78057bc0cdc34` each returned HTTP 404. Cloudflare accepted deletion of model Worker
 `inventory-modelworker-auth-intenhsyv33wdry6sc7liraqkad`.
 
-The site Worker `inventory-website-auth-integration` remains present. The `trial-removed` check failed on that Worker.
-Keep the stage reserved until Alchemy finishes destruction and the original receipt passes `trial-removed`.
+The site Worker `inventory-website-auth-integration` was still present. The `trial-removed` check failed on that Worker.
+The stage stayed reserved while the site Worker was present.
 
 ### Public access blocked at 18:25 UTC
 
@@ -48,7 +48,7 @@ Cloudflare confirmed the model Worker was absent (10007). The site Worker still 
 `/api/v1/identity/session` at 18:23 UTC. Retrying deletion and disabling its workers.dev route both returned
 HTTP 500 with Cloudflare error 10013 (deletion Ray ID `a6a77d5bd88319ca-MSP`).
 
-A temporary Cloudflare Access application named `Inventory auth-integration teardown 20261215` now covers the
+A temporary Cloudflare Access application named `Inventory auth-integration teardown 20261215` covered the
 site Worker and its version previews by immutable Worker ID, with zero allow policies. Anonymous GET requests
 to both paths returned HTTP 302 to Cloudflare Access on both the main trial hostname and the active version's
 `93c0e064-` preview hostname. No application HTML or session response was returned to those requests.
@@ -66,6 +66,19 @@ on the preview account at priority P3. The portal showed `New` at 18:48 UTC. The
 only the stuck trial Worker or repair the deletion failure. It includes three deletion Ray IDs and the failure
 to disable the workers.dev route. No billing changes were requested or made.
 
-Keep the Access restriction and Alchemy state intact pending Cloudflare's reply. Before reusing the hostname,
-confirm the original Worker is gone, remove only the trial Access application, reconcile the original Alchemy
-state and run `trial-removed` with the saved receipt.
+### Removal confirmed at 22:06 UTC
+
+Cloudflare replied at 19:21 UTC and linked the failed deletes to a
+[Workers API incident](https://www.cloudflarestatus.com/incidents/opouehn312z5). Support recommended retrying.
+We checked the preview account, Worker ID `6b45e169c17f42a08d51300b767bd848` and active version
+`93c0e064-c6fb-48a0-a7ff-9b237b0c57be` at 100% traffic. Deletion by ID returned HTTP 200 at 20:26:51 UTC
+(Ray `a6a82f83e83aa225-MSP`). Both the Worker ID and the named deployments endpoint then returned HTTP 404
+with code 10007. The temporary Access application covered only that Worker and its previews. We removed it,
+confirmed HTTP 404 at 20:26:53 UTC and posted the result to the case at 20:27 UTC.
+
+Alchemy still listed the stage. Its output matched the original deployment output byte for byte.
+`trial-removed` confirmed all seven resources absent before we ran
+`bunx --no-install alchemy destroy --stage auth-integration --yes` to reconcile the state.
+At 22:06:16 UTC `trial-available` had passed on a fresh stage listing and `trial-removed` had again reported
+`Absent` for both Workers, D1, Hyperdrive, both Neon branches and the Neon project using the original receipt.
+The stage was free for reuse. Step 9 remains open for the live Microsoft address change.

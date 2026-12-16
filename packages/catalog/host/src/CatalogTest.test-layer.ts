@@ -2,7 +2,8 @@
  * The catalog for tests, with no database: every port on its in-memory twin, and the state they share. This is the
  * model's own `catalogMemory`, named here so a test of the app composes a context's test layer from its host, as it
  * does for access. With no option there is no model and 40 calls a day. And the model's `Suggester` over the real
- * OpenRouter adapter with the driver's scripted model under it, for a test that has no driver of its own.
+ * OpenRouter adapter, for a test that has no driver of its own: with the driver's scripted model under it, or with the
+ * driver's real client over a provider that answers every request with a server error.
  *
  * @packageDocumentation
  */
@@ -10,9 +11,10 @@
 import * as Duration from "effect/Duration"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as AiError from "effect/ai/AiError"
 
-import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"
+import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import type { ScriptedReply } from "@beep/openrouter/OpenRouterTest"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
@@ -25,6 +27,9 @@ import { SuggesterOpenRouter } from "./Suggester.adapter.ts"
 /** The model the scripted driver names when a reply names none. */
 const scriptedModel = ModelId.make("scripted/primary")
 
+/** No wait between tries: a test of a busy or failing model does not sit out the policy's backoff. */
+const noWait = ModelPolicy.make({ backoff: Duration.zero })
+
 /** `SuggesterOpenRouter` over the driver's scripted model: the real call path, with no key and no spend. */
 const suggesterOver = (replies: ReadonlyArray<ScriptedReply>) =>
   SuggesterOpenRouter.pipe(
@@ -32,8 +37,7 @@ const suggesterOver = (replies: ReadonlyArray<ScriptedReply>) =>
       OpenRouterTest.scripted(replies, {
         model: scriptedModel,
         fallbackModels: [],
-        // No wait between tries: a test of a busy model does not sit out the policy's backoff.
-        policy: ModelPolicy.make({ backoff: Duration.zero })
+        policy: noWait
       }).layer
     )
   )
@@ -59,5 +63,18 @@ export const CatalogTest = {
     AiError.make({ module: "CatalogTest", method: "generateText", reason: AiError.RateLimitError.make({}) })
   ]),
   /** `Suggester` over the OpenRouter adapter with no key set. */
-  suggesterNoKey: SuggesterOpenRouter.pipe(Layer.provide(OpenRouterTest.off("NoKey", scriptedModel)))
+  suggesterNoKey: SuggesterOpenRouter.pipe(Layer.provide(OpenRouterTest.off("NoKey", scriptedModel))),
+  /**
+   * `Suggester` over the OpenRouter adapter and the driver's real client, with a key set, the provider answering every
+   * request with HTTP 500 and OpenRouter's error body.
+   */
+  suggesterServerError: SuggesterOpenRouter.pipe(
+    Layer.provide(
+      OpenRouterTest.overHttp(
+        OpenRouterSettings.make({ model: scriptedModel, apiKey: O.some(Redacted.make("synthetic-openrouter-key")) }),
+        () => Response.json({ error: { code: 500, message: "Internal Server Error" } }, { status: 500 }),
+        noWait
+      )
+    )
+  )
 }

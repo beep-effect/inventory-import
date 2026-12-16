@@ -30,6 +30,7 @@
     ],
     "eslint/no-useless-escape": "error",
     "eslint/no-loss-of-precision": "error",
-    "eslint/no-extra-boolean-cast": "error"
+    "eslint/no-extra-boolean-cast": "error",
+    "typescript/triple-slash-reference": ["error", { "lib": "never", "path": "always", "types": "prefer-import" }]
   }
 }

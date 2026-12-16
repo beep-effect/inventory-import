@@ -59,6 +59,7 @@ import {
   rootOf,
   wrappers
 } from "./identitySyntax.ts"
+import { isLineCommentType } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import {
@@ -393,7 +394,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     A.join(
       A.map(
         A.filter(parsed.comments, (c) => c.start >= range.start && c.end <= range.end),
-        (c) => Str.slice(c.start, c.end)(source) + (c.type === "Line" ? "\n" : " ")
+        (c) => Str.slice(c.start, c.end)(source) + (isLineCommentType(c.type) ? "\n" : " ")
       ),
       ""
     )

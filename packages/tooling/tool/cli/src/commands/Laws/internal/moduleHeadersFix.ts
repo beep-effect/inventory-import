@@ -21,6 +21,7 @@ import {
   headersBroken,
   isHeader,
   isJsDoc,
+  isLineCommentType,
   isToolDirective,
   openingComment
 } from "./idiomsCode.ts"
@@ -69,13 +70,13 @@ const lineEndOf = (rest: string): string => (/^[ \t]*\r\n/.test(rest) ? "\r\n" :
 const adjacent =
   (source: string) =>
   (pair: readonly [SourceComment, SourceComment]): boolean =>
-    pair[1].type === "Line" && /^\r?\n[ \t]*$/.test(Str.slice(pair[0].end, pair[1].start)(source))
+    isLineCommentType(pair[1].type) && /^\r?\n[ \t]*$/.test(Str.slice(pair[0].end, pair[1].start)(source))
 
 /** The run a comment opens: a block alone, a line comment with each line comment right under it. */
 const runOf =
   (facts: Facts) =>
   (opening: SourceComment): Run => {
-    if (opening.type !== "Line") return { comments: [opening], end: opening.end }
+    if (!isLineCommentType(opening.type)) return { comments: [opening], end: opening.end }
     const from = A.dropWhile(facts.comments, (comment) => comment.start < opening.start)
     const joined = A.takeWhile(A.zip(from, A.drop(from, 1)), adjacent(facts.source))
     const comments = A.prepend(
@@ -95,7 +96,7 @@ const startsLine =
 const markedAs =
   (source: string) =>
   (comment: SourceComment): boolean =>
-    Str.slice(comment.start, comment.start + 2)(source) === (comment.type === "Line" ? "//" : "/*")
+    Str.slice(comment.start, comment.start + 2)(source) === (isLineCommentType(comment.type) ? "//" : "/*")
 
 /** Whether a comment of a run is plain text: no tool's directive or marker, no licence, and none of `unplainText`. */
 const plainComment = (comment: SourceComment): boolean =>
@@ -140,7 +141,7 @@ const blockText = (comment: SourceComment): O.Option<ReadonlyArray<string>> => {
 /** The lines a run says, each as written. */
 const runLines = (run: Run): O.Option<ReadonlyArray<string>> => {
   const opening = A.headNonEmpty(run.comments)
-  return opening.type === "Line" ? O.some(A.map(run.comments, lineText)) : blockText(opening)
+  return isLineCommentType(opening.type) ? O.some(A.map(run.comments, lineText)) : blockText(opening)
 }
 
 /** The lines without the empty ones before the first word and after the last. */

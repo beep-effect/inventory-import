@@ -10,9 +10,12 @@
 
 import { expect, it } from "@effect/vitest"
 import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
 
+import type * as Policy from "@alchemy.run/domain/Policy"
 import { Story } from "@alchemy.run/domain/Story"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -36,6 +39,7 @@ import * as UploadDiscarded from "@inventory/catalog-domain/Upload/events/Upload
 import * as UploadExpired from "@inventory/catalog-domain/Upload/events/UploadExpired.event"
 import * as UploadFinished from "@inventory/catalog-domain/Upload/events/UploadFinished.event"
 
+import { UploadDeadline, UploadDeadlineLive } from "../src/Upload/UploadDeadline.policy.ts"
 import { columnsByHeading } from "./columnTexts.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
 
@@ -87,6 +91,28 @@ const expired = UploadExpired.Event.make({ organizationId: "org_prairie" })
 // The deadline, in milliseconds: an hour after the upload began.
 const hour = Duration.toMillis(abandonedAfter)
 const minute = Duration.toMillis(Duration.minutes(1))
+
+// The name the policy arms an upload's deadline under, on the upload's own instance.
+const deadlineName = "expire"
+
+// `UploadDeadline` as the catalog writes it, armed twice in one run for each `UploadBegun` (the second arming replaces
+// the first under the same name), then the upload's one named deadline cancelled once. A second deadline armed under
+// another name would still end the upload at the hour, and a cancelling that finds no deadline under the name dies,
+// failing the story on the policy's defect.
+const armedTwiceThenCancelled = UploadDeadline.toLayer(
+  Effect.gen(function* () {
+    const arm = yield* UploadDeadline
+    const uploads = yield* Upload
+    const twice: Policy.Handler<Policy.TriggerOf<typeof UploadDeadline>> = (trigger) =>
+      arm(trigger).pipe(
+        Effect.andThen(arm(trigger)),
+        Effect.andThen(uploads.unschedule(trigger.source, deadlineName)),
+        Effect.orDie
+      )
+    return twice
+  })
+).pipe(Layer.provide(UploadDeadlineLive))
+const storyArmedTwice = Story.make(Catalog, { layer: Layer.mergeAll(CatalogHandlersAnyone, armedTwiceThenCancelled) })
 
 // ---- begin
 it.effect("a viewer may not begin an upload; an editor begins it, once, in their own organization and name", () =>
@@ -217,6 +243,22 @@ it.effect("an upload cancelled at minute 59 is left as it ended when its deadlin
     Story.then(upload, UploadDiscarded.Event.make({ by: "ana" })),
     Story.advance(minute),
     Story.then(upload)
+  )
+)
+it.effect("the deadline's policy run twice for one beginning arms one deadline, which one cancelling ends", () =>
+  storyArmedTwice(
+    Story.clock("2026-11-29T09:00:00.000Z"),
+    Story.provide(CurrentActor, ana),
+    Story.when(begin),
+    Story.then(upload, begun),
+    // Both runs armed the one deadline, and it was cancelled once: nothing is left to end the upload.
+    Story.advance(hour),
+    Story.then(upload),
+    Story.state(upload, (state) =>
+      expect(state).toEqual(
+        UploadState.Uploading.make({ organizationId: "org_prairie", by: "ana", rows: 200, pieces: 2 })
+      )
+    )
   )
 )
 it.effect("the deadline's command records nothing on an upload nobody began, a finished one or a cancelled one", () =>
