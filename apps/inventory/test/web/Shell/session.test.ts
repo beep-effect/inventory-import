@@ -36,6 +36,7 @@ import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { readerTags } from "@beep/locale/LocaleTag"
 import { browserTimeZone } from "@beep/locale/ReaderRequest"
 
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
@@ -1225,6 +1226,7 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
         Layer.provideMerge(heldTwin.HeldItemsMemory, itemTwin.itemRowsMemory),
         Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
       ),
+      accessStores: AccessModelStoresMemory,
       receipts: modelApp.processReceiptKey
     })
   )

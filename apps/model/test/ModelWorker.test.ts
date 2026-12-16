@@ -1,6 +1,7 @@
 /**
  * The model Worker's HTTP routing on the memory host behind a test session. Each model's member and server
- * addresses reach their own Api, and unserved paths return an empty 404.
+ * addresses reach their own Api, the access model's two fixed addresses among them, and unserved paths return an
+ * empty 404.
  *
  * @packageDocumentation
  */
@@ -34,6 +35,11 @@ import type { HttpEffect } from "alchemy/Http"
 
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
+import { AccessServerApi } from "@inventory/access-domain/AccessServer.api"
+import * as AddMember from "@inventory/access-domain/People/commands/AddMember.command"
+import * as ChangeRole from "@inventory/access-domain/People/commands/ChangeRole.command"
 import { UsernameServerApi, usernameServerPath } from "@inventory/access-domain/Username/UsernameServer.api"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
@@ -42,7 +48,8 @@ import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejectio
 import type { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { NotUploading } from "@inventory/catalog-domain/Upload/Upload.rejection"
-import { UserId } from "@inventory/kernel/Ids"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { MemberId, UserId } from "@inventory/kernel/Ids"
 import type { ApiSegment } from "@inventory/model-app/HostedModel"
 import { HostedModel, addressedMemberHeader } from "@inventory/model-app/HostedModel"
 import type { HostedModels } from "@inventory/model-app/Models"
@@ -55,6 +62,7 @@ import { NotPermitted, Command as TakeCall } from "@inventory/usage-domain/Allow
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
+import { accessMemberPath, accessServerPath } from "../src/Model.route.ts"
 import { CatalogTwins, PeopleStillIn, ana, as, at, hal, stageRequest } from "./support/binding.ts"
 import { throughBinding } from "./support/throughBinding.ts"
 
@@ -83,7 +91,8 @@ const misroutedImport = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61")
 
 /**
  * Paths that name no hosted model's Api: none of the Worker's, usage's addresses before host-14, a name the Worker
- * does not host, and usage with no Api or another after it.
+ * does not host, usage with no Api or another after it, and the access model with no Api, one it does not serve, or a
+ * member's id after its member address.
  */
 const unanswered = [
   "/",
@@ -103,8 +112,31 @@ const unanswered = [
   "/usage/servers/x",
   "/catalog",
   "/catalog/members",
-  "/catalog/servers/x"
+  "/catalog/servers/x",
+  "/access",
+  "/access/admin",
+  "/access/member/x"
 ] as const
+
+/** Harbor's editor ivy, whom hal adds and whose role a change names: no person of the tests' lookup. */
+const ivy = { memberId: MemberId.make("ivy"), userId: UserId.make("u-ivy") }
+
+/** Hal's change of ivy's role in Harbor to admin. */
+const ivyMadeAdmin = ChangeRole.Command.make({
+  organizationId: hal.organizationId,
+  memberId: ivy.memberId,
+  by: hal.memberId,
+  role: "admin"
+})
+
+/** Hal's addition of ivy to Harbor as an editor. */
+const ivyAdded = AddMember.Command.make({
+  organizationId: hal.organizationId,
+  memberId: ivy.memberId,
+  by: hal.memberId,
+  userId: ivy.userId,
+  role: "editor"
+})
 
 /** A Worker's `fetch`, and a client whose requests it answers, for the life of the test. */
 const bindingTo = Effect.fnUntraced(function* <E, R>(
@@ -215,6 +247,7 @@ describe("the model's Worker", () => {
         platform: Domain.InMemory,
         sessions: PeopleStillIn,
         catalogStores: CatalogTwins,
+        accessStores: AccessModelStoresMemory,
         receipts: processReceiptKey
       })
     )
@@ -398,6 +431,43 @@ describe("the model's Worker", () => {
         const staged = yield* server.StageImport(input, actor)
         const updated = yield* member.ImportStatus.get(misroutedImport, { ...actor, atLeast: [staged] })
         expect(updated).toMatchObject({ status: "Open", organizationId: ana.organizationId, rows: 3 })
+      }, Effect.scoped)
+    )
+
+    it.effect(
+      "refuses a change of role sent with no session at the access model's member address",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | Scope.Scope> {
+        const client = yield* binding
+        const member = yield* AccessMemberApi.clientHttp(at(accessMemberPath)).pipe(
+          Effect.provideService(HttpClient.HttpClient, client)
+        )
+        const refused = yield* member.ChangeRole(ivyMadeAdmin).pipe(Effect.flip, Effect.orDie)
+        expect(refused).toBeInstanceOf(NotSignedIn)
+      }, Effect.scoped)
+    )
+
+    it.effect(
+      "refuses an addition sent with no session at the access model's server address",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | Scope.Scope> {
+        const client = yield* binding
+        const server = yield* AccessServerApi.clientHttp(at(accessServerPath)).pipe(
+          Effect.provideService(HttpClient.HttpClient, client)
+        )
+        const refused = yield* server.AddMember(ivyAdded).pipe(Effect.flip, Effect.orDie)
+        expect(refused).toBeInstanceOf(NotSignedIn)
+      }, Effect.scoped)
+    )
+
+    it.effect(
+      "adds nobody when AddMember is sent to the access model's member address, whose Api does not serve it",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | Scope.Scope> {
+        expect(A.map(AccessMemberApi.commands, (command) => command.tag)).not.toContain("AddMember")
+        const client = yield* binding
+        const misrouted = yield* AccessServerApi.clientHttp(at(accessMemberPath)).pipe(
+          Effect.provideService(HttpClient.HttpClient, client)
+        )
+        const sent = yield* misrouted.AddMember(ivyAdded, as(hal)).pipe(Effect.exit)
+        assertSuccess(Exit.findDefect(sent), "Unknown request tag: AddMember")
       }, Effect.scoped)
     )
 

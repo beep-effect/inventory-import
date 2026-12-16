@@ -13,6 +13,8 @@ import * as O from "effect/Option"
 
 import { Story } from "@alchemy.run/domain/Story"
 
+import { AccessHandlers } from "@inventory/access-domain/Access.model"
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import type { OperatorPresence } from "@inventory/access-domain/Actor/Actor.context"
 import { Actor } from "@inventory/access-domain/Actor/Actor.context"
 import { Operator } from "@inventory/access-domain/Actor/Operator.context"
@@ -28,17 +30,17 @@ import * as JoinCounted from "@inventory/access-domain/Organization/events/JoinC
 import * as LeaveCounted from "@inventory/access-domain/Organization/events/LeaveCounted.event"
 import * as OrganizationFounded from "@inventory/access-domain/Organization/events/OrganizationFounded.event"
 import * as RoleChangeCounted from "@inventory/access-domain/Organization/events/RoleChangeCounted.event"
-import { memberRowsMemory } from "@inventory/access-domain/People/MemberRowStore.memory"
 import * as AddMember from "@inventory/access-domain/People/commands/AddMember.command"
 import * as RemoveMember from "@inventory/access-domain/People/commands/RemoveMember.command"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import type { Role } from "@inventory/kernel/Role"
 
-import { MemberRowsLive } from "../src/People/MemberRows.projection.ts"
-
-/** `MemberRows` on its memory twin: what every story of the model, and Verify's, writes the people's rows through. */
-export const memberRowsInMemory = MemberRowsLive.pipe(Layer.provide(memberRowsMemory))
+/**
+ * The model's handlers on its memory twins: `MemberRows` writes the people's rows and lines through them, and `People`
+ * and `AuditTrail` read them back. What every story of the model, and Verify's, is given.
+ */
+export const accessHandlersInMemory = AccessHandlers.pipe(Layer.provide(AccessModelStoresMemory))
 
 /** The organization with two admins. */
 export const prairie = OrganizationId.make("org-prairie")

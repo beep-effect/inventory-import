@@ -289,7 +289,7 @@ const previewFeedback = (plan: StagePlan) =>
 /** A Worker upload replaces the dashboard CPU limit. Keep the verified staging budget on every Website upload. */
 const websiteLimits = (plan: StagePlan) => (StagePlan.guards.Staging(plan) ? { limits: { cpuMs: 30_000 } } : {})
 
-/** Only the access-controlled preview of the exercise gets the independently managed service. */
+/** Only the access-controlled preview of the exercise gets the preview service. */
 const purchasingPreview = Effect.gen(function* () {
   const plan = yield* InfraStage
   if (!StagePlan.guards.Preview(plan)) return false
@@ -641,6 +641,13 @@ export const inventory = Effect.gen(function* () {
       bindings: [{ type: "service", name: "PURCHASING", service: "inventory-purchasing-preview" }]
     })
     .pipe(Effect.when(purchasingPreview))
+
+  // The Website can reach its own private exercise without holding the exercise's provider credential.
+  yield* website
+    .bind("purchasing-production", {
+      bindings: [{ type: "service", name: "PURCHASING", service: "inventory-purchasing-production" }]
+    })
+    .pipe(Effect.when(Effect.succeed(StagePlan.guards.Production(plan))))
 
   yield* httpsRedirect
 

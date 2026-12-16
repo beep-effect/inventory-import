@@ -1,6 +1,7 @@
 /**
  * Hosts the catalog’s member and server APIs with separate sessions. The deployed Worker writes projections through
- * the D1 adapters. Tests can supply in-memory stores. Confirm and take-back commands require the server API.
+ * the D1 adapters. Tests can supply in-memory stores. Confirm and take-back commands require the server API. The
+ * confirm and take-back lines the model keeps are read from here for Activity, by the site and by the access model.
  *
  * **Details**
  *
@@ -10,6 +11,7 @@
  */
 
 import type * as D1Client from "@effect/sql-d1/D1Client"
+import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
@@ -17,7 +19,10 @@ import type * as SqlClient from "effect/sql/SqlClient"
 
 import type { D1 } from "@beep/d1/D1"
 
+import type { ImportLineSourceShape } from "@inventory/access-domain/Activity/ImportLineSource.port"
+import { ImportLineSource } from "@inventory/access-domain/Activity/ImportLineSource.port"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+import { ModelLineStore } from "@inventory/catalog-domain/Draft/ModelLineStore.port"
 import { ConfirmPlanStoreD1 } from "@inventory/catalog-host/ConfirmPlanStoreD1"
 import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
 import { HeldItemsD1 } from "@inventory/catalog-host/HeldItemsD1"
@@ -26,6 +31,7 @@ import { ImportListStoreD1 } from "@inventory/catalog-host/ImportListStoreD1"
 import { ImportResultStoreD1 } from "@inventory/catalog-host/ImportResultStoreD1"
 import { ItemPagesD1 } from "@inventory/catalog-host/ItemPagesD1"
 import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
+import { ModelLineStoreD1 } from "@inventory/catalog-host/ModelLineStoreD1"
 import { SuggesterFromSettings } from "@inventory/catalog-host/Suggester"
 import { SuggestionStoreD1 } from "@inventory/catalog-host/SuggestionStoreD1"
 import { TakeBackPreviewStoreD1 } from "@inventory/catalog-host/TakeBackPreviewStoreD1"
@@ -108,3 +114,24 @@ export const CatalogStoresD1 = Layer.mergeAll(
  */
 export const catalogStoresOn = <E, R>(database: Layer.Layer<D1 | D1Client.D1Client | SqlClient.SqlClient, E, R>) =>
   CatalogStoresD1.pipe(Layer.provide(database))
+
+/**
+ * The confirm and take-back lines the catalog's model keeps, as Activity reads them, from `ModelLineStoreD1`: both
+ * speak the kernel's `ImportLines`, so the lines pass as they are stored, with the trail's lines they stand in for.
+ *
+ * **Details**
+ *
+ * The site's audit trail and the access model's `AuditTrail` read it beneath `AuditTrailStoreD1`, so both say what
+ * Activity says.
+ *
+ * @category layers
+ */
+export const ImportLinesFromCatalogD1: Layer.Layer<ImportLineSource, never, D1Client.D1Client> = Layer.effect(
+  ImportLineSource,
+  Effect.gen(function* () {
+    const store = yield* ModelLineStore
+    const recent: ImportLineSourceShape["recent"] = ({ organization, most }) =>
+      store.recent({ organizationId: organization, most })
+    return ImportLineSource.of({ recent })
+  })
+).pipe(Layer.provide(ModelLineStoreD1))

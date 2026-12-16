@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6bae3b509621701f4e029d3dd1c23e122b012e34288f9da31910895c735fe33a",
+  "review_key": "similar-code:review:v1:089c573d4247a4b721c9967fce02165a6cca80bc5fa2735ac13e9cd8d2366c23",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "foundingOf makes a FoundOrganization command for the model's Api test; addOf makes an AddMember command for the access stories. Two test builders of two commands in two packages."
+}

@@ -19,7 +19,7 @@ import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import { sessionEnvironment, subscriptionSession } from "@beep/agent-record-model/AgentRouting"
+import { SubscriptionPlan, sessionEnvironment, subscriptionSession } from "@beep/agent-record-model/AgentRouting"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { UnknownValue } from "@beep/schema/Wire"
 
@@ -71,7 +71,18 @@ export const docLoopWorkstation: Effect.Effect<void, RepoError | Config.ConfigEr
 type ModelRequirements = ChildProcessSpawner.ChildProcessSpawner
 type ModelError = RepoError | Config.ConfigError
 
+const subscriptionCommand = Effect.fn("DocLoop.subscriptionCommand")(function* (): Effect.fn.Return<
+  { readonly plan: SubscriptionPlan; readonly executable: string },
+  Config.ConfigError
+> {
+  const plan = yield* Config.schema(SubscriptionPlan, "BEEP_DOCS_SUBSCRIPTION").pipe(Config.withDefault("Active"))
+  if (plan === "Active") return { plan, executable: "claude" }
+  const home = yield* Config.schema(S.NonEmptyString, "HOME")
+  return { plan, executable: `${home}/.local/bin/claude-${Str.toLowerCase(plan)}` }
+})
+
 const claudeProcess = Effect.fn("DocLoop.claudeProcess")(function* (call: {
+  readonly executable: string
   readonly cwd: string
   readonly args: ReadonlyArray<string>
   readonly prompt?: string
@@ -85,7 +96,7 @@ const claudeProcess = Effect.fn("DocLoop.claudeProcess")(function* (call: {
   return yield* Effect.scoped(
     Effect.gen(function* () {
       const child = yield* spawner.spawn(
-        ChildProcess.make("claude", call.args, {
+        ChildProcess.make(call.executable, call.args, {
           cwd: call.cwd,
           extendEnv: false,
           env: environment,
@@ -130,22 +141,25 @@ class ClaudeEnvelope extends S.Opaque<ClaudeEnvelope, { readonly brand: unique s
 }
 
 // Refuses unless Claude Code is signed in with the subscription: claude.ai on the first-party service.
-const subscriptionSignIn = Effect.fn("DocLoop.subscriptionSignIn")(function* (
-  cwd: string
-): Effect.fn.Return<{ readonly args: ReadonlyArray<string>; readonly model: string }, ModelError, ModelRequirements> {
-  const auth = yield* claudeProcess({ cwd, args: ["auth", "status", "--json"] }).pipe(
+const subscriptionSignIn = Effect.fn("DocLoop.subscriptionSignIn")(function* (input: {
+  readonly cwd: string
+  readonly plan: SubscriptionPlan
+  readonly executable: string
+}): Effect.fn.Return<{ readonly args: ReadonlyArray<string>; readonly model: string }, ModelError, ModelRequirements> {
+  const { cwd, executable, plan } = input
+  const auth = yield* claudeProcess({ cwd, executable, args: ["auth", "status", "--json"] }).pipe(
     Effect.timeout("30 seconds"),
     Effect.mapError((error) =>
       Cause.isTimeoutError(error) ? unavailable("Claude Code authentication status timed out after 30 seconds.") : error
     )
   )
   if (auth.code !== 0) return yield* unavailable(`Claude Code authentication status exited ${auth.code}.`)
-  const help = yield* claudeProcess({ cwd, args: ["--help"] }).pipe(
+  const help = yield* claudeProcess({ cwd, executable, args: ["--help"] }).pipe(
     Effect.timeout("30 seconds"),
     Effect.mapError(() => unavailable("Unable to verify the installed isolation controls."))
   )
   if (help.code !== 0) return yield* unavailable("Claude Code did not report its isolation controls.")
-  const session = subscriptionSession({ auth: auth.stdout, help: help.stdout, files: false })
+  const session = subscriptionSession({ plan, auth: auth.stdout, help: help.stdout, files: false })
   if (Result.isFailure(session)) return yield* unavailable(session.failure)
   return session.success
 })
@@ -196,7 +210,8 @@ export const structuredReview = Effect.fn("DocLoop.structuredReview")(function* 
   readonly output: S.Constraint
 }): Effect.fn.Return<{ readonly payload: unknown; readonly model: string }, ModelError, ModelRequirements> {
   yield* docLoopWorkstation
-  const session = yield* subscriptionSignIn(call.cwd)
+  const command = yield* subscriptionCommand()
+  const session = yield* subscriptionSignIn({ ...command, cwd: call.cwd })
   const output = S.toJsonSchemaDocument(call.output)
   const outputSchema = yield* UnknownValue.FromJson.encodeEffect({ ...output.schema, $defs: output.definitions }).pipe(
     Effect.mapError(() => unavailable(`The ${call.purpose} response schema could not be encoded.`))
@@ -205,6 +220,7 @@ export const structuredReview = Effect.fn("DocLoop.structuredReview")(function* 
     Effect.mapError(() => unavailable(`The ${call.purpose} review input could not be encoded.`))
   )
   const answer = yield* claudeProcess({
+    executable: command.executable,
     cwd: call.cwd,
     prompt,
     args: [

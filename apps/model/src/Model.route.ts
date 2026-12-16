@@ -6,7 +6,8 @@
  * the Api after it. The site's Worker forwards a page's call to a member address only (host-04, host-14); a server
  * address is reached by the site's own code over the service binding. The one thing not to break: a path under a
  * member address never reaches an Api that serves a command a browser may not send, and a name that is not hosted
- * reaches no Api at all.
+ * reaches no Api at all. The access model is served at two fixed addresses of its own, `/access/member` and
+ * `/access/server`, which no route of the site forwards to yet.
  *
  * @packageDocumentation
  */
@@ -27,7 +28,7 @@ import { usernameServerPath } from "@inventory/access-domain/Username/UsernameSe
 import type { HostedModel } from "./HostedModel.schema.ts"
 import type { ApiSegment } from "./HostedModel.schema.ts"
 import { ModelAddress } from "./HostedModel.schema.ts"
-import { serveMemberRequest } from "./Session.layer.ts"
+import { serveMemberRequest, serveMemberRequestAt } from "./Session.layer.ts"
 
 /**
  * The two Apis one hosted model serves: what a member's page may send, and what only the site's Worker sends.
@@ -37,11 +38,29 @@ import { serveMemberRequest } from "./Session.layer.ts"
 export type ServedApis = R.ReadonlyRecord<ApiSegment, ApiServer>
 
 /**
- * The two APIs for each hosted model and the private API for the username registry.
+ * The two APIs for each hosted model, the private API for the username registry, and the access model's two.
  *
  * @category models
  */
-export type HostedApis = R.ReadonlyRecord<HostedModel, ServedApis> & { readonly usernameServer: ApiServer }
+export type HostedApis = R.ReadonlyRecord<HostedModel, ServedApis> & {
+  readonly usernameServer: ApiServer
+  readonly accessMember: ApiServer
+  readonly accessServer: ApiServer
+}
+
+/**
+ * Where the access model's member Api is served: what a member's page may ask of it, behind the Worker's session.
+ *
+ * @category constants
+ */
+export const accessMemberPath = "/access/member"
+
+/**
+ * Where the access model's server Api is served: reached only through the service binding.
+ *
+ * @category constants
+ */
+export const accessServerPath = "/access/server"
 
 /**
  * The Worker's `fetch`: the Api of the hosted model its path names, and a 404 with no body for any other path, so
@@ -59,8 +78,11 @@ export const routeByModel = Effect.fnUntraced(function* (
   const request = yield* HttpServerRequest.HttpServerRequest
   const url = HttpServerRequest.toURL(request)
   // The HTTP RPC client joins the endpoint to an empty POST path, adding one trailing slash.
-  if (O.exists(url, ({ pathname }) => pathname === usernameServerPath || pathname === usernameServerPath + "/"))
-    return yield* hosted.usernameServer.fetch
+  const at = (path: string) => O.exists(url, ({ pathname }) => pathname === path || pathname === path + "/")
+  if (at(usernameServerPath)) return yield* hosted.usernameServer.fetch
+  if (at(accessMemberPath))
+    return yield* serveMemberRequestAt({ path: accessMemberPath, fetch: hosted.accessMember.fetch })
+  if (at(accessServerPath)) return yield* hosted.accessServer.fetch
   const served = O.flatMap(url, (url) => ModelAddress.decodeOption(url.pathname))
   if (O.isNone(served)) return HttpServerResponse.empty({ status: 404 })
   const { model, api } = served.value

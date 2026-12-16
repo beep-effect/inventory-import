@@ -45,3 +45,10 @@ credentials. Keep other writers idle. Each run uploads a uniquely named CSV with
 items in inventory. The journey compares the Items count before and after and saves both screenshots alongside
 the file and verdict. A subsequent run starts from that new count. Use the default journey on a fresh site to
 exercise the built-in sample button, or use `journey take-back` when the inventory must return to its starting count.
+
+## Check repeated imports on a disposable site
+
+Run `bun run beep app journey import-series` with Chromium available. It launches its own empty Dev stack,
+imports the built-in sample, uploads two fresh copies, and takes back a fourth import. A separate browser
+checks the inventory count and reloads the original TJF-4602 to compare its stored identity. The final
+465 items disappear when the stack exits. Open the printed evidence folder to inspect each attempt.

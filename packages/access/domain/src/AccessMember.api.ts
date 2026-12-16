@@ -1,6 +1,7 @@
 /**
- * What a member's screen may send to the access model: an admin's change of a role and removal of a member. Declared,
- * not served yet.
+ * What a member's screen may send to the access model and read from it: an admin's change of a role and removal of a
+ * member, and the organization's people and audit trail. Served by the model's Worker at its own address; no page
+ * reaches it yet.
  *
  * @packageDocumentation
  */
@@ -11,7 +12,7 @@ import { Access } from "./Access.model.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * What a member's screen may send to the access model: change a role, remove a member
+ * What a member's screen may ask of the access model: change a role, remove a member, read its people and its trail
  *
  * **Details**
  *
@@ -26,9 +27,10 @@ export class AccessMemberApi extends Domain.Api(
     commands: ["ChangeRole", "RemoveMember"],
     views: [],
     streams: [],
-    queries: []
+    queries: ["People", "AuditTrail"]
   },
   $I.named("AccessMemberApi", {
-    description: "What a member's screen may send to the access model: change a role, remove a member"
+    description:
+      "What a member's screen may ask of the access model: change a role, remove a member, read its people and its trail"
   })
 ) {}

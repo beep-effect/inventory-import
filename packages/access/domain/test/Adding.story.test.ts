@@ -37,6 +37,7 @@ import {
 import { MemberId } from "@inventory/kernel/Ids"
 
 import {
+  accessHandlersInMemory,
   addOf,
   ana,
   bo,
@@ -49,7 +50,6 @@ import {
   harborHistory,
   joined,
   memberRef,
-  memberRowsInMemory,
   prairie,
   prairieHistory,
   released,
@@ -59,7 +59,7 @@ import {
   unfounded
 } from "./people.ts"
 
-const story = Story.make(Access, { layer: memberRowsInMemory })
+const story = Story.make(Access, { layer: accessHandlersInMemory })
 
 const prairieRef = Organization.ref(prairie)
 

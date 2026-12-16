@@ -20,6 +20,7 @@
     "./SessionLookup": "./src/SessionLookup.adapter.ts",
     "./MemberDirectoryD1": "./src/MemberDirectory.adapter.ts",
     "./PeopleStoreD1": "./src/PeopleStore.adapter.ts",
+    "./PeopleListD1": "./src/PeopleList.adapter.ts",
     "./GroupStoreD1": "./src/GroupStore.adapter.ts",
     "./AuditTrailStoreD1": "./src/AuditTrailStore.adapter.ts",
     "./MemberRowStoreD1": "./src/MemberRowStore.adapter.ts",

@@ -35,7 +35,7 @@ import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
 import { AccessServerApi } from "@inventory/access-domain/AccessServer.api"
 
 import lock from "./Access.lock.json" with { type: "json" }
-import { memberRowsInMemory } from "./people.ts"
+import { accessHandlersInMemory } from "./people.ts"
 
 // literal-case: the rule kinds Verify proves, as its lock file names them.
 const ProvedKind = LiteralKit(["invariant", "transition", "relation"]).annotate({
@@ -55,7 +55,7 @@ const mustStayProved = A.map(
 const DEPTH = 3
 
 /** Every sequence the search finds, run on the model in memory as a story, its people's rows written to the twin. */
-const story = Story.make(Access, { layer: memberRowsInMemory })
+const story = Story.make(Access, { layer: accessHandlersInMemory })
 
 /** The decision line Verify adds to its assumptions for a model with decisions: their commit is taken for granted. */
 const decisionsCommitTogether =

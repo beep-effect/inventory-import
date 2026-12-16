@@ -45,7 +45,9 @@ directory, where the recovery receipt stays.
   and run ID in `pending-take-back.json`. A retry checks the origin, import ID and filename and uses the app's
   take-back endpoint for an unchanged, creation-only import. It stops if ownership or safety is uncertain.
   Keep the receipt until the retry succeeds. Use separate evidence folders for different sites and never run two
-  journeys concurrently in the same folder.
+  journeys concurrently in the same folder. The first run holds `take-back.lock` until it exits. A competing
+  run stops before reading the receipt. After a hard stop, verify the owner has exited before removing only
+  `take-back.lock`. Preserve `pending-take-back.json` and retry with the same parent directory.
 - On a populated site the Items count must rise by 155 and return to its initial value. Activity must name the
   current file even when several earlier take-backs removed the same number of items.
 - On a preview the Result can arrive while items are still appearing or disappearing. The journey reloads Items

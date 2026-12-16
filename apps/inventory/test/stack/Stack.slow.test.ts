@@ -59,6 +59,7 @@ import * as State from "alchemy/State"
 import InventoryDev, { localStackState } from "@beep/infra/InventoryDev"
 import { FileType } from "@beep/schema/FileType"
 
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -638,6 +639,7 @@ test(
           Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
           Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
         ),
+        accessStores: AccessModelStoresMemory,
         receipts: processReceiptKey
       })
     )

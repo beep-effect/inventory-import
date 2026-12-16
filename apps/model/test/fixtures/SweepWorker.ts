@@ -15,6 +15,7 @@ import * as Cloudflare from "@alchemy.run/cloudflare"
 import type { WorkflowStep } from "@alchemy.run/cloudflare/Workflows"
 import * as Domain from "@alchemy.run/domain"
 
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import type { ExpiringConfirmPlan } from "@inventory/catalog-domain/Confirm/values/ExpiringConfirmPlan.value"
@@ -31,6 +32,7 @@ const Hosted = modelsOn({
   platform: Domain.InMemory,
   sessions: PeopleStillIn,
   catalogStores: CatalogTwins,
+  accessStores: AccessModelStoresMemory,
   receipts: processReceiptKey
 })
 

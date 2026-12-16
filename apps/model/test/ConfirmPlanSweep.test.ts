@@ -23,6 +23,7 @@ import * as Domain from "@alchemy.run/domain"
 import type { MockInstance } from "vitest"
 import { vi } from "vitest"
 
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import type { ConfirmPlanStoreShape } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
@@ -66,6 +67,7 @@ const Hosted = modelsOn({
   platform: Domain.InMemory,
   sessions: PeopleStillIn,
   catalogStores: CatalogTwins,
+  accessStores: AccessModelStoresMemory,
   receipts: processReceiptKey
 })
 

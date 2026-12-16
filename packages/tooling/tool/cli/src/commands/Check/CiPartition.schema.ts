@@ -429,7 +429,7 @@ export declare namespace LawSelection {
  * `TwoReviewers` is two reviewers on one draft, expecting the chosen value; `ApiReference` sends a read from each
  * development API reference document; `BrowserAccounts` switches and signs out two accounts on one browser;
  * `Username` changes a sign-in username and checks both sign-in methods; `BrowserHandoff` redeems a browser handoff
- * and refuses its reuse.
+ * and refuses its reuse. `ImportSeries` checks repeated uploads and take-back on one disposable site.
  *
  * @category models
  */
@@ -438,7 +438,8 @@ export const Journey = LiteralKit([
   "ApiReference",
   "BrowserAccounts",
   "Username",
-  "BrowserHandoff"
+  "BrowserHandoff",
+  "ImportSeries"
 ]).pipe($I.annotate("Journey", { description: "A browser journey a partition runs" }))
 
 export type Journey = typeof Journey.Type
@@ -449,7 +450,13 @@ export declare namespace Journey {
    *
    * @category models
    */
-  export type Encoded = "TwoReviewers" | "ApiReference" | "BrowserAccounts" | "Username" | "BrowserHandoff"
+  export type Encoded =
+    | "TwoReviewers"
+    | "ApiReference"
+    | "BrowserAccounts"
+    | "Username"
+    | "BrowserHandoff"
+    | "ImportSeries"
 }
 
 const extras = S.Array(PartitionExtra).pipe(S.annotateKey({ description: "The steps it runs beside turbo, in order" }))

@@ -172,8 +172,6 @@ export declare namespace TurboTaskKey {
  * What an input of a turbo task reads: every file of the package (`$TURBO_DEFAULT$`), a glob from the repository's
  * root (`$TURBO_ROOT$/…`), or a glob from the package.
  *
- * The files an input of a turbo task names.
- *
  * @category models
  */
 export const TurboGlob = S.TaggedUnion({

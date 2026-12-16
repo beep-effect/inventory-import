@@ -37,6 +37,7 @@ import * as ChangeRole from "@inventory/access-domain/People/commands/ChangeRole
 import { MemberId, UserId } from "@inventory/kernel/Ids"
 
 import {
+  accessHandlersInMemory,
   addOf,
   agentFor,
   ana,
@@ -50,7 +51,6 @@ import {
   harbor,
   harborHistory,
   memberRef,
-  memberRowsInMemory,
   operatorAs,
   prairie,
   prairieHistory,
@@ -59,7 +59,7 @@ import {
   sessionOf
 } from "./people.ts"
 
-const story = Story.make(Access, { layer: memberRowsInMemory })
+const story = Story.make(Access, { layer: accessHandlersInMemory })
 
 const prairieRef = Organization.ref(prairie)
 const harborRef = Organization.ref(harbor)

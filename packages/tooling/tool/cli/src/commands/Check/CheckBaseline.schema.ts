@@ -270,7 +270,7 @@ const worktreeRefusal = (input: {
  * preflight clones its own; a check case needs as many worktrees as copies at once, each clean; the one-file case
  * counts its change from `origin/main`, so each of its worktrees must stand there.
  *
- * @category predicates
+ * @category getters
  */
 export const baselineRefusal = (input: {
   readonly request: BaselineRequest

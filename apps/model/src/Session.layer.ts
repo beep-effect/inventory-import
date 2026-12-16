@@ -1,6 +1,6 @@
 /**
- * Resolves the actor for usage and catalog requests through the shared session lookup. The cookie identifies the
- * member. A mismatch with the page-member header or the addressed member of a live read refuses access. Commands and one-off reads check on every call. Live
+ * Resolves the actor for usage, catalog and access requests through the shared session lookup. The cookie
+ * identifies the member. A mismatch with the page-member header or the addressed member of a live read refuses access. Commands and one-off reads check on every call. Live
  * reads recheck within a minute and expire when the session ends.
  *
  * **Gotchas**
@@ -25,6 +25,8 @@ import * as Domain from "@alchemy.run/domain"
 
 import * as Span from "@beep/observability/Span"
 
+import * as AccessActor from "@inventory/access-domain/Actor/Actor.context"
+import * as AccessSessionMiddleware from "@inventory/access-domain/Actor/Session.middleware"
 import * as CatalogActor from "@inventory/catalog-domain/Actor/Actor.context"
 import * as CatalogSessionMiddleware from "@inventory/catalog-domain/Actor/Session.middleware"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
@@ -55,6 +57,23 @@ export const serveMemberRequest = Effect.fnUntraced(function* <A, E, R>({
   readonly model: HostedModel
   readonly fetch: Effect.Effect<A, E, R>
 }): Effect.fn.Return<A, E, R | HttpServerRequest.HttpServerRequest> {
+  return yield* serveMemberRequestAt({ path: HostedModel.memberPath(model), fetch })
+})
+
+/**
+ * Run a member API request served at a fixed `path` (the access model's `/access/member`) with the model gateway's
+ * assertion from the WebSocket upgrade, as `serveMemberRequest` does for a hosted model's member address. A refusal
+ * of the asserted member is reported against `path`.
+ *
+ * @category combinators
+ */
+export const serveMemberRequestAt = Effect.fnUntraced(function* <A, E, R>({
+  path,
+  fetch
+}: {
+  readonly path: string
+  readonly fetch: Effect.Effect<A, E, R>
+}): Effect.fn.Return<A, E, R | HttpServerRequest.HttpServerRequest> {
   const request = yield* HttpServerRequest.HttpServerRequest
   const address =
     request.method === "GET" && O.exists(Headers.get(request.headers, "upgrade"), (value) => /^websocket$/i.test(value))
@@ -63,7 +82,7 @@ export const serveMemberRequest = Effect.fnUntraced(function* <A, E, R>({
   return yield* Effect.provideService(
     fetch,
     AddressedMember,
-    O.map(address, (id) => ({ id, reportingRequest: request.modify({ url: HostedModel.memberPath(model) }) }))
+    O.map(address, (id) => ({ id, reportingRequest: request.modify({ url: path }) }))
   )
 })
 
@@ -302,6 +321,125 @@ export const CatalogSession = Layer.effect(
     const sessions = yield* SessionLookup
     return CatalogSessionMiddleware.Session.of((effect, { headers }) =>
       asCatalogMember(effect, headers).pipe(Effect.provideService(SessionLookup, sessions))
+    )
+  })
+)
+
+/** What a call run as a request's member gives the access model: refused `NotSignedIn`, or a failed session read. */
+type AccessCalled<A, E, R> = Effect.Effect<
+  A,
+  E | NotSignedIn | StorageUnavailable,
+  Exclude<R, AccessActor.CurrentActor> | SessionLookup
+>
+
+/**
+ * Whether an operator is at the keyboard, as the session says: impersonating the member when the session names one,
+ * a named operator signed in under their own membership when the account is on the operator list, else none.
+ */
+const operatorIn = (verdict: SessionVerdict): AccessActor.OperatorPresence =>
+  O.isSome(verdict.impersonator)
+    ? AccessActor.OperatorPresence.Enum.Impersonating
+    : verdict.operator
+      ? AccessActor.OperatorPresence.Enum.Named
+      : AccessActor.OperatorPresence.Enum.None
+
+/**
+ * `self` run as the member the session on `headers` acts as, for the access model: the same verdict and expiry as
+ * `asSessionMember`, the member's ids and role as the access model's `CurrentActor`, with no agent, since a call to the
+ * model's Worker acts for the signed-in person, and whether an operator is at the keyboard. A call with no session, or
+ * from a page opened for somebody else, is refused `NotSignedIn` with the lookup's sentence before `self` runs.
+ *
+ * **Gotchas**
+ *
+ * No operator list is bound to the model's Worker, so its lookup never says `operator`: a named operator acting under
+ * their own membership reads here as `None`, and the site's own refusal of an operator is the check until the Worker
+ * knows its operators.
+ *
+ * @category combinators
+ */
+export const asAccessMember: {
+  /**
+   * Data-last: the request headers first, for a pipe.
+   *
+   * **Example** (Refusing a signed-out access member call)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Headers from "effect/http/Headers"
+   * import { SessionLookup } from "@inventory/kernel/SessionLookup"
+   * import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
+   * import { asAccessMember } from "./Session.layer.ts"
+   *
+   * const refusal = NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
+   * const lookup = SessionLookup.of({
+   *   verdictOf: Effect.fn("SessionLookup.verdictOf")(() => Effect.fail(refusal)),
+   *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone)
+   * })
+   * const operation = Effect.succeed("allowed").pipe(asAccessMember(Headers.empty))
+   * const failure = await Effect.runPromise(operation.pipe(Effect.provideService(SessionLookup, lookup), Effect.flip))
+   * failure._tag // => "NotSignedIn"
+   * ```
+   */
+  (headers: Headers.Headers): <A, E, R>(self: Effect.Effect<A, E, R>) => AccessCalled<A, E, R>
+  /**
+   * Data-first: the operation, then the request headers.
+   *
+   * **Example** (Propagating a failed session read on an access member call)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Headers from "effect/http/Headers"
+   * import { SessionLookup } from "@inventory/kernel/SessionLookup"
+   * import { StorageUnavailable } from "@inventory/kernel/Storage"
+   * import { asAccessMember } from "./Session.layer.ts"
+   *
+   * const refusal = StorageUnavailable.make({ during: "Read" })
+   * const lookup = SessionLookup.of({
+   *   verdictOf: Effect.fn("SessionLookup.verdictOf")(() => Effect.fail(refusal)),
+   *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone)
+   * })
+   * const operation = asAccessMember(Effect.succeed("allowed"), Headers.empty)
+   * const failure = await Effect.runPromise(operation.pipe(Effect.provideService(SessionLookup, lookup), Effect.flip))
+   * failure._tag // => "StorageUnavailable"
+   * ```
+   */
+  <A, E, R>(self: Effect.Effect<A, E, R>, headers: Headers.Headers): AccessCalled<A, E, R>
+} = dual(
+  2,
+  Effect.fn("Access.Session")(function* <A, E, R>(
+    self: Effect.Effect<A, E, R>,
+    headers: Headers.Headers
+  ): Effect.fn.Return<A, E | NotSignedIn | StorageUnavailable, SessionLookup | Exclude<R, AccessActor.CurrentActor>> {
+    const verdict = yield* verdictOn(headers)
+    const who = SessionVerdict.annotations(verdict)
+    yield* Span.note(who)
+    const actor = AccessActor.Actor.make({
+      organizationId: verdict.member.organizationId,
+      memberId: verdict.member.id,
+      role: verdict.member.role,
+      agent: O.none(),
+      operator: operatorIn(verdict)
+    })
+    return yield* self.pipe(
+      Effect.provideService(AccessActor.CurrentActor, actor),
+      Span.under(who),
+      Span.logAnnotations(who)
+    )
+  })
+)
+
+/**
+ * The access model's `Session` over `SessionLookup`: each call run `asAccessMember` of its own headers, judged as a
+ * usage or a catalog call is, by the one lookup.
+ *
+ * @category layers
+ */
+export const AccessSession = Layer.effect(
+  AccessSessionMiddleware.Session,
+  Effect.gen(function* () {
+    const sessions = yield* SessionLookup
+    return AccessSessionMiddleware.Session.of((effect, { headers }) =>
+      asAccessMember(effect, headers).pipe(Effect.provideService(SessionLookup, sessions))
     )
   })
 )
