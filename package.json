@@ -188,7 +188,10 @@
     "rdf-canonize": "^5.0.0",
     "saxes": "^6.0.0",
     "shacl-engine": "1.1.6",
-    "unpdf": "^3.0.0"
+    "unpdf": "^3.0.0",
+    "@azure/core-http-compat": "2.5.0",
+    "@azure/core-rest-pipeline": "1.25.1",
+    "@azure/storage-blob": "12.34.0"
   },
   "patchedDependencies": {
     "@effect/platform-node-shared@4.2.1": "packages/patches/platform-node-shared.patch",

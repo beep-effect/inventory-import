@@ -109,6 +109,7 @@
     { "path": "./packages/drivers/anthropic/tsconfig.test.json" },
     { "path": "./packages/drivers/openai/tsconfig.test.json" },
     { "path": "./packages/knowledge/contract/tsconfig.test.json" },
-    { "path": "./packages/knowledge/domain/tsconfig.test.json" }
+    { "path": "./packages/knowledge/domain/tsconfig.test.json" },
+    { "path": "./packages/drivers/github-actions/tsconfig.test.json" }
   ]
 }

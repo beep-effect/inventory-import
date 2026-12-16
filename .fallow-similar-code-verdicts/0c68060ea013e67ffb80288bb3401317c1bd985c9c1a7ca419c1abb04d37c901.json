@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0c68060ea013e67ffb80288bb3401317c1bd985c9c1a7ca419c1abb04d37c901",
+  "review_key": "similar-code:review:v1:4388b7c133e0e3fd93269dfd9afc47e26f262942cca7675c93764f070ab7937f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "BlobStore.test answering hands its handler a Sent record (url, method, headers and the request body as bytes) and converts the web Response it returns synchronously; Tika's clientFor hands the request itself to an effectful responder that may fail. Different handler contracts in two packages' tests."
+}

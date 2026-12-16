@@ -27,7 +27,7 @@ The [SPEC](SPEC.md) holds the capabilities and their acceptance checks. A step t
 | 15 | OAuth Provider, JWT and the read-only MCP client, with consent revoked and the member removed. | 4 | done [MCP & device checks](history/2026-12-11-integration-trial-mcp-device.md) |
 | 16 | Device Authorization (CIMD moved out by decision). | 15 | done [device check](history/2026-12-11-integration-trial-mcp-device.md) |
 | 17 | API Key and Agent Auth. | 15 | done [API key & Agent Auth receipts](history/2026-12-11-integration-trial-keys-agent.md) |
-| 18 | Stripe in test mode. | 4 | doing [Checkout opened, embedded form located](history/2026-12-16-stripe-checkout-frame.md) |
+| 18 | Stripe in test mode. | 4 | doing [Checkout completed, webhook checks pending](history/2026-12-16-stripe-zero-invoice.md) |
 | 19 | Dub. | 4 | done [slow-test credit](history/2026-12-14-dub-slow-test-credit.md) |
 | 20 | Move staging's authentication store to PostgreSQL through Alchemy as the cutover rehearsal, with stable identifiers read before and after. | 5–19 | done [staging receipt](history/2026-12-15-staging-postgres.md) |
 | 21 | Reconcile every line of the capture against `main`, tear down or name what is kept, and close the goal in its own pull request. | 2–20 | todo |

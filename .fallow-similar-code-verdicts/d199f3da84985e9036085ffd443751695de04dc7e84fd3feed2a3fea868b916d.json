@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d199f3da84985e9036085ffd443751695de04dc7e84fd3feed2a3fea868b916d",
+  "review_key": "similar-code:review:v1:ffa3a624ead3d76c4be4457efe86451178fa59d959c608149f81694d52bfa2f7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Tika's transportFailure is a responder that fails one request with a fixed \"connection refused\" description, scripted per route; OidcTokenIssuer.test unreachable is a whole HttpClient that fails every request with a caller's cause. Same kind of failure, different shapes, in two driver packages that share no test support."
+}

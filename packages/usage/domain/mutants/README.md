@@ -20,7 +20,11 @@ test files it names in `stories`: the stories (`test/Allowance.story.test.ts`), 
 
 On a later day, `TakeCall` records `DayClosed` before `CallTaken`. The latter event therefore receives a
 `Closed` state. The same-day comparison, the new count and the new date in the rollover mutants target that
-branch. The allowance test also replays a later call directly on a `Counting` state to cover a history without
+branch. All three survived the [December 16 run](https://github.com/beep-effect/inventory-import/actions/runs/49713203967/job/153138508807)
+when they targeted the path from `Counting`. The sample now runs all three so a change to the event sequence
+can expose the same gap before the nightly run.
+
+The allowance test also replays a later call directly on a `Counting` state to cover a history without
 an intervening closing event.
 
 How the expectations were recorded, on 2026-11-27, six at a time. The first run of the first 37 exited 1: one did not
@@ -55,7 +59,7 @@ where it expected one. All 39 mutants matched their recorded expectations. A vio
 other assertions caught 6, and tests alone caught 16.
 
 ```sh
-bun run beep mutants packages/usage/domain --sample     # the six of the sample, a few seconds
+bun run beep mutants packages/usage/domain --sample     # nine sampled mutations
 bun run beep mutants packages/usage/domain --all --jobs 4
 ```
 

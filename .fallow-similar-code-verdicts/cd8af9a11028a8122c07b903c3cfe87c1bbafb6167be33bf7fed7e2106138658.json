@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cd8af9a11028a8122c07b903c3cfe87c1bbafb6167be33bf7fed7e2106138658",
+  "review_key": "similar-code:review:v1:5853723bd95affa882921bc32d31b52eb5f4a7ef1eded80df673833bd1acc4fa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sriEntry parses one SRI token (algorithm and base64 digest) into an algorithm and hex; strongestSri splits an integrity string into tokens, parses each with sriEntry and picks the strongest algorithm present. The second calls the first."
+}

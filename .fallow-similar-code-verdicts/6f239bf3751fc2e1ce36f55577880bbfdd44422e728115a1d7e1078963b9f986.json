@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6f239bf3751fc2e1ce36f55577880bbfdd44422e728115a1d7e1078963b9f986",
+  "review_key": "similar-code:review:v1:ae5fb421d096637ad296ea84528e1a03198ee992f3c6e273f90ddb14083b3c90",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CacheKey.test nodesIn lists every nested object of a value, the value included, to scan a cache key's structure; the laws processExitsCode writtenMembers collects the member-expression nodes an assignment pattern writes, unwrapping object, array, rest and default patterns. Different walks for different checks."
+}

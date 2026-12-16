@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:670366e769864aeb787cc409b5d592b69591d7da0b46c47d97bb4d9722d4b0bb",
+  "review_key": "similar-code:review:v1:6fdb715839668c61bf3bfb3ac6895322a4c02746f246f955b3f1dd1b283b6a59",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "pnpm12Urls derives the three registry URLs of a pnpm 12 release (wrapper, packument, native tarball); makePnpm12Wrapper builds the wrapper package's tarball. One names where files live, the other makes a file."
+}

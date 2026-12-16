@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:41112f326bab302ef3bbb0fd78a28d4d17237804d5dfd463a19165a7e053f730",
+  "review_key": "similar-code:review:v1:3dfcc430ec331132ac8b92d1a04517f3756e450a2fcabf52e0930c05451ea7f7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "memoryFileTransfer implements the FileBlobTransfer port over a filesystem: its upload reads a file into the map and its download writes the stored bytes back to a file, failing with the url named. memoryTransfer implements the DataBlobTransfer port: it stores and answers bytes directly, with no filesystem. They share only the in-memory map; each port's methods and failures differ."
+}
