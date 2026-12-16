@@ -12,7 +12,7 @@
       },
       "WorkItem.EveryRulingIsSigned": {
         "kind": "transition",
-        "source": "({ command, events }) => {\n  if (S.is(Submit.Command)(command) || A.isReadonlyArrayEmpty(events)) return true\n  const signed = command.ruler.signed\n  if (O.isNone(signed)) return false\n  return A.every(events, (event) => {\n    if (\"version\" in event) return event.version.signedWith === signed.value.keyId\n    if (\"withdrawal\" in event) return event.withdrawal.signedWith === signed.value.keyId\n    if (\"ruler\" in event) return O.exists(event.ruler.signed, (proof) => proof.keyId === signed.value.keyId)\n    if (\"origin\" in event && \"ruler\" in event.origin)\n      return O.exists(event.origin.ruler.signed, (proof) => proof.keyId === signed.value.keyId)\n    return true\n  })\n}"
+        "source": "({ command, events }) => {\n  if (WorkItemCommand.isAnyOf([\"SubmitProposal\"])(command) || A.isReadonlyArrayEmpty(events)) return true\n  const signed = command.ruler.signed\n  if (O.isNone(signed)) return false\n  return A.every(events, (event) => {\n    if (\"version\" in event) return event.version.signedWith === signed.value.keyId\n    if (\"withdrawal\" in event) return event.withdrawal.signedWith === signed.value.keyId\n    if (\"ruler\" in event) return O.exists(event.ruler.signed, (proof) => proof.keyId === signed.value.keyId)\n    if (\"origin\" in event && \"ruler\" in event.origin)\n      return O.exists(event.origin.ruler.signed, (proof) => proof.keyId === signed.value.keyId)\n    return true\n  })\n}"
       },
       "WorkItem.AcceptedAtTheReviewedHead": {
         "kind": "transition",

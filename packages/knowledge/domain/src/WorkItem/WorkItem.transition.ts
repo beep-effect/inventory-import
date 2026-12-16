@@ -8,7 +8,6 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import type * as Aggregate from "@alchemy.run/domain/Aggregate"
 
@@ -21,25 +20,25 @@ import { allHold, currentClaim, hasProbes, targetsBlocker } from "./Correction.r
 import { WorkItemState } from "./WorkItem.state.ts"
 import type * as Accept from "./commands/AcceptProposal.command.ts"
 import type * as Reject from "./commands/RejectProposal.command.ts"
-import * as Submit from "./commands/SubmitProposal.command.ts"
+import type * as Submit from "./commands/SubmitProposal.command.ts"
 import type * as Withdraw from "./commands/WithdrawPublication.command.ts"
+import { WorkItemCommand } from "./commands/WorkItemCommand.union.ts"
 import type * as Submitted from "./events/ProposalSubmitted.event.ts"
 import { Proposer } from "./values/Proposer.value.ts"
 
-type Command = Accept.Command | Reject.Command | Submit.Command | Withdraw.Command
 type Event = Aggregate.InstanceOf<
   (typeof Accept.Command | typeof Reject.Command | typeof Submit.Command | typeof Withdraw.Command)["events"][number]
 >
-type Step = Aggregate.Transition<WorkItemState, Command, Event>
+type Step = Aggregate.Transition<WorkItemState, WorkItemCommand, Event>
 type Rule = (step: Step) => boolean
 type Asked = (step: Step) => Effect.Effect<boolean, never, CurrentActor>
 
-const forRulingActor = (check: (actor: Actor, command: Exclude<Command, Submit.Command>) => boolean): Asked =>
+const forRulingActor = (check: (actor: Actor, command: Exclude<WorkItemCommand, Submit.Command>) => boolean): Asked =>
   Effect.fn("WorkItem.forRulingActor")(function* ({
     command,
     events
   }: Step): Effect.fn.Return<boolean, never, CurrentActor> {
-    if (S.is(Submit.Command)(command) || A.isReadonlyArrayEmpty(events)) return true
+    if (WorkItemCommand.isAnyOf(["SubmitProposal"])(command) || A.isReadonlyArrayEmpty(events)) return true
     const actor = yield* CurrentActor
     return check(actor, command)
   })
@@ -71,7 +70,7 @@ export const OnlyAnAdminRules: Asked = forRulingActor(
  * @category properties
  */
 export const EveryRulingIsSigned: Rule = ({ command, events }) => {
-  if (S.is(Submit.Command)(command) || A.isReadonlyArrayEmpty(events)) return true
+  if (WorkItemCommand.isAnyOf(["SubmitProposal"])(command) || A.isReadonlyArrayEmpty(events)) return true
   const signed = command.ruler.signed
   if (O.isNone(signed)) return false
   return A.every(events, (event) => {
