@@ -6,13 +6,14 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, it } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
 import * as TestClock from "effect/testing/TestClock"
 
+import type { StepThrew } from "../src/commands/Journey/Journey.errors.ts"
 import { JourneyFailed } from "../src/commands/Journey/Journey.errors.ts"
 import { settledItems } from "../src/commands/Journey/TakeBack.command.ts"
 import { prepareSample } from "../src/commands/Journey/TakeBackSample.task.ts"
@@ -21,6 +22,10 @@ import { built } from "./support/folder.ts"
 const origin = "https://preview.example.test"
 const id = "00000000-0000-4000-8000-000000000001"
 const address = `${origin}/api/v1/imports/${id}`
+
+const unfinished = JourneyFailed.make({
+  message: `Could not finish pending take-back ${id}. Retry with the same evidence folder.`
+})
 
 const pending = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
@@ -71,17 +76,24 @@ it.effect("refuses a wrong site, identity or unsafe import without a write and k
     const { site, view, writes, unchanged } = yield* pending
     const read = () => Effect.die(JourneyFailed.make({ message: "Read on a foreign site" }))
     const foreign = yield* Effect.result(prepareSample({ ...site, origin: "https://other.example.test", read }))
-    expect(Result.isFailure(foreign)).toBe(true)
-    for (const wrong of [
-      { ...view, id: "another" },
-      { ...view, fileName: "another.csv" },
-      { ...view, press: O.none() },
-      { ...view, result: O.none() },
-      { ...view, result: O.some({ created: 155, updated: 1 }) },
-      { ...view, takeBack: { ...view.takeBack, changedCount: 1 } }
+    assertFailure(
+      foreign,
+      JourneyFailed.make({
+        message: "Pending take-back belongs to a different origin. Use its original site or another evidence folder."
+      })
+    )
+    const mismatch = JourneyFailed.make({ message: "The pending import does not match this journey's receipt" })
+    const unsafe = JourneyFailed.make({ message: `Pending import ${id} is not safe to take back automatically` })
+    for (const { wrong, expected } of [
+      { wrong: { ...view, id: "another" }, expected: mismatch },
+      { wrong: { ...view, fileName: "another.csv" }, expected: mismatch },
+      { wrong: { ...view, press: O.none() }, expected: unsafe },
+      { wrong: { ...view, result: O.none() }, expected: unsafe },
+      { wrong: { ...view, result: O.some({ created: 155, updated: 1 }) }, expected: unsafe },
+      { wrong: { ...view, takeBack: { ...view.takeBack, changedCount: 1 } }, expected: unsafe }
     ]) {
       const result = yield* Effect.result(prepareSample({ ...site, read: () => Effect.succeed(wrong) }))
-      expect(Result.isFailure(result)).toBe(true)
+      assertFailure(result, expected)
     }
     expect(writes()).toBe(0)
     const kept = yield* unchanged
@@ -93,7 +105,7 @@ it.effect("retains the receipt when a successful response leaves the import stan
   Effect.gen(function* () {
     const { site, view, writes, unchanged } = yield* pending
     const result = yield* Effect.result(prepareSample({ ...site, read: () => Effect.succeed(view) }))
-    expect(Result.isFailure(result)).toBe(true)
+    assertFailure(result, unfinished)
     expect(writes()).toBe(1)
     const kept = yield* unchanged
     expect(kept).toBe(true)
@@ -128,7 +140,7 @@ it.effect("retains a failed reversal and checks its result and saved count befor
         return writes() === 0 ? view : { ...view, status: "TakenBack" as const }
       })
     const refused = yield* Effect.result(prepareSample({ ...site, read, submitTakeBack: () => Effect.succeed(false) }))
-    expect(Result.isFailure(refused)).toBe(true)
+    assertFailure(refused, unfinished)
     const retained = yield* unchanged
     expect(retained).toBe(true)
     const delayed = yield* Effect.result(
@@ -138,7 +150,7 @@ it.effect("retains a failed reversal and checks its result and saved count befor
         readBaseline: () => Effect.fail(JourneyFailed.make({ message: "Still removing" }))
       })
     )
-    expect(Result.isFailure(delayed)).toBe(true)
+    assertFailure(delayed, JourneyFailed.make({ message: "Still removing" }))
     const stillPending = yield* unchanged
     expect(stillPending).toBe(true)
     const next = yield* prepareSample({ ...site, read, readBaseline: (expected) => Effect.succeed(expected ?? 0) })
@@ -149,8 +161,9 @@ it.effect("retains a failed reversal and checks its result and saved count befor
   }).pipe(built(NodeServices.layer))
 )
 
-it.effect("stops on the expected count or reports the final count after fifteen reloads", () =>
-  Effect.gen(function* () {
+it.effect(
+  "stops on the expected count or reports the final count after fifteen reloads",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StepThrew> {
     for (const test of [
       { counts: [0, 43, 112, 155], expected: 155, attempts: 3, last: 155 },
       { counts: [155, 83, 27, 0], expected: 0, attempts: 3, last: 0 },
