@@ -9,10 +9,10 @@ import * as S from "effect/Schema"
 
 import * as Bank from "@beep/schema/CredentialPatternBank"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { PosInt } from "@beep/schema/PosInt"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import { jsonCollection } from "@beep/schema/Wire"
 
-import { PosInt } from "../PosInt/PosInt.schema.ts"
 import { $I } from "../internal/identity.ts"
 
 /**

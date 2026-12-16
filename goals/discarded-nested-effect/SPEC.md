@@ -2,7 +2,7 @@
 type: Goal
 title: Catch an Effect discarded immediately after Effect.sync
 description: Prove the lost atom write, diagnose direct success replacement, measure the checker and review every existing finding before CI.
-status: active
+status: done
 from: explorations/effect-diagnostics
 ---
 
@@ -22,13 +22,13 @@ Use the owning TypeScript project. Compare the [Promise checker](../../packages/
 
 ## Acceptance
 
-The test path and law command below name planned additions. If a pinned upstream rule takes ownership, record its equivalent invocation and keep the same fixtures.
+If a pinned upstream rule takes ownership, record its equivalent invocation and keep the same fixtures.
 
 - [x] `bun run test` in packages/tooling/tool/cli runs the new discarded-nested-effect fixtures. A fresh registry remains at zero after each discard and reaches one after direct execution. The compiler controls and pinned versions are recorded.
 - [x] The same suite detects both combinators in data-first, function-pipe and method-pipe forms for atom, service and log work. It covers aliased imports and named thunks, reports a useful range and message, and accepts shadowed names, ordinary synchronous work, stored values and flattening. A broken checker fails visibly.
 - [x] `bun run beep laws discarded-nested-effect` rejects a seeded defect and accepts the repair. A dated audit records the revision, files and exclusions, upstream overlap, reviewed findings, cold and warm timings and peak memory against the same baseline.
 - [x] The audit command reruns clean without a ledger. Each behavior change has an explicit disposition and regression proof. A linked decision records Benjamin’s answer on CI after reviewing the evidence.
-- [ ] After approval, `bun run check` and hosted CI pass with the rule wired once. A seeded violation proves the gate. `bun run beep docs check` verifies the updated law and repair guidance.
+- [x] After approval, `bun run check` and hosted CI pass with the rule wired once. A seeded violation proves the gate. `bun run beep docs check` verifies the updated law and repair guidance.
 
 ## Decisions
 

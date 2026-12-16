@@ -33,7 +33,6 @@
     "./NLPService": "./src/NLPService.ts",
     "./NlpProcessingInstruments": "./src/NlpProcessingInstruments.schema.ts",
     "./Operation": "./src/Operation.ts",
-    "./PosInt": "./src/PosInt.schema.ts",
     "./Tools/Analyze": "./src/Tools/Analyze.data.ts",
     "./Tools/BagOfWords": "./src/Tools/BagOfWords.data.ts",
     "./Tools/BowCosineSimilarity": "./src/Tools/BowCosineSimilarity.data.ts",

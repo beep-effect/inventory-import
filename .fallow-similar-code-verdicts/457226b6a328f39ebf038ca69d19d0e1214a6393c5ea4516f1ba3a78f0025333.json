@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:457226b6a328f39ebf038ca69d19d0e1214a6393c5ea4516f1ba3a78f0025333",
+  "review_key": "similar-code:review:v1:8b3d2ad3c0da3dd0e0ff19dc4e45de3c7cc0478edb78905aeeaa066a627fe9eb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "spawnFailureKind (tika) names a spawn failure NotFound or Unavailable for its error cause; isNotFound (commands) answers a boolean. Two drivers with no dependency between them reading the same platform reason for different outputs."
+}

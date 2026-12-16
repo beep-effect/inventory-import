@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3e7dab310278bbf4ea01dc3c0d37b133b2f787efc5f247e814b62fcb4822b424",
+  "review_key": "similar-code:review:v1:815eaba4136d06966d301448ecb4c85d1b0c1b6c49fe752958067c115af77dce",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "namedNodeFromUnknown accepts only a NamedNode term; termFromUnknown accepts named nodes, blank nodes and literals and answers an object term."
+}

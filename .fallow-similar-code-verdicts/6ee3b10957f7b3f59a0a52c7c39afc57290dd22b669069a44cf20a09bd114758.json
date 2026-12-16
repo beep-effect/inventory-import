@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6ee3b10957f7b3f59a0a52c7c39afc57290dd22b669069a44cf20a09bd114758",
+  "review_key": "similar-code:review:v1:425cf6dd6126346340ba23bf5d010095c65f6aa3415ec28ecd3c1f6e27fe4048",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "semanticsWithoutOffsets projects a scan to names, subsections and key/value pairs for comparison; canonical re-serializes a scan to text. One property compares structure, the other compares rendered text."
+}

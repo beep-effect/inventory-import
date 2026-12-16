@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9df508b38fbe47ddad476aab62f9b399b0bf15c43632f22383b92ae7bdec369d",
+  "review_key": "similar-code:review:v1:d141fb9b0bc549b565248408c07c6aae11d288eac20e410fc0f9de550c0b726c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "doc-text's roundTrip is a helper run per value; markdown's roundTrips registers an it.effect.prop suite over the schema's arbitrary. Packages do not share test support, so each keeps its own round-trip law."
+}

@@ -862,6 +862,9 @@ const fakePlan = (documents: boolean) =>
     : planLine({
         allocated: [
           "rest-longest",
+          "rest-drivers",
+          "rest-modeling-heavy",
+          "rest-modeling",
           "rest-others",
           "rest-docs",
           "rest-app",

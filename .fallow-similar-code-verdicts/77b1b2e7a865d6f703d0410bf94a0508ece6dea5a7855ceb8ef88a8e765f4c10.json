@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:77b1b2e7a865d6f703d0410bf94a0508ece6dea5a7855ceb8ef88a8e765f4c10",
+  "review_key": "similar-code:review:v1:6ce0759bd5044c9b4efbb7b783169ff28ae3c64ead4dfa255a83b3f866370585",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "decodeSourceText (in-process Tika) prefers the caller's text and decodes bytes to text; readSourceBytes (Tika server) prefers bytes and encodes text to bytes, with a different refusal reason. Opposite directions for two engines."
+}
