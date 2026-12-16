@@ -350,6 +350,18 @@ const httpsRedirect = Effect.gen(function* () {
   })
 })
 
+/** Publish the identifiers consumed by the post-deploy seed in staging and pull request previews. */
+const seedOutputs = (input: {
+  readonly plan: StagePlan
+  readonly staging: boolean
+  readonly siteWorker: Output.Output<string, never>
+  readonly rosterId: Output.Output<string, never>
+  readonly authStore: StagingAuthStore
+}) =>
+  input.staging || StagePlan.guards.Preview(input.plan)
+    ? { seedSiteWorker: input.siteWorker, seedRosterId: input.rosterId, seedAuthStore: input.authStore }
+    : {}
+
 /**
  * What the app is made of, for the stage whose plan it is given: the database, the sign-in secret, and the website and model Workers. The deployed stack below gives it a deployed stage's plan; the trial of `alchemy dev`
  * (`InventoryDev.stack.ts`) gives it a personal stage's, on a person's own machine.
@@ -677,9 +689,13 @@ export const inventory = Effect.gen(function* () {
   return {
     stage: plan.stage,
     url: website.url,
-    ...(staging || StagePlan.guards.Preview(plan)
-      ? { seedSiteWorker: website.workerName, seedRosterId: database.databaseId, seedAuthStore: standing.phase }
-      : {}),
+    ...seedOutputs({
+      plan,
+      staging,
+      siteWorker: website.workerName,
+      rosterId: database.databaseId,
+      authStore: standing.phase
+    }),
     ...O.match(docs, { onNone: () => ({}), onSome: ({ url }) => ({ docs: url }) }),
     ...integration.outputs,
     ...O.match(stripe, { onNone: () => ({}), onSome: ({ outputs }) => outputs }),

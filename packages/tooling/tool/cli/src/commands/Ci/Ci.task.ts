@@ -81,8 +81,6 @@ import { Runner } from "./Runner.service.ts"
 /**
  * Registers deploy allowlist entries with the Actions runner before a plan or deploy can print them.
  *
- * decision: 2026-12-16-preview-and-staging-get-one-operator-kept-in-1password
- *
  * @category programs
  */
 export const maskDeployEmails = Effect.fn("Ci.maskDeployEmails")(function* (): Effect.fn.Return<

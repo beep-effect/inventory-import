@@ -120,7 +120,11 @@ const repoSettings = {
   PRODUCTION_APPROVER: "release-reviewer",
   SIGN_UP: signUpList,
   PREVIEW_TEST_ACCOUNT_PASSWORD: "synthetic-preview-password",
-  PREVIEW_ACCESS: previewEmailList
+  PREVIEW_ACCESS: previewEmailList,
+  SEED_OPERATOR_EMAIL: "operator@example.test",
+  SEED_OPERATOR_PASSWORD: "synthetic-operator-password",
+  PREVIEW_AGENT_CLIENT_ID: "synthetic-agent-client-id",
+  PREVIEW_AGENT_CLIENT_SECRET: "synthetic-agent-client-secret"
 }
 
 const cacheSettings = {
@@ -978,10 +982,10 @@ for (const stage of ["pr-42", "staging"] as const) {
         PREVIEW_ACCESS: previewEmailList,
         PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword,
         STAGING_TEST_ACCOUNT_PASSWORD: repoSettings.STAGING_TEST_ACCOUNT_PASSWORD,
-        AUTH_INTEGRATION_OPERATOR_EMAILS: "operator@example.test"
+        SEED_OPERATOR_EMAIL: "operator@example.test"
       }
     })
-  )(`${stage} with the auth trial's operator list`, (it) => {
+  )(`${stage} with the seed operator's address`, (it) => {
     it.effect(
       "binds the one operator list to both Workers",
       Effect.fnUntraced(function* (): Effect.fn.Return<

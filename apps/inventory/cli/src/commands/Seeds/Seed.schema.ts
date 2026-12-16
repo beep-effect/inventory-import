@@ -45,7 +45,7 @@ export class SeedDeployment extends S.Opaque<SeedDeployment, { readonly brand: u
     seedAuthStore: SeedAuthStore.pipe(S.annotateKey({ description: "The store phase the deploy selected" }))
   }).pipe($I.annotate("SeedDeployment", { description: "The public deployment output used to verify a seed target" }))
 ) {
-  static readonly fromJson = S.decodeUnknownEffect(S.fromJsonString(this))
+  static readonly fromJson = this.pipe(S.fromJsonString, S.decodeUnknownEffect)
 }
 export declare namespace SeedDeployment {
   /** Public Alchemy deployment fields on the wire. */
@@ -132,7 +132,7 @@ export class SeedOperatorStanding extends S.Opaque<SeedOperatorStanding, { reado
     $I.annotate("SeedOperatorStanding", { description: "Collision and completion counts for the reserved operator" })
   )
 ) {
-  static readonly decode = S.decodeUnknownEffect(S.NonEmptyArray(this))
+  static readonly decode = this.pipe(S.NonEmptyArray, S.decodeUnknownEffect)
 }
 export declare namespace SeedOperatorStanding {
   /** Counts as read from the D1 query. */

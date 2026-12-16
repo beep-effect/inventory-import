@@ -353,13 +353,24 @@ export const signIn = Effect.fn("TrialSite.signIn")(function* (input: {
   readonly password: Redacted.Redacted<string>
   readonly what: string
 }): Effect.fn.Return<Cookies.Cookies, CommandFailed, HttpClient.HttpClient> {
+  return yield* signInWithPassword({ ...input, challenge: true })
+})
+
+/** Send a password sign-in with the caller's headers and challenge policy. @category programs */
+export const signInWithPassword = Effect.fnUntraced(function* (
+  input: Pick<Call, "origin" | "headers" | "challenge" | "what"> & {
+    readonly email: string
+    readonly password: Redacted.Redacted<string>
+  }
+): Effect.fn.Return<Cookies.Cookies, CommandFailed, HttpClient.HttpClient> {
   const response = yield* send({
     origin: input.origin,
+    headers: { ...input.headers },
+    challenge: input.challenge === true,
     method: "POST",
     path: "/api/auth/sign-in/email",
     status: 200,
     what: input.what,
-    challenge: true,
     body: { email: input.email, password: Redacted.value(input.password) }
   })
   const cookies = kept({ held: Cookies.empty, response })
@@ -375,14 +386,15 @@ export const signIn = Effect.fn("TrialSite.signIn")(function* (input: {
  *
  * @category programs
  */
-export const selectOrganization = Effect.fn("TrialSite.selectOrganization")(function* (input: {
-  readonly origin: string
-  readonly cookies: Cookies.Cookies
-  readonly organizationId: string
-  readonly what: string
-}): Effect.fn.Return<Cookies.Cookies, CommandFailed, HttpClient.HttpClient> {
+export const selectOrganization = Effect.fn("TrialSite.selectOrganization")(function* (
+  input: Pick<Call, "origin" | "headers" | "what"> & {
+    readonly cookies: Cookies.Cookies
+    readonly organizationId: string
+  }
+): Effect.fn.Return<Cookies.Cookies, CommandFailed, HttpClient.HttpClient> {
   const response = yield* send({
     origin: input.origin,
+    headers: { ...input.headers },
     method: "POST",
     path: "/api/auth/organization/set-active",
     status: 200,

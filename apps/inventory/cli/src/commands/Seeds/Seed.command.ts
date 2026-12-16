@@ -24,10 +24,16 @@ import type { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { stateDocument } from "../Auth/AuthTrialOutputs.command.ts"
 import { failed } from "../Auth/TrialSite.task.ts"
-import { SeedAuthStore, SeedDeployment, SeedOperator, SeedSecret, SeedStage } from "./Seed.schema.ts"
-import { seedD1Layer } from "./SeedD1.layer.ts"
+import { SeedDeployment, SeedOperator, SeedSecret, SeedStage } from "./Seed.schema.ts"
+import { requireSeedD1, seedD1Layer } from "./SeedD1.layer.ts"
 import { seedPeople } from "./SeedPeople.task.ts"
 import { SeedProvisioning } from "./SeedProvisioning.service.ts"
+
+/** Match the deployed Worker name and its HTTPS workers.dev address. */
+const matchesSiteAddress = (deployment: SeedDeployment): boolean =>
+  Str.startsWith(deployment.seedSiteWorker, `inventory-website-${deployment.stage}-`) &&
+  Str.startsWith(deployment.url.hostname, `${deployment.seedSiteWorker}.`) &&
+  /^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev\/$/.test(deployment.url.href)
 
 /** Read the public stage output and require the requested stage and its site Worker. @category programs */
 export const readSeedDeployment = Effect.fnUntraced(function* (input: {
@@ -41,13 +47,7 @@ export const readSeedDeployment = Effect.fnUntraced(function* (input: {
   const invalid = () => failed("The deployment file must contain the public output of the requested Alchemy stage.")
   if (O.isNone(document)) return yield* invalid()
   const deployment = yield* SeedDeployment.fromJson(document.value).pipe(Effect.mapError(invalid))
-  if (
-    deployment.stage !== stage ||
-    !Str.startsWith(deployment.seedSiteWorker, `inventory-website-${stage}-`) ||
-    !Str.startsWith(deployment.url.hostname, `${deployment.seedSiteWorker}.`) ||
-    !/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev\/$/.test(deployment.url.href)
-  )
-    return yield* invalid()
+  if (deployment.stage !== stage || !matchesSiteAddress(deployment)) return yield* invalid()
   return deployment
 })
 
@@ -59,6 +59,13 @@ const required = <Value>(input: {
 
 const secret = (setting: string) => required({ config: Config.schema(SeedSecret, setting), setting })
 
+/** Read Cloudflare Access credentials in the order used by the seed command. */
+const previewAccess = Effect.gen(function* () {
+  const id = yield* secret("PREVIEW_AGENT_CLIENT_ID")
+  const accessSecret = yield* secret("PREVIEW_AGENT_CLIENT_SECRET")
+  return O.some({ id, secret: accessSecret })
+})
+
 const seed = Effect.fnUntraced(function* (input: {
   readonly stage: string
   readonly deploymentFile: string
@@ -68,11 +75,19 @@ const seed = Effect.fnUntraced(function* (input: {
     .readFileString(input.deploymentFile)
     .pipe(Effect.mapError(() => failed("Could not read the public Alchemy deployment file.")))
   const deployment = yield* readSeedDeployment({ stage: input.stage, text })
-  if (SeedAuthStore.is.Postgres(deployment.seedAuthStore))
-    return yield* failed("Staging uses PostgreSQL for sign-in. The seed needs an approved provisioner for that store.")
+  yield* requireSeedD1(deployment)
   const staging = deployment.stage === "staging"
-  const accountSetting = staging ? "STAGING_CLOUDFLARE_ACCOUNT_ID" : "CLOUDFLARE_ACCOUNT_ID"
-  const tokenSetting = staging ? "STAGING_CLOUDFLARE_API_TOKEN" : "CLOUDFLARE_API_TOKEN"
+  const { accountSetting, tokenSetting, adminSetting } = staging
+    ? {
+        accountSetting: "STAGING_CLOUDFLARE_ACCOUNT_ID",
+        tokenSetting: "STAGING_CLOUDFLARE_API_TOKEN",
+        adminSetting: "STAGING_TEST_ACCOUNT_PASSWORD"
+      }
+    : {
+        accountSetting: "CLOUDFLARE_ACCOUNT_ID",
+        tokenSetting: "CLOUDFLARE_API_TOKEN",
+        adminSetting: "PREVIEW_TEST_ACCOUNT_PASSWORD"
+      }
   const cloudAccount = yield* required({ config: Config.NonEmptyString(accountSetting), setting: accountSetting })
   const apiToken = yield* secret(tokenSetting)
   const emailSetting = "SEED_OPERATOR_EMAIL"
@@ -80,14 +95,10 @@ const seed = Effect.fnUntraced(function* (input: {
     config: Config.schema(SeedOperator.fields.email, emailSetting),
     setting: emailSetting
   })
-  const operator = SeedOperator.make({ email, password: yield* secret("SEED_OPERATOR_PASSWORD") })
-  const adminPassword = yield* secret(staging ? "STAGING_TEST_ACCOUNT_PASSWORD" : "PREVIEW_TEST_ACCOUNT_PASSWORD")
-  const access = staging
-    ? O.none()
-    : O.some({
-        id: yield* secret("PREVIEW_AGENT_CLIENT_ID"),
-        secret: yield* secret("PREVIEW_AGENT_CLIENT_SECRET")
-      })
+  const password = yield* secret("SEED_OPERATOR_PASSWORD")
+  const operator = SeedOperator.make({ email, password })
+  const adminPassword = yield* secret(adminSetting)
+  const access = staging ? O.none() : yield* previewAccess
   yield* SeedProvisioning.use(({ ensureOperator }) => ensureOperator(operator)).pipe(
     Effect.provide(seedD1Layer({ deployment, cloudAccount })),
     Effect.provideService(Credentials, Effect.succeed(apiTokenCredentials({ apiToken, accountId: cloudAccount }))),
