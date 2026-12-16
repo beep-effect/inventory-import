@@ -8,6 +8,7 @@ import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import { MemberId } from "@inventory/kernel/Ids"
 import { EvidenceRef } from "@inventory/knowledge-contract/values/EvidenceRef.value"
@@ -19,14 +20,20 @@ import { proposalDigest } from "@inventory/knowledge-domain/WorkItem/Digest.rule
 import { Proposal } from "@inventory/knowledge-domain/WorkItem/values/Proposal.value"
 import { Proposer } from "@inventory/knowledge-domain/WorkItem/values/Proposer.value"
 
-it.prop("9. support order and authorship leave a claim unchanged", { claim: Proposal, extra: EvidenceRef }, ({ claim, extra }) => {
-  const support = A.prepend(claim.support, extra)
-  const digest = proposalDigest(Proposal.make({ ...claim, support }))
-  expect(proposalDigest(Proposal.make({ ...claim, support: A.reverse(support) }))).toBe(digest)
-  const attributed = (authorship: "Independent" | "SelfSourced") =>
-    proposalDigest(Proposal.make({ ...claim, support: [EvidenceRef.make({ ...extra, authorship }), ...claim.support] }))
-  expect(attributed("Independent")).toBe(attributed("SelfSourced"))
-})
+it.prop(
+  "9. support order and authorship leave a claim unchanged",
+  { claim: Proposal, extra: EvidenceRef },
+  ({ claim, extra }) => {
+    const support = A.prepend(claim.support, extra)
+    const digest = proposalDigest(Proposal.make({ ...claim, support }))
+    expect(proposalDigest(Proposal.make({ ...claim, support: A.reverse(support) }))).toBe(digest)
+    const attributed = (authorship: "Independent" | "SelfSourced") =>
+      proposalDigest(
+        Proposal.make({ ...claim, support: [EvidenceRef.make(Struct.assign(extra, { authorship })), ...claim.support] })
+      )
+    expect(attributed("Independent")).toBe(attributed("SelfSourced"))
+  }
+)
 
 it.prop("10. probe order and observations leave a claim unchanged", { claim: Proposal }, ({ claim }) => {
   const observed = (goal: string) =>
@@ -34,10 +41,12 @@ it.prop("10. probe order and observations leave a claim unchanged", { claim: Pro
   const first = observed("alpha")
   const second = observed("beta")
   const digest = proposalDigest(Proposal.make({ ...claim, probes: [first, second, ...claim.probes] }))
-  const changed = ProbeResult.make({ ...first, answer: "Fails", at: claim.submittedAt })
+  const changed = ProbeResult.make(Struct.assign(first, { answer: "Fails", at: claim.submittedAt } as const))
   expect(proposalDigest(Proposal.make({ ...claim, probes: [second, first, ...claim.probes] }))).toBe(digest)
   expect(proposalDigest(Proposal.make({ ...claim, probes: [changed, second, ...claim.probes] }))).toBe(digest)
-  expect(proposalDigest(Proposal.make({ ...claim, probes: [observed("gamma"), second, ...claim.probes] }))).not.toBe(digest)
+  expect(proposalDigest(Proposal.make({ ...claim, probes: [observed("gamma"), second, ...claim.probes] }))).not.toBe(
+    digest
+  )
 })
 
 it.prop("11. private notes and proposer identity stay out of the digest", { claim: Proposal }, ({ claim }) => {
