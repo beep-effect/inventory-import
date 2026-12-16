@@ -3,9 +3,10 @@ Applies-to: vendor/alchemy/alchemy.run-cloudflare-6f7c0aa.tgz
 Upstream: not yet reported
 Why: The pinned providers can recover missing resources by name or create. A guarded deploy must verify
  the D1 UUID and the Worker's immutable script ID, named Durable Object bindings and owned storage.
- The Worker must preserve that verified topology through upload and terminal acknowledgment.
+ The Worker must preserve that verified topology through upload and terminal acknowledgment, and may
+ gain only the Durable Object classes the deploy names.
 Remove-when: The pinned providers verify stored identities, named binding targets and authoritative
- owned backends, reject guarded topology changes and peer transfers, and verify Worker retention
+ owned backends, reject guarded topology changes but named new classes, reject peer transfers, and verify Worker retention
  after one guarded upload with bounded read-only retries.
 Test: test/alchemy-cloudflare/01-verify-retained-storage/VerifyRetainedStorage.test.ts
 

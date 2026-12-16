@@ -3,9 +3,11 @@ Applies-to: vendor/alchemy/alchemy-6f7c0aa.tgz
 Upstream: not yet reported
 Why: A separate inspection can approve a different plan, and a retained plan row alone cannot prove its
  physical resource still exists. Require protected nodes and live provider checks on the exact plan that
- is applied. Carry the verified identities through apply so providers can protect them from peer updates.
+ is applied. Carry the verified identities through apply so providers can protect them from peer updates,
+ with the storage classes the command allows a protected resource to gain.
 Remove-when: The pinned CLI verifies the applied plan and physical identities for guarded noop and update
- nodes, preserves non-sensitive refusal reasons, and passes verified identities to every lifecycle operation.
+ nodes, preserves non-sensitive refusal reasons, and passes verified identities
+ and the allowed new storage classes to every lifecycle operation.
 Test: test/alchemy/03-retain-protected-resources-in-apply-plan/RetainProtectedResources.test.ts
 
 diff --git a/lib/Apply.js b/lib/Apply.js

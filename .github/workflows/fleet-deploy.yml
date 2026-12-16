@@ -164,10 +164,12 @@ jobs:
       - name: Require the existing database and model Worker
         if: steps.head.outputs.deploy == 'true'
         run: bun run beep infra plan-check "$RUNNER_TEMP/plan.txt" --require-existing-data
-      # Validate the plan held by this deploy too. The earlier dry run does not hold the stage lease.
+      # Validate the plan this deploy applies too: the dry run above is another plan. `--allow-added-storage` is the
+      # reviewed list of Durable Object classes the model Worker may gain, one flag a class. A new class is named here in
+      # the pull request that adds it: packages/infra/test/AddedStorage.test.ts fails while the list and the code differ.
       - name: Deploy staging
         if: steps.head.outputs.deploy == 'true'
-        run: bunx alchemy deploy --stage staging --yes --retain-protected-resource Database=Cloudflare.D1Database --retain-protected-resource ModelWorker=Cloudflare.Worker
+        run: bunx alchemy deploy --stage staging --yes --retain-protected-resource Database=Cloudflare.D1Database --retain-protected-resource ModelWorker=Cloudflare.Worker --allow-added-storage ModelWorker=Access.Domain
 
   release-tag:
     name: Check the release

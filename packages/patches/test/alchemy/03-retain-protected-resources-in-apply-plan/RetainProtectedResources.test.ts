@@ -106,13 +106,13 @@ const fixture = (options: {
       Effect.andThen(options.observe(A.join([`reconcile ${fqn} ${retainPhysical}`, ...retainPhysicalAdditions], " "))),
       Effect.as({ id: fqn })
     )
-  const verifyPhysicalRetention = (output: Attr, additions: ReadonlyArray<string> = []) =>
-    options.observe(A.join([`verify ${output.id}`, ...additions], " "))
-  const verifyWorker = (output: Attr, additions: ReadonlyArray<string> = []) =>
-    O.match(options.workerRefusal, {
-      onNone: () => verifyPhysicalRetention(output, additions),
-      onSome: Effect.fail
-    })
+  const verified = ({
+    output,
+    additions = []
+  }: {
+    readonly output: Attr
+    readonly additions?: ReadonlyArray<string>
+  }) => options.observe(A.join([`verify ${output.id}`, ...additions], " "))
   const read = ({ output }: { readonly output: Attr | undefined }) => Effect.succeed(output)
   const readModel = options.offerModelAdoption ? () => Effect.succeed({ id: "ModelWorker" }) : read
   const remove = () => unexpected("A protected resource was removed")
@@ -124,12 +124,25 @@ const fixture = (options: {
     "inventory",
     {
       providers: Layer.mergeAll(
-        Provider.succeed(database, { read, reconcile, delete: remove, verifyPhysicalRetention }),
+        Provider.succeed(database, {
+          read,
+          reconcile,
+          delete: remove,
+          verifyPhysicalRetention: (output) => verified({ output })
+        }),
         Provider.succeed(model, {
           read: readModel,
           reconcile,
           delete: remove,
-          ...(options.workerCannotVerify === true ? {} : { verifyPhysicalRetention: verifyWorker })
+          ...(options.workerCannotVerify === true
+            ? {}
+            : {
+                verifyPhysicalRetention: (output, additions = []) =>
+                  O.match(options.workerRefusal, {
+                    onNone: () => verified({ output, additions }),
+                    onSome: Effect.fail
+                  })
+              })
         })
       ),
       state: State.inMemoryState({ inventory: { staging: order } })

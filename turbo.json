@@ -207,6 +207,14 @@
       ],
       "outputs": []
     },
+    // Two of its tests read the workflows GitHub runs: `test/AddedStorage.test.ts` compares staging's deploy command with
+    // the Durable Object classes the model Worker declares, so a change to the command alone runs it again.
+    "@beep/infra#test": {
+      "dependsOn": ["transit", "encoded:write", "examples:write"],
+      "env": ["PROPERTY_RUNS"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts", "$TURBO_ROOT$/.github/workflows/**"],
+      "outputs": []
+    },
     "@inventory/app#check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
       "dependsOn": ["transit", "@beep/repo-cli#transit", "encoded:write", "db:check"],
