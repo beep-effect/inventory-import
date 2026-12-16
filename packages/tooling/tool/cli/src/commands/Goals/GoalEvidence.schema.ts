@@ -50,6 +50,7 @@ class GoalCriterion extends S.Opaque<GoalCriterion, { readonly brand: unique sym
  *
  * The claim registry on main. A missing or unreadable registry cannot silently turn enrollment off.
  *
+ * @see {@link GoalCriteria.Encoded} for the nonempty list of acceptance items and tests supplied by the registry
  * @category models
  */
 export const GoalCriteria = S.NonEmptyArray(GoalCriterion).pipe(
@@ -77,6 +78,7 @@ export declare namespace GoalCriteria {
   /**
    * The enrollment registry for goal criteria.
    *
+   * @see {@link GoalCriteria} for the schema that reads each claim and treats an omitted observation as absent
    * @category models
    */
   export type Encoded = A.NonEmptyReadonlyArray<WrittenCriterion>
@@ -183,6 +185,7 @@ class GoalReceipt extends S.Opaque<GoalReceipt, { readonly brand: unique symbol 
  *
  * JSON receipts for a goal, distinct from the historical status in its SPEC.
  *
+ * @see {@link GoalReceipts.Encoded} for the list of revisions, input digests and job results supplied as JSON
  * @category models
  */
 export const GoalReceipts = S.Array(GoalReceipt).pipe(
@@ -200,6 +203,7 @@ export declare namespace GoalReceipts {
   /**
    * The JSON array printed by goals evidence.
    *
+   * @see {@link GoalReceipts} for the schema that checks each revision and reads the job reference as a URL
    * @category models
    */
   export type Encoded = ReadonlyArray<{
