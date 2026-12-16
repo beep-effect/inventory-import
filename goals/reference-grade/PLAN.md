@@ -489,7 +489,9 @@ At `2743357d84` on December 16, the completion gates for ci-speed and ci-cache s
 unchecked criteria above. Their closing notes preserve the limits of the evidence.
 
 The [December 16 scheduled proofs](history/2026-12-16-nightly-proofs.md) reset the streak to zero.
-The following changes landed after that run. The next scheduled run will be the first to test them together.
+The [manual recovery](history/2026-12-16-nightly-proofs.md#the-manual-recovery) passed all 11 jobs
+and caught all 608 mutations across nine packages. It does not count toward the scheduled streak.
+The following changes landed after the failed run.
 
 - [#1982](https://github.com/beep-effect/inventory-import/pull/1982) changed the Access reachability rules and lock.
 - [#1986](https://github.com/beep-effect/inventory-import/pull/1986) moved the three Usage rollover mutations to the closed day. The PR checked a sample. The nightly job runs all 41.
