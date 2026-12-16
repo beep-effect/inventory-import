@@ -31,7 +31,7 @@ import {
   DocumentVector,
   PositiveNumber
 } from "@beep/nlp-processing/Core/Vectorization"
-import { PosInt } from "@beep/nlp-processing/PosInt"
+import { PosInt } from "@beep/schema/PosInt"
 import { alwaysEquivalent } from "@beep/schema/SchemaUtils/toEquivalence"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import { UnitInterval } from "@beep/schema/UnitInterval"
