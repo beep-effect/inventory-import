@@ -16,7 +16,9 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
+import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
+import * as SqlSchema from "effect/sql/SqlSchema"
 
 import { MemberRowStore } from "@inventory/access-domain/People/MemberRowStore.port"
 import { MemberRowWrite } from "@inventory/access-domain/People/values/MemberRowWrite.value"
@@ -97,11 +99,12 @@ const linesOf = Effect.fnUntraced(function* ({
   readonly action: string
 }): Effect.fn.Return<ReadonlyArray<{ readonly n: number }>, never, SqlClient.SqlClient> {
   const sql = yield* SqlClient.SqlClient
-  return yield* sql<{
-    readonly n: number
-  }>`SELECT count(*) AS n FROM activity WHERE organizationId = ${organizationId} AND action = ${action}`.pipe(
-    Effect.orDie
-  )
+  return yield* SqlSchema.findAll({
+    Request: S.Struct({ organizationId: S.String, action: S.String }),
+    Result: S.Struct({ n: S.Int }),
+    execute: (request) =>
+      sql`SELECT count(*) AS n FROM activity WHERE organizationId = ${request.organizationId} AND action = ${request.action}`
+  })({ organizationId, action }).pipe(Effect.orDie)
 })
 
 /** How many lines and markers an organization has: what a refused write must leave as it was. */
@@ -109,11 +112,12 @@ const writtenIn = Effect.fnUntraced(function* (
   organizationId: string
 ): Effect.fn.Return<ReadonlyArray<{ readonly lines: number; readonly marks: number }>, never, SqlClient.SqlClient> {
   const sql = yield* SqlClient.SqlClient
-  return yield* sql<{
-    readonly lines: number
-    readonly marks: number
-  }>`SELECT (SELECT count(*) FROM activity WHERE organizationId = ${organizationId}) AS lines,
-    (SELECT count(*) FROM accessProjectionMarker WHERE organizationId = ${organizationId}) AS marks`.pipe(Effect.orDie)
+  return yield* SqlSchema.findAll({
+    Request: S.String,
+    Result: S.Struct({ lines: S.Int, marks: S.Int }),
+    execute: (id) => sql`SELECT (SELECT count(*) FROM activity WHERE organizationId = ${id}) AS lines,
+      (SELECT count(*) FROM accessProjectionMarker WHERE organizationId = ${id}) AS marks`
+  })(organizationId).pipe(Effect.orDie)
 })
 
 /** A member's row as stored: its account, its name, its role and when it was removed. */
@@ -134,14 +138,17 @@ const memberRow = Effect.fnUntraced(function* ({
   SqlClient.SqlClient
 > {
   const sql = yield* SqlClient.SqlClient
-  return yield* sql<{
-    readonly userId: string | null
-    readonly name: string
-    readonly role: string
-    readonly removedAt: string | null
-  }>`SELECT userId, name, role, removedAt FROM member WHERE organizationId = ${organizationId} AND id = ${memberId}`.pipe(
-    Effect.orDie
-  )
+  return yield* SqlSchema.findAll({
+    Request: S.Struct({ organizationId: S.String, memberId: S.String }),
+    Result: S.Struct({
+      userId: S.NullOr(S.String),
+      name: S.String,
+      role: S.String,
+      removedAt: S.NullOr(S.String)
+    }),
+    execute: (request) => sql`SELECT userId, name, role, removedAt FROM member
+      WHERE organizationId = ${request.organizationId} AND id = ${request.memberId}`
+  })({ organizationId, memberId }).pipe(Effect.orDie)
 })
 
 layer(store, { buildPerTest: true })("MemberRows on D1", (it) => {
@@ -167,15 +174,13 @@ layer(store, { buildPerTest: true })("MemberRows on D1", (it) => {
       const sql = yield* SqlClient.SqlClient
       yield* sql`UPDATE "user" SET name = 'Marcus Baker' WHERE id = 'usr_marcus'`.pipe(Effect.orDie)
       yield* rows.write(roleChanged({ seq: 10, from: "editor", to: "viewer" }))
-      const lines = yield* sql<{
-        readonly actorName: string
-        readonly name: string
-        readonly from: string
-        readonly to: string
-      }>`SELECT actorName, json_extract(fact, '$.name') AS name, json_extract(fact, '$.from') AS "from",
-        json_extract(fact, '$.to') AS "to" FROM activity WHERE organizationId = ${prairie} AND action = 'RoleChanged'`.pipe(
-        Effect.orDie
-      )
+      const lines = yield* SqlSchema.findAll({
+        Request: S.String,
+        Result: S.Struct({ actorName: S.String, name: S.String, from: S.String, to: S.String }),
+        execute: (id) => sql`SELECT actorName, json_extract(fact, '$.name') AS name,
+          json_extract(fact, '$.from') AS "from", json_extract(fact, '$.to') AS "to"
+          FROM activity WHERE organizationId = ${id} AND action = 'RoleChanged'`
+      })(prairie).pipe(Effect.orDie)
       expect(lines).toEqual([{ actorName: "Dana Whitfield", name: "Marcus Baker", from: "editor", to: "viewer" }])
       const row = yield* memberRow({ organizationId: prairie, memberId: marcus })
       expect(row).toEqual([{ userId: "usr_marcus", name: "Marcus Oyelaran", role: "viewer", removedAt: null }])
@@ -193,11 +198,12 @@ layer(store, { buildPerTest: true })("MemberRows on D1", (it) => {
         { userId: null, name: "Marcus Oyelaran", role: "editor", removedAt: "2026-12-16T09:00:00.000Z" }
       ])
       const sql = yield* SqlClient.SqlClient
-      const lines = yield* sql<{
-        readonly name: string
-      }>`SELECT json_extract(fact, '$.name') AS name FROM activity WHERE organizationId = ${prairie} AND action = 'PersonRemoved'`.pipe(
-        Effect.orDie
-      )
+      const lines = yield* SqlSchema.findAll({
+        Request: S.String,
+        Result: S.Struct({ name: S.String }),
+        execute: (id) => sql`SELECT json_extract(fact, '$.name') AS name FROM activity
+          WHERE organizationId = ${id} AND action = 'PersonRemoved'`
+      })(prairie).pipe(Effect.orDie)
       expect(lines).toEqual([{ name: "Marcus Oyelaran" }])
     })
   )
@@ -329,12 +335,12 @@ layer(store, { buildPerTest: true })("MemberRows on D1", (it) => {
       const row = yield* memberRow({ organizationId: prairie, memberId: "mem_new" })
       expect(row).toEqual([{ userId: "usr_new", name: "Nadia New", role: "editor", removedAt: null }])
       const sql = yield* SqlClient.SqlClient
-      const lines = yield* sql<{
-        readonly actorName: string
-        readonly name: string
-        readonly role: string
-      }>`SELECT actorName, json_extract(fact, '$.name') AS name, json_extract(fact, '$.role') AS role FROM activity
-        WHERE organizationId = ${prairie} AND action = 'PersonAdded'`.pipe(Effect.orDie)
+      const lines = yield* SqlSchema.findAll({
+        Request: S.String,
+        Result: S.Struct({ actorName: S.String, name: S.String, role: S.String }),
+        execute: (id) => sql`SELECT actorName, json_extract(fact, '$.name') AS name,
+          json_extract(fact, '$.role') AS role FROM activity WHERE organizationId = ${id} AND action = 'PersonAdded'`
+      })(prairie).pipe(Effect.orDie)
       expect(lines).toEqual([{ actorName: "Dana Whitfield", name: "Nadia New", role: "editor" }])
     })
   )
@@ -357,14 +363,17 @@ layer(store, { buildPerTest: true })("MemberRows on D1", (it) => {
       const row = yield* memberRow({ organizationId: meadow, memberId: "mem_meadow_marcus" })
       expect(row).toEqual([{ userId: "usr_marcus", name: "Marcus Oyelaran", role: "admin", removedAt: null }])
       const sql = yield* SqlClient.SqlClient
-      const organizations = yield* sql<{
-        readonly name: string
-        readonly slug: string
-      }>`SELECT name, slug FROM organization WHERE id = ${meadow}`.pipe(Effect.orDie)
+      const organizations = yield* SqlSchema.findAll({
+        Request: S.String,
+        Result: S.Struct({ name: S.String, slug: S.String }),
+        execute: (id) => sql`SELECT name, slug FROM organization WHERE id = ${id}`
+      })(meadow).pipe(Effect.orDie)
       expect(organizations).toEqual([{ name: "Meadow Goods", slug: "org_meadow" }])
-      const lines = yield* sql<{
-        readonly n: number
-      }>`SELECT count(*) AS n FROM activity WHERE organizationId = ${meadow}`.pipe(Effect.orDie)
+      const lines = yield* SqlSchema.findAll({
+        Request: S.String,
+        Result: S.Struct({ n: S.Int }),
+        execute: (id) => sql`SELECT count(*) AS n FROM activity WHERE organizationId = ${id}`
+      })(meadow).pipe(Effect.orDie)
       expect(lines).toEqual([{ n: 0 }])
     })
   )
@@ -384,9 +393,11 @@ layer(store, { buildPerTest: true })("MemberRows on D1", (it) => {
         })
       )
       const sql = yield* SqlClient.SqlClient
-      const organizations = yield* sql<{
-        readonly name: string
-      }>`SELECT name FROM organization WHERE id = ${prairie}`.pipe(Effect.orDie)
+      const organizations = yield* SqlSchema.findAll({
+        Request: S.String,
+        Result: S.Struct({ name: S.String }),
+        execute: (id) => sql`SELECT name FROM organization WHERE id = ${id}`
+      })(prairie).pipe(Effect.orDie)
       expect(organizations).toEqual([{ name: "Example Works (test)" }])
       const row = yield* memberRow({ organizationId: prairie, memberId: dana })
       expect(row).toEqual([{ userId: "usr_dana", name: "Dana Whitfield", role: "admin", removedAt: null }])

@@ -108,7 +108,7 @@ export const markerOf = ({
  *   (t) => [primaryKey({ columns: [t.organizationId, t.projection, t.stream, t.seq] })]
  * )
  *
- * const fresh = (db: DrizzleBuilders) =>
+ * export const fresh = (db: DrizzleBuilders) =>
  *   unmarked({
  *     db,
  *     table: marker,

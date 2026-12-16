@@ -9,7 +9,7 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import { assertFalse, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
@@ -82,7 +82,12 @@ const after = ({
 }: {
   readonly writes: ReadonlyArray<MemberRowWrite>
   readonly start: MemberRowsState
-}) => Effect.reduce(writes, start, (state, write) => writeOnce({ state, write }))
+}) =>
+  Effect.reduce(
+    writes,
+    () => start,
+    (state, write) => writeOnce({ state, write })
+  )
 
 const rowOf = ({ state, memberId }: { readonly state: MemberRowsState; readonly memberId: MemberId }) =>
   HashMap.get(state.members, MemberAt.make({ organizationId, memberId }))
@@ -115,8 +120,11 @@ describe("MemberRows on the memory twin", () => {
     "a founding writes the organization and its first admin, and no line",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const state = yield* after({ writes: [founded], start: empty })
-      assertTrue(HashMap.has(state.organizations, organizationId))
-      assertTrue(O.exists(rowOf({ state, memberId: ana }), (row) => row.role === "admin"))
+      state.organizations.pipe(HashMap.has(organizationId), assertTrue)
+      rowOf({ state, memberId: ana }).pipe(
+        O.exists((row) => row.role === "admin"),
+        assertTrue
+      )
       assertTrue(A.isReadonlyArrayEmpty(state.lines))
     })
   )
@@ -136,7 +144,10 @@ describe("MemberRows on the memory twin", () => {
     "a removal keeps the row, unlinked and dated, and writes its line",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const state = yield* after({ writes: [founded, joined, removed, removed], start: empty })
-      assertTrue(O.exists(rowOf({ state, memberId: cy }), (row) => O.isNone(row.account) && O.isSome(row.removedAt)))
+      rowOf({ state, memberId: cy }).pipe(
+        O.exists((row) => O.isNone(row.account) && O.isSome(row.removedAt)),
+        assertTrue
+      )
       expect(A.map(state.lines, (line) => ActivityFact.guards.PersonRemoved(line.fact))).toEqual([false, true])
     })
   )
@@ -145,7 +156,10 @@ describe("MemberRows on the memory twin", () => {
     "a join handed again after the member's removal leaves the row removed",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const state = yield* after({ writes: [founded, joined, removed, joined], start: empty })
-      assertTrue(O.exists(rowOf({ state, memberId: cy }), (row) => O.isNone(row.account) && O.isSome(row.removedAt)))
+      rowOf({ state, memberId: cy }).pipe(
+        O.exists((row) => O.isNone(row.account) && O.isSome(row.removedAt)),
+        assertTrue
+      )
       expect(A.map(state.lines, (line) => ActivityFact.guards.PersonAdded(line.fact))).toEqual([true, false])
     })
   )
@@ -156,7 +170,10 @@ describe("MemberRows on the memory twin", () => {
       const first = roleChanged({ seq: 3, from: "editor", to: "viewer" })
       const back = roleChanged({ seq: 4, from: "viewer", to: "editor" })
       const state = yield* after({ writes: [founded, joined, first, back, first], start: empty })
-      assertTrue(O.exists(rowOf({ state, memberId: cy }), (row) => row.role === "editor"))
+      rowOf({ state, memberId: cy }).pipe(
+        O.exists((row) => row.role === "editor"),
+        assertTrue
+      )
       expect(
         A.map(
           A.filter(state.lines, (line) => ActivityFact.guards.RoleChanged(line.fact)),
@@ -173,7 +190,7 @@ describe("MemberRows on the memory twin", () => {
     "a join of a member whose row is stored under the same account adopts the row and writes no new line",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const state = yield* after({ writes: [founded, joined], start: storedWith(O.some(UserId.make("usr_cy"))) })
-      assertTrue(O.exists(rowOf({ state, memberId: cy }), adoptedByCy))
+      rowOf({ state, memberId: cy }).pipe(O.exists(adoptedByCy), assertTrue)
       assertTrue(A.isReadonlyArrayEmpty(state.lines))
     })
   )
@@ -182,25 +199,9 @@ describe("MemberRows on the memory twin", () => {
     "a join of a member whose stored row links no account adopts the row and writes no new line",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const state = yield* after({ writes: [founded, joined], start: storedWith(O.none()) })
-      assertTrue(O.exists(rowOf({ state, memberId: cy }), adoptedByCy))
+      rowOf({ state, memberId: cy }).pipe(O.exists(adoptedByCy), assertTrue)
       assertTrue(A.isReadonlyArrayEmpty(state.lines))
     })
-  )
-
-  it.effect(
-    "a join of a member whose stored row is linked to another account stops the write and writes nothing",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, MemberRowStore | MemberRowsMemory> {
-      const { ref } = yield* MemberRowsMemory
-      const { write } = yield* MemberRowStore
-      const before = yield* after({ writes: [founded], start: storedWith(O.some(UserId.make("usr_other"))) })
-      yield* Ref.set(ref, before)
-      const exit = yield* Effect.exit(write(joined))
-      assertTrue(Exit.isFailure(exit) && Cause.hasDies(exit.cause))
-      const state = yield* Ref.get(ref)
-      assertTrue(O.exists(rowOf({ state, memberId: cy }), (row) => O.contains(row.account, UserId.make("usr_other"))))
-      assertTrue(A.isReadonlyArrayEmpty(state.lines))
-      assertFalse(HashSet.has(state.marks, MemberRowsMark.make({ organizationId, place: joined.place })))
-    }, Effect.provide(memberRowsMemory))
   )
 
   it.effect(
@@ -249,6 +250,27 @@ describe("MemberRows on the memory twin", () => {
       })
       const exit = yield* Effect.exit(after({ writes: [founded, changed], start: empty }))
       assertTrue(Exit.isFailure(exit) && Cause.hasDies(exit.cause))
+    })
+  )
+})
+
+layer(memberRowsMemory)("MemberRows through the memory twin's store", (it) => {
+  it.effect(
+    "a join of a member whose stored row is linked to another account stops the write and writes nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, MemberRowStore | MemberRowsMemory> {
+      const { ref } = yield* MemberRowsMemory
+      const { write } = yield* MemberRowStore
+      const before = yield* after({ writes: [founded], start: storedWith(O.some(UserId.make("usr_other"))) })
+      yield* Ref.set(ref, before)
+      const exit = yield* Effect.exit(write(joined))
+      assertTrue(Exit.isFailure(exit) && Cause.hasDies(exit.cause))
+      const state = yield* Ref.get(ref)
+      rowOf({ state, memberId: cy }).pipe(
+        O.exists((row) => O.contains(row.account, UserId.make("usr_other"))),
+        assertTrue
+      )
+      assertTrue(A.isReadonlyArrayEmpty(state.lines))
+      state.marks.pipe(HashSet.has(MemberRowsMark.make({ organizationId, place: joined.place })), assertFalse)
     })
   )
 })

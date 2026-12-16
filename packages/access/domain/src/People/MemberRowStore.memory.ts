@@ -45,7 +45,7 @@ import { MemberRowWrite, lineIdOf } from "./values/MemberRowWrite.value.ts"
 import { MemberRowsMark } from "./values/MemberRowsMark.value.ts"
 
 /**
- * Where a member's row is: their organization and their member id there.
+ * Where a member's row is: their organization and their member id
  *
  * @see {@link MemberAt.Encoded} for the organization and member id it is written with.
  *
@@ -72,7 +72,11 @@ export declare namespace MemberAt {
 }
 
 /**
- * An organization's stored row, as `organization` holds what `MemberRows` writes of it.
+ * An organization's stored row, as MemberRows writes it
+ *
+ * **Details**
+ *
+ * The `organization` table holds what `MemberRows` writes of it.
  *
  * @see {@link StoredOrganization.Encoded} for the organization's row as it is written.
  *
@@ -99,7 +103,11 @@ export declare namespace StoredOrganization {
 }
 
 /**
- * A member's stored row, as `member` holds what `MemberRows` writes of it.
+ * A member's stored row, as MemberRows writes it
+ *
+ * **Details**
+ *
+ * The `member` table holds what `MemberRows` writes of it.
  *
  * @see {@link StoredMember.Encoded} for the member's row as it is written.
  *
@@ -132,7 +140,11 @@ export declare namespace StoredMember {
 }
 
 /**
- * A people line, as `activity` holds what `MemberRows` writes of it.
+ * A people line, as MemberRows writes it
+ *
+ * **Details**
+ *
+ * The `activity` table holds what `MemberRows` writes of it.
  *
  * @see {@link PeopleLine.Encoded} for the line as it is written.
  *
@@ -167,8 +179,12 @@ export declare namespace PeopleLine {
 }
 
 /**
- * What the twin holds: the organizations' rows, the members' rows, the people lines in the order written, and the
- * marks of the events written.
+ * The member projection's in-memory rows, lines and marks
+ *
+ * **Details**
+ *
+ * The twin holds the organizations' rows, the members' rows, the people lines in the order written, and the marks of
+ * the events written.
  *
  * @see {@link MemberRowsState.Encoded} for the rows, lines and marks the twin is given.
  *

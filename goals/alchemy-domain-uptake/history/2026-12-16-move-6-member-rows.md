@@ -35,7 +35,7 @@ description: The projection MemberRows over the organization's events, its port,
     [the projections' shared code splits by the kernel test](../../../explorations/alchemy-domain/decisions/2026-12-16-the-projections-shared-code-splits-by-the-kernel-test.md):
     `WritePlace` stays in `@inventory/kernel/EventPlace` and `storageInBackground` in `@inventory/kernel/Storage`;
     `nameUuidOf` moves to the foundation package `@beep/text` (`@beep/text/NameUuid`); `WriteMark` goes back to
-    catalog-domain (`Item/values/WritePlace.value.ts`), and access keeps its own mark, `MemberRowsMark`.
+    catalog-domain (`Item/values/WriteMark.value.ts`), and access keeps its own mark, `MemberRowsMark`.
   - The accounts seed links a member only while it is not removed (`AND removedAt IS NULL`).
   - Fails without it: `MemberRows.slow.test.ts` on D1, with the marker taken out a change of role handed again after
     a later change sets the earlier role again, and a join handed again after the member's removal links the removed

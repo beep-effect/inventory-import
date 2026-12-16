@@ -37,7 +37,7 @@ Where does each piece live?
 - `nameUuidOf` (a UUID worked out from a name) is a technique that reads the same in another product: it moves to a
   foundation package of the modeling family, `@beep/text` (text identity), as `@beep/text/NameUuid`.
 - `WriteMark` (catalog's marker key, the `stream:seq` text) goes back to catalog-domain
-  (`Item/values/WritePlace.value.ts`), reading the kernel's `WritePlace`. Access keeps its own mark,
+  (`Item/values/WriteMark.value.ts`), reading the kernel's `WritePlace`. Access keeps its own mark,
   `MemberRowsMark` (the organization and the place, as `accessProjectionMarker` keys its row). The two contexts share
   the place, not the way each marker stores it.
 
