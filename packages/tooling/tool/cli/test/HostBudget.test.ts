@@ -1031,7 +1031,7 @@ layer(here)("CI's check", (it) => {
     "names both widths in every step the check's runner starts, so the host's never replace them",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const repo = yield* Repo
-      const source = yield* repo.text(repo.join(repo.root, workflowsFolder, "ci.yml"))
+      const source = yield* repo.text(repo.join(repo.root, workflowsFolder, "fleet-ci.yml"))
       const { jobs } = yield* S.decodeUnknownEffect(Workflow)(parse(source))
       const runs = A.filter(
         A.flatMap(R.values(jobs), (job) => job.steps ?? []),

@@ -26,6 +26,10 @@ journeys at a preview, and `journey take-back --cut-off --preview` passed on pul
 not needed; the apply stays held for Benjamin
 ([decision](decisions/2026-12-13-the-github-stack-apply-is-held-for-benjamin.md)).
 
-Left open: the cut-off journey is timing-dependent on a deployed Worker (two of four runs there caught the walk
-mid-way), which bears on the open deployed-Workers question; a preview's database persists between runs, so a run
-after a failed one starts from that run's import.
+After closure, [pull request 1927](https://github.com/beep-effect/inventory-import/pull/1927) made the take-back
+journey identify its own Activity row and recover its own pending import on a persistent preview. The
+[repeat-run record](history/2026-12-15-take-back-retries.md) gives the evidence and recovery limits.
+
+The cut-off journey remains timing-dependent on a deployed Worker. Two of four runs caught the walk mid-way.
+The [deployed Worker question](../../explorations/verification-ladder/decisions/2026-12-13-the-deployed-workers-question-stays-open.md)
+remains open.
