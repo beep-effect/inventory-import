@@ -292,20 +292,20 @@ const workspaceFingerprint = ".data/docs/workspace.sha256"
 const validFingerprint = S.is(S.String.check(S.isPattern(/^[a-f0-9]{64}$/)))
 
 // Other Turbo runs may consume this fingerprint while this run refreshes it.
-const writeFingerprint = Effect.fn("Docs.writeFingerprint")(function* ({
+const writeAtomicText = Effect.fn("Docs.writeAtomicText")(function* ({
   file,
-  hash
+  text
 }: {
   readonly file: string
-  readonly hash: string
+  readonly text: string
 }): Effect.fn.Return<void, RepoError, Repo | FileSystem.FileSystem> {
   const repo = yield* Repo
   const fs = yield* FileSystem.FileSystem
   const directory = repo.dirname(file)
   yield* Effect.gen(function* () {
     yield* fs.makeDirectory(directory, { recursive: true })
-    const temp = yield* fs.makeTempFileScoped({ directory, prefix: ".fingerprint-" })
-    yield* fs.writeFileString(temp, hash)
+    const temp = yield* fs.makeTempFileScoped({ directory, prefix: ".docs-" })
+    yield* fs.writeFileString(temp, text)
     yield* fs.rename(temp, file)
   }).pipe(
     Effect.scoped,
@@ -371,7 +371,7 @@ const prepareOnePackage = Effect.fnUntraced(function* ({
   const fingerprint = `${pkg.dir}/.data/docs/model.sha256`
   const path = repo.join(repo.root, output)
   const targetsPath = repo.join(repo.root, pkg.dir, ".data/docs/targets.json")
-  yield* writeFingerprint({ file: repo.join(repo.root, fingerprint), hash: inputHash })
+  yield* writeAtomicText({ file: repo.join(repo.root, fingerprint), text: inputHash })
   const stored = yield* storedModel({ path, hash: inputHash })
   const targetsReady = yield* repo.exists(targetsPath)
   if (O.isSome(stored) && targetsReady) return
@@ -398,7 +398,7 @@ const workspaceInputs = Effect.fnUntraced(function* ({
   const fs = yield* FileSystem.FileSystem
   const extractor = yield* DocExtractor
   const hash = yield* extractor.workspaceHash(all)
-  yield* writeFingerprint({ file: repo.join(repo.root, workspaceFingerprint), hash })
+  yield* writeAtomicText({ file: repo.join(repo.root, workspaceFingerprint), text: hash })
   yield* extractor.preparePackages({
     packages: all,
     workspaceHash: hash,
@@ -569,7 +569,7 @@ export const docsModel = Effect.fn("Docs.model")(function* (
   const fingerprint = Str.replace(/\.json$/, ".sha256")(output)
   const hash = yield* inputHashOf({ options, target, all, fingerprint })
   if (options.inputsOnly === true) {
-    yield* writeFingerprint({ file: repo.join(repo.root, fingerprint), hash })
+    yield* writeAtomicText({ file: repo.join(repo.root, fingerprint), text: hash })
     return [ModelFinding.cases.Inputs.make({ output: fingerprint })]
   }
   const path = repo.join(repo.root, output)
@@ -595,4 +595,39 @@ export const docsModel = Effect.fn("Docs.model")(function* (
     }),
     ...unresolved
   ]
+})
+
+/**
+ * Read the package's documentation for lookup. Reuse a model only when its current compiler
+ * inputs match, and keep the lookup artifact separate from the documentation tasks' outputs.
+ *
+ * @category programs
+ */
+export const lookupModel = Effect.fn("Docs.lookupModel")(function* (input: {
+  readonly target: DocPackage
+  readonly all: ReadonlyArray<DocPackage>
+}): Effect.fn.Return<DocModel, RepoError, Repo | DocExtractor | FileSystem.FileSystem> {
+  const repo = yield* Repo
+  const extractor = yield* DocExtractor
+  const file = repo.join(repo.root, input.target.dir, ".data/docs/lookup.json")
+  const workspaceHash = yield* extractor.workspaceHash(input.all)
+  const prepared = yield* extractor.preparePackage({ package: input.target, workspaceHash })
+  const readCurrent = (file: string) =>
+    repo
+      .text(file)
+      .pipe(
+        Effect.flatMap(DocModel.FromJson.decodeEffect),
+        Effect.option,
+        Effect.map(O.filter(({ inputHash }) => O.contains(inputHash, prepared.inputHash)))
+      )
+  const cached = yield* readCurrent(file)
+  if (O.isSome(cached)) return cached.value
+  const existing = yield* readCurrent(repo.join(repo.root, modelOutput(O.some(input.target))))
+  if (O.isSome(existing)) return existing.value
+  const model = yield* prepared.extract(O.none())
+  const json = yield* DocModel.FromJson.encodeEffect(model).pipe(
+    Effect.mapError(RepoError.fromDocModelEncodeError(file))
+  )
+  yield* writeAtomicText({ file, text: `${json}\n` })
+  return model
 })

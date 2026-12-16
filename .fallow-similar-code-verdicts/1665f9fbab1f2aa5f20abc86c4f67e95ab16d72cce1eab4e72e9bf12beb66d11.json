@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1665f9fbab1f2aa5f20abc86c4f67e95ab16d72cce1eab4e72e9bf12beb66d11",
+  "review_key": "similar-code:review:v1:4f90a139e9b6d95394d0cf30da57ee63fc0c2173c97206095cd72c587c6a49e2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The creation probe builds a compiler program with virtual source, a private sibling and standard libraries to report diagnostics. Lookup resolves many current specifiers through a cached filesystem host. Both already share the compiler options and path mapping."
+}

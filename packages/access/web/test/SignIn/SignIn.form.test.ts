@@ -66,6 +66,7 @@ import { createOrganization } from "@inventory/access-web/SignIn/SignIn.atoms"
 import { readerSignInForms } from "@inventory/access-web/SignIn/SignIn.atoms"
 import { SignIn } from "@inventory/access-web/SignIn/SignIn.screen"
 import { SignInForms } from "@inventory/access-web/SignIn/SignInForms.component"
+import { WaitForOrganization } from "@inventory/access-web/SignIn/WaitForOrganization.component"
 import { OrganizationNameRefused } from "@inventory/access-web/SignIn/values/OrganizationNameRefused.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { plainSentence } from "@inventory/form/Form.rules"
@@ -146,6 +147,26 @@ describe("the forms open from their blanks", () => {
     expect(signInForm.blank({})).toEqual({ email: "", password: "" })
     expect(signUpForm.blank({})).toEqual({ name: "", email: "", password: "", organization: "" })
   })
+})
+
+it.effect(
+  "makes only the account and refreshes identity on an operator-led stage",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const opened = yield* page({})
+    const form = opened.forms.accountSignUpForm
+    expect(form.blank({})).toEqual({ name: "", email: "", password: "" })
+    const values = form.blank({ name: " Rosa Lindqvist ", email: "rosa@example.test", password: "a long new password" })
+    yield* form.run(values).pipe(Effect.provideService(AtomRegistry.AtomRegistry, opened.registry), Effect.orDie)
+    expect(A.map(opened.asked, (entry) => entry.call)).toEqual(["SignUp"])
+    expect(opened.signedIn.times).toBe(1)
+  })
+)
+
+it("shows the membership waiting sentence and sign-out action", () => {
+  const screen = ReactDOMServer.renderToStaticMarkup(React.createElement(WaitForOrganization, { onSignOut: vi.fn() }))
+  expect(screen).toContain(">An operator or an admin adds you to an organization</h1>")
+  expect(screen).toContain(">Sign out</button>")
+  expect(screen).not.toContain("Create organization")
 })
 
 /**

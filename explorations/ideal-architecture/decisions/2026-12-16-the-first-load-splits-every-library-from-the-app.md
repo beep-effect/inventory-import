@@ -2,7 +2,7 @@
 type: Decision
 title: "The browser's first load splits every library from the app's own code"
 date: 2026-12-16
-state: answered
+state: superseded
 chose: orchestrator
 asked: delegated
 options:
@@ -16,6 +16,8 @@ supersedes:
   - explorations/ideal-architecture/decisions/2026-12-09-the-first-load-splits-react-and-effect
 governs:
   - apps/inventory/vite.config.ts#firstLoad
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-16-the-runtime-s-clients-load-after-the-first-paint"
 ---
 
 # The browser's first load splits every library from the app's own code

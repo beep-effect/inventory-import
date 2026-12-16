@@ -31,6 +31,7 @@ import { sessionEnded, signedOutHere } from "@inventory/access-web/Session/Sessi
 import { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
 import { CreateOrganization } from "@inventory/access-web/SignIn/CreateOrganization.screen"
 import { SignIn } from "@inventory/access-web/SignIn/SignIn.screen"
+import { WaitForOrganization } from "@inventory/access-web/SignIn/WaitForOrganization.component"
 import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { memberKey } from "@inventory/client/Member.atoms"
 import { sayError } from "@inventory/client/SayError.rules"
@@ -173,7 +174,11 @@ export function SignedIn(props: SignedInProps) {
           Loading: () => (probablySignedOut && !(import.meta.env.DEV && !signedOutHere()) ? signInPage() : <Waiting />),
           NoOrganization: ({ email }) => (
             <>
-              <CreateOrganization onCreated={() => refresh()} onSignOut={() => leave()} />
+              {O.exists(features, (site) => site.canCreateOrganization) ? (
+                <CreateOrganization onCreated={() => refresh()} onSignOut={() => leave()} />
+              ) : (
+                <WaitForOrganization onSignOut={() => leave()} />
+              )}
               {O.exists(features, (site) => O.contains(site.authenticator, true))
                 ? O.match(email, {
                     onNone: () => <NoOrganizationAuthenticator key="" features={features} />,

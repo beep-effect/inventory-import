@@ -24,6 +24,7 @@ import { AddTeamMember, CreateTeam, DefineRole, GrantDefinedRole, RenameTeam } f
 import { DefinedRoleRefused, GroupNotFound, TeamMemberRefused } from "./People/Groups.rejection.ts"
 import { AddPerson, AddPersonOutcome, ChangeRole } from "./People/People.payload.ts"
 import { LastAdmin, PersonNotFound } from "./People/People.rejection.ts"
+import { PeopleWritePath } from "./People/PeopleWritePath.read.ts"
 import { DefinedRole, DefinedRoleGrant } from "./People/values/DefinedRole.value.ts"
 import { ListBehind } from "./People/values/ListBehind.value.ts"
 import { Person } from "./People/values/Person.value.ts"
@@ -130,6 +131,11 @@ export class PeopleApi extends HttpApiGroup.make("people")
         OpenApi.Description,
         "Who is in the caller's organization, with each person's role. Any member may read it."
       ),
+    // literal-case: HttpApi accessor name
+    HttpApiEndpoint.get("writePath", "/write-path", {
+      success: PeopleWritePath,
+      error: StorageUnavailable
+    }).annotate(OpenApi.Summary, "Read the People writer for the caller's organization"),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.post("add", "/", {
       payload: AddPerson,

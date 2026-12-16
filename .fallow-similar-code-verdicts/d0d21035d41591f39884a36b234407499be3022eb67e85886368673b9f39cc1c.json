@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d0d21035d41591f39884a36b234407499be3022eb67e85886368673b9f39cc1c",
+  "review_key": "similar-code:review:v1:a45920b215307fb4d8fd3ea8e32995bd362e0f9ba2d3b00a0a03067acc016f71",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Alchemy resolves declaration targets in types, import, default priority. Lookup walks active ESM runtime conditions in manifest order and checks that the compiler reaches the same file. Reusing the declaration preference would hide a divergent runtime target."
+}

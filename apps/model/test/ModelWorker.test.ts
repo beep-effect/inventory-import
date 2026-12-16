@@ -212,7 +212,8 @@ type Serving = { readonly commands: ReadonlyArray<{ readonly tag: string }> }
  */
 const declared: R.ReadonlyRecord<HostedModel, R.ReadonlyRecord<ApiSegment, Serving>> = {
   usage: { member: UsageMemberApi, server: UsageServerApi },
-  catalog: { member: CatalogMemberApi, server: CatalogServerApi }
+  catalog: { member: CatalogMemberApi, server: CatalogServerApi },
+  access: { member: AccessMemberApi, server: AccessServerApi }
 }
 
 describe("the Apis at each hosted model's two addresses", () => {

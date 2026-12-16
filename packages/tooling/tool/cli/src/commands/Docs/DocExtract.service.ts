@@ -88,6 +88,13 @@ export declare namespace DocPackage {
   }
 }
 
+/** One package's compiler fingerprint and its lazy reader from the same compiler session. */
+interface PreparedDocPackage {
+  readonly pkg: DocPackage
+  readonly inputHash: string
+  readonly extract: (generatedAt: O.Option<DateTime.Utc>) => Effect.Effect<DocModel, RepoError>
+}
+
 /**
  * The documentation model's extractor.
  *
@@ -105,6 +112,11 @@ export interface DocExtractorShape {
     readonly packages: ReadonlyArray<DocPackage>
     readonly workspaceHash: string
   }) => Effect.Effect<string, RepoError>
+  /** Prepares a single package using one compiler session for the hash and the reader. */
+  readonly preparePackage: (input: {
+    readonly package: DocPackage
+    readonly workspaceHash: string
+  }) => Effect.Effect<PreparedDocPackage, RepoError>
   /**
    * Hashes and reads each package in one shared compiler session, handing its input hash and a lazy reader of its
    * decoded model to the caller so unchanged models on disk skip extraction.
@@ -112,11 +124,7 @@ export interface DocExtractorShape {
   readonly preparePackages: (input: {
     readonly packages: ReadonlyArray<DocPackage>
     readonly workspaceHash: string
-    readonly onPackage: (prepared: {
-      readonly pkg: DocPackage
-      readonly inputHash: string
-      readonly extract: (generatedAt: O.Option<DateTime.Utc>) => Effect.Effect<DocModel, RepoError>
-    }) => Effect.Effect<void, RepoError>
+    readonly onPackage: (prepared: PreparedDocPackage) => Effect.Effect<void, RepoError>
   }) => Effect.Effect<void, RepoError>
   /**
    * The model of these packages, decoded against its schema, stamped with the time given, or the clock's when none
@@ -879,14 +887,7 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
       readonly session: CompilerSession
       readonly workspaceHash: string
       readonly pkg: DocPackage
-    }): Effect.fn.Return<
-      {
-        readonly pkg: DocPackage
-        readonly inputHash: string
-        readonly extract: (generatedAt: O.Option<DateTime.Utc>) => Effect.Effect<DocModel, RepoError>
-      },
-      RepoError
-    > {
+    }): Effect.fn.Return<PreparedDocPackage, RepoError> {
       const configs = configsOf(`${repo.root}/${input.pkg.dir}/tsconfig.json`)
       const compiled = yield* Effect.forEach(configs, compileOne(input.session), { concurrency: 1 })
       const hash = yield* hashFromCompiled({
@@ -904,6 +905,15 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
       })
       return { pkg: input.pkg, inputHash: hash, extract }
     })
+
+    const preparePackage: DocExtractorShape["preparePackage"] = (input) =>
+      Effect.suspend(() =>
+        preparedFromPkg({
+          session: makeCompilerSession(repo.root),
+          workspaceHash: input.workspaceHash,
+          pkg: input.package
+        })
+      )
 
     const preparePackages: DocExtractorShape["preparePackages"] = Effect.fn("DocExtractor.preparePackages")(
       function* (input): Effect.fn.Return<void, RepoError> {
@@ -963,7 +973,15 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
       return yield* decodeModel({ modules: A.flatten(modules), generatedAt: input.generatedAt, inputHash: hash })
     })
 
-    return DocExtractor.of({ packages, fingerprintSources, workspaceHash, inputHash, preparePackages, model })
+    return DocExtractor.of({
+      packages,
+      fingerprintSources,
+      workspaceHash,
+      inputHash,
+      preparePackage,
+      preparePackages,
+      model
+    })
   })
 )
 

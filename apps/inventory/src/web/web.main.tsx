@@ -15,7 +15,6 @@ import * as ReactDOMClient from "react-dom/client"
 import { installPageRuntime } from "@beep/browser/PageRuntime"
 
 import { modelSentences, modelTroubles } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
-import { installReviewActFailures } from "@inventory/catalog-web/Draft/ReviewActFailure.rules"
 import { prefetchChunk } from "@inventory/client/Chunk.browser"
 import { installFailureReporting, installTroubleSentences } from "@inventory/client/SayError.runtime"
 
@@ -32,7 +31,6 @@ import "./index.css"
 
 // Install the model's trouble messages before drawing the app.
 installTroubleSentences((reader) => R.map(modelSentences, (_english, kind) => reader.say(kind, modelTroubles)))
-installReviewActFailures()
 
 // Work that is not an atom's (a timer, a chunk fetched ahead, a file handed over) runs on the page's one runtime, in
 // the web packages and in the UI packages alike: every package reaches it through @beep/browser's one holder.

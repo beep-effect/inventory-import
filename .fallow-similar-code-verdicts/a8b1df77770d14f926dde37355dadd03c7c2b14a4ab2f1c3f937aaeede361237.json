@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a8b1df77770d14f926dde37355dadd03c7c2b14a4ab2f1c3f937aaeede361237",
+  "review_key": "similar-code:review:v1:9709ae0462df117e3a422d4a99988d642f0e5546eb36c033b991ee6d620d209f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "copyCredentialsOnSwitch carries the typed email and password into the other form and names it as the one to show; activeFormState reads which form is pending and which boxes are shown. One writes fields on a switch, the other derives what to draw; both only match on the shown form."
+}

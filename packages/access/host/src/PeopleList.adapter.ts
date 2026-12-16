@@ -39,7 +39,7 @@ const personOrder: Order.Order<Person> = Order.combine(
  * **Details**
  *
  * One read of the organization's rows that are not removed, one of their accounts, then each row named by its
- * account's name, else the name stored on it.
+ * account's name, else the name stored on it. The membership supplies the account id in either case.
  *
  * **Gotchas**
  *

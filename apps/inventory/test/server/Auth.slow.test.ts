@@ -774,6 +774,7 @@ layer(signInApp({ ...signInStart, production: true }), { timeout: "60 seconds" }
       expect((yield* answerAs(state, SessionState)).features).toEqual({
         testAccounts: null,
         pwnedPasswordCheck: false,
+        canCreateOrganization: true,
         signUp: "Closed"
       })
     })
