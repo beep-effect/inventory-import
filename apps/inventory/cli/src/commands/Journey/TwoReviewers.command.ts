@@ -26,13 +26,12 @@ import * as Flag from "effect/cli/Flag"
 import type { Browser, Page } from "playwright-core"
 
 import { App } from "../../App.service.ts"
-import type { ToolUnstarted } from "../../Cli.errors.ts"
-import { CommandFailed } from "../../Cli.errors.ts"
+import type { CommandFailed, ToolUnstarted } from "../../Cli.errors.ts"
 import { examples } from "../../Door.data.ts"
 import type { ServerLate, ServerStopped } from "./Journey.errors.ts"
 import { JourneyFailed, StepThrew } from "./Journey.errors.ts"
 import { threwLine } from "./Journey.rules.ts"
-import { Journey } from "./Journey.service.ts"
+import { Journey, journeyFailures } from "./Journey.service.ts"
 import type { GroupRow, Judged, Reloaded, Seen, SignedIn } from "./TwoReviewers.rules.ts"
 import {
   Expectation,
@@ -42,14 +41,11 @@ import {
   draftText,
   headerLine,
   judge,
-  lateWords,
   marcusDate,
-  noBrowser,
   passedLine,
   sample,
   seenText,
   staysSentence,
-  stoppedWords,
   untouched
 } from "./TwoReviewers.rules.ts"
 
@@ -412,8 +408,6 @@ const played = Effect.fn("journey.twoReviewers.played")(function* (input: {
 })
 
 /** A failure of the journey, as the last line says it. */
-const failLine = (words: string) => Effect.fail(CommandFailed.make({ message: `two-reviewers FAIL  ${words}` }))
-
 /**
  * The journey played against the expectation: what both screens showed, printed as JSON, each way they differ from
  * the expectation on standard error, and the last line. It exits with 1 when they differ and when a step could not
@@ -427,13 +421,7 @@ export const twoReviewers = Effect.fn("journey.twoReviewers")(function* (input: 
   const journey = yield* Journey
   yield* journey.browser.pipe(
     Effect.flatMap((executablePath) => played({ expect: input.expect, executablePath })),
-    Effect.catchTags({
-      BrowserMissing: (error) => failLine(noBrowser(error.places)),
-      StepThrew: (error) => failLine(Formatter.format(error.thrown)),
-      JourneyFailed: (error) => failLine(error.message),
-      ServerStopped: (error) => error.pipe(stoppedWords, failLine),
-      ServerLate: (error) => error.pipe(lateWords, failLine)
-    })
+    Effect.catchTags(journeyFailures({ name: "two-reviewers", stepMessage: (error) => Formatter.format(error.thrown) }))
   )
 })
 

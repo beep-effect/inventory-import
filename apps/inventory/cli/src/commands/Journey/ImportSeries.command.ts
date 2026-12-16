@@ -17,16 +17,15 @@ import * as Command from "effect/cli/Command"
 import type { Page } from "playwright-core"
 
 import { App } from "../../App.service.ts"
-import { CommandFailed } from "../../Cli.errors.ts"
+import type { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { importSample, runEvidence, shot } from "./ImportSample.command.ts"
 import type { StepThrew } from "./Journey.errors.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
-import { Journey } from "./Journey.service.ts"
+import { Journey, journeyFailures } from "./Journey.service.ts"
 import { itemsLine, step } from "./Sample.task.ts"
 import { takeBack } from "./TakeBack.command.ts"
 import { itemsListed } from "./TakeBack.rules.ts"
-import { lateWords, noBrowser, stoppedWords } from "./TwoReviewers.rules.ts"
 
 const inventory = Effect.fn("journey.series.inventory")(function* (input: {
   readonly page: Page
@@ -125,8 +124,6 @@ const run = Effect.gen(function* () {
   yield* Console.log(`import-series PASS  0 → 155 → 310 → 465 → 620 → 465, TJF-4602 preserved. Evidence in ${folder}`)
 })
 
-const failed = (message: string) => Effect.fail(CommandFailed.make({ message: `import-series FAIL  ${message}` }))
-
 /**
  * Run the full import sequence on a fresh in-memory site and close it on every exit.
  *
@@ -134,13 +131,7 @@ const failed = (message: string) => Effect.fail(CommandFailed.make({ message: `i
  */
 export const importSeriesCommand = Command.make("import-series", {}, () =>
   Effect.scoped(run).pipe(
-    Effect.catchTags({
-      BrowserMissing: (error) => failed(noBrowser(error.places)),
-      StepThrew: () => failed("The inventory observation failed"),
-      JourneyFailed: (error) => failed(error.message),
-      ServerStopped: (error) => error.pipe(stoppedWords, failed),
-      ServerLate: (error) => error.pipe(lateWords, failed)
-    })
+    Effect.catchTags(journeyFailures({ name: "import-series", stepMessage: () => "The inventory observation failed" }))
   )
 ).pipe(
   Command.withDescription("Repeat sample imports and verify the surviving inventory after take-back"),

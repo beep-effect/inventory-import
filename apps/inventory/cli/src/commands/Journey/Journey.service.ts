@@ -28,8 +28,10 @@ import type { Running } from "../../App.service.ts"
 import { App } from "../../App.service.ts"
 import type { ToolUnstarted } from "../../Cli.errors.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
+import type { JourneyFailed } from "./Journey.errors.ts"
 import { BrowserMissing, ServerLate, ServerStopped, StepThrew } from "./Journey.errors.ts"
 import { catalogOrigin, serverLimit, servesOn, withoutColour } from "./Journey.rules.ts"
+import { lateWords, noBrowser, stoppedWords } from "./TwoReviewers.rules.ts"
 
 /** What the development server is started with: its port, and the variables it gets beside the process's own. */
 export interface ServerRun {
@@ -196,3 +198,23 @@ export const servedInChromium: Effect.Effect<
   const browser = yield* journey.launched(executable)
   return { origin, browser }
 })
+
+/**
+ * Translate browser and Dev server failures for a named journey. Each command controls which browser
+ * details are safe to include in its diagnostic.
+ *
+ * @category constructors
+ */
+export const journeyFailures = (input: {
+  readonly name: string
+  readonly stepMessage: (error: StepThrew) => string
+}) => {
+  const failed = (words: string) => Effect.fail(CommandFailed.make({ message: `${input.name} FAIL  ${words}` }))
+  return {
+    BrowserMissing: (error: BrowserMissing) => failed(noBrowser(error.places)),
+    StepThrew: (error: StepThrew) => error.pipe(input.stepMessage, failed),
+    JourneyFailed: (error: JourneyFailed) => failed(error.message),
+    ServerStopped: (error: ServerStopped) => error.pipe(stoppedWords, failed),
+    ServerLate: (error: ServerLate) => error.pipe(lateWords, failed)
+  }
+}
