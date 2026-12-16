@@ -145,7 +145,7 @@ const ambientReadSites = (): ReadonlyArray<Site> =>
 const ALLOWED: ReadonlyArray<readonly [file: string, lineText: string, whySanctioned: string]> = [
   [
     "ActionEnvironment.service.ts",
-    "Effect.sync(() => ({ ...process.env })),",
+    "Effect.sync(() => ({ ...process.env })).pipe(Effect.flatMap(make))",
     "THE reader: seeds the environment once, at layer construction"
   ],
   [

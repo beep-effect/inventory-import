@@ -587,9 +587,10 @@ export class ActionEnvironment extends Context.Service<ActionEnvironment, Action
    *
    * @category layers
    */
-  static readonly layer: Layer.Layer<ActionEnvironment, never, FileSystem.FileSystem> = Effect.sync(() => ({
-    ...process.env
-  })).pipe(Effect.flatMap(make), Layer.effect(this))
+  static readonly layer: Layer.Layer<ActionEnvironment, never, FileSystem.FileSystem> = Layer.effect(
+    this,
+    Effect.sync(() => ({ ...process.env })).pipe(Effect.flatMap(make))
+  )
 
   /**
    * Seeded from an explicit record.
