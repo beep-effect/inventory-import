@@ -28,9 +28,11 @@ import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.me
 import { AccessServerApi } from "@inventory/access-domain/AccessServer.api"
 import { AdminSession } from "@inventory/access-domain/Actor/AdminSession.middleware"
 import { CurrentOperator, Operator } from "@inventory/access-domain/Actor/Operator.context"
+import { NotPermitted } from "@inventory/access-domain/People/Membership.rejection"
 import * as AddMember from "@inventory/access-domain/People/commands/AddMember.command"
 import * as ChangeRole from "@inventory/access-domain/People/commands/ChangeRole.command"
 import * as FoundOrganization from "@inventory/access-domain/People/commands/FoundOrganization.command"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, UserId } from "@inventory/kernel/Ids"
 import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 
@@ -114,7 +116,7 @@ describe("the access model on the model's Worker", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { member } = yield* hosted()
       const refused = yield* member.ChangeRole(ivyMadeAdmin).pipe(Effect.flip, Effect.orDie)
-      expect(refused._tag).toBe("NotSignedIn")
+      expect(refused).toBeInstanceOf(NotSignedIn)
     })
   )
 
@@ -133,7 +135,8 @@ describe("the access model on the model's Worker", () => {
           as(ana)
         )
         .pipe(Effect.flip, Effect.orDie)
-      expect(refused).toMatchObject({ _tag: "NotPermitted", required: "admin", held: "editor" })
+      expect(refused).toBeInstanceOf(NotPermitted)
+      expect(refused).toMatchObject({ required: "admin", held: "editor" })
     })
   )
 
