@@ -887,7 +887,13 @@ const closed = (walk: Walk): O.Option<string> =>
   })
 
 /** A walk one line further, with the rule that line closes. */
-const walkedLine = (walk: Walk, line: string): readonly [Walk, O.Option<string>] => {
+const walkedLine = ({
+  walk,
+  line
+}: {
+  readonly walk: Walk
+  readonly line: string
+}): readonly [Walk, O.Option<string>] => {
   const top = Str.match(topLine)(line)
   if (O.isSome(top)) return [{ current: A.get(top.value, 1), ...nothingUnder }, closed(walk)]
   if (O.isNone(walk.current)) return [walk, O.none()]
@@ -905,7 +911,7 @@ const walkedLine = (walk: Walk, line: string): readonly [Walk, O.Option<string>]
 /** What the printed report says failed, a line for each rule. */
 const reportedLines = (text: string): ReadonlyArray<string> => {
   const start: Walk = { current: O.none(), ...nothingUnder }
-  const [last, before] = A.mapAccum(lines(text), start, walkedLine)
+  const [last, before] = A.mapAccum(lines(text), start, (walk, line) => walkedLine({ walk, line }))
   return A.filter(A.dedupe(A.getSomes(A.append(before, closed(last)))), (r) => !Str.startsWith("Import folds")(r))
 }
 
@@ -913,7 +919,13 @@ const reportedLines = (text: string): ReadonlyArray<string> => {
  * What a compared list of rules says that the report does not: each rule with its standing, but for one the report
  * gives with that standing. A proof can fail with both, each with its own rules.
  */
-const comparedLines = (text: string, reported: ReadonlyArray<string>): ReadonlyArray<string> => {
+const comparedLines = ({
+  text,
+  reported
+}: {
+  readonly text: string
+  readonly reported: ReadonlyArray<string>
+}): ReadonlyArray<string> => {
   const named = A.map(A.fromIterable(Str.matchAll(ruleLine)(text)), (m) => ({
     stands: `${m[1]}`,
     line: `${m[1]} ${Str.trim(`${m[2]}`)}`
@@ -935,7 +947,7 @@ const comparedLines = (text: string, reported: ReadonlyArray<string>): ReadonlyA
 const whyProof = (messages: ReadonlyArray<string>) => {
   const text = A.join(messages, "\n")
   const reported = reportedLines(text)
-  const compared = comparedLines(text, reported)
+  const compared = comparedLines({ text, reported })
   // Only "violated" is a rule noticing the change: the solver found a state and a command, and the real code broke
   // the rule on them. Every other standing is the prover not finishing, not reading the changed code, or not
   // confirming what it found, and none of those shows that a rule forbids the change.

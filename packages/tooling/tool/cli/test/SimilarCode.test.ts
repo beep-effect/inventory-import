@@ -96,10 +96,13 @@ const fallowOver = (input: {
 }
 
 /** Runs `ci similar-code-scan` over `fallow`: the discoveries it answers, and those left in its folder. */
-const scanned = (
-  fallow: () => Effect.Effect<Repo["Service"], never, Repo>,
-  before: Readonly<Record<string, string>> = {}
-) =>
+const scanned = ({
+  fallow,
+  before = {}
+}: {
+  readonly fallow: () => Effect.Effect<Repo["Service"], never, Repo>
+  readonly before?: Readonly<Record<string, string>>
+}) =>
   inTree(
     before,
     Effect.gen(function* () {
@@ -342,7 +345,7 @@ describe("ci similar-code", () => {
     "scans a change once when fallow compared every pair",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const { asked, fallow } = fallowOver({ changed: ["a.ts", "b.ts"], isCapped: () => false })
-      const { kept, left } = yield* scanned(fallow)
+      const { kept, left } = yield* scanned({ fallow })
       expect(kept).toEqual(["out/slice-000.json"])
       expect(left).toEqual(kept)
       expect(asked).toHaveLength(1)
@@ -357,7 +360,7 @@ describe("ci similar-code", () => {
         changed: ["a.ts", "b.ts", "c.ts"],
         isCapped: (files) => files.length > 1 && A.contains("a.ts")(files)
       })
-      const { kept, left } = yield* scanned(fallow)
+      const { kept, left } = yield* scanned({ fallow })
       expect(kept).toEqual(["out/slice-000aa.json", "out/slice-000ab.json", "out/slice-000b.json"])
       expect(left).toEqual(kept)
       expect(A.drop(asked, 1)).toEqual([
@@ -373,11 +376,14 @@ describe("ci similar-code", () => {
     "removes what an earlier scan of the folder left, and nothing else in it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const { fallow } = fallowOver({ changed: ["a.ts"], isCapped: () => false })
-      const { kept, left } = yield* scanned(fallow, {
-        "out/slice-000ab.json": "{}",
-        "out/slice-000ab.json.verdicts.json": "{}",
-        "out/slice-000b.json": "{}",
-        "out/notes.json": "{}"
+      const { kept, left } = yield* scanned({
+        fallow,
+        before: {
+          "out/slice-000ab.json": "{}",
+          "out/slice-000ab.json.verdicts.json": "{}",
+          "out/slice-000b.json": "{}",
+          "out/notes.json": "{}"
+        }
       })
       expect(kept).toEqual(["out/slice-000.json"])
       expect(left).toEqual(["out/notes.json", "out/slice-000.json"])
@@ -388,7 +394,7 @@ describe("ci similar-code", () => {
     "keeps the partial discovery of a change to one file, which cannot be halved",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const { asked, fallow } = fallowOver({ changed: ["a.ts"], isCapped: () => true })
-      const { kept } = yield* scanned(fallow)
+      const { kept } = yield* scanned({ fallow })
       expect(kept).toEqual(["out/slice-000.json"])
       expect(asked).toHaveLength(1)
     })
@@ -423,13 +429,14 @@ describe("ci similar-code", () => {
   ])(
     "reviews $name",
     Effect.fnUntraced(function* ({ files, paths, read }): Effect.fn.Return<void, RepoError | CheckFailed> {
-      expect(yield* reviewedFrom({ files, paths })).toEqual(read)
+      const found = yield* reviewedFrom({ files, paths })
+      expect(found).toEqual(read)
     })
   )
 
   it.effect(
     "fails on a folder that holds no discovery",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | CheckFailed> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<string>> {
       const failed = yield* Effect.flip(reviewedFrom({ files: { "out/sources.txt": "a.ts" }, paths: ["out"] }))
       expect(failed.message).toContain("the folder holds no discovery")
     })

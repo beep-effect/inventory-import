@@ -16,7 +16,7 @@ import { MemberId } from "@inventory/kernel/Ids"
 
 import { served } from "../../../src/server/MemberSocket.layer.ts"
 import type { ModelsShape } from "../../../src/server/Models.service.ts"
-import { socketEnds } from "../../../src/server/WorkerSocket.adapter.ts"
+import { socketEnds } from "../../../src/server/WorkerSocket.layer.ts"
 
 const words = Effect.runSync(Queue.unbounded<string>())
 
