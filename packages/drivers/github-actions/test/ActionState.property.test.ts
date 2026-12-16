@@ -109,7 +109,7 @@ it.layer(
       const reformatted = Str.split(readFileString4, "\n")[1]
       assertDefined(reformatted)
       assert.strictEqual(reformatted, text)
-      phaseEnvironment.STATE_payload = yield* StateJson.encodeEffect(parsed)
+      phaseEnvironment.STATE_payload = yield* StateJson.encodeEffect(StatePayload.make(parsed))
       const got = yield* state.get("payload", StatePayload)
       assert.deepStrictEqual(got, parsed)
     }),
