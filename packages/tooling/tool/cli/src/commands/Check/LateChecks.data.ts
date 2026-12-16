@@ -66,6 +66,7 @@ export const lateCheckNames = [
   "The bans' ledgers against the last passing push",
   "The slow tests and the live one",
   "The other workspaces' slow tests",
+  "Verify kit and Result controls in Chromium",
   "Type on the data grid",
   "The app's slow tests, the first half",
   "Two reviewers, one draft",

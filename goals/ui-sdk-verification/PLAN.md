@@ -12,12 +12,12 @@ leaves launch for later. The [specification](SPEC.md) owns acceptance.
 
 | # | Step | Status |
 | --- | --- | --- |
-| 1 | Add the app journey command and a fresh Chromium fixture with the real kit button and bridge. Prove the expected name and its missing-label comparison without local scratch files. | todo |
-| 2 | Add the keyboard comparison and actual focus diagnostics. Exercise both clean and skipped focus from the same starting point. | todo |
-| 3 | Mount ResultTakeBack with synthetic state. Verify refusal and its harmless counterexample, then measure clean and clipped geometry at phone width. | todo |
-| 4 | Test aggregate verdicts and diagnostics, including missing evidence, unrelated refusals and an advisory-only failure. Prove later cases still run after a failed assertion. | todo |
-| 5 | Connect the command to the Chrome runner. Exercise narrowed and full CI plans and verify the hosted results on the single implementation pull request. | todo |
-| 6 | Compare the styled Result screen at both sizes, restore it and record evidence. Document the command and QA procedure, then check every acceptance item against the delivered change. | todo |
+| 1 | Add the app journey command and a fresh Chromium fixture with the real kit button and bridge. Prove the expected name and its missing-label comparison without local scratch files. | done |
+| 2 | Add the keyboard comparison and actual focus diagnostics. Exercise both clean and skipped focus from the same starting point. | done |
+| 3 | Mount ResultTakeBack with synthetic state. Verify refusal and its harmless counterexample, then measure clean and clipped geometry at phone width. | done |
+| 4 | Test aggregate verdicts and diagnostics, including missing evidence, unrelated refusals and an advisory-only failure. Prove later cases still run after a failed assertion. | done |
+| 5 | Connect the command to the Chrome runner. Exercise narrowed and full CI plans and verify the hosted results on the single implementation pull request. | doing |
+| 6 | Compare the styled Result screen at both sizes, restore it and record evidence. Document the command and QA procedure, then check every acceptance item against the delivered change. | doing |
 
 ## Evidence
 

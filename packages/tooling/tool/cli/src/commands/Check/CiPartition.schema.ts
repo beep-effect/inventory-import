@@ -302,14 +302,19 @@ export declare namespace SlowShard {
  *
  * `Ripgrep` installs ripgrep for the CLI's published search test; `StaticReference` reads the docs site's static
  * reference in the runner's Chrome and keeps its screenshots; `StartupCpu` records the site's startup CPU and never fails the
- * job; `DataGrid` types on the data grid in Chrome; `JavaFromPin` sets up Java and the reasoner's jar from its pin and
+ * job; `DataGrid` types on the grid and `UiVerification` checks kit and Result controls in Chrome; `JavaFromPin` sets up Java and the reasoner's jar from its pin and
  * keeps the jar.
  *
  * @category models
  */
-export const PartitionExtra = LiteralKit(["Ripgrep", "StaticReference", "StartupCpu", "DataGrid", "JavaFromPin"]).pipe(
-  $I.annotate("PartitionExtra", { description: "A step a partition runs beside its turbo run" })
-)
+export const PartitionExtra = LiteralKit([
+  "Ripgrep",
+  "StaticReference",
+  "StartupCpu",
+  "DataGrid",
+  "UiVerification",
+  "JavaFromPin"
+]).pipe($I.annotate("PartitionExtra", { description: "A step a partition runs beside its turbo run" }))
 
 export type PartitionExtra = typeof PartitionExtra.Type
 
@@ -319,7 +324,7 @@ export declare namespace PartitionExtra {
    *
    * @category models
    */
-  export type Encoded = "Ripgrep" | "StaticReference" | "StartupCpu" | "DataGrid" | "JavaFromPin"
+  export type Encoded = "Ripgrep" | "StaticReference" | "StartupCpu" | "DataGrid" | "UiVerification" | "JavaFromPin"
 }
 
 /**
