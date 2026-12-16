@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:26a8b637d670994ec087f0fedebb1b6431fdb26feb05c8a0f10572707c0879b6",
+  "review_key": "similar-code:review:v1:4154d0b4d4297829d954de6512a4d6816623785a4bff041381776128c8ee3ab2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ImportReview.api.test recordOf is a SessionLookup double that always refuses sign-in and answers memberNow from a Ref of removed members; ModelGateway.test lookupSeeing records each request's cookie and headers and judges only Ana's cookie."
+}

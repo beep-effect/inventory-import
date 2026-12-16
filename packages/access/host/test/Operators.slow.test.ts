@@ -218,11 +218,17 @@ describe("named operators", () => {
       })
       expect(password.status).toBe(404)
       const membership = yield* named.post({
-        path: "/organization/update-member-role",
-        body: { memberId: "mem_dana", role: "viewer" }
+        path: "/organization/create-team",
+        body: { name: "Refused team", organizationId: "org_prairie" }
       })
       expect(membership.status).toBe(403)
       expect(membership.body).toMatchObject({ code: "OPERATOR_CANNOT_CHANGE_MEMBERSHIP" })
+      // A member's role is not Better Auth's to write on any stage: the route is closed before the operator is asked.
+      const roleWrite = yield* named.post({
+        path: "/organization/update-member-role",
+        body: { memberId: "mem_dana", role: "viewer" }
+      })
+      expect(roleWrite.status).toBe(404)
       const dana = A.findFirst(store.member, (member) => member.id === "mem_dana")
       expect(O.exists(dana, (member) => member.role === "editor")).toBe(true)
     })
@@ -323,19 +329,18 @@ describe("named operators", () => {
       expect(passwordChange.status).toBe(403)
       expect(passwordChange.body).toMatchObject({ code: "OPERATOR_CANNOT_SET_PASSWORD" })
 
+      // A role change and an invitation are closed routes on every stage: 404 before the operator is asked.
       const roleChange = yield* named.post({
         path: "/organization/update-member-role",
         body: { memberId: "mem_dana", role: "viewer" }
       })
-      expect(roleChange.status).toBe(403)
-      expect(roleChange.body).toMatchObject({ code: "OPERATOR_CANNOT_CHANGE_MEMBERSHIP" })
+      expect(roleChange.status).toBe(404)
 
       const invite = yield* named.post({
         path: "/organization/invite-member",
         body: { email: "new@example.test", role: "viewer", organizationId: "org_prairie" }
       })
-      expect(invite.status).toBe(403)
-      expect(invite.body).toMatchObject({ code: "OPERATOR_CANNOT_CHANGE_MEMBERSHIP" })
+      expect(invite.status).toBe(404)
 
       const teamCreate = yield* named.post({
         path: "/organization/create-team",

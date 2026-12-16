@@ -43,7 +43,7 @@ import { ItemWriteSkip } from "@inventory/catalog-domain/Import/values/ItemWrite
 import { ItemKept } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup, noVerdict } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, noOperator, noVerdict } from "@inventory/kernel/SessionLookup"
 
 import {
   ConfirmPressed,
@@ -120,7 +120,8 @@ const hosted = Effect.gen(function* () {
               )
         )
       )
-    return SessionLookup.of({ verdictOf, memberNow })
+    const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+    return SessionLookup.of({ verdictOf, memberNow, operatorOf })
   })
   const memory = yield* Effect.clockWith((clock) =>
     Effect.succeed(InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() }))

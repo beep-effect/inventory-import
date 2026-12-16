@@ -30,10 +30,10 @@ import { admin } from "better-auth/plugins/admin"
 import { userAc } from "better-auth/plugins/admin/access"
 
 import { hook } from "@beep/better-auth/Hooks"
-import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
+import { VerifiedFlag } from "./internal/authRead.ts"
 import { $I } from "./internal/identity.ts"
 import { namesOperator } from "./internal/operatorEmail.ts"
 
@@ -104,13 +104,6 @@ const marked = (session: unknown) =>
     onNone: () => false,
     onSome: ({ impersonatedBy }) => O.exists(impersonatedBy, Str.isNonEmpty)
   })
-
-const VerifiedFlag = S.Union([S.Boolean, S.BooleanFromBit]).pipe(
-  $I.annotate("VerifiedFlag", {
-    description: "Whether an account email is verified, as PostgreSQL boolean or SQLite integer bit"
-  }),
-  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
-)
 
 /** A signed-in account on the named list, with a verified email. */
 const namedOperator: {

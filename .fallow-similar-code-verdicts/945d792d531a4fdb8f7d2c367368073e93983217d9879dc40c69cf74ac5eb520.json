@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:945d792d531a4fdb8f7d2c367368073e93983217d9879dc40c69cf74ac5eb520",
+  "review_key": "similar-code:review:v1:2fb1ad83c252cebe87ad4e9fdfef38403bd6e5098b7141ef5febfc056fb82372",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "indexAuthRowsById loads and indexes any Better Auth model by id; usersForMembers projects linked userIds from StoredMember rows and delegates to indexAuthRowsById for AuthModels.user."
+}

@@ -1214,7 +1214,8 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
     }),
     memberNow: Effect.fn("SessionLookup.memberNow")(function* (asked): Effect.fn.Return<O.Option<Member>, never> {
       return yield* Effect.succeed(memberOfCookie(`${asked.id}/${asked.organizationId}`))
-    })
+    }),
+    operatorOf: lookups.noOperator
   })
   const built = yield* Layer.build(
     modelApp.modelsOn({

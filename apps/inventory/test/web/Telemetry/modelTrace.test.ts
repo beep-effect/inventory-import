@@ -156,7 +156,8 @@ it.live(
       }),
       memberNow: Effect.fn("SessionLookup.memberNow")(function* (): Effect.fn.Return<O.Option<Member>, never> {
         return yield* Effect.succeedSome(dana)
-      })
+      }),
+      operatorOf: lookups.noOperator
     })
     const page = recorder()
     const received: Array<Received> = []

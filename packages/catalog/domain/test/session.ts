@@ -25,7 +25,7 @@ import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/Sugge
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup, noVerdict } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, noOperator, noVerdict } from "@inventory/kernel/SessionLookup"
 
 import { SuggestOnAsk } from "../src/Suggestion/SuggestOnAsk.policy.ts"
 import { SuggestionDeadline } from "../src/Suggestion/SuggestionDeadline.policy.ts"
@@ -67,7 +67,8 @@ export const EveryoneStillIn = Layer.sync(SessionLookup, () => {
     )
   })
   const verdictOf: SessionLookupShape["verdictOf"] = noVerdict
-  return SessionLookup.of({ verdictOf, memberNow })
+  const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+  return SessionLookup.of({ verdictOf, memberNow, operatorOf })
 })
 
 /** The model's handlers on a member record where everyone is still in, over the twins of the results and the items. */

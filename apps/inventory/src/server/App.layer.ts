@@ -50,12 +50,14 @@ import type { AddressLimit } from "./AddressLimit.service.ts"
 import { LimitedByAddress } from "./AddressLimit.service.ts"
 import { unanswered, unsecuredAnswer } from "./ApiResponse.rules.ts"
 import { Handlers } from "./App.handlers.ts"
+import { FoundingAccounts } from "./FoundingAccounts.service.ts"
 import { ModelLive } from "./Model.layer.ts"
 import { ModelRoute } from "./Model.route.ts"
 import type { Models } from "./Models.service.ts"
 import {
   ImportCommandsOverCatalog,
   ItemCommandsOverCatalog,
+  MemberCommandsOverAccess,
   ModelAllowanceOverUsage,
   StageUploadOverCatalog,
   UploadCommandsOverCatalog
@@ -231,6 +233,8 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
     gateway,
     StageUploadOverCatalog.pipe(Layer.provide(reach)),
     UploadCommandsOverCatalog.pipe(Layer.provide(reach)),
+    // An organization the access model holds as founded has its people acts sent to the model.
+    MemberCommandsOverAccess.pipe(Layer.provide(reach)),
     catalog,
     mcpItems,
     commands,
@@ -273,6 +277,7 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
   }).pipe(
     Layer.merge(purchasingRoutes(options.purchasing)),
     Layer.provide(options.http),
+    Layer.provide(FoundingAccounts.layer),
     Layer.provide(
       servicesWith({
         access: options.access,

@@ -2,16 +2,21 @@
 type: Decision
 title: "Preview and staging bind the auth trial's operator list"
 date: 2026-12-16
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 decides: goals/alchemy-domain-uptake#6
+governs:
+  - packages/infra/src/internal/authIntegration.ts
+  - packages/infra/src/Inventory.stack.ts
 options:
   - "The auth trial's list"
   - "A seeded test operator"
   - "No founding there until move 9"
 recommended: "The auth trial's list"
 answer: "The auth trial's list"
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-16-preview-and-staging-get-one-operator-kept-in-1password"
 ---
 
 Asked as move 6's founding slice was designed.

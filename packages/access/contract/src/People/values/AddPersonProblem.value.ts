@@ -1,5 +1,5 @@
 /**
- * Why an admin's "add a person" could not add them, with the two kinds of reason.
+ * Why an admin's "add a person" could not add them, with the three kinds of reason.
  *
  * @packageDocumentation
  */
@@ -13,17 +13,20 @@ import { Sentence } from "@inventory/kernel/Text"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * Nobody has signed up with the email, or they are already a member with another role
+ * Nobody has signed up with the email, they are already a member with another role, or they were removed a moment ago
  *
  * **Details**
  *
- * The two reasons an add comes to nothing: nobody signed up with the email, or they are already a member.
+ * The three reasons an add comes to nothing: nobody signed up with the email, they are already a member, or, in an
+ * organization the access model holds, the member another admin had just added them as was removed meanwhile, so the
+ * add is held for the admin to send again.
  *
  * @category models
  */
-export const AddPersonProblemKind = LiteralKit(["NoAccount", "AlreadyMember"]).pipe(
+export const AddPersonProblemKind = LiteralKit(["NoAccount", "AlreadyMember", "RemovedMeanwhile"]).pipe(
   $I.annotate("AddPersonProblemKind", {
-    description: "Nobody has signed up with the email, or they are already a member with another role"
+    description:
+      "Nobody has signed up with the email, they are already a member with another role, or they were removed a moment ago"
   })
 )
 
@@ -34,7 +37,7 @@ export declare namespace AddPersonProblemKind {
    *
    * @category models
    */
-  export type Encoded = "NoAccount" | "AlreadyMember"
+  export type Encoded = "NoAccount" | "AlreadyMember" | "RemovedMeanwhile"
 }
 
 /**

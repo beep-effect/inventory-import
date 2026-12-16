@@ -333,14 +333,12 @@ copied tests included, with no override.
     (`hazardRewrites`); another word, a block or doc block, a mark outside a body and a mark with nothing after it stay
     refused, for a person to word.
 
-  Provenance and paths each keep a ledger (`ledgers/<law>.json`, in each package), compared with main's as the bans'
-  ledgers are, which only falls; a ledger worked down to nothing keeps its root part, `{}`, so main holds it at
-  nothing and a later change's new ledger part is refused. When they were written, provenance held 1,174 places in
-  573 files and paths 1,311 in 573. The pointer and hazard laws have no ledger: they never held a place, and a
-  ledger file written for them is not read, so any place fails them. A reading of 30 hits of each found one false
-  positive among the provenance hits (a test's fixed instant written as a date) and none among the paths. What they do not see: a person named
-  other than Benjamin, a goal's one-word name without the word goal, a date written another way than `YYYY-MM-DD`, and
-  a path with no slash (`kit.ts`).
+  None of the four comment laws keeps a ledger anymore. When they were written, provenance held 1,174 places in 573
+  files and paths 1,311 in 573; both were worked down to zero and their ledgers deleted, while pointers and hazards
+  never held a place. A ledger file written for any of the four is not read, so any place fails them. A reading of 30
+  hits of each found one false positive among the provenance hits (a test's fixed instant written as a date) and none
+  among the paths. What they do not see: a person named other than Benjamin, a goal's one-word name without the word
+  goal, a date written another way than `YYYY-MM-DD`, and a path with no slash (`kit.ts`).
 - **Conditions are booleans**: `if (name !== "")`, `if (count > 0)`, `if (O.isSome(row))`. Not
   `if (name)` or `if (row)`: a count of 0 is false.
 - **Documentation blocks** are read from the extractor's package models. Every export record, including a named

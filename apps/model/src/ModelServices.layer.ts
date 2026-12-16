@@ -20,10 +20,12 @@ import type { AuditTrailStoreShape } from "@inventory/access-domain/Activity/Aud
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import type { MemberRowStoreShape } from "@inventory/access-domain/People/MemberRowStore.port"
 import { MemberRowStore } from "@inventory/access-domain/People/MemberRowStore.port"
+import { OrganizationMirror } from "@inventory/access-domain/People/OrganizationMirror.port"
 import type { PeopleListShape } from "@inventory/access-domain/People/PeopleList.port"
 import { PeopleList } from "@inventory/access-domain/People/PeopleList.port"
 import { trialDirectory } from "@inventory/access-host/DirectoryHandoff"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
+import { OrganizationMirrorBetterAuth } from "@inventory/access-host/OrganizationMirrorBetterAuth"
 import { trialBrowserDatabaseLayer, trialConnection } from "@inventory/access-host/TrialPostgres"
 import { ItemsBeforeTheModelD1 } from "@inventory/catalog-host/ItemsBeforeTheModelD1"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -80,10 +82,16 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
           )
           // The access model's stores name people through the Better Auth each lookup was built on.
           const primaryAccess = yield* Layer.build(
-            AccessStoresD1.pipe(Layer.provide(Layer.succeedContext(primaryContext)))
+            AccessStoresD1.pipe(
+              Layer.provide(OrganizationMirror.none),
+              Layer.provide(Layer.succeedContext(primaryContext))
+            )
           )
           const integratedAccess = yield* Layer.build(
-            AccessStoresD1.pipe(Layer.provide(Layer.succeedContext(integratedContext)))
+            AccessStoresD1.pipe(
+              Layer.provide(OrganizationMirrorBetterAuth),
+              Layer.provide(Layer.succeedContext(integratedContext))
+            )
           )
           const primary = Context.merge(primaryContext, primaryAccess)
           const integrated = Context.merge(integratedContext, integratedAccess)
@@ -93,6 +101,9 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
           )
           const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")((member) =>
             Context.get(current(), SessionLookup).memberNow(member)
+          )
+          const operatorOf: SessionLookupShape["operatorOf"] = Effect.fn("SessionLookup.operatorOf")((headers) =>
+            Context.get(current(), SessionLookup).operatorOf(headers)
           )
           const write: MemberRowStoreShape["write"] = Effect.fn("MemberRowStore.write")((change) =>
             Context.get(current(), MemberRowStore).write(change)
@@ -106,7 +117,7 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
           const count: AuditTrailStoreShape["count"] = Effect.fn("AuditTrailStore.count")((organization) =>
             Context.get(current(), AuditTrailStore).count(organization)
           )
-          return Context.make(SessionLookup, SessionLookup.of({ verdictOf, memberNow })).pipe(
+          return Context.make(SessionLookup, SessionLookup.of({ verdictOf, memberNow, operatorOf })).pipe(
             Context.add(MemberRowStore, MemberRowStore.of({ write })),
             Context.add(PeopleList, PeopleList.of({ list })),
             Context.add(AuditTrailStore, AuditTrailStore.of({ recent, count }))

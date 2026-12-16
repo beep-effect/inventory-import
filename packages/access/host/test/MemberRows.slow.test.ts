@@ -20,9 +20,15 @@ import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
+
 import { MemberRowStore } from "@inventory/access-domain/People/MemberRowStore.port"
+import { OrganizationMirror } from "@inventory/access-domain/People/OrganizationMirror.port"
 import { MemberRowWrite } from "@inventory/access-domain/People/values/MemberRowWrite.value"
 import { MemberRowStoreD1 } from "@inventory/access-host/MemberRowStoreD1"
+import { OrganizationMirrorBetterAuth } from "@inventory/access-host/OrganizationMirrorBetterAuth"
 import { WritePlace } from "@inventory/kernel/EventPlace"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import type { Role } from "@inventory/kernel/Role"
@@ -31,6 +37,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { database, signInLayer, testConfig } from "./support/seededD1.ts"
 
 const store = MemberRowStoreD1.pipe(
+  Layer.provide(OrganizationMirror.none),
   Layer.provideMerge(signInLayer),
   Layer.provideMerge(database),
   Layer.provide(testConfig)
@@ -456,3 +463,47 @@ layer(store, { buildPerTest: true })("MemberRows on D1", (it) => {
     })
   )
 })
+
+layer(OrganizationMirrorBetterAuth.pipe(Layer.provideMerge(BetterAuthTest.signedOut)))(
+  "the organization mirror on Better Auth's adapter",
+  (it) => {
+    it.effect(
+      "creates the auth organization once and writes no membership",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        BetterAuthError | StorageUnavailable,
+        BetterAuth | OrganizationMirror
+      > {
+        const mirror = yield* OrganizationMirror
+        const { adapter } = yield* BetterAuth
+        const founding = MemberRowWrite.cases.Founded.make({
+          organizationId: OrganizationId.make("org_mirrored"),
+          place: WritePlace.make({ stream: "Organization/org_mirrored", seq: 1 }),
+          at,
+          name: "Mirrored Goods",
+          founder: dana,
+          account: UserId.make("usr_dana")
+        })
+        yield* mirror.founded(founding)
+        yield* mirror.founded(founding)
+        const organizations = yield* adapter.findMany({
+          model: "organization",
+          where: [{ field: "id", value: founding.organizationId }]
+        })
+        expect(organizations).toEqual([
+          expect.objectContaining({
+            id: "org_mirrored",
+            name: "Mirrored Goods",
+            slug: "org_mirrored",
+            createdAt: DateTime.toDateUtc(at)
+          })
+        ])
+        const members = yield* adapter.count({
+          model: "member",
+          where: [{ field: "organizationId", value: founding.organizationId }]
+        })
+        expect(members).toBe(0)
+      })
+    )
+  }
+)

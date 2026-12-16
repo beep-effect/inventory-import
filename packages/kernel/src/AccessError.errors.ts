@@ -17,7 +17,7 @@ import { modelEntry } from "@beep/locale/Entry"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
-import { Role } from "./Role.schema.ts"
+import { Role, roleWithArticle } from "./Role.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -41,7 +41,9 @@ export const AccessReason = S.TaggedUnion({
   AgentRole: { agent: S.String, maxRole: Role, required: Role },
   NeedsEditor: { organization: S.String },
   FinishUpload: { organization: S.String },
-  OperatorMembership: { organization: S.String }
+  OperatorMembership: { organization: S.String },
+  RoleNow: { held: Role, organization: S.String },
+  LeftNow: { organization: S.String }
 }).pipe(
   $I.annotate("AccessReason", { description: "The access decision explained to the person making the request" }),
   withStatics((schema) => ({
@@ -78,6 +80,8 @@ export declare namespace AccessReason {
     | { readonly _tag: "NeedsEditor"; readonly organization: string }
     | { readonly _tag: "FinishUpload"; readonly organization: string }
     | { readonly _tag: "OperatorMembership"; readonly organization: string }
+    | { readonly _tag: "RoleNow"; readonly held: Role.Encoded; readonly organization: string }
+    | { readonly _tag: "LeftNow"; readonly organization: string }
 }
 /**
  * Messages explaining why a request needs a different sign-in or organization.
@@ -100,7 +104,9 @@ export const accessReasons = {
     NeedsEditor: "Your role does not allow this in {$organization}. This needs the editor role: ask an admin there.",
     FinishUpload: "Finishing an upload in {$organization} needs the editor role: ask an admin there.",
     OperatorMembership:
-      "An operator cannot change memberships in {$organization}. Ask another admin of {$organization} to make the change."
+      "An operator cannot change memberships in {$organization}. Ask another admin of {$organization} to make the change.",
+    RoleNow: "You are now {$held} in {$organization}. This needs the admin role: ask an admin there.",
+    LeftNow: "You are no longer a member of {$organization}, so this was not done."
   },
   es: {
     SignIn: modelEntry({
@@ -188,7 +194,10 @@ export const accessReasons = {
       reviewed: false
     })
   },
-  "es-MX": {}
+  "es-MX": {},
+  parameters: {
+    held: ({ value }) => roleWithArticle(value)
+  }
 } satisfies Book<typeof AccessReason>
 /**
  * Write the access refusal in the app's own words.
@@ -318,7 +327,9 @@ export class Forbidden extends S.TaggedError<Forbidden, { readonly brand: unique
       AccessReason.cases.AgentRole,
       AccessReason.cases.NeedsEditor,
       AccessReason.cases.FinishUpload,
-      AccessReason.cases.OperatorMembership
+      AccessReason.cases.OperatorMembership,
+      AccessReason.cases.RoleNow,
+      AccessReason.cases.LeftNow
     ]),
     required: Role.pipe(S.annotateKey({ description: "The lowest role that may do this." }))
   },
@@ -349,7 +360,16 @@ export declare namespace Forbidden {
     readonly _tag: "Forbidden"
     readonly detail: Extract<
       AccessReason.Encoded,
-      { readonly _tag: "MemberRole" | "AgentRole" | "NeedsEditor" | "FinishUpload" | "OperatorMembership" }
+      {
+        readonly _tag:
+          | "MemberRole"
+          | "AgentRole"
+          | "NeedsEditor"
+          | "FinishUpload"
+          | "OperatorMembership"
+          | "RoleNow"
+          | "LeftNow"
+      }
     >
     readonly required: Role.Encoded
   }
