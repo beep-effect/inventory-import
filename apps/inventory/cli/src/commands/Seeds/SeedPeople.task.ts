@@ -135,8 +135,36 @@ const storedMember = (input: {
     A.findFirst((member) => member.memberId === input.memberId)
   )
 
-/** How often the founding route is asked while a deployment made moments ago does not answer it yet. */
+/** How often a route is asked while a deployment made moments ago does not answer it yet. */
 const foundingAsks = 30
+
+/** The routes a site made moments ago answers once it is up: the sign-in's, then the model's founding route. */
+const readyRoutes = [
+  { path: "/api/auth/ok", ready: (status: number) => status === 200 },
+  { path: "/api/model/access/admin", ready: (status: number) => status !== 404 }
+] as const
+
+/**
+ * Wait for a site made in the same job to answer before signing in: its Workers can answer "not found" for a few
+ * seconds after the deploy. Each route is asked every two seconds, thirty times at most.
+ */
+const awaitSite = Effect.fnUntraced(function* (
+  connection: SiteConnection
+): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
+  for (const route of readyRoutes) {
+    for (let remaining = foundingAsks - 1; ; remaining -= 1) {
+      const response = yield* exchange({
+        ...connection,
+        what: `Reaching ${route.path}`,
+        method: "GET",
+        path: route.path
+      })
+      if (route.ready(response.status)) break
+      if (remaining === 0) return yield* failed(`The site did not answer ${route.path} (HTTP ${response.status}).`)
+      yield* Effect.sleep("2 seconds")
+    }
+  }
+})
 
 /**
  * Ask the founding route, again every two seconds while it answers "not found": the model Worker of a preview made
@@ -441,6 +469,7 @@ const seedAtSite = Effect.fnUntraced(function* (input: {
     })
   )
   const connection = { origin: input.site.origin, headers }
+  yield* awaitSite(connection)
   const cookies = yield* signInWithPassword({
     ...connection,
     email: Redacted.value(input.operator.email),
