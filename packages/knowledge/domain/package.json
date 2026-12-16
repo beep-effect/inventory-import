@@ -25,9 +25,11 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/jsonc": "workspace:*",
     "@beep/schema": "workspace:*",
     "@inventory/kernel": "workspace:*",
     "@inventory/knowledge-contract": "workspace:*",
+    "@noble/hashes": "catalog:",
     "effect": "catalog:"
   },
   "devDependencies": {
