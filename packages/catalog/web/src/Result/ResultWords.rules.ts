@@ -38,3 +38,16 @@ export const writingLine = (confirmed: { readonly importedBy: string; readonly i
  */
 export const writingSentence = (fileName: string): string =>
   `The items from ${fileName} are being written. The counts show here once every one is stored. Nothing is lost if you leave this page.`
+
+/**
+ * Explain the refusal without exposing server details or blaming a saved item for a network problem.
+ *
+ * @category formatting
+ */
+export const purchasingProblem = (status: number): string => {
+  if (status === 401) return "Sign in again, then open Purchasing from this import."
+  if (status === 403) return "Open the sample in a workspace where you can edit items."
+  if (status === 409) return "Refresh the result and check that the three sample items are unchanged."
+  if (status === 429) return "Too many attempts. Wait a minute before opening Purchasing again."
+  return "Purchasing could not open. Try again in a minute."
+}

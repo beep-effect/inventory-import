@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6365dc4bd4768e6eebbbfa74a81ac7077bbde1d99183b095f84f105c769280d6",
+  "review_key": "similar-code:review:v1:0f44c958f9af4b89370b021cc1dcd1891c4b3260b9232baa6812c744be6d708d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sessionOf validates the incoming Cookie header, rejects duplicate selections and identifies the active exercise before a member lookup. purchasingResponse calls sessionOf for that decision and rewrites only guest Set-Cookie headers issued by the service, preserving their attributes. The request guard runs before a response exists and the response writer must leave a confirmed import's credential untouched."
+}
