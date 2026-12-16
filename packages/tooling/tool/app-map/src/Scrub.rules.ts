@@ -12,6 +12,8 @@ import * as Str from "effect/String"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
 
+import * as Utf8 from "@beep/text/Utf8"
+
 import { ScrubHit } from "./Scrub.schema.ts"
 
 const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
@@ -65,7 +67,7 @@ export const valueCheck = (secrets: ReadonlyArray<string>) => {
   return ({ file, text }: { readonly file: string; readonly text: string }): ScrubHit | undefined => {
     for (const { pattern, sha256 } of patterns) {
       const hit = pattern.exec(text)
-      if (hit !== null) return ScrubHit.make({ file, offset: Buffer.byteLength(Str.slice(text, 0, hit.index)), sha256 })
+      if (hit !== null) return ScrubHit.make({ file, offset: Utf8.byteLength(Str.slice(text, 0, hit.index)), sha256 })
     }
     return undefined
   }

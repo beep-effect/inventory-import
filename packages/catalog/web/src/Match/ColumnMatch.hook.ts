@@ -23,7 +23,7 @@ import { toastCause } from "@inventory/client/Toast.browser"
 
 import { catalogRuntime } from "../Catalog.runtime.ts"
 import { importRefusalFor } from "../Import/ImportWords.rules.ts"
-import { importMatching, sendColumnMatchOf } from "../Import/Imports.atoms.ts"
+import { importMatching, matchPendingOf, sendColumnMatchOf } from "../Import/Imports.atoms.ts"
 import { modelColumnPick } from "./ColumnMatch.rules.ts"
 
 /**
@@ -34,7 +34,7 @@ import { modelColumnPick } from "./ColumnMatch.rules.ts"
 export function useColumnMatch({ id, table }: { readonly id: ImportId; readonly table: StagedTable }) {
   const write = sendColumnMatchOf(id)
   const sending = useAtomValue(write).waiting
-  const pending = useAtomValue(importMatching.pending(id))
+  const pending = useAtomValue(matchPendingOf(id))
   const live = useAtomValue(importMatching.shown(id))
   const registry = useAtomValue(registryOf)
   const showFailure = (cause: Parameters<typeof toastCause>[0]) => {

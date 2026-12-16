@@ -41,12 +41,12 @@ import type { Recorded } from "./support/spans.ts"
 import { personalAttributes, seenOf, spanFixture } from "./support/spans.ts"
 import { saidPerCall } from "./support/throughBinding.ts"
 
-/** A call taken: the receipt `TakeCall` answers with, which the viewer's refused check turns into a failure. */
+/** A call taken: the receipt `TakeCall` answers with, which the viewer's refused suggestions' call makes a failure. */
 type Taken = Effect.Success<ReturnType<Domain.Api.ClientOf<typeof UsageServerApi>["TakeCall"]>>
 
 type ImportStatusReadError = Domain.Api.ReadError<(typeof ImportStatus)["definition"]>
 
-/** What recording the calls can fail with: sign-in, a take refused or timed out, a read refused, or a check taken. */
+/** What recording the calls can fail with: sign-in, a take refused or timed out, a read refused, or a call taken. */
 type RecordError =
   | CommandIdReused
   | Domain.ConsistencyTimeout
@@ -99,8 +99,8 @@ const recordInto = (spans: Array<Tracer.NativeSpan>) =>
   })
 
 /**
- * One editor's call taken and read, and one viewer's check refused, through the Worker's own `fetch`, every span
- * recorded; with the library's counts of accepted and refused `TakeCall` before and after.
+ * One editor's call taken and read, and one viewer's suggestions' call refused, through the Worker's own `fetch`,
+ * every span recorded; with the library's counts of accepted and refused `TakeCall` before and after.
  */
 const recorded = Effect.fnUntraced(
   function* (): Effect.fn.Return<Recorded, RecordError> {
@@ -130,7 +130,7 @@ const recorded = Effect.fnUntraced(
       )
       yield* member.AllowanceToday.get(dana.organizationId, { ...asEditor, atLeast: [taken] })
       const refused = yield* server
-        .TakeCall(TakeCall.make({ organizationId: vic.organizationId, purpose: "Check" }), {
+        .TakeCall(TakeCall.make({ organizationId: vic.organizationId, purpose: "Suggest" }), {
           headers: { cookie: viewer.cookie }
         })
         .pipe(Effect.flip)

@@ -11,6 +11,7 @@
  */
 
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -30,6 +31,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Reactivity from "effect/reactivity/Reactivity"
 
 import { pageRuntime } from "@beep/browser/PageRuntime"
+import * as Utf8 from "@beep/text/Utf8"
 
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { MemberKey } from "@inventory/kernel/Member"
@@ -256,7 +258,7 @@ export const outlivesThePage = <A, E, R>(
  * The most a body kept past the page may weigh, in bytes. The browser allows 64 KiB for all of a page's kept requests
  * in flight together and refuses one over it outright, so half is used, and the rest left for another press still out.
  */
-const keptBodyBytes = 32 * 1024
+const keptBodyLimit = ByteSize.kibibytes(32)
 
 /**
  * Whether a write's body, as the JSON text that goes on the wire, is small enough to send with `outlivesThePage`. A write whose body
@@ -265,7 +267,7 @@ const keptBodyBytes = 32 * 1024
  *
  * @category predicates
  */
-export const fitsPastThePage = (wire: string): boolean => new TextEncoder().encode(wire).byteLength <= keptBodyBytes
+export const fitsPastThePage = (wire: string): boolean => ByteSize.isLessThanOrEqualTo(Utf8.size(wire), keptBodyLimit)
 
 /**
  * One member's read: the request (`asked`), what a screen gave it (`beside`), the two as one answer (`held`, which is

@@ -8,6 +8,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -17,9 +18,11 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import {
+  LedgerWritten,
   commentPathsSpec,
   decisionPointers,
   decisionPointersSentence,
+  firstLedger,
   hazardsSentence,
   hazardsSpec,
   provenance,
@@ -28,11 +31,11 @@ import {
 } from "../src/commands/Laws/Comments.check.ts"
 import { GovernsLine, governsLines } from "../src/commands/Laws/Comments.schema.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
-import { writeLedger } from "../src/commands/Laws/internal/ledger.ts"
+import { readLedger, writeLedger } from "../src/commands/Laws/internal/ledger.ts"
 import type { ListedSpec } from "../src/commands/Laws/internal/listed.ts"
 import { listedLaw, listedLawOf, listedSentence, readListed } from "../src/commands/Laws/internal/listed.ts"
 import type { Tree } from "./support/tree.ts"
-import { inTree, json, onMain, printed } from "./support/tree.ts"
+import { inGitTree, inTree, json, onMain, printed } from "./support/tree.ts"
 
 /** The lines of `source` that `spec` refuses, read as a source file of a package. */
 const lines =
@@ -398,6 +401,30 @@ describe("a comment law's ledger", () => {
         expect.stringContaining("err: hazards:check FAIL"),
         `err: packages/x/src/a.ts:1  ${hazardsSpec.instead}`
       ])
+    })
+  )
+
+  it.effect(
+    "the first ledger counts files with findings separately from the total places and retains their paths",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const clean = { "src/clean.ts": provenanceClean }
+      const target = { check: withGoals.check, ledger: "ledgers/provenance.json" }
+      const empty = yield* inGitTree(clean, firstLedger(withGoals))
+      expect(empty).toEqual(LedgerWritten.cases.Wrote.make({ ...target, files: 0, places: 0 }))
+      const populated = yield* inGitTree(
+        {
+          ...clean,
+          "src/a.ts": "// As ui-grammar asked.\n// Benjamin's case.\nexport const a = 1\n",
+          "src/b.ts": "// Built in step 4 of the plan.\nexport const b = 1\n"
+        },
+        Effect.gen(function* () {
+          const report = yield* firstLedger(withGoals)
+          const content = yield* readLedger(target.ledger)
+          return { report, content }
+        })
+      )
+      expect(populated.report).toEqual(LedgerWritten.cases.Wrote.make({ ...target, files: 2, places: 3 }))
+      assertSuccess(populated.content, { "src/a.ts": 2, "src/b.ts": 1 })
     })
   )
 

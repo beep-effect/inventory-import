@@ -20,6 +20,7 @@
     "./SourceTextIdentity": "./src/SourceTextIdentity.ts",
     "./TextAnchor": "./src/TextAnchor.ts",
     "./TextNormalization": "./src/TextNormalization.ts",
+    "./Utf8": "./src/Utf8.ts",
     "./VerifiedTextAnchor": "./src/VerifiedTextAnchor.ts",
     "./package.json": "./package.json"
   },

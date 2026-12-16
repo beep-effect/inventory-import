@@ -16,6 +16,7 @@
  */
 
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as Config from "effect/Config"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
@@ -35,6 +36,7 @@ import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 import { FileType } from "@beep/schema/FileType"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
+import * as Utf8 from "@beep/text/Utf8"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -105,10 +107,7 @@ const dumpPreamble = "PRAGMA defer_foreign_keys=TRUE;"
  */
 export const longestStatement = 100_000
 
-const utf8 = new TextEncoder()
-
-/** A SQL statement's length as D1 counts it, in UTF-8 bytes. */
-const bytesOf = (line: string): number => utf8.encode(line).length
+const statementLimit = ByteSize.bytes(longestStatement)
 
 /** A name SQLite and wrangler take without quoting: a database's or a table's. */
 const PlainName = S.String.check(S.isPattern(/^[A-Za-z_][-_A-Za-z0-9]*$/)).pipe(
@@ -360,7 +359,7 @@ const inspectDump = (allowsTable: (table: string) => boolean) => {
     )
     if (O.isNone(table) || !O.isSome(Str.match(insertEnd)(statement))) return false
     rowCount++
-    if (bytesOf(withoutIndent) > longestStatement) {
+    if (ByteSize.isGreaterThan(Utf8.size(withoutIndent), statementLimit)) {
       const count = O.getOrElse(R.get(overLimit, table.value), () => 0)
       overLimit = { ...overLimit, [table.value]: count + 1 }
     }

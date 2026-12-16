@@ -344,7 +344,7 @@ const pastSentences: ReadonlyArray<readonly [label: string, after: ReadonlyArray
   ["Dimensions has the unit", [", not cm or in."]]
 ]
 
-const literally = (text: string): string => Str.replaceAll(".", "\\.")(text)
+const literally: (text: string) => string = Str.replaceAll(".", "\\.")
 // A reason whose every quote opens a cell after a past label or closes it before the words that label took: read so,
 // no cell holds a quote, and the cells are exactly what stands between a quote and the next. Anchored at the start,
 // and a cell or the text between two cells cannot hold a quote, so it is read once, in linear time.

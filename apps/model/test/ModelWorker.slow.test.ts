@@ -128,7 +128,7 @@ describe("the model's Worker", () => {
     )
 
     it.effect(
-      "acts as the viewer whose cookie the call carries: the assistant's call is taken, a check's is refused NotPermitted",
+      "acts as the viewer whose cookie the call carries: the assistant's call is taken, the suggestions' call is refused NotPermitted",
       Effect.fnUntraced(
         function* (): Effect.fn.Return<
           void,
@@ -147,15 +147,15 @@ describe("the model's Worker", () => {
           const member = yield* UsageMemberApi.clientHttp(at(`${usageMember}/${vic.memberId}`)).pipe(
             Effect.provideService(HttpClient.HttpClient, client)
           )
-          const check = yield* server
-            .TakeCall(TakeCall.make({ organizationId: vic.organizationId, purpose: "Check" }), withCookie)
+          const suggest = yield* server
+            .TakeCall(TakeCall.make({ organizationId: vic.organizationId, purpose: "Suggest" }), withCookie)
             .pipe(Effect.result)
-          assertFailure(check, NotPermitted.make({ required: "editor" }))
+          assertFailure(suggest, NotPermitted.make({ required: "editor" }))
           const taken = yield* server.TakeCall(
             TakeCall.make({ organizationId: vic.organizationId, purpose: "View" }),
             withCookie
           )
-          // Only the assistant's call is counted: the refused check took nothing.
+          // Only the assistant's call is counted: the refused suggestions' call took nothing.
           const read = yield* member.AllowanceToday.get(vic.organizationId, { ...withCookie, atLeast: [taken] })
           expect(read).toMatchObject({ taken: 1 })
         },

@@ -70,6 +70,24 @@ describe("field-tier projector", () => {
     assert.strictEqual(estimateJsonSize(value), bytes)
   })
 
+  it("keeps a multibyte projection inline at its exact JSON budget", () => {
+    const value = { documentId: "é", title: "😀" }
+    const bytes = new TextEncoder().encode('{"documentId":"é","title":"😀"}').byteLength
+
+    const atLimit = projectWithinBudget(value, { tiers: documentTiers, budgetBytes: bytes, mintFetchableHandle })
+    const oneOver = projectWithinBudget(value, { tiers: documentTiers, budgetBytes: bytes - 1, mintFetchableHandle })
+
+    assert.isTrue(FieldProjectionOutcome.guards.Inline(atLimit))
+    FieldProjectionOutcome.match(oneOver, {
+      Inline: () => assert.fail("expected a fetchable handle"),
+      Fetchable: ({ handle }) => assert.strictEqual(handle.sizeBytes, bytes)
+    })
+  })
+
+  it("reports an unencodable JSON value as infinite", () => {
+    assert.strictEqual(estimateJsonSize(1n), Number.POSITIVE_INFINITY)
+  })
+
   it("names minimal/balanced/complete as actual Schema.Struct variants", () => {
     assert.deepStrictEqual(sortedKeys(documentTiers.minimal.fields), ["documentId", "title"])
     assert.isTrue(S.isSchema(documentTiers.minimal))

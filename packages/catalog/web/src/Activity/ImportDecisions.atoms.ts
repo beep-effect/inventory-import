@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -33,7 +34,7 @@ const importDecisionAnswer = answerOf(importDecisions)
  * @category constants
  */
 export const importDecisionRows = Atom.map(importDecisionAnswer, (answer) =>
-  O.match(answer, { onNone: A.empty, onSome: (answer) => answer })
+  O.match(answer, { onNone: A.empty, onSome: identity })
 )
 /**
  * The decisions' columns as the list follows them.

@@ -29,6 +29,7 @@
     "@beep/file-processing": "workspace:*",
     "@beep/identity": "workspace:*",
     "@beep/schema": "workspace:*",
+    "@beep/text": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

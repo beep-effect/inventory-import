@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ef21bf80e14247ec908c39ce63ef7e71c12fa7fa5af8311aaf75a04e8ac002e6",
+  "review_key": "similar-code:review:v1:ea69131406710ecbd6941c575272e7797bdbf41d9e14147e0f47cdea84972a8c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fixIdentity parses a source file and dispatches the composer path to fixComposerFile. That helper receives the parsed tree, changes only the package literal and declines any edit that fails composer validation. Ordinary source files require the separate binding and annotation rewrites in fixIdentity."
+}

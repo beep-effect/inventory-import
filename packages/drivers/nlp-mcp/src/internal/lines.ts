@@ -1,6 +1,5 @@
 /**
- * Pure helpers the streaming modules share: a line with its ends trimmed, a text's size in UTF-8 bytes and a random
- * sample kept in its original order. None of them reads a file.
+ * Pure helpers the streaming modules share for whitespace and for sampling items in their original order.
  *
  * @packageDocumentation
  */
@@ -27,13 +26,6 @@ export const trimEnds: (self: string) => string = Str.replace(/^\s+|\s+$/g, "")
  * @category combinators
  */
 export const collapseWhitespace: (self: string) => string = Str.replace(/\s+/g, " ")
-
-/**
- * The size of a text in UTF-8 bytes.
- *
- * @category getters
- */
-export const utf8ByteLength = (value: string): number => new TextEncoder().encode(value).length
 
 /**
  * Up to `size` of the items, chosen at random with the Effect `Random` service and kept in their original order;

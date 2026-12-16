@@ -88,7 +88,7 @@ const FooterTwin = S.String.pipe(
  */
 export const normalised = (body: string): string => Str.replace(/\r\n?/g, "\n")(body)
 
-const entities: Readonly<Record<string, string>> = {
+const entities: R.ReadonlyRecord<string, string> = {
   "&": "&amp;",
   "<": "&lt;",
   ">": "&gt;",
@@ -109,7 +109,7 @@ const entities: Readonly<Record<string, string>> = {
 
 /** Each character `table` names replaced by its entity, the rest kept. */
 const escapedWith =
-  (table: Readonly<Record<string, string>>) =>
+  (table: R.ReadonlyRecord<string, string>) =>
   (text: string): string =>
     A.join(
       A.map(A.fromIterable(text), (character) => O.getOrElse(R.get(table, character), () => character)),
@@ -130,7 +130,7 @@ const code = (text: string): string =>
     ? `<code>${escapedWith(R.filter(entities, (_, key) => Str.includes(key)("&<>\"'`")))(text)}</code>`
     : `\`${text}\``
 
-const entrypoints: Readonly<Record<string, string>> = {
+const entrypoints: R.ReadonlyRecord<string, string> = {
   "t3-code": "t3",
   "claude-desktop": "desktop",
   "claude-vscode": "vscode",

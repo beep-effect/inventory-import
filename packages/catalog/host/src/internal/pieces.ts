@@ -8,41 +8,27 @@
  */
 
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import * as Utf8 from "@beep/text/Utf8"
+
 /**
- * The most bytes of UTF-8 D1 holds in one value (its limit on a string), as `utf8Bytes` counts them.
+ * The most bytes of UTF-8 D1 holds in one value (its limit on a string), counted on the bound text.
  *
  * @category constants
  */
-export const valueBytes = 2_000_000
+export const valueBytes = ByteSize.megabytes(2)
 
 /**
  * The most bytes a piece of several values has: half of what D1 takes in one. A value longer on its own goes alone.
  *
  * @category constants
  */
-export const pieceBytes = valueBytes / 2
-
-const encoder = new TextEncoder()
-
-/**
- * How many bytes of UTF-8 a text is, as D1 counts it.
- *
- * **Example** (How many bytes of UTF-8 a text is, as D1 counts it)
- *
- * ```ts
- * import { utf8Bytes } from "./pieces.ts"
- *
- * utf8Bytes("ø 3 mm, 5 €") // => 14
- * ```
- *
- * @category getters
- */
-export const utf8Bytes = (text: string): number => encoder.encode(text).length
+const pieceBytes = ByteSize.megabytes(1)
 
 /**
  * A piece of a list as one bound value: a JSON array of one value or more, each encoded by `of`. A statement's request
@@ -83,7 +69,8 @@ export interface PieceCut<Value, Wire> {
 export type Pieces<Value> = ReadonlyArray<A.NonEmptyReadonlyArray<Value>>
 
 // The brackets of an empty piece; each value adds its bytes, and a comma before it when it is not the first.
-const emptyWeight = 2
+const brackets = Utf8.size("[]")
+const comma = Utf8.size(",")
 
 /**
  * Cuts a list into the pieces it travels in, in order: at most `most` values and `pieceBytes` bytes of JSON each (a
@@ -133,27 +120,19 @@ export const jsonPieces: {
     cut: PieceCut<Value, Wire>
   ): Effect.Effect<Pieces<Value>, S.SchemaError> =>
     Effect.map(S.encodeEffect(cut.of.pipe(S.fromJsonString, S.Array))(values), (texts) => {
-      const length = Math.min(values.length, texts.length)
-      // Carry the first value of the next piece so its encoded bytes are measured only once.
-      return A.unfold({ start: 0, firstBytes: O.none<number>() }, ({ start, firstBytes }) => {
-        if (start >= length) return O.none()
-        let weight = emptyWeight + (O.isSome(firstBytes) ? firstBytes.value : utf8Bytes(A.getUnsafe(texts, start)))
+      const sizes = A.map(texts, Utf8.size)
+      return A.unfold(0, (start) => {
+        if (start >= sizes.length) return O.none()
+        let weight = ByteSize.sum(brackets, A.getUnsafe(sizes, start))
         let end = start + 1
-        for (; end < length; end += 1) {
+        while (end < sizes.length) {
           if (end - start >= cut.most) break
-          const bytes = utf8Bytes(A.getUnsafe(texts, end))
-          if (weight + 1 + bytes > pieceBytes) {
-            return O.some([
-              A.makeBy(end - start, (index) => A.getUnsafe(values, start + index)),
-              { start: end, firstBytes: O.some(bytes) }
-            ])
-          }
-          weight += 1 + bytes
+          const next = ByteSize.sum(weight, ByteSize.sum(comma, A.getUnsafe(sizes, end)))
+          if (ByteSize.isGreaterThan(next, pieceBytes)) break
+          weight = next
+          end += 1
         }
-        return O.some([
-          A.makeBy(end - start, (index) => A.getUnsafe(values, start + index)),
-          { start: end, firstBytes: O.none() }
-        ])
+        return O.some([A.makeBy(end - start, (index) => A.getUnsafe(values, start + index)), end])
       })
     })
 )
