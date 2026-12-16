@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0dab32b0fe089ed5cc1ee095c13cce4c56f82159d3b2edac47637abce83e2c00",
+  "review_key": "similar-code:review:v1:cf98b9dbcca567be61c9c52be2cf8fe62bd18fa70bf58c5a5872c6bbc13b52b0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "d1Failed turns a StorageUnavailable into the sweep's SweepStepFailed so a step is tried again; recordsDisagree raises a StorageUnavailable for a refusal of the access model. Different packages, messages and error types; they share only the log-then-fail shape."
+}

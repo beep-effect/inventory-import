@@ -24,16 +24,17 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import { UnknownValue } from "@beep/schema/Wire"
 
-import type * as FoundOrganization from "@inventory/access-domain/People/commands/FoundOrganization.command"
+import { OrganizationName } from "@inventory/access-domain/Organization/values/OrganizationName.value"
+import * as FoundOrganization from "@inventory/access-domain/People/commands/FoundOrganization.command"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
-import { UserId } from "@inventory/kernel/Ids"
+import { MemberId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, noVerdict } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { FoundingAccountsShape } from "../../src/server/FoundingAccounts.service.ts"
-import { FoundingAccounts } from "../../src/server/FoundingAccounts.service.ts"
+import { FoundingAccounts, StoredFounding } from "../../src/server/FoundingAccounts.service.ts"
 import { ModelRoute } from "../../src/server/Model.route.ts"
 import type { ModelsShape } from "../../src/server/Models.service.ts"
 import { Models } from "../../src/server/Models.service.ts"
@@ -50,6 +51,17 @@ interface Forwarded {
 const forwarded = MutableRef.make<ReadonlyArray<Forwarded>>([])
 /** The foundings sent to the access model, in order. */
 const foundings = MutableRef.make<ReadonlyArray<FoundOrganization.Command>>([])
+const storedReceipt = MutableRef.make<O.Option<string>>(O.none())
+
+const recordStoredFounding = (commandId: string): Effect.Effect<void, FoundOrganization.AlreadyFounded> =>
+  MutableRef.get(storedReceipt).pipe(
+    O.match({
+      onNone: () => Effect.sync(() => MutableRef.set(storedReceipt, O.some(commandId))).pipe(Effect.asVoid),
+      onSome: (receipt) =>
+        receipt === commandId ? Effect.void : Effect.fail(FoundOrganization.AlreadyFounded.make({}))
+    })
+  )
+
 const loseNextFoundingAnswer = MutableRef.make(false)
 const RecordingModels = Layer.sync(Models, () => {
   const usageServer: ModelsShape["usageServer"] = Effect.die(
@@ -77,9 +89,11 @@ const RecordingModels = Layer.sync(Models, () => {
     Invariant.make({ message: "The route never builds an access client." })
   )
   const found: ModelsShape["found"] = Effect.fn("RecordingModels.found")(function* ({
-    command
-  }): Effect.fn.Return<void, StorageUnavailable> {
+    command,
+    commandId
+  }): Effect.fn.Return<void, StorageUnavailable | FoundOrganization.AlreadyFounded> {
     MutableRef.update(foundings, (all) => [...all, command])
+    if (command.organizationId === "org_prairie") yield* recordStoredFounding(commandId)
     if (MutableRef.getAndSet(loseNextFoundingAnswer, false)) {
       return yield* StorageUnavailable.make({ during: "Write" })
     }
@@ -102,7 +116,18 @@ const OperatorLookup = Layer.sync(SessionLookup, () => {
 
 const KnownFounders = Layer.sync(FoundingAccounts, () => {
   const canFound: FoundingAccountsShape["canFound"] = (id) => Effect.succeed(id === "usr_hal")
-  return FoundingAccounts.of({ canFound })
+  const storedFounding: FoundingAccountsShape["storedFounding"] = (id) => {
+    if (id === "org_unknown") return Effect.succeedNone
+    const empty = id === "org_empty"
+    return Effect.succeedSome(
+      StoredFounding.make({
+        name: OrganizationName.make("Prairie Supply"),
+        memberId: empty ? O.none() : O.some(MemberId.make("mem_earliest")),
+        userId: empty ? O.none() : O.some(UserId.make(id === "org_bad_account" ? "usr_missing" : "usr_hal"))
+      })
+    )
+  }
+  return FoundingAccounts.of({ canFound, storedFounding })
 })
 
 const App = TestFetch.layer(
@@ -332,7 +357,7 @@ layer(App)("the route a page reaches the models by", (it) => {
   )
 
   it.effect(
-    "refuses a founding that names an organization of its own, a stored one included, and sends nothing",
+    "refuses a request mixing new and stored founding fields and sends nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const operator = { [operatorHeader]: "user_operator", "content-type": "application/json" }
       const body = yield* foundingBody({ organizationId: "org_prairie" })
@@ -344,8 +369,71 @@ layer(App)("the route a page reaches the models by", (it) => {
       expect([call.status, call.body, MutableRef.get(foundings)]).toEqual([
         400,
         {
-          reason: "Send only the organization's name, the founder's account id and a UUID idempotency key."
+          reason:
+            "Send a UUID idempotency key with either the stored organization id or the new organization's name and founder's account id."
         },
+        []
+      ])
+    })
+  )
+
+  const foundStored = Effect.fnUntraced(function* ({
+    organizationId,
+    idempotencyKey
+  }: {
+    readonly organizationId: string
+    readonly idempotencyKey: string
+  }): Effect.fn.Return<RouteAnswer, never, TestFetch> {
+    const body = yield* UnknownValue.FromJson.encodeEffect({ organizationId, idempotencyKey }).pipe(Effect.orDie)
+    return yield* sent("/api/model/access/admin", {
+      method: "POST",
+      headers: { ...from("Own"), [operatorHeader]: "user_operator", "content-type": "application/json" },
+      body
+    })
+  })
+
+  it.effect(
+    "founds with the roster's ids and name, replays the same key, and refuses another key",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      MutableRef.set(storedReceipt, O.none())
+      const request = { organizationId: "org_prairie", idempotencyKey: foundingKey }
+      const first = yield* foundStored(request)
+      const [command] = MutableRef.get(foundings)
+      assertDefined(command)
+      expect([first.status, first.body]).toEqual([201, { organizationId: "org_prairie", memberId: "mem_earliest" }])
+      expect([command.organizationId, command.memberId, command.userId, command.name]).toEqual([
+        "org_prairie",
+        "mem_earliest",
+        "usr_hal",
+        "Prairie Supply"
+      ])
+      const receipt = MutableRef.get(storedReceipt)
+      const resent = yield* foundStored(request)
+      expect([resent.status, resent.body, MutableRef.get(storedReceipt)]).toEqual([201, first.body, receipt])
+      const another = yield* foundStored({ ...request, idempotencyKey: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62" })
+      expect(another.status).toBe(409)
+    })
+  )
+
+  it.effect(
+    "refuses a missing organization, a missing eligible admin, and a founder whose account cannot found",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const unknown = yield* foundStored({ organizationId: "org_unknown", idempotencyKey: foundingKey })
+      expect([unknown.status, unknown.body, MutableRef.get(foundings)]).toEqual([
+        404,
+        { reason: "Use the id of an organization stored on this stage." },
+        []
+      ])
+      const empty = yield* foundStored({ organizationId: "org_empty", idempotencyKey: foundingKey })
+      expect([empty.status, empty.body, MutableRef.get(foundings)]).toEqual([
+        400,
+        { reason: "Give an active admin in this organization a linked account, then resend the founding." },
+        []
+      ])
+      const badAccount = yield* foundStored({ organizationId: "org_bad_account", idempotencyKey: foundingKey })
+      expect([badAccount.status, badAccount.body, MutableRef.get(foundings)]).toEqual([
+        400,
+        { reason: "Restore the earliest eligible admin's account on this stage, then resend the founding." },
         []
       ])
     })

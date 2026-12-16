@@ -36,7 +36,7 @@ import { AuthRefusalCode } from "@inventory/access-contract/Session/values/AuthR
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { PeopleList } from "@inventory/access-domain/People/PeopleList.port"
 import type { AddPersonWrite, PeopleStoreShape } from "@inventory/access-domain/People/PeopleStore.port"
-import { PeopleStore, SetRoleWrite, lineFor } from "@inventory/access-domain/People/PeopleStore.port"
+import { AccountMembership, PeopleStore, SetRoleWrite, lineFor } from "@inventory/access-domain/People/PeopleStore.port"
 import { Account } from "@inventory/access-domain/People/values/Account.value"
 import { AddWrite } from "@inventory/access-domain/People/values/AddWrite.value"
 import { RemoveWrite } from "@inventory/access-domain/People/values/RemoveWrite.value"
@@ -300,6 +300,29 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
       }).pipe(Effect.map(O.flatMap((row) => row.userId)), readRefused("People.accountOf"))
     })
 
+    const membershipOfAccount: PeopleStoreShape["membershipOfAccount"] = (scope) =>
+      query((db) =>
+        db
+          .select({ memberId: member.id, role: member.role, removedAt: member.removedAt })
+          .from(member)
+          .where(and(eq(member.organizationId, scope.organization), eq(member.userId, scope.userId)))
+          .limit(1)
+      ).pipe(
+        Effect.map(A.head),
+        Effect.flatMap(
+          O.match({
+            onNone: () => Effect.succeedNone,
+            onSome: ({ memberId, role, removedAt }) =>
+              AccountMembership.decodeUnknownEffect({
+                memberId,
+                role,
+                removed: O.isSome(O.fromNullOr(removedAt))
+              }).pipe(Effect.asSome)
+          })
+        ),
+        readRefused("People.membershipOfAccount")
+      )
+
     // The People page's list is the one `PeopleList` reads, which the access model's `People` query reads too.
     const list: PeopleStoreShape["list"] = Effect.fn("People.list")(function* (
       organization: OrganizationId
@@ -488,6 +511,16 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
       const still = yield* find({ organization: org, member: write.member })
       return O.isSome(still) ? RemoveWrite.cases.LastAdmin.make({}) : RemoveWrite.cases.Missing.make({})
     })
-    return PeopleStore.of({ find, list, accountOf, rowsWritten, accountByEmail, add, setRole, remove })
+    return PeopleStore.of({
+      find,
+      list,
+      accountOf,
+      membershipOfAccount,
+      rowsWritten,
+      accountByEmail,
+      add,
+      setRole,
+      remove
+    })
   })
 ).pipe(Layer.provide(Drizzle.layer), Layer.provide(PeopleListD1))

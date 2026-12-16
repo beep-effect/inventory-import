@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:11723e7f46de97fa4d27c0fff70f87d3a16e02b9cafe5cea611b25a5c6bb26bc",
+  "review_key": "similar-code:review:v1:0684cef467c696cdfc9e909893b846ab07936747e63cbda0ebb71b0990c59c82",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "founding checks the founder's account and sends one FoundOrganization command to the model; forwardAdmin is the HTTP route that judges method, site and operator, decodes the body and calls founding. One calls the other; they share the service options, not the work."
+}

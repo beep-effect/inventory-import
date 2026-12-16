@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a76bab3395b36f0733d68263d28dbedcfdd71d1a2100e8c321c1acbfcf96a90b",
+  "review_key": "similar-code:review:v1:28c52df397dee8c41cacf5d51e66ad329abb28b515d442dbffcad44c27c384a2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "inMemoryAppLimited builds the whole served app (routes, limit, docs, settings, observability) for requests over HTTP; inMemoryHandlers builds only the guarded handlers with their twins merged for a typed HttpApiTest client. They share the in-memory access and models and serve different test surfaces."
+}

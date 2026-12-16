@@ -16,8 +16,10 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type * as Query from "@alchemy.run/domain/Query"
@@ -27,7 +29,7 @@ import { AddPerson, ChangeRole } from "@inventory/access-contract/People/People.
 import { PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
-import { accessMemory } from "@inventory/access-domain/Access.memory"
+import { MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
 import { removedMeanwhile } from "@inventory/access-domain/People/AddPerson.rules"
 import { personNotFoundSentence } from "@inventory/access-domain/People/LastAdmin.rules"
 import {
@@ -39,7 +41,8 @@ import type { MemberCommandsShape } from "@inventory/access-domain/People/Member
 import { MemberCommands } from "@inventory/access-domain/People/MemberCommands.port"
 import { NotPermitted } from "@inventory/access-domain/People/Membership.rejection"
 import { addPerson, changeRole as changeRoleOf, removePerson } from "@inventory/access-domain/People/People.handler"
-import type { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
+import type { PeopleStoreShape } from "@inventory/access-domain/People/PeopleStore.port"
+import { AccountMembership, PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
 import type * as AddMember from "@inventory/access-domain/People/commands/AddMember.command"
 import { AddedUnderAnotherId, MemberIdTaken } from "@inventory/access-domain/People/commands/AddMember.command"
 import type * as RemoveMember from "@inventory/access-domain/People/commands/RemoveMember.command"
@@ -76,6 +79,12 @@ const committed: Query.AtLeastInput = [{ stream: "Member/mem_marcus", version: 3
 const listed = (command: AddMember.Command): Person =>
   Person.make({ memberId: command.memberId, name: sam, email: O.none(), role: command.role, joinedAt: O.none() })
 
+const recordingAdds = (sent: Ref.Ref<ReadonlyArray<AddMember.Command>>) =>
+  model({
+    add: (command) => Ref.update(sent, A.append(command)).pipe(Effect.as(committed)),
+    people: () => Ref.get(sent).pipe(Effect.map(A.map(listed)))
+  })
+
 /** A list that has not caught up within the model's ten seconds. */
 const behind = ConsistencyTimeout.make({ view: "MemberRows", key: "org_prairie", stream: "Member/x", version: 1 })
 
@@ -83,6 +92,20 @@ const behind = ConsistencyTimeout.make({ view: "MemberRows", key: "org_prairie",
 type Needs = MemberDirectory | PeopleStore | SecureRandom.SecureRandom
 
 const addSam = Effect.flatMap(AddPerson.decodeEffect({ email: "sam@example.test", role: "viewer" }), addPerson)
+
+const samRow = MemoryMembership.make({
+  member: Struct.assign(marcus.member, {
+    id: MemberId.make("mem_sam_stored"),
+    name: sam,
+    role: "viewer" as const
+  }),
+  link: MembershipLink.cases.Linked.make({ userId: UserId.make("usr_sam") }),
+  joinedAt: O.none()
+})
+const WithStoredSam = Layer.mergeAll(
+  accessMemory({ ...seed, memberships: [...seed.memberships, samRow] }),
+  SecureRandom.layerWebCrypto
+)
 
 /** The twins with the organization's people rows written by the model's `MemberRows`: a marker stands for it. */
 const RowsWritten = Layer.mergeAll(
@@ -208,6 +231,66 @@ describe("people on the access model", () => {
         const added = yield* addSam.pipe(as(dana), Effect.provideService(MemberCommands, commands))
         assertTrue(Result.isResult(added))
         assertFailure(added, removedMeanwhile(sam))
+      })
+    )
+  })
+
+  layer(WithStoredSam)("an add for a stored account", (it) => {
+    it.effect(
+      "sends the add under the active membership's stored id when the role matches",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Needs> {
+        const sent = yield* Ref.make<ReadonlyArray<AddMember.Command>>([])
+        const commands = recordingAdds(sent)
+        const answer = yield* addSam.pipe(as(dana), Effect.provideService(MemberCommands, commands))
+        const adds = yield* Ref.get(sent)
+        expect(A.map(adds, (command) => command.memberId)).toEqual([samRow.member.id])
+        assertTrue(Result.isResult(answer))
+        assertSuccess(
+          Result.map(answer, (person) => person.memberId),
+          samRow.member.id
+        )
+      })
+    )
+
+    it.effect(
+      "names the active membership's stored role and sends nothing when the role differs",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Needs> {
+        const asked = yield* AddPerson.decodeEffect({ email: "sam@example.test", role: "editor" })
+        const answer = yield* addPerson(asked).pipe(as(dana), Effect.provideService(MemberCommands, model({})))
+        assertTrue(Result.isResult(answer))
+        const problem = yield* Result.match(answer, {
+          onFailure: Effect.succeed,
+          onSuccess: () => unexpected("a successful add")
+        })
+        expect(Redacted.value(problem.problem)).toBe(
+          `Sam Okafor is already in ${dana.member.organizationName} as a viewer.`
+        )
+        expect(problem.todo).toBe("Change their role in the list instead.")
+      })
+    )
+  })
+
+  layer(App)("an add for a removed stored row", (it) => {
+    it.effect(
+      "uses a fresh id even when the removed row still holds the account and the role differs",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Needs> {
+        const membershipOfAccount: PeopleStoreShape["membershipOfAccount"] = () =>
+          Effect.succeedSome(AccountMembership.make({ memberId: samRow.member.id, role: "editor", removed: true }))
+        const sent = yield* Ref.make<ReadonlyArray<AddMember.Command>>([])
+        const commands = recordingAdds(sent)
+        const answer = yield* addSam.pipe(
+          as(dana),
+          Effect.updateService(PeopleStore, (real) => ({ ...real, membershipOfAccount })),
+          Effect.provideService(MemberCommands, commands)
+        )
+        const [command] = yield* Ref.get(sent)
+        assertDefined(command)
+        expect(command.memberId).not.toBe(samRow.member.id)
+        assertTrue(Result.isResult(answer))
+        assertSuccess(
+          Result.map(answer, (person) => person.memberId),
+          command.memberId
+        )
       })
     )
   })
