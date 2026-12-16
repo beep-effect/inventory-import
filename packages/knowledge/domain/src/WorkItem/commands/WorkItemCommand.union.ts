@@ -18,7 +18,7 @@ import * as Submit from "./SubmitProposal.command.ts"
 import * as Withdraw from "./WithdrawPublication.command.ts"
 
 /**
- * The command tag distinguishes a submission from the three signed rulings.
+ * A submission or ruling on a numbered step.
  *
  * @see {@link WorkItemCommand.Encoded} for the requests on the wire.
  * @category models
