@@ -14,7 +14,8 @@ import { englishWorkItemAnswer } from "@inventory/knowledge-contract/WorkItemAns
 import { Correction } from "@inventory/knowledge-contract/values/Correction.value"
 import { WorkItemAnswer } from "@inventory/knowledge-contract/values/WorkItemAnswer.value"
 
-import { type Published, WorkItemState } from "./WorkItem.state.ts"
+import type { Published } from "./WorkItem.state.ts"
+import { WorkItemState } from "./WorkItem.state.ts"
 
 type PublishedVersion = Published["versions"][number]
 
