@@ -16,10 +16,11 @@
  * it). No file of the package is ever written.
  *
  * A run fails (exit 1) when a mutant is held by neither, when all that is known of one is a test out of time, when
- * one is held by less than its first run found (`weaker`), when one does not apply (its old text is not found exactly
- * once after its anchors and before its end; every mutant of the file is applied, the ones the run does not take too,
- * so a sample run fails on one that moved code left behind), when a run gives no result, or when the unchanged copy does not pass
- * (`baseline`), since every mutant would then look held.
+ * one is held by less than its first run found (`weaker`), when the prover gave no answer for a rule that held one
+ * (`undecided`: whether that rule still notices the change is unknown, so it is not said to be weaker), when one does not apply (its old text
+ * is not found exactly once after its anchors and before its end; every mutant of the file is applied, the ones the
+ * run does not take too, so a sample run fails on one that moved code left behind), when a run gives no result, or
+ * when the unchanged copy does not pass (`baseline`), since every mutant would then look held.
  *
  * @packageDocumentation
  */
@@ -827,7 +828,18 @@ const standing =
   /^(?:Violated|Unconfirmed|violated|not proved|proved for short lists only|read wrongly|not read|not decided)\s+/
 const broken = /\bviolated\b/
 const topLine = /^✗ (.+?)(?:: expected .*)?$/
-const subLine = /^\s+✗ (\S+?):? (violated|not proved|unconfirmed|read wrongly|not read|not decided)\b/
+// Every way a rule can fail for a command, and an invariant the starting state breaks ("does not hold on the initial
+// state"): one left out would let a line read as only "not decided" where more is known.
+const subLine =
+  /^\s+✗ (\S+?):? (violated|not proved|proved for short lists only|unconfirmed|read wrongly|not read|not supported|not decided|not hold on the initial state)\b/
+/** The commands a failed rule is still proved for, on one line under it. */
+const provedLine = /^\s+✓ proved for (.+)$/
+/**
+ * A rule's line on which every failing standing is "not decided": alone before or after its name, or one for each
+ * command, after the commands the rule is proved for.
+ */
+const undecidedLine =
+  /^(?:not decided \S+|\S+: not decided|\S+ \((?:proved for \S+(?: and \S+)*, )?\S+ not decided(?:, \S+ not decided)*\))$/
 const timedOut = "timed out"
 /** How a proof test ends: its time limit in milliseconds, alone on a line, then the call closed. */
 const proofLimit = /\n {4}[0-9_]+\n {2}\)\n/g
@@ -862,23 +874,35 @@ const whyProof = (messages: ReadonlyArray<string>) => {
   interface Walk {
     readonly current: O.Option<string>
     readonly under: Chunk.Chunk<string>
+    readonly proved: O.Option<string>
   }
+  const nothingUnder = { under: Chunk.empty<string>(), proved: O.none<string>() }
+  // A rule that is violated says enough by that. One only left undecided says what it is proved for, since the command
+  // that broke it before may be among those.
   const close = (walk: Walk): O.Option<string> =>
-    O.map(walk.current, (rule) => (Chunk.isNonEmpty(walk.under) ? `${rule} (${A.join(walk.under, ", ")})` : rule))
+    O.map(walk.current, (rule) => {
+      const under = A.fromIterable(walk.under)
+      const said = A.every(under, Str.endsWith(" not decided")) ? A.appendAll(A.fromOption(walk.proved), under) : under
+      return A.isReadonlyArrayNonEmpty(under) ? `${rule} (${A.join(said, ", ")})` : rule
+    })
   const [walked, closed] = A.mapAccum(
     lines(text),
-    { current: O.none<string>(), under: Chunk.empty<string>() } satisfies Walk,
+    { current: O.none<string>(), ...nothingUnder } satisfies Walk,
     (walk, line): readonly [Walk, O.Option<string>] => {
       const top = Str.match(topLine)(line)
       if (O.isSome(top)) {
-        return [{ current: A.get(top.value, 1), under: Chunk.empty() }, close(walk)]
+        return [{ current: A.get(top.value, 1), ...nothingUnder }, close(walk)]
       }
       const sub = Str.match(subLine)(line)
       if (O.isSome(sub) && O.isSome(walk.current)) {
         return [{ ...walk, under: Chunk.append(walk.under, `${sub.value[1]} ${sub.value[2]}`) }, O.none()]
       }
+      const proved = O.flatMap(Str.match(provedLine)(line), (match) => A.get(match, 1))
+      if (O.isSome(proved) && O.isSome(walk.current)) {
+        return [{ ...walk, proved: O.some(`proved for ${Str.replaceAll(", ", " and ")(proved.value)}`) }, O.none()]
+      }
       if (O.isSome(walk.current) && !Str.startsWith(" ")(line)) {
-        return [{ current: O.none(), under: Chunk.empty() }, close(walk)]
+        return [{ current: O.none(), ...nothingUnder }, close(walk)]
       }
       return [walk, O.none()]
     }
@@ -1138,7 +1162,31 @@ export const weakerRules: {
 })
 
 /**
+ * Whether all that a trial lacks of the mutant's first run is the prover's answer: at least one rule is no longer
+ * violated, and every line the proof gives of each such rule says "not decided" and nothing else. A rule the proof
+ * does not name, or gives with any other standing beside it, is one something is known of.
+ */
+const leftUndecided: {
+  (trial: Trial): (mutant: Mutant) => boolean
+  (mutant: Mutant, trial: Trial): boolean
+} = dual(2, (mutant: Mutant, trial: Trial): boolean => {
+  const missing = weakerRules(mutant, trial)
+  return (
+    A.isReadonlyArrayNonEmpty(missing) &&
+    A.every(missing, (rule) => {
+      const said = A.filter(Trial.whyOf(trial), (line) => O.contains(ruleName(line), rule))
+      return A.isReadonlyArrayNonEmpty(said) && A.every(said, (line) => undecidedLine.test(line))
+    })
+  )
+})
+
+/**
  * How a mutant's run compares with its first run.
+ *
+ * **Details**
+ *
+ * A mutant its first run found held by rules is `Weaker` when one of them is no longer violated, but `Undecided` when
+ * the prover gave no answer for every one of those: nothing is then known of them. Both fail the run.
  *
  * @category getters
  */
@@ -1191,14 +1239,19 @@ export const verdictOf: {
     ...passThroughTrial,
     Rule: (): Verdict =>
       Holder.match(mutant.expect, {
-        Rule: (): Verdict => (A.isReadonlyArrayEmpty(weakerRules(mutant, trial)) ? "Same" : "Weaker"),
+        Rule: (): Verdict =>
+          A.isReadonlyArrayEmpty(weakerRules(mutant, trial))
+            ? "Same"
+            : leftUndecided(mutant, trial)
+              ? "Undecided"
+              : "Weaker",
         Story: (): Verdict => "Improvement"
       }),
     // The first run had a story only: a story must still fail. The proof's own numbers moving is not the story
     // noticing.
     Proof: (r): Verdict =>
       Holder.match(mutant.expect, {
-        Rule: (): Verdict => "Weaker",
+        Rule: (): Verdict => (leftUndecided(mutant, trial) ? "Undecided" : "Weaker"),
         Story: (): Verdict => (A.isReadonlyArrayNonEmpty(r.stories) ? "Same" : "Weaker")
       }),
     // A story trial has a story failing (its schema holds one at least), and that is what a story kept asks.
@@ -1841,6 +1894,8 @@ export const mutants: {
       const what = FailingVerdict.match(verdict, {
         Neither: () => "held by neither",
         Weaker: () => weaker,
+        Undecided: () =>
+          `not decided, so whether the rule still notices it is unknown: no full answer for ${A.join(gone, ", ")}`,
         TimedOut: () => "only ran out of time: nothing held it",
         NotApplied: () => "does not apply",
         NoResult: () => "no result"

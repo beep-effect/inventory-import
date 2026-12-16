@@ -729,12 +729,12 @@ export const passThroughTrial = {
  *
  * **Details**
  *
- * How a run compares with the mutant's first run: as it was, held by less, held by a rule where a story held it, or
- * not held at all.
+ * How a run compares with the mutant's first run: as it was, held by less, not known because the prover gave no answer
+ * for a rule that held it (`Undecided`), held by a rule where a story held it, or not held at all.
  *
  * @category models
  */
-export const Verdict = LiteralKit(["Same", "Weaker", "Improvement", ...PassThrough.literals]).pipe(
+export const Verdict = LiteralKit(["Same", "Weaker", "Undecided", "Improvement", ...PassThrough.literals]).pipe(
   $I.annotate("MutantVerdict", { description: "A mutant's run compared with what its first run found" })
 )
 export type Verdict = typeof Verdict.Type
@@ -745,7 +745,15 @@ export declare namespace Verdict {
    *
    * @category models
    */
-  export type Encoded = "Same" | "Weaker" | "Improvement" | "Neither" | "TimedOut" | "NotApplied" | "NoResult"
+  export type Encoded =
+    | "Same"
+    | "Weaker"
+    | "Undecided"
+    | "Improvement"
+    | "Neither"
+    | "TimedOut"
+    | "NotApplied"
+    | "NoResult"
 }
 
 /** The words a run prints for the trial cases whose verdict is their class. */
@@ -764,6 +772,7 @@ const passThroughWords = {
 export const verdictWords: (verdict: Verdict) => string = Verdict.match({
   Same: () => "same",
   Weaker: () => "weaker",
+  Undecided: () => "undecided",
   Improvement: () => "improvement",
   ...passThroughWords
 })
@@ -789,7 +798,7 @@ export declare namespace FailingVerdict {
    *
    * @category models
    */
-  export type Encoded = "Weaker" | "Neither" | "TimedOut" | "NotApplied" | "NoResult"
+  export type Encoded = "Weaker" | "Undecided" | "Neither" | "TimedOut" | "NotApplied" | "NoResult"
 }
 
 /**
