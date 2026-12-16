@@ -7,6 +7,7 @@ chose: benjamin
 asked: dialog
 decides: goals/alchemy-domain-uptake#6
 governs:
+  - apps/inventory/cli/src/commands/Seeds/SeedPeople.task.ts
   - packages/access/domain/src/People/People.handler.ts
   - packages/access/domain/src/People/AddPerson.rules.ts
 options:

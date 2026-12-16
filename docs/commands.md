@@ -756,6 +756,7 @@ The app's own commands: its database, its dev server, its build, its checks and 
 | `bun run beep app lighthouse` | Run Lighthouse on the production build, mobile then desktop, and print what scored below 90 |
 | `bun run beep app i18n` | Translations of the inventory application's messages |
 | `bun run beep app journey` | The app played in a real browser |
+| `bun run beep app seed` | Found the two stored organizations on a deployed preview or staging site and seed their people |
 
 ### `bun run beep app db`
 

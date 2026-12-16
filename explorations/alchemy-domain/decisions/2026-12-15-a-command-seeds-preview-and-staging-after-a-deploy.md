@@ -6,6 +6,9 @@ state: answered
 chose: benjamin
 asked: dialog
 decides: goals/alchemy-domain-uptake#6
+governs:
+  - apps/inventory/cli/src/commands/Seeds/Seed.command.ts
+  - apps/inventory/cli/src/commands/Seeds/SeedPeople.task.ts
 options:
   - "A post-deploy command"
   - "No seeded organizations"

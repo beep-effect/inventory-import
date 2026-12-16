@@ -120,17 +120,18 @@ export const integrationSwitchRefusal = (input: {
     : O.none()
 
 /**
- * The auth trial's named operators, a comma-separated list of emails, when the deploy sets it: the one list the trial,
- * preview and staging bind to both Workers, so the access model's admin path finds the operators the site does.
+ * The auth trial's own named operators, a comma-separated list of emails.
  *
  * @category constants
  */
 export const trialOperators = Config.Redacted("AUTH_INTEGRATION_OPERATOR_EMAILS").pipe(Config.option)
 
+/** The one operator address shared by the preview and staging deploys. @category constants */
+export const seedOperatorEmailVariable = "SEED_OPERATOR_EMAIL"
+
 /**
- * The named operators a stage binds to both Workers: on a preview and on staging, the operator list the deploy
- * sets, where an operator founds an organization through the access model's admin path; on a trial stage, the list
- * its trial `declared`; none on any other stage.
+ * The named operators a stage binds to both Workers: on a preview and on staging, the single address the deploy
+ * sets for founding through the access model's admin path. A trial stage takes the list its trial declared.
  *
  * **Details**
  *
@@ -144,7 +145,9 @@ export const stageOperators = Effect.fnUntraced(function* (stage: {
   readonly declared: O.Option<Redacted.Redacted>
 }): Effect.fn.Return<O.Option<Redacted.Redacted>, Config.ConfigError> {
   const onPreviewOrStaging = StagePlan.guards.Preview(stage.plan) || StagePlan.guards.Staging(stage.plan)
-  return onPreviewOrStaging ? yield* trialOperators : stage.declared
+  return onPreviewOrStaging
+    ? yield* Config.schema(Email, seedOperatorEmailVariable).pipe(Config.option)
+    : stage.declared
 })
 
 /**

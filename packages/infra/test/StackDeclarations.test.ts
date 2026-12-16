@@ -121,7 +121,11 @@ const repoSettings = {
   PRODUCTION_APPROVER: "release-reviewer",
   SIGN_UP: signUpList,
   PREVIEW_TEST_ACCOUNT_PASSWORD: "synthetic-preview-password",
-  PREVIEW_ACCESS: previewEmailList
+  PREVIEW_ACCESS: previewEmailList,
+  SEED_OPERATOR_EMAIL: "operator@example.test",
+  SEED_OPERATOR_PASSWORD: "synthetic-operator-password",
+  PREVIEW_AGENT_CLIENT_ID: "synthetic-agent-client-id",
+  PREVIEW_AGENT_CLIENT_SECRET: "synthetic-agent-client-secret"
 }
 
 const cacheSettings = {
@@ -206,9 +210,15 @@ layer(
         ["OPENROUTER_API_KEY", "Production"],
         ["CLOUDFLARE_API_TOKEN", "Preview"],
         ["PREVIEW_TEST_ACCOUNT_PASSWORD", "Preview"],
+        ["SEED_OPERATOR_EMAIL", "Preview"],
+        ["SEED_OPERATOR_PASSWORD", "Preview"],
+        ["PREVIEW_AGENT_CLIENT_ID", "Preview"],
+        ["PREVIEW_AGENT_CLIENT_SECRET", "Preview"],
         ["PREVIEW_ACCESS", "Preview"],
         ["STAGING_CLOUDFLARE_API_TOKEN", "Staging"],
         ["STAGING_TEST_ACCOUNT_PASSWORD", "Staging"],
+        ["SEED_OPERATOR_EMAIL", "Staging"],
+        ["SEED_OPERATOR_PASSWORD", "Staging"],
         ["TURBO_CACHE_READ_TOKEN", undefined],
         ["TURBO_CACHE_WRITE_TOKEN", "TurboCacheWrite"]
       ])
@@ -449,9 +459,15 @@ layer(declarationLayer({ stage: "prod", env: { ...repoSettings, DEPLOY_WITHOUT_M
           ["SIGN_UP", "Production"],
           ["CLOUDFLARE_API_TOKEN", "Preview"],
           ["PREVIEW_TEST_ACCOUNT_PASSWORD", "Preview"],
+          ["SEED_OPERATOR_EMAIL", "Preview"],
+          ["SEED_OPERATOR_PASSWORD", "Preview"],
+          ["PREVIEW_AGENT_CLIENT_ID", "Preview"],
+          ["PREVIEW_AGENT_CLIENT_SECRET", "Preview"],
           ["PREVIEW_ACCESS", "Preview"],
           ["STAGING_CLOUDFLARE_API_TOKEN", "Staging"],
-          ["STAGING_TEST_ACCOUNT_PASSWORD", "Staging"]
+          ["STAGING_TEST_ACCOUNT_PASSWORD", "Staging"],
+          ["SEED_OPERATOR_EMAIL", "Staging"],
+          ["SEED_OPERATOR_PASSWORD", "Staging"]
         ])
         expect(A.filter(R.keys(stack.resources), Str.startsWith("TurboCache"))).toEqual([])
       })
@@ -1022,10 +1038,10 @@ for (const stage of ["pr-42", "staging"] as const) {
         PREVIEW_ACCESS: previewEmailList,
         PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword,
         STAGING_TEST_ACCOUNT_PASSWORD: repoSettings.STAGING_TEST_ACCOUNT_PASSWORD,
-        AUTH_INTEGRATION_OPERATOR_EMAILS: "operator@example.test"
+        SEED_OPERATOR_EMAIL: "operator@example.test"
       }
     })
-  )(`${stage} with the auth trial's operator list`, (it) => {
+  )(`${stage} with the seed operator's address`, (it) => {
     it.effect(
       "binds the one operator list to both Workers",
       Effect.fnUntraced(function* (): Effect.fn.Return<

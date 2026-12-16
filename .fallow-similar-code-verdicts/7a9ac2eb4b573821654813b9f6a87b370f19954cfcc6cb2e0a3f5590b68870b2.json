@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7a9ac2eb4b573821654813b9f6a87b370f19954cfcc6cb2e0a3f5590b68870b2",
+  "review_key": "similar-code:review:v1:b119af5a922a13b762529fece34c6a423208852be59f0d402e53746d2340106e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "account and zones are two Cloudflare token policies of the GitHub stack: one lists the account-level permission groups every deploy job needs, the other the zone-level groups production adds, over every zone of the account. The groups and the resource each names are the whole content; one builder taking both would hide which job holds what."
+}

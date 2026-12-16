@@ -75,6 +75,7 @@ import {
   integrationSiteWorker,
   integrationSwitchRefusal,
   integrationSwitches,
+  seedOperatorEmailVariable,
   stageOperators,
   trialEmail,
   trialResend
@@ -348,6 +349,18 @@ const httpsRedirect = Effect.gen(function* () {
     actions: [{ id: "always_use_https" }]
   })
 })
+
+/** Publish the identifiers consumed by the post-deploy seed in staging and pull request previews. */
+const seedOutputs = (input: {
+  readonly plan: StagePlan
+  readonly staging: boolean
+  readonly siteWorker: Output.Output<string, never>
+  readonly rosterId: Output.Output<string, never>
+  readonly authStore: StagingAuthStore
+}) =>
+  input.staging || StagePlan.guards.Preview(input.plan)
+    ? { seedSiteWorker: input.siteWorker, seedRosterId: input.rosterId, seedAuthStore: input.authStore }
+    : {}
 
 /**
  * What the app is made of, for the stage whose plan it is given: the database, the sign-in secret, and the website and model Workers. The deployed stack below gives it a deployed stage's plan; the trial of `alchemy dev`
@@ -676,6 +689,13 @@ export const inventory = Effect.gen(function* () {
   return {
     stage: plan.stage,
     url: website.url,
+    ...seedOutputs({
+      plan,
+      staging,
+      siteWorker: website.workerName,
+      rosterId: database.databaseId,
+      authStore: standing.phase
+    }),
     ...O.match(docs, { onNone: () => ({}), onSome: ({ url }) => ({ docs: url }) }),
     ...integration.outputs,
     ...O.match(stripe, { onNone: () => ({}), onSome: ({ outputs }) => outputs }),
@@ -782,12 +802,17 @@ export default Alchemy.Stack(
                   ...secretNamesOf(plan),
                   ...providerSecretNames,
                   ...stagingAuthStoreSecretNames,
+                  seedOperatorEmailVariable,
                   stagingAccountVariable,
                   stagingTokenVariable,
                   previewAccountVariable,
                   productionAccountVariable
                 ]
-              : [...secretNamesOf(plan), ...providerSecretNames]
+              : [
+                  ...secretNamesOf(plan),
+                  ...providerSecretNames,
+                  ...(StagePlan.guards.Preview(plan) ? [seedOperatorEmailVariable] : [])
+                ]
         })
       )
     ]
