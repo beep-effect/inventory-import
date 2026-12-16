@@ -519,6 +519,7 @@
         "$TURBO_ROOT$/.oxlintrc.json",
         "$TURBO_ROOT$/.oxlintrc.web.jsonc",
         "$TURBO_ROOT$/.oxlintrc.atoms.jsonc",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/atomWaits.ts",
         "$TURBO_ROOT$/.oxlintrc.shadcn.jsonc"
       ],
       "outputs": []
