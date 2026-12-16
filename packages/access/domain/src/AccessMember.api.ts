@@ -1,7 +1,6 @@
 /**
  * What a member's screen may send to the access model and read from it: an admin's change of a role and removal of a
- * member, and the organization's people and audit trail. Served by the model's Worker at its own address; no page
- * reaches it yet.
+ * member, and the organization's people and audit trail. The site forwards member calls to the model's Worker.
  *
  * @packageDocumentation
  */

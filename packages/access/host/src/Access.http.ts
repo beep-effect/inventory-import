@@ -33,6 +33,7 @@ import type {
 } from "@inventory/access-contract/People/Groups.rejection"
 import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import type { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
+import { PeopleWritePath } from "@inventory/access-contract/People/PeopleWritePath.read"
 import type { DefinedRole, DefinedRoleGrant } from "@inventory/access-contract/People/values/DefinedRole.value"
 import type { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
@@ -42,6 +43,7 @@ import { accessHandlers } from "@inventory/access-domain/Access.handlers"
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { GroupStore } from "@inventory/access-domain/People/GroupStore.port"
 import { MemberCommands } from "@inventory/access-domain/People/MemberCommands.port"
+import { PeopleFounding } from "@inventory/access-domain/People/PeopleFounding.port"
 import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import type { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
@@ -100,6 +102,7 @@ export const identityEndpoints = Effect.gen(function* () {
  * @category programs
  */
 export const peopleEndpoints = Effect.gen(function* () {
+  const founding = yield* PeopleFounding
   const ports = yield* Effect.context<PeopleStore | GroupStore | SecureRandom.SecureRandom>().pipe(
     Effect.map(Context.pick(PeopleStore, GroupStore, SecureRandom.SecureRandom))
   )
@@ -115,6 +118,15 @@ export const peopleEndpoints = Effect.gen(function* () {
     CurrentActor
   > {
     return yield* accessHandlers.listPeople().pipe(Effect.provideContext(ports))
+  })
+  const writePath = Effect.fn("people.writePath")(function* (): Effect.fn.Return<
+    PeopleWritePath,
+    StorageUnavailable,
+    CurrentActor
+  > {
+    const actor = yield* CurrentActor
+    const founded = yield* founding.founded(actor.organizationId)
+    return founded ? PeopleWritePath.cases.Model.make({}) : PeopleWritePath.cases.Stored.make({})
   })
   const add = Effect.fn("people.add")(function* (request: {
     readonly payload: AddPerson
@@ -209,6 +221,7 @@ export const peopleEndpoints = Effect.gen(function* () {
   })
   return {
     list,
+    writePath,
     add,
     setRole,
     remove,

@@ -26,6 +26,7 @@ import type { D1 } from "@beep/d1/D1"
 import { RequestValidationLive } from "@beep/locale/RequestValidationLayer"
 import type { OpenRouter } from "@beep/openrouter/OpenRouter"
 
+import { PeopleFoundingLive } from "@inventory/access-domain/People/PeopleFounding.rules"
 import { AgentConfigurationRoute } from "@inventory/access-host/AgentConfiguration"
 import { authReferenceUrl } from "@inventory/access-host/AuthReference"
 import type { AccessLive } from "@inventory/access-host/Host"
@@ -227,6 +228,8 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   )
   // An item's edit is the catalog's model's, on the version its rows hold; D1's item row follows it.
   const itemCommands = ItemCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(reach, CatalogStoresD1)))
+  const memberCommands = MemberCommandsOverAccess.pipe(Layer.provide(reach))
+  const peopleFounding = PeopleFoundingLive.pipe(Layer.provide(Layer.merge(base, memberCommands)))
   return Layer.mergeAll(
     base,
     reach,
@@ -234,7 +237,8 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
     StageUploadOverCatalog.pipe(Layer.provide(reach)),
     UploadCommandsOverCatalog.pipe(Layer.provide(reach)),
     // An organization the access model holds as founded has its people acts sent to the model.
-    MemberCommandsOverAccess.pipe(Layer.provide(reach)),
+    memberCommands,
+    peopleFounding,
     catalog,
     mcpItems,
     commands,

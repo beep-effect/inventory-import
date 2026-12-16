@@ -171,8 +171,10 @@ export const modelsWorker = Effect.gen(function* () {
       member: yield* Effect.provideContext(CatalogMemberApi, models.catalog),
       server: yield* Effect.provideContext(CatalogServerApi, models.catalog)
     },
-    accessMember: yield* Effect.provideContext(AccessMemberApi, models.access),
-    accessServer: yield* Effect.provideContext(AccessServerApi, models.access),
+    access: {
+      member: yield* Effect.provideContext(AccessMemberApi, models.access),
+      server: yield* Effect.provideContext(AccessServerApi, models.access)
+    },
     accessAdmin: yield* Effect.provideContext(AccessAdminApi, models.access)
   }
   return { fetch: routeByModel(hosted) }

@@ -35,6 +35,7 @@ import type { Team } from "@inventory/access-contract/People/values/Team.value"
 import { MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
 import type { GroupStoreShape } from "@inventory/access-domain/People/GroupStore.port"
 import { GroupStore } from "@inventory/access-domain/People/GroupStore.port"
+import { PeopleFounding } from "@inventory/access-domain/People/PeopleFounding.port"
 import { peopleEndpoints } from "@inventory/access-host/Http"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
@@ -47,9 +48,12 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { dana, danaAccount, danaMembership } from "./support/dana.ts"
 
-const twins = Layer.merge(
+const storedFounding = Layer.succeed(PeopleFounding, PeopleFounding.of({ founded: () => Effect.succeed(false) }))
+
+const twins = Layer.mergeAll(
   accessMemory({ accounts: [danaAccount], memberships: [danaMembership] }),
-  SecureRandom.layerWebCrypto
+  SecureRandom.layerWebCrypto,
+  storedFounding
 )
 
 layer(twins)("peopleEndpoints request scope", (it) => {
@@ -169,7 +173,7 @@ it.effect(
         impersonatorName: O.some("Casey Operator")
       })
     )
-    const services = Layer.mergeAll(impersonatedTwins, impersonatedSession, SecureRandom.layerWebCrypto)
+    const services = Layer.mergeAll(impersonatedTwins, impersonatedSession, SecureRandom.layerWebCrypto, storedFounding)
     const mounted = TestPeopleApi.pipe(
       HttpApiBuilder.layer,
       Layer.provide(TestPeopleLive),
