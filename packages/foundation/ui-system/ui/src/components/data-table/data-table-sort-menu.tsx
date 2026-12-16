@@ -314,7 +314,10 @@ function DataTableSortItem({
           onSortUpdate(sort.id, { id: columnId })
         }}
       >
-        <FacetedTrigger render={<Button variant="outline" title={label} className="w-44 min-w-0 shrink" />}>
+        <FacetedTrigger
+          aria-label={`${label} sort field`}
+          render={<Button variant="outline" title={label} className="w-44 min-w-0 shrink" />}
+        >
           <bdi className="truncate">{label}</bdi>
           <ChevronsUpDown className="opacity-50" />
         </FacetedTrigger>
