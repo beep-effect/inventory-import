@@ -11,6 +11,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * Cutoffs for counting steps by answer.
  *
+ * @see {@link GetPulseInput.Encoded} for the two timestamps for a pulse query.
  * @category models
  */
 export class GetPulseInput extends S.Opaque<GetPulseInput, { readonly brand: unique symbol }>()(
@@ -23,6 +24,7 @@ export declare namespace GetPulseInput {
   /**
    * The encoded form of GetPulseInput.
    *
+   * @see {@link GetPulseInput} for reading valid time and knowledge time as UTC instants.
    * @category models
    */
   export interface Encoded {

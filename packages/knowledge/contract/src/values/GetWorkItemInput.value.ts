@@ -12,6 +12,7 @@ import { WorkItemRef } from "./WorkItemRef.value.ts"
 /**
  * A question about one step at two times.
  *
+ * @see {@link GetWorkItemInput.Encoded} for the step reference and both timestamps.
  * @category models
  */
 export class GetWorkItemInput extends S.Opaque<GetWorkItemInput, { readonly brand: unique symbol }>()(
@@ -25,6 +26,7 @@ export declare namespace GetWorkItemInput {
   /**
    * The encoded form of GetWorkItemInput.
    *
+   * @see {@link GetWorkItemInput} for validating the step and decoding both query times.
    * @category models
    */
   export interface Encoded {

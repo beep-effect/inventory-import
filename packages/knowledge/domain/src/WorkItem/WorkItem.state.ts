@@ -61,6 +61,7 @@ interface RecordedFields extends ReviewFields {
 /**
  * No version accepted yet.
  *
+ * @see {@link Unpublished.Encoded} for the review fields and optional step identity.
  * @category models
  */
 export class Unpublished extends S.Opaque<Unpublished, { readonly brand: unique symbol }>()(
@@ -73,6 +74,7 @@ export class Unpublished extends S.Opaque<Unpublished, { readonly brand: unique 
 ) {}
 export declare namespace Unpublished {
   /** An unpublished step before or after its first proposal.
+   * @see {@link Unpublished} for reading a step before its first accepted version.
    * @category models
    */
   export interface Encoded extends ReviewFields {
@@ -85,6 +87,7 @@ export declare namespace Unpublished {
 /**
  * A step with accepted history.
  *
+ * @see {@link Published.Encoded} for the step identity, review fields and versions.
  * @category models
  */
 export class Published extends S.Opaque<Published, { readonly brand: unique symbol }>()(
@@ -95,6 +98,7 @@ export class Published extends S.Opaque<Published, { readonly brand: unique symb
 ) {}
 export declare namespace Published {
   /** A step with an accepted version.
+   * @see {@link Published} for requiring at least one accepted version.
    * @category models
    */
   export interface Encoded extends RecordedFields {
@@ -105,6 +109,7 @@ export declare namespace Published {
 /**
  * No later command can change this step.
  *
+ * @see {@link Withdrawn.Encoded} for the version history and final ruling.
  * @category models
  */
 export class Withdrawn extends S.Opaque<Withdrawn, { readonly brand: unique symbol }>()(
@@ -116,6 +121,7 @@ export class Withdrawn extends S.Opaque<Withdrawn, { readonly brand: unique symb
 ) {}
 export declare namespace Withdrawn {
   /** A closed step with its withdrawal.
+   * @see {@link Withdrawn} for checking the withdrawal alongside the accepted versions.
    * @category models
    */
   export interface Encoded extends RecordedFields {
@@ -127,6 +133,7 @@ export declare namespace Withdrawn {
 /**
  * One step throughout its publication history.
  *
+ * @see {@link WorkItemState.Encoded} for the three stored publication states.
  * @category models
  */
 export const WorkItemState = LiteralKit(["Unpublished", "Published", "Withdrawn"])
@@ -138,6 +145,7 @@ export const WorkItemState = LiteralKit(["Unpublished", "Published", "Withdrawn"
 export type WorkItemState = typeof WorkItemState.Type
 export declare namespace WorkItemState {
   /** All three states as stored.
+   * @see {@link WorkItemState} for selecting a state schema by its status.
    * @category models
    */
   export type Encoded = Unpublished.Encoded | Published.Encoded | Withdrawn.Encoded

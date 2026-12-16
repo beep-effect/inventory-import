@@ -11,6 +11,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * The dependency named by a claim, including its target.
  *
+ * @see {@link Reason.Encoded} for the dependency tag and its target fields.
  * @category models
  */
 export const Reason = S.TaggedUnion({
@@ -168,6 +169,7 @@ export declare namespace Reason {
   /**
    * The encoded form of Reason.
    *
+   * @see {@link Reason} for checking which target the dependency requires.
    * @category models
    */
   export type Encoded =

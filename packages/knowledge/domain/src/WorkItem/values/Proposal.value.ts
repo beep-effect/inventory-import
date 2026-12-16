@@ -23,6 +23,7 @@ import { Proposer } from "./Proposer.value.ts"
 /**
  * A supported claim awaiting a separate ruling.
  *
+ * @see {@link Proposal.Encoded} for the claim, supporting evidence and review metadata.
  * @category models
  */
 export class Proposal extends S.Opaque<Proposal, { readonly brand: unique symbol }>()(
@@ -57,6 +58,7 @@ export declare namespace Proposal {
   /**
    * The encoded form of Proposal.
    *
+   * @see {@link Proposal} for requiring evidence and decoding the submission time.
    * @category models
    */
   export interface Encoded {

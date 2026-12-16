@@ -16,6 +16,7 @@ import { Signed } from "./Signed.value.ts"
 /**
  * Identity and authority presented for a ruling.
  *
+ * @see {@link Ruler.Encoded} for the member, role and optional signing details.
  * @category models
  */
 export class Ruler extends S.Opaque<Ruler, { readonly brand: unique symbol }>()(
@@ -30,6 +31,7 @@ export declare namespace Ruler {
   /**
    * The encoded form of Ruler.
    *
+   * @see {@link Ruler} for checking the ruling member and any signature details.
    * @category models
    */
   export interface Encoded {

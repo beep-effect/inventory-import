@@ -14,6 +14,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * A half-open evidence range measured in lines or Unicode code points.
  *
+ * @see {@link Span.Encoded} for the unit and two offsets.
  * @category models
  */
 export class Span extends S.Opaque<Span, { readonly brand: unique symbol }>()(
@@ -66,6 +67,7 @@ export declare namespace Span {
   /**
    * The encoded form of Span.
    *
+   * @see {@link Span} for checking that the exclusive end follows the start.
    * @category models
    */
   export interface Encoded {

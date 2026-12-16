@@ -11,6 +11,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * Stable identifier retained across proposal retries.
  *
+ * @see {@link ProposalId.Encoded} for the proposal identifier string.
  * @category models
  */
 export const ProposalId = S.NonEmptyString.pipe(
@@ -22,6 +23,7 @@ export declare namespace ProposalId {
   /**
    * The encoded form of ProposalId.
    *
+   * @see {@link ProposalId} for rejecting an empty proposal identifier.
    * @category models
    */
   export type Encoded = string

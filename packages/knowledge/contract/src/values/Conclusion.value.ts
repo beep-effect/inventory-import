@@ -11,6 +11,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * A concrete check run outcome.
  *
+ * @see {@link Conclusion.Encoded} for the check outcome strings.
  * @category models
  */
 export const Conclusion = LiteralKit(["Success", "Failure", "Cancelled", "Skipped"]).pipe(
@@ -21,6 +22,7 @@ export declare namespace Conclusion {
   /**
    * The encoded form of Conclusion.
    *
+   * @see {@link Conclusion} for validating a reported check outcome.
    * @category models
    */
   export type Encoded = "Success" | "Failure" | "Cancelled" | "Skipped"

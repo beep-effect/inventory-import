@@ -11,6 +11,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * Credential that signed a ruling.
  *
+ * @see {@link KeyId.Encoded} for the signing key identifier string.
  * @category models
  */
 export const KeyId = S.NonEmptyString.pipe(
@@ -22,6 +23,7 @@ export declare namespace KeyId {
   /**
    * The encoded form of KeyId.
    *
+   * @see {@link KeyId} for rejecting an empty key identifier.
    * @category models
    */
   export type Encoded = string

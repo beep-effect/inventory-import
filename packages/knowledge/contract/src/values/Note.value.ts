@@ -12,6 +12,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * Private text shown only in the review queue.
  *
+ * @see {@link Note.Encoded} for the private review text.
  * @category models
  */
 export const Note = S.String.check(
@@ -22,6 +23,7 @@ export declare namespace Note {
   /**
    * The encoded form of Note.
    *
+   * @see {@link Note} for enforcing the limit of 2,000 Unicode code points.
    * @category models
    */
   export type Encoded = string

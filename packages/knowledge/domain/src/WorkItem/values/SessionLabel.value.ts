@@ -11,6 +11,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * The harness and session that submitted a claim.
  *
+ * @see {@link SessionLabel.Encoded} for the harness name and session identifier.
  * @category models
  */
 export class SessionLabel extends S.Opaque<SessionLabel, { readonly brand: unique symbol }>()(
@@ -23,6 +24,7 @@ export declare namespace SessionLabel {
   /**
    * The encoded form of SessionLabel.
    *
+   * @see {@link SessionLabel} for requiring both labels to be nonempty.
    * @category models
    */
   export interface Encoded {

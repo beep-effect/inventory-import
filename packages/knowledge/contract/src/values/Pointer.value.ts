@@ -12,6 +12,7 @@ import { Span } from "./Span.value.ts"
 /**
  * A stable source location without copied evidence.
  *
+ * @see {@link Pointer.Encoded} for the location fields for each kind of evidence.
  * @category models
  */
 export const Pointer = S.TaggedUnion({
@@ -167,6 +168,7 @@ export declare namespace Pointer {
   /**
    * The encoded form of Pointer.
    *
+   * @see {@link Pointer} for checking the location fields selected by the tag.
    * @category models
    */
   export type Encoded =

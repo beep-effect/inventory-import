@@ -13,6 +13,7 @@ import { ProbeAnswer } from "./ProbeAnswer.value.ts"
 /**
  * A dependency check observed at a particular time.
  *
+ * @see {@link ProbeResult.Encoded} for the probe, answer and observation time.
  * @category models
  */
 export class ProbeResult extends S.Opaque<ProbeResult, { readonly brand: unique symbol }>()(
@@ -26,6 +27,7 @@ export declare namespace ProbeResult {
   /**
    * The encoded form of ProbeResult.
    *
+   * @see {@link ProbeResult} for validating the answer and decoding the observation time.
    * @category models
    */
   export interface Encoded {

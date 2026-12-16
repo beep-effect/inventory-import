@@ -11,6 +11,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * Cutoffs for listing blocked steps.
  *
+ * @see {@link ListOpenBlockersInput.Encoded} for the timestamps for a historical blocker list.
  * @category models
  */
 export class ListOpenBlockersInput extends S.Opaque<ListOpenBlockersInput, { readonly brand: unique symbol }>()(
@@ -23,6 +24,7 @@ export declare namespace ListOpenBlockersInput {
   /**
    * The encoded form of ListOpenBlockersInput.
    *
+   * @see {@link ListOpenBlockersInput} for decoding both times for the blocker query.
    * @category models
    */
   export interface Encoded {

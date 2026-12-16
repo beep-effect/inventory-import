@@ -12,6 +12,7 @@ import { Revision } from "./Revision.value.ts"
 /**
  * A later change or a refutation of an earlier publication.
  *
+ * @see {@link Correction.Encoded} for the change tag and any refuted revision.
  * @category models
  */
 export const Correction = S.TaggedUnion({
@@ -67,6 +68,7 @@ export declare namespace Correction {
   /**
    * The encoded form of Correction.
    *
+   * @see {@link Correction} for requiring a revision when a correction refutes a claim.
    * @category models
    */
   export type Encoded = Changed.Encoded | Refuted.Encoded

@@ -14,6 +14,7 @@ import { Pointer } from "./Pointer.value.ts"
 /**
  * A source and its attribution at submission.
  *
+ * @see {@link EvidenceRef.Encoded} for the pointer, authorship and optional digest.
  * @category models
  */
 export class EvidenceRef extends S.Opaque<EvidenceRef, { readonly brand: unique symbol }>()(
@@ -29,6 +30,7 @@ export declare namespace EvidenceRef {
   /**
    * The encoded form of EvidenceRef.
    *
+   * @see {@link EvidenceRef} for validating the cited location and its attribution.
    * @category models
    */
   export interface Encoded {

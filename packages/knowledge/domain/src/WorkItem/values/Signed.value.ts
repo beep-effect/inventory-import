@@ -14,6 +14,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * The credential and digest verified for a particular ruling.
  *
+ * @see {@link Signed.Encoded} for the key identifier and signed digest.
  * @category models
  */
 export class Signed extends S.Opaque<Signed, { readonly brand: unique symbol }>()(
@@ -26,6 +27,7 @@ export declare namespace Signed {
   /**
    * The encoded form of Signed.
    *
+   * @see {@link Signed} for checking the key identifier and digest format.
    * @category models
    */
   export interface Encoded {

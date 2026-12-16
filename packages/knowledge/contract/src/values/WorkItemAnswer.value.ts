@@ -15,6 +15,7 @@ import { Reason } from "./Reason.value.ts"
 /**
  * A published answer or the reason no claim is available.
  *
+ * @see {@link WorkItemAnswer.Encoded} for the fields each answer tag requires.
  * @category models
  */
 export const WorkItemAnswer = S.TaggedUnion({
@@ -114,6 +115,7 @@ export declare namespace WorkItemAnswer {
   /**
    * The encoded form of WorkItemAnswer.
    *
+   * @see {@link WorkItemAnswer} for selecting the answer fields by publication outcome.
    * @category models
    */
   export type Encoded = Answered.Encoded | NotKnown.Encoded | Withdrawn.Encoded

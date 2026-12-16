@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * Final withdrawal retained across historical reads.
  *
+ * @see {@link Withdrawal.Encoded} for the revision, ruling details and timestamps.
  * @category models
  */
 export class Withdrawal extends S.Opaque<Withdrawal, { readonly brand: unique symbol }>()(
@@ -30,6 +31,7 @@ export declare namespace Withdrawal {
   /**
    * The encoded form of Withdrawal.
    *
+   * @see {@link Withdrawal} for decoding the opening and withdrawal times.
    * @category models
    */
   export interface Encoded {

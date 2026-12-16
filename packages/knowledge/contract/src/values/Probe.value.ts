@@ -13,6 +13,7 @@ import { Digest } from "./Digest.value.ts"
 /**
  * A reproducible test of a dependency.
  *
+ * @see {@link Probe.Encoded} for the target and condition for each check.
  * @category models
  */
 export const Probe = S.TaggedUnion({
@@ -156,6 +157,7 @@ export declare namespace Probe {
   /**
    * The encoded form of Probe.
    *
+   * @see {@link Probe} for selecting the required fields by probe kind.
    * @category models
    */
   export type Encoded =

@@ -16,6 +16,7 @@ import { SessionLabel } from "./SessionLabel.value.ts"
 /**
  * The actor who submitted evidence or raised a challenge.
  *
+ * @see {@link Proposer.Encoded} for the identity fields for each kind of proposer.
  * @category models
  */
 export const Proposer = S.TaggedUnion({
@@ -109,6 +110,7 @@ export declare namespace Proposer {
   /**
    * The encoded form of Proposer.
    *
+   * @see {@link Proposer} for selecting the identity fields by proposer tag.
    * @category models
    */
   export type Encoded = Agent.Encoded | Person.Encoded | Recheck.Encoded

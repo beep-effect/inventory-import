@@ -24,6 +24,7 @@ import type { Proposer } from "./Proposer.value.ts"
 /**
  * An accepted claim and its ruling, without private review text.
  *
+ * @see {@link Version.Encoded} for the accepted claim and ruling details.
  * @category models
  */
 export class Version extends S.Opaque<Version, { readonly brand: unique symbol }>()(
@@ -51,6 +52,7 @@ export declare namespace Version {
   /**
    * The encoded form of Version.
    *
+   * @see {@link Version} for decoding when the claim took effect and when it was recorded.
    * @category models
    */
   export interface Encoded {
