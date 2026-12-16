@@ -341,6 +341,7 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
     { name: "CI browser accounts", args: ["run", "beep", "app", "journey", "browser-accounts"] },
     { name: "CI username", args: ["run", "beep", "app", "journey", "username"] },
     { name: "CI browser handoff", args: ["run", "beep", "app", "journey", "browser-handoff"] },
+    { name: "CI import series", args: ["run", "beep", "app", "journey", "import-series"] },
     { name: "CI model proofs", args: turbo(["prove", "--concurrency=2", "--summarize"]) },
     { name: "CI model search", args: turbo(["verify", "--concurrency=2", "--summarize"]) },
     { name: "CI model fold", args: turbo(["fold", "--concurrency=2", "--summarize"]) },

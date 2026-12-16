@@ -403,7 +403,7 @@ export const partitions: ReadonlyArray<Partition> = [
     name: "Two reviewers on one draft",
     required: "Check",
     work: PartitionWork.cases.Journeys.make({
-      journeys: ["TwoReviewers", "ApiReference", "BrowserAccounts", "Username", "BrowserHandoff"]
+      journeys: ["TwoReviewers", "ApiReference", "BrowserAccounts", "Username", "BrowserHandoff", "ImportSeries"]
     }),
     runner: plain(15),
     reach: profiled("two-reviewers"),

@@ -493,7 +493,8 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
         { name: "CI API reference", args: ["run", "beep", "app", "journey", "api-reference"] },
         { name: "CI browser accounts", args: ["run", "beep", "app", "journey", "browser-accounts"] },
         { name: "CI username", args: ["run", "beep", "app", "journey", "username"] },
-        { name: "CI browser handoff", args: ["run", "beep", "app", "journey", "browser-handoff"] }
+        { name: "CI browser handoff", args: ["run", "beep", "app", "journey", "browser-handoff"] },
+        { name: "CI import series", args: ["run", "beep", "app", "journey", "import-series"] }
       ]
     ],
     [selected.prove, [{ name: "CI model proofs", args: checked(["prove", "--summarize"]), ceilings: twoTasks }]],

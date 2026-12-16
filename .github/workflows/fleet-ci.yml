@@ -423,6 +423,18 @@ jobs:
       - name: Redeem a browser handoff and refuse its reuse
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'two-reviewers') }}
         run: bun run beep app journey browser-handoff
+      - name: Repeat sample imports and take back the final upload
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'two-reviewers') }}
+        run: bun run beep app journey import-series
+      - name: Keep the disposable import evidence
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'two-reviewers') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: import-series-${{ github.run_attempt }}
+          path: .scratch/shots/verify-import/import-series/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
       # The longest properties run fewer times on a pull request (vitest.shared.ts; Benjamin's decision of
       # 2026-11-26), and only while no cache is shared, in the package checks and the catalog's screens, whose steps
       # come after this one. A merge group and a push leave the variable unset, as a workstation does: turbo hashes
