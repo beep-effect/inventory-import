@@ -203,3 +203,10 @@ interruption. One reader wanted the private `lineOf` comment to explain why repl
 the same ID. The other found the implementation sufficient. The comment now links to
 `lineIdOf`, which derives the ID from the event stream and sequence. The resumed review
 still needs to cover the final tree.
+
+The next 12 minutes 23 seconds brought the count to 62 readings on that revision.
+Reader 1 returned an invalid ballot for the next batch of `PeopleStore.port.ts`.
+The CLI rejected it, so it contributes no review round. The valid pairs disagreed
+on the two membership rejections and the headers of `PeopleList.memory.ts` and
+`PeopleStore.port.ts`. The edits identify the session, the absent and removed states,
+the projection's in-memory store and the service that writes the audit line.
