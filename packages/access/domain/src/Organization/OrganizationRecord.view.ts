@@ -13,7 +13,6 @@
 
 import * as Domain from "@alchemy.run/domain"
 
-import type { peopleFounded } from "../People/PeopleFounding.rules.ts"
 import { $I } from "../internal/identity.ts"
 import { Organization } from "./Organization.aggregate.ts"
 import * as OrganizationState from "./Organization.state.ts"
@@ -27,7 +26,7 @@ import * as RoleChangeCounted from "./events/RoleChangeCounted.event.ts"
  *
  * **Details**
  *
- * When the membership projection has already written rows for the organization, {@link peopleFounded}
+ * When the membership projection has already written rows for the organization, `peopleFounded`
  * selects the access model without reading this view. Otherwise, it checks the organization's record.
  * {@link OrganizationState.Founded} sends membership changes to the model. Without a founding event,
  * the view starts in {@link OrganizationState.Unfounded} and the site uses its existing membership store.

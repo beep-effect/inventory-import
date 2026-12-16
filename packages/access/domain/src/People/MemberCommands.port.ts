@@ -4,8 +4,9 @@
  *
  * **Details**
  *
- * Each organization has one writer. {@link peopleFounded} selects the model when the membership store
- * has recorded a projection or the model reports that the organization has been founded.
+ * Each organization has one writer. If the membership store has already recorded a projection,
+ * `peopleFounded` selects the model. Otherwise it calls `founded` on {@link MemberCommandsShape}
+ * to check whether the model has founded the organization.
  *
  * decision: 2026-12-16-an-organizations-people-writes-move-to-the-model-at-its-founding
  *
@@ -23,7 +24,6 @@ import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $I } from "../internal/identity.ts"
-import type { peopleFounded } from "./PeopleFounding.rules.ts"
 import type * as AddMember from "./commands/AddMember.command.ts"
 import type * as ChangeRole from "./commands/ChangeRole.command.ts"
 import type * as RemoveMember from "./commands/RemoveMember.command.ts"

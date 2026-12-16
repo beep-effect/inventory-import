@@ -14,7 +14,7 @@ import type { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import type { AccessPorts } from "./Access.ports.ts"
-import type { MembershipLink, MemoryMembership } from "./AccessState.memory.ts"
+import type { MemoryMembership } from "./AccessState.memory.ts"
 import { AccessMemoryRef, AccessMemoryState, SeedAccount, emptyTable } from "./AccessState.memory.ts"
 import { AuditTrailStore } from "./Activity/AuditTrailStore.port.ts"
 import { GroupStore } from "./People/GroupStore.port.ts"
@@ -51,9 +51,9 @@ export {
 } from "./AccessState.memory.ts"
 export {
   /**
-   * A membership row in the access twin
+   * A membership row whose `MembershipLink` records whether it belongs to a sign-in account.
    *
-   * @see {@link MembershipLink} for the possible links to a sign-in account
+   * @see {@link AccessMemoryState} for the tables that hold memberships and accounts
    * @category models
    */
   MemoryMembership

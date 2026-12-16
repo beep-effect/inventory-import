@@ -3,7 +3,7 @@
  *
  * **Details**
  *
- * The `AuditTrail` query reads the people events that {@link MemberRows} projects into {@link MemberRowsMemory}.
+ * The `AuditTrail` query reads the people events that `MemberRows` projects into {@link MemberRowsMemory}.
  * Each read selects one organization and uses the same wording as the D1 store.
  * {@link AuditTrailStore.memory} reads a separate set of lines that the People handlers write to `AccessMemoryRef`.
  *
@@ -28,7 +28,6 @@ import type { OrganizationId } from "@inventory/kernel/Ids"
 
 import type { PeopleLine } from "../People/MemberRowStore.memory.ts"
 import { MemberRowsMemory } from "../People/MemberRowStore.memory.ts"
-import type { MemberRows } from "../People/MemberRows.projection.ts"
 import type { AuditTrailStoreShape } from "./AuditTrailStore.port.ts"
 import { AuditTrailStore } from "./AuditTrailStore.port.ts"
 
