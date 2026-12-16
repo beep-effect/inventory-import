@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 
-import type { Context, ESTree, Scope, Variable } from "@oxlint/plugins"
+import type { Context, ESTree, Reference, Scope, Variable } from "@oxlint/plugins"
 import { definePlugin, defineRule } from "@oxlint/plugins"
 
 type Node = ESTree.Node
@@ -34,12 +34,16 @@ const namespace = (variable: Variable | undefined) => {
   return undefined
 }
 
-/** Accept an annotated parameter or a property taken from an inline options type. */
-const annotation = (variable: Variable | undefined) => {
-  const id = variable?.identifiers[0]
-  if (id === undefined) return undefined
-  if (id.typeAnnotation != null) return id.typeAnnotation.typeAnnotation
-  const property = id.parent
+const fieldType = (name: string) => (type: ESTree.TSTypeLiteral) => {
+  for (const field of type.members) {
+    if (field.type === "TSPropertySignature" && field.key.type === syntax.Identifier && field.key.name === name) {
+      return field.typeAnnotation?.typeAnnotation
+    }
+  }
+  return undefined
+}
+
+const destructuredType = (property: Node) => {
   if (
     property.type !== syntax.Property ||
     property.key.type !== syntax.Identifier ||
@@ -49,16 +53,15 @@ const annotation = (variable: Variable | undefined) => {
   }
   const type = property.parent.typeAnnotation?.typeAnnotation
   if (type?.type !== "TSTypeLiteral") return undefined
-  for (const field of type.members) {
-    if (
-      field.type === "TSPropertySignature" &&
-      field.key.type === syntax.Identifier &&
-      field.key.name === property.key.name
-    ) {
-      return field.typeAnnotation?.typeAnnotation
-    }
-  }
-  return undefined
+  return fieldType(property.key.name)(type)
+}
+
+/** Accept an annotated parameter or a property taken from an inline options type. */
+const annotation = (variable: Variable) => {
+  const id = variable.identifiers[0]
+  if (id === undefined) return undefined
+  if (id.typeAnnotation != null) return id.typeAnnotation.typeAnnotation
+  return destructuredType(id.parent)
 }
 
 const method = (name: string) => (node: Node) =>
@@ -78,34 +81,39 @@ const unit = method("void")
 const make = method("make")
 const service = method("AtomRegistry")
 
-/** Only match a known AtomRegistry. An arbitrary object with a subscribe method may be a browser API. */
-const registryOf = (resolve: ReturnType<typeof binding>) => (receiver: ESTree.IdentifierReference) => {
-  const variable = resolve(receiver)
-  const type = annotation(variable)
-  if (type !== undefined) {
-    return (
-      type.type === "TSTypeReference" &&
-      type.typeName.type === "TSQualifiedName" &&
-      type.typeName.right.name === "AtomRegistry" &&
-      type.typeName.left.type === syntax.Identifier &&
-      namespace(resolve(type.typeName.left)) === "effect/reactivity/AtomRegistry"
-    )
-  }
-  const declaration = variable?.defs[0]?.node
+const registryType = (type: ESTree.TSType) => {
+  if (type.type !== "TSTypeReference" || type.typeName.type !== "TSQualifiedName") return undefined
+  const { left, right } = type.typeName
+  return right.name === "AtomRegistry" && left.type === syntax.Identifier ? left : undefined
+}
+
+const initializer = (variable: Variable) => {
+  const declaration = variable.defs[0]?.node
   if (
     declaration?.type !== "VariableDeclarator" ||
     declaration.id.type !== syntax.Identifier ||
     declaration.parent.type !== "VariableDeclaration" ||
     declaration.parent.kind !== constKind
   )
-    return false
-  const init = declaration.init
-  const module =
-    init?.type === "CallExpression"
-      ? make(init.callee)
-      : init?.type === "YieldExpression" && init.delegate && init.argument != null
-        ? service(init.argument)
-        : undefined
+    return undefined
+  return declaration.init
+}
+
+const registryValue = (variable: Variable) => {
+  const init = initializer(variable)
+  if (init?.type === "CallExpression") return make(init.callee)
+  if (init?.type === "YieldExpression" && init.delegate && init.argument != null) return service(init.argument)
+  return undefined
+}
+
+type Resolve = ReturnType<typeof binding>
+
+/** Only match a known AtomRegistry. An arbitrary object with a subscribe method may be a browser API. */
+const registryOf = (resolve: Resolve) => (receiver: ESTree.IdentifierReference) => {
+  const variable = resolve(receiver)
+  if (variable === undefined) return false
+  const type = annotation(variable)
+  const module = type === undefined ? registryValue(variable) : registryType(type)
   return module !== undefined && namespace(resolve(module)) === "effect/reactivity/AtomRegistry"
 }
 
@@ -121,14 +129,116 @@ const calledOnceIn = (listener: Node) => (variable: Variable) => {
   return found
 }
 
+const references = (variable: Variable) => (node: Node) => {
+  for (const { identifier } of variable.references) if (identifier === node) return true
+  return false
+}
+
 const releases = (stop: Variable) => (release: ESTree.Argument | undefined) => {
-  if (release?.type === syntax.Identifier) {
-    for (const { identifier } of stop.references) if (identifier === release) return true
-    return false
-  }
+  if (release?.type === syntax.Identifier) return references(stop)(release)
   if (release?.type !== "ArrowFunctionExpression") return false
   const body = release.body.type === "ChainExpression" ? release.body.expression : release.body
   return body.type === "CallExpression" && calledOnceIn(release)(stop) === body
+}
+
+const assignmentTarget = (node: Node) => {
+  if (node.type === "VariableDeclarator") return node.id
+  if (node.type === "AssignmentExpression" && node.operator === "=") return node.left
+  return undefined
+}
+
+const inlineFunction = (node: Node | undefined) =>
+  node !== undefined && (node.type === "ArrowFunctionExpression" || node.type === "FunctionExpression")
+
+const assignedInBlock = (assignment: Node) => {
+  const target = assignmentTarget(assignment)
+  if (target?.type !== syntax.Identifier) return undefined
+  const block = assignment.parent?.parent
+  if (block?.type !== "BlockStatement") return undefined
+  return { target, block }
+}
+
+const subscription = (call: ESTree.CallExpression) => {
+  const receiver = subscribe(call.callee)
+  if (receiver === undefined) return undefined
+  const listener = call.arguments[1]
+  if (!inlineFunction(listener)) return undefined
+  const assigned = assignedInBlock(call.parent)
+  if (assigned === undefined) return undefined
+  return { receiver, listener, ...assigned, call }
+}
+
+type Subscription = NonNullable<ReturnType<typeof subscription>>
+
+const effectCallback = (block: ESTree.BlockStatement) => {
+  const fn = block.parent
+  if (!inlineFunction(fn)) return undefined
+  const outer = fn.parent
+  if (outer.type !== "CallExpression" || outer.arguments[0] !== fn) return undefined
+  const parameter = fn.params[0]
+  if (parameter?.type !== syntax.Identifier) return undefined
+  return { fn, parameter, callee: outer.callee }
+}
+
+const waitBindings =
+  (source: Context["sourceCode"]) =>
+  ({ block, target }: Subscription) => {
+    const owner = effectCallback(block)
+    if (owner === undefined) return undefined
+    const scope = source.getScope(owner.fn)
+    const resume = scope.set.get(owner.parameter.name)
+    const stop = scope.set.get(target.name)
+    const name = callback(owner.callee)
+    if (name === undefined) return undefined
+    const effect = binding(source)(name)
+    if (resume === undefined || stop === undefined || effect === undefined) return undefined
+    if (namespace(effect) !== "effect/Effect") return undefined
+    return { resume, stop, effect, scope }
+  }
+
+type Wait = Subscription & NonNullable<ReturnType<ReturnType<typeof waitBindings>>>
+
+const returnsCleanup =
+  (resolve: Resolve) =>
+  ({ block, stop, effect }: Wait) => {
+    const last = block.body[block.body.length - 1]
+    if (last?.type !== "ReturnStatement" || last.argument?.type !== "CallExpression") return false
+    const cleanup = sync(last.argument.callee)
+    if (cleanup === undefined || resolve(cleanup) !== effect) return false
+    return releases(stop)(last.argument.arguments[0])
+  }
+
+/** Allow an early return for an already known value, but no competing completion source. */
+const earlyReturn =
+  ({ scope, call }: Wait) =>
+  ({ identifier, from }: Reference) => {
+    const use = identifier.parent
+    return from.variableScope === scope && use.parent?.type === "ReturnStatement" && use.start < call.start
+  }
+
+const passesVoid =
+  (resolve: Resolve) =>
+  ({ use, effect }: { readonly use: ESTree.CallExpression; readonly effect: Variable }) => {
+    const value = use.arguments[0]
+    const done = value === undefined ? undefined : unit(value)
+    return done !== undefined && resolve(done) === effect
+  }
+
+const resumeCall = ({ identifier }: Reference) => {
+  const use = identifier.parent
+  return use.type === "CallExpression" && use.callee === identifier ? use : undefined
+}
+
+const resumesWithVoid = (resolve: Resolve) => (wait: Wait) => {
+  const finish = calledOnceIn(wait.listener)(wait.resume)
+  if (finish === undefined) return false
+  for (const ref of wait.resume.references) {
+    const use = resumeCall(ref)
+    if (use === undefined) return false
+    if (use !== finish && !earlyReturn(wait)(ref)) return false
+    if (!passesVoid(resolve)({ use, effect: wait.effect })) return false
+  }
+  return true
 }
 
 const atomWaits = defineRule({
@@ -136,58 +246,18 @@ const atomWaits = defineRule({
     const source = context.sourceCode
     const resolve = binding(source)
     const isRegistry = registryOf(resolve)
+    const bindingsFor = waitBindings(source)
+    const completes = resumesWithVoid(resolve)
+    const cleansUp = returnsCleanup(resolve)
     return {
       CallExpression(call) {
-        const receiver = subscribe(call.callee)
-        if (receiver === undefined) return
-        const listener = call.arguments[1]
-        if (listener?.type !== "ArrowFunctionExpression" && listener?.type !== "FunctionExpression") return
-        const assignment = call.parent
-        const target =
-          assignment.type === "VariableDeclarator"
-            ? assignment.id
-            : assignment.type === "AssignmentExpression" && assignment.operator === "="
-              ? assignment.left
-              : undefined
-        if (target?.type !== syntax.Identifier) return
-        const block = assignment.parent?.parent
-        if (block?.type !== "BlockStatement") return
-        const fn = block.parent
-        if (fn.type !== "ArrowFunctionExpression" && fn.type !== "FunctionExpression") return
-        const outer = fn.parent
-        if (outer.type !== "CallExpression" || outer.arguments[0] !== fn) return
-        const effect = callback(outer.callee)
-        if (effect === undefined || namespace(resolve(effect)) !== "effect/Effect") return
-        if (!isRegistry(receiver)) return
-
-        const parameter = fn.params[0]
-        if (parameter?.type !== syntax.Identifier) return
-        const scope = source.getScope(fn)
-        const resume = scope.set.get(parameter.name)
-        const stop = scope.set.get(target.name)
-        if (resume === undefined || stop === undefined) return
-        const called = calledOnceIn(listener)
-        const finish = called(resume)
-        if (called(stop) === undefined || finish === undefined) return
-        // Allow an early return for an already known value, but no competing completion source.
-        for (const { identifier, from } of resume.references) {
-          const use = identifier.parent
-          if (use.type !== "CallExpression" || use.callee !== identifier) return
-          if (
-            use !== finish &&
-            (from.variableScope !== scope || use.parent.type !== "ReturnStatement" || use.start >= call.start)
-          )
-            return
-          const value = use.arguments[0]
-          const done = value === undefined ? undefined : unit(value)
-          if (done === undefined || resolve(done) !== resolve(effect)) return
-        }
-
-        const last = block.body[block.body.length - 1]
-        if (last?.type !== "ReturnStatement" || last.argument?.type !== "CallExpression") return
-        const cleanup = sync(last.argument.callee)
-        if (cleanup === undefined || resolve(cleanup) !== resolve(effect)) return
-        if (!releases(stop)(last.argument.arguments[0])) return
+        const sub = subscription(call)
+        if (sub === undefined) return
+        const bindings = bindingsFor(sub)
+        if (bindings === undefined || !isRegistry(sub.receiver)) return
+        if (calledOnceIn(sub.listener)(bindings.stop) === undefined) return
+        const wait = { ...sub, ...bindings }
+        if (!completes(wait) || !cleansUp(wait)) return
         context.report({
           node: call,
           message:
