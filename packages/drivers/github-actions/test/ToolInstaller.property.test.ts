@@ -15,9 +15,9 @@ import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 
-const encode = S.encodeEffect(ToolInstallerError)
-const decode = S.decodeEffect(ToolInstallerError)
-const equivalent = S.toEquivalence(ToolInstallerError)
+const encode = ToolInstallerError.encodeEffect
+const decode = ToolInstallerError.decodeEffect
+const equivalent = ToolInstallerError.equivalence
 
 it.effect.prop(
   "ToolInstallerError decoding an encoded error never fails and preserves its fields and derived behavior",

@@ -101,6 +101,13 @@ export class ActionEnvironmentError extends S.TaggedError<ActionEnvironmentError
   { description: "Raised when the runner environment does not say what an action needs." }
 ) {
   /**
+   * Guards whether an unknown value is a {@link ActionEnvironmentError}.
+   *
+   * @category predicates
+   */
+  static readonly is = S.is(this)
+
+  /**
    * Explains the failure reason with the available diagnostic fields.
    *
    * **Example** (Explain a malformed runner variable)

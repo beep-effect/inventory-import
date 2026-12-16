@@ -117,6 +117,27 @@ export class ToolInstallerError extends S.TaggedError<ToolInstallerError, { read
   { description: "Raised when a tool cannot be downloaded, extracted or cached." }
 ) {
   /**
+   * Decodes an encoded {@link ToolInstallerError}, failing with a schema error.
+   *
+   * @category converting
+   */
+  static readonly decodeEffect = S.decodeEffect(this)
+
+  /**
+   * Encodes a {@link ToolInstallerError} to its encoded shape, failing with a schema error.
+   *
+   * @category converting
+   */
+  static readonly encodeEffect = S.encodeEffect(this)
+
+  /**
+   * Whether two {@link ToolInstallerError} values carry the same fields.
+   *
+   * @category predicates
+   */
+  static readonly equivalence = S.toEquivalence(this)
+
+  /**
    * Renders the failed operation, subject and available HTTP status or extraction stderr.
    *
    * **Example** (Render a download message)

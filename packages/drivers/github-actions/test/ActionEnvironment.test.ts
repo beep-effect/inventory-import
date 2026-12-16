@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect"
 import * as Latch from "effect/Latch"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
+import * as Scope from "effect/Scope"
 
 import { ActionEnvironment, ActionEnvironmentError } from "@beep/github-actions/ActionEnvironment"
 import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
@@ -68,7 +69,7 @@ describe("ActionEnvironment", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionEnvironment> {
           const env = yield* ActionEnvironment
           const error = yield* Effect.flip(env.get("NOPE"))
-          assert.isTrue(S.is(ActionEnvironmentError)(error))
+          assert.isTrue(ActionEnvironmentError.is(error))
           assert.strictEqual(error.reason, "Missing")
           assert.strictEqual(error.variable, "NOPE")
           assert.include(error.message, "NOPE")
@@ -271,13 +272,14 @@ describe("ActionEnvironment", () => {
       "reports debug from RUNNER_DEBUG",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const isDebug = Effect.flatMap(ActionEnvironment, (env) => env.isDebug)
-        const debugUnder = (variables: Readonly<Record<string, string>>): Effect.Effect<boolean> =>
-          Effect.gen(function* () {
-            const services = yield* Layer.build(
-              ActionEnvironment.layerFrom(variables).pipe(Layer.provide(MemoryFileSystem.layerWith({})))
-            )
-            return yield* isDebug.pipe(Effect.provideContext(services))
-          }).pipe(Effect.scoped)
+        const debugUnder = Effect.fnUntraced(function* (
+          variables: Readonly<Record<string, string>>
+        ): Effect.fn.Return<boolean, never, Scope.Scope> {
+          const services = yield* Layer.build(
+            ActionEnvironment.layerFrom(variables).pipe(Layer.provide(MemoryFileSystem.layerWith({})))
+          )
+          return yield* isDebug.pipe(Effect.provideContext(services))
+        }, Effect.scoped)
         const base = yield* debugUnder(BASE)
         assert.isFalse(base)
         const runner = yield* debugUnder({ ...BASE, RUNNER_DEBUG: "1" })

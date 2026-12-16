@@ -601,7 +601,7 @@ describe("DetachedProcess", () => {
             logFile: join(directory, "missing", "child.log")
           })
         )
-        assertTrue(S.is(DetachedLogUnavailableError)(error))
+        assertTrue(DetachedLogUnavailableError.is(error))
         assert.instanceOf(error, DetachedLogUnavailableError)
         assert.include(error.path, "child.log")
       })

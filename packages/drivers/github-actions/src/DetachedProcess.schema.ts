@@ -95,6 +95,13 @@ export class DetachedLogUnavailableError extends S.TaggedError<
   { description: "Raised when the log file for a detached child's output cannot be opened." }
 ) {
   /**
+   * Guards whether an unknown value is a {@link DetachedLogUnavailableError}.
+   *
+   * @category predicates
+   */
+  static readonly is = S.is(this)
+
+  /**
    * Describes the log path that could not be opened.
    *
    * **Example** (Read the failure message)
