@@ -27,6 +27,7 @@ const fields = {
 /**
  * The identity of one reviewable directory revision
  *
+ * @see {@link HeldDirectoryKey.Encoded} for the link and revision a caller sends to confirm or dismiss
  * @category models
  */
 export class HeldDirectoryKey extends S.Opaque<HeldDirectoryKey, { readonly brand: unique symbol }>()(
@@ -41,6 +42,7 @@ export class HeldDirectoryKey extends S.Opaque<HeldDirectoryKey, { readonly bran
 export declare namespace HeldDirectoryKey {
   /** A directory change's scope-independent wire key.
    *
+   * @see {@link HeldDirectoryKey} for the schema that reads it, refusing an empty link or a revision below one
    * @category models
    */
   export interface Encoded {
@@ -84,6 +86,7 @@ class ViewerGrant extends S.Opaque<ViewerGrant, { readonly brand: unique symbol 
 /**
  * A directory change held for an organization's admin
  *
+ * @see {@link HeldDirectoryChange.Encoded} for the change as the People page receives it and storage keeps it
  * @category models
  */
 export const HeldDirectoryChange = kind
@@ -98,6 +101,7 @@ export type HeldDirectoryChange = typeof HeldDirectoryChange.Type
 export declare namespace HeldDirectoryChange {
   /** The held directory change on the wire and in storage.
    *
+   * @see {@link HeldDirectoryChange} for the schema that reads it, choosing the case by its kind
    * @category models
    */
   export type Encoded =

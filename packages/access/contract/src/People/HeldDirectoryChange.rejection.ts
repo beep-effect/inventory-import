@@ -15,6 +15,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * A directory review action was refused
  *
+ * @see {@link DirectoryChangeRefused.Encoded} for the refusal and its reason as the server sends them
  * @category errors
  */
 export class DirectoryChangeRefused extends S.TaggedError<DirectoryChangeRefused, { readonly brand: unique symbol }>(
@@ -36,6 +37,7 @@ export class DirectoryChangeRefused extends S.TaggedError<DirectoryChangeRefused
 export declare namespace DirectoryChangeRefused {
   /** The refusal sent to the People page.
    *
+   * @see {@link DirectoryChangeRefused} for the schema that reads it back into the error with its sentence
    * @category models
    */
   export interface Encoded {
