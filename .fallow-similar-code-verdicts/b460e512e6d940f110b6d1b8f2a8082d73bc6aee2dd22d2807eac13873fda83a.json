@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b460e512e6d940f110b6d1b8f2a8082d73bc6aee2dd22d2807eac13873fda83a",
+  "review_key": "similar-code:review:v1:5cdae83124291eeee01c6199c1ff24f14408e86ab37e643942412349890c9606",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Object fidelity compares unknown extra fields via sameRest. String fidelity parses shorthand and checks that the person can be expressed in it."
+}

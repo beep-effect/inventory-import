@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6d257fc62784e4c53ccb23608ca1b2f8343151a964192351f22e421294580673",
+  "review_key": "similar-code:review:v1:ea9fb5de14623362452af417fde86ac5b17541dd39cf93bbc75f3a7ea5463256",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Git returns a thunk that dies with NotStubbedError. The Actions helper returns a dying Effect directly with its own UnstubbedMemberError and double name."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5a25b88744c568ee45faddfc9de147afd6be05ff26c3acbde504994cd2d0bbe4",
+  "review_key": "similar-code:review:v1:659ee1d6f6a421273af8c123ae2c13c22f7b56b7722422d4ee6eeaa6c084d468",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tables enumerates term keys by kind for vocabulary checks. The coherence test pairs terms with ratification numbers."
+}

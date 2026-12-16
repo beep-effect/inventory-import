@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:72fefec4756ed1c14c67add9a8833a3c8123a73bfb68c67afb4c8a87f5f71b83",
+  "review_key": "similar-code:review:v1:57b5e31c1c4e7a7c4311e63adcdf7229f5d37854f4422a9d5408c293421149d0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "rawAt retrieves an unknown value by the Beep QA key. rawTextAt builds on that lookup and rejects nontext values."
+}

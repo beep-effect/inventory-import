@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5a549fb63354c1b5bd660528f76a9ecf9c5ce500bb8a36fd80b5fccb51b5fa47",
+  "review_key": "similar-code:review:v1:3663e3eac5f624fea6f201467d2b9f005ac625eea0b6202733a13ae57871c055",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The SQL experiment falls back to the literal undefined on encoding failure. The Actions test helper returns the encoder's diagnostic message."
+}

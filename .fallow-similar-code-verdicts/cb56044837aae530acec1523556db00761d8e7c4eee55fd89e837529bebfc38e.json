@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cb56044837aae530acec1523556db00761d8e7c4eee55fd89e837529bebfc38e",
+  "review_key": "similar-code:review:v1:c72481d786fef5566e59dd3a6a0a93473051b03aec7702c5f5a4a43962e19eb8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "firstDecisions seeds decisions across a staged table. toServerDecision converts one UI decision and extracts its stored-item choice from edits."
+}

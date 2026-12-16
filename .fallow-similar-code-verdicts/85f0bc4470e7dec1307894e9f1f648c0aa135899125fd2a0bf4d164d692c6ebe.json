@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:85f0bc4470e7dec1307894e9f1f648c0aa135899125fd2a0bf4d164d692c6ebe",
+  "review_key": "similar-code:review:v1:cdc38c6b83884c528b79f33c0bf0ac41557780695b34860d79207c74319c3a47",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readPart checks the relationship cache and locates a member before calling loadPart. The latter inflates the selected file and handles missing content."
+}

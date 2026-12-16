@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a02994405e4ac64c1cb4e935e8dfa207c21d7ab310eb915effcfcc9a61552779",
+  "review_key": "similar-code:review:v1:14dcb77ccf668c64450d0f59f806a5f850cdb963b5217c43659f48035ab428e5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "kitChoice exposes an initial choice and a binder for keyed treatments. partWith resolves a part's layers into a class name and description."
+}

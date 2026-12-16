@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6d468ea979d430fd168d1bbe27829006f151c60b9d65937ab239b1313474611c",
+  "review_key": "similar-code:review:v1:9fdf0abaa7b57dd44f8d1cb92fa7f1eae4e3158ed99ea192e1d99cc92a75398a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "okfFindings checks document and folder conventions including an empty corpus. graphFindings inventories and diagnoses links."
+}

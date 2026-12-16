@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ff5797b380b7759e104717630ba9165b0e2208f28359b913ddab12cd76ccc788",
+  "review_key": "similar-code:review:v1:1a2eb2764b54d2de364af9fccd9114a27e1e2c7c8cf423b7b91a7c319ac2f297",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Neptune builds a graph-backed layer requiring ExecuteQuery. Bolt obtains its database from connection options with a different execution environment."
+}

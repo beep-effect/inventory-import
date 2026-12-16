@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5392ae5818ce274953d285f8c5ad4bab2a82e6487b3c78db1eab84a1544fce6e",
+  "review_key": "similar-code:review:v1:90b883a23fe71fafdfd4dc06bd52126cd0a61ba6af9f69ff849603d73fbc241c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The confirm fixture forces row-specific choices. The stored-values test stages caller-supplied headings and rows with empty decisions."
+}

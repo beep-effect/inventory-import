@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6e9bc80e5f555e0a65918c0c7bc29f0f86b21b71cde9a0539e530432ec86f791",
+  "review_key": "similar-code:review:v1:7bed9bc52eae35c0afabed5e96e3a6adfe79dc7d27bb4d544e6d0647f7f1b9e0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "compileReportEntries parses upstream request URLs and delegates individual report construction to makeReportOperation."
+}

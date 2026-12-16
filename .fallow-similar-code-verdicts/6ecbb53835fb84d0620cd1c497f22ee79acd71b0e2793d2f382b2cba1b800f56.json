@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6ecbb53835fb84d0620cd1c497f22ee79acd71b0e2793d2f382b2cba1b800f56",
+  "review_key": "similar-code:review:v1:5088ceee7d756e99c27f90d1328c629f723b1eeea3ce6cfd97ccb6a7244792e7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readIdentityFile returns diagnostics for a package identity. fixIdentity dispatches rewrites based on the file path and returns changed source."
+}

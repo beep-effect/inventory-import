@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5374c450b1d993bb760b204217188aff01ad3a707a2082df64866c8192d54230",
+  "review_key": "similar-code:review:v1:c8c66c161452737c7f6b5520bca4bf07e67b7233b844e9716e38370b255e5cb7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The section dialect locates an invalid attribute for diagnostics. OOXML looks up a requested attribute with a namespace fallback."
+}

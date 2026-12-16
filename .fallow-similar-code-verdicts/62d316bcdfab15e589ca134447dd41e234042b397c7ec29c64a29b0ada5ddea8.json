@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:62d316bcdfab15e589ca134447dd41e234042b397c7ec29c64a29b0ada5ddea8",
+  "review_key": "similar-code:review:v1:3ba9374bbfc3340be2bc10bc4513d63f1fa277d8571cf8b3de5546a5ff948620",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The list reply consumes a failure countdown and enumerates profiles. The show reply parses one profile name and resolves provider details."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:89c7256e1ab746c92cc42b9364faf43a5383412db29a87a0726108d04b6d37da",
+  "review_key": "similar-code:review:v1:639af0012c099baeeae39add010d460672dcd005d4ae9b33b3d24a46f62fe6c8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The schema renderer builds keyed operation specs. The manifest renderer serializes contract rows including nullable stream export names."
+}

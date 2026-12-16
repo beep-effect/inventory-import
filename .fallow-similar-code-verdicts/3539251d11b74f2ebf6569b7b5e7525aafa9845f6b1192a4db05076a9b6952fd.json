@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3539251d11b74f2ebf6569b7b5e7525aafa9845f6b1192a4db05076a9b6952fd",
+  "review_key": "similar-code:review:v1:29b36aa242ed35486a011168d46462293b7865f53cb6a8b810c671ff400937af",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The blob fake projects requests into Sent and accepts a synchronous web response. QuickBooks supplies a Layer around an effectful request handler."
+}
