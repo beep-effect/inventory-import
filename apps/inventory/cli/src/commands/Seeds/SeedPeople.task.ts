@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
@@ -436,7 +437,7 @@ const seedAtSite = Effect.fnUntraced(function* (input: {
     (organization) => seedOrganization({ connection, organization, adminPassword: input.adminPassword }),
     { concurrency: 1 }
   )
-  yield* Console.log(seedVerdict(A.reduce(left, 0, (sum, one) => sum + one)))
+  yield* Console.log(seedVerdict(Num.sumAll(left)))
 })
 
 /** Run the site part of seeding with isolated cookie jars and fixed-origin requests. @category programs */
