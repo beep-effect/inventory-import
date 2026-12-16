@@ -35,4 +35,13 @@ the public reference. The [hover test](../../../packages/tooling/tool/cli/test/D
 requests TypeScript Quick Info on the class `Said` and its namespace interface `Said.Encoded`.
 Each see tag must navigate to the other declaration's file and exact source span.
 
-Hosted navigation and documentation checks for step 4 are pending.
+## Hosted results on `b812fb4`
+
+Both [reference tests](https://github.com/beep-effect/inventory-import/actions/runs/49677137318/job/153023084468)
+passed, including both directions in HTML, Markdown and JSON-LD. Both tests in
+`DocCompanions.slow.test.ts` passed, including both internal hover destinations. The
+[slow test job](https://github.com/beep-effect/inventory-import/actions/runs/49677137318/job/153023084324)
+failed when a separate generated-pages test timed out.
+
+The [documentation laws](https://github.com/beep-effect/inventory-import/actions/runs/49677137318/job/153023084274)
+were cancelled during `doc-ledgers:check`. Verification of `bun run beep docs check` remains pending.
