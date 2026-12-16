@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:759da0ff6c0892f393caf203e056453a915ddb12c0b4ef2e7e982f6a68a5b38c",
+  "review_key": "similar-code:review:v1:ad14b48398841f787102c61aeedafa665dc190fcdb650d70294ed038a4d0236f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pickedRun is the outer stage that validates CLI flags (selectionOf, mutantUsageProblem, parseShard), calls pickMutants, and applies shardOf; pickMutants is its inner helper that validates mutants.json keys and applies --except. They are sequential caller and callee stages rather than duplicate implementations."
+}

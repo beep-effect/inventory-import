@@ -7,18 +7,19 @@ description: The steps of the doc-site goal and their status.
 # Plan
 
 [SPEC](SPEC.md) holds the objective and acceptance; the [brief](../../explorations/documentation/BRIEF.md) holds the sketch and its rabbit holes.
-Status is `todo`, `doing`, `done` or `dropped`. Nothing is built yet.
+Status is `todo`, `doing`, `done` or `dropped`.
 
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
 | 1 | The deferred questions asked: the component export, the view-helper exception to the dual law, Shiki | `doc-standard` | done |
-| 2 | `apps/docs` in the workspace, passing `bun run check`, one module page from the model | 1 | doing |
+| 2 | `apps/docs` in the workspace, passing `bun run check`, one module page from the model | 1 | done |
 | 3 | Every module: pages, `.md` twins, the `llms.txt` files | 2 | done |
 | 4 | JSON-LD and its graph test | 2 | done |
 | 5 | The responsive layout, seen at 390 px and with JavaScript off | 2 | done |
 | 7 | Apply the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md) to step 6. The step owner deploys outside production and verifies staging. A production release still requires Benjamin. | Step 6 keeps dependencies 3, 4 and 5 | done |
-| 6 | The site in the stack | 3, 4, 5 | doing |
+| 6 | The site in the stack | 3, 4, 5 | done |
 
-## Blockers
+## Verification
 
-Step 6 awaits the security audit’s isolated staging cutover. The [deployment history](history/2026-12-04-verification.md#deployment) records the configured hostname and the outstanding verification.
+The [hosted checks and live staging receipt](history/2026-12-16-workers-dev.md) cover steps 2 and 6.
+The [December 4 verification](history/2026-12-04-verification.md) records the earlier build and browser checks.

@@ -2,7 +2,7 @@
 type: Goal
 title: Consoles as code
 description: Move recurring GitHub and Cloudflare settings into Alchemy or authorized API commands.
-status: active
+status: done
 from: explorations/agent-autonomy
 ---
 
@@ -44,7 +44,7 @@ An organization-owned private GitHub App mints one-hour tokens. A Cloudflare tok
 - [x] Infra and release runbooks show reproducible Cloudflare profile and Alchemy state setup, GitHub environments and rulesets, dedicated-stage verification and a model-key reference or its recorded bypass. A scoped preview-token rotation reruns staging setup and produces a readback.
 - [x] Preview Access and staging acceptance show Zero Trust, a working email PIN, the Access policy and signup allowlist, and an agent-written staging admin item. A live preview and HTTP-to-HTTPS request witness Access and the redirect, with any production apply going through its approval gate.
 - [x] Reference-grade and the repository settings register show live rulesets, queue integration, auto-merge and branch deletion policy through readback. The already completed organization transfer is evidenced by its receipt.
-- [ ] A doc-site deploy receipt and the hosted Alchemy move ledger show which procedural holds cleared. The ledger accounts for group act/confirm timing, pool gateway, Resend, Discord, conditional TypeSafe, analytics, pin widening, and the collector and existing Traits key where applicable.
+- [x] A doc-site deploy receipt and the hosted Alchemy move ledger show which procedural holds cleared. The ledger accounts for group act/confirm timing, pool gateway, Resend, Discord, conditional TypeSafe, analytics, pin widening, and the collector and existing Traits key where applicable.
 - [x] Review the report 02 register against the updated plans. Each console dependency has a readback or a named conditional trigger. Production release and export, human trials and the protected actions retain their recorded decision or approval.
 
 ## Decisions
