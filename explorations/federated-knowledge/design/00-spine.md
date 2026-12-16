@@ -238,7 +238,7 @@ a source label or a signature. My choice.
 - `Accept` reads the pending proposal's probes again ([D12]: true at submit and again at accept).
 - Each ruling route verifies the passkey assertion and passes `Signed` in the `ruler`.
 - The assertion signs the ruling digest, carried in WebAuthn's challenge field: the digest of `{ organizationId,
-  proposalDigest, head, ruling, commandId }`, or `{ organizationId, item, head, ruling, commandId }` for a
+  proposalId, proposalDigest, head, ruling, commandId }`, or `{ organizationId, item, head, ruling, commandId }` for a
   withdrawal. The command id consumes it (Run 08). `Ruling` is `Accept`, `Reject` or `Withdraw`.
 - "Benjamin" in code: a person (no `agent` on `CurrentActor` or `ruler`) who is an admin of the item's organization
   and whose assertion verifies against one of his own passkeys. `decide` checks `CurrentActor` matches `cmd.ruler`

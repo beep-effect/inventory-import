@@ -143,8 +143,8 @@ code.
     differs.
 13. `Digest.property.test.ts`: given one text in NFC and in NFD, when digested, then `proposalDigest` differs
     ([astra-30]).
-14. `Digest.test.ts`: given an `organizationId`, `proposalDigest`, `head`, `Accept` and `commandId`, when
-    `rulingDigest` changes any one of `organizationId`, `proposalDigest`, `head`, `ruling` (`Reject` or `Withdraw`)
+14. `Digest.test.ts`: given an `organizationId`, `proposalId`, `proposalDigest`, `head`, `Accept` and `commandId`, when
+    `rulingDigest` changes any one of `organizationId`, `proposalId`, `proposalDigest`, `head`, `ruling` (`Reject` or `Withdraw`)
     or `commandId`, then each differs.
 
 ### The fold
@@ -223,7 +223,7 @@ code.
     non-admin member, the second fixture identity of another organization ([D02]), or a `cmd.ruler` not matching
     `CurrentActor`, then `NotPermitted`.
 43. `Separation.story.test.ts`: given `AcceptProposal`, `RejectProposal` or `WithdrawPublication` with no `Signed`,
-    or with a `Signed` whose digest was computed over a stale `head`, another `proposalDigest`, another
+    or with a `Signed` whose digest was computed over a stale `head`, another `proposalId` or `proposalDigest`, another
     `organizationId`, another `ruling` or another `commandId`, then `NotSigned`.
 
 ### The reads
