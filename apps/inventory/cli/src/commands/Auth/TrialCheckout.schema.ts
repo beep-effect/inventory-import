@@ -54,11 +54,15 @@ export declare namespace TrialCheckout {
 export const isCardFreeTrialCheckout = S.is(
   S.Struct({
     livemode: S.Literal(false),
+    // literal-case: Stripe Checkout mode for recurring subscriptions.
     mode: S.Literal("subscription"),
+    // literal-case: Stripe Checkout session completion status.
     status: S.Literal("complete"),
+    // literal-case: Stripe returns lowercase ISO currency codes.
     currency: S.Literal("usd"),
     amount_total: S.Literal(0),
     payment_intent: S.Null,
+    // literal-case: Stripe payment statuses for a zero-dollar Checkout session.
     payment_status: S.Literals(["no_payment_required", "paid"])
   })
 )
