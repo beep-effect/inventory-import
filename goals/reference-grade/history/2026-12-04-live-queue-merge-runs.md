@@ -643,5 +643,27 @@ six jobs with `row-same-matching` in 187.1 s; merged to `main` through the queue
 [scheduled run of 2026-12-13](https://github.com/beep-effect/inventory-import/actions/runs/49181698384) (started
 2026-12-13 23:55:56 UTC on `b87e528ef7100c948843a505fa60486b4323534d`) and the
 [scheduled run of 2026-12-15](https://github.com/beep-effect/inventory-import/actions/runs/49470695520) (started
-2026-12-15 05:24:10 UTC on `e7834c21d63b7476c81c53f27d4fcfb0a3827d74`) each passed all six jobs: **two consecutive
-nights of seven**.
+2026-12-15 05:24:10 UTC on `e7834c21d63b7476c81c53f27d4fcfb0a3827d74`) each passed all six jobs: two consecutive
+nights of seven.
+
+## December 16 nightly proof failure
+
+The [scheduled run of 2026-12-16](https://github.com/beep-effect/inventory-import/actions/runs/49713203967) (started
+2026-12-16 03:49:38 UTC on `6825737f0a8bd4a61b0f35e93ec532398f84e55c`) finished failed at 05:01:31 UTC. Only the
+`slow-mutant` job passed; five of the six jobs failed:
+
+- [More walks over the whole model, a new seed each night](https://github.com/beep-effect/inventory-import/actions/runs/49713203967/job/153138508606):
+  `test/Catalog.explore.test.ts` failed (`AssertionError: seed 20803`; tracked by
+  [#1987](https://github.com/beep-effect/inventory-import/pull/1987)).
+- [Every mutant of the usage model, nothing replayed](https://github.com/beep-effect/inventory-import/actions/runs/49713203967/job/153138508807):
+  three `CallTaken.event.ts` mutants survived (`evolve-sameday`, `evolve-newday-taken`, `evolve-newday-day`; tracked by
+  [#1986](https://github.com/beep-effect/inventory-import/pull/1986)).
+- [Every mutant of the model but the slow one, nothing replayed](https://github.com/beep-effect/inventory-import/actions/runs/49713203967/job/153138508895):
+  timed out after 70 minutes (tracked by [#1989](https://github.com/beep-effect/inventory-import/pull/1989)).
+- [The proofs, the search and the fold, nothing replayed](https://github.com/beep-effect/inventory-import/actions/runs/49713203967/job/153138508922):
+  `test/Access.verify.test.ts` failed (`AssertionError: Access: 27 outcomes, 4 decisions`; tracked by
+  [#1982](https://github.com/beep-effect/inventory-import/pull/1982)).
+- [Every mutant of the contracts, the access domain and the review, nothing replayed](https://github.com/beep-effect/inventory-import/actions/runs/49713203967/job/153138508948):
+  timed out after 20 minutes (tracked by [#1989](https://github.com/beep-effect/inventory-import/pull/1989)).
+
+This ends the two-night scheduled proof streak and resets the count to **zero of seven**.
