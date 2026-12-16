@@ -72,7 +72,7 @@ export const decide = Effect.fn("WorkItem.WithdrawPublication")(function* ({
   CurrentActor
 > {
   const keyId = yield* authorize({ state, cmd, commandId: ctx.commandId })
-  if (WorkItemState.guards.Unpublished(state)) return yield* Rejection.NothingPublished.make({})
+  if (WorkItemState.isAnyOf(["Unpublished"])(state)) return yield* Rejection.NothingPublished.make({})
   if (state.head !== cmd.head) return yield* Rejection.HeadMoved.make({})
   const withdrawal = Withdrawal.make({
     revision: nextHead(state),

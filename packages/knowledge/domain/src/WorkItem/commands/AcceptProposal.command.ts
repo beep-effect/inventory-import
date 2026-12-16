@@ -11,7 +11,6 @@ import * as Eq from "effect/Equal"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -22,9 +21,9 @@ import { Revision } from "@inventory/knowledge-contract/values/Revision.value"
 import type { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { $I } from "../../internal/identity.ts"
-import { nextHead, proposalField, recorded, review } from "../Ruling.rules.ts"
+import { nextHead, proposalField, recorded, review, reviewOf } from "../Ruling.rules.ts"
 import * as Rejection from "../WorkItem.rejection.ts"
-import type { WorkItemState } from "../WorkItem.state.ts"
+import type { Published, WorkItemState } from "../WorkItem.state.ts"
 import * as ProposalAccepted from "../events/ProposalAccepted.event.ts"
 import * as ProposalRejected from "../events/ProposalRejected.event.ts"
 import * as PublicationVersionPublished from "../events/PublicationVersionPublished.event.ts"
@@ -82,7 +81,7 @@ export const matchingIds = ({
   pending,
   proposal
 }: {
-  readonly pending: WorkItemState["pending"]
+  readonly pending: Published["pending"]
   readonly proposal: Proposal
 }) =>
   pending.pipe(
@@ -158,8 +157,8 @@ export const decide = Effect.fn("WorkItem.AcceptProposal")(function* ({
     ruledBy: cmd.ruler.memberId,
     signedWith: keyId
   })
-  const duplicates = matchingIds({ pending: state.pending, proposal })
-  const accepted = ProposalAccepted.Event.make(Struct.pick(cmd, ["proposalId", "ruler", "openedAt"]))
+  const duplicates = matchingIds({ pending: reviewOf(state).pending, proposal })
+  const accepted = ProposalAccepted.Event.make({ proposalId: cmd.proposalId, ruler: cmd.ruler, openedAt: cmd.openedAt })
   const published = PublicationVersionPublished.Event.make({
     organizationId: cmd.organizationId,
     item: cmd.item,

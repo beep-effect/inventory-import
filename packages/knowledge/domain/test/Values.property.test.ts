@@ -6,6 +6,9 @@
 
 import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
@@ -34,7 +37,7 @@ import { Revision } from "@inventory/knowledge-contract/values/Revision.value"
 import { Span } from "@inventory/knowledge-contract/values/Span.value"
 import { WorkItemAnswer } from "@inventory/knowledge-contract/values/WorkItemAnswer.value"
 import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.value"
-import { settledIds } from "@inventory/knowledge-domain/WorkItem/Ruling.rules"
+import { reviewOf, settledIds } from "@inventory/knowledge-domain/WorkItem/Ruling.rules"
 import { Unpublished, WorkItemState } from "@inventory/knowledge-domain/WorkItem/WorkItem.state"
 import { Proposal } from "@inventory/knowledge-domain/WorkItem/values/Proposal.value"
 import { Proposer } from "@inventory/knowledge-domain/WorkItem/values/Proposer.value"
@@ -60,28 +63,29 @@ it.effect(
   })
 )
 
+const claim = {
+  proposalId: "p1",
+  item,
+  state: "Blocked",
+  reason: Reason.cases.WaitsOnPullRequest.make({ number: 704 }),
+  validFrom: instant,
+  head: 0,
+  probes: [],
+  submittedAt: instant,
+  digest: Str.repeat("a", 64),
+  proposer: Proposer.cases.Person.make({ memberId: MemberId.make("reviewer") }),
+  support: [
+    {
+      pointer: Pointer.cases.PullRequest.make({ number: 704, head: Str.repeat("b", 40) }),
+      authorship: "Independent"
+    }
+  ]
+}
+
 it.effect(
   "3. requires support and keeps claims open ended with only two claimable states",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Proposal> {
     const decode = Proposal.decodeUnknownEffect
-    const claim = {
-      proposalId: "p1",
-      item,
-      state: "Blocked",
-      reason: Reason.cases.WaitsOnPullRequest.make({ number: 704 }),
-      validFrom: instant,
-      head: 0,
-      probes: [],
-      submittedAt: instant,
-      digest: Str.repeat("a", 64),
-      proposer: Proposer.cases.Person.make({ memberId: MemberId.make("reviewer") }),
-      support: [
-        {
-          pointer: Pointer.cases.PullRequest.make({ number: 704, head: Str.repeat("b", 40) }),
-          authorship: "Independent"
-        }
-      ]
-    }
     expect(Version.fields).not.toHaveProperty("note")
     yield* decode(claim)
     yield* decode({ ...claim, state: "Cleared" })
@@ -184,5 +188,28 @@ it.effect(
       '{"_tag":"AlreadyPublished","acceptedProposalId":"accepted"}'
     )
     expect(settledIds({ proposalId: ProposalId.make("duplicate"), origin })).toEqual(["duplicate"])
+  })
+)
+
+it.effect(
+  "unpublished steps read both absent collections and previously stored pending and ruled IDs",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const decode = S.decodeUnknownEffect(Unpublished)
+    const initial = yield* decode({ status: "Unpublished", head: 0, challenges: [] })
+    expect(O.isNone(initial.pending)).toBe(true)
+    expect(O.isNone(initial.ruled)).toBe(true)
+    const empty = reviewOf(initial)
+    expect(HashMap.isEmpty(empty.pending)).toBe(true)
+    expect(HashSet.isEmpty(empty.ruled)).toBe(true)
+    const previous = yield* decode({
+      status: "Unpublished",
+      head: 0,
+      challenges: [],
+      pending: HashMap.make(["p1", claim]),
+      ruled: HashSet.make("settled")
+    })
+    const stored = reviewOf(previous)
+    expect(HashMap.has(stored.pending, ProposalId.make("p1"))).toBe(true)
+    expect(HashSet.has(stored.ruled, ProposalId.make("settled"))).toBe(true)
   })
 )

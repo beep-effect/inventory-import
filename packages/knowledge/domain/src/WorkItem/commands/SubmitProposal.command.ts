@@ -28,6 +28,7 @@ import { $I } from "../../internal/identity.ts"
 import { allHold, canRefute, currentClaim, hasProbes, startsTooEarly, targetsBlocker } from "../Correction.rules.ts"
 import { matchesDependency } from "../Dependency.rules.ts"
 import { validatedProposalDigest } from "../Digest.rules.ts"
+import { reviewOf } from "../Ruling.rules.ts"
 import { mayPropose } from "../Separation.rules.ts"
 import * as Rejection from "../WorkItem.rejection.ts"
 import type { Published } from "../WorkItem.state.ts"
@@ -91,8 +92,10 @@ const canSubmit = (actor: Actor) => (cmd: Command) =>
  *
  * @category predicates
  */
-export const proposalIdTaken = ({ state, id }: { readonly state: WorkItemState; readonly id: ProposalId }) =>
-  HashMap.has(state.pending, id) || HashSet.has(state.ruled, id)
+export const proposalIdTaken = ({ state, id }: { readonly state: WorkItemState; readonly id: ProposalId }) => {
+  const { pending, ruled } = reviewOf(state)
+  return HashMap.has(pending, id) || HashSet.has(ruled, id)
+}
 
 const checkSubmission = Effect.fn("WorkItem.checkSubmission")(function* ({
   state,
@@ -100,7 +103,7 @@ const checkSubmission = Effect.fn("WorkItem.checkSubmission")(function* ({
 }: Submission): Effect.fn.Return<void, SubmissionFailure, CurrentActor> {
   const actor = yield* CurrentActor
   if (!canSubmit(actor)(cmd)) return yield* Rejection.NotPermitted.make({})
-  if (WorkItemState.guards.Withdrawn(state)) return yield* Rejection.WorkItemWithdrawn.make({})
+  if (WorkItemState.isAnyOf(["Withdrawn"])(state)) return yield* Rejection.WorkItemWithdrawn.make({})
   if (cmd.head !== state.head) return yield* Rejection.HeadMoved.make({})
   if (proposalIdTaken({ state, id: cmd.proposalId })) return yield* Rejection.ProposalIdTaken.make({})
 })
@@ -109,7 +112,7 @@ const checkCorrection = Effect.fn("WorkItem.checkCorrection")(function* ({
   state,
   cmd
 }: Submission): Effect.fn.Return<CurrentClaim, SubmissionFailure> {
-  if (!WorkItemState.guards.Published(state)) {
+  if (!WorkItemState.isAnyOf(["Published"])(state)) {
     if (O.isSome(cmd.correction)) return yield* Rejection.NothingToCorrect.make({})
     return O.none()
   }
@@ -222,19 +225,17 @@ export const decide = Effect.fn("WorkItem.SubmitProposal")(function* ({
   }
   const digest = validatedProposalDigest(cmd)
   const proposal = Proposal.make({
-    ...Struct.pick(cmd, [
-      "item",
-      "proposalId",
-      "state",
-      "reason",
-      "validFrom",
-      "correction",
-      "support",
-      "probes",
-      "proposer",
-      "head",
-      "note"
-    ]),
+    item: cmd.item,
+    proposalId: cmd.proposalId,
+    state: cmd.state,
+    reason: cmd.reason,
+    validFrom: cmd.validFrom,
+    correction: cmd.correction,
+    support: cmd.support,
+    probes: cmd.probes,
+    proposer: cmd.proposer,
+    head: cmd.head,
+    note: cmd.note,
     digest,
     submittedAt: now
   })

@@ -30,18 +30,16 @@ const shared = {
   head: Revision.annotateKey({ description: "Revision after the latest ruling that moved the head." }).pipe(
     S.withConstructorDefault(Effect.succeed(Revision.make(0)))
   ),
-  pending: S.HashMap(ProposalId, Proposal)
-    .annotateKey({ description: "Proposals awaiting review." })
-    .pipe(S.withConstructorDefault(Effect.succeed(HashMap.empty<ProposalId, Proposal>()))),
-  ruled: S.HashSet(ProposalId)
-    .annotateKey({ description: "Proposal identifiers already settled." })
-    .pipe(S.withConstructorDefault(Effect.succeed(HashSet.empty<ProposalId>()))),
   lastRecordedAt: S.DateTimeUtcFromString.annotateKey({ description: "Last recorded time for this instance." }).pipe(
     S.OptionFromOptionalKey,
     S.withConstructorDefault(Effect.succeedNone)
   )
 }
+const pending = S.HashMap(ProposalId, Proposal).annotateKey({ description: "Proposals awaiting review." })
+const ruled = S.HashSet(ProposalId).annotateKey({ description: "Proposal identifiers already settled." })
 const recorded = {
+  pending: pending.pipe(S.withConstructorDefault(Effect.succeed(HashMap.empty<ProposalId, Proposal>()))),
+  ruled: ruled.pipe(S.withConstructorDefault(Effect.succeed(HashSet.empty<ProposalId>()))),
   ...shared,
   organizationId: OrganizationId.annotateKey({ description: "Organization owning the step." }),
   item: WorkItemRef.annotateKey({ description: "Step identified by the first submission." }),
@@ -53,11 +51,11 @@ const recorded = {
 interface ReviewFields {
   readonly challenges: ReadonlyArray<Proposer.Recheck.Encoded>
   readonly head: Revision.Encoded
-  readonly pending: HashMap.HashMap<ProposalId.Encoded, Proposal.Encoded>
-  readonly ruled: HashSet.HashSet<ProposalId.Encoded>
   readonly lastRecordedAt?: string
 }
 interface RecordedFields extends ReviewFields {
+  readonly pending: HashMap.HashMap<ProposalId.Encoded, Proposal.Encoded>
+  readonly ruled: HashSet.HashSet<ProposalId.Encoded>
   readonly organizationId: OrganizationId.Encoded
   readonly item: WorkItemRef.Encoded
   readonly versions: readonly [Version.Encoded, ...ReadonlyArray<Version.Encoded>]
@@ -73,6 +71,8 @@ export class Unpublished extends S.Opaque<Unpublished, { readonly brand: unique 
   S.Struct({
     status: S.tag("Unpublished"),
     ...shared,
+    pending: pending.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
+    ruled: ruled.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
     organizationId: recorded.organizationId.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
     item: recorded.item.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone))
   }).pipe($I.annotate("Unpublished", { description: "No version accepted yet." }))
@@ -84,6 +84,8 @@ export declare namespace Unpublished {
    */
   export interface Encoded extends ReviewFields {
     readonly status: "Unpublished"
+    readonly pending?: HashMap.HashMap<ProposalId.Encoded, Proposal.Encoded>
+    readonly ruled?: HashSet.HashSet<ProposalId.Encoded>
     readonly organizationId?: OrganizationId.Encoded
     readonly item?: WorkItemRef.Encoded
   }

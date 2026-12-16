@@ -6,7 +6,6 @@
 
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
-import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -79,7 +78,7 @@ export class WorkItem extends Domain.Aggregate(
           A.filter(events, (event) => "proposal" in event),
           0
         )
-        return Struct.pick(submitted.proposal, ["proposalId", "digest"])
+        return { proposalId: submitted.proposal.proposalId, digest: submitted.proposal.digest }
       },
       AcceptProposal: (state) => ({ head: state.head }),
       RejectProposal: (state) => ({ head: state.head }),

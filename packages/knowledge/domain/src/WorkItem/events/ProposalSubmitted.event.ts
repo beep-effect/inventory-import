@@ -14,7 +14,7 @@ import * as Domain from "@alchemy.run/domain"
 import { OrganizationId } from "@inventory/kernel/Ids"
 
 import { $I } from "../../internal/identity.ts"
-import { evolveOpen } from "../Ruling.rules.ts"
+import { evolveOpen, reviewOf } from "../Ruling.rules.ts"
 import { Published, Unpublished, WorkItemState } from "../WorkItem.state.ts"
 import { Proposal } from "../values/Proposal.value.ts"
 import { Proposer } from "../values/Proposer.value.ts"
@@ -55,7 +55,7 @@ export const addPending = ({
   pending,
   proposal
 }: {
-  readonly pending: WorkItemState["pending"]
+  readonly pending: Published["pending"]
   readonly proposal: Proposal
 }) => HashMap.set(pending, proposal.proposalId, proposal)
 
@@ -67,12 +67,15 @@ export const addPending = ({
 export const evolve = evolveOpen<Event>(({ state, event, at }) => {
   const proposal = Proposal.make(Struct.assign(event.proposal, { submittedAt: at }))
   const challenges = rememberChallenge({ challenges: state.challenges, proposer: proposal.proposer })
-  const update = { pending: addPending({ pending: state.pending, proposal }), challenges }
-  return WorkItemState.guards.Published(state)
-    ? Published.make(Struct.assign(state, update))
+  const review = reviewOf(state)
+  const pending = addPending({ pending: review.pending, proposal })
+  return WorkItemState.isAnyOf(["Published"])(state)
+    ? Published.make(Struct.assign(state, { pending, challenges }))
     : Unpublished.make(
         Struct.assign(state, {
-          ...update,
+          challenges,
+          pending: O.some(pending),
+          ruled: O.some(review.ruled),
           organizationId: O.some(event.organizationId),
           item: O.some(proposal.item)
         })

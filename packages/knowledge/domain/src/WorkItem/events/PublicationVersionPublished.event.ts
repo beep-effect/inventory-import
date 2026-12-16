@@ -14,7 +14,7 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.value"
 
 import { $I } from "../../internal/identity.ts"
-import { evolveOpen, recorded } from "../Ruling.rules.ts"
+import { evolveOpen, recorded, reviewOf } from "../Ruling.rules.ts"
 import { Published, WorkItemState } from "../WorkItem.state.ts"
 import { Version } from "../values/Version.value.ts"
 
@@ -58,10 +58,11 @@ export const evolve = evolveOpen<Event>(({ state, event, at }) => {
     organizationId: event.organizationId,
     item: event.item,
     head: version.revision,
-    pending: state.pending,
-    ruled: state.ruled,
+    ...reviewOf(state),
     challenges: state.challenges,
     lastRecordedAt: O.some(recordedAt),
-    versions: WorkItemState.guards.Published(state) ? appendVersion({ versions: state.versions, version }) : [version]
+    versions: WorkItemState.isAnyOf(["Published"])(state)
+      ? appendVersion({ versions: state.versions, version })
+      : [version]
   })
 })

@@ -49,3 +49,20 @@ consistent answers. It does not verify the collection algorithms themselves. Sto
 duplicates alongside nonmatching proposals, review counts, and decoding a single return from before batching.
 Both agent rules now require a nonempty set of observations with every answer holding, as submission already
 requires. Clearance also requires a match for the current blocker. The other six lock entries are unchanged.
+
+On `c6b81698db`, [test 54](https://github.com/beep-effect/inventory-import/actions/runs/49847520460/job/153604665814)
+reached sequence search and failed while displaying a map after a helper threw. A small reproduction
+passed the empty collections through the pinned library's `lift` and `concretize` functions. The result
+retained the Effect markers, but lookup, insertion and membership all failed because the copied roots
+had lost their methods. Rendering the copied map then failed with `value is not iterable`. An absent
+Option survived the same conversion. This reproduction exercised conversion only, without a solver run.
+
+On 2026-12-16 Benjamin approved storing the two collections on first submission. Only `Unpublished`
+permits absent `pending` and `ruled`. A read treats absence as empty, and existing populated collections
+still decode. The first submission writes both. Published and withdrawn states keep their required
+collections. The event formats are unchanged by this decision.
+
+[Test 53](https://github.com/beep-effect/inventory-import/actions/runs/49847520460/job/153604666000)
+finished on the same revision. The interpreter could not translate `Struct.pick` on three command
+classes or a whole-state schema guard on withdrawal. Commands now name the fields copied into events.
+The handlers and two affected lock entries use the schema's tag predicates on decoded states.

@@ -97,7 +97,7 @@ export const AcceptedAtTheReviewedHead: Rule = ({ before, command, events }) =>
  * @category properties
  */
 export const AWithdrawalIsFinal: Rule = ({ before, events }) =>
-  !WorkItemState.guards.Withdrawn(before) || A.isReadonlyArrayEmpty(events)
+  !WorkItemState.isAnyOf(["Withdrawn"])(before) || A.isReadonlyArrayEmpty(events)
 
 /**
  * Once recorded, a publication time cannot disappear or move backwards.
@@ -125,7 +125,7 @@ const forAgentSubmissions =
  */
 export const AnAgentsClearedCarriesItsProbe: Rule = forAgentSubmissions((claim, before) => {
   if (claim.state !== BlockerState.Enum.Cleared) return true
-  const current = WorkItemState.guards.Published(before) ? currentClaim(before.versions) : O.none()
+  const current = WorkItemState.isAnyOf(["Published"])(before) ? currentClaim(before.versions) : O.none()
   return hasProbes(claim.probes) && allHold(claim.probes) && targetsBlocker({ current, probes: claim.probes })
 })
 

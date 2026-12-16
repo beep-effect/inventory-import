@@ -30,10 +30,15 @@ export class Event extends Domain.Event(
  * @category combinators
  */
 export const evolve = evolveOpen<Event>(({ state, event, at }) => {
-  if (!WorkItemState.guards.Published(state)) return state
+  if (!WorkItemState.isAnyOf(["Published"])(state)) return state
   const withdrawal = Withdrawal.make(Struct.assign(event.withdrawal, { at }))
   return Withdrawn.make({
-    ...Struct.pick(state, ["item", "organizationId", "versions", "ruled", "challenges", "lastRecordedAt"]),
+    item: state.item,
+    organizationId: state.organizationId,
+    versions: state.versions,
+    ruled: state.ruled,
+    challenges: state.challenges,
+    lastRecordedAt: state.lastRecordedAt,
     head: withdrawal.revision,
     withdrawal
   })

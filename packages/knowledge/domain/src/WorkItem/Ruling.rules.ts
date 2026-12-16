@@ -77,16 +77,29 @@ export const authorize = Effect.fn("WorkItem.authorize")(function* ({
     })
   )
     return yield* Refusal.NotSigned.make({})
-  if (WorkItemState.guards.Withdrawn(state)) return yield* Refusal.WorkItemWithdrawn.make({})
+  if (WorkItemState.isAnyOf(["Withdrawn"])(state)) return yield* Refusal.WorkItemWithdrawn.make({})
   return signed.value.keyId
 })
+
+/**
+ * Read an untouched step as having no proposals or rulings. The first submission stores both collections.
+ *
+ * @category getters
+ */
+export const reviewOf = (state: WorkItemState): Pick<Published, "pending" | "ruled"> =>
+  WorkItemState.isAnyOf(["Unpublished"])(state)
+    ? {
+        pending: O.getOrElse(state.pending, () => HashMap.empty<ProposalId, Proposal>()),
+        ruled: O.getOrElse(state.ruled, () => HashSet.empty<ProposalId>())
+      }
+    : { pending: state.pending, ruled: state.ruled }
 
 /**
  * Check whether a decision has already settled this submission.
  *
  * @category predicates
  */
-export const wasRuled = ({ ruled, id }: { readonly ruled: WorkItemState["ruled"]; readonly id: ProposalId }) =>
+export const wasRuled = ({ ruled, id }: { readonly ruled: Published["ruled"]; readonly id: ProposalId }) =>
   HashSet.has(ruled, id)
 
 /**
@@ -94,13 +107,8 @@ export const wasRuled = ({ ruled, id }: { readonly ruled: WorkItemState["ruled"]
  *
  * @category getters
  */
-export const pendingProposal = ({
-  pending,
-  id
-}: {
-  readonly pending: WorkItemState["pending"]
-  readonly id: ProposalId
-}) => HashMap.get(pending, id)
+export const pendingProposal = ({ pending, id }: { readonly pending: Published["pending"]; readonly id: ProposalId }) =>
+  HashMap.get(pending, id)
 
 /**
  * Select one field from a proposal retrieved from the pending map.
@@ -134,8 +142,9 @@ export const review = Effect.fn("WorkItem.review")(function* ({
   CurrentActor
 > {
   const keyId = yield* authorize({ state, cmd, commandId })
-  if (wasRuled({ ruled: state.ruled, id: cmd.proposalId })) return yield* Refusal.NotPending.make({})
-  const found = O.map(pendingProposal({ pending: state.pending, id: cmd.proposalId }), (proposal) => ({
+  const { pending, ruled } = reviewOf(state)
+  if (wasRuled({ ruled, id: cmd.proposalId })) return yield* Refusal.NotPending.make({})
+  const found = O.map(pendingProposal({ pending, id: cmd.proposalId }), (proposal) => ({
     proposal,
     digest: proposalField({ proposal, key: "digest" })
   }))
@@ -181,7 +190,7 @@ export const evolveOpen =
     }) => WorkItemState
   ) =>
   ({ state, event, envelope }: TimedEvent<E>): WorkItemState =>
-    WorkItemState.guards.Withdrawn(state) ? state : apply({ state, event, at: envelope.at })
+    WorkItemState.isAnyOf(["Withdrawn"])(state) ? state : apply({ state, event, at: envelope.at })
 
 type Settlement = { readonly proposalId: ProposalId; readonly origin?: RejectionOrigin }
 
@@ -209,7 +218,7 @@ export const removeSettled = ({
   pending,
   ids
 }: {
-  readonly pending: WorkItemState["pending"]
+  readonly pending: Published["pending"]
   readonly ids: ReadonlyArray<ProposalId>
 }) => HashMap.removeMany(pending, ids)
 
@@ -222,7 +231,7 @@ export const reserveSettled = ({
   ruled,
   ids
 }: {
-  readonly ruled: WorkItemState["ruled"]
+  readonly ruled: Published["ruled"]
   readonly ids: ReadonlyArray<ProposalId>
 }) => HashSet.union(ruled, HashSet.fromIterable(ids))
 
@@ -239,12 +248,11 @@ export const settle = ({
   readonly event: Settlement
 }): WorkItemState => {
   const ids = settledIds(event)
-  if (WorkItemState.guards.Withdrawn(state)) return state
-  const update = {
-    pending: removeSettled({ pending: state.pending, ids }),
-    ruled: reserveSettled({ ruled: state.ruled, ids })
-  }
-  return WorkItemState.guards.Published(state)
-    ? Published.make(Struct.assign(state, update))
-    : Unpublished.make(Struct.assign(state, update))
+  if (WorkItemState.isAnyOf(["Withdrawn"])(state)) return state
+  const collections = reviewOf(state)
+  const pending = removeSettled({ pending: collections.pending, ids })
+  const ruled = reserveSettled({ ruled: collections.ruled, ids })
+  return WorkItemState.isAnyOf(["Published"])(state)
+    ? Published.make(Struct.assign(state, { pending, ruled }))
+    : Unpublished.make(Struct.assign(state, { pending: O.some(pending), ruled: O.some(ruled) }))
 }

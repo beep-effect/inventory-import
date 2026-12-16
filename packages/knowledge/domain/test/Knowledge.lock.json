@@ -20,7 +20,7 @@
       },
       "WorkItem.AWithdrawalIsFinal": {
         "kind": "transition",
-        "source": "({ before, events }) =>\n  !WorkItemState.guards.Withdrawn(before) || A.isReadonlyArrayEmpty(events)"
+        "source": "({ before, events }) =>\n  !WorkItemState.isAnyOf([\"Withdrawn\"])(before) || A.isReadonlyArrayEmpty(events)"
       },
       "WorkItem.RecordedTimeNeverGoesBack": {
         "kind": "transition",
@@ -28,7 +28,7 @@
       },
       "WorkItem.AnAgentsClearedCarriesItsProbe": {
         "kind": "transition",
-        "source": "forAgentSubmissions((claim, before) => {\n  if (claim.state !== BlockerState.Enum.Cleared) return true\n  const current = WorkItemState.guards.Published(before) ? currentClaim(before.versions) : O.none()\n  return hasProbes(claim.probes) && allHold(claim.probes) && targetsBlocker({ current, probes: claim.probes })\n})"
+        "source": "forAgentSubmissions((claim, before) => {\n  if (claim.state !== BlockerState.Enum.Cleared) return true\n  const current = WorkItemState.isAnyOf([\"Published\"])(before) ? currentClaim(before.versions) : O.none()\n  return hasProbes(claim.probes) && allHold(claim.probes) && targetsBlocker({ current, probes: claim.probes })\n})"
       },
       "WorkItem.AnAgentsRefutedCarriesAProbe": {
         "kind": "transition",

@@ -37,6 +37,7 @@ import { Actor, CurrentActor } from "@inventory/knowledge-domain/Actor/Actor.con
 import { knowledgeMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import { Knowledge } from "@inventory/knowledge-domain/Knowledge.model"
 import { rulingDigest } from "@inventory/knowledge-domain/WorkItem/Digest.rules"
+import { reviewOf } from "@inventory/knowledge-domain/WorkItem/Ruling.rules"
 import { isSelfAccepted } from "@inventory/knowledge-domain/WorkItem/Separation.rules"
 import { WorkItem } from "@inventory/knowledge-domain/WorkItem/WorkItem.aggregate"
 import { WorkItemState } from "@inventory/knowledge-domain/WorkItem/WorkItem.state"
@@ -387,14 +388,15 @@ export const openHost = Effect.gen(function* () {
     const withdrawal = WorkItemState.guards.Withdrawn(state)
       ? { openedAt: DateTime.toEpochMillis(state.withdrawal.openedAt) }
       : {}
+    const review = reviewOf(state)
     return {
       ...observed,
       ...publication,
       ...withdrawal,
       status: state.status,
       head: state.head,
-      pending: state.pending.pipe(HashMap.keys, A.fromIterable),
-      ruled: A.fromIterable(state.ruled)
+      pending: review.pending.pipe(HashMap.keys, A.fromIterable),
+      ruled: A.fromIterable(review.ruled)
     }
   })
   return { model, send, drain: memory.control.drain, receipts: () => receipts }

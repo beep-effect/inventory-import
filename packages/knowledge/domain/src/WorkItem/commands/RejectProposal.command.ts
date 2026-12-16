@@ -7,7 +7,6 @@
 import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
-import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -82,7 +81,11 @@ export const decide = Effect.fn("WorkItem.RejectProposal")(function* ({
   return [
     ProposalRejected.Event.make({
       proposalId: cmd.proposalId,
-      origin: RejectionOrigin.cases.Reviewed.make(Struct.pick(cmd, ["ruler", "openedAt", "returnReason"]))
+      origin: RejectionOrigin.cases.Reviewed.make({
+        ruler: cmd.ruler,
+        openedAt: cmd.openedAt,
+        returnReason: cmd.returnReason
+      })
     })
   ]
 })
